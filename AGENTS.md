@@ -26,8 +26,9 @@ occlusion is added.
   local Maven repository for other mods to compile against. Its `checkApiSources`, part of the build, refuses
   Minecraft, loader and Stonecutter names in the API's sources.
 - `node tools/audit.mjs` audits the jars in `build/libs`: one for every node, each with only its own loader's metadata
-  and classes, that metadata pinning its node's Minecraft versions (and Fabric's marking the library client-only), and
-  nothing of Blockpilot's.
+  and classes, that metadata pinning its node's Minecraft versions (and Fabric's marking the library client-only),
+  nothing of Blockpilot's, and the API's classes as `luminel-api`'s jar has them: the same classes with the same access,
+  supertypes and public and protected members (their bytes differ, as each node compiles them for its own Java).
 - `node tools/boot.mjs [node...]` boots each built jar on a real dedicated server of its loader, as players install
   it: the server must start and stop cleanly and never start Luminel's client half. Servers are kept in `build/boot/`.
 - `./gradlew :luminel:<node>:runClient` starts a dev client of that node, its world and logs in

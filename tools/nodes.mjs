@@ -43,6 +43,12 @@ export function jarOf(node) {
   return join(ROOT, "build", "libs", `${treeProperties().mod_id}-${treeProperties().mod_version}+${node}.jar`);
 }
 
+/** The API's own jar, which luminel-api's build leaves in its build/libs, for the library's version now. */
+export function apiJar() {
+  const { mod_id: id, mod_version: version } = treeProperties();
+  return join(ROOT, `${id}-api`, "build", "libs", `${id}-api-${version}.jar`);
+}
+
 /** A gradle.properties file as a map, comments left out. */
 function readProperties(file) {
   const lines = readFileSync(file, "utf8").split("\n").filter((line) => line.includes("=") && !line.startsWith("#"));
