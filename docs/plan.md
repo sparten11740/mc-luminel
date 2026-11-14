@@ -123,5 +123,5 @@ halo is drawn whenever a panel's runs fed no light: Luminel absent, switched off
 8. Performance: light volumes, culling, measured before and after.
 9. Docs and the morning report, saying plainly what was not verified.
 
-Cut first if time runs short: performance work (keep the measurements), packs beyond Complementary. Never cut: ten nodes building, server boots, a smoke on every node, a review before every commit,
-no release.
+Cut first if time runs short: performance work (keep the measurements), packs beyond Complementary. Never cut: ten
+nodes building, server boots, a smoke on every node, a review before every commit, no release.
