@@ -116,12 +116,12 @@ halo is drawn whenever a panel's runs fed no light: Luminel absent, switched off
 2. Ten-node build, platform layer, metadata, audit, server boots, CI.
 3. API hardening as section 3, the api jar, unit tests, local Maven.
 4. Blockpilot commands and the smoke on 1.21.11.
-5. Renderer on every tree: 1.21.11 and 26.x first, 1.21.1 time-boxed (a node that cannot draw reports none).
+5. Renderer on every tree: 1.21.11 and 26.x first, then 1.21.1, where Veil's backend comes too: the same scenes
+   drawn by both, side by side, with their cost, for the owner to compare (his ask, 14 November).
 6. SignMod's integration, its boots and a play test showing real light beyond the halo.
 7. The renderer and shader-pack matrix.
 8. Performance: light volumes, culling, measured before and after.
 9. Docs and the morning report, saying plainly what was not verified.
 
-Cut first if time runs short: performance work (keep the measurements), Veil, packs beyond Complementary, the
-1.21.1 renderer. Never cut: ten nodes building, server boots, a smoke on every node, a review before every commit,
+Cut first if time runs short: performance work (keep the measurements), packs beyond Complementary. Never cut: ten nodes building, server boots, a smoke on every node, a review before every commit,
 no release.
