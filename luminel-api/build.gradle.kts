@@ -36,6 +36,16 @@ dependencies {
     // PoseSource hands over a JOML matrix. Every Minecraft version Luminel serves ships JOML, 1.21.1 the oldest of
     // them, so mods have it already and the API takes it from the game.
     compileOnly("org.joml:joml:1.10.5")
+    testImplementation("org.joml:joml:1.10.5")
+    testImplementation(platform("org.junit:junit-bom:5.11.4"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+tasks.test {
+    useJUnitPlatform()
+    // The API starts once in a game, and its tests start it, so each test class runs in a JVM of its own.
+    forkEvery = 1
 }
 
 tasks.withType<JavaCompile>().configureEach {

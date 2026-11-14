@@ -18,13 +18,15 @@ occlusion is added.
 - One source tree builds ten nodes with Stonecutter, as SignMod's does: Minecraft 1.21.1, 1.21.11, 26.1.2, 26.2 and
   26.3, each on NeoForge and Fabric, each node named `<minecraft>-<loader>`. `./gradlew build` builds them all;
   `./gradlew :luminel:<node>:build` does one, as `:luminel:1.21.11-neoforge:build`. Jars land in `build/libs` as
-  `luminel-<version>+<minecraft>-<loader>.jar`. There are no tests yet: the build, the audit and the boots are the
+  `luminel-<version>+<minecraft>-<loader>.jar`. The build (with its unit tests), the audit and the boots are the
   automated checks, and the renderer is judged in game. Our renderer draws on 1.21.11 (both loaders); 1.21.1 and 26.x
   start and report the none backend until their renderers come.
 - `luminel-api/` builds the API alone, `dev.luminel.api` from the shared tree, as `dev.luminel:luminel-api` at the
   library's version, compiled for Java 17 against JOML; `./gradlew :luminel-api:publishToMavenLocal` puts it in the
-  local Maven repository for other mods to compile against. Its `checkApiSources`, part of the build, refuses
-  Minecraft, loader and Stonecutter names in the API's sources.
+  local Maven repository for other mods to compile against. Its `checkApiSources`, part of the build, refuses Minecraft,
+  loader and Stonecutter names in the API's sources, and its unit tests (`luminel-api/src/test`, JUnit) check the lights
+  as values, the API before and as Luminel starts, and that its compiled classes name nothing but Java, JOML and the
+  API. They start the API, which starts once in a JVM, so each test class runs in a JVM of its own.
 - `node tools/audit.mjs` audits the jars in `build/libs`: one for every node, each with only its own loader's metadata
   and classes, that metadata pinning its node's Minecraft versions (and Fabric's marking the library client-only),
   nothing of Blockpilot's, and the API's classes as `luminel-api`'s jar has them: the same classes with the same access,
