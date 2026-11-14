@@ -105,10 +105,10 @@ public final class DepthLightRenderer implements Backend {
         }
         writeUniforms(encoder, frame, nearest);
         Shaping mode = shaping.current();
+        timer.begin(encoder);
         if (mode.readsScene()) {
             copyScene(device, encoder, target);
         }
-        timer.begin(encoder);
         try (RenderPass pass = encoder.createRenderPass(() -> "Lightspike depth lights", target.getColorTextureView(),
             OptionalInt.empty())) {
             pass.setPipeline(LightPipelines.of(mode));
