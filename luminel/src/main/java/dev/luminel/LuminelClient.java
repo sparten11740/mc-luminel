@@ -1,35 +1,84 @@
 package dev.luminel;
 
+import dev.luminel.api.LightStatus;
+import dev.luminel.api.LuminelApi;
 import dev.luminel.backend.Backend;
 import dev.luminel.backend.BackendSelector;
+import dev.luminel.backend.Frame;
 import dev.luminel.backend.VeilBackend;
 import dev.luminel.compat.Iris;
+import dev.luminel.lights.LightRegistry;
+import dev.luminel.lights.Viewpoint;
 import dev.luminel.render.ShapingSetting;
 import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.phys.Vec3;
 
 /**
- * The library as it runs on a client: the registry behind the API and the settings the command changes. The loader's
- * entry point makes one as the client starts, handing it this version's own renderer ({@code render.OwnRenderer}), and
- * its version's render wiring hooks the game's events to it.
+ * The library as it runs on a client: the registry behind the API, the backends it may draw with, and the settings the
+ * command changes. The loader's entry point makes one as the client starts, handing it this version's own renderer
+ * ({@code render.OwnRenderer}), and calls {@link #tick()} each client tick; its version's render wiring calls
+ * {@link #drawFrame} each frame. The API starts on the first tick, on the client's main thread, the only thread that
+ * places lights from then on.
  */
 public final class LuminelClient {
-    private final LightRegistry registry;
+    /** Blocks in a chunk, to turn the game's render distance into blocks. */
+    private static final int CHUNK_BLOCKS = 16;
+
+    private final BackendSelector selector;
+    private final LightRegistry registry = new LightRegistry();
     private final ShapingSetting shaping;
     private final Iris iris;
+    /** The backend that drew the last frame; none until one has. */
+    private Backend active = Backend.NONE;
     /** Whether a shader pack was in use when last noted. */
     private boolean shaderPackInUse;
+    /** Whether the API has been started, which the first tick does. */
+    private boolean started;
+    /** The level the player was in at the last tick, so that leaving it is seen. */
+    private ClientLevel level;
 
     /**
      * Starts the client half: {@code ownRenderer} is this version's own renderer, preferred over Veil's lights where
-     * both could draw, {@code shaping} the setting it reads, and the API is installed for other mods.
+     * both could draw, and {@code shaping} the setting it reads.
      */
     public LuminelClient(Backend ownRenderer, ShapingSetting shaping, Iris iris) {
         this.shaping = shaping;
         this.iris = iris;
-        BackendSelector selector = new BackendSelector(List.of(ownRenderer, new VeilBackend()));
-        registry = new LightRegistry(selector);
-        Lights.install(registry);
+        selector = new BackendSelector(List.of(ownRenderer, new VeilBackend()));
         Luminel.LOGGER.info("Luminel started; Iris {}", iris.present() ? "present" : "absent");
+    }
+
+    /**
+     * A client tick: starts the API on the first, handing it the registry and what was called before; takes every
+     * light away when the player has left the level they were in; runs the leases down.
+     */
+    public void tick() {
+        if (!started) {
+            started = true;
+            publishStatus();
+            LuminelApi.start(registry);
+        }
+        ClientLevel now = Minecraft.getInstance().level;
+        if (now != level && level != null) {
+            registry.leaveLevel();
+        }
+        level = now;
+        registry.tick();
+    }
+
+    /**
+     * Draws a frame's lights: picks the backend that draws them, chooses the lights it takes from where the frame is
+     * seen, and has it draw them. {@code partialTick} is how far the frame falls between two ticks.
+     */
+    public void drawFrame(Frame frame, float partialTick) {
+        active = selector.pick();
+        publishStatus();
+        Vec3 camera = frame.cameraPos();
+        double viewDistance = Minecraft.getInstance().options.getEffectiveRenderDistance() * CHUNK_BLOCKS;
+        Viewpoint view = new Viewpoint(camera.x, camera.y, camera.z, partialTick, viewDistance);
+        active.draw(frame, registry.frame(view, active.maxLights()));
     }
 
     /**
@@ -51,6 +100,11 @@ public final class LuminelClient {
         return shaderPackInUse;
     }
 
+    /** The backend that drew the last frame. */
+    public Backend activeBackend() {
+        return active;
+    }
+
     public LightRegistry registry() {
         return registry;
     }
@@ -61,5 +115,14 @@ public final class LuminelClient {
 
     public Iris iris() {
         return iris;
+    }
+
+    /** Tells the API what can be drawn now, when that has changed. */
+    private void publishStatus() {
+        LightStatus now = LightStatus.of(active.id(), active != Backend.NONE, active.maxLights(), active.kinds(),
+            shaderPackInUse);
+        if (!now.equals(registry.status())) {
+            registry.publish(now);
+        }
     }
 }

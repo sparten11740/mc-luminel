@@ -7,14 +7,16 @@ import dev.luminel.render.OwnRenderer;
 import dev.luminel.render.ShapingSetting;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.network.chat.Component;
 
 /**
  * Starts the library on Fabric, as fabric.mod.json's client entry point: the mod is marked for clients only, so a
- * dedicated server never loads it. It makes the client with this version's own renderer, registers the command, and
- * hands the rest to this version's {@link FabricRendering}, which wires the game's render events to it.
+ * dedicated server never loads it. It makes the client with this version's own renderer, ticks it each client tick,
+ * registers the command, and hands the rest to this version's {@link FabricRendering}, which wires the game's render
+ * events to it.
  */
 public final class FabricEntrypoint implements ClientModInitializer {
     /** How the command answers a Fabric client command source. */
@@ -36,6 +38,7 @@ public final class FabricEntrypoint implements ClientModInitializer {
         LuminelClient client = new LuminelClient(OwnRenderer.make(shaping), shaping,
             new Iris(FabricLoader.getInstance().isModLoaded(Iris.MOD_ID)));
         FabricRendering.wire(client);
+        ClientTickEvents.END_CLIENT_TICK.register(minecraft -> client.tick());
         ClientCommandRegistrationCallback.EVENT.register(
             (dispatcher, buildContext) -> LuminelCommand.register(dispatcher, client, FEEDBACK));
     }

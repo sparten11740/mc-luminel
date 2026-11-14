@@ -90,9 +90,9 @@ public final class FabricRendering {
             warnOnce();
             return;
         }
-        client.registry().beginFrame();
-        client.registry().draw(new Frame(modelView, projection, cameraPos,
-            Minecraft.getInstance().getMainRenderTarget()));
+        Minecraft minecraft = Minecraft.getInstance();
+        client.drawFrame(new Frame(modelView, projection, cameraPos, minecraft.getMainRenderTarget()),
+            minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false));
     }
 
     private void warnOnce() {

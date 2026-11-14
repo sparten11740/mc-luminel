@@ -64,9 +64,10 @@ public final class NeoForgeRendering {
     }
 
     private void drawLights(RenderLevelStageEvent event) {
-        client.registry().beginFrame();
-        client.registry().draw(new Frame(event.getModelViewMatrix(), projection,
-            event.getLevelRenderState().cameraRenderState.pos, Minecraft.getInstance().getMainRenderTarget()));
+        Minecraft minecraft = Minecraft.getInstance();
+        client.drawFrame(new Frame(event.getModelViewMatrix(), projection,
+            event.getLevelRenderState().cameraRenderState.pos, minecraft.getMainRenderTarget()),
+            minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false));
     }
     //?}
 }

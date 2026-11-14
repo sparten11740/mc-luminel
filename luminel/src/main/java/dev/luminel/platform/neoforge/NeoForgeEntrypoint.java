@@ -12,13 +12,14 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
 /**
  * Starts the library on NeoForge, on clients only: a server has no lights to draw and loads none of this. It makes the
- * client with this version's own renderer, registers the command, and hands the rest to this version's
- * {@link NeoForgeRendering}, which wires the game's render events to it.
+ * client with this version's own renderer, ticks it each client tick, registers the command, and hands the rest to
+ * this version's {@link NeoForgeRendering}, which wires the game's render events to it.
  */
 @Mod(value = Luminel.MOD_ID, dist = Dist.CLIENT)
 public final class NeoForgeEntrypoint {
@@ -41,7 +42,12 @@ public final class NeoForgeEntrypoint {
         ShapingSetting shaping = new ShapingSetting();
         client = new LuminelClient(OwnRenderer.make(shaping), shaping, new Iris(ModList.get().isLoaded(Iris.MOD_ID)));
         NeoForgeRendering.wire(modBus, client);
+        NeoForge.EVENT_BUS.addListener(this::tick);
         NeoForge.EVENT_BUS.addListener(this::registerCommands);
+    }
+
+    private void tick(ClientTickEvent.Post event) {
+        client.tick();
     }
 
     private void registerCommands(RegisterClientCommandsEvent event) {

@@ -53,16 +53,19 @@ occlusion is added.
 - `luminel/src/main/java/dev/luminel`: the code the same on every version. `api/` is what consumers call, as
   docs/plan.md section 3 says: `LuminelApi` gives owners, owners groups, groups handles; `PointLight` and `SegmentLight`
   are the lights; `PoseSource` is the one interface consumers implement; `LightEngine` is Luminel's side, behind every
-  call, and `PendingLights` keeps the calls made before Luminel starts. Until the registry is rewired to it, its calls
-  are kept and the spike's `Lights`, `PointLight` and `LightHandle` beside `LightRegistry` place the test command's
-  lights. `backend/` the `Backend` interface, the `Frame` and the `DrawnLight`s (each a stretch between two ends, with
-  its fade) a backend is handed each frame, the `BackendSelector` that picks one each frame, `VeilBackend` (the slot for
-  Veil, unavailable yet) and the none backend (`Backend.NONE`); `LightRegistry` the lights and the active backend;
-  `compat/Iris` the reflective shader-pack check, reported in the status and the log; `render/Shaping` the three ways
-  our renderer shapes light and `ShapingSetting` the one in use; `client/` the `/luminel` command, the same for every
-  loader's command source, and its test lights; `LuminelClient` what starts on a client. `platform/neoforge/` and
-  `platform/fabric/` hold each loader's entry point, which starts the client and registers the command; nothing outside
-  `platform/` names a loader.
+  call, and `PendingLights` keeps the calls made before Luminel starts. `lights/` is the engine behind it:
+  `LightRegistry` holds the owners' groups with their lights, priorities, poses and leases, each light a `PlacedLight`
+  by its handle, and `Selection` chooses each frame's lights (culled by distance, ranked by priority then contribution,
+  capped at the backend's maximum, faded in and out over three ticks); `LightKind` turns each kind of light into the
+  stretch backends draw. `backend/` the `Backend` interface, the `Frame` and the `DrawnLight`s (each a stretch between
+  two ends, with its fade) a backend is handed each frame, the `BackendSelector` that picks one each frame,
+  `VeilBackend` (the slot for Veil, unavailable yet) and the none backend (`Backend.NONE`); `compat/Iris` the reflective
+  shader-pack check, reported in the status and the log; `render/Shaping` the three ways our renderer shapes light and
+  `ShapingSetting` the one in use; `client/` the `/luminel` command, the same for every loader's command source, and its
+  test lights; `LuminelClient` what starts on a client: it starts the API on the first client tick, ticks the leases,
+  takes every light away when the player leaves a level, publishes the status and draws each frame. `platform/neoforge/`
+  and `platform/fabric/` hold each loader's entry point, which starts the client, ticks it and registers the command;
+  nothing outside `platform/` names a loader.
 - `luminel/src/<tree>/java/dev/luminel`: what only a range of versions has, kept thin, the same classes in each tree:
   `render/OwnRenderer` the renderer the client starts with, and `platform/<loader>/<Loader>Rendering` the wiring of
   the game's render events to it. `src/1.21.11` serves 1.21.11 and every 26.x node: `render/DepthLightRenderer` is our
@@ -74,8 +77,9 @@ occlusion is added.
 
 ## Rules the code keeps
 
-- **Client only.** Everything runs on the client's render thread; a server loads none of it. The API is called from
-  rendering code, never from another thread.
+- **Client only.** Everything runs on the client's main (render) thread; a server loads none of it. Once Luminel has
+  started, the API refuses to place lights from any other thread; before then calls from any thread are kept, as
+  `PendingLights` says. The status may be read anywhere.
 - **Other mods.** Veil, Iris and Blockpilot are never compiled against: Iris is reached by reflection behind a mod-list
   check (`compat/Iris`), Veil will be behind one in `VeilBackend`, and Blockpilot only joins the dev client's runtime
   classpath. Nothing of the game's or Sodium's terrain shaders is patched. A mixin only hands over what a loader's

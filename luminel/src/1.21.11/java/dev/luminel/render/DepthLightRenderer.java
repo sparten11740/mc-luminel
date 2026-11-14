@@ -14,11 +14,10 @@ import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.textures.TextureFormat;
 import dev.luminel.api.Light;
-import dev.luminel.api.PointLight;
-import dev.luminel.api.SegmentLight;
 import dev.luminel.backend.Backend;
 import dev.luminel.backend.DrawnLight;
 import dev.luminel.backend.Frame;
+import dev.luminel.lights.LightKind;
 import java.util.List;
 import java.util.OptionalInt;
 import java.util.Set;
@@ -40,8 +39,6 @@ import org.joml.Vector3f;
 public final class DepthLightRenderer implements Backend {
     /** The most lights the pass takes in one frame: 256 lights fill a 16 KB uniform block, which every GPU allows. */
     public static final int MAX_LIGHTS = 256;
-    /** The kinds of light drawn: every kind, as a stretch between two ends. */
-    private static final Set<Class<? extends Light>> KINDS = Set.of(PointLight.class, SegmentLight.class);
     /** The frame's uniform block in bytes: the inverse projection, the screen's size and the number of lights. */
     private static final int FRAME_BYTES = new Std140SizeCalculator().putMat4f().putVec2().putInt().putFloat().get();
     /** The lights' uniform block in bytes: four vec4s a light (each end, the colour, the facing). */
@@ -81,7 +78,7 @@ public final class DepthLightRenderer implements Backend {
 
     @Override
     public Set<Class<? extends Light>> kinds() {
-        return KINDS;
+        return LightKind.all();
     }
 
     @Override

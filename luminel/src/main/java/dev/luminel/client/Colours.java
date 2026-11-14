@@ -41,16 +41,4 @@ public final class Colours {
             return -1;
         }
     }
-
-    public static float red(int rgb) {
-        return (rgb >> 16 & 0xFF) / 255F;
-    }
-
-    public static float green(int rgb) {
-        return (rgb >> 8 & 0xFF) / 255F;
-    }
-
-    public static float blue(int rgb) {
-        return (rgb & 0xFF) / 255F;
-    }
 }
