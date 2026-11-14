@@ -158,6 +158,10 @@ public final class LightspikeCommand {
             client.shaping().current().name().toLowerCase(),
             client.iris().present() ? (client.iris().shaderPackInUse() ? "pack in use" : "no pack") : "absent");
         context.getSource().sendSuccess(() -> Component.literal(message), false);
+        String report = Lights.activeBackend().report();
+        if (report != null) {
+            context.getSource().sendSuccess(() -> Component.literal(report), false);
+        }
         return 1;
     }
 }

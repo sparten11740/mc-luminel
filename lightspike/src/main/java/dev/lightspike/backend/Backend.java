@@ -30,4 +30,9 @@ public interface Backend {
 
     /** Draws the lights it holds into the frame; a backend whose lights the game draws for it does nothing here. */
     void draw(Frame frame);
+
+    /** A line on how the backend is doing, for the status command (what its pass costs), or null when it has none. */
+    default String report() {
+        return null;
+    }
 }

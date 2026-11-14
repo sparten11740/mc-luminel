@@ -47,6 +47,7 @@ public final class DepthLightRenderer implements Backend {
 
     private final ShapingSetting shaping;
     private final Map<Integer, PointLight> lights = new HashMap<>();
+    private final PassTimer timer = new PassTimer();
     /** The uniform block, three deep so a frame never writes the buffer the one before still reads. */
     private MappableRingBuffer uniforms;
     private GpuTexture sceneCopy;
@@ -106,6 +107,7 @@ public final class DepthLightRenderer implements Backend {
         if (mode.readsScene()) {
             copyScene(device, encoder, target);
         }
+        timer.begin(encoder);
         try (RenderPass pass = encoder.createRenderPass(() -> "Lightspike depth lights", target.getColorTextureView(),
             OptionalInt.empty())) {
             pass.setPipeline(LightPipelines.of(mode));
@@ -118,7 +120,13 @@ public final class DepthLightRenderer implements Backend {
             }
             pass.draw(0, 3);
         }
+        timer.end(encoder);
         uniforms.rotate();
+    }
+
+    @Override
+    public String report() {
+        return timer.report();
     }
 
     /** The lights the pass takes this frame: all of them, or the {@link #MAX_LIGHTS} nearest the camera. */
