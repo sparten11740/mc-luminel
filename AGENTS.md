@@ -76,8 +76,10 @@ occlusion is added.
   backend on the render pipeline API and `render/LightPipelines` its pipelines, switched off on 26.x by `//? if <26.1`
   until they are ported; Fabric's wiring takes the projection and the after-level moment from
   `platform/fabric/mixin/GameRendererMixin`, named in fabric.mod.json only where the tree has a mixin config
-  (`src/<tree>/templates/luminel.mixins.json`). `src/1.21.11/resources` holds the fragment shader. `src/1.21.1` only
-  starts the library, reporting the none backend.
+  (`src/<tree>/templates/luminel.mixins.json`). `src/1.21.11/resources` holds the fragment shader, which imports the
+  lighting maths every version's shader shares (`#moj_import <luminel:lighting.glsl>`, in
+  `src/main/resources/assets/luminel/shaders/include`). `src/1.21.1` only starts the library, reporting the none
+  backend.
 
 ## Rules the code keeps
 

@@ -141,9 +141,10 @@ public final class DepthLightRenderer implements Backend {
     }
 
     /**
-     * Fills the lights' uniform block, four vec4s a light, in view space: one end with the reach, then the other end,
-     * then the colour times its intensity and fade with whether it faces one way, then its facing. Each end is taken
-     * relative to the camera in doubles before it becomes a float, so a light far out keeps its place.
+     * Fills the lights' uniform block, four vec4s a light in view space, packed as the shared shader include
+     * ({@code luminel:lighting.glsl}) reads them: one end with the reach, then the other end, then the colour times
+     * its intensity and fade, then its facing, zero for a light facing every way. Each end is taken relative to the
+     * camera in doubles before it becomes a float, so a light far out keeps its place.
      */
     private void writeLights(CommandEncoder encoder, Frame frame, List<? extends DrawnLight> taken) {
         Matrix4fc modelView = frame.modelView();
@@ -160,8 +161,7 @@ public final class DepthLightRenderer implements Backend {
                     light.z2() - camera.z));
                 builder.putVec4(end.x, end.y, end.z, 0F);
                 float strength = light.intensity() * light.fade();
-                builder.putVec4(light.red() * strength, light.green() * strength, light.blue() * strength,
-                    light.hasFacing() ? 1F : 0F);
+                builder.putVec4(light.red() * strength, light.green() * strength, light.blue() * strength, 0F);
                 facing.set(light.facingX(), light.facingY(), light.facingZ());
                 modelView.transformDirection(facing);
                 builder.putVec4(facing.x, facing.y, facing.z, 0F);
