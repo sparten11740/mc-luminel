@@ -9,9 +9,10 @@
 //   [2] rgb its colour times its intensity and fade; w unused;
 //   [3] xyz the way it faces, of unit length, or zero for a light facing every way; w unused.
 
-// How fast light fades with distance beyond the smooth window to its reach, per block squared: 0 leaves only the
-// window, higher gathers it more tightly about the source.
-const float LUMINEL_DISTANCE_FALLOFF = 0.15;
+// How tightly light gathers about its source beyond the smooth window to its reach, against the square of the distance
+// as a share of the reach: 0 leaves only the window; 1 leaves light at 45% of its strength halfway to its reach and 12%
+// three quarters of the way. A longer reach spreads the same shape farther, so it lights its middle more strongly too.
+const float LUMINEL_DISTANCE_FALLOFF = 1.0;
 // How far behind a facing light a surface fades out, in blocks: the wall a strip lies on is lit, the room behind the
 // wall is not.
 const float LUMINEL_BEHIND_FADE = 0.5;
@@ -68,8 +69,9 @@ float luminelFalloff(float distanceSquared, float reach) {
     if (distanceSquared >= reachSquared) {
         return 0.0;
     }
-    float window = 1.0 - distanceSquared / reachSquared;
-    return window * window / (1.0 + LUMINEL_DISTANCE_FALLOFF * distanceSquared);
+    float share = distanceSquared / reachSquared;
+    float window = 1.0 - share;
+    return window * window / (1.0 + LUMINEL_DISTANCE_FALLOFF * share);
 }
 
 // The colour one light adds to a surface at a view-space position with that normal, from the light's four vec4s as
