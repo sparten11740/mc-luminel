@@ -27,7 +27,7 @@ import org.joml.Vector3fc;
  * The client command for trying the library out: {@code /lightspike light <colour> [radius] [brightness]} places a
  * light where the player looks, {@code grid <count> [spacing] [radius]} places many round the player for timing,
  * {@code clear} takes them away, {@code shaping <mode>} switches how the light is shaped, and {@code status} says which
- * backend draws and how many lights there are.
+ * backend draws, how many lights there are, what the pass costs and whether a shader pack is in use.
  */
 public final class LightspikeCommand {
     /** How far off the face looked at a light is placed, in blocks, so it is not inside the surface it lights. */

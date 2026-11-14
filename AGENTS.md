@@ -2,8 +2,9 @@
 
 lightspike (a working codename) is a coloured-light library for Minecraft mods: a mod adds, moves and removes lights
 through one small client API (`dev.lightspike.api.Lights`), and the library draws them with whichever backend the game
-in hand supports: our own renderer, Veil's lights where Veil exists (1.21.1), or none while an Iris shader pack draws
-the world, which the mod can ask about and keep its own fallback for. Its first consumer is SignMod, an LED-strip mod.
+in hand supports: our own renderer, Veil's lights where Veil exists (1.21.1), or none, which the mod can ask about and
+keep its own fallback for. An Iris shader pack does not switch the lights off: they are drawn over its picture, and
+the pack is only reported. Its first consumer is SignMod, an LED-strip mod.
 `README.md` says what it is and how to try it.
 
 The repository starts as a spike on Minecraft 1.21.11 (NeoForge, Java 21): our own renderer lighting the opaque world
@@ -30,8 +31,9 @@ occlusion is added.
   (`Lights`, `PointLight`, `LightHandle`); `backend/` the `Backend` interface, the `Frame` a backend is handed, the
   `BackendSelector` that picks one each frame, `VeilBackend` (the slot for Veil, unavailable here) and the none
   backend (`Backend.NONE`); `LightRegistry` the lights and the active backend; `compat/Iris` the reflective shader-pack
-  check; `render/Shaping` the three ways our renderer shapes light and `ShapingSetting` the one in use; `client/` the
-  `/lightspike` command and its test lights; `LightspikeClient` what starts on a client.
+  check, reported in the status and the log; `render/Shaping` the three ways our renderer shapes light and
+  `ShapingSetting` the one in use; `client/` the `/lightspike` command and its test lights; `LightspikeClient` what
+  starts on a client.
 - `lightspike/src/1.21.11/java/dev/lightspike`: what only this version has, kept thin. `render/DepthLightRenderer` is
   our backend on 1.21.11's render pipeline API and `render/LightPipelines` its pipelines; `platform/neoforge/` the
   loader's entry point and event wiring. `src/1.21.11/resources` holds the fragment shader. Nothing outside `platform/`

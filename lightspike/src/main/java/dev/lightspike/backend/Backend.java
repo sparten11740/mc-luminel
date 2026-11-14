@@ -7,7 +7,7 @@ import dev.lightspike.api.PointLight;
  * placed light to the active backend by id, and moves them all when the active backend changes between frames.
  */
 public interface Backend {
-    /** The backend that draws nothing, active while a shader pack is in use or no other backend can. */
+    /** The backend that draws nothing, active when no other backend can draw on this client. */
     Backend NONE = new NoBackend();
 
     /** The backend's name, for consumers and the status command: "depth", "veil", "none". */

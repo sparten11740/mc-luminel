@@ -5,7 +5,8 @@ import java.lang.reflect.Method;
 
 /**
  * Whether Iris is drawing the world with a shader pack, asked of Iris's API by reflection so the library compiles
- * without Iris and runs without it. A pack replaces the game's rendering, so while one is in use no backend draws.
+ * without Iris and runs without it. The lights are drawn over a pack's picture all the same; the answer is reported by
+ * the status command and logged when it changes, so what the lights look like under a pack can be judged.
  */
 public final class Iris {
     /** Iris's mod id, by which the loader says whether it is there. */
@@ -27,8 +28,8 @@ public final class Iris {
                 foundApi = apiClass.getMethod("getInstance").invoke(null);
                 foundMethod = apiClass.getMethod("isShaderPackInUse");
             } catch (ReflectiveOperationException | RuntimeException e) {
-                Lightspike.LOGGER.warn("Iris is loaded but its API could not be reached; lights are drawn as if"
-                    + " no shader pack were in use", e);
+                Lightspike.LOGGER.warn("Iris is loaded but its API could not be reached; the status reports no"
+                    + " shader pack", e);
             }
         }
         api = foundApi;

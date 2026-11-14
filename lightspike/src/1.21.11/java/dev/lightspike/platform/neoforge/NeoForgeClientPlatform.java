@@ -40,6 +40,7 @@ public final class NeoForgeClientPlatform {
     }
 
     private void drawLights(RenderLevelStageEvent.AfterOpaqueBlocks event) {
+        client.noteShaderPack();
         client.registry().beginFrame();
         client.registry().draw(new Frame(event.getModelViewMatrix(), projection,
             event.getLevelRenderState().cameraRenderState.pos, Minecraft.getInstance().getMainRenderTarget()));

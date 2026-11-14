@@ -20,12 +20,13 @@ public final class Lights {
         return registry().add(light);
     }
 
-    /** The backend drawing the lights now: our own renderer, Veil, or {@link Backend#NONE} when nothing can. */
+    /** The backend drawing the lights now: our own renderer, Veil, or {@link Backend#NONE} when nothing can. A shader
+     * pack does not change it; the status command and the log say when one is in use. */
     public static Backend activeBackend() {
         return registry().activeBackend();
     }
 
-    /** Whether real light is drawn at the moment: false while an Iris shader pack is in use, or nothing else can. */
+    /** Whether real light is drawn at the moment: false when no backend can draw on this client. */
     public static boolean drawing() {
         return activeBackend() != Backend.NONE;
     }
