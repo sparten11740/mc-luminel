@@ -1,5 +1,6 @@
 package dev.luminel.render;
 
+//? if <26.1 {
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.DepthTestFunction;
@@ -78,3 +79,4 @@ public final class LightPipelines {
         return builder.build();
     }
 }
+//?}

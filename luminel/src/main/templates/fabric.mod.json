@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${mod_version}",
+  "name": "${mod_name}",
+  "description": "Coloured light for other mods: one small client API, drawn by whichever backend the game in hand supports.",
+  "license": "${mod_license}",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["dev.luminel.platform.fabric.FabricEntrypoint"]
+  },
+  "depends": {
+    "fabricloader": ">=${fabric_loader_min_version}",
+    "fabric-api": ">=${fabric_api_version}",
+    "minecraft": "${minecraft_version_range}",
+    "java": ">=${java_version}"
+  }
+}

@@ -1,5 +1,6 @@
 package dev.luminel.render;
 
+//? if <26.1 {
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.buffers.Std140SizeCalculator;
@@ -186,3 +187,4 @@ public final class DepthLightRenderer implements Backend {
         }
     }
 }
+//?}

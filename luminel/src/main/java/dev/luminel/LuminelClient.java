@@ -10,7 +10,8 @@ import java.util.List;
 
 /**
  * The library as it runs on a client: the registry behind the API and the settings the command changes. The loader's
- * platform makes one as the client starts, handing it this version's own renderer, and wires the game's events to it.
+ * entry point makes one as the client starts, handing it this version's own renderer ({@code render.OwnRenderer}), and
+ * its version's render wiring hooks the game's events to it.
  */
 public final class LuminelClient {
     private final LightRegistry registry;
@@ -20,7 +21,7 @@ public final class LuminelClient {
     private boolean shaderPackInUse;
 
     /**
-     * Starts the client half: {@code ownRenderer} is this version's depth renderer, preferred over Veil's lights where
+     * Starts the client half: {@code ownRenderer} is this version's own renderer, preferred over Veil's lights where
      * both could draw, {@code shaping} the setting it reads, and the API is installed for other mods.
      */
     public LuminelClient(Backend ownRenderer, ShapingSetting shaping, Iris iris) {

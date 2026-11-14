@@ -3,9 +3,9 @@ package dev.luminel.backend;
 import dev.luminel.api.PointLight;
 
 /**
- * The slot for Veil's lights, which exist on Minecraft 1.21.1 and not here: on 1.21.11 there is no Veil, so this
- * backend is never available. On a version with Veil, it is available when Veil is loaded, and {@link #add} makes a
- * Veil point light ({@code foundry.veil.api.client.render.light.PointLight}) through its light renderer
+ * The slot for Veil's lights, which exist on Minecraft 1.21.1 only. It is not filled yet, so this backend is never
+ * available. Filled, it is available on 1.21.1 when Veil is loaded, and {@link #add} makes a Veil point light
+ * ({@code foundry.veil.api.client.render.light.PointLight}) through its light renderer
  * ({@code VeilRenderSystem.renderer().getLightRenderer()}), keeps it by id, and {@link #draw} does nothing, as Veil
  * draws its own lights in its deferred pipeline. Veil is touched only here, behind a mod-list check.
  */

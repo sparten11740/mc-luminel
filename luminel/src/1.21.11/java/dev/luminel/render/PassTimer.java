@@ -1,5 +1,6 @@
 package dev.luminel.render;
 
+//? if <26.1 {
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.GpuQuery;
 import dev.luminel.Luminel;
@@ -87,3 +88,4 @@ public final class PassTimer {
             / finished.size(), worst / NANOS_PER_MILLI, finished.size());
     }
 }
+//?}
