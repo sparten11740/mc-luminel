@@ -2,8 +2,6 @@ package dev.luminel.render;
 
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
-import com.mojang.blaze3d.buffers.Std140Builder;
-import com.mojang.blaze3d.buffers.Std140SizeCalculator;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.GpuDevice;
@@ -20,9 +18,6 @@ import dev.luminel.lights.LightKind;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.client.renderer.MappableRingBuffer;
-import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix4fc;
-import org.joml.Vector3f;
 //? if <26.2 {
 import java.util.OptionalInt;
 //?} else
@@ -39,13 +34,6 @@ import java.util.OptionalInt;
  * a surface, so light passes through walls until occlusion is added.
  */
 public final class DepthLightRenderer implements Backend {
-    /** The most lights the pass takes in one frame: 256 lights fill a 16 KB uniform block, which every GPU allows. */
-    public static final int MAX_LIGHTS = 256;
-    /** The frame's uniform block in bytes: the screen's size, the number of lights and the depth conventions. */
-    private static final int FRAME_BYTES = new Std140SizeCalculator().putVec2().putInt().putInt().putFloat().get();
-    /** The lights' uniform block in bytes: four vec4s a light (each end, the colour, the facing). */
-    private static final int LIGHT_BYTES = new Std140SizeCalculator().putVec4().putVec4().putVec4().putVec4().get();
-    private static final int LIGHTS_BYTES = LIGHT_BYTES * MAX_LIGHTS;
     /** The usage of the uniform block's buffers: a uniform buffer written by mapping it. */
     private static final int UNIFORM_USAGE = GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_MAP_WRITE;
     /** The usage of the scene copy: a texture to sample that the colour target is copied into. */
@@ -80,7 +68,7 @@ public final class DepthLightRenderer implements Backend {
 
     @Override
     public int maxLights() {
-        return MAX_LIGHTS;
+        return LightBlocks.MAX_LIGHTS;
     }
 
     @Override
@@ -99,12 +87,12 @@ public final class DepthLightRenderer implements Backend {
         if (target.getColorTextureView() == null || target.getDepthTextureView() == null || projection == null) {
             return;
         }
-        List<? extends DrawnLight> taken = lights.subList(0, Math.min(lights.size(), MAX_LIGHTS));
+        List<? extends DrawnLight> taken = lights.subList(0, Math.min(lights.size(), LightBlocks.MAX_LIGHTS));
         GpuDevice device = RenderSystem.getDevice();
         CommandEncoder encoder = device.createCommandEncoder();
         if (frameUniforms == null) {
-            frameUniforms = new MappableRingBuffer(() -> "Luminel frame", UNIFORM_USAGE, FRAME_BYTES);
-            lightUniforms = new MappableRingBuffer(() -> "Luminel lights", UNIFORM_USAGE, LIGHTS_BYTES);
+            frameUniforms = new MappableRingBuffer(() -> "Luminel frame", UNIFORM_USAGE, LightBlocks.FRAME_BYTES);
+            lightUniforms = new MappableRingBuffer(() -> "Luminel lights", UNIFORM_USAGE, LightBlocks.LIGHTS_BYTES);
         }
         writeFrame(encoder, frame, taken.size());
         writeLights(encoder, frame, taken);
@@ -145,20 +133,14 @@ public final class DepthLightRenderer implements Backend {
         return timer.report();
     }
 
-    /**
-     * Fills this frame's uniform block: the screen's size, how many lights there are, whether the depth buffer holds
-     * clip-space depth as it is, and the depth where nothing was drawn.
-     */
+    /** Fills this frame's uniform block, as {@link LightBlocks} lays it out. */
     private void writeFrame(CommandEncoder encoder, Frame frame, int count) {
         //? if <26.2 {
         try (GpuBuffer.MappedView view = encoder.mapBuffer(frameUniforms.currentBuffer(), false, true)) {
         //?} else
         /*try (GpuBufferSlice.MappedView view = frameUniforms.currentBuffer().map(false, true)) {*/
-            Std140Builder.intoBuffer(view.data())
-                .putVec2(frame.target().width, frame.target().height)
-                .putInt(count)
-                .putInt(depthZeroToOne() ? 1 : 0)
-                .putFloat(FAR_DEPTH);
+            LightBlocks.writeFrame(view.data(), frame.target().width, frame.target().height, count, depthZeroToOne(),
+                FAR_DEPTH);
         }
     }
 
@@ -173,35 +155,13 @@ public final class DepthLightRenderer implements Backend {
         /*return RenderSystem.getDevice().getDeviceInfo().isZZeroToOne();*/
     }
 
-    /**
-     * Fills the lights' uniform block, four vec4s a light in view space, packed as the shared shader include
-     * ({@code luminel:lighting.glsl}) reads them: one end with the reach, then the other end, then the colour times
-     * its intensity and fade, then its facing, zero for a light facing every way. Each end is taken relative to the
-     * camera in doubles before it becomes a float, so a light far out keeps its place.
-     */
+    /** Fills the lights' uniform block, as {@link LightBlocks} lays it out. */
     private void writeLights(CommandEncoder encoder, Frame frame, List<? extends DrawnLight> taken) {
-        Matrix4fc modelView = frame.modelView();
-        Vec3 camera = frame.cameraPos();
-        Vector3f end = new Vector3f();
-        Vector3f facing = new Vector3f();
         //? if <26.2 {
         try (GpuBuffer.MappedView view = encoder.mapBuffer(lightUniforms.currentBuffer(), false, true)) {
         //?} else
         /*try (GpuBufferSlice.MappedView view = lightUniforms.currentBuffer().map(false, true)) {*/
-            Std140Builder builder = Std140Builder.intoBuffer(view.data());
-            for (DrawnLight light : taken) {
-                modelView.transformPosition(end.set(light.x1() - camera.x, light.y1() - camera.y,
-                    light.z1() - camera.z));
-                builder.putVec4(end.x, end.y, end.z, light.reach());
-                modelView.transformPosition(end.set(light.x2() - camera.x, light.y2() - camera.y,
-                    light.z2() - camera.z));
-                builder.putVec4(end.x, end.y, end.z, 0F);
-                float strength = light.intensity() * light.fade();
-                builder.putVec4(light.red() * strength, light.green() * strength, light.blue() * strength, 0F);
-                facing.set(light.facingX(), light.facingY(), light.facingZ());
-                modelView.transformDirection(facing);
-                builder.putVec4(facing.x, facing.y, facing.z, 0F);
-            }
+            LightBlocks.writeLights(view.data(), frame.modelView(), frame.cameraPos(), taken);
         }
     }
 

@@ -20,9 +20,10 @@ occlusion is added.
   `./gradlew :luminel:<node>:build` does one, as `:luminel:1.21.11-neoforge:build`. Jars land in `build/libs` as
   `luminel-<version>+<minecraft>-<loader>.jar`. Every node's build runs the registry's unit tests (`luminel/src/test`,
   JUnit, each class in a JVM of its own as the API starts once in one): handles and clearing, leases, ranking, the cap
-  with fades, poses (one that throws hiding only its own group) and the hand-over as Luminel starts. The build with its
-  tests, the audit and the boots are the automated checks, and the renderer is judged in game. Our renderer draws on
-  1.21.11, 26.1.2, 26.2 and 26.3 (both loaders); 1.21.1 starts and reports the none backend until its renderer comes.
+  with fades, poses (one that throws hiding only its own group), the hand-over as Luminel starts and the uniform blocks
+  every renderer writes. The build with its tests, the audit and the boots are the automated checks, and the renderer is
+  judged in game. Our renderer draws on 1.21.11, 26.1.2, 26.2 and 26.3 (both loaders); 1.21.1 starts and reports the
+  none backend until its renderer comes.
 - `luminel-api/` builds the API alone, `dev.luminel.api` from the shared tree, as `dev.luminel:luminel-api` at the
   library's version, compiled for Java 17 against JOML; `./gradlew :luminel-api:publishToMavenLocal` puts it in the
   local Maven repository for other mods to compile against. Its `checkApiSources`, part of the build, refuses Minecraft,
@@ -65,11 +66,12 @@ occlusion is added.
   two ends, with its fade) a backend is handed each frame, the `BackendSelector` that picks one each frame,
   `VeilBackend` (the slot for Veil, unavailable yet) and the none backend (`Backend.NONE`); `compat/Iris` the reflective
   shader-pack check, reported in the status and the log; `render/Shaping` the three ways our renderer shapes light and
-  `ShapingSetting` the one in use; `client/` the `/luminel` command, the same for every loader's command source, and its
-  test lights; `LuminelClient` what starts on a client: it starts the API on the first client tick, ticks the leases,
-  takes every light away when the player leaves a level, publishes the status and draws each frame. `platform/neoforge/`
-  and `platform/fabric/` hold each loader's entry point, which starts the client, ticks it and registers the command;
-  nothing outside `platform/` names a loader.
+  `ShapingSetting` the one in use, `render/LightBlocks` the two uniform blocks every version's renderer writes alike for
+  the shared shader include, and `render/PassTimes` the pass's GPU times the status reports; `client/` the `/luminel`
+  command, the same for every loader's command source, and its test lights; `LuminelClient` what starts on a client: it
+  starts the API on the first client tick, ticks the leases, takes every light away when the player leaves a level,
+  publishes the status and draws each frame. `platform/neoforge/` and `platform/fabric/` hold each loader's entry point,
+  which starts the client, ticks it and registers the command; nothing outside `platform/` names a loader.
 - `luminel/src/<tree>/java/dev/luminel`: what only a range of versions has, kept thin, the same classes in each tree:
   `render/OwnRenderer` the renderer the client starts with, and `platform/<loader>/<Loader>Rendering` the wiring of
   the game's render events to it. `src/1.21.11` serves 1.21.11, 26.1.2 and 26.2: `render/DepthLightRenderer` is our
@@ -107,7 +109,7 @@ occlusion is added.
   check (`compat/Iris`), Veil will be behind one in `VeilBackend`, and Blockpilot only joins the dev client's runtime
   classpath. Nothing of the game's or Sodium's terrain shaders is patched. A mixin only hands over what a loader's
   events do not; it lives in `platform/<loader>/mixin`, and its config is not required.
-- **Cost.** The pass runs once a frame, only when lights are placed, over at most `DepthLightRenderer.MAX_LIGHTS`;
+- **Cost.** The pass runs once a frame, only when lights are placed, over at most `LightBlocks.MAX_LIGHTS`;
   the scene is copied only for the mode that reads it. Nothing scans anything every tick without a bound. A performance
   claim is measured in game, never assumed.
 - **Versions.** New rendering code goes in the version tree; the shared tree uses nothing that changed names between

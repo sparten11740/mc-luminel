@@ -48,7 +48,7 @@ public final class LightPipelines {
     public static final String SCENE_SAMPLER = "SceneSampler";
     /** The define the shader picks its mode by. */
     private static final String SHAPING_DEFINE = "SHAPING";
-    /** The define giving the shader the room in the uniform block, as {@link DepthLightRenderer#MAX_LIGHTS}. */
+    /** The define giving the shader the room in the uniform block, as {@link LightBlocks#MAX_LIGHTS}. */
     private static final String MAX_LIGHTS_DEFINE = "MAX_LIGHTS";
     /** Light multiplied by what is on screen and added to it: out = scene * light + scene. */
     //? if <26.2 {
@@ -87,7 +87,7 @@ public final class LightPipelines {
             .withVertexShader("core/screenquad")
             .withFragmentShader(Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "core/depth_lights"))
             .withShaderDefine(SHAPING_DEFINE, shaping.define())
-            .withShaderDefine(MAX_LIGHTS_DEFINE, DepthLightRenderer.MAX_LIGHTS);
+            .withShaderDefine(MAX_LIGHTS_DEFINE, LightBlocks.MAX_LIGHTS);
         //? if <26.2 {
         builder.withUniform(PROJECTION_UNIFORM, UniformType.UNIFORM_BUFFER)
             .withUniform(FRAME_UNIFORM, UniformType.UNIFORM_BUFFER)

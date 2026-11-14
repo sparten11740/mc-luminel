@@ -14,21 +14,13 @@ import com.mojang.blaze3d.systems.RenderSystem;
 
 /**
  * Times the light pass on the GPU, since frame rate alone hides what one pass costs: each frame's timing is collected
- * once the GPU has finished it, and the status command reads the last frames' average and worst. Before 26.2 a timer
- * query wraps the pass; timer queries are one at a time per context, so if another mod has one open the timer gives up
- * for good rather than break it. From 26.2 a timestamp is written either side of the pass instead, into a pool with
- * room for the frames still on the GPU; a device without timestamps leaves the pass untimed.
+ * once the GPU has finished it, and its time goes to the shared {@link PassTimes} the status command reads. Before
+ * 26.2 a timer query wraps the pass; timer queries are one at a time per context, so if another mod has one open the
+ * timer gives up for good rather than break it. From 26.2 a timestamp is written either side of the pass instead, into
+ * a pool with room for the frames still on the GPU; a device without timestamps leaves the pass untimed.
  */
 public final class PassTimer {
-    /** How many finished frames the average runs over. */
-    private static final int FRAMES = 120;
-    /** Nanoseconds in a millisecond, as the timings count. */
-    private static final double NANOS_PER_MILLI = 1_000_000.0;
-    /** The report once the timer has given up, so the status says why no time is shown. */
-    private static final String UNTIMED = "pass untimed: no GPU timer is to be had on this device";
-
-    /** The last finished frames' pass times in nanoseconds, oldest first. */
-    private final Deque<Long> finished = new ArrayDeque<>();
+    private final PassTimes times = new PassTimes();
     private boolean gaveUp;
     //? if <26.2 {
     /** The queries whose results the GPU has not given back yet, oldest first. */
@@ -57,7 +49,7 @@ public final class PassTimer {
         try {
             open = encoder.timerQueryBegin();
         } catch (IllegalStateException e) {
-            gaveUp = true;
+            giveUp();
             Luminel.LOGGER.warn("Another timer query was open; the light pass goes untimed", e);
         }
         //?} else {
@@ -100,7 +92,7 @@ public final class PassTimer {
         }
         //?} else
         /*pending.clear();*/
-        finished.clear();
+        times.clear();
     }
 
     private void collect() {
@@ -113,10 +105,7 @@ public final class PassTimer {
             pending.pollFirst().close();
             //?} else
             /*pending.pollFirst();*/
-            finished.addLast(nanos.getAsLong());
-            if (finished.size() > FRAMES) {
-                finished.pollFirst();
-            }
+            times.add(nanos.getAsLong());
         }
     }
     //? if <26.2 {
@@ -138,7 +127,7 @@ public final class PassTimer {
             return OptionalLong.empty();
         }
         if (ends[1].getAsLong() == 0) {
-            gaveUp = true;
+            giveUp();
             pending.clear();
             Luminel.LOGGER.warn("The device's timestamps read zero; the light pass goes untimed");
             return OptionalLong.empty();
@@ -153,28 +142,24 @@ public final class PassTimer {
             timestamps = RenderSystem.getDevice().createTimestampQueryPool(IN_FLIGHT * 2);
             return true;
         } catch (RuntimeException e) {
-            gaveUp = true;
+            giveUp();
             Luminel.LOGGER.warn("The device gives no timestamps; the light pass goes untimed", e);
             return false;
         }
     }
     *///?}
 
+    /** Gives up timing the pass for good, which the report then says. */
+    private void giveUp() {
+        gaveUp = true;
+        times.untimed();
+    }
+
     /**
-     * The pass's average and worst time over the last frames, in milliseconds; that it goes untimed, once the timer
-     * has given up; or null when nothing is timed yet.
+     * The pass's average and worst time over the last frames; that it goes untimed, once the timer has given up; or
+     * null when nothing is timed yet.
      */
     public String report() {
-        if (finished.isEmpty()) {
-            return gaveUp ? UNTIMED : null;
-        }
-        long total = 0;
-        long worst = 0;
-        for (long nanos : finished) {
-            total += nanos;
-            worst = Math.max(worst, nanos);
-        }
-        return String.format("pass %.3f ms avg, %.3f ms worst, over %d frames", total / NANOS_PER_MILLI
-            / finished.size(), worst / NANOS_PER_MILLI, finished.size());
+        return times.report();
     }
 }
