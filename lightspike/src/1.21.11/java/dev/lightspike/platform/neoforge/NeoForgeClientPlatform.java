@@ -2,10 +2,12 @@ package dev.lightspike.platform.neoforge;
 
 import dev.lightspike.LightspikeClient;
 import dev.lightspike.backend.Frame;
+import dev.lightspike.client.LightspikeCommand;
 import dev.lightspike.render.LightPipelines;
 import net.minecraft.client.Minecraft;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.FrameGraphSetupEvent;
+import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 import net.neoforged.neoforge.client.event.RegisterRenderPipelinesEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -26,6 +28,7 @@ public final class NeoForgeClientPlatform {
         modBus.addListener(this::registerPipelines);
         NeoForge.EVENT_BUS.addListener(this::keepProjection);
         NeoForge.EVENT_BUS.addListener(this::drawLights);
+        NeoForge.EVENT_BUS.addListener(this::registerCommands);
     }
 
     private void registerPipelines(RegisterRenderPipelinesEvent event) {
@@ -40,5 +43,9 @@ public final class NeoForgeClientPlatform {
         client.registry().beginFrame();
         client.registry().draw(new Frame(event.getModelViewMatrix(), projection,
             event.getLevelRenderState().cameraRenderState.pos, Minecraft.getInstance().getMainRenderTarget()));
+    }
+
+    private void registerCommands(RegisterClientCommandsEvent event) {
+        LightspikeCommand.register(event.getDispatcher(), client);
     }
 }
