@@ -18,8 +18,9 @@ import net.minecraft.resources.Identifier;
 /**
  * The render pipelines of the depth renderer, one for each shaping mode: the same full-screen fragment shader
  * ({@code assets/luminel/shaders/core/depth_lights.fsh}) compiled with that mode's define, over the game's own
- * screen-triangle vertex shader, blended into the main colour target without touching depth. The game compiles them as
- * it loads its shaders, so a broken shader fails loudly at start-up rather than on the first light.
+ * screen-triangle vertex shader, blended into the main colour target without touching depth. On NeoForge the game
+ * compiles them as it loads its shaders, so a broken shader fails loudly at start-up rather than on the first light;
+ * Fabric has no such registration, so there they compile as the first light is drawn.
  */
 public final class LightPipelines {
     /** The uniform block the renderer fills each frame, as the shader names it. */
@@ -45,7 +46,7 @@ public final class LightPipelines {
         return PIPELINES.get(shaping);
     }
 
-    /** Every pipeline, for the loader to register with the game. */
+    /** Every pipeline, for NeoForge to register with the game. */
     public static List<RenderPipeline> all() {
         return List.copyOf(PIPELINES.values());
     }

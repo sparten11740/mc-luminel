@@ -9,6 +9,7 @@
   "entrypoints": {
     "client": ["dev.luminel.platform.fabric.FabricEntrypoint"]
   },
+  "mixins": [${mixins}],
   "depends": {
     "fabricloader": ">=${fabric_loader_min_version}",
     "fabric-api": ">=${fabric_api_version}",
