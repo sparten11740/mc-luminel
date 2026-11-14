@@ -15,30 +15,51 @@ occlusion is added.
 
 ## Build and run
 
-- `./gradlew build` builds the one node; the jar lands in `build/libs/luminel-<version>+1.21.11-neoforge.jar`.
-  There are no tests: the build is the automated check, and the renderer is judged in game.
-- `./gradlew :luminel:runClient` starts a dev client; `-Pluminel.blockpilot=1.3.1` adds Blockpilot
-  (github.com/sparten11740/mc-blockpilot), the client mod that drives the game for screenshots and checks.
-- Gradle's toolchains fetch the JDKs; the daemon runs on 25 (`gradle/gradle-daemon-jvm.properties`), the code compiles
-  for 21.
+- One source tree builds ten nodes with Stonecutter, as SignMod's does: Minecraft 1.21.1, 1.21.11, 26.1.2, 26.2 and
+  26.3, each on NeoForge and Fabric, each node named `<minecraft>-<loader>`. `./gradlew build` builds them all;
+  `./gradlew :luminel:<node>:build` does one, as `:luminel:1.21.11-neoforge:build`. Jars land in `build/libs` as
+  `luminel-<version>+<minecraft>-<loader>.jar`. There are no tests yet: the build, the audit and the boots are the
+  automated checks, and the renderer is judged in game. Our renderer draws on 1.21.11 (both loaders); 1.21.1 and 26.x
+  start and report the none backend until their renderers come.
+- `node tools/audit.mjs` audits the jars in `build/libs`: one for every node, each with only its own loader's metadata
+  and classes, that metadata pinning its node's Minecraft versions (and Fabric's marking the library client-only), and
+  nothing of Blockpilot's.
+- `node tools/boot.mjs [node...]` boots each built jar on a real dedicated server of its loader, as players install
+  it: the server must start and stop cleanly and never start Luminel's client half. Servers are kept in `build/boot/`.
+- `./gradlew :luminel:<node>:runClient` starts a dev client of that node, its world and logs in
+  `luminel/versions/<node>/run`; `-Pluminel.blockpilot=1.3.1` adds Blockpilot (github.com/sparten11740/mc-blockpilot),
+  the client mod that drives the game for screenshots and checks, whose launcher is then
+  `luminel/versions/<node>/run/blockpilot/blockpilot` (`cmd luminel light red 8` runs the command as the player). The
+  active node, the one the sources are checked in for, is `1.21.11-neoforge`; switch it with the "Set active project
+  to ..." tasks and switch back before committing.
+- CI (`.github/workflows/build.yml`) builds every node on every push to `main` and every pull request, audits the jars
+  and boots each on its server, one job per node.
+- Gradle's toolchains fetch the JDKs; the daemon runs on 25 (`gradle/gradle-daemon-jvm.properties`). The code compiles
+  for 21 on 1.21.x and 25 on 26.x, so shared code keeps to Java 21.
 
 ## Layout
 
-- `settings.gradle.kts` names the one node; `build.gradle.kts` pins the plugin versions. `luminel/` is the mod's
-  tree, built by `luminel/build.gradle.kts` for the node in `luminel/versions/1.21.11-neoforge/gradle.properties`,
-  which holds that version's numbers. When more versions come, the tree is built once per node by Stonecutter as
-  SignMod's is: the node's build script becomes `build.<loader>.gradle.kts`, and `versions/<node>/` the node.
+- `settings.gradle.kts`: the nodes; `build.gradle.kts` pins the plugin versions. `luminel/stonecutter.gradle.kts`: the
+  active node and the loader constants (`//? if fabric`, `//? if neoforge`). `luminel/build.<loader>.gradle.kts`: each
+  loader's build, sharing `common.gradle.kts` (identity, Java, licences, leaving the other loader's half out) and
+  `version-sources.gradle.kts` (the version tree). `luminel/versions/<node>/gradle.properties`: each node's numbers,
+  SignMod's, and its version tree (`version_sources`). `luminel/src/main/templates`: each loader's metadata.
 - `luminel/src/main/java/dev/luminel`: the code the same on every version. `api/` is what consumers call
   (`Lights`, `PointLight`, `LightHandle`); `backend/` the `Backend` interface, the `Frame` a backend is handed, the
-  `BackendSelector` that picks one each frame, `VeilBackend` (the slot for Veil, unavailable here) and the none
+  `BackendSelector` that picks one each frame, `VeilBackend` (the slot for Veil, unavailable yet) and the none
   backend (`Backend.NONE`); `LightRegistry` the lights and the active backend; `compat/Iris` the reflective shader-pack
   check, reported in the status and the log; `render/Shaping` the three ways our renderer shapes light and
-  `ShapingSetting` the one in use; `client/` the `/luminel` command and its test lights; `LuminelClient` what
-  starts on a client.
-- `luminel/src/1.21.11/java/dev/luminel`: what only this version has, kept thin. `render/DepthLightRenderer` is
-  our backend on 1.21.11's render pipeline API and `render/LightPipelines` its pipelines; `platform/neoforge/` the
-  loader's entry point and event wiring. `src/1.21.11/resources` holds the fragment shader. Nothing outside `platform/`
-  names a loader.
+  `ShapingSetting` the one in use; `client/` the `/luminel` command, the same for every loader's command source, and
+  its test lights; `LuminelClient` what starts on a client. `platform/neoforge/` and `platform/fabric/` hold each
+  loader's entry point, which starts the client and registers the command; nothing outside `platform/` names a loader.
+- `luminel/src/<tree>/java/dev/luminel`: what only a range of versions has, kept thin, the same classes in each tree:
+  `render/OwnRenderer` the renderer the client starts with, and `platform/<loader>/<Loader>Rendering` the wiring of
+  the game's render events to it. `src/1.21.11` serves 1.21.11 and every 26.x node: `render/DepthLightRenderer` is our
+  backend on the render pipeline API and `render/LightPipelines` its pipelines, switched off on 26.x by `//? if <26.1`
+  until they are ported; Fabric's wiring takes the projection and the after-level moment from
+  `platform/fabric/mixin/GameRendererMixin`, named in fabric.mod.json only where the tree has a mixin config
+  (`src/<tree>/templates/luminel.mixins.json`). `src/1.21.11/resources` holds the fragment shader. `src/1.21.1` only
+  starts the library, reporting the none backend.
 
 ## Rules the code keeps
 
@@ -46,7 +67,8 @@ occlusion is added.
   rendering code, never from another thread.
 - **Other mods.** Veil, Iris and Blockpilot are never compiled against: Iris is reached by reflection behind a mod-list
   check (`compat/Iris`), Veil will be behind one in `VeilBackend`, and Blockpilot only joins the dev client's runtime
-  classpath. Nothing of the game's or Sodium's terrain shaders is patched.
+  classpath. Nothing of the game's or Sodium's terrain shaders is patched. A mixin only hands over what a loader's
+  events do not; it lives in `platform/<loader>/mixin`, and its config is not required.
 - **Cost.** The pass runs once a frame, only when lights are placed, over at most `DepthLightRenderer.MAX_LIGHTS`;
   the scene is copied only for the mode that reads it. Nothing scans anything every tick without a bound. A performance
   claim is measured in game, never assumed.
@@ -72,6 +94,8 @@ occlusion is added.
   Claude-Session: https://claude.ai/code/session_01JgEJTmmCYapo1SNQ6zQXxi
   ```
 
-- **Push** to `origin main` after each commit.
+- **Review before every commit** with the review-changes skill (`.claude/skills/review-changes/SKILL.md`; agents
+  without skills follow that file as a checklist), and fix what it finds first.
+- **Push** to `origin main` after each commit. A red CI build is fixed before anything else lands.
 - **Verify in game** what the build cannot show: how light falls, its colour on grey and white surfaces, what it does at
   a wall, and the frame cost at 0, 16, 64 and 256 lights. Say plainly what was not verified.
