@@ -90,6 +90,7 @@ public final class DepthLightRenderer implements Backend {
     @Override
     public void draw(Frame frame) {
         if (lights.isEmpty()) {
+            timer.forget();
             return;
         }
         RenderTarget target = frame.target();

@@ -50,6 +50,14 @@ public final class PassTimer {
         collect();
     }
 
+    /** Forgets the times taken so far, while the pass is not drawn, so the report never shows a pass that stopped. */
+    public void forget() {
+        while (!pending.isEmpty()) {
+            pending.pollFirst().close();
+        }
+        finished.clear();
+    }
+
     private void collect() {
         while (!pending.isEmpty()) {
             OptionalLong nanos = pending.peekFirst().getValue();
