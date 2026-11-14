@@ -3,8 +3,9 @@
 lightspike (a working codename) is a coloured-light library for Minecraft mods: a mod adds, moves and removes lights
 through one small client API (`dev.lightspike.api.Lights`), and the library draws them with whichever backend the game
 in hand supports: our own renderer, Veil's lights where Veil exists (1.21.1), or none, which the mod can ask about and
-keep its own fallback for. An Iris shader pack does not switch the lights off: they are drawn over its picture, and
-the pack is only reported. Its first consumer is SignMod, an LED-strip mod.
+keep its own fallback for. An Iris shader pack does not switch the lights off: they are drawn over its finished
+picture, once the whole level is drawn (the pack's own passes paint over anything put in sooner), and the pack is only
+reported. Its first consumer is SignMod, an LED-strip mod.
 `README.md` says what it is and how to try it.
 
 The repository starts as a spike on Minecraft 1.21.11 (NeoForge, Java 21): our own renderer lighting the opaque world

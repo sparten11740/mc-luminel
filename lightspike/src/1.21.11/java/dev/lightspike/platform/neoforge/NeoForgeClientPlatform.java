@@ -16,7 +16,9 @@ import org.joml.Matrix4f;
 /**
  * The library's wiring into NeoForge's client events: its pipelines are registered as the game gathers them, the
  * level's projection is kept from the frame graph's set-up, and the lights are drawn once the opaque terrain is on the
- * main target, from the stage event fired there.
+ * main target, from the stage event fired there. Under an Iris shader pack they are drawn once the whole level is,
+ * over the pack's finished picture instead, since the pack's own passes paint over anything put on the main target
+ * sooner.
  */
 public final class NeoForgeClientPlatform {
     private final LightspikeClient client;
@@ -27,7 +29,8 @@ public final class NeoForgeClientPlatform {
         this.client = client;
         modBus.addListener(this::registerPipelines);
         NeoForge.EVENT_BUS.addListener(this::keepProjection);
-        NeoForge.EVENT_BUS.addListener(this::drawLights);
+        NeoForge.EVENT_BUS.addListener(this::drawAfterOpaqueBlocks);
+        NeoForge.EVENT_BUS.addListener(this::drawAfterLevel);
         NeoForge.EVENT_BUS.addListener(this::registerCommands);
     }
 
@@ -39,8 +42,19 @@ public final class NeoForgeClientPlatform {
         projection.set(event.getProjectionMatrix());
     }
 
-    private void drawLights(RenderLevelStageEvent.AfterOpaqueBlocks event) {
-        client.noteShaderPack();
+    private void drawAfterOpaqueBlocks(RenderLevelStageEvent.AfterOpaqueBlocks event) {
+        if (!client.noteShaderPack()) {
+            drawLights(event);
+        }
+    }
+
+    private void drawAfterLevel(RenderLevelStageEvent.AfterLevel event) {
+        if (client.shaderPackInUse()) {
+            drawLights(event);
+        }
+    }
+
+    private void drawLights(RenderLevelStageEvent event) {
         client.registry().beginFrame();
         client.registry().draw(new Frame(event.getModelViewMatrix(), projection,
             event.getLevelRenderState().cameraRenderState.pos, Minecraft.getInstance().getMainRenderTarget()));
