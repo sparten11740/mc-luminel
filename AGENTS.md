@@ -21,6 +21,10 @@ occlusion is added.
   `luminel-<version>+<minecraft>-<loader>.jar`. There are no tests yet: the build, the audit and the boots are the
   automated checks, and the renderer is judged in game. Our renderer draws on 1.21.11 (both loaders); 1.21.1 and 26.x
   start and report the none backend until their renderers come.
+- `luminel-api/` builds the API alone, `dev.luminel.api` from the shared tree, as `dev.luminel:luminel-api` at the
+  library's version, compiled for Java 17 against JOML; `./gradlew :luminel-api:publishToMavenLocal` puts it in the
+  local Maven repository for other mods to compile against. Its `checkApiSources`, part of the build, refuses
+  Minecraft, loader and Stonecutter names in the API's sources.
 - `node tools/audit.mjs` audits the jars in `build/libs`: one for every node, each with only its own loader's metadata
   and classes, that metadata pinning its node's Minecraft versions (and Fabric's marking the library client-only), and
   nothing of Blockpilot's.
@@ -35,15 +39,16 @@ occlusion is added.
 - CI (`.github/workflows/build.yml`) builds every node on every push to `main` and every pull request, audits the jars
   and boots each on its server, one job per node.
 - Gradle's toolchains fetch the JDKs; the daemon runs on 25 (`gradle/gradle-daemon-jvm.properties`). The code compiles
-  for 21 on 1.21.x and 25 on 26.x, so shared code keeps to Java 21.
+  for 21 on 1.21.x and 25 on 26.x, so shared code keeps to Java 21, and `dev.luminel.api` to Java 17.
 
 ## Layout
 
-- `settings.gradle.kts`: the nodes; `build.gradle.kts` pins the plugin versions. `luminel/stonecutter.gradle.kts`: the
-  active node and the loader constants (`//? if fabric`, `//? if neoforge`). `luminel/build.<loader>.gradle.kts`: each
-  loader's build, sharing `common.gradle.kts` (identity, Java, licences, leaving the other loader's half out) and
-  `version-sources.gradle.kts` (the version tree). `luminel/versions/<node>/gradle.properties`: each node's numbers,
-  SignMod's, and its version tree (`version_sources`). `luminel/src/main/templates`: each loader's metadata.
+- `settings.gradle.kts`: the nodes and `luminel-api`; `build.gradle.kts` pins the plugin versions.
+  `luminel/stonecutter.gradle.kts`: the active node and the loader constants (`//? if fabric`, `//? if neoforge`).
+  `luminel/build.<loader>.gradle.kts`: each loader's build, sharing `common.gradle.kts` (identity, Java, licences,
+  leaving the other loader's half out) and `version-sources.gradle.kts` (the version tree).
+  `luminel/versions/<node>/gradle.properties`: each node's numbers, SignMod's, and its version tree
+  (`version_sources`). `luminel/src/main/templates`: each loader's metadata.
 - `luminel/src/main/java/dev/luminel`: the code the same on every version. `api/` is what consumers call, as
   docs/plan.md section 3 says: `LuminelApi` gives owners, owners groups, groups handles; `PointLight` and `SegmentLight`
   are the lights; `PoseSource` is the one interface consumers implement; `LightEngine` is Luminel's side, behind every

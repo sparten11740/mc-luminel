@@ -31,3 +31,6 @@ stonecutter {
         vcsVersion = "1.21.11-neoforge"
     }
 }
+
+// The public API alone, published for other mods to compile against.
+include("luminel-api")
