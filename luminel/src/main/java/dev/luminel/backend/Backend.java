@@ -1,6 +1,6 @@
 package dev.luminel.backend;
 
-import dev.luminel.api.PointLight;
+import dev.luminel.PointLight;
 
 /**
  * One way of drawing the lights: our own renderer, another mod's lights (Veil's), or none. The registry hands every

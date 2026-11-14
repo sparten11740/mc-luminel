@@ -1,4 +1,4 @@
-package dev.luminel.api;
+package dev.luminel;
 
 /**
  * A light the library is drawing, given to the mod that added it. The mod moves or recolours the light by setting a new

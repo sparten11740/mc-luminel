@@ -13,7 +13,7 @@ import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.textures.TextureFormat;
-import dev.luminel.api.PointLight;
+import dev.luminel.PointLight;
 import dev.luminel.backend.Backend;
 import dev.luminel.backend.Frame;
 import java.util.ArrayList;

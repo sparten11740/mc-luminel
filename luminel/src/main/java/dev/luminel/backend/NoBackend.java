@@ -1,6 +1,6 @@
 package dev.luminel.backend;
 
-import dev.luminel.api.PointLight;
+import dev.luminel.PointLight;
 
 /** The backend of last resort, which draws nothing: {@link Backend#NONE}. */
 final class NoBackend implements Backend {

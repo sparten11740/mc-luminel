@@ -1,7 +1,5 @@
 package dev.luminel;
 
-import dev.luminel.api.LightHandle;
-import dev.luminel.api.PointLight;
 import dev.luminel.backend.Backend;
 import dev.luminel.backend.BackendSelector;
 import dev.luminel.backend.Frame;
@@ -11,7 +9,7 @@ import java.util.Map;
 /**
  * Every light placed through the API, by id, and the backend drawing them. Each frame it asks the selector which
  * backend draws, and when the answer changes it moves every light over, so a consumer never notices a backend coming
- * or going except through {@link dev.luminel.api.Lights#drawing()}.
+ * or going except through {@link Lights#drawing()}.
  */
 public final class LightRegistry {
     private final BackendSelector selector;

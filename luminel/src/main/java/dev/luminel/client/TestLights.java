@@ -1,8 +1,8 @@
 package dev.luminel.client;
 
-import dev.luminel.api.LightHandle;
-import dev.luminel.api.Lights;
-import dev.luminel.api.PointLight;
+import dev.luminel.LightHandle;
+import dev.luminel.Lights;
+import dev.luminel.PointLight;
 import java.util.ArrayList;
 import java.util.List;
 

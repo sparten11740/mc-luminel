@@ -1,4 +1,4 @@
-package dev.luminel.api;
+package dev.luminel;
 
 /**
  * One point of coloured light in the world: where it is, its colour, how far it reaches and how strong it is. A light

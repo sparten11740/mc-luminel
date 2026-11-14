@@ -1,6 +1,6 @@
 package dev.luminel.backend;
 
-import dev.luminel.api.PointLight;
+import dev.luminel.PointLight;
 
 /**
  * The slot for Veil's lights, which exist on Minecraft 1.21.1 only. It is not filled yet, so this backend is never

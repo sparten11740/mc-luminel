@@ -1,13 +1,13 @@
-package dev.luminel.api;
+package dev.luminel;
 
-import dev.luminel.LightRegistry;
 import dev.luminel.backend.Backend;
 
 /**
- * The client API other mods call: add a light and keep its handle, which moves or removes it. Which backend draws the
- * lights is the library's business, chosen each frame from what the game in hand supports; a mod that keeps a fallback
- * of its own (a halo, a glow texture) asks {@link #drawing()} whether real light is being drawn at the moment. Call it
- * on the client's render thread only, as rendering code does.
+ * The spike's light calls, which the test command places its lights through until the registry is rewired to the
+ * public API of {@code dev.luminel.api}: add a light and keep its handle, which moves or removes it. Which backend
+ * draws the lights is the library's business, chosen each frame from what the game in hand supports;
+ * {@link #drawing()} says whether real light is being drawn at the moment. Called on the client's render thread only,
+ * as rendering code does.
  */
 public final class Lights {
     private static LightRegistry registry;
