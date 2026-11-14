@@ -23,7 +23,8 @@ import net.minecraft.resources.Identifier;
  * Fabric has no such registration, so there they compile as the first light is drawn.
  */
 public final class LightPipelines {
-    /** The uniform block the renderer fills each frame, as the shader names it. */
+    /** The uniform blocks the renderer fills each frame, as the shader names them: the frame's, and the lights'. */
+    public static final String FRAME_UNIFORM = "LuminelFrame";
     public static final String LIGHTS_UNIFORM = "LuminelLights";
     /** The main target's depth, read as a texture. */
     public static final String DEPTH_SAMPLER = "DepthSampler";
@@ -67,6 +68,7 @@ public final class LightPipelines {
             .withFragmentShader(Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "core/depth_lights"))
             .withShaderDefine(SHAPING_DEFINE, shaping.define())
             .withShaderDefine(MAX_LIGHTS_DEFINE, DepthLightRenderer.MAX_LIGHTS)
+            .withUniform(FRAME_UNIFORM, UniformType.UNIFORM_BUFFER)
             .withUniform(LIGHTS_UNIFORM, UniformType.UNIFORM_BUFFER)
             .withSampler(DEPTH_SAMPLER)
             .withBlend(shaping == Shaping.SCENE ? SCENE_MODULATED : BlendFunction.ADDITIVE)

@@ -1,17 +1,20 @@
 package dev.luminel.backend;
 
-import dev.luminel.PointLight;
+import dev.luminel.api.Light;
+import java.util.List;
+import java.util.Set;
 
 /**
  * The slot for Veil's lights, which exist on Minecraft 1.21.1 only. It is not filled yet, so this backend is never
- * available. Filled, it is available on 1.21.1 when Veil is loaded, and {@link #add} makes a Veil point light
- * ({@code foundry.veil.api.client.render.light.PointLight}) through its light renderer
- * ({@code VeilRenderSystem.renderer().getLightRenderer()}), keeps it by id, and {@link #draw} does nothing, as Veil
- * draws its own lights in its deferred pipeline. Veil is touched only here, behind a mod-list check.
+ * available and draws no kind. Filled, it is available on 1.21.1 when Veil is loaded, and {@link #draw} keeps a Veil
+ * point light ({@code foundry.veil.api.client.render.light.PointLight}) for each light handed to it, a segment as
+ * points half its reach apart, through Veil's light renderer
+ * ({@code VeilRenderSystem.renderer().getLightRenderer()}), making and dropping them as the frame's lights change;
+ * Veil draws them in its own deferred pipeline. Veil is touched only here, behind a mod-list check.
  */
 public final class VeilBackend implements Backend {
     @Override
-    public String name() {
+    public String id() {
         return "veil";
     }
 
@@ -21,22 +24,16 @@ public final class VeilBackend implements Backend {
     }
 
     @Override
-    public void add(int id, PointLight light) {
+    public int maxLights() {
+        return 0;
     }
 
     @Override
-    public void update(int id, PointLight light) {
+    public Set<Class<? extends Light>> kinds() {
+        return Set.of();
     }
 
     @Override
-    public void remove(int id) {
-    }
-
-    @Override
-    public void clear() {
-    }
-
-    @Override
-    public void draw(Frame frame) {
+    public void draw(Frame frame, List<? extends DrawnLight> lights) {
     }
 }

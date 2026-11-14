@@ -1,11 +1,13 @@
 package dev.luminel.backend;
 
-import dev.luminel.PointLight;
+import dev.luminel.api.Light;
+import java.util.List;
+import java.util.Set;
 
 /** The backend of last resort, which draws nothing: {@link Backend#NONE}. */
 final class NoBackend implements Backend {
     @Override
-    public String name() {
+    public String id() {
         return "none";
     }
 
@@ -15,22 +17,16 @@ final class NoBackend implements Backend {
     }
 
     @Override
-    public void add(int id, PointLight light) {
+    public int maxLights() {
+        return 0;
     }
 
     @Override
-    public void update(int id, PointLight light) {
+    public Set<Class<? extends Light>> kinds() {
+        return Set.of();
     }
 
     @Override
-    public void remove(int id) {
-    }
-
-    @Override
-    public void clear() {
-    }
-
-    @Override
-    public void draw(Frame frame) {
+    public void draw(Frame frame, List<? extends DrawnLight> lights) {
     }
 }

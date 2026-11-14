@@ -179,7 +179,7 @@ public final class LuminelCommand<S> {
 
     private int status(CommandContext<S> context) {
         String message = String.format("Backend %s, %d lights (%d from this command), shaping %s, Iris %s",
-            Lights.activeBackend().name(), Lights.count(), testLights.count(),
+            Lights.activeBackend().id(), Lights.count(), testLights.count(),
             client.shaping().current().name().toLowerCase(),
             client.iris().present() ? (client.iris().shaderPackInUse() ? "pack in use" : "no pack") : "absent");
         feedback.success(context.getSource(), Component.literal(message));

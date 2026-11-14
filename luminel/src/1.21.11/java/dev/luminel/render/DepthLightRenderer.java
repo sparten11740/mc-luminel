@@ -13,44 +13,50 @@ import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.textures.TextureFormat;
-import dev.luminel.PointLight;
+import dev.luminel.api.Light;
+import dev.luminel.api.PointLight;
+import dev.luminel.api.SegmentLight;
 import dev.luminel.backend.Backend;
+import dev.luminel.backend.DrawnLight;
 import dev.luminel.backend.Frame;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.OptionalInt;
+import java.util.Set;
 import net.minecraft.client.renderer.MappableRingBuffer;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 import org.joml.Vector3f;
 
 /**
  * Our own backend: lights the opaque world from its depth buffer alone, in one full-screen pass after the terrain is
  * drawn. Each pixel's position comes back from its depth and the inverse projection, its normal from the positions of
- * its neighbours, and every light in reach adds to it, blended into the main colour target. Nothing of the game's own
- * terrain shaders is touched, so it draws the same under Sodium; and knowing nothing but depth, it cannot tell that a
- * wall stands between a light and a surface, so light passes through walls until occlusion is added.
+ * its neighbours, and every light in reach adds to it, blended into the main colour target. Every light is drawn as
+ * the stretch between its ends, lit from the nearest point of it, so a point light is a stretch of no length and a
+ * segment light is drawn whole. Nothing of the game's own terrain shaders is touched, so it draws the same under
+ * Sodium; and knowing nothing but depth, it cannot tell that a wall stands between a light and a surface, so light
+ * passes through walls until occlusion is added.
  */
 public final class DepthLightRenderer implements Backend {
-    /** The most lights the pass takes in one frame; the nearest win. 256 lights are 8 KB of uniform block. */
+    /** The most lights the pass takes in one frame: 256 lights fill a 16 KB uniform block, which every GPU allows. */
     public static final int MAX_LIGHTS = 256;
-    /** The uniform block's size in bytes: its header, then two vec4s a light (position and radius, colour). */
-    private static final int HEADER_BYTES = new Std140SizeCalculator().putMat4f().putVec2().putInt().putFloat().get();
-    private static final int LIGHT_BYTES = new Std140SizeCalculator().putVec4().putVec4().get();
-    private static final int UNIFORM_BYTES = HEADER_BYTES + LIGHT_BYTES * MAX_LIGHTS;
+    /** The kinds of light drawn: every kind, as a stretch between two ends. */
+    private static final Set<Class<? extends Light>> KINDS = Set.of(PointLight.class, SegmentLight.class);
+    /** The frame's uniform block in bytes: the inverse projection, the screen's size and the number of lights. */
+    private static final int FRAME_BYTES = new Std140SizeCalculator().putMat4f().putVec2().putInt().putFloat().get();
+    /** The lights' uniform block in bytes: four vec4s a light (each end, the colour, the facing). */
+    private static final int LIGHT_BYTES = new Std140SizeCalculator().putVec4().putVec4().putVec4().putVec4().get();
+    private static final int LIGHTS_BYTES = LIGHT_BYTES * MAX_LIGHTS;
     /** The usage of the uniform block's buffers: a uniform buffer written by mapping it. */
     private static final int UNIFORM_USAGE = GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_MAP_WRITE;
     /** The usage of the scene copy: a texture to sample that the colour target is copied into. */
     private static final int SCENE_COPY_USAGE = GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING;
 
     private final ShapingSetting shaping;
-    private final Map<Integer, PointLight> lights = new HashMap<>();
     private final PassTimer timer = new PassTimer();
-    /** The uniform block, three deep so a frame never writes the buffer the one before still reads. */
-    private MappableRingBuffer uniforms;
+    /** The two uniform blocks, each three deep so a frame never writes the buffer the one before still reads. */
+    private MappableRingBuffer frameUniforms;
+    private MappableRingBuffer lightUniforms;
     private GpuTexture sceneCopy;
     private GpuTextureView sceneCopyView;
 
@@ -59,7 +65,7 @@ public final class DepthLightRenderer implements Backend {
     }
 
     @Override
-    public String name() {
+    public String id() {
         return "depth";
     }
 
@@ -69,27 +75,17 @@ public final class DepthLightRenderer implements Backend {
     }
 
     @Override
-    public void add(int id, PointLight light) {
-        lights.put(id, light);
+    public int maxLights() {
+        return MAX_LIGHTS;
     }
 
     @Override
-    public void update(int id, PointLight light) {
-        lights.put(id, light);
+    public Set<Class<? extends Light>> kinds() {
+        return KINDS;
     }
 
     @Override
-    public void remove(int id) {
-        lights.remove(id);
-    }
-
-    @Override
-    public void clear() {
-        lights.clear();
-    }
-
-    @Override
-    public void draw(Frame frame) {
+    public void draw(Frame frame, List<? extends DrawnLight> lights) {
         if (lights.isEmpty()) {
             timer.forget();
             return;
@@ -98,13 +94,15 @@ public final class DepthLightRenderer implements Backend {
         if (target.getColorTextureView() == null || target.getDepthTextureView() == null) {
             return;
         }
-        List<PointLight> nearest = nearest(frame.cameraPos());
+        List<? extends DrawnLight> taken = lights.subList(0, Math.min(lights.size(), MAX_LIGHTS));
         GpuDevice device = RenderSystem.getDevice();
         CommandEncoder encoder = device.createCommandEncoder();
-        if (uniforms == null) {
-            uniforms = new MappableRingBuffer(() -> "Luminel lights", UNIFORM_USAGE, UNIFORM_BYTES);
+        if (frameUniforms == null) {
+            frameUniforms = new MappableRingBuffer(() -> "Luminel frame", UNIFORM_USAGE, FRAME_BYTES);
+            lightUniforms = new MappableRingBuffer(() -> "Luminel lights", UNIFORM_USAGE, LIGHTS_BYTES);
         }
-        writeUniforms(encoder, frame, nearest);
+        writeFrame(encoder, frame, taken.size());
+        writeLights(encoder, frame, taken);
         Shaping mode = shaping.current();
         timer.begin(encoder);
         if (mode.readsScene()) {
@@ -113,7 +111,8 @@ public final class DepthLightRenderer implements Backend {
         try (RenderPass pass = encoder.createRenderPass(() -> "Luminel depth lights", target.getColorTextureView(),
             OptionalInt.empty())) {
             pass.setPipeline(LightPipelines.of(mode));
-            pass.setUniform(LightPipelines.LIGHTS_UNIFORM, uniforms.currentBuffer());
+            pass.setUniform(LightPipelines.FRAME_UNIFORM, frameUniforms.currentBuffer());
+            pass.setUniform(LightPipelines.LIGHTS_UNIFORM, lightUniforms.currentBuffer());
             pass.bindTexture(LightPipelines.DEPTH_SAMPLER, target.getDepthTextureView(),
                 RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             if (mode.readsScene()) {
@@ -123,7 +122,8 @@ public final class DepthLightRenderer implements Backend {
             pass.draw(0, 3);
         }
         timer.end(encoder);
-        uniforms.rotate();
+        frameUniforms.rotate();
+        lightUniforms.rotate();
     }
 
     @Override
@@ -131,33 +131,43 @@ public final class DepthLightRenderer implements Backend {
         return timer.report();
     }
 
-    /** The lights the pass takes this frame: all of them, or the {@link #MAX_LIGHTS} nearest the camera. */
-    private List<PointLight> nearest(Vec3 camera) {
-        List<PointLight> all = new ArrayList<>(lights.values());
-        if (all.size() <= MAX_LIGHTS) {
-            return all;
-        }
-        all.sort(Comparator.comparingDouble(light -> camera.distanceToSqr(light.x(), light.y(), light.z())));
-        return all.subList(0, MAX_LIGHTS);
-    }
-
-    /** Fills this frame's uniform block: the inverse projection, the screen size, and the lights in view space. */
-    private void writeUniforms(CommandEncoder encoder, Frame frame, List<PointLight> taken) {
+    /** Fills this frame's uniform block: the inverse projection, the screen's size and how many lights there are. */
+    private void writeFrame(CommandEncoder encoder, Frame frame, int count) {
         Matrix4f inverseProjection = frame.projection().invert(new Matrix4f());
-        Vec3 camera = frame.cameraPos();
-        Vector3f viewPosition = new Vector3f();
-        try (GpuBuffer.MappedView view = encoder.mapBuffer(uniforms.currentBuffer(), false, true)) {
-            Std140Builder builder = Std140Builder.intoBuffer(view.data())
+        try (GpuBuffer.MappedView view = encoder.mapBuffer(frameUniforms.currentBuffer(), false, true)) {
+            Std140Builder.intoBuffer(view.data())
                 .putMat4f(inverseProjection)
                 .putVec2(frame.target().width, frame.target().height)
-                .putInt(taken.size())
+                .putInt(count)
                 .putFloat(0F);
-            for (PointLight light : taken) {
-                viewPosition.set(light.x() - camera.x, light.y() - camera.y, light.z() - camera.z);
-                frame.modelView().transformPosition(viewPosition);
-                builder.putVec4(viewPosition.x, viewPosition.y, viewPosition.z, light.radius());
-                builder.putVec4(light.red() * light.brightness(), light.green() * light.brightness(),
-                    light.blue() * light.brightness(), 0F);
+        }
+    }
+
+    /**
+     * Fills the lights' uniform block, four vec4s a light, in view space: one end with the reach, then the other end,
+     * then the colour times its intensity and fade with whether it faces one way, then its facing. Each end is taken
+     * relative to the camera in doubles before it becomes a float, so a light far out keeps its place.
+     */
+    private void writeLights(CommandEncoder encoder, Frame frame, List<? extends DrawnLight> taken) {
+        Matrix4fc modelView = frame.modelView();
+        Vec3 camera = frame.cameraPos();
+        Vector3f end = new Vector3f();
+        Vector3f facing = new Vector3f();
+        try (GpuBuffer.MappedView view = encoder.mapBuffer(lightUniforms.currentBuffer(), false, true)) {
+            Std140Builder builder = Std140Builder.intoBuffer(view.data());
+            for (DrawnLight light : taken) {
+                modelView.transformPosition(end.set(light.x1() - camera.x, light.y1() - camera.y,
+                    light.z1() - camera.z));
+                builder.putVec4(end.x, end.y, end.z, light.reach());
+                modelView.transformPosition(end.set(light.x2() - camera.x, light.y2() - camera.y,
+                    light.z2() - camera.z));
+                builder.putVec4(end.x, end.y, end.z, 0F);
+                float strength = light.intensity() * light.fade();
+                builder.putVec4(light.red() * strength, light.green() * strength, light.blue() * strength,
+                    light.hasFacing() ? 1F : 0F);
+                facing.set(light.facingX(), light.facingY(), light.facingZ());
+                modelView.transformDirection(facing);
+                builder.putVec4(facing.x, facing.y, facing.z, 0F);
             }
         }
     }
