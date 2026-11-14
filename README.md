@@ -1,8 +1,7 @@
-# lightspike
+# Luminel
 
-Working codename for a coloured-light library for Minecraft mods: other mods add lights through one small client
-API, and the library draws them with whichever backend the game in hand supports (its own renderer, or Veil where
-present), or reports that none can. The real name comes before anything is published.
+Coloured light for Minecraft mods: other mods add lights through one small client API, and Luminel draws them with
+whichever backend the game in hand supports (its own renderer, or Veil where present), or reports that none can.
 
 This repository starts as a spike: our own renderer on Minecraft 1.21.11 (NeoForge), lighting from the depth buffer
 alone, judged by screenshots and frame cost.
@@ -18,10 +17,10 @@ if (!Lights.drawing()) { /* draw your own fallback: nothing on this client can d
 
 ## Trying it
 
-`./gradlew build` makes `build/libs/lightspike-<version>+1.21.11-neoforge.jar`; `./gradlew :lightspike:runClient` starts
-a dev client. In game, `/lightspike light <colour> [radius] [brightness]` puts a light where you look (a name such as
-`red` or `warm`, or `rrggbb`), `/lightspike grid <count>` puts many round you, `/lightspike shaping additive|scene|hue`
-switches how the light is shaped on surfaces whose colour the renderer cannot know, `/lightspike clear` takes the test
-lights away and `/lightspike status` says which backend draws, what its pass costs and whether an Iris shader pack is
+`./gradlew build` makes `build/libs/luminel-<version>+1.21.11-neoforge.jar`; `./gradlew :luminel:runClient` starts
+a dev client. In game, `/luminel light <colour> [radius] [brightness]` puts a light where you look (a name such as
+`red` or `warm`, or `rrggbb`), `/luminel grid <count>` puts many round you, `/luminel shaping additive|scene|hue`
+switches how the light is shaped on surfaces whose colour the renderer cannot know, `/luminel clear` takes the test
+lights away and `/luminel status` says which backend draws, what its pass costs and whether an Iris shader pack is
 in use (the lights are drawn over a pack's picture too). Depth-only light knows nothing of walls: a light behind one
 still lights the room in front of it until occlusion is added.

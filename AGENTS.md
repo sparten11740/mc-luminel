@@ -1,7 +1,7 @@
-# lightspike: notes for coding agents
+# Luminel: notes for coding agents
 
-lightspike (a working codename) is a coloured-light library for Minecraft mods: a mod adds, moves and removes lights
-through one small client API (`dev.lightspike.api.Lights`), and the library draws them with whichever backend the game
+Luminel is a coloured-light library for Minecraft mods: a mod adds, moves and removes lights
+through one small client API (`dev.luminel.api.Lights`), and the library draws them with whichever backend the game
 in hand supports: our own renderer, Veil's lights where Veil exists (1.21.1), or none, which the mod can ask about and
 keep its own fallback for. An Iris shader pack does not switch the lights off: they are drawn over its finished
 picture, once the whole level is drawn (the pack's own passes paint over anything put in sooner), and the pack is only
@@ -15,27 +15,27 @@ occlusion is added.
 
 ## Build and run
 
-- `./gradlew build` builds the one node; the jar lands in `build/libs/lightspike-<version>+1.21.11-neoforge.jar`.
+- `./gradlew build` builds the one node; the jar lands in `build/libs/luminel-<version>+1.21.11-neoforge.jar`.
   There are no tests: the build is the automated check, and the renderer is judged in game.
-- `./gradlew :lightspike:runClient` starts a dev client; `-Plightspike.blockpilot=1.3.1` adds Blockpilot
+- `./gradlew :luminel:runClient` starts a dev client; `-Pluminel.blockpilot=1.3.1` adds Blockpilot
   (github.com/sparten11740/mc-blockpilot), the client mod that drives the game for screenshots and checks.
 - Gradle's toolchains fetch the JDKs; the daemon runs on 25 (`gradle/gradle-daemon-jvm.properties`), the code compiles
   for 21.
 
 ## Layout
 
-- `settings.gradle.kts` names the one node; `build.gradle.kts` pins the plugin versions. `lightspike/` is the mod's
-  tree, built by `lightspike/build.gradle.kts` for the node in `lightspike/versions/1.21.11-neoforge/gradle.properties`,
+- `settings.gradle.kts` names the one node; `build.gradle.kts` pins the plugin versions. `luminel/` is the mod's
+  tree, built by `luminel/build.gradle.kts` for the node in `luminel/versions/1.21.11-neoforge/gradle.properties`,
   which holds that version's numbers. When more versions come, the tree is built once per node by Stonecutter as
   SignMod's is: the node's build script becomes `build.<loader>.gradle.kts`, and `versions/<node>/` the node.
-- `lightspike/src/main/java/dev/lightspike`: the code the same on every version. `api/` is what consumers call
+- `luminel/src/main/java/dev/luminel`: the code the same on every version. `api/` is what consumers call
   (`Lights`, `PointLight`, `LightHandle`); `backend/` the `Backend` interface, the `Frame` a backend is handed, the
   `BackendSelector` that picks one each frame, `VeilBackend` (the slot for Veil, unavailable here) and the none
   backend (`Backend.NONE`); `LightRegistry` the lights and the active backend; `compat/Iris` the reflective shader-pack
   check, reported in the status and the log; `render/Shaping` the three ways our renderer shapes light and
-  `ShapingSetting` the one in use; `client/` the `/lightspike` command and its test lights; `LightspikeClient` what
+  `ShapingSetting` the one in use; `client/` the `/luminel` command and its test lights; `LuminelClient` what
   starts on a client.
-- `lightspike/src/1.21.11/java/dev/lightspike`: what only this version has, kept thin. `render/DepthLightRenderer` is
+- `luminel/src/1.21.11/java/dev/luminel`: what only this version has, kept thin. `render/DepthLightRenderer` is
   our backend on 1.21.11's render pipeline API and `render/LightPipelines` its pipelines; `platform/neoforge/` the
   loader's entry point and event wiring. `src/1.21.11/resources` holds the fragment shader. Nothing outside `platform/`
   names a loader.
