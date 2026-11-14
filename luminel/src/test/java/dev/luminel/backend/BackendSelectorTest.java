@@ -1,0 +1,78 @@
+package dev.luminel.backend;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+
+import dev.luminel.api.Light;
+import java.util.List;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Which backend draws: the first available in order of preference, and, held to one by its id as the play tests hold
+ * it, that one alone while it is available, nothing when held to "none" or to one unavailable, and the best again once
+ * let go; the best is still told while the pick is held.
+ */
+class BackendSelectorTest {
+    private final Backend own = new Candidate("depth", true);
+    private final Backend other = new Candidate("veil", true);
+    private final Backend gone = new Candidate("gone", false);
+
+    @Test
+    void theFirstAvailableBackendDraws() {
+        assertSame(own, new BackendSelector(List.of(gone, own, other)).pick());
+        assertSame(Backend.NONE, new BackendSelector(List.of(gone)).pick());
+    }
+
+    @Test
+    void heldToNoneNothingDrawsThoughABackendCould() {
+        BackendSelector selector = new BackendSelector(List.of(own, other));
+        selector.hold("none");
+        assertSame(Backend.NONE, selector.pick());
+        assertSame(own, selector.best());
+    }
+
+    @Test
+    void heldToABackendThatOneDrawsOverABetter() {
+        BackendSelector selector = new BackendSelector(List.of(own, other));
+        selector.hold("veil");
+        assertSame(other, selector.pick());
+    }
+
+    @Test
+    void heldToABackendUnavailableNothingDraws() {
+        BackendSelector selector = new BackendSelector(List.of(own, gone));
+        selector.hold("gone");
+        assertSame(Backend.NONE, selector.pick());
+    }
+
+    @Test
+    void letGoTheBestDrawsAgain() {
+        BackendSelector selector = new BackendSelector(List.of(own, other));
+        selector.hold("none");
+        selector.hold(null);
+        assertSame(own, selector.pick());
+    }
+
+    @Test
+    void itKnowsItsBackendsByIdWithNoneLast() {
+        assertEquals(List.of("depth", "gone", "none"), new BackendSelector(List.of(own, gone)).ids());
+    }
+
+    /** A backend standing in for a real one: available or not, drawing nothing. */
+    private record Candidate(String id, boolean available) implements Backend {
+        @Override
+        public int maxLights() {
+            return 1;
+        }
+
+        @Override
+        public Set<Class<? extends Light>> kinds() {
+            return Set.of();
+        }
+
+        @Override
+        public void draw(Frame frame, List<? extends DrawnLight> lights) {
+        }
+    }
+}
