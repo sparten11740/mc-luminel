@@ -1,0 +1,72 @@
+package dev.luminel.lights;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import dev.luminel.api.LightOwner;
+import dev.luminel.api.LightPriority;
+import dev.luminel.api.LuminelApi;
+import dev.luminel.api.PointLight;
+import dev.luminel.backend.DrawnLight;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Which lights are drawn when more are placed than a backend takes: those out of reach of anything drawn are left
+ * out, a higher priority wins over any contribution, then the lights adding most to the picture (intensity times reach
+ * squared over square distance) win, and a light already drawn keeps its place against one only a little better.
+ */
+class RankingTest {
+    private LightRegistry registry;
+    private LightOwner owner;
+
+    @BeforeEach
+    void freshRegistry() {
+        registry = TestEngine.freshRegistry();
+        owner = LuminelApi.owner("signmod");
+    }
+
+    @Test
+    void lightsBeyondTheViewDistanceAndTheirReachAreLeftOut() {
+        double edge = TestEngine.VIEW_DISTANCE + 8;
+        owner.group().add(PointLight.at(edge - 1, 0, 0).reach(8));
+        owner.group().add(PointLight.at(edge + 1, 0, 0).reach(8));
+        assertEquals(Set.of(edge - 1), xs(TestEngine.frame(registry, 8, 0F)));
+    }
+
+    @Test
+    void aHigherPriorityWinsOverANearerBrighterLight() {
+        owner.group().priority(LightPriority.LOW).add(PointLight.at(1, 0, 0).reach(32));
+        owner.group().priority(LightPriority.HIGH).add(PointLight.at(40, 0, 0).reach(2).intensity(0.1F));
+        owner.group().add(PointLight.at(2, 0, 0).reach(32));
+        assertEquals(Set.of(40.0, 2.0), xs(TestEngine.frame(registry, 2, 0F)));
+    }
+
+    @Test
+    void theLightsAddingMostToThePictureWin() {
+        owner.group().add(PointLight.at(30, 0, 0).reach(8));
+        owner.group().add(PointLight.at(3, 0, 0).reach(8));
+        owner.group().add(PointLight.at(10, 0, 0).reach(16));
+        owner.group().add(PointLight.at(4, 0, 0).reach(8).intensity(0.05F));
+        assertEquals(Set.of(3.0, 10.0), xs(TestEngine.frame(registry, 2, 0F)));
+    }
+
+    @Test
+    void aLightDrawnKeepsItsPlaceAgainstOneOnlyALittleBetter() {
+        owner.group().add(PointLight.at(10, 0, 0).reach(8));
+        for (int tick = 0; tick < 4; tick++) {
+            TestEngine.tickAndFrame(registry, 1);
+        }
+        owner.group().add(PointLight.at(9, 0, 0).reach(8));
+        for (int tick = 0; tick < 8; tick++) {
+            assertEquals(Set.of(10.0), xs(TestEngine.tickAndFrame(registry, 1)));
+        }
+    }
+
+    /** The first ends' x of the lights drawn, which tell the tests' lights apart. */
+    private static Set<Double> xs(List<? extends DrawnLight> drawn) {
+        return drawn.stream().map(DrawnLight::x1).collect(Collectors.toSet());
+    }
+}

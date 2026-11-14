@@ -54,6 +54,9 @@ neoForge {
     }
 }
 
+// The unit tests take the registry's JOML from the game, without starting it.
+neoForge.addModdingDependenciesTo(sourceSets.test.get())
+
 val generateModMetadata = tasks.register<ProcessResources>("generateModMetadata") {
     val properties = modMetadata + mapOf(
         "loader_version_range" to prop("loader_version_range"),

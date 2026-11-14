@@ -1,0 +1,102 @@
+package dev.luminel.lights;
+
+import dev.luminel.api.Light;
+import dev.luminel.api.LightEngine;
+import dev.luminel.api.LightGroup;
+import dev.luminel.api.LightHandle;
+import dev.luminel.api.LightOwner;
+import dev.luminel.api.LightPriority;
+import dev.luminel.api.LightStatus;
+import dev.luminel.api.LuminelApi;
+import dev.luminel.api.PoseSource;
+import dev.luminel.backend.DrawnLight;
+import java.util.List;
+
+/**
+ * The engine the tests start the API with: the API starts once a JVM, so this hands every call to the registry of the
+ * test running, which each test makes afresh. It also draws frames from the camera at the origin.
+ */
+final class TestEngine implements LightEngine {
+    /** How far the tests' game draws the world, in blocks. */
+    static final double VIEW_DISTANCE = 64;
+    private static final TestEngine ENGINE = new TestEngine();
+    private static boolean started;
+
+    private LightRegistry registry = new LightRegistry();
+
+    /** A fresh registry behind the API, which is started with this engine if it is not yet. */
+    static LightRegistry freshRegistry() {
+        if (!started) {
+            started = true;
+            LuminelApi.start(ENGINE);
+        }
+        ENGINE.registry = new LightRegistry();
+        return ENGINE.registry;
+    }
+
+    /** The frame's lights for a backend taking {@code maxLights}, seen from the origin at that partial tick. */
+    static List<? extends DrawnLight> frame(LightRegistry registry, int maxLights, float partialTick) {
+        return registry.frame(new Viewpoint(0, 0, 0, partialTick, VIEW_DISTANCE), maxLights);
+    }
+
+    /** A client tick, then a frame at its start. */
+    static List<? extends DrawnLight> tickAndFrame(LightRegistry registry, int maxLights) {
+        registry.tick();
+        return frame(registry, maxLights, 0F);
+    }
+
+    @Override
+    public void add(LightGroup group, LightHandle handle, Light light) {
+        registry.add(group, handle, light);
+    }
+
+    @Override
+    public void set(LightHandle handle, Light light) {
+        registry.set(handle, light);
+    }
+
+    @Override
+    public void remove(LightHandle handle) {
+        registry.remove(handle);
+    }
+
+    @Override
+    public boolean removed(LightHandle handle) {
+        return registry.removed(handle);
+    }
+
+    @Override
+    public void clear(LightGroup group) {
+        registry.clear(group);
+    }
+
+    @Override
+    public void clear(LightOwner owner) {
+        registry.clear(owner);
+    }
+
+    @Override
+    public void priority(LightGroup group, LightPriority priority) {
+        registry.priority(group, priority);
+    }
+
+    @Override
+    public void follow(LightGroup group, PoseSource pose) {
+        registry.follow(group, pose);
+    }
+
+    @Override
+    public void lease(LightGroup group, int ticks) {
+        registry.lease(group, ticks);
+    }
+
+    @Override
+    public void renew(LightGroup group) {
+        registry.renew(group);
+    }
+
+    @Override
+    public LightStatus status() {
+        return registry.status();
+    }
+}
