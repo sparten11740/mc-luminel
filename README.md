@@ -24,7 +24,8 @@ if (!LuminelApi.drawing()) { /* draw your own fallback: nothing on this client c
 Fabric, as `build/libs/luminel-<version>+<minecraft>-<loader>.jar`; our renderer draws on 1.21.11, and the others
 report that nothing draws yet. `./gradlew :luminel:1.21.11-neoforge:runClient` (or `1.21.11-fabric`) starts a dev
 client. In game, `/luminel light <colour> [reach] [intensity]` puts a light where you look (a name such as
-`red` or `warm`, or `rrggbb`), `/luminel grid <count>` puts many round you, `/luminel shaping additive|scene|hue`
+`red` or `warm`, or `rrggbb`), `/luminel segment <colour> [length] [reach]` lays a segment light on the face you look
+at, facing out of it, `/luminel grid <count>` puts many round you, `/luminel shaping additive|scene|hue`
 switches how the light is shaped on surfaces whose colour the renderer cannot know, `/luminel clear` takes the test
 lights away and `/luminel status` says which backend draws, what its pass costs and whether an Iris shader pack is
 in use (the lights are drawn over a pack's picture too). Depth-only light knows nothing of walls: a light behind one

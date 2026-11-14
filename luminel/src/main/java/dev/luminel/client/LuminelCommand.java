@@ -15,6 +15,7 @@ import dev.luminel.api.Light;
 import dev.luminel.api.LightStatus;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
+import dev.luminel.api.SegmentLight;
 import dev.luminel.render.Shaping;
 import java.util.Arrays;
 import java.util.stream.Collectors;
@@ -29,8 +30,9 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The client command for trying the library out, placing its lights through the public API as any mod would:
- * {@code /luminel light <colour> [reach] [intensity]} places a light where the player looks, {@code grid <count>
- * [spacing] [reach]} places many round the player for timing, {@code clear} takes them away, {@code shaping <mode>}
+ * {@code /luminel light <colour> [reach] [intensity]} places a light where the player looks, {@code segment <colour>
+ * [length] [reach]} a segment light lying on the face looked at and facing out of it, {@code grid <count> [spacing]
+ * [reach]} many lights round the player for timing, {@code clear} takes them away, {@code shaping <mode>}
  * switches how the light is shaped, and {@code status} says what the API reports (which backend draws, how many lights
  * at most, which kinds, whether a shader pack is in use), how many lights there are and what the pass costs. It is the
  * same on every loader: each hands it the client command dispatcher of its own source type ({@code S}) and how to
@@ -39,6 +41,11 @@ import net.minecraft.world.phys.Vec3;
 public final class LuminelCommand<S> {
     /** How far off the face looked at a light is placed, in blocks, so it is not inside the surface it lights. */
     private static final double OFF_FACE = 0.5;
+    /** How far off the face looked at a segment light lies, in blocks: close, as a strip on that face would. */
+    private static final double SEGMENT_OFF_FACE = 0.1;
+    /** A test segment's length in blocks unless asked for otherwise, and the longest it may be. */
+    private static final float DEFAULT_LENGTH = 6F;
+    private static final float LONGEST_SEGMENT = 64F;
     /** How far ahead a light is placed when the player looks at nothing, in blocks. */
     private static final double AHEAD = 4.0;
     /** A test light's reach in blocks and intensity unless asked for otherwise. */
@@ -88,6 +95,15 @@ public final class LuminelCommand<S> {
                         .then(argument("intensity", FloatArgumentType.floatArg(0F, 1F))
                             .executes(context -> light(context, FloatArgumentType.getFloat(context, "reach"),
                                 FloatArgumentType.getFloat(context, "intensity")))))))
+            .then(literal("segment")
+                .then(argument("colour", StringArgumentType.word()).suggests(colours)
+                    .executes(context -> segment(context, DEFAULT_LENGTH, DEFAULT_REACH))
+                    .then(argument("length", FloatArgumentType.floatArg(0.5F, LONGEST_SEGMENT))
+                        .executes(context -> segment(context, FloatArgumentType.getFloat(context, "length"),
+                            DEFAULT_REACH))
+                        .then(argument("reach", FloatArgumentType.floatArg(0.1F, Light.MAX_REACH))
+                            .executes(context -> segment(context, FloatArgumentType.getFloat(context, "length"),
+                                FloatArgumentType.getFloat(context, "reach")))))))
             .then(literal("grid")
                 .then(argument("count", IntegerArgumentType.integer(1, MOST_GRID_LIGHTS))
                     .executes(context -> grid(context, DEFAULT_SPACING, DEFAULT_REACH))
@@ -116,31 +132,77 @@ public final class LuminelCommand<S> {
 
     private int light(CommandContext<S> context, float reach, float intensity) {
         String word = StringArgumentType.getString(context, "colour");
-        int rgb = Colours.parse(word);
+        int rgb = colour(context, word);
         if (rgb < 0) {
-            feedback.failure(context.getSource(), Component.literal("No colour called " + word + ": a name ("
-                + String.join(", ", Colours.names()) + ") or rrggbb"));
             return 0;
         }
-        Vec3 at = lookedAt();
+        Vec3 at = lookedAt(OFF_FACE);
         testLights.add(PointLight.at(at.x, at.y, at.z).colour(rgb).reach(reach).intensity(intensity));
         feedback.success(context.getSource(), Component.literal(String.format(
             "Light %s, reach %.1f, at %.1f %.1f %.1f", word, reach, at.x, at.y, at.z)));
         return 1;
     }
 
-    /** Where the player looks: just off the face of the block under the crosshair, or ahead when there is none. */
-    private static Vec3 lookedAt() {
+    /** Places a segment light centred where the player looks, lying on the face looked at and facing out of it. */
+    private int segment(CommandContext<S> context, float length, float reach) {
+        String word = StringArgumentType.getString(context, "colour");
+        int rgb = colour(context, word);
+        if (rgb < 0) {
+            return 0;
+        }
+        Vec3 centre = lookedAt(SEGMENT_OFF_FACE);
+        Direction face = faceLookedAt();
+        Vec3 half = alongFace(face).scale(length / 2.0);
+        SegmentLight segment = SegmentLight.between(centre.x - half.x, centre.y - half.y, centre.z - half.z,
+            centre.x + half.x, centre.y + half.y, centre.z + half.z).colour(rgb).reach(reach);
+        testLights.add(face == null ? segment : segment.facing(face.getStepX(), face.getStepY(), face.getStepZ()));
+        feedback.success(context.getSource(), Component.literal(String.format("Segment %s, %.1f long, reach %.1f%s",
+            word, length, reach, face == null ? "" : ", facing " + face.name().toLowerCase())));
+        return 1;
+    }
+
+    /** The colour of that word, or -1, the player told so, when it names none. */
+    private int colour(CommandContext<S> context, String word) {
+        int rgb = Colours.parse(word);
+        if (rgb < 0) {
+            feedback.failure(context.getSource(), Component.literal("No colour called " + word + ": a name ("
+                + String.join(", ", Colours.names()) + ") or rrggbb"));
+        }
+        return rgb;
+    }
+
+    /** Where the player looks: {@code offFace} blocks off the face of the block under the crosshair, or ahead when
+     * there is none. */
+    private static Vec3 lookedAt(double offFace) {
         Minecraft minecraft = Minecraft.getInstance();
         HitResult hit = minecraft.hitResult;
         if (hit instanceof BlockHitResult blockHit && hit.getType() == HitResult.Type.BLOCK) {
             Direction face = blockHit.getDirection();
-            return blockHit.getLocation().add(face.getStepX() * OFF_FACE, face.getStepY() * OFF_FACE,
-                face.getStepZ() * OFF_FACE);
+            return blockHit.getLocation().add(face.getStepX() * offFace, face.getStepY() * offFace,
+                face.getStepZ() * offFace);
         }
         LocalPlayer player = minecraft.player;
         Vec3 look = player.getLookAngle();
         return player.getEyePosition().add(look.x * AHEAD, look.y * AHEAD, look.z * AHEAD);
+    }
+
+    /** The face of the block under the crosshair, or null when the player looks at no block. */
+    private static Direction faceLookedAt() {
+        HitResult hit = Minecraft.getInstance().hitResult;
+        return hit instanceof BlockHitResult blockHit && hit.getType() == HitResult.Type.BLOCK
+            ? blockHit.getDirection() : null;
+    }
+
+    /**
+     * The way a test segment runs, of unit length: level along a wall looked at, or across the player's view on a
+     * floor, a ceiling or nothing.
+     */
+    private static Vec3 alongFace(Direction face) {
+        if (face == null || face.getAxis() == Direction.Axis.Y) {
+            double yaw = Math.toRadians(Minecraft.getInstance().player.getYRot());
+            return new Vec3(-Math.cos(yaw), 0, -Math.sin(yaw));
+        }
+        return new Vec3(-face.getStepZ(), 0, face.getStepX());
     }
 
     /** Places a square grid of about {@code count} lights round the player, for timing the pass. */
