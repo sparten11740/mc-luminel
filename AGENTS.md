@@ -84,6 +84,15 @@ occlusion is added.
 - **Client only.** Everything runs on the client's main (render) thread; a server loads none of it. Once Luminel has
   started, the API refuses to place lights from any other thread; before then calls from any thread are kept, as
   `PendingLights` says. The status may be read anywhere.
+- **The API.** `dev.luminel.api` is what other mods compile against, through `luminel-api`, so it changes only as
+  docs/plan.md section 4 says. It names nothing of Minecraft's or a loader's and holds no Stonecutter condition
+  (`checkApiSources` and the purity test refuse them), and keeps to Java 17. Its version is the mod's major.minor: 0.x
+  while SignMod is its only consumer, 1.0 once a second has proved it. Within a major version nothing public is
+  removed or changed: the types Luminel implements are final (`Light` sealed) and may gain methods, and `PoseSource`,
+  the one interface mods implement, never gains an abstract method (a new one comes with a default). `LightEngine` is
+  Luminel's own side, which mods never touch, and may change in any version. A deprecation names its replacement and
+  stays at least a minor version; a real break goes into `dev.luminel.api.v2`, with v1 kept as a shim. Input is checked
+  where it enters the API, and the audit holds every jar's API classes to `luminel-api`'s.
 - **Other mods.** Veil, Iris and Blockpilot are never compiled against: Iris is reached by reflection behind a mod-list
   check (`compat/Iris`), Veil will be behind one in `VeilBackend`, and Blockpilot only joins the dev client's runtime
   classpath. Nothing of the game's or Sodium's terrain shaders is patched. A mixin only hands over what a loader's

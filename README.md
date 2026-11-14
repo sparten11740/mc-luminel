@@ -8,15 +8,64 @@ alone, judged by screenshots and frame cost.
 
 ## The API
 
-```java
-LightGroup lamps = LuminelApi.owner("mymod").group();
-LightHandle lamp = lamps.add(PointLight.at(x, y, z).colour(0xFF3319).reach(8));  // 0xRRGGBB, reach in blocks
-lamp.set(PointLight.at(x, y + 1, z).colour(0xFF3319).reach(8));
-lamp.remove();
-if (!LuminelApi.drawing()) { /* draw your own fallback: nothing on this client can draw real light */ }
+A mod compiles against `dev.luminel:luminel-api`, the API alone: Java 17, nothing of Minecraft's or a loader's, one
+jar for every Minecraft version and loader (`./gradlew :luminel-api:publishToMavenLocal` puts it in the local Maven
+repository for now). It never bundles it, as Luminel's jar carries the same classes, and declares Luminel optional:
+
+```kotlin
+repositories { mavenLocal() }
+dependencies { compileOnly("dev.luminel:luminel-api:0.1.0-alpha.0") }
 ```
 
-`dev.luminel.api` is the whole of it (docs/plan.md section 3).
+```toml
+# neoforge.mods.toml; while Luminel is in alpha the range starts at an alpha, as [0.1,1) leaves 0.1.0-alpha.N out
+[[dependencies.mymod]]
+modId = "luminel"
+type = "optional"
+versionRange = "[0.1.0-alpha,1)"
+ordering = "NONE"
+side = "CLIENT"
+```
+
+```json
+"suggests": { "luminel": ">=0.1.0-" }, "breaks": { "luminel": ">=1.0.0-" }
+```
+
+Luminel's classes are there only when it is installed, so the calls go in a class of their own, touched only once the
+loader says `luminel` is loaded:
+
+```java
+/** The lamp's real light, through Luminel. */
+final class LampLight {
+    private final LightGroup lamps = LuminelApi.owner("mymod").group().lease(20);  // gone a second after the last renew
+    private LightHandle lamp;
+
+    /** Each frame the lamp is drawn: keeps the lease and places or moves the light. */
+    void drawn(double x, double y, double z) {
+        lamps.renew();
+        Light light = PointLight.at(x, y, z).colour(0xFFAA33).reach(Light.reachOfLevel(14));  // 0xRRGGBB, blocks
+        if (lamp == null || lamp.removed()) {
+            lamp = lamps.add(light);
+        } else {
+            lamp.set(light);
+        }
+    }
+
+    static boolean drawing() {
+        return LuminelApi.drawing();
+    }
+}
+
+// Each frame, in the lamp's renderer:
+if (!luminelLoaded || !LampLight.drawing()) { drawHalo(); }  // nothing on this client draws real light
+```
+
+Lights are placed on the client's main thread; calls made before Luminel starts are kept until it does. Leaving a
+level takes every light away, which is why a removed handle's light is added again. `SegmentLight.between(...)` is a
+straight run lit from its nearest point, `facing(nx, ny, nz)` keeps a light off what is behind it,
+`group.follow(pose)` moves a group's lights with a ship or contraption whose own coordinates they are given in, and
+`group.priority(...)` says what stays when there are more lights than can be drawn. docs/plan.md section 3 says the
+rest, and section 4 how the API may change.
 
 ## Trying it
 
