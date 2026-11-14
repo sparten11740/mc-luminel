@@ -44,16 +44,18 @@ occlusion is added.
   loader's build, sharing `common.gradle.kts` (identity, Java, licences, leaving the other loader's half out) and
   `version-sources.gradle.kts` (the version tree). `luminel/versions/<node>/gradle.properties`: each node's numbers,
   SignMod's, and its version tree (`version_sources`). `luminel/src/main/templates`: each loader's metadata.
-- `luminel/src/main/java/dev/luminel`: the code the same on every version. `api/` is what consumers call, being rebuilt
-  as docs/plan.md section 3 says; until the registry is rewired to it, the spike's `Lights`, `PointLight` and
-  `LightHandle` beside `LightRegistry` place the test command's lights. `backend/` the `Backend` interface, the `Frame`
-  a backend is handed, the `BackendSelector` that picks one each frame, `VeilBackend` (the slot for Veil, unavailable
-  yet) and the none backend (`Backend.NONE`); `LightRegistry` the lights and the active backend; `compat/Iris` the
-  reflective shader-pack check, reported in the status and the log; `render/Shaping` the three ways our renderer shapes
-  light and `ShapingSetting` the one in use; `client/` the `/luminel` command, the same for every loader's command
-  source, and its test lights; `LuminelClient` what starts on a client. `platform/neoforge/` and `platform/fabric/` hold
-  each loader's entry point, which starts the client and registers the command; nothing outside `platform/` names a
-  loader.
+- `luminel/src/main/java/dev/luminel`: the code the same on every version. `api/` is what consumers call, as
+  docs/plan.md section 3 says: `LuminelApi` gives owners, owners groups, groups handles; `PointLight` and `SegmentLight`
+  are the lights; `PoseSource` is the one interface consumers implement; `LightEngine` is Luminel's side, behind every
+  call, and `PendingLights` keeps the calls made before Luminel starts. Until the registry is rewired to it, its calls
+  are kept and the spike's `Lights`, `PointLight` and `LightHandle` beside `LightRegistry` place the test command's
+  lights. `backend/` the `Backend` interface, the `Frame` a backend is handed, the `BackendSelector` that picks one each
+  frame, `VeilBackend` (the slot for Veil, unavailable yet) and the none backend (`Backend.NONE`); `LightRegistry` the
+  lights and the active backend; `compat/Iris` the reflective shader-pack check, reported in the status and the log;
+  `render/Shaping` the three ways our renderer shapes light and `ShapingSetting` the one in use; `client/` the
+  `/luminel` command, the same for every loader's command source, and its test lights; `LuminelClient` what starts on a
+  client. `platform/neoforge/` and `platform/fabric/` hold each loader's entry point, which starts the client and
+  registers the command; nothing outside `platform/` names a loader.
 - `luminel/src/<tree>/java/dev/luminel`: what only a range of versions has, kept thin, the same classes in each tree:
   `render/OwnRenderer` the renderer the client starts with, and `platform/<loader>/<Loader>Rendering` the wiring of
   the game's render events to it. `src/1.21.11` serves 1.21.11 and every 26.x node: `render/DepthLightRenderer` is our

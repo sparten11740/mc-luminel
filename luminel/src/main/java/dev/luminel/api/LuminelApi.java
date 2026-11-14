@@ -1,0 +1,84 @@
+package dev.luminel.api;
+
+import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
+
+/**
+ * Where a mod starts with Luminel: {@link #owner(String)} gives the mod its share of the lights, from which it makes
+ * groups and adds lights, and {@link #status()} says what can be drawn on this client. A mod that keeps a fallback of
+ * its own asks {@link #drawing()} each frame and draws the fallback while it is false.
+ *
+ * <p>Lights are placed, changed and taken away on the client's main thread only; elsewhere the calls throw
+ * {@link IllegalStateException}. The status may be read on any thread. Calls made before Luminel starts on a client
+ * are kept and drawn once it has; on a dedicated server Luminel never starts, so they are kept and never drawn.
+ * Leaving a level takes every light away and leaves every handle removed; owners and groups go on as they were.
+ */
+public final class LuminelApi {
+    /** What a mod id is made of, as the loaders allow it. */
+    private static final Pattern MOD_ID = Pattern.compile("[a-z][a-z0-9_-]{1,63}");
+
+    /** Every owner made, by its mod id, so that a mod id always gives the same owner. */
+    private static final Map<String, LightOwner> OWNERS = new ConcurrentHashMap<>();
+    /** What the calls before Luminel starts leave, handed over as it does. */
+    private static final PendingLights PENDING = new PendingLights();
+    /** Where calls go: the pending lights until Luminel starts, then Luminel's registry. */
+    private static volatile LightEngine engine = PENDING;
+    /** The client's main thread, the only one placing lights once Luminel has started; null until then. */
+    private static volatile Thread clientThread;
+
+    private LuminelApi() {
+    }
+
+    /** The lights of the mod with that id; the same id always gives the same owner. A malformed id is refused. */
+    public static LightOwner owner(String modId) {
+        checkThread();
+        if (modId == null || !MOD_ID.matcher(modId).matches()) {
+            throw new IllegalArgumentException("A mod id is 2 to 64 of a-z, 0-9, _ and -, starting with a letter, not "
+                + modId);
+        }
+        return OWNERS.computeIfAbsent(modId, LightOwner::new);
+    }
+
+    /** What Luminel can do on this client at the moment; any thread may ask. */
+    public static LightStatus status() {
+        return engine.status();
+    }
+
+    /** Whether light is drawn at the moment, the short form of {@link #status()}, cheap enough to ask each frame. */
+    public static boolean drawing() {
+        return engine.status().drawing();
+    }
+
+    /**
+     * Luminel's own side: starts the engine behind the API, called once by Luminel on the client's main thread, which
+     * from then on is the only one placing lights. What was called before is handed to the engine. Mods never call it.
+     */
+    public static void start(LightEngine started) {
+        Objects.requireNonNull(started, "engine");
+        synchronized (PENDING) {
+            if (clientThread != null) {
+                throw new IllegalStateException("Luminel has started already");
+            }
+            clientThread = Thread.currentThread();
+            PENDING.handOver(started);
+            engine = started;
+        }
+    }
+
+    /** The engine calls go to, once the calling thread is checked. */
+    static LightEngine engine() {
+        checkThread();
+        return engine;
+    }
+
+    /** Refuses a call off the client's main thread once Luminel has started and the thread is known. */
+    static void checkThread() {
+        Thread client = clientThread;
+        if (client != null && Thread.currentThread() != client) {
+            throw new IllegalStateException("Luminel's lights are placed on the client's main thread only, not on "
+                + Thread.currentThread().getName());
+        }
+    }
+}

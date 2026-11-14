@@ -1,0 +1,43 @@
+package dev.luminel.api;
+
+/**
+ * Luminel's side of the API: what owners, groups and handles hand their calls to. Luminel's light registry implements
+ * it and starts it once, as Luminel starts on a client ({@link LuminelApi#start}); until then the calls are kept and
+ * handed over then. Mods never implement or call it: it is public only so that Luminel's internals, outside this
+ * package, can implement it, and it may change in any version. Every call but {@link #status()} comes on the client's
+ * main thread, already checked, with its arguments checked too.
+ */
+public interface LightEngine {
+    /** Places a light in the group, known from now on by its new handle. */
+    void add(LightGroup group, LightHandle handle, Light light);
+
+    /** Replaces the light of the handle; nothing happens if it is removed. */
+    void set(LightHandle handle, Light light);
+
+    /** Takes the light of the handle away; nothing happens if it is removed already. */
+    void remove(LightHandle handle);
+
+    /** Whether the light of the handle is gone: removed, cleared, its lease run out or its level left. */
+    boolean removed(LightHandle handle);
+
+    /** Takes every light of the group away. */
+    void clear(LightGroup group);
+
+    /** Takes every light of the owner's groups away. */
+    void clear(LightOwner owner);
+
+    /** Sets how the group's lights rank when there are more than can be drawn. */
+    void priority(LightGroup group, LightPriority priority);
+
+    /** Has the group's lights move with the pose given each frame, or stay where they are put when it is null. */
+    void follow(LightGroup group, PoseSource pose);
+
+    /** Clears the group's lights unless it is renewed within that many client ticks, again and again. */
+    void lease(LightGroup group, int ticks);
+
+    /** Starts the group's lease over; nothing happens if it has none. */
+    void renew(LightGroup group);
+
+    /** What Luminel can do at the moment; asked from any thread, so it is kept where every thread sees it. */
+    LightStatus status();
+}

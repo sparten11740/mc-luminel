@@ -1,0 +1,99 @@
+package dev.luminel.api;
+
+/**
+ * A coloured light, as a value: its colour as it looks on a block, how strong it is, how far it reaches and,
+ * optionally, which way it faces. Each kind adds where the light is: a {@link PointLight} at one point, a
+ * {@link SegmentLight} along a straight stretch. A light never changes: every setter gives a new light, and a placed
+ * light changes when its handle is given the new one ({@link LightHandle#set}).
+ *
+ * <p>Colour and intensity are apart, so dimming a light keeps its hue. Reach is a hard edge: nothing beyond it is lit.
+ * Light levels are not the unit; {@link #reachOfLevel(int)} converts one. A light given a facing lights only what is
+ * before it, so a strip on a wall does not light the room behind the wall.
+ */
+public abstract sealed class Light permits PointLight, SegmentLight {
+    /** The farthest a light reaches, in blocks; a longer reach is cut to it. */
+    public static final float MAX_REACH = 32F;
+    /** A new light's colour, white, as 0xRRGGBB. */
+    public static final int DEFAULT_COLOUR = 0xFFFFFF;
+    /** A new light's intensity, full. */
+    public static final float DEFAULT_INTENSITY = 1F;
+    /** A new light's reach, in blocks. */
+    public static final float DEFAULT_REACH = 8F;
+    /** The dimmest and the brightest block light levels the game has. */
+    private static final int DIMMEST_LEVEL = 1;
+    private static final int BRIGHTEST_LEVEL = 15;
+
+    private final Shine shine;
+
+    Light(Shine shine) {
+        this.shine = shine;
+    }
+
+    /**
+     * The reach of a light as bright as a block of that light level, from 1 to 15: the game's light falls by a level a
+     * block, so a level-14 torch reaches 14 blocks. Levels outside 1 to 15 are refused.
+     */
+    public static float reachOfLevel(int level) {
+        if (level < DIMMEST_LEVEL || level > BRIGHTEST_LEVEL) {
+            throw new IllegalArgumentException("A block light level is from 1 to 15, not " + level);
+        }
+        return level;
+    }
+
+    /** The colour as it looks on a block, 0xRRGGBB. */
+    public int colour() {
+        return shine.colour;
+    }
+
+    /** How strong the light is, from 0 (off) to 1 (its colour at full strength). */
+    public float intensity() {
+        return shine.intensity;
+    }
+
+    /** How far the light reaches, in blocks, measured from the nearest point of the light. */
+    public float reach() {
+        return shine.reach;
+    }
+
+    /** Whether the light faces one way and lights only what is before it. */
+    public boolean hasFacing() {
+        return shine.faces();
+    }
+
+    /** The facing normal, of unit length, or zero when the light faces every way. */
+    public double facingX() {
+        return shine.facingX;
+    }
+
+    public double facingY() {
+        return shine.facingY;
+    }
+
+    public double facingZ() {
+        return shine.facingZ;
+    }
+
+    /** The same light in another colour, 0xRRGGBB; whatever is above those bits, such as an alpha, is dropped. */
+    public abstract Light colour(int rgb);
+
+    /** The same light at another intensity, from 0 to 1; beyond them it is held to them, and NaN is refused. */
+    public abstract Light intensity(float intensity);
+
+    /** The same light with another reach in blocks, cut to {@link #MAX_REACH}; a reach not above 0 is refused. */
+    public abstract Light reach(float blocks);
+
+    /** The same light facing the direction given, of any length but zero; it lights only what is before it. */
+    public abstract Light facing(double nx, double ny, double nz);
+
+    Shine shine() {
+        return shine;
+    }
+
+    /** A coordinate as given, refused unless it is a finite number of blocks. */
+    static double coordinate(double value) {
+        if (!Double.isFinite(value)) {
+            throw new IllegalArgumentException("A light's position is finite, not " + value);
+        }
+        return value;
+    }
+}

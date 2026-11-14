@@ -9,11 +9,15 @@ alone, judged by screenshots and frame cost.
 ## The API
 
 ```java
-LightHandle lamp = Lights.add(new PointLight(x, y, z, 1F, 0.2F, 0.1F, 8F, 1F));  // position, rgb, radius, brightness
-lamp.set(lamp.light().at(x, y + 1, z));
+LightGroup lamps = LuminelApi.owner("mymod").group();
+LightHandle lamp = lamps.add(PointLight.at(x, y, z).colour(0xFF3319).reach(8));  // 0xRRGGBB, reach in blocks
+lamp.set(PointLight.at(x, y + 1, z).colour(0xFF3319).reach(8));
 lamp.remove();
-if (!Lights.drawing()) { /* draw your own fallback: nothing on this client can draw real light */ }
+if (!LuminelApi.drawing()) { /* draw your own fallback: nothing on this client can draw real light */ }
 ```
+
+`dev.luminel.api` is the whole of it (docs/plan.md section 3); until Luminel's registry is wired to it, what it is
+called with is kept and not drawn yet.
 
 ## Trying it
 
