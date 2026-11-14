@@ -2,6 +2,7 @@ package dev.luminel.render;
 
 //? if <26.1 {
 import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.buffers.Std140SizeCalculator;
 import com.mojang.blaze3d.pipeline.RenderTarget;
@@ -23,24 +24,24 @@ import java.util.OptionalInt;
 import java.util.Set;
 import net.minecraft.client.renderer.MappableRingBuffer;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.joml.Vector3f;
 
 /**
- * Our own backend: lights the opaque world from its depth buffer alone, in one full-screen pass after the terrain is
- * drawn. Each pixel's position comes back from its depth and the inverse projection, its normal from the positions of
- * its neighbours, and every light in reach adds to it, blended into the main colour target. Every light is drawn as
- * the stretch between its ends, lit from the nearest point of it, so a point light is a stretch of no length and a
- * segment light is drawn whole. Nothing of the game's own terrain shaders is touched, so it draws the same under
- * Sodium; and knowing nothing but depth, it cannot tell that a wall stands between a light and a surface, so light
- * passes through walls until occlusion is added.
+ * Our own backend: lights the opaque world from its depth buffer alone, in one full-screen pass after the opaque
+ * terrain and entities are drawn. Each pixel's position comes back from its depth and the game's own projection
+ * buffer, inverted in the shader so it carries the view bobbing the depth was drawn with, its normal from the
+ * positions of its neighbours, and every light in reach adds to it, blended into the main colour target. Every light
+ * is drawn as the stretch between its ends, lit from the nearest point of it, so a point light is a stretch of no
+ * length and a segment light is drawn whole. Nothing of the game's own terrain shaders is touched, so it draws the
+ * same under Sodium; and knowing nothing but depth, it cannot tell that a wall stands between a light and a surface,
+ * so light passes through walls until occlusion is added.
  */
 public final class DepthLightRenderer implements Backend {
     /** The most lights the pass takes in one frame: 256 lights fill a 16 KB uniform block, which every GPU allows. */
     public static final int MAX_LIGHTS = 256;
-    /** The frame's uniform block in bytes: the inverse projection, the screen's size and the number of lights. */
-    private static final int FRAME_BYTES = new Std140SizeCalculator().putMat4f().putVec2().putInt().putFloat().get();
+    /** The frame's uniform block in bytes: the screen's size, the number of lights and the depth convention. */
+    private static final int FRAME_BYTES = new Std140SizeCalculator().putVec2().putInt().putInt().get();
     /** The lights' uniform block in bytes: four vec4s a light (each end, the colour, the facing). */
     private static final int LIGHT_BYTES = new Std140SizeCalculator().putVec4().putVec4().putVec4().putVec4().get();
     private static final int LIGHTS_BYTES = LIGHT_BYTES * MAX_LIGHTS;
@@ -88,7 +89,8 @@ public final class DepthLightRenderer implements Backend {
             return;
         }
         RenderTarget target = frame.target();
-        if (target.getColorTextureView() == null || target.getDepthTextureView() == null) {
+        GpuBufferSlice projection = RenderSystem.getProjectionMatrixBuffer();
+        if (target.getColorTextureView() == null || target.getDepthTextureView() == null || projection == null) {
             return;
         }
         List<? extends DrawnLight> taken = lights.subList(0, Math.min(lights.size(), MAX_LIGHTS));
@@ -108,6 +110,7 @@ public final class DepthLightRenderer implements Backend {
         try (RenderPass pass = encoder.createRenderPass(() -> "Luminel depth lights", target.getColorTextureView(),
             OptionalInt.empty())) {
             pass.setPipeline(LightPipelines.of(mode));
+            pass.setUniform(LightPipelines.PROJECTION_UNIFORM, projection);
             pass.setUniform(LightPipelines.FRAME_UNIFORM, frameUniforms.currentBuffer());
             pass.setUniform(LightPipelines.LIGHTS_UNIFORM, lightUniforms.currentBuffer());
             pass.bindTexture(LightPipelines.DEPTH_SAMPLER, target.getDepthTextureView(),
@@ -128,16 +131,22 @@ public final class DepthLightRenderer implements Backend {
         return timer.report();
     }
 
-    /** Fills this frame's uniform block: the inverse projection, the screen's size and how many lights there are. */
+    /**
+     * Fills this frame's uniform block: the screen's size, how many lights there are, and whether the depth buffer
+     * holds clip-space depth as it is.
+     */
     private void writeFrame(CommandEncoder encoder, Frame frame, int count) {
-        Matrix4f inverseProjection = frame.projection().invert(new Matrix4f());
         try (GpuBuffer.MappedView view = encoder.mapBuffer(frameUniforms.currentBuffer(), false, true)) {
             Std140Builder.intoBuffer(view.data())
-                .putMat4f(inverseProjection)
                 .putVec2(frame.target().width, frame.target().height)
                 .putInt(count)
-                .putFloat(0F);
+                .putInt(depthZeroToOne() ? 1 : 0);
         }
+    }
+
+    /** Whether the device's depth buffer holds clip-space depth as it is, from 0 to 1: OpenGL never does. */
+    private static boolean depthZeroToOne() {
+        return false;
     }
 
     /**

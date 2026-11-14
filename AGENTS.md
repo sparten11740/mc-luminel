@@ -74,7 +74,8 @@ occlusion is added.
   `render/OwnRenderer` the renderer the client starts with, and `platform/<loader>/<Loader>Rendering` the wiring of
   the game's render events to it. `src/1.21.11` serves 1.21.11 and every 26.x node: `render/DepthLightRenderer` is our
   backend on the render pipeline API and `render/LightPipelines` its pipelines, switched off on 26.x by `//? if <26.1`
-  until they are ported; Fabric's wiring takes the projection and the after-level moment from
+  until they are ported; the renderer draws after the opaque terrain and entities, inverting the game's own projection
+  buffer in the shader, and Fabric's wiring takes the after-level moment, where the lights go under a shader pack, from
   `platform/fabric/mixin/GameRendererMixin`, named in fabric.mod.json only where the tree has a mixin config
   (`src/<tree>/templates/luminel.mixins.json`). `src/1.21.11/resources` holds the fragment shader, which imports the
   lighting maths every version's shader shares (`#moj_import <luminel:lighting.glsl>`, in

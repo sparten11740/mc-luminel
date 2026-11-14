@@ -26,6 +26,8 @@ public final class LightPipelines {
     /** The uniform blocks the renderer fills each frame, as the shader names them: the frame's, and the lights'. */
     public static final String FRAME_UNIFORM = "LuminelFrame";
     public static final String LIGHTS_UNIFORM = "LuminelLights";
+    /** The game's own projection of the level, as its shaders name it, which the shader inverts. */
+    public static final String PROJECTION_UNIFORM = "Projection";
     /** The main target's depth, read as a texture. */
     public static final String DEPTH_SAMPLER = "DepthSampler";
     /** A copy of the main target's colour, read by the modes that shape light by what is on screen. */
@@ -68,6 +70,7 @@ public final class LightPipelines {
             .withFragmentShader(Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "core/depth_lights"))
             .withShaderDefine(SHAPING_DEFINE, shaping.define())
             .withShaderDefine(MAX_LIGHTS_DEFINE, DepthLightRenderer.MAX_LIGHTS)
+            .withUniform(PROJECTION_UNIFORM, UniformType.UNIFORM_BUFFER)
             .withUniform(FRAME_UNIFORM, UniformType.UNIFORM_BUFFER)
             .withUniform(LIGHTS_UNIFORM, UniformType.UNIFORM_BUFFER)
             .withSampler(DEPTH_SAMPLER)
