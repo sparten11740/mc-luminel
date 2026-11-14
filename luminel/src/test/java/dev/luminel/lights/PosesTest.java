@@ -17,7 +17,8 @@ import org.junit.jupiter.api.Test;
 /**
  * Groups that follow a pose: their lights are given in a moving thing's own coordinates and placed by its pose each
  * frame, asked at the frame's partial tick, facings turned with it; a pose that hides its group fades its lights out,
- * and a group no longer following one is back in world coordinates.
+ * as one that throws does without stopping the frame, and a group no longer following one is back in world
+ * coordinates.
  */
 class PosesTest {
     /** How close two coordinates must be to count as the same, in blocks. */
@@ -31,6 +32,8 @@ class PosesTest {
     private final List<Float> asked = new ArrayList<>();
     /** Whether the ship's pose shows it. */
     private boolean shown = true;
+    /** Whether the ship's pose throws, as a pose with a bug would. */
+    private boolean failing;
 
     @BeforeEach
     void freshRegistry() {
@@ -81,6 +84,33 @@ class PosesTest {
         assertEquals(1, TestEngine.frame(registry, 8, 0F).get(0).x1(), CLOSE);
     }
 
+    @Test
+    void aPoseThatThrowsHidesItsGroupAndTheOthersStillDraw() {
+        LightGroup lamps = LuminelApi.owner("lamps").group();
+        lamps.add(PointLight.at(2, 0, 0));
+        ship.follow(this::failingOrShown);
+        ship.add(PointLight.at(1, 0, 0));
+        failing = true;
+        List<? extends DrawnLight> drawn = TestEngine.frame(registry, 8, 0F);
+        assertEquals(1, drawn.size());
+        assertEquals(2, drawn.get(0).x1(), CLOSE);
+    }
+
+    @Test
+    void aPoseThatStartsThrowingFadesItsLightsOutAndOneThatStopsShowsThemAgain() {
+        ship.follow(this::failingOrShown);
+        ship.add(PointLight.at(1, 0, 0));
+        for (int tick = 0; tick < 4; tick++) {
+            TestEngine.tickAndFrame(registry, 8);
+        }
+        failing = true;
+        assertEquals(2F / 3, TestEngine.tickAndFrame(registry, 8).get(0).fade(), 1e-5F);
+        TestEngine.tickAndFrame(registry, 8);
+        assertTrue(TestEngine.tickAndFrame(registry, 8).isEmpty());
+        failing = false;
+        assertEquals(1, TestEngine.tickAndFrame(registry, 8).size());
+    }
+
     /** The ship as far out as a Sable plot, noting the partial tick it is asked at. */
     private boolean farOut(float partialTick, Matrix4d localToWorld) {
         asked.add(partialTick);
@@ -97,5 +127,13 @@ class PosesTest {
     /** The ship where it is put, shown or hidden as the test says. */
     private boolean shownOrHidden(float partialTick, Matrix4d localToWorld) {
         return shown;
+    }
+
+    /** The ship where it is put and shown, or a pose broken by a bug in its mod, as the test says. */
+    private boolean failingOrShown(float partialTick, Matrix4d localToWorld) {
+        if (failing) {
+            throw new IllegalStateException("the ship's pose is broken");
+        }
+        return true;
     }
 }

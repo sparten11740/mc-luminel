@@ -1,5 +1,6 @@
 package dev.luminel.lights;
 
+import dev.luminel.Luminel;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightPriority;
 import dev.luminel.api.PoseSource;
@@ -20,8 +21,10 @@ final class Group {
     PoseSource pose;
     /** The pose this frame, from the group's own coordinates to the world's. */
     final Matrix4d localToWorld = new Matrix4d();
-    /** Whether the group is shown this frame: false while its pose hides it. */
+    /** Whether the group is shown this frame: false while its pose hides it, or throws. */
     boolean shown = true;
+    /** Whether the pose has thrown and been logged, which is done once for the group. */
+    private boolean poseFailureLogged;
     /** The lease's length in ticks, or 0 for none, and the ticks left before it runs out. */
     int leaseTicks;
     int ticksLeft;
@@ -32,11 +35,29 @@ final class Group {
 
     /** Places the group's lights for this frame, by its pose if it follows one; whether it is shown. */
     boolean place(float partialTick) {
-        shown = pose == null || pose.pose(partialTick, localToWorld.identity());
+        shown = pose == null || poseShows(partialTick);
         if (shown) {
             lights.forEach(light -> light.place(pose == null ? null : localToWorld));
         }
         return shown;
+    }
+
+    /**
+     * Asks the pose where the group is this frame and whether it is shown. The pose is another mod's code, run in the
+     * middle of drawing the frame, so one that throws hides its group, as a pose saying false does, and every other
+     * group still draws; the first failure is logged with the owner's mod id, and the pose is asked again each frame.
+     */
+    private boolean poseShows(float partialTick) {
+        try {
+            return pose.pose(partialTick, localToWorld.identity());
+        } catch (RuntimeException | LinkageError failure) {
+            if (!poseFailureLogged) {
+                poseFailureLogged = true;
+                Luminel.LOGGER.error("A light pose of {} threw; its group is hidden while it does", owner.modId(),
+                    failure);
+            }
+            return false;
+        }
     }
 
     /** Starts the lease over, if there is one. */

@@ -41,7 +41,8 @@ SignMod's are, with SignMod's version numbers. Older versions (1.20.1) and Forge
   high), then by estimated contribution (intensity times reach squared over distance squared), lights drawn last
   frame favoured; lights fade in and out over at least three ticks, so nothing pops or flickers at the cap.
 - **Moving things**: `group.follow(PoseSource)`, `boolean pose(float partialTick, Matrix4d localToWorld)`, asked just
-  before the pass, the group's lights given in the contraption's or plot's own coordinates; false hides the group.
+  before the pass, the group's lights given in the contraption's or plot's own coordinates; false hides the group, and
+  so does a pose that throws, logged once for the group, so one mod's bug never stops the frame for the others.
 - **Leases**: `group.lease(ticks)` with `renew()`: a group not renewed in time is cleared, so lights a renderer
   keeps alive die when it stops drawing.
 - Input is checked: positions not finite, or reach not positive, are refused.
