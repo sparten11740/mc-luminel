@@ -57,7 +57,8 @@ SignMod's are, with SignMod's version numbers. Older versions (1.20.1) and Forge
   Deprecations name their replacement and stay a minor version at least; a real break goes into
   `dev.luminel.api.v2`, v1 kept as a shim.
 - Consumers declare it optional: NeoForge `type="optional" versionRange="[0.1,1)"`, Fabric `suggests` and `breaks`
-  outside the range.
+  outside the range. While Luminel's builds are alphas the NeoForge range starts at one, `[0.1.0-alpha,1)`, since
+  Maven puts `0.1.0-alpha.N` before `0.1`; Fabric's are `suggests` `>=0.1.0-` and `breaks` `>=1.0.0-`.
 - Maven: `publishToMavenLocal` now; the api jar attached to releases later; a public repository later still.
 
 ## 5. Rendering
