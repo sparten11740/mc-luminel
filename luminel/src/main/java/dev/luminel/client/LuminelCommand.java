@@ -51,12 +51,6 @@ public final class LuminelCommand<S> {
     /** A test light's reach in blocks and intensity unless asked for otherwise. */
     private static final float DEFAULT_REACH = 8F;
     private static final float DEFAULT_INTENSITY = 1F;
-    /** The grid's spacing between lights, in blocks; its lights hang at the player's eye height. */
-    private static final float DEFAULT_SPACING = 4F;
-    /** The hues the grid cycles through, so its lights are told apart. */
-    private static final String[] GRID_COLOURS = {"red", "green", "blue", "yellow", "cyan", "magenta", "white"};
-    /** The most lights the grid places at once. */
-    private static final int MOST_GRID_LIGHTS = 1024;
 
     private final LuminelClient client;
     private final Feedback<S> feedback;
@@ -105,8 +99,8 @@ public final class LuminelCommand<S> {
                             .executes(context -> segment(context, FloatArgumentType.getFloat(context, "length"),
                                 FloatArgumentType.getFloat(context, "reach")))))))
             .then(literal("grid")
-                .then(argument("count", IntegerArgumentType.integer(1, MOST_GRID_LIGHTS))
-                    .executes(context -> grid(context, DEFAULT_SPACING, DEFAULT_REACH))
+                .then(argument("count", IntegerArgumentType.integer(1, LightGrid.MOST_LIGHTS))
+                    .executes(context -> grid(context, LightGrid.DEFAULT_SPACING, DEFAULT_REACH))
                     .then(argument("spacing", FloatArgumentType.floatArg(0.5F))
                         .executes(context -> grid(context, FloatArgumentType.getFloat(context, "spacing"),
                             DEFAULT_REACH))
@@ -205,18 +199,11 @@ public final class LuminelCommand<S> {
         return new Vec3(-face.getStepZ(), 0, face.getStepX());
     }
 
-    /** Places a square grid of about {@code count} lights round the player, for timing the pass. */
+    /** Places a square grid of {@code count} lights round the player at their eye height, for timing the pass. */
     private int grid(CommandContext<S> context, float spacing, float reach) {
         int count = IntegerArgumentType.getInteger(context, "count");
-        int side = (int) Math.ceil(Math.sqrt(count));
-        Vec3 centre = Minecraft.getInstance().player.getEyePosition();
-        double origin = -(side - 1) * spacing / 2.0;
-        for (int i = 0; i < count; i++) {
-            int rgb = Colours.parse(GRID_COLOURS[i % GRID_COLOURS.length]);
-            double x = centre.x + origin + (i % side) * spacing;
-            double z = centre.z + origin + (i / side) * spacing;
-            testLights.add(PointLight.at(x, centre.y, z).colour(rgb).reach(reach));
-        }
+        Vec3 eye = Minecraft.getInstance().player.getEyePosition();
+        LightGrid.round(eye, count, spacing, reach).forEach(testLights::add);
         feedback.success(context.getSource(), Component.literal(count + " lights in a grid, " + spacing
             + " blocks apart"));
         return count;
