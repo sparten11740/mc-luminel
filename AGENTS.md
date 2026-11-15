@@ -22,8 +22,7 @@ occlusion is added.
   JUnit, each class in a JVM of its own as the API starts once in one): handles and clearing, leases, ranking, the cap
   with fades, poses (one that throws hiding only its own group) and the hand-over as Luminel starts. The build with its
   tests, the audit and the boots are the automated checks, and the renderer is judged in game. Our renderer draws on
-  1.21.11, 26.1.2 and 26.2 (both loaders); 1.21.1 and 26.3 start and report the none backend until their renderers
-  come.
+  1.21.11, 26.1.2, 26.2 and 26.3 (both loaders); 1.21.1 starts and reports the none backend until its renderer comes.
 - `luminel-api/` builds the API alone, `dev.luminel.api` from the shared tree, as `dev.luminel:luminel-api` at the
   library's version, compiled for Java 17 against JOML; `./gradlew :luminel-api:publishToMavenLocal` puts it in the
   local Maven repository for other mods to compile against. Its `checkApiSources`, part of the build, refuses Minecraft,
@@ -73,17 +72,22 @@ occlusion is added.
   nothing outside `platform/` names a loader.
 - `luminel/src/<tree>/java/dev/luminel`: what only a range of versions has, kept thin, the same classes in each tree:
   `render/OwnRenderer` the renderer the client starts with, and `platform/<loader>/<Loader>Rendering` the wiring of
-  the game's render events to it. `src/1.21.11` serves 1.21.11 and every 26.x node: `render/DepthLightRenderer` is our
+  the game's render events to it. `src/1.21.11` serves 1.21.11, 26.1.2 and 26.2: `render/DepthLightRenderer` is our
   backend on the render pipeline API, `render/LightPipelines` its pipelines and `render/LevelFrame` the frame both
   loaders' wiring hands it, each version's calls in `//? if` blocks (26.2's bind group layouts, timestamps, Vulkan's
-  zero-to-one depth and reversed depth among them), switched off on 26.3 by `//? if <26.3` until its own tree comes;
-  the renderer draws after the opaque terrain and entities, inverting the game's own projection buffer in the shader,
-  and Fabric's wiring takes the after-level moment, where the lights go under a shader pack, from
+  zero-to-one depth and reversed depth among them); the renderer draws after the opaque terrain and entities,
+  inverting the game's own projection buffer in the shader, and Fabric's wiring takes the after-level moment, where
+  the lights go under a shader pack, from
   `platform/fabric/mixin/GameRendererMixin`, named in fabric.mod.json only where the tree has a mixin config
   (`src/<tree>/templates/luminel.mixins.json`). `src/1.21.11/resources` holds the fragment shader, which imports the
   lighting maths every version's shader shares (`#moj_import <luminel:lighting.glsl>`, in
-  `src/main/resources/assets/luminel/shaders/include`). `src/1.21.1` only starts the library, reporting the none
-  backend.
+  `src/main/resources/assets/luminel/shaders/include`). `src/26.3` serves 26.3, whose GPU API moved to
+  `com.mojang.renderpearl`: the same renderer, drawn once the game's one main render pass has closed (NeoForge
+  `AfterLevel`, Fabric `END_MAIN`, and its mixin's after-level moment under a shader pack), from the frame
+  `render/LevelFrame` reads off the game's render state; its shader inverts the game's own projection buffer, view
+  bobbing included, reads depth reversed (the far plane at 0) and takes Vulkan's zero-to-one depth from the game's
+  `RENDERPEARL_DEPTH_IS_ZERO_TO_ONE`, importing the shared maths with `#include`. `src/1.21.1` only starts the
+  library, reporting the none backend.
 
 ## Rules the code keeps
 

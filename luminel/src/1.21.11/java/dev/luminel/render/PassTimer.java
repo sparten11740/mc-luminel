@@ -1,6 +1,5 @@
 package dev.luminel.render;
 
-//? if <26.3 {
 import com.mojang.blaze3d.systems.CommandEncoder;
 import dev.luminel.Luminel;
 import java.util.ArrayDeque;
@@ -179,4 +178,3 @@ public final class PassTimer {
             / finished.size(), worst / NANOS_PER_MILLI, finished.size());
     }
 }
-//?}

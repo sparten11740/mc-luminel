@@ -74,8 +74,10 @@ SignMod's are, with SignMod's version numbers. Older versions (1.20.1) and Forge
 - **Where**: after opaque features, so entities are lit and water draws over a lit floor (NeoForge 1.21.1
   `AFTER_BLOCK_ENTITIES`, 1.21.11 `AfterEntities`, 26.1 and 26.2 `AfterOpaqueFeatures`, 26.3 `AfterLevel`; Fabric
   `BEFORE_DEBUG_RENDER`, `BEFORE_TRANSLUCENT`, `AFTER_SOLID_FEATURES`, `END_MAIN`). Translucents, particles, clouds
-  and weather stay unlit. Matrices: the game's own projection buffer (with view bobbing) inverted in the shader from
-  1.21.11 on; the events' matrices on 1.21.1.
+  and weather stay unlit, but on 26.3: its main pass runs from the opaque terrain through the translucent as one open
+  render pass, whose depth cannot be read inside it, so the lights go on once it closes, over translucent terrain
+  (and on NeoForge over clouds and weather too). Matrices: the game's own projection buffer (with view bobbing)
+  inverted in the shader from 1.21.11 on; the events' matrices on 1.21.1.
 - **Shading**: additive by default (the only shaping that keeps the light's own colour on coloured surfaces); scene
   and hue kept for comparison. The spike's falloff was too steep; it now falls by the distance as a share of the
   reach, tuned by screenshots, so a light keeps 45% of its strength halfway to its reach and a longer reach lights its

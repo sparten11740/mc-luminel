@@ -1,7 +1,8 @@
 // Luminel's lighting maths, the same on every Minecraft version: each version's light shader imports it with
-// #moj_import <luminel:lighting.glsl> and keeps only what differs between versions (its uniform blocks, how it reads
-// the depth buffer, its shaping). Everything here works in view space, in blocks, and reads no uniform or sampler of
-// its own, so the shader that imports it decides how its inputs arrive.
+// #moj_import <luminel:lighting.glsl> (#include on 26.3, whose shaders go through shaderc) and keeps only what
+// differs between versions (its uniform blocks, how it reads the depth buffer, its shaping). Everything here works in
+// view space, in blocks, and reads no uniform or sampler of its own, so the shader that imports it decides how its
+// inputs arrive.
 //
 // A light is packed as four vec4s, the same in every version's uniform block, so that luminelShade can read it whole:
 //   [0] xyz one end of the stretch it shines from, w its reach in blocks, measured from the nearest point of it;

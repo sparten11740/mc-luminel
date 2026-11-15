@@ -1,6 +1,5 @@
 package dev.luminel.render;
 
-//? if <26.3 {
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.shaders.UniformType;
@@ -126,4 +125,3 @@ public final class LightPipelines {
         return builder.build();
     }
 }
-//?}

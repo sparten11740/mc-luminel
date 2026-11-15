@@ -1,6 +1,5 @@
 package dev.luminel.render;
 
-//? if <26.3 {
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import dev.luminel.LuminelClient;
 import dev.luminel.backend.Frame;
@@ -27,4 +26,3 @@ public final class LevelFrame {
             minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false));
     }
 }
-//?}

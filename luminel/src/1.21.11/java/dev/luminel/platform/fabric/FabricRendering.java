@@ -1,21 +1,19 @@
 package dev.luminel.platform.fabric;
 
 import dev.luminel.LuminelClient;
-//? if <26.3 {
 import dev.luminel.render.LevelFrame;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
-//?}
 //? if <26.1 {
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldExtractionContext;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 //?}
-//? if >=26.1 && <26.3 {
+//? if >=26.1 {
 /*import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 *///?}
-//? if >=26.2 && <26.3 {
+//? if >=26.2 {
 /*import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
 *///?}
 
@@ -25,10 +23,8 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
  * entities are on the main target (before translucent terrain on 1.21.11, after the solid features from 26.1), so
  * entities are lit and water draws over a lit floor. Under an Iris shader pack they are drawn once the whole level is,
  * over the pack's finished picture instead, through {@code mixin.GameRendererMixin}, as Fabric has no event there.
- * 26.3's renderer is not here yet, so there nothing is wired and the lights are not drawn.
  */
 public final class FabricRendering {
-    //? if <26.3 {
     /** The wiring the mixin reaches, once the client has started. */
     private static FabricRendering wired;
 
@@ -40,13 +36,10 @@ public final class FabricRendering {
     private FabricRendering(LuminelClient client) {
         this.client = client;
     }
-    //?}
 
     /** Wires the client's drawing to the game's render events, where this version draws. */
     public static void wire(LuminelClient client) {
-        //? if <26.3 {
         FabricRendering rendering = new FabricRendering(client);
-        //?}
         //? if <26.1 {
         WorldRenderEvents.END_EXTRACTION.register(rendering::keepView);
         WorldRenderEvents.BEFORE_TRANSLUCENT.register(context -> rendering.drawAfterOpaqueFeatures());
@@ -54,24 +47,20 @@ public final class FabricRendering {
         //? if >=26.1 && <26.2 {
         /*LevelRenderEvents.END_EXTRACTION.register(rendering::keepView);
         *///?}
-        //? if >=26.2 && <26.3 {
+        //? if >=26.2 {
         /*LevelExtractionEvents.END_EXTRACTION.register(rendering::keepView);
         *///?}
-        //? if >=26.1 && <26.3 {
+        //? if >=26.1 {
         /*LevelRenderEvents.AFTER_SOLID_FEATURES.register(context -> rendering.drawAfterOpaqueFeatures());
         *///?}
-        //? if <26.3 {
         wired = rendering;
-        //?}
     }
 
     /** Draws over the finished level when a shader pack is in use; called by the mixin once the level is drawn. */
     public static void afterLevel() {
-        //? if <26.3 {
         if (wired != null && wired.client.shaderPackInUse()) {
             wired.drawLights();
         }
-        //?}
     }
     //? if <26.1 {
 
@@ -81,7 +70,7 @@ public final class FabricRendering {
         client.noteShaderPack();
     }
     //?}
-    //? if >=26.1 && <26.3 {
+    //? if >=26.1 {
     /*
 
     private void keepView(LevelExtractionContext context) {
@@ -91,7 +80,6 @@ public final class FabricRendering {
         client.noteShaderPack();
     }
     *///?}
-    //? if <26.3 {
 
     private void drawAfterOpaqueFeatures() {
         if (!client.shaderPackInUse()) {
@@ -102,5 +90,4 @@ public final class FabricRendering {
     private void drawLights() {
         LevelFrame.draw(client, modelView, cameraPos);
     }
-    //?}
 }
