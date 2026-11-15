@@ -22,7 +22,10 @@ tasks.jar {
     destinationDirectory = rootProject.layout.buildDirectory.dir("libs")
 }
 
-// Blockpilot in the client run, for screenshots and in-game checks, when asked for with -Pluminel.blockpilot=<version>.
+// The play tests' commands (src/playtest), never in the jar, which the client runs as part of the mod; and Blockpilot
+// in the client run, for screenshots and in-game checks, when asked for with -Pluminel.blockpilot=<version>.
+apply(from = treeDir.resolve("playtest.gradle.kts"))
+val playtest = sourceSets["playtest"]
 extra["blockpilotConfiguration"] = "runtimeClasspath"
 apply(from = treeDir.resolve("blockpilot.gradle.kts"))
 
@@ -40,6 +43,7 @@ neoForge {
     runs {
         register("client") {
             client()
+            sourceSet = playtest
         }
         // A dedicated server with the library installed, which loads none of it: Luminel is client-only.
         register("server") {
@@ -50,12 +54,15 @@ neoForge {
     mods {
         register(modId) {
             sourceSet(sourceSets.main.get())
+            sourceSet(playtest)
         }
     }
 }
 
 // The unit tests take the registry's JOML from the game, without starting it.
 neoForge.addModdingDependenciesTo(sourceSets.test.get())
+// The play tests' commands, and the client run started from them, take the game as the library does.
+neoForge.addModdingDependenciesTo(playtest)
 
 val generateModMetadata = tasks.register<ProcessResources>("generateModMetadata") {
     val properties = modMetadata + mapOf(

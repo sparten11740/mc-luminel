@@ -1,0 +1,273 @@
+package dev.luminel.playtest;
+
+import dev.blockpilot.api.ArgType;
+import dev.blockpilot.api.Args;
+import dev.blockpilot.api.BlockpilotApi;
+import dev.blockpilot.api.CommandContext;
+import dev.blockpilot.api.CommandException;
+import dev.blockpilot.api.CommandSpec;
+import dev.blockpilot.api.Fields;
+import dev.blockpilot.api.Position;
+import dev.blockpilot.api.Result;
+import dev.blockpilot.api.Row;
+import dev.luminel.Luminel;
+import dev.luminel.LuminelClient;
+import dev.luminel.api.Light;
+import dev.luminel.api.LightStatus;
+import dev.luminel.api.LuminelApi;
+import dev.luminel.api.PointLight;
+import dev.luminel.api.SegmentLight;
+import dev.luminel.backend.BackendSelector;
+import dev.luminel.client.Colours;
+import dev.luminel.client.LightGrid;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * The commands Luminel gives Blockpilot for the play tests (tools/playtest.mjs), in its {@code luminel:} namespace:
+ * {@code status} says which backend draws and how (the one that would draw were it not held, the lights placed and
+ * drawn, what the pass costs, whether a shader pack is in use); {@code light add|move|remove|clear} places, moves and
+ * takes away a script's lights, each a point or a segment by a name the script chooses, through the public API as the
+ * test owner {@value ScriptLights#OWNER}; {@code lights} lists them; {@code grid} fills a square round the player with
+ * lights, past the backend's cap if asked; and {@code backend} holds the pick to one backend, "none" for a negative
+ * control, or lets it go. Built only into development runs, and handed the client by {@code compat.PlayTests} while
+ * the mod loads, when Blockpilot is there.
+ */
+public final class PlayTestCommands {
+    /** The group Blockpilot's help lists the commands under. */
+    private static final String HELP_GROUP = "luminel";
+    /** The word that lets the backend's pick go back to the order of preference. */
+    private static final String AUTO = "auto";
+    /** The prefix of the names a grid's lights are placed by: grid0, grid1, ... */
+    private static final String GRID_NAME = "grid";
+
+    private final LuminelClient client;
+    private final ScriptLights lights = new ScriptLights();
+
+    private PlayTestCommands(LuminelClient client) {
+        this.client = client;
+    }
+
+    /** Gives Blockpilot the commands, while the mod loads (see {@code compat.PlayTests}). */
+    public static void register(LuminelClient client) {
+        PlayTestCommands commands = new PlayTestCommands(client);
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("status", (context, args) -> commands.status())
+            .group(HELP_GROUP)
+            .help("which backend draws and how: the one drawing, whether it draws, the one that would draw were the"
+                + " pick not held, the lights placed and drawn, the pass's cost and whether a shader pack is in use")
+            .field("backend", "the backend that drew the last frame: depth, veil or none")
+            .field("drawing", "whether light is drawn, as the API tells mods")
+            .field("available", "the backend that would draw were the pick not held; none where nothing can draw")
+            .field("held", "the backend the pick is held to by luminel:backend, or auto")
+            .field("max", "the most lights the backend drawing takes")
+            .field("lights", "the lights placed by every owner")
+            .field("test", "the lights placed by luminel:light and luminel:grid")
+            .field("drawn", "the lights the last frame handed its backend, fading ones among them")
+            .field("pass", "what the backend's pass costs, as its report says, or none")
+            .field("iris", "whether Iris is loaded")
+            .field("shader_pack", "whether an Iris shader pack is in use"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("light", commands::light)
+            .group(HELP_GROUP)
+            .form(form -> form.keyword("op", "add", "move").arg("name", ArgType.WORD).arg("at", ArgType.POSITION)
+                .optionalArg("to", ArgType.POSITION))
+            .form(form -> form.keyword("op", "remove").arg("name", ArgType.WORD))
+            .form(form -> form.keyword("op", "clear"))
+            .option("colour", "a name (" + String.join(", ", Colours.names()) + ") or rrggbb; white unless given")
+            .option("reach", "how far the light reaches, in blocks; " + Light.DEFAULT_REACH + " unless given",
+                ArgType.NUMBER)
+            .option("intensity", "how bright, from 0 to 1; 1 unless given", ArgType.NUMBER)
+            .option("facing", "the way it faces, nx,ny,nz, lighting nothing behind it", ArgType.POSITION)
+            .help("places a light by a name of the script's (a point at <at>, or a segment from <at> to <to>), sets"
+                + " the one placed by it already, moves it keeping what is not given, or takes it away; clear takes"
+                + " every light of the script's away")
+            .field("name", "the light's name")
+            .field("kind", "point or segment")
+            .field("at", "the point, or the segment's first end")
+            .field("to", "the segment's other end")
+            .field("count", "the script's lights placed now")
+            .example("luminel:light add lamp 10.5,-58.5,3.5 colour=red reach=3"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("lights", (context, args) -> commands.lights())
+            .group(HELP_GROUP)
+            .help("the script's lights placed, a row each by name: kind, ends, colour, reach, intensity, facing")
+            .field("count", "the script's lights placed now"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("grid", commands::grid)
+            .group(HELP_GROUP)
+            .form(form -> form.arg("count", ArgType.INT)
+                .optional(more -> more.arg("spacing", ArgType.NUMBER).optionalArg("reach", ArgType.NUMBER)))
+            .help("places <count> lights, named grid0, grid1, ..., in a square round the player at their eye height,"
+                + " <spacing> blocks apart (" + LightGrid.DEFAULT_SPACING + " unless given), of that reach")
+            .field("count", "the script's lights placed now")
+            .example("luminel:grid 300 2 4"));
+        List<String> holds = Stream.concat(Stream.of(AUTO), client.selector().ids().stream()).toList();
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("backend", commands::backend)
+            .group(HELP_GROUP)
+            .keyword("backend", holds.toArray(String[]::new))
+            .help("holds the pick of the backend to one by its id from the next frame, none drawing nothing, so a"
+                + " check that light is drawn can be seen to fail; auto lets it pick the best again")
+            .field("held", "the backend the pick is held to, or auto")
+            .field("available", "the backend that would draw were the pick not held")
+            .example("luminel:backend none"));
+    }
+
+    /** What luminel:status answers. */
+    private Result status() {
+        LightStatus status = LuminelApi.status();
+        String report = client.activeBackend().report();
+        String pass = report == null ? "none" : report;
+        return Result.ok(new Fields()
+            .put("backend", status.backend())
+            .put("drawing", status.drawing())
+            .put("available", client.selector().best().id())
+            .put("held", heldName())
+            .put("max", status.maxLights())
+            .put("lights", client.registry().count())
+            .put("test", lights.lights().size())
+            .put("drawn", client.drawnLights())
+            .put("pass", pass, "pass=\"" + pass + "\"")
+            .put("iris", client.iris().present())
+            .put("shader_pack", status.shaderPack()));
+    }
+
+    /** What luminel:light answers, by its first word. */
+    private Result light(CommandContext context, Args args) throws CommandException {
+        String name = args.has("name") ? args.word("name") : null;
+        return switch (args.word("op")) {
+            case "add" -> place(name, lightOf(context, args, null));
+            case "move" -> place(name, lightOf(context, args, placed(name)));
+            case "remove" -> remove(name);
+            default -> Result.ok(new Fields().put("cleared", lights.clear()).put("count", 0));
+        };
+    }
+
+    /**
+     * The light a call places: a point at its {@code at}, or a segment on to its {@code to}, of the colour, reach,
+     * intensity and facing it gives, the rest as {@code before} had them, or the API's defaults for a new light.
+     */
+    private static Light lightOf(CommandContext context, Args args, Light before) throws CommandException {
+        Position at = context.resolve(args.position("at"));
+        Position to = args.has("to") ? context.resolve(args.position("to")) : null;
+        Light light = to == null ? PointLight.at(at.x(), at.y(), at.z())
+            : SegmentLight.between(at.x(), at.y(), at.z(), to.x(), to.y(), to.z());
+        try {
+            light = light.colour(colour(args, before))
+                .reach((float) args.numberOption("reach", before == null ? Light.DEFAULT_REACH : before.reach()))
+                .intensity((float) args.numberOption("intensity",
+                    before == null ? Light.DEFAULT_INTENSITY : before.intensity()));
+            return facing(light, args, before);
+        } catch (IllegalArgumentException e) {
+            throw new CommandException("bad_light", e.getMessage());
+        }
+    }
+
+    /** The colour a call asks for, or the one {@code before} had, or white. */
+    private static int colour(Args args, Light before) throws CommandException {
+        String word = args.option("colour");
+        if (word == null) {
+            return before == null ? Light.DEFAULT_COLOUR : before.colour();
+        }
+        int rgb = Colours.parse(word);
+        if (rgb < 0) {
+            throw new CommandException("bad_colour", word);
+        }
+        return rgb;
+    }
+
+    /** The light facing the way a call asks, or the way {@code before} faced, or every way. */
+    private static Light facing(Light light, Args args, Light before) {
+        Position facing = args.option("facing") == null ? null : Position.parse(args.option("facing"));
+        if (facing != null) {
+            return light.facing(facing.x(), facing.y(), facing.z());
+        }
+        if (before != null && before.hasFacing()) {
+            return light.facing(before.facingX(), before.facingY(), before.facingZ());
+        }
+        return light;
+    }
+
+    /** The light placed by that name, or a failure naming it when there is none. */
+    private Light placed(String name) throws CommandException {
+        Light light = lights.get(name);
+        if (light == null) {
+            throw new CommandException("no_light", name);
+        }
+        return light;
+    }
+
+    /** Places a light by that name, or sets the one placed by it, and answers with it. */
+    private Result place(String name, Light light) {
+        lights.put(name, light);
+        return Result.ok(describe(name, light).put("count", lights.lights().size()));
+    }
+
+    private Result remove(String name) throws CommandException {
+        if (!lights.remove(name)) {
+            throw new CommandException("no_light", name);
+        }
+        return Result.ok(new Fields().put("name", name).put("count", lights.lights().size()));
+    }
+
+    /** What luminel:lights answers: a row for each of the script's lights. */
+    private Result lights() {
+        Map<String, Light> placed = lights.lights();
+        List<Row> rows = new ArrayList<>();
+        placed.forEach((name, light) -> rows.add(Row.of(name, describe(name, light))));
+        return Result.ok(new Fields().put("count", placed.size())).withRows(rows);
+    }
+
+    /** What luminel:grid answers, once its lights are placed round the player. */
+    private Result grid(CommandContext context, Args args) throws CommandException {
+        int count = args.integer("count", 0);
+        if (count < 1 || count > LightGrid.MOST_LIGHTS) {
+            throw new CommandException("bad_count", "1 to " + LightGrid.MOST_LIGHTS);
+        }
+        float spacing = (float) args.number("spacing", LightGrid.DEFAULT_SPACING);
+        float reach = (float) args.number("reach", Light.DEFAULT_REACH);
+        Vec3 eye = Minecraft.getInstance().player.getEyePosition();
+        try {
+            List<PointLight> grid = LightGrid.round(eye, count, spacing, reach);
+            for (int i = 0; i < grid.size(); i++) {
+                lights.put(GRID_NAME + i, grid.get(i));
+            }
+        } catch (IllegalArgumentException e) {
+            throw new CommandException("bad_light", e.getMessage());
+        }
+        return Result.ok(new Fields().put("count", lights.lights().size()));
+    }
+
+    /** What luminel:backend answers, once the pick is held or let go. */
+    private Result backend(CommandContext context, Args args) {
+        String asked = args.word("backend");
+        BackendSelector selector = client.selector();
+        selector.hold(asked.equals(AUTO) ? null : asked);
+        return Result.ok(new Fields().put("held", heldName()).put("available", selector.best().id()));
+    }
+
+    /** The backend the pick is held to, or auto. */
+    private String heldName() {
+        String held = client.selector().held();
+        return held == null ? AUTO : held;
+    }
+
+    /** A light's name and what it is: its kind, ends, colour, reach, intensity and facing. */
+    private static Fields describe(String name, Light light) {
+        Fields fields = new Fields().put("name", name);
+        if (light instanceof SegmentLight segment) {
+            fields.put("kind", "segment")
+                .put("at", List.of(segment.x1(), segment.y1(), segment.z1()))
+                .put("to", List.of(segment.x2(), segment.y2(), segment.z2()));
+        } else if (light instanceof PointLight point) {
+            fields.put("kind", "point").put("at", List.of(point.x(), point.y(), point.z()));
+        }
+        fields.put("colour", String.format("%06x", light.colour()))
+            .put("reach", (double) light.reach())
+            .put("intensity", (double) light.intensity());
+        if (light.hasFacing()) {
+            fields.put("facing", List.of(light.facingX(), light.facingY(), light.facingZ()));
+        }
+        return fields;
+    }
+}

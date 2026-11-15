@@ -4,6 +4,7 @@ import dev.luminel.Luminel;
 import dev.luminel.LuminelClient;
 import dev.luminel.client.LuminelCommand;
 import dev.luminel.compat.Iris;
+import dev.luminel.compat.PlayTests;
 import dev.luminel.render.OwnRenderer;
 import dev.luminel.render.ShapingSetting;
 import net.minecraft.commands.CommandSourceStack;
@@ -18,8 +19,9 @@ import net.neoforged.neoforge.common.NeoForge;
 
 /**
  * Starts the library on NeoForge, on clients only: a server has no lights to draw and loads none of this. It makes the
- * client with this version's own renderer, ticks it each client tick, registers the command, and hands the rest to
- * this version's {@link NeoForgeRendering}, which wires the game's render events to it.
+ * client with this version's own renderer, ticks it each client tick, registers the command, hands the rest to this
+ * version's {@link NeoForgeRendering}, which wires the game's render events to it, and offers the client to the play
+ * tests' commands, which a development run with Blockpilot has.
  */
 @Mod(value = Luminel.MOD_ID, dist = Dist.CLIENT)
 public final class NeoForgeEntrypoint {
@@ -42,6 +44,7 @@ public final class NeoForgeEntrypoint {
         ShapingSetting shaping = new ShapingSetting();
         client = new LuminelClient(OwnRenderer.make(shaping), shaping, new Iris(ModList.get().isLoaded(Iris.MOD_ID)));
         NeoForgeRendering.wire(modBus, client);
+        PlayTests.offer(client, ModList.get().isLoaded(PlayTests.BLOCKPILOT));
         NeoForge.EVENT_BUS.addListener(this::tick);
         NeoForge.EVENT_BUS.addListener(this::registerCommands);
     }

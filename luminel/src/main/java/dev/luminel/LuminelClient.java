@@ -4,6 +4,7 @@ import dev.luminel.api.LightStatus;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.backend.Backend;
 import dev.luminel.backend.BackendSelector;
+import dev.luminel.backend.DrawnLight;
 import dev.luminel.backend.Frame;
 import dev.luminel.backend.VeilBackend;
 import dev.luminel.compat.Iris;
@@ -32,6 +33,8 @@ public final class LuminelClient {
     private final Iris iris;
     /** The backend that drew the last frame; none until one has. */
     private Backend active = Backend.NONE;
+    /** How many lights the last frame handed its backend, fading ones among them. */
+    private int drawnLights;
     /** Whether a shader pack was in use when last noted. */
     private boolean shaderPackInUse;
     /** Whether the API has been started, which the first tick does. */
@@ -78,7 +81,9 @@ public final class LuminelClient {
         Vec3 camera = frame.cameraPos();
         double viewDistance = Minecraft.getInstance().options.getEffectiveRenderDistance() * CHUNK_BLOCKS;
         Viewpoint view = new Viewpoint(camera.x, camera.y, camera.z, partialTick, viewDistance);
-        active.draw(frame, registry.frame(view, active.maxLights()));
+        List<? extends DrawnLight> lights = registry.frame(view, active.maxLights());
+        drawnLights = lights.size();
+        active.draw(frame, lights);
     }
 
     /**
@@ -103,6 +108,16 @@ public final class LuminelClient {
     /** The backend that drew the last frame. */
     public Backend activeBackend() {
         return active;
+    }
+
+    /** How many lights the last frame handed its backend, fading ones among them: at most its maximum. */
+    public int drawnLights() {
+        return drawnLights;
+    }
+
+    /** What picks each frame's backend, which the play tests hold to one backend for their negative controls. */
+    public BackendSelector selector() {
+        return selector;
     }
 
     public LightRegistry registry() {

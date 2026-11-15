@@ -45,14 +45,25 @@ dependencies {
     compileOnly("com.google.code.findbugs:jsr305:3.0.2")
 }
 
-// Blockpilot in the client run, for screenshots and in-game checks, when asked for with -Pluminel.blockpilot=<version>.
+// The play tests' commands (src/playtest), never in the jar, which the client runs as part of the mod; and Blockpilot
+// in the client run, for screenshots and in-game checks, when asked for with -Pluminel.blockpilot=<version>.
+apply(from = treeDir.resolve("playtest.gradle.kts"))
+val playtest = sourceSets["playtest"]
 extra["blockpilotConfiguration"] = if (loomx.isUnobfuscated) "localRuntime" else "modLocalRuntime"
 apply(from = treeDir.resolve("blockpilot.gradle.kts"))
 
 loom {
+    // The library and the play tests' commands are one mod in development runs, as fabric.mod.json is the library's.
+    mods {
+        register(modMetadata.getValue("mod_id")) {
+            sourceSet(sourceSets.main.get())
+            sourceSet(playtest)
+        }
+    }
     runs {
         named("client") {
             runDirectory = layout.projectDirectory.dir("run")
+            source(playtest)
         }
         // A dedicated server with the library installed, which loads none of it: Luminel is client-only.
         named("server") {

@@ -23,7 +23,7 @@ if (blockpilotVersion != null) {
                     metadataSources { artifact() }
                 }
             }
-            filter { includeGroup("dev.blockpilot") }
+            filter { includeModule("dev.blockpilot", "blockpilot") }
         }
     }
 }
@@ -53,6 +53,7 @@ if (blockpilot != null) {
         val blockpilotJar = configurations.create("blockpilotJar") { isTransitive = false }
         dependencies { blockpilotJar(blockpilot) }
         configurations.named("runtimeClasspath") { extendsFrom(blockpilotJar) }
+        configurations.named("playtestRuntimeClasspath") { extendsFrom(blockpilotJar) }
     } else {
         dependencies { add(configuration, blockpilot) }
     }

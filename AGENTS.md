@@ -64,13 +64,15 @@ occlusion is added.
   stretch backends draw. `backend/` the `Backend` interface, the `Frame` and the `DrawnLight`s (each a stretch between
   two ends, with its fade) a backend is handed each frame, the `BackendSelector` that picks one each frame,
   `VeilBackend` (the slot for Veil, unavailable yet) and the none backend (`Backend.NONE`); `compat/Iris` the reflective
-  shader-pack check, reported in the status and the log; `render/Shaping` the three ways our renderer shapes light and
+  shader-pack check, reported in the status and the log, and `compat/PlayTests`, which hands the client to the play
+  tests' commands by name when Blockpilot is loaded; `render/Shaping` the three ways our renderer shapes light and
   `ShapingSetting` the one in use, `render/LightBlocks` the two uniform blocks every version's renderer writes alike for
   the shared shader include, and `render/PassTimes` the pass's GPU times the status reports; `client/` the `/luminel`
-  command, the same for every loader's command source, and its test lights; `LuminelClient` what starts on a client: it
-  starts the API on the first client tick, ticks the leases, takes every light away when the player leaves a level,
-  publishes the status and draws each frame. `platform/neoforge/` and `platform/fabric/` hold each loader's entry point,
-  which starts the client, ticks it and registers the command; nothing outside `platform/` names a loader.
+  command, the same for every loader's command source, its test lights and their grid (`LightGrid`); `LuminelClient`
+  what starts on a client: it starts the API on the first client tick, ticks the leases, takes every light away when the
+  player leaves a level, publishes the status and draws each frame. `platform/neoforge/` and `platform/fabric/` hold
+  each loader's entry point, which starts the client, ticks it and registers the command; nothing outside `platform/`
+  names a loader.
 - `luminel/src/<tree>/java/dev/luminel`: what only a range of versions has, kept thin, the same classes in each tree:
   `render/OwnRenderer` the renderer the client starts with, and `platform/<loader>/<Loader>Rendering` the wiring of
   the game's render events to it. `src/1.21.11` serves 1.21.11, 26.1.2 and 26.2: `render/DepthLightRenderer` is our
@@ -95,6 +97,10 @@ occlusion is added.
   pack, after the level (NeoForge's `AFTER_LEVEL`, Fabric's own `GameRendererMixin`). `src/1.21.1/resources` holds its
   shaders, each shaping's fragment shader defining its mode and importing the shader's body
   (`luminel:depth_lights.glsl`).
+- `luminel/src/playtest/java/dev/luminel/playtest`: the play tests' commands for Blockpilot, `PlayTestCommands`, and
+  `ScriptLights`, the lights a script places by name as the test owner `luminel-test`, through the public API. A source
+  set of its own (`luminel/playtest.gradle.kts`) that every build compiles against Blockpilot's API and the dev client
+  runs as part of the mod, but the jar never holds.
 
 ## Rules the code keeps
 
@@ -110,10 +116,11 @@ occlusion is added.
   Luminel's own side, which mods never touch, and may change in any version. A deprecation names its replacement and
   stays at least a minor version; a real break goes into `dev.luminel.api.v2`, with v1 kept as a shim. Input is checked
   where it enters the API, and the audit holds every jar's API classes to `luminel-api`'s.
-- **Other mods.** Veil, Iris and Blockpilot are never compiled against: Iris is reached by reflection behind a mod-list
-  check (`compat/Iris`), Veil will be behind one in `VeilBackend`, and Blockpilot only joins the dev client's runtime
-  classpath. Nothing of the game's or Sodium's terrain shaders is patched. A mixin only hands over what a loader's
-  events do not; it lives in `platform/<loader>/mixin`, and its config is not required.
+- **Other mods.** Veil and Iris are never compiled against, and Blockpilot only by the play tests: Iris is reached by
+  reflection behind a mod-list check (`compat/Iris`), Veil will be behind one in `VeilBackend`, and Blockpilot's API is
+  compiled against only by `src/playtest`, which never reaches the jar, while Blockpilot itself only joins the dev
+  client's runtime classpath. Nothing of the game's or Sodium's terrain shaders is patched. A mixin only hands over what
+  a loader's events do not; it lives in `platform/<loader>/mixin`, and its config is not required.
 - **Cost.** The pass runs once a frame, only when lights are placed, over at most `LightBlocks.MAX_LIGHTS`;
   the scene is copied only for the mode that reads it. Nothing scans anything every tick without a bound. A performance
   claim is measured in game, never assumed.
