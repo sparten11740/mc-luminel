@@ -19,7 +19,7 @@ import java.util.Set;
  * fallback for it alone. A light given in a ship's plot that no ship holds this frame is not placed, and so not
  * chosen. Lights fade in and out over {@link #FADE_TICKS}: one no longer chosen, hidden or removed fades out in its
  * place, and a newly chosen one takes a place only once one is free, so the backend never draws more than it takes and
- * no light pops in or out.
+ * no light pops in or out; only a flash, lit for a moment on purpose, takes its place at full strength at once.
  */
 final class Selection {
     /** Ticks a light takes to fade fully in or out. */
@@ -79,6 +79,7 @@ final class Selection {
         for (Group group : groups) {
             if (group.place(view.partialTick(), ships)) {
                 group.lights.forEach(light -> consider(light, view, kinds));
+                group.flashes.forEach(flash -> consider(flash, view, kinds));
             }
         }
     }
@@ -116,7 +117,10 @@ final class Selection {
         }
     }
 
-    /** Gives free places to the chosen lights not drawn yet, best first, each starting its fade in. */
+    /**
+     * Gives free places to the chosen lights not drawn yet, best first, each starting its fade in, or, a flash, at
+     * full strength at once.
+     */
     private void admit(int maxLights, float step) {
         for (PlacedLight light : candidates) {
             if (!light.chosen || drawn.size() >= maxLights) {
@@ -124,7 +128,7 @@ final class Selection {
             }
             if (!light.drawn) {
                 light.drawn = true;
-                light.fade = Math.min(step, 1F);
+                light.fade = light.flashTicks > 0 ? 1F : Math.min(step, 1F);
                 drawn.add(light);
             }
         }

@@ -28,6 +28,11 @@ final class RecordingEngine implements LightEngine {
     }
 
     @Override
+    public void flash(LightGroup group, Light light, int ticks) {
+        handed.add("flash " + ticks + " " + light);
+    }
+
+    @Override
     public Light light(LightHandle handle) {
         return null;
     }

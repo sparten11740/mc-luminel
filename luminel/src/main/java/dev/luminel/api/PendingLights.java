@@ -104,6 +104,12 @@ final class PendingLights implements LightEngine {
         }
     }
 
+    /** A flash before Luminel starts is let go: nothing could draw it, and its moment passes before anything can. */
+    @Override
+    public synchronized void flash(LightGroup group, Light light, int ticks) {
+        forwarded(engine -> engine.flash(group, light, ticks));
+    }
+
     @Override
     public synchronized Light light(LightHandle handle) {
         if (handedTo != null) {

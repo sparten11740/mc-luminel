@@ -6,18 +6,21 @@ import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightPriority;
 import dev.luminel.api.PoseSource;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import org.joml.Matrix4d;
 import org.joml.Matrix4dc;
 
 /**
- * What the registry keeps of a group of the API: its owner, its lights, how they rank, the pose they follow, the
- * lease that keeps them, with how many ticks of it are left, and whether solid blocks stop them.
+ * What the registry keeps of a group of the API: its owner, its lights and flashes, how they rank, the pose they
+ * follow, the lease that keeps them, with how many ticks of it are left, and whether solid blocks stop them.
  */
 final class Group {
     final LightOwner owner;
     /** The group's lights still placed, in the order they were placed, which is their position for its set. */
     final List<PlacedLight> lights = new ArrayList<>();
+    /** The group's flashes still lit, apart from its lights, as they hold no position among them. */
+    final List<PlacedLight> flashes = new ArrayList<>();
     LightPriority priority = LightPriority.NORMAL;
     /** The pose the lights follow, or null when they are in world coordinates. */
     PoseSource pose;
@@ -49,6 +52,7 @@ final class Group {
         if (shown) {
             Matrix4dc byPose = pose == null ? null : localToWorld;
             lights.forEach(light -> light.place(byPose, ships));
+            flashes.forEach(flash -> flash.place(byPose, ships));
         }
         return shown;
     }
@@ -78,6 +82,30 @@ final class Group {
 
     /** Runs the lease down a tick; whether it ran out with lights still placed. */
     boolean leaseRunsOut() {
-        return leaseTicks > 0 && !lights.isEmpty() && --ticksLeft <= 0;
+        return leaseTicks > 0 && !empty() && --ticksLeft <= 0;
+    }
+
+    /** Whether the group has neither lights nor flashes placed. */
+    boolean empty() {
+        return lights.isEmpty() && flashes.isEmpty();
+    }
+
+    /**
+     * Times the group's flashes by the frame's time {@code now}, in ticks: one seen for the first time starts its time
+     * then, and one whose time is up is taken away, to fade out where it was drawn; how many were taken away.
+     */
+    int expireFlashes(double now) {
+        int gone = 0;
+        Iterator<PlacedLight> lit = flashes.iterator();
+        while (lit.hasNext()) {
+            PlacedLight flash = lit.next();
+            if (flash.goesAt < 0) {
+                flash.goesAt = now + flash.flashTicks;
+            } else if (now >= flash.goesAt) {
+                lit.remove();
+                gone++;
+            }
+        }
+        return gone;
     }
 }

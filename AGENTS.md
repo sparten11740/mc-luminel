@@ -22,31 +22,31 @@ the blocks round the camera is for.
   `./gradlew :luminel:<node>:build` does one, as `:luminel:1.21.11-neoforge:build`. Jars land in `build/libs` as
   `luminel-<version>+<minecraft>-<loader>.jar`. Every node's build runs the registry's unit tests (`luminel/src/test`,
   JUnit, each class in a JVM of its own as the API starts once in one): handles and clearing, a group's lights set at
-  once, leases, ranking, each owner's cap, the cap with fades, each kind as backends are handed it (a spot light a
-  point facing its aim with its cone, handed only to a backend drawing cones), poses (one that throws hiding only its
-  own group), lights given in a ship's plot (drawn where the ship shows them, turned with it, faded out once no ship
-  holds them, left to a group's pose), Sable's ships as read (the companion versions, a pose's transform, a world box
-  turned back into the plot), ships' grids (blocks addressed in plot coordinates, the box grown a block, bits flipped,
-  change counts, reading and the safety net, chunks read again, the caps of 512 sections a grid and 2 MB in all, kept
-  half a minute, made again once outgrown), ships' shadows (the ship that may shadow each light, its own or the nearest
-  whose box meets its reach, none past shadows' reach; a light aboard waiting unshown for its ship volume, one in the
-  world shown without the ship's shadow until its is ready; a place 20 million blocks out taken through the ship entry's
-  float matrix within a thousandth of a cell; as the ship moves, the ship volume of a light aboard kept and that of a
-  light in the world worked out again, the old one moving with the hull meanwhile; the nearest 128 lights taking the
-  ship entries), the hand-over as Luminel starts, groups' shadows, the uniform blocks every renderer writes, the grid of
-  blocks that stop light (its addressing, rows read at once, window, reading budget, slots reused as the camera moves,
-  bits flipped, chunks arriving and leaving, each slot noting when it last changed), the lights' visibility volumes (a
-  wall's shadow, a pillar's as wide as it hides, a lamp's own block and a strip on a wall hiding nothing, a light near a
-  solid face shining from beyond it, the clear box, every share the same whether rays missing the box of solid blocks
-  are marched or not), how they are kept (entries, the frame's budget, worked out again only as a light moves or a block
-  in its box changes, forgotten once no longer drawn) and where they lie in their texture (shelves, reuse, growth),
-  where a backend whose shadows count a light's own block draws a strip from (`ClearOfBlocks`: half a block behind in
-  the open or run into a corner, just short of a wall behind it, just before a face it lies on, nowhere when set into a
-  block), and the pass's times, written with a full stop whatever the system's language, and the shader-pack contract:
-  the texture's packing read back as the include reads it (the header, the lights to the bit, the caps of 256 lights and
-  32 a tile, every light reaching a position found in its tile), the backend that writes it, and the include against the
-  renderer's maths and the packing's layout. The build with its tests, the audit and the boots are the automated checks,
-  and the renderer is judged in game.
+  once, flashes, leases, ranking, each owner's cap, the cap with fades, each kind as backends are handed it (a spot
+  light a point facing its aim with its cone, handed only to a backend drawing cones), poses (one that throws hiding
+  only its own group), lights given in a ship's plot (drawn where the ship shows them, turned with it, faded out once no
+  ship holds them, left to a group's pose), Sable's ships as read (the companion versions, a pose's transform, a world
+  box turned back into the plot), ships' grids (blocks addressed in plot coordinates, the box grown a block, bits
+  flipped, change counts, reading and the safety net, chunks read again, the caps of 512 sections a grid and 2 MB in
+  all, kept half a minute, made again once outgrown), ships' shadows (the ship that may shadow each light, its own or
+  the nearest whose box meets its reach, none past shadows' reach; a light aboard waiting unshown for its ship volume,
+  one in the world shown without the ship's shadow until its is ready; a place 20 million blocks out taken through the
+  ship entry's float matrix within a thousandth of a cell; as the ship moves, the ship volume of a light aboard kept and
+  that of a light in the world worked out again, the old one moving with the hull meanwhile; the nearest 128 lights
+  taking the ship entries), the hand-over as Luminel starts, groups' shadows, the uniform blocks every renderer writes,
+  the grid of blocks that stop light (its addressing, rows read at once, window, reading budget, slots reused as the
+  camera moves, bits flipped, chunks arriving and leaving, each slot noting when it last changed), the lights'
+  visibility volumes (a wall's shadow, a pillar's as wide as it hides, a lamp's own block and a strip on a wall hiding
+  nothing, a light near a solid face shining from beyond it, the clear box, every share the same whether rays missing
+  the box of solid blocks are marched or not), how they are kept (entries, the frame's budget, worked out again only as
+  a light moves or a block in its box changes, forgotten once no longer drawn) and where they lie in their texture
+  (shelves, reuse, growth), where a backend whose shadows count a light's own block draws a strip from (`ClearOfBlocks`:
+  half a block behind in the open or run into a corner, just short of a wall behind it, just before a face it lies on,
+  nowhere when set into a block), and the pass's times, written with a full stop whatever the system's language, and the
+  shader-pack contract: the texture's packing read back as the include reads it (the header, the lights to the bit, the
+  caps of 256 lights and 32 a tile, every light reaching a position found in its tile), the backend that writes it, and
+  the include against the renderer's maths and the packing's layout. The build with its tests, the audit and the boots
+  are the automated checks, and the renderer is judged in game.
 - `luminel-api/` builds the API alone, `dev.luminel.api` from the shared tree, as `dev.luminel:luminel-api` at the
   library's version, compiled for Java 17 against JOML; `./gradlew :luminel-api:publishToMavenLocal` puts it in the
   local Maven repository for other mods to compile against. Its `checkApiSources`, part of the build, refuses Minecraft,

@@ -12,6 +12,7 @@ import dev.luminel.api.PoseSource;
 import dev.luminel.backend.DrawnLight;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -21,11 +22,12 @@ import java.util.WeakHashMap;
 /**
  * Every light placed through the API, behind it as its engine: the owners' groups, each with its lights, priority,
  * pose, lease and shadows, and each light added one by one by its handle. Each client tick it runs the leases down;
- * each frame it places the lights by their groups' poses, or aboard the ships whose plots they are given in
- * ({@link Ships}), and chooses those a backend draws ({@link Selection}). Leaving a level takes every light away. A
- * group's settings are kept as long as the mod keeps the group; its lights keep it alive while they are placed, so a
- * lease still runs out on lights whose mod has forgotten them. An owner has at most {@link #MOST_LIGHTS_PER_OWNER}
- * lights placed at once: past that its lights are not placed, their handles removed, and the log says so once.
+ * each frame it takes away the flashes whose time is up, places the lights by their groups' poses, or aboard the
+ * ships whose plots they are given in ({@link Ships}), and chooses those a backend draws ({@link Selection}). Leaving
+ * a level takes every light away. A group's settings are kept as long as the mod keeps the group; its lights keep it
+ * alive while they are placed, so a lease still runs out on lights whose mod has forgotten them. An owner has at most
+ * {@link #MOST_LIGHTS_PER_OWNER} lights placed at once: past that its lights are not placed, their handles removed,
+ * and the log says so once.
  */
 public final class LightRegistry implements LightEngine {
     /**
@@ -63,7 +65,7 @@ public final class LightRegistry implements LightEngine {
 
     @Override
     public void add(LightGroup group, LightHandle handle, Light light) {
-        PlacedLight placed = place(group(group), handle, light);
+        PlacedLight placed = place(group(group), handle, light, 0);
         if (placed != null) {
             byHandle.put(handle, placed);
         }
@@ -91,15 +93,21 @@ public final class LightRegistry implements LightEngine {
             kept.lights.get(at).set(given.get(at));
         }
         for (int at = keep; at < given.size(); at++) {
-            place(kept, null, given.get(at));
+            place(kept, null, given.get(at), 0);
         }
         while (kept.lights.size() > given.size()) {
             byHandle.remove(kept.lights.remove(kept.lights.size() - 1).handle);
             tallies.get(kept.owner).lights--;
         }
-        if (kept.lights.isEmpty()) {
+        if (kept.empty()) {
             lit.remove(kept);
         }
+    }
+
+    /** Places a flash in the group, among its flashes, timed from the first frame that sees it. */
+    @Override
+    public void flash(LightGroup group, Light light, int ticks) {
+        place(group(group), null, light, ticks);
     }
 
     @Override
@@ -116,7 +124,7 @@ public final class LightRegistry implements LightEngine {
         }
         tallies.get(placed.group.owner).lights--;
         placed.group.lights.remove(placed);
-        if (placed.group.lights.isEmpty()) {
+        if (placed.group.empty()) {
             lit.remove(placed.group);
         }
     }
@@ -178,7 +186,7 @@ public final class LightRegistry implements LightEngine {
 
     /** How many lights are placed, drawn or not. */
     public int count() {
-        return lit.stream().mapToInt(group -> group.lights.size()).sum();
+        return lit.stream().mapToInt(group -> group.lights.size() + group.flashes.size()).sum();
     }
 
     /** A client tick: runs every lease down, clearing the groups whose lease runs out. */
@@ -207,6 +215,7 @@ public final class LightRegistry implements LightEngine {
         double now = ticks + view.partialTick();
         float elapsed = lastFrame < 0 ? 0F : (float) Math.max(now - lastFrame, 0);
         lastFrame = now;
+        expireFlashes(now);
         return selection.choose(lit, view, maxLights, kinds, elapsed);
     }
 
@@ -216,22 +225,23 @@ public final class LightRegistry implements LightEngine {
     }
 
     /**
-     * Places a light in a group, known by its handle or, placed by the group's {@code set}, by none; a group that had
-     * no lights is lit and starts its lease over. The light placed, or null when its owner has reached the cap.
+     * Places a light in a group, known by its handle or, placed by the group's {@code set} or a flash of that many
+     * ticks, by none; a group that had no lights is lit and starts its lease over. The light placed, or null when its
+     * owner has reached the cap.
      */
-    private PlacedLight place(Group group, LightHandle handle, Light light) {
+    private PlacedLight place(Group group, LightHandle handle, Light light, int flashTicks) {
         Tally tally = tallies.computeIfAbsent(group.owner, owner -> new Tally());
         if (tally.lights >= MOST_LIGHTS_PER_OWNER) {
             logCapOnce(group.owner, tally);
             return null;
         }
         tally.lights++;
-        if (group.lights.isEmpty()) {
+        if (group.empty()) {
             group.renew();
             lit.add(group);
         }
-        PlacedLight placed = new PlacedLight(handle, group, light);
-        group.lights.add(placed);
+        PlacedLight placed = new PlacedLight(handle, group, light, flashTicks);
+        (flashTicks > 0 ? group.flashes : group.lights).add(placed);
         return placed;
     }
 
@@ -239,11 +249,27 @@ public final class LightRegistry implements LightEngine {
     private void clear(Group group) {
         Tally tally = tallies.get(group.owner);
         if (tally != null) {
-            tally.lights -= group.lights.size();
+            tally.lights -= group.lights.size() + group.flashes.size();
         }
         group.lights.forEach(placed -> byHandle.remove(placed.handle));
         group.lights.clear();
+        group.flashes.clear();
         lit.remove(group);
+    }
+
+    /**
+     * Takes away the flashes whose time is up by the frame's time {@code now}, in ticks, each fading out where it was
+     * drawn, and leaves unlit the groups they emptied.
+     */
+    private void expireFlashes(double now) {
+        Iterator<Group> groups = lit.iterator();
+        while (groups.hasNext()) {
+            Group group = groups.next();
+            tallies.get(group.owner).lights -= group.expireFlashes(now);
+            if (group.empty()) {
+                groups.remove();
+            }
+        }
     }
 
     /** Tells the log, the first time only, that an owner has reached the cap and its lights go unplaced. */

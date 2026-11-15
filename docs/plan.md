@@ -88,6 +88,11 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   plot grid is asked of Sable for each light without a pose each frame (`isInPlotGrid`), a reflective call timed at
   50 to 80 ns in a bare JVM (13 to 21 µs a frame for 256 lights; not timed in game), kept rather than a test of the
   grid's extent written into Luminel, which Sable's container sets.
+- **Flashes** (decided 15 November 2026): `group.flash(light, ticks)` lights a light for a moment with no handle, for
+  muzzle flashes, sparks and spells' impacts: drawn at full strength at once (the one light that does not fade in),
+  it stays its ticks from the first frame that sees it, then fades out over three as a removed light does. It belongs
+  to its group (pose, priority, shadows, clearing, lease) but holds no position among its lights, so `set` leaves it
+  be; before Luminel starts it is let go. Flicker and pulse on a light can come later, worked out in `Selection`.
 - **Each owner's lights are capped** (decided 15 November 2026): `Selection` walks every placed light each frame,
   so one mod that adds lights and never removes them would slow every frame for every mod. An owner has at most 4096
   lights placed at once (`LightRegistry.MOST_LIGHTS_PER_OWNER`, sixteen times what a backend draws); past that a light

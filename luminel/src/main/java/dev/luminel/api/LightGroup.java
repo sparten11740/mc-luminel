@@ -8,7 +8,8 @@ import java.util.Objects;
 /**
  * Lights a mod keeps together: added, ranked, moved and taken away as one. A group's lights are placed one by one,
  * each with a handle to change it by ({@link #add}), or all at once, the group's lights becoming exactly those given
- * ({@link #set(Collection)}), so that a mod need keep nothing but the group. A group has a priority for when there are
+ * ({@link #set(Collection)}), so that a mod need keep nothing but the group, and a light may be lit for a moment
+ * ({@link #flash}). A group has a priority for when there are
  * more lights than can be drawn ({@link #priority}), may move with a moving thing, its lights then given in that
  * thing's own coordinates ({@link #follow}), may be leased, so that its lights go when whatever keeps them alive
  * stops renewing them ({@link #lease}), and casts shadows unless told not to, solid blocks stopping its lights
@@ -61,6 +62,23 @@ public final class LightGroup {
             given.add(Objects.requireNonNull(light, "a light of those given"));
         }
         LuminelApi.engine().set(this, given);
+    }
+
+    /**
+     * Lights a light for a moment, with no handle to keep: a muzzle flash, a spark, a spell's impact. It is drawn at
+     * full strength at once, stays that many client ticks (twenty make a second), counted from the first frame after
+     * the call, then fades out by itself over three ticks, as a removed light does. It belongs to the group, moving
+     * with its pose and taking its priority and shadows, and clearing the group, its lease running out or the level
+     * being left takes it away sooner; it holds no position among the group's lights, so {@link #set(Collection)}
+     * leaves it be, and it counts against the mod's lights placed at once. Before Luminel starts, when nothing could
+     * draw it, it is let go. A flash of fewer than one tick is refused.
+     */
+    public void flash(Light light, int ticks) {
+        Objects.requireNonNull(light, "light");
+        if (ticks < 1) {
+            throw new IllegalArgumentException("A flash lasts at least one tick, not " + ticks);
+        }
+        LuminelApi.engine().flash(this, light, ticks);
     }
 
     /** Takes every light of the group away; their handles are removed. */

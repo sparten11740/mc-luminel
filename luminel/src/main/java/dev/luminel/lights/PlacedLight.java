@@ -51,9 +51,16 @@ final class PlacedLight implements DrawnLight {
     /** Whether any of its reach may be in sight this frame. */
     boolean inSight;
 
-    PlacedLight(LightHandle handle, Group group, Light light) {
+    /** For a flash, the ticks it stays lit; 0 for a light that stays until taken away. */
+    final int flashTicks;
+    /** For a flash, the frame time in ticks it goes at, known from the first frame that sees it; below 0 until then. */
+    double goesAt = -1;
+
+    /** A light placed by its handle, or by none when a group's set placed it; a flash of that many ticks, or 0. */
+    PlacedLight(LightHandle handle, Group group, Light light, int flashTicks) {
         this.handle = handle;
         this.group = group;
+        this.flashTicks = flashTicks;
         set(light);
         transform(null);
     }

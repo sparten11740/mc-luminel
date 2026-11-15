@@ -78,6 +78,11 @@ final class TestEngine implements LightEngine {
     }
 
     @Override
+    public void flash(LightGroup group, Light light, int ticks) {
+        registry.flash(group, light, ticks);
+    }
+
+    @Override
     public Light light(LightHandle handle) {
         return registry.light(handle);
     }

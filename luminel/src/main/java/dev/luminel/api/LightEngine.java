@@ -23,6 +23,12 @@ public interface LightEngine {
      */
     void set(LightGroup group, List<? extends Light> lights);
 
+    /**
+     * Lights a light in the group with no handle, at full strength from the first frame after, for that many ticks of
+     * frames, then lets it fade out.
+     */
+    void flash(LightGroup group, Light light, int ticks);
+
     /** The light the handle draws now, or null once it is removed. */
     Light light(LightHandle handle);
 

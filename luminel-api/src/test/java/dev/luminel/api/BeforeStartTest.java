@@ -17,11 +17,11 @@ import org.junit.jupiter.api.TestMethodOrder;
 
 /**
  * The API before and as Luminel starts, in order, as a game goes through it: before, nothing is drawn, malformed mod
- * ids are refused and calls from any thread are kept, a group's lights given all at once by position; as Luminel
- * starts, what the calls left is handed over, groups' settings first, shadows among them where a group gave them (the
- * engine holds the default), removed lights left out; after, lights are placed and groups given settings on the
- * client's main thread only, while owners and groups are made and the status read on any, and Luminel starts only
- * once.
+ * ids are refused and calls from any thread are kept, a group's lights given all at once by position, and a flash let
+ * go, as nothing could draw it; as Luminel starts, what the calls left is handed over, groups' settings first, shadows
+ * among them where a group gave them (the engine holds the default), removed lights left out; after, lights are placed
+ * and groups given settings on the client's main thread only, while owners and groups are made and the status read on
+ * any, and Luminel starts only once.
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class BeforeStartTest {
@@ -59,6 +59,7 @@ class BeforeStartTest {
         loading.start();
         loading.join();
         LuminelApi.owner("mymod").group().priority(LightPriority.LOW);
+        panel.flash(PointLight.at(0, 0, 0), 5);
         kept = panel.add(PointLight.at(4, 5, 6));
         kept.set(PointLight.at(7, 8, 9));
         removed.remove();
@@ -87,6 +88,8 @@ class BeforeStartTest {
         assertTrue(LuminelApi.drawing());
         strip.set(List.of());
         assertEquals("set 0 lights", HANDED.get(HANDED.size() - 1));
+        strip.flash(PointLight.at(0, 0, 0), 5);
+        assertEquals("flash 5 " + PointLight.at(0, 0, 0), HANDED.get(HANDED.size() - 1));
     }
 
     @Test
