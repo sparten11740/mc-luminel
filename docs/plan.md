@@ -223,10 +223,12 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   MoltenVK, as macOS's OpenGL gives none on 26.x, at the game's 30 frames a second idle limit, the grid seen from 50
   blocks up. Scaled by pixels to 1080p (1.27 times as many) the volumes come to about 0.21, 0.43 and 1.3 ms for 16, 64
   and 256 on 1.21.11 with the GPU at speed, within the budgets, but about 0.39, 1.2 and 3.8 ms at vsync, where the GPU
-  runs slower, past all three; not measured at 1080p. Lights round the camera still cost what the loop did, or a
-  little more, as every pixel is lit by all of them. The pictures match the loop's, on 26.3 and 1.21.1 too: one
-  light alone to the bit (within 1 of 255 on 1.21.1), overlapping lights in separate quads within 2 of 255 where each
-  quad's light is rounded to the target's 8 bits before the next is added.
+  runs slower, past all three. Measured at a real 1920 by 1080 window on 15 November (docs/checks.md), the frame rate
+  unlimited, they read 0.25 to 0.48, 1.0 to 1.25 and 2.9 to 4.1 ms, past all three budgets on average (16 lights
+  narrowly, at 0.34 ms): the figures scaled at speed were too low. Lights round the camera still cost what the loop
+  did, or a little more, as every pixel is lit by all of them. The pictures match the loop's, on 26.3 and 1.21.1 too:
+  one light alone to the bit (within 1 of 255 on 1.21.1), overlapping lights in separate quads within 2 of 255 where
+  each quad's light is rounded to the target's 8 bits before the next is added.
 - **Occlusion** (15 November 2026; drawn on the 1.21.11 tree, so on 1.21.11, 26.1.2 and 26.2, on 26.3 and on 1.21.1,
   under Veil's lights too, so on every node): solid blocks stop light, for every group unless it says otherwise (section
   3). The client keeps a grid of the blocks round the camera that stop light, a full opaque cube each (`canOcclude` and
@@ -339,10 +341,13 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   | 1.21.1: 32 lights round the camera | 1.78 | 1.90 | +0.12 | not built |
 
   On 1.21.11 at 1080p, scaled by pixels, shadows add 0.2 to 0.6 ms to the strip room, within the 1 ms allowed it,
-  where the march added 6.6 to 8.6; the budgets at 16, 64 and 256 lights, measured from 48 blocks up where shadows have
-  faded, hold as before. As first built, each light at each pixel decoded its volume's packed ints to test the clear
-  box, whether or not it then read the texture, which cost the strip room +1.2 ms and 32 lights round the camera +2.0
-  in the same conditions; the CPU now writes the clear box as places, and a pixel inside it tests six floats.
+  where the march added 6.6 to 8.6; measured at a real 1920 by 1080 window (docs/checks.md), they add 0.0 to 0.8 ms,
+  round by round. The budgets at 16, 64 and 256 lights, measured from 48 blocks up where shadows have faded, do not
+  hold at 1080p, with shadows or without: 0.25 to 0.48, 1.0 to 1.25 and 2.9 to 4.1 ms there, the time the light pass's
+  own, as neither the timer nor the scene copy adds any it reports. As first built, each light at each pixel decoded
+  its volume's packed ints to test the clear box, whether or not it then read the texture, which cost the strip room
+  +1.2 ms and 32 lights round the camera +2.0 in the same conditions; the CPU now writes the clear box as places, and
+  a pixel inside it tests six floats.
 
   The rows marked 26.3 are 26.3 NeoForge on Vulkan through MoltenVK, by the device's timestamps, in two sessions of the
   same conditions, a session's readings parted by a semicolon (the strip room's twice a session, before the grids and

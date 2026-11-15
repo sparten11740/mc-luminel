@@ -228,3 +228,127 @@ the bricks' texture showing through them as it does round the torch, and spill u
 softly; Photon darkens them in its corners. Drawn over, the same lights are flatter: the bricks under the warm light
 on the right wall wash out to plain orange, the pools stop short at the floor, and the water's surface is painted over
 in magenta. The two nodes look the same.
+
+## After shadows landed, 15 Nov 2026
+
+How: `node tools/playtest.mjs --node <node> [--renderer iris:complementary --shots <folder>] [checks]` (AGENTS.md,
+Testing in the dev client), on the Apple M1 Max (OpenGL 4.1 through Metal), Luminel at 0561a26: no light under a
+shader pack by default, the surface's colour, shadows from visibility volumes on every tree and Veil's own occlusion on
+1.21.1. The `--shots` of the pack rows kept the walls and mounted scenes too, as the play tests do since e46062a.
+
+### Every check on 1.21.1 Fabric and 26.1.2, no renderer
+
+| Node | Checks | Result | Readings |
+|---|---|---|---|
+| 1.21.1-fabric | every check | pass | lights +92, +75; walls +74, +34, walled 0, off +34; mounted +93, +82 |
+| 26.1.2-neoforge | every check | pass | lights +93, +71; walls +75, +34, walled 0, off +34; mounted +93, +83 |
+| 26.1.2-fabric | smoke, `walls`, `mounted`, `surface` | pass | lights +93, +71; walls as NeoForge's; mounted +93, +83 |
+
+`packs`, `contract`, `fog` and `bloom` were skipped on every row, no pack being in use. The other checks on
+1.21.1-fabric, then 26.1.2-neoforge: `moves` +92 and +93 where the light went, 0 where it was; `fades` 92 64 33 5 1
+and 93 61 30 0 a tick apart; `segment` 123/125/123 and 124/126/124 along it, 0 past and beside it; `overlap` three
+warm lights 236 218 201 and 234 216 206, short of white; `strength` the pad +104 and +105 against black concrete's
++111; `surface` lime wool +44 against the pad's +92 and +93; `cap` and `sight` 256 drawn of 301, the red light's spot
++92 and +93; `room` +84 and +77 on both; `timer` one light 0.241 and 0.062 ms, 64 lights 1.076 and 1.17 ms. 26.1.2
+Fabric's `surface` read as NeoForge's, +93 and +44. Played again at 9fa6aa1, main with Sable's ships since, 1.21.1
+Fabric and 26.1.2 NeoForge held every check with the same readings, but for `fades` (92 64 30 1 and 93 72 31 10 0 a
+tick apart, the steps falling between ticks differently) and `timer` (0.134 and 0.079 ms, 1.198 and 1.127 ms);
+`ship-light` was skipped, Sable not being in the run.
+
+### Shadows under Complementary Reimagined r5.9.3
+
+`lights packs walls mounted room`, each check but `packs` with the lights asked for under the pack
+(`luminel:shaderpacks draw`), on the Iris lines the matrix above found playable:
+
+| Node | Builds | Result | Lights | Walls: open, walled, shadows off | Mounted | Room |
+|---|---|---|---|---|---|---|
+| 1.21.11-neoforge | Sodium 0.8.14, Iris 1.10.8 | pass | +92, +73 | +74 and +34; 0; +34 | +92, +82 | +84, +77 |
+| 26.3-fabric | Sodium 0.9.2, Iris 1.11.7 | pass | +92, +73 | +74 and +34; 0; +34 | +92, +82 | +84, +77 |
+| 1.21.1-neoforge | Sodium 0.8.13, Iris 1.8.14-beta.1 | pass | +92, +73 | +74 and +34; 0; +34 | +92, +82 | +84, +77 |
+| 1.21.1-fabric | Sodium 0.8.13, Iris 1.8.14-beta.1 | not possible in the dev client | | | | |
+
+`packs` held on each: by default drawing false, available none and the spot moved 0; asked for, +92. On 1.21.1
+NeoForge `walls` was twice reported interrupted, once as another client's window opened beside it and once as the
+client's own window opened while the machine was in use: Blockpilot stops a script at real input to the focused window.
+Played alone a third time it held. 1.21.1 Fabric still closes as it starts, in Iris's `MixinLevelRenderer` (the
+`@ModifyArg` parsed with a null descriptor once Fabric's development run has remapped it), as the matrix above found.
+
+Seen (`<node>-iris-complementary-walls.png`, `-walls-shadows-off.png` and `-mounted.png`, the pad from ten blocks
+straight above, the wall running across the picture with the light on the near side of it): over the pack's picture,
+its pad greyed and vignetted where the game's is lavender, the wall keeps the red pool on its own side, the pad
+beyond it in the pack's own colour, and with shadows off a pink glow comes through behind the wall; the strip on the
+wall's face lights the pad at its foot and the lamp block lights the pad all round it. Nothing broke: the pad's part of
+each picture agrees between the three nodes within 2 of 255 on 99.98% of its pixels or more (in `mounted` within 14
+on 0.04%, at the lamp's edge), and shadows on and off differ only behind the wall. The volumes are read at the place
+each pixel's depth rebuilds, so a depth read wrong would move the shadow or lose it: depth under Iris on 1.21.1 and
+1.21.11, and on 26.3 the depth Iris draws the other way round from the game's projection, are read right.
+
+### Veil on Fabric 1.21.1
+
+Veil 4.5.2 for Fabric (Modrinth version IPPpMp5P, `veil-fabric-1.21.1-4.5.2.jar`, its SHA-1 `079ba23f...` checked
+against Modrinth's API), put in the run folder's mods for the run and taken out after, beside the Fabric API the dev
+client runs, 0.116.7. It loads and draws as it is: its `fabric.mod.json` asks for Fabric API's modules at
+`>=0.116.8+1.21.1`, but each module carries its own version (in 0.116.7 `fabric-rendering-v1` 5.1.0,
+`fabric-resource-loader-v0` 1.3.1, `fabric-key-binding-api-v1` 1.0.47, the least of the eight it names), every one
+past 0.116.8, so Fabric Loader resolves it. Neither the node's build nor the jar's metadata needed to change, and no
+runtime-only Fabric API was added.
+
+With `luminel:backend veil` and shadows on, the shadow agents' scenes read on Fabric exactly as on NeoForge, spot for
+spot to the bit: the leak room unlit (farther wall 14,15,15 against 42,18,18 with shadows off); the lamp, the strip on
+a wall and the strip on a floor the same with shadows on as off (the lamp's pad 114,104,119, the wall beside the strip
+54,96,90); the strip room the same both ways; the room beside it unlit by the shared wall and in the doorway
+(17,18,18, where shadows off leave 33,35,34). The shots agree with NeoForge's within 1 of 255 on 99.4% of each picture
+or more. `--backend veil walls mounted` failed on brightness alone, as on NeoForge: walls west +26 and east +10
+without the wall, east 0 with it, +10 with shadows off; mounted +11 under the strip and +39 beside the lamp. Veil logs
+the same warnings as on NeoForge (its own shaders failing OpenGL's validation of their samplers on macOS, and its
+vanilla-shader processor skipping Luminel's three core shaders, which it does not draw with; Luminel's shaders pass
+through it without those since 94e3c5d).
+
+### Cost at a real 1080p window, 1.21.11 NeoForge
+
+How: the dev client's window set to 960 by 540 points, which this Mac's Retina screen draws at 1920 by 1080 pixels:
+`overrideWidth` and `overrideHeight` in the run's `options.txt`, and on NeoForge `earlyWindowWidth` and
+`earlyWindowHeight` in its `config/fml.toml` too, as the game takes over NeoForge's early loading window at the size
+that file names (with `options.txt` alone the frame stayed 1708 wide); both were put back after. A screenshot of a
+quarter of the frame came back 960 wide, so the frame was 1920 by 1080. Then the views of docs/plan.md 5 by the pass's
+timer with the frame rate unlimited: the grids of reach-8 lights four blocks apart seen from 48 blocks up, 32 lights
+round the camera, and the strip room before the grids and after, each reading 80 ticks after its lights were placed
+afresh, shadows off and on in turn, two rounds. No other Minecraft client ran while a reading was taken: each waited
+for other sessions' clients to close, and one during which another started was taken again. Other sessions kept the
+machine busy all the same, its one-minute load from 10 to 80. In ms:
+
+| | shadows off | shadows on | budget |
+|---|---|---|---|
+| 1 light from 48 blocks up | 0.14, 0.08 | 0.05, 0.00 | |
+| 16 lights from 48 blocks up | 0.30, 0.48 | 0.32, 0.30 | 0.3 |
+| 64 lights from 48 blocks up | 1.25, 1.04 | 1.00, 1.16 | 1 |
+| 256 lights from 48 blocks up | 3.66, 3.68 | 3.94, 4.13 | 3 |
+| 32 lights round the camera | 6.88, 6.70 | 6.91, 7.00 | |
+| the strip room, before the grids; after them | 3.17, 4.19; 4.07, 4.26 | 3.95, 4.20; 4.53, 4.35 | shadows +1 |
+
+Against the budgets: 16 lights read 0.30 to 0.48 ms, 0.34 on average over these four readings and the two of the
+split below taken as shipped, so they miss 0.3 ms, if narrowly; 64 lights 1.00 to 1.25 ms, at 1 ms or past it; 256
+lights 2.9 to 4.1 ms, past 3 ms. These are what the shadows table in docs/plan.md 5 gives at the 1708-wide window
+(0.25, 0.78 and 2.46 ms) scaled by pixels to 0.32, 0.99 and 3.1, a little more, as the machine was busier; the plan's
+earlier figures of 0.21, 0.43 and 1.3 ms, scaled from a session whose GPU ran faster, were too low. Shadows add 0.0 to
+0.8 ms to the strip room round by round, 0.4 and 0.3 on average before the grids and after, within the 1 ms allowed
+them. From 48 blocks up, where shadows have faded, on read within 0.2 ms of off at 16 and 64 lights but 0.3 and 0.5
+ms over it at 256, which this one session does not settle: the earlier one read them the same (2.46 against 2.47). A
+second session, at 9fa6aa1 with the load under 25, read only the strip room, 3.50 and 3.28 ms with shadows off and
+3.31 and 3.69 with them on, before other sessions' clients (up to five at once, the load 170 to 370) kept it waiting
+for three quarters of an hour; it was given up, so the grids were timed in one session alone.
+
+Where the time goes: a scratch build, not committed, let the timer bracket the scene copy alone, the light pass alone
+or nothing at all, shadows off, two rounds each, in the same session (ms):
+
+| | copy and pass, as shipped | copy alone | pass alone | nothing |
+|---|---|---|---|---|
+| 1 light from 48 blocks up | 0.064, 0.063 | 0.000, 0.000 | 0.057, 0.055 | 0.000, 0.000 |
+| 16 lights from 48 blocks up | 0.41, 0.25 | 0.000, 0.000 | 0.32, 0.27 | 0.000, 0.000 |
+| 256 lights from 48 blocks up | 3.25, 2.92 | 0.000, 0.000 | 3.13, 2.93 | 0.000, 0.000 |
+
+The timer itself adds nothing: bracketing nothing, after it has settled the GPU, it reads 0.000 on every frame. Nor
+does it charge the scene copy: bracketing the copy alone reads 0.000 too, a full-screen copy that macOS's OpenGL timer
+query does not see at all, and the pass alone reads what copy and pass read together. So the time reported is the
+light pass's own work, which grows with the pixels its lights cover: 0.06 ms for one light, about 0.3 ms for 16 seen
+from 48 blocks up. What the copy costs the GPU this timer cannot tell; it is not measured here.
