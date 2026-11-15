@@ -22,7 +22,8 @@ import java.util.function.LongSupplier;
  * are read, nearest the camera first within a time budget each frame; a section not read yet holds no light, which the
  * shader takes as dark. A section whose light the game changes, or whose chunk arrives, is read again, one whose chunk
  * goes is cleared, and the window reads one section again each frame, in turn, as a safety net. Each slot whose bytes
- * change waits to be uploaded, at most 64 a frame.
+ * change waits to be uploaded, at most 64 a frame, and a section coming in is uploaded once read, whatever it reads,
+ * so crossing into another section uploads only what the frames after read.
  */
 public final class GameLightGrid {
     /** A section's edge, in blocks. */
@@ -57,6 +58,12 @@ public final class GameLightGrid {
     private final boolean[] read = new boolean[SectionWindow.SLOTS];
     /** Whether each slot has changed since it was last uploaded. */
     private final boolean[] unsent = new boolean[SectionWindow.SLOTS];
+    /**
+     * Whether each slot holds on the GPU what another section left there, since its own came into the window: it is
+     * uploaded once read, whatever it reads, but not cleared there meanwhile, as a section coming in lies at least 48
+     * blocks from the camera, beyond where the shader reads the grid.
+     */
+    private final boolean[] stale = new boolean[SectionWindow.SLOTS];
     /** A section's bytes as the level's reader gives them, before they go into its slot. */
     private final byte[] reading = new byte[SECTION_BYTES];
     /** How many slots wait to be read. */
@@ -82,6 +89,7 @@ public final class GameLightGrid {
         @Override
         public void entered(int slot) {
             clear(slot);
+            stale[slot] = true;
             markRead(slot, false);
         }
     });
@@ -204,9 +212,15 @@ public final class GameLightGrid {
         }
     }
 
-    /** Has every slot uploaded again, as into a texture made anew. */
+    /**
+     * Has every slot uploaded again, as into a texture made anew: those read at once, the rest as they are read,
+     * nearest the camera first.
+     */
     public void uploadAllAgain() {
-        Arrays.fill(unsent, true);
+        for (int slot = 0; slot < SectionWindow.SLOTS; slot++) {
+            unsent[slot] |= read[slot];
+            stale[slot] |= !read[slot];
+        }
     }
 
     /** How many of the window's sections hold their light as read, of {@link SectionWindow#SLOTS}. */
@@ -227,31 +241,36 @@ public final class GameLightGrid {
         return bytes.get(SectionWindow.slot(sectionX, sectionY, sectionZ) * SECTION_BYTES + block) & 0xFF;
     }
 
-    /** Reads a section from the level into its slot, which waits to be uploaded if its bytes changed. */
+    /** Reads a section from the level into its slot, to be uploaded if its bytes changed or it is stale. */
     private void readSection(Sections sections, int sectionX, int sectionY, int sectionZ) {
         int slot = SectionWindow.slot(sectionX, sectionY, sectionZ);
         Arrays.fill(reading, (byte) 0);
         sections.read(sectionX, sectionY, sectionZ, reading);
-        if (!bytes.slice(slot * SECTION_BYTES, SECTION_BYTES).equals(ByteBuffer.wrap(reading))) {
+        if (stale[slot] || !bytes.slice(slot * SECTION_BYTES, SECTION_BYTES).equals(ByteBuffer.wrap(reading))) {
             bytes.put(slot * SECTION_BYTES, reading, 0, SECTION_BYTES);
             unsent[slot] = true;
+            stale[slot] = false;
         }
         markRead(slot, true);
     }
 
-    /** Clears a slot, counted read: its chunk is gone, so there is nothing to read until it comes back. */
+    /**
+     * Clears a slot, counted read, its chunk gone, so there is nothing to read until it comes back; it waits to be
+     * uploaded cleared.
+     */
     private void clearRead(int slot) {
         clear(slot);
+        unsent[slot] = true;
+        stale[slot] = false;
         markRead(slot, true);
     }
 
-    /** Clears a slot's bytes, which then wait to be uploaded. */
+    /** Clears a slot's bytes. */
     private void clear(int slot) {
         int base = slot * SECTION_BYTES;
         for (int at = 0; at < SECTION_BYTES; at += Long.BYTES) {
             bytes.putLong(base + at, 0L);
         }
-        unsent[slot] = true;
     }
 
     private void markRead(int slot, boolean isRead) {

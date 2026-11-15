@@ -107,7 +107,7 @@ class GameLightGridTest {
     }
 
     @Test
-    void theSectionsTheWindowLeavesAreClearedForThoseComingIn() {
+    void theSectionsComingInAreUploadedOnceReadWhateverTheyRead() {
         GameLightGrid grid = new GameLightGrid();
         grid.follow(0.5, 0.5, 0.5);
         grid.update(this::readLevel, UNSPENT, () -> now);
@@ -118,7 +118,28 @@ class GameLightGridTest {
         assertEquals(0, grid.packedAt(64, 0, 0), "and give no light until they are");
         assertEquals(0, grid.packedAt(-64, 0, 0), "a section gone out is no longer held");
         uploadAll(grid);
-        assertEquals(64, uploaded.size(), "the cleared slots are uploaded");
+        assertTrue(uploaded.isEmpty(), "nothing goes to the GPU before they are read");
+        grid.update(this::readOneBlockLit, UNSPENT, () -> now);
+        uploadAll(grid);
+        assertEquals(64, uploaded.size(), "then each goes as it is read");
+        uploaded.clear();
+        grid.follow(32.5, 0.5, 0.5);
+        grid.update((x, y, z, into) -> { }, UNSPENT, () -> now);
+        uploadAll(grid);
+        assertEquals(64, uploaded.size(), "even when it reads as dark as its slot was cleared");
+    }
+
+    @Test
+    void aTextureMadeAnewTakesTheSectionsReadAtOnceAndTheRestAsTheyAreRead() {
+        GameLightGrid grid = new GameLightGrid();
+        grid.follow(0.5, 0.5, 0.5);
+        grid.update(this::readLevel, READ_NANOS / 2, () -> now);
+        grid.uploadAllAgain();
+        uploadAll(grid);
+        assertEquals(1, uploaded.size(), "the one section read");
+        grid.update(this::readLevel, UNSPENT, () -> now);
+        uploadAll(grid);
+        assertEquals(SectionWindow.SLOTS, uploaded.size(), "then every other as it is read");
     }
 
     /** Uploads as many frames as the grid takes to send every section waiting. */
