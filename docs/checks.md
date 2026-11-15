@@ -8,7 +8,7 @@ renderer, its wiring, or a build pinned in `tools/renderers.mjs`), and before a 
 ## Renderers and shader packs, 15 Nov 2026
 
 How: `node tools/playtest.mjs --node <node> --renderer <setup> --shots <folder> [checks]` (AGENTS.md, Testing in the
-dev client), on an Apple M1 Max (OpenGL 4.1 through Metal), Luminel at 0eb27f6 with the play tests' fixes after it.
+dev client), on an Apple M1 Max (OpenGL 4.1 through Metal), Luminel at b2eda33 with the play tests' fixes after it.
 Every row played `loads`, `in-world` and `lights`; those marked so played `room` too. The tints are the redness the red
 light gave the spot under it and the blueness the blue gave its own (each needs +40; a spot past the reach, and the
 spot once the light is gone, must move by less than 5, and did by 0 or 1 everywhere a row says pass). Status is what
@@ -60,7 +60,7 @@ These rows were played while the lights were drawn under every pack. Since then 
 `drawUnderShaderPacks` asks for it (docs/plan.md 5); the play tests ask for it before every check but `packs`, which
 plays the default, so the same rows play as before.
 
-Played again on 15 November at dc80604 (light volumes, the headroom boost, the lights asked for under the pack), with
+Played again on 15 November at 035bf6c (light volumes, the headroom boost, the lights asked for under the pack), with
 the same builds: 1.21.11-neoforge (`--smoke`), 26.2-fabric and 26.3-fabric (`lights packs room`) all pass, the red
 +92 and the blue +72 or +73 on the pad, the room +84 and +77, and `packs` held on each (by default drawing false and
 the spot moved 0; asked for, +92). On 26.2 and 26.3 Iris undoes the game's reversed depth while a pack draws the
@@ -118,7 +118,7 @@ light, as Veil's lights wait until the player has been in a world ten seconds, a
 ours (+17 to +21, under the bar of 40), the same with Sodium as without, and light the room's floor only, not its
 walls. Under Iris, Veil steps aside, so a pick held to it draws nothing.
 
-### Again after light was screened into the scene and drawn as quads (main at 7dec14b)
+### Again after light was screened into the scene and drawn as quads (main at 0c2f25e)
 
 Main moved on while the matrix was played: on 1.21.11, 26.1, 26.2 and 26.3 our default shaping now screens light into
 the scene, and the pass draws a quad over the part of the screen each light reaches. Played again, `loads`,
@@ -127,7 +127,7 @@ the scene, and the pass draws a quad over the part of the screen each light reac
 | Node | Setup | Result | Tints | Status, pass in ms (red, then blue light lit) |
 |---|---|---|---|---|
 | 1.21.11-neoforge | Sodium 0.8.14 | pass | +76, +49; room +77, +71 | depth, no pack, 0.044 (worst 3.128), 0.015 |
-| 1.21.11-neoforge | Iris 1.10.8, Complementary | pass | +74, +50; room +78, +71 | depth, pack, 0.120, 0.085 (1f3b4fb) |
+| 1.21.11-neoforge | Iris 1.10.8, Complementary | pass | +74, +50; room +78, +71 | depth, pack, 0.120, 0.085 (22687c3) |
 | 1.21.11-neoforge | Iris 1.10.8, BSL | pass | +83, +50; room +77, +71 | depth, pack, -0.012, -0.009 |
 | 1.21.11-neoforge | Iris 1.10.8, Sildur's | pass | +83, +53; room +76, +70 | depth, pack, -0.023, -0.016 |
 | 1.21.11-neoforge | Iris 1.10.8, MakeUp | pass | +75, +59; room +78, +67 | depth, pack, 0.028, 0.031 |
@@ -138,11 +138,11 @@ Screened, a light's tint now depends on the picture under it, so it differs from
 moonlit pad, already blue, gains least (+49 to +59); every one still clears the bar. Seen: the spots sit where they
 did, softer and less saturated over a bright or tinted floor (BSL's teal pad takes the blue light as a paler blue
 than before), and the dark room looks as it did. 1.21.1 still added its light then and read as before (it screens
-since 5c1b57e, not played here). The pass's times on 1.21.11 were wrong: negative averages under three packs, and a few
+since a307271, not played here). The pass's times on 1.21.11 were wrong: negative averages under three packs, and a few
 hundredths of a millisecond without one. The quads did not break the timer but made the pass short enough for its
 error to show: set beside the GPU's own trace, a timer query begun while the GPU still ran the frame's earlier passes
 read about a tenth of a millisecond short on this Mac, more after a pack's heavy passes, as it had since the renderer
-first timed itself (the 0.24 against 0.44 ms above). Since 1f3b4fb it times a frame every quarter of a second once the
+first timed itself (the 0.24 against 0.44 ms above). Since 22687c3 it times a frame every quarter of a second once the
 GPU has settled; the Complementary row was played again then (its pass column; tints and room unchanged), and the new
 `timer` check held under it (0.065 ms for one reach-8 light seen from 48 blocks up, 0.463 for 64). The Sodium, BSL,
 Sildur's and MakeUp rows keep the old timer's readings.

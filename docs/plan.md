@@ -182,7 +182,7 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   pass takes up to three times as long at the game's usual vsync and 120 frames a second (about 105 here) as with the
   frame rate unlimited (vsync off, about 1,000 frames a second); both are given, with the frame time over the same view
   held to `none` (Blockpilot's `perf 10s`, twice each, frame rate unlimited, where the CPU sets the pace, so it shows
-  less than the pass costs the GPU). The loop is 0eb27f6's renderer with today's timer, on 1.21.1 that tree's renderer
+  less than the pass costs the GPU). The loop is b2eda33's renderer with today's timer, on 1.21.1 that tree's renderer
   just before its volumes, with the same timer; in ms:
 
   | lights | 1 | 16 | 64 | 256 | 32 round the camera |
@@ -193,7 +193,7 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   | 1.21.11 NeoForge, light volumes, vsync | 0.10 | 0.31 | 0.96 | 3.00 | 3.46 |
   | 1.21.11 NeoForge, loop, frame time over none | +0.10 | +0.10 | +0.79 | +4.23 | +0.52 |
   | 1.21.11 NeoForge, volumes, frame time over none | +0.04 | +0.11 | +0.13 | +0.33 | +0.59 |
-  | 26.1.2 Fabric, volumes, by the timer before 1f3b4fb | too short to time | 0.18 | 0.63 | 2.14 | 2.93 |
+  | 26.1.2 Fabric, volumes, by the timer before 22687c3 | too short to time | 0.18 | 0.63 | 2.14 | 2.93 |
   | 26.3 NeoForge on Vulkan, one loop over every light | 0.39 | 0.95 | 2.77 | 8.76 | 2.41 |
   | 26.3 NeoForge on Vulkan, volumes | 0.10 | 0.23 | 0.65 | 1.64 | 2.36 |
   | 1.21.1 NeoForge, one loop over every light, unlimited | 0.30 | 0.56 | 1.58 | 5.60 | 1.19 |
@@ -352,7 +352,7 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   1080p by pixels, 16 lights past their 0.3 ms budget), which this session does not explain. The volumes cost the CPU
   0.001 to 0.014 ms a frame on average, 0.025 ms at worst.
 
-  The per-pixel march it replaced (766e8eb, 15 November): for each light with shadows adding at least 1/255 to a pixel
+  The per-pixel march it replaced (d911f2b, 15 November): for each light with shadows adding at least 1/255 to a pixel
   a ray walked block by block through the grid, uploaded to texel buffers, from just off the surface to the light,
   leaping bricks of 4 by 4 by 4 blocks of air, at most 64 steps, with the same rules for a light's own block; edges hard
   and exact for whole blocks. Its cost over shadows off, in four timed sessions of the same day: the strip room +5.2 to
