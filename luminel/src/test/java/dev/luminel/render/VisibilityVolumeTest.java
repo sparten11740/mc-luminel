@@ -4,14 +4,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.luminel.backend.DrawnLight;
+import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Random;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
  * A light's visibility volume: all of the light in open air, none behind a wall, a pillar's shadow as wide as the
- * pillar hides, a lamp's own block hiding nothing, a light near a solid block's face shining from beyond it, and a
- * strip on a wall lighting the room before it and not the one behind.
+ * pillar hides, a lamp's own block hiding nothing, a light near a solid block's face shining from beyond it, a
+ * strip on a wall lighting the room before it and not the one behind, and the same shares whether or not rays missing
+ * the box round the solid blocks are marched.
  */
 class VisibilityVolumeTest {
     /** The height the tests' lights hang at, in the middle of a section. */
@@ -93,6 +97,68 @@ class VisibilityVolumeTest {
         VisibilityVolume walled = worked(point(0.5, Y + 0.5, 0.5, 8));
         assertEquals(2 - walled.leastX, walled.clearMost[0], "up to the wall, whose far side is dark");
         assertEquals(0, walled.clearLeast[0], "the open side out to the box's edge, past the reach");
+    }
+
+    @Test
+    void raysMissingTheBoxOfSolidBlocksAreClearAsTheMarchFindsThem() {
+        Random random = new Random(20261115L);
+        List<DrawnLight> lights = List.of(point(0.5, Y + 0.5, 0.5, 8), point(-3.2, Y + 1.9, 2.7, 6),
+            new TestLight(-3, Y + 0.5, -3, 3, Y + 2.5, 3, 7, 0, 0, 0),
+            new TestLight(3, Y + 0.5, -3, 3, Y + 0.5, 3, 8, -1, 0, 0));
+        for (int scene = 0; scene < 12; scene++) {
+            solid.clear();
+            if (scene % 2 == 0) {
+                scatter(random, 4 + scene * 4, -10, Y - 10, -10, 10, Y - 1, 10);
+            } else {
+                scatter(random, 4 + scene * 4, 5, Y - 5, 5, 10, Y + 5, 10);
+            }
+            for (DrawnLight light : lights) {
+                assertSameShares(light, "scene " + scene);
+            }
+        }
+    }
+
+    /**
+     * Sets that many blocks solid at random within a box clear of the lights' stretches, so that their rays are put to
+     * the box test: its least block's x, y and z, then its most's.
+     */
+    private void scatter(Random random, int count, int x1, int y1, int z1, int x2, int y2, int z2) {
+        for (int i = 0; i < count; i++) {
+            int x = x1 + random.nextInt(x2 - x1 + 1);
+            int y = y1 + random.nextInt(y2 - y1 + 1);
+            int z = z1 + random.nextInt(z2 - z1 + 1);
+            fill(x, y, z, x, y, z);
+        }
+    }
+
+    /**
+     * Works a light's volume out with the box test and without it, and finds every cell's share and the clear box
+     * alike.
+     */
+    private void assertSameShares(DrawnLight light, String scene) {
+        VisibilityVolume tested = worked(light);
+        VisibilityVolume marched = new VisibilityVolume();
+        marched.boxTest = false;
+        assertTrue(marched.fit(light));
+        marched.begin(grid(light.x1(), light.y1(), light.z1()), light.hasFacing());
+        assertTrue(marched.advance(Long.MAX_VALUE, System::nanoTime));
+        for (int z = 0; z < tested.sizeZ; z++) {
+            for (int y = 0; y < tested.sizeY; y++) {
+                assertSameRow(tested, marched, y, z, scene);
+            }
+        }
+        assertEquals(Arrays.toString(marched.clearLeast), Arrays.toString(tested.clearLeast), scene);
+        assertEquals(Arrays.toString(marched.clearMost), Arrays.toString(tested.clearMost), scene);
+    }
+
+    private static void assertSameRow(VisibilityVolume tested, VisibilityVolume marched, int y, int z, String scene) {
+        for (int x = 0; x < tested.sizeX; x++) {
+            int atX = tested.leastX + x;
+            int atY = tested.leastY + y;
+            int atZ = tested.leastZ + z;
+            assertEquals(marched.shareAt(atX, atY, atZ), tested.shareAt(atX, atY, atZ),
+                scene + ", the cell at " + atX + ", " + atY + ", " + atZ);
+        }
     }
 
     private OcclusionGrid grid(double x, double y, double z) {

@@ -27,7 +27,10 @@ import java.util.function.LongSupplier;
  *
  * <p>The work goes cell by cell and can stop at any cell and go on in a later frame ({@link #advance}), so a light of
  * long reach is worked out over several frames rather than holding one up. Cells whose blocks stop light, and cells
- * beyond the reach, which the shader never reads for any light the light adds, are left dark without a ray.
+ * beyond the reach, which the shader never reads for any light the light adds, are left dark without a ray; a ray that
+ * misses the box round every cell whose block stops light is clear without being marched, as most are round a ship's
+ * hull lying in a corner of the box. A light whose stretch lies wholly within that box, as one between a floor and a
+ * wall does, has every ray end inside it, so its rays are all marched without the test.
  *
  * <p>Once done, the cells become RGBA8 texels, the box's slices along z laid out in rows within a rectangle of a
  * texture, each texel holding two neighbouring slices, its own and the next, so that one filtered read gives the shader
@@ -70,6 +73,11 @@ final class VisibilityVolume {
     private static final byte BEYOND = 4;
     /** A row of the grid along x, in blocks, as {@link Occupancy#stopsLightRow} gives it. */
     private static final int ROW = OcclusionGrid.SECTION_BLOCKS;
+    /**
+     * How far the box round the cells whose blocks stop light is grown each way for the box test, in cells: more than
+     * a march's rounding, so that a ray the march would take through a corner of a solid cell never counts as missing.
+     */
+    private static final double SOLIDS_MARGIN = 1e-3;
 
     /** The box's least cell in world blocks, and its size in cells along each axis. */
     int leastX;
@@ -113,6 +121,23 @@ final class VisibilityVolume {
     /** A cell the light shines from, where the clear box starts, and whether one has been found. */
     private int firstSource;
     private boolean anySource;
+    /**
+     * The box round every cell whose block stops light, its least and most cell on each axis, and whether there is
+     * any such cell: a ray missing it is clear.
+     */
+    private final int[] solidsLeast = new int[3];
+    private final int[] solidsMost = new int[3];
+    private boolean anySolid;
+    /** The part of a ray within the box round the solid cells, from 0 at its start to 1 at its end, as found. */
+    private double within;
+    private double until;
+    /**
+     * Whether a ray missing the box round the solid cells is taken as clear without being marched: always, but for the
+     * tests, which compare the shares worked out without it.
+     */
+    boolean boxTest = true;
+    /** Whether this light's rays are put to the box test: not when its stretch lies wholly within the box. */
+    private boolean raysTested;
 
     /** The rectangle's width and height in texels. */
     int width() {
@@ -216,7 +241,10 @@ final class VisibilityVolume {
         lengthSquared = alongX * alongX + alongY * alongY + alongZ * alongZ;
         double beyond = reach + LIFT_MARGIN + lift;
         beyondSquared = beyond * beyond;
+        anySolid = false;
         readBlocks(grid);
+        raysTested = boxTest && !(withinSolids(fromX, fromY, fromZ)
+            && withinSolids(fromX + alongX, fromY + alongY, fromZ + alongZ));
         anySource = false;
         findSources();
         next = 0;
@@ -342,6 +370,8 @@ final class VisibilityVolume {
         int worldZ = leastZ + z;
         int bits = 0;
         int rowStart = Integer.MIN_VALUE;
+        int first = -1;
+        int last = -1;
         for (int x = 0; x < sizeX; x++, cell++) {
             int worldX = leastX + x;
             if ((worldX & -ROW) != rowStart) {
@@ -349,7 +379,32 @@ final class VisibilityVolume {
                 bits = grid.stopsLightRow(worldX, worldY, worldZ);
             }
             flags[cell] = (byte) (bits >> (worldX & ROW - 1) & SOLID);
+            first = first < 0 && flags[cell] != 0 ? x : first;
+            last = flags[cell] != 0 ? x : last;
         }
+        if (first >= 0) {
+            addSolids(first, last, y, z);
+        }
+    }
+
+    /** Grows the box round the solid cells to hold a row's, from its first to its last along x. */
+    private void addSolids(int firstX, int lastX, int y, int z) {
+        if (!anySolid) {
+            anySolid = true;
+            solidsLeast[0] = firstX;
+            solidsLeast[1] = y;
+            solidsLeast[2] = z;
+            solidsMost[0] = lastX;
+            solidsMost[1] = y;
+            solidsMost[2] = z;
+            return;
+        }
+        solidsLeast[0] = Math.min(solidsLeast[0], firstX);
+        solidsLeast[1] = Math.min(solidsLeast[1], y);
+        solidsLeast[2] = Math.min(solidsLeast[2], z);
+        solidsMost[0] = Math.max(solidsMost[0], lastX);
+        solidsMost[1] = Math.max(solidsMost[1], y);
+        solidsMost[2] = Math.max(solidsMost[2], z);
     }
 
     /**
@@ -473,12 +528,16 @@ final class VisibilityVolume {
 
     /**
      * Whether the ray from a cell's middle to a place is clear: marched block by block, it reaches a cell the light
-     * shines from before any block that stops light. The cell it starts from never counts.
+     * shines from before any block that stops light. The cell it starts from never counts. A ray missing the box round
+     * the solid cells meets none, so it is clear unmarched.
      */
     private boolean clear(int x, int y, int z, double toX, double toY, double toZ) {
         double wayX = toX - (x + 0.5);
         double wayY = toY - (y + 0.5);
         double wayZ = toZ - (z + 0.5);
+        if (raysTested && !meetsSolids(x + 0.5, y + 0.5, z + 0.5, wayX, wayY, wayZ)) {
+            return true;
+        }
         int lastX = clamp((int) Math.floor(toX), sizeX);
         int lastY = clamp((int) Math.floor(toY), sizeY);
         int lastZ = clamp((int) Math.floor(toZ), sizeZ);
@@ -518,6 +577,41 @@ final class VisibilityVolume {
             }
         }
         return true;
+    }
+
+    /** Whether a place, in blocks from the box's corner, lies within the box round the solid cells. */
+    private boolean withinSolids(double x, double y, double z) {
+        return anySolid && x >= solidsLeast[0] && x <= solidsMost[0] + 1 && y >= solidsLeast[1]
+            && y <= solidsMost[1] + 1 && z >= solidsLeast[2] && z <= solidsMost[2] + 1;
+    }
+
+    /**
+     * Whether a ray from a place, along a way to its end, passes through the box round the solid cells, grown by
+     * {@link #SOLIDS_MARGIN}: the slabs of its three axes cut down to the part of the ray within all three.
+     */
+    private boolean meetsSolids(double startX, double startY, double startZ, double wayX, double wayY, double wayZ) {
+        within = 0;
+        until = 1;
+        return anySolid && withinSlab(startX, wayX, solidsLeast[0], solidsMost[0])
+            && withinSlab(startY, wayY, solidsLeast[1], solidsMost[1])
+            && withinSlab(startZ, wayZ, solidsLeast[2], solidsMost[2]);
+    }
+
+    /**
+     * Cuts the part of the ray found so far down to where it lies between the box's faces on one axis, from its least
+     * cell to its most; whether any of it is left.
+     */
+    private boolean withinSlab(double start, double way, int least, int most) {
+        double low = least - SOLIDS_MARGIN;
+        double high = most + 1 + SOLIDS_MARGIN;
+        if (Math.abs(way) < LEVEL) {
+            return start >= low && start <= high;
+        }
+        double toLow = (low - start) / way;
+        double toHigh = (high - start) / way;
+        within = Math.max(within, Math.min(toLow, toHigh));
+        until = Math.min(until, Math.max(toLow, toHigh));
+        return within <= until;
     }
 
     /** Writes the shares worked out into the texels, slice by slice in rows. */
