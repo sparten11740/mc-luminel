@@ -14,14 +14,6 @@
 #moj_import <luminel:lighting.glsl>
 #moj_import <luminel:depth_lights_room.glsl>
 
-// How much each light grows for each share of a channel the surface already showed before any light, for the default
-// shaping (luminelHeadroomBoost), as on the other trees: 0 screens light as it is, which left a lone light on the
-// moonlit white floor 79% of the red and 56% of the blue that adding gave on 1.21.1; 1 gives
-// scene + light * (1 - scene^2), 96% and 81%, with noon pools nearly twice as strong as screened and still unclipped.
-// Above 1 a light near its source passes 1 and is held there flat, which from 1.25 clipped the noon floor under a grid
-// of 64 lights on 26.3 (not tried here).
-const float LUMINEL_HEADROOM_BOOST = 1.0;
-
 layout(std140) uniform LuminelFrame {
     vec2 ScreenSize;
     // How many lights the lights' block holds; each quad names its own.

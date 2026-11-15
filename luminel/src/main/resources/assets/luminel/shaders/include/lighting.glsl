@@ -149,6 +149,13 @@ vec3 luminelHue(vec3 scene) {
     return mix(vec3(1.0), scene / max(brightest, 1e-4), smoothstep(0.0, LUMINEL_HUE_FLOOR, brightest));
 }
 
+// How much each light grows for each share of a channel the surface already showed before any light, for the default
+// shaping (luminelHeadroomBoost), on every tree: 0 screens light as it is, which left a lone light on the moonlit white
+// floor about 80% of the red and 50 to 56% of the blue that adding gave; 1 gives scene + light * (1 - scene^2), 96 to
+// 97% and 77 to 81%, with noon pools twice as strong as screened and still unclipped. Above 1 a light near its source
+// passes 1 and is held there flat: 1.25 clipped the noon floor under a grid of 64 lights on 26.3.
+const float LUMINEL_HEADROOM_BOOST = 1.0;
+
 // One light's colour grown, channel by channel, by how much of that channel the surface already showed before any light
 // fell on it, for light screened into the scene: scene is the colour on screen then, from a copy taken before the pass,
 // and boost how much the light grows for all of a channel filled. Screened, a light fills only the headroom

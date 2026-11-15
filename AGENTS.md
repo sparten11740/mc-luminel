@@ -223,12 +223,12 @@ the blocks round the camera is for.
   group layouts, timestamps, Vulkan's zero-to-one depth and reversed depth among them); the renderer draws after the
   opaque terrain and entities, its lights as quads over the part of the screen they reach in one instanced draw,
   projecting them through the game's own projection buffer and inverting it in the shader, its default shaping growing
-  each light by the share of each channel the surface showed before any light (`LUMINEL_HEADROOM_BOOST` in its fragment
-  shader, read from a copy of the scene taken each frame lights are drawn), so that screened light keeps more of its
-  strength on a mid-grey surface; and Fabric's wiring takes the after-level moment, where the lights go under a shader
-  pack, from `platform/fabric/mixin/GameRendererMixin`, named in fabric.mod.json only where the tree has a mixin config
-  (`src/<tree>/templates/luminel.mixins.json`). `src/1.21.11/resources` holds the vertex and fragment shaders, which
-  import the lighting maths every version's shader shares (`#moj_import <luminel:lighting.glsl>`, in
+  each light by the share of each channel the surface showed before any light (`LUMINEL_HEADROOM_BOOST` in the shared
+  `lighting.glsl`, read from a copy of the scene taken each frame lights are drawn), so that screened light keeps more
+  of its strength on a mid-grey surface; and Fabric's wiring takes the after-level moment, where the lights go under a
+  shader pack, from `platform/fabric/mixin/GameRendererMixin`, named in fabric.mod.json only where the tree has a mixin
+  config (`src/<tree>/templates/luminel.mixins.json`). `src/1.21.11/resources` holds the vertex and fragment shaders,
+  which import the lighting maths every version's shader shares (`#moj_import <luminel:lighting.glsl>`, in
   `src/main/resources/assets/luminel/shaders/include`). `src/26.3` serves 26.3, whose GPU API moved to
   `com.mojang.renderpearl`: the same renderer, drawn once the game's one main render pass has closed (NeoForge
   `AfterLevel`, Fabric `END_MAIN`, and its mixin's after-level moment under a shader pack), from the frame
@@ -239,11 +239,11 @@ the blocks round the camera is for.
   pipeline API: its `render/DepthLightRenderer` draws the same pass in plain OpenGL, its lights as quads over the part
   of the screen they reach in one instanced draw from no vertices, projected through the game's projection
   (`RenderSystem`'s, view bobbing included) as `ProjMat`, which its vertex shader inverts, the default shaping's quads
-  blended ONE, ONE_MINUS_SRC_COLOR, each light grown first as on the other trees (`LUMINEL_HEADROOM_BOOST` in the
-  shader's body, from a copy of the scene taken each frame lights are drawn), with a core shader for each shaping from
-  `render/LightShaders` (registered as the game loads its shaders), the uniform blocks in GL buffers bound by hand each
-  time it draws, and a framebuffer of its own holding only the main colour; its wiring draws after block entities
-  (NeoForge's `AFTER_BLOCK_ENTITIES`, Fabric's `BEFORE_DEBUG_RENDER`) and, under a shader pack, after the level
+  blended ONE, ONE_MINUS_SRC_COLOR, each light grown first as on the other trees (by the shared
+  `LUMINEL_HEADROOM_BOOST`, from a copy of the scene taken each frame lights are drawn), with a core shader for each
+  shaping from `render/LightShaders` (registered as the game loads its shaders), the uniform blocks in GL buffers bound
+  by hand each time it draws, and a framebuffer of its own holding only the main colour; its wiring draws after block
+  entities (NeoForge's `AFTER_BLOCK_ENTITIES`, Fabric's `BEFORE_DEBUG_RENDER`) and, under a shader pack, after the level
   (NeoForge's `AFTER_LEVEL`, Fabric's own `GameRendererMixin`). `src/1.21.1/resources` holds its shaders: the vertex
   shader placing the quads, each shaping's fragment shader defining its mode and importing the shader's body
   (`luminel:depth_lights.glsl`), and the room in the uniform blocks both import (`luminel:depth_lights_room.glsl`).

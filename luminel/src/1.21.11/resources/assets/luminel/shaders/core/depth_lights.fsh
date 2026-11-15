@@ -12,13 +12,6 @@
 // screens the quad into the scene; 1 adds it multiplied by the scene's colour, 2 in the scene colour's hue. Every
 // mode reads a copy of the scene taken before the pass.
 
-// How much each light grows for each share of a channel the surface already showed before any light, for the default
-// shaping (luminelHeadroomBoost), as on 26.3: 0 screens light as it is, which left a lone light on the moonlit white
-// floor 81% of the red and 52% of the blue that adding gave on 1.21.11; 1 gives scene + light * (1 - scene^2), 97% and
-// 78%, with noon pools nearly twice as strong as screened and still unclipped. Above 1 a light near its source passes 1
-// and is held there flat, which from 1.25 clipped the noon floor under a grid of 64 lights on 26.3 (not tried here).
-const float LUMINEL_HEADROOM_BOOST = 1.0;
-
 layout(std140) uniform LuminelFrame {
     vec2 ScreenSize;
     // How many lights the lights' block holds; each quad names its own.
