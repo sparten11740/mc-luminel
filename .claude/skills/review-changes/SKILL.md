@@ -49,8 +49,8 @@ Run these and treat any failure as a finding:
   - other mods are never compiled against, Blockpilot's API only by the play tests' source set:
     `git grep -nlE '^import (foundry\.veil|net\.irisshaders|dev\.blockpilot)' -- luminel/src ':!luminel/src/playtest'`.
 - **Width:** no comment line passes 120 columns, and code lines stay within it too:
-  `git diff HEAD --name-only --diff-filter=d | grep -E '\.(java|kts|mjs)$' | xargs awk 'length > 120 {print FILENAME": "FNR}'`
-  (add untracked files to the list).
+  `git diff HEAD --name-only --diff-filter=d | grep -E '\.(java|kts|mjs)$' |
+  xargs awk 'length > 120 {print FILENAME": "FNR}'` (add untracked files to the list).
 - **Stonecutter:** the checked-in node is still `1.21.11-neoforge` (`stonecutter active` in
   `luminel/stonecutter.gradle.kts`), every `//? if` block is closed, and a version tree holds no condition for versions
   outside its range.
