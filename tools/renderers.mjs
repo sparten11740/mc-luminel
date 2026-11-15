@@ -3,7 +3,8 @@
 // and the shader packs Iris runs, each pinned to a build on Modrinth by its version id and its file's SHA-1, per node
 // for the mods and once for each pack, which serves every game version, beside the packs kept in this repository (the
 // test pack). A setup names what a run brings: `sodium`, `embeddium`, or `iris:<pack>`, Iris with the Sodium build it
-// requires and the pack switched on.
+// requires and the pack switched on; `iris:<pack>+luminel` brings a pinned pack Luminel for Shader Packs patches, with
+// that jar, and switches on the patched copy it writes beside the pack as the client starts.
 //
 //   node tools/renderers.mjs [--list] [--check] [--fetch [<pack>...]] [--clear <node>...]
 //
@@ -26,7 +27,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, r
   from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { loaderOf, nodeProperties, nodes, ROOT, runDir } from "./nodes.mjs";
+import { loaderOf, nodeProperties, nodes, packsJarOf, ROOT, runDir } from "./nodes.mjs";
 
 // Where pinned files are kept once downloaded, each under its version id; outside git, as build/ is.
 const CACHE = join(ROOT, "build", "renderers");
@@ -104,6 +105,26 @@ const LOCAL_PACKS = {
   "luminel-test": { name: "Luminel's test pack", folder: join(ROOT, "testpacks", "luminel-test") },
 };
 
+// The pinned packs Luminel for Shader Packs (luminel-packs) patches on the player's machine, each by its name above:
+// a setup iris:<pack>+luminel brings the pinned pack and the jar for the node's loader that ./gradlew
+// :luminel-packs:assemble builds, and switches on the copy the jar writes beside the pack, named as
+// PackCopies.copyName names it. Each gives the options the run writes into Iris's file of the copy's options, if any,
+// and whether the pack's bloom carries a light's pool past its edge, which tools/playtest.mjs's bloom check reads:
+// neither's does, Photon's being faint and MakeUp's taking only what is nearly white, so that check is skipped under
+// them. Photon's compute pass for its sky light (SH_SKYLIGHT) needs compute shaders, which macOS's OpenGL lacks, and
+// its deferred lighting samples more textures than macOS allows a program unless its shadows (with the cloud shadows
+// and shadow colour they bring) are off; so Iris runs it here only with all four off.
+const PATCHED = {
+  photon: {
+    options: { SHADOW: "false", CLOUD_SHADOWS: "false", SHADOW_COLOR: "false", SH_SKYLIGHT: "false" },
+    blooms: false,
+  },
+  makeup: { options: {}, blooms: false },
+};
+// What a setup's pack name adds for the patched copy, and what the copy's name adds to its zip's name without ".zip".
+const PATCHED_SETUP = "+luminel";
+const PATCHED_COPY = " + Luminel";
+
 /** A pinned build as a file to fetch: its version id, version and SHA-1, its project, and what it is, for messages. */
 function pinned([id, version, sha1], name, project) {
   return { id, version, sha1, project, name: `${name} ${version}` };
@@ -120,13 +141,18 @@ function packPins() {
   return Object.values(PACKS).map((pack) => [null, pinned(pack.build, pack.name, pack.project)]);
 }
 
-/** The setups there are, by name: Sodium, Embeddium, and Iris with each pack, pinned or kept here. */
+/** The setups there are, by name: Sodium, Embeddium, and Iris with each pack, pinned, patched or kept here. */
 export function setups() {
-  const packs = [...Object.keys(PACKS), ...Object.keys(LOCAL_PACKS)];
+  const packs = [...Object.keys(PACKS), ...Object.keys(PATCHED).map((pack) => `${pack}${PATCHED_SETUP}`),
+    ...Object.keys(LOCAL_PACKS)];
   return ["sodium", "embeddium", ...packs.map((pack) => `iris:${pack}`)];
 }
 
-/** A setup's shader pack by its name: a pinned build to fetch, a folder kept here, or null for none. */
+/**
+ * A setup's shader pack by its name: a pinned build to fetch, with what patching it takes for a patched copy and
+ * whether its bloom carries a light's pool past its edge (false where it does not), a folder kept here, or null for
+ * none.
+ */
 function packNamed(name) {
   if (name === undefined) {
     return null;
@@ -134,7 +160,17 @@ function packNamed(name) {
   if (LOCAL_PACKS[name]) {
     return LOCAL_PACKS[name];
   }
-  return PACKS[name] ? pinned(PACKS[name].build, PACKS[name].name, PACKS[name].project) : undefined;
+  const base = name.endsWith(PATCHED_SETUP) ? name.slice(0, -PATCHED_SETUP.length) : name;
+  const patched = base === name ? null : PATCHED[base];
+  if (!PACKS[base] || patched === undefined) {
+    return undefined;
+  }
+  return { ...pinned(PACKS[base].build, PACKS[base].name, PACKS[base].project), patched, blooms: patched?.blooms };
+}
+
+/** Luminel for Shader Packs' jar for a node's loader, as a mod a setup brings, built here rather than pinned. */
+function packsJar(node) {
+  return { name: "Luminel for Shader Packs", file: packsJarOf(loaderOf(node)) };
 }
 
 /** A setup on a node: the mods it brings and its shader pack or null; or a reason it cannot run there. */
@@ -149,7 +185,8 @@ export function setupOn(setup, node) {
   if (missing.length) {
     return { reason: `${missing.map((mod) => MODS[mod].name).join(" and ")} has no build pinned for ${node}` };
   }
-  return { mods: modIds.map((mod) => pinned(MODS[mod].builds[node], MODS[mod].name, mod)), pack };
+  const mods = modIds.map((mod) => pinned(MODS[mod].builds[node], MODS[mod].name, mod));
+  return { mods: pack?.patched ? [...mods, packsJar(node)] : mods, pack };
 }
 
 // --- Modrinth and the cache ------------------------------------------------------------------------------------------
@@ -270,6 +307,34 @@ function withoutValidationLayer(file) {
     `${VALIDATION_LAYER} = false`);
 }
 
+/** A mod's file for a run: a pinned build checked against Modrinth, or a jar built here, which must be there. */
+async function modFile(build) {
+  if (!build.file) {
+    return checkedFile(build);
+  }
+  if (!existsSync(build.file)) {
+    throw new Error(`${build.name}: no ${relative(ROOT, build.file)}; run ./gradlew :luminel-packs:assemble`);
+  }
+  return build.file;
+}
+
+/**
+ * Readies the patched copy of a pack for a run: the copy the game will write beside the pack, and its options file if
+ * the setup gives it options, are noted in the manifest, so that clearing the run takes them out too; the copy's name,
+ * which Iris's settings select.
+ */
+function patchedCopy(node, manifest, pack, patched) {
+  const copy = `${basename(pack).replace(/\.zip$/i, "")}${PATCHED_COPY}`;
+  const shaderpacks = join(runDir(node), "shaderpacks");
+  const options = Object.entries(patched.options).map(([option, value]) => `${option}=${value}\n`).join("");
+  manifest.copied.push(join(shaderpacks, copy), ...(options ? [join(shaderpacks, `${copy}.txt`)] : []));
+  writeManifest(node, manifest);
+  if (options) {
+    writeFileSync(join(shaderpacks, `${copy}.txt`), options);
+  }
+  return copy;
+}
+
 /** The jars in a node's run folder's mods/, by name. */
 function jarsIn(node) {
   const mods = join(runDir(node), "mods");
@@ -311,7 +376,7 @@ export async function prepareRenderer(node, setup) {
   }
   clearRenderer(node);
   const beside = jarsIn(node);
-  const files = await Promise.all(chosen.mods.map(checkedFile));
+  const files = await Promise.all(chosen.mods.map(modFile));
   const manifest = { setup, copied: [], settings: [] };
   const run = runDir(node);
   mkdirSync(run, { recursive: true });
@@ -319,8 +384,9 @@ export async function prepareRenderer(node, setup) {
   if (chosen.pack) {
     const pack = chosen.pack.folder ?? await checkedFile(chosen.pack);
     copyIn(node, manifest, pack, join(run, "shaderpacks"));
+    const selected = chosen.pack.patched ? patchedCopy(node, manifest, pack, chosen.pack.patched) : basename(pack);
     changeSetting(node, manifest, join(run, "config", "iris.properties"),
-      `enableShaders=true\nshaderPack=${basename(pack)}\n`);
+      `enableShaders=true\nshaderPack=${selected}\n`);
   }
   if (loaderOf(node) === "neoforge") {
     const settings = join(run, "config", "neoforge-client.toml");
@@ -338,7 +404,7 @@ function list() {
     for (const node of nodes()) {
       const chosen = setupOn(setup, node);
       const what = chosen.reason ?? [...chosen.mods, chosen.pack].filter(Boolean)
-        .map((build) => `${build.name} (${build.id ?? relative(ROOT, build.folder)})`).join(", ");
+        .map((build) => `${build.name} (${build.id ?? relative(ROOT, build.folder ?? build.file)})`).join(", ");
       console.log(`  ${node.padEnd(17)} ${what}`);
     }
   }

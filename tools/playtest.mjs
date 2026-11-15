@@ -22,7 +22,8 @@
 // has closed. Under a shader pack no light is drawn by default: the packs check plays that default, and every other
 // check asks for the lights under the pack (luminel:shaderpacks draw), so it reads them over the pack's picture; but a
 // pack declaring Luminel's contract (docs/shader-packs.md) draws them itself, which the contract, fog and bloom checks
-// read under the test pack (iris:luminel-test), its fog and bloom seen to act on the lights.
+// read under the test pack (iris:luminel-test), its fog and bloom seen to act on the lights, and under the packs
+// Luminel for Shader Packs patches (iris:photon+luminel, iris:makeup+luminel), whose bloom they leave be.
 // --shots keeps a screenshot of each lit scene in a folder, named for the node and setup: the pad under a red light and
 // under a blue, and the room. The checks play in a fresh flat world, made for them and deleted again once every check
 // held; a failed run leaves it to be looked at. The exit code is 0 when every check held or was skipped,
@@ -59,6 +60,8 @@ const LIGHT_HEIGHT = 1.5;
 const LIGHT_REACH = 3;
 // How far from a light's spot a control spot lies, in blocks: past the light's reach.
 const CONTROL_OFF = 5;
+// The blocks a chunk spans, by which the game's render distance counts.
+const CHUNK = 16;
 // How far each spot read reaches to each side, in blocks.
 const SPOT = 0.3;
 // How far over the pad's surface a spot is named, in blocks: Blockpilot takes a whole coordinate for a block's centre.
@@ -121,13 +124,14 @@ const ROOM_CONTROL_OFF = 2;
 // How high over the room's floor the camera that reads it hangs, looking straight down, in blocks: under its ceiling.
 const ROOM_CAMERA_HEIGHT = 5.5;
 // The checks of light inside a shader pack that declares Luminel's contract (docs/shader-packs.md), under the test pack
-// (iris:luminel-test) with its fog and bloom: the backend that draws then; how high over the pad the camera hangs for
-// the far look at a red pool, through the pack's distance fog, and the most of its near tint it may keep there (the
-// fog thins it to about a seventh; drawn over the pack's picture it keeps it whole); how far east of a red light's spot
-// the bloom check reads the pad, past the light's reach (it lights 2.6 blocks of the pad round its spot), and the least
-// the pack's bloom must raise that spot's redness.
+// (iris:luminel-test) with its fog and bloom, or a pack patched for it: the backend that draws then; how high over the
+// pad the camera hangs for the far look at a red pool, as a share of the render distance, where every pack's distance
+// fog has closed in (the test pack's from 16 blocks, Photon's and MakeUp's only near the edge of what is drawn), and
+// the most of its near tint the pool may keep there (drawn over the pack's picture it keeps it whole); how far east of
+// a red light's spot the bloom check reads the pad, past the light's reach (it lights 2.6 blocks of the pad round its
+// spot), and the least the pack's bloom must raise that spot's redness.
 const INSIDE_PACK = "shaderpack";
-const FOG_HEIGHT = 48;
+const FOG_SHARE = 0.99;
 const FOGGED_KEEPS = 0.5;
 const BLOOM_OFF = 3;
 const SPILLED = 8;
@@ -542,32 +546,43 @@ function checkContract(node, start) {
     `backend ${status.backend}, drawing ${status.drawing}; tint under it +${rise}, past its reach ${control}`);
 }
 
+/** How far the game draws, in blocks: its render distance in chunks, as Blockpilot reads the option. */
+function renderDistance(node) {
+  return Number(must(node, "option renderDistance").value) * CHUNK;
+}
+
 // Inside a pack the lights go through its fog (docs/shader-packs.md): the same red pool, seen from just over the pad
-// and then from far over it through the test pack's distance fog, keeps at most half its tint far off, as the fog
-// thins it with the pad it lies on; light drawn over the pack's finished picture keeps all of it. Skipped without a
-// pack declaring the contract.
+// and then from near the edge of what the game draws, through the pack's distance fog, keeps at most half its tint far
+// off, as the fog thins it with the pad it lies on; light drawn over the pack's finished picture keeps all of it.
+// Skipped without a pack declaring the contract.
 function checkFog(node, start) {
   if (!insidePack(node, "fog")) {
     return;
   }
   const centre = layPad(node, start);
   const spots = { lit: centre };
+  const height = Math.round(FOG_SHARE * renderDistance(node));
   const nearBefore = read(node, "", spots);
   const nearLit = read(node, addLight("red", over(centre, LIGHT_HEIGHT), "red"), spots);
-  const farLit = read(node, `camera at ${pos(over(centre, FOG_HEIGHT))} look ${pos(centre)}`, spots);
+  const farLit = read(node, `camera at ${pos(over(centre, height))} look ${pos(centre)}`, spots);
   photograph(node, "contract-pad-red-far");
   const farBefore = read(node, "luminel:light remove red", spots);
   const [near, far] = [change(nearBefore, nearLit, "lit", "r"), change(farBefore, farLit, "lit", "r")];
   expect(near >= LIT && far <= FOGGED_KEEPS * near,
-    `a red pool seen through the pack's fog from ${FOG_HEIGHT} blocks keeps at most half the tint it shows near`,
-    `near +${near}, from ${FOG_HEIGHT} blocks +${far}`);
+    `a red pool seen through the pack's fog from ${height} blocks keeps at most half the tint it shows near`,
+    `near +${near}, from ${height} blocks +${far}`);
 }
 
 // Inside a pack the lights go through its bloom (docs/shader-packs.md): a red light over the pad lights its pool past
 // the test pack's bloom threshold, and the bloom spills red onto the pad beside the pool, past the light's reach,
-// where light drawn over the pack's finished picture adds nothing. Skipped without a pack declaring the contract.
+// where light drawn over the pack's finished picture adds nothing. Skipped without a pack declaring the contract, and
+// under a pack whose bloom never carries a light's pool past its edge, as tools/renderers.mjs says of it.
 function checkBloom(node, start) {
   if (!insidePack(node, "bloom")) {
+    return;
+  }
+  if (setupOn(RUN.setup, node).pack?.blooms === false) {
+    skip("bloom", "the pack's bloom does not carry a light's pool past its edge", RUN.setup);
     return;
   }
   const centre = layPad(node, start);
