@@ -114,7 +114,8 @@ if (!luminelLoaded || !LampLight.drawing()) { drawHalo(); }  // nothing on this 
   wall lights the wall. `group.shadows(false)` lets a group's light pass walls
   to its reach; `LuminelApi.status().shadows()` says whether shadows are drawn at all on this client.
 - Lights are placed on the client's main thread, and calls made before Luminel starts are kept until it does, up to
-  4096 lights. Leaving a level takes every light away, which is why a removed handle's light is added again.
+  4096 lights. Leaving a level takes every light away, which is why a removed handle's light is added again. A mod has
+  at most 4096 lights placed at once; past that a light is not placed and its handle comes back removed.
 - `LuminelApi.drawing()` is cheap enough to ask every frame; `LuminelApi.status()` says more: which backend draws, how
   many lights it takes, which kinds of light it draws, whether a shader pack is in use and whether shadows are drawn.
 

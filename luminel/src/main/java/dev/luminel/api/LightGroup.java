@@ -26,7 +26,11 @@ public final class LightGroup {
         return owner;
     }
 
-    /** Places a light in the group and gives its handle, which changes or removes it. */
+    /**
+     * Places a light in the group and gives its handle, which changes or removes it. A mod has at most a generous
+     * number of lights placed at once, 4096 today, far more than any frame draws: past it a light is not placed, its
+     * handle comes back removed, nothing is thrown and the log says so once for the mod; lights taken away make room.
+     */
     public LightHandle add(Light light) {
         Objects.requireNonNull(light, "light");
         LightEngine engine = LuminelApi.engine();

@@ -1,5 +1,6 @@
 package dev.luminel.lights;
 
+import dev.luminel.Luminel;
 import dev.luminel.api.Light;
 import dev.luminel.api.LightEngine;
 import dev.luminel.api.LightGroup;
@@ -23,15 +24,25 @@ import java.util.WeakHashMap;
  * each frame it places the lights by their groups' poses, or aboard the ships whose plots they are given in
  * ({@link Ships}), and chooses those a backend draws ({@link Selection}). Leaving a level takes every light away. A
  * group's settings are kept as long as the mod keeps the group; its lights keep it alive while they are placed, so a
- * lease still runs out on lights whose mod has forgotten them.
+ * lease still runs out on lights whose mod has forgotten them. An owner has at most {@link #MOST_LIGHTS_PER_OWNER}
+ * lights placed at once: past that its lights are not placed, their handles removed, and the log says so once.
  */
 public final class LightRegistry implements LightEngine {
+    /**
+     * The most lights one owner may have placed at once: sixteen times the 256 a backend draws at most, more than any
+     * mod's lights in view need, and few enough for each frame to rank them all. A mod that reaches it has most likely
+     * lost track of lights it no longer removes, and is kept from slowing every frame.
+     */
+    static final int MOST_LIGHTS_PER_OWNER = 4096;
+
     /** Each group of the API given a light or a setting, kept while the mod keeps the group. */
     private final Map<LightGroup, Group> groups = new WeakHashMap<>();
     /** The groups with lights placed, in the order they were first lit. */
     private final Set<Group> lit = new LinkedHashSet<>();
     /** The lights placed with a handle, by it; those a group's {@code set} placed have none. */
     private final Map<LightHandle, PlacedLight> byHandle = new HashMap<>();
+    /** How many lights each owner has placed, and whether it has been told it reached the cap. */
+    private final Map<LightOwner, Tally> tallies = new HashMap<>();
     private final Selection selection;
     /** What Luminel can do at the moment, read on any thread. */
     private volatile LightStatus status = LightStatus.none();
@@ -44,9 +55,18 @@ public final class LightRegistry implements LightEngine {
         selection = new Selection(ships);
     }
 
+    /** An owner's lights placed, and whether its reaching the cap has been logged, which is done once. */
+    private static final class Tally {
+        int lights;
+        boolean capLogged;
+    }
+
     @Override
     public void add(LightGroup group, LightHandle handle, Light light) {
-        byHandle.put(handle, place(group(group), handle, light));
+        PlacedLight placed = place(group(group), handle, light);
+        if (placed != null) {
+            byHandle.put(handle, placed);
+        }
     }
 
     @Override
@@ -59,20 +79,22 @@ public final class LightRegistry implements LightEngine {
 
     /**
      * Gives each of the group's lights, in the order placed, the light at its position, a map write that keeps its
-     * place and fade; places those beyond the group's lights, and takes away the group's lights beyond those given.
+     * place and fade; places those beyond the group's lights, as the owner's cap allows, and takes away the group's
+     * lights beyond those given.
      */
     @Override
     public void set(LightGroup group, List<? extends Light> given) {
         Group kept = group(group);
-        for (int at = 0; at < given.size(); at++) {
-            if (at < kept.lights.size()) {
-                kept.lights.get(at).set(given.get(at));
-            } else {
-                place(kept, null, given.get(at));
-            }
+        int keep = Math.min(kept.lights.size(), given.size());
+        for (int at = 0; at < keep; at++) {
+            kept.lights.get(at).set(given.get(at));
+        }
+        for (int at = keep; at < given.size(); at++) {
+            place(kept, null, given.get(at));
         }
         while (kept.lights.size() > given.size()) {
             byHandle.remove(kept.lights.remove(kept.lights.size() - 1).handle);
+            tallies.get(kept.owner).lights--;
         }
         if (kept.lights.isEmpty()) {
             lit.remove(kept);
@@ -91,6 +113,7 @@ public final class LightRegistry implements LightEngine {
         if (placed == null) {
             return;
         }
+        tallies.get(placed.group.owner).lights--;
         placed.group.lights.remove(placed);
         if (placed.group.lights.isEmpty()) {
             lit.remove(placed.group);
@@ -193,9 +216,15 @@ public final class LightRegistry implements LightEngine {
 
     /**
      * Places a light in a group, known by its handle or, placed by the group's {@code set}, by none; a group that had
-     * no lights is lit and starts its lease over. The light placed.
+     * no lights is lit and starts its lease over. The light placed, or null when its owner has reached the cap.
      */
     private PlacedLight place(Group group, LightHandle handle, Light light) {
+        Tally tally = tallies.computeIfAbsent(group.owner, owner -> new Tally());
+        if (tally.lights >= MOST_LIGHTS_PER_OWNER) {
+            logCapOnce(group.owner, tally);
+            return null;
+        }
+        tally.lights++;
         if (group.lights.isEmpty()) {
             group.renew();
             lit.add(group);
@@ -207,8 +236,22 @@ public final class LightRegistry implements LightEngine {
 
     /** Takes every light of a group away, their handles removed; they fade out where they were drawn. */
     private void clear(Group group) {
+        Tally tally = tallies.get(group.owner);
+        if (tally != null) {
+            tally.lights -= group.lights.size();
+        }
         group.lights.forEach(placed -> byHandle.remove(placed.handle));
         group.lights.clear();
         lit.remove(group);
+    }
+
+    /** Tells the log, the first time only, that an owner has reached the cap and its lights go unplaced. */
+    private static void logCapOnce(LightOwner owner, Tally tally) {
+        if (!tally.capLogged) {
+            tally.capLogged = true;
+            Luminel.LOGGER.warn("{} has {} lights placed, the most one mod may have at once; Luminel places no more of"
+                + " its lights until some are taken away. A mod with this many has most likely lost track of lights it"
+                + " no longer removes.", owner.modId(), MOST_LIGHTS_PER_OWNER);
+        }
     }
 }

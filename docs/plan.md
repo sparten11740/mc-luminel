@@ -69,6 +69,10 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   the ship through Sable's companion API by reflection (`compat/Sable`) and placing it by the pose Sable draws it by;
   its ship gone, the light fades out. A group following a pose keeps it. The game's light where such a light hangs is
   read at its place in the plot, as Sable lights the ship's blocks with the plot's light.
+- **Each owner's lights are capped** (decided 15 November 2026): `Selection` walks every placed light each frame,
+  so one mod that adds lights and never removes them would slow every frame for every mod. An owner has at most 4096
+  lights placed at once (`LightRegistry.MOST_LIGHTS_PER_OWNER`, sixteen times what a backend draws); past that a light
+  is not placed, its handle comes back removed, nothing is thrown into the game, and the log names the mod once.
 - **Leases**: `group.lease(ticks)` with `renew()`: a group not renewed in time is cleared, so lights a renderer
   keeps alive die when it stops drawing.
 - Input is checked: positions not finite, or reach not positive, are refused.
