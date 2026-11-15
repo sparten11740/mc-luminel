@@ -25,18 +25,23 @@ import java.util.Set;
 import org.lwjgl.system.MemoryStack;
 
 /**
- * Our own backend on 26.3's GPU API: lights the world from its depth buffer alone, in one full-screen pass once the
- * level's main pass is drawn. Each pixel's position comes back from its depth and the game's own projection buffer,
- * inverted in the shader so it carries the view bobbing the depth was drawn with, its normal from the positions of its
- * neighbours, and every light in reach adds to it, blended into the main colour target. Every light is drawn as the
- * stretch between its ends, lit from the nearest point of it. The game's main pass is one render pass from the opaque
- * terrain to the translucent, which nothing may open another pass inside of, and the depth cannot be read while that
- * pass draws into it; so the lights go on after it, over translucent terrain too. Knowing nothing but depth, light
- * passes through walls until occlusion is added.
+ * Our own backend on 26.3's GPU API: lights the world from its depth buffer alone, in one pass once the level's main
+ * pass is drawn, drawing the lights as quads over only the part of the screen they can reach ({@link LightVolume}),
+ * lights crowding the same part sharing one ({@link LightQuads}), all of them in one instanced draw, so that a light
+ * costs the pixels it covers rather than the whole screen. Each pixel's position comes back from its depth and the
+ * game's own projection buffer, inverted in the shader so it carries the view bobbing the depth was drawn with; a
+ * pixel beyond the reach of its quad's lights is let go there, and the rest take their normal from the positions of
+ * their neighbours and the lights in reach, added into the main colour target over the quads before. Every light is
+ * drawn as the stretch between its ends, lit from the nearest point of it. The game's main pass is one render pass
+ * from the opaque terrain to the translucent, which nothing may open another pass inside of, and the depth cannot be
+ * read while that pass draws into it; so the lights go on after it, over translucent terrain too. Knowing nothing but
+ * depth, light passes through walls until occlusion is added.
  */
 public final class DepthLightRenderer implements Backend {
     /** The usage of the uniform blocks' buffers: a uniform buffer written by copying into it. */
     private static final int UNIFORM_USAGE = GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST;
+    /** The vertices of a light's quad: two triangles. */
+    private static final int QUAD_VERTICES = 6;
     /** The usage of the scene copy: a texture to sample that the colour target is copied into. */
     private static final int SCENE_COPY_USAGE = GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING;
     /** The depth the depth buffer is cleared to, where nothing was drawn: 26.3 draws depth reversed, near at 1. */
@@ -44,12 +49,15 @@ public final class DepthLightRenderer implements Backend {
 
     private final ShapingSetting shaping;
     private final PassTimer timer = new PassTimer();
-    /** The lights as written each frame, kept to spare an allocation a frame. */
+    /** The lights and their volumes as written each frame, kept to spare an allocation a frame. */
     private final ByteBuffer lightData =
         ByteBuffer.allocateDirect(LightBlocks.LIGHTS_BYTES).order(ByteOrder.nativeOrder());
-    /** The two uniform blocks. Each is written in the command stream before the pass reads it, so one is enough. */
+    private final ByteBuffer volumeData =
+        ByteBuffer.allocateDirect(LightBlocks.VOLUMES_BYTES).order(ByteOrder.nativeOrder());
+    /** The uniform blocks. Each is written in the command stream before the pass reads it, so one is enough. */
     private GpuBuffer frameUniform;
     private GpuBuffer lightUniform;
+    private GpuBuffer volumeUniform;
     private GpuTexture sceneCopy;
     private GpuTextureView sceneCopyView;
     /** Whether a main target of another colour format has been logged, which is done once. */
@@ -96,12 +104,17 @@ public final class DepthLightRenderer implements Backend {
         if (frameUniform == null) {
             frameUniform = device.createBuffer(() -> "Luminel frame", UNIFORM_USAGE, LightBlocks.FRAME_BYTES);
             lightUniform = device.createBuffer(() -> "Luminel lights", UNIFORM_USAGE, LightBlocks.LIGHTS_BYTES);
+            volumeUniform = device.createBuffer(() -> "Luminel volumes", UNIFORM_USAGE, LightBlocks.VOLUMES_BYTES);
         }
-        writeFrame(encoder, target, taken.size());
-        writeLights(encoder, frame, taken);
+        int count = writeLights(encoder, frame, taken);
+        if (count == 0) {
+            timer.forget();
+            return;
+        }
+        writeFrame(encoder, target, count);
         Shaping mode = shaping.current();
         timer.begin(encoder);
-        if (mode.readsScene()) {
+        if (mode.shapedByScene()) {
             copyScene(device, encoder, target);
         }
         GpuSampler nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
@@ -111,11 +124,12 @@ public final class DepthLightRenderer implements Backend {
             pass.setUniform(LightPipelines.PROJECTION_UNIFORM, projection);
             pass.setUniform(LightPipelines.FRAME_UNIFORM, frameUniform);
             pass.setUniform(LightPipelines.LIGHTS_UNIFORM, lightUniform);
+            pass.setUniform(LightPipelines.VOLUMES_UNIFORM, volumeUniform);
             pass.setUniform(LightPipelines.DEPTH_SAMPLER, target.getDepthTextureView(), nearest);
-            if (mode.readsScene()) {
+            if (mode.shapedByScene()) {
                 pass.setUniform(LightPipelines.SCENE_SAMPLER, sceneCopyView, nearest);
             }
-            pass.draw(3, 1, 0, 0);
+            pass.draw(QUAD_VERTICES, count, 0, 0);
         }
         timer.end(encoder);
     }
@@ -162,14 +176,20 @@ public final class DepthLightRenderer implements Backend {
     }
 
     /**
-     * Fills the lights' uniform block, as {@link LightBlocks} lays it out. Only the lights taken are copied in; the
-     * shader reads no further.
+     * Fills the lights' uniform block and their volumes', as {@link LightBlocks} lays them out, with the lights
+     * reaching anything in front of the camera; how many those are. Only the lights written are copied in, an instance
+     * of the quads' draw each; the shaders read no further.
      */
-    private void writeLights(CommandEncoder encoder, Frame frame, List<? extends DrawnLight> taken) {
+    private int writeLights(CommandEncoder encoder, Frame frame, List<? extends DrawnLight> taken) {
         lightData.clear();
-        LightBlocks.writeLights(lightData, frame.modelView(), frame.cameraPos(), taken);
-        int written = lightData.position();
-        encoder.writeToBuffer(lightUniform.slice(0, written), lightData.flip());
+        volumeData.clear();
+        int count = LightBlocks.writeLightsAndVolumes(lightData, volumeData, frame.modelView(), frame.cameraPos(),
+            taken);
+        if (count > 0) {
+            encoder.writeToBuffer(lightUniform.slice(0, (long) count * LightBlocks.LIGHT_BYTES), lightData.flip());
+            encoder.writeToBuffer(volumeUniform.slice(0, (long) count * LightBlocks.VOLUME_BYTES), volumeData.flip());
+        }
+        return count;
     }
 
     /** Copies the colour target into the scene copy, remade at the target's size, since a pass cannot read what it

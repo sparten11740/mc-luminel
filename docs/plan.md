@@ -88,7 +88,7 @@ SignMod's are, with SignMod's version numbers. Older versions (1.20.1) and Forge
   lights its middle more strongly. A facing light shines on surfaces from half a block before its nearest point
   (`LUMINEL_FACING_LIFT`), so a strip lying on a floor lights the floor round it; reach and the fade behind it are
   measured from the strip itself.
-- **Cost**: screen-space light volumes, on 1.21.11, 26.1 and 26.2 (1.21.1 and 26.3 still light the whole screen once
+- **Cost**: screen-space light volumes, on 1.21.11, 26.1, 26.2 and 26.3 (1.21.1 still lights the whole screen once
   for every light, to adopt them next). The CPU works out the part of the screen each light reaches as a rectangle of
   view-space slopes (`render.LightVolume`: the tangent planes through the eye of the sphere round each end of its
   stretch, a quarter block wider for the view bobbing), set up at the farthest depth the light reaches; the vertex
@@ -101,7 +101,7 @@ SignMod's are, with SignMod's version numbers. Older versions (1.20.1) and Forge
   and a light joins a quad when the grown quad's pixels, weighed by one more reach test each, cost no more than the
   two apart, at most 16 a quad, so a pixel's position and normal, the dear part, are rebuilt once a quad rather than
   once a light. All quads go in one instanced draw (through the game's sequential index buffer before 26.2, without
-  one on 26.2), added into the main target; the fragment shader lets a pixel go that none of its quad's lights
+  one from 26.2), added into the main target; the fragment shader lets a pixel go that none of its quad's lights
   reaches (an exact reach test, tighter than a view-depth range for one more multiply) before it rebuilds the normal.
   Two vec4s a light more, in an 8 KB block of their own beside the lights' 16 KB. SCENE shaping multiplies by a copy
   of the scene, as HUE does, since light added quad by quad cannot take the scene's colour from the blend. The CPU
@@ -114,18 +114,20 @@ SignMod's are, with SignMod's version numbers. Older versions (1.20.1) and Forge
   world, seen from 48 blocks straight above, every light on screen and none round the camera; "round the camera":
   `grid 32 1`, 32 lights a block apart round the eye, looking 45 degrees down), in ms:
 
-  | lights | 1.21.11 NeoForge, one loop over every light | 1.21.11 NeoForge, light volumes | 26.1.2 Fabric, volumes |
-  |---|---|---|---|
-  | 1 | 0.44 | under the timer's resolution | under the timer's resolution |
-  | 16 | 1.20 | 0.17 to 0.19 | 0.18 |
-  | 64 | 3.51 | 0.63 to 0.71 | 0.63 |
-  | 256 | 9.58 | 1.81 to 2.07 | 2.14 |
-  | 32 round the camera | 2.89 | 2.68 to 2.73 | 2.93 |
+  | lights | 1 | 16 | 64 | 256 | 32 round the camera |
+  |---|---|---|---|---|---|
+  | 1.21.11 NeoForge, one loop over every light | 0.44 | 1.20 | 3.51 | 9.58 | 2.89 |
+  | 1.21.11 NeoForge, light volumes | too short to time | 0.17 to 0.19 | 0.63 to 0.71 | 1.81 to 2.07 | 2.68 to 2.73 |
+  | 26.1.2 Fabric, volumes | too short to time | 0.18 | 0.63 | 2.14 | 2.93 |
+  | 26.3 NeoForge on Vulkan, one loop over every light | 0.39 | 0.95 | 2.77 | 8.76 | 2.41 |
+  | 26.3 NeoForge on Vulkan, volumes | 0.10 | 0.23 | 0.65 | 1.64 | 2.36 |
 
-  Scaled by pixels to 1080p (1.27 times as many) the volumes come to about 0.23, 0.85 and 2.4 ms for 16, 64 and 256,
-  within the budgets; not measured at 1080p. Lights round the camera still cost what the loop did, as every pixel
-  is lit by all of them. The pictures match the loop's: one light alone to the bit, overlapping lights in separate
-  quads within 2 of 255 where each quad's light is rounded to the target's 8 bits before the next is added.
+  26.3's rows are timed by the device's timestamps on Vulkan through MoltenVK, as macOS's OpenGL gives none on 26.x,
+  the grid seen from 50 blocks up. Scaled by pixels to 1080p (1.27 times as many) the volumes come to about 0.23, 0.85
+  and 2.4 ms for 16, 64 and 256 on 1.21.11, within the budgets; not measured at 1080p. Lights round the camera still
+  cost what the loop did, as every pixel is lit by all of them. The pictures match the loop's, on 26.3 too: one light
+  alone to the bit, overlapping lights in separate quads within 2 of 255 where each quad's light is rounded to the
+  target's 8 bits before the next is added.
 - **Occlusion**: version one lets light through walls, with a `shadows` flag reserved in the API. Next: a voxel
   occupancy grid round the camera (Veil's approach), marched only for lights that ask for shadows.
 - **Under shader packs**: drawn, not switched off: over the pack's finished picture (NeoForge `AfterLevel`; Fabric

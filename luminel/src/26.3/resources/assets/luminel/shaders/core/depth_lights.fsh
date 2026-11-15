@@ -1,17 +1,19 @@
 #version 330
 #extension GL_ARB_separate_shader_objects : require
 
-#include <minecraft:projection.glsl>
 #include <luminel:lighting.glsl>
 
-// Lights the world from its depth alone, one full-screen triangle once the level is drawn: each pixel's view-space
-// position comes back from its depth and the inverse of the game's own projection, its normal from its neighbours'
-// positions, and every light in reach adds to it, by the shared maths of luminel:lighting.glsl. SHAPING and
-// MAX_LIGHTS are defined by the pipeline: 0 adds the light's colour, 1 is blended against the scene's colour by the
-// pipeline's blend function, 2 reads the scene's colour and keeps only its hue.
+// Lights the world from its depth alone, quad by quad over the part of the screen each quad's lights reach, once the
+// level is drawn: each pixel's view-space position comes back from its depth and the game's projection, inverted in
+// the vertex shader; a pixel none of the quad's lights reaches is let go before anything more is done, and the rest
+// take their normal from their neighbours' positions and the quad's lights, from the first in reach on, by the shared
+// maths of luminel:lighting.glsl, added to what the quads before put there. SHAPING and MAX_LIGHTS are defined by the
+// pipeline: 0 adds the light's colour, 1 multiplies it by the scene's colour, 2 keeps only the scene colour's hue; the
+// last two read a copy of the scene.
 
 layout(std140) uniform LuminelFrame {
     vec2 ScreenSize;
+    // How many lights the lights' block holds; each quad names its own.
     int LightCount;
     // 1 when the depth buffer holds clip-space depth as it is (Vulkan, and OpenGL with clip control), 0 when OpenGL
     // moved it from -1..1.
@@ -26,19 +28,31 @@ layout(std140) uniform LuminelLights {
 };
 
 uniform sampler2D DepthSampler;
-#if SHAPING == 2
+#if SHAPING != 0
 uniform sampler2D SceneSampler;
 #endif
 
-layout(location = 0) in vec2 texCoord;
+layout(location = 0) flat in int firstLight;
+layout(location = 1) flat in int lightCount;
+layout(location = 2) flat in mat4 inverseProjection;
 
 layout(location = 0) out vec4 fragColor;
 
+// The view-space position of a pixel at that depth.
+vec3 viewPosition(ivec2 pixel, float depth) {
+    return luminelViewPosition((vec2(pixel) + 0.5) / ScreenSize, depth, inverseProjection, DepthZeroToOne != 0);
+}
+
 // The view-space position of a pixel, from its depth; a pixel off the screen takes its nearest edge's.
-vec3 viewPosition(ivec2 pixel, mat4 inverseProjection) {
+vec3 viewPosition(ivec2 pixel) {
     ivec2 clamped = clamp(pixel, ivec2(0), ivec2(ScreenSize) - 1);
-    float depth = texelFetch(DepthSampler, clamped, 0).r;
-    return luminelViewPosition((vec2(clamped) + 0.5) / ScreenSize, depth, inverseProjection, DepthZeroToOne != 0);
+    return viewPosition(clamped, texelFetch(DepthSampler, clamped, 0).r);
+}
+
+// The normal of the surface at a pixel, from its neighbours' positions.
+vec3 normalAt(ivec2 pixel, vec3 position) {
+    return luminelNormal(position, viewPosition(pixel + ivec2(-1, 0)), viewPosition(pixel + ivec2(1, 0)),
+        viewPosition(pixel + ivec2(0, -1)), viewPosition(pixel + ivec2(0, 1)));
 }
 
 void main() {
@@ -47,19 +61,25 @@ void main() {
     if (depth == FarDepth) {
         discard;
     }
-    mat4 inverseProjection = inverse(ProjMat);
-    vec3 position = viewPosition(pixel, inverseProjection);
-    vec3 normal = luminelNormal(position, viewPosition(pixel + ivec2(-1, 0), inverseProjection),
-        viewPosition(pixel + ivec2(1, 0), inverseProjection), viewPosition(pixel + ivec2(0, -1), inverseProjection),
-        viewPosition(pixel + ivec2(0, 1), inverseProjection));
-
+    vec3 position = viewPosition(pixel, depth);
+    int i = firstLight;
+    int end = firstLight + lightCount;
+    while (i < end && !luminelReaches(position, Lights[i * 4], Lights[i * 4 + 1], Lights[i * 4 + 3])) {
+        i++;
+    }
+    if (i == end) {
+        discard;
+    }
+    vec3 normal = normalAt(pixel, position);
     vec3 light = vec3(0.0);
-    for (int i = 0; i < LightCount; i++) {
+    for (; i < end; i++) {
         light += luminelShade(position, normal, Lights[i * 4], Lights[i * 4 + 1], Lights[i * 4 + 2],
             Lights[i * 4 + 3]);
     }
 
-#if SHAPING == 2
+#if SHAPING == 1
+    light *= texelFetch(SceneSampler, pixel, 0).rgb;
+#elif SHAPING == 2
     light *= luminelHue(texelFetch(SceneSampler, pixel, 0).rgb);
 #endif
 

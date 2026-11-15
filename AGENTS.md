@@ -133,9 +133,9 @@ occlusion is added.
   `src/main/resources/assets/luminel/shaders/include`). `src/26.3` serves 26.3, whose GPU API moved to
   `com.mojang.renderpearl`: the same renderer, drawn once the game's one main render pass has closed (NeoForge
   `AfterLevel`, Fabric `END_MAIN`, and its mixin's after-level moment under a shader pack), from the frame
-  `render/LevelFrame` reads off the game's render state; its shader inverts the game's own projection buffer, view
-  bobbing included, reads depth reversed (the far plane at 0) and takes Vulkan's zero-to-one depth from the frame's
-  block, as the device tells it, importing the shared maths with `#include`. `src/1.21.1` predates the render
+  `render/LevelFrame` reads off the game's render state; its lights are drawn as quads through the game's own projection
+  buffer, view bobbing included, which its shader inverts, reading depth reversed (the far plane at 0) and Vulkan's
+  zero-to-one depth from the frame's block, importing the shared maths with `#include`. `src/1.21.1` predates the render
   pipeline API: its `render/DepthLightRenderer` draws the same pass in plain OpenGL, with a core shader for each shaping
   from `render/LightShaders` (registered as the game loads its shaders), the uniform blocks in GL buffers bound by hand,
   the game's projection as `ProjMat`, and a framebuffer of its own holding only the main colour; its wiring draws after
@@ -173,8 +173,8 @@ occlusion is added.
   it installed, and never bundled (the audit refuses its classes in any jar). Nothing of the game's or Sodium's terrain
   shaders is patched. A mixin only hands over what a loader's events do not; it lives in `platform/<loader>/mixin`, and
   its config is not required.
-- **Cost.** The pass runs once a frame, only when lights are placed, over at most `LightBlocks.MAX_LIGHTS`; on 1.21.11,
-  26.1 and 26.2 a light costs only the pixels of its quad; the scene is copied only for the modes that read it. Nothing
+- **Cost.** The pass runs once a frame, only when lights are placed, over at most `LightBlocks.MAX_LIGHTS`; from 1.21.11
+  on a light costs only the pixels of its quad; the scene is copied only for the modes that read it. Nothing
   scans anything every tick without a bound. A performance claim is measured in game, never assumed.
 - **Versions.** New rendering code goes in the version tree; the shared tree uses nothing that changed names between
   Minecraft versions where a stable name exists (JOML, Brigadier, `Vec3`, `RenderTarget`).
