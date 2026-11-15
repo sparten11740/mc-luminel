@@ -16,8 +16,9 @@ import org.joml.Matrix4f;
  * camera and the frustum the game culls the level by are kept as the level's render state is extracted, and the
  * lights are drawn once the game's one main render pass has closed, from the event fired as it ends; no other pass
  * may open inside it, and its depth cannot be read while it draws, so they go on over translucent terrain too, and
- * under clouds and weather, drawn later. Under an Iris shader pack they are drawn once the whole level is, over the
- * pack's finished picture instead, through {@code mixin.GameRendererMixin}, as Fabric has no event there.
+ * under clouds and weather, drawn later. Under an Iris shader pack, where the player's settings draw them at all, they
+ * are drawn once the whole level is, over the pack's finished picture instead, through
+ * {@code mixin.GameRendererMixin}, as Fabric has no event there.
  */
 public final class FabricRendering {
     /** The wiring the mixin reaches, once the client has started. */

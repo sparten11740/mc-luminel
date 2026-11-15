@@ -15,8 +15,8 @@ import net.neoforged.neoforge.common.NeoForge;
  * handlers the game's one main render pass, from the opaque terrain to the translucent, which no other pass may open
  * inside of and whose depth cannot be read while it draws; so this is the first moment the lights can go on, over
  * translucents, particles, clouds and weather too. It is also where they go under an Iris shader pack, over the pack's
- * finished picture, so there the pack is only noted. The frustum the game culled the level by comes with the level's
- * render state, so the lights in sight are ranked first.
+ * finished picture, where the player's settings draw them there at all, so here the pack is only noted. The frustum
+ * the game culled the level by comes with the level's render state, so the lights in sight are ranked first.
  */
 public final class NeoForgeRendering {
     private final LuminelClient client;

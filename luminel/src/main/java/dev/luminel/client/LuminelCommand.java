@@ -37,10 +37,11 @@ import net.minecraft.world.phys.Vec3;
  * [length] [reach]} a segment light lying on the face looked at and facing out of it, {@code grid <count> [spacing]
  * [reach]} many lights round the player for timing, {@code clear} takes them away, {@code shaping <mode>}
  * switches how the light is shaped until the game restarts, {@code backend <id>} holds the pick to one backend for
- * comparing them ({@code auto} lets it go), and {@code status} says what the API reports (which backend draws, how
- * many lights at most, which kinds, whether a shader pack is in use), how many lights there are and what the pass
- * costs. It is the same on every loader: each hands it the client command dispatcher of its own source type
- * ({@code S}) and how to answer one.
+ * comparing them ({@code auto} lets it go), {@code shaderpacks draw|skip} draws the lights under a shader pack or
+ * leaves them out under one until the game restarts, whatever the settings say, and {@code status} says what the API
+ * reports (which backend draws, how many lights at most, which kinds, whether a shader pack is in use), how many lights
+ * there are and what the pass costs. It is the same on every loader: each hands it the client command dispatcher of
+ * its own source type ({@code S}) and how to answer one.
  */
 public final class LuminelCommand<S> {
     /** How far off the face looked at a light is placed, in blocks, so it is not inside the surface it lights. */
@@ -55,6 +56,9 @@ public final class LuminelCommand<S> {
     /** A test light's reach in blocks and intensity unless asked for otherwise. */
     private static final float DEFAULT_REACH = 8F;
     private static final float DEFAULT_INTENSITY = 1F;
+    /** The words that draw the lights under a shader pack, or leave them out under one. */
+    private static final String DRAW = "draw";
+    private static final String SKIP = "skip";
 
     private final LuminelClient client;
     private final Feedback<S> feedback;
@@ -120,6 +124,9 @@ public final class LuminelCommand<S> {
             .then(literal("backend")
                 .then(argument("id", StringArgumentType.word()).suggests(backends)
                     .executes(this::backend)))
+            .then(literal("shaderpacks")
+                .then(literal(DRAW).executes(context -> underShaderPacks(context, true)))
+                .then(literal(SKIP).executes(context -> underShaderPacks(context, false))))
             .then(literal("status").executes(this::status));
     }
 
@@ -263,15 +270,28 @@ public final class LuminelCommand<S> {
         return 1;
     }
 
+    /**
+     * Draws the lights under a shader pack, over its finished picture, or leaves them out under one, until the game
+     * restarts, so the same scene can be seen both ways under the same pack.
+     */
+    private int underShaderPacks(CommandContext<S> context, boolean draw) {
+        client.selector().drawUnderShaderPacks(draw);
+        feedback.success(context.getSource(), Component.literal(draw
+            ? "Lights drawn under shader packs, over the pack's picture"
+            : "No light drawn under shader packs; mods keep their own fallbacks there"));
+        return 1;
+    }
+
     private int status(CommandContext<S> context) {
         LightStatus status = LuminelApi.status();
         String kinds = status.kinds().stream().map(Class::getSimpleName).sorted().collect(Collectors.joining(", "));
         String message = String.format(Locale.ROOT, "Backend %s%s, %s, at most %d lights (%s); %d placed"
-            + " (%d by this command), shaping %s, Iris %s", status.backend(),
+            + " (%d by this command), shaping %s, Iris %s, lights under shader packs %s", status.backend(),
             client.selector().held() == null ? "" : " (held)", status.drawing() ? "drawing" : "not drawing",
             status.maxLights(), kinds, client.registry().count(), testLights.count(),
             client.shaping().current().name().toLowerCase(),
-            client.iris().present() ? (status.shaderPack() ? "pack in use" : "no pack") : "absent");
+            client.iris().present() ? (status.shaderPack() ? "pack in use" : "no pack") : "absent",
+            client.selector().drawsUnderShaderPacks() ? "drawn" : "skipped");
         feedback.success(context.getSource(), Component.literal(message));
         String report = client.activeBackend().report();
         if (report != null) {

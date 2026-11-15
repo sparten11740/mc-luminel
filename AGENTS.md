@@ -3,9 +3,11 @@
 Luminel is a coloured-light library for Minecraft mods: a mod adds, moves and removes lights
 through one small client API (`dev.luminel.api`), and the library draws them with whichever backend the game
 in hand supports: our own renderer, Veil's lights where Veil exists (1.21.1), or none, which the mod can ask about and
-keep its own fallback for. An Iris shader pack does not switch the lights off: they are drawn over its finished
-picture, once the whole level is drawn (the pack's own passes paint over anything put in sooner), and the pack is only
-reported. Its first consumer is SignMod, an LED-strip mod.
+keep its own fallback for. Under an Iris shader pack every backend stands down by default, so the API says nothing is
+drawn and the mod keeps its fallback: the lights could only go over the pack's finished picture, once the whole level
+is drawn (the pack's own passes paint over anything put in sooner), without its grading, bloom, fog and shadows.
+`"drawUnderShaderPacks": true` in `config/luminel.json` draws them there all the same. Its first consumer is SignMod,
+an LED-strip mod.
 `README.md` says what it is and how to try it.
 
 The repository starts as a spike on Minecraft 1.21.11 (NeoForge, Java 21): our own renderer lighting the opaque world
@@ -111,12 +113,14 @@ occlusion is added.
   the screenshots showed.
 - Luminel's commands for Blockpilot, `help luminel:` in game: `luminel:status` (`backend`, `drawing`, `available`, the
   backend that would draw were the pick not held, `held`, `max`, `lights` placed by every owner, `test` placed by the
-  script, `drawn` handed to the backend last frame, `pass`, the backend's report of its cost, `iris`, `shader_pack`);
+  script, `drawn` handed to the backend last frame, `pass`, the backend's report of its cost, `iris`, `shader_pack`,
+  `under_packs`, `draw` or `skip`);
   `luminel:light add|move <name> <x,y,z> [<x,y,z>] [colour=] [reach=] [intensity=] [facing=]`, a point or a segment by
   a name the script chooses (`move` keeps what it is not given), `luminel:light remove <name>` and `luminel:light
   clear`; `luminel:lights`, a row for each; `luminel:grid <count> [spacing] [reach]` round the player; and
-  `luminel:backend auto|none|<id>`, holding the pick from the next frame. They place their lights as the test owner
-  `luminel-test`, through the public API.
+  `luminel:backend auto|none|<id>`, holding the pick from the next frame; and `luminel:shaderpacks draw|skip`, drawing
+  the lights under a shader pack or standing every backend down under one, as the player's setting does. They place
+  their lights as the test owner `luminel-test`, through the public API.
 
 ## Layout
 
@@ -136,19 +140,21 @@ occlusion is added.
   and out over three ticks); `LightKind` turns each kind of light into the stretch backends draw. `backend/` the
   `Backend` interface, the `Frame` and the `DrawnLight`s (each a stretch between two ends, with its fade) a backend is
   handed each frame, the `BackendSelector` that picks one each frame (in the version's order of preference, the player's
-  setting putting one first, or held to one by the command), `StretchPoints` (a stretch as points, for a backend that
-  draws only round lights) and the none backend (`Backend.NONE`); `compat/Iris` the reflective shader-pack check,
-  reported in the status and the log, `compat/Veil` whether Veil's lights can draw (Veil 4.3 up to 5 installed, Iris not
-  installed at all), `compat/InstalledMods` what the loader says of other mods, and `compat/PlayTests`, which hands the
-  client to the play tests' commands by name when Blockpilot is loaded; `client/ClientConfig` the player's settings in
-  `config/luminel.json` (`backend`: `auto` or a backend's id; a setting it no longer has, as `surfaceColour`, passed
-  over); `render/Shaping` the three ways our renderer shapes light and `ShapingSetting` the one in use,
-  `render/LightBlocks` the uniform blocks every version's renderer writes alike for the shared shader include,
-  `render/LightVolume` the part of the screen a light reaches, worked out as view-space slopes without the projection,
-  `render/LightQuads` the quads crowding lights share, and `render/PassTimes` the pass's GPU times the status reports;
-  `client/` the `/luminel` command, the same for every loader's command source, its test lights and their grid
-  (`LightGrid`); `LuminelClient` what starts on a client: it starts the API on the first client tick, ticks the
-  leases, takes every light away when the player leaves a level, publishes the status and draws each frame.
+  setting putting one first, or held to one by the command; none under a shader pack unless the player's setting draws
+  the lights there), `StretchPoints` (a stretch as points, for a backend that draws only round lights) and the none
+  backend (`Backend.NONE`); `compat/Iris` the reflective shader-pack check, reported in the status and the log,
+  `compat/Veil` whether Veil's lights can draw (Veil 4.3 up to 5 installed, Iris not installed at all),
+  `compat/InstalledMods` what the loader says of other mods, and `compat/PlayTests`, which hands the client to the
+  play tests' commands by name when Blockpilot is loaded; `client/ClientConfig` the player's settings in
+  `config/luminel.json` (`backend`: `auto` or a backend's id; `drawUnderShaderPacks`, false by default; a setting it
+  no longer has, as `surfaceColour`, passed over); `render/Shaping` the three ways our renderer shapes light and
+  `ShapingSetting` the one in use, `render/LightBlocks` the uniform blocks every version's renderer writes alike for
+  the shared shader include, `render/LightVolume` the part of the screen a light reaches, worked out as view-space
+  slopes without the projection, `render/LightQuads` the quads crowding lights share, and `render/PassTimes` the pass's
+  GPU times the status reports; `client/` the `/luminel` command, the same for every loader's command source, its test
+  lights and their grid (`LightGrid`); `LuminelClient` what starts on a client: it starts the API on the first client
+  tick, ticks the leases, takes every light away when the player leaves a level, publishes the status and draws each
+  frame.
   `platform/neoforge/` and `platform/fabric/` hold each loader's entry point, which starts the client, ticks it and
   registers the command; nothing outside `platform/` names a loader.
 - `luminel/src/<tree>/java/dev/luminel`: what only a range of versions has, kept thin, the same classes in each tree:

@@ -35,8 +35,8 @@ SignMod's are, with SignMod's version numbers. Older versions (1.20.1) and Forge
 - **Threading**: the client's main thread only. Calls before Luminel starts are buffered; on a server they do
   nothing. Changes between two passes are drawn together; `set` is a map write.
 - **Status**: `LuminelApi.status()` gives the backend's id, whether light is drawn, the cap, the kinds drawn and
-  whether a shader pack is on; `LuminelApi.drawing()` is the short form, polled each frame (a volatile read). No
-  events in 1.0.
+  whether a shader pack is on (under one nothing is drawn unless the player asks, section 5); `LuminelApi.drawing()`
+  is the short form, polled each frame (a volatile read). No events in 1.0.
 - **Beyond the cap**: lights outside the view are dropped; the rest are ranked by group priority (low, normal,
   high), then by estimated contribution (intensity times reach squared over distance squared), lights drawn last
   frame favoured; lights fade in and out over at least three ticks, so nothing pops or flickers at the cap.
@@ -166,9 +166,14 @@ SignMod's are, with SignMod's version numbers. Older versions (1.20.1) and Forge
   quad's light is rounded to the target's 8 bits before the next is added.
 - **Occlusion**: version one lets light through walls, with a `shadows` flag reserved in the API. Next: a voxel
   occupancy grid round the camera (Veil's approach), marched only for lights that ask for shadows.
-- **Under shader packs**: drawn, not switched off: over the pack's finished picture (NeoForge `AfterLevel`; Fabric
-  through one game-renderer mixin after the level is rendered), its translucents lit too, without the pack's
-  shadows or bloom; status says a pack is on.
+- **Under shader packs**: switched off by default, a setting draws them anyway (the owner, 15 November 2026). Drawn,
+  the lights can only go over the pack's finished picture (NeoForge `AfterLevel`; Fabric through one game-renderer
+  mixin after the level is rendered), its translucents lit too, but untouched by the pack's grading, bloom, fog and
+  shadows, so they look pasted on (docs/checks.md). So while Iris says a pack is in use every backend stands down,
+  the status says nothing is drawn (`drawing` false, `shaderPack` true) and mods keep their own fallbacks;
+  `"drawUnderShaderPacks": true` in `config/luminel.json` draws the lights over the pack's picture as before, and
+  `/luminel shaderpacks draw|skip` switches it until the game restarts. Drawing light inside a pack's own passes,
+  before its bloom and fog, is a later step.
 - **Veil**: on 1.21.1, with Veil 4.3 up to 5 installed and Iris not installed at all (Veil adds no buffers whenever
   the mod id iris is loaded, pack or not), Veil's light renderer is a backend too: point lights, a segment as points
   half its reach apart, a facing light as an area light half a block behind it. Decided 15 November 2026 from the

@@ -56,6 +56,9 @@ in the dark room it reads red.
 incompatible with iris below 1.12.1"), which has no release yet. Not played: 1.21.11-fabric, 26.1.2 and 26.2-neoforge,
 whose Iris lines another node played.
 
+These rows were played while the lights were drawn under every pack. Since then no light is drawn under a pack unless
+`drawUnderShaderPacks` asks for it (docs/plan.md 5), so the same rows now need `luminel:shaderpacks draw` first.
+
 Seen: the light is drawn over the pack's finished picture, so the pack never touches it: Complementary darkens and
 vignettes the pad and greys the night, while the spot keeps its full colour, with no bloom round it and none of the
 pack's shadows. It sits where the light is, once, never doubled. The tints are the same as without a pack, to the unit,

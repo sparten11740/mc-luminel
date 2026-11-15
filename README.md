@@ -76,9 +76,10 @@ Fabric, as `build/libs/luminel-<version>+<minecraft>-<loader>.jar`; our renderer
 `/luminel segment <colour> [length] [reach]` lays a segment light on the face you look at, facing out of it,
 `/luminel grid <count>` puts many round you, `/luminel shaping additive|scene|hue` switches how the light is shaped on
 surfaces whose colour the renderer cannot know, `/luminel clear` takes the test lights away and `/luminel status` says
-which backend draws, what its pass costs and whether an Iris shader pack is in use (the lights are drawn over a pack's
-picture too). `/luminel backend <id>` holds the pick to one backend, to see the same lights drawn by each, and
-`/luminel backend auto` lets it go. Depth-only light knows nothing of walls: a light behind one still lights the room
+which backend draws, what its pass costs and whether an Iris shader pack is in use. `/luminel backend <id>` holds the
+pick to one backend, to see the same lights drawn by each, and `/luminel backend auto` lets it go.
+`/luminel shaderpacks draw|skip` draws the lights under a shader pack or leaves them out there until the game
+restarts. Depth-only light knows nothing of walls: a light behind one still lights the room
 in front of it until occlusion is added.
 
 On 1.21.1, with Veil 4.3 or newer (before 5) installed and Iris not installed at all, Veil's lights are a backend too
@@ -88,6 +89,10 @@ first there, so the same light looks the same on every version; `"backend": "vei
 
 `config/luminel.json`, written the first time the game starts, holds the player's settings: `"backend": "auto"`
 leaves the pick to the version's own order of preference, and a backend's id puts that one first wherever it can draw.
+`"drawUnderShaderPacks": false`, the default, draws no light while an Iris shader pack draws the world: Luminel can
+only put its light over the pack's finished picture, untouched by the pack's grading, bloom, fog and shadows, so it
+stands down, the API tells mods it draws nothing, and they keep their own fallbacks (SignMod its halo). `true` draws
+the lights over the pack's picture all the same.
 
 `node tools/playtest.mjs [--node <node> | --nodes all]` plays a node's dev client through Blockpilot and checks that a
 light placed tints the ground under it in its colour and nothing past its reach; AGENTS.md says what each check reads.

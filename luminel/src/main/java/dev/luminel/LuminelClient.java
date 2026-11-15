@@ -53,8 +53,10 @@ public final class LuminelClient {
         this.shaping = shaping;
         this.iris = iris;
         selector = new BackendSelector(backends, config.preferredBackend());
-        Luminel.LOGGER.info("Luminel started; backends {}, best first; Iris {}", selector.ids(),
-            iris.present() ? "present" : "absent");
+        selector.drawUnderShaderPacks(config.drawUnderShaderPacks());
+        Luminel.LOGGER.info("Luminel started; backends {}, best first; Iris {}; lights under shader packs {}",
+            selector.ids(), iris.present() ? "present" : "absent",
+            config.drawUnderShaderPacks() ? "drawn" : "not drawn");
         if (config.preferredBackend() != null && !selector.ids().contains(config.preferredBackend())) {
             Luminel.LOGGER.warn("No backend called {} on this version, as config/luminel.json asks; Luminel picks as"
                 + " if it said {}", config.preferredBackend(), ClientConfig.AUTO);
@@ -112,17 +114,30 @@ public final class LuminelClient {
     }
 
     /**
-     * Notes whether a shader pack is in use this frame, logging the change, and answers it: the lights draw on under
-     * one, but later in the frame, over the pack's picture.
+     * Notes whether a shader pack is in use this frame, telling the pick (which stands down under one unless the
+     * settings say otherwise) and logging the change, and answers it: under a pack the lights, when drawn at all, go
+     * later in the frame, over the pack's picture.
      */
     public boolean noteShaderPack() {
         boolean inUse = iris.shaderPackInUse();
+        selector.shaderPack(inUse);
         if (inUse != shaderPackInUse) {
             shaderPackInUse = inUse;
-            Luminel.LOGGER.info("Iris shader pack {}; the lights are drawn {}", inUse ? "in use" : "off",
-                inUse ? "over the pack's picture" : "as usual");
+            Luminel.LOGGER.info("Iris shader pack {}; {}", inUse ? "in use" : "off", underShaderPack(inUse));
         }
         return inUse;
+    }
+
+    /** What happens to the lights with a shader pack in use or not, for the log. */
+    private String underShaderPack(boolean inUse) {
+        if (!inUse) {
+            return "the lights are drawn as usual";
+        }
+        if (selector.drawsUnderShaderPacks()) {
+            return "the lights are drawn over the pack's picture";
+        }
+        return "no light is drawn under it, so mods keep their own fallbacks (drawUnderShaderPacks in"
+            + " config/luminel.json draws the lights over the pack's picture)";
     }
 
     /** Whether a shader pack was in use when last noted, earlier this frame. */

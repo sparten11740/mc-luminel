@@ -22,9 +22,9 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
  * The library's wiring into Fabric's render events, as NeoForgeRendering's is into NeoForge's: the view, the camera
  * and the frustum the game culls the level by are kept as the level's render state is extracted, and the lights are
  * drawn once the opaque terrain and the entities are on the main target (before translucent terrain on 1.21.11, after
- * the solid features from 26.1), so entities are lit and water draws over a lit floor. Under an Iris shader pack they
- * are drawn once the whole level is, over the pack's finished picture instead, through
- * {@code mixin.GameRendererMixin}, as Fabric has no event there.
+ * the solid features from 26.1), so entities are lit and water draws over a lit floor. Under an Iris shader pack, where
+ * the player's settings draw them at all, they are drawn once the whole level is, over the pack's finished picture
+ * instead, through {@code mixin.GameRendererMixin}, as Fabric has no event there.
  */
 public final class FabricRendering {
     /** The wiring the mixin reaches, once the client has started. */

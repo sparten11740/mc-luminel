@@ -5,8 +5,8 @@ import java.lang.reflect.Method;
 
 /**
  * Whether Iris is drawing the world with a shader pack, asked of Iris's API by reflection so the library compiles
- * without Iris and runs without it. The lights are drawn over a pack's picture all the same; the answer is reported by
- * the status command and logged when it changes, so what the lights look like under a pack can be judged.
+ * without Iris and runs without it. Under a pack every backend stands down unless the player's settings draw the
+ * lights there, over the pack's picture; the answer is reported by the status command and logged when it changes.
  */
 public final class Iris {
     /** Iris's mod id, by which the loader says whether it is there. */

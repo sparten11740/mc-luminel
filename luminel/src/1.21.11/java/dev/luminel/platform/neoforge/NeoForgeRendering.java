@@ -14,8 +14,9 @@ import net.neoforged.neoforge.common.NeoForge;
  * The library's wiring into NeoForge's render events: its pipelines are registered as the game gathers them, and the
  * lights are drawn once the opaque terrain and the entities are on the main target, from the stage event fired there
  * (AfterEntities on 1.21.11, AfterOpaqueFeatures from 26.1), so entities are lit and translucent terrain draws over a
- * lit floor. Under an Iris shader pack they are drawn once the whole level is, over the pack's finished picture
- * instead, since the pack's own passes paint over anything put on the main target sooner. The frustum the game culls
+ * lit floor. Under an Iris shader pack, where the player's settings draw them at all, they are drawn once the whole
+ * level is, over the pack's finished picture instead, since the pack's own passes paint over anything put on the main
+ * target sooner. The frustum the game culls
  * the level by is kept as the level's render state is extracted, so the lights in sight are ranked first.
  */
 public final class NeoForgeRendering {

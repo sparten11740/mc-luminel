@@ -37,7 +37,10 @@ public final class LightStatus {
         return backend;
     }
 
-    /** Whether light is drawn at the moment: false while nothing on this client can draw it. */
+    /**
+     * Whether light is drawn at the moment: false while nothing on this client can draw it, and, unless the player has
+     * asked for the lights under shader packs, while a shader pack draws the world.
+     */
     public boolean drawing() {
         return drawing;
     }
@@ -57,7 +60,11 @@ public final class LightStatus {
         return kinds.contains(kind);
     }
 
-    /** Whether a shader pack draws the world; the lights are drawn over its picture, without its shadows. */
+    /**
+     * Whether a shader pack draws the world. Under one no light is drawn by default, as it could only go over the
+     * pack's finished picture, without its grading, bloom, fog and shadows, so {@link #drawing()} is false and a mod
+     * draws its fallback; a player who asks for the lights there has them drawn over the pack's picture.
+     */
     public boolean shaderPack() {
         return shaderPack;
     }

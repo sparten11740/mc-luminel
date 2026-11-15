@@ -33,8 +33,9 @@ import net.minecraft.world.phys.Vec3;
  * drawn, what the pass costs, whether a shader pack is in use); {@code light add|move|remove|clear} places, moves
  * and takes away a script's lights, each a point or a segment by a name the script chooses, through the public API as
  * the test owner {@value ScriptLights#OWNER}; {@code lights} lists them; {@code grid} fills a square round the player
- * with lights, past the backend's cap if asked; and {@code backend} holds the pick to one backend, "none" for a
- * negative control, or lets it go. Built only into development runs, and handed the client by
+ * with lights, past the backend's cap if asked; {@code backend} holds the pick to one backend, "none" for a
+ * negative control, or lets it go; and {@code shaderpacks} draws the lights under a shader pack or leaves them out
+ * under one, as the player's setting does. Built only into development runs, and handed the client by
  * {@code compat.PlayTests} while the mod loads, when Blockpilot is there.
  */
 public final class PlayTestCommands {
@@ -44,6 +45,9 @@ public final class PlayTestCommands {
     private static final String AUTO = "auto";
     /** The prefix of the names a grid's lights are placed by: grid0, grid1, ... */
     private static final String GRID_NAME = "grid";
+    /** The words that draw the lights under a shader pack, or leave them out under one. */
+    private static final String DRAW = "draw";
+    private static final String SKIP = "skip";
 
     private final LuminelClient client;
     private final ScriptLights lights = new ScriptLights();
@@ -69,7 +73,9 @@ public final class PlayTestCommands {
             .field("drawn", "the lights the last frame handed its backend, fading ones among them")
             .field("pass", "what the backend's pass costs, as its report says, or none")
             .field("iris", "whether Iris is loaded")
-            .field("shader_pack", "whether an Iris shader pack is in use"));
+            .field("shader_pack", "whether an Iris shader pack is in use")
+            .field("under_packs", "draw where the lights are drawn under a shader pack, skip where every backend"
+                + " stands down under one, the default"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("light", commands::light)
             .group(HELP_GROUP)
             .form(form -> form.keyword("op", "add", "move").arg("name", ArgType.WORD).arg("at", ArgType.POSITION)
@@ -111,6 +117,14 @@ public final class PlayTestCommands {
             .field("held", "the backend the pick is held to, or auto")
             .field("available", "the backend that would draw were the pick not held")
             .example("luminel:backend none"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("shaderpacks", commands::shaderPacks)
+            .group(HELP_GROUP)
+            .keyword("under_packs", DRAW, SKIP)
+            .help("from the next frame draws the lights under a shader pack, over its picture, or leaves them out"
+                + " under one, every backend standing down, as the player's setting drawUnderShaderPacks does")
+            .field("under_packs", "draw or skip")
+            .field("available", "the backend that would draw were the pick not held; none under a pack skipped")
+            .example("luminel:shaderpacks draw"));
     }
 
     /** What luminel:status answers. */
@@ -129,7 +143,8 @@ public final class PlayTestCommands {
             .put("drawn", client.drawnLights())
             .put("pass", pass, "pass=\"" + pass + "\"")
             .put("iris", client.iris().present())
-            .put("shader_pack", status.shaderPack()));
+            .put("shader_pack", status.shaderPack())
+            .put("under_packs", underPacksName()));
     }
 
     /** What luminel:light answers, by its first word. */
@@ -244,6 +259,18 @@ public final class PlayTestCommands {
         BackendSelector selector = client.selector();
         selector.hold(asked.equals(AUTO) ? null : asked);
         return Result.ok(new Fields().put("held", heldName()).put("available", selector.best().id()));
+    }
+
+    /** What luminel:shaderpacks answers: draws the lights under a shader pack, or leaves them out under one. */
+    private Result shaderPacks(CommandContext context, Args args) {
+        BackendSelector selector = client.selector();
+        selector.drawUnderShaderPacks(args.word("under_packs").equals(DRAW));
+        return Result.ok(new Fields().put("under_packs", underPacksName()).put("available", selector.best().id()));
+    }
+
+    /** Whether the lights are drawn under a shader pack: draw or skip. */
+    private String underPacksName() {
+        return client.selector().drawsUnderShaderPacks() ? DRAW : SKIP;
     }
 
     /** The backend the pick is held to, or auto. */
