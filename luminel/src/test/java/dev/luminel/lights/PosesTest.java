@@ -45,7 +45,8 @@ class PosesTest {
     void aFollowedGroupsLightsArePlacedByItsPoseAtTheFramesPartialTick() {
         ship.follow(this::farOut);
         ship.add(SegmentLight.between(1, 2, 3, 5, 2, 3));
-        DrawnLight drawn = registry.frame(new Viewpoint(SHIP_X, 64, 0, 0.25F, TestEngine.VIEW_DISTANCE), 8).get(0);
+        DrawnLight drawn = registry.frame(new Viewpoint(SHIP_X, 64, 0, 0.25F, TestEngine.VIEW_DISTANCE,
+            Sight.EVERYTHING), 8).get(0);
         assertEquals(List.of(0.25F), asked);
         assertEquals(SHIP_X + 1, drawn.x1(), CLOSE);
         assertEquals(66, drawn.y1(), CLOSE);
@@ -79,7 +80,7 @@ class PosesTest {
     void aGroupNoLongerFollowingIsBackInWorldCoordinates() {
         ship.follow(this::farOut);
         ship.add(PointLight.at(1, 0, 0));
-        registry.frame(new Viewpoint(SHIP_X, 64, 0, 0F, TestEngine.VIEW_DISTANCE), 8);
+        registry.frame(new Viewpoint(SHIP_X, 64, 0, 0F, TestEngine.VIEW_DISTANCE, Sight.EVERYTHING), 8);
         ship.follow(null);
         assertEquals(1, TestEngine.frame(registry, 8, 0F).get(0).x1(), CLOSE);
     }

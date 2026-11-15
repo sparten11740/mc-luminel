@@ -15,10 +15,14 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Which lights are drawn when more are placed than a backend takes: those out of reach of anything drawn are left
- * out, a higher priority wins over any contribution, then the lights adding most to the picture (intensity times reach
- * squared over square distance) win, and a light already drawn keeps its place against one only a little better.
+ * out, lights in sight win over any out of it, which keep their places while the backend has room, a higher priority
+ * wins over any contribution, then the lights adding most to the picture (intensity times reach squared over square
+ * distance) win, and a light already drawn keeps its place against one only a little better.
  */
 class RankingTest {
+    /** Sight of everything ahead of the camera, which looks along positive x from the origin. */
+    private static final Sight AHEAD = (minX, minY, minZ, maxX, maxY, maxZ) -> maxX > 0;
+
     private LightRegistry registry;
     private LightOwner owner;
 
@@ -34,6 +38,27 @@ class RankingTest {
         owner.group().add(PointLight.at(edge - 1, 0, 0).reach(8));
         owner.group().add(PointLight.at(edge + 1, 0, 0).reach(8));
         assertEquals(Set.of(edge - 1), xs(TestEngine.frame(registry, 8, 0F)));
+    }
+
+    @Test
+    void aLightInSightWinsOverAHigherPriorityNearerBrighterLightOutOfSight() {
+        owner.group().priority(LightPriority.HIGH).add(PointLight.at(-10, 0, 0).reach(4));
+        owner.group().priority(LightPriority.LOW).add(PointLight.at(30, 0, 0).reach(4).intensity(0.1F));
+        owner.group().add(PointLight.at(-3, 0, 0).reach(2));
+        assertEquals(Set.of(30.0), xs(TestEngine.frame(registry, 1, 0F, AHEAD)));
+    }
+
+    @Test
+    void aLightOutOfSightKeepsItsPlaceWhileTheBackendHasRoom() {
+        owner.group().add(PointLight.at(-10, 0, 0).reach(4));
+        owner.group().add(PointLight.at(10, 0, 0).reach(4));
+        for (int tick = 0; tick < 8; tick++) {
+            registry.tick();
+            TestEngine.frame(registry, 8, 0F, AHEAD);
+        }
+        List<? extends DrawnLight> drawn = TestEngine.frame(registry, 8, 0F, AHEAD);
+        assertEquals(Set.of(-10.0, 10.0), xs(drawn));
+        assertEquals(List.of(1F, 1F), drawn.stream().map(DrawnLight::fade).toList());
     }
 
     @Test

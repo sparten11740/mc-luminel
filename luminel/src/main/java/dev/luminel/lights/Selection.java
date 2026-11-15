@@ -8,12 +8,13 @@ import java.util.List;
 
 /**
  * Each frame's choice of the lights a backend draws, when more are placed than it can take. Lights farther from the
- * camera than the game draws the world, plus their reach, are left out; the rest are ranked by their group's priority,
- * then by how much each adds to the picture, its intensity times its reach squared over its square distance, those
- * drawn last frame favoured so that two lights near the cap do not trade places frame after frame. The best are
- * chosen, as many as the backend takes. Lights fade in and out over {@link #FADE_TICKS}: one no longer chosen, hidden
- * or removed fades out in its place, and a newly chosen one takes a place only once one is free, so the backend never
- * draws more than it takes and no light pops in or out.
+ * camera than the game draws the world, plus their reach, are left out; the rest are ranked those in sight first
+ * (lights none of whose reach is in view, beside or behind the camera, take only the places left over, see
+ * {@link Sight}), then by their group's priority, then by how much each adds to the picture, its intensity times its
+ * reach squared over its square distance, those drawn last frame favoured so that two lights near the cap do not trade
+ * places frame after frame. The best are chosen, as many as the backend takes. Lights fade in and out over
+ * {@link #FADE_TICKS}: one no longer chosen, hidden or removed fades out in its place, and a newly chosen one takes a
+ * place only once one is free, so the backend never draws more than it takes and no light pops in or out.
  */
 final class Selection {
     /** Ticks a light takes to fade fully in or out. */
@@ -22,9 +23,10 @@ final class Selection {
     private static final double DRAWN_FAVOUR = 1.5;
     /** The least square distance the ranking divides by, in square blocks, so a light at the camera ranks finitely. */
     private static final double NEAREST_SQUARED = 1;
-    /** The ranking: higher priority first, then the larger contribution. */
+    /** The ranking: the lights in sight first, then higher priority, then the larger contribution. */
     private static final Comparator<PlacedLight> RANK =
-        Comparator.comparing((PlacedLight light) -> light.group.priority).reversed()
+        Comparator.comparing((PlacedLight light) -> light.inSight).reversed()
+            .thenComparing(Comparator.comparing((PlacedLight light) -> light.group.priority).reversed())
             .thenComparing(Comparator.comparingDouble((PlacedLight light) -> light.contribution).reversed());
 
     /** The lights that may be drawn this frame, best first once ranked. */

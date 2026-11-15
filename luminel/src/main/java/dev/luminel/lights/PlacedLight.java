@@ -31,6 +31,8 @@ final class PlacedLight implements DrawnLight {
     /** Its square distance from the camera this frame, in square blocks, and how much it adds to the picture. */
     double distanceSquared;
     double contribution;
+    /** Whether any of its reach may be in sight this frame. */
+    boolean inSight;
 
     PlacedLight(LightHandle handle, Group group, Light light) {
         this.handle = handle;
@@ -67,7 +69,10 @@ final class PlacedLight implements DrawnLight {
         }
     }
 
-    /** Measures the light from the camera: its square distance from the nearest point of its stretch. */
+    /**
+     * Measures the light from the camera: its square distance from the nearest point of its stretch, and whether the
+     * box round its reach may be in sight.
+     */
     void measure(Viewpoint view) {
         double alongX = world[3] - world[0];
         double alongY = world[4] - world[1];
@@ -83,6 +88,10 @@ final class PlacedLight implements DrawnLight {
         double dy = world[1] + alongY * t - view.y();
         double dz = world[2] + alongZ * t - view.z();
         distanceSquared = dx * dx + dy * dy + dz * dz;
+        float reach = light.reach();
+        inSight = view.sight().sees(Math.min(world[0], world[3]) - reach, Math.min(world[1], world[4]) - reach,
+            Math.min(world[2], world[5]) - reach, Math.max(world[0], world[3]) + reach,
+            Math.max(world[1], world[4]) + reach, Math.max(world[2], world[5]) + reach);
     }
 
     @Override

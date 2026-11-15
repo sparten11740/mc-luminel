@@ -2,6 +2,7 @@ package dev.luminel.platform.fabric;
 
 import dev.luminel.LuminelClient;
 import dev.luminel.render.LevelFrame;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 //? if <26.1 {
@@ -18,11 +19,12 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 *///?}
 
 /**
- * The library's wiring into Fabric's render events, as NeoForgeRendering's is into NeoForge's: the view and the
- * camera are kept as the level's render state is extracted, and the lights are drawn once the opaque terrain and the
- * entities are on the main target (before translucent terrain on 1.21.11, after the solid features from 26.1), so
- * entities are lit and water draws over a lit floor. Under an Iris shader pack they are drawn once the whole level is,
- * over the pack's finished picture instead, through {@code mixin.GameRendererMixin}, as Fabric has no event there.
+ * The library's wiring into Fabric's render events, as NeoForgeRendering's is into NeoForge's: the view, the camera
+ * and the frustum the game culls the level by are kept as the level's render state is extracted, and the lights are
+ * drawn once the opaque terrain and the entities are on the main target (before translucent terrain on 1.21.11, after
+ * the solid features from 26.1), so entities are lit and water draws over a lit floor. Under an Iris shader pack they
+ * are drawn once the whole level is, over the pack's finished picture instead, through
+ * {@code mixin.GameRendererMixin}, as Fabric has no event there.
  */
 public final class FabricRendering {
     /** The wiring the mixin reaches, once the client has started. */
@@ -32,6 +34,8 @@ public final class FabricRendering {
     /** The level's view matrix this frame, taking positions relative to the camera into view space. */
     private final Matrix4f modelView = new Matrix4f();
     private Vec3 cameraPos = Vec3.ZERO;
+    /** The frustum the game culled the level by this frame, or null before the first. */
+    private Frustum cullFrustum;
 
     private FabricRendering(LuminelClient client) {
         this.client = client;
@@ -67,6 +71,7 @@ public final class FabricRendering {
     private void keepView(WorldExtractionContext context) {
         modelView.set(context.viewMatrix());
         cameraPos = context.camera().position();
+        cullFrustum = context.frustum();
         client.noteShaderPack();
     }
     //?}
@@ -77,6 +82,7 @@ public final class FabricRendering {
         CameraRenderState camera = context.levelState().cameraRenderState;
         modelView.set(camera.viewRotationMatrix);
         cameraPos = camera.pos;
+        cullFrustum = camera.cullFrustum;
         client.noteShaderPack();
     }
     *///?}
@@ -88,6 +94,6 @@ public final class FabricRendering {
     }
 
     private void drawLights() {
-        LevelFrame.draw(client, modelView, cameraPos);
+        LevelFrame.draw(client, modelView, cameraPos, cullFrustum);
     }
 }

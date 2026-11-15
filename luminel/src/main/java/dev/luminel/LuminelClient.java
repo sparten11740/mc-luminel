@@ -9,11 +9,14 @@ import dev.luminel.backend.Frame;
 import dev.luminel.client.ClientConfig;
 import dev.luminel.compat.Iris;
 import dev.luminel.lights.LightRegistry;
+import dev.luminel.lights.Sight;
 import dev.luminel.lights.Viewpoint;
 import dev.luminel.render.ShapingSetting;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -78,8 +81,8 @@ public final class LuminelClient {
 
     /**
      * Draws a frame's lights: picks the backend that draws them, the one that drew before letting go of what it keeps
-     * drawn when another takes over, chooses the lights it takes from where the frame is seen, and has it draw them.
-     * {@code partialTick} is how far the frame falls between two ticks.
+     * drawn when another takes over, chooses the lights it takes from where the frame is seen and what is in sight,
+     * and has it draw them. {@code partialTick} is how far the frame falls between two ticks.
      */
     public void drawFrame(Frame frame, float partialTick) {
         Backend picked = selector.pick();
@@ -90,10 +93,22 @@ public final class LuminelClient {
         publishStatus();
         Vec3 camera = frame.cameraPos();
         double viewDistance = Minecraft.getInstance().options.getEffectiveRenderDistance() * CHUNK_BLOCKS;
-        Viewpoint view = new Viewpoint(camera.x, camera.y, camera.z, partialTick, viewDistance);
+        Viewpoint view = new Viewpoint(camera.x, camera.y, camera.z, partialTick, viewDistance,
+            sightThrough(frame.cullFrustum()));
         List<? extends DrawnLight> lights = registry.frame(view, active.maxLights());
         drawnLights = lights.size();
         active.draw(frame, lights);
+    }
+
+    /**
+     * What the camera sees through the frustum the game culled the level by: the level's view without the view
+     * bobbing, as wide as the field of view or wider; all of it when the frame has none.
+     */
+    private static Sight sightThrough(Frustum frustum) {
+        if (frustum == null) {
+            return Sight.EVERYTHING;
+        }
+        return (minX, minY, minZ, maxX, maxY, maxZ) -> frustum.isVisible(new AABB(minX, minY, minZ, maxX, maxY, maxZ));
     }
 
     /**

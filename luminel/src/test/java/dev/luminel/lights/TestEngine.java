@@ -14,7 +14,8 @@ import java.util.List;
 
 /**
  * The engine the tests start the API with: the API starts once a JVM, so this hands every call to the registry of the
- * test running, which each test makes afresh. It also draws frames from the camera at the origin.
+ * test running, which each test makes afresh. It also draws frames from the camera at the origin, seeing everything
+ * unless a test says what it sees.
  */
 final class TestEngine implements LightEngine {
     /** How far the tests' game draws the world, in blocks. */
@@ -36,7 +37,12 @@ final class TestEngine implements LightEngine {
 
     /** The frame's lights for a backend taking {@code maxLights}, seen from the origin at that partial tick. */
     static List<? extends DrawnLight> frame(LightRegistry registry, int maxLights, float partialTick) {
-        return registry.frame(new Viewpoint(0, 0, 0, partialTick, VIEW_DISTANCE), maxLights);
+        return frame(registry, maxLights, partialTick, Sight.EVERYTHING);
+    }
+
+    /** The frame's lights, seen from the origin at that partial tick with that sight. */
+    static List<? extends DrawnLight> frame(LightRegistry registry, int maxLights, float partialTick, Sight sight) {
+        return registry.frame(new Viewpoint(0, 0, 0, partialTick, VIEW_DISTANCE, sight), maxLights);
     }
 
     /** A client tick, then a frame at its start. */
