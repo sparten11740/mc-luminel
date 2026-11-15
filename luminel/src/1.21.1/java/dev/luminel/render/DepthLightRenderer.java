@@ -203,7 +203,7 @@ public final class DepthLightRenderer implements Backend {
         lightsBlock.clear();
         volumesBlock.clear();
         int count = LightBlocks.writeLightsAndVolumes(lightsBlock, volumesBlock, frame.modelView(), frame.cameraPos(),
-            taken, GameLight::texelOf, frame.occlusion() != null);
+            taken, GameLight::texelOf);
         if (count == 0) {
             return 0;
         }

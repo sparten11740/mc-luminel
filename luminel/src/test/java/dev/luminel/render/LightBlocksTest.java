@@ -14,13 +14,13 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The uniform blocks every version's renderer writes and every version's shader reads alike: their sizes against the
- * std140 layout the shader declares (a vec2, two ints and a float, padded to a vec4, then a mat4, an ivec3 and a vec3;
- * four vec4s a light, 256 of them in the 16 KB every GPU allows a block; two vec4s a light's volume), and what goes
- * where: the screen, the count and the depth conventions, the view's inverse and the camera's block and where in it the
- * camera is, each light in view space, whether it marches shadows, its ends taken from the camera in doubles, its
- * colour dimmed by its intensity and fade beside the game's light where it hangs, its facing turned with the view and
- * zero for a light facing every way, and each light's volume in the same place as the light, the lights round the
- * camera first, sharing one quad, and a light wholly behind the camera left out of both.
+ * std140 layout the shader declares (a vec2, two ints and a float, padded to a vec4, then a mat4 and a vec3; four
+ * vec4s a light, 256 of them in the 16 KB every GPU allows a block; two vec4s a light's volume), and what goes where:
+ * the screen, the count and the depth conventions, the view's inverse and where in its block the camera is, each light
+ * in view space, its ends taken from the camera in doubles, its colour dimmed by its intensity and fade beside the
+ * game's light where it hangs, its facing turned with the view and zero for a light facing every way, each light's
+ * volume and its shadows' entry in the same place as the light, the lights round the camera first, sharing one quad,
+ * and a light wholly behind the camera left out of all of them.
  */
 class LightBlocksTest {
     /** How closely a float read back must match, in blocks or colour. */
@@ -29,12 +29,14 @@ class LightBlocksTest {
     private static final Vec3 CAMERA = new Vec3(2.0E7 + 0.5, 64.0, -3.25);
     /** A view turned a quarter about the vertical, so that positions and facings are seen to turn with it. */
     private static final Matrix4f VIEW = new Matrix4f().rotationY((float) Math.toRadians(90));
+    /** The bytes of a light's shadows' entry after its first int. */
+    private static final int ENTRY_REST = VisibilityVolumes.ENTRY_BYTES - Integer.BYTES;
     /** The game's light the lights hang in unless a test says otherwise: open sky, no block light. */
     private static final int OPEN_SKY = GameLight.LEVELS - 1;
 
     @Test
     void theBlocksAreTheSizesTheShaderDeclares() {
-        assertEquals(128, LightBlocks.FRAME_BYTES);
+        assertEquals(112, LightBlocks.FRAME_BYTES);
         assertEquals(64, LightBlocks.LIGHT_BYTES);
         assertEquals(16 * 1024, LightBlocks.LIGHTS_BYTES);
         assertEquals(32, LightBlocks.VOLUME_BYTES);
@@ -63,25 +65,25 @@ class LightBlocksTest {
         Matrix4f viewToWorld = matrixAt(block, 32);
         Vector3f seen = VIEW.transformPosition(new Vector3f(2, 1, -4));
         assertVec(new Vector3f(2, 1, -4), viewToWorld.transformPosition(seen), "back to the world from the camera");
-        assertEquals(20_000_000, block.getInt(96), "the camera's block, as whole numbers");
-        assertEquals(64, block.getInt(100));
-        assertEquals(-4, block.getInt(104));
-        assertVec(new Vector3f(0.5F, 0F, 0.75F), block, 112);
+        assertVec(new Vector3f(0.5F, 0F, 0.75F), block, 96);
     }
 
     @Test
-    void aLightMarchesShadowsOnlyWhenItAsksAndTheFrameMarchesThem() {
-        Light shadowed = point(1, 0, 0).withShadows(true);
-        Light through = point(0, 1, 0);
-        ByteBuffer marched = buffer(LightBlocks.LIGHTS_BYTES);
-        LightBlocks.writeLightsAndVolumes(marched, buffer(LightBlocks.VOLUMES_BYTES), VIEW, CAMERA,
-            List.of(shadowed, through), light -> OPEN_SKY, true);
-        assertEquals(1F, marched.getFloat(28), "the second end's fourth float");
-        assertEquals(0F, marched.getFloat(LightBlocks.LIGHT_BYTES + 28));
-        ByteBuffer unmarched = buffer(LightBlocks.LIGHTS_BYTES);
-        LightBlocks.writeLightsAndVolumes(unmarched, buffer(LightBlocks.VOLUMES_BYTES), VIEW, CAMERA,
-            List.of(shadowed), light -> OPEN_SKY, false);
-        assertEquals(0F, unmarched.getFloat(28), "a frame marching no shadows");
+    void eachLightsShadowsEntrySitsInTheLightsPlace() {
+        Light ahead = point(20, 0, 0);
+        Light above = point(0, 1, 0);
+        Light behind = point(-20, 0, 0);
+        ByteBuffer lights = buffer(LightBlocks.LIGHTS_BYTES);
+        ByteBuffer shadows = buffer(VisibilityVolumes.BLOCK_BYTES);
+        List<Light> written = List.of(ahead, above, behind);
+        int count = LightBlocks.writeLightsAndVolumes(lights, buffer(LightBlocks.VOLUMES_BYTES), shadows,
+            (into, light) -> into.putInt(written.indexOf(light)).position(into.position() + ENTRY_REST), VIEW, CAMERA,
+            written, light -> OPEN_SKY);
+        assertEquals(2, count);
+        assertEquals(2 * VisibilityVolumes.ENTRY_BYTES, shadows.position(), "none for the light behind the camera");
+        assertEquals(1, shadows.getInt(0), "the light round the camera first, as in the lights' block");
+        assertEquals(0, shadows.getInt(VisibilityVolumes.ENTRY_BYTES));
+        assertEquals(0F, lights.getFloat(28), "the second end's fourth float unused");
     }
 
     @Test
@@ -133,7 +135,7 @@ class LightBlocksTest {
         ByteBuffer lights = buffer(LightBlocks.LIGHTS_BYTES);
         ByteBuffer volumes = buffer(LightBlocks.VOLUMES_BYTES);
         assertEquals(1, LightBlocks.writeLightsAndVolumes(lights, volumes, VIEW, CAMERA, List.of(behind, ahead),
-            light -> OPEN_SKY, false));
+            light -> OPEN_SKY));
         assertEquals(LightBlocks.LIGHT_BYTES, lights.position());
         assertEquals(LightBlocks.VOLUME_BYTES, volumes.position());
         Vector3f aheadInView = VIEW.transformPosition(new Vector3f(20, 0, 0));
@@ -157,7 +159,7 @@ class LightBlocksTest {
         ByteBuffer lights = buffer(LightBlocks.LIGHTS_BYTES);
         ByteBuffer volumes = buffer(LightBlocks.VOLUMES_BYTES);
         assertEquals(3, LightBlocks.writeLightsAndVolumes(lights, volumes, VIEW, CAMERA, List.of(ahead, above,
-            before), light -> OPEN_SKY, false));
+            before), light -> OPEN_SKY));
         assertVec(VIEW.transformPosition(new Vector3f(0, 1, 0)), lights, 0);
         assertVec(VIEW.transformPosition(new Vector3f(1, 0, 0)), lights, LightBlocks.LIGHT_BYTES);
         assertVec(VIEW.transformPosition(new Vector3f(20, 0, 0)), lights, 2 * LightBlocks.LIGHT_BYTES);
@@ -180,7 +182,7 @@ class LightBlocksTest {
     private static ByteBuffer lightsRoundTheCamera(List<Light> lights, ToIntFunction<DrawnLight> gameLight) {
         ByteBuffer block = buffer(LightBlocks.LIGHTS_BYTES);
         assertEquals(lights.size(), LightBlocks.writeLightsAndVolumes(block, buffer(LightBlocks.VOLUMES_BYTES), VIEW,
-            CAMERA, lights, gameLight, false));
+            CAMERA, lights, gameLight));
         return block;
     }
 
@@ -224,11 +226,6 @@ class LightBlocksTest {
         Light(double x1, double y1, double z1, double x2, double y2, double z2, int colour, float intensity,
             float reach, Vector3f facing, float fade) {
             this(x1, y1, z1, x2, y2, z2, colour, intensity, reach, facing, fade, false);
-        }
-
-        /** The same light, asking for shadows or not. */
-        Light withShadows(boolean asks) {
-            return new Light(x1, y1, z1, x2, y2, z2, colour, intensity, reach, facing, fade, asks);
         }
 
         @Override

@@ -1,0 +1,252 @@
+package dev.luminel.render;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.luminel.backend.DrawnLight;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.world.phys.Vec3;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The lights' visibility volumes as a renderer keeps them: each light's entry says where its volume lies and how large
+ * it is, a light without shadows or beyond their reach has none, one whose volume is not ready waits unshown, work
+ * stops at the frame's budget and goes on in the next, a volume is worked out again only when its light moves past the
+ * tolerance or a block in its box changes, each is handed over to upload once it is done, and a light no longer drawn
+ * is forgotten.
+ */
+class VisibilityVolumesTest {
+    /** The camera, in the middle of a block, so the camera's block is (100, 64, -200). */
+    private static final Vec3 CAMERA = new Vec3(100.5, 64.5, -199.5);
+    /**
+     * How far the budget test's clock moves at each reading, in nanoseconds: a volume of reach 8, read every 256
+     * cells, takes about 20 readings, so a few are done within a frame's millisecond.
+     */
+    private static final long CLOCK_STEP = 15_000;
+    /** What an entry says of its light, as {@link #says} reads it. */
+    private static final String NONE = "none";
+    private static final String WAITING = "waiting";
+    private static final String SHOWN = "shown";
+    /** A vec4 of the entry, in bytes. */
+    private static final int VEC4 = 16;
+    /** A clock reading the tests move by hand, in nanoseconds. */
+    private long now;
+
+    @Test
+    void anEntrySaysWhereTheVolumeLiesFromTheCamerasBlockAndHowLargeItIs() {
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now);
+        DrawnLight light = new TestLight(103.5, 66.5, -197.5, 8, true);
+        volumes.frame(grid(), List.of(light), CAMERA);
+        ByteBuffer entry = entry(volumes, light);
+        assertEquals(SHOWN, says(entry));
+        int volume = 2 * VEC4;
+        int bias = VisibilityVolumes.ORIGIN_BIAS;
+        assertEquals(103 - 8 - 100 + bias, entry.getInt(volume) & 1023, "the box's least x from the camera's block");
+        assertEquals(66 - 8 - 64 + bias, entry.getInt(volume) >> 10 & 1023);
+        assertEquals(-198 - 8 + 200 + bias, entry.getInt(volume) >> 20 & 1023);
+        assertEquals(17, entry.getInt(volume + 4) & 255, "17 cells across for a reach of 8");
+        assertEquals(17, entry.getInt(volume + 4) >> 8 & 255);
+        assertEquals(17, entry.getInt(volume + 4) >> 16 & 255);
+        assertEquals(5, entry.getInt(volume + 4) >>> 24, "five slices a row");
+        assertEquals(0, entry.getInt(volume + 8), "the first rectangle in the texture's corner");
+        float edge = 0.5F - VisibilityVolumes.NO_SHARE;
+        assertEquals(103 - 8 - 100 + edge, entry.getFloat(0), 1e-4F, "open air clear out to the box's least cell");
+        assertEquals(103 + 8 - 100 + 1 - edge, entry.getFloat(VEC4), 1e-4F, "and its most");
+    }
+
+    @Test
+    void aLightWithoutShadowsOrBeyondTheirReachHasNone() {
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now);
+        DrawnLight through = new TestLight(101.5, 64.5, -199.5, 8, false);
+        DrawnLight far = new TestLight(160.5, 64.5, -199.5, 8, true);
+        volumes.frame(grid(), List.of(through, far), CAMERA);
+        assertEquals(NONE, says(entry(volumes, through)));
+        assertEquals(NONE, says(entry(volumes, far)), "60 blocks out, its reach ends past 48");
+        volumes.frame(null, List.of(through, far), CAMERA);
+        assertEquals(NONE, says(entry(volumes, new TestLight(100.5, 64.5, -199.5, 8, true))),
+            "a frame without the grid draws no shadows");
+    }
+
+    @Test
+    void workStopsAtTheBudgetAndALightWaitsUnshownUntilItsVolumeIsReady() {
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now += CLOCK_STEP);
+        List<DrawnLight> lights = new ArrayList<>();
+        for (int i = 0; i < 40; i++) {
+            lights.add(new TestLight(90.5 + i % 8 * 3, 64.5, -205.5 + i / 8 * 3, 8, true));
+        }
+        OcclusionGrid grid = grid();
+        volumes.frame(grid, lights, CAMERA);
+        long shown = lights.stream().filter(light -> says(entry(volumes, light)).equals(SHOWN)).count();
+        long waiting = lights.stream().filter(light -> says(entry(volumes, light)).equals(WAITING)).count();
+        assertTrue(shown >= 1 && shown < lights.size(), "some shown within the budget, " + shown);
+        assertEquals(lights.size(), shown + waiting, "the rest wait, unshown");
+        for (int frame = 0; frame < lights.size(); frame++) {
+            volumes.frame(grid, lights, CAMERA);
+        }
+        for (DrawnLight light : lights) {
+            assertEquals(SHOWN, says(entry(volumes, light)), "every one shown in later frames");
+        }
+    }
+
+    @Test
+    void aVolumeIsWorkedOutAgainOnlyAsItsLightMovesOrABlockInItsBoxChanges() {
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now);
+        TestLight light = new TestLight(100.5, 70.5, -199.5, 8, true);
+        OcclusionGrid grid = grid();
+        List<Integer> uploads = new ArrayList<>();
+        VisibilityVolumes.Upload counting = (x, y, width, height, texels) -> uploads.add(width * height);
+        volumes.frame(grid, List.of(light), CAMERA);
+        volumes.upload(counting);
+        assertEquals(1, uploads.size(), "uploaded once it is done");
+        light.x += VisibilityVolumes.MOVE_TOLERANCE / 2;
+        volumes.frame(grid, List.of(light), CAMERA);
+        volumes.upload(counting);
+        assertEquals(1, uploads.size(), "moved within the tolerance, kept");
+        light.x += VisibilityVolumes.MOVE_TOLERANCE * 2;
+        volumes.frame(grid, List.of(light), CAMERA);
+        volumes.upload(counting);
+        assertEquals(2, uploads.size(), "moved past it, worked out again");
+        grid.set(170, 64, -199, true);
+        volumes.frame(grid, List.of(light), CAMERA);
+        volumes.upload(counting);
+        assertEquals(2, uploads.size(), "a block changing out of its box changes nothing");
+        grid.set(103, 70, -199, true);
+        volumes.frame(grid, List.of(light), CAMERA);
+        volumes.upload(counting);
+        assertEquals(3, uploads.size(), "one in its box has it worked out again");
+    }
+
+    @Test
+    void aLightNoLongerDrawnIsForgottenAndItsPlaceGivenBack() {
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now);
+        DrawnLight gone = new TestLight(100.5, 64.5, -199.5, 8, true);
+        OcclusionGrid grid = grid();
+        volumes.frame(grid, List.of(gone), CAMERA);
+        assertEquals(SHOWN, says(entry(volumes, gone)));
+        for (long frame = 0; frame <= VisibilityVolumes.KEPT_FRAMES; frame++) {
+            volumes.frame(grid, List.of(), CAMERA);
+        }
+        assertEquals(NONE, says(entry(volumes, gone)), "forgotten");
+        DrawnLight next = new TestLight(110.5, 64.5, -199.5, 8, true);
+        volumes.frame(grid, List.of(next), CAMERA);
+        assertEquals(0, entry(volumes, next).getInt(2 * VEC4 + 8), "the forgotten light's place taken again");
+    }
+
+    /** A light's entry in the shadows' block. */
+    private static ByteBuffer entry(VisibilityVolumes volumes, DrawnLight light) {
+        ByteBuffer block = ByteBuffer.allocateDirect(VisibilityVolumes.ENTRY_BYTES).order(ByteOrder.nativeOrder());
+        volumes.write(block, light);
+        return block;
+    }
+
+    /** What an entry says of its light: no shadows (a clear box holding every place), waiting, or shown. */
+    private static String says(ByteBuffer entry) {
+        if (entry.getFloat(0) <= -VisibilityVolumes.EVERYWHERE) {
+            return NONE;
+        }
+        return entry.getFloat(3 * Float.BYTES) > 0.5F ? WAITING : SHOWN;
+    }
+
+    /** A grid round the camera, every section read, holding no block that stops light. */
+    private OcclusionGrid grid() {
+        OcclusionGrid grid = new OcclusionGrid();
+        grid.follow(CAMERA.x, CAMERA.y, CAMERA.z);
+        grid.update((x, y, z, bits) -> { }, Long.MAX_VALUE / 2, () -> now);
+        return grid;
+    }
+
+    /** A point light as a backend is handed it, which a test may move. */
+    private static final class TestLight implements DrawnLight {
+        double x;
+        final double y;
+        final double z;
+        final float reach;
+        final boolean shadows;
+
+        TestLight(double x, double y, double z, float reach, boolean shadows) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.reach = reach;
+            this.shadows = shadows;
+        }
+
+        @Override
+        public double x1() {
+            return x;
+        }
+
+        @Override
+        public double y1() {
+            return y;
+        }
+
+        @Override
+        public double z1() {
+            return z;
+        }
+
+        @Override
+        public double x2() {
+            return x;
+        }
+
+        @Override
+        public double y2() {
+            return y;
+        }
+
+        @Override
+        public double z2() {
+            return z;
+        }
+
+        @Override
+        public int colour() {
+            return 0xFFFFFF;
+        }
+
+        @Override
+        public float intensity() {
+            return 1F;
+        }
+
+        @Override
+        public float reach() {
+            return reach;
+        }
+
+        @Override
+        public boolean hasFacing() {
+            return false;
+        }
+
+        @Override
+        public double facingX() {
+            return 0;
+        }
+
+        @Override
+        public double facingY() {
+            return 0;
+        }
+
+        @Override
+        public double facingZ() {
+            return 0;
+        }
+
+        @Override
+        public float fade() {
+            return 1F;
+        }
+
+        @Override
+        public boolean shadows() {
+            return shadows;
+        }
+    }
+}

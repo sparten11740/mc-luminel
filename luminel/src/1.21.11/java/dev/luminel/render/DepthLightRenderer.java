@@ -15,15 +15,20 @@ import dev.luminel.backend.Backend;
 import dev.luminel.backend.DrawnLight;
 import dev.luminel.backend.Frame;
 import dev.luminel.lights.LightKind;
+import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MappableRingBuffer;
 //? if <26.2 {
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.textures.TextureFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import java.util.OptionalInt;
-//?} else
-/*import java.util.Optional;*/
+//?} else {
+/*import com.mojang.blaze3d.GpuFormat;
+import java.util.Optional;
+*///?}
 
 /**
  * Our own backend on 1.21.11, 26.1 and 26.2: lights the opaque world from its depth buffer alone, in one pass after the
@@ -37,19 +42,21 @@ import java.util.OptionalInt;
  * the colour of the game's own light where each light hangs. Every light is drawn as the stretch between its ends, lit
  * from the nearest point of it, so a point light is a stretch of no length and a segment light is drawn whole. Nothing
  * of the game's own terrain shaders is touched, so it draws the same under Sodium. Depth alone cannot tell that a wall
- * stands between a light and a surface, so for the lights that ask for shadows each pixel marches a ray to the light
- * through the grid of blocks that stop light round the camera ({@link OcclusionGrid}), which the client keeps and this
- * renderer uploads, the slots that changed, to texel buffers once a frame.
+ * stands between a light and a surface, so each light that asks for shadows is dimmed by its visibility volume, the
+ * share of it seen from each block round it, which {@link VisibilityVolumes} works out on the CPU from the grid of
+ * blocks that stop light the client keeps; this renderer holds them in one texture, uploading each volume as it is
+ * worked out, and the shader reads it once a light a pixel.
  */
 public final class DepthLightRenderer implements Backend {
     /** The usage of the uniform blocks' buffers: a uniform buffer written by mapping it. */
     private static final int UNIFORM_USAGE = GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_MAP_WRITE;
     /** The vertices of a light's quad: two triangles. */
     private static final int QUAD_VERTICES = 6;
-    /** The usage of the grid's buffer: a texel buffer the shader reads, written in runs of changed slots. */
-    private static final int GRID_USAGE = GpuBuffer.USAGE_UNIFORM_TEXEL_BUFFER | GpuBuffer.USAGE_COPY_DST;
-    /** The usage of the scene copy: a texture to sample that the colour target is copied into. */
-    private static final int SCENE_COPY_USAGE = GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING;
+    /**
+     * The usage of the scene copy and of the volumes' texture: a texture to sample that the colour target is copied
+     * into, or the volumes written into.
+     */
+    private static final int SAMPLED_COPY_USAGE = GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING;
     /** The depth the depth buffer is cleared to, where nothing was drawn: 26.2 draws depth reversed, near at 1. */
     //? if <26.2 {
     private static final float FAR_DEPTH = 1F;
@@ -62,14 +69,14 @@ public final class DepthLightRenderer implements Backend {
     private MappableRingBuffer frameUniforms;
     private MappableRingBuffer lightUniforms;
     private MappableRingBuffer volumeUniforms;
-    /**
-     * The grid of blocks that stop light and its coarse level of bricks, as the shader reads them: bound every frame,
-     * and written only by the frames that march shadows, which no light reads otherwise.
-     */
-    private GpuBuffer grid;
-    private GpuBuffer bricks;
     private GpuTexture sceneCopy;
     private GpuTextureView sceneCopyView;
+    /** Each light's entry for its visibility volume, three deep as the other blocks. */
+    private MappableRingBuffer shadowUniforms;
+    /** The lights' visibility volumes, worked out on the CPU, and the texture holding them, made at their size. */
+    private final VisibilityVolumes volumes = new VisibilityVolumes();
+    private GpuTexture volumeTexture;
+    private GpuTextureView volumeTextureView;
 
     public DepthLightRenderer(ShapingSetting shaping) {
         this.shaping = shaping;
@@ -119,16 +126,17 @@ public final class DepthLightRenderer implements Backend {
             lightUniforms = new MappableRingBuffer(() -> "Luminel lights", UNIFORM_USAGE, LightBlocks.LIGHTS_BYTES);
             volumeUniforms = new MappableRingBuffer(() -> "Luminel volumes", UNIFORM_USAGE,
                 LightBlocks.VOLUMES_BYTES);
-            grid = device.createBuffer(() -> "Luminel occlusion grid", GRID_USAGE, OcclusionGrid.BYTES);
-            bricks = device.createBuffer(() -> "Luminel occlusion bricks", GRID_USAGE, OcclusionGrid.BRICK_BYTES);
+            shadowUniforms = new MappableRingBuffer(() -> "Luminel shadows", UNIFORM_USAGE,
+                VisibilityVolumes.BLOCK_BYTES);
         }
+        volumes.frame(frame.occlusion(), taken, frame.cameraPos());
         int count = writeLights(encoder, frame, taken);
         if (count == 0) {
             timer.forget();
             return;
         }
         writeFrame(encoder, frame, count);
-        uploadGrid(encoder, frame.occlusion());
+        uploadVolumes(device, encoder);
         Shaping mode = shaping.current();
         timer.begin(encoder);
         copyScene(device, encoder, target);
@@ -144,8 +152,9 @@ public final class DepthLightRenderer implements Backend {
             pass.setUniform(LightPipelines.FRAME_UNIFORM, frameUniforms.currentBuffer());
             pass.setUniform(LightPipelines.LIGHTS_UNIFORM, lightUniforms.currentBuffer());
             pass.setUniform(LightPipelines.VOLUMES_UNIFORM, volumeUniforms.currentBuffer());
-            pass.setUniform(LightPipelines.GRID_UNIFORM, grid);
-            pass.setUniform(LightPipelines.BRICKS_UNIFORM, bricks);
+            pass.setUniform(LightPipelines.SHADOWS_UNIFORM, shadowUniforms.currentBuffer());
+            pass.bindTexture(LightPipelines.VOLUME_SAMPLER, volumeTextureView,
+                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
             pass.bindTexture(LightPipelines.DEPTH_SAMPLER, target.getDepthTextureView(),
                 RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             pass.bindTexture(LightPipelines.SCENE_SAMPLER, sceneCopyView,
@@ -160,6 +169,7 @@ public final class DepthLightRenderer implements Backend {
         frameUniforms.rotate();
         lightUniforms.rotate();
         volumeUniforms.rotate();
+        shadowUniforms.rotate();
     }
 
     /**
@@ -189,9 +199,43 @@ public final class DepthLightRenderer implements Backend {
         /*return Minecraft.getInstance().gameRenderer.levelLightmap();*/
     }
 
+    /** The pass's times on the GPU, once any are timed, and what the visibility volumes cost the CPU. */
     @Override
     public String report() {
-        return timer.report();
+        String pass = timer.report();
+        return pass == null ? null : pass + "; " + volumes.report();
+    }
+
+    /**
+     * Makes the volumes' texture at the size they ask, again as they grow, and uploads the volumes worked out or
+     * moved since the last frame.
+     */
+    private void uploadVolumes(GpuDevice device, CommandEncoder encoder) {
+        if (volumeTexture == null || volumeTexture.getWidth(0) != volumes.textureWidth()
+            || volumeTexture.getHeight(0) != volumes.textureHeight()) {
+            if (volumeTexture != null) {
+                volumeTextureView.close();
+                volumeTexture.close();
+            }
+            //? if <26.2 {
+            volumeTexture = device.createTexture(() -> "Luminel visibility volumes", SAMPLED_COPY_USAGE,
+                TextureFormat.RGBA8, volumes.textureWidth(), volumes.textureHeight(), 1, 1);
+            //?} else {
+            /*volumeTexture = device.createTexture(() -> "Luminel visibility volumes", SAMPLED_COPY_USAGE,
+                GpuFormat.RGBA8_UNORM, volumes.textureWidth(), volumes.textureHeight(), 1, 1);
+            *///?}
+            volumeTextureView = device.createTextureView(volumeTexture);
+            volumes.uploadAllAgain();
+        }
+        volumes.upload((x, y, width, height, texels) -> writeVolume(encoder, x, y, width, height, texels));
+    }
+
+    /** Writes one volume's rectangle into the volumes' texture. */
+    private void writeVolume(CommandEncoder encoder, int x, int y, int width, int height, ByteBuffer texels) {
+        //? if <26.2 {
+        encoder.writeToTexture(volumeTexture, texels, NativeImage.Format.RGBA, 0, 0, x, y, width, height);
+        //?} else
+        /*encoder.writeToTexture(volumeTexture, texels, 0, 0, x, y, width, height);*/
     }
 
     /** Fills this frame's uniform block, as {@link LightBlocks} lays it out. */
@@ -202,18 +246,6 @@ public final class DepthLightRenderer implements Backend {
         /*try (GpuBufferSlice.MappedView view = frameUniforms.currentBuffer().map(false, true)) {*/
             LightBlocks.writeFrame(view.data(), frame.target().width, frame.target().height, count, depthZeroToOne(),
                 FAR_DEPTH, frame.modelView(), frame.cameraPos());
-        }
-    }
-
-    /**
-     * Writes the slots of the grid of blocks that stop light changed since the last upload into the grid's buffers,
-     * their blocks and their bricks, when the frame marches shadows; the grid hands every slot over the first time, so
-     * the buffers start as it does.
-     */
-    private void uploadGrid(CommandEncoder encoder, OcclusionGrid occlusion) {
-        if (occlusion != null) {
-            occlusion.upload((offset, bytes) -> encoder.writeToBuffer(grid.slice(offset, bytes.remaining()), bytes),
-                (offset, bytes) -> encoder.writeToBuffer(bricks.slice(offset, bytes.remaining()), bytes));
         }
     }
 
@@ -229,19 +261,21 @@ public final class DepthLightRenderer implements Backend {
     }
 
     /**
-     * Fills the lights' uniform block and their volumes', as {@link LightBlocks} lays them out, with the lights
-     * reaching anything in front of the camera; how many those are.
+     * Fills the lights' uniform block, their volumes' and their shadows', as {@link LightBlocks} lays them out, with
+     * the lights reaching anything in front of the camera; how many those are.
      */
     private int writeLights(CommandEncoder encoder, Frame frame, List<? extends DrawnLight> taken) {
         //? if <26.2 {
         try (GpuBuffer.MappedView lights = encoder.mapBuffer(lightUniforms.currentBuffer(), false, true);
-             GpuBuffer.MappedView volumes = encoder.mapBuffer(volumeUniforms.currentBuffer(), false, true)) {
+             GpuBuffer.MappedView volumes = encoder.mapBuffer(volumeUniforms.currentBuffer(), false, true);
+             GpuBuffer.MappedView shadows = encoder.mapBuffer(shadowUniforms.currentBuffer(), false, true)) {
         //?} else {
         /*try (GpuBufferSlice.MappedView lights = lightUniforms.currentBuffer().map(false, true);
-             GpuBufferSlice.MappedView volumes = volumeUniforms.currentBuffer().map(false, true)) {
+             GpuBufferSlice.MappedView volumes = volumeUniforms.currentBuffer().map(false, true);
+             GpuBufferSlice.MappedView shadows = shadowUniforms.currentBuffer().map(false, true)) {
         *///?}
-            return LightBlocks.writeLightsAndVolumes(lights.data(), volumes.data(), frame.modelView(),
-                frame.cameraPos(), taken, GameLight::texelOf, frame.occlusion() != null);
+            return LightBlocks.writeLightsAndVolumes(lights.data(), volumes.data(), shadows.data(), this.volumes,
+                frame.modelView(), frame.cameraPos(), taken, GameLight::texelOf);
         }
     }
 
@@ -255,7 +289,7 @@ public final class DepthLightRenderer implements Backend {
         if (sceneCopy == null || sceneCopy.getWidth(0) != colour.getWidth(0)
             || sceneCopy.getHeight(0) != colour.getHeight(0)) {
             closeSceneCopy();
-            sceneCopy = device.createTexture(() -> "Luminel scene copy", SCENE_COPY_USAGE, colour.getFormat(),
+            sceneCopy = device.createTexture(() -> "Luminel scene copy", SAMPLED_COPY_USAGE, colour.getFormat(),
                 colour.getWidth(0), colour.getHeight(0), 1, 1);
             sceneCopyView = device.createTextureView(sceneCopy);
         }

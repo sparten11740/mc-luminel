@@ -8,8 +8,7 @@
 //
 // A light is packed as four vec4s, the same in every version's uniform block, so that luminelShade can read it whole:
 //   [0] xyz one end of the stretch it shines from, w its reach in blocks, measured from the nearest point of it;
-//   [1] xyz the other end, the first again for a point light; w 1 when its shadows are marched (occlusion.glsl),
-//       else 0;
+//   [1] xyz the other end, the first again for a point light; w unused;
 //   [2] rgb its colour times its intensity and fade; w the game's own light where it hangs, its block light times
 //       LUMINEL_LIGHT_LEVELS plus its sky light (luminelGameLightTexel);
 //   [3] xyz the way it faces, of unit length, or zero for a light facing every way; w unused.

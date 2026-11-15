@@ -4,19 +4,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * The grid of blocks that stop light round the camera: sections and blocks addressed as every shader finds them, the
- * window from four sections before the camera's to three after, sections read nearest first within the budget and
- * then one again each frame in turn, slots reused round the window as the camera moves, a block's change flipping one
- * bit, chunks arriving read again and leaving cleared, the changed slots handed over in runs, and the coarse level of
- * bricks saying which bricks of 4 by 4 by 4 blocks hold one that stops light.
+ * The grid of blocks that stop light round the camera: sections and blocks addressed as the grid lays them out, a row
+ * of 16 blocks read at once, the window from four sections before the camera's to three after, sections read nearest
+ * first within the budget and then one again each frame in turn, slots reused round the window as the camera moves, a
+ * block's change flipping one bit, chunks arriving read again and leaving cleared, and each slot noting when it last
+ * changed, so a volume can tell whether a block in its box has.
  */
 class OcclusionGridTest {
     /** How long the tests' level takes to read a section, in nanoseconds. */
@@ -30,7 +28,7 @@ class OcclusionGridTest {
     private final List<List<Integer>> asked = new ArrayList<>();
 
     @Test
-    void aSectionsSlotAndABlocksBitAreAsEveryShaderFindsThem() {
+    void aSectionsSlotAndABlocksBitAreAsTheGridLaysThemOut() {
         assertEquals(0, OcclusionGrid.slot(0, 0, 0));
         assertEquals(1, OcclusionGrid.slot(1, 0, 0));
         assertEquals(8, OcclusionGrid.slot(0, 0, 1));
@@ -41,15 +39,16 @@ class OcclusionGridTest {
         assertEquals(16, OcclusionGrid.bit(0, 0, 1));
         assertEquals(256, OcclusionGrid.bit(0, 1, 0));
         assertEquals(4095, OcclusionGrid.bit(-1, -1, -1));
+    }
+
+    @Test
+    void aRowOfSixteenBlocksIsReadAtOnce() {
         OcclusionGrid grid = readGrid(0.5, 0.5, 0.5);
-        runs(grid);
         grid.set(-3, 21, 9, true);
-        int bit = OcclusionGrid.bit(-3, 21, 9);
-        List<Run> runs = runs(grid);
-        assertEquals(1, runs.size());
-        assertEquals(OcclusionGrid.slot(-1, 1, 0) * OcclusionGrid.SLOT_BYTES, runs.get(0).offset());
-        assertEquals(1 << (bit & 7), runs.get(0).bytes().get(bit >> 3),
-            "the block's bit, the lowest of its byte first");
+        grid.set(-16, 21, 9, true);
+        assertEquals(1 << 13 | 1, grid.stopsLightRow(-10, 21, 9), "x -16 to -1, the block of least x lowest");
+        assertEquals(1, grid.stopsLightRow(0, 0, 0), "a section's first block, read from the level");
+        assertEquals(0, grid.stopsLightRow(16 * 5, 0, 0), "none outside the window");
     }
 
     @Test
@@ -118,15 +117,17 @@ class OcclusionGridTest {
     @Test
     void aBlockChangeFlipsOneBitAndMarksOnlyItsSlotChanged() {
         OcclusionGrid grid = readGrid(0.5, 0.5, 0.5);
-        runs(grid);
+        long mark = grid.changes();
         grid.set(5, 6, 7, true);
         assertTrue(grid.stopsLight(5, 6, 7));
-        assertEquals(List.of(new Span(0, OcclusionGrid.SLOT_BYTES)), spans(grid), "section 0 0 0's slot alone");
+        assertTrue(grid.changedSince(0, 0, 0, mark), "section 0 0 0's slot changed");
+        assertFalse(grid.changedSince(1, 0, 0, mark), "and no other");
+        mark = grid.changes();
         grid.set(5, 6, 7, true);
-        assertEquals(List.of(), spans(grid), "a block already stopping light changes nothing");
+        assertFalse(grid.changedSince(0, 0, 0, mark), "a block already stopping light changes nothing");
         grid.set(0, 0, 0, false);
         assertFalse(grid.stopsLight(0, 0, 0));
-        assertEquals(List.of(new Span(0, OcclusionGrid.SLOT_BYTES)), spans(grid));
+        assertTrue(grid.changedSince(0, 0, 0, mark));
         grid.set(16 * 4, 0, 0, true);
         assertFalse(grid.stopsLight(16 * 4, 0, 0), "a block outside the window is not held");
         grid.follow(16.5, 0.5, 0.5);
@@ -137,16 +138,14 @@ class OcclusionGridTest {
     @Test
     void aChunkArrivingIsReadAgainAndOneLeavingIsCleared() {
         OcclusionGrid grid = readGrid(0.5, 0.5, 0.5);
-        runs(grid);
+        long mark = grid.changes();
         grid.chunkLeft(-1, 2);
         assertFalse(grid.stopsLight(-16, 0, 32));
         assertEquals(OcclusionGrid.SLOTS, grid.sectionsRead(), "a chunk gone leaves nothing to read");
-        List<Span> cleared = new ArrayList<>();
-        for (int sectionY = 0; sectionY < OcclusionGrid.SECTIONS; sectionY++) {
-            cleared.add(new Span(OcclusionGrid.slot(-1, sectionY, 2) * OcclusionGrid.SLOT_BYTES,
-                OcclusionGrid.SLOT_BYTES));
+        for (int sectionY = -OcclusionGrid.SECTIONS_BEFORE; sectionY < 4; sectionY++) {
+            assertTrue(grid.changedSince(-1, sectionY, 2, mark), "each of its eight sections in the window");
         }
-        assertEquals(cleared, spans(grid), "each of its eight sections in the window, in slot order");
+        assertFalse(grid.changedSince(0, 0, 2, mark));
         grid.chunkArrived(-1, 2);
         assertEquals(OcclusionGrid.SLOTS - 8, grid.sectionsRead());
         asked.clear();
@@ -158,50 +157,23 @@ class OcclusionGridTest {
     }
 
     @Test
-    void theChangedSlotsAreHandedOverInRunsOnce() {
+    void eachSlotNotesWhenItLastChanged() {
         OcclusionGrid grid = new OcclusionGrid();
-        assertEquals(List.of(new Span(0, OcclusionGrid.BYTES)), spans(grid),
-            "a fresh grid hands over every slot, so the renderer's buffer starts clear");
+        assertEquals(0, grid.changes(), "a fresh grid has changed nothing");
         grid.follow(0.5, 0.5, 0.5);
+        long cleared = grid.changes();
+        assertEquals(OcclusionGrid.SLOTS, cleared, "every slot cleared as the window is first placed");
         grid.update(this::readFirstBlocks, UNSPENT, () -> now);
-        runs(grid);
+        long read = grid.changes();
+        assertEquals(cleared + OcclusionGrid.SLOTS, read, "and each changed again as its first block is read");
+        grid.update(this::readFirstBlocks, UNSPENT, () -> now);
+        assertEquals(read, grid.changes(), "a section read again as it was changes nothing");
         grid.set(16 * 3 + 1, 0, 0, true);
-        grid.set(16 * 4 - 1, 0, 0, true);
-        grid.set(0, 0, 16 * 2 + 1, true);
-        int slotBytes = OcclusionGrid.SLOT_BYTES;
-        assertEquals(List.of(new Span(3 * slotBytes, slotBytes), new Span(16 * slotBytes, slotBytes)), spans(grid));
-        assertEquals(List.of(), spans(grid), "each change is handed over once");
-        grid.set(16 * 3 + 2, 0, 0, true);
-        grid.set(-16 * 4, 0, 0, false);
-        assertEquals(List.of(new Span(3 * slotBytes, 2 * slotBytes)), spans(grid),
-            "neighbouring slots go up as one run");
-    }
-
-    @Test
-    void theBricksSayWhichBricksOfFourByFourByFourHoldABlockThatStopsLight() {
-        assertEquals(0, OcclusionGrid.brick(3, 3, 3));
-        assertEquals(1, OcclusionGrid.brick(4, 0, 0));
-        assertEquals(4, OcclusionGrid.brick(0, 0, 4));
-        assertEquals(16, OcclusionGrid.brick(0, 4, 0));
-        assertEquals(63, OcclusionGrid.brick(-1, -1, -1));
-        List<Run> fresh = brickRuns(new OcclusionGrid());
-        assertEquals(List.of(new Span(0, OcclusionGrid.BRICK_BYTES)), fresh.stream()
-            .map(run -> new Span(run.offset(), run.bytes().remaining())).toList(), "every brick slot, at first");
-        OcclusionGrid grid = readGrid(0.5, 0.5, 0.5);
-        assertTrue(grid.brickStopsLight(1, 2, 3), "the brick holding a section's first block, read from the level");
-        assertFalse(grid.brickStopsLight(4, 0, 0), "the brick beside it holds none");
-        runs(grid);
-        grid.set(6, 9, 13, true);
-        assertTrue(grid.brickStopsLight(5, 8, 12), "a block set fills its brick");
-        grid.set(7, 10, 14, true);
-        grid.set(6, 9, 13, false);
-        assertTrue(grid.brickStopsLight(5, 8, 12), "which another block of it still fills");
-        grid.set(7, 10, 14, false);
-        assertFalse(grid.brickStopsLight(5, 8, 12), "and once the last goes, the brick is air");
-        List<Run> changed = brickRuns(grid);
-        assertEquals(1, changed.size());
-        assertEquals(0, changed.get(0).offset(), "section 0 0 0's brick slot");
-        assertEquals(1L, changed.get(0).bytes().order(ByteOrder.LITTLE_ENDIAN).getLong(0), "its first brick alone");
+        assertTrue(grid.changedSince(3, 0, 0, read));
+        assertFalse(grid.changedSince(2, 0, 0, read));
+        grid.follow(16.5, 0.5, 0.5);
+        assertTrue(grid.changedSince(4, 0, 0, read), "a section coming into the window takes a changed slot");
+        assertTrue(grid.changedSince(-4, 0, 0, read), "whose slot is the one gone out");
     }
 
     /** A grid following a camera at that place, every section of its window read. */
@@ -220,37 +192,10 @@ class OcclusionGridTest {
         now += READ_NANOS;
     }
 
-    /** The runs of changed slots' blocks a grid hands over now, which counts them uploaded. */
-    private static List<Run> runs(OcclusionGrid grid) {
-        List<Run> runs = new ArrayList<>();
-        grid.upload((offset, bytes) -> runs.add(new Run(offset, bytes)), (offset, bytes) -> { });
-        return runs;
-    }
-
-    /** The runs of changed slots' bricks a grid hands over now, which counts them uploaded. */
-    private static List<Run> brickRuns(OcclusionGrid grid) {
-        List<Run> runs = new ArrayList<>();
-        grid.upload((offset, bytes) -> { }, (offset, bytes) -> runs.add(new Run(offset, bytes)));
-        return runs;
-    }
-
-    /** Where the runs of changed slots a grid hands over now lie, which counts them uploaded. */
-    private static List<Span> spans(OcclusionGrid grid) {
-        return runs(grid).stream().map(run -> new Span(run.offset(), run.bytes().remaining())).toList();
-    }
-
     private static int distanceSquared(List<Integer> section, int x, int y, int z) {
         int dx = section.get(0) - x;
         int dy = section.get(1) - y;
         int dz = section.get(2) - z;
         return dx * dx + dy * dy + dz * dz;
-    }
-
-    /** A run of changed bytes as the grid hands it over: where it lies in the renderer's buffer, and the bytes. */
-    private record Run(int offset, ByteBuffer bytes) {
-    }
-
-    /** Where a run lies in the renderer's buffer, in bytes. */
-    private record Span(int offset, int length) {
     }
 }

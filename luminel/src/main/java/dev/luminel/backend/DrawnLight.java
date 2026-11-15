@@ -4,7 +4,8 @@ package dev.luminel.backend;
  * One light as a backend draws it this frame: the stretch it shines from in world coordinates, a group's pose already
  * applied (a point light's two ends are the same point), its colour, intensity, reach and facing, the fade it is
  * drawn at, from 0 to 1, and whether solid blocks stop it. A backend multiplies the intensity by the fade, so that
- * lights come and go over a few ticks instead of popping in and out.
+ * lights come and go over a few ticks instead of popping in and out. A light is handed over as the same object every
+ * frame while it is placed, so a backend may keep what it works out for a light, such as its shadows, by that object.
  */
 public interface DrawnLight {
     /** The first end, in world blocks. */
