@@ -32,9 +32,6 @@ public final class LightShaders {
     public static final String DEPTH_SAMPLER = "DepthSampler";
     /** A copy of the main target's colour, read by the modes that shape light by what is on screen. */
     public static final String SCENE_SAMPLER = "SceneSampler";
-    /** The additive mode's switch for the surface term: 1 while light takes on some of a strongly coloured surface's
-     * colour, read from the scene's copy, 0 while it keeps its own. */
-    public static final String SURFACE_COLOUR = "SurfaceColour";
 
     /** Each mode's shader as last loaded; a mode is missing until its shader has loaded and passed the check. */
     private static final Map<Shaping, ShaderInstance> LOADED = new EnumMap<>(Shaping.class);

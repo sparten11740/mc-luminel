@@ -14,25 +14,23 @@ import java.util.Locale;
 /**
  * The player's settings for Luminel, the same on every loader: a small JSON file, config/luminel.json, written with
  * its defaults the first time the game starts and read once as it starts, so a change takes a restart. A setting that
- * is missing or cannot be read falls back to its default, so an older or hand-edited file still loads.
+ * is missing or cannot be read falls back to its default, and one the file holds that is no longer a setting (as
+ * {@code surfaceColour}, the surface term an earlier version tried) is passed over, so an older or hand-edited file
+ * still loads.
  *
- * @param backend       which backend draws when more than one could: "auto" for this version's own order of
- *                      preference, or a backend's id ("depth" for Luminel's own renderer, "veil" for Veil's lights on
- *                      Minecraft 1.21.1) to put that one first; another still draws while the one named cannot
- * @param surfaceColour whether our renderer's light on a strongly coloured surface takes on some of the surface's
- *                      colour (a blue lamp barely showing on red wool), at the cost of a copy of the picture each
- *                      frame; false, the default, keeps every light's own colour on every surface
+ * @param backend which backend draws when more than one could: "auto" for this version's own order of preference, or a
+ *                backend's id ("depth" for Luminel's own renderer, "veil" for Veil's lights on Minecraft 1.21.1) to put
+ *                that one first; another still draws while the one named cannot
  */
-public record ClientConfig(String backend, boolean surfaceColour) {
+public record ClientConfig(String backend) {
     /** The setting that leaves the pick to this version's own order of preference. */
     public static final String AUTO = "auto";
     /** The settings when the file says nothing. */
-    public static final ClientConfig DEFAULTS = new ClientConfig(AUTO, false);
+    public static final ClientConfig DEFAULTS = new ClientConfig(AUTO);
     /** The file's name in the game's config folder. */
     private static final String FILE = Luminel.MOD_ID + ".json";
     /** The settings' names in the file. */
     private static final String BACKEND = "backend";
-    private static final String SURFACE_COLOUR = "surfaceColour";
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     /** Reads the settings from the config folder given, writing the file with its defaults where there is none. */
@@ -55,9 +53,10 @@ public record ClientConfig(String backend, boolean surfaceColour) {
         return AUTO.equals(backend) ? null : backend;
     }
 
-    /** Settings from the file's JSON, each falling back to its default on its own. */
+    /** Settings from the file's JSON, each falling back to its default on its own; anything else it holds is passed
+     * over. */
     static ClientConfig read(JsonObject json) {
-        return new ClientConfig(backend(json.get(BACKEND)), surfaceColour(json.get(SURFACE_COLOUR)));
+        return new ClientConfig(backend(json.get(BACKEND)));
     }
 
     /** The backend setting as the file gives it, or its default when missing or not a string. */
@@ -74,23 +73,9 @@ public record ClientConfig(String backend, boolean surfaceColour) {
         }
     }
 
-    /** The surface term's setting as the file gives it, or its default when missing or not true or false. */
-    private static boolean surfaceColour(JsonElement surfaceColour) {
-        if (surfaceColour == null) {
-            return DEFAULTS.surfaceColour();
-        }
-        if (surfaceColour.isJsonPrimitive() && surfaceColour.getAsJsonPrimitive().isBoolean()) {
-            return surfaceColour.getAsBoolean();
-        }
-        Luminel.LOGGER.warn("Luminel could not read {} in {}, so takes its default, {}", SURFACE_COLOUR, FILE,
-            DEFAULTS.surfaceColour());
-        return DEFAULTS.surfaceColour();
-    }
-
     private static JsonObject json(ClientConfig config) {
         JsonObject json = new JsonObject();
         json.addProperty(BACKEND, config.backend());
-        json.addProperty(SURFACE_COLOUR, config.surfaceColour());
         return json;
     }
 }

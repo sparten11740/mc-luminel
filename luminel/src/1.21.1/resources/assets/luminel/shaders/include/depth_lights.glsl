@@ -7,9 +7,8 @@
 // shared maths of luminel:lighting.glsl, blended over what the quads before put there. 0 lights in the light's own
 // colour, screened into the headroom the surface has left: the quad's lights into one another here, as the renderer's
 // blend (ONE, ONE_MINUS_SRC_COLOR) screens the quad into the scene and the quads before, the same in any order and
-// never past white; while the surface term is on each light first takes on some of a strongly coloured surface's
-// colour. 1 adds the light multiplied by the scene's colour, 2 in the scene colour's hue, kept to be compared as they
-// are on the other trees. Every mode reads the scene from its copy, but the first while the surface term is off.
+// never past white. 1 adds the light multiplied by the scene's colour, 2 in the scene colour's hue, kept to be
+// compared as they are on the other trees; those two read the scene from its copy.
 
 #moj_import <luminel:lighting.glsl>
 #moj_import <luminel:depth_lights_room.glsl>
@@ -30,11 +29,8 @@ layout(std140) uniform LuminelLights {
 };
 
 uniform sampler2D DepthSampler;
+#if SHAPING != 0
 uniform sampler2D SceneSampler;
-#if SHAPING == 0
-// 1 while light on a strongly coloured surface takes on some of its colour (luminelSurface), read from the scene's
-// copy; 0 while every light keeps its own colour, and nothing is read from the copy, which is not made then.
-uniform int SurfaceColour;
 #endif
 
 flat in int firstLight;
@@ -60,14 +56,6 @@ vec3 normalAt(ivec2 pixel, vec3 position) {
         viewPosition(pixel + ivec2(0, -1)), viewPosition(pixel + ivec2(0, 1)));
 }
 
-#if SHAPING == 0
-// What each light is multiplied by at a pixel, at most 1 in each channel: what the surface does to it while the
-// surface term is on, read from the scene's copy, and white, leaving the light as it is, while it is off.
-vec3 surfaceAt(ivec2 pixel) {
-    return SurfaceColour != 0 ? luminelSurface(texelFetch(SceneSampler, pixel, 0).rgb) : vec3(1.0);
-}
-#endif
-
 void main() {
     ivec2 pixel = ivec2(gl_FragCoord.xy);
     float depth = texelFetch(DepthSampler, pixel, 0).r;
@@ -84,9 +72,6 @@ void main() {
         discard;
     }
     vec3 normal = normalAt(pixel, position);
-#if SHAPING == 0
-    vec3 surface = surfaceAt(pixel);
-#endif
     vec3 light = vec3(0.0);
     for (; i < end; i++) {
         vec3 one = luminelShade(position, normal, Lights[i * 4], Lights[i * 4 + 1], Lights[i * 4 + 2],
@@ -94,7 +79,7 @@ void main() {
 #if SHAPING == 0
         // Screened into what the lights before it left, as the blend screens the quad into the scene. No light gives
         // more than 1 in a channel, so nothing passes white.
-        light += surface * one * (1.0 - light);
+        light += one * (1.0 - light);
 #else
         light += one;
 #endif

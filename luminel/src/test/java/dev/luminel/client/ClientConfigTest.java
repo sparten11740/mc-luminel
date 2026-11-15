@@ -15,7 +15,7 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * The player's settings in config/luminel.json: written with their defaults where there is no file, the backend
  * named put first, and "auto", a missing setting or one that cannot be read leaving the pick to the version's order;
- * the surface term switched by true or false, and each setting missing or unreadable falling back on its own.
+ * and a file from an earlier version, still holding the surface term it tried, loading as if it did not.
  */
 class ClientConfigTest {
     @TempDir
@@ -27,22 +27,15 @@ class ClientConfigTest {
         assertEquals(ClientConfig.DEFAULTS, config);
         String written = Files.readString(folder.resolve("luminel.json"));
         assertTrue(written.contains("\"backend\": \"auto\""));
-        assertTrue(written.contains("\"surfaceColour\": " + ClientConfig.DEFAULTS.surfaceColour()));
+        assertFalse(written.contains("surfaceColour"), "the surface term is no longer a setting");
     }
 
     @Test
-    void theSurfaceTermIsSwitchedByTrueOrFalse() {
-        assertFalse(read("{\"surfaceColour\": false}").surfaceColour());
-        assertTrue(read("{\"surfaceColour\": true}").surfaceColour());
-    }
-
-    @Test
-    void eachSettingFallsBackOnItsOwn() {
-        assertEquals(new ClientConfig("veil", ClientConfig.DEFAULTS.surfaceColour()), read("{\"backend\": \"veil\"}"));
-        assertEquals(new ClientConfig(ClientConfig.AUTO, false),
-            read("{\"backend\": {\"veil\": true}, \"surfaceColour\": false}"));
-        assertEquals(ClientConfig.DEFAULTS.surfaceColour(), read("{\"surfaceColour\": \"no\"}").surfaceColour());
-        assertEquals(ClientConfig.DEFAULTS.surfaceColour(), read("{\"surfaceColour\": 0}").surfaceColour());
+    void aFileStillHoldingTheSurfaceTermLoadsAsIfItDidNot() throws IOException {
+        Files.writeString(folder.resolve("luminel.json"), "{\"backend\": \"veil\", \"surfaceColour\": true}");
+        assertEquals(new ClientConfig("veil"), ClientConfig.load(folder));
+        Files.writeString(folder.resolve("luminel.json"), "{\"backend\": \"auto\", \"surfaceColour\": false}");
+        assertEquals(ClientConfig.DEFAULTS, ClientConfig.load(folder));
     }
 
     @Test

@@ -78,11 +78,9 @@ occlusion is added.
   backend is handed its cap, the red light still tints its spot, and once cleared none are handed), `sight` (as many
   lights hung over the camera, out of its sight as it looks down at the pad, each ranking above a red light over the
   pad by what it adds: the red light, in sight, still tints its spot, where a backend not handed the frustum the game
-  culled by would drop it), `overlap`
-  (three warm lights hung together light the spot under them more than one alone, yet leave every channel at most
-  250: overlapping lights share the headroom up to white rather than clip, so it fails where a renderer still adds)
-  and `surface` (a red light over a patch of lime wool tints it at most three quarters as red with the surface term
-  on, `/luminel surface on`, as off; the same light over the white pad is shown too; only 1.21.1 has the term yet).
+  culled by would drop it) and `overlap` (three warm lights hung together light the spot under them more than one
+  alone, yet leave every channel at most 250: overlapping lights share the headroom up to white rather than clip, so it
+  fails where a renderer still adds).
 - `room`, a play test too: a red light and a blue, side by side in a closed room of grey concrete with a white floor,
   shut off from the sky, each tint the floor under it in its own colour, and a spot between them past both reaches
   not at all.
@@ -114,8 +112,7 @@ occlusion is added.
   the screenshots showed.
 - Luminel's commands for Blockpilot, `help luminel:` in game: `luminel:status` (`backend`, `drawing`, `available`, the
   backend that would draw were the pick not held, `held`, `max`, `lights` placed by every owner, `test` placed by the
-  script, `drawn` handed to the backend last frame, `pass`, the backend's report of its cost, `surface`, whether the
-  surface term is on, `iris`, `shader_pack`);
+  script, `drawn` handed to the backend last frame, `pass`, the backend's report of its cost, `iris`, `shader_pack`);
   `luminel:light add|move <name> <x,y,z> [<x,y,z>] [colour=] [reach=] [intensity=] [facing=]`, a point or a segment by
   a name the script chooses (`move` keeps what it is not given), `luminel:light remove <name>` and `luminel:light
   clear`; `luminel:lights`, a row for each; `luminel:grid <count> [spacing] [reach]` round the player; and
@@ -145,8 +142,8 @@ occlusion is added.
   reported in the status and the log, `compat/Veil` whether Veil's lights can draw (Veil 4.3 up to 5 installed, Iris not
   installed at all), `compat/InstalledMods` what the loader says of other mods, and `compat/PlayTests`, which hands the
   client to the play tests' commands by name when Blockpilot is loaded; `client/ClientConfig` the player's settings in
-  `config/luminel.json` (`backend`: `auto` or a backend's id; `surfaceColour`, the surface term, false unless set);
-  `render/Shaping` the three ways our renderer shapes light and `ShapingSetting` the one in use with the surface term,
+  `config/luminel.json` (`backend`: `auto` or a backend's id; a setting it no longer has, as `surfaceColour`, passed
+  over); `render/Shaping` the three ways our renderer shapes light and `ShapingSetting` the one in use,
   `render/LightBlocks` the uniform blocks every version's renderer writes alike for the shared shader include,
   `render/LightVolume` the part of the screen a light reaches, worked out as view-space slopes without the projection,
   `render/LightQuads` the quads crowding lights share, and `render/PassTimes` the pass's GPU times the status reports;

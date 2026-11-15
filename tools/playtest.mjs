@@ -87,12 +87,6 @@ const SEGMENT_BESIDE = 4;
 // clip every channel to 255; and the least a channel may read below 255 under them, 0-255.
 const STACKED = 3;
 const HEADROOM = 5;
-// The surface check: how far each side of the pad's centre its two red lights hang, one over the white pad and one
-// over a patch of lime wool, and how far that patch stretches each way from the spot under its light, in blocks; and
-// the most of its tint on the lime with the surface term off that the light may keep with it on.
-const SURFACE_OFF = 3;
-const PATCH_HALF = 1;
-const SURFACE_KEEPS = 0.75;
 // The strength check: how far each side of the pad's centre its two red lights hang, one over the white pad and one
 // over a patch of black concrete, and how far that patch stretches each way from the spot under its light, in blocks;
 // the least share of what the light adds to the black concrete's red that it must add to the pad's; and the Minecraft
@@ -532,33 +526,6 @@ function checkOverlap(node, start) {
     `one ${colour(one)}, ${STACKED} ${colour(all)}`);
 }
 
-// Light on a strongly coloured surface takes on some of its colour while the surface term is on (docs/plan.md 5): a
-// red light over a patch of lime wool tints it less red with the term on than off. The same light over the white pad
-// is read too and shown: at midnight the pad is lavender enough for the term to take some of its light as well, which
-// is why the term is off unless the player asks for it. The term is left as it was found.
-function checkSurface(node, start) {
-  if (!drawsHere(node, "surface")) {
-    return;
-  }
-  const centre = layPad(node, start);
-  const [white, lime] = [onPad(centre, -SURFACE_OFF), onPad(centre, SURFACE_OFF)];
-  const [x, y, z] = lime.map(Math.floor);
-  must(node, `server fill ${x - PATCH_HALF} ${y - 1} ${z - PATCH_HALF} ${x + PATCH_HALF} ${y - 1} ${z + PATCH_HALF} `
-    + "minecraft:lime_wool");
-  const { surface } = must(node, "luminel:status");
-  const spots = { white, lime };
-  const before = read(node, "cmd luminel surface off", spots);
-  const off = read(node, `${addLight("onWhite", over(white, LIGHT_HEIGHT), "red")}; `
-    + `${addLight("onLime", over(lime, LIGHT_HEIGHT), "red")}`, spots);
-  const on = read(node, "cmd luminel surface on", spots);
-  must(node, `cmd luminel surface ${surface ? "on" : "off"}`);
-  const [limeOff, limeOn, whiteOff, whiteOn] = [change(before, off, "lime", "r"), change(before, on, "lime", "r"),
-    change(before, off, "white", "r"), change(before, on, "white", "r")];
-  expect(limeOff >= LIT && limeOn <= SURFACE_KEEPS * limeOff,
-    "with the surface term on, a red light tints lime wool less red",
-    `lime +${limeOff} off, +${limeOn} on; white +${whiteOff} off, +${whiteOn} on`);
-}
-
 // A lone light keeps its strength on a surface the night already lights (docs/plan.md 5): screened, light fills only
 // the headroom a surface has left, which took a fifth of a red light's strength on the moonlit pad, a quarter of whose
 // red is filled already, so the renderer grows each light by the share the surface had filled. A red light over the
@@ -720,10 +687,6 @@ const CHECKS = {
   overlap: {
     run: checkOverlap, smoke: false,
     about: "overlapping lights share the headroom the surface has left rather than clip to white",
-  },
-  surface: {
-    run: checkSurface, smoke: false,
-    about: "with the surface term on, light on a strongly coloured surface takes on some of its colour",
   },
   strength: {
     run: checkStrength, smoke: false,

@@ -36,12 +36,11 @@ import net.minecraft.world.phys.Vec3;
  * {@code /luminel light <colour> [reach] [intensity]} places a light where the player looks, {@code segment <colour>
  * [length] [reach]} a segment light lying on the face looked at and facing out of it, {@code grid <count> [spacing]
  * [reach]} many lights round the player for timing, {@code clear} takes them away, {@code shaping <mode>}
- * switches how the light is shaped, {@code surface on|off} whether light on a strongly coloured surface takes on some
- * of its colour, until the game restarts, {@code backend <id>} holds the pick to one backend for comparing them
- * ({@code auto} lets it go), and {@code status} says what the API reports (which backend draws, how many lights at
- * most, which kinds, whether a shader pack is in use), how many lights there are and what the pass costs. It is the
- * same on every loader: each hands it the client command dispatcher of its own source type ({@code S}) and how to
- * answer one.
+ * switches how the light is shaped until the game restarts, {@code backend <id>} holds the pick to one backend for
+ * comparing them ({@code auto} lets it go), and {@code status} says what the API reports (which backend draws, how
+ * many lights at most, which kinds, whether a shader pack is in use), how many lights there are and what the pass
+ * costs. It is the same on every loader: each hands it the client command dispatcher of its own source type
+ * ({@code S}) and how to answer one.
  */
 public final class LuminelCommand<S> {
     /** How far off the face looked at a light is placed, in blocks, so it is not inside the surface it lights. */
@@ -118,9 +117,6 @@ public final class LuminelCommand<S> {
             .then(literal("shaping")
                 .then(argument("mode", StringArgumentType.word()).suggests(shapings)
                     .executes(this::shaping)))
-            .then(literal("surface")
-                .then(literal("on").executes(context -> surface(context, true)))
-                .then(literal("off").executes(context -> surface(context, false))))
             .then(literal("backend")
                 .then(argument("id", StringArgumentType.word()).suggests(backends)
                     .executes(this::backend)))
@@ -243,16 +239,6 @@ public final class LuminelCommand<S> {
     }
 
     /**
-     * Switches whether light on a strongly coloured surface takes on some of its colour, so the two can be compared on
-     * the same lights; the player's settings say which the game starts with.
-     */
-    private int surface(CommandContext<S> context, boolean on) {
-        client.shaping().setSurfaceColour(on);
-        feedback.success(context.getSource(), Component.literal("Surface colour " + (on ? "on" : "off")));
-        return 1;
-    }
-
-    /**
      * Holds the pick to the backend with that id, so that the same lights can be seen drawn by each in turn, or lets it
      * go back to the order of preference with {@code auto}.
      */
@@ -281,10 +267,10 @@ public final class LuminelCommand<S> {
         LightStatus status = LuminelApi.status();
         String kinds = status.kinds().stream().map(Class::getSimpleName).sorted().collect(Collectors.joining(", "));
         String message = String.format(Locale.ROOT, "Backend %s%s, %s, at most %d lights (%s); %d placed"
-            + " (%d by this command), shaping %s, surface colour %s, Iris %s", status.backend(),
+            + " (%d by this command), shaping %s, Iris %s", status.backend(),
             client.selector().held() == null ? "" : " (held)", status.drawing() ? "drawing" : "not drawing",
             status.maxLights(), kinds, client.registry().count(), testLights.count(),
-            client.shaping().current().name().toLowerCase(), client.shaping().surfaceColour() ? "on" : "off",
+            client.shaping().current().name().toLowerCase(),
             client.iris().present() ? (status.shaderPack() ? "pack in use" : "no pack") : "absent");
         feedback.success(context.getSource(), Component.literal(message));
         String report = client.activeBackend().report();

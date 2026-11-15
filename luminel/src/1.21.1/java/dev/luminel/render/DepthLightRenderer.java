@@ -66,8 +66,8 @@ public final class DepthLightRenderer implements Backend {
     /** The id of the colour texture the framebuffer last held, and whether it is complete with it. */
     private int attachedColour = -1;
     private boolean attachedComplete;
-    /** The copy of the main colour the scene and hue modes and the surface term read, made at the main target's size;
-     * 0 until first needed. */
+    /** The copy of the main colour the scene and hue modes read, made at the main target's size; 0 until first
+     * needed. */
     private int sceneCopy;
     private int sceneWidth;
     private int sceneHeight;
@@ -103,7 +103,6 @@ public final class DepthLightRenderer implements Backend {
             return;
         }
         Shaping mode = shaping.current();
-        boolean surfaceColour = shaping.surfaceColourNow();
         ShaderInstance shader = LightShaders.of(mode);
         RenderTarget target = frame.target();
         if (shader == null || !target.useDepth || !attach(target) || !LightShaders.bindBlocks(shader)) {
@@ -116,11 +115,10 @@ public final class DepthLightRenderer implements Backend {
         }
         int bound = GlStateManager.getBoundFramebuffer();
         timer.begin();
-        if (mode.shapedByScene() || surfaceColour) {
+        if (mode.shapedByScene()) {
             copyScene(target);
             shader.setSampler(LightShaders.SCENE_SAMPLER, sceneCopy);
         }
-        shader.safeGetUniform(LightShaders.SURFACE_COLOUR).set(surfaceColour ? 1 : 0);
         shader.setSampler(LightShaders.DEPTH_SAMPLER, target.getDepthTextureId());
         shader.PROJECTION_MATRIX.set(RenderSystem.getProjectionMatrix());
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, lightTarget);

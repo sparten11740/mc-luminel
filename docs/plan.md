@@ -90,13 +90,14 @@ SignMod's are, with SignMod's version numbers. Older versions (1.20.1) and Forge
   against adding on the moonlit white floor, 97% of a red pool and 77% of a blue (81% and 50% screened alone), noon
   pools twice as strong as screened and unclipped, for 0.05 ms more at 16 and 64 lights and 0.3 ms at 256 seen from
   above, 0.2 to 0.6 ms with the lights round the camera. Growing more clipped the noon floor under many lights; the
-  other trees are to follow. The panel's gated surface term (each light times the scene's `hue^1.5` where the scene is
-  saturated) is the player's setting `surfaceColour`, off by default and on 1.21.1 only: its proof failed, as night
-  light makes white concrete read lavender and grass grey. No RGBA16F light buffer until every tree has a float colour
-  format. The spike's falloff was too steep; it now falls by the distance as a share of the reach, tuned by screenshots,
-  so a light keeps 45% of its strength halfway to its reach and a longer reach lights its middle more strongly. A facing
-  light shines on surfaces from half a block before its nearest point (`LUMINEL_FACING_LIFT`), so a strip lying on a
-  floor lights the floor round it; reach and the fade behind it are measured from the strip itself.
+  other trees are to follow. The panel's gated surface term (each light times the scene's `hue^1.5` where the scene
+  is saturated) was tried on 1.21.1 and taken out again: it reads the scene as lit, so at night the game's own light
+  passed for the surface's colour (white concrete read lavender, grass grey); it waits for the surface's own colour
+  (albedo) or the occlusion grid. No RGBA16F light buffer until every tree has a float colour format. The spike's
+  falloff was too steep; it now falls by the distance as a share of the reach, tuned by screenshots, so a light keeps
+  45% of its strength halfway to its reach and a longer reach lights its middle more strongly. A facing light shines on
+  surfaces from half a block before its nearest point (`LUMINEL_FACING_LIFT`), so a strip lying on a floor lights the
+  floor round it; reach and the fade behind it are measured from the strip itself.
 - **Cost**: screen-space light volumes, on every tree. The CPU works out the part of the screen each light reaches as
   a rectangle of view-space slopes (`render.LightVolume`: the tangent planes through the eye of the sphere round each
   end of its stretch, a quarter block wider for the view bobbing), set up at the farthest depth the light reaches; the

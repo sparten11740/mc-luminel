@@ -39,7 +39,7 @@ public final class FabricEntrypoint implements ClientModInitializer {
     public void onInitializeClient() {
         FabricLoader loader = FabricLoader.getInstance();
         ClientConfig config = ClientConfig.load(loader.getConfigDir());
-        ShapingSetting shaping = new ShapingSetting(config.surfaceColour());
+        ShapingSetting shaping = new ShapingSetting();
         LuminelClient client = new LuminelClient(Backends.make(shaping, FabricEntrypoint::modVersion), shaping,
             new Iris(loader.isModLoaded(Iris.MOD_ID)), config);
         FabricRendering.wire(client);

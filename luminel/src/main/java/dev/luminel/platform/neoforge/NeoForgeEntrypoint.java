@@ -44,7 +44,7 @@ public final class NeoForgeEntrypoint {
 
     public NeoForgeEntrypoint(IEventBus modBus) {
         ClientConfig config = ClientConfig.load(FMLPaths.CONFIGDIR.get());
-        ShapingSetting shaping = new ShapingSetting(config.surfaceColour());
+        ShapingSetting shaping = new ShapingSetting();
         client = new LuminelClient(Backends.make(shaping, NeoForgeEntrypoint::modVersion), shaping,
             new Iris(ModList.get().isLoaded(Iris.MOD_ID)), config);
         NeoForgeRendering.wire(modBus, client);

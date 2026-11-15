@@ -13,9 +13,8 @@ package dev.luminel.api;
  * <p>Where lights overlap, each adds only into the headroom the surface has left up to white, never past it, and
  * lights in any number come out the same in any order: on a dark surface a light shows as strong as its colour, on a
  * bright one only as much as the surface has room for, and many lights together brighten it towards white without
- * clipping. A light keeps its own colour on every surface, unless the player has asked for light on strongly coloured
- * surfaces to take on some of the surface's colour. This is how Luminel's own renderer draws; another backend, such
- * as Veil's lights, shades in its own way.
+ * clipping. A light keeps its own colour on every surface. This is how Luminel's own renderer draws; another backend,
+ * such as Veil's lights, shades in its own way.
  */
 public abstract sealed class Light permits PointLight, SegmentLight {
     /** The farthest a light reaches, in blocks; a longer reach is cut to it. */
