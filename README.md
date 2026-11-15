@@ -21,7 +21,8 @@ Install Luminel beside a mod that uses it. It works with Sodium and Embeddium.
 - `"shadows": true` lets solid blocks stop light, so a lamp behind a wall leaves the room in front of it dark.
   `false` lets light pass walls to its reach, which spares the frame what shadows cost. Shadows are drawn on every
   version Luminel runs on; under Veil's lights on 1.21.1 they are Veil's own, which a light set inside a block does
-  without.
+  without. With Sable on 1.21.1, the blocks of its ships stop light too, Luminel's own lights' (not Veil's): a lamp in
+  a ship's cabin stays inside it, and a ship passing over a lamp on the ground throws its shadow as it goes.
 
 Shader packs that do not draw the light themselves yet can be given it: install Luminel for Shader Packs beside
 Luminel and Iris, put Photon v1.4 or MakeUp Ultra Fast 9.6 from Modrinth in your `shaderpacks` folder and start the
@@ -101,7 +102,8 @@ if (!luminelLoaded || !LampLight.drawing()) { drawHalo(); }  // nothing on this 
 - `SegmentLight.between(...)` is a straight run lit from its nearest point, so a row of lamps is one light, and
   `facing(nx, ny, nz)` keeps a light off what lies behind it, as a strip on a wall leaves the room behind dark.
 - A light at a block of a Sable ship, given that block's position in the ship's plot as a block entity aboard has it,
-  is drawn where the ship shows the block, moving and turning with it, with no pose to write.
+  is drawn where the ship shows the block, moving and turning with it, with no pose to write. The ship's blocks stop
+  it as the world's do, and stop the lights round the ship too, wherever the ship goes.
 - `group.set(lights)` makes a group's lights exactly those given, matched by position, so a mod need keep nothing but
   the group: a light moved, recoloured or dimmed keeps its place without fading out and in, and only lights added or
   dropped fade. It is a map write, cheap enough to give the whole list each tick. `handle.light()` gives back the

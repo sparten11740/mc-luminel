@@ -27,15 +27,21 @@ the blocks round the camera is for.
   group's pose), Sable's ships as read (the companion versions, a pose's transform, a world box turned back into the
   plot), ships' grids (blocks addressed in plot coordinates, the box grown a block, bits flipped, change counts, reading
   and the safety net, chunks read again, the caps of 512 sections a grid and 2 MB in all, kept half a minute, made again
-  once outgrown), the hand-over as Luminel starts, groups' shadows, the uniform blocks every renderer writes, the grid
-  of blocks that stop light (its addressing, rows read at once, window, reading budget, slots reused as the camera
-  moves, bits flipped, chunks arriving and leaving, each slot noting when it last changed), the lights' visibility
-  volumes (a wall's shadow, a pillar's as wide as it hides, a lamp's own block and a strip on a wall hiding nothing, a
-  light near a solid face shining from beyond it, the clear box), how they are kept (entries, the frame's budget, worked
-  out again only as a light moves or a block in its box changes, forgotten once no longer drawn) and where they lie in
-  their texture (shelves, reuse, growth), where a backend whose shadows count a light's own block draws a strip from
-  (`ClearOfBlocks`: half a block behind in the open or run into a corner, just short of a wall behind it, just before a
-  face it lies on, nowhere when set into a block), and the pass's times, written with a full stop whatever the system's
+  once outgrown), ships' shadows (the ship that may shadow each light, its own or the nearest whose box meets its reach,
+  none past shadows' reach; a light aboard waiting unshown for its ship volume, one in the world shown without the
+  ship's shadow until its is ready; a place 20 million blocks out taken through the ship entry's float matrix within a
+  thousandth of a cell; as the ship moves, the ship volume of a light aboard kept and that of a light in the world
+  worked out again, the old one moving with the hull meanwhile; the nearest 128 lights taking the ship entries), the
+  hand-over as Luminel starts, groups' shadows, the uniform blocks every renderer writes, the grid of blocks that stop
+  light (its addressing, rows read at once, window, reading budget, slots reused as the camera moves, bits flipped,
+  chunks arriving and leaving, each slot noting when it last changed), the lights' visibility volumes (a wall's shadow,
+  a pillar's as wide as it hides, a lamp's own block and a strip on a wall hiding nothing, a light near a solid face
+  shining from beyond it, the clear box, every share the same whether rays missing the box of solid blocks are marched
+  or not), how they are kept (entries, the frame's budget, worked out again only as a light moves or a block in its box
+  changes, forgotten once no longer drawn) and where they lie in their texture (shelves, reuse, growth), where a backend
+  whose shadows count a light's own block draws a strip from (`ClearOfBlocks`: half a block behind in the open or run
+  into a corner, just short of a wall behind it, just before a face it lies on, nowhere when set into a block), and
+  the pass's times, written with a full stop whatever the system's
   language, and the shader-pack contract: the texture's packing read back as the include reads it (the header, the
   lights to the bit, the caps of 256 lights and 32 a tile, every light reaching a position found in its tile), the
   backend that writes it, and the include against the renderer's maths and the packing's layout. The build with its
@@ -164,6 +170,17 @@ the blocks round the camera is for.
   deck's middle (`sable:plot`) tints the deck under it by at least 40 and the pad eight blocks east not at all, and once
   the ship is moved eight blocks east (`sable teleport`), the deck there by at least 40 and the pad where it was not at
   all. Without the placement of lights aboard, the light lies 20 million blocks out and nothing is drawn (+0).
+- `ship-cabin`, a play test with Sable where shadows are drawn: a closed cabin of grey concrete, three blocks high
+  inside, round a deck five blocks square (white in the middle) is assembled into a ship; a red light of reach 8 at the
+  place in its plot in the middle of the cabin tints the floor, read from a camera inside it, by at least 40, and moves
+  the pad 2.5 blocks beyond the cabin's east wall, within its reach, by less than 5; again once the ship is turned 45
+  degrees (`sable teleport` with a yaw), the floor and the camera found where the ship shows them now (`sable:world`).
+- `ship-roof`, a play test with Sable where shadows are drawn: a table of grey concrete five blocks square on legs
+  two high is assembled into a ship; a red light of reach 16 in the world two blocks over its top moves the pad under
+  it by less than 5 and tints the pad 7.5 blocks east of it, past the table's shadow, by at least 20, both read from a
+  camera looking under the table; once the table is moved four blocks west, the light still, the pad under the light
+  rises by at least 40. Both ship checks fail under `--ship-shadows off` (the pad outside the cabin +17, under the
+  table +146), and `ship-roof` with a ship volume not worked out again as the ship moves (+17 once the table has gone).
 - `timer`, a play test too: with a grid of reach-8 lights round the player seen from 48 blocks over them, as
   docs/plan.md 5 measures the cost, the pass's average time in `luminel:status` reads one light above -0.05 ms and 64
   lights at least 0.2 ms more; skipped where the pass goes untimed. One light's quad takes about 0.05 ms, within the
@@ -172,7 +189,8 @@ the blocks round the camera is for.
 - `--backend none` holds the backend's pick to none for the run (`luminel:backend none`): the negative control, under
   which the checks of light fail wherever a renderer could draw. Under the test pack `--backend depth` is the inside
   checks' control: the lights drawn over the pack's finished picture, as before the contract, fail `contract`, `fog`
-  and `bloom`.
+  and `bloom`. `--ship-shadows off` holds the shadows of Sable's ships off for the run (`luminel:shipshadows off`): the
+  ship checks' control.
 - `--renderer <setup>` plays under a renderer or shader pack as players run them: `sodium`, `embeddium` (1.21.1
   NeoForge), or `iris:<pack>` with `complementary`, `bsl`, `photon`, `sildurs` or `makeup`, or `luminel-test`, the
   test pack kept in `testpacks/luminel-test` (CC0): vanilla-like lighting with Luminel's lights on its block-light
@@ -204,14 +222,15 @@ the blocks round the camera is for.
   backend that would draw were the pick not held, `held`, `max`, `lights` placed by every owner, `test` placed by the
   script, `drawn` handed to the backend last frame, `pass`, the backend's report of its cost, `iris`, `shader_pack`,
   `under_packs`, `draw` or `skip`, `shadows`, whether solid blocks stop light, `sable`, whether Sable's ships are
-  read, `ships`, how many the last frame saw near the camera, `ship_grids`, how many ships' grids are kept, and
-  `ship_blocks`, the blocks that stop light they hold);
+  read, `ships`, how many the last frame saw near the camera, `ship_grids`, how many ships' grids are kept,
+  `ship_blocks`, the blocks that stop light they hold, and `ship_shadows`, whether the blocks of ships stop light);
   `luminel:light add|move <name> <x,y,z> [<x,y,z>] [colour=] [reach=] [intensity=] [facing=]`, a point or a segment by
   a name the script chooses (`move` keeps what it is not given), `luminel:light remove <name>` and `luminel:light
   clear`; `luminel:lights`, a row for each; `luminel:grid <count> [spacing] [reach]` round the player; and
   `luminel:backend auto|none|<id>`, holding the pick from the next frame; and `luminel:shaderpacks draw|skip`, drawing
   the lights under a shader pack or standing every backend down under one, as the player's setting does; and
-  `luminel:shadows on|off`, as the player's setting `shadows` does. They place their lights as the test owner
+  `luminel:shadows on|off`, as the player's setting `shadows` does; and `luminel:shipshadows on|off`, letting the
+  blocks of Sable's ships stop light or holding ships' shadows off. They place their lights as the test owner
   `luminel-test`, through the public API.
 
 ## Layout
@@ -263,30 +282,42 @@ the blocks round the camera is for.
   a millisecond a frame, each slot noting when it last changed, `render/ShipGrid` the same for one of Sable's ships, at
   its blocks' places in its plot, over the box of its blocks grown a block (at most 512 sections, 256 KB), the slots of
   both laid out alike by `render/SectionSlots` and read by a volume through `render/Occupancy` (a row of 16 blocks, the
-  changes counted), `render/ShipGrids` the ships' grids the client keeps (one for each ship a frame's lights with
-  shadows lie aboard, kept half a minute after the last, 2 MB in all, a ship too large casting nothing, logged once,
-  made again should its blocks outgrow it), and `render/LevelOcclusion`, which keeps them for the level the player is
+  changes counted), `render/ShipGrids` the ships' grids the client keeps (one for each ship that may shadow a frame's
+  lights with shadows, kept half a minute after the last, 2 MB in all, a ship too large casting nothing, logged once,
+  made again should its blocks outgrow it), `render/ShipShadows`, which names that ship for each light each frame (the
+  ship it lies aboard, else the nearest of the ships near the camera whose box in the world meets the box round its
+  reach; one ship a light, none past shadows' 48 blocks) and gives each ship's transform from the world back into its
+  plot, and `render/LevelOcclusion`, which keeps them for the level the player is
   in (the camera's grid made as the first light with shadows is drawn, kept half a minute after the last, the ships'
   grids read in what is left of the same half millisecond, both told of chunks and block changes, a ship's arriving
   through the same events and mixin at its plot position, read through the version's `render/Occluders`) and hands the
   camera's grid to a backend drawing shadows in the `Frame` unless it keeps its own record of the blocks, as Veil's
-  backend does (`Backend.needsOcclusionGrid`); nothing draws from the ships' grids yet;
+  backend does (`Backend.needsOcclusionGrid`), and to a backend drawing ships' shadows (`Backend.drawsShipShadows`,
+  1.21.1's renderer) the ships' grids and `ShipShadows` too;
   `render/VisibilityVolume` one light's visibility volume, the share of the light seen from the middle of each block
   within its reach, a ray marched block by block from each to the light (its own block never hiding it, a light within a
-  quarter block of a solid face shining from beyond it), with the clear box round the light where
-  every block sees all of it, worked out cell by cell so a large one can take several frames, and
-  `render/VisibilityVolumes` the volumes a renderer keeps (by the `DrawnLight` object, which stays the same while a
-  light is placed), worked out again only as a light moves an eighth of a block or a block in its box changes, within
-  a millisecond a frame, packed into one RGBA8 texture by `render/VisibilityAtlas`, with each light's entry for the
-  shader; `render/PassTimes` the pass's GPU times the status reports, and
-  for the shader-pack contract `render/ShaderPackLights`, what the texture holds (RGBA8, a word a texel: header, lights,
-  tiles), `render/LightTiles` the tiles of the view each listing the lights reaching it, and `render/LightsTexture`, the
-  texture as each tree holds it; `client/` the `/luminel` command, the same for every loader's command source, its test
-  lights and their grid (`LightGrid`); `LuminelClient` what starts on a client: it starts the API on the first client
-  tick, ticks the leases, takes every light away when the player leaves a level, publishes the status and draws each
-  frame: before the level is drawn for a backend drawing inside a shader pack (`beforeLevel`), and once the world the
-  lights light is drawn for every other (`drawFrame`), telling the backend in the `Frame` whether to draw shadows (it
-  draws them, the player has them on and a light drawn asks for them) and handing it the grid then.
+  quarter block of a solid face shining from beyond it; a ray missing the box round the volume's solid blocks clear
+  unmarched), with the clear box round the light where every block sees all of it, worked out cell by cell so a large
+  one can take several frames, and `render/VisibilityVolumes` the volumes a renderer keeps (by the `DrawnLight`
+  object, which stays the same while a light is placed), worked out again only as a light moves an eighth of a block
+  or a block in its box changes, within a millisecond a frame, packed into one RGBA8 texture by
+  `render/VisibilityAtlas`, with each light's entry for the shader; for a renderer drawing ships' shadows, a light a
+  ship may shadow has a second volume there, its ship volume, worked out alike from the ship's grid round the light's
+  place in the ship's plot (a light aboard at its place as given, so once; a light in the world turned back into the
+  plot by the ship's pose in doubles, `render/ShipPlace`, so again as it moves an eighth of a block in that frame,
+  the old one shown meanwhile), both kinds sharing the texture and the millisecond (volumes missing first, then lights
+  in the world's ship volumes, then the nearest), a light aboard not shown until its ship volume is ready, and its
+  entry in a fifth block, at most 128 a frame, the nearest lights', holding a matrix composed each frame in doubles
+  from the ship's pose that takes a place from the camera's block to the ship volume's cells; `render/PassTimes` the
+  pass's GPU times the status reports, and for the shader-pack contract `render/ShaderPackLights`, what the texture
+  holds (RGBA8, a word a texel: header, lights, tiles), `render/LightTiles` the tiles of the view each listing the
+  lights reaching it, and `render/LightsTexture`, the texture as each tree holds it; `client/` the `/luminel` command,
+  the same for every loader's command source, its test lights and their grid (`LightGrid`); `LuminelClient` what starts
+  on a client: it starts the API on the first client tick, ticks the leases, takes every light away when the player
+  leaves a level, publishes the status and draws each frame: before the level is drawn for a backend drawing inside a
+  shader pack (`beforeLevel`), and once the world the lights light is drawn for every other (`drawFrame`), telling the
+  backend in the `Frame` whether to draw shadows (it draws them, the player has them on and a light drawn asks for them)
+  and handing it the grids then, the camera's and the ships'.
   `resources/assets/luminel/shaderpack/luminel.glsl` is the contract's include, which packs copy, written by
   `tools/include.mjs`. `platform/neoforge/` and `platform/fabric/` hold each loader's entry point, which starts the
   client, ticks it, registers the command and tells it of chunks arriving in the client level and leaving it, and each
@@ -343,7 +374,10 @@ the blocks round the camera is for.
   of its own holding only the main colour; each light with shadows is dimmed by its visibility volume as on 1.21.11, the
   volumes in a GL texture of its own (RGBA8, linear filtering, written with `glTexSubImage2D`), each light's entry in a
   fourth uniform buffer (`LuminelShadows`), the frame's block carrying `ViewToWorld` and `CameraFraction`, and the light
-  shader importing the shared maths (`#moj_import <luminel:occlusion.glsl>`); its wiring draws after block entities
+  shader importing the shared maths (`#moj_import <luminel:occlusion.glsl>`); it alone draws the shadows of Sable's
+  ships, which exist on this version alone, each light's ship entry in a fifth uniform buffer (`LuminelShipShadows`),
+  named in the spare fourth int of its entry in the fourth, and multiplied in by `luminelShipVisibility`, which the
+  other trees' shaders import and leave unused; its wiring draws after block entities
   (NeoForge's `AFTER_BLOCK_ENTITIES`, Fabric's `BEFORE_DEBUG_RENDER`) and, under a shader pack, after the level
   (NeoForge's `AFTER_LEVEL`, Fabric's own `GameRendererMixin`). `src/1.21.1/resources` holds its shaders: the vertex
   shader placing the quads, each shaping's fragment shader defining its mode and importing the shader's body
@@ -399,8 +433,9 @@ the blocks round the camera is for.
   Maven; `luminel/veil.gradle.kts`), touched only in that tree's `backend/VeilLights`, made only once `compat/Veil` has
   found it installed, and never bundled (the audit refuses its classes in any jar). Sable is never compiled against:
   its ships are read by reflection behind a mod-list check (`compat/Sable`), through its companion API's public names
-  and, where they can be reached, Sable's own for the exact box of a ship's blocks. Nothing of the game's or Sodium's
-  terrain shaders is patched. A mixin only hands over what a loader's events do not; it lives in
+  and, where they can be reached, Sable's own for the exact box of a ship's blocks; the blocks of a ship that cast its
+  shadows are read from the client level at their places in the plot, as any other block. Nothing of the game's or
+  Sodium's terrain shaders is patched. A mixin only hands over what a loader's events do not; it lives in
   `platform/<loader>/mixin`, and its config is not required.
 - **Veil and the 1.21.1 shaders.** Veil, which Sable carries, parses every core shader, ours among them, writes it out
   again and links it, then looks up every uniform the program has. So the 1.21.1 shaders, with what they import from
@@ -408,15 +443,18 @@ the blocks round the camera is for.
   its declaration out for a shader defining `LUMINEL_VOLUME_TEXEL_DEFINED`), use no while loop (written out without
   its semicolons), and keep every uniform block to arrays of two or more ints, floats, their vectors or float matrices:
   a lone member, or an array of structs, is warned of member by member at every link. A block is declared as rows
-  (`ivec4 Frame[7]`, `ivec4 Shadows[MAX_LIGHTS * 3]`) in the bytes the shared code writes, floats read with
+  (`ivec4 Frame[7]`, `ivec4 Shadows[MAX_LIGHTS * 3]`, `ivec4 ShipShadows[MAX_SHIP_SHADOWS * 6]`) in the bytes the
+  shared code writes, floats read with
   `intBitsToFloat`. `LightShaders` logs any member of any block that breaks this as a shader loads, and the `quiet`
   check fails on that line and on Veil's.
 - **Cost.** The pass runs once a frame, only when lights are placed, over at most `LightBlocks.MAX_LIGHTS`; a light
   costs only the pixels of its quad; the scene is copied once a frame lights are drawn. The grid of blocks that stop
   light exists only while lights with shadows are drawn (and half a minute after) and is read within half a millisecond
-  a frame, the grids of the ships they lie aboard within what is left of it (at least a section of each that waits); the
-  lights' visibility volumes are worked out on the CPU within a millisecond a frame, again only as a light moves or a
-  block in its box changes, and the shader reads one texel a light a pixel, none inside the light's clear box. Nothing
+  a frame, the grids of the ships that may shadow them within what is left of it (at least a section of each that
+  waits); the lights' visibility volumes, and their ship volumes, are worked out on the CPU within a millisecond a
+  frame together, again only as a light moves (in a ship's frame, for a ship volume) or a block in its box changes,
+  and the shader reads one texel a light a pixel, none inside the light's clear box, and one more for a light a ship
+  may shadow. Nothing
   scans anything every tick without a bound. A performance claim is measured in game, never assumed.
 - **Versions.** New rendering code goes in the version tree; the shared tree uses nothing that changed names between
   Minecraft versions where a stable name exists (JOML, Brigadier, `Vec3`, `RenderTarget`).

@@ -73,7 +73,10 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   aboard has its own position, in a group without a pose, is drawn where the ship shows that block, Luminel finding
   the ship through Sable's companion API by reflection (`compat/Sable`) and placing it by the pose Sable draws it by;
   its ship gone, the light fades out. A group following a pose keeps it. The game's light where such a light hangs is
-  read at its place in the plot, as Sable lights the ship's blocks with the plot's light.
+  read at its place in the plot, as Sable lights the ship's blocks with the plot's light. Whether a light lies in the
+  plot grid is asked of Sable for each light without a pose each frame (`isInPlotGrid`), a reflective call timed at
+  50 to 80 ns in a bare JVM (13 to 21 µs a frame for 256 lights; not timed in game), kept rather than a test of the
+  grid's extent written into Luminel, which Sable's container sets.
 - **Each owner's lights are capped** (decided 15 November 2026): `Selection` walks every placed light each frame,
   so one mod that adds lights and never removes them would slow every frame for every mod. An owner has at most 4096
   lights placed at once (`LightRegistry.MOST_LIGHTS_PER_OWNER`, sixteen times what a backend draws); past that a light
@@ -395,6 +398,48 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   64 and 256 lights, nothing from 48. The bricks cut a ray's steps threefold in open air but not in a room bounded by
   walls, and cheaper steps made no difference, so it was bound by its chain of dependent reads; the strip room's earlier
   +2.3 ms (1.2 to 3.5) was one run whose shadows-off reading every later session put at 2.4 to 3.5 ms.
+
+  Sable's ships cast shadows on 1.21.1 (15 November 2026; the one version Sable exists on, so the other trees' shaders
+  leave them out). A ship's blocks lie in its plot, 20 million blocks out, where the grid round the camera never holds
+  them, so a light passed a hull as if it were air. A light one of the ships may shadow (`render.ShipShadows`: the
+  ship it lies aboard, else the nearest ship near the camera whose box in the world meets the box round its reach; one
+  ship a light, none past shadows' 48 blocks) keeps its volume in the world and gains a second, its ship volume:
+  `VisibilityVolume` unchanged, fitted to the light's place in the ship's frame and read from the ship's grid
+  (`render.ShipGrid`), so the rules of a light's own block hold aboard. The shader multiplies the two; a ray is clear
+  when clear of both kinds of block, so for whole blocks the product is exact. A light aboard stands still in that
+  frame (its place in the plot, as given), so its ship volume is worked out once, while its world volume moves with
+  the ship; a light in the world is turned back into the plot by the inverse of the ship's pose in doubles
+  (`render.ShipPlace`) and its ship volume worked out again as it moves an eighth of a block in that frame, the one it
+  had shown meanwhile, which the shader places by the ship's pose each frame, so the shadow stays on the hull and only
+  its slant lags. Counting ship blocks into world volumes was dropped: a stale volume would leave the shadow behind, a
+  still light's whole volume would be redone, and turned blocks put into world cells leak at diagonals or thicken. A
+  light aboard is not shown until its ship volume is ready; a light in the world is drawn without the ship's shadow
+  until its is. Both kinds share the texture and the millisecond: volumes missing first, then lights in the world's
+  ship volumes, then the nearest. A ray missing the box round a volume's solid blocks is clear without being marched,
+  which halves the walk where the solid blocks lie in a corner of the volume, as a hull beside a light in the world
+  does (0.13 against 0.07 ms for a five by five hull, a point of reach 8, warm in Java), and is skipped where the
+  light's stretch lies inside that box, every ray ending there (a floor, a wall and a pillar, 0.117 and 0.114 ms); the
+  shares are the march's, which a unit test holds it to.
+
+  A fifth uniform block, `LuminelShipShadows`, holds the ship entries, 128 of 96 bytes, the nearest lights': three
+  rows of a matrix taking a place, counted from the camera's block, straight to the ship volume's cells, composed each
+  frame in doubles from the ship's pose (the camera's block less the pose's position and the rotation point less the
+  volume's corner are both small, so no float holds a plot coordinate; a place 20 million blocks out comes through the
+  float matrix within a thousandth of a cell, a unit test), the clear box in cells, and size, slices a row and
+  rectangle. A light's entry in the shadows' block names its ship entry in its spare fourth int.
+  `luminel:occlusion.glsl` factors out the filtered read and adds `luminelShipVisibility`; for Veil the block is rows
+  of ivec4, as the others.
+  A facing now counts as changed past the move tolerance in a part, which moves the place a facing light shines from by
+  half that, so a strip turning in a turning ship's frame is not worked out again every frame. Caps: 8 ships near the
+  camera, a grid at most 512 sections (256 KB, as many as a cube of 128 blocks) and 2 MB in all, a larger ship casting
+  nothing (logged once), one ship a light, 128 ship entries a frame. Left out: Create's contraptions, whose blocks are
+  not in the client level; ships touching or inside one another (one ship a light); partial blocks, as in the world;
+  Sable's scale; the Veil backend, whose occlusion counts only blocks round the camera; shader packs; the other trees;
+  the game's light for a light aboard reads its place in the plot. Seen on 1.21.1 NeoForge with Sable 2.0.6: a red
+  light in a closed cabin aboard lights the cabin and leaves the pad outside its wall as it was, turned 45 degrees or
+  not (with ships' shadows held off the pad outside rises by 17); a light over a table assembled into a ship leaves
+  the pad under it dark, the table's shadow soft-edged over about a block, and once the table is moved four blocks the
+  pad under the light is lit (+132; +17 where a world light's ship volume was never worked out again).
 - **Under shader packs**: switched off by default, a setting draws them anyway (the owner, 15 November 2026). Drawn,
   the lights can only go over the pack's finished picture (NeoForge `AfterLevel`; Fabric through one game-renderer
   mixin after the level is rendered), its translucents lit too, but untouched by the pack's grading, bloom, fog and
@@ -451,9 +496,11 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   drawn where it shows them), ranking and culling, the colour parser, packing sizes against the shader's uniform block,
   the api jar free of Minecraft, groups' shadows, the occlusion grid (addressing, rows, its window and reading budget,
   slots reused, bits flipped, chunks, the changes each slot notes), a Sable ship's grid as kept (addressing in plot
-  coordinates, bits flipped, change counts, the caps) and the visibility volumes (a wall's shadow, a pillar's as wide as
-  it hides, a lamp's and a strip's own block, a light near a face, the clear box, entries, the budget, working out
-  again, forgetting, the texture's shelves), and where Veil's backend draws a strip from, clear of solid blocks.
+  coordinates, bits flipped, change counts, the caps), the visibility volumes (a wall's shadow, a pillar's as wide as
+  it hides, a lamp's and a strip's own block, a light near a face, the clear box, the box test against the march,
+  entries, the budget, working out again, forgetting, the texture's shelves), ships' shadows (each light's ship, a
+  light aboard waiting, the ship entry's matrix 20 million blocks out, ship volumes kept or worked out again as the
+  ship moves, the cap of 128 entries), and where Veil's backend draws a strip from, clear of solid blocks.
 - **Server boots** of every node: start, stop, no Luminel error.
 - **Blockpilot**: custom commands (`luminel:status`, `luminel:light add|move|remove|clear`, `luminel:lights`,
   `luminel:grid`, `luminel:backend auto|none|depth`) in a development source set, reached behind a mod-loaded check;
@@ -462,7 +509,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   are drawn, a wall keeping a light off the pad behind it (`walls`) and a light's own block shadowing nothing round it
   (`mounted`), each seen to fail without the shadows it checks; with Sable (`--mods sable`), a light at a block of a
   ship's plot lighting the ship's deck where it is, and where it has been moved to (`ship-light`), seen to fail
-  without the placement of lights aboard.
+  without the placement of lights aboard, a light in a closed cabin aboard leaving the pad outside dark, turned or not
+  (`ship-cabin`), and a ship's table shadowing the pad under a light over it, its shadow going with the table
+  (`ship-roof`), both seen to fail with ships' shadows held off (`--ship-shadows off`).
 - **Renderers and shader packs**: Sodium on every node; Iris with Complementary Reimagined per Iris line; BSL,
   Photon, Sildur's Vibrant and MakeUp on one node; downloads pinned and checked against Modrinth's hashes, never in
   git (`tools/renderers.mjs`, `tools/playtest.mjs --renderer`), recorded in `docs/checks.md`. NeoForge's development
