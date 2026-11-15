@@ -167,14 +167,16 @@ function reachGame(node, clientProperties) {
 
 /**
  * A fresh flat world, the player standing in it, with the chunks in view arrived, at midnight with the daylight cycle
- * off (the rule's name changed in 1.21.11, so both are tried); a world already open is saved and left first. Where the
- * player stands in it: where every check starts.
+ * and mob spawning off (the rules' names changed in 1.21.11, so both are tried): bats, which spawn in the dark even in
+ * peaceful, would otherwise fly through the pictures the checks read. A world already open is saved and left first.
+ * Where the player stands in it: where every check starts.
  */
 function freshWorld(node) {
   send(node, "?leave", WORLD_SECONDS);
   send(node, `?delete world ${WORLD}`);
   must(node, `create world ${WORLD} flat peaceful`, WORLD_SECONDS);
-  send(node, "?server gamerule doDaylightCycle false; ?server gamerule advance_time false");
+  send(node, "?server gamerule doDaylightCycle false; ?server gamerule advance_time false; "
+    + "?server gamerule doMobSpawning false; ?server gamerule spawn_mobs false");
   midnight(node);
   return must(node, `wait 40t; settle timeout=${WORLD_SECONDS}s; status`, WORLD_SECONDS + REPLY_SECONDS).pos;
 }
