@@ -32,6 +32,11 @@ public final class LightShaders {
     public static final String DEPTH_SAMPLER = "DepthSampler";
     /** A copy of the main target's colour as the level left it, before any light, read by every mode. */
     public static final String SCENE_SAMPLER = "SceneSampler";
+    /**
+     * The game's lightmap, the colour of its own light at each block and sky light level, read by the default shaping
+     * to take the game's light out of what a surface shows ({@link GameLight}).
+     */
+    public static final String LIGHTMAP_SAMPLER = "LightmapSampler";
 
     /** Each mode's shader as last loaded; a mode is missing until its shader has loaded and passed the check. */
     private static final Map<Shaping, ShaderInstance> LOADED = new EnumMap<>(Shaping.class);

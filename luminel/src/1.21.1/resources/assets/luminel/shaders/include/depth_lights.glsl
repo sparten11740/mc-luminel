@@ -5,11 +5,12 @@
 // inverted in the vertex shader; a pixel none of the quad's lights reaches is let go before anything more is done, and
 // the rest take their normal from their neighbours' positions and the quad's lights, from the first in reach on, by the
 // shared maths of luminel:lighting.glsl, blended over what the quads before put there. 0 lights in the light's own
-// colour, each light first grown by the share of the headroom the surface had filled, then screened into the headroom
-// it has left: the quad's lights into one another here, as the renderer's blend (ONE, ONE_MINUS_SRC_COLOR) screens the
-// quad into the scene and the quads before, the same in any order and never past white. 1 adds the light multiplied by
-// the scene's colour, 2 in the scene colour's hue, kept to be compared as they are on the other trees. Every mode reads
-// the scene from a copy taken before the pass.
+// colour, each light first taking on some of a coloured surface's own colour, found with the game's lightmap where the
+// quad's first light hangs, and grown by the share of the headroom the surface had filled, then screened into the
+// headroom it has left: the quad's lights into one another here, as the renderer's blend (ONE, ONE_MINUS_SRC_COLOR)
+// screens the quad into the scene and the quads before, the same in any order and never past white. 1 adds the light
+// multiplied by the scene's colour, 2 in the scene colour's hue, kept to be compared as they are on the other trees.
+// Every mode reads the scene from a copy taken before the pass.
 
 #moj_import <luminel:lighting.glsl>
 #moj_import <luminel:depth_lights_room.glsl>
@@ -31,6 +32,10 @@ layout(std140) uniform LuminelLights {
 
 uniform sampler2D DepthSampler;
 uniform sampler2D SceneSampler;
+#if SHAPING == 0
+// The game's lightmap, the colour of its own light at each block and sky light level.
+uniform sampler2D LightmapSampler;
+#endif
 
 flat in int firstLight;
 flat in int lightCount;
@@ -72,14 +77,20 @@ void main() {
     }
     vec3 normal = normalAt(pixel, position);
     vec3 scene = texelFetch(SceneSampler, pixel, 0).rgb;
+#if SHAPING == 0
+    // The quad's lights crowd one part of the screen, so they are taken to hang in the game's light its first does.
+    vec3 surface = luminelSurface(scene,
+        texelFetch(LightmapSampler, luminelGameLightTexel(Lights[firstLight * 4 + 2]), 0).rgb);
+#endif
     vec3 light = vec3(0.0);
     for (; i < end; i++) {
         vec3 one = luminelShade(position, normal, Lights[i * 4], Lights[i * 4 + 1], Lights[i * 4 + 2],
             Lights[i * 4 + 3]);
 #if SHAPING == 0
-        // Grown by what the surface showed, then screened into what the lights before it left, as the blend screens
-        // the quad into the scene. No light grows past 1 in a channel, so nothing passes white.
-        light += luminelHeadroomBoost(one, scene, LUMINEL_HEADROOM_BOOST) * (1.0 - light);
+        // Taking on the surface's colour and grown by what it showed, then screened into what the lights before it
+        // left, as the blend screens the quad into the scene. No light grows past 1 in a channel, so nothing passes
+        // white.
+        light += luminelHeadroomBoost(one * surface, scene, LUMINEL_HEADROOM_BOOST) * (1.0 - light);
 #else
         light += one;
 #endif

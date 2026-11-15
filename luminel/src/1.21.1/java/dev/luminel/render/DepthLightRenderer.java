@@ -16,6 +16,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.List;
 import java.util.Set;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL15;
@@ -30,22 +31,25 @@ import org.lwjgl.opengl.GL31;
  * its depth and the game's projection of the level (view bobbing included, as the depth was drawn with it), inverted in
  * the shader; a pixel beyond the reach of its quad's lights is let go there, and the rest take their normal from the
  * positions of their neighbours and the lights in reach. In the default additive shaping the light is screen-blended:
- * each light, first grown by the share of the headroom the surface had filled (read from a copy of the scene taken
- * before the first quad), takes its share of the headroom up to white that the scene and the other lights have left, so
- * overlapping lights never push a surface past white, keep their gradients where adding them would clip, and come out
- * the same in any order (see {@link #drawQuads}). 1.21.1 predates the render pipeline API, so the pass is plain OpenGL:
- * a core shader of the game's ({@link LightShaders}), the uniform blocks in GL uniform buffers bound by hand (1.21.1's
- * uniforms know no blocks), and a framebuffer of its own holding only the main target's colour texture, so that the
- * main depth texture is read while drawing into a framebuffer it is not attached to (reading the depth of the
- * framebuffer being drawn into is undefined, and macOS's driver holds to that). Nothing of the game's own terrain
- * shaders is touched, so it draws the same under Sodium; and knowing nothing but depth, light passes through walls
- * until occlusion is added.
+ * each light, first taking on some of a coloured surface's own colour (found with the game's lightmap, which tells the
+ * colour of the game's own light where the light hangs) and grown by the share of the headroom the surface had filled
+ * (read from a copy of the scene taken before the first quad), takes its share of the headroom up to white that the
+ * scene and the other lights have left, so overlapping lights never push a surface past white, keep their gradients
+ * where adding them would clip, and come out the same in any order (see {@link #drawQuads}). 1.21.1 predates the render
+ * pipeline API, so the pass is plain OpenGL: a core shader of the game's ({@link LightShaders}), the uniform blocks in
+ * GL uniform buffers bound by hand (1.21.1's uniforms know no blocks), and a framebuffer of its own holding only the
+ * main target's colour texture, so that the main depth texture is read while drawing into a framebuffer it is not
+ * attached to (reading the depth of the framebuffer being drawn into is undefined, and macOS's driver holds to that).
+ * Nothing of the game's own terrain shaders is touched, so it draws the same under Sodium; and knowing nothing but
+ * depth, light passes through walls until occlusion is added.
  */
 public final class DepthLightRenderer implements Backend {
     /** The depth the depth buffer is cleared to, where nothing was drawn: 1.21.1 draws depth the usual way round. */
     private static final float FAR_DEPTH = 1F;
     /** The vertices of a light's quad: two triangles. */
     private static final int QUAD_VERTICES = 6;
+    /** Which of the textures the game hands its shaders is the lightmap: the third, its shaders' Sampler2. */
+    private static final int LIGHTMAP_SHADER_TEXTURE = 2;
 
     private final ShapingSetting shaping;
     private final PassTimer timer = new PassTimer();
@@ -118,6 +122,9 @@ public final class DepthLightRenderer implements Backend {
         copyScene(target);
         shader.setSampler(LightShaders.SCENE_SAMPLER, sceneCopy);
         shader.setSampler(LightShaders.DEPTH_SAMPLER, target.getDepthTextureId());
+        if (mode.readsGameLight()) {
+            shader.setSampler(LightShaders.LIGHTMAP_SAMPLER, lightmapTexture());
+        }
         shader.PROJECTION_MATRIX.set(RenderSystem.getProjectionMatrix());
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, lightTarget);
         GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, UniformBlock.FRAME.binding(), frameBuffer);
@@ -127,6 +134,21 @@ public final class DepthLightRenderer implements Backend {
         drawQuads(shader, mode, count);
         timer.end();
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, bound);
+    }
+
+    /**
+     * The GL texture of the game's lightmap, a texel for each block and sky light level, which the default shaping
+     * reads to take the game's own light out of what a surface shows. The game keeps the texture to itself and hands
+     * it to its shaders as their third texture, so it is turned on there as the game does before drawing the level,
+     * which also binds it with the filtering the game gives it, through the game's own record of what GL has bound,
+     * and read back; the shaders' third texture is then put back as it was.
+     */
+    private static int lightmapTexture() {
+        int before = RenderSystem.getShaderTexture(LIGHTMAP_SHADER_TEXTURE);
+        Minecraft.getInstance().gameRenderer.lightTexture().turnOnLightLayer();
+        int lightmap = RenderSystem.getShaderTexture(LIGHTMAP_SHADER_TEXTURE);
+        RenderSystem.setShaderTexture(LIGHTMAP_SHADER_TEXTURE, before);
+        return lightmap;
     }
 
     @Override
