@@ -174,6 +174,13 @@ the blocks round the camera is for.
   `--backend veil` both play with Veil's occlusion and fail on brightness alone, Veil's light being dimmer than ours:
   `walls` reads west +26 and east +10 without the wall and east 0 with it, `mounted` +11 under the strip and +39
   beside the lamp, as with shadows off, where Veil's occlusion as it comes read +0 and +0.
+- `end` and `cove`, play tests too, with that wall standing and the camera four blocks west of it looking at its face:
+  a red strip lying on the pad, facing up, run four blocks west to end at the wall's face, raises the redness of the
+  wall 1.1 blocks over its end by at least 40, where a strip shaded from its nearest point, the end, only grazes the
+  wall (+0); and a red strip at 0.4 intensity lying on the pad along the wall's foot, half a block from it, raises the
+  wall's redness 0.15 blocks over the pad by at least 5 more than 0.6 blocks over it, and that by at least 40, as a cove
+  light is brightest by its strip, where a strip lit from half a block over itself lit the wall brightest half a block
+  up (+67 against +79).
 - `ship-light`, a play test with Sable (`--mods sable`; skipped where `luminel:status` says `sable=false`): a deck of
   white concrete five blocks square, laid on the pad four blocks west of its centre, is assembled into a ship
   (`sable assemble area`), which rests on the pad; a red light at the place in the ship's plot 1.5 blocks over the
@@ -225,8 +232,9 @@ the blocks round the camera is for.
   check prints `luminel:status` while each light is lit (backend, shader pack, whether the lights are drawn under it,
   pass cost), and `--shots` keeps a screenshot of each lit scene, `<node>-<setup>-<scene>.png`: the pad under the red
   light and under the blue, the red spot light's pool, the room seen from a corner, the pad from above with the wall of
-  `walls` standing beside its light, shadows on and off, the strip and the lamp of `mounted` lit, and under a pack
-  declaring the contract the pad under the red light from ten blocks and from the fog check's far height.
+  `walls` standing beside its light, shadows on and off, the strip and the lamp of `mounted` lit, the wall's face over
+  the strips of `end` and `cove`, and under a pack declaring the contract the pad under the red light from ten blocks
+  and from the fog check's far height.
   `docs/checks.md` records the renderers and packs played on each node, with what the screenshots showed.
 - Luminel's commands for Blockpilot, `help luminel:` in game: `luminel:status` (`backend`, `drawing`, `kinds`, the kinds
   of light it draws, `available`, the backend that would draw were the pick not held, `held`, `max`, `lights` placed by

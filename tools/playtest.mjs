@@ -361,8 +361,17 @@ function layPad(node, start) {
  * surface: each one's mean colour by its name.
  */
 function read(node, steps, spots) {
-  const regions = Object.entries(spots).map(([name, at]) => `${name}=@${pos(over(at, SURFACE))}`).join(" ");
-  return must(node, `${steps ? `${steps}; ` : ""}wait ${SETTLE}; pixels ${regions} r=${SPOT}`);
+  const lifted = Object.fromEntries(Object.entries(spots).map(([name, at]) => [name, over(at, SURFACE)]));
+  return readPoints(node, steps, lifted, SPOT);
+}
+
+/**
+ * Runs a script of steps, if any, waits for the picture to settle, and reads the spots named, each a point in the
+ * world as given and as far round it as the radius, in blocks: each one's mean colour by its name.
+ */
+function readPoints(node, steps, points, radius) {
+  const regions = Object.entries(points).map(([name, at]) => `${name}=@${pos(at)}`).join(" ");
+  return must(node, `${steps ? `${steps}; ` : ""}wait ${SETTLE}; pixels ${regions} r=${radius}`);
 }
 
 /** How much a spot shows a colour's channel ("r" or "b") over the mean of the other two, 0-255. */
@@ -1008,6 +1017,101 @@ function checkMounted(node, start) {
   }
 }
 
+// --- Strips ----------------------------------------------------------------------------------------------------------
+
+// How far over the pad a strip lying on it lies, in blocks: half a pixel, as an LED strip's light does.
+const STRIP_OFF_PAD = 1 / 32;
+// A strip lying on the pad, facing up, run west from the wall's face to end at it: how far it runs and its reach, and
+// how high over the pad the spot on the wall over its end lies, in blocks.
+const END_LENGTH = 4;
+const END_REACH = 4;
+const END_SPOT_HIGH = 1.1;
+// A strip lying on the pad along the wall's foot, facing up, as a cove light lies: how far it runs north and south of
+// the pad's centre, how far from the wall's face it lies (the middle of the block before the wall), its reach and its
+// intensity, low enough that the wall's red stays short of 255 by the strip; and how high over the pad the two spots
+// on the wall over its middle lie, in blocks.
+const COVE_HALF = 2;
+const COVE_OFF = 0.5;
+const COVE_REACH = 4;
+const COVE_INTENSITY = 0.4;
+const COVE_LOW = 0.15;
+const COVE_HIGH = 0.6;
+// How much more, at least, a cove strip raises the wall's redness at the lower spot than at the higher.
+const COVE_BRIGHTER = 5;
+// How far west of the wall's face and how high over the pad the camera looks at the face from, in blocks, and the
+// radius of a spot read on the face, small enough that a spot by the wall's foot takes nothing of the pad.
+const FACE_CAMERA_OFF = 4;
+const FACE_CAMERA_HIGH = 1.5;
+const FACE_SPOT = 0.1;
+
+/** A point of the wall's western face so high over the pad, just off the face, at the pad's centre north to south. */
+function onFace(centre, high) {
+  return [Math.floor(centre[0]) + WALL_EAST - SURFACE, centre[1] + high, centre[2]];
+}
+
+/** Stands the wall on the pad and turns the camera to its western face from the pad, looking at its middle. */
+function faceTheWall(node, centre) {
+  fillBlocks(node, wallBlocks(centre), "gray_concrete");
+  const camera = [Math.floor(centre[0]) + WALL_EAST - FACE_CAMERA_OFF, centre[1] + FACE_CAMERA_HIGH, centre[2]];
+  must(node, `camera at ${pos(camera)} look ${pos(onFace(centre, FACE_CAMERA_HIGH / 2))}; wait ${SETTLE}`);
+}
+
+/** A strip's step, as luminel:light takes it: a red segment between two points, facing up, of that reach. */
+function addStrip(name, from, to, reach, more = "") {
+  return `luminel:light add ${name} ${pos(from)} ${pos(to)} colour=red reach=${reach} facing=0,1,0${more}`;
+}
+
+// A strip lights a wall square to it at its end with the light along its length (docs/plan.md 5): a red strip lying on
+// the pad, facing up, run west to end at the wall's face, tints the wall over its end, where light taken from its
+// nearest point, the end itself, would only graze the wall and leave it dark however long the strip.
+function checkEnd(node, start) {
+  if (!drawsHere(node, "end")) {
+    return;
+  }
+  const centre = layPad(node, start);
+  const face = Math.floor(centre[0]) + WALL_EAST;
+  const spots = { end: onFace(centre, END_SPOT_HIGH) };
+  const [y, z] = [centre[1] + STRIP_OFF_PAD, centre[2]];
+  try {
+    faceTheWall(node, centre);
+    const before = readPoints(node, "", spots, FACE_SPOT);
+    const lit = readPoints(node, addStrip("end", [face, y, z], [face - END_LENGTH, y, z], END_REACH), spots,
+      FACE_SPOT);
+    photograph(node, "end");
+    const rise = change(before, lit, "end", "r");
+    expect(rise >= LIT, "a strip lying on the pad lights the wall it ends at",
+      `the wall ${END_SPOT_HIGH} blocks over its end +${rise}`);
+  } finally {
+    send(node, `?server fill ${wallBlocks(centre)} minecraft:air`);
+  }
+}
+
+// A strip lying along a wall's foot lights the wall brightest by the strip, as cove light is (docs/plan.md 5): a red
+// strip lying on the pad before the wall, facing up, reddens the wall a little over the pad more than half a block
+// higher, where a light taken from half a block over the strip would light the wall brightest half a block up.
+function checkCove(node, start) {
+  if (!drawsHere(node, "cove")) {
+    return;
+  }
+  const centre = layPad(node, start);
+  const spots = { low: onFace(centre, COVE_LOW), high: onFace(centre, COVE_HIGH) };
+  const [x, y] = [Math.floor(centre[0]) + WALL_EAST - COVE_OFF, centre[1] + STRIP_OFF_PAD];
+  const strip = addStrip("cove", [x, y, centre[2] - COVE_HALF], [x, y, centre[2] + COVE_HALF], COVE_REACH,
+    ` intensity=${COVE_INTENSITY}`);
+  try {
+    faceTheWall(node, centre);
+    const before = readPoints(node, "", spots, FACE_SPOT);
+    const lit = readPoints(node, strip, spots, FACE_SPOT);
+    photograph(node, "cove");
+    const [low, high] = [change(before, lit, "low", "r"), change(before, lit, "high", "r")];
+    expect(high >= LIT && low >= high + COVE_BRIGHTER,
+      "a strip lying along a wall's foot lights the wall brightest by the strip",
+      `the wall ${COVE_LOW} blocks over the pad +${low}, ${COVE_HIGH} blocks over it +${high}`);
+  } finally {
+    send(node, `?server fill ${wallBlocks(centre)} minecraft:air`);
+  }
+}
+
 // --- Ships -----------------------------------------------------------------------------------------------------------
 
 // The deck of the ship the ship checks build: white concrete one block thick on the pad, reaching so many blocks each
@@ -1329,6 +1433,8 @@ const CHECKS = {
     run: checkMounted, smoke: false,
     about: "a strip on a wall's face and a light inside a lamp block light round them",
   },
+  end: { run: checkEnd, smoke: false, about: "a strip lying on the pad lights the wall it ends at" },
+  cove: { run: checkCove, smoke: false, about: "a strip along a wall's foot lights the wall brightest by the strip" },
   "ship-light": {
     run: checkShipLight, smoke: false,
     about: "a light at a block of a Sable ship's plot lights the ship's deck where it is, and moves with it",
