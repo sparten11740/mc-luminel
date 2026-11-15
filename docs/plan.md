@@ -102,6 +102,15 @@ SignMod's are, with SignMod's version numbers. Older versions (1.20.1) and Forge
   screenshots, so a light keeps 45% of its strength halfway to its reach and a longer reach lights its middle more
   strongly. A facing light shines on surfaces from half a block before its nearest point (`LUMINEL_FACING_LIFT`), so a
   strip lying on a floor lights the floor round it; reach and the fade behind it are measured from the strip itself.
+- **Normals**: rebuilt from depth, checked on 15 November against Veil 4.5.2's own normal buffer in the same frame
+  (1.21.1 NeoForge, nine views): they agree on block faces (99% within 2.1 degrees) and entity bodies, and differ only
+  on the one-pixel line of a crease, where either face is right, on entities' outlines (2 to 4% of their pixels by
+  more than 45 degrees) and on plants a few pixels wide in the distance (22 to 33%), whose normal depth cannot know.
+  Veil's entities look more natural not for its normals (shading ours with them changes nothing measurable) but for
+  light times the surface's own colour and a wrap that still lights faces turned away at 29%: with both, our light on
+  entities follows Veil's at a correlation of 0.94, against 0.77 as it is. Neither is taken: the surface's own colour
+  needs a buffer the depth-only pass does not have (stand-ins from the scene copy did worse, 0.74), and the wrap would
+  light walls turned away from a light. Our N·L is already the stronger, 3.6 times Veil's light on entities.
 - **Cost**: screen-space light volumes, on every tree. The CPU works out the part of the screen each light reaches as
   a rectangle of view-space slopes (`render.LightVolume`: the tangent planes through the eye of the sphere round each
   end of its stretch, a quarter block wider for the view bobbing), set up at the farthest depth the light reaches; the
