@@ -75,9 +75,10 @@ the blocks round the camera is for.
   to ..." tasks and switch back before committing. To see Veil's lights on a 1.21.1 node, put Veil's jar from Modrinth
   (its SHA-1 checked against Modrinth's API) in that node's `run/mods`; `/luminel backend veil|depth|auto` then holds
   the pick to one backend or lets it go.
-- CI (`.github/workflows/build.yml`) builds every node on every push to `main` and every pull request, with Luminel
-  for Shader Packs (fetching the pinned Photon and MakeUp first, for its tests), audits the jars and boots each on its
-  server, one job per node.
+- CI (`.github/workflows/build.yml`) runs only when the owner asks for it (`workflow_dispatch`: `gh workflow run
+  build.yml`), never on a push or pull request, as this private repository's Actions minutes are limited. It builds
+  every node with Luminel for Shader Packs (fetching the pinned Photon and MakeUp first, for its tests), audits the jars
+  and boots each on its server, one job per node.
 - Gradle's toolchains fetch the JDKs; the daemon runs on 25 (`gradle/gradle-daemon-jvm.properties`). The code compiles
   for 21 on 1.21.x and 25 on 26.x, so shared code keeps to Java 21, and `dev.luminel.api` to Java 17.
 
@@ -390,6 +391,8 @@ the blocks round the camera is for.
 
 - **Review before every commit** with the review-changes skill (`.claude/skills/review-changes/SKILL.md`; agents
   without skills follow that file as a checklist), and fix what it finds first.
-- **Push** to `origin main` after each commit. A red CI build is fixed before anything else lands.
+- **Push** to `origin main` after each commit, once `./gradlew build` and `node tools/audit.mjs` pass locally (and
+  `node tools/boot.mjs` where entry points, metadata or loading changed): CI no longer runs on pushes. Start CI only
+  when the owner asks; a red CI build is fixed before anything else lands.
 - **Verify in game** what the build cannot show: how light falls, its colour on grey and white surfaces, what it does at
   a wall, and the frame cost at 0, 16, 64 and 256 lights. Say plainly what was not verified.

@@ -1,12 +1,12 @@
 name: build
 
-# Every push to main and every pull request: every node builds, and Luminel for Shader Packs' jar for each loader;
-# every jar holds only its own loader's and game version's, and every jar leaves a real dedicated server of its loader
-# starting and stopping cleanly, as a client-only library must.
+# Run by hand only, when the owner asks for it (Actions, Run workflow, or `gh workflow run build.yml`): this private
+# repository's Actions minutes are limited, so pushes and pull requests do not start it; before each push the build,
+# the audit and, where loading changed, the boots are run locally instead. Every node builds, and Luminel for Shader
+# Packs' jar for each loader; every jar holds only its own loader's and game version's, and every jar leaves a real
+# dedicated server of its loader starting and stopping cleanly, as a client-only library must.
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Every node built, then its jar audited. Pushes to main write the Gradle cache; pull requests only read it.
+  # Every node built, then its jar audited. Runs on main write the Gradle cache; runs on other branches only read it.
   build:
     runs-on: ubuntu-latest
     outputs:
