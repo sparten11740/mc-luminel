@@ -17,6 +17,10 @@ apply(from = treeDir.resolve("common.gradle.kts"))
 @Suppress("UNCHECKED_CAST")
 val modMetadata = extra["modMetadata"] as Map<String, String>
 
+// Veil, compiled against where the node's Minecraft has it, never bundled.
+extra["veilConfiguration"] = "compileOnly"
+apply(from = treeDir.resolve("veil.gradle.kts"))
+
 // Every jar lands in the root build/libs.
 tasks.jar {
     destinationDirectory = rootProject.layout.buildDirectory.dir("libs")

@@ -6,8 +6,9 @@ import java.util.Set;
 
 /**
  * One way of drawing the lights: our own renderer, another mod's lights (Veil's), or none. Each frame the active
- * backend is handed the lights chosen for it, at most {@link #maxLights()}, each at the fade it is drawn at; it keeps
- * nothing of them from one frame to the next, so a backend coming or going between frames loses nothing.
+ * backend is handed the lights chosen for it, at most {@link #maxLights()}, each at the fade it is drawn at; the
+ * lights are handed whole each frame, so a backend coming or going between frames loses nothing, and one that keeps
+ * lights drawn between frames (in another mod's renderer) takes them away when told to {@link #release()}.
  */
 public interface Backend {
     /** The backend that draws nothing, active when no other backend can draw on this client. */
@@ -31,5 +32,13 @@ public interface Backend {
     /** A line on how the backend is doing, for the status command (what its pass costs), or null when it has none. */
     default String report() {
         return null;
+    }
+
+    /**
+     * Takes away whatever the backend keeps drawn between frames, as another backend takes over: a backend whose
+     * lights another mod draws takes them out of that mod's renderer, which would draw them on otherwise. A backend
+     * that keeps nothing does nothing.
+     */
+    default void release() {
     }
 }

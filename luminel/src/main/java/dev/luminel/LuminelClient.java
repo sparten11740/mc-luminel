@@ -6,7 +6,6 @@ import dev.luminel.backend.Backend;
 import dev.luminel.backend.BackendSelector;
 import dev.luminel.backend.DrawnLight;
 import dev.luminel.backend.Frame;
-import dev.luminel.backend.VeilBackend;
 import dev.luminel.client.ClientConfig;
 import dev.luminel.compat.Iris;
 import dev.luminel.lights.LightRegistry;
@@ -19,8 +18,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The library as it runs on a client: the registry behind the API, the backends it may draw with, and the settings the
- * command changes. The loader's entry point makes one as the client starts, handing it this version's own renderer
- * ({@code render.OwnRenderer}) and the player's settings, and calls {@link #tick()} each client tick; its version's
+ * command changes. The loader's entry point makes one as the client starts, handing it this version's backends
+ * ({@code backend.Backends}) and the player's settings, and calls {@link #tick()} each client tick; its version's
  * render wiring calls {@link #drawFrame} each frame. The API starts on the first tick, on the client's main thread, the
  * only thread that places lights from then on.
  */
@@ -44,14 +43,13 @@ public final class LuminelClient {
     private ClientLevel level;
 
     /**
-     * Starts the client half: {@code ownRenderer} is this version's own renderer, preferred over Veil's lights where
-     * both could draw unless the player's settings in {@code config} say otherwise, and {@code shaping} the setting it
-     * reads.
+     * Starts the client half: {@code backends} are those this version draws with, in its own order of preference,
+     * which the player's settings in {@code config} may change; {@code shaping} is the setting our renderer reads.
      */
-    public LuminelClient(Backend ownRenderer, ShapingSetting shaping, Iris iris, ClientConfig config) {
+    public LuminelClient(List<Backend> backends, ShapingSetting shaping, Iris iris, ClientConfig config) {
         this.shaping = shaping;
         this.iris = iris;
-        selector = new BackendSelector(List.of(ownRenderer, new VeilBackend()), config.preferredBackend());
+        selector = new BackendSelector(backends, config.preferredBackend());
         Luminel.LOGGER.info("Luminel started; backends {}, best first; Iris {}", selector.ids(),
             iris.present() ? "present" : "absent");
         if (config.preferredBackend() != null && !selector.ids().contains(config.preferredBackend())) {
@@ -79,11 +77,16 @@ public final class LuminelClient {
     }
 
     /**
-     * Draws a frame's lights: picks the backend that draws them, chooses the lights it takes from where the frame is
-     * seen, and has it draw them. {@code partialTick} is how far the frame falls between two ticks.
+     * Draws a frame's lights: picks the backend that draws them, the one that drew before letting go of what it keeps
+     * drawn when another takes over, chooses the lights it takes from where the frame is seen, and has it draw them.
+     * {@code partialTick} is how far the frame falls between two ticks.
      */
     public void drawFrame(Frame frame, float partialTick) {
-        active = selector.pick();
+        Backend picked = selector.pick();
+        if (picked != active) {
+            active.release();
+            active = picked;
+        }
         publishStatus();
         Vec3 camera = frame.cameraPos();
         double viewDistance = Minecraft.getInstance().options.getEffectiveRenderDistance() * CHUNK_BLOCKS;

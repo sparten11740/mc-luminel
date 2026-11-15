@@ -2,11 +2,11 @@ package dev.luminel.platform.neoforge;
 
 import dev.luminel.Luminel;
 import dev.luminel.LuminelClient;
+import dev.luminel.backend.Backends;
 import dev.luminel.client.ClientConfig;
 import dev.luminel.client.LuminelCommand;
 import dev.luminel.compat.Iris;
 import dev.luminel.compat.PlayTests;
-import dev.luminel.render.OwnRenderer;
 import dev.luminel.render.ShapingSetting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
@@ -21,7 +21,7 @@ import net.neoforged.neoforge.common.NeoForge;
 
 /**
  * Starts the library on NeoForge, on clients only: a server has no lights to draw and loads none of this. It makes the
- * client with this version's own renderer and the player's settings, ticks it each client tick, registers the command,
+ * client with this version's backends and the player's settings, ticks it each client tick, registers the command,
  * hands the rest to this version's {@link NeoForgeRendering}, which wires the game's render events to it, and offers
  * the client to the play tests' commands, which a development run with Blockpilot has.
  */
@@ -44,12 +44,18 @@ public final class NeoForgeEntrypoint {
 
     public NeoForgeEntrypoint(IEventBus modBus) {
         ShapingSetting shaping = new ShapingSetting();
-        client = new LuminelClient(OwnRenderer.make(shaping), shaping, new Iris(ModList.get().isLoaded(Iris.MOD_ID)),
-            ClientConfig.load(FMLPaths.CONFIGDIR.get()));
+        client = new LuminelClient(Backends.make(shaping, NeoForgeEntrypoint::modVersion), shaping,
+            new Iris(ModList.get().isLoaded(Iris.MOD_ID)), ClientConfig.load(FMLPaths.CONFIGDIR.get()));
         NeoForgeRendering.wire(modBus, client);
         PlayTests.offer(client, ModList.get().isLoaded(PlayTests.BLOCKPILOT));
         NeoForge.EVENT_BUS.addListener(this::tick);
         NeoForge.EVENT_BUS.addListener(this::registerCommands);
+    }
+
+    /** The version of the mod with that id, as NeoForge's mod list has it, or null when it is not loaded. */
+    private static String modVersion(String modId) {
+        return ModList.get().getModContainerById(modId).map(mod -> mod.getModInfo().getVersion().toString())
+            .orElse(null);
     }
 
     private void tick(ClientTickEvent.Post event) {

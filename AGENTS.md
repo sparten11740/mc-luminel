@@ -32,8 +32,9 @@ occlusion is added.
   API. They start the API, which starts once in a JVM, so each test class runs in a JVM of its own.
 - `node tools/audit.mjs` audits the jars in `build/libs`: one for every node, each with only its own loader's metadata
   and classes, that metadata pinning its node's Minecraft versions (and Fabric's marking the library client-only),
-  nothing of Blockpilot's, and the API's classes as `luminel-api`'s jar has them: the same classes with the same access,
-  supertypes and public and protected members (their bytes differ, as each node compiles them for its own Java).
+  nothing of Blockpilot's or Veil's, and the API's classes as `luminel-api`'s jar has them: the same classes with the
+  same access, supertypes and public and protected members (their bytes differ, as each node compiles them for its own
+  Java).
 - `node tools/boot.mjs [node...]` boots each built jar on a real dedicated server of its loader, as players install
   it: the server must start and stop cleanly and never start Luminel's client half. Servers are kept in `build/boot/`.
 - `./gradlew :luminel:<node>:runClient` starts a dev client of that node, its world and logs in
@@ -41,7 +42,9 @@ occlusion is added.
   the client mod that drives the game for screenshots and checks, whose launcher is then
   `luminel/versions/<node>/run/blockpilot/blockpilot` (`cmd luminel light red 8` runs the command as the player). The
   active node, the one the sources are checked in for, is `1.21.11-neoforge`; switch it with the "Set active project
-  to ..." tasks and switch back before committing.
+  to ..." tasks and switch back before committing. To see Veil's lights on a 1.21.1 node, put Veil's jar from Modrinth
+  (its SHA-1 checked against Modrinth's API) in that node's `run/mods`; `/luminel backend veil|depth|auto` then holds
+  the pick to one backend or lets it go.
 - CI (`.github/workflows/build.yml`) builds every node on every push to `main` and every pull request, audits the jars
   and boots each on its server, one job per node.
 - Gradle's toolchains fetch the JDKs; the daemon runs on 25 (`gradle/gradle-daemon-jvm.properties`). The code compiles
@@ -102,9 +105,11 @@ occlusion is added.
   stretch backends draw. `backend/` the `Backend` interface, the `Frame` and the `DrawnLight`s (each a stretch between
   two ends, with its fade) a backend is handed each frame, the `BackendSelector` that picks one each frame (in the
   version's order of preference, the player's setting putting one first, or held to one by the command),
-  `VeilBackend` (the slot for Veil, unavailable yet) and the none backend (`Backend.NONE`); `compat/Iris` the reflective
-  shader-pack check, reported in the status and the log, and `compat/PlayTests`, which hands the client to the play
-  tests' commands by name when Blockpilot is loaded; `client/ClientConfig` the player's settings in
+  `StretchPoints` (a stretch as points, for a backend that draws only round lights) and the none backend
+  (`Backend.NONE`); `compat/Iris` the reflective shader-pack check, reported in the status and the log, `compat/Veil`
+  whether Veil's lights can draw (Veil 4.3 up to 5 installed, Iris not installed at all), `compat/InstalledMods` what
+  the loader says of other mods, and `compat/PlayTests`, which hands the client to the play tests' commands by name
+  when Blockpilot is loaded; `client/ClientConfig` the player's settings in
   `config/luminel.json` (`backend`: `auto` or a backend's id); `render/Shaping` the three ways our renderer shapes
   light and `ShapingSetting` the one in use, `render/LightBlocks` the two uniform blocks every version's renderer
   writes alike for the shared shader include, and `render/PassTimes` the pass's GPU times the status reports;
@@ -114,8 +119,8 @@ occlusion is added.
   `platform/neoforge/` and `platform/fabric/` hold each loader's entry point, which starts the client, ticks it and
   registers the command; nothing outside `platform/` names a loader.
 - `luminel/src/<tree>/java/dev/luminel`: what only a range of versions has, kept thin, the same classes in each tree:
-  `render/OwnRenderer` the renderer the client starts with, and `platform/<loader>/<Loader>Rendering` the wiring of
-  the game's render events to it. `src/1.21.11` serves 1.21.11, 26.1.2 and 26.2: `render/DepthLightRenderer` is our
+  `backend/Backends` the backends the client starts with, and `platform/<loader>/<Loader>Rendering` the wiring of
+  the game's render events to them. `src/1.21.11` serves 1.21.11, 26.1.2 and 26.2: `render/DepthLightRenderer` is our
   backend on the render pipeline API, `render/LightPipelines` its pipelines and `render/LevelFrame` the frame both
   loaders' wiring hands it, each version's calls in `//? if` blocks (26.2's bind group layouts, timestamps, Vulkan's
   zero-to-one depth and reversed depth among them); the renderer draws after the opaque terrain and entities,
@@ -136,7 +141,11 @@ occlusion is added.
   draws after block entities (NeoForge's `AFTER_BLOCK_ENTITIES`, Fabric's `BEFORE_DEBUG_RENDER`) and, under a shader
   pack, after the level (NeoForge's `AFTER_LEVEL`, Fabric's own `GameRendererMixin`). `src/1.21.1/resources` holds its
   shaders, each shaping's fragment shader defining its mode and importing the shader's body
-  (`luminel:depth_lights.glsl`).
+  (`luminel:depth_lights.glsl`). 1.21.1 has Veil too: `backend/VeilBackend` is the backend handing each frame's lights
+  to Veil's light renderer, available once `compat/Veil` allows and the player has first been in a world ten seconds,
+  and `backend/VeilLights` the calls into Veil (a light facing every way as point lights, a segment as points half its
+  reach apart; a facing light as an area light), Veil's buffers held on from the first light drawn until another
+  backend takes over.
 - `luminel/src/playtest/java/dev/luminel/playtest`: the play tests' commands for Blockpilot, `PlayTestCommands`, and
   `ScriptLights`, the lights a script places by name as the test owner `luminel-test`, through the public API. A source
   set of its own (`luminel/playtest.gradle.kts`) that every build compiles against Blockpilot's API and the dev client
@@ -156,11 +165,14 @@ occlusion is added.
   Luminel's own side, which mods never touch, and may change in any version. A deprecation names its replacement and
   stays at least a minor version; a real break goes into `dev.luminel.api.v2`, with v1 kept as a shim. Input is checked
   where it enters the API, and the audit holds every jar's API classes to `luminel-api`'s.
-- **Other mods.** Veil and Iris are never compiled against, and Blockpilot only by the play tests: Iris is reached by
-  reflection behind a mod-list check (`compat/Iris`), Veil will be behind one in `VeilBackend`, and Blockpilot's API is
-  compiled against only by `src/playtest`, which never reaches the jar, while Blockpilot itself only joins the dev
-  client's runtime classpath. Nothing of the game's or Sodium's terrain shaders is patched. A mixin only hands over what
-  a loader's events do not; it lives in `platform/<loader>/mixin`, and its config is not required.
+- **Other mods.** Iris is never compiled against, and Blockpilot only by the play tests: Iris is reached by reflection
+  behind a mod-list check (`compat/Iris`), and Blockpilot's API is compiled against only by `src/playtest`, which never
+  reaches the jar, while Blockpilot itself only joins the dev client's runtime classpath. Veil is compiled against on
+  the 1.21.1 nodes alone (`compileOnly`, Veil 4.3.0, the first it draws with, from Veil's Maven;
+  `luminel/veil.gradle.kts`), touched only in that tree's `backend/VeilLights`, made only once `compat/Veil` has found
+  it installed, and never bundled (the audit refuses its classes in any jar). Nothing of the game's or Sodium's terrain
+  shaders is patched. A mixin only hands over what a loader's events do not; it lives in `platform/<loader>/mixin`, and
+  its config is not required.
 - **Cost.** The pass runs once a frame, only when lights are placed, over at most `LightBlocks.MAX_LIGHTS`;
   the scene is copied only for the mode that reads it. Nothing scans anything every tick without a bound. A performance
   claim is measured in game, never assumed.

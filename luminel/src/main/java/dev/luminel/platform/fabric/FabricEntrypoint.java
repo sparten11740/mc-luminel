@@ -1,11 +1,11 @@
 package dev.luminel.platform.fabric;
 
 import dev.luminel.LuminelClient;
+import dev.luminel.backend.Backends;
 import dev.luminel.client.ClientConfig;
 import dev.luminel.client.LuminelCommand;
 import dev.luminel.compat.Iris;
 import dev.luminel.compat.PlayTests;
-import dev.luminel.render.OwnRenderer;
 import dev.luminel.render.ShapingSetting;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
@@ -16,10 +16,10 @@ import net.minecraft.network.chat.Component;
 
 /**
  * Starts the library on Fabric, as fabric.mod.json's client entry point: the mod is marked for clients only, so a
- * dedicated server never loads it. It makes the client with this version's own renderer and the player's settings,
- * ticks it each client tick, registers the command, hands the rest to this version's {@link FabricRendering}, which
- * wires the game's render events to it, and offers the client to the play tests' commands, which a development run
- * with Blockpilot has.
+ * dedicated server never loads it. It makes the client with this version's backends and the player's settings, ticks
+ * it each client tick, registers the command, hands the rest to this version's {@link FabricRendering}, which wires
+ * the game's render events to it, and offers the client to the play tests' commands, which a development run with
+ * Blockpilot has.
  */
 public final class FabricEntrypoint implements ClientModInitializer {
     /** How the command answers a Fabric client command source. */
@@ -39,12 +39,18 @@ public final class FabricEntrypoint implements ClientModInitializer {
     public void onInitializeClient() {
         ShapingSetting shaping = new ShapingSetting();
         FabricLoader loader = FabricLoader.getInstance();
-        LuminelClient client = new LuminelClient(OwnRenderer.make(shaping), shaping,
+        LuminelClient client = new LuminelClient(Backends.make(shaping, FabricEntrypoint::modVersion), shaping,
             new Iris(loader.isModLoaded(Iris.MOD_ID)), ClientConfig.load(loader.getConfigDir()));
         FabricRendering.wire(client);
         PlayTests.offer(client, loader.isModLoaded(PlayTests.BLOCKPILOT));
         ClientTickEvents.END_CLIENT_TICK.register(minecraft -> client.tick());
         ClientCommandRegistrationCallback.EVENT.register(
             (dispatcher, buildContext) -> LuminelCommand.register(dispatcher, client, FEEDBACK));
+    }
+
+    /** The version of the mod with that id, as Fabric's loader has it, or null when it is not loaded. */
+    private static String modVersion(String modId) {
+        return FabricLoader.getInstance().getModContainer(modId)
+            .map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse(null);
     }
 }

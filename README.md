@@ -81,6 +81,10 @@ picture too). `/luminel backend <id>` holds the pick to one backend, to see the 
 `/luminel backend auto` lets it go. Depth-only light knows nothing of walls: a light behind one still lights the room
 in front of it until occlusion is added.
 
+On 1.21.1, with Veil 4.3 or newer (before 5) installed and Iris not installed at all, Veil's lights are a backend too
+(`veil`): Veil's own deferred lights, drawn from each pixel's colour and the way its surface faces, a facing light as
+one of Veil's area lights and a segment facing every way as point lights half its reach apart.
+
 `config/luminel.json`, written the first time the game starts, holds the player's one setting: `"backend": "auto"`
 leaves the pick to the version's own order of preference, and a backend's id puts that one first wherever it can draw.
 

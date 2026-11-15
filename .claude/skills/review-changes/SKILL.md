@@ -46,8 +46,10 @@ Run these and treat any failure as a finding:
 - **Boundaries:** these print nothing:
   - loaders are reached only from their own halves:
     `git grep -nlE '^import (net\.neoforged|net\.fabricmc)' -- luminel/src | grep -v '/platform/'`;
-  - other mods are never compiled against, Blockpilot's API only by the play tests' source set:
-    `git grep -nlE '^import (foundry\.veil|net\.irisshaders|dev\.blockpilot)' -- luminel/src ':!luminel/src/playtest'`.
+  - other mods are never compiled against, Blockpilot's API only by the play tests' source set and Veil only by the
+    one class of the 1.21.1 tree that calls it:
+    `git grep -nlE '^import (foundry\.veil|net\.irisshaders|dev\.blockpilot)' -- luminel/src ':!luminel/src/playtest'
+    ':!luminel/src/1.21.1/java/dev/luminel/backend/VeilLights.java'`.
 - **Width:** no comment line passes 120 columns, and code lines stay within it too:
   `git diff HEAD --name-only --diff-filter=d | grep -E '\.(java|kts|mjs)$' |
   xargs awk 'length > 120 {print FILENAME": "FNR}'` (add untracked files to the list).

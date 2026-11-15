@@ -2,10 +2,10 @@
 // Audits the jars a build made, before anyone plays them: every node has its jar, and each jar holds only what its own
 // loader and game version should load. It carries its loader's metadata and no other's, that metadata pins the node's
 // Minecraft versions and marks the library client-only where the loader has such a mark (Fabric's environment), and it
-// holds none of the other loader's classes and nothing of Blockpilot's. It carries the API's classes as luminel-api's
-// jar has them, which mods compile against: the same classes, each with the same access, supertypes and public and
-// protected members, so a mod built against the one links against every node. Their bytes differ, as each node
-// compiles them for its own Java.
+// holds none of the other loader's classes and nothing of Blockpilot's or Veil's. It carries the API's classes as
+// luminel-api's jar has them, which mods compile against: the same classes, each with the same access, supertypes and
+// public and protected members, so a mod built against the one links against every node. Their bytes differ, as each
+// node compiles them for its own Java.
 //
 //   node tools/audit.mjs
 //
@@ -37,8 +37,9 @@ const METADATA = {
 // The most output an unzip may give, in bytes: far more than a jar's listing or any one entry of it.
 const UNZIP_OUTPUT = 1 << 26;
 
-// What no jar may hold: Blockpilot, which only drives the development client.
-const NEVER = [/blockpilot/i];
+// What no jar may hold: Blockpilot, which only drives the development client, and Veil, which the 1.21.1 nodes compile
+// against and reach only where a player has installed it.
+const NEVER = [/blockpilot/i, /^foundry\/veil\//];
 // The API's package in a jar, whose classes every node's jar carries as luminel-api's jar has them.
 const API_PACKAGE = "dev/luminel/api/";
 
