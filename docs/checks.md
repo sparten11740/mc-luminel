@@ -352,3 +352,27 @@ does it charge the scene copy: bracketing the copy alone reads 0.000 too, a full
 query does not see at all, and the pass alone reads what copy and pass read together. So the time reported is the
 light pass's own work, which grows with the pixels its lights cover: 0.06 ms for one light, about 0.3 ms for 16 seen
 from 48 blocks up. What the copy costs the GPU this timer cannot tell; it is not measured here.
+
+## Line lights shaded along their length, 16 Nov 2026
+
+How: the scenes of docs/plan.md 5 (Line lights) built with the play tests' commands through Blockpilot on
+1.21.11-neoforge, each shot with the old shading and the new taken in turn in one session through a switch since
+removed; then `node tools/playtest.mjs --node <node> --shots <folder>` with `lights`, `segment`, `spot`, `overlap`,
+`strength`, `surface`, `room`, `walls`, `mounted`, `end`, `cove` and `quiet` on 1.21.11-neoforge, 26.3-neoforge and
+1.21.1-neoforge (`--mods sable`, so with Veil), on the Apple M1 Max with four to six other clients running.
+
+- The strip room: the end walls, black before, are lit, brightest by the strips' ends and dimmer towards the floor;
+  the side walls and the floor as before, the floor a little dimmer by the end walls. Where the end wall meets the
+  wall a strip lies on, a one-pixel line along the crease near the strip reads brighter than either wall: the crease's
+  normal, rebuilt from depth, points between the two walls, which faces the strip better than either (docs/plan.md 5,
+  Normals); before, the end wall's side of it was black and the line did not show.
+- A light-blue strip lying along a wall's foot and an orange one on the ceiling along its top: the glow that floated
+  as a bar half a block off the wall now starts at each strip and fades away from it, as cove light does; the floor
+  round the floor strip and the ceiling round the ceiling strip lit as before.
+- A green strip on a wall and the same lying on a floor: the cores as bright as before, the band on the surface the
+  strip lies on rounded off at its ends rather than squared, and its glow past the ends shorter.
+- The corridor run in 20 pieces: the bright beads along its wall at every joint between pieces are all but gone, and
+  the end wall the run starts at is lit more.
+- The play tests held on all three nodes, reading alike to the bit on the new checks: `end` +109, `cove` +82 at 0.15
+  blocks against +53 at 0.6; `segment` 95/126/95 (94/125/94 on 1.21.1), where it read 124/126/124 with the light
+  under its ends taken from its nearest point; every other check as before, `quiet` with nothing in the log.

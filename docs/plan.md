@@ -209,9 +209,48 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   left the blue lamp in the red wool room +8, as dim as under Veil, where the game shows the wool too dark to have a
   colour. No RGBA16F light buffer until every tree has a float colour format. The spike's falloff was too steep; it now
   falls by the distance as a share of the reach, tuned by screenshots, so a light keeps 45% of its strength halfway to
-  its reach and a longer reach lights its middle more strongly. A facing light shines on surfaces from half a block
-  before its nearest point (`LUMINEL_FACING_LIFT`), so a strip lying on a floor lights the floor round it; reach and the
-  fade behind it are measured from the strip itself.
+  its reach and a longer reach lights its middle more strongly.
+- **Line lights** (16 November 2026, every tree, through the shared maths): a segment's strength falls from the
+  nearest point of its stretch, as a point's does, so a segment of no length is a point, a strip's core is as bright
+  however long the strip, and reach means what the API says; but how squarely a surface faces it is taken from the
+  whole stretch (`luminelStretchLambert`): the cosine between the surface's normal and the bisector of the ways to the
+  stretch's two ends, the part behind the surface cut off first, which is how the irradiance of a uniform diffuse line
+  falls off as a surface turns from it (Picott's closed form). Taken from the nearest point alone, a wall square to a
+  strip at the strip's end took its light at a graze: in an LED-strip mod's room with strips along the tops of two
+  walls the end walls stayed as black as unlit (18.6 against 18.2) while the side walls rose from 30 to 139. A facing
+  light shines on a surface turned its way from half a block before its stretch (`LUMINEL_FACING_LIFT`), so a strip
+  lying on a floor lights the floor round it, but on a surface turned square to it from the stretch itself, and on one
+  between from part of the way (the lift times the cosine between the normal and the facing): lifted for every
+  surface, a strip lying along a wall's foot lit the wall brightest half a block up, a glow floating off the wall,
+  where cove light is brightest by its strip. Reach and the fade behind a facing light are still measured from the
+  strip, and the visibility volumes still march to its nearest point lifted half a block. Integrating the falloff
+  along the stretch as well, so that a longer strip lights more, is the option not taken: at a strength a block, a
+  segment of no length would light nothing, where the API says it lights as a point, and a short strip's core would
+  dim with its length; at a strength spread over its length, a longer strip would light its surroundings less, not
+  more. Seen on 1.21.11 NeoForge, the old shading and the new taken in turn in one session through a switch since
+  removed, a channel's reading from 0 to 255 at midnight: a closed room 7 by 7 and 4 high with warm strips of reach 12
+  along the tops of two walls (unlit, its walls read 3); a light-blue strip of reach 12 lying along a wall's foot and
+  an orange one on the ceiling along its top, the wall read 0.1, 0.3, 0.5, 0.75, 1 and 2 blocks from each; a green
+  strip 12 long of reach 8 on a wall, facing out, and the same lying on a floor; and an 80-block corridor lit by a
+  magenta run of reach 12 along a wall's top in 20 pieces of 4:
+
+  | scene | old | new |
+  |---|---|---|
+  | the room's end wall: low, middle, by a strip | 3, 4, 3 | 134, 152, 175 |
+  | the room's side wall; its floor's middle, by the end wall | 116; 193, 181 | 117; 185, 170 |
+  | green up the wall over the floor strip | 160, 190, 207, 191, 156, 81 | 205, 183, 156, 125, 104, 64 |
+  | red down the wall under the ceiling strip | 200, 236, 255, 238, 193, 94 | 254, 230, 192, 154, 127, 74 |
+  | the wall strip's core; a block over it; a block past it | 242; 144; 143 | 242; 144; 101 |
+  | the floor strip's core; 1, 2, 4 blocks beside; a block past it | 237; 158, 106, 72; 150 | 237; 158, 106, 72; 111 |
+  | the corridor's end wall, which the run ends at: high, middle, low | 181, 142, 97 | 220, 186, 140 |
+
+  The floor under the room's strips is a little dimmer by the end walls, and a strip's glow past its ends shorter,
+  as a line's light falls off there; the beads the corridor run's joints left along its wall are all but gone. The
+  `segment` play test reads 95 under the segment's ends where it read 124 (126 at its middle both ways); `end` (+0
+  before, +109) and `cove` (+67 at 0.15 blocks against +79 at 0.6 before, +82 against +53) check both faults. The pass,
+  the two taken in turn six rounds each with four or five other clients running: the strip room 1.08 ms both ways, 64
+  segments of reach 8 seen from 48 blocks up 1.33 and 1.34 ms, the same from 6 blocks up 9.6 and 9.7 ms, within the
+  noise between rounds.
 - **Spot lights** (15 November 2026, every tree): a spot is drawn as a facing point light whose share fades by the angle
   between its aim and the way from it to the surface, `smoothstep` in the cosine from the outer cone to the inner
   (`luminelConeShare` in `lighting.glsl`, outside the part the shader-pack include shares, so the contract is
@@ -324,7 +363,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   From the grid the CPU works out each light's visibility volume (`render.VisibilityVolume`): for every block within
   its reach of its stretch (17 by 17 by 17 for a point of reach 8), the share of the light seen from the block's
   middle, by a ray walked block by block (Amanatides and Woo) to the light's nearest point, lifted half a block before a
-  facing light (`LUMINEL_FACING_LIFT`): none at the first block that stops light, all at the first of the light's own
+  facing light (`LUMINEL_FACING_LIFT`, the most the shader lifts it): none at the first block that stops light, all at
+  the first of the light's own
   blocks; a segment hidden there tries two more points, as far along it either way as the block is from it, for a soft
   edge behind posts. A light's own block never hides it: one set deep in a solid block, as in a lamp, shines from that
   block; one within a quarter block of a solid block's face from the block beyond that face, so the end of a strip run
