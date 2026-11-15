@@ -8,7 +8,7 @@ drawn and the mod keeps its fallback: the lights could only go over the pack's f
 is drawn (the pack's own passes paint over anything put in sooner), without its grading, bloom, fog and shadows.
 `"drawUnderShaderPacks": true` in `config/luminel.json` draws them there all the same. Its first consumer is SignMod,
 an LED-strip mod.
-`README.md` says what it is and how to try it.
+`README.md` is for the library's users, players and mod developers; how to build, run and test it is here.
 
 The repository starts as a spike on Minecraft 1.21.11 (NeoForge, Java 21): our own renderer lighting the opaque world
 from the depth buffer alone, judged in game by screenshots and frame cost. The depth-only approach patches no terrain
