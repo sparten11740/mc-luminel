@@ -8,9 +8,10 @@
 // is done, and the rest take their normal from their neighbours' positions and the quad's lights, from the first in
 // reach on, by the shared maths of luminel:lighting.glsl, blended over what the quads before put there. SHAPING and
 // MAX_LIGHTS are defined by the pipeline: 0 screens the light's colour into the headroom the surface has left, each
-// light first grown by the share the surface had filled, the quad's lights into one another as the pipeline's blend
-// screens the quad into the scene; 1 adds it multiplied by the scene's colour, 2 in the scene colour's hue. Every
-// mode reads a copy of the scene taken before the pass.
+// light first taking on some of a coloured surface's own colour, found with the game's lightmap where the quad's first
+// light hangs, and grown by the share the surface had filled, the quad's lights into one another as the pipeline's
+// blend screens the quad into the scene; 1 adds it multiplied by the scene's colour, 2 in the scene colour's hue.
+// Every mode reads a copy of the scene taken before the pass.
 
 layout(std140) uniform LuminelFrame {
     vec2 ScreenSize;
@@ -29,6 +30,10 @@ layout(std140) uniform LuminelLights {
 
 uniform sampler2D DepthSampler;
 uniform sampler2D SceneSampler;
+#if SHAPING == 0
+// The game's lightmap, the colour of its own light at each block and sky light level.
+uniform sampler2D LightmapSampler;
+#endif
 
 flat in int firstLight;
 flat in int lightCount;
@@ -70,14 +75,19 @@ void main() {
     }
     vec3 normal = normalAt(pixel, position);
     vec3 scene = texelFetch(SceneSampler, pixel, 0).rgb;
+#if SHAPING == 0
+    // The quad's lights crowd one part of the screen, so they are taken to hang in the game's light its first does.
+    vec3 surface = luminelSurface(scene,
+        texelFetch(LightmapSampler, luminelGameLightTexel(Lights[firstLight * 4 + 2]), 0).rgb);
+#endif
     vec3 light = vec3(0.0);
     for (; i < end; i++) {
         vec3 one = luminelShade(position, normal, Lights[i * 4], Lights[i * 4 + 1], Lights[i * 4 + 2],
             Lights[i * 4 + 3]);
 #if SHAPING == 0
-        // Grown by what the surface showed, then screened into what the lights before it left, as the blend screens
-        // the quad into the scene.
-        light += luminelHeadroomBoost(one, scene, LUMINEL_HEADROOM_BOOST) * (1.0 - light);
+        // Taking on the surface's colour and grown by what it showed, then screened into what the lights before it
+        // left, as the blend screens the quad into the scene.
+        light += luminelHeadroomBoost(one * surface, scene, LUMINEL_HEADROOM_BOOST) * (1.0 - light);
 #else
         light += one;
 #endif

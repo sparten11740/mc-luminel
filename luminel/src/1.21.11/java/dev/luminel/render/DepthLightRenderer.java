@@ -17,6 +17,7 @@ import dev.luminel.backend.Frame;
 import dev.luminel.lights.LightKind;
 import java.util.List;
 import java.util.Set;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MappableRingBuffer;
 //? if <26.2 {
 import com.mojang.blaze3d.vertex.VertexFormat;
@@ -25,18 +26,18 @@ import java.util.OptionalInt;
 /*import java.util.Optional;*/
 
 /**
- * Our own backend on 1.21.11, 26.1 and 26.2: lights the opaque world from its depth buffer alone, in one pass after
- * the opaque terrain and entities are drawn, drawing the lights as quads over only the part of the screen they can
- * reach ({@link LightVolume}), lights crowding the same part sharing one ({@link LightQuads}), all of them in one
- * instanced draw, so that a light costs the pixels it covers rather than the whole screen. Each pixel's position
- * comes back from its depth and the game's own projection buffer, inverted in the shader so it carries the view
- * bobbing the depth was drawn with; a pixel beyond the reach of its quad's lights is let go there, and the rest take
- * their normal from the positions of their neighbours and the lights in reach, blended into the main colour target
- * over the quads before, shaped by a copy of the scene taken before the first. Every light is drawn as the stretch
- * between its ends, lit from the nearest point of it, so a point light is a stretch of no length and a segment light
- * is drawn whole. Nothing of the game's own terrain shaders is touched, so it draws the same under Sodium; and knowing
- * nothing but depth, it cannot tell that a wall stands between a light and a surface, so light passes through walls
- * until occlusion is added.
+ * Our own backend on 1.21.11, 26.1 and 26.2: lights the opaque world from its depth buffer alone, in one pass after the
+ * opaque terrain and entities are drawn, drawing the lights as quads over only the part of the screen they can reach
+ * ({@link LightVolume}), lights crowding the same part sharing one ({@link LightQuads}), all of them in one instanced
+ * draw, so that a light costs the pixels it covers rather than the whole screen. Each pixel's position comes back from
+ * its depth and the game's own projection buffer, inverted in the shader so it carries the view bobbing the depth was
+ * drawn with; a pixel beyond the reach of its quad's lights is let go there, and the rest take their normal from the
+ * positions of their neighbours and the lights in reach, blended into the main colour target over the quads before,
+ * shaped by a copy of the scene taken before the first and, in the default shaping, by the game's lightmap, which tells
+ * the colour of the game's own light where each light hangs. Every light is drawn as the stretch between its ends, lit
+ * from the nearest point of it, so a point light is a stretch of no length and a segment light is drawn whole. Nothing
+ * of the game's own terrain shaders is touched, so it draws the same under Sodium; and knowing nothing but depth, it
+ * cannot tell that a wall stands between a light and a surface, so light passes through walls until occlusion is added.
  */
 public final class DepthLightRenderer implements Backend {
     /** The usage of the uniform blocks' buffers: a uniform buffer written by mapping it. */
@@ -129,6 +130,10 @@ public final class DepthLightRenderer implements Backend {
                 RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             pass.bindTexture(LightPipelines.SCENE_SAMPLER, sceneCopyView,
                 RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+            if (mode.readsGameLight()) {
+                pass.bindTexture(LightPipelines.LIGHTMAP_SAMPLER, lightmap(),
+                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+            }
             drawQuads(pass, count);
         }
         timer.end(encoder);
@@ -150,6 +155,18 @@ public final class DepthLightRenderer implements Backend {
         pass.drawIndexed(0, 0, QUAD_VERTICES, count);
         //?} else
         /*pass.draw(QUAD_VERTICES, count, 0, 0);*/
+    }
+
+    /**
+     * The game's lightmap as the level was drawn with it this frame, a texel for each block and sky light level, which
+     * the default shaping reads to take the game's own light out of what a surface shows; 26.1 renamed its class and
+     * hands its view from the game renderer.
+     */
+    private static GpuTextureView lightmap() {
+        //? if <26.1 {
+        return Minecraft.getInstance().gameRenderer.lightTexture().getTextureView();
+        //?} else
+        /*return Minecraft.getInstance().gameRenderer.levelLightmap();*/
     }
 
     @Override
@@ -192,7 +209,7 @@ public final class DepthLightRenderer implements Backend {
              GpuBufferSlice.MappedView volumes = volumeUniforms.currentBuffer().map(false, true)) {
         *///?}
             return LightBlocks.writeLightsAndVolumes(lights.data(), volumes.data(), frame.modelView(),
-                frame.cameraPos(), taken);
+                frame.cameraPos(), taken, GameLight::texelOf);
         }
     }
 

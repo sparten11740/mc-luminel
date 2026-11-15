@@ -4,6 +4,7 @@ import dev.luminel.backend.DrawnLight;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.ToIntFunction;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4fc;
 import org.joml.Vector3f;
@@ -49,19 +50,20 @@ public final class LightBlocks {
     /**
      * Writes the lights' block and the volumes' block beside it, for the lights with anything within reach in front of
      * the camera; how many lights it wrote. The lights' block takes four vec4s a light in view space: one end with the
-     * reach, then the other end, then the colour times its intensity and fade, then its facing, zero for a light facing
-     * every way. {@code modelView} takes positions relative to the camera, at {@code camera} in the world, into view
-     * space; each end is taken relative to the camera in doubles before it becomes a float, so a light far out keeps
-     * its place. The lights go quad by quad, as {@link LightQuads} gathers them, and each light's volume in the same
-     * place as the light: for the first light of a quad, the quad's rectangle of view-space slopes (least x, least y,
-     * most x, most y), then how far in front of the camera that is set up, in blocks, 1 where the quad covers the whole
-     * screen instead and 0 where it does not, and how many lights the quad lights, its own first; for the other lights
-     * of a quad, a quad lighting none. A light wholly behind the camera lights nothing on screen, so it is left out of
-     * both blocks.
+     * reach, then the other end, then the colour times its intensity and fade with the game's own light where it hangs,
+     * as {@code gameLight} gives its lightmap texel ({@link GameLight#texelOf}), then its facing, zero for a light
+     * facing every way. {@code modelView} takes positions relative to the camera, at {@code camera} in the world, into
+     * view space; each end is taken relative to the camera in doubles before it becomes a float, so a light far out
+     * keeps its place. The lights go quad by quad, as {@link LightQuads} gathers them, and each light's volume in the
+     * same place as the light: for the first light of a quad, the quad's rectangle of view-space slopes (least x, least
+     * y, most x, most y), then how far in front of the camera that is set up, in blocks, 1 where the quad covers the
+     * whole screen instead and 0 where it does not, and how many lights the quad lights, its own first; for the other
+     * lights of a quad, a quad lighting none. A light wholly behind the camera lights nothing on screen, so it is left
+     * out of both blocks.
      */
     public static int writeLightsAndVolumes(ByteBuffer lightsInto, ByteBuffer volumesInto, Matrix4fc modelView,
-        Vec3 camera, List<? extends DrawnLight> lights) {
-        VolumeWriter writer = new VolumeWriter(lightsInto, volumesInto, modelView, camera);
+        Vec3 camera, List<? extends DrawnLight> lights, ToIntFunction<? super DrawnLight> gameLight) {
+        VolumeWriter writer = new VolumeWriter(lightsInto, volumesInto, modelView, camera, gameLight);
         List<DrawnLight> drawn = new ArrayList<>(lights.size());
         LightQuads quads = new LightQuads();
         for (DrawnLight light : lights) {
@@ -83,14 +85,17 @@ public final class LightBlocks {
         modelView.transformPosition(second.set(light.x2() - camera.x, light.y2() - camera.y, light.z2() - camera.z));
     }
 
-    /** One light's four vec4s, its ends already in view space; {@code facing} is turned into view space here. */
+    /**
+     * One light's four vec4s, its ends already in view space and {@code gameLightTexel} the game's light where it
+     * hangs; {@code facing} is turned into view space here.
+     */
     private static void writeLight(ByteBuffer into, DrawnLight light, Matrix4fc modelView, Vector3f first,
-        Vector3f second, Vector3f facing) {
+        Vector3f second, Vector3f facing, int gameLightTexel) {
         putVec4(into, first, light.reach());
         putVec4(into, second, 0F);
         float strength = light.intensity() * light.fade();
         into.putFloat(light.red() * strength).putFloat(light.green() * strength).putFloat(light.blue() * strength)
-            .putFloat(0F);
+            .putFloat(gameLightTexel);
         modelView.transformDirection(facing.set(light.facingX(), light.facingY(), light.facingZ()));
         putVec4(into, facing, 0F);
     }
@@ -106,15 +111,18 @@ public final class LightBlocks {
         private final ByteBuffer volumesInto;
         private final Matrix4fc modelView;
         private final Vec3 camera;
+        private final ToIntFunction<? super DrawnLight> gameLight;
         private final Vector3f first = new Vector3f();
         private final Vector3f second = new Vector3f();
         private final Vector3f facing = new Vector3f();
 
-        VolumeWriter(ByteBuffer lightsInto, ByteBuffer volumesInto, Matrix4fc modelView, Vec3 camera) {
+        VolumeWriter(ByteBuffer lightsInto, ByteBuffer volumesInto, Matrix4fc modelView, Vec3 camera,
+            ToIntFunction<? super DrawnLight> gameLight) {
             this.lightsInto = lightsInto;
             this.volumesInto = volumesInto;
             this.modelView = modelView;
             this.camera = camera;
+            this.gameLight = gameLight;
         }
 
         /** Measures a light's volume, which {@link #volume} then holds; false when it lights nothing on screen. */
@@ -129,7 +137,7 @@ public final class LightBlocks {
             for (int at = 0; at < lights.size(); at++) {
                 DrawnLight light = drawn.get(lights.get(at));
                 measure(light);
-                writeLight(lightsInto, light, modelView, first, second, facing);
+                writeLight(lightsInto, light, modelView, first, second, facing, gameLight.applyAsInt(light));
                 volumesInto.putFloat(quads.leastX(quad)).putFloat(quads.leastY(quad)).putFloat(quads.mostX(quad))
                     .putFloat(quads.mostY(quad));
                 volumesInto.putFloat(quads.depth(quad)).putFloat(quads.wholeScreen(quad) ? 1F : 0F)

@@ -6,6 +6,7 @@ import dev.luminel.backend.DrawnLight;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.List;
+import java.util.function.ToIntFunction;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -16,9 +17,9 @@ import org.junit.jupiter.api.Test;
  * std140 layout the shader declares (a vec2, two ints and a float, rounded to a vec4; four vec4s a light, 256 of them
  * in the 16 KB every GPU allows a block; two vec4s a light's volume), and what goes where: the screen, the count and
  * the depth conventions, each light in view space, its ends taken from the camera in doubles, its colour dimmed by its
- * intensity and fade, its facing turned with the view and zero for a light facing every way, and each light's volume
- * in the same place as the light, the lights round the camera first, sharing one quad, and a light wholly behind the
- * camera left out of both.
+ * intensity and fade beside the game's light where it hangs, its facing turned with the view and zero for a light
+ * facing every way, and each light's volume in the same place as the light, the lights round the camera first, sharing
+ * one quad, and a light wholly behind the camera left out of both.
  */
 class LightBlocksTest {
     /** How closely a float read back must match, in blocks or colour. */
@@ -27,6 +28,8 @@ class LightBlocksTest {
     private static final Vec3 CAMERA = new Vec3(2.0E7 + 0.5, 64.0, -3.25);
     /** A view turned a quarter about the vertical, so that positions and facings are seen to turn with it. */
     private static final Matrix4f VIEW = new Matrix4f().rotationY((float) Math.toRadians(90));
+    /** The game's light the lights hang in unless a test says otherwise: open sky, no block light. */
+    private static final int OPEN_SKY = GameLight.LEVELS - 1;
 
     @Test
     void theBlocksAreTheSizesTheShaderDeclares() {
@@ -77,6 +80,15 @@ class LightBlocksTest {
     }
 
     @Test
+    void eachLightCarriesTheGameLightWhereItHangsBesideItsColour() {
+        int torchLit = 12 * GameLight.LEVELS;
+        ByteBuffer block = lightsRoundTheCamera(List.of(point(1, 0, 0), point(0, 1, 0)),
+            light -> light.x1() > CAMERA.x ? torchLit : OPEN_SKY);
+        assertEquals(torchLit, block.getFloat(44), "block light 12 and no sky light");
+        assertEquals(OPEN_SKY, block.getFloat(LightBlocks.LIGHT_BYTES + 44), "the open sky and no block light");
+    }
+
+    @Test
     void aFacingTurnsWithTheViewAndALightFacingEveryWayFacesNowhere() {
         Light facing = new Light(CAMERA.x, CAMERA.y, CAMERA.z, CAMERA.x, CAMERA.y, CAMERA.z, 0xFFFFFF, 1F, 8F,
             new Vector3f(1, 0, 0), 1F);
@@ -91,7 +103,8 @@ class LightBlocksTest {
         Light behind = point(-20, 0, 0);
         ByteBuffer lights = buffer(LightBlocks.LIGHTS_BYTES);
         ByteBuffer volumes = buffer(LightBlocks.VOLUMES_BYTES);
-        assertEquals(1, LightBlocks.writeLightsAndVolumes(lights, volumes, VIEW, CAMERA, List.of(behind, ahead)));
+        assertEquals(1, LightBlocks.writeLightsAndVolumes(lights, volumes, VIEW, CAMERA, List.of(behind, ahead),
+            light -> OPEN_SKY));
         assertEquals(LightBlocks.LIGHT_BYTES, lights.position());
         assertEquals(LightBlocks.VOLUME_BYTES, volumes.position());
         Vector3f aheadInView = VIEW.transformPosition(new Vector3f(20, 0, 0));
@@ -115,7 +128,7 @@ class LightBlocksTest {
         ByteBuffer lights = buffer(LightBlocks.LIGHTS_BYTES);
         ByteBuffer volumes = buffer(LightBlocks.VOLUMES_BYTES);
         assertEquals(3, LightBlocks.writeLightsAndVolumes(lights, volumes, VIEW, CAMERA, List.of(ahead, above,
-            before)));
+            before), light -> OPEN_SKY));
         assertVec(VIEW.transformPosition(new Vector3f(0, 1, 0)), lights, 0);
         assertVec(VIEW.transformPosition(new Vector3f(1, 0, 0)), lights, LightBlocks.LIGHT_BYTES);
         assertVec(VIEW.transformPosition(new Vector3f(20, 0, 0)), lights, 2 * LightBlocks.LIGHT_BYTES);
@@ -131,9 +144,14 @@ class LightBlocksTest {
      * share the quad over the whole screen and keep their order.
      */
     private static ByteBuffer lightsRoundTheCamera(List<Light> lights) {
+        return lightsRoundTheCamera(lights, light -> OPEN_SKY);
+    }
+
+    /** The same, each light hanging in the game's light that function gives its lightmap texel. */
+    private static ByteBuffer lightsRoundTheCamera(List<Light> lights, ToIntFunction<DrawnLight> gameLight) {
         ByteBuffer block = buffer(LightBlocks.LIGHTS_BYTES);
         assertEquals(lights.size(), LightBlocks.writeLightsAndVolumes(block, buffer(LightBlocks.VOLUMES_BYTES), VIEW,
-            CAMERA, lights));
+            CAMERA, lights, gameLight));
         return block;
     }
 
