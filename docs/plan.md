@@ -114,25 +114,40 @@ SignMod's are, with SignMod's version numbers. Older versions (1.20.1) and Forge
   level by before those outside it (out of sight they keep their places while the cap has room, so turning to face
   one never shows it fading in), then by priority and contribution, caps at 256 (a 16 KB uniform block, which every
   target guarantees) and fades. Budgets at 1080p, by the GPU timer: 16 lights within 0.3 ms, 64 within 1 ms, 256
-  within 3 ms. Measured (15 November, M1 Max, macOS OpenGL, the dev client's window about 1708 pixels wide, the
-  status's average over 120 frames; `/luminel grid` lights of reach 8 four blocks apart at eye height on a superflat
-  world, seen from 48 blocks straight above, every light on screen and none round the camera; "round the camera":
-  `grid 32 1`, 32 lights a block apart round the eye, looking 45 degrees down), in ms:
+  within 3 ms. Measured (15 November, M1 Max, macOS OpenGL, the dev client's window about 1708 pixels wide, by the
+  pass's timer, which times a frame every quarter of a second on a settled GPU (`render.PassTimer`), its average over
+  the frames timed; `/luminel grid` lights of reach 8 four blocks apart at eye height on a superflat world, seen from
+  48 blocks straight above, every light on screen and none round the camera; "round the camera": `grid 32 1`, 32
+  lights a block apart round the eye, looking 45 degrees down). macOS runs the GPU only as fast as its load asks, so
+  the same pass takes up to three times as long at the game's usual vsync and 120 frames a second (about 105 here) as
+  with the frame rate unlimited (vsync off, about 1,000 frames a second); both are given, with the frame time over the
+  same view held to `none` (Blockpilot's `perf 10s`, twice each, frame rate unlimited, where the CPU sets the pace, so
+  it shows less than the pass costs the GPU). The loop is 0eb27f6's renderer with today's timer; in ms:
 
   | lights | 1 | 16 | 64 | 256 | 32 round the camera |
   |---|---|---|---|---|---|
-  | 1.21.11 NeoForge, one loop over every light | 0.44 | 1.20 | 3.51 | 9.58 | 2.89 |
-  | 1.21.11 NeoForge, light volumes | too short to time | 0.17 to 0.19 | 0.63 to 0.71 | 1.81 to 2.07 | 2.68 to 2.73 |
-  | 26.1.2 Fabric, volumes | too short to time | 0.18 | 0.63 | 2.14 | 2.93 |
+  | 1.21.11 NeoForge, one loop over every light, unlimited | 0.24 | 0.49 | 1.38 | 4.84 | 1.10 |
+  | 1.21.11 NeoForge, light volumes, unlimited | 0.07 | 0.17 | 0.34 | 0.99 | 1.20 |
+  | 1.21.11 NeoForge, one loop over every light, vsync | 0.59 | 1.44 | 3.91 | 5.78 | 3.40 |
+  | 1.21.11 NeoForge, light volumes, vsync | 0.10 | 0.31 | 0.96 | 3.00 | 3.46 |
+  | 1.21.11 NeoForge, loop, frame time over none | +0.10 | +0.10 | +0.79 | +4.23 | +0.52 |
+  | 1.21.11 NeoForge, volumes, frame time over none | +0.04 | +0.11 | +0.13 | +0.33 | +0.59 |
+  | 26.1.2 Fabric, volumes, by the timer before 1f3b4fb | too short to time | 0.18 | 0.63 | 2.14 | 2.93 |
   | 26.3 NeoForge on Vulkan, one loop over every light | 0.39 | 0.95 | 2.77 | 8.76 | 2.41 |
   | 26.3 NeoForge on Vulkan, volumes | 0.10 | 0.23 | 0.65 | 1.64 | 2.36 |
 
-  26.3's rows are timed by the device's timestamps on Vulkan through MoltenVK, as macOS's OpenGL gives none on 26.x,
-  the grid seen from 50 blocks up. Scaled by pixels to 1080p (1.27 times as many) the volumes come to about 0.23, 0.85
-  and 2.4 ms for 16, 64 and 256 on 1.21.11, within the budgets; not measured at 1080p. Lights round the camera still
-  cost what the loop did, as every pixel is lit by all of them. The pictures match the loop's, on 26.3 too: one light
-  alone to the bit, overlapping lights in separate quads within 2 of 255 where each quad's light is rounded to the
-  target's 8 bits before the next is added.
+  The 1.21.11 rows first given here (the loop 0.44, 1.20, 3.51, 9.58 and 2.89; the volumes too short to time, 0.17 to
+  0.19, 0.63 to 0.71, 1.81 to 2.07 and 2.68 to 2.73) were wrong, and 26.1.2 Fabric's, by the same timer, is wrong the
+  same way (not measured again): a timer query begun while the GPU still ran the frame's earlier passes read short on
+  macOS's OpenGL, by about a tenth of a millisecond and more under load, so taken as they were with vsync on, the
+  volumes read 0.13 to 1.1 ms under their cost. 26.3's rows are timed by the device's timestamps on Vulkan through
+  MoltenVK, as macOS's OpenGL gives none on 26.x, at the game's 30 frames a second idle limit, the grid seen from 50
+  blocks up. Scaled by pixels to 1080p (1.27 times as many) the volumes come to about 0.21, 0.43 and 1.3 ms for 16, 64
+  and 256 on 1.21.11 with the GPU at speed, within the budgets, but about 0.39, 1.2 and 3.8 ms at vsync, where the GPU
+  runs slower, past all three; not measured at 1080p. Lights round the camera still cost what the loop did, or a
+  little more, as every pixel is lit by all of them. The pictures match the loop's, on 26.3 too: one light alone to
+  the bit, overlapping lights in separate quads within 2 of 255 where each quad's light is rounded to the target's 8
+  bits before the next is added.
 - **Occlusion**: version one lets light through walls, with a `shadows` flag reserved in the API. Next: a voxel
   occupancy grid round the camera (Veil's approach), marched only for lights that ask for shadows.
 - **Under shader packs**: drawn, not switched off: over the pack's finished picture (NeoForge `AfterLevel`; Fabric

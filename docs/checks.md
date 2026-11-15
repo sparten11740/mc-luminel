@@ -79,7 +79,8 @@ broad pale patch on the pad east of the light in both colours' pictures (the pac
 light as under the red, away from both); each spot is the same pasted-on disc, full colour over the pack's grade. In the
 dark room every pack shows the same picture: a dim grey floor, the blue spot on the floor and the wall behind it, the
 red on the floor and the wall beside it, and black walls elsewhere. The pass costs about 0.24 ms under Complementary,
-BSL and Sildur's against 0.42 to 0.45 ms with no pack and under MakeUp; why was not looked into.
+BSL and Sildur's against 0.42 to 0.45 ms with no pack and under MakeUp: the timer read short after a pack's heavy
+passes, as the last section says.
 
 ### Embeddium on 1.21.1-neoforge
 
@@ -115,7 +116,7 @@ the scene, and the pass draws a quad over the part of the screen each light reac
 | Node | Setup | Result | Tints | Status, pass in ms (red, then blue light lit) |
 |---|---|---|---|---|
 | 1.21.11-neoforge | Sodium 0.8.14 | pass | +76, +49; room +77, +71 | depth, no pack, 0.044 (worst 3.128), 0.015 |
-| 1.21.11-neoforge | Iris 1.10.8, Complementary | pass | +74, +50; room +78, +71 | depth, pack, -0.013, -0.031 |
+| 1.21.11-neoforge | Iris 1.10.8, Complementary | pass | +74, +50; room +78, +71 | depth, pack, 0.120, 0.085 (1f3b4fb) |
 | 1.21.11-neoforge | Iris 1.10.8, BSL | pass | +83, +50; room +77, +71 | depth, pack, -0.012, -0.009 |
 | 1.21.11-neoforge | Iris 1.10.8, Sildur's | pass | +83, +53; room +76, +70 | depth, pack, -0.023, -0.016 |
 | 1.21.11-neoforge | Iris 1.10.8, MakeUp | pass | +75, +59; room +78, +67 | depth, pack, 0.028, 0.031 |
@@ -126,5 +127,11 @@ Screened, a light's tint now depends on the picture under it, so it differs from
 moonlit pad, already blue, gains least (+49 to +59); every one still clears the bar. Seen: the spots sit where they
 did, softer and less saturated over a bright or tinted floor (BSL's teal pad takes the blue light as a paler blue
 than before), and the dark room looks as it did. 1.21.1 still added its light then and read as before (it screens
-since 5c1b57e, not played here). The pass's times on 1.21.11 are wrong since the quads came: negative averages under
-three packs, and a few hundredths of a millisecond without one, so the timer no longer brackets the pass there.
+since 5c1b57e, not played here). The pass's times on 1.21.11 were wrong: negative averages under three packs, and a few
+hundredths of a millisecond without one. The quads did not break the timer but made the pass short enough for its
+error to show: set beside the GPU's own trace, a timer query begun while the GPU still ran the frame's earlier passes
+read about a tenth of a millisecond short on this Mac, more after a pack's heavy passes, as it had since the renderer
+first timed itself (the 0.24 against 0.44 ms above). Since 1f3b4fb it times a frame every quarter of a second once the
+GPU has settled; the Complementary row was played again then (its pass column; tints and room unchanged), and the new
+`timer` check held under it (0.065 ms for one reach-8 light seen from 48 blocks up, 0.463 for 64). The Sodium, BSL,
+Sildur's and MakeUp rows keep the old timer's readings.
