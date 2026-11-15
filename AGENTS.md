@@ -51,9 +51,10 @@ the blocks round the camera is for.
   library's version, compiled for Java 17 against JOML; `./gradlew :luminel-api:publishToMavenLocal` puts it in the
   local Maven repository for other mods to compile against. Its `checkApiSources`, part of the build, refuses Minecraft,
   loader and Stonecutter names in the API's sources, and its unit tests (`luminel-api/src/test`, JUnit) check the lights
-  and the status as values, the API before and as Luminel starts, its version against the library's, and that its
-  compiled classes name nothing but Java, JOML and the API. They start the API, which starts once in a JVM, so each test
-  class runs in a JVM of its own.
+  and the status as values, the API before and as Luminel starts, its version against the library's, the README's Java
+  examples (held verbatim in `src/test`'s `dev.luminel.examples`, outside the API's package, so they compile against its
+  public types alone, and run), and that its compiled classes name nothing but Java, JOML and the API. They start the
+  API, which starts once in a JVM, so each test class runs in a JVM of its own.
 - `luminel-packs/` builds Luminel for Shader Packs (`luminel_packs`), the optional jar beside Luminel that writes a
   patched copy of each shader pack it knows on the player's machine (docs/shader-packs.md), one jar per loader,
   `luminel-packs-<version>+neoforge.jar` and `+fabric.jar` in `build/libs`, at its own version
@@ -322,10 +323,10 @@ the blocks round the camera is for.
   lights reaching it, and `render/LightsTexture`, the texture as each tree holds it; `client/` the `/luminel` command,
   the same for every loader's command source, its test lights and their grid (`LightGrid`); `LuminelClient` what starts
   on a client: it starts the API on the first client tick, ticks the leases unless the game is paused, takes every
-  light away when the player leaves a level, publishes the status and draws each frame: before the level is drawn for a backend drawing inside a
-  shader pack (`beforeLevel`), and once the world the lights light is drawn for every other (`drawFrame`), telling the
-  backend in the `Frame` whether to draw shadows (it draws them, the player has them on and a light drawn asks for them)
-  and handing it the grids then, the camera's and the ships'.
+  light away when the player leaves a level, publishes the status and draws each frame: before the level is drawn for
+  a backend drawing inside a shader pack (`beforeLevel`), and once the world the lights light is drawn for every other
+  (`drawFrame`), telling the backend in the `Frame` whether to draw shadows (it draws them, the player has them on and
+  a light drawn asks for them) and handing it the grids then, the camera's and the ships'.
   `resources/assets/luminel/shaderpack/luminel.glsl` is the contract's include, which packs copy, written by
   `tools/include.mjs`. `platform/neoforge/` and `platform/fabric/` hold each loader's entry point, which starts the
   client, ticks it, registers the command and tells it of chunks arriving in the client level and leaving it, and each
@@ -432,7 +433,9 @@ the blocks round the camera is for.
   the one interface mods implement, never gains an abstract method (a new one comes with a default). `LightEngine` is
   Luminel's own side, which mods never touch, and may change in any version. A deprecation names its replacement and
   stays at least a minor version; a real break goes into `dev.luminel.api.v2`, with v1 kept as a shim. Input is checked
-  where it enters the API, and the audit holds every jar's API classes to `luminel-api`'s.
+  where it enters the API, and the audit holds every jar's API classes to `luminel-api`'s. A Java example in the README
+  is changed together with its copy in `luminel-api/src/test/java/dev/luminel/examples`, which the build compiles and
+  holds the README to.
 - **Other mods.** Iris is never compiled against, and Blockpilot only by the play tests: Iris is reached by reflection
   behind a mod-list check (`compat/Iris`), its public API for whether a pack is in use and its own classes
   (`Iris.getCurrentPack`, `ShaderPack.getIrisCustomTextureDataMap`, unchanged from 1.8 to 1.11) for whether the pack

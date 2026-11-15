@@ -49,7 +49,7 @@ classes and whichever copy loads first serves every mod (Luminel warns in the lo
 second copy), and declare Luminel optional:
 
 ```kotlin
-dependencies { compileOnly("dev.luminel:luminel-api:0.1.0") }
+dependencies { compileOnly("dev.luminel:luminel-api:0.1.0-alpha.0") }
 ```
 
 ```toml
@@ -57,45 +57,108 @@ dependencies { compileOnly("dev.luminel:luminel-api:0.1.0") }
 [[dependencies.mymod]]
 modId = "luminel"
 type = "optional"
-versionRange = "[0.1,1)"
+versionRange = "[0.1.0-alpha,1)"
 ordering = "NONE"
 side = "CLIENT"
 ```
 
 ```json
-"suggests": { "luminel": ">=0.1.0" }, "breaks": { "luminel": ">=1.0.0" }
+"suggests": { "luminel": ">=0.1.0-" }, "breaks": { "luminel": ">=1.0.0-" }
 ```
+
+While Luminel's builds are alphas the ranges start below 0.1.0, as Maven and Fabric both put `0.1.0-alpha.0` before
+`0.1.0`. A Luminel older than the API you compiled against lacks what came after it, so raise the lower bound to that
+version, or accept older ones and ask `LuminelApi.atLeast(major, minor)` before calling what is newer.
 
 ### Placing lights
 
 Luminel's classes are there only when it is installed, so the calls go in a class of their own, touched only once the
-loader says `luminel` is loaded:
+loader says `luminel` is loaded. A lamp's light belongs to its block entity: set from the block entity's client tick,
+which runs whether the lamp is on screen or not, and taken away with it.
 
 ```java
-/** The lamp's real light, through Luminel. */
+/** A lamp's real light, through Luminel: a group of its own, set from the lamp's client tick. */
 final class LampLight {
-    private final LightGroup lamps = LuminelApi.owner("mymod").group().lease(20);  // gone a second after the last renew
-    private LightHandle lamp;
+    private final LightGroup light = LuminelApi.owner("mymod").group().lease(20);  // gone a second after the last set
 
-    /** Each frame the lamp is drawn: keeps the lease and places or moves the light. */
-    void drawn(double x, double y, double z) {
-        lamps.renew();
-        Light light = PointLight.at(x, y, z).colour(0xFFAA33).reach(Light.reachOfLevel(14));  // 0xRRGGBB, blocks
-        if (lamp == null || lamp.removed()) {
-            lamp = lamps.add(light);
-        } else {
-            lamp.set(light);
-        }
+    /** Each client tick of the lamp's block entity, on screen or not: says where the light is and keeps it alive. */
+    void tick(double x, double y, double z) {
+        light.set(List.of(PointLight.at(x, y, z).colour(0xFFAA33).reach(Light.reachOfLevel(14))));  // 0xRRGGBB, blocks
     }
 
+    /** As the block entity is removed: the light goes at once, not when the lease runs out. */
+    void removed() {
+        light.clear();
+    }
+
+    /** Whether real light is drawn on this client; the lamp draws its own halo when it is not. */
     static boolean drawing() {
         return LuminelApi.drawing();
     }
 }
-
-// Each frame, in the lamp's renderer:
-if (!luminelLoaded || !LampLight.drawing()) { drawHalo(); }  // nothing on this client draws real light
 ```
+
+Call `tick` from the block entity's client ticker and `removed` from its `setRemoved()`; should neither come, as when
+its chunk unloads, the lease takes the light a second after the last tick. The lamp's renderer draws its own halo while
+`!luminelLoaded || !LampLight.drawing()`, or, light by light, while `!handle.drawn()`.
+
+- Give lights as often as they change, every tick or every frame: `set` is a map write, and a light recoloured or
+  dimmed keeps its place, its fade and its shadow, so there is nothing to compare first.
+- Keep lights alive from a client tick, not from a renderer. The game culls a block entity's renderer by the block's
+  own box, so a lamp just out of view would stop renewing while its light still falls on what is in view; a mod that
+  must renew from its renderer grows the renderer's culling box by the light's reach.
+- Place lights only from the block entities and entities of the client's own level (`level ==
+  Minecraft.getInstance().level`). A copy of the world drawn elsewhere, as a moving Create contraption or a Ponder
+  scene draws one, ticks and draws copies of your block entities, whose lights would land where the copy's
+  coordinates say.
+
+### Lights that move
+
+A light that follows an entity, a contraption or anything else moving between ticks is given in the thing's own
+coordinates, and its group follows a pose that Luminel asks once a frame, just before the lights are drawn, so the
+light keeps up with the thing wherever the frame falls between two ticks:
+
+```java
+/** A glow over an entity, following it smoothly between ticks, set from the entity's client tick. */
+final class EntityGlow implements PoseSource {
+    /** The glow in the entity's own coordinates: a block over its feet. */
+    private static final List<Light> GLOW = List.of(PointLight.at(0, 1, 0).colour(0x66CCFF).reach(10));
+
+    private final Entity entity;
+    private final LightGroup glow = LuminelApi.owner("mymod").group().lease(40);
+
+    EntityGlow(Entity entity) {
+        this.entity = entity;
+        glow.follow(this);
+    }
+
+    /** Each client tick of the entity, seen or not. */
+    void tick() {
+        glow.set(GLOW);
+    }
+
+    /** As the entity is removed. */
+    void removed() {
+        glow.clear();
+    }
+
+    /** Where the entity is drawn this frame: partialTick of the way from its place last tick to its place now. */
+    @Override
+    public boolean pose(float partialTick, Matrix4d localToWorld) {
+        localToWorld.translation(lerp(partialTick, entity.xo, entity.getX()),
+            lerp(partialTick, entity.yo, entity.getY()), lerp(partialTick, entity.zo, entity.getZ()));
+        return !entity.isRemoved();
+    }
+
+    private static double lerp(float partialTick, double from, double to) {
+        return from + (to - from) * partialTick;
+    }
+}
+```
+
+A contraption's pose is its own transform the same way. A Sable ship needs none (below).
+
+### The rest of the API
 
 - Positions are world coordinates in doubles; colours are `0xRRGGBB` as they look on a block; intensity runs
   from 0 to 1 apart from the colour, so dimming keeps the hue; reach is in blocks, at most 32.
@@ -110,8 +173,8 @@ if (!luminelLoaded || !LampLight.drawing()) { drawHalo(); }  // nothing on this 
   it as the world's do, and stop the lights round the ship too, wherever the ship goes.
 - `group.set(lights)` makes a group's lights exactly those given, matched by position, so a mod need keep nothing but
   the group: a light moved, recoloured or dimmed keeps its place without fading out and in, and only lights added or
-  dropped fade. It is a map write, cheap enough to give the whole list each tick, and it renews the group's lease.
-  `handle.light()` gives back the light a handle draws.
+  dropped fade; it renews the group's lease. `group.add(light)` places one light and gives its handle, to `set`,
+  `remove` and read back (`handle.light()`) on its own.
 - `handle.drawn()`, or `group.drawn(position)` for lights given at once, says whether a light was drawn in the last
   frame: false past the cap, while it waits for its first shadow, or where nothing draws, so a mod can show its own
   fallback for just the lights missing.
@@ -120,8 +183,8 @@ if (!luminelLoaded || !LampLight.drawing()) { drawHalo(); }  // nothing on this 
 - `group.follow(pose)` moves a group's lights with a ship or contraption, the lights given in its own coordinates;
   `group.priority(...)` says which lights stay when there are more than the backend draws, and within a priority the
   brightest near the camera stay, by the colour's own brightness times intensity, so give a light its true colour;
-  `group.lease(ticks)` takes a group's lights away when its owner stops renewing it, so lights never outlive what drew
-  them.
+  `group.lease(ticks)` takes a group's lights away when its owner stops setting or renewing it, so lights never
+  outlive what holds them; a lease stands still while a single-player game is paused.
 - Solid blocks stop a group's lights, as walls stop the game's own light: a full opaque block between a light and a
   surface keeps the light off it, its shadow's edge soft over about a block, as the game's smooth lighting is. A
   light's own block never shadows it, so a light set inside a lamp block lights round the lamp, and a strip lying on a

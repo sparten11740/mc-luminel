@@ -48,6 +48,11 @@ tasks.test {
     forkEvery = 1
     // The library's version, which the version LuminelApi.atLeast answers by must match.
     systemProperty("luminel.version", version.toString())
+    // The README, whose Java examples the tests find held verbatim in src/test's dev.luminel.examples.
+    val readme = rootProject.file("README.md")
+    inputs.file(readme)
+    systemProperty("luminel.readme", readme.absolutePath)
+    systemProperty("luminel.examples", file("src/test/java/dev/luminel/examples").absolutePath)
 }
 
 tasks.withType<JavaCompile>().configureEach {

@@ -132,6 +132,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
 - Consumers declare it optional: NeoForge `type="optional" versionRange="[0.1,1)"`, Fabric `suggests` and `breaks`
   outside the range. While Luminel's builds are alphas the NeoForge range starts at one, `[0.1.0-alpha,1)`, since
   Maven puts `0.1.0-alpha.N` before `0.1`; Fabric's are `suggests` `>=0.1.0-` and `breaks` `>=1.0.0-`.
+- The README's Java examples are what consumers copy, so each is held verbatim in luminel-api's tests
+  (`dev.luminel.examples`, outside the API's package), compiled against the API's public types alone and run: a lamp
+  set from its block entity's client tick, and a glow following an entity by a pose interpolated by partial tick.
 - Maven: `publishToMavenLocal` now; the api jar attached to releases later; a public repository later still.
 
 ## 5. Rendering

@@ -7,6 +7,21 @@ import org.joml.Matrix4d;
  * contraption, a ship or anything else whose lights are given in its own coordinates. It is asked once a frame, just
  * before the lights are drawn, and the group's lights are placed by the pose it gives, so they keep up with the thing
  * between ticks. It is the one type of the API that mods implement, and it never gains a method they must write.
+ *
+ * <p>A pose following an entity places its lights where the entity is drawn this frame, {@code partialTick} of the
+ * way from where it was last tick to where it is now, and hides them once it is gone:
+ *
+ * <pre>{@code
+ * public boolean pose(float partialTick, Matrix4d localToWorld) {
+ *     localToWorld.translation(entity.xo + (entity.getX() - entity.xo) * partialTick,
+ *         entity.yo + (entity.getY() - entity.yo) * partialTick,
+ *         entity.zo + (entity.getZ() - entity.zo) * partialTick);
+ *     return !entity.isRemoved();
+ * }
+ * }</pre>
+ *
+ * Asked each frame whether its group is drawn or not, a pose keeps the lights with the thing even while the thing's
+ * own renderer is culled; the group is kept alive from the thing's client tick.
  */
 @FunctionalInterface
 public interface PoseSource {
