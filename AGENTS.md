@@ -283,7 +283,10 @@ the blocks round the camera is for.
   buffer, view bobbing included, which its shader inverts, reading depth reversed (the far plane at 0) and Vulkan's
   zero-to-one depth from the frame's block, importing the shared maths with `#include`; its default shaping grows each
   light by the share of the headroom the surface had filled and takes on a coloured surface's own colour by the game's
-  lightmap (`levelLightmap()`), as 1.21.11's does. `src/1.21.1` predates the render pipeline API: its
+  lightmap (`levelLightmap()`), and each light with shadows is dimmed by its visibility volume, as 1.21.11's are: the
+  volumes' texture (`VolumeSampler`, linear filtering) and the `LuminelShadows` block in its bind group layout beside
+  the other blocks, written in the command stream as they are, read by `#include <luminel:occlusion.glsl>`.
+  `src/1.21.1` predates the render pipeline API: its
   `render/DepthLightRenderer` draws the same pass in plain OpenGL, its lights as quads over the part of the screen they
   reach in one instanced draw from no vertices, projected through the game's projection (`RenderSystem`'s, view bobbing
   included) as `ProjMat`, which its vertex shader inverts, the default shaping's quads blended ONE, ONE_MINUS_SRC_COLOR,

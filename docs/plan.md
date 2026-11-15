@@ -210,8 +210,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   little more, as every pixel is lit by all of them. The pictures match the loop's, on 26.3 and 1.21.1 too: one
   light alone to the bit (within 1 of 255 on 1.21.1), overlapping lights in separate quads within 2 of 255 where each
   quad's light is rounded to the target's 8 bits before the next is added.
-- **Occlusion** (15 November 2026; drawn on the 1.21.11 tree, so on 1.21.11, 26.1.2 and 26.2; 26.3 and 1.21.1 next,
-  their lights passing walls until then and their status saying `shadows` false): solid blocks stop light, for every
+- **Occlusion** (15 November 2026; drawn on the 1.21.11 tree, so on 1.21.11, 26.1.2 and 26.2, and on 26.3; 1.21.1
+  next, its lights passing walls until then and its status saying `shadows` false): solid blocks stop light, for every
   group unless it says otherwise (section 3). The client keeps a grid of the blocks round the camera that stop light, a
   full opaque cube each (`canOcclude` and `isSolidRender`, as Veil counts them; slabs, glass, leaves and doors let light
   through), one bit a block in 8 by 8 by 8 sections round the camera's, 128 blocks a side and 256 KB
@@ -269,6 +269,17 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   volumes then cost in the strip room, but kept the grid and the march on the GPU, and with 32 lights round the camera
   cost twice what they did: the way to exact edges, should they be wanted.
 
+  On 26.3 (15 November) the same renderer draws them, its pass once the main pass has closed: the volumes' texture and
+  the shadows' block go in its bind group layout and are written in the command stream as its other blocks are, and its
+  shader includes the shared maths with `#include`. The same scenes, shot on 26.3 NeoForge on Vulkan through MoltenVK,
+  read as 1.21.11's: what shadows take away, volumes against shadows off, agrees with 1.21.11's within 2 of 255 on
+  99.9% of the picture in every scene, within 3 on the entities, which stir, and the light each scene adds over its
+  unlit shot within 2 (within 4 on the entities), the screen's outermost pixels left out, which differ between the
+  versions alike with shadows off, as the moonlight does by up to 4. The leak room is unlit to the bit, the
+  neighbouring room as unlit to the bit by the shared wall and within 2 in the doorway, the strips, the lamp and the
+  pillar as on 1.21.11, the pillar's floor reading the same numbers less the moonlight's. On 26.3 Fabric on OpenGL
+  every spot read the same as on NeoForge on Vulkan, to the bit, and the shots agree within 1 on 99.9% of the picture.
+
   The volumes' CPU cost, warm, in Java, in a scene of a floor, a wall and a pillar: a point light of reach 8 0.12 to
   0.16 ms, a segment of 6 blocks of reach 8 (two more rays behind blocks) 0.35 to 0.39 ms, a point of reach 32 17 ms,
   worked on over about 17 frames; in game, a frame with nothing moving 0.01 ms, one light moving every frame 0.25 ms,
@@ -289,12 +300,29 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   | 64 lights from 20 blocks up | 2.99 | 2.68 | -0.3 | +0.9 to +2.6 |
   | 256 lights from 20 blocks up | 6.25 | 6.67 | +0.4 | +1.7 to +2.4 |
   | 32 lights round the camera | 4.21 | 4.22 | nothing | +5.1 to +5.4 |
+  | 26.3: the strip room | 2.68, 2.74; 1.34, 2.74 | 2.92, 2.89; 1.34, 2.80 | +0.24, +0.15; 0, +0.06 | not built |
+  | 26.3: 16, 64, 256 lights from 48 blocks up | 0.47, 0.96, 2.46 | 0.48, 0.98, 2.44 | within the noise | not built |
+  | 26.3: 16 lights from 20 blocks up | 1.07; 1.15 | 1.08; 1.11 | +0.02; -0.04 | not built |
+  | 26.3: 64 lights from 20 blocks up | 2.85; 2.84 | 2.86; 2.78 | +0.02; -0.06 | not built |
+  | 26.3: 256 lights from 20 blocks up | 5.57; 5.78 | 5.79; 5.60 | +0.2; -0.2 | not built |
+  | 26.3: 32 lights round the camera | 4.30; 4.31 | 4.33; 4.44 | +0.04; +0.13 | not built |
 
-  At 1080p, scaled by pixels, shadows add 0.2 to 0.6 ms to the strip room, within the 1 ms allowed it, where the march
-  added 6.6 to 8.6; the budgets at 16, 64 and 256 lights, measured from 48 blocks up where shadows have faded, hold as
-  before. As first built, each light at each pixel decoded its volume's packed ints to test the clear box, whether or
-  not it then read the texture, which cost the strip room +1.2 ms and 32 lights round the camera +2.0 in the same
-  conditions; the CPU now writes the clear box as places, and a pixel inside it tests six floats.
+  On 1.21.11 at 1080p, scaled by pixels, shadows add 0.2 to 0.6 ms to the strip room, within the 1 ms allowed it,
+  where the march added 6.6 to 8.6; the budgets at 16, 64 and 256 lights, measured from 48 blocks up where shadows have
+  faded, hold as before. As first built, each light at each pixel decoded its volume's packed ints to test the clear
+  box, whether or not it then read the texture, which cost the strip room +1.2 ms and 32 lights round the camera +2.0
+  in the same conditions; the CPU now writes the clear box as places, and a pixel inside it tests six floats.
+
+  The rows marked 26.3 are 26.3 NeoForge on Vulkan through MoltenVK, by the device's timestamps, in two sessions of the
+  same conditions, a session's readings parted by a semicolon (the strip room's twice a session, before the grids and
+  after, each the mean of two rounds; the GPU's pace halved and came back within the second session, off and on alike).
+  Shadows add 0 to 0.24 ms to the strip room, 0 to 0.3 ms at 1080p by pixels, within the 1 ms allowed it; elsewhere
+  what they add is lost in the noise, from -0.2 to +0.2 ms, and 32 lights round the camera +0.04 and +0.13. The grids
+  read higher than 26.3's row in the table above with shadows off as well, 0.47, 0.96 and 2.46 ms at 16, 64 and 256
+  lights from 48 blocks up against 0.23, 0.65 and 1.64 there, which at 1080p by pixels (0.6, 1.2 and 3.1 ms) pass the
+  budgets; shadows, faded out at that distance, take no part in it, and these sessions ran the frame rate unlimited
+  while other applications kept the machine busy, so what the light volumes cost on 26.3 is not settled by them. The
+  volumes cost the CPU 0.003 to 0.03 ms a frame on average, 0.25 ms at worst.
 
   The per-pixel march it replaced (766e8eb, 15 November): for each light with shadows adding at least 1/255 to a pixel
   a ray walked block by block through the grid, uploaded to texel buffers, from just off the surface to the light,

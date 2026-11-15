@@ -20,7 +20,7 @@ Install Luminel beside a mod that uses it. It works with Sodium and Embeddium.
   Luminel's contract draws the light itself, inside its own lighting, fog and bloom, whatever this says.
 - `"shadows": true` lets solid blocks stop light, so a lamp behind a wall leaves the room in front of it dark.
   `false` lets light pass walls to its reach, which spares the frame what shadows cost. Shadows are drawn on Minecraft
-  1.21.11, 26.1.2 and 26.2 so far; elsewhere light still passes walls.
+  1.21.11, 26.1.2, 26.2 and 26.3 so far; on 1.21.1 light still passes walls.
 
 Shader packs that do not draw the light themselves yet can be given it: install Luminel for Shader Packs beside
 Luminel and Iris, put Photon v1.4 or MakeUp Ultra Fast 9.6 from Modrinth in your `shaderpacks` folder and start the
