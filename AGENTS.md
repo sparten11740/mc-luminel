@@ -6,7 +6,9 @@ renderer, Veil's lights where Veil exists (1.21.1), or none, which the mod can a
 Under an Iris shader pack every backend stands down by default, so the API says nothing is drawn and the mod keeps its
 fallback: the lights could only go over the pack's finished picture, once the whole level is drawn (the pack's own
 passes paint over anything put in sooner), without its grading, bloom, fog and shadows. `"drawUnderShaderPacks": true`
-in `config/luminel.json` draws them there all the same.
+in `config/luminel.json` draws them there all the same. A pack that declares Luminel's contract (docs/shader-packs.md)
+lights its world with the lights itself, inside its own lighting: the backend `shaderpack` hands it each frame's
+lights as the texture `luminel:lights`, and the API says light is drawn.
 `README.md` is for the library's users, players and mod developers; how to build, run and test it is here.
 
 Our renderer lights the opaque world from the depth buffer alone, judged in game by screenshots and frame cost. It
@@ -21,7 +23,10 @@ the blocks round the camera is for.
   `luminel-<version>+<minecraft>-<loader>.jar`. Every node's build runs the registry's unit tests (`luminel/src/test`,
   JUnit, each class in a JVM of its own as the API starts once in one): handles and clearing, leases, ranking, the cap
   with fades, poses (one that throws hiding only its own group), the hand-over as Luminel starts, the uniform blocks
-  every renderer writes and the pass's times, written with a full stop whatever the system's language. The build with
+  every renderer writes and the pass's times, written with a full stop whatever the system's language, and the
+  shader-pack contract: the texture's packing read back as the include reads it (the header, the lights to the bit, the
+  caps of 256 lights and 32 a tile, every light reaching a position found in its tile), the backend that writes it, and
+  the include against the renderer's maths and the packing's layout. The build with
   its tests, the audit and the boots are the automated checks, and the renderer is judged in game.
 - `luminel-api/` builds the API alone, `dev.luminel.api` from the shared tree, as `dev.luminel:luminel-api` at the
   library's version, compiled for Java 17 against JOML; `./gradlew :luminel-api:publishToMavenLocal` puts it in the
@@ -34,6 +39,10 @@ the blocks round the camera is for.
   nothing of Blockpilot's or Veil's, and the API's classes as `luminel-api`'s jar has them: the same classes with the
   same access, supertypes and public and protected members (their bytes differ, as each node compiles them for its own
   Java).
+- `node tools/include.mjs [--check]` writes the shader-pack include, `luminel.glsl` (docs/shader-packs.md), from the
+  renderer's lighting maths: `lighting.glsl` marks the parts packs share (`// <shared with luminel.glsl>`), and it
+  copies them into the jar's include (`assets/luminel/shaderpack/luminel.glsl`) and its copies in `docs/` and the test
+  pack. Change the maths in `lighting.glsl` and run it; the build's unit test fails while they differ.
 - `node tools/boot.mjs [node...]` boots each built jar on a real dedicated server of its loader, as players install
   it: the server must start and stop cleanly and never start Luminel's client half. Servers are kept in `build/boot/`.
 - `./gradlew :luminel:<node>:runClient` starts a dev client of that node, its world and logs in
@@ -70,8 +79,12 @@ the blocks round the camera is for.
   and nothing drawn, and reports `skipped: no backend draws here`, so a client where nothing can draw stays green; the
   play tests are skipped there too. `packs`, a smoke check too, plays only under a shader pack (skipped without one):
   by default the status says `drawing=false` and `available=none` and a red light leaves its spot within 5, and after
-  `luminel:shaderpacks draw` the same light raises it by at least 40. Every other check starts with
-  `luminel:shaderpacks draw`, so under a pack it reads the lights over the pack's picture.
+  `luminel:shaderpacks draw` the same light raises it by at least 40; under a pack declaring Luminel's contract the
+  pack draws the lights itself, so by default and after `draw` alike the status names the backend `shaderpack`,
+  drawing, and the red light raises its spot by at least 40. `contract`, a smoke check too, plays only under a pack
+  declaring the contract (skipped otherwise): the backend `shaderpack` draws, and a red light raises its spot by at
+  least 40 and moves a spot five blocks off by less than 5. Every other check starts with `luminel:shaderpacks draw`,
+  so under a pack that does not declare the contract it reads the lights over the pack's picture.
 - The play tests: `moves` (a light moved from three blocks west of the centre to three east tints the spot under it
   there, the western one back as it was), `fades` (sampled a tick apart once removed, the spot shows part of its tint on
   the way and none by the sixth tick), `segment` (a segment six blocks long tints the pad under both ends and its
@@ -83,6 +96,11 @@ the blocks round the camera is for.
   culled by would drop it) and `overlap` (three warm lights hung together light the spot under them more than one
   alone, yet leave every channel at most 250: overlapping lights share the headroom up to white rather than clip, so it
   fails where a renderer still adds).
+- `fog` and `bloom`, play tests under a pack declaring the contract (skipped otherwise), played with the test pack
+  (`--renderer iris:luminel-test`), whose fog and bloom they read: the same red pool, seen from 48 blocks over the pad
+  through the pack's distance fog, keeps at most half the tint it shows from ten; and the pad three blocks east of the
+  red light's spot, past its reach, reddens by at least 8 as the pack's bloom spills the pool's light onto it. Both
+  fail with the lights drawn over the pack's picture instead (`--backend depth`), which neither fog nor bloom touches.
 - `room`, a play test too: a red light and a blue, side by side in a closed room of grey concrete with a white floor,
   shut off from the sky, each tint the floor under it in its own colour, and a spot between them past both reaches
   not at all.
@@ -95,21 +113,26 @@ the blocks round the camera is for.
   timer's error of nothing, which is why the bar for it sits a little below zero; a timer that does not settle the GPU
   first reads it far lower.
 - `--backend none` holds the backend's pick to none for the run (`luminel:backend none`): the negative control, under
-  which the checks of light fail wherever a renderer could draw.
+  which the checks of light fail wherever a renderer could draw. Under the test pack `--backend depth` is the inside
+  checks' control: the lights drawn over the pack's finished picture, as before the contract, fail `contract`, `fog`
+  and `bloom`.
 - `--renderer <setup>` plays under a renderer or shader pack as players run them: `sodium`, `embeddium` (1.21.1
-  NeoForge), or `iris:<pack>` with `complementary`, `bsl`, `photon`, `sildurs` or `makeup`, Iris bringing the Sodium
-  build it requires. `tools/renderers.mjs` pins each build on Modrinth by version id and SHA-1 per node (`--list`
-  shows them, `--check` asks Modrinth about every pin), downloads it once into `build/renderers`, checks it against
-  Modrinth before every use (its SHA-1 must name the pinned version and its SHA-512 match), and copies it into the
-  node's run folder for the run: mods into `mods/` (the run names any jar already there, Veil's say), the pack into
-  `shaderpacks/` with `config/iris.properties` switching it on, and on NeoForge `enableB3DValidationLayer=false` in
+  NeoForge), or `iris:<pack>` with `complementary`, `bsl`, `photon`, `sildurs` or `makeup`, or `luminel-test`, the
+  test pack kept in `testpacks/luminel-test` (CC0): vanilla-like lighting with Luminel's lights on its block-light
+  line, a distance fog and a bloom, declaring the contract; Iris bringing the Sodium build it requires.
+  `tools/renderers.mjs` pins each build on Modrinth by version id and SHA-1 per node (`--list` shows them, `--check`
+  asks Modrinth about every pin), downloads it once into `build/renderers`, checks it against Modrinth before every use
+  (its SHA-1 must name the pinned version and its SHA-512 match), and copies it into the node's run folder for the run:
+  mods into `mods/` (the run names any jar already there, Veil's say), the pack into `shaderpacks/` (the test pack's
+  folder as it is) with `config/iris.properties` switching it on, and on NeoForge `enableB3DValidationLayer=false` in
   `config/neoforge-client.toml`, as NeoForge's development validation layer crashes Sodium. `run/renderers.json` names
-  what was copied and changed; it is all taken out and put back once the client closes, and before every run in case
-  one died midway (`node tools/renderers.mjs --clear <node>` by hand). A renderer run starts a client of its own.
-  The lights check prints `luminel:status` while each light is lit (backend, shader pack, whether the lights are drawn
-  under it, pass cost), and `--shots` keeps a screenshot of each lit scene, `<node>-<setup>-<scene>.png`: the pad
-  under the red light and under the blue, and the room seen from a corner. `docs/checks.md` records the renderers and
-  packs played on each node, with what the screenshots showed.
+  what was copied and changed; it is all taken out and put back once the client closes, and before every run in case one
+  died midway (`node tools/renderers.mjs --clear <node>` by hand). A renderer run starts a client of its own. The lights
+  check prints `luminel:status` while each light is lit (backend, shader pack, whether the lights are drawn under it,
+  pass cost), and `--shots` keeps a screenshot of each lit scene, `<node>-<setup>-<scene>.png`: the pad under the red
+  light and under the blue, the room seen from a corner, and under a pack declaring the contract the pad under the red
+  light from ten blocks and from 48. `docs/checks.md` records the renderers and packs played on each node, with what the
+  screenshots showed.
 - Luminel's commands for Blockpilot, `help luminel:` in game: `luminel:status` (`backend`, `drawing`, `available`, the
   backend that would draw were the pick not held, `held`, `max`, `lights` placed by every owner, `test` placed by the
   script, `drawn` handed to the backend last frame, `pass`, the backend's report of its cost, `iris`, `shader_pack`,
@@ -139,37 +162,49 @@ the blocks round the camera is for.
   and out over three ticks); `LightKind` turns each kind of light into the stretch backends draw. `backend/` the
   `Backend` interface, the `Frame` and the `DrawnLight`s (each a stretch between two ends, with its fade) a backend is
   handed each frame, the `BackendSelector` that picks one each frame (in the version's order of preference, the player's
-  setting putting one first, or held to one by the command; none under a shader pack unless the player's setting draws
-  the lights there), `StretchPoints` (a stretch as points, for a backend that draws only round lights) and the none
-  backend (`Backend.NONE`); `compat/Iris` the reflective shader-pack check, reported in the status and the log,
-  `compat/Veil` whether Veil's lights can draw (Veil 4.3 up to 5 installed, Iris not installed at all),
+  setting putting one first, or held to one by the command; under a shader pack only a backend drawing inside it,
+  unless the player's setting draws the lights over it), `ShaderPackBackend` (`shaderpack`, available while the pack
+  in use declares the contract: it draws nothing itself, but writes each frame's lights, before the level is drawn,
+  into the texture the pack reads), `StretchPoints` (a stretch as points, for a backend that draws only round lights)
+  and the none backend (`Backend.NONE`); `compat/Iris` the reflective shader-pack check, reported in the status and the
+  log, and whether the pack in use declares the contract (its properties name `luminel:lights`, read from Iris's own
+  classes), `compat/Veil` whether Veil's lights can draw (Veil 4.3 up to 5 installed, Iris not installed at all),
   `compat/InstalledMods` what the loader says of other mods, and `compat/PlayTests`, which hands the client to the
   play tests' commands by name when Blockpilot is loaded; `client/ClientConfig` the player's settings in
   `config/luminel.json` (`backend`: `auto` or a backend's id; `drawUnderShaderPacks`, false by default; a key it does
   not know passed over); `render/Shaping` the three ways our renderer shapes light and
   `ShapingSetting` the one in use, `render/LightBlocks` the uniform blocks every version's renderer writes alike for
   the shared shader include, `render/LightVolume` the part of the screen a light reaches, worked out as view-space
-  slopes without the projection, `render/LightQuads` the quads crowding lights share, and `render/PassTimes` the pass's
-  GPU times the status reports; `client/` the `/luminel` command, the same for every loader's command source, its test
-  lights and their grid (`LightGrid`); `LuminelClient` what starts on a client: it starts the API on the first client
-  tick, ticks the leases, takes every light away when the player leaves a level, publishes the status and draws each
-  frame.
-  `platform/neoforge/` and `platform/fabric/` hold each loader's entry point, which starts the client, ticks it and
-  registers the command; nothing outside `platform/` names a loader.
+  slopes without the projection, `render/LightQuads` the quads crowding lights share, `render/PassTimes` the pass's
+  GPU times the status reports, and for the shader-pack contract `render/ShaderPackLights`, what the texture holds
+  (RGBA8, a word a texel: header, lights, tiles), `render/LightTiles` the tiles of the view each listing the lights
+  reaching it, and `render/LightsTexture`, the texture as each tree holds it; `client/` the `/luminel` command, the same
+  for every loader's command source, its test lights and their grid (`LightGrid`); `LuminelClient` what starts on a
+  client: it starts the API on the first client tick, ticks the leases, takes every light away when the player leaves a
+  level, publishes the status and draws each frame: before the level is drawn for a backend drawing inside a shader pack
+  (`beforeLevel`), and once the world the lights light is drawn for every other (`drawFrame`).
+  `resources/assets/luminel/shaderpack/luminel.glsl` is the contract's include, which packs copy, written by
+  `tools/include.mjs`. `platform/neoforge/` and `platform/fabric/` hold each loader's entry point, which starts the
+  client, ticks it and registers the command; nothing outside `platform/` names a loader.
 - `luminel/src/<tree>/java/dev/luminel`: what only a range of versions has, kept thin, the same classes in each tree:
-  `backend/Backends` the backends the client starts with, and `platform/<loader>/<Loader>Rendering` the wiring of the
-  game's render events to them. `src/1.21.11` serves 1.21.11, 26.1.2 and 26.2: `render/DepthLightRenderer` is our
-  backend on the render pipeline API, `render/LightPipelines` its pipelines and `render/LevelFrame` the frame both
-  loaders' wiring hands it, each version's calls in `//? if` blocks (26.2's bind group layouts, timestamps, Vulkan's
-  zero-to-one depth and reversed depth among them); the renderer draws after the opaque terrain and entities, its lights
-  as quads over the part of the screen they reach in one instanced draw, projecting them through the game's own
-  projection buffer and inverting it in the shader, its default shaping growing each light by the share of each
-  channel the surface showed before any light (`LUMINEL_HEADROOM_BOOST` in its fragment shader, read from a copy of the
-  scene taken each frame lights are drawn), so that screened light keeps more of its strength on a mid-grey surface;
-  and Fabric's wiring takes the after-level moment, where the lights go under a shader pack, from
-  `platform/fabric/mixin/GameRendererMixin`, named in fabric.mod.json only where the tree has a mixin config
-  (`src/<tree>/templates/luminel.mixins.json`). `src/1.21.11/resources` holds the vertex and fragment
-  shaders, which import the lighting maths every version's shader shares (`#moj_import <luminel:lighting.glsl>`, in
+  `backend/Backends` the backends the client starts with, the shader-pack backend first,
+  `render/RegisteredLightsTexture` the texture `luminel:lights` registered in the game's texture manager the first time
+  it is written (an RGBA8 texture of the GPU API from 1.21.11, a plain OpenGL one on 1.21.1), and
+  `platform/<loader>/<Loader>Rendering` the wiring of the game's render events to them, which hands the frame over
+  before the level is drawn too: as the level's render state is extracted from 1.21.11 (NeoForge's
+  `ExtractLevelRenderStateEvent`, Fabric's `END_EXTRACTION`), and on 1.21.1 once the sky is drawn (NeoForge's
+  `AFTER_SKY`) or the frustum is set up (Fabric's `AFTER_SETUP`). `src/1.21.11` serves 1.21.11, 26.1.2 and 26.2:
+  `render/DepthLightRenderer` is our backend on the render pipeline API, `render/LightPipelines` its pipelines and
+  `render/LevelFrame` the frame both loaders' wiring hands it, each version's calls in `//? if` blocks (26.2's bind
+  group layouts, timestamps, Vulkan's zero-to-one depth and reversed depth among them); the renderer draws after the
+  opaque terrain and entities, its lights as quads over the part of the screen they reach in one instanced draw,
+  projecting them through the game's own projection buffer and inverting it in the shader, its default shaping growing
+  each light by the share of each channel the surface showed before any light (`LUMINEL_HEADROOM_BOOST` in its fragment
+  shader, read from a copy of the scene taken each frame lights are drawn), so that screened light keeps more of its
+  strength on a mid-grey surface; and Fabric's wiring takes the after-level moment, where the lights go under a shader
+  pack, from `platform/fabric/mixin/GameRendererMixin`, named in fabric.mod.json only where the tree has a mixin config
+  (`src/<tree>/templates/luminel.mixins.json`). `src/1.21.11/resources` holds the vertex and fragment shaders, which
+  import the lighting maths every version's shader shares (`#moj_import <luminel:lighting.glsl>`, in
   `src/main/resources/assets/luminel/shaders/include`). `src/26.3` serves 26.3, whose GPU API moved to
   `com.mojang.renderpearl`: the same renderer, drawn once the game's one main render pass has closed (NeoForge
   `AfterLevel`, Fabric `END_MAIN`, and its mixin's after-level moment under a shader pack), from the frame
@@ -212,13 +247,15 @@ the blocks round the camera is for.
   stays at least a minor version; a real break goes into `dev.luminel.api.v2`, with v1 kept as a shim. Input is checked
   where it enters the API, and the audit holds every jar's API classes to `luminel-api`'s.
 - **Other mods.** Iris is never compiled against, and Blockpilot only by the play tests: Iris is reached by reflection
-  behind a mod-list check (`compat/Iris`), and Blockpilot's API is compiled against only by `src/playtest`, which never
-  reaches the jar, while Blockpilot itself only joins the dev client's runtime classpath. Veil is compiled against on
-  the 1.21.1 nodes alone (`compileOnly`, Veil 4.3.0, the first it draws with, from Veil's Maven;
-  `luminel/veil.gradle.kts`), touched only in that tree's `backend/VeilLights`, made only once `compat/Veil` has found
-  it installed, and never bundled (the audit refuses its classes in any jar). Nothing of the game's or Sodium's terrain
-  shaders is patched. A mixin only hands over what a loader's events do not; it lives in `platform/<loader>/mixin`, and
-  its config is not required.
+  behind a mod-list check (`compat/Iris`), its public API for whether a pack is in use and its own classes
+  (`Iris.getCurrentPack`, `ShaderPack.getIrisCustomTextureDataMap`, unchanged from 1.8 to 1.11) for whether the pack
+  declares the contract, which a pack reads through the texture alone, and Blockpilot's API is compiled against only by
+  `src/playtest`, which never reaches the jar, while Blockpilot itself only joins the dev client's runtime classpath.
+  Veil is compiled against on the 1.21.1 nodes alone (`compileOnly`, Veil 4.3.0, the first it draws with, from Veil's
+  Maven; `luminel/veil.gradle.kts`), touched only in that tree's `backend/VeilLights`, made only once `compat/Veil` has
+  found it installed, and never bundled (the audit refuses its classes in any jar). Nothing of the game's or Sodium's
+  terrain shaders is patched. A mixin only hands over what a loader's events do not; it lives in
+  `platform/<loader>/mixin`, and its config is not required.
 - **Cost.** The pass runs once a frame, only when lights are placed, over at most `LightBlocks.MAX_LIGHTS`; a light
   costs only the pixels of its quad; the scene is copied once a frame lights are drawn. Nothing scans anything every
   tick without a bound. A performance claim is measured in game, never assumed.

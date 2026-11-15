@@ -16,7 +16,11 @@ Install Luminel beside a mod that uses it. It works with Sodium and Embeddium.
   5) installed and Iris not installed, `"veil"` hands the lights to Veil's renderer instead.
 - `"drawUnderShaderPacks": false` draws no light while an Iris shader pack draws the world. Luminel could only lay its
   light over the pack's finished picture, untouched by the pack's grading, bloom and fog, so it stands down and mods
-  show their own fallback. `true` draws the light over the pack's picture all the same.
+  show their own fallback. `true` draws the light over the pack's picture all the same. A pack that declares
+  Luminel's contract draws the light itself, inside its own lighting, fog and bloom, whatever this says.
+
+Shader pack authors: [docs/shader-packs.md](docs/shader-packs.md) is the contract, one properties line, one include
+([docs/luminel.glsl](docs/luminel.glsl), CC0) and one call on the block-light line.
 
 In game, `/luminel status` says which backend draws, what its pass costs and whether a shader pack is in use.
 `/luminel backend <id>` holds the pick to one backend and `/luminel backend auto` lets it go; `/luminel shaderpacks

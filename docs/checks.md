@@ -146,3 +146,39 @@ first timed itself (the 0.24 against 0.44 ms above). Since 1f3b4fb it times a fr
 GPU has settled; the Complementary row was played again then (its pass column; tints and room unchanged), and the new
 `timer` check held under it (0.065 ms for one reach-8 light seen from 48 blocks up, 0.463 for 64). The Sodium, BSL,
 Sildur's and MakeUp rows keep the old timer's readings.
+
+## The shader-pack contract under the test pack, 15 Nov 2026
+
+How: `node tools/playtest.mjs --node <node> --renderer iris:luminel-test --shots <folder> loads in-world lights packs
+contract fog bloom`, then the same with `--backend depth contract fog bloom` as the negative control, the lights drawn
+over the pack's finished picture as before the contract (docs/shader-packs.md; AGENTS.md, Testing). The test pack
+(`testpacks/luminel-test`) lights the pad as the game does and adds Luminel's light on its block-light line, before a
+distance fog from 16 blocks and a bloom of what shines past a threshold; the tints are redness and blueness, 0-255.
+
+| Node | Iris | Lights | `packs`, `contract` | Fog, near and far | Bloom | `--backend depth` |
+|---|---|---|---|---|---|---|
+| 1.21.11-neoforge | 1.10.8 | +188, +134 | pass, pass | +187, +55 | +18 | fails: fog +92, +93; bloom +0 |
+| 26.2-fabric | 1.11.4 | +191, +131 | pass, pass | +191, +55 | +18 | fails: fog +93, +93; bloom +0 |
+| 1.21.1-neoforge | 1.8.14-beta.1 | +184, +136 | pass, pass (again) | +184, +54 | +17 | fails: fog +91, +93; bloom +0 |
+
+Each with the Sodium build its Iris requires (0.8.14, 0.9.2, 0.8.13). Lights: the red's and the blue's tints; far: from
+48 blocks; bloom: the pad three blocks off the red pool, past its reach.
+
+The status said `shaderpack`, drawing, on every row, by default and with the lights asked for over packs. The first
+run on 1.21.11, with the pack's bloom half as strong, read +9 against the bar of 8, so the bloom was made twice as
+strong before the rows above were played; the spot five blocks off, which `lights` and `contract` hold under 5, still
+moved by 0 or 1. Not played: 1.21.11-fabric, 26.1.2, 26.2-neoforge and 26.3-fabric, whose Iris lines another node
+played, and 1.21.1-fabric and 26.3-neoforge, where Iris cannot run in the dev client (above). On 1.21.1 Blockpilot
+reported `packs` and `contract` interrupted mid-script the first time, as when input reaches the window; played again
+on their own, both held (+184).
+
+Seen (the screenshots `<node>-iris-luminel-test-contract-pad-red*.png` with and without the contract): inside the pack
+the red pool is brighter and wears a soft glow past its edge, and from 48 blocks it is a dim haze in the fog; drawn
+over the pack's picture it is paler, ends at its edge, and stays as vivid from 48 blocks as from ten. A long strip of
+white concrete with lights from 10 to 60 blocks off, seen low along it, shows the far pools fading into the fog inside
+the pack and standing out unfogged over it.
+
+On 1.21.1 the test pack's lit program was also played as GLSL 1.20 (`#version 120`, `varying`, `texture2D`,
+`gl_FragData`), as MakeUp, BSL and Sildur's write theirs, with luminel.glsl included unchanged: Iris 1.8 compiled it
+(a deliberate error in the same file failed the pack, so the file was compiled) and the light read as with 3.30, +185
+under the light and +17 three blocks off.

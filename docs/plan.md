@@ -180,8 +180,16 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   shadows, so they look pasted on (docs/checks.md). So while Iris says a pack is in use every backend stands down,
   the status says nothing is drawn (`drawing` false, `shaderPack` true) and mods keep their own fallbacks;
   `"drawUnderShaderPacks": true` in `config/luminel.json` draws the lights over the pack's picture as before, and
-  `/luminel shaderpacks draw|skip` switches it until the game restarts. Drawing light inside a pack's own passes,
-  before its bloom and fog, is a later step.
+  `/luminel shaderpacks draw|skip` switches it until the game restarts. Inside a pack's own lighting, before its fog,
+  bloom and tone mapping, the light goes by a contract (the owner, 15 November 2026; docs/shader-packs.md): Luminel
+  writes each frame's lights, before the level is drawn, into a texture it registers in the game's texture manager,
+  `luminel:lights`, which Iris binds live for a pack that names it (RGBA8, a 32-bit word a texel: a header, the lights
+  relative to the camera, and per tile of the view the lights reaching it, at most 32), and a pack adds one properties
+  line, the include `luminel.glsl` (CC0 for now, its maths generated from `lighting.glsl`) and one call on its
+  block-light line. A pack declaring it is drawn by the backend `shaderpack`, which stands up under packs whatever the
+  setting, so the API says light is drawn. Phase 1, done: the contract, the test pack in `testpacks/luminel-test` and
+  its play tests. Phase 2: patches for Photon and MakeUp, applied on the player's machine as a patched copy the player
+  picks, in a separate optional jar.
 - **Veil**: on 1.21.1, with Veil 4.3 up to 5 installed and Iris not installed at all (Veil adds no buffers whenever
   the mod id iris is loaded, pack or not), Veil's light renderer is a backend too: point lights, a segment as points
   half its reach apart, a facing light as an area light half a block behind it. Decided 15 November 2026 from the

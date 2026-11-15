@@ -22,7 +22,8 @@ on the line where it sums its block light. This is version 1 of it.
    Luminel jar under `assets/luminel/shaderpack/` and in `docs/luminel.glsl`), copied into the pack and included in the
    programs that light surfaces: `#include "/lib/luminel.glsl"`. It declares the sampler `luminelLights`, so the
    texture's name in the properties line is fixed. It needs GLSL 3.30 (`texelFetch`, `uintBitsToFloat`, unsigned
-   integers).
+   integers); under Iris it also compiled unchanged in a `#version 120` program on 1.21.1 (Iris 1.8), as Iris
+   translates older programs (docs/checks.md), not yet tried on the newer Iris lines.
 
 3. One call on the pack's block-light line, before the light is multiplied by the surface's colour, in each program
    that lights surfaces (the translucent ones too where they keep their own copy):
