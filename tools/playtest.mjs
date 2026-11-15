@@ -118,13 +118,18 @@ const ROOM_CONTROL_OFF = 2;
 const ROOM_CAMERA_HEIGHT = 5.5;
 // The timer check reads the pass's time as docs/plan.md 5 measures its cost: a grid of lights round the player at eye
 // height, so many blocks apart and of such a reach, seen from so many blocks over them, first one light and then many,
-// each read once its times have come in for so long (a light fades in over three ticks).
+// each read once its times have come in for so long (a light fades in over three ticks). One light's pass, about 0.05
+// ms on 1.21.1, is within the timer's error of nothing, so it may read a little below zero, by no more than so many
+// milliseconds (it read as low as -0.024 settled, -0.17 before the timer settled the GPU); the many lights' pass must
+// read at least so many milliseconds more than the one's (64 lights cost 0.3 to 1 ms by the plan's table).
 const TIMER_SPACING = 4;
 const TIMER_REACH = 8;
 const TIMER_MANY = 64;
 const TIMER_HEIGHT = 48;
 const EYE_HEIGHT = 1.62;
 const TIMER_SETTLE = "100t";
+const TIMER_ERROR_MS = 0.05;
+const TIMER_MORE_MS = 0.2;
 
 // How this run plays, as its options set it: the folder lit scenes are photographed into (or null) and the setup of
 // tools/renderers.mjs it is played under, or plain for none.
@@ -649,9 +654,10 @@ function passTime(node, [x, y, z], count) {
 }
 
 // The pass's timer measures the pass (docs/plan.md 5): with a grid of reach-8 lights seen from 48 blocks over it, as
-// the plan's costs are measured, one light's pass takes more than no time, and 64 lights' more than one's. A timer
-// that brackets the pass badly reads round zero, and below it under a shader pack, as 1.21.11's did on macOS's OpenGL
-// once each light drew only its own part of the screen. Where the status says the pass goes untimed, it is skipped.
+// the plan's costs are measured, one light's pass reads no less than the timer's error below nothing, and 64 lights'
+// clearly more than one's. A timer that brackets the pass badly reads well below zero, and further under a shader
+// pack, as 1.21.11's did on macOS's OpenGL once each light drew only its own part of the screen. Where the status says
+// the pass goes untimed, it is skipped.
 function checkTimer(node, start) {
   if (!drawsHere(node, "timer")) {
     return;
@@ -662,7 +668,8 @@ function checkTimer(node, start) {
     skip("timer", "the pass goes untimed here", must(node, "luminel:status").pass);
     return;
   }
-  expect(one > 0 && many > one, `the pass's timer reads more than nothing for one light and more for ${TIMER_MANY}`,
+  expect(one > -TIMER_ERROR_MS && many >= one + TIMER_MORE_MS,
+    `the pass's timer reads one light within its error of nothing or more, and ${TIMER_MANY} clearly more`,
     `1 light ${one} ms, ${TIMER_MANY} lights ${many} ms`);
 }
 

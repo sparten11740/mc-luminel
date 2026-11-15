@@ -88,11 +88,11 @@ occlusion is added.
   raises over a patch of black concrete beside it, where screening takes almost nothing, as the renderer grows each
   light by the share of the headroom the surface had filled.
 - `timer`, a play test too: with a grid of reach-8 lights round the player seen from 48 blocks over them, as
-  docs/plan.md 5 measures the cost, the pass's average time in `luminel:status` is above zero for one light and higher
-  for 64; skipped where the pass goes untimed. It failed on 1.21.11 under macOS's OpenGL before the timer settled the
-  GPU first (one light read -0.17 ms). On 1.21.1 one light's quad takes about 0.05 ms, near what the settled timer can
-  tell from nothing: over nine runs it read one light at -0.02 to 0.09 ms, twice below zero, both times after other
-  checks had played, so the check can fail there with nothing wrong in the renderer.
+  docs/plan.md 5 measures the cost, the pass's average time in `luminel:status` reads one light above -0.05 ms and 64
+  lights at least 0.2 ms more; skipped where the pass goes untimed. One light's quad takes about 0.05 ms on 1.21.1,
+  within the settled timer's error of nothing (over nine runs it read -0.02 to 0.09 ms), so the one light may read a
+  little below zero. It failed on 1.21.11 under macOS's OpenGL before the timer settled the GPU first (one light read
+  -0.17 ms).
 - `--backend none` holds the backend's pick to none for the run (`luminel:backend none`): the negative control, under
   which the checks of light fail wherever a renderer could draw.
 - `--renderer <setup>` plays under a renderer or shader pack as players run them: `sodium`, `embeddium` (1.21.1
