@@ -11,6 +11,7 @@ import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PoseSource;
 import dev.luminel.backend.DrawnLight;
 import java.util.List;
+import java.util.Set;
 
 /**
  * The engine the tests start the API with: the API starts once a JVM, so this hands every call to the registry of the
@@ -47,7 +48,12 @@ final class TestEngine implements LightEngine {
 
     /** The frame's lights, seen from the origin at that partial tick with that sight. */
     static List<? extends DrawnLight> frame(LightRegistry registry, int maxLights, float partialTick, Sight sight) {
-        return registry.frame(new Viewpoint(0, 0, 0, partialTick, VIEW_DISTANCE, sight), maxLights);
+        return registry.frame(new Viewpoint(0, 0, 0, partialTick, VIEW_DISTANCE, sight), maxLights, LightKind.all());
+    }
+
+    /** The frame's lights for a backend drawing only the kinds given, seen from the origin, seeing everything. */
+    static List<? extends DrawnLight> frame(LightRegistry registry, int maxLights, Set<Class<? extends Light>> kinds) {
+        return registry.frame(new Viewpoint(0, 0, 0, 0F, VIEW_DISTANCE, Sight.EVERYTHING), maxLights, kinds);
     }
 
     /** A client tick, then a frame at its start. */

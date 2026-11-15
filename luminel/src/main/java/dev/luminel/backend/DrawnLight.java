@@ -2,12 +2,16 @@ package dev.luminel.backend;
 
 /**
  * One light as a backend draws it this frame: the stretch it shines from in world coordinates, a group's pose already
- * applied (a point light's two ends are the same point), its colour, intensity, reach and facing, the fade it is
- * drawn at, from 0 to 1, and whether solid blocks stop it. A backend multiplies the intensity by the fade, so that
+ * applied (a point light's two ends are the same point, and a spot light's too), its colour, intensity, reach and
+ * facing, the cone round its facing a spot light shines in, the fade it is drawn at, from 0 to 1, and whether solid
+ * blocks stop it. A backend multiplies the intensity by the fade, so that
  * lights come and go over a few ticks instead of popping in and out. A light is handed over as the same object every
  * frame while it is placed, so a backend may keep what it works out for a light, such as its shadows, by that object.
  */
 public interface DrawnLight {
+    /** The half-angle of the cone a light without one shines in, in radians: open all the way round. */
+    float OPEN_CONE = (float) Math.PI;
+
     /** The first end, in world blocks. */
     double x1();
 
@@ -40,6 +44,27 @@ public interface DrawnLight {
     double facingY();
 
     double facingZ();
+
+    /**
+     * The angle from its facing within which it shines at full strength, in radians, for a spot light; {@link
+     * #OPEN_CONE} for any other light.
+     */
+    default float coneInner() {
+        return OPEN_CONE;
+    }
+
+    /**
+     * The angle from its facing beyond which it lights nothing, in radians, from above 0 to a right angle for a spot
+     * light; {@link #OPEN_CONE} for any other light.
+     */
+    default float coneOuter() {
+        return OPEN_CONE;
+    }
+
+    /** Whether it shines only in a cone round its facing, as a spot light does. */
+    default boolean hasCone() {
+        return coneOuter() < OPEN_CONE;
+    }
 
     /** How far it has faded in, from 0 (not yet, or gone) to 1 (fully drawn). */
     float fade();

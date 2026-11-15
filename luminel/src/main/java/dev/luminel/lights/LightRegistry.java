@@ -158,14 +158,14 @@ public final class LightRegistry implements LightEngine {
     }
 
     /**
-     * The frame's lights for a backend taking {@code maxLights}, seen from {@code view}: each placed by its group's
-     * pose, chosen, ranked and faded as {@link Selection} says.
+     * The frame's lights for a backend taking {@code maxLights} of the {@code kinds} given, seen from {@code view}:
+     * each placed by its group's pose, chosen, ranked and faded as {@link Selection} says.
      */
-    public List<? extends DrawnLight> frame(Viewpoint view, int maxLights) {
+    public List<? extends DrawnLight> frame(Viewpoint view, int maxLights, Set<Class<? extends Light>> kinds) {
         double now = ticks + view.partialTick();
         float elapsed = lastFrame < 0 ? 0F : (float) Math.max(now - lastFrame, 0);
         lastFrame = now;
-        return selection.choose(lit, view, maxLights, elapsed);
+        return selection.choose(lit, view, maxLights, kinds, elapsed);
     }
 
     /** The registry's record of a group of the API, made as it is first given a light or a setting. */

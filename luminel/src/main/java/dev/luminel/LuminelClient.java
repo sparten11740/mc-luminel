@@ -142,9 +142,9 @@ public final class LuminelClient {
     }
 
     /**
-     * Reads the ships near the camera, chooses the lights the active backend takes, from where the frame is seen and
-     * what is in sight, tells it whether to draw shadows (it draws them, the player has them on and a light chosen
-     * asks for them), hands it the blocks that stop light then unless it keeps its own, and draws.
+     * Reads the ships near the camera, chooses the lights the active backend takes, of the kinds it draws, from where
+     * the frame is seen and what is in sight, tells it whether to draw shadows (it draws them, the player has them on
+     * and a light chosen asks for them), hands it the blocks that stop light then unless it keeps its own, and draws.
      */
     private void drawWithActive(Frame frame, float partialTick) {
         Vec3 camera = frame.cameraPos();
@@ -152,7 +152,7 @@ public final class LuminelClient {
         double viewDistance = Minecraft.getInstance().options.getEffectiveRenderDistance() * CHUNK_BLOCKS;
         Viewpoint view = new Viewpoint(camera.x, camera.y, camera.z, partialTick, viewDistance,
             sightThrough(frame.cullFrustum()));
-        List<? extends DrawnLight> lights = registry.frame(view, active.maxLights());
+        List<? extends DrawnLight> lights = registry.frame(view, active.maxLights(), active.kinds());
         drawnLights = lights.size();
         boolean shadowed = shadows && active.drawsShadows() && anyShadowed(lights);
         OcclusionGrid grid = occlusion.frame(shadowed && active.needsOcclusionGrid(), shipsAboard(lights),

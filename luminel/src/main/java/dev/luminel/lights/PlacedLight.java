@@ -9,9 +9,10 @@ import org.joml.Vector3d;
 
 /**
  * A light placed through the API, as the registry keeps it and a backend draws it: the light as last set, its ends in
- * its group's own coordinates, those ends and its facing in the world this frame (placed by its group's pose, or
- * aboard the ship whose plot it is given in), and how it stands in the frame's choice, its distance and rank and the
- * fade it is drawn at. It goes on being drawn where it was last placed while it fades out, removed or hidden.
+ * its group's own coordinates and the cone it shines in, those ends and its facing in the world this frame (placed by
+ * its group's pose, or aboard the ship whose plot it is given in), and how it stands in the frame's choice, its
+ * distance and rank and the fade it is drawn at. It goes on being drawn where it was last placed while it fades out,
+ * removed or hidden.
  */
 final class PlacedLight implements DrawnLight {
     final LightHandle handle;
@@ -19,6 +20,9 @@ final class PlacedLight implements DrawnLight {
     private Light light;
     /** The two ends in the group's own coordinates (the world's, unless it follows a pose): x, y, z, then x, y, z. */
     private final double[] local = new double[6];
+    /** The cone it shines in round its facing, as its kind gives it: the inner and outer angles, in radians. */
+    private float coneInner;
+    private float coneOuter;
     /** The two ends and the facing in the world, as last placed; the ends in the same order. */
     private final double[] world = new double[6];
     private final Vector3d facing = new Vector3d();
@@ -56,7 +60,10 @@ final class PlacedLight implements DrawnLight {
     /** Takes a new value: a map write, drawn from the next frame on. */
     void set(Light light) {
         this.light = light;
-        LightKind.of(light).ends(light, local);
+        LightKind kind = LightKind.of(light);
+        kind.ends(light, local);
+        coneInner = kind.coneInner(light);
+        coneOuter = kind.coneOuter(light);
     }
 
     Light light() {
@@ -199,6 +206,16 @@ final class PlacedLight implements DrawnLight {
     }
 
     @Override
+    public float coneInner() {
+        return coneInner;
+    }
+
+    @Override
+    public float coneOuter() {
+        return coneOuter;
+    }
+
+    @Override
     public float fade() {
         return fade;
     }
@@ -220,7 +237,7 @@ final class PlacedLight implements DrawnLight {
 
     /**
      * The light as it was given, its ends and facing in the plot of the ship it lies aboard, where the level keeps the
-     * ship's blocks and the game's light on them; all else as the light drawn.
+     * ship's blocks and the game's light on them; all else, its cone among it, as the light drawn.
      */
     private final class AsGiven implements DrawnLight {
         @Override
@@ -286,6 +303,16 @@ final class PlacedLight implements DrawnLight {
         @Override
         public double facingZ() {
             return light.facingZ();
+        }
+
+        @Override
+        public float coneInner() {
+            return coneInner;
+        }
+
+        @Override
+        public float coneOuter() {
+            return coneOuter;
         }
 
         @Override

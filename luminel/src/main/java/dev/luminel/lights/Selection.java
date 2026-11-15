@@ -1,10 +1,12 @@
 package dev.luminel.lights;
 
+import dev.luminel.api.Light;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Each frame's choice of the lights a backend draws, when more are placed than it can take. Lights farther from the
@@ -12,10 +14,12 @@ import java.util.List;
  * (lights none of whose reach is in view, beside or behind the camera, take only the places left over, see
  * {@link Sight}), then by their group's priority, then by how much each adds to the picture, its intensity times its
  * reach squared over its square distance, those drawn last frame favoured so that two lights near the cap do not trade
- * places frame after frame. The best are chosen, as many as the backend takes. A light given in a ship's plot that no
- * ship holds this frame is not placed, and so not chosen. Lights fade in and out over {@link #FADE_TICKS}: one no
- * longer chosen, hidden or removed fades out in its place, and a newly chosen one takes a place only once one is free,
- * so the backend never draws more than it takes and no light pops in or out.
+ * places frame after frame. The best are chosen, as many as the backend takes. A light of a kind the backend does not
+ * draw (a spot light, for a backend drawing no cones) is never chosen, so a mod reading the status draws its own
+ * fallback for it alone. A light given in a ship's plot that no ship holds this frame is not placed, and so not
+ * chosen. Lights fade in and out over {@link #FADE_TICKS}: one no longer chosen, hidden or removed fades out in its
+ * place, and a newly chosen one takes a place only once one is free, so the backend never draws more than it takes and
+ * no light pops in or out.
  */
 final class Selection {
     /** Ticks a light takes to fade fully in or out. */
@@ -43,12 +47,13 @@ final class Selection {
 
     /**
      * Chooses the frame's lights from the groups', each placed by its group's pose or aboard its ship first, for a
-     * backend taking {@code maxLights}, fading them by the ticks gone since the last frame; the lights to draw, each at
-     * its fade.
+     * backend taking {@code maxLights} of the {@code kinds} given, fading them by the ticks gone since the last frame;
+     * the lights to draw, each at its fade.
      */
-    List<PlacedLight> choose(Collection<Group> groups, Viewpoint view, int maxLights, float elapsedTicks) {
+    List<PlacedLight> choose(Collection<Group> groups, Viewpoint view, int maxLights,
+        Set<Class<? extends Light>> kinds, float elapsedTicks) {
         drawn.forEach(light -> light.chosen = false);
-        gather(groups, view);
+        gather(groups, view, kinds);
         candidates.sort(RANK);
         candidates.subList(0, Math.min(maxLights, candidates.size())).forEach(light -> light.chosen = true);
         float step = elapsedTicks / FADE_TICKS;
@@ -65,22 +70,25 @@ final class Selection {
         candidates.clear();
     }
 
-    /** Places every group's lights and gathers those shown, placed and in reach of anything drawn. */
-    private void gather(Collection<Group> groups, Viewpoint view) {
+    /**
+     * Places every group's lights and gathers those shown, placed, of the kinds the backend draws and in reach of
+     * anything drawn.
+     */
+    private void gather(Collection<Group> groups, Viewpoint view, Set<Class<? extends Light>> kinds) {
         candidates.clear();
         for (Group group : groups) {
             if (group.place(view.partialTick(), ships)) {
-                group.lights.forEach(light -> consider(light, view));
+                group.lights.forEach(light -> consider(light, view, kinds));
             }
         }
     }
 
     /**
-     * Measures a light and gathers it, with what it adds to the picture, unless it is not placed this frame or out of
-     * reach.
+     * Measures a light and gathers it, with what it adds to the picture, unless it is not placed this frame, of a kind
+     * the backend does not draw, or out of reach.
      */
-    private void consider(PlacedLight light, Viewpoint view) {
-        if (!light.placed) {
+    private void consider(PlacedLight light, Viewpoint view, Set<Class<? extends Light>> kinds) {
+        if (!light.placed || !kinds.contains(light.light().getClass())) {
             return;
         }
         light.measure(view);

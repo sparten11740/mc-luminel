@@ -63,7 +63,7 @@ public final class VeilBackend implements Backend {
 
     @Override
     public Set<Class<? extends Light>> kinds() {
-        return LightKind.all();
+        return LightKind.stretches();
     }
 
     @Override

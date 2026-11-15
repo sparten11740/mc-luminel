@@ -3,8 +3,9 @@ package dev.luminel.api;
 /**
  * A coloured light, as a value: its colour as it looks on a block, how strong it is, how far it reaches and,
  * optionally, which way it faces. Each kind adds where the light is: a {@link PointLight} at one point, a
- * {@link SegmentLight} along a straight stretch. A light never changes: every setter gives a new light, and a placed
- * light changes when its handle is given the new one ({@link LightHandle#set}).
+ * {@link SegmentLight} along a straight stretch, a {@link SpotLight} at one point in a cone round the way it aims. A
+ * light never changes: every setter gives a new light, and a placed light changes when its handle is given the new one
+ * ({@link LightHandle#set}).
  *
  * <p>Colour and intensity are apart, so dimming a light keeps its hue. Reach is a hard edge: nothing beyond it is lit.
  * Light levels are not the unit; {@link #reachOfLevel(int)} converts one. A light given a facing lights only what is
@@ -23,7 +24,7 @@ package dev.luminel.api;
  * one's where the game's own light shows that colour, as real light takes on the colour of what it falls on. This is
  * how Luminel's own renderer draws; another backend, such as Veil's lights, shades in its own way.
  */
-public abstract sealed class Light permits PointLight, SegmentLight {
+public abstract sealed class Light permits PointLight, SegmentLight, SpotLight {
     /** The farthest a light reaches, in blocks; a longer reach is cut to it. */
     public static final float MAX_REACH = 32F;
     /** A new light's colour, white, as 0xRRGGBB. */

@@ -12,7 +12,9 @@ import org.junit.jupiter.api.Test;
 /**
  * Lights as values: built fluently, each step a new light, and checked as they are built, so that a position not
  * finite, a reach not above zero or a facing of no direction is refused, a reach beyond 32 blocks is cut, an intensity
- * is held from 0 to 1 and a colour's alpha is dropped; and the status as a value, saying no shadows unless told.
+ * is held from 0 to 1 and a colour's alpha is dropped; a spot light aimed straight down in its default cone until told
+ * otherwise, its aim its facing, a cone out of range or wider within than without refused; and the status as a value,
+ * saying no shadows unless told.
  */
 class LightValuesTest {
     /** How close two numbers must be to count as the same. */
@@ -98,6 +100,61 @@ class LightValuesTest {
         assertNotEquals(PointLight.at(1, 2, 3), SegmentLight.between(1, 2, 3, 1, 2, 3));
         assertEquals(SegmentLight.between(0, 0, 0, 4, 0, 0).facing(0, 1, 0),
             SegmentLight.between(0, 0, 0, 4, 0, 0).facing(0, 3, 0));
+    }
+
+    @Test
+    void aSpotLightIsAimedStraightDownInItsDefaultConeUntilToldOtherwise() {
+        SpotLight spot = SpotLight.at(1, 2, 3);
+        assertTrue(spot.hasFacing());
+        assertEquals(-1, spot.facingY(), CLOSE);
+        assertEquals(SpotLight.DEFAULT_INNER_ANGLE, spot.innerAngle());
+        assertEquals(SpotLight.DEFAULT_OUTER_ANGLE, spot.outerAngle());
+        assertEquals(Light.DEFAULT_COLOUR, spot.colour());
+        assertEquals(Light.DEFAULT_REACH, spot.reach());
+    }
+
+    @Test
+    void aSpotLightIsBuiltFluentlyItsAimMadeUnitLengthAndReadBackAsItsFacing() {
+        SpotLight searchlight = SpotLight.at(1, 2, 3).aim(3, 0, 4).cone(5, 12.5F).colour(0xFFF4E0).reach(24);
+        assertEquals(0.6, searchlight.facingX(), CLOSE);
+        assertEquals(0.8, searchlight.facingZ(), CLOSE);
+        assertEquals(5F, searchlight.innerAngle());
+        assertEquals(12.5F, searchlight.outerAngle());
+        assertEquals(24F, searchlight.reach());
+        SpotLight moved = searchlight.movedTo(4, 5, 6).intensity(0.5F);
+        assertEquals(5, moved.y());
+        assertEquals(12.5F, moved.outerAngle(), "moving and dimming keep the cone");
+        assertEquals(0.8, moved.facingZ(), CLOSE, "and the aim");
+        assertEquals(searchlight.aim(0, 1, 0), searchlight.facing(0, 2, 0), "aiming is facing");
+    }
+
+    @Test
+    void aSpotLightsAimOfNoDirectionIsRefused() {
+        SpotLight spot = SpotLight.at(0, 0, 0);
+        assertThrows(IllegalArgumentException.class, () -> spot.aim(0, 0, 0));
+        assertThrows(IllegalArgumentException.class, () -> spot.aim(Double.NaN, -1, 0));
+        assertThrows(IllegalArgumentException.class, () -> SpotLight.at(Double.NaN, 0, 0));
+    }
+
+    @Test
+    void aConeOutOfRangeOrWiderWithinThanWithoutIsRefused() {
+        SpotLight spot = SpotLight.at(0, 0, 0);
+        assertThrows(IllegalArgumentException.class, () -> spot.cone(0, 0), "an outer cone of nothing");
+        assertThrows(IllegalArgumentException.class, () -> spot.cone(10, 91), "past a right angle");
+        assertThrows(IllegalArgumentException.class, () -> spot.cone(-1, 30), "an inner cone below nothing");
+        assertThrows(IllegalArgumentException.class, () -> spot.cone(40, 30), "wider within than without");
+        assertThrows(IllegalArgumentException.class, () -> spot.cone(Float.NaN, 30));
+        assertThrows(IllegalArgumentException.class, () -> spot.cone(10, Float.NaN));
+        assertEquals(30F, spot.cone(30, 30).innerAngle(), "a hard edge");
+        assertEquals(SpotLight.MAX_ANGLE, spot.cone(0, 90).outerAngle(), "all that lies before it");
+    }
+
+    @Test
+    void spotLightsAreEqualWhenTheirConesAreToo() {
+        assertEquals(SpotLight.at(1, 2, 3).cone(10, 20), SpotLight.at(1, 2, 3).cone(10, 20));
+        assertEquals(SpotLight.at(1, 2, 3).cone(10, 20).hashCode(), SpotLight.at(1, 2, 3).cone(10, 20).hashCode());
+        assertNotEquals(SpotLight.at(1, 2, 3).cone(10, 20), SpotLight.at(1, 2, 3).cone(10, 25));
+        assertNotEquals(SpotLight.at(1, 2, 3), PointLight.at(1, 2, 3).facing(0, -1, 0));
     }
 
     @Test
