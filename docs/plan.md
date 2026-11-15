@@ -31,9 +31,19 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   a group cleared by its lease or by leaving a level takes the lights again as new at the next call, and a call makes no
   list of handles each tick. A consumer's own bookkeeping of handles, added, re-added and removed by index, becomes
   `group.set(lights);`.
-- **Light kinds**: `PointLight` and `SegmentLight` (two ends, reach measured from the nearest point on the segment, so
-  a straight run of 40 strips is one light). Every backend draws every kind, approximately where it must (Veil draws a
-  segment as points half its reach apart). Spot lights come later; area lights not before a backend draws them well.
+- **Light kinds**: `PointLight`, `SegmentLight` (two ends, reach measured from the nearest point on the segment, so a
+  straight run of 40 strips is one light) and `SpotLight` (15 November 2026, the panel's largest gap: flashlights,
+  weapon lights, headlights and searchlights), one point shining in a cone round its aim,
+  `SpotLight.at(x, y, z).aim(dx, dy, dz).cone(innerDegrees, outerDegrees)`: full strength within the inner angle, fading
+  smoothly to nothing at the outer, each measured from the aim and the outer at most 90 degrees, on top of the falloff
+  by distance, aimed straight down in a cone of 20 and 30 degrees unless told otherwise. A spot's aim is its facing
+  (`facing` is the same step), so every light has one direction, which every backend already turns with a pose and
+  draws; its reach is capped at 32 as the others' are, the panel's 64 left out while a spot's visibility volume is a
+  point's, whose cost grows with the cube of the reach. A backend draws the kinds it says it draws (`Backend.kinds`, the
+  status's kinds), approximately where it must (Veil draws a segment as points half its reach apart and a spot as an
+  area light no wider than a point), and is handed only those: the shader-pack backend draws no spot lights, as the
+  contract's texture carries no cone, so under such a pack a mod keeps its own fallback for its spots. Area lights not
+  before a backend draws them well.
 - **Fields**: position in world blocks as doubles (Sable plots lie 2e7 blocks out); colour `0xRRGGBB` as it looks on
   a block; intensity 0 to 1, apart from colour so dimming keeps the hue; reach in blocks, a hard cutoff, clamped to
   32; an optional facing normal, so a strip on a wall does not light the room behind it. Light levels are not the
@@ -176,6 +186,27 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   its reach and a longer reach lights its middle more strongly. A facing light shines on surfaces from half a block
   before its nearest point (`LUMINEL_FACING_LIFT`), so a strip lying on a floor lights the floor round it; reach and the
   fade behind it are measured from the strip itself.
+- **Spot lights** (15 November 2026, every tree): a spot is drawn as a facing point light whose share fades by the angle
+  between its aim and the way from it to the surface, `smoothstep` in the cosine from the outer cone to the inner
+  (`luminelConeShare` in `lighting.glsl`, outside the part the shader-pack include shares, so the contract is
+  unchanged), its shadows a facing point's. The cosines of a light's two cones go in the w of its second end and of its
+  facing in the lights' block, spare until then, -1 for every other light, so the shared maths reads every light as
+  before and the block keeps its 16 KB. A pixel outside every cone of its quad is let go before its normal is rebuilt,
+  and a spot's quad is held by its cone where that is smaller than its reach (`LightVolume.measureCone`): the smallest
+  sphere round the part of its reach within a cone narrower than 60 degrees has its middle on the aim at reach / (2 cos
+  outer), its radius the same, so a cone of 20 degrees takes about a third of its reach's rectangle; a wider cone keeps
+  its reach. Seen on 1.21.11, 26.3 and 1.21.1 NeoForge: the `spot` play test reads +95 under a red spot three blocks
+  over the pad and 0 beside it on every tree, where a point light tints the same place +25, and 0 under it aimed
+  sideways; with the trees' calls leaving the cone out, beside +23 and sideways +79 to +80. A flashlight-like cone
+  lights a round disc on a stone wall at night, a searchlight an ellipse on the grass round a pillar that casts its
+  shadow, and a spot behind a wall lights nothing past it, where shadows off let its pool through, alike on the three
+  trees. Its cost is not timed cleanly yet: the one session (1.21.11 NeoForge, by the pass's timer, three rounds taken
+  in turn) ran beside four other agents' clients at a load average of about 500, so it says only how the kinds compare:
+  a light of reach 16 four blocks over a flat world, seen from twelve up, read 0.59 to 0.89 ms as a point, 0.50 to 0.88
+  as a spot in a cone of 60 to 80 degrees, whose quad is the point's, and 0.19 to 0.24 as a spot in a cone of 20 to 30
+  degrees, its quad held by its cone; 64 points of reach 8 seen from 48 blocks up 0.65 to 1.38 ms, 64 spots in cones of
+  30 to 45 degrees 0.24 to 0.64. The cone's maths is lost in the noise; the pixels its quad covers are what a spot
+  costs.
 - **Normals**: rebuilt from depth, checked on 15 November against Veil 4.5.2's own normal buffer in the same frame
   (1.21.1 NeoForge, nine views): they agree on block faces (99% within 2.1 degrees) and entity bodies, and differ only
   on the one-pixel line of a crease, where either face is right, on entities' outlines (2 to 4% of their pixels by
@@ -490,24 +521,33 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   its body, wrote a while loop's body without semicolons, and warned of every uniform block member that is not an
   array of a kind it knows, 2,322 lines a start. The 1.21.1 shaders now avoid all three, their blocks rows of ints or
   floats, which the play tests' `quiet` check holds them to.
+  Spot lights (15 November 2026): Veil 4.3 has no spot light, so a spot becomes an area light no wider than a point at
+  its place, its face turned to its aim and its angle the spot's outer cone. Veil fades it smoothly from straight out to
+  nothing at that angle, so it lights nothing past the outer cone, as ours does, but keeps full strength only straight
+  along the aim, having no inner cone: a spot looks narrower under Veil. It takes Veil's occlusion unless it lies inside
+  a solid block, as a point does. Seen with Veil 4.5.2: a red spot three blocks over the pad tints the spot under it +19
+  and the one beside it 0, and aimed sideways the spot under it 0; the `spot` check fails under `--backend veil` on
+  brightness alone, as `walls` and `mounted` do (a point light of the same reach tints the spot beside it only +4).
 
 ## 6. Testing
 
 - **Unit tests**: the registry (handles, dead handles, leases, clearing on leaving, lights given in a Sable ship's plot
-  drawn where it shows them), ranking and culling, the colour parser, packing sizes against the shader's uniform block,
-  the api jar free of Minecraft, groups' shadows, the occlusion grid (addressing, rows, its window and reading budget,
-  slots reused, bits flipped, chunks, the changes each slot notes), a Sable ship's grid as kept (addressing in plot
-  coordinates, bits flipped, change counts, the caps), the visibility volumes (a wall's shadow, a pillar's as wide as
-  it hides, a lamp's and a strip's own block, a light near a face, the clear box, the box test against the march,
-  entries, the budget, working out again, forgetting, the texture's shelves), ships' shadows (each light's ship, a
-  light aboard waiting, the ship entry's matrix 20 million blocks out, ship volumes kept or worked out again as the
-  ship moves, the cap of 128 entries), and where Veil's backend draws a strip from, clear of solid blocks.
+  drawn where it shows them, each kind of light as backends are handed it), ranking and culling, the colour parser,
+  packing sizes against the shader's uniform block, the api jar free of Minecraft, groups' shadows, the occlusion grid
+  (addressing, rows, its window and reading budget, slots reused, bits flipped, chunks, the changes each slot notes), a
+  Sable ship's grid as kept (addressing in plot coordinates, bits flipped, change counts, the caps), the visibility
+  volumes (a wall's shadow, a pillar's as wide as it hides, a lamp's and a strip's own block, a light near a face, the
+  clear box, the box test against the march, entries, the budget, working out again, forgetting, the texture's shelves),
+  ships' shadows (each light's ship, a light aboard waiting, the ship entry's matrix 20 million blocks out, ship volumes
+  kept or worked out again as the ship moves, the cap of 128 entries), and where Veil's backend draws a strip from,
+  clear of solid blocks.
 - **Server boots** of every node: start, stop, no Luminel error.
 - **Blockpilot**: custom commands (`luminel:status`, `luminel:light add|move|remove|clear`, `luminel:lights`,
   `luminel:grid`, `luminel:backend auto|none|depth`) in a development source set, reached behind a mod-loaded check;
   smoke checks (loads, in a world, a light colours a white floor: its redness rises, a spot beyond its reach does
-  not, removed it returns) on every node, with the backend forced to none as the negative control; and, where shadows
-  are drawn, a wall keeping a light off the pad behind it (`walls`) and a light's own block shadowing nothing round it
+  not, removed it returns) on every node, with the backend forced to none as the negative control; a spot light
+  lighting the pad within its cone and nowhere else (`spot`), seen to fail without the cone; and, where shadows are
+  drawn, a wall keeping a light off the pad behind it (`walls`) and a light's own block shadowing nothing round it
   (`mounted`), each seen to fail without the shadows it checks; with Sable (`--mods sable`), a light at a block of a
   ship's plot lighting the ship's deck where it is, and where it has been moved to (`ship-light`), seen to fail
   without the placement of lights aboard, a light in a closed cabin aboard leaving the pad outside dark, turned or not

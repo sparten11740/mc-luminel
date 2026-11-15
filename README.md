@@ -101,6 +101,10 @@ if (!luminelLoaded || !LampLight.drawing()) { drawHalo(); }  // nothing on this 
   from 0 to 1 apart from the colour, so dimming keeps the hue; reach is in blocks, at most 32.
 - `SegmentLight.between(...)` is a straight run lit from its nearest point, so a row of lamps is one light, and
   `facing(nx, ny, nz)` keeps a light off what lies behind it, as a strip on a wall leaves the room behind dark.
+- `SpotLight.at(x, y, z).aim(dx, dy, dz).cone(inner, outer)` shines in a cone round its aim, for flashlights,
+  headlights and searchlights: full strength within `inner` degrees of the aim, fading to nothing at `outer`, at most
+  90. `LuminelApi.status().draws(SpotLight.class)` says whether spot lights are drawn: a shader pack lighting its world
+  with Luminel's lights itself draws none yet, so keep your own fallback for them there.
 - A light at a block of a Sable ship, given that block's position in the ship's plot as a block entity aboard has it,
   is drawn where the ship shows the block, moving and turning with it, with no pose to write. The ship's blocks stop
   it as the world's do, and stop the lights round the ship too, wherever the ship goes.

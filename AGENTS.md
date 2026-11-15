@@ -22,30 +22,31 @@ the blocks round the camera is for.
   `./gradlew :luminel:<node>:build` does one, as `:luminel:1.21.11-neoforge:build`. Jars land in `build/libs` as
   `luminel-<version>+<minecraft>-<loader>.jar`. Every node's build runs the registry's unit tests (`luminel/src/test`,
   JUnit, each class in a JVM of its own as the API starts once in one): handles and clearing, a group's lights set at
-  once, leases, ranking, each owner's cap, the cap with fades, poses (one that throws hiding only its own group), lights
-  given in a ship's plot (drawn where the ship shows them, turned with it, faded out once no ship holds them, left to a
-  group's pose), Sable's ships as read (the companion versions, a pose's transform, a world box turned back into the
-  plot), ships' grids (blocks addressed in plot coordinates, the box grown a block, bits flipped, change counts, reading
-  and the safety net, chunks read again, the caps of 512 sections a grid and 2 MB in all, kept half a minute, made again
-  once outgrown), ships' shadows (the ship that may shadow each light, its own or the nearest whose box meets its reach,
-  none past shadows' reach; a light aboard waiting unshown for its ship volume, one in the world shown without the
-  ship's shadow until its is ready; a place 20 million blocks out taken through the ship entry's float matrix within a
-  thousandth of a cell; as the ship moves, the ship volume of a light aboard kept and that of a light in the world
-  worked out again, the old one moving with the hull meanwhile; the nearest 128 lights taking the ship entries), the
-  hand-over as Luminel starts, groups' shadows, the uniform blocks every renderer writes, the grid of blocks that stop
-  light (its addressing, rows read at once, window, reading budget, slots reused as the camera moves, bits flipped,
-  chunks arriving and leaving, each slot noting when it last changed), the lights' visibility volumes (a wall's shadow,
-  a pillar's as wide as it hides, a lamp's own block and a strip on a wall hiding nothing, a light near a solid face
-  shining from beyond it, the clear box, every share the same whether rays missing the box of solid blocks are marched
-  or not), how they are kept (entries, the frame's budget, worked out again only as a light moves or a block in its box
-  changes, forgotten once no longer drawn) and where they lie in their texture (shelves, reuse, growth), where a backend
-  whose shadows count a light's own block draws a strip from (`ClearOfBlocks`: half a block behind in the open or run
-  into a corner, just short of a wall behind it, just before a face it lies on, nowhere when set into a block), and
-  the pass's times, written with a full stop whatever the system's
-  language, and the shader-pack contract: the texture's packing read back as the include reads it (the header, the
-  lights to the bit, the caps of 256 lights and 32 a tile, every light reaching a position found in its tile), the
-  backend that writes it, and the include against the renderer's maths and the packing's layout. The build with its
-  tests, the audit and the boots are the automated checks, and the renderer is judged in game.
+  once, leases, ranking, each owner's cap, the cap with fades, each kind as backends are handed it (a spot light a
+  point facing its aim with its cone, handed only to a backend drawing cones), poses (one that throws hiding only its
+  own group), lights given in a ship's plot (drawn where the ship shows them, turned with it, faded out once no ship
+  holds them, left to a group's pose), Sable's ships as read (the companion versions, a pose's transform, a world box
+  turned back into the plot), ships' grids (blocks addressed in plot coordinates, the box grown a block, bits flipped,
+  change counts, reading and the safety net, chunks read again, the caps of 512 sections a grid and 2 MB in all, kept
+  half a minute, made again once outgrown), ships' shadows (the ship that may shadow each light, its own or the nearest
+  whose box meets its reach, none past shadows' reach; a light aboard waiting unshown for its ship volume, one in the
+  world shown without the ship's shadow until its is ready; a place 20 million blocks out taken through the ship entry's
+  float matrix within a thousandth of a cell; as the ship moves, the ship volume of a light aboard kept and that of a
+  light in the world worked out again, the old one moving with the hull meanwhile; the nearest 128 lights taking the
+  ship entries), the hand-over as Luminel starts, groups' shadows, the uniform blocks every renderer writes, the grid of
+  blocks that stop light (its addressing, rows read at once, window, reading budget, slots reused as the camera moves,
+  bits flipped, chunks arriving and leaving, each slot noting when it last changed), the lights' visibility volumes (a
+  wall's shadow, a pillar's as wide as it hides, a lamp's own block and a strip on a wall hiding nothing, a light near a
+  solid face shining from beyond it, the clear box, every share the same whether rays missing the box of solid blocks
+  are marched or not), how they are kept (entries, the frame's budget, worked out again only as a light moves or a block
+  in its box changes, forgotten once no longer drawn) and where they lie in their texture (shelves, reuse, growth),
+  where a backend whose shadows count a light's own block draws a strip from (`ClearOfBlocks`: half a block behind in
+  the open or run into a corner, just short of a wall behind it, just before a face it lies on, nowhere when set into a
+  block), and the pass's times, written with a full stop whatever the system's language, and the shader-pack contract:
+  the texture's packing read back as the include reads it (the header, the lights to the bit, the caps of 256 lights and
+  32 a tile, every light reaching a position found in its tile), the backend that writes it, and the include against the
+  renderer's maths and the packing's layout. The build with its tests, the audit and the boots are the automated checks,
+  and the renderer is judged in game.
 - `luminel-api/` builds the API alone, `dev.luminel.api` from the shared tree, as `dev.luminel:luminel-api` at the
   library's version, compiled for Java 17 against JOML; `./gradlew :luminel-api:publishToMavenLocal` puts it in the
   local Maven repository for other mods to compile against. Its `checkApiSources`, part of the build, refuses Minecraft,
@@ -127,6 +128,11 @@ the blocks round the camera is for.
   there, the western one back as it was), `fades` (sampled a tick apart once removed, the spot shows part of its tint on
   the way and none by the sixth tick), `segment` (a segment six blocks long tints the pad under both ends and its
   middle, which a point at its middle with its reach could not, and not three blocks past its end or four beside it),
+  `spot` (a red light of reach 6 hung three blocks over the pad: as a point it tints the pad 2.5 blocks east of the
+  spot under it by at least 20; as a spot aimed straight down in a cone of 10 and 20 degrees it tints the spot under
+  it by at least 40 and leaves the one beside it, within its reach but outside its cone, within 5; aimed sideways it
+  leaves the spot under it within 5 too; skipped where the backend drawing draws lights but no spot lights, as the
+  status's `kinds` say, so it fails under `--backend none` and without the cone),
   `cap` (a grid of 44 more lights than the backend takes, round the player, beside a red light over the pad: the
   backend is handed its cap, the red light still tints its spot, and once cleared none are handed), `sight` (as many
   lights hung over the camera, out of its sight as it looks down at the pad, each ranking above a red light over the
@@ -214,24 +220,24 @@ the blocks round the camera is for.
   died midway (`node tools/renderers.mjs --clear <node>` by hand). A renderer run starts a client of its own. The lights
   check prints `luminel:status` while each light is lit (backend, shader pack, whether the lights are drawn under it,
   pass cost), and `--shots` keeps a screenshot of each lit scene, `<node>-<setup>-<scene>.png`: the pad under the red
-  light and under the blue, the room seen from a corner, the pad from above with the wall of `walls` standing beside its
-  light, shadows on and off, the strip and the lamp of `mounted` lit, and under a pack declaring the contract the pad
-  under the red light from ten blocks and from the fog check's far height. `docs/checks.md` records the renderers and
-  packs played on each node, with what the screenshots showed.
-- Luminel's commands for Blockpilot, `help luminel:` in game: `luminel:status` (`backend`, `drawing`, `available`, the
-  backend that would draw were the pick not held, `held`, `max`, `lights` placed by every owner, `test` placed by the
-  script, `drawn` handed to the backend last frame, `pass`, the backend's report of its cost, `iris`, `shader_pack`,
-  `under_packs`, `draw` or `skip`, `shadows`, whether solid blocks stop light, `sable`, whether Sable's ships are
-  read, `ships`, how many the last frame saw near the camera, `ship_grids`, how many ships' grids are kept,
-  `ship_blocks`, the blocks that stop light they hold, and `ship_shadows`, whether the blocks of ships stop light);
-  `luminel:light add|move <name> <x,y,z> [<x,y,z>] [colour=] [reach=] [intensity=] [facing=]`, a point or a segment by
-  a name the script chooses (`move` keeps what it is not given), `luminel:light remove <name>` and `luminel:light
-  clear`; `luminel:lights`, a row for each; `luminel:grid <count> [spacing] [reach]` round the player; and
-  `luminel:backend auto|none|<id>`, holding the pick from the next frame; and `luminel:shaderpacks draw|skip`, drawing
-  the lights under a shader pack or standing every backend down under one, as the player's setting does; and
-  `luminel:shadows on|off`, as the player's setting `shadows` does; and `luminel:shipshadows on|off`, letting the
-  blocks of Sable's ships stop light or holding ships' shadows off. They place their lights as the test owner
-  `luminel-test`, through the public API.
+  light and under the blue, the red spot light's pool, the room seen from a corner, the pad from above with the wall of
+  `walls` standing beside its light, shadows on and off, the strip and the lamp of `mounted` lit, and under a pack
+  declaring the contract the pad under the red light from ten blocks and from the fog check's far height.
+  `docs/checks.md` records the renderers and packs played on each node, with what the screenshots showed.
+- Luminel's commands for Blockpilot, `help luminel:` in game: `luminel:status` (`backend`, `drawing`, `kinds`, the kinds
+  of light it draws, `available`, the backend that would draw were the pick not held, `held`, `max`, `lights` placed by
+  every owner, `test` placed by the script, `drawn` handed to the backend last frame, `pass`, the backend's report of
+  its cost, `iris`, `shader_pack`, `under_packs`, `draw` or `skip`, `shadows`, whether solid blocks stop light, `sable`,
+  whether Sable's ships are read, `ships`, how many the last frame saw near the camera, `ship_grids`, how many ships'
+  grids are kept, `ship_blocks`, the blocks that stop light they hold, and `ship_shadows`, whether the blocks of ships
+  stop light); `luminel:light add|move <name> <x,y,z> [<x,y,z>] [colour=] [reach=] [intensity=] [facing=] [aim=]
+  [cone=]`, a point, a segment or, given an aim or a cone (`cone=inner,outer` in degrees), a spot by a name the script
+  chooses (`move` keeps what it is not given), `luminel:light remove <name>` and `luminel:light clear`;
+  `luminel:lights`, a row for each; `luminel:grid <count> [spacing] [reach]` round the player; and `luminel:backend
+  auto|none|<id>`, holding the pick from the next frame; and `luminel:shaderpacks draw|skip`, drawing the lights under a
+  shader pack or standing every backend down under one, as the player's setting does; and `luminel:shadows on|off`, as
+  the player's setting `shadows` does; and `luminel:shipshadows on|off`, letting the blocks of Sable's ships stop light
+  or holding ships' shadows off. They place their lights as the test owner `luminel-test`, through the public API.
 
 ## Layout
 
@@ -242,14 +248,15 @@ the blocks round the camera is for.
   `luminel/versions/<node>/gradle.properties`: each node's numbers and its version tree
   (`version_sources`). `luminel/src/main/templates`: each loader's metadata.
 - `luminel/src/main/java/dev/luminel`: the code the same on every version. `api/` is what consumers call, as
-  docs/plan.md section 3 says: `LuminelApi` gives owners, owners groups, groups handles; `PointLight` and `SegmentLight`
-  are the lights; `PoseSource` is the one interface consumers implement; `LightEngine` is Luminel's side, behind every
-  call, and `PendingLights` keeps the calls made before Luminel starts. `lights/` is the engine behind it:
-  `LightRegistry` holds the owners' groups with their lights, priorities, poses and leases, each light a `PlacedLight`
-  by its handle, and `Selection` chooses each frame's lights (culled by distance, ranked those in `Sight` first, by the
-  frustum the game culled the level by, then by priority then contribution, capped at the backend's maximum, faded in
-  and out over three ticks); `LightKind` turns each kind of light into the stretch backends draw. `backend/` the
-  `Backend` interface, the `Frame` and the `DrawnLight`s (each a stretch between two ends, with its fade) a backend is
+  docs/plan.md section 3 says: `LuminelApi` gives owners, owners groups, groups handles; `PointLight`, `SegmentLight`
+  and `SpotLight` are the lights; `PoseSource` is the one interface consumers implement; `LightEngine` is Luminel's
+  side, behind every call, and `PendingLights` keeps the calls made before Luminel starts. `lights/` is the engine
+  behind it: `LightRegistry` holds the owners' groups with their lights, priorities, poses and leases, each light a
+  `PlacedLight` by its handle, and `Selection` chooses each frame's lights (culled by distance, ranked those in `Sight`
+  first, by the frustum the game culled the level by, then by priority then contribution, capped at the backend's
+  maximum, faded in and out over three ticks, only of the kinds the backend draws); `LightKind` turns each kind of light
+  into the stretch backends draw, with a spot light's cone. `backend/` the `Backend` interface, the `Frame` and the
+  `DrawnLight`s (each a stretch between two ends, with its fade and a spot light's cone round its facing) a backend is
   handed each frame, the `BackendSelector` that picks one each frame (in the version's order of preference, the player's
   setting putting one first, or held to one by the command; under a shader pack only a backend drawing inside it,
   unless the player's setting draws the lights over it), `ShaderPackBackend` (`shaderpack`, available while the pack
@@ -277,6 +284,7 @@ the blocks round the camera is for.
   game's block and sky light where each light hangs, packed as the texel of the game's lightmap by which the shader
   takes the game's own light out of a surface's colour,
   `render/LightVolume` the part of the screen a light reaches, worked out as view-space slopes without the projection,
+  a spot light's held by its cone where that is smaller than its reach,
   `render/LightQuads` the quads crowding lights share, `render/OcclusionGrid` the blocks that stop light round the
   camera, one bit a block in a window of 8 by 8 by 8 sections reused round like a torus, read nearest first within half
   a millisecond a frame, each slot noting when it last changed, `render/ShipGrid` the same for one of Sable's ships, at
@@ -385,7 +393,8 @@ the blocks round the camera is for.
   They are written for Veil, which reads every core shader, writes it out again and links it (see Rules, Other mods).
   1.21.1 has Veil too: `backend/VeilBackend` is the backend handing each frame's lights to Veil's light renderer,
   available once `compat/Veil` allows and the player has first been in a world ten seconds, and `backend/VeilLights` the
-  calls into Veil (a light facing every way as point lights, a segment as points half its reach apart; a facing light as
+  calls into Veil (a light facing every way as point lights, a segment as points half its reach apart; a spot light as
+  an area light no wider than a point, its angle the outer cone; a facing light as
   an area light), Veil's buffers held on from the first light drawn until another backend takes over. Its shadows are
   Veil's own occlusion (`setOcclusionEnabled`, a ray marched per pixel through Veil's own grid of the blocks round the
   camera, 64 a side), for the lights with shadows while the player has them on, so the client keeps no grid for it;

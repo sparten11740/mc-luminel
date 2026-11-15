@@ -179,6 +179,10 @@ is under the LGPL 3.0; the copy is made on the player's machine and goes nowhere
   could be offered to packs as a second 2D texture, the only kind a pack can name. Not part of version 1.
 - A float texture: on the versions that have one it could halve the fetches a light takes, as a new texture name in a
   later version, beside this one.
+- Spot lights: the texture carries no cone, so the backend `shaderpack` says it draws points and segments only and is
+  handed no spot light, and a mod reading the status keeps its own fallback for its spots under such a pack. The cone's
+  two cosines could go in word 15, kept for later, sixteen bits each, with the include's maths taking them as the
+  renderer's `luminelConeShare` does, in a later version of the layout.
 
 Any change that would break a pack's include comes as a new texture name; within `luminel:lights` the layout only
 grows, the version saying what is there.
