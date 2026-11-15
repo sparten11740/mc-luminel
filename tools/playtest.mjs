@@ -109,18 +109,19 @@ const BESIDE_LIT = 20;
 // clip every channel to 255; and the least a channel may read below 255 under them, 0-255.
 const STACKED = 3;
 const HEADROOM = 5;
-// The strength check: how far each side of the pad's centre its two red lights hang, one over the white pad and one
-// over a patch of black concrete, and how far that patch stretches each way from the spot under its light, in blocks;
-// and the least share of what the light adds to the black concrete's red that it must add to the pad's.
-const STRENGTH_OFF = 3;
-const DARK_HALF = 1;
-const KEEPS_ON_GREY = 0.9;
-// The surface check: how far each side of the pad's centre its two red lights hang, one over the white pad and one
-// over a patch of lime wool, and how far that patch stretches each way from the spot under its light, in blocks; and
-// the most of what the light adds to the pad's red that it may add to the lime's.
+// The strength check: the least share of what a red light adds to the red of the closed room's white floor, which the
+// night leaves near black, that it must add to the moonlit pad's: grown, the pad keeps 91% of it on every tree (+100
+// against +110), white concrete's own faint blue taken on (its red 0.81 against its blue 0.84); screened alone, filling
+// only the three quarters of the pad's red the moonlight leaves, it would keep less than 80%.
+const KEEPS_ON_GREY = 0.85;
+// The surface check: how far west of the pad's centre its red light over lime wool hangs and how far east its red
+// light over black concrete, the pad's own light hanging over its centre between them; how far each patch stretches
+// each way from the spot under its light, in blocks; and the most of what the light adds to the pad's red that it may
+// add to the lime's redness, and to the black concrete's red.
 const SURFACE_OFF = 3;
-const LIME_HALF = 1;
+const PATCH_HALF = 1;
 const LIME_KEEPS = 0.7;
+const BLACK_KEEPS = 0.35;
 // The cap check's grid: how many lights it places past the backend's cap, their spacing and reach in blocks, small
 // enough that the grid round the player lights nothing of the pad.
 const CAP_EXTRA = 44;
@@ -766,44 +767,55 @@ function checkOverlap(node, start) {
 // A lone light keeps its strength on a surface the night already lights (docs/plan.md 5): screened, light fills only
 // the headroom a surface has left, which took a fifth of a red light's strength on the moonlit pad, a quarter of whose
 // red is filled already, so the renderer grows each light by the share the surface had filled. A red light over the
-// pad raises its red nearly as much as the same light raises the red of a patch of black concrete, where screening
-// takes almost nothing.
+// pad raises its red nearly as much as the same light raises the red of the closed room's white floor, which the night
+// leaves near black, so that screening takes almost nothing there, and too dark for the floor's colour to be known, so
+// that the light keeps its own colour.
 function checkStrength(node, start) {
   if (!drawsHere(node, "strength")) {
     return;
   }
   const centre = layPad(node, start);
-  const spots = { pad: onPad(centre, -STRENGTH_OFF), dark: onPad(centre, STRENGTH_OFF) };
-  layPatch(node, spots.dark, DARK_HALF, "black_concrete");
-  const before = read(node, "", spots);
-  const lit = read(node, `${addLight("onPad", over(spots.pad, LIGHT_HEIGHT), "red")}; `
-    + `${addLight("onDark", over(spots.dark, LIGHT_HEIGHT), "red")}`, spots);
-  const [pad, dark] = ["pad", "dark"].map((name) => Math.round(lit[name].r - before[name].r));
-  expect(dark >= LIT && pad >= KEEPS_ON_GREY * dark,
-    "a red light brightens the moonlit pad's red nearly as much as black concrete's",
-    `pad ${Math.round(before.pad.r)} +${pad}, black concrete ${Math.round(before.dark.r)} +${dark}`);
+  const onPad = { pad: centre };
+  const padBefore = read(node, "", onPad);
+  const padLit = read(node, addLight("onPad", over(centre, LIGHT_HEIGHT), "red"), onPad);
+  const room = buildRoom(node, start);
+  const onFloor = { floor: room };
+  must(node, `luminel:light clear; camera at ${pos(over(room, ROOM_CAMERA_HEIGHT))} look ${pos(room)}`);
+  const floorBefore = read(node, "", onFloor);
+  const floorLit = read(node, addLight("onFloor", over(room, LIGHT_HEIGHT), "red"), onFloor);
+  const pad = Math.round(padLit.pad.r - padBefore.pad.r);
+  const floor = Math.round(floorLit.floor.r - floorBefore.floor.r);
+  expect(floor >= LIT && pad >= KEEPS_ON_GREY * floor,
+    "a red light brightens the moonlit pad's red nearly as much as a dark room's white floor",
+    `pad ${Math.round(padBefore.pad.r)} +${pad}, the closed room's floor ${Math.round(floorBefore.floor.r)} +${floor}`);
 }
 
-// Light takes on the colour of a strongly coloured surface (docs/plan.md 5): the renderer takes the game's own light
-// out of what a surface shows, by the game's lightmap where the light hangs, and multiplies each light on a coloured
-// surface by the surface's hue. A red light over a patch of lime wool raises its redness well under what the same light
-// raises the moonlit pad's, where, the moonlight's lavender taken out, the pad counts as white and the light keeps all
-// its colour; with each light keeping its own colour on every surface the lime's redness rises at least as much.
+// Light takes on the surface's own colour, as light multiplied by it does (docs/plan.md 5): the renderer takes the
+// game's own light out of what a surface shows, by the game's light round the camera through its lightmap, and
+// multiplies each light by what is left. A red light over a patch of lime wool raises its redness well under what the
+// same light raises the moonlit pad's, where, the moonlight's lavender taken out, the pad counts as white and the
+// light keeps all its colour, and one over a patch of black concrete barely raises its red at all; with each light
+// keeping its own colour on every surface the lime's redness rises at least as much as the pad's, and the black
+// concrete's red as much.
 function checkSurface(node, start) {
   if (!drawsHere(node, "surface")) {
     return;
   }
   const centre = layPad(node, start);
-  const spots = { pad: onPad(centre, -SURFACE_OFF), lime: onPad(centre, SURFACE_OFF) };
-  layPatch(node, spots.lime, LIME_HALF, "lime_wool");
+  const spots = { pad: centre, lime: onPad(centre, -SURFACE_OFF), black: onPad(centre, SURFACE_OFF) };
+  layPatch(node, spots.lime, PATCH_HALF, "lime_wool");
+  layPatch(node, spots.black, PATCH_HALF, "black_concrete");
   const before = read(node, "", spots);
-  const lit = read(node, `${addLight("onPad", over(spots.pad, LIGHT_HEIGHT), "red")}; `
-    + `${addLight("onLime", over(spots.lime, LIGHT_HEIGHT), "red")}`, spots);
+  const lit = read(node, [addLight("onPad", over(spots.pad, LIGHT_HEIGHT), "red"),
+    addLight("onLime", over(spots.lime, LIGHT_HEIGHT), "red"),
+    addLight("onBlack", over(spots.black, LIGHT_HEIGHT), "red")].join("; "), spots);
   const [pad, lime] = ["pad", "lime"].map((name) => change(before, lit, name, "r"));
-  expect(pad >= LIT && lime <= LIME_KEEPS * pad,
-    "a red light reddens lime wool much less than the moonlit pad, taking on the wool's colour",
-    `redness: pad ${Math.round(tint(before.pad, "r"))} +${pad}, `
-      + `lime wool ${Math.round(tint(before.lime, "r"))} +${lime}`);
+  const [padRed, blackRed] = ["pad", "black"].map((name) => Math.round(lit[name].r - before[name].r));
+  expect(pad >= LIT && lime <= LIME_KEEPS * pad && blackRed <= BLACK_KEEPS * padRed,
+    "a red light reddens lime wool much less than the moonlit pad and barely reddens black concrete, taking on each"
+      + " surface's own colour",
+    `redness: pad ${Math.round(tint(before.pad, "r"))} +${pad}, lime wool ${Math.round(tint(before.lime, "r"))} `
+      + `+${lime}; red: pad +${padRed}, black concrete ${Math.round(before.black.r)} +${blackRed}`);
 }
 
 // More lights than the backend takes are capped, the best drawn (docs/plan.md 3): with a red light over the pad and a
@@ -1049,9 +1061,13 @@ function onFace(centre, high) {
   return [Math.floor(centre[0]) + WALL_EAST - SURFACE, centre[1] + high, centre[2]];
 }
 
-/** Stands the wall on the pad and turns the camera to its western face from the pad, looking at its middle. */
+/**
+ * Stands the wall on the pad, of white concrete, which takes a light whole, so that what is read is how far the light
+ * reaches the wall and not how dark the wall is, and turns the camera to its western face from the pad, looking at its
+ * middle.
+ */
 function faceTheWall(node, centre) {
-  fillBlocks(node, wallBlocks(centre), "gray_concrete");
+  fillBlocks(node, wallBlocks(centre), "white_concrete");
   const camera = [Math.floor(centre[0]) + WALL_EAST - FACE_CAMERA_OFF, centre[1] + FACE_CAMERA_HIGH, centre[2]];
   must(node, `camera at ${pos(camera)} look ${pos(onFace(centre, FACE_CAMERA_HIGH / 2))}; wait ${SETTLE}`);
 }
@@ -1416,11 +1432,11 @@ const CHECKS = {
   },
   strength: {
     run: checkStrength, smoke: false,
-    about: "a lone light keeps its strength on a surface the night already lights, as on black",
+    about: "a lone light keeps its strength on a surface the night already lights, as on a dark room's floor",
   },
   surface: {
     run: checkSurface, smoke: false,
-    about: "light on a strongly coloured surface takes on its colour, and keeps its own on the moonlit white pad",
+    about: "light takes on a surface's own colour: less on lime wool, little on black, all of it on the white pad",
   },
   cap: { run: checkCap, smoke: false, about: "more lights than the cap draw the best ones, and nothing crashes" },
   sight: {
