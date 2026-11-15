@@ -5,10 +5,14 @@ import java.util.Objects;
 /**
  * Lights a mod keeps together: added, ranked, moved and taken away as one. A group has a priority for when there are
  * more lights than can be drawn ({@link #priority}), may move with a moving thing, its lights then given in that
- * thing's own coordinates ({@link #follow}), and may be leased, so that its lights go when whatever keeps them alive
- * stops renewing them ({@link #lease}). Clearing a group leaves it in use, with its priority, pose and lease.
+ * thing's own coordinates ({@link #follow}), may be leased, so that its lights go when whatever keeps them alive
+ * stops renewing them ({@link #lease}), and casts shadows unless told not to, solid blocks stopping its lights
+ * ({@link #shadows}). Clearing a group leaves it in use, with its priority, pose, lease and shadows.
  */
 public final class LightGroup {
+    /** Whether a new group's lights are stopped by solid blocks: true, shadows on. */
+    public static final boolean DEFAULT_SHADOWS = true;
+
     private final LightOwner owner;
 
     LightGroup(LightOwner owner) {
@@ -61,6 +65,18 @@ public final class LightGroup {
             throw new IllegalArgumentException("A lease is at least one tick, not " + ticks);
         }
         LuminelApi.engine().lease(this, ticks);
+        return this;
+    }
+
+    /**
+     * Sets whether solid blocks stop the group's lights: with shadows on, a full opaque block between a light and a
+     * surface keeps that light off it, as a wall stops the game's own light; off, light passes walls to its reach.
+     * Groups start with shadows on ({@link #DEFAULT_SHADOWS}). A light's own block never shadows it, nor the block a
+     * lit surface belongs to, so a light set inside a lamp block still lights round the lamp. Where shadows are not
+     * drawn ({@link LightStatus#shadows()}), the lights are drawn without them.
+     */
+    public LightGroup shadows(boolean on) {
+        LuminelApi.engine().shadows(this, on);
         return this;
     }
 

@@ -163,4 +163,9 @@ final class PlacedLight implements DrawnLight {
     public float fade() {
         return fade;
     }
+
+    @Override
+    public boolean shadows() {
+        return group.shadows;
+    }
 }

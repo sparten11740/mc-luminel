@@ -102,6 +102,11 @@ final class TestEngine implements LightEngine {
     }
 
     @Override
+    public void shadows(LightGroup group, boolean on) {
+        registry.shadows(group, on);
+    }
+
+    @Override
     public LightStatus status() {
         return registry.status();
     }

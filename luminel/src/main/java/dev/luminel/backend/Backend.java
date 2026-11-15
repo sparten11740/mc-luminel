@@ -29,6 +29,14 @@ public interface Backend {
     /** Draws the lights handed to it into the frame; a backend whose lights the game draws for it hands them on. */
     void draw(Frame frame, List<? extends DrawnLight> lights);
 
+    /**
+     * Whether it keeps light off surfaces that solid blocks hide from it, for the lights that ask (shadows): false
+     * for a backend whose light passes walls to its reach.
+     */
+    default boolean drawsShadows() {
+        return false;
+    }
+
     /** A line on how the backend is doing, for the status command (what its pass costs), or null when it has none. */
     default String report() {
         return null;

@@ -40,6 +40,8 @@ public final class LuminelClient {
     private int drawnLights;
     /** Whether a shader pack was in use when last noted. */
     private boolean shaderPackInUse;
+    /** Whether solid blocks stop the lights of the groups that ask, as the player's settings or the command say. */
+    private boolean shadows;
     /** Whether the API has been started, which the first tick does. */
     private boolean started;
     /** The level the player was in at the last tick, so that leaving it is seen. */
@@ -54,9 +56,10 @@ public final class LuminelClient {
         this.iris = iris;
         selector = new BackendSelector(backends, config.preferredBackend());
         selector.drawUnderShaderPacks(config.drawUnderShaderPacks());
-        Luminel.LOGGER.info("Luminel started; backends {}, best first; Iris {}; lights under shader packs {}",
-            selector.ids(), iris.present() ? "present" : "absent",
-            config.drawUnderShaderPacks() ? "drawn" : "not drawn");
+        shadows = config.shadows();
+        Luminel.LOGGER.info("Luminel started; backends {}, best first; Iris {}; lights under shader packs {}; shadows"
+            + " {}", selector.ids(), iris.present() ? "present" : "absent",
+            config.drawUnderShaderPacks() ? "drawn" : "not drawn", shadows ? "on" : "off");
         if (config.preferredBackend() != null && !selector.ids().contains(config.preferredBackend())) {
             Luminel.LOGGER.warn("No backend called {} on this version, as config/luminel.json asks; Luminel picks as"
                 + " if it said {}", config.preferredBackend(), ClientConfig.AUTO);
@@ -145,6 +148,19 @@ public final class LuminelClient {
         return shaderPackInUse;
     }
 
+    /**
+     * Whether solid blocks stop the lights of the groups that ask, where the backend can draw shadows: the player's
+     * setting, which the command switches until the game restarts.
+     */
+    public boolean shadows() {
+        return shadows;
+    }
+
+    /** Turns shadows on or off from the next frame, until the game restarts, whatever the settings say. */
+    public void shadows(boolean on) {
+        shadows = on;
+    }
+
     /** The backend that drew the last frame. */
     public Backend activeBackend() {
         return active;
@@ -178,7 +194,7 @@ public final class LuminelClient {
     /** Tells the API what can be drawn now, when that has changed. */
     private void publishStatus() {
         LightStatus now = LightStatus.of(active.id(), active != Backend.NONE, active.maxLights(), active.kinds(),
-            shaderPackInUse);
+            shaderPackInUse, shadows && active.drawsShadows());
         if (!now.equals(registry.status())) {
             registry.publish(now);
         }

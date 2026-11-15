@@ -2,9 +2,9 @@ package dev.luminel.backend;
 
 /**
  * One light as a backend draws it this frame: the stretch it shines from in world coordinates, a group's pose already
- * applied (a point light's two ends are the same point), its colour, intensity, reach and facing, and the fade it is
- * drawn at, from 0 to 1. A backend multiplies the intensity by the fade, so that lights come and go over a few ticks
- * instead of popping in and out.
+ * applied (a point light's two ends are the same point), its colour, intensity, reach and facing, the fade it is
+ * drawn at, from 0 to 1, and whether solid blocks stop it. A backend multiplies the intensity by the fade, so that
+ * lights come and go over a few ticks instead of popping in and out.
  */
 public interface DrawnLight {
     /** The first end, in world blocks. */
@@ -42,6 +42,9 @@ public interface DrawnLight {
 
     /** How far it has faded in, from 0 (not yet, or gone) to 1 (fully drawn). */
     float fade();
+
+    /** Whether solid blocks stop it, as its group asks; a backend drawing no shadows passes it through them. */
+    boolean shadows();
 
     /** The colour's red, from 0 to 1. */
     default float red() {

@@ -6,12 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
  * Lights as values: built fluently, each step a new light, and checked as they are built, so that a position not
  * finite, a reach not above zero or a facing of no direction is refused, a reach beyond 32 blocks is cut, an intensity
- * is held from 0 to 1 and a colour's alpha is dropped.
+ * is held from 0 to 1 and a colour's alpha is dropped; and the status as a value, saying no shadows unless told.
  */
 class LightValuesTest {
     /** How close two numbers must be to count as the same. */
@@ -97,6 +98,17 @@ class LightValuesTest {
         assertNotEquals(PointLight.at(1, 2, 3), SegmentLight.between(1, 2, 3, 1, 2, 3));
         assertEquals(SegmentLight.between(0, 0, 0, 4, 0, 0).facing(0, 1, 0),
             SegmentLight.between(0, 0, 0, 4, 0, 0).facing(0, 3, 0));
+    }
+
+    @Test
+    void aStatusSaysWhetherShadowsAreDrawnAndWithoutSayingSaysNot() {
+        Set<Class<? extends Light>> kinds = Set.of(PointLight.class);
+        LightStatus shadowed = LightStatus.of("depth", true, 256, kinds, false, true);
+        assertTrue(shadowed.shadows());
+        assertFalse(LightStatus.of("depth", true, 256, kinds, false).shadows());
+        assertEquals(LightStatus.of("depth", true, 256, kinds, false, false), LightStatus.of("depth", true, 256, kinds,
+            false));
+        assertNotEquals(shadowed, LightStatus.of("depth", true, 256, kinds, false));
     }
 
     @Test

@@ -26,17 +26,21 @@ import java.util.Locale;
  *                             as they can only go over the pack's finished picture, without its grading, bloom, fog
  *                             and shadows, so every backend stands down under a pack and mods keep their own
  *                             fallbacks; true draws them over the pack's picture all the same
+ * @param shadows              whether solid blocks stop the lights of the groups that ask, where the backend drawing
+ *                             can: true by default, as light through walls is wrong; false lets every light pass
+ *                             walls to its reach, for a player who would rather spare the frame what shadows cost
  */
-public record ClientConfig(String backend, boolean drawUnderShaderPacks) {
+public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean shadows) {
     /** The setting that leaves the pick to this version's own order of preference. */
     public static final String AUTO = "auto";
     /** The settings when the file says nothing. */
-    public static final ClientConfig DEFAULTS = new ClientConfig(AUTO, false);
+    public static final ClientConfig DEFAULTS = new ClientConfig(AUTO, false, true);
     /** The file's name in the game's config folder. */
     private static final String FILE = Luminel.MOD_ID + ".json";
     /** The settings' names in the file. */
     private static final String BACKEND = "backend";
     private static final String UNDER_SHADER_PACKS = "drawUnderShaderPacks";
+    private static final String SHADOWS = "shadows";
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     /** Reads the settings from the config folder given, writing the file with its defaults where there is none. */
@@ -62,7 +66,9 @@ public record ClientConfig(String backend, boolean drawUnderShaderPacks) {
     /** Settings from the file's JSON, each falling back to its default on its own; anything else it holds is passed
      * over. */
     static ClientConfig read(JsonObject json) {
-        return new ClientConfig(backend(json.get(BACKEND)), underShaderPacks(json.get(UNDER_SHADER_PACKS)));
+        return new ClientConfig(backend(json.get(BACKEND)),
+            truth(json.get(UNDER_SHADER_PACKS), UNDER_SHADER_PACKS, DEFAULTS.drawUnderShaderPacks()),
+            truth(json.get(SHADOWS), SHADOWS, DEFAULTS.shadows()));
     }
 
     /** The backend setting as the file gives it, or its default when missing or not a string. */
@@ -79,22 +85,22 @@ public record ClientConfig(String backend, boolean drawUnderShaderPacks) {
         }
     }
 
-    /** The shader-pack setting as the file gives it, or its default when missing or not true or false. */
-    private static boolean underShaderPacks(JsonElement draw) {
-        if (draw != null && draw.isJsonPrimitive() && draw.getAsJsonPrimitive().isBoolean()) {
-            return draw.getAsBoolean();
+    /** A setting of true or false as the file gives it under that name, or its default when missing or neither. */
+    private static boolean truth(JsonElement value, String name, boolean byDefault) {
+        if (value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean()) {
+            return value.getAsBoolean();
         }
-        if (draw != null) {
-            Luminel.LOGGER.warn("Luminel could not read {} in {}, so takes its default, {}", UNDER_SHADER_PACKS, FILE,
-                DEFAULTS.drawUnderShaderPacks());
+        if (value != null) {
+            Luminel.LOGGER.warn("Luminel could not read {} in {}, so takes its default, {}", name, FILE, byDefault);
         }
-        return DEFAULTS.drawUnderShaderPacks();
+        return byDefault;
     }
 
     private static JsonObject json(ClientConfig config) {
         JsonObject json = new JsonObject();
         json.addProperty(BACKEND, config.backend());
         json.addProperty(UNDER_SHADER_PACKS, config.drawUnderShaderPacks());
+        json.addProperty(SHADOWS, config.shadows());
         return json;
     }
 }

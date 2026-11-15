@@ -8,9 +8,10 @@ import java.util.function.Consumer;
 /**
  * What the API is called with before Luminel starts, handed to Luminel's engine as it does, so that a mod whose own
  * start-up runs before Luminel's places its lights all the same. It keeps what the calls leave, not the calls: the
- * lights still placed, each with its group, and each group's priority, pose and lease, so a light set many times is
- * held once and a removed one not at all. Before Luminel starts the client's main thread is not known, so calls may
- * come from any thread, and each holds this object's lock; a call on its way as Luminel starts goes to the engine.
+ * lights still placed, each with its group, and each group's priority, pose, lease and shadows, so a light set many
+ * times is held once and a removed one not at all. Before Luminel starts the client's main thread is not known, so
+ * calls may come from any thread, and each holds this object's lock; a call on its way as Luminel starts goes to the
+ * engine.
  */
 final class PendingLights implements LightEngine {
     /** The status until Luminel starts: nothing drawn. */
@@ -32,6 +33,7 @@ final class PendingLights implements LightEngine {
         private LightPriority priority = LightPriority.NORMAL;
         private PoseSource pose;
         private int leaseTicks;
+        private boolean shadows = LightGroup.DEFAULT_SHADOWS;
     }
 
     /** Hands everything kept to the engine Luminel started, groups' settings first, then the lights in order. */
@@ -46,6 +48,7 @@ final class PendingLights implements LightEngine {
     private static void handOverSettings(LightEngine engine, LightGroup group, Settings settings) {
         engine.priority(group, settings.priority);
         engine.follow(group, settings.pose);
+        engine.shadows(group, settings.shadows);
         if (settings.leaseTicks > 0) {
             engine.lease(group, settings.leaseTicks);
         }
@@ -113,6 +116,13 @@ final class PendingLights implements LightEngine {
     public synchronized void lease(LightGroup group, int ticks) {
         if (!forwarded(engine -> engine.lease(group, ticks))) {
             settings(group).leaseTicks = ticks;
+        }
+    }
+
+    @Override
+    public synchronized void shadows(LightGroup group, boolean on) {
+        if (!forwarded(engine -> engine.shadows(group, on))) {
+            settings(group).shadows = on;
         }
     }
 

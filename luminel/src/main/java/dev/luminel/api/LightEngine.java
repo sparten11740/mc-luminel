@@ -38,6 +38,9 @@ public interface LightEngine {
     /** Starts the group's lease over; nothing happens if it has none. */
     void renew(LightGroup group);
 
+    /** Sets whether solid blocks stop the group's lights. */
+    void shadows(LightGroup group, boolean on);
+
     /** What Luminel can do at the moment; asked from any thread, so it is kept where every thread sees it. */
     LightStatus status();
 }

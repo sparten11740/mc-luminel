@@ -1,6 +1,7 @@
 package dev.luminel.lights;
 
 import dev.luminel.Luminel;
+import dev.luminel.api.LightGroup;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightPriority;
 import dev.luminel.api.PoseSource;
@@ -9,8 +10,8 @@ import java.util.List;
 import org.joml.Matrix4d;
 
 /**
- * What the registry keeps of a group of the API: its owner, its lights, how they rank, the pose they follow and the
- * lease that keeps them, with how many ticks of it are left.
+ * What the registry keeps of a group of the API: its owner, its lights, how they rank, the pose they follow, the
+ * lease that keeps them, with how many ticks of it are left, and whether solid blocks stop them.
  */
 final class Group {
     final LightOwner owner;
@@ -28,6 +29,8 @@ final class Group {
     /** The lease's length in ticks, or 0 for none, and the ticks left before it runs out. */
     int leaseTicks;
     int ticksLeft;
+    /** Whether solid blocks stop the group's lights, where the backend draws shadows. */
+    boolean shadows = LightGroup.DEFAULT_SHADOWS;
 
     Group(LightOwner owner) {
         this.owner = owner;

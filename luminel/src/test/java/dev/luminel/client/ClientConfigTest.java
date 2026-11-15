@@ -15,8 +15,9 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * The player's settings in config/luminel.json: written with their defaults where there is no file, the backend
  * named put first, and "auto", a missing setting or one that cannot be read leaving the pick to the version's order;
- * the lights left out under shader packs unless the file says true; and a file from an earlier version, still holding
- * the surface term it tried or without the shader-pack setting, loading as if it did not.
+ * the lights left out under shader packs unless the file says true; shadows on unless it says false; and a file from
+ * an earlier version, still holding the surface term it tried or without the shader-pack or shadows setting, loading
+ * as if it did not.
  */
 class ClientConfigTest {
     @TempDir
@@ -29,13 +30,14 @@ class ClientConfigTest {
         String written = Files.readString(folder.resolve("luminel.json"));
         assertTrue(written.contains("\"backend\": \"auto\""));
         assertTrue(written.contains("\"drawUnderShaderPacks\": false"));
+        assertTrue(written.contains("\"shadows\": true"));
         assertFalse(written.contains("surfaceColour"), "the surface term is no longer a setting");
     }
 
     @Test
     void aFileStillHoldingTheSurfaceTermLoadsAsIfItDidNot() throws IOException {
         Files.writeString(folder.resolve("luminel.json"), "{\"backend\": \"veil\", \"surfaceColour\": true}");
-        assertEquals(new ClientConfig("veil", false), ClientConfig.load(folder));
+        assertEquals(new ClientConfig("veil", false, true), ClientConfig.load(folder));
         Files.writeString(folder.resolve("luminel.json"), "{\"backend\": \"auto\", \"surfaceColour\": false}");
         assertEquals(ClientConfig.DEFAULTS, ClientConfig.load(folder));
     }
@@ -60,6 +62,15 @@ class ClientConfigTest {
         assertFalse(read("{\"backend\": \"auto\"}").drawUnderShaderPacks());
         assertFalse(read("{\"drawUnderShaderPacks\": \"yes\"}").drawUnderShaderPacks());
         assertFalse(read("{\"drawUnderShaderPacks\": [true]}").drawUnderShaderPacks());
+    }
+
+    @Test
+    void shadowsAreOnUnlessTheFileSaysFalse() {
+        assertFalse(read("{\"shadows\": false}").shadows());
+        assertTrue(read("{\"shadows\": true}").shadows());
+        assertTrue(read("{\"backend\": \"auto\", \"drawUnderShaderPacks\": true}").shadows());
+        assertTrue(read("{\"shadows\": \"off\"}").shadows());
+        assertTrue(read("{\"shadows\": 0}").shadows());
     }
 
     @Test

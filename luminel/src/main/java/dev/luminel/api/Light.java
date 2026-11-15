@@ -8,7 +8,8 @@ package dev.luminel.api;
  *
  * <p>Colour and intensity are apart, so dimming a light keeps its hue. Reach is a hard edge: nothing beyond it is lit.
  * Light levels are not the unit; {@link #reachOfLevel(int)} converts one. A light given a facing lights only what is
- * before it, so a strip on a wall does not light the room behind the wall.
+ * before it, so a strip on a wall does not light the room behind the wall. Solid blocks stop light, as walls stop the
+ * game's own, unless its group says otherwise ({@link LightGroup#shadows}).
  *
  * <p>Where lights overlap, each adds only into the headroom the surface has left up to white, never past it, and
  * lights in any number come out the same in any order: on a dark surface a light shows as strong as its colour, on a

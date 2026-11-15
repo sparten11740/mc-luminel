@@ -92,5 +92,10 @@ class StretchPointsTest {
         public float fade() {
             return 1F;
         }
+
+        @Override
+        public boolean shadows() {
+            return false;
+        }
     }
 }

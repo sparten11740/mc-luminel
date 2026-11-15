@@ -38,9 +38,10 @@ import net.minecraft.world.phys.Vec3;
  * [reach]} many lights round the player for timing, {@code clear} takes them away, {@code shaping <mode>}
  * switches how the light is shaped until the game restarts, {@code backend <id>} holds the pick to one backend for
  * comparing them ({@code auto} lets it go), {@code shaderpacks draw|skip} draws the lights under a shader pack or
- * leaves them out under one until the game restarts, whatever the settings say, and {@code status} says what the API
- * reports (which backend draws, how many lights at most, which kinds, whether a shader pack is in use), how many lights
- * there are and what the pass costs. It is the same on every loader: each hands it the client command dispatcher of
+ * leaves them out under one until the game restarts, whatever the settings say, {@code shadows on|off} lets solid
+ * blocks stop the lights or not until then, and {@code status} says what the API reports (which backend draws, how
+ * many lights at most, which kinds, whether a shader pack is in use, whether shadows are drawn), how many lights there
+ * are and what the pass costs. It is the same on every loader: each hands it the client command dispatcher of
  * its own source type ({@code S}) and how to answer one.
  */
 public final class LuminelCommand<S> {
@@ -59,6 +60,9 @@ public final class LuminelCommand<S> {
     /** The words that draw the lights under a shader pack, or leave them out under one. */
     private static final String DRAW = "draw";
     private static final String SKIP = "skip";
+    /** The words that turn shadows on and off. */
+    private static final String ON = "on";
+    private static final String OFF = "off";
 
     private final LuminelClient client;
     private final Feedback<S> feedback;
@@ -127,6 +131,9 @@ public final class LuminelCommand<S> {
             .then(literal("shaderpacks")
                 .then(literal(DRAW).executes(context -> underShaderPacks(context, true)))
                 .then(literal(SKIP).executes(context -> underShaderPacks(context, false))))
+            .then(literal("shadows")
+                .then(literal(ON).executes(context -> shadows(context, true)))
+                .then(literal(OFF).executes(context -> shadows(context, false))))
             .then(literal("status").executes(this::status));
     }
 
@@ -282,21 +289,42 @@ public final class LuminelCommand<S> {
         return 1;
     }
 
+    /**
+     * Lets solid blocks stop the lights of the groups that ask, or not, until the game restarts, so the same scene can
+     * be seen both ways.
+     */
+    private int shadows(CommandContext<S> context, boolean on) {
+        client.shadows(on);
+        boolean drawn = client.activeBackend().drawsShadows();
+        feedback.success(context.getSource(), Component.literal(on
+            ? "Shadows on" + (drawn ? "" : ", though the backend drawing cannot draw them")
+            : "Shadows off: light passes walls to its reach"));
+        return 1;
+    }
+
     private int status(CommandContext<S> context) {
         LightStatus status = LuminelApi.status();
         String kinds = status.kinds().stream().map(Class::getSimpleName).sorted().collect(Collectors.joining(", "));
         String message = String.format(Locale.ROOT, "Backend %s%s, %s, at most %d lights (%s); %d placed"
-            + " (%d by this command), shaping %s, Iris %s, lights under shader packs %s", status.backend(),
+            + " (%d by this command), shaping %s, Iris %s, lights under shader packs %s, shadows %s", status.backend(),
             client.selector().held() == null ? "" : " (held)", status.drawing() ? "drawing" : "not drawing",
             status.maxLights(), kinds, client.registry().count(), testLights.count(),
             client.shaping().current().name().toLowerCase(),
             client.iris().present() ? (status.shaderPack() ? "pack in use" : "no pack") : "absent",
-            client.selector().drawsUnderShaderPacks() ? "drawn" : "skipped");
+            client.selector().drawsUnderShaderPacks() ? "drawn" : "skipped", shadowsName(status));
         feedback.success(context.getSource(), Component.literal(message));
         String report = client.activeBackend().report();
         if (report != null) {
             feedback.success(context.getSource(), Component.literal(report));
         }
         return 1;
+    }
+
+    /** Whether shadows are drawn, as the status says, or why not: off by the player, or beyond the backend. */
+    private String shadowsName(LightStatus status) {
+        if (status.shadows()) {
+            return ON;
+        }
+        return client.shadows() ? "not drawn by this backend" : OFF;
     }
 }

@@ -34,8 +34,9 @@ import net.minecraft.world.phys.Vec3;
  * and takes away a script's lights, each a point or a segment by a name the script chooses, through the public API as
  * the test owner {@value ScriptLights#OWNER}; {@code lights} lists them; {@code grid} fills a square round the player
  * with lights, past the backend's cap if asked; {@code backend} holds the pick to one backend, "none" for a
- * negative control, or lets it go; and {@code shaderpacks} draws the lights under a shader pack or leaves them out
- * under one, as the player's setting does. Built only into development runs, and handed the client by
+ * negative control, or lets it go; {@code shaderpacks} draws the lights under a shader pack or leaves them out
+ * under one, as the player's setting does; and {@code shadows} lets solid blocks stop the lights or not, as the
+ * player's setting does too. Built only into development runs, and handed the client by
  * {@code compat.PlayTests} while the mod loads, when Blockpilot is there.
  */
 public final class PlayTestCommands {
@@ -48,6 +49,9 @@ public final class PlayTestCommands {
     /** The words that draw the lights under a shader pack, or leave them out under one. */
     private static final String DRAW = "draw";
     private static final String SKIP = "skip";
+    /** The words that turn shadows on and off. */
+    private static final String ON = "on";
+    private static final String OFF = "off";
 
     private final LuminelClient client;
     private final ScriptLights lights = new ScriptLights();
@@ -75,7 +79,9 @@ public final class PlayTestCommands {
             .field("iris", "whether Iris is loaded")
             .field("shader_pack", "whether an Iris shader pack is in use")
             .field("under_packs", "draw where the lights are drawn under a shader pack, skip where every backend"
-                + " stands down under one, the default"));
+                + " stands down under one, the default")
+            .field("shadows", "whether solid blocks stop light, as the API tells mods: false where the backend"
+                + " drawing cannot, or luminel:shadows has turned them off"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("light", commands::light)
             .group(HELP_GROUP)
             .form(form -> form.keyword("op", "add", "move").arg("name", ArgType.WORD).arg("at", ArgType.POSITION)
@@ -125,6 +131,15 @@ public final class PlayTestCommands {
             .field("under_packs", "draw or skip")
             .field("available", "the backend that would draw were the pick not held; none under a pack skipped")
             .example("luminel:shaderpacks draw"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("shadows", commands::shadows)
+            .group(HELP_GROUP)
+            .keyword("setting", ON, OFF)
+            .help("from the next frame lets solid blocks stop the lights of the groups that ask, or lets every light"
+                + " pass walls to its reach, as the player's setting shadows does")
+            .field("setting", "on or off, as asked")
+            .field("shadows", "whether shadows are drawn now, as the status will say from the next frame: false"
+                + " where the backend drawing cannot")
+            .example("luminel:shadows off"));
     }
 
     /** What luminel:status answers. */
@@ -144,7 +159,8 @@ public final class PlayTestCommands {
             .put("pass", pass, "pass=\"" + pass + "\"")
             .put("iris", client.iris().present())
             .put("shader_pack", status.shaderPack())
-            .put("under_packs", underPacksName()));
+            .put("under_packs", underPacksName())
+            .put("shadows", status.shadows()));
     }
 
     /** What luminel:light answers, by its first word. */
@@ -266,6 +282,14 @@ public final class PlayTestCommands {
         BackendSelector selector = client.selector();
         selector.drawUnderShaderPacks(args.word("under_packs").equals(DRAW));
         return Result.ok(new Fields().put("under_packs", underPacksName()).put("available", selector.best().id()));
+    }
+
+    /** What luminel:shadows answers: solid blocks stop the lights, or every light passes walls. */
+    private Result shadows(CommandContext context, Args args) {
+        boolean on = args.word("setting").equals(ON);
+        client.shadows(on);
+        return Result.ok(new Fields().put("setting", on ? ON : OFF)
+            .put("shadows", on && client.activeBackend().drawsShadows()));
     }
 
     /** Whether the lights are drawn under a shader pack: draw or skip. */

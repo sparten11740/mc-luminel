@@ -17,8 +17,8 @@ import org.junit.jupiter.api.TestMethodOrder;
 /**
  * The API before and as Luminel starts, in order, as a game goes through it: before, nothing is drawn, malformed mod
  * ids are refused and calls from any thread are kept; as Luminel starts, what the calls left is handed over, groups'
- * settings first, removed lights left out; after, lights are placed on the client's main thread only, while the status
- * may be read on any, and Luminel starts only once.
+ * settings first, shadows among them, removed lights left out; after, lights are placed on the client's main thread
+ * only, while the status may be read on any, and Luminel starts only once.
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class BeforeStartTest {
@@ -48,7 +48,7 @@ class BeforeStartTest {
     @Test
     @Order(3)
     void callsBeforeLuminelStartsAreKeptFromAnyThread() throws InterruptedException {
-        LightGroup panel = LuminelApi.owner("signmod").group().priority(LightPriority.HIGH).lease(20);
+        LightGroup panel = LuminelApi.owner("signmod").group().priority(LightPriority.HIGH).lease(20).shadows(false);
         Thread loading = new Thread(() -> removed = panel.add(PointLight.at(1, 2, 3)));
         loading.start();
         loading.join();
@@ -63,8 +63,8 @@ class BeforeStartTest {
     @Order(4)
     void asLuminelStartsWhatWasCalledIsHandedOverSettingsFirst() {
         LuminelApi.start(new RecordingEngine());
-        assertEquals(List.of("priority HIGH", "follow null", "lease 20", "add PointLight[7.0 8.0 9.0, #FFFFFF,"
-            + " intensity 1.0, reach 8.0]"), HANDED);
+        assertEquals(List.of("priority HIGH", "follow null", "shadows false", "lease 20", "add PointLight[7.0 8.0 9.0,"
+            + " #FFFFFF, intensity 1.0, reach 8.0]"), HANDED);
         assertTrue(LuminelApi.drawing());
     }
 
@@ -141,6 +141,11 @@ class BeforeStartTest {
         @Override
         public void renew(LightGroup group) {
             HANDED.add("renew");
+        }
+
+        @Override
+        public void shadows(LightGroup group, boolean on) {
+            HANDED.add("shadows " + on);
         }
 
         @Override

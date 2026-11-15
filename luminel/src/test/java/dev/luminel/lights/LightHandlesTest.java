@@ -17,7 +17,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Handles and the ways lights are taken away: a handle stays live until its light is removed, its group or owner is
- * cleared or its level is left, and a removed handle does nothing more. Groups and owners go on being usable.
+ * cleared or its level is left, and a removed handle does nothing more. Groups and owners go on being usable, and a
+ * group's lights reach the backend with the shadows it asks for, on unless it says otherwise.
  */
 class LightHandlesTest {
     private LightRegistry registry;
@@ -35,6 +36,19 @@ class LightHandlesTest {
         assertFalse(lamp.removed());
         assertEquals(1, registry.count());
         assertEquals(1, TestEngine.frame(registry, 8, 0F).size());
+    }
+
+    @Test
+    void aGroupsLightsCastShadowsUnlessItSaysOtherwise() {
+        LightGroup shadowed = owner.group();
+        LightGroup through = owner.group().shadows(false);
+        shadowed.add(PointLight.at(1, 2, 3));
+        through.add(PointLight.at(4, 5, 6));
+        List<? extends DrawnLight> drawn = TestEngine.frame(registry, 8, 0F);
+        assertTrue(drawn.stream().filter(light -> light.x1() == 1).findFirst().orElseThrow().shadows());
+        assertFalse(drawn.stream().filter(light -> light.x1() == 4).findFirst().orElseThrow().shadows());
+        through.shadows(true);
+        assertTrue(TestEngine.frame(registry, 8, 0F).stream().allMatch(DrawnLight::shadows));
     }
 
     @Test
