@@ -20,6 +20,12 @@ import org.joml.Vector3f;
  * to frame, so that what it works with is made once.
  */
 public final class ShaderPackLights {
+    /** The texture's namespace in the game's texture manager, as a pack's properties name it: luminel:lights. */
+    public static final String TEXTURE_NAMESPACE = "luminel";
+    /** The texture's path in its namespace. */
+    public static final String TEXTURE_PATH = "lights";
+    /** The name a pack gives the texture in its properties, which the include declares as its sampler. */
+    public static final String SAMPLER = "luminelLights";
     /** The header's first word: the bytes L, M, N, L, red to alpha. */
     public static final int MAGIC = 0x4C4E4D4C;
     /** The contract's version, which says what the texture holds; the layout only grows within one texture name. */

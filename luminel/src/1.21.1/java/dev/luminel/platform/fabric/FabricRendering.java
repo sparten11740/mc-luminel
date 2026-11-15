@@ -22,7 +22,8 @@ import org.joml.Matrix4f;
  * up, so the lights in sight are ranked first, and the lights are drawn once the opaque world, entities and block
  * entities included, is on the main target, just before the debug renderer and the translucent terrain. Under an Iris
  * shader pack they are drawn once the whole level is, over the pack's finished picture instead, through {@code
- * mixin.GameRendererMixin}, as Fabric has no event there.
+ * mixin.GameRendererMixin}, as Fabric has no event there, unless the pack draws them itself, handed them once the
+ * frustum is set up, before the terrain is drawn.
  */
 public final class FabricRendering {
     /** The wiring the mixin reaches, once the client has started. */
@@ -70,8 +71,13 @@ public final class FabricRendering {
         client.noteShaderPack();
     }
 
+    /**
+     * Keeps the frustum the level is culled by once it is set up, and hands the client the frame there, before the
+     * terrain is drawn, for a backend drawing inside a shader pack, which reads the lights while it draws the level.
+     */
     private void keepFrustum(WorldRenderContext context) {
         cullFrustum = context.frustum();
+        client.beforeLevel(frame(), partialTick());
     }
 
     private void drawAfterBlockEntities(WorldRenderContext context) {
@@ -81,8 +87,15 @@ public final class FabricRendering {
     }
 
     private void drawLights() {
-        Minecraft minecraft = Minecraft.getInstance();
-        client.drawFrame(new Frame(modelView, cameraPos, minecraft.getMainRenderTarget(), cullFrustum),
-            minecraft.getTimer().getGameTimeDeltaPartialTick(false));
+        client.drawFrame(frame(), partialTick());
+    }
+
+    /** The frame as kept this frame: the view, the camera and the frustum the game culled the level by. */
+    private Frame frame() {
+        return new Frame(modelView, cameraPos, Minecraft.getInstance().getMainRenderTarget(), cullFrustum);
+    }
+
+    private static float partialTick() {
+        return Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
     }
 }

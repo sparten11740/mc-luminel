@@ -24,7 +24,9 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
  * drawn once the opaque terrain and the entities are on the main target (before translucent terrain on 1.21.11, after
  * the solid features from 26.1), so entities are lit and water draws over a lit floor. Under an Iris shader pack, where
  * the player's settings draw them at all, they are drawn once the whole level is, over the pack's finished picture
- * instead, through {@code mixin.GameRendererMixin}, as Fabric has no event there.
+ * instead, through {@code mixin.GameRendererMixin}, as Fabric has no event there. A backend drawing inside a shader
+ * pack is handed the frame as the level's render state is extracted, before the level is drawn, as the pack reads the
+ * lights while it draws the level.
  */
 public final class FabricRendering {
     /** The wiring the mixin reaches, once the client has started. */
@@ -72,7 +74,7 @@ public final class FabricRendering {
         modelView.set(context.viewMatrix());
         cameraPos = context.camera().position();
         cullFrustum = context.frustum();
-        client.noteShaderPack();
+        LevelFrame.beforeLevel(client, modelView, cameraPos, cullFrustum);
     }
     //?}
     //? if >=26.1 {
@@ -83,7 +85,7 @@ public final class FabricRendering {
         modelView.set(camera.viewRotationMatrix);
         cameraPos = camera.pos;
         cullFrustum = camera.cullFrustum;
-        client.noteShaderPack();
+        LevelFrame.beforeLevel(client, modelView, cameraPos, cullFrustum);
     }
     *///?}
 

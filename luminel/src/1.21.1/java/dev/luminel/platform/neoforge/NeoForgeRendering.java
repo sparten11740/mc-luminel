@@ -21,7 +21,7 @@ import net.neoforged.neoforge.common.NeoForge;
  * target, from the stage event fired there, with the event's view (the renderer takes the projection from the game)
  * and the frustum the game culled the level by, so the lights in sight are ranked first. Under an Iris shader pack they
  * are drawn once the whole level is, over the pack's finished picture instead, since the pack's own passes paint over
- * anything put on the main target sooner.
+ * anything put on the main target sooner, unless the pack draws them itself, handed them once the sky is drawn.
  */
 public final class NeoForgeRendering {
     private final LuminelClient client;
@@ -54,21 +54,28 @@ public final class NeoForgeRendering {
 
     /**
      * Draws at the two stages lights may go: after block entities without a shader pack, after the level with one.
-     * Whether a pack is in use is asked at each, so that neither stage misses the change.
+     * Whether a pack is in use is asked at each, so that neither stage misses the change. Once the sky is drawn, before
+     * the terrain, a backend drawing inside a shader pack is handed the frame, as the pack reads the lights while it
+     * draws the level.
      */
     private void drawAtStage(RenderLevelStageEvent event) {
         RenderLevelStageEvent.Stage stage = event.getStage();
-        if (stage == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES && !client.noteShaderPack()) {
-            drawLights(event);
+        if (stage == RenderLevelStageEvent.Stage.AFTER_SKY) {
+            client.beforeLevel(frame(event), partialTick(event));
+        } else if (stage == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES && !client.noteShaderPack()) {
+            client.drawFrame(frame(event), partialTick(event));
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_LEVEL && client.noteShaderPack()) {
-            drawLights(event);
+            client.drawFrame(frame(event), partialTick(event));
         }
     }
 
-    private void drawLights(RenderLevelStageEvent event) {
-        Minecraft minecraft = Minecraft.getInstance();
-        client.drawFrame(new Frame(event.getModelViewMatrix(), event.getCamera().getPosition(),
-            minecraft.getMainRenderTarget(), event.getFrustum()),
-            event.getPartialTick().getGameTimeDeltaPartialTick(false));
+    /** The frame a stage event is fired in, with the event's view and the frustum the game culled the level by. */
+    private static Frame frame(RenderLevelStageEvent event) {
+        return new Frame(event.getModelViewMatrix(), event.getCamera().getPosition(),
+            Minecraft.getInstance().getMainRenderTarget(), event.getFrustum());
+    }
+
+    private static float partialTick(RenderLevelStageEvent event) {
+        return event.getPartialTick().getGameTimeDeltaPartialTick(false);
     }
 }

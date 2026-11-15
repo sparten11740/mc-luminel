@@ -23,7 +23,8 @@ import net.minecraft.world.phys.Vec3;
  * The library as it runs on a client: the registry behind the API, the backends it may draw with, and the settings the
  * command changes. The loader's entry point makes one as the client starts, handing it this version's backends
  * ({@code backend.Backends}) and the player's settings, and calls {@link #tick()} each client tick; its version's
- * render wiring calls {@link #drawFrame} each frame. The API starts on the first tick, on the client's main thread, the
+ * render wiring calls {@link #beforeLevel} each frame before the level is drawn and {@link #drawFrame} once the world
+ * the lights light is on the main target. The API starts on the first tick, on the client's main thread, the
  * only thread that places lights from then on.
  */
 public final class LuminelClient {
@@ -40,6 +41,8 @@ public final class LuminelClient {
     private int drawnLights;
     /** Whether a shader pack was in use when last noted. */
     private boolean shaderPackInUse;
+    /** Whether the shader pack in use, when last noted, declared Luminel's contract, drawing the lights itself. */
+    private boolean packDeclaresContract;
     /** Whether solid blocks stop the lights of the groups that ask, as the player's settings or the command say. */
     private boolean shadows;
     /** Whether the API has been started, which the first tick does. */
@@ -85,17 +88,44 @@ public final class LuminelClient {
     }
 
     /**
-     * Draws a frame's lights: picks the backend that draws them, the one that drew before letting go of what it keeps
-     * drawn when another takes over, chooses the lights it takes from where the frame is seen and what is in sight,
-     * and has it draw them. {@code partialTick} is how far the frame falls between two ticks.
+     * Hands a frame's lights, before the level is drawn, to a backend drawing inside a shader pack's own lighting
+     * ({@link Backend#drawsInsideShaderPack()}), as the pack reads them while it draws the level: notes whether a pack
+     * is in use, picks the backend, and has it draw if it is such a backend. Every other backend draws later in the
+     * frame, from {@link #drawFrame}. {@code partialTick} is how far the frame falls between two ticks.
+     */
+    public void beforeLevel(Frame frame, float partialTick) {
+        noteShaderPack();
+        if (pickBackend().drawsInsideShaderPack()) {
+            drawWithActive(frame, partialTick);
+        }
+    }
+
+    /**
+     * Draws a frame's lights once the world they light is on the main target: picks the backend that draws them and has
+     * it draw, unless it draws inside a shader pack, which {@link #beforeLevel} handed this frame's lights already.
      */
     public void drawFrame(Frame frame, float partialTick) {
+        if (!pickBackend().drawsInsideShaderPack()) {
+            drawWithActive(frame, partialTick);
+        }
+    }
+
+    /**
+     * Picks this frame's backend, the one that drew before letting go of what it keeps drawn when another takes over,
+     * and tells the API what is drawn; the backend picked.
+     */
+    private Backend pickBackend() {
         Backend picked = selector.pick();
         if (picked != active) {
             active.release();
             active = picked;
         }
         publishStatus();
+        return active;
+    }
+
+    /** Chooses the lights the active backend takes, from where the frame is seen and what is in sight, and draws. */
+    private void drawWithActive(Frame frame, float partialTick) {
         Vec3 camera = frame.cameraPos();
         double viewDistance = Minecraft.getInstance().options.getEffectiveRenderDistance() * CHUNK_BLOCKS;
         Viewpoint view = new Viewpoint(camera.x, camera.y, camera.z, partialTick, viewDistance,
@@ -123,18 +153,27 @@ public final class LuminelClient {
      */
     public boolean noteShaderPack() {
         boolean inUse = iris.shaderPackInUse();
+        boolean declares = inUse && iris.packDeclaresContract();
         selector.shaderPack(inUse);
-        if (inUse != shaderPackInUse) {
+        if (inUse != shaderPackInUse || declares != packDeclaresContract) {
             shaderPackInUse = inUse;
-            Luminel.LOGGER.info("Iris shader pack {}; {}", inUse ? "in use" : "off", underShaderPack(inUse));
+            packDeclaresContract = declares;
+            Luminel.LOGGER.info("Iris shader pack {}; {}", inUse ? "in use" : "off", underShaderPack(inUse, declares));
         }
         return inUse;
     }
 
-    /** What happens to the lights with a shader pack in use or not, for the log. */
-    private String underShaderPack(boolean inUse) {
+    /**
+     * What happens to the lights with a shader pack in use or not, and declaring Luminel's contract or not, for the
+     * log.
+     */
+    private String underShaderPack(boolean inUse, boolean declares) {
         if (!inUse) {
             return "the lights are drawn as usual";
+        }
+        if (declares) {
+            return "the pack declares Luminel's contract and lights its world with the lights itself"
+                + " (docs/shader-packs.md)";
         }
         if (selector.drawsUnderShaderPacks()) {
             return "the lights are drawn over the pack's picture";

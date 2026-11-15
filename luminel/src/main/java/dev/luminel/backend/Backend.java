@@ -14,7 +14,7 @@ public interface Backend {
     /** The backend that draws nothing, active when no other backend can draw on this client. */
     Backend NONE = new NoBackend();
 
-    /** The backend's id, for consumers' status and the status command: "depth", "veil", "none". */
+    /** The backend's id, for consumers' status and the status command: "depth", "veil", "shaderpack", "none". */
     String id();
 
     /** Whether the backend can draw on this client now; asked once a frame, so a backend may come and go. */
@@ -34,6 +34,16 @@ public interface Backend {
      * for a backend whose light passes walls to its reach.
      */
     default boolean drawsShadows() {
+        return false;
+    }
+
+    /**
+     * Whether it draws inside a shader pack's own lighting, handing the pack the frame's lights for the pack to light
+     * its world with (docs/shader-packs.md): such a backend stays up while a pack draws the world, whatever the
+     * player's setting for drawing over packs says, and is handed each frame's lights before the level is drawn, as the
+     * pack reads them while it draws the level. False for a backend drawing into the game's picture itself.
+     */
+    default boolean drawsInsideShaderPack() {
         return false;
     }
 

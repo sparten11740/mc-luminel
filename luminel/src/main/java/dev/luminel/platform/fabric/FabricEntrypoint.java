@@ -40,8 +40,9 @@ public final class FabricEntrypoint implements ClientModInitializer {
         FabricLoader loader = FabricLoader.getInstance();
         ClientConfig config = ClientConfig.load(loader.getConfigDir());
         ShapingSetting shaping = new ShapingSetting();
-        LuminelClient client = new LuminelClient(Backends.make(shaping, FabricEntrypoint::modVersion), shaping,
-            new Iris(loader.isModLoaded(Iris.MOD_ID)), config);
+        Iris iris = new Iris(loader.isModLoaded(Iris.MOD_ID));
+        LuminelClient client = new LuminelClient(Backends.make(shaping, FabricEntrypoint::modVersion, iris), shaping,
+            iris, config);
         FabricRendering.wire(client);
         PlayTests.offer(client, loader.isModLoaded(PlayTests.BLOCKPILOT));
         ClientTickEvents.END_CLIENT_TICK.register(minecraft -> client.tick());

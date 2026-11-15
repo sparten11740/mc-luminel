@@ -9,7 +9,8 @@ import org.joml.Matrix4fc;
 
 /**
  * Hands the client the frame of the level its lights are drawn in, on the game renderer's main render target, for both
- * loaders' wiring alike.
+ * loaders' wiring alike. It is handed over twice a frame: before the level is drawn, for a backend drawing inside a
+ * shader pack, and once the world the lights light is drawn, for every other backend.
  */
 public final class LevelFrame {
     private LevelFrame() {
@@ -20,8 +21,23 @@ public final class LevelFrame {
      * within the frustum the game culled the level by ranked first.
      */
     public static void draw(LuminelClient client, Matrix4fc modelView, Vec3 cameraPos, Frustum cullFrustum) {
-        Minecraft minecraft = Minecraft.getInstance();
-        client.drawFrame(new Frame(modelView, cameraPos, minecraft.gameRenderer.mainRenderTarget(), cullFrustum),
-            minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false));
+        client.drawFrame(frame(modelView, cameraPos, cullFrustum), partialTick());
+    }
+
+    /**
+     * Hands the client the frame before the level is drawn, as the level's render state is extracted, for a backend
+     * drawing inside a shader pack, which the pack reads while it draws the level.
+     */
+    public static void beforeLevel(LuminelClient client, Matrix4fc modelView, Vec3 cameraPos, Frustum cullFrustum) {
+        client.beforeLevel(frame(modelView, cameraPos, cullFrustum), partialTick());
+    }
+
+    private static Frame frame(Matrix4fc modelView, Vec3 cameraPos, Frustum cullFrustum) {
+        return new Frame(modelView, cameraPos, Minecraft.getInstance().gameRenderer.mainRenderTarget(), cullFrustum);
+    }
+
+    /** How far this frame falls between two ticks. */
+    private static float partialTick() {
+        return Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
     }
 }

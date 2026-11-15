@@ -1,27 +1,57 @@
 package dev.luminel.compat;
 
 import dev.luminel.Luminel;
+import dev.luminel.render.ShaderPackLights;
 import java.lang.reflect.Method;
+import java.util.Arrays;
+import java.util.Map;
+import java.util.Optional;
 
 /**
- * Whether Iris is drawing the world with a shader pack, asked of Iris's API by reflection so the library compiles
- * without Iris and runs without it. Under a pack every backend stands down unless the player's settings draw the
- * lights there, over the pack's picture; the answer is reported by the status command and logged when it changes.
+ * Whether Iris is drawing the world with a shader pack, and whether that pack lights its world with Luminel's lights
+ * itself, asked of Iris by reflection so the library compiles without Iris and runs without it. Under a pack every
+ * backend drawing into the game's picture stands down unless the player's settings draw the lights there, over the
+ * pack's picture; a pack declaring Luminel's contract (docs/shader-packs.md) draws them itself. The answers are
+ * reported by the status command and logged when they change.
+ *
+ * <p>Whether a pack declares the contract is read from the custom textures Iris gathered from its shaders.properties,
+ * with the pack's options applied: Iris's public API has no such question, so it is asked of Iris's own classes
+ * ({@code Iris.getCurrentPack()}, {@code ShaderPack.getIrisCustomTextureDataMap()}), which have kept these names from
+ * Iris 1.8 to 1.11. Should they change, no pack is taken to declare it, and the lights are drawn as for any pack.
  */
 public final class Iris {
     /** Iris's mod id, by which the loader says whether it is there. */
     public static final String MOD_ID = "iris";
     /** Iris's public API, stable across its versions: {@code IrisApi.getInstance().isShaderPackInUse()}. */
     private static final String API_CLASS = "net.irisshaders.iris.api.v0.IrisApi";
+    /** Iris's own class holding the pack in use, the pack's class, and the class of a texture named by resource. */
+    private static final String IRIS_CLASS = "net.irisshaders.iris.Iris";
+    private static final String PACK_CLASS = "net.irisshaders.iris.shaderpack.ShaderPack";
+    private static final String RESOURCE_CLASS = "net.irisshaders.iris.shaderpack.texture."
+        + "CustomTextureData$ResourceData";
 
     /** The API instance and its question, or null when Iris is not loaded or its API could not be reached. */
     private final Object api;
     private final Method shaderPackInUse;
+    /**
+     * Iris's own questions, or all null when they could not be reached: the pack in use, its custom textures by the
+     * names its properties give them, and a texture's namespace and path, asked of a texture of {@link #resourceClass}.
+     */
+    private final Method currentPack;
+    private final Method customTextures;
+    private final Method textureNamespace;
+    private final Method texturePath;
+    private final Class<?> resourceClass;
+    /** The pack last asked about, and whether it declares the contract, so that each pack is read once. */
+    private Object askedPack;
+    private boolean askedDeclares;
 
-    /** Looks Iris's API up once; {@code loaded} is whether the loader has Iris. */
+    /** Looks Iris up once; {@code loaded} is whether the loader has Iris. */
     public Iris(boolean loaded) {
         Object foundApi = null;
         Method foundMethod = null;
+        Method[] internals = new Method[4];
+        Class<?> foundResource = null;
         if (loaded) {
             try {
                 Class<?> apiClass = Class.forName(API_CLASS);
@@ -31,9 +61,36 @@ public final class Iris {
                 Luminel.LOGGER.warn("Iris is loaded but its API could not be reached; the status reports no"
                     + " shader pack", e);
             }
+            foundResource = findInternals(internals);
         }
         api = foundApi;
         shaderPackInUse = foundMethod;
+        currentPack = internals[0];
+        customTextures = internals[1];
+        textureNamespace = internals[2];
+        texturePath = internals[3];
+        resourceClass = foundResource;
+    }
+
+    /**
+     * Finds Iris's own questions about the pack in use, into {@code found}: the pack, its custom textures, and a
+     * texture's namespace and path; the class of a texture named by its resource, or null, {@code found} emptied, when
+     * any is missing.
+     */
+    private static Class<?> findInternals(Method[] found) {
+        try {
+            found[0] = Class.forName(IRIS_CLASS).getMethod("getCurrentPack");
+            found[1] = Class.forName(PACK_CLASS).getMethod("getIrisCustomTextureDataMap");
+            Class<?> resource = Class.forName(RESOURCE_CLASS);
+            found[2] = resource.getMethod("getNamespace");
+            found[3] = resource.getMethod("getLocation");
+            return resource;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            Luminel.LOGGER.warn("Iris's shader packs could not be read; no pack is taken to draw Luminel's lights"
+                + " itself", e);
+            Arrays.fill(found, null);
+            return null;
+        }
     }
 
     /** Whether Iris is loaded and its API was found. */
@@ -51,5 +108,34 @@ public final class Iris {
         } catch (ReflectiveOperationException | RuntimeException e) {
             return false;
         }
+    }
+
+    /**
+     * Whether the shader pack drawing the world declares Luminel's contract: its properties name Luminel's texture
+     * ({@code customTexture.luminelLights = luminel:lights}), so it lights its world with Luminel's lights itself.
+     * False without Iris, without a pack, and when Iris's classes could not be read.
+     */
+    public boolean packDeclaresContract() {
+        if (resourceClass == null || !shaderPackInUse()) {
+            return false;
+        }
+        try {
+            Object pack = ((Optional<?>) currentPack.invoke(null)).orElse(null);
+            if (pack != askedPack) {
+                askedPack = pack;
+                askedDeclares = pack != null && namesLightsTexture(pack);
+            }
+            return askedDeclares;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** Whether a pack's custom textures name Luminel's texture under the sampler the contract gives it. */
+    private boolean namesLightsTexture(Object pack) throws ReflectiveOperationException {
+        Object texture = ((Map<?, ?>) customTextures.invoke(pack)).get(ShaderPackLights.SAMPLER);
+        return resourceClass.isInstance(texture)
+            && ShaderPackLights.TEXTURE_NAMESPACE.equals(textureNamespace.invoke(texture))
+            && ShaderPackLights.TEXTURE_PATH.equals(texturePath.invoke(texture));
     }
 }

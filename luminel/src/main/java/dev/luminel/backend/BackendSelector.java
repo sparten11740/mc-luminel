@@ -10,8 +10,10 @@ import java.util.stream.Stream;
  * one backend first. While a shader pack draws the world every backend stands down, unless the player's settings ask
  * for the lights under packs too: they could only go over the pack's finished picture, without its grading, bloom, fog
  * and shadows, so by default nothing is drawn under a pack and the API tells mods so, that they keep their own
- * fallbacks. The pick can be held to one backend by its id, as the command does for comparing backends and the play
- * tests do: held to "none", a client that could draw draws nothing, so a check that light is drawn can be seen to fail.
+ * fallbacks. A backend drawing inside the pack's own lighting ({@link Backend#drawsInsideShaderPack()}) is spared: a
+ * pack that lights its world with Luminel's lights itself draws them as it draws a torch. The pick can be held to one
+ * backend by its id, as the command does for comparing backends and the play tests do: held to "none", a client that
+ * could draw draws nothing, so a check that light is drawn can be seen to fail.
  */
 public final class BackendSelector {
     /** The backends to choose from, best first. */
@@ -38,11 +40,8 @@ public final class BackendSelector {
 
     /** The backend for this frame: the one the pick is held to while that one is available, else the best. */
     public Backend pick() {
-        if (standsDown()) {
-            return Backend.NONE;
-        }
         for (Backend candidate : candidates) {
-            if (candidate.available() && (held == null || candidate.id().equals(held))) {
+            if (draws(candidate) && (held == null || candidate.id().equals(held))) {
                 return candidate;
             }
         }
@@ -51,15 +50,17 @@ public final class BackendSelector {
 
     /** The backend that would draw this frame were the pick not held: the first available. */
     public Backend best() {
-        if (standsDown()) {
-            return Backend.NONE;
-        }
         for (Backend candidate : candidates) {
-            if (candidate.available()) {
+            if (draws(candidate)) {
                 return candidate;
             }
         }
         return Backend.NONE;
+    }
+
+    /** Whether a backend may draw this frame: it is available, and does not stand down under a shader pack. */
+    private boolean draws(Backend candidate) {
+        return candidate.available() && (!standsDown() || candidate.drawsInsideShaderPack());
     }
 
     /**
@@ -93,7 +94,10 @@ public final class BackendSelector {
         return underShaderPacks;
     }
 
-    /** Whether every backend stands down this frame: a shader pack draws the world, and no light is drawn under one. */
+    /**
+     * Whether the backends drawing into the game's picture stand down this frame: a shader pack draws the world, and
+     * no light is drawn over one.
+     */
     private boolean standsDown() {
         return shaderPack && !underShaderPacks;
     }

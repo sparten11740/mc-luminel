@@ -67,7 +67,8 @@ public final class PlayTestCommands {
             .group(HELP_GROUP)
             .help("which backend draws and how: the one drawing, whether it draws, the one that would draw were the"
                 + " pick not held, the lights placed and drawn, the pass's cost and whether a shader pack is in use")
-            .field("backend", "the backend that drew the last frame: depth, veil or none")
+            .field("backend", "the backend that drew the last frame: depth, veil, shaderpack (the shader pack draws"
+                + " the lights itself) or none")
             .field("drawing", "whether light is drawn, as the API tells mods")
             .field("available", "the backend that would draw were the pick not held; none where nothing can draw")
             .field("held", "the backend the pick is held to by luminel:backend, or auto")

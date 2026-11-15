@@ -18,7 +18,9 @@ import org.joml.Matrix4f;
  * may open inside it, and its depth cannot be read while it draws, so they go on over translucent terrain too, and
  * under clouds and weather, drawn later. Under an Iris shader pack, where the player's settings draw them at all, they
  * are drawn once the whole level is, over the pack's finished picture instead, through
- * {@code mixin.GameRendererMixin}, as Fabric has no event there.
+ * {@code mixin.GameRendererMixin}, as Fabric has no event there. A backend drawing inside a shader pack is handed the
+ * frame as the level's render state is extracted, before the level is drawn, as the pack reads the lights while it
+ * draws the level.
  */
 public final class FabricRendering {
     /** The wiring the mixin reaches, once the client has started. */
@@ -55,7 +57,7 @@ public final class FabricRendering {
         modelView.set(camera.viewRotationMatrix);
         cameraPos = camera.pos;
         cullFrustum = camera.cullFrustum;
-        client.noteShaderPack();
+        LevelFrame.beforeLevel(client, modelView, cameraPos, cullFrustum);
     }
 
     private void drawAtEndOfMainPass(LevelRenderContext context) {

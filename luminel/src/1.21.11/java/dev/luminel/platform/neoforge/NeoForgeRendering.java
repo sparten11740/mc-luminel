@@ -9,6 +9,14 @@ import net.neoforged.neoforge.client.event.ExtractLevelRenderStateEvent;
 import net.neoforged.neoforge.client.event.RegisterRenderPipelinesEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.common.NeoForge;
+//? if <26.1 {
+import net.minecraft.client.renderer.state.CameraRenderState;
+import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+//?} else {
+/*import net.minecraft.client.renderer.state.level.CameraRenderState;
+import org.joml.Matrix4fc;
+*///?}
 
 /**
  * The library's wiring into NeoForge's render events: its pipelines are registered as the game gathers them, and the
@@ -16,13 +24,19 @@ import net.neoforged.neoforge.common.NeoForge;
  * (AfterEntities on 1.21.11, AfterOpaqueFeatures from 26.1), so entities are lit and translucent terrain draws over a
  * lit floor. Under an Iris shader pack, where the player's settings draw them at all, they are drawn once the whole
  * level is, over the pack's finished picture instead, since the pack's own passes paint over anything put on the main
- * target sooner. The frustum the game culls
- * the level by is kept as the level's render state is extracted, so the lights in sight are ranked first.
+ * target sooner. The frustum the game culls the level by is kept as the level's render state is extracted, so the
+ * lights in sight are ranked first, and there, before the level is drawn, a backend drawing inside a shader pack is
+ * handed the frame, as the pack reads the lights while it draws the level.
  */
 public final class NeoForgeRendering {
     private final LuminelClient client;
     /** The frustum the game culled the level by this frame, or null before the first. */
     private Frustum cullFrustum;
+    //? if <26.1 {
+    /** The level's view this frame, the camera's rotation, made once and set each frame. */
+    private final Matrix4f view = new Matrix4f();
+    private final Quaternionf rotation = new Quaternionf();
+    //?}
 
     private NeoForgeRendering(LuminelClient client) {
         this.client = client;
@@ -41,8 +55,18 @@ public final class NeoForgeRendering {
         LightPipelines.all().forEach(event::registerPipeline);
     }
 
+    /**
+     * Keeps the frustum the level is culled by, and hands the client the frame before the level is drawn, for a backend
+     * drawing inside a shader pack: the view is the camera's rotation, as the game draws the level through it.
+     */
     private void keepFrustum(ExtractLevelRenderStateEvent event) {
         cullFrustum = event.getFrustum();
+        CameraRenderState camera = event.getRenderState().cameraRenderState;
+        //? if <26.1 {
+        view.rotation(event.getCamera().rotation().conjugate(rotation));
+        //?} else
+        /*Matrix4fc view = camera.viewRotationMatrix;*/
+        LevelFrame.beforeLevel(client, view, camera.pos, cullFrustum);
     }
 
     //? if <26.1 {
