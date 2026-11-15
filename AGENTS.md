@@ -93,7 +93,9 @@ occlusion is added.
 - `timer`, a play test too: with a grid of reach-8 lights round the player seen from 48 blocks over them, as
   docs/plan.md 5 measures the cost, the pass's average time in `luminel:status` is above zero for one light and higher
   for 64; skipped where the pass goes untimed. It failed on 1.21.11 under macOS's OpenGL before the timer settled the
-  GPU first (one light read -0.17 ms).
+  GPU first (one light read -0.17 ms). On 1.21.1 one light's quad takes about 0.05 ms, near what the settled timer can
+  tell from nothing: over nine runs it read one light at -0.02 to 0.09 ms, twice below zero, both times after other
+  checks had played, so the check can fail there with nothing wrong in the renderer.
 - `--backend none` holds the backend's pick to none for the run (`luminel:backend none`): the negative control, under
   which the checks of light fail wherever a renderer could draw.
 - `--renderer <setup>` plays under a renderer or shader pack as players run them: `sodium`, `embeddium` (1.21.1
@@ -173,18 +175,20 @@ occlusion is added.
   light by the share of each channel the surface showed before any light (`LUMINEL_HEADROOM_BOOST` in its fragment
   shader, read from a copy of the scene taken each frame lights are drawn), so that screened light keeps more of its
   strength on a mid-grey surface. `src/1.21.1` predates the render
-  pipeline API: its `render/DepthLightRenderer` draws the same pass in plain OpenGL, the default shaping's lights
-  screen-blended (the shader writes 1 - prod(1 - light), blended with ONE, ONE_MINUS_SRC_COLOR), with a core shader
-  for each shaping from `render/LightShaders` (registered as the game loads its shaders), the uniform blocks in GL
-  buffers bound by hand, the game's projection as `ProjMat`, and a framebuffer of its own holding only the main colour;
-  its wiring draws after block entities (NeoForge's `AFTER_BLOCK_ENTITIES`, Fabric's `BEFORE_DEBUG_RENDER`) and, under
-  a shader pack, after the level (NeoForge's `AFTER_LEVEL`, Fabric's own `GameRendererMixin`). `src/1.21.1/resources`
-  holds its shaders, each shaping's fragment shader defining its mode and importing the shader's body
-  (`luminel:depth_lights.glsl`). 1.21.1 has Veil too: `backend/VeilBackend` is the backend handing each frame's lights
-  to Veil's light renderer, available once `compat/Veil` allows and the player has first been in a world ten seconds,
-  and `backend/VeilLights` the calls into Veil (a light facing every way as point lights, a segment as points half its
-  reach apart; a facing light as an area light), Veil's buffers held on from the first light drawn until another
-  backend takes over.
+  pipeline API: its `render/DepthLightRenderer` draws the same pass in plain OpenGL, its lights as quads over the part
+  of the screen they reach in one instanced draw from no vertices, projected through the game's projection
+  (`RenderSystem`'s, view bobbing included) as `ProjMat`, which its vertex shader inverts, the default shaping's quads
+  blended ONE, ONE_MINUS_SRC_COLOR, with a core shader for each shaping from `render/LightShaders` (registered as the
+  game loads its shaders), the uniform blocks in GL buffers bound by hand each time it draws, and a framebuffer of its
+  own holding only the main colour; its wiring draws after block entities (NeoForge's `AFTER_BLOCK_ENTITIES`, Fabric's
+  `BEFORE_DEBUG_RENDER`) and, under a shader pack, after the level (NeoForge's `AFTER_LEVEL`, Fabric's own
+  `GameRendererMixin`). `src/1.21.1/resources` holds its shaders: the vertex shader placing the quads, each shaping's
+  fragment shader defining its mode and importing the shader's body (`luminel:depth_lights.glsl`), and the room in
+  the uniform blocks both import (`luminel:depth_lights_room.glsl`). 1.21.1 has Veil too: `backend/VeilBackend` is the
+  backend handing each frame's lights to Veil's light renderer, available once `compat/Veil` allows and the player has
+  first been in a world ten seconds, and `backend/VeilLights` the calls into Veil (a light facing every way as point
+  lights, a segment as points half its reach apart; a facing light as an area light), Veil's buffers held on from the
+  first light drawn until another backend takes over.
 - `luminel/src/playtest/java/dev/luminel/playtest`: the play tests' commands for Blockpilot, `PlayTestCommands`, and
   `ScriptLights`, the lights a script places by name as the test owner `luminel-test`, through the public API. A source
   set of its own (`luminel/playtest.gradle.kts`) that every build compiles against Blockpilot's API and the dev client
@@ -212,9 +216,9 @@ occlusion is added.
   it installed, and never bundled (the audit refuses its classes in any jar). Nothing of the game's or Sodium's terrain
   shaders is patched. A mixin only hands over what a loader's events do not; it lives in `platform/<loader>/mixin`, and
   its config is not required.
-- **Cost.** The pass runs once a frame, only when lights are placed, over at most `LightBlocks.MAX_LIGHTS`; from 1.21.11
-  on a light costs only the pixels of its quad; the scene is copied only for the modes that read it. Nothing
-  scans anything every tick without a bound. A performance claim is measured in game, never assumed.
+- **Cost.** The pass runs once a frame, only when lights are placed, over at most `LightBlocks.MAX_LIGHTS`; a light
+  costs only the pixels of its quad; the scene is copied only for the modes that read it. Nothing scans anything every
+  tick without a bound. A performance claim is measured in game, never assumed.
 - **Versions.** New rendering code goes in the version tree; the shared tree uses nothing that changed names between
   Minecraft versions where a stable name exists (JOML, Brigadier, `Vec3`, `RenderTarget`).
 

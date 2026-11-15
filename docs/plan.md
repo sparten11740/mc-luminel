@@ -64,9 +64,9 @@ SignMod's are, with SignMod's version numbers. Older versions (1.20.1) and Forge
 
 ## 5. Rendering
 
-- **One renderer, three version trees**: `src/1.21.1` (plain GL: a `ShaderInstance`, the depth texture's GL id, a
-  raw GL uniform buffer, drawn into a framebuffer of our own holding only the main colour, never sampling depth from
-  the framebuffer being drawn); `src/1.21.11` for 1.21.11, 26.1.2 and 26.2 (`RenderPipeline`, `RenderPass`,
+- **One renderer, three version trees**: `src/1.21.1` (plain GL: a `ShaderInstance`, the depth texture's GL id, raw
+  GL uniform buffers, drawn into a framebuffer of our own holding only the main colour, never sampling depth from the
+  framebuffer being drawn); `src/1.21.11` for 1.21.11, 26.1.2 and 26.2 (`RenderPipeline`, `RenderPass`,
   `MappableRingBuffer`, the pipeline builder's changes behind Stonecutter conditions; 26.2's Vulkan path, its
   zero-to-one depth range and its reversed depth, cleared to 0, told to the shader, never assumed); `src/26.3` (the GPU
   API under `com.mojang.renderpearl`, one open main pass). One GLSL core shared by all,
@@ -82,53 +82,52 @@ SignMod's are, with SignMod's version numbers. Older versions (1.20.1) and Forge
 - **Shading**: additive by default (the only shaping that keeps the light's own colour on coloured surfaces); scene and
   hue kept for comparison. The default screens each light into the headroom the surface has left,
   `out=1-(1-scene)*(1-light)`, in any order and never past white, where plain adding blew overlapping lights out (the
-  panel, 15 November; fixed in the renderer, not an API field, and stated in `Light`'s javadoc): on every tree but
-  1.21.1 the blend `ONE, ONE_MINUS_SRC_COLOR`, a quad's lights screened into one another in the shader; on 1.21.1 the
-  one pass writes `1-prod(1-light)` and blends once the same way. It weakens light on mid-bright surfaces (night floor
-  pools, noon pools most). 26.3 gives some of it back: each light first grows by the share of each channel the surface
-  showed before any light, `min(light*(1+scene), 1)` from a copy of the scene, so a lone light gives
-  `scene+light*(1-scene^2)`, and the lights still meet in any order and never pass white; measured against adding on
-  the moonlit white floor, 97% of a red pool and 77% of a blue (81% and 50% screened alone), noon pools twice as strong
-  as screened and unclipped, for 0.05 ms more at 16 and 64 lights and 0.3 ms at 256 seen from above, 0.2 to 0.6 ms
-  with the lights round the camera. Growing more clipped the noon floor under many lights; the other trees are to
-  follow. The panel's gated surface term (each light times the scene's `hue^1.5` where the scene is
+  panel, 15 November; fixed in the renderer, not an API field, and stated in `Light`'s javadoc): on every tree the
+  blend `ONE, ONE_MINUS_SRC_COLOR`, a quad's lights screened into one another in the shader. It weakens light on
+  mid-bright surfaces (night floor pools, noon pools most). 26.3 gives some of it back: each light first grows by the
+  share of each channel the surface showed before any light, `min(light*(1+scene), 1)` from a copy of the scene, so a
+  lone light gives `scene+light*(1-scene^2)`, and the lights still meet in any order and never pass white; measured
+  against adding on the moonlit white floor, 97% of a red pool and 77% of a blue (81% and 50% screened alone), noon
+  pools twice as strong as screened and unclipped, for 0.05 ms more at 16 and 64 lights and 0.3 ms at 256 seen from
+  above, 0.2 to 0.6 ms with the lights round the camera. Growing more clipped the noon floor under many lights; the
+  other trees are to follow. The panel's gated surface term (each light times the scene's `hue^1.5` where the scene is
   saturated) is the player's setting `surfaceColour`, off by default and on 1.21.1 only: its proof failed, as night
   light makes white concrete read lavender and grass grey. No RGBA16F light buffer until every tree has a float colour
-  format. The spike's falloff was too steep; it now falls by the distance as a share of the reach, tuned by
-  screenshots, so a light keeps 45% of its strength halfway to its reach and a longer reach lights its middle more
-  strongly. A facing light shines on surfaces from half a block before its nearest point
-  (`LUMINEL_FACING_LIFT`), so a strip lying on a floor lights the floor round it; reach and the fade behind it are
-  measured from the strip itself.
-- **Cost**: screen-space light volumes, on 1.21.11, 26.1, 26.2 and 26.3 (1.21.1 still lights the whole screen once
-  for every light, to adopt them next). The CPU works out the part of the screen each light reaches as a rectangle of
-  view-space slopes (`render.LightVolume`: the tangent planes through the eye of the sphere round each end of its
-  stretch, a quarter block wider for the view bobbing), set up at the farthest depth the light reaches; the vertex
-  shader projects its corners through the game's own projection buffer, so the bobbing, the hurt tilt and the screen
-  effects move the quad with the light. The CPU never holds the projection the depth was drawn with (no loader hands
-  it over, and on 1.21.11 it lives only in the game's buffer), which is why the rectangle is worked out without it. A
+  format. The spike's falloff was too steep; it now falls by the distance as a share of the reach, tuned by screenshots,
+  so a light keeps 45% of its strength halfway to its reach and a longer reach lights its middle more strongly. A facing
+  light shines on surfaces from half a block before its nearest point (`LUMINEL_FACING_LIFT`), so a strip lying on a
+  floor lights the floor round it; reach and the fade behind it are measured from the strip itself.
+- **Cost**: screen-space light volumes, on every tree. The CPU works out the part of the screen each light reaches as
+  a rectangle of view-space slopes (`render.LightVolume`: the tangent planes through the eye of the sphere round each
+  end of its stretch, a quarter block wider for the view bobbing), set up at the farthest depth the light reaches; the
+  vertex shader projects its corners through the game's own projection buffer (on 1.21.1 the game's projection,
+  `RenderSystem`'s, as the shader's `ProjMat`), so the bobbing, the hurt tilt and the screen effects move the quad with
+  the light. The CPU never holds the projection the depth was drawn with (no loader hands it over, and on 1.21.11 it
+  lives only in the game's buffer), which is why the rectangle is worked out without it. A
   light reaching round the camera, or near the plane through the eye, covers the whole screen; one wholly behind the
   camera is not drawn. Lights crowding the same part of the screen share one quad (`render.LightQuads`): those round
   the camera share one over the whole screen (one quad each cost 9.8 ms for 32 of them, three times the old loop),
   and a light joins a quad when the grown quad's pixels, weighed by one more reach test each, cost no more than the
   two apart, at most 16 a quad, so a pixel's position and normal, the dear part, are rebuilt once a quad rather than
-  once a light. All quads go in one instanced draw (through the game's sequential index buffer before 26.2, without
-  one from 26.2), added into the main target; the fragment shader lets a pixel go that none of its quad's lights
-  reaches (an exact reach test, tighter than a view-depth range for one more multiply) before it rebuilds the normal.
-  Two vec4s a light more, in an 8 KB block of their own beside the lights' 16 KB. SCENE shaping multiplies by a copy
-  of the scene, as HUE does, since light added quad by quad cannot take the scene's colour from the blend. The CPU
-  leaves out lights beyond the view distance and their reach, ranks the lights within the frustum the game culled the
-  level by before those outside it (out of sight they keep their places while the cap has room, so turning to face
-  one never shows it fading in), then by priority and contribution, caps at 256 (a 16 KB uniform block, which every
-  target guarantees) and fades. Budgets at 1080p, by the GPU timer: 16 lights within 0.3 ms, 64 within 1 ms, 256
-  within 3 ms. Measured (15 November, M1 Max, macOS OpenGL, the dev client's window about 1708 pixels wide, by the
+  once a light. All quads go in one instanced draw (through the game's sequential index buffer from 1.21.11 to 26.1,
+  without one on 1.21.1 and from 26.2), added into the main target; the fragment shader lets a pixel go that none of
+  its quad's lights reaches (an exact reach test, tighter than a view-depth range for one more multiply) before it
+  rebuilds the normal. Two vec4s a light more, in an 8 KB block of their own beside the lights' 16 KB. SCENE shaping
+  multiplies by a copy of the scene, as HUE does, since light added quad by quad cannot take the scene's colour from the
+  blend. The CPU leaves out lights beyond the view distance and their reach, ranks the lights within the frustum the
+  game culled the level by before those outside it (out of sight they keep their places while the cap has room, so
+  turning to face one never shows it fading in), then by priority and contribution, caps at 256 (a 16 KB uniform block,
+  which every target guarantees) and fades. Budgets at 1080p, by the GPU timer: 16 lights within 0.3 ms, 64 within 1 ms,
+  256 within 3 ms. Measured (15 November, M1 Max, macOS OpenGL, the dev client's window about 1708 pixels wide, by the
   pass's timer, which times a frame every quarter of a second on a settled GPU (`render.PassTimer`), its average over
-  the frames timed; `/luminel grid` lights of reach 8 four blocks apart at eye height on a superflat world, seen from
-  48 blocks straight above, every light on screen and none round the camera; "round the camera": `grid 32 1`, 32
-  lights a block apart round the eye, looking 45 degrees down). macOS runs the GPU only as fast as its load asks, so
-  the same pass takes up to three times as long at the game's usual vsync and 120 frames a second (about 105 here) as
-  with the frame rate unlimited (vsync off, about 1,000 frames a second); both are given, with the frame time over the
-  same view held to `none` (Blockpilot's `perf 10s`, twice each, frame rate unlimited, where the CPU sets the pace, so
-  it shows less than the pass costs the GPU). The loop is 0eb27f6's renderer with today's timer; in ms:
+  the frames timed; `/luminel grid` lights of reach 8 four blocks apart at eye height on a superflat world, seen from 48
+  blocks straight above, every light on screen and none round the camera; "round the camera": `grid 32 1`, 32 lights a
+  block apart round the eye, looking 45 degrees down). macOS runs the GPU only as fast as its load asks, so the same
+  pass takes up to three times as long at the game's usual vsync and 120 frames a second (about 105 here) as with the
+  frame rate unlimited (vsync off, about 1,000 frames a second); both are given, with the frame time over the same view
+  held to `none` (Blockpilot's `perf 10s`, twice each, frame rate unlimited, where the CPU sets the pace, so it shows
+  less than the pass costs the GPU). The loop is 0eb27f6's renderer with today's timer, on 1.21.1 that tree's renderer
+  just before its volumes, with the same timer; in ms:
 
   | lights | 1 | 16 | 64 | 256 | 32 round the camera |
   |---|---|---|---|---|---|
@@ -141,6 +140,12 @@ SignMod's are, with SignMod's version numbers. Older versions (1.20.1) and Forge
   | 26.1.2 Fabric, volumes, by the timer before 1f3b4fb | too short to time | 0.18 | 0.63 | 2.14 | 2.93 |
   | 26.3 NeoForge on Vulkan, one loop over every light | 0.39 | 0.95 | 2.77 | 8.76 | 2.41 |
   | 26.3 NeoForge on Vulkan, volumes | 0.10 | 0.23 | 0.65 | 1.64 | 2.36 |
+  | 1.21.1 NeoForge, one loop over every light, unlimited | 0.30 | 0.56 | 1.58 | 5.60 | 1.19 |
+  | 1.21.1 NeoForge, light volumes, unlimited | 0.08 | 0.22 | 0.40 | 0.91 | 1.20 |
+  | 1.21.1 NeoForge, one loop over every light, vsync | 0.68 | 1.54 | 2.27 | 5.58 | 2.49 |
+  | 1.21.1 NeoForge, light volumes, vsync | 0.09 | 0.32 | 0.87 | 1.89 | 2.47 |
+  | 1.21.1 NeoForge, loop, frame time over none | +0.11 | +0.07 | +0.94 | +4.75 | +0.52 |
+  | 1.21.1 NeoForge, volumes, frame time over none | +0.02 | +0.10 | +0.10 | +0.15 | +0.55 |
 
   The 1.21.11 rows first given here (the loop 0.44, 1.20, 3.51, 9.58 and 2.89; the volumes too short to time, 0.17 to
   0.19, 0.63 to 0.71, 1.81 to 2.07 and 2.68 to 2.73) were wrong, and 26.1.2 Fabric's, by the same timer, is wrong the
@@ -151,9 +156,9 @@ SignMod's are, with SignMod's version numbers. Older versions (1.20.1) and Forge
   blocks up. Scaled by pixels to 1080p (1.27 times as many) the volumes come to about 0.21, 0.43 and 1.3 ms for 16, 64
   and 256 on 1.21.11 with the GPU at speed, within the budgets, but about 0.39, 1.2 and 3.8 ms at vsync, where the GPU
   runs slower, past all three; not measured at 1080p. Lights round the camera still cost what the loop did, or a
-  little more, as every pixel is lit by all of them. The pictures match the loop's, on 26.3 too: one light alone to
-  the bit, overlapping lights in separate quads within 2 of 255 where each quad's light is rounded to the target's 8
-  bits before the next is added.
+  little more, as every pixel is lit by all of them. The pictures match the loop's, on 26.3 and 1.21.1 too: one
+  light alone to the bit (within 1 of 255 on 1.21.1), overlapping lights in separate quads within 2 of 255 where each
+  quad's light is rounded to the target's 8 bits before the next is added.
 - **Occlusion**: version one lets light through walls, with a `shadows` flag reserved in the API. Next: a voxel
   occupancy grid round the camera (Veil's approach), marched only for lights that ask for shadows.
 - **Under shader packs**: drawn, not switched off: over the pack's finished picture (NeoForge `AfterLevel`; Fabric

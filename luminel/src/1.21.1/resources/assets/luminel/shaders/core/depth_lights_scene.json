@@ -2,7 +2,8 @@
     "vertex": "luminel:depth_lights",
     "fragment": "luminel:depth_lights_scene",
     "samplers": [
-        { "name": "DepthSampler" }
+        { "name": "DepthSampler" },
+        { "name": "SceneSampler" }
     ],
     "uniforms": [
         {
