@@ -95,8 +95,15 @@ SignMod's are, with SignMod's version numbers. Older versions (1.20.1) and Forge
 - **Under shader packs**: drawn, not switched off: over the pack's finished picture (NeoForge `AfterLevel`; Fabric
   through one game-renderer mixin after the level is rendered), its translucents lit too, without the pack's
   shadows or bloom; status says a pack is on.
-- **Veil**: on 1.21.1, where Veil is installed and no shader pack is on, Luminel may hand its lights to Veil's light
-  renderer; otherwise its own renderer draws.
+- **Veil**: on 1.21.1, with Veil 4.3 up to 5 installed and Iris not installed at all (Veil adds no buffers whenever
+  the mod id iris is loaded, pack or not), Veil's light renderer is a backend too: point lights, a segment as points
+  half its reach apart, a facing light as an area light half a block behind it. Decided 15 November 2026 from the
+  same scenes drawn by both, with their cost (16, 64, 256 lights: ours +0.16, +0.82, +4.28 ms a frame, Veil +1.51,
+  +3.52, +4.84 ms, on an M1 Max): our renderer stays first on 1.21.1 (`"backend": "auto"`), Veil the player's opt-in
+  (`"veil"`). The same light looks far dimmer under Veil (cubic falloff, times the surface's colour), so a mod tuned
+  on the renderer every node draws with would look wrong on one version; Veil also costs more below 256 lights, cannot
+  draw beside Iris and waits ten seconds after joining. Its strengths, colour following the surface and true normals,
+  are for our renderer to learn.
 
 ## 6. SignMod
 
