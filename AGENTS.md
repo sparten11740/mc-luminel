@@ -71,7 +71,10 @@ occlusion is added.
   spot five blocks off by less than 5, and once removed leaves its spot within 5 of where it was; then a blue light
   likewise. Where `luminel:status` says no backend is available (`available=none`), `lights` expects `drawing=false`
   and nothing drawn, and reports `skipped: no backend draws here`, so a node waiting for its renderer stays green; the
-  play tests are skipped there too.
+  play tests are skipped there too. `packs`, a smoke check too, plays only under a shader pack (skipped without one):
+  by default the status says `drawing=false` and `available=none` and a red light leaves its spot within 5, and after
+  `luminel:shaderpacks draw` the same light raises it by at least 40. Every other check starts with
+  `luminel:shaderpacks draw`, so under a pack it reads the lights over the pack's picture.
 - The play tests: `moves` (a light moved from three blocks west of the centre to three east tints the spot under it
   there, the western one back as it was), `fades` (sampled a tick apart once removed, the spot shows part of its tint on
   the way and none by the sixth tick), `segment` (a segment six blocks long tints the pad under both ends and its
@@ -107,10 +110,10 @@ occlusion is added.
   `config/neoforge-client.toml`, as NeoForge's development validation layer crashes Sodium. `run/renderers.json` names
   what was copied and changed; it is all taken out and put back once the client closes, and before every run in case
   one died midway (`node tools/renderers.mjs --clear <node>` by hand). A renderer run starts a client of its own.
-  The lights check prints `luminel:status` while each light is lit (backend, shader pack, pass cost), and `--shots`
-  keeps a screenshot of each lit scene, `<node>-<setup>-<scene>.png`: the pad under the red light and under the blue,
-  and the room seen from a corner. `docs/checks.md` records the renderers and packs played on each node, with what
-  the screenshots showed.
+  The lights check prints `luminel:status` while each light is lit (backend, shader pack, whether the lights are drawn
+  under it, pass cost), and `--shots` keeps a screenshot of each lit scene, `<node>-<setup>-<scene>.png`: the pad
+  under the red light and under the blue, and the room seen from a corner. `docs/checks.md` records the renderers and
+  packs played on each node, with what the screenshots showed.
 - Luminel's commands for Blockpilot, `help luminel:` in game: `luminel:status` (`backend`, `drawing`, `available`, the
   backend that would draw were the pick not held, `held`, `max`, `lights` placed by every owner, `test` placed by the
   script, `drawn` handed to the backend last frame, `pass`, the backend's report of its cost, `iris`, `shader_pack`,

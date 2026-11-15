@@ -57,7 +57,8 @@ incompatible with iris below 1.12.1"), which has no release yet. Not played: 1.2
 whose Iris lines another node played.
 
 These rows were played while the lights were drawn under every pack. Since then no light is drawn under a pack unless
-`drawUnderShaderPacks` asks for it (docs/plan.md 5), so the same rows now need `luminel:shaderpacks draw` first.
+`drawUnderShaderPacks` asks for it (docs/plan.md 5); the play tests ask for it before every check but `packs`, which
+plays the default, so the same rows play as before.
 
 Seen: the light is drawn over the pack's finished picture, so the pack never touches it: Complementary darkens and
 vignettes the pad and greys the night, while the spot keeps its full colour, with no bloom round it and none of the

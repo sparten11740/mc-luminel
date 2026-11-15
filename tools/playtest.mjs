@@ -19,9 +19,11 @@
 // say they were skipped, so the run stays green while renderers arrive. --renderer plays under a renderer or shader
 // pack as players run them, a setup of tools/renderers.mjs (sodium, embeddium, iris:complementary, ...): its pinned
 // builds are put into the node's run folder for the run, which starts a client of its own, and taken out again once it
-// has closed. --shots keeps a screenshot of each lit scene in a folder, named for the node and setup: the pad under a
-// red light and under a blue, and the room. The checks play in a fresh flat world, made for them and deleted again once
-// every check held; a failed run leaves it to be looked at. The exit code is 0 when every check held or was skipped,
+// has closed. Under a shader pack no light is drawn by default: the packs check plays that default, and every other
+// check asks for the lights under the pack (luminel:shaderpacks draw), so it reads them over the pack's picture.
+// --shots keeps a screenshot of each lit scene in a folder, named for the node and setup: the pad under a red light and
+// under a blue, and the room. The checks play in a fresh flat world, made for them and deleted again once every check
+// held; a failed run leaves it to be looked at. The exit code is 0 when every check held or was skipped,
 // 1 when one failed, and 2 when a game could not be started or reached.
 import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
@@ -224,13 +226,14 @@ function midnight(node) {
 }
 
 /**
- * Puts everything back as every check starts: no test lights, the backend picked as the run asks, the camera the
+ * Puts everything back as every check starts: no test lights, the backend picked as the run asks, the lights drawn
+ * under a shader pack where the run has one (the packs check alone plays the setting's default), the camera the
  * player's own and the player on the spot they joined the world on, at midnight.
  */
 function backToStart(node, [x, y, z], backend) {
   send(node, "?luminel:light clear; ?camera reset");
   midnight(node);
-  must(node, `luminel:backend ${backend}; server tp @p ${x} ${y} ${z} 0 0; wait 5t`);
+  must(node, `luminel:backend ${backend}; luminel:shaderpacks draw; server tp @p ${x} ${y} ${z} 0 0; wait 5t`);
 }
 
 /** Leaves the test world, and deletes it when every check on the node held. */
@@ -346,11 +349,14 @@ function photograph(node, scene) {
   console.log(`    screenshot: ${kept}`);
 }
 
-/** Prints what luminel:status says of the drawing now: the backend, the shader pack and the pass's cost. */
+/**
+ * Prints what luminel:status says of the drawing now: the backend, the shader pack, whether the lights are drawn under
+ * one, and the pass's cost.
+ */
 function tellStatus(node) {
   const status = must(node, "luminel:status");
   console.log(`    status: backend ${status.backend}, drawing ${status.drawing}, iris ${status.iris}, `
-    + `shader pack ${status.shader_pack}, ${status.pass}`);
+    + `shader pack ${status.shader_pack}, under packs ${status.under_packs}, ${status.pass}`);
 }
 
 /** A light's step, as luminel:light takes it: a point light added by that name, of that colour and reach. */
@@ -441,6 +447,28 @@ function checkLights(node, start) {
   }
   lightsAndGoes(node, "red", centre);
   lightsAndGoes(node, "blue", centre);
+}
+
+// Under a shader pack no light is drawn unless the player asks for it (docs/plan.md 5): with the setting at its
+// default, every backend stands down, so the status says nothing draws and a red light leaves its spot on the pad as
+// it was; told to draw under packs, the same light tints its spot, over the pack's picture. Skipped without a pack.
+function checkPacks(node, start) {
+  const centre = layPad(node, start);
+  const spots = { lit: centre };
+  const before = read(node, "luminel:shaderpacks skip", spots);
+  const status = must(node, "luminel:status");
+  if (!status.shader_pack) {
+    skip("packs", "no shader pack in use", `iris ${status.iris}`);
+    return;
+  }
+  const hidden = read(node, addLight("red", over(centre, LIGHT_HEIGHT), "red"), spots);
+  const standing = must(node, "luminel:status");
+  const drawn = read(node, "luminel:shaderpacks draw", spots);
+  const [unseen, seen] = [change(before, hidden, "lit", "r"), change(before, drawn, "lit", "r")];
+  expect(!standing.drawing && standing.available === "none" && Math.abs(unseen) < STILL && seen >= LIT,
+    "under a shader pack no light is drawn by default, and asked for, it is drawn over the pack's picture",
+    `by default drawing ${standing.drawing}, available ${standing.available}, a red light moved its spot ${unseen}; `
+      + `asked for, +${seen}`);
 }
 
 // A light moved by its handle lights where it is now and no longer where it was: a red light over the pad west of its
@@ -680,6 +708,10 @@ const CHECKS = {
   lights: {
     run: checkLights, smoke: true,
     about: "a red light, then a blue, tints the pad under it and nothing past its reach, and goes once removed",
+  },
+  packs: {
+    run: checkPacks, smoke: true,
+    about: "under a shader pack no light is drawn by default, and asked for, it is drawn over the pack's picture",
   },
   moves: { run: checkMoves, smoke: false, about: "a light moved lights where it is now and no longer where it was" },
   fades: { run: checkFades, smoke: false, about: "a removed light fades out over a few ticks, no pop" },
