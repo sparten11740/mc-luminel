@@ -62,14 +62,16 @@ public final class LightShaders {
 
     /**
      * The uniform blocks the shaders read, each by the name the shaders give it, with the bytes {@link LightBlocks}
-     * writes into it: the frame's, the lights', the lights' volumes' and their shadows', each light's entry for its
-     * visibility volume.
+     * and {@link VisibilityVolumes} write into it: the frame's, the lights', the lights' volumes', their shadows', each
+     * light's entry for its visibility volume, and their ships' shadows', an entry for each light a ship of Sable's may
+     * shadow.
      */
     public enum UniformBlock {
         FRAME("LuminelFrame", LightBlocks.FRAME_BYTES),
         LIGHTS("LuminelLights", LightBlocks.LIGHTS_BYTES),
         VOLUMES("LuminelVolumes", LightBlocks.VOLUMES_BYTES),
-        SHADOWS("LuminelShadows", VisibilityVolumes.BLOCK_BYTES);
+        SHADOWS("LuminelShadows", VisibilityVolumes.BLOCK_BYTES),
+        SHIP_SHADOWS("LuminelShipShadows", VisibilityVolumes.SHIP_BLOCK_BYTES);
 
         /** How many blocks there are, which take the topmost binding points. */
         private static final int COUNT = values().length;

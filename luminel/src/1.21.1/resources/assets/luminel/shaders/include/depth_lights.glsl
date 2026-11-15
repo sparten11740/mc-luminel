@@ -12,17 +12,18 @@
 // order and never past white. 1 adds the light multiplied by the scene's colour, 2 in the scene colour's hue, kept to
 // be compared as they are on the other trees. Every mode reads the scene from a copy taken before the pass. A light
 // with shadows is first dimmed by the share of it its visibility volume says reaches the pixel past the blocks between,
-// by the shared maths of luminel:occlusion.glsl.
+// by the shared maths of luminel:occlusion.glsl, and, for a light one of Sable's ships may shadow, by the share its
+// ship volume lets past the ship's blocks.
 
 // Veil, which Sable carries, reads every core shader of the game's, writes it out again and links it, and looks up each
 // uniform the program then has, a uniform block's among them. Three things here are as they are for it. No function is
 // declared without its body, which Veil's writer fails on, so luminelVolumeTexel is defined before the import that
 // calls it. No while loop is used, whose body Veil writes out without its semicolons. And every uniform block holds
 // nothing but arrays, of two or more ints, floats, their vectors or float matrices: any other member Veil warns of,
-// each entry of an array of structs by name, every time the program is linked. So the frame's block and the shadows'
-// are read as rows of four ints, in the bytes LightBlocks and VisibilityVolumes write, their floats taken from the
-// ints' bits. LightShaders checks every block for this as the shader loads, and the play tests' quiet check reads the
-// log for Veil's complaints.
+// each entry of an array of structs by name, every time the program is linked. So the frame's block, the shadows' and
+// the ships' shadows' are read as rows of four ints, in the bytes LightBlocks and VisibilityVolumes write, their floats
+// taken from the ints' bits. LightShaders checks every block for this as the shader loads, and the play tests' quiet
+// check reads the log for Veil's complaints.
 
 // The lights' visibility volumes, two slices of cells a texel, its texture made with linear filtering by the renderer.
 uniform sampler2D VolumeSampler;
@@ -37,9 +38,10 @@ vec4 luminelVolumeTexel(vec2 place) {
 #moj_import <luminel:occlusion.glsl>
 #moj_import <luminel:depth_lights_room.glsl>
 
-// How many rows of four ints the frame's block holds, and a light's entry in the shadows' block.
+// How many rows of four ints the frame's block holds, a light's entry in the shadows' block, and in the ships'.
 #define FRAME_ROWS 7
 #define SHADOW_ROWS 3
+#define SHIP_SHADOW_ROWS 6
 
 layout(std140) uniform LuminelFrame {
     // Row 0: the screen's size in pixels, two floats; how many lights the lights' block holds (each quad names its
@@ -59,6 +61,12 @@ layout(std140) uniform LuminelLights {
 layout(std140) uniform LuminelShadows {
     // Three rows a light, in the light's place: a LuminelShadow's two vec4s and its ivec4 (render.VisibilityVolumes).
     ivec4 Shadows[MAX_LIGHTS * SHADOW_ROWS];
+};
+
+layout(std140) uniform LuminelShipShadows {
+    // Six rows for each light a ship may shadow, numbered from 1 in the last int of its entry in the shadows' block: a
+    // LuminelShipShadow's five vec4s and its ivec4 (render.VisibilityVolumes).
+    ivec4 ShipShadows[MAX_SHIP_SHADOWS * SHIP_SHADOW_ROWS];
 };
 
 uniform sampler2D DepthSampler;
@@ -82,6 +90,20 @@ vec2 screenSize() {
 LuminelShadow shadowOf(int light) {
     int row = light * SHADOW_ROWS;
     return LuminelShadow(intBitsToFloat(Shadows[row]), intBitsToFloat(Shadows[row + 1]), Shadows[row + 2]);
+}
+
+// A light's entry in the ships' shadows' block, by its number counted from 1.
+LuminelShipShadow shipShadowOf(int entry) {
+    int row = (entry - 1) * SHIP_SHADOW_ROWS;
+    return LuminelShipShadow(intBitsToFloat(ShipShadows[row]), intBitsToFloat(ShipShadows[row + 1]),
+        intBitsToFloat(ShipShadows[row + 2]), intBitsToFloat(ShipShadows[row + 3]),
+        intBitsToFloat(ShipShadows[row + 4]), ShipShadows[row + 5]);
+}
+
+// How much of a light a ship's blocks let reach a pixel, by its ship entry's number counted from 1: all of it for a
+// light without one.
+float shipVisibility(LuminelVolumePlace at, vec3 lit, int entry) {
+    return entry > 0 ? luminelShipVisibility(at, lit, shipShadowOf(entry)) : 1.0;
 }
 
 // The view-space position of a pixel at that depth.
@@ -133,7 +155,8 @@ void main() {
     for (; i < end; i++) {
         vec3 one = luminelShadeInCone(position, normal, Lights[i * 4], Lights[i * 4 + 1], Lights[i * 4 + 2],
             Lights[i * 4 + 3]);
-        one *= luminelVolumeVisibility(volumePlace, one, shadowOf(i));
+        one *= luminelVolumeVisibility(volumePlace, one, shadowOf(i))
+            * shipVisibility(volumePlace, one, Shadows[i * SHADOW_ROWS + 2].w);
 #if SHAPING == 0
         // Taking on the surface's colour and grown by what it showed, then screened into what the lights before it
         // left, as the blend screens the quad into the scene. No light grows past 1 in a channel, so nothing passes

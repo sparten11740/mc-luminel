@@ -45,7 +45,10 @@ import org.lwjgl.opengl.GL31;
  * a wall stands between a light and a surface, so each light that asks for shadows is dimmed by its visibility volume,
  * the share of it seen from each block round it, which {@link VisibilityVolumes} works out on the CPU from the grid of
  * blocks that stop light the client keeps; this renderer holds them in one GL texture with linear filtering, uploading
- * each volume as it is worked out, and the shader reads it once a light a pixel, as on the other trees.
+ * each volume as it is worked out, and the shader reads it once a light a pixel, as on the other trees. It draws the
+ * shadows of Sable's ships too, which exist on this version alone: a light a ship may shadow has a second volume in
+ * the same texture, worked out from the ship's blocks in its plot, and an entry in a fifth uniform buffer whose matrix
+ * places that volume where the ship is drawn this frame, read once more a pixel and multiplied in.
  */
 public final class DepthLightRenderer implements Backend {
     /** The depth the depth buffer is cleared to, where nothing was drawn: 1.21.1 draws depth the usual way round. */
@@ -57,7 +60,7 @@ public final class DepthLightRenderer implements Backend {
 
     private final ShapingSetting shaping;
     private final PassTimer timer = new PassTimer();
-    /** The three blocks as written each frame, in the byte order the GPU reads. */
+    /** The five blocks as written each frame, in the byte order the GPU reads. */
     private final ByteBuffer frameBlock = ByteBuffer.allocateDirect(LightBlocks.FRAME_BYTES)
         .order(ByteOrder.nativeOrder());
     private final ByteBuffer lightsBlock = ByteBuffer.allocateDirect(LightBlocks.LIGHTS_BYTES)
@@ -66,11 +69,14 @@ public final class DepthLightRenderer implements Backend {
         .order(ByteOrder.nativeOrder());
     private final ByteBuffer shadowsBlock = ByteBuffer.allocateDirect(VisibilityVolumes.BLOCK_BYTES)
         .order(ByteOrder.nativeOrder());
+    private final ByteBuffer shipShadowsBlock = ByteBuffer.allocateDirect(VisibilityVolumes.SHIP_BLOCK_BYTES)
+        .order(ByteOrder.nativeOrder());
     /** The GL uniform buffers the blocks are uploaded to, made on the first frame drawn; 0 until then. */
     private int frameBuffer;
     private int lightsBuffer;
     private int volumesBuffer;
     private int shadowsBuffer;
+    private int shipShadowsBuffer;
     /** The lights' visibility volumes, worked out on the CPU. */
     private final VisibilityVolumes volumes = new VisibilityVolumes();
     /** The GL texture holding the volumes, made at the size they ask; 0 until first drawn. */
@@ -119,6 +125,11 @@ public final class DepthLightRenderer implements Backend {
     }
 
     @Override
+    public boolean drawsShipShadows() {
+        return true;
+    }
+
+    @Override
     public void draw(Frame frame, List<? extends DrawnLight> lights) {
         if (lights.isEmpty()) {
             timer.forget();
@@ -131,7 +142,7 @@ public final class DepthLightRenderer implements Backend {
             return;
         }
         List<? extends DrawnLight> taken = lights.subList(0, Math.min(lights.size(), LightBlocks.MAX_LIGHTS));
-        volumes.frame(frame.occlusion(), taken, frame.cameraPos());
+        volumes.frame(frame.occlusion(), frame.ships(), taken, frame.cameraPos());
         int count = upload(frame, taken);
         if (count == 0) {
             timer.forget();
@@ -153,6 +164,7 @@ public final class DepthLightRenderer implements Backend {
         GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, UniformBlock.LIGHTS.binding(), lightsBuffer);
         GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, UniformBlock.VOLUMES.binding(), volumesBuffer);
         GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, UniformBlock.SHADOWS.binding(), shadowsBuffer);
+        GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, UniformBlock.SHIP_SHADOWS.binding(), shipShadowsBuffer);
         GlStateManager._glBindBuffer(GL31.GL_UNIFORM_BUFFER, 0);
         drawQuads(shader, mode, count);
         timer.end();
@@ -215,9 +227,9 @@ public final class DepthLightRenderer implements Backend {
     }
 
     /**
-     * Writes the four blocks (OpenGL's depth is never zero-to-one), the lights, their volumes and their shadows'
-     * entries for the lights reaching anything in front of the camera, and uploads them; how many lights those are.
-     * Nothing is uploaded when there are none.
+     * Writes the five blocks (OpenGL's depth is never zero-to-one), the lights, their volumes and their shadows'
+     * entries for the lights reaching anything in front of the camera, and the ships' shadows' entries, and uploads
+     * them; how many lights those are. Nothing is uploaded when there are none.
      */
     private int upload(Frame frame, List<? extends DrawnLight> taken) {
         if (frameBuffer == 0) {
@@ -225,6 +237,7 @@ public final class DepthLightRenderer implements Backend {
             lightsBuffer = GlStateManager._glGenBuffers();
             volumesBuffer = GlStateManager._glGenBuffers();
             shadowsBuffer = GlStateManager._glGenBuffers();
+            shipShadowsBuffer = GlStateManager._glGenBuffers();
         }
         lightsBlock.clear();
         volumesBlock.clear();
@@ -241,6 +254,8 @@ public final class DepthLightRenderer implements Backend {
         uploadBlock(UniformBlock.LIGHTS, lightsBuffer, lightsBlock);
         uploadBlock(UniformBlock.VOLUMES, volumesBuffer, volumesBlock);
         uploadBlock(UniformBlock.SHADOWS, shadowsBuffer, shadowsBlock);
+        volumes.writeShipEntries(shipShadowsBlock.clear());
+        uploadBlock(UniformBlock.SHIP_SHADOWS, shipShadowsBuffer, shipShadowsBlock);
         GlStateManager._glBindBuffer(GL31.GL_UNIFORM_BUFFER, 0);
         return count;
     }

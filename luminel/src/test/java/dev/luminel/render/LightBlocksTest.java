@@ -42,6 +42,10 @@ class LightBlocksTest {
         assertEquals(16 * 1024, LightBlocks.LIGHTS_BYTES);
         assertEquals(32, LightBlocks.VOLUME_BYTES);
         assertEquals(8 * 1024, LightBlocks.VOLUMES_BYTES);
+        assertEquals(48, VisibilityVolumes.ENTRY_BYTES, "two vec4s and an ivec4");
+        assertEquals(12 * 1024, VisibilityVolumes.BLOCK_BYTES);
+        assertEquals(96, VisibilityVolumes.SHIP_ENTRY_BYTES, "five vec4s and an ivec4");
+        assertEquals(12 * 1024, VisibilityVolumes.SHIP_BLOCK_BYTES);
     }
 
     @Test

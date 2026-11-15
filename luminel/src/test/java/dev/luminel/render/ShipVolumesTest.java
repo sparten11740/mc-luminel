@@ -156,6 +156,7 @@ class ShipVolumesTest {
         frame(ship, lights.toArray(DrawnLight[]::new));
         ByteBuffer block = ByteBuffer.allocateDirect(VisibilityVolumes.SHIP_BLOCK_BYTES).order(ByteOrder.nativeOrder());
         assertEquals(VisibilityVolumes.MOST_SHIP_ENTRIES, volumes.writeShipEntries(block));
+        assertEquals(VisibilityVolumes.SHIP_BLOCK_BYTES, block.position(), "filling the block, 96 bytes an entry");
         DrawnLight nearest = lights.stream().min((a, b) -> Double.compare(VisibilityVolumes.distanceFrom(a, CAMERA),
             VisibilityVolumes.distanceFrom(b, CAMERA))).orElseThrow();
         assertEquals(1, entry(nearest).getInt(SHIP_NUMBER), "the nearest first");

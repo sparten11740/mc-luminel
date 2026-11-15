@@ -16,6 +16,11 @@
 //
 // Places are in blocks from the least corner of the block the camera is in, so that no float holds a coordinate far out
 // in the world.
+//
+// A renderer drawing the shadows of Sable's ships gives a light a ship may shadow a second entry, a LuminelShipShadow,
+// for its ship volume, worked out alike in the ship's frame from the ship's blocks in its plot: luminelShipVisibility
+// reads it through the matrix the entry carries, which takes a place to the ship volume's cells by the ship's pose this
+// frame, and the renderer multiplies it in.
 
 // Four bytes of the volumes' texture at a place in texels, filtered between the four texels round it. A shader that
 // defines it before this import says so with LUMINEL_VOLUME_TEXEL_DEFINED and is spared the declaration, as 1.21.1's
@@ -46,6 +51,21 @@ struct LuminelShadow {
     ivec4 volume;
 };
 
+// A light's entry for the blocks of a ship that may shadow it, in a uniform block of its own laid out by std140 in 96
+// bytes (render.VisibilityVolumes): three rows of the matrix taking a place, in blocks from the corner of the camera's
+// block, to the cells of its ship volume, counted from the middle of the least; the least and the most corner of its
+// clear box in those cells, the first's w 1 while a light aboard the ship waits for its first ship volume (and a box
+// holding none); then the volume's size in cells, a byte an axis, with its slices a row in the top byte, and its
+// rectangle's place in the texture, as a LuminelShadow has them.
+struct LuminelShipShadow {
+    vec4 toCellX;
+    vec4 toCellY;
+    vec4 toCellZ;
+    vec4 clearLeast;
+    vec4 clearMost;
+    ivec4 volume;
+};
+
 // A pixel as the volumes see it: the place they are read at, in blocks from the corner of the camera's block, and how
 // much its shadows count, 1 near the camera, fading to 0 by LUMINEL_SHADOWS_GONE_AT.
 struct LuminelVolumePlace {
@@ -66,6 +86,22 @@ LuminelVolumePlace luminelVolumePlace(vec3 position, vec3 normal, mat4 viewToWor
     return LuminelVolumePlace(place, weight);
 }
 
+// The share of a light seen at a place in its volume, given in cells counted from the middle of the volume's least
+// cell, read between the eight cells round it, counting only those that let light through: sizeAndColumns its size
+// in cells, a byte an axis, with its slices a row in the top byte, and rectangle its rectangle's place in the texture.
+float luminelVolumeShare(vec3 cell, int sizeAndColumns, int rectangle) {
+    ivec3 size = (ivec3(sizeAndColumns) >> ivec3(0, 8, 16)) & 255;
+    int columns = (sizeAndColumns >> 24) & 255;
+    vec3 inside = clamp(cell, vec3(0.0), vec3(size - 1));
+    vec2 corner = vec2(float(rectangle & 0xFFFF), float((rectangle >> 16) & 0xFFFF));
+    int slice = int(inside.z);
+    vec2 sliceCorner = corner + vec2(float(slice % columns * size.x), float(slice / columns * size.y));
+    vec4 pair = luminelVolumeTexel(sliceCorner + inside.xy + 0.5);
+    float up = inside.z - float(slice);
+    float open = mix(pair.g, pair.a, up);
+    return open > LUMINEL_VOLUME_LEAST_OPEN ? mix(pair.r, pair.b, up) / open : 0.0;
+}
+
 // How much of one light reaches a pixel past the blocks between, from 0 to 1, by its entry: lit is what luminelShade
 // gave for it. All of it reaches for a light too faint to show, a pixel beyond the reach of shadows, or
 // one whose place lies within the light's clear box, as every place does for a light without shadows; none of a light
@@ -83,15 +119,23 @@ float luminelVolumeVisibility(LuminelVolumePlace at, vec3 lit, LuminelShadow sha
     }
     ivec4 entry = shadow.volume;
     ivec3 origin = ((ivec3(entry.x) >> ivec3(0, 10, 20)) & 1023) - LUMINEL_VOLUME_ORIGIN_BIAS;
-    ivec3 size = (ivec3(entry.y) >> ivec3(0, 8, 16)) & 255;
-    vec3 cell = clamp(at.place - vec3(origin) - 0.5, vec3(0.0), vec3(size - 1));
-    int columns = (entry.y >> 24) & 255;
-    vec2 corner = vec2(float(entry.z & 0xFFFF), float((entry.z >> 16) & 0xFFFF));
-    int slice = int(cell.z);
-    vec2 sliceCorner = corner + vec2(float(slice % columns * size.x), float(slice / columns * size.y));
-    vec4 pair = luminelVolumeTexel(sliceCorner + cell.xy + 0.5);
-    float up = cell.z - float(slice);
-    float open = mix(pair.g, pair.a, up);
-    float seen = open > LUMINEL_VOLUME_LEAST_OPEN ? mix(pair.r, pair.b, up) / open : 0.0;
-    return mix(1.0, seen, at.weight);
+    return mix(1.0, luminelVolumeShare(at.place - vec3(origin) - 0.5, entry.y, entry.z), at.weight);
+}
+
+// How much of one light a ship's blocks let reach a pixel, from 0 to 1, by its ship entry, as luminelVolumeVisibility
+// reads a light's volume in the world: the pixel's place taken into the ship volume's cells by the entry's matrix, so
+// that the shadow lies on the ship where the ship is drawn this frame.
+float luminelShipVisibility(LuminelVolumePlace at, vec3 lit, LuminelShipShadow ship) {
+    if (at.weight <= 0.0 || max(max(lit.r, lit.g), lit.b) <= LUMINEL_FAINTEST) {
+        return 1.0;
+    }
+    vec4 place = vec4(at.place, 1.0);
+    vec3 cell = vec3(dot(ship.toCellX, place), dot(ship.toCellY, place), dot(ship.toCellZ, place));
+    if (all(greaterThanEqual(cell, ship.clearLeast.xyz)) && all(lessThanEqual(cell, ship.clearMost.xyz))) {
+        return 1.0;
+    }
+    if (ship.clearLeast.w > 0.5) {
+        return 1.0 - at.weight;
+    }
+    return mix(1.0, luminelVolumeShare(cell, ship.volume.x, ship.volume.y), at.weight);
 }
