@@ -105,3 +105,26 @@ With the pick left to itself our renderer draws, Veil present or not. Held to Ve
 light, as Veil's lights wait until the player has been in a world ten seconds, and then Veil's are far fainter than
 ours (+17 to +21, under the bar of 40), the same with Sodium as without, and light the room's floor only, not its
 walls. Under Iris, Veil steps aside, so a pick held to it draws nothing.
+
+### Again after light was screened into the scene and drawn as quads (main at 7dec14b)
+
+Main moved on while the matrix was played: on 1.21.11, 26.1, 26.2 and 26.3 our default shaping now screens light into
+the scene, and the pass draws a quad over the part of the screen each light reaches. Played again, `loads`,
+`in-world`, `lights` and `room` each:
+
+| Node | Setup | Result | Tints | Status, pass in ms (red, then blue light lit) |
+|---|---|---|---|---|
+| 1.21.11-neoforge | Sodium 0.8.14 | pass | +76, +49; room +77, +71 | depth, no pack, 0.044 (worst 3.128), 0.015 |
+| 1.21.11-neoforge | Iris 1.10.8, Complementary | pass | +74, +50; room +78, +71 | depth, pack, -0.013, -0.031 |
+| 1.21.11-neoforge | Iris 1.10.8, BSL | pass | +83, +50; room +77, +71 | depth, pack, -0.012, -0.009 |
+| 1.21.11-neoforge | Iris 1.10.8, Sildur's | pass | +83, +53; room +76, +70 | depth, pack, -0.023, -0.016 |
+| 1.21.11-neoforge | Iris 1.10.8, MakeUp | pass | +75, +59; room +78, +67 | depth, pack, 0.028, 0.031 |
+| 26.3-fabric | Iris 1.11.7, Complementary | pass | +74, +50; room +78, +71 | depth, pack, untimed |
+| 1.21.1-neoforge | Iris 1.8.14-beta.1, Complementary | pass | +97, +90; room +84, +77 | depth, pack, 0.203, 0.241 |
+
+Screened, a light's tint now depends on the picture under it, so it differs from pack to pack, and the blue on the
+moonlit pad, already blue, gains least (+49 to +59); every one still clears the bar. Seen: the spots sit where they
+did, softer and less saturated over a bright or tinted floor (BSL's teal pad takes the blue light as a paler blue
+than before), and the dark room looks as it did. 1.21.1 still added its light then and read as before (it screens
+since 5c1b57e, not played here). The pass's times on 1.21.11 are wrong since the quads came: negative averages under
+three packs, and a few hundredths of a millisecond without one, so the timer no longer brackets the pass there.
