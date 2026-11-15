@@ -30,7 +30,8 @@ class ShaderPackIncludeTest {
     private static final String LIGHTING = "/assets/luminel/shaders/include/lighting.glsl";
     private static final String INCLUDE = "/assets/luminel/shaderpack/luminel.glsl";
     /** The include's copies, from the repository's root, as tools/include.mjs makes them. */
-    private static final List<String> COPIES = List.of("docs/luminel.glsl");
+    private static final List<String> COPIES = List.of("docs/luminel.glsl",
+        "testpacks/luminel-test/shaders/lib/luminel.glsl");
     /** The lines a shared part lies between. */
     private static final String BEGIN = "// <shared with luminel.glsl>";
     private static final String END = "// </shared with luminel.glsl>";

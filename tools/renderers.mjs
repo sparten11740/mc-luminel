@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // The renderers and shader packs Luminel is played under, as players run it beside them: Sodium, Iris and Embeddium,
 // and the shader packs Iris runs, each pinned to a build on Modrinth by its version id and its file's SHA-1, per node
-// for the mods and once for each pack, which serves every game version. A setup names what a run brings: `sodium`,
-// `embeddium`, or `iris:<pack>`, Iris with the Sodium build it requires and the pack switched on.
+// for the mods and once for each pack, which serves every game version, beside the packs kept in this repository (the
+// test pack). A setup names what a run brings: `sodium`, `embeddium`, or `iris:<pack>`, Iris with the Sodium build it
+// requires and the pack switched on.
 //
 //   node tools/renderers.mjs [--list] [--check] [--fetch] [--clear <node>...]
 //
@@ -20,9 +21,9 @@
 // and puts the other back, so no later run is tainted by a jar left behind; it runs before every run as well, in case
 // one before it died midway.
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync }
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync }
   from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loaderOf, nodeProperties, nodes, ROOT, runDir } from "./nodes.mjs";
 
@@ -95,6 +96,13 @@ const PACKS = {
     build: ["t4YRxQug", "9.6", "e2a930f1ffb7ca6a56cf466c13c9e36193425a38"] },
 };
 
+// The shader packs kept in this repository, each by the name a setup gives it: its folder, copied into the run as it
+// is, with nothing to fetch or check. Luminel's test pack declares Luminel's shader-pack contract
+// (docs/shader-packs.md) and has a fog and a bloom for the checks of light inside a pack to read.
+const LOCAL_PACKS = {
+  "luminel-test": { name: "Luminel's test pack", folder: join(ROOT, "testpacks", "luminel-test") },
+};
+
 /** A pinned build as a file to fetch: its version id, version and SHA-1, its project, and what it is, for messages. */
 function pinned([id, version, sha1], name, project) {
   return { id, version, sha1, project, name: `${name} ${version}` };
@@ -111,16 +119,28 @@ function packPins() {
   return Object.values(PACKS).map((pack) => [null, pinned(pack.build, pack.name, pack.project)]);
 }
 
-/** The setups there are, by name: Sodium, Embeddium, and Iris with each pack. */
+/** The setups there are, by name: Sodium, Embeddium, and Iris with each pack, pinned or kept here. */
 export function setups() {
-  return ["sodium", "embeddium", ...Object.keys(PACKS).map((pack) => `iris:${pack}`)];
+  const packs = [...Object.keys(PACKS), ...Object.keys(LOCAL_PACKS)];
+  return ["sodium", "embeddium", ...packs.map((pack) => `iris:${pack}`)];
+}
+
+/** A setup's shader pack by its name: a pinned build to fetch, a folder kept here, or null for none. */
+function packNamed(name) {
+  if (name === undefined) {
+    return null;
+  }
+  if (LOCAL_PACKS[name]) {
+    return LOCAL_PACKS[name];
+  }
+  return PACKS[name] ? pinned(PACKS[name].build, PACKS[name].name, PACKS[name].project) : undefined;
 }
 
 /** A setup on a node: the mods it brings and its shader pack or null; or a reason it cannot run there. */
 export function setupOn(setup, node) {
   const [base, packName] = setup.split(":");
   const modIds = base === "iris" ? ["sodium", "iris"] : [base];
-  const pack = packName === undefined ? null : PACKS[packName];
+  const pack = packNamed(packName);
   if (!MODS[base] || (base === "iris") !== Boolean(pack)) {
     return { reason: `no setup ${setup}: the setups are ${setups().join(", ")}` };
   }
@@ -128,10 +148,7 @@ export function setupOn(setup, node) {
   if (missing.length) {
     return { reason: `${missing.map((mod) => MODS[mod].name).join(" and ")} has no build pinned for ${node}` };
   }
-  return {
-    mods: modIds.map((mod) => pinned(MODS[mod].builds[node], MODS[mod].name, mod)),
-    pack: pack && pinned(pack.build, pack.name, pack.project),
-  };
+  return { mods: modIds.map((mod) => pinned(MODS[mod].builds[node], MODS[mod].name, mod)), pack };
 }
 
 // --- Modrinth and the cache ------------------------------------------------------------------------------------------
@@ -231,13 +248,13 @@ function changeSetting(node, manifest, file, contents) {
   writeFileSync(file, contents);
 }
 
-/** Copies a file into a folder of the run, noting it in the manifest first. */
+/** Copies a file, or a folder with all it holds, into a folder of the run, noting it in the manifest first. */
 function copyIn(node, manifest, file, folder) {
   const target = join(folder, basename(file));
   manifest.copied.push(target);
   writeManifest(node, manifest);
   mkdirSync(folder, { recursive: true });
-  copyFileSync(file, target);
+  cpSync(file, target, { recursive: true });
 }
 
 /**
@@ -268,7 +285,7 @@ export function clearRenderer(node) {
   if (!manifest) {
     return false;
   }
-  manifest.copied.forEach((file) => rmSync(file, { force: true }));
+  manifest.copied.forEach((file) => rmSync(file, { force: true, recursive: true }));
   for (const { file, before } of manifest.settings.reverse()) {
     if (before === null) {
       rmSync(file, { force: true });
@@ -293,13 +310,13 @@ export async function prepareRenderer(node, setup) {
   }
   clearRenderer(node);
   const beside = jarsIn(node);
-  const files = await Promise.all([...chosen.mods, ...(chosen.pack ? [chosen.pack] : [])].map(checkedFile));
+  const files = await Promise.all(chosen.mods.map(checkedFile));
   const manifest = { setup, copied: [], settings: [] };
   const run = runDir(node);
   mkdirSync(run, { recursive: true });
-  files.slice(0, chosen.mods.length).forEach((file) => copyIn(node, manifest, file, join(run, "mods")));
+  files.forEach((file) => copyIn(node, manifest, file, join(run, "mods")));
   if (chosen.pack) {
-    const pack = files.at(-1);
+    const pack = chosen.pack.folder ?? await checkedFile(chosen.pack);
     copyIn(node, manifest, pack, join(run, "shaderpacks"));
     changeSetting(node, manifest, join(run, "config", "iris.properties"),
       `enableShaders=true\nshaderPack=${basename(pack)}\n`);
@@ -320,7 +337,7 @@ function list() {
     for (const node of nodes()) {
       const chosen = setupOn(setup, node);
       const what = chosen.reason ?? [...chosen.mods, chosen.pack].filter(Boolean)
-        .map((build) => `${build.name} (${build.id})`).join(", ");
+        .map((build) => `${build.name} (${build.id ?? relative(ROOT, build.folder)})`).join(", ");
       console.log(`  ${node.padEnd(17)} ${what}`);
     }
   }

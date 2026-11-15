@@ -19,7 +19,8 @@ const RESOURCES = join(ROOT, "luminel", "src", "main", "resources", "assets", "l
 const LIGHTING = join(RESOURCES, "shaders", "include", "lighting.glsl");
 const INCLUDE = join(RESOURCES, "shaderpack", "luminel.glsl");
 // The include's copies beside the jar's: for pack authors reading the docs, and for the test pack Iris loads.
-const COPIES = [join(ROOT, "docs", "luminel.glsl")];
+const COPIES = [join(ROOT, "docs", "luminel.glsl"),
+  join(ROOT, "testpacks", "luminel-test", "shaders", "lib", "luminel.glsl")];
 // The lines a shared part lies between.
 const BEGIN = "// <shared with luminel.glsl>";
 const END = "// </shared with luminel.glsl>";

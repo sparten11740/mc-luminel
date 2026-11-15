@@ -1,0 +1,4 @@
+Luminel's test shader pack
+
+To the extent possible under law, Luminel's authors have waived all copyright and related or neighbouring rights to
+this shader pack, under CC0 1.0 Universal: https://creativecommons.org/publicdomain/zero/1.0/

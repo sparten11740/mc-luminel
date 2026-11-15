@@ -20,7 +20,9 @@
 // pack as players run them, a setup of tools/renderers.mjs (sodium, embeddium, iris:complementary, ...): its pinned
 // builds are put into the node's run folder for the run, which starts a client of its own, and taken out again once it
 // has closed. Under a shader pack no light is drawn by default: the packs check plays that default, and every other
-// check asks for the lights under the pack (luminel:shaderpacks draw), so it reads them over the pack's picture.
+// check asks for the lights under the pack (luminel:shaderpacks draw), so it reads them over the pack's picture; but a
+// pack declaring Luminel's contract (docs/shader-packs.md) draws them itself, which the contract, fog and bloom checks
+// read under the test pack (iris:luminel-test), its fog and bloom seen to act on the lights.
 // --shots keeps a screenshot of each lit scene in a folder, named for the node and setup: the pad under a red light and
 // under a blue, and the room. The checks play in a fresh flat world, made for them and deleted again once every check
 // held; a failed run leaves it to be looked at. The exit code is 0 when every check held or was skipped,
@@ -118,6 +120,17 @@ const ROOM_LIGHT_OFF = 2.5;
 const ROOM_CONTROL_OFF = 2;
 // How high over the room's floor the camera that reads it hangs, looking straight down, in blocks: under its ceiling.
 const ROOM_CAMERA_HEIGHT = 5.5;
+// The checks of light inside a shader pack that declares Luminel's contract (docs/shader-packs.md), under the test pack
+// (iris:luminel-test) with its fog and bloom: the backend that draws then; how high over the pad the camera hangs for
+// the far look at a red pool, through the pack's distance fog, and the most of its near tint it may keep there (the
+// fog thins it to about a seventh; drawn over the pack's picture it keeps it whole); how far east of a red light's spot
+// the bloom check reads the pad, past the light's reach (it lights 2.6 blocks of the pad round its spot), and the least
+// the pack's bloom must raise that spot's redness.
+const INSIDE_PACK = "shaderpack";
+const FOG_HEIGHT = 48;
+const FOGGED_KEEPS = 0.5;
+const BLOOM_OFF = 3;
+const SPILLED = 8;
 // The timer check reads the pass's time as docs/plan.md 5 measures its cost: a grid of lights round the player at eye
 // height, so many blocks apart and of such a reach, seen from so many blocks over them, first one light and then many,
 // each read once its times have come in for so long (a light fades in over three ticks). One light's pass, about 0.05
@@ -451,7 +464,8 @@ function checkLights(node, start) {
 
 // Under a shader pack no light is drawn unless the player asks for it (docs/plan.md 5): with the setting at its
 // default, every backend stands down, so the status says nothing draws and a red light leaves its spot on the pad as
-// it was; told to draw under packs, the same light tints its spot, over the pack's picture. Skipped without a pack.
+// it was; told to draw under packs, the same light tints its spot, over the pack's picture. A pack declaring Luminel's
+// contract draws the lights itself whatever the setting (docs/shader-packs.md). Skipped without a pack.
 function checkPacks(node, start) {
   const centre = layPad(node, start);
   const spots = { lit: centre };
@@ -459,6 +473,10 @@ function checkPacks(node, start) {
   const status = must(node, "luminel:status");
   if (!status.shader_pack) {
     skip("packs", "no shader pack in use", `iris ${status.iris}`);
+    return;
+  }
+  if (status.available === INSIDE_PACK) {
+    packDrawsItself(node, centre, before);
     return;
   }
   const hidden = read(node, addLight("red", over(centre, LIGHT_HEIGHT), "red"), spots);
@@ -469,6 +487,97 @@ function checkPacks(node, start) {
     "under a shader pack no light is drawn by default, and asked for, it is drawn over the pack's picture",
     `by default drawing ${standing.drawing}, available ${standing.available}, a red light moved its spot ${unseen}; `
       + `asked for, +${seen}`);
+}
+
+/**
+ * Under a pack declaring Luminel's contract, the setting at its default, the pack draws the lights itself: the status
+ * names the backend drawing inside it, and a red light tints its spot; asked to draw over packs, the pack still does.
+ */
+function packDrawsItself(node, centre, before) {
+  const spots = { lit: centre };
+  const lit = read(node, addLight("red", over(centre, LIGHT_HEIGHT), "red"), spots);
+  const byDefault = must(node, "luminel:status");
+  const asked = must(node, `luminel:shaderpacks draw; wait ${SETTLE}; luminel:status`);
+  const rise = change(before, lit, "lit", "r");
+  expect(byDefault.backend === INSIDE_PACK && byDefault.drawing && asked.backend === INSIDE_PACK && rise >= LIT,
+    "under a shader pack declaring Luminel's contract the pack draws the lights itself, by default and asked to draw"
+      + " over packs",
+    `by default ${byDefault.backend}, drawing ${byDefault.drawing}, a red light +${rise}; asked to draw over packs `
+      + `${asked.backend}`);
+}
+
+/**
+ * Whether the shader pack in use declares Luminel's contract, so that the pack draws the lights itself: luminel:status
+ * names that backend as the one that would draw, held or not. Where none does, the check is skipped, saying so, and
+ * the caller plays no further.
+ */
+function insidePack(node, check) {
+  const status = must(node, "luminel:status");
+  if (status.available !== INSIDE_PACK) {
+    skip(check, "no shader pack declaring Luminel's contract", `shader pack ${status.shader_pack}, available `
+      + status.available);
+    return false;
+  }
+  return true;
+}
+
+// A shader pack declaring Luminel's contract draws the lights itself (docs/shader-packs.md): the status says the
+// backend drawing inside the pack draws, and a red light over the pad tints the spot under it red, lit by the pack's
+// own lighting. Skipped without such a pack.
+function checkContract(node, start) {
+  if (!insidePack(node, "contract")) {
+    return;
+  }
+  const centre = layPad(node, start);
+  const spots = { lit: centre, control: onPad(centre, CONTROL_OFF) };
+  const before = read(node, "", spots);
+  const lit = read(node, addLight("red", over(centre, LIGHT_HEIGHT), "red"), spots);
+  const status = must(node, "luminel:status");
+  tellStatus(node);
+  photograph(node, "contract-pad-red");
+  const [rise, control] = [change(before, lit, "lit", "r"), change(before, lit, "control", "r")];
+  expect(status.backend === INSIDE_PACK && status.drawing && rise >= LIT && Math.abs(control) < STILL,
+    "a pack declaring Luminel's contract draws the lights itself: a red light tints the pad under it, not past its"
+      + " reach",
+    `backend ${status.backend}, drawing ${status.drawing}; tint under it +${rise}, past its reach ${control}`);
+}
+
+// Inside a pack the lights go through its fog (docs/shader-packs.md): the same red pool, seen from just over the pad
+// and then from far over it through the test pack's distance fog, keeps at most half its tint far off, as the fog
+// thins it with the pad it lies on; light drawn over the pack's finished picture keeps all of it. Skipped without a
+// pack declaring the contract.
+function checkFog(node, start) {
+  if (!insidePack(node, "fog")) {
+    return;
+  }
+  const centre = layPad(node, start);
+  const spots = { lit: centre };
+  const nearBefore = read(node, "", spots);
+  const nearLit = read(node, addLight("red", over(centre, LIGHT_HEIGHT), "red"), spots);
+  const farLit = read(node, `camera at ${pos(over(centre, FOG_HEIGHT))} look ${pos(centre)}`, spots);
+  photograph(node, "contract-pad-red-far");
+  const farBefore = read(node, "luminel:light remove red", spots);
+  const [near, far] = [change(nearBefore, nearLit, "lit", "r"), change(farBefore, farLit, "lit", "r")];
+  expect(near >= LIT && far <= FOGGED_KEEPS * near,
+    `a red pool seen through the pack's fog from ${FOG_HEIGHT} blocks keeps at most half the tint it shows near`,
+    `near +${near}, from ${FOG_HEIGHT} blocks +${far}`);
+}
+
+// Inside a pack the lights go through its bloom (docs/shader-packs.md): a red light over the pad lights its pool past
+// the test pack's bloom threshold, and the bloom spills red onto the pad beside the pool, past the light's reach,
+// where light drawn over the pack's finished picture adds nothing. Skipped without a pack declaring the contract.
+function checkBloom(node, start) {
+  if (!insidePack(node, "bloom")) {
+    return;
+  }
+  const centre = layPad(node, start);
+  const spots = { lit: centre, beside: onPad(centre, BLOOM_OFF) };
+  const before = read(node, "", spots);
+  const lit = read(node, addLight("red", over(centre, LIGHT_HEIGHT), "red"), spots);
+  const [pool, spill] = [change(before, lit, "lit", "r"), change(before, lit, "beside", "r")];
+  expect(pool >= LIT && spill >= SPILLED,
+    "a red pool blooms through the pack: the pad beside it, past the light's reach, turns red",
+    `pool +${pool}, ${BLOOM_OFF} blocks off +${spill}`);
 }
 
 // A light moved by its handle lights where it is now and no longer where it was: a red light over the pad west of its
@@ -713,6 +822,12 @@ const CHECKS = {
     run: checkPacks, smoke: true,
     about: "under a shader pack no light is drawn by default, and asked for, it is drawn over the pack's picture",
   },
+  contract: {
+    run: checkContract, smoke: true,
+    about: "a shader pack declaring Luminel's contract draws the lights itself, tinting the pad under each",
+  },
+  fog: { run: checkFog, smoke: false, about: "inside a pack, a far red pool is thinned by the pack's fog" },
+  bloom: { run: checkBloom, smoke: false, about: "inside a pack, a red pool blooms onto the pad beside it" },
   moves: { run: checkMoves, smoke: false, about: "a light moved lights where it is now and no longer where it was" },
   fades: { run: checkFades, smoke: false, about: "a removed light fades out over a few ticks, no pop" },
   segment: { run: checkSegment, smoke: false, about: "a segment light lights a band along its whole length" },
