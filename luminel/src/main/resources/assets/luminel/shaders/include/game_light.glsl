@@ -112,7 +112,9 @@ float luminelFaceShade(vec3 worldNormal, float downShade, float upShade) {
 // the surface, and cameraInGrid the camera's block modulo the grid's edge; hanging is the game's light where the
 // pixel's quad's first light hangs, which a surface beyond the grid is taken to lie in, and so is one lit by a light
 // aboard one of Sable's ships (aboardShip), whose blocks the game lights with their plot's light, which the grid round
-// the camera does not hold.
+// the camera does not hold. A face whose own block of air is dark enough that even a level more of each light, the
+// most its open neighbours can give it, stays below LUMINEL_SURFACE_DIM is taken to lie in that light, unread
+// further, as luminelSurface leaves a light its own colour there anyway: a closed room at night costs a read or two.
 vec4 luminelGameLightAt(vec3 viewPosition, vec3 worldNormal, vec3 gridPlace, vec3 cameraInGrid, vec3 hanging,
     bool aboardShip, vec2 faceShades) {
     float shade = luminelFaceShade(worldNormal, faceShades.x, faceShades.y);
@@ -121,6 +123,11 @@ vec4 luminelGameLightAt(vec3 viewPosition, vec3 worldNormal, vec3 gridPlace, vec
         return vec4(hanging, shade);
     }
     vec3 place = gridPlace + cameraInGrid + float(LUMINEL_GAME_LIGHT_WINDOW * 4);
+    vec3 brightestNear = luminelLightmapColour(min(luminelGameLightLevels(luminelGameLightByte(ivec3(floor(place))))
+        + 1.0, vec2(float(LUMINEL_LIGHT_LEVELS - 1))));
+    if (max(max(brightestNear.r, brightestNear.g), brightestNear.b) < LUMINEL_SURFACE_DIM) {
+        return vec4(mix(hanging, brightestNear, near), shade);
+    }
     vec4 onFace = luminelGameLightOnFace(place, worldNormal);
     return vec4(mix(hanging, onFace.rgb / onFace.a, near), shade * mix(1.0, onFace.a, near));
 }
