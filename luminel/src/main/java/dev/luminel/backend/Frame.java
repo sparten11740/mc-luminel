@@ -17,18 +17,21 @@ import org.joml.Matrix4fc;
  * @param target      the main render target, holding the opaque world's colour and depth
  * @param cullFrustum the frustum the game culled the level by this frame, by which the lights in sight are ranked
  *                    first, or null while the wiring has kept none yet, when every light counts as in sight
+ * @param shadows     whether solid blocks stop the lights that ask for it this frame: the player has shadows on, the
+ *                    backend draws them and a light of the frame asks for them
  * @param occlusion   the blocks round the camera that stop light, from which a backend drawing shadows works out the
- *                    shadows of the lights that ask for them, or null when no light of the frame needs shadows
+ *                    shadows of the lights that ask for them, or null when there are none to draw or the backend
+ *                    keeps its own record of the blocks ({@link Backend#needsOcclusionGrid})
  */
-public record Frame(Matrix4fc modelView, Vec3 cameraPos, RenderTarget target, Frustum cullFrustum,
+public record Frame(Matrix4fc modelView, Vec3 cameraPos, RenderTarget target, Frustum cullFrustum, boolean shadows,
     OcclusionGrid occlusion) {
     /** The frame as a version's wiring hands it over, before the client says whether it has shadows. */
     public Frame(Matrix4fc modelView, Vec3 cameraPos, RenderTarget target, Frustum cullFrustum) {
-        this(modelView, cameraPos, target, cullFrustum, null);
+        this(modelView, cameraPos, target, cullFrustum, false, null);
     }
 
-    /** The same frame with the blocks that stop light given, or none. */
-    public Frame withOcclusion(OcclusionGrid grid) {
-        return new Frame(modelView, cameraPos, target, cullFrustum, grid);
+    /** The same frame with or without shadows, and the blocks that stop light given, or none. */
+    public Frame withShadows(boolean shadows, OcclusionGrid grid) {
+        return new Frame(modelView, cameraPos, target, cullFrustum, shadows, grid);
     }
 }

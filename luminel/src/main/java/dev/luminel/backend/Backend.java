@@ -38,6 +38,15 @@ public interface Backend {
     }
 
     /**
+     * Whether it works its shadows out from the blocks round the camera that stop light, which the client then keeps
+     * while lights with shadows are drawn and hands it in the {@link Frame}: a backend drawing shadows needs them
+     * unless it keeps its own record of the blocks, as Veil does.
+     */
+    default boolean needsOcclusionGrid() {
+        return drawsShadows();
+    }
+
+    /**
      * Whether it draws inside a shader pack's own lighting, handing the pack the frame's lights for the pack to light
      * its world with (docs/shader-packs.md): such a backend stays up while a pack draws the world, whatever the
      * player's setting for drawing over packs says, and is handed each frame's lights before the level is drawn, as the

@@ -133,8 +133,9 @@ public final class LuminelClient {
     }
 
     /**
-     * Chooses the lights the active backend takes, from where the frame is seen and what is in sight, hands it the
-     * blocks that stop light when it draws shadows, the player has them on and a light chosen asks for them, and draws.
+     * Chooses the lights the active backend takes, from where the frame is seen and what is in sight, tells it whether
+     * to draw shadows (it draws them, the player has them on and a light chosen asks for them), hands it the blocks
+     * that stop light then unless it keeps its own, and draws.
      */
     private void drawWithActive(Frame frame, float partialTick) {
         Vec3 camera = frame.cameraPos();
@@ -144,8 +145,9 @@ public final class LuminelClient {
         List<? extends DrawnLight> lights = registry.frame(view, active.maxLights());
         drawnLights = lights.size();
         boolean shadowed = shadows && active.drawsShadows() && anyShadowed(lights);
-        OcclusionGrid grid = occlusion.frame(shadowed, Minecraft.getInstance().level, camera);
-        active.draw(frame.withOcclusion(grid), lights);
+        OcclusionGrid grid = occlusion.frame(shadowed && active.needsOcclusionGrid(), Minecraft.getInstance().level,
+            camera);
+        active.draw(frame.withShadows(shadowed, grid), lights);
     }
 
     /** Whether any of the lights asks for shadows. */
