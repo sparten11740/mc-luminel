@@ -15,9 +15,6 @@ import java.util.Objects;
  * ({@link #shadows}). Clearing a group leaves it in use, with its priority, pose, lease and shadows.
  */
 public final class LightGroup {
-    /** Whether a new group's lights are stopped by solid blocks: true, shadows on. */
-    public static final boolean DEFAULT_SHADOWS = true;
-
     private final LightOwner owner;
 
     LightGroup(LightOwner owner) {
@@ -101,9 +98,9 @@ public final class LightGroup {
     /**
      * Sets whether solid blocks stop the group's lights: with shadows on, a full opaque block between a light and a
      * surface keeps that light off it, as a wall stops the game's own light; off, light passes walls to its reach.
-     * Groups start with shadows on ({@link #DEFAULT_SHADOWS}). A light's own block never shadows it, nor the block a
-     * lit surface belongs to, so a light set inside a lamp block still lights round the lamp. Where shadows are not
-     * drawn ({@link LightStatus#shadows()}), the lights are drawn without them.
+     * Every group starts with shadows on, as it will throughout a major version. A light's own block never shadows it,
+     * nor the block a lit surface belongs to, so a light set inside a lamp block still lights round the lamp. Where
+     * shadows are not drawn ({@link LightStatus#shadows()}), the lights are drawn without them.
      */
     public LightGroup shadows(boolean on) {
         LuminelApi.engine().shadows(this, on);

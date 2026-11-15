@@ -47,13 +47,15 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   `LightStatus.none()` by withers (`none().backend("depth").drawing(true).maxLights(256)`), decided 15 November 2026
   in place of a factory whose overloads grew with every field: a new field adds a wither, never an overload, and a
   wither changing nothing gives the same status back, so Luminel makes nothing new each frame while nothing changes.
-- **Shadows**: `group.shadows(boolean)`, on for every group unless it says otherwise (`LightGroup.DEFAULT_SHADOWS`):
-  a full opaque block between a light and a surface keeps that light off it, and a light's own block shadows nothing,
-  so a light set in a lamp block lights round the lamp. The plan first said shadows would be marched only for lights
-  that ask; decided otherwise on 15 November 2026, as light through walls is the fault the owner reported and a mod
-  should not have to opt in to correct light. The default is the one constant, should the owner want it flipped.
-  Kept by `PendingLights` before Luminel starts and carried to each `DrawnLight`; the player's `"shadows"` setting and
-  `/luminel shadows on|off` switch them off for every group.
+- **Shadows**: `group.shadows(boolean)`, on for every group unless it says otherwise: a full opaque block between a
+  light and a surface keeps that light off it, and a light's own block shadows nothing, so a light set in a lamp block
+  lights round the lamp. The plan first said shadows would be marched only for lights that ask; decided otherwise on
+  15 November 2026, as light through walls is the fault the owner reported and a mod should not have to opt in to
+  correct light. The default is settled and frozen with the API (decided the same night): no public constant holds
+  it, as a constant is compiled into every mod that reads it and could not be flipped under them; the javadoc says
+  groups start with shadows on, and the registry's `Group` is the one place holding it. Kept by `PendingLights` before
+  Luminel starts only once a group says otherwise, and carried to each `DrawnLight`; the player's `"shadows"` setting
+  and `/luminel shadows on|off` switch them off for every group.
 - **Beyond the cap**: lights outside the view are dropped; the rest are ranked by group priority (low, normal,
   high), then by estimated contribution (intensity times reach squared over distance squared), lights drawn last
   frame favoured; lights fade in and out over at least three ticks, so nothing pops or flickers at the cap.

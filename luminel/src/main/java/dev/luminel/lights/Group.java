@@ -30,8 +30,11 @@ final class Group {
     /** The lease's length in ticks, or 0 for none, and the ticks left before it runs out. */
     int leaseTicks;
     int ticksLeft;
-    /** Whether solid blocks stop the group's lights, where the backend draws shadows. */
-    boolean shadows = LightGroup.DEFAULT_SHADOWS;
+    /**
+     * Whether solid blocks stop the group's lights, where the backend draws shadows: on until the group says otherwise,
+     * as {@link LightGroup#shadows} promises every mod; the one place that default is held.
+     */
+    boolean shadows = true;
 
     Group(LightOwner owner) {
         this.owner = owner;

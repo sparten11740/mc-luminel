@@ -25,12 +25,15 @@ final class PendingLights implements LightEngine {
     private record Placed(LightGroup group, Light light) {
     }
 
-    /** A group's settings as they were last given; a lease of 0 ticks is none. */
+    /**
+     * A group's settings as they were last given; a lease of 0 ticks is none, and shadows never given are null, left
+     * to the engine, which holds the default.
+     */
     private static final class Settings {
         private LightPriority priority = LightPriority.NORMAL;
         private PoseSource pose;
         private int leaseTicks;
-        private boolean shadows = LightGroup.DEFAULT_SHADOWS;
+        private Boolean shadows;
     }
 
     /** Hands everything kept to the engine Luminel started, groups' settings first, then the lights in order. */
@@ -45,7 +48,9 @@ final class PendingLights implements LightEngine {
     private static void handOverSettings(LightEngine engine, LightGroup group, Settings settings) {
         engine.priority(group, settings.priority);
         engine.follow(group, settings.pose);
-        engine.shadows(group, settings.shadows);
+        if (settings.shadows != null) {
+            engine.shadows(group, settings.shadows);
+        }
         if (settings.leaseTicks > 0) {
             engine.lease(group, settings.leaseTicks);
         }
