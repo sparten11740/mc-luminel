@@ -210,19 +210,19 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   little more, as every pixel is lit by all of them. The pictures match the loop's, on 26.3 and 1.21.1 too: one
   light alone to the bit (within 1 of 255 on 1.21.1), overlapping lights in separate quads within 2 of 255 where each
   quad's light is rounded to the target's 8 bits before the next is added.
-- **Occlusion** (15 November 2026; drawn on the 1.21.11 tree, so on 1.21.11, 26.1.2 and 26.2, and on 26.3; 1.21.1
-  next, its lights passing walls until then and its status saying `shadows` false): solid blocks stop light, for every
-  group unless it says otherwise (section 3). The client keeps a grid of the blocks round the camera that stop light, a
-  full opaque cube each (`canOcclude` and `isSolidRender`, as Veil counts them; slabs, glass, leaves and doors let light
-  through), one bit a block in 8 by 8 by 8 sections round the camera's, 128 blocks a side and 256 KB
-  (`render.OcclusionGrid`). As the camera moves into another section only the 64 sections coming in are read (the
-  slots reused round like a torus); sections are read nearest first within half a millisecond a frame, block by block
-  where the palette holds both kinds (a section's own `getAll` hands each different state over once, not each block,
-  so it cannot be used); a block's change flips its bit (a mixin at the head of `ClientLevel.setBlocksDirty`, which
-  every client block change reaches on every version and no loader's event hands over), chunks arriving are read again
-  and leaving cleared (NeoForge's `ChunkEvent`, Fabric's `ClientChunkEvents`), one section a frame is read again in
-  turn as a safety net, and each slot notes when it last changed. The grid exists only while lights with shadows are
-  drawn, and half a minute after, so a strip turned away from and back to finds it read.
+- **Occlusion** (15 November 2026; drawn on the 1.21.11 tree, so on 1.21.11, 26.1.2 and 26.2, on 26.3 and on 1.21.1,
+  under Veil's lights too, so on every node): solid blocks stop light, for every group unless it says otherwise (section
+  3). The client keeps a grid of the blocks round the camera that stop light, a full opaque cube each (`canOcclude` and
+  `isSolidRender`, as Veil counts them; slabs, glass, leaves and doors let light through), one bit a block in 8 by 8 by
+  8 sections round the camera's, 128 blocks a side and 256 KB (`render.OcclusionGrid`). As the camera moves into another
+  section only the 64 sections coming in are read (the slots reused round like a torus); sections are read nearest first
+  within half a millisecond a frame, block by block where the palette holds both kinds (a section's own `getAll` hands
+  each different state over once, not each block, so it cannot be used); a block's change flips its bit (a mixin at the
+  head of `ClientLevel.setBlocksDirty`, which every client block change reaches on every version and no loader's event
+  hands over), chunks arriving are read again and leaving cleared (NeoForge's `ChunkEvent`, Fabric's
+  `ClientChunkEvents`), one section a frame is read again in turn as a safety net, and each slot notes when it last
+  changed. The grid exists only while lights with shadows are drawn, and half a minute after, so a strip turned away
+  from and back to finds it read.
 
   From the grid the CPU works out each light's visibility volume (`render.VisibilityVolume`): for every block within
   its reach of its stretch (17 by 17 by 17 for a point of reach 8), the share of the light seen from the block's
@@ -248,7 +248,7 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   (`LuminelShadow`, 48 bytes in a 12 KB uniform block of its own beside the lights') holds the clear box as places from
   the camera's block, a light without shadows having one holding every place, then the volume's place, size and
   rectangle. Shadows' edges come out soft over about a block, like the game's smooth light; they fade out from 40 to 48
-  blocks from the camera, the grid's reach, beyond which light passes walls as Veil's does.
+  blocks from the camera, the grid's reach, beyond which light passes walls, as Veil's does past its own grid.
 
   Seen in game on 1.21.11 NeoForge, the same scenes under the march (below), the volumes and shadows off, and unlit: a
   light behind a wall leaves the room in front of it as dark as unlit, to the bit; the room beside a strip room
@@ -258,16 +258,23 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   shadow is as wide and as dark as the march's; nearer, where the march's wedge is only one to one and a half blocks
   wide, the filter's block either side lets light back in at its edges (beside the pillar the floor reads 81 of red at
   the wedge's edge where the march leaves 53 and shadows off 90, 54 on its middle), so a small block's shadow is
-  narrower near it and soft-edged, as the game's smooth light is. Tried and dropped on the way, each in the same scenes:
-  spreading the share outward from the light, each block taking it from its neighbours a step nearer the light weighed
-  by the light's direction (the first design, a cost per block where the walk costs one per block per step) cost as
-  much at a reach of 8 (0.23 ms against the walk's 0.12 in Java) but blurred a pillar's shadow to a point within a few
-  blocks and spilt light beside it, and interpolating a layer back along the ray left it narrower still; taking the
-  nearest block a step back alone let the rays drift past the pillar; walking only a few blocks and then taking the
-  share of the block reached left specks of light inside shadows. Sharpening the filter made the steps between blocks
-  show. Marching per pixel only where a light's eight blocks disagree matched the march to the bit for about what the
-  volumes then cost in the strip room, but kept the grid and the march on the GPU, and with 32 lights round the camera
-  cost twice what they did: the way to exact edges, should they be wanted.
+  narrower near it and soft-edged, as the game's smooth light is. 1.21.1 draws the same volumes in plain OpenGL (a GL
+  texture of its own, RGBA8 with linear filtering, written with `glTexSubImage2D`; the entries in a fourth uniform
+  buffer; the frame's block carrying the view's inverse and the camera's place in its block), and the same scenes shot
+  on 1.21.1 NeoForge, shadows off, volumes and unlit, read as 1.21.11's: the leak room unlit to the bit, the
+  neighbouring room unlit by the shared wall and 18,20,19 in the doorway against unlit 17,18,18, as on 1.21.11, the
+  strips, the lamp and entities as with shadows off, and the pillar's shadow adding within 1 of 255 of what it adds on
+  1.21.11 at every spot read (its core +3,+2,+2 over unlit, its edge +16,+12,+7, 1.21.11 +3,+2,+1 and +15,+12,+7);
+  1.21.1 Fabric to the bit as NeoForge. Tried and dropped on the way, each in the same scenes: spreading the share
+  outward from the light, each block taking it from its neighbours a step nearer the light weighed by the light's
+  direction (the first design, a cost per block where the walk costs one per block per step) cost as much at a reach of
+  8 (0.23 ms against the walk's 0.12 in Java) but blurred a pillar's shadow to a point within a few blocks and spilt
+  light beside it, and interpolating a layer back along the ray left it narrower still; taking the nearest block a step
+  back alone let the rays drift past the pillar; walking only a few blocks and then taking the share of the block
+  reached left specks of light inside shadows. Sharpening the filter made the steps between blocks show. Marching per
+  pixel only where a light's eight blocks disagree matched the march to the bit for about what the volumes then cost in
+  the strip room, but kept the grid and the march on the GPU, and with 32 lights round the camera cost twice what they
+  did: the way to exact edges, should they be wanted.
 
   On 26.3 (15 November) the same renderer draws them, its pass once the main pass has closed: the volumes' texture and
   the shadows' block go in its bind group layout and are written in the command stream as its other blocks are, and its
@@ -306,6 +313,12 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   | 26.3: 64 lights from 20 blocks up | 2.85; 2.84 | 2.86; 2.78 | +0.02; -0.06 | not built |
   | 26.3: 256 lights from 20 blocks up | 5.57; 5.78 | 5.79; 5.60 | +0.2; -0.2 | not built |
   | 26.3: 32 lights round the camera | 4.30; 4.31 | 4.33; 4.44 | +0.04; +0.13 | not built |
+  | 1.21.1: the strip room | 1.11, 1.19 | 1.22, 1.23 | +0.11, +0.04 | not built |
+  | 1.21.1: 16, 64, 256 lights from 48 blocks up | 0.37, 0.62, 1.05 | 0.34, 0.65, 1.06 | within the noise | not built |
+  | 1.21.1: 16 lights from 20 blocks up | 0.55 | 0.59 | +0.04 | not built |
+  | 1.21.1: 64 lights from 20 blocks up | 1.16 | 1.20 | +0.04 | not built |
+  | 1.21.1: 256 lights from 20 blocks up | 2.81 | 2.98 | +0.17 | not built |
+  | 1.21.1: 32 lights round the camera | 1.78 | 1.90 | +0.12 | not built |
 
   On 1.21.11 at 1080p, scaled by pixels, shadows add 0.2 to 0.6 ms to the strip room, within the 1 ms allowed it,
   where the march added 6.6 to 8.6; the budgets at 16, 64 and 256 lights, measured from 48 blocks up where shadows have
@@ -323,6 +336,16 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   budgets; shadows, faded out at that distance, take no part in it, and these sessions ran the frame rate unlimited
   while other applications kept the machine busy, so what the light volumes cost on 26.3 is not settled by them. The
   volumes cost the CPU 0.003 to 0.03 ms a frame on average, 0.25 ms at worst.
+
+  The rows marked 1.21.1 are 1.21.1 NeoForge on macOS's OpenGL, by the pass's timer, in one session of the same
+  conditions (the strip room's twice, before the grids and after, each the mean of two rounds; another agent's
+  game-test servers, no game client, started and stopped beside it). Shadows add 0.04 to 0.11 ms to the strip room,
+  0.05 to 0.14 ms at 1080p by pixels, within the 1 ms allowed it; 0.04 to 0.17 ms from 20 blocks up and 0.12 ms with
+  32 lights round the camera, where two rounds of one setting differ by up to 0.26 ms; nothing from 48 blocks up,
+  where shadows have faded. As on 26.3, the grids from 48 blocks up read higher than 1.21.1's volumes row in the table
+  above with shadows off as well, 0.37, 0.62 and 1.05 ms against 0.22, 0.40 and 0.91 there (0.47, 0.79 and 1.33 ms at
+  1080p by pixels, 16 lights past their 0.3 ms budget), which this session does not explain. The volumes cost the CPU
+  0.001 to 0.014 ms a frame on average, 0.025 ms at worst.
 
   The per-pixel march it replaced (766e8eb, 15 November): for each light with shadows adding at least 1/255 to a pixel
   a ray walked block by block through the grid, uploaded to texel buffers, from just off the surface to the light,
@@ -349,15 +372,33 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   its play tests. Phase 2, done: patches for Photon v1.4 and MakeUp Ultra Fast 9.6, applied on the player's machine
   as a patched copy the player picks in Iris's list, by Luminel for Shader Packs, a separate optional jar
   (`luminel-packs/`, docs/shader-packs.md).
-- **Veil**: on 1.21.1, with Veil 4.3 up to 5 installed and Iris not installed at all (Veil adds no buffers whenever
-  the mod id iris is loaded, pack or not), Veil's light renderer is a backend too: point lights, a segment as points
-  half its reach apart, a facing light as an area light half a block behind it. Decided 15 November 2026 from the
-  same scenes drawn by both, with their cost (16, 64, 256 lights: ours +0.16, +0.82, +4.28 ms a frame, Veil +1.51,
-  +3.52, +4.84 ms, on an M1 Max): our renderer stays first on 1.21.1 (`"backend": "auto"`), Veil the player's opt-in
-  (`"veil"`). The same light looks far dimmer under Veil (cubic falloff, times the surface's colour), so a mod tuned
-  on the renderer every node draws with would look wrong on one version; Veil also costs more below 256 lights, cannot
-  draw beside Iris and waits ten seconds after joining. Its strengths, colour following the surface and true normals,
-  are for our renderer to learn.
+- **Veil**: on 1.21.1, with Veil 4.3 up to 5 installed and Iris not installed at all (Veil adds no buffers whenever the
+  mod id iris is loaded, pack or not), Veil's light renderer is a backend too: point lights, a segment as points half
+  its reach apart, a facing light as an area light half a block behind it, or nearer where a solid block stands behind
+  it (below). Decided 15 November 2026 from the same scenes drawn by both, with their cost (16, 64, 256 lights: ours
+  +0.16, +0.82, +4.28 ms a frame, Veil +1.51, +3.52, +4.84 ms, on an M1 Max): our renderer stays first on 1.21.1
+  (`"backend": "auto"`), Veil the player's opt-in (`"veil"`). The same light looks far dimmer under Veil (cubic falloff,
+  times the surface's colour), so a mod tuned on the renderer every node draws with would look wrong on one version;
+  Veil also costs more below 256 lights, cannot draw beside Iris and waits ten seconds after joining. Its strengths,
+  colour following the surface and true normals, are for our renderer to learn. Its shadows (15 November 2026) are
+  Veil's own occlusion (`setOcclusionEnabled`, from 4.3): a ray marched per pixel through a grid of the blocks round the
+  camera, 64 a side, that Veil keeps itself, so the client keeps none for it (`Backend.needsOcclusionGrid`); a light
+  takes it when its group asks for shadows and the player has them on, the same two settings as our renderer's. Veil's
+  march counts the block the light lies in, its last step, where ours never hides a light by its own block: passed
+  through as it comes, it stopped the leak room's light at its wall, but a light inside a lamp block, a strip lying on a
+  wall and a strip on a floor went wholly dark (the `mounted` check +0 and +0). So a point inside a solid block is drawn
+  without occlusion, passing walls as before, and an area light is drawn not half a block behind its strip but only as
+  far as its ends (a quarter block in, for a strip run into a corner) and middle lie clear of solid blocks, a
+  hundred-and-twenty-eighth of a block short of a wall behind it (`backend.ClearOfBlocks`), with or without shadows, so
+  turning them on changes nothing else. Seen on 1.21.1 NeoForge with Veil 4.5.2: the leak room unlit to the bit; the
+  lamp, the strips on a wall and a floor and the strip room the same with shadows on as off, to the bit; the room beside
+  the strip room unlit to the bit, where shadows off leave +4 to +18; a hairline along a strip lying on a surface, just
+  behind the light's plane, stays dark, where a strip's own model lies. Veil's occlusion costs far more than our
+  volumes: by the frame time, as Veil's pass goes untimed, the frame rate unlimited, both client slots held and no other
+  client running, two rounds each against the same view with no backend, Veil's lights cost the strip room 1.9 ms a
+  frame with shadows off and 4.3 ms with them on, 64 lights seen from 20 blocks up 3.9 and 5.3 ms, and 32 lights round
+  the camera 3.2 and 7.2 ms: its occlusion adds 2.3 to 2.5, 0.8 to 2.1 and 3.8 to 4.1 ms, where shadows add 0.04 to 0.12
+  ms to our renderer's pass in the same scenes by its timer (the cost table above).
 
 ## 6. Testing
 
@@ -366,7 +407,7 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   occlusion grid (addressing, rows, its window and reading budget, slots reused, bits flipped, chunks, the changes each
   slot notes) and the visibility volumes (a wall's shadow, a pillar's as wide as it hides, a lamp's and a strip's own
   block, a light near a face, the clear box, entries, the budget, working out again, forgetting, the texture's
-  shelves).
+  shelves), and where Veil's backend draws a strip from, clear of solid blocks.
 - **Server boots** of every node: start, stop, no Luminel error.
 - **Blockpilot**: custom commands (`luminel:status`, `luminel:light add|move|remove|clear`, `luminel:lights`,
   `luminel:grid`, `luminel:backend auto|none|depth`) in a development source set, reached behind a mod-loaded check;
