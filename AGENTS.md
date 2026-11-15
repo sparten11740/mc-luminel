@@ -93,7 +93,8 @@ occlusion is added.
   one died midway (`node tools/renderers.mjs --clear <node>` by hand). A renderer run starts a client of its own.
   The lights check prints `luminel:status` while each light is lit (backend, shader pack, pass cost), and `--shots`
   keeps a screenshot of each lit scene, `<node>-<setup>-<scene>.png`: the pad under the red light and under the blue,
-  and the room seen from a corner.
+  and the room seen from a corner. `docs/checks.md` records the renderers and packs played on each node, with what
+  the screenshots showed.
 - Luminel's commands for Blockpilot, `help luminel:` in game: `luminel:status` (`backend`, `drawing`, `available`, the
   backend that would draw were the pick not held, `held`, `max`, `lights` placed by every owner, `test` placed by the
   script, `drawn` handed to the backend last frame, `pass`, the backend's report of its cost, `iris`, `shader_pack`);

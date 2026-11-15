@@ -1,0 +1,107 @@
+# Checks by eye
+
+What the play tests cannot judge alone, looked at on screen, with what was seen (docs/plan.md 7: renderers and shader
+packs). The screenshots are kept outside the repository, named as `--shots` names them
+(`<node>-<setup>-<scene>.png`); each section says what they showed. A row is redone when what it plays changes (the
+renderer, its wiring, or a build pinned in `tools/renderers.mjs`), and before a release.
+
+## Renderers and shader packs, 15 Nov 2026
+
+How: `node tools/playtest.mjs --node <node> --renderer <setup> --shots <folder> [checks]` (AGENTS.md, Testing in the
+dev client), on an Apple M1 Max (OpenGL 4.1 through Metal), Luminel at 0eb27f6 with the play tests' fixes after it.
+Every row played `loads`, `in-world` and `lights`; those marked so played `room` too. The tints are the redness the red
+light gave the spot under it and the blueness the blue gave its own (each needs +40; a spot past the reach, and the
+spot once the light is gone, must move by less than 5, and did by 0 or 1 everywhere a row says pass). Status is what
+`luminel:status` said while the red light was lit: the backend, whether a shader pack was in use, and the pass's
+average time on the GPU over the last 120 frames. Veil was not in the run folders unless a row says so.
+
+### Sodium on every node (tier 1)
+
+| Node | Sodium | Result | Tints | Status |
+|---|---|---|---|---|
+| 1.21.1-fabric | 0.8.13 | pass | +97, +90 | depth, no pack, 0.456 ms |
+| 1.21.1-neoforge | 0.8.13 | pass | +97, +90 | depth, no pack, 0.442 ms |
+| 1.21.11-fabric | 0.8.14 | pass | +97, +90 | depth, no pack, 0.443 ms |
+| 1.21.11-neoforge | 0.8.14 | pass, room too | +97, +90; room +84, +77 | depth, no pack, 0.447 ms |
+| 26.1.2-fabric | 0.9.2 | pass | +97, +90 | depth, no pack, 0.447 ms |
+| 26.1.2-neoforge | 0.9.2 | pass | +97, +90 | depth, no pack, 0.456 ms |
+| 26.2-fabric | 0.9.2 | pass | +97, +90 | depth, no pack, untimed |
+| 26.2-neoforge | 0.9.2 | pass | +97, +90 | depth, no pack, untimed |
+| 26.3-fabric | 0.9.2 | pass | +97, +90 | depth, no pack, untimed |
+| 26.3-neoforge | 0.9.2 | not possible: the client closes as it starts | | |
+| 26.3-neoforge | 0.9.3-beta.5 | pass | +97, +90 | depth, no pack, untimed |
+
+Sodium 0.9.2 fails on NeoForge 26.3.0.101 inside Sodium: its `LevelExtractorMixin` finds no
+`extractVisibleBlockEntities` to inject into. Its 0.9.3 beta starts, and is the build pinned there. "Untimed": the
+pass reports no GPU timer on this machine on 26.2 and 26.3, so their cost is unmeasured here.
+
+Seen: on every node the same soft round spot straight under each light, fading out within its reach, nothing past it
+and nothing left once it is gone. On the moonlit white pad the red light reads pink, its red added to the night's blue;
+in the dark room it reads red.
+
+### Iris with Complementary Reimagined r5.9.3, one node per Iris line (tier 2)
+
+| Node | Builds | Result | Tints | Status, pass in ms |
+|---|---|---|---|---|
+| 1.21.1-neoforge | Sodium 0.8.13, Iris 1.8.14-beta.1 | pass, room too | +97, +90; room +84, +77 | depth, pack, 0.246 |
+| 1.21.1-fabric | Sodium 0.8.13, Iris 1.8.14-beta.1 | not possible in the dev client | | |
+| 1.21.11-neoforge | Sodium 0.8.14, Iris 1.10.8 | pass, room too | +97, +90; room +84, +77 | depth, pack, 0.246 |
+| 26.2-fabric | Sodium 0.9.2, Iris 1.11.4 | pass, room too | +97, +90; room +84, +77 | depth, pack, untimed |
+| 26.3-fabric | Sodium 0.9.2, Iris 1.11.7 | pass, room too | +97, +90; room +84, +77 | depth, pack, untimed |
+| 26.3-neoforge | none | not possible | | |
+
+1.21.1-fabric: the client closes as it starts, inside Iris: its `MixinLevelRenderer` fails to parse an `@ModifyArg`
+(a null descriptor) once Fabric's development run has remapped it, which players' games do not do. 26.3-neoforge: Iris
+1.11.7 requires Sodium 0.9.2, which fails as above, and Sodium's 0.9.3 beta refuses Iris below 1.12.1 ("Mod sodium is
+incompatible with iris below 1.12.1"), which has no release yet. Not played: 1.21.11-fabric, 26.1.2 and 26.2-neoforge,
+whose Iris lines another node played.
+
+Seen: the light is drawn over the pack's finished picture, so the pack never touches it: Complementary darkens and
+vignettes the pad and greys the night, while the spot keeps its full colour, with no bloom round it and none of the
+pack's shadows. It sits where the light is, once, never doubled. The tints are the same as without a pack, to the unit,
+as the light is added over the picture last. The first room picture on 1.21.1 showed bats, spawned in the dark, lit in
+the lights' colours, and the red spot read +73 under them; the checks' world now has mob spawning off, and the room
+read +84 again.
+
+### Other packs on 1.21.11-neoforge, Sodium 0.8.14 and Iris 1.10.8 (tier 3)
+
+| Pack | Result | Tints | Status |
+|---|---|---|---|
+| BSL 10.1.8 | pass, room too | +97, +90; room +84, +77 | depth, pack, 0.247 ms |
+| Photon v1.4 | not possible here: Iris turns the pack off | +97, +90; room +84, +77 | depth, no pack, 0.413 ms |
+| Sildur's Vibrant 2.02 High | pass, room too | +97, +90; room +84, +77 | depth, pack, 0.236 ms |
+| MakeUp Ultra Fast 9.6 | pass, room too | +97, +90; room +84, +77 | depth, pack, 0.421 ms |
+
+Photon's `deferred4` needs 17 texture samplers in one fragment shader where this machine's OpenGL allows 16, so Iris
+logs "Failed to create shader rendering pipeline, disabling shaders" and plays on without a pack; Luminel's status
+says so, and its pictures are Sodium's. Seen: BSL grades the night teal, Sildur's a flat blue, MakeUp a grey with a
+broad pale patch on the pad east of the light in both colours' pictures (the pack's own: it is there under the blue
+light as under the red, away from both); each spot is the same pasted-on disc, full colour over the pack's grade. In the
+dark room every pack shows the same picture: a dim grey floor, the blue spot on the floor and the wall behind it, the
+red on the floor and the wall beside it, and black walls elsewhere. The pass costs about 0.24 ms under Complementary,
+BSL and Sildur's against 0.42 to 0.45 ms with no pack and under MakeUp; why was not looked into.
+
+### Embeddium on 1.21.1-neoforge
+
+| Builds | Result | Tints | Status |
+|---|---|---|---|
+| Embeddium 1.0.15 | pass, room too | +97, +90; room +84, +77 | depth, no pack, 0.436 ms |
+
+Seen: the same spots as under Sodium; the room was played before mob spawning was turned off, and bats in it were lit
+red and blue.
+
+### Veil 4.5.2 beside them on 1.21.1-neoforge
+
+Veil's jar from Modrinth (SHA-1 checked) put in the run folder's mods by hand, beside the setup.
+
+| Builds | Backend | Result | Tints | Status |
+|---|---|---|---|---|
+| Sodium 0.8.13, Veil | auto | pass, room too | +97, +90; room +84, +77 | depth, no pack, 0.451 ms |
+| Sodium 0.8.13, Veil | held to veil | fail | +0, +21; room +18, +17 | veil, no pack |
+| Veil alone | held to veil | fail | +0, +21; room +18, +17 | veil, no pack |
+| Sodium, Iris, Complementary, Veil | held to veil | nothing drawn, as meant | +0, +0 | none, pack |
+
+With the pick left to itself our renderer draws, Veil present or not. Held to Veil, nothing is drawn for the first
+light, as Veil's lights wait until the player has been in a world ten seconds, and then Veil's are far fainter than
+ours (+17 to +21, under the bar of 40), the same with Sodium as without, and light the room's floor only, not its
+walls. Under Iris, Veil steps aside, so a pick held to it draws nothing.

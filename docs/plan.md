@@ -163,8 +163,8 @@ halo is drawn whenever a panel's runs fed no light: Luminel absent, switched off
   not, removed it returns) on every node, with the backend forced to none as the negative control.
 - **Renderers and shader packs**: Sodium on every node; Iris with Complementary Reimagined per Iris line; BSL,
   Photon, Sildur's Vibrant and MakeUp on one node; downloads pinned and checked against Modrinth's hashes, never in
-  git (`tools/renderers.mjs`, `tools/playtest.mjs --renderer`). NeoForge's development validation layer crashes
-  Sodium, so Sodium runs set `enableB3DValidationLayer=false`.
+  git (`tools/renderers.mjs`, `tools/playtest.mjs --renderer`), recorded in `docs/checks.md`. NeoForge's development
+  validation layer crashes Sodium, so Sodium runs set `enableB3DValidationLayer=false`.
 
 ## 8. Order of work (night of 14 November 2026)
 
