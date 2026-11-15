@@ -37,7 +37,7 @@ public final class ShaderPackLights {
     /** The tile grid's rows. */
     public static final int TILE_ROWS = 18;
     /** The most lights a tile lists, so that a pack tests no more for a pixel; a multiple of four. */
-    public static final int TILE_LIGHTS = 16;
+    public static final int TILE_LIGHTS = 32;
     /** Words a tile takes: its count, then its lights' numbers a byte each, four to a word. */
     public static final int TILE_WORDS = 1 + TILE_LIGHTS / Integer.BYTES;
     /** The word the lights start at. */

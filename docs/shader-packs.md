@@ -56,7 +56,7 @@ never reaches past its reach, and leaves tone mapping to the pack: overlapping l
 
 ## The texture
 
-`luminel:lights`: RGBA8, 256 texels wide and as many rows as the layout takes (28 in version 1); a pack never reads
+`luminel:lights`: RGBA8, 256 texels wide and as many rows as the layout takes (37 in version 1); a pack never reads
 anything but the header's words at fixed places, and finds everything else from them. It is read with `texelFetch`, so
 its filtering does not matter.
 
@@ -78,8 +78,8 @@ keeps every float to the bit on all of them, so one layout and one include serve
 | 3 | the word the lights start at (32) |
 | 4 | words a light (16) |
 | 5 | the word the tiles start at |
-| 6 | words a tile (5) |
-| 7 | the most lights a tile lists (16) |
+| 6 | words a tile (9) |
+| 7 | the most lights a tile lists (32) |
 | 8, 9 | the tile grid's columns and rows (32, 18) |
 | 10 to 13 | the grid's rectangle of view slopes: least x, least y, most x, most y (floats) |
 | 14 to 22 | the view's rotation, three columns of three (floats) |
@@ -105,9 +105,9 @@ where a Sable plot lies 2e7 blocks out.
 
 **Tiles.** The tiles divide the view into a grid of rectangles of view slopes, x and y over the distance in front of
 the camera in view space, which a perspective projection maps to rectangles on screen. They are laid over the part of
-the view the lights reach, at most four slopes either way. A tile lists, in the lights' order, at most 16 of the lights
+the view the lights reach, at most four slopes either way. A tile lists, in the lights' order, at most 32 of the lights
 whose screen volume (`render.LightVolume`, the part of the view each light can reach) overlaps it: every light reaching
-round the camera, and the others by their rectangles. A tile is 5 words: the count, then the lights' indices a byte
+round the camera, and the others by their rectangles. A tile is 9 words: the count, then the lights' indices a byte
 each, four to a word, least significant byte first. The tile a position falls in: `v = R * playerPos + t` with the
 header's view; the slopes `v.xy / max(-v.z, 1e-4)`; column and row their place in the grid's rectangle, clamped into
 the grid; tile `row * columns + column`. Clamping keeps the lookup whole: a position past the grid's edge falls in an
@@ -115,8 +115,9 @@ edge tile, whose list holds every light reaching past that edge. Because the inc
 position with Luminel's own view, the lookup is the same whatever the pack's resolution, render scale, TAA jitter or
 view bobbing.
 
-Beyond 16 lights in one tile, the least ranked are left out of that tile; a forward pack so tests at most 16 lights a
-pixel, and most pixels far fewer.
+Beyond 32 lights in one tile, the least ranked are left out of that tile; a forward pack so tests at most 32 lights a
+pixel, and most pixels far fewer. Every light reaching round the camera is listed in every tile, so a room hung with
+many lights fills the tiles soonest.
 
 ## How Luminel knows a pack draws its light
 
@@ -124,7 +125,7 @@ Luminel asks Iris, through its compat (`compat/Iris`), for the custom textures o
 from `shaders.properties` with the pack's options applied. When they hold `luminelLights` naming `luminel:lights`,
 Luminel's backend `shaderpack` draws: each frame, before the level is drawn, it writes the frame's lights into the
 texture, and Luminel's own pass stands down. The API then says light is drawn (`LuminelApi.drawing()` true, backend
-`shaderpack`, `shaderPack()` true), so a mod such as SignMod keeps its light rather than its halo, and
+`shaderpack`, `shaderPack()` true), so a mod keeps its light rather than its own fallback, and
 `luminel:status` names the backend. The player's `drawUnderShaderPacks` setting concerns only packs that do not
 declare the contract: they are drawn over, or not at all, as before. Holding the backend to another
 (`/luminel backend depth`) leaves the texture without its magic, so the pack draws none of it.

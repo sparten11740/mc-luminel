@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
  * The texture a shader pack reads Luminel's lights from (docs/shader-packs.md), read back here as the pack's include
  * reads it: a word a texel from its four bytes, floats to the bit, the header where the spec puts it, the lights
  * relative to the camera with their colour made linear, at most 256 of them in their order, and per tile of the view
- * the lights reaching it, at most 16 in their order, so that every light reaching a position in front of the camera is
+ * the lights reaching it, at most 32 in their order, so that every light reaching a position in front of the camera is
  * found in the tile the position falls in.
  */
 class ShaderPackLightsTest {
@@ -35,10 +35,10 @@ class ShaderPackLightsTest {
 
     @Test
     void theLayoutFitsTheTextureTheSpecDescribes() {
-        assertEquals(7008, ShaderPackLights.WORDS);
-        assertEquals(28, ShaderPackLights.HEIGHT);
-        assertEquals(256 * 28 * 4, ShaderPackLights.BYTES);
-        assertEquals(5, ShaderPackLights.TILE_WORDS);
+        assertEquals(9312, ShaderPackLights.WORDS);
+        assertEquals(37, ShaderPackLights.HEIGHT);
+        assertEquals(256 * 37 * 4, ShaderPackLights.BYTES);
+        assertEquals(9, ShaderPackLights.TILE_WORDS);
         assertTrue(ShaderPackLights.MAX_LIGHTS <= 256, "a light's number fits the byte a tile lists it in");
     }
 
@@ -55,8 +55,8 @@ class ShaderPackLightsTest {
         assertEquals(32, pack.word(3));
         assertEquals(16, pack.word(4));
         assertEquals(ShaderPackLights.TILES_AT, pack.word(5));
-        assertEquals(5, pack.word(6));
-        assertEquals(16, pack.word(7));
+        assertEquals(9, pack.word(6));
+        assertEquals(32, pack.word(7));
         assertEquals(32, pack.word(8));
         assertEquals(18, pack.word(9));
         assertEquals(41, pack.word(26));
@@ -132,15 +132,16 @@ class ShaderPackLightsTest {
     }
 
     @Test
-    void aTileListsAtMost16LightsTheFirstInTheirOrder() {
+    void aTileListsAtMost32LightsTheFirstInTheirOrder() {
         List<Light> lights = new ArrayList<>();
-        for (int i = 0; i < 20; i++) {
+        for (int i = 0; i < 40; i++) {
             lights.add(point(0, 0.01 * i, 0));
         }
         Pack pack = write(lights, 0);
+        List<Integer> first = IntStream.range(0, 32).boxed().toList();
         for (int tile = 0; tile < 32 * 18; tile++) {
-            assertEquals(16, pack.tileCount(tile), "every light round the camera reaches every tile");
-            assertEquals(List.of(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15), pack.tileLights(tile));
+            assertEquals(32, pack.tileCount(tile), "every light round the camera reaches every tile");
+            assertEquals(first, pack.tileLights(tile));
         }
     }
 
@@ -185,7 +186,7 @@ class ShaderPackLightsTest {
             Vector3f position = new Vector3f((float) random.nextGaussian(), (float) random.nextGaussian(),
                 (float) random.nextGaussian()).normalize(reach * random.nextFloat() * 0.999F).add(centre);
             int tile = pack.tileOf(position);
-            if (pack.inFront(position) && pack.tileCount(tile) < 16) {
+            if (pack.inFront(position) && pack.tileCount(tile) < ShaderPackLights.TILE_LIGHTS) {
                 assertTrue(pack.tileLights(tile).contains(light), "light " + light + " reaches " + position
                     + " in tile " + tile + ", which lists " + pack.tileLights(tile));
             }
