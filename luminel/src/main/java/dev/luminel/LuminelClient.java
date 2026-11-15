@@ -95,7 +95,10 @@ public final class LuminelClient {
 
     /**
      * A client tick: starts the API on the first, handing it the registry and what was called before; takes every
-     * light away when the player has left the level they were in; runs the leases down.
+     * light away when the player has left the level they were in; runs the leases down, unless the game is paused.
+     * Paused, the level stands still, its block entities and entities untick, so lights renewed or set from their
+     * ticks would run out behind the pause screen; the registry's time stands still with them, and so do its fades
+     * and flashes.
      */
     public void tick() {
         if (!started) {
@@ -108,7 +111,9 @@ public final class LuminelClient {
             registry.leaveLevel();
         }
         level = now;
-        registry.tick();
+        if (!Minecraft.getInstance().isPaused()) {
+            registry.tick();
+        }
     }
 
     /**

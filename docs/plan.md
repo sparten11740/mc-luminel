@@ -106,8 +106,11 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   so one mod that adds lights and never removes them would slow every frame for every mod. An owner has at most 4096
   lights placed at once (`LightRegistry.MOST_LIGHTS_PER_OWNER`, sixteen times what a backend draws); past that a light
   is not placed, its handle comes back removed, nothing is thrown into the game, and the log names the mod once.
-- **Leases**: `group.lease(ticks)` with `renew()`: a group not renewed in time is cleared, so lights a renderer
-  keeps alive die when it stops drawing.
+- **Leases**: `group.lease(ticks)` with `renew()` or `set(...)`: a group not renewed in time is cleared, so lights
+  die when what keeps them alive stops. Renewed from the client tick of what holds the lights, not from its renderer
+  (decided 15 November 2026): the game culls a block entity's renderer by the block's own box, so a lamp just out of
+  view would lose the light it casts on what is in view. As a level's ticks stop while a single-player game is paused,
+  so do the registry's: leases, fades and flashes stand still behind the pause screen.
 - Input is checked: positions not finite, or reach not positive, are refused.
 
 ## 4. Stability and versioning

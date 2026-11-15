@@ -321,8 +321,8 @@ the blocks round the camera is for.
   holds (RGBA8, a word a texel: header, lights, tiles), `render/LightTiles` the tiles of the view each listing the
   lights reaching it, and `render/LightsTexture`, the texture as each tree holds it; `client/` the `/luminel` command,
   the same for every loader's command source, its test lights and their grid (`LightGrid`); `LuminelClient` what starts
-  on a client: it starts the API on the first client tick, ticks the leases, takes every light away when the player
-  leaves a level, publishes the status and draws each frame: before the level is drawn for a backend drawing inside a
+  on a client: it starts the API on the first client tick, ticks the leases unless the game is paused, takes every
+  light away when the player leaves a level, publishes the status and draws each frame: before the level is drawn for a backend drawing inside a
   shader pack (`beforeLevel`), and once the world the lights light is drawn for every other (`drawFrame`), telling the
   backend in the `Frame` whether to draw shadows (it draws them, the player has them on and a light drawn asks for them)
   and handing it the grids then, the camera's and the ships'.
