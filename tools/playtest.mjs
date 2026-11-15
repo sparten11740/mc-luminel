@@ -100,6 +100,12 @@ const HEADROOM = 5;
 const STRENGTH_OFF = 3;
 const DARK_HALF = 1;
 const KEEPS_ON_GREY = 0.9;
+// The surface check: how far each side of the pad's centre its two red lights hang, one over the white pad and one
+// over a patch of lime wool, and how far that patch stretches each way from the spot under its light, in blocks; and
+// the most of what the light adds to the pad's red that it may add to the lime's.
+const SURFACE_OFF = 3;
+const LIME_HALF = 1;
+const LIME_KEEPS = 0.7;
 // The cap check's grid: how many lights it places past the backend's cap, their spacing and reach in blocks, small
 // enough that the grid round the player lights nothing of the pad.
 const CAP_EXTRA = 44;
@@ -701,6 +707,28 @@ function checkStrength(node, start) {
     `pad ${Math.round(before.pad.r)} +${pad}, black concrete ${Math.round(before.dark.r)} +${dark}`);
 }
 
+// Light takes on the colour of a strongly coloured surface (docs/plan.md 5): the renderer takes the game's own light
+// out of what a surface shows, by the game's lightmap where the light hangs, and multiplies each light on a coloured
+// surface by the surface's hue. A red light over a patch of lime wool raises its redness well under what the same light
+// raises the moonlit pad's, where, the moonlight's lavender taken out, the pad counts as white and the light keeps all
+// its colour; with each light keeping its own colour on every surface the lime's redness rises at least as much.
+function checkSurface(node, start) {
+  if (!drawsHere(node, "surface")) {
+    return;
+  }
+  const centre = layPad(node, start);
+  const spots = { pad: onPad(centre, -SURFACE_OFF), lime: onPad(centre, SURFACE_OFF) };
+  layPatch(node, spots.lime, LIME_HALF, "lime_wool");
+  const before = read(node, "", spots);
+  const lit = read(node, `${addLight("onPad", over(spots.pad, LIGHT_HEIGHT), "red")}; `
+    + `${addLight("onLime", over(spots.lime, LIGHT_HEIGHT), "red")}`, spots);
+  const [pad, lime] = ["pad", "lime"].map((name) => change(before, lit, name, "r"));
+  expect(pad >= LIT && lime <= LIME_KEEPS * pad,
+    "a red light reddens lime wool much less than the moonlit pad, taking on the wool's colour",
+    `redness: pad ${Math.round(tint(before.pad, "r"))} +${pad}, `
+      + `lime wool ${Math.round(tint(before.lime, "r"))} +${lime}`);
+}
+
 // More lights than the backend takes are capped, the best drawn (docs/plan.md 3): with a red light over the pad and a
 // grid of more than the cap round the player, the backend is handed just its cap, the red light, adding most to the
 // picture, still lights its spot, and once they are cleared every place is given up; the client goes on answering.
@@ -853,6 +881,10 @@ const CHECKS = {
   strength: {
     run: checkStrength, smoke: false,
     about: "a lone light keeps its strength on a surface the night already lights, as on black",
+  },
+  surface: {
+    run: checkSurface, smoke: false,
+    about: "light on a strongly coloured surface takes on its colour, and keeps its own on the moonlit white pad",
   },
   cap: { run: checkCap, smoke: false, about: "more lights than the cap draw the best ones, and nothing crashes" },
   sight: {

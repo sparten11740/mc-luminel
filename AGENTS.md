@@ -125,6 +125,10 @@ the blocks round the camera is for.
 - `strength`, a play test too: a red light over the white pad raises its red by at least 90% of what the same light
   raises over a patch of black concrete beside it, where screening takes almost nothing, as the renderer grows each
   light by the share of the headroom the surface had filled.
+- `surface`, a play test too: at midnight a red light over a patch of lime wool raises its redness by at most 70% of
+  what the same light raises over the white pad beside it, as the renderer multiplies each light on a strongly
+  coloured surface by the surface's own hue, the moonlight's lavender taken out first; were each light to keep its own
+  colour on every surface, the lime would redden at least as much as the pad.
 - `timer`, a play test too: with a grid of reach-8 lights round the player seen from 48 blocks over them, as
   docs/plan.md 5 measures the cost, the pass's average time in `luminel:status` reads one light above -0.05 ms and 64
   lights at least 0.2 ms more; skipped where the pass goes untimed. One light's quad takes about 0.05 ms, within the
