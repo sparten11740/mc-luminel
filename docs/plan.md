@@ -537,7 +537,36 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   light in a closed cabin aboard lights the cabin and leaves the pad outside its wall as it was, turned 45 degrees or
   not (with ships' shadows held off the pad outside rises by 17); a light over a table assembled into a ship leaves
   the pad under it dark, the table's shadow soft-edged over about a block, and once the table is moved four blocks the
-  pad under the light is lit (+132; +17 where a world light's ship volume was never worked out again).
+  pad under the light is lit (+132; +17 where a world light's ship volume was never worked out again). The same
+  checks hold under Sodium 0.8.13 beside Sable, so the hull's depth is in the main target before the pass there too.
+
+  Cost, the design's case and the strip room aboard, on 1.21.1 NeoForge with Sable 2.0.6, 16 November, by the pass's
+  timer and the volumes' report in `luminel:status`, the frame rate unlimited, two rounds, each setting read back to
+  back with ships' shadows on and held off (`luminel:shipshadows`). Not clean: four other clients ran throughout (one
+  of another project, driven by another agent, which never closed in an hour's wait), and two readings of one setting
+  differ by up to 0.5 ms on the GPU. The ship is a hull of 4,736 blocks (40 by 18 by 20: a double bottom, walls, a
+  deck between, half a top deck, bulkheads and a deckhouse), 20 point lights of reach 8 aboard and 10 in the world
+  beside it, seen from 20 blocks off its side and from inside its lower deck, still and moving back and forth along x
+  half a block a tick (10 blocks a second); the strip room is the plan's above, a closed room 9 by 9 by 4 inside with
+  16 segments of reach 8 at the ceiling's edge facing in, assembled into a ship, the camera inside, and the same room
+  in the world. In ms, the rounds parted by a comma:
+
+  | | pass, ship shadows on | pass, held off | volumes on the CPU a frame, on | held off |
+  |---|---|---|---|---|
+  | the hull, from outside, still | 0.68, 1.16 | 0.72, 1.00 | 0.014, 0.018 | 0.007, 0.007 |
+  | the hull, from outside, moving | 0.90, 0.89 | 0.92, 0.89 | 0.15, 0.15 (worst 1.0) | 0.10, 0.09 (worst 1.0) |
+  | the hull, from inside, still | 1.05, 1.18 | 1.22, 1.66 | 0.018, 0.033 | 0.010, 0.013 |
+  | the hull, from inside, moving | 1.39, 2.49 | 1.33, 2.41 | 0.17, 0.25 (worst 1.0) | 0.09, 0.16 (worst 1.0) |
+  | the strip room aboard | 2.92, 2.22 | 2.70, 2.28 (shadows off 2.52, 2.30) | 0.011, 0.017 | 0.007, 0.009 |
+  | the strip room in the world | shadows on 1.92, 1.57 | shadows off 1.65, 1.47 | 0.007, 0.006 | |
+
+  On the CPU ships' shadows add 0.01 to 0.02 ms a frame while the ship is still (its 30 lights noted and their
+  entries written) and 0.05 to 0.09 ms on average while it moves at 10 blocks a second, the busiest frames held to the
+  millisecond, far under the design's estimate of 3.5 to 4.5 ms a round: the volumes are cheaper in open air than the
+  plan's floor, wall and pillar, and the box test halves those whose solid blocks lie to one side. What they add on the
+  GPU, -0.5 to +0.2 ms between back-to-back readings, is lost in this session's noise; the strip room read higher
+  aboard than in the world with shadows off as well, which these unclean readings do not explain. A clean session is
+  still owed.
 - **Under shader packs**: switched off by default, a setting draws them anyway (the owner, 15 November 2026). Drawn,
   the lights can only go over the pack's finished picture (NeoForge `AfterLevel`; Fabric through one game-renderer
   mixin after the level is rendered), its translucents lit too, but untouched by the pack's grading, bloom, fog and
