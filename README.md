@@ -102,8 +102,9 @@ if (!luminelLoaded || !LampLight.drawing()) { drawHalo(); }  // nothing on this 
   `group.priority(...)` says which lights stay when there are more than the backend draws; `group.lease(ticks)` takes
   a group's lights away when its owner stops renewing it, so lights never outlive what drew them.
 - Solid blocks stop a group's lights, as walls stop the game's own light: a full opaque block between a light and a
-  surface keeps the light off it. A light's own block never shadows it, so a light set inside a lamp block lights
-  round the lamp, and a strip lying on a wall lights the wall. `group.shadows(false)` lets a group's light pass walls
+  surface keeps the light off it, its shadow's edge soft over about a block, as the game's smooth lighting is. A
+  light's own block never shadows it, so a light set inside a lamp block lights round the lamp, and a strip lying on a
+  wall lights the wall. `group.shadows(false)` lets a group's light pass walls
   to its reach; `LuminelApi.status().shadows()` says whether shadows are drawn at all on this client.
 - Lights are placed on the client's main thread, and calls made before Luminel starts are kept until it does. Leaving
   a level takes every light away, which is why a removed handle's light is added again.

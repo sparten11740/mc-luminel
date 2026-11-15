@@ -23,13 +23,17 @@ the blocks round the camera is for.
   `luminel-<version>+<minecraft>-<loader>.jar`. Every node's build runs the registry's unit tests (`luminel/src/test`,
   JUnit, each class in a JVM of its own as the API starts once in one): handles and clearing, leases, ranking, the cap
   with fades, poses (one that throws hiding only its own group), the hand-over as Luminel starts, groups' shadows, the
-  uniform blocks every renderer writes, the grid of blocks that stop light (its addressing, window, reading budget,
-  slots reused as the camera moves, bits flipped, chunks arriving and leaving, uploads in runs, its coarse level of
-  bricks) and the pass's times, written with a full stop whatever the system's language, and the
-  shader-pack contract: the texture's packing read back as the include reads it (the header, the lights to the bit, the
-  caps of 256 lights and 32 a tile, every light reaching a position found in its tile), the backend that writes it, and
-  the include against the renderer's maths and the packing's layout. The build with
-  its tests, the audit and the boots are the automated checks, and the renderer is judged in game.
+  uniform blocks every renderer writes, the grid of blocks that stop light (its addressing, rows read at once, window,
+  reading budget, slots reused as the camera moves, bits flipped, chunks arriving and leaving, each slot noting when it
+  last changed), the lights' visibility volumes (a wall's shadow, a pillar's as wide as it hides, a lamp's own block and
+  a strip on a wall hiding nothing, a light near a solid face shining from beyond it, the clear box), how they are kept
+  (entries, the frame's budget, worked out again only as a light moves or a block in its box changes, forgotten once
+  no longer drawn) and where they lie in their texture (shelves, reuse, growth), and the pass's times, written with a
+  full stop whatever the system's language, and the shader-pack contract: the texture's packing read back as the
+  include reads it (the header, the lights to the bit, the caps of 256 lights and 32 a tile, every light reaching a
+  position found in its tile), the backend that writes it, and the include against the renderer's maths and the
+  packing's layout. The build with its tests, the audit and the boots are the automated checks, and the renderer is
+  judged in game.
 - `luminel-api/` builds the API alone, `dev.luminel.api` from the shared tree, as `dev.luminel:luminel-api` at the
   library's version, compiled for Java 17 against JOML; `./gradlew :luminel-api:publishToMavenLocal` puts it in the
   local Maven repository for other mods to compile against. Its `checkApiSources`, part of the build, refuses Minecraft,
@@ -136,10 +140,10 @@ the blocks round the camera is for.
   at least 40, the eastern, which reads dimmer for no fault of the light's, by at least 20); with the wall standing,
   the western spot still rises by at least 40 and the eastern by less than 5; with `luminel:shadows off`, the eastern
   rises by at least 20 again. Skipped where `luminel:status` says `shadows=false`, as on a tree whose renderer does not
-  march shadows yet.
+  draw shadows yet.
 - `mounted`, a play test too: a strip lying on that wall's face itself, facing out, tints the pad at the wall's foot,
   and a light set inside a lamp block of white concrete on the pad tints the pad beside the lamp, each by at least 40,
-  where a march that counted the light's own block, as Veil's does, leaves both dark. Skipped likewise.
+  where shadows that counted the light's own block, as Veil's do, leave both dark. Skipped likewise.
 - `timer`, a play test too: with a grid of reach-8 lights round the player seen from 48 blocks over them, as
   docs/plan.md 5 measures the cost, the pass's average time in `luminel:status` reads one light above -0.05 ms and 64
   lights at least 0.2 ms more; skipped where the pass goes untimed. One light's quad takes about 0.05 ms, within the
@@ -218,12 +222,18 @@ the blocks round the camera is for.
   texel of the game's lightmap by which the shader takes the game's own light out of a surface's colour,
   `render/LightVolume` the part of the screen a light reaches, worked out as view-space slopes without the projection,
   `render/LightQuads` the quads crowding lights share, `render/OcclusionGrid` the blocks that stop light round the
-  camera, one bit a block in a window of 8 by 8 by 8 sections reused round like a torus, with a coarse level of a bit
-  for each brick of 4 by 4 by 4 blocks holding any, read nearest first within half a millisecond a frame, and
-  `render/LevelOcclusion`, which keeps it for the level the player is in (made as the first light with shadows is
-  drawn, kept half a minute after the last, told of chunks and block changes, read through the version's
-  `render/Occluders`) and hands it to a backend drawing shadows in the `Frame`, `render/PassTimes` the pass's GPU times
-  the status reports, and
+  camera, one bit a block in a window of 8 by 8 by 8 sections reused round like a torus, read nearest first within half
+  a millisecond a frame, each slot noting when it last changed, and `render/LevelOcclusion`, which keeps it for the
+  level the player is in (made as the first light with shadows is drawn, kept half a minute after the last, told of
+  chunks and block changes, read through the version's `render/Occluders`) and hands it to a backend drawing shadows
+  in the `Frame`; `render/VisibilityVolume` one light's visibility volume, the share of the light seen from the middle
+  of each block within its reach, a ray marched block by block from each to the light (its own block never hiding it,
+  a light within a quarter block of a solid face shining from beyond it), with the clear box round the light where
+  every block sees all of it, worked out cell by cell so a large one can take several frames, and
+  `render/VisibilityVolumes` the volumes a renderer keeps (by the `DrawnLight` object, which stays the same while a
+  light is placed), worked out again only as a light moves an eighth of a block or a block in its box changes, within
+  a millisecond a frame, packed into one RGBA8 texture by `render/VisibilityAtlas`, with each light's entry for the
+  shader; `render/PassTimes` the pass's GPU times the status reports, and
   for the shader-pack contract `render/ShaderPackLights`, what the texture holds (RGBA8, a word a texel: header, lights,
   tiles), `render/LightTiles` the tiles of the view each listing the lights reaching it, and `render/LightsTexture`, the
   texture as each tree holds it; `client/` the `/luminel` command, the same for every loader's command source, its test
@@ -257,12 +267,11 @@ the blocks round the camera is for.
   of its strength on a mid-grey surface, and multiplying it first by the hue of a strongly coloured surface, the scene
   copy divided by the colour of the game's own light where the light hangs (`luminelSurface` in `lighting.glsl`, the
   game's lightmap bound as a third sampler: `LightTexture`'s view on 1.21.11, the game renderer's `levelLightmap()` from
-  26.1); for the lights with shadows it marches a ray from each lit pixel to the light through the grid of blocks that
-  stop light, uploaded in the runs that changed to texel buffers of RGBA8 texels (`LuminelGrid`, `LuminelBricks`), by
-  the march every version's shader shares (`#moj_import <luminel:occlusion.glsl>`: a walk block by block that leaps
-  bricks of air, never counts the lit surface's block or the light's and never goes past the light's; a light near a
-  solid block's face shines from that face, one deep inside it, as in a lamp, from the block's point nearest the
-  surface; a segment behind a block given two more rays for a soft edge; shadows fading out from 40 to 48 blocks from
+  26.1); each light with shadows is dimmed by its visibility volume, read half a block off the lit surface with linear
+  filtering between the eight blocks round that place, counting only those that let light through, from the volumes'
+  texture (`VolumeSampler`) and the light's entry in a uniform block of its own (`LuminelShadows`), uploaded as each
+  volume is worked out, by the maths every version's shader shares (`#moj_import <luminel:occlusion.glsl>`: the clear
+  box skipping the read, a light waiting for its first volume not shown, shadows fading out from 40 to 48 blocks from
   the camera); and Fabric's wiring takes the after-level moment, where the lights go under a shader pack, from
   `platform/fabric/mixin/GameRendererMixin`, named in fabric.mod.json only where the tree has a mixin config
   (`src/<tree>/templates/luminel.mixins.json`). `src/1.21.11/resources` holds the vertex and fragment shaders, which
@@ -333,9 +342,10 @@ the blocks round the camera is for.
   `platform/<loader>/mixin`, and its config is not required.
 - **Cost.** The pass runs once a frame, only when lights are placed, over at most `LightBlocks.MAX_LIGHTS`; a light
   costs only the pixels of its quad; the scene is copied once a frame lights are drawn. The grid of blocks that stop
-  light exists only while lights with shadows are drawn (and half a minute after), is read within half a millisecond
-  a frame and uploads only the slots that changed; a ray is marched only for a light with shadows that adds something
-  to the pixel, at most 64 steps. Nothing scans anything every tick without a bound. A performance claim is measured
+  light exists only while lights with shadows are drawn (and half a minute after) and is read within half a millisecond
+  a frame; the lights' visibility volumes are worked out on the CPU within a millisecond a frame, again only as a light
+  moves or a block in its box changes, and the shader reads one texel a light a pixel, none inside the light's clear
+  box. Nothing scans anything every tick without a bound. A performance claim is measured
   in game, never assumed.
 - **Versions.** New rendering code goes in the version tree; the shared tree uses nothing that changed names between
   Minecraft versions where a stable name exists (JOML, Brigadier, `Vec3`, `RenderTarget`).
