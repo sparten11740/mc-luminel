@@ -79,10 +79,13 @@ SignMod's are, with SignMod's version numbers. Older versions (1.20.1) and Forge
   (and on NeoForge over clouds and weather too). Matrices: the game's own projection buffer (with view bobbing)
   inverted in the shader from 1.21.11 on; on 1.21.1 the game's projection (`RenderSystem`'s, with view bobbing)
   inverted in the shader too, and the events' view.
-- **Shading**: additive by default (the only shaping that keeps the light's own colour on coloured surfaces); scene
-  and hue kept for comparison. The spike's falloff was too steep; it now falls by the distance as a share of the
-  reach, tuned by screenshots, so a light keeps 45% of its strength halfway to its reach and a longer reach lights its
-  middle more strongly. A facing light shines on surfaces from half a block before its nearest point
+- **Shading**: additive by default (the only shaping that keeps the light's own colour on coloured surfaces); scene and
+  hue kept for comparison. The default screens each light into the headroom the surface has left,
+  `out=1-(1-scene)*(1-light)`, in any order and never past white, where plain adding blew overlapping lights out (the
+  panel, 15 November; on 1.21.11, 26.1 and 26.2 so far: the blend `ONE, ONE_MINUS_SRC_COLOR`, and a quad's lights
+  screened into one another in the shader). The spike's falloff was too steep; it now falls by the distance as a share
+  of the reach, tuned by screenshots, so a light keeps 45% of its strength halfway to its reach and a longer reach
+  lights its middle more strongly. A facing light shines on surfaces from half a block before its nearest point
   (`LUMINEL_FACING_LIFT`), so a strip lying on a floor lights the floor round it; reach and the fade behind it are
   measured from the strip itself.
 - **Cost**: screen-space light volumes, on 1.21.11, 26.1 and 26.2 (1.21.1 and 26.3 still light the whole screen once

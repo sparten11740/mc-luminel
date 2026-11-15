@@ -6,9 +6,10 @@
 // after the opaque terrain and entities: each pixel's view-space position comes back from its depth and the game's
 // projection, inverted in the vertex shader; a pixel none of the quad's lights reaches is let go before anything more
 // is done, and the rest take their normal from their neighbours' positions and the quad's lights, from the first in
-// reach on, by the shared maths of luminel:lighting.glsl, added to what the quads before put there. SHAPING and
-// MAX_LIGHTS are defined by the pipeline: 0 adds the light's colour, 1 multiplies it by the scene's colour, 2 keeps
-// only the scene colour's hue; the last two read a copy of the scene.
+// reach on, by the shared maths of luminel:lighting.glsl, blended over what the quads before put there. SHAPING and
+// MAX_LIGHTS are defined by the pipeline: 0 screens the light's colour into the headroom the surface has left, the
+// quad's lights into one another as the pipeline's blend screens the quad into the scene; 1 adds it multiplied by
+// the scene's colour, 2 in the scene colour's hue; the last two read a copy of the scene.
 
 layout(std140) uniform LuminelFrame {
     vec2 ScreenSize;
@@ -71,8 +72,14 @@ void main() {
     vec3 normal = normalAt(pixel, position);
     vec3 light = vec3(0.0);
     for (; i < end; i++) {
-        light += luminelShade(position, normal, Lights[i * 4], Lights[i * 4 + 1], Lights[i * 4 + 2],
+        vec3 one = luminelShade(position, normal, Lights[i * 4], Lights[i * 4 + 1], Lights[i * 4 + 2],
             Lights[i * 4 + 3]);
+#if SHAPING == 0
+        // Screened into what the lights before it left, as the blend screens the quad into the scene.
+        light += one * (1.0 - light);
+#else
+        light += one;
+#endif
     }
 
 #if SHAPING == 1

@@ -12,12 +12,15 @@ import net.minecraft.resources.Identifier;
 import com.mojang.blaze3d.platform.DepthTestFunction;
 //?}
 //? if <26.2 {
+import com.mojang.blaze3d.platform.DestFactor;
+import com.mojang.blaze3d.platform.SourceFactor;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 //?} else {
 /*import com.mojang.blaze3d.GpuFormat;
 import com.mojang.blaze3d.PrimitiveTopology;
 import com.mojang.blaze3d.pipeline.BindGroupLayout;
+import com.mojang.blaze3d.platform.BlendFactor;
 *///?}
 //? if >=26.1 {
 /*import com.mojang.blaze3d.pipeline.ColorTargetState;
@@ -27,11 +30,12 @@ import java.util.Optional;
 /**
  * The render pipelines of the depth renderer, one for each shaping mode: the same shaders
  * ({@code assets/luminel/shaders/core/depth_lights.vsh} and {@code .fsh}) compiled with that mode's define, drawing
- * quads over the part of the screen their lights reach, each added to the main colour target without touching
- * depth. On NeoForge the game compiles them as it loads its shaders, so a broken shader fails loudly at start-up rather
- * than on the first light; Fabric has no such registration, so there they compile as the first light is drawn. 26.1
- * states a pipeline's colour target and depth as states of their own, and 26.2 gathers its uniforms and samplers in a
- * bind group layout and names the colour target's format.
+ * quads over the part of the screen their lights reach, each blended into the main colour target without touching
+ * depth: the default shaping screened into it, the others added. On NeoForge the game compiles them as it loads its
+ * shaders, so a broken shader fails loudly at start-up rather than on the first light; Fabric has no such
+ * registration, so there they compile as the first light is drawn. 26.1 states a pipeline's colour target and depth
+ * as states of their own, and 26.2 gathers its uniforms and samplers in a bind group layout and names the colour
+ * target's format.
  */
 public final class LightPipelines {
     /**
@@ -51,6 +55,16 @@ public final class LightPipelines {
     private static final String SHAPING_DEFINE = "SHAPING";
     /** The define giving the shaders the room in the uniform blocks, as {@link LightBlocks#MAX_LIGHTS}. */
     private static final String MAX_LIGHTS_DEFINE = "MAX_LIGHTS";
+    /**
+     * Light screened into the headroom the surface has left: out = 1 - (1 - scene) * (1 - light), so overlapping
+     * lights brighten towards white, in any order, and never past it, where adding them blew the picture out.
+     */
+    //? if <26.2 {
+    private static final BlendFunction SCREENED = new BlendFunction(SourceFactor.ONE, DestFactor.ONE_MINUS_SRC_COLOR);
+    //?} else {
+    /*private static final BlendFunction SCREENED =
+        new BlendFunction(BlendFactor.ONE, BlendFactor.ONE_MINUS_SRC_COLOR);
+    *///?}
     /** The shaders, the vertex and the fragment shader under the same name. */
     private static final Identifier SHADER = Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "core/depth_lights");
 
@@ -79,6 +93,7 @@ public final class LightPipelines {
 
     private static RenderPipeline pipeline(Shaping shaping) {
         String name = shaping.name().toLowerCase();
+        BlendFunction blend = shaping == Shaping.ADDITIVE ? SCREENED : BlendFunction.ADDITIVE;
         RenderPipeline.Builder builder = RenderPipeline.builder()
             .withLocation(Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "pipeline/depth_lights_" + name))
             .withVertexShader(SHADER)
@@ -109,18 +124,17 @@ public final class LightPipelines {
             .withPrimitiveTopology(PrimitiveTopology.TRIANGLES);
         *///?}
         //? if <26.1 {
-        builder.withBlend(BlendFunction.ADDITIVE)
+        builder.withBlend(blend)
             .withDepthWrite(false)
             .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
             .withColorWrite(true, false);
         //?}
         //? if >=26.1 && <26.2 {
-        /*builder.withColorTargetState(
-            new ColorTargetState(Optional.of(BlendFunction.ADDITIVE), ColorTargetState.WRITE_COLOR));
+        /*builder.withColorTargetState(new ColorTargetState(Optional.of(blend), ColorTargetState.WRITE_COLOR));
         *///?}
         //? if >=26.2 {
-        /*builder.withColorTargetState(new ColorTargetState(Optional.of(BlendFunction.ADDITIVE), GpuFormat.RGBA8_UNORM,
-            ColorTargetState.WRITE_COLOR));
+        /*builder.withColorTargetState(
+            new ColorTargetState(Optional.of(blend), GpuFormat.RGBA8_UNORM, ColorTargetState.WRITE_COLOR));
         *///?}
         return builder.build();
     }
