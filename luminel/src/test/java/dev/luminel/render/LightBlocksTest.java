@@ -54,8 +54,7 @@ class LightBlocksTest {
 
     @Test
     void eachLightTakesFourVec4s() {
-        ByteBuffer block = buffer(LightBlocks.LIGHTS_BYTES);
-        LightBlocks.writeLights(block, VIEW, CAMERA, List.of(point(1, 0, 0), point(0, 1, 0), point(0, 0, 1)));
+        ByteBuffer block = lightsRoundTheCamera(List.of(point(1, 0, 0), point(0, 1, 0), point(0, 0, 1)));
         assertEquals(3 * LightBlocks.LIGHT_BYTES, block.position());
     }
 
@@ -63,8 +62,7 @@ class LightBlocksTest {
     void aSegmentFarOutIsPlacedInViewSpaceFromTheCamera() {
         Light segment = new Light(CAMERA.x + 2, CAMERA.y + 1, CAMERA.z, CAMERA.x + 2, CAMERA.y + 1, CAMERA.z - 4,
             0xFFFFFF, 1F, 6F, new Vector3f(), 1F);
-        ByteBuffer block = buffer(LightBlocks.LIGHTS_BYTES);
-        LightBlocks.writeLights(block, VIEW, CAMERA, List.of(segment));
+        ByteBuffer block = lightsRoundTheCamera(List.of(segment));
         assertVec(VIEW.transformPosition(new Vector3f(2, 1, 0)), block, 0);
         assertEquals(6F, block.getFloat(12));
         assertVec(VIEW.transformPosition(new Vector3f(2, 1, -4)), block, 16);
@@ -74,8 +72,7 @@ class LightBlocksTest {
     void theColourCarriesTheIntensityAndFade() {
         Light dimmed = new Light(CAMERA.x, CAMERA.y, CAMERA.z, CAMERA.x, CAMERA.y, CAMERA.z, 0xFF8000, 0.5F, 8F,
             new Vector3f(), 0.5F);
-        ByteBuffer block = buffer(LightBlocks.LIGHTS_BYTES);
-        LightBlocks.writeLights(block, VIEW, CAMERA, List.of(dimmed));
+        ByteBuffer block = lightsRoundTheCamera(List.of(dimmed));
         assertVec(new Vector3f(0.25F, 0x80 / 255F * 0.25F, 0F), block, 32);
     }
 
@@ -83,8 +80,7 @@ class LightBlocksTest {
     void aFacingTurnsWithTheViewAndALightFacingEveryWayFacesNowhere() {
         Light facing = new Light(CAMERA.x, CAMERA.y, CAMERA.z, CAMERA.x, CAMERA.y, CAMERA.z, 0xFFFFFF, 1F, 8F,
             new Vector3f(1, 0, 0), 1F);
-        ByteBuffer block = buffer(LightBlocks.LIGHTS_BYTES);
-        LightBlocks.writeLights(block, VIEW, CAMERA, List.of(facing, point(0, 0, 0)));
+        ByteBuffer block = lightsRoundTheCamera(List.of(facing, point(0, 0, 0)));
         assertVec(VIEW.transformDirection(new Vector3f(1, 0, 0)), block, 48);
         assertVec(new Vector3f(), block, LightBlocks.LIGHT_BYTES + 48);
     }
@@ -128,6 +124,17 @@ class LightBlocksTest {
         assertEquals(1F, volumes.getFloat(LightBlocks.VOLUME_BYTES + 20));
         assertEquals(0F, volumes.getFloat(LightBlocks.VOLUME_BYTES + 24), "the second's own quad lights none");
         assertEquals(1F, volumes.getFloat(2 * LightBlocks.VOLUME_BYTES + 24), "the light ahead lights itself");
+    }
+
+    /**
+     * The lights' block as written beside their volumes, of lights that each reach round the camera, so that they
+     * share the quad over the whole screen and keep their order.
+     */
+    private static ByteBuffer lightsRoundTheCamera(List<Light> lights) {
+        ByteBuffer block = buffer(LightBlocks.LIGHTS_BYTES);
+        assertEquals(lights.size(), LightBlocks.writeLightsAndVolumes(block, buffer(LightBlocks.VOLUMES_BYTES), VIEW,
+            CAMERA, lights));
+        return block;
     }
 
     /** A block's buffer as the renderers hand one over: direct, in the platform's byte order. */

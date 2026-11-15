@@ -12,10 +12,10 @@ import org.joml.Vector3f;
  * The uniform blocks our renderer hands its light shader each frame, laid out by std140 alike on every version, so
  * that every version's shader reads them through the shared include ({@code luminel:lighting.glsl}) and each version's
  * renderer only finds the buffer to write them into: the frame's block (the screen's size, how many lights, the depth
- * conventions), the lights' block (four vec4s a light) and, for a renderer drawing each light over the part of the
- * screen it reaches, the volumes' block beside it (two vec4s a light, as {@link LightVolume} works them out). The
- * projection is not here: each version's shader takes the game's own. All are written from the buffer's position on,
- * in its byte order, which is the platform's for a buffer the GPU reads.
+ * conventions), the lights' block (four vec4s a light) and the volumes' block beside it (two vec4s a light, the part of
+ * the screen it reaches, as {@link LightVolume} works it out). The projection is not here: each version's shader takes
+ * the game's own. All are written from the buffer's position on, in its byte order, which is the platform's for a
+ * buffer the GPU reads.
  */
 public final class LightBlocks {
     /** The most lights the pass takes in one frame: 256 lights fill a 16 KB uniform block, which every GPU allows. */
@@ -47,30 +47,17 @@ public final class LightBlocks {
     }
 
     /**
-     * Writes the lights' block, four vec4s a light in view space: one end with the reach, then the other end, then the
-     * colour times its intensity and fade, then its facing, zero for a light facing every way. {@code modelView} takes
-     * positions relative to the camera, at {@code camera} in the world, into view space; each end is taken relative to
-     * the camera in doubles before it becomes a float, so a light far out keeps its place.
-     */
-    public static void writeLights(ByteBuffer into, Matrix4fc modelView, Vec3 camera,
-        List<? extends DrawnLight> lights) {
-        Vector3f first = new Vector3f();
-        Vector3f second = new Vector3f();
-        Vector3f facing = new Vector3f();
-        for (DrawnLight light : lights) {
-            viewEnds(light, modelView, camera, first, second);
-            writeLight(into, light, modelView, first, second, facing);
-        }
-    }
-
-    /**
-     * Writes the lights' block as {@link #writeLights} does, and the volumes' block beside it, for the lights with
-     * anything within reach in front of the camera; how many lights it wrote. The lights go quad by quad, as
-     * {@link LightQuads} gathers them, and each light's volume in the same place as the light: for the first light of
-     * a quad, the quad's rectangle of view-space slopes (least x, least y, most x, most y), then how far in front of
-     * the camera that is set up, in blocks, 1 where the quad covers the whole screen instead and 0 where it does not,
-     * and how many lights the quad lights, its own first; for the other lights of a quad, a quad lighting none. A light
-     * wholly behind the camera lights nothing on screen, so it is left out of both blocks.
+     * Writes the lights' block and the volumes' block beside it, for the lights with anything within reach in front of
+     * the camera; how many lights it wrote. The lights' block takes four vec4s a light in view space: one end with the
+     * reach, then the other end, then the colour times its intensity and fade, then its facing, zero for a light facing
+     * every way. {@code modelView} takes positions relative to the camera, at {@code camera} in the world, into view
+     * space; each end is taken relative to the camera in doubles before it becomes a float, so a light far out keeps
+     * its place. The lights go quad by quad, as {@link LightQuads} gathers them, and each light's volume in the same
+     * place as the light: for the first light of a quad, the quad's rectangle of view-space slopes (least x, least y,
+     * most x, most y), then how far in front of the camera that is set up, in blocks, 1 where the quad covers the whole
+     * screen instead and 0 where it does not, and how many lights the quad lights, its own first; for the other lights
+     * of a quad, a quad lighting none. A light wholly behind the camera lights nothing on screen, so it is left out of
+     * both blocks.
      */
     public static int writeLightsAndVolumes(ByteBuffer lightsInto, ByteBuffer volumesInto, Matrix4fc modelView,
         Vec3 camera, List<? extends DrawnLight> lights) {

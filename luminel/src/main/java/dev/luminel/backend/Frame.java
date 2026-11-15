@@ -15,11 +15,7 @@ import org.joml.Matrix4fc;
  * @param cameraPos   where the camera is, in world coordinates
  * @param target      the main render target, holding the opaque world's colour and depth
  * @param cullFrustum the frustum the game culled the level by this frame, by which the lights in sight are ranked
- *                    first, or null where the wiring hands none over and every light counts as in sight
+ *                    first, or null while the wiring has kept none yet, when every light counts as in sight
  */
 public record Frame(Matrix4fc modelView, Vec3 cameraPos, RenderTarget target, Frustum cullFrustum) {
-    /** A frame whose wiring hands over no culling frustum, so that every light counts as in sight. */
-    public Frame(Matrix4fc modelView, Vec3 cameraPos, RenderTarget target) {
-        this(modelView, cameraPos, target, null);
-    }
 }

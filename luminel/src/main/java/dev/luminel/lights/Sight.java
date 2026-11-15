@@ -8,7 +8,7 @@ package dev.luminel.lights;
  */
 @FunctionalInterface
 public interface Sight {
-    /** Sight of everything, for a frame whose wiring hands over nothing to tell what is in view. */
+    /** Sight of everything, for a frame whose wiring has nothing yet to tell what is in view. */
     Sight EVERYTHING = (minX, minY, minZ, maxX, maxY, maxZ) -> true;
 
     /** Whether any of the box between those corners, in world blocks, may be in sight. */

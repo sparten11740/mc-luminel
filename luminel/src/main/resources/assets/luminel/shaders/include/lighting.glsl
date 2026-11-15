@@ -10,9 +10,9 @@
 //   [2] rgb its colour times its intensity and fade; w unused;
 //   [3] xyz the way it faces, of unit length, or zero for a light facing every way; w unused.
 //
-// A renderer drawing lights over only the part of the screen they reach also hands over a volume for each light, two
-// vec4s more in a block of its own beside the lights' (render.LightBlocks), as the CPU works them out
-// (render.LightVolume, render.LightQuads). Lights crowding the same part of the screen share one quad: its first
+// Every version's renderer draws lights over only the part of the screen they reach, so it also hands over a volume
+// for each light, two vec4s more in a block of its own beside the lights' (render.LightBlocks), as the CPU works them
+// out (render.LightVolume, render.LightQuads). Lights crowding the same part of the screen share one quad: its first
 // light's volume carries it, and the others' volumes a quad lighting none.
 //   [0] the rectangle of view-space slopes the quad covers, x and y over the distance in front of the camera: least
 //       x, least y, most x, most y;
