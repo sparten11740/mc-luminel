@@ -18,6 +18,8 @@ layout(std140) uniform LuminelFrame {
     int LightCount;
     // 1 when the depth buffer holds clip-space depth as it is (zero-to-one depth), 0 when OpenGL moved it from -1..1.
     int DepthZeroToOne;
+    // The depth where nothing was drawn and nothing is lit: 1, or 0 where the game draws depth reversed (26.2).
+    float FarDepth;
 };
 
 layout(std140) uniform LuminelLights {
@@ -34,9 +36,6 @@ in vec2 texCoord;
 
 out vec4 fragColor;
 
-// Depth of the far plane, where nothing was drawn and nothing is lit.
-const float SKY_DEPTH = 1.0;
-
 // The view-space position of a pixel, from its depth; a pixel off the screen takes its nearest edge's.
 vec3 viewPosition(ivec2 pixel, mat4 inverseProjection) {
     ivec2 clamped = clamp(pixel, ivec2(0), ivec2(ScreenSize) - 1);
@@ -47,7 +46,7 @@ vec3 viewPosition(ivec2 pixel, mat4 inverseProjection) {
 void main() {
     ivec2 pixel = ivec2(gl_FragCoord.xy);
     float depth = texelFetch(DepthSampler, pixel, 0).r;
-    if (depth >= SKY_DEPTH) {
+    if (depth == FarDepth) {
         discard;
     }
     mat4 inverseProjection = inverse(ProjMat);

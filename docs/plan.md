@@ -67,9 +67,10 @@ SignMod's are, with SignMod's version numbers. Older versions (1.20.1) and Forge
 - **One renderer, three version trees**: `src/1.21.1` (plain GL: a `ShaderInstance`, the depth texture's GL id, a
   raw GL uniform buffer, drawn into a framebuffer of our own holding only the main colour, never sampling depth from
   the framebuffer being drawn); `src/1.21.11` for 1.21.11, 26.1.2 and 26.2 (`RenderPipeline`, `RenderPass`,
-  `MappableRingBuffer`, the pipeline builder's changes behind Stonecutter conditions; 26.2's Vulkan path and its
-  zero-to-one depth range told to the shader, never assumed); `src/26.3` (the GPU API under
-  `com.mojang.renderpearl`, one open main pass). One GLSL core shared by all.
+  `MappableRingBuffer`, the pipeline builder's changes behind Stonecutter conditions; 26.2's Vulkan path, its
+  zero-to-one depth range and its reversed depth, cleared to 0, told to the shader, never assumed); `src/26.3` (the GPU
+  API under `com.mojang.renderpearl`, one open main pass). One GLSL core shared by all,
+  `assets/luminel/shaders/include/lighting.glsl`.
 - **Where**: after opaque features, so entities are lit and water draws over a lit floor (NeoForge 1.21.1
   `AFTER_BLOCK_ENTITIES`, 1.21.11 `AfterEntities`, 26.1 and 26.2 `AfterOpaqueFeatures`, 26.3 `AfterLevel`; Fabric
   `BEFORE_DEBUG_RENDER`, `BEFORE_TRANSLUCENT`, `AFTER_SOLID_FEATURES`, `END_MAIN`). Translucents, particles, clouds
