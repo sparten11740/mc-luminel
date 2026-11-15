@@ -77,7 +77,7 @@ public final class LightBlocks {
     }
 
     /** A light's two ends in view space, each taken relative to the camera in doubles first. */
-    private static void viewEnds(DrawnLight light, Matrix4fc modelView, Vec3 camera, Vector3f first,
+    static void viewEnds(DrawnLight light, Matrix4fc modelView, Vec3 camera, Vector3f first,
         Vector3f second) {
         modelView.transformPosition(first.set(light.x1() - camera.x, light.y1() - camera.y, light.z1() - camera.z));
         modelView.transformPosition(second.set(light.x2() - camera.x, light.y2() - camera.y, light.z2() - camera.z));
