@@ -34,17 +34,31 @@ the blocks round the camera is for.
   loader and Stonecutter names in the API's sources, and its unit tests (`luminel-api/src/test`, JUnit) check the lights
   as values, the API before and as Luminel starts, and that its compiled classes name nothing but Java, JOML and the
   API. They start the API, which starts once in a JVM, so each test class runs in a JVM of its own.
+- `luminel-packs/` builds Luminel for Shader Packs (`luminel_packs`), the optional jar beside Luminel that writes a
+  patched copy of each shader pack it knows on the player's machine (docs/shader-packs.md), one jar per loader,
+  `luminel-packs-<version>+neoforge.jar` and `+fabric.jar` in `build/libs`, at its own version
+  (`luminel-packs/gradle.properties`). It touches no class of Minecraft's, so one jar serves every node of its loader:
+  `src/main` is the patcher, `src/neoforge` and `src/fabric` the entry points, each compiled against only its loader's
+  oldest API Luminel runs on (FML 4, Fabric Loader 0.16.14), and the build copies Luminel's own `luminel.glsl` into
+  the jar. Its unit tests (`luminel-packs/src/test`, JUnit) check the patch files' reading and edits, the copies
+  (written beside the zip, the zip untouched, an up-to-date copy kept, a changed patch or include rewriting it,
+  another release, a missing anchor, a crafted zip and a folder in the way each refused with a line in the log) and
+  the shipped patches, which they also apply to the pinned releases' zips once
+  `node tools/renderers.mjs --fetch photon makeup` has put them in `build/renderers` (skipped otherwise; CI fetches
+  them first).
 - `node tools/audit.mjs` audits the jars in `build/libs`: one for every node, each with only its own loader's metadata
   and classes, that metadata pinning its node's Minecraft versions (and Fabric's marking the library client-only),
   nothing of Blockpilot's or Veil's, and the API's classes as `luminel-api`'s jar has them: the same classes with the
   same access, supertypes and public and protected members (their bytes differ, as each node compiles them for its own
-  Java).
+  Java); and Luminel for Shader Packs' two jars, each with only its own loader's metadata and half, pinning the
+  Minecraft versions its properties name, none of Luminel's classes and no shader but Luminel's include.
 - `node tools/include.mjs [--check]` writes the shader-pack include, `luminel.glsl` (docs/shader-packs.md), from the
   renderer's lighting maths: `lighting.glsl` marks the parts packs share (`// <shared with luminel.glsl>`), and it
   copies them into the jar's include (`assets/luminel/shaderpack/luminel.glsl`) and its copies in `docs/` and the test
   pack. Change the maths in `lighting.glsl` and run it; the build's unit test fails while they differ.
 - `node tools/boot.mjs [node...]` boots each built jar on a real dedicated server of its loader, as players install
-  it: the server must start and stop cleanly and never start Luminel's client half. Servers are kept in `build/boot/`.
+  it, beside Luminel for Shader Packs' jar for that loader: the server must start and stop cleanly and never start
+  either's client half. Servers are kept in `build/boot/`.
 - `./gradlew :luminel:<node>:runClient` starts a dev client of that node, its world and logs in
   `luminel/versions/<node>/run`; `-Pluminel.blockpilot=1.3.1` adds Blockpilot (github.com/sparten11740/mc-blockpilot),
   the client mod that drives the game for screenshots and checks, whose launcher is then
@@ -53,8 +67,9 @@ the blocks round the camera is for.
   to ..." tasks and switch back before committing. To see Veil's lights on a 1.21.1 node, put Veil's jar from Modrinth
   (its SHA-1 checked against Modrinth's API) in that node's `run/mods`; `/luminel backend veil|depth|auto` then holds
   the pick to one backend or lets it go.
-- CI (`.github/workflows/build.yml`) builds every node on every push to `main` and every pull request, audits the jars
-  and boots each on its server, one job per node.
+- CI (`.github/workflows/build.yml`) builds every node on every push to `main` and every pull request, with Luminel
+  for Shader Packs (fetching the pinned Photon and MakeUp first, for its tests), audits the jars and boots each on its
+  server, one job per node.
 - Gradle's toolchains fetch the JDKs; the daemon runs on 25 (`gradle/gradle-daemon-jvm.properties`). The code compiles
   for 21 on 1.21.x and 25 on 26.x, so shared code keeps to Java 21, and `dev.luminel.api` to Java 17.
 
@@ -97,10 +112,13 @@ the blocks round the camera is for.
   alone, yet leave every channel at most 250: overlapping lights share the headroom up to white rather than clip, so it
   fails where a renderer still adds).
 - `fog` and `bloom`, play tests under a pack declaring the contract (skipped otherwise), played with the test pack
-  (`--renderer iris:luminel-test`), whose fog and bloom they read: the same red pool, seen from 48 blocks over the pad
-  through the pack's distance fog, keeps at most half the tint it shows from ten; and the pad three blocks east of the
-  red light's spot, past its reach, reddens by at least 8 as the pack's bloom spills the pool's light onto it. Both
-  fail with the lights drawn over the pack's picture instead (`--backend depth`), which neither fog nor bloom touches.
+  (`--renderer iris:luminel-test`) and the patched packs (`iris:photon+luminel`, `iris:makeup+luminel`): the same red
+  pool, seen from 99% of the render distance over the pad (190 blocks at 12 chunks), where every pack's distance fog
+  has closed in, keeps at most half the tint it shows from ten; and the pad three blocks east of the red light's spot,
+  past its reach, reddens by at least 8 as the pack's bloom spills the pool's light onto it, skipped under a pack
+  whose bloom `tools/renderers.mjs` says never carries a pool past its edge (Photon's is faint, MakeUp's takes only
+  what is nearly white). Both fail with the lights drawn over the pack's picture instead (`--backend depth`), which
+  neither fog nor bloom touches.
 - `room`, a play test too: a red light and a blue, side by side in a closed room of grey concrete with a white floor,
   shut off from the sky, each tint the floor under it in its own colour, and a spot between them past both reaches
   not at all.
@@ -120,6 +138,12 @@ the blocks round the camera is for.
   NeoForge), or `iris:<pack>` with `complementary`, `bsl`, `photon`, `sildurs` or `makeup`, or `luminel-test`, the
   test pack kept in `testpacks/luminel-test` (CC0): vanilla-like lighting with Luminel's lights on its block-light
   line, a distance fog and a bloom, declaring the contract; Iris bringing the Sodium build it requires.
+  `iris:photon+luminel` and `iris:makeup+luminel` bring the pinned pack with Luminel for Shader Packs' jar for the
+  node's loader from `build/libs` (`./gradlew :luminel-packs:assemble` first), select the copy the jar writes beside
+  the pack as the client starts (`photon_v1.4 + Luminel`), and give Photon's copy the options under which Iris runs it
+  on macOS (`SHADOW`, `CLOUD_SHADOWS`, `SHADOW_COLOR` and `SH_SKYLIGHT` off: its sky-light compute pass needs compute
+  shaders, and its deferred lighting more samplers than macOS allows, unless shadows are off); the copy and its
+  options file are taken out with the rest.
   `tools/renderers.mjs` pins each build on Modrinth by version id and SHA-1 per node (`--list` shows them, `--check`
   asks Modrinth about every pin), downloads it once into `build/renderers`, checks it against Modrinth before every use
   (its SHA-1 must name the pinned version and its SHA-512 match), and copies it into the node's run folder for the run:
@@ -131,8 +155,8 @@ the blocks round the camera is for.
   check prints `luminel:status` while each light is lit (backend, shader pack, whether the lights are drawn under it,
   pass cost), and `--shots` keeps a screenshot of each lit scene, `<node>-<setup>-<scene>.png`: the pad under the red
   light and under the blue, the room seen from a corner, and under a pack declaring the contract the pad under the red
-  light from ten blocks and from 48. `docs/checks.md` records the renderers and packs played on each node, with what the
-  screenshots showed.
+  light from ten blocks and from the fog check's far height. `docs/checks.md` records the renderers and packs played on
+  each node, with what the screenshots showed.
 - Luminel's commands for Blockpilot, `help luminel:` in game: `luminel:status` (`backend`, `drawing`, `available`, the
   backend that would draw were the pick not held, `held`, `max`, `lights` placed by every owner, `test` placed by the
   script, `drawn` handed to the backend last frame, `pass`, the backend's report of its cost, `iris`, `shader_pack`,
@@ -231,6 +255,17 @@ the blocks round the camera is for.
   `ScriptLights`, the lights a script places by name as the test owner `luminel-test`, through the public API. A source
   set of its own (`luminel/playtest.gradle.kts`) that every build compiles against Blockpilot's API and the dev client
   runs as part of the mod, but the jar never holds. `tools/playtest.mjs` drives them (see Testing in the dev client).
+
+- `luminel-packs/src/main/java/dev/luminel/packs`: Luminel for Shader Packs. `LuminelPacks` is what starts on a
+  client: with Luminel and Iris both installed it brings every copy in the game's `shaderpacks` up to date and says
+  whether Iris must load its pack again (NeoForge 1.21.1 lets Iris read its selected pack before any mod is made, so a
+  copy written then is read too late; `IrisReload` has Iris load it again through its public API, by reflection, on
+  the render thread once the client is set up). `PackPatch` is one release's patch read from its file in
+  `resources/dev/luminel/packs/patches/` (`<pack>-<release>.patch`: the zip's size and SHA-256, the files it adds, and
+  edits that put lines before, after or in place of whole-line anchors, each found exactly once), and `PackCopies`
+  writes each copy beside its zip, `<zip name> + Luminel`, whole before it takes its place, with a note holding the
+  fingerprint of its patch and include. `platform/neoforge` (`src/neoforge`) and `platform/fabric` (`src/fabric`) hold
+  the entry points. A pack's patch is data: adding a release is a new patch file and its line in `PackPatch.SHIPPED`.
 
 ## Rules the code keeps
 

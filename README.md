@@ -19,6 +19,10 @@ Install Luminel beside a mod that uses it. It works with Sodium and Embeddium.
   show their own fallback. `true` draws the light over the pack's picture all the same. A pack that declares
   Luminel's contract draws the light itself, inside its own lighting, fog and bloom, whatever this says.
 
+Shader packs that do not draw the light themselves yet can be given it: install Luminel for Shader Packs beside
+Luminel and Iris, put Photon v1.4 or MakeUp Ultra Fast 9.6 from Modrinth in your `shaderpacks` folder and start the
+game, then pick its "+ Luminel" copy in Iris's list; the pack you downloaded stays as it was.
+
 Shader pack authors: [docs/shader-packs.md](docs/shader-packs.md) is the contract, one properties line, one include
 ([docs/luminel.glsl](docs/luminel.glsl), CC0) and one call on the block-light line.
 

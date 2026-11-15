@@ -182,3 +182,49 @@ On 1.21.1 the test pack's lit program was also played as GLSL 1.20 (`#version 12
 `gl_FragData`), as MakeUp, BSL and Sildur's write theirs, with luminel.glsl included unchanged: Iris 1.8 compiled it
 (a deliberate error in the same file failed the pack, so the file was compiled) and the light read as with 3.30, +185
 under the light and +17 three blocks off.
+
+## Shader packs patched by Luminel for Shader Packs, 15 Nov 2026
+
+How: `./gradlew :luminel-packs:assemble`, then `node tools/playtest.mjs --node <node> --renderer iris:<pack>+luminel
+--shots <folder> loads in-world lights packs contract fog bloom room`, then the same with `--backend depth contract fog
+bloom` as the control (AGENTS.md, Testing). The setup puts the pinned zip in `shaderpacks/`, the jar in `mods/`, and
+selects the copy the jar writes as the client starts; Photon's copy runs with `SHADOW`, `CLOUD_SHADOWS`,
+`SHADOW_COLOR` and `SH_SKYLIGHT` off, without which Iris cannot run Photon on this Mac (its sky-light pass is a compute
+shader, which macOS's OpenGL lacks). Tints as above; far: from 99% of the render distance.
+
+| Node | Pack | Lights | `packs`, `contract` | Fog, near and far | Room | `--backend depth` |
+|---|---|---|---|---|---|---|
+| 1.21.11-neoforge | MakeUp 9.6 | +127, +92 | pass, pass | +127, +15 | +153, +126 | fails: fog +92, +87 |
+| 1.21.11-neoforge | Photon v1.4 | +135, +85 | pass, pass | +135, +49 | +153, +128 | fails: fog +89, +85 |
+| 1.21.1-neoforge | MakeUp 9.6 | +130, +93 | pass, pass | +130, +16 | +156, +128 | fails: fog +92, +87 |
+| 1.21.1-neoforge | Photon v1.4 | +135, +85 | pass, pass | +135, +53 | +160, +135 | fails: fog +89, +85 |
+| 1.21.11-fabric | MakeUp 9.6 | +128, +94 | pass, pass | +128, +19 | not played | not played |
+
+Each with the Sodium and Iris builds pinned for the node (Iris 1.10.8, 1.8.14-beta.1). The status said `shaderpack`,
+drawing, on every row; under the control `contract` fails too (backend depth, +89 to +92). `bloom` was skipped on
+every row: neither pack's bloom carries a light's pool past its edge, the pack's own torches' no more than Luminel's
+(MakeUp's takes only what is nearly white after its exposure, and left the pad three blocks off a red, a warm and a
+white pool as it was; Photon's is faint, +0 three blocks off even under three red lights stacked). Their night fog
+closes in only near the edge of what the game draws: at 48 blocks neither thinned the pool (MakeUp +92 against +89
+near, Photon +94 against +95), at 163 blocks MakeUp kept 90% and Photon 93%, and only within 16 blocks of the render
+distance does Photon's fog (by height there) or MakeUp's (a steep power of the distance over the render distance)
+take most of it; hence the fog check's far look from 99% of the render distance, under which the test pack also held
+again on 1.21.11-neoforge (+188 near, +0 from 190 blocks; drawn over, +92 and +84). The Fabric row read from 253
+blocks, its render distance 16 chunks.
+
+The copies: on 1.21.1 NeoForge Iris read the selected pack before the jar was made, found no copy and fell back to
+none; the jar wrote it and had Iris load it again as the client was set up, and the pack was in use by the title
+screen. On 1.21.11 NeoForge and Fabric Iris read the copy after it was written.
+
+The scales were set by eye and by the pixels one and three blocks from a torch and from a light of Luminel's of a
+torch's colour (`ffa040`, reach 8, 0.6 over the floor), side by side on stone bricks at midnight: MakeUp at 0.8 lit
+them brighter than the torch (164 against 141 red at one block, 107 against 91 at three), at 0.65 as the torch does
+(148 against 147, 96 against 96); Photon at `blocklight_scale` x 2.0 lit them 160 against 139 and 86 against 90, kept.
+
+Seen (the screenshots of a walled court of stone bricks at midnight, a torch on its left, the warm light on its right,
+red, green and blue lights by its back wall and a magenta one over a pool of water, on 1.21.11 and 1.21.1, inside the
+pack and drawn over it with `luminel:backend depth`): inside each pack the coloured pools take the pack's own shading,
+the bricks' texture showing through them as it does round the torch, and spill up the wall and into the pool's water
+softly; Photon darkens them in its corners. Drawn over, the same lights are flatter: the bricks under the warm light
+on the right wall wash out to plain orange, the pools stop short at the floor, and the water's surface is painted over
+in magenta. The two nodes look the same.

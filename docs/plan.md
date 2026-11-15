@@ -188,8 +188,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   line, the include `luminel.glsl` (CC0 for now, its maths generated from `lighting.glsl`) and one call on its
   block-light line. A pack declaring it is drawn by the backend `shaderpack`, which stands up under packs whatever the
   setting, so the API says light is drawn. Phase 1, done: the contract, the test pack in `testpacks/luminel-test` and
-  its play tests. Phase 2: patches for Photon and MakeUp, applied on the player's machine as a patched copy the player
-  picks, in a separate optional jar.
+  its play tests. Phase 2, done: patches for Photon v1.4 and MakeUp Ultra Fast 9.6, applied on the player's machine
+  as a patched copy the player picks in Iris's list, by Luminel for Shader Packs, a separate optional jar
+  (`luminel-packs/`, docs/shader-packs.md).
 - **Veil**: on 1.21.1, with Veil 4.3 up to 5 installed and Iris not installed at all (Veil adds no buffers whenever
   the mod id iris is loaded, pack or not), Veil's light renderer is a backend too: point lights, a segment as points
   half its reach apart, a facing light as an area light half a block behind it. Decided 15 November 2026 from the

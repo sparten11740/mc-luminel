@@ -132,10 +132,49 @@ texture, and Luminel's own pass stands down. The API then says light is drawn (`
 declare the contract: they are drawn over, or not at all, as before. Holding the backend to another
 (`/luminel backend depth`) leaves the texture without its magic, so the pack draws none of it.
 
+## Packs patched on the player's machine
+
+Packs that do not declare the contract yet can be given it on the player's own machine by Luminel for Shader Packs
+(`luminel_packs`), an optional jar beside Luminel, one for each loader (`luminel-packs-<version>+neoforge.jar`,
+`+fabric.jar`) serving every Minecraft version Luminel runs on. It knows these releases, each as Modrinth serves its
+zip:
+
+| Pack | Release | Where Luminel's light is added | Colour space | Scale |
+|---|---|---|---|---|
+| Photon | v1.4 | `get_diffuse_lighting`, with the block light | linear, Rec. 2020 | `blocklight_scale` x 2.0 |
+| MakeUp Ultra Fast | 9.6 | `realLight`, in the solid and water programs | sRGB-encoded | 0.65 |
+
+Photon lights its opaque surfaces in one deferred pass and its translucents as they are drawn, both through
+`get_diffuse_lighting`, so one call there, before the surface's colour, lights both; Luminel's light is turned to
+Photon's Rec. 2020 primaries and darkened by its ambient occlusion as the block light is. MakeUp lights every surface as
+it is drawn, summing its light before it multiplies the colours of the textures, which are sRGB, so Luminel's linear
+light is put on sRGB's curve first; its vertex shaders hand the fragment shaders the surface's position and normal in
+world axes. Each scale was set by screenshots so that a light of Luminel's of a torch's colour lights the ground one and
+three blocks from it as a torch beside it does in that pack (docs/checks.md). On macOS, whose OpenGL has no compute
+shaders and allows a program fewer samplers, Iris runs Photon (patched or not) only with its options `SHADOW`,
+`CLOUD_SHADOWS`, `SHADOW_COLOR` and `SH_SKYLIGHT` off.
+
+A player installs Luminel, Iris and Luminel for Shader Packs, puts the pack's zip, that exact release, in the
+`shaderpacks` folder as it was downloaded, and starts the game: a folder beside it, named for the zip with " +
+Luminel" added (`photon_v1.4 + Luminel`), holds the patched copy, which they pick in Iris's list like any pack. The
+zip is only ever read. The copy keeps its own options in Iris (`<copy>.txt`), and is written again only when the patch
+or the contract's include changes (a note in it, `luminel-patch.txt`, holds the fingerprint of both), so a newer
+Luminel for Shader Packs updates it at the next start. A zip added while the game runs gets its copy at the next start.
+A zip that names a known pack but is another release, or a changed one, gets none, and the log says so in one line;
+so does a folder of the copy's name that the jar did not write, which it never touches. Without Luminel and Iris both
+installed it does nothing.
+
+Each patch is a small text file in the jar (`luminel-packs/src/main/resources/dev/luminel/packs/patches/`): the zip's
+size and SHA-256, the pack's properties line, a file of its own that includes `luminel.glsl` and turns its light into
+the pack's colour space and units, and the lines put before, after or in place of anchors, whole lines of the pack's
+own text found exactly once. It carries none of the pack's code beyond those anchors, and the include is Luminel's
+own, taken from Luminel's resources as the jar is built. Photon's licence allows changes for personal use, and MakeUp
+is under the LGPL 3.0; the copy is made on the player's machine and goes nowhere else.
+
 ## Not yet
 
 - A pack cannot yet ask whether Luminel is installed before it compiles (a `#define LUMINEL`); `luminelPresent()` is
-  read at run time. A define needs a hook into Iris, which phase 2 of the plan may add.
+  read at run time. A define needs a hook into Iris, which no phase has added yet.
 - Occlusion: the grid Luminel's renderer builds to keep light from passing walls (128 blocks a side, a bit a block)
   could be offered to packs as a second 2D texture, the only kind a pack can name. Not part of version 1.
 - A float texture: on the versions that have one it could halve the fetches a light takes, as a new texture name in a
