@@ -46,6 +46,43 @@ occlusion is added.
 - Gradle's toolchains fetch the JDKs; the daemon runs on 25 (`gradle/gradle-daemon-jvm.properties`). The code compiles
   for 21 on 1.21.x and 25 on 26.x, so shared code keeps to Java 21, and `dev.luminel.api` to Java 17.
 
+## Testing in the dev client
+
+- `node tools/playtest.mjs [--node <node> | --nodes all] [--smoke] [--keep] [--backend <id>] [check...]` plays a
+  node's dev client through Blockpilot and says what held; `--list` names the checks, `--smoke` plays only the smoke
+  checks, naming checks plays those. With no client of the node running it starts one with Blockpilot's release
+  (`runClient -Pluminel.blockpilot=1.3.1`, or `--blockpilot-jar <jar>` for one built locally) and quits it at the end
+  unless `--keep`. It plays in a fresh flat world, `luminel-test`, kept to be looked at when a check fails. It exits 0
+  when every check held or was skipped, 1 when one failed and 2 when the game could not be reached. One dev client at
+  a time on a machine: the GPU is shared.
+- The checks of light read the picture on a white concrete pad at midnight, the daylight cycle off, from a camera ten
+  blocks over its centre looking straight down, so no sky is in it: Blockpilot's `pixels name=@x,y,z r=0.3` gives a
+  spot's mean colour, and a light's tint there is its channel over the mean of the other two (redness r - (g+b)/2).
+  Each change waits 20 ticks before the picture is read, at least ten frames, as a light fades over three ticks and the
+  renderer's uniforms go through a three-deep ring. A light hangs 1.5 blocks over the pad with a reach of 3.
+- The smoke checks, on every node: `loads` (the log says `Luminel started` and `luminel:status` answers), `in-world`
+  (a fresh world is joined) and `lights`: a red light raises the redness of the spot under it by at least 40, moves a
+  spot five blocks off by less than 5, and once removed leaves its spot within 5 of where it was; then a blue light
+  likewise. Where `luminel:status` says no backend is available (`available=none`), `lights` expects `drawing=false`
+  and nothing drawn, and reports `skipped: no backend draws here`, so a node waiting for its renderer stays green; the
+  play tests are skipped there too.
+- The play tests: `moves` (a light moved from three blocks west of the centre to three east tints the spot under it
+  there, the western one back as it was), `fades` (sampled a tick apart once removed, the spot shows part of its tint on
+  the way and none by the sixth tick), `segment` (a segment six blocks long tints the pad under both ends and its
+  middle, which a point at its middle with its reach could not, and not three blocks past its end or four beside it)
+  and `cap` (a grid of 44 more lights than the backend takes, round the player, beside a red light over the pad: the
+  backend is handed its cap, the red light still tints its spot, and once cleared none are handed).
+- `--backend none` holds the backend's pick to none for the run (`luminel:backend none`): the negative control, under
+  which the checks of light fail wherever a renderer could draw.
+- Luminel's commands for Blockpilot, `help luminel:` in game: `luminel:status` (`backend`, `drawing`, `available`, the
+  backend that would draw were the pick not held, `held`, `max`, `lights` placed by every owner, `test` placed by the
+  script, `drawn` handed to the backend last frame, `pass`, the backend's report of its cost, `iris`, `shader_pack`);
+  `luminel:light add|move <name> <x,y,z> [<x,y,z>] [colour=] [reach=] [intensity=] [facing=]`, a point or a segment by
+  a name the script chooses (`move` keeps what it is not given), `luminel:light remove <name>` and `luminel:light
+  clear`; `luminel:lights`, a row for each; `luminel:grid <count> [spacing] [reach]` round the player; and
+  `luminel:backend auto|none|<id>`, holding the pick from the next frame. They place their lights as the test owner
+  `luminel-test`, through the public API.
+
 ## Layout
 
 - `settings.gradle.kts`: the nodes and `luminel-api`; `build.gradle.kts` pins the plugin versions.
@@ -100,7 +137,7 @@ occlusion is added.
 - `luminel/src/playtest/java/dev/luminel/playtest`: the play tests' commands for Blockpilot, `PlayTestCommands`, and
   `ScriptLights`, the lights a script places by name as the test owner `luminel-test`, through the public API. A source
   set of its own (`luminel/playtest.gradle.kts`) that every build compiles against Blockpilot's API and the dev client
-  runs as part of the mod, but the jar never holds.
+  runs as part of the mod, but the jar never holds. `tools/playtest.mjs` drives them (see Testing in the dev client).
 
 ## Rules the code keeps
 

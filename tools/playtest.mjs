@@ -1,0 +1,554 @@
+#!/usr/bin/env node
+// Plays Luminel in its dev client through Blockpilot (github.com/sparten11740/mc-blockpilot), a client mod that lets a
+// script drive the game and read back what it drew, and says what held. In development runs Luminel gives Blockpilot
+// commands of its own (src/playtest): luminel:light places lights by names the script chooses, through the public API,
+// luminel:status says which backend draws and how, and luminel:backend holds the backend's pick for a negative
+// control. The checks of light measure what a light does to the picture with Blockpilot's pixels, on a white concrete
+// pad at midnight, seen from straight above so that no sky is in it.
+//
+//   node tools/playtest.mjs [--node <node> | --nodes all] [--smoke] [--keep] [--backend <id>]
+//     [--blockpilot-jar <jar>] [--list] [check...]
+//
+// --node names the node to play (default the checked-in node); --nodes all plays every node Blockpilot has a jar for,
+// one after another. --smoke plays only the smoke checks, which say a node starts and draws light at all; naming checks
+// plays only those. With no dev client of the node running, one is started (./gradlew :luminel:<node>:runClient with
+// Blockpilot's release, or with the jar --blockpilot-jar names, to try one built locally) and closed again at the end,
+// unless --keep. --backend holds the backend's pick to the one of that id for the whole run, as luminel:backend does:
+// under --backend none the checks of light must fail wherever a renderer could draw. On a node where nothing can draw
+// (luminel:status says none is available), the lights check expects nothing drawn instead, and the checks of light
+// say they were skipped, so the run stays green while renderers arrive. The checks play in a fresh flat world, made
+// for them and deleted again once every check held; a failed run leaves it to be looked at. The exit code is 0 when
+// every check held or was skipped, 1 when one failed, and 2 when a game could not be started or reached.
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
+import { answers, GameGone, launcher, must, REPLY_SECONDS, send } from "./blockpilot.mjs";
+import { checkedIn, CLIENT_STARTED, nodeDir, nodeProperties, nodes, ROOT } from "./nodes.mjs";
+
+// The Blockpilot release the dev clients run, from its GitHub releases (see luminel/blockpilot.gradle.kts).
+const BLOCKPILOT_VERSION = "1.3.1";
+// The test world the checks play in, made afresh for each run.
+const WORLD = "luminel-test";
+// How long a client may take to start, and a world to be made or left, in seconds.
+const START_SECONDS = 600;
+const WORLD_SECONDS = 120;
+// The time of day the checks of light play at, midnight, in ticks, and what 26.3 answers when the clock shows it
+// already.
+const MIDNIGHT = 18000;
+const ALREADY_SET = "is already set to";
+// Where the checks' pad lies, in blocks north of where the player starts (past the grid the cap check lays round the
+// player, with its reach), and how far it stretches each way from its centre.
+const PAD_NORTH = 24;
+const PAD_HALF = 8;
+// How high over the pad the camera hangs looking straight down, in blocks: every spot the checks read, at most six
+// blocks from the pad's centre, is in the picture.
+const CAMERA_HEIGHT = 10;
+// A test light: how high over the pad it hangs and how far it reaches, in blocks.
+const LIGHT_HEIGHT = 1.5;
+const LIGHT_REACH = 3;
+// How far from a light's spot a control spot lies, in blocks: past the light's reach.
+const CONTROL_OFF = 5;
+// How far each spot read reaches to each side, in blocks.
+const SPOT = 0.3;
+// How far over the pad's surface a spot is named, in blocks: Blockpilot takes a whole coordinate for a block's centre.
+const SURFACE = 0.01;
+// How much a light must raise its own colour at its spot, 0-255 of that channel over the mean of the other two; and
+// the most a spot past its reach, or its spot once it is gone, may move.
+const LIT = 40;
+const STILL = 5;
+// How long to wait after each change before reading the picture: a light fades in and out over three ticks and the
+// renderer's uniforms go through a three-deep ring, so at least ten frames, which 20 ticks give from 10 frames a
+// second up.
+const SETTLE = "20t";
+// A light moved: how far each side of the pad's centre it is first and then, in blocks, beyond each other's reach.
+const MOVE_OFF = 3;
+// A removed light's fade: how many ticks it is sampled for once removed, a tick apart, and by which it must be gone
+// (it fades over three); and the share of its tint a sample must keep, more than none and less than all, to be seen
+// between, so that the light is seen to fade rather than pop.
+const FADE_SAMPLES = 8;
+const FADE_GONE_BY = 6;
+const FADE_BETWEEN = [0.15, 0.85];
+// A segment light: half its length, how high over the pad it runs, and how far it reaches, in blocks. A point light
+// at its middle with this reach would not reach the pad under its ends.
+const SEGMENT_HALF = 3;
+const SEGMENT_HEIGHT = 1;
+const SEGMENT_REACH = 2.5;
+// How far past a segment's end, and beside its middle, its control spots lie, in blocks.
+const SEGMENT_BEYOND = 3;
+const SEGMENT_BESIDE = 4;
+// The cap check's grid: how many lights it places past the backend's cap, their spacing and reach in blocks, small
+// enough that the grid round the player lights nothing of the pad.
+const CAP_EXTRA = 44;
+const CAP_SPACING = 1;
+const CAP_REACH = 4;
+
+const failures = [];
+const skipped = [];
+
+/** Records a check's outcome and prints it, with what was seen. */
+function expect(held, what, seen = "") {
+  console.log(`  ${held ? "ok  " : "FAIL"} ${what}${seen ? `: ${seen}` : ""}`);
+  if (!held) {
+    failures.push(what);
+  }
+}
+
+/** Records a check that could not play its part here and why, which is not a failure. */
+function skip(what, why, seen = "") {
+  console.log(`  skip ${what}: skipped: ${why}${seen ? ` (${seen})` : ""}`);
+  skipped.push(`${what}: ${why}`);
+}
+
+/** The nodes Blockpilot has a jar for: those marked `blockpilot=true` in their gradle.properties. */
+function blockpilotNodes() {
+  return nodes().filter((node) => nodeProperties(node).blockpilot === "true");
+}
+
+/**
+ * Whether a child process still runs. This script blocks Node's event loop, so a child that has exited is never reaped:
+ * it stays a zombie, which still answers a signal, and only ps tells the two apart.
+ */
+function alive(pid) {
+  const { stdout } = spawnSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" });
+  return stdout === null || (stdout.trim() !== "" && !stdout.trim().startsWith("Z"));
+}
+
+/** Starts a node's dev client with Blockpilot, as its Gradle properties ask, unless one answers; whether it did. */
+function reachGame(node, clientProperties) {
+  if (answers(node)) {
+    return false;
+  }
+  console.log(`  starting ${node}'s dev client`);
+  if (process.platform === "darwin") {
+    // With the display asleep a window cannot open, so keep it awake while the client runs.
+    spawn("caffeinate", ["-u", "-t", "3600"], { detached: true, stdio: "ignore" }).unref();
+  }
+  const gradle = spawn("./gradlew", [`:luminel:${node}:runClient`, ...clientProperties, "--console=plain"],
+    { cwd: ROOT, detached: true, stdio: "ignore" });
+  gradle.unref();
+  const deadline = Date.now() + START_SECONDS * 1000;
+  while (Date.now() < deadline) {
+    spawnSync("sleep", ["5"]);
+    if (!alive(gradle.pid)) {
+      throw new GameGone(`${node}'s dev client closed as it started: `
+        + `run ./gradlew :luminel:${node}:runClient to see why`);
+    }
+    const ready = existsSync(launcher(node))
+      && spawnSync(launcher(node), ["--json", "--wait-ready", "5", "status"], { encoding: "utf8" }).status === 0;
+    if (ready) {
+      return true;
+    }
+  }
+  throw new GameGone(`${node}'s dev client did not come up within ${START_SECONDS} s`);
+}
+
+/**
+ * A fresh flat world, the player standing in it, with the chunks in view arrived, at midnight with the daylight cycle
+ * off (the rule's name changed in 1.21.11, so both are tried); a world already open is saved and left first. Where the
+ * player stands in it: where every check starts.
+ */
+function freshWorld(node) {
+  send(node, "?leave", WORLD_SECONDS);
+  send(node, `?delete world ${WORLD}`);
+  must(node, `create world ${WORLD} flat peaceful`, WORLD_SECONDS);
+  send(node, "?server gamerule doDaylightCycle false; ?server gamerule advance_time false");
+  midnight(node);
+  return must(node, `wait 40t; settle timeout=${WORLD_SECONDS}s; status`, WORLD_SECONDS + REPLY_SECONDS).pos;
+}
+
+/**
+ * Sets midnight on the server, which the client hears of within a second. 26.3 refuses to set the clock to the time it
+ * shows already, which is midnight all the same.
+ */
+function midnight(node) {
+  const [reply] = send(node, `server time set ${MIDNIGHT}`);
+  if (reply.ok === false && !String(reply.arg).includes(ALREADY_SET)) {
+    throw new Error(`midnight could not be set: ${reply.err} ${reply.arg ?? ""}`);
+  }
+}
+
+/**
+ * Puts everything back as every check starts: no test lights, the backend picked as the run asks, the camera the
+ * player's own and the player on the spot they joined the world on, at midnight.
+ */
+function backToStart(node, [x, y, z], backend) {
+  send(node, "?luminel:light clear; ?camera reset");
+  midnight(node);
+  must(node, `luminel:backend ${backend}; server tp @p ${x} ${y} ${z} 0 0; wait 5t`);
+}
+
+/** Leaves the test world, and deletes it when every check on the node held. */
+function leaveWorld(node, held) {
+  send(node, "?leave", WORLD_SECONDS);
+  if (held) {
+    send(node, `?delete world ${WORLD}`);
+  }
+}
+
+/**
+ * Plays a check from where every check starts: one that throws has failed, but the others still play; only losing the
+ * game ends the node.
+ */
+function runCheck(name, node, start, backend) {
+  try {
+    backToStart(node, start, backend);
+    CHECKS[name].run(node, start);
+  } catch (error) {
+    if (error instanceof GameGone) {
+      throw error;
+    }
+    expect(false, `${name} could not finish`, error.message);
+  }
+}
+
+/** Quits a node's client, which saves the world and waits for the game to exit. */
+function closeGame(node) {
+  try {
+    send(node, "quit");
+  } catch (error) {
+    if (!(error instanceof GameGone)) {
+      throw error;
+    }
+  }
+}
+
+// --- The pad ---------------------------------------------------------------------------------------------------------
+
+/** A position as Blockpilot takes it, x,y,z, to a thousandth of a block. */
+function pos([x, y, z]) {
+  return [x, y, z].map((coordinate) => Number(coordinate.toFixed(3))).join(",");
+}
+
+/** The centre of the pad's surface for a check starting there: the player's feet are level with it. */
+function padCentre(start) {
+  const [x, y, z] = start.map(Math.floor);
+  return [x + 0.5, y, z - PAD_NORTH + 0.5];
+}
+
+/** A point of the pad's surface so far east and south of its centre, in blocks. */
+function onPad([x, y, z], east = 0, south = 0) {
+  return [x + east, y, z + south];
+}
+
+/** A point so high over a point of the pad, in blocks. */
+function over([x, y, z], height) {
+  return [x, y + height, z];
+}
+
+/**
+ * Lays the white concrete pad level with the ground, unless an earlier check has (the game refuses a fill that changes
+ * nothing), and hangs the camera over its centre looking straight down; the pad's centre.
+ */
+function layPad(node, start) {
+  const centre = padCentre(start);
+  const [x, y, z] = centre.map(Math.floor);
+  send(node, `?server fill ${x - PAD_HALF} ${y - 1} ${z - PAD_HALF} ${x + PAD_HALF} ${y - 1} ${z + PAD_HALF} `
+    + "minecraft:white_concrete");
+  const laid = must(node, `block ${x},${y - 1},${z}`).id;
+  if (laid !== "white_concrete") {
+    throw new Error(`the pad's centre is ${laid}, not white concrete`);
+  }
+  must(node, `camera at ${pos(over(centre, CAMERA_HEIGHT))} look ${pos(centre)}; wait ${SETTLE}`);
+  return centre;
+}
+
+/**
+ * Runs a script of steps, if any, waits for the picture to settle, and reads the spots named, each a point of the pad's
+ * surface: each one's mean colour by its name.
+ */
+function read(node, steps, spots) {
+  const regions = Object.entries(spots).map(([name, at]) => `${name}=@${pos(over(at, SURFACE))}`).join(" ");
+  return must(node, `${steps ? `${steps}; ` : ""}wait ${SETTLE}; pixels ${regions} r=${SPOT}`);
+}
+
+/** How much a spot shows a colour's channel ("r" or "b") over the mean of the other two, 0-255. */
+function tint(region, channel) {
+  const others = ["r", "g", "b"].filter((other) => other !== channel);
+  return region[channel] - (region[others[0]] + region[others[1]]) / 2;
+}
+
+/** How much a spot's tint in a channel changed from one reading to another. */
+function change(before, after, name, channel) {
+  return Math.round(tint(after[name], channel) - tint(before[name], channel));
+}
+
+/** A light's step, as luminel:light takes it: a point light added by that name, of that colour and reach. */
+function addLight(name, at, colour, reach = LIGHT_REACH) {
+  return `luminel:light add ${name} ${pos(at)} colour=${colour} reach=${reach}`;
+}
+
+/**
+ * Whether light can be drawn on this node: luminel:status names a backend available, held or not. Where none is, the
+ * check is skipped, saying so, and the caller plays no further.
+ */
+function drawsHere(node, check) {
+  const status = must(node, "luminel:status");
+  if (status.available === "none") {
+    skip(check, "no backend draws here", `backend ${status.backend}, drawing ${status.drawing}`);
+    return false;
+  }
+  return true;
+}
+
+// --- Checks ----------------------------------------------------------------------------------------------------------
+
+// The game starts with Luminel in it: its client half logs that it started, and the play tests' commands answer.
+function checkLoads(node) {
+  const log = join(nodeDir(node), "run", "logs", "latest.log");
+  const lines = existsSync(log) ? readFileSync(log, "utf8").split("\n") : [];
+  const line = lines.find((entry) => entry.includes(CLIENT_STARTED));
+  const status = must(node, "luminel:status");
+  expect(Boolean(line) && typeof status.backend === "string",
+    "the game starts with Luminel, whose commands answer for Blockpilot",
+    `${line ? line.slice(line.indexOf(CLIENT_STARTED)) : "no line in the log"}; backend ${status.backend}`);
+}
+
+// A world can be made and played: the player stands in it, alive.
+function checkInWorld(node) {
+  const status = must(node, "status");
+  expect(Array.isArray(status.pos) && status.hp > 0, "a fresh world is joined, the player standing in it",
+    status.pos ? status.pos.join(", ") : "");
+}
+
+/**
+ * A light of that colour, hung over the pad's centre, tints the spot under it in its colour, leaves a spot past its
+ * reach as it was, and leaves no tint once it is removed.
+ */
+function lightsAndGoes(node, colour, centre) {
+  const channel = colour === "red" ? "r" : "b";
+  const spots = { lit: centre, control: onPad(centre, CONTROL_OFF) };
+  const before = read(node, "", spots);
+  const lit = read(node, addLight(colour, over(centre, LIGHT_HEIGHT), colour), spots);
+  const gone = read(node, `luminel:light remove ${colour}`, spots);
+  const [rise, control, back] = [change(before, lit, "lit", channel), change(before, lit, "control", channel),
+    change(before, gone, "lit", channel)];
+  expect(rise >= LIT && Math.abs(control) < STILL && Math.abs(back) < STILL,
+    `a ${colour} light over the white pad tints the spot under it ${colour}, not one past its reach, `
+      + "and leaves no tint once removed",
+    `tint under it +${rise}, past its reach ${control}, once removed ${back}`);
+}
+
+/**
+ * With no backend to draw with, the status says nothing draws, and a red light placed changes nothing on the pad: the
+ * check is skipped, saying so, rather than failed.
+ */
+function nothingDrawn(node, centre, status) {
+  const spots = { lit: centre };
+  const before = read(node, "", spots);
+  const after = read(node, addLight("red", over(centre, LIGHT_HEIGHT), "red"), spots);
+  const rise = change(before, after, "lit", "r");
+  if (!status.drawing && Math.abs(rise) < STILL) {
+    skip("lights", "no backend draws here",
+      `backend ${status.backend}, drawing false, a red light moved its spot ${rise}`);
+    return;
+  }
+  expect(false, "with no backend to draw with, the status says nothing draws and nothing is drawn",
+    `drawing ${status.drawing}, a red light moved its spot ${rise}`);
+}
+
+// Light is drawn where it falls and nowhere else (docs/plan.md 5): on a white concrete pad at midnight, seen from
+// straight above, a red light tints the spot under it red, a spot past its reach not at all, and once removed the spot
+// is as it was; a blue light likewise in blue. Where nothing can draw, the status must say so and nothing be drawn.
+function checkLights(node, start) {
+  const status = must(node, "luminel:status");
+  const centre = layPad(node, start);
+  if (status.available === "none") {
+    nothingDrawn(node, centre, status);
+    return;
+  }
+  lightsAndGoes(node, "red", centre);
+  lightsAndGoes(node, "blue", centre);
+}
+
+// A light moved by its handle lights where it is now and no longer where it was: a red light over the pad west of its
+// centre tints the spot under it, and moved east, the spot under it there, the western spot as it was.
+function checkMoves(node, start) {
+  if (!drawsHere(node, "moves")) {
+    return;
+  }
+  const centre = layPad(node, start);
+  const spots = { west: onPad(centre, -MOVE_OFF), east: onPad(centre, MOVE_OFF) };
+  const before = read(node, "", spots);
+  const lit = read(node, addLight("mover", over(spots.west, LIGHT_HEIGHT), "red"), spots);
+  const moved = read(node, `luminel:light move mover ${pos(over(spots.east, LIGHT_HEIGHT))}`, spots);
+  const [westLit, eastLit, eastMoved, westMoved] = [change(before, lit, "west", "r"),
+    change(before, lit, "east", "r"), change(before, moved, "east", "r"), change(before, moved, "west", "r")];
+  expect(westLit >= LIT && Math.abs(eastLit) < STILL && eastMoved >= LIT && Math.abs(westMoved) < STILL,
+    "a light moved lights the pad where it is now and no longer where it was",
+    `west +${westLit}, east ${eastLit}; moved east: east +${eastMoved}, west ${westMoved}`);
+}
+
+/** The tints a sample's rows read of a spot, oldest first. */
+function sampledTints(reply, name, channel) {
+  return reply.rows.map((row) => Math.round(tint(row[name], channel)));
+}
+
+// A removed light fades out over three ticks rather than popping (docs/plan.md 3): sampled a tick apart once removed,
+// the spot under a red light shows its tint part gone on the way, and none by the sixth tick.
+function checkFades(node, start) {
+  if (!drawsHere(node, "fades")) {
+    return;
+  }
+  const centre = layPad(node, start);
+  const spots = { lit: centre };
+  const before = read(node, "", spots);
+  const lit = read(node, addLight("fading", over(centre, LIGHT_HEIGHT), "red"), spots);
+  const reply = must(node, `luminel:light remove fading; sample pixels lit=@${pos(over(centre, SURFACE))} r=${SPOT} `
+    + `every 1t x${FADE_SAMPLES}`);
+  const base = tint(before.lit, "r");
+  const full = tint(lit.lit, "r") - base;
+  const left = sampledTints(reply, "lit", "r").map((value) => value - base);
+  const between = left.some((tinted) => tinted > FADE_BETWEEN[0] * full && tinted < FADE_BETWEEN[1] * full);
+  const gone = left.slice(FADE_GONE_BY - 1).every((tinted) => Math.abs(tinted) < STILL);
+  expect(full >= LIT && between && gone, "a removed light fades out over a few ticks, no pop",
+    `lit +${Math.round(full)}, then a tick apart ${left.map(Math.round).join(" ")}`);
+}
+
+// A segment light lights a band along its whole length (docs/plan.md 3): a red segment over the pad lights the spots
+// under both its ends and its middle, though a point at its middle with its reach would light neither end, and not the
+// pad past its end or beside it.
+function checkSegment(node, start) {
+  if (!drawsHere(node, "segment")) {
+    return;
+  }
+  const centre = layPad(node, start);
+  const [west, east] = [onPad(centre, -SEGMENT_HALF), onPad(centre, SEGMENT_HALF)];
+  const spots = { west, middle: centre, east, beyond: onPad(east, SEGMENT_BEYOND), beside: onPad(centre, 0,
+    SEGMENT_BESIDE) };
+  const before = read(node, "", spots);
+  const lit = read(node, `luminel:light add band ${pos(over(west, SEGMENT_HEIGHT))} ${pos(over(east, SEGMENT_HEIGHT))} `
+    + `colour=red reach=${SEGMENT_REACH}`, spots);
+  const rises = Object.fromEntries(Object.keys(spots).map((name) => [name, change(before, lit, name, "r")]));
+  const band = ["west", "middle", "east"].every((name) => rises[name] >= LIT);
+  const outside = ["beyond", "beside"].every((name) => Math.abs(rises[name]) < STILL);
+  expect(band && outside, "a segment light lights the pad along its whole length and not past it or beside it",
+    Object.entries(rises).map(([name, rise]) => `${name} ${rise}`).join(", "));
+}
+
+// More lights than the backend takes are capped, the best drawn (docs/plan.md 3): with a red light over the pad and a
+// grid of more than the cap round the player, the backend is handed just its cap, the red light, adding most to the
+// picture, still lights its spot, and once they are cleared every place is given up; the client goes on answering.
+function checkCap(node, start) {
+  if (!drawsHere(node, "cap")) {
+    return;
+  }
+  const centre = layPad(node, start);
+  const { max } = must(node, "luminel:status");
+  const spots = { lit: centre };
+  const before = read(node, "", spots);
+  const lit = read(node, `${addLight("best", over(centre, LIGHT_HEIGHT), "red")}; `
+    + `luminel:grid ${max + CAP_EXTRA} ${CAP_SPACING} ${CAP_REACH}`, spots);
+  const full = must(node, "luminel:status");
+  const cleared = must(node, `luminel:light clear; wait ${SETTLE}; luminel:status`);
+  const rise = change(before, lit, "lit", "r");
+  expect(full.drawn === max && full.test === max + CAP_EXTRA + 1 && rise >= LIT && cleared.drawn === 0,
+    "more lights than the cap draw the cap, the best among them, and clearing them gives every place up",
+    `${full.test} placed, ${full.drawn} drawn of at most ${max}, the best's spot +${rise}; `
+      + `${cleared.drawn} drawn once cleared`);
+}
+
+// The checks, in the order they play: what each says held, and whether it is a smoke check, played on every node.
+const CHECKS = {
+  loads: { run: checkLoads, smoke: true, about: "the game starts with Luminel, whose commands answer for Blockpilot" },
+  "in-world": { run: checkInWorld, smoke: true, about: "a fresh flat world is made and joined" },
+  lights: {
+    run: checkLights, smoke: true,
+    about: "a red light, then a blue, tints the pad under it and nothing past its reach, and goes once removed",
+  },
+  moves: { run: checkMoves, smoke: false, about: "a light moved lights where it is now and no longer where it was" },
+  fades: { run: checkFades, smoke: false, about: "a removed light fades out over a few ticks, no pop" },
+  segment: { run: checkSegment, smoke: false, about: "a segment light lights a band along its whole length" },
+  cap: { run: checkCap, smoke: false, about: "more lights than the cap draw the best ones, and nothing crashes" },
+};
+
+/** Plays the checks chosen on one node, starting its client if need be and closing it again unless kept. */
+function playNode(node, chosen, clientProperties, keep, backend) {
+  console.log(`\n${node}`);
+  let started = false;
+  let reached = true;
+  const failedBefore = failures.length;
+  const skippedBefore = skipped.length;
+  try {
+    started = reachGame(node, clientProperties);
+    const start = freshWorld(node);
+    chosen.forEach((name) => runCheck(name, node, start, backend));
+    leaveWorld(node, failures.length === failedBefore);
+  } catch (error) {
+    if (error instanceof GameGone) {
+      console.error(`  ${error.message}`);
+      reached = false;
+    } else {
+      expect(false, "the test world is made ready for the checks", error.message);
+    }
+  }
+  for (let failed = failedBefore; failed < failures.length; failed++) {
+    failures[failed] = `${node}: ${failures[failed]}`;
+  }
+  for (let passed = skippedBefore; passed < skipped.length; passed++) {
+    skipped[passed] = `${node}: ${skipped[passed]}`;
+  }
+  if (started && !keep) {
+    closeGame(node);
+  }
+  return reached;
+}
+
+function main() {
+  const args = process.argv.slice(2);
+  if (args.includes("--list")) {
+    const row = ([name, check]) => `${name.padEnd(12)}${check.smoke ? "smoke " : "      "}${check.about}`;
+    Object.entries(CHECKS).forEach((check) => console.log(row(check)));
+    return 0;
+  }
+  const valueOf = (option) => (args.includes(option) ? args[args.indexOf(option) + 1] : undefined);
+  if (args.includes("--nodes") && valueOf("--nodes") !== "all") {
+    console.error("--nodes takes only all, to play every Blockpilot node; --node <node> plays one");
+    return 2;
+  }
+  const nodesPlayed = args.includes("--nodes") ? blockpilotNodes() : [valueOf("--node") ?? checkedIn()];
+  const unknownNodes = nodesPlayed.filter((node) => !nodes().includes(node));
+  if (unknownNodes.length) {
+    console.error(`No such node: ${unknownNodes.join(", ")}. The nodes are ${nodes().join(", ")}.`);
+    return 2;
+  }
+  // A jar is built for one Minecraft version and loader, named for it (blockpilot-<version>+<node>.jar), so it plays
+  // that one node; Gradle would read a relative path from the node's folder, so it goes on whole.
+  const blockpilotJar = valueOf("--blockpilot-jar") && resolve(valueOf("--blockpilot-jar"));
+  const forNode = blockpilotJar && nodesPlayed.length === 1
+    && basename(blockpilotJar).endsWith(`+${nodesPlayed[0]}.jar`);
+  if (blockpilotJar && (!existsSync(blockpilotJar) || !forNode || args.includes("--nodes"))) {
+    console.error("--blockpilot-jar takes one node and a jar there for it, blockpilot-<version>+<node>.jar: "
+      + blockpilotJar);
+    return 2;
+  }
+  const backend = valueOf("--backend") ?? "auto";
+  const takesValue = ["--node", "--nodes", "--blockpilot-jar", "--backend"];
+  const named = args.filter((arg, i) => !arg.startsWith("--") && !takesValue.includes(args[i - 1]));
+  const unknown = named.filter((name) => !CHECKS[name]);
+  if (unknown.length) {
+    console.error(`No such check: ${unknown.join(", ")}. See --list.`);
+    return 2;
+  }
+  const wanted = (name) => (named.length ? named.includes(name) : !args.includes("--smoke") || CHECKS[name].smoke);
+  const chosen = Object.keys(CHECKS).filter(wanted);
+  const clientProperties = [blockpilotJar ? `-Pluminel.blockpilotJar=${blockpilotJar}`
+    : `-Pluminel.blockpilot=${BLOCKPILOT_VERSION}`];
+  const unreached = nodesPlayed.filter((node) => !playNode(node, chosen, clientProperties, args.includes("--keep"),
+    backend));
+  if (skipped.length) {
+    console.log(`\n${skipped.length} skipped:\n  ${skipped.join("\n  ")}`);
+  }
+  if (failures.length) {
+    console.log(`\n${failures.length} failed:\n  ${failures.join("\n  ")}`);
+  }
+  if (unreached.length) {
+    console.log(`\nNot played, the game not reached: ${unreached.join(", ")}.`);
+    return 2;
+  }
+  if (failures.length === 0) {
+    console.log(skipped.length ? "\nEvery check held or was skipped." : "\nEvery check held.");
+  }
+  return failures.length === 0 ? 0 : 1;
+}
+
+process.exit(main());

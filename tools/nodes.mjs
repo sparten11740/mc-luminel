@@ -23,6 +23,11 @@ export function nodeDir(node) {
   return join(TREE, "versions", node);
 }
 
+/** The node the sources are checked in for, as stonecutter.gradle.kts names it active. */
+export function checkedIn() {
+  return readFileSync(join(TREE, "stonecutter.gradle.kts"), "utf8").match(/^stonecutter active "([^"]+)"/m)[1];
+}
+
 /** A node's loader: the part of its name after the last dash. */
 export function loaderOf(node) {
   return node.slice(node.lastIndexOf("-") + 1);

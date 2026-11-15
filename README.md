@@ -79,3 +79,6 @@ surfaces whose colour the renderer cannot know, `/luminel clear` takes the test 
 which backend draws, what its pass costs and whether an Iris shader pack is in use (the lights are drawn over a pack's
 picture too). Depth-only light knows nothing of walls: a light behind one still lights the room in front of it until
 occlusion is added.
+
+`node tools/playtest.mjs [--node <node> | --nodes all]` plays a node's dev client through Blockpilot and checks that a
+light placed tints the ground under it in its colour and nothing past its reach; AGENTS.md says what each check reads.
