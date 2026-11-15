@@ -36,7 +36,12 @@ import org.lwjgl.opengl.GL11;
  * <li>a light facing one way becomes one of Veil's area lights, as long as its stretch and of no width, shining out of
  * its facing from a little behind it: Veil's point lights know no facing. Veil fades an area light by the angle from
  * straight out, to nothing straight behind it, rather than stopping it at its own plane, so what lies behind a strip's
- * wall at a slant still catches a little of it.</li>
+ * wall at a slant still catches a little of it;</li>
+ * <li>a spot light becomes one of Veil's area lights no wider than a point, at its place, its face turned to its aim
+ * and its angle the spot's outer cone, the nearest Veil comes to a spot light (its point lights shine every way, and
+ * its directional light is the sun's). Veil fades an area light smoothly from straight out to nothing at its angle,
+ * so the light falls to nothing at the outer cone as ours does, but is at full strength only straight along the aim,
+ * where ours keeps it so out to the inner cone, which Veil has no way to take: a spot looks narrower under Veil.</li>
  * </ul>
  * Each takes the light's colour, and its intensity times its fade as its brightness, and Veil's occlusion where solid
  * blocks are to stop it (shadows on and its group asking for them). Veil's occlusion marches each pixel's ray through
@@ -112,7 +117,9 @@ final class VeilLights {
         int area = 0;
         for (DrawnLight light : lights) {
             boolean occluded = shadows && light.shadows();
-            if (light.hasFacing()) {
+            if (light.hasCone()) {
+                shineSpot(kept(areas, area++, AreaLightData::new), light, occluded);
+            } else if (light.hasFacing()) {
                 shineArea(kept(areas, area++, AreaLightData::new), light, occluded);
             } else {
                 point = shinePoints(light, point, occluded);
@@ -155,11 +162,9 @@ final class VeilLights {
 
     /**
      * Places an area light for a light facing one way: its middle half way along the stretch and as far behind it as
-     * {@link ClearOfBlocks} finds clear, up to {@link #AREA_BEHIND}, its length along the stretch (or any way across
-     * the facing, for a point) and its face turned to the facing, solid blocks stopping it when {@code occluded},
-     * unless the strip is set into a block, when it lies {@link #AREA_BEHIND} behind without occlusion. Veil turns a
-     * point in the world into the light's own frame with its orientation: its length along x, across it y, the way it
-     * shines z.
+     * {@link ClearOfBlocks} finds clear, up to {@link #AREA_BEHIND}, turned to the light ({@link #orient}), solid
+     * blocks stopping it when {@code occluded}, unless the strip is set into a block, when it lies {@link
+     * #AREA_BEHIND} behind without occlusion.
      */
     private void shineArea(AreaLightData area, DrawnLight light, boolean occluded) {
         double behind = ClearOfBlocks.behind(light, AREA_BEHIND, AREA_NEAREST, blocks);
@@ -167,6 +172,36 @@ final class VeilLights {
         if (!clear) {
             behind = AREA_BEHIND;
         }
+        float length = orient(area, light);
+        area.setSize(length / 2, 0).setAngle(FACING_ANGLE).setDistance(light.reach())
+            .setOcclusionEnabled(occluded && clear);
+        shine(area, light);
+        // Last, as only the position marks the light changed for Veil 4.3, its orientation with it.
+        area.getPositionMutable().set((light.x1() + light.x2()) / 2 - light.facingX() * behind,
+            (light.y1() + light.y2()) / 2 - light.facingY() * behind,
+            (light.z1() + light.z2()) / 2 - light.facingZ() * behind);
+    }
+
+    /**
+     * Places an area light for a spot light: no wider than a point, at the spot's place, turned to its aim ({@link
+     * #orient}), its angle the spot's outer cone, solid blocks stopping it when {@code occluded}, unless it lies inside
+     * a solid block, whose block Veil's march would count, when it shines without occlusion, as a point does there.
+     */
+    private void shineSpot(AreaLightData area, DrawnLight light, boolean occluded) {
+        orient(area, light);
+        area.setSize(0, 0).setAngle(light.coneOuter()).setDistance(light.reach())
+            .setOcclusionEnabled(occluded && !stopsLight(light.x1(), light.y1(), light.z1()));
+        shine(area, light);
+        // Last, as only the position marks the light changed for Veil 4.3, its orientation with it.
+        area.getPositionMutable().set(light.x1(), light.y1(), light.z1());
+    }
+
+    /**
+     * Turns an area light's face to a light's facing, its length along the light's stretch, or any way across the
+     * facing for a point; the stretch's length across the facing, in blocks. Veil turns a point in the world into the
+     * light's own frame with its orientation: its length along x, across it y, the way it shines z.
+     */
+    private float orient(AreaLightData area, DrawnLight light) {
         out.set((float) light.facingX(), (float) light.facingY(), (float) light.facingZ());
         along.set((float) (light.x2() - light.x1()), (float) (light.y2() - light.y1()),
             (float) (light.z2() - light.z1()));
@@ -182,13 +217,7 @@ final class VeilLights {
         }
         out.cross(along, across);
         area.getOrientationMutable().setFromNormalized(turn.set(along, across, out)).conjugate();
-        area.setSize(length / 2, 0).setAngle(FACING_ANGLE).setDistance(light.reach())
-            .setOcclusionEnabled(occluded && clear);
-        shine(area, light);
-        // Last, as only the position marks the light changed for Veil 4.3, its orientation with it.
-        area.getPositionMutable().set((light.x1() + light.x2()) / 2 - light.facingX() * behind,
-            (light.y1() + light.y2()) / 2 - light.facingY() * behind,
-            (light.z1() + light.z2()) / 2 - light.facingZ() * behind);
+        return length;
     }
 
     /** Whether the block at a place in the world stops light, as Veil's grid counts it, so Veil's march ends there. */
