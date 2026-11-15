@@ -59,6 +59,23 @@ export function apiJar() {
   return join(ROOT, `${id}-api`, "build", "libs", `${id}-api-${version}.jar`);
 }
 
+// Luminel for Shader Packs, the optional jar that writes patched copies of shader packs for Luminel's lights: its
+// folder, the line its client half logs as it starts (LuminelPacks), which a dedicated server must never log, and its
+// loaders, a jar for each.
+const PACKS_PROJECT = join(ROOT, "luminel-packs");
+export const PACKS_STARTED = "Luminel for Shader Packs started";
+export const PACKS_LOADERS = ["neoforge", "fabric"];
+
+/** Luminel for Shader Packs' gradle.properties, as a map: its id, name, version and the versions it accepts. */
+export function packsProperties() {
+  return readProperties(join(PACKS_PROJECT, "gradle.properties"));
+}
+
+/** The jar Luminel for Shader Packs' build leaves in build/libs for a loader, for its version now. */
+export function packsJarOf(loader) {
+  return join(ROOT, "build", "libs", `luminel-packs-${packsProperties().mod_version}+${loader}.jar`);
+}
+
 /** A gradle.properties file as a map, comments left out. */
 function readProperties(file) {
   const lines = readFileSync(file, "utf8").split("\n").filter((line) => line.includes("=") && !line.startsWith("#"));

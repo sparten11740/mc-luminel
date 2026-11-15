@@ -5,12 +5,13 @@
 // test pack). A setup names what a run brings: `sodium`, `embeddium`, or `iris:<pack>`, Iris with the Sodium build it
 // requires and the pack switched on.
 //
-//   node tools/renderers.mjs [--list] [--check] [--fetch] [--clear <node>...]
+//   node tools/renderers.mjs [--list] [--check] [--fetch [<pack>...]] [--clear <node>...]
 //
 // --list (the default) prints every setup and the builds it brings on each node. --check asks Modrinth about every
 // pin: that the version exists and is for the node's game version and loader, and that its file has the SHA-1 pinned.
-// --fetch downloads every pinned file into the cache, build/renderers, checking each. --clear takes out of a node's run
-// folder whatever a renderer run left there, as the next run would anyway.
+// --fetch downloads every pinned file into the cache, build/renderers, checking each, or only the packs named (photon
+// makeup, the releases Luminel for Shader Packs' patches are for, which its unit tests patch there). --clear takes out
+// of a node's run folder whatever a renderer run left there, as the next run would anyway.
 //
 // tools/playtest.mjs --renderer <setup> plays a node under a setup through prepareRenderer and clearRenderer: each file
 // is downloaded into the cache once, and before every use checked against Modrinth (the file's SHA-1 must name the
@@ -375,9 +376,14 @@ async function check() {
   return held;
 }
 
-/** Downloads every pinned file into the cache, checking each against Modrinth. */
-async function fetchAll() {
-  for (const [, build] of [...modPins(), ...packPins()]) {
+/** Downloads every pinned file into the cache, or only the packs named, checking each against Modrinth. */
+async function fetchPinned(packs) {
+  const unknown = packs.filter((pack) => !PACKS[pack]);
+  if (unknown.length) {
+    throw new Error(`no pinned pack ${unknown.join(", ")}: the packs are ${Object.keys(PACKS).join(", ")}`);
+  }
+  const named = packs.map((pack) => pinned(PACKS[pack].build, PACKS[pack].name, PACKS[pack].project));
+  for (const build of packs.length ? named : [...modPins(), ...packPins()].map(([, pin]) => pin)) {
     console.log(`  ${build.name}: ${await checkedFile(build)}`);
   }
 }
@@ -399,7 +405,7 @@ async function main() {
     return (await check()) ? 0 : 1;
   }
   if (args.includes("--fetch")) {
-    await fetchAll();
+    await fetchPinned(args.filter((arg) => !arg.startsWith("--")));
     return 0;
   }
   list();

@@ -1,8 +1,8 @@
 name: build
 
-# Every push to main and every pull request: every node builds, every jar holds only its own loader's and game
-# version's, and every jar leaves a real dedicated server of its loader starting and stopping cleanly, as a client-only
-# library must.
+# Every push to main and every pull request: every node builds, and Luminel for Shader Packs' jar for each loader;
+# every jar holds only its own loader's and game version's, and every jar leaves a real dedicated server of its loader
+# starting and stopping cleanly, as a client-only library must.
 on:
   push:
     branches: [main]
@@ -35,6 +35,10 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
+      # The releases Luminel for Shader Packs' patches are for, from Modrinth, each checked by its hashes, so that its
+      # unit tests write a patched copy from each.
+      - name: Fetch the packs the patches are for
+        run: node tools/renderers.mjs --fetch photon makeup
       - name: Build every node
         run: ./gradlew build -Porg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64
       - name: Audit the jars

@@ -9,12 +9,18 @@
 //
 //   node tools/audit.mjs
 //
+// It audits Luminel for Shader Packs' jars too, one a loader: each with its own loader's metadata only, pinning the
+// Minecraft versions luminel-packs/gradle.properties names, Fabric's marking it client-only, none of the other
+// loader's half, none of Luminel's own classes, nothing of Blockpilot's or Veil's, and no shader but Luminel's include:
+// it carries what its patches put into packs, never a pack's code.
+//
 // Reads build/libs and luminel-api/build/libs as ./gradlew assemble leaves them. The exit code is 0 when every jar
 // holds up and 1 when one does not.
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
-import { apiJar, jarOf, loaderOf, nodeProperties, nodes, ROOT, treeProperties } from "./nodes.mjs";
+import { apiJar, jarOf, loaderOf, nodeProperties, nodes, PACKS_LOADERS, packsJarOf, packsProperties, ROOT,
+  treeProperties } from "./nodes.mjs";
 
 const LIBS = join(ROOT, "build", "libs");
 
@@ -138,6 +144,32 @@ function apiOfItsOwnJar() {
     return null;
   }
   return api;
+}
+
+// The classes Luminel for Shader Packs' jars hold, all of them its own, and the one shader they may: Luminel's include,
+// which the copies it writes take. Any other shader file would be a pack's.
+const PACKS_PACKAGE = "dev/luminel/packs/";
+const PACKS_INCLUDE = `${PACKS_PACKAGE}luminel.glsl`;
+const SHADER = /\.(glsl|fsh|vsh|gsh|csh|tcs|tes)$/;
+
+/** Audits Luminel for Shader Packs' jar for a loader: its metadata, and nothing in it that is not its own. */
+function auditPacks(loader) {
+  const jar = packsJarOf(loader);
+  const name = basename(jar);
+  if (!existsSync(jar)) {
+    fault(name, "missing");
+    return;
+  }
+  const paths = entries(jar);
+  const own = METADATA[loader];
+  auditMetadata(jar, name, paths, own, packsProperties()[`minecraft_version_range_${loader}`]);
+  const othersMetadata = Object.entries(METADATA).filter(([other]) => other !== loader).map(([, meta]) => meta.file);
+  const strays = paths.filter((path) => othersMetadata.includes(path)
+    || own.foreign.some((half) => path.startsWith(`${PACKS_PACKAGE}platform/${half}/`))
+    || (path.startsWith("dev/") && !path.startsWith(PACKS_PACKAGE) && !path.endsWith("/"))
+    || (SHADER.test(path) && path !== PACKS_INCLUDE)
+    || NEVER.some((pattern) => pattern.test(path)));
+  strays.forEach((path) => fault(name, `holds ${path}`));
 }
 
 // --- Class files -----------------------------------------------------------------------------------------------------
@@ -265,8 +297,13 @@ function main() {
   const { mod_id: id, mod_version: version } = treeProperties();
   const ofThisVersion = built.filter((name) => name.startsWith(`${id}-${version}+`));
   ofThisVersion.filter((name) => !expected.has(name)).forEach((name) => fault(name, "belongs to no node"));
+  PACKS_LOADERS.forEach(auditPacks);
+  const packsJars = new Set(PACKS_LOADERS.map((loader) => basename(packsJarOf(loader))));
+  built.filter((name) => name.startsWith(`luminel-packs-${packsProperties().mod_version}+`) && !packsJars.has(name))
+    .forEach((name) => fault(name, "belongs to no loader"));
   console.log(failures.length === 0
-    ? `Every jar holds up: ${every.length} nodes, each with luminel-api's ${api.size} classes.`
+    ? `Every jar holds up: ${every.length} nodes, each with luminel-api's ${api.size} classes, and Luminel for `
+      + `Shader Packs' ${packsJars.size} jars.`
     : `${failures.length} faults:\n  ${failures.join("\n  ")}`);
   return failures.length === 0 ? 0 : 1;
 }

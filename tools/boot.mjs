@@ -2,9 +2,10 @@
 // Boots each built jar on a real dedicated server of its loader, as players install it, and says whether the server
 // came through: Luminel is client-only, so a server with it in its mods folder must start, run and stop as if it were
 // not there. Each node's jar in build/libs boots on the loader version its node names (Fabric on the oldest loader the
-// jar accepts, with the node's Fabric API). A boot holds when the server treats the jar as client-only (NeoForge lists
-// the mod, Fabric leaves it out of its list), finishes starting, never starts Luminel's client half ("Luminel started"
-// never logged) and stops cleanly when told to.
+// jar accepts, with the node's Fabric API), beside Luminel for Shader Packs' jar for its loader, client-only too, which
+// one jar a loader serves every node with. A boot holds when the server treats both jars as client-only (NeoForge
+// lists the mods, Fabric leaves them out of its list), finishes starting, never starts either's client half ("Luminel
+// started" and "Luminel for Shader Packs started" never logged) and stops cleanly when told to.
 //
 //   node tools/boot.mjs [node...]
 //   node tools/boot.mjs --matrix
@@ -20,7 +21,8 @@ import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readdirSync, 
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { createInterface } from "node:readline";
-import { CLIENT_STARTED, jarOf, loaderOf, nodeProperties, nodes as allNodes, ROOT, treeProperties } from "./nodes.mjs";
+import { CLIENT_STARTED, jarOf, loaderOf, nodeProperties, nodes as allNodes, PACKS_STARTED, packsJarOf, packsProperties,
+  ROOT, treeProperties } from "./nodes.mjs";
 
 const BOOTS = join(ROOT, "build", "boot");
 // How long a server may take to start, the first time with the game and its libraries to fetch, in seconds.
@@ -68,7 +70,8 @@ const SERVERS = { fabric: fabricServer, neoforge: neoForgeServer };
 function bootOf(name) {
   const node = nodeProperties(name);
   const loader = loaderOf(name);
-  return { name, loader, java: node.java_version, jar: jarOf(name), server: SERVERS[loader](node) };
+  return { name, loader, java: node.java_version, jars: [jarOf(name), packsJarOf(loader)],
+    server: SERVERS[loader](node) };
 }
 
 // --- Java ------------------------------------------------------------------------------------------------------------
@@ -145,13 +148,13 @@ async function install(boot, folder, java) {
   writeFileSync(installed, `${boot.server.installer}\n`);
 }
 
-/** A fresh world and mods folder for a boot: Luminel's jar and what the server needs beside it. */
+/** A fresh world and mods folder for a boot: its jars and what the server needs beside them. */
 async function prepare(boot, folder) {
   for (const stale of ["mods", "world", "logs"]) {
     rmSync(join(folder, stale), { recursive: true, force: true });
   }
   mkdirSync(join(folder, "mods"));
-  copyFileSync(boot.jar, join(folder, "mods", basename(boot.jar)));
+  boot.jars.forEach((jar) => copyFileSync(jar, join(folder, "mods", basename(jar))));
   for (const url of boot.server.extraMods) {
     copyFileSync(await download(url), join(folder, "mods", basename(new URL(url).pathname)));
   }
@@ -163,31 +166,41 @@ async function prepare(boot, folder) {
 
 // --- Booting ---------------------------------------------------------------------------------------------------------
 
-// How each loader's server treats the client-only jar, as its log's list of mods shows: NeoForge lists the mod and
-// makes none of its entry point on a server; Fabric leaves a mod marked for clients out of the list altogether.
+// How each loader's server treats a client-only jar, as its log's list of mods shows: NeoForge lists the mod, by its
+// name (which may hold spaces), version and id, and makes none of its entry point on a server; Fabric leaves a mod
+// marked for clients out of the list altogether.
 const LISTED = {
-  neoforge: { line: (id) => new RegExp(`^\\s+\\S+ \\S+ \\(${id}\\)$`), expected: true },
+  neoforge: { line: (id) => new RegExp(`^\\s+\\S.* \\S+ \\(${id}\\)$`), expected: true },
   fabric: { line: (id) => new RegExp(`^\\s*- ${id} `), expected: false },
 };
 
-/** Notes what a server's log line says: Luminel in its loader's list, its client half starting, or the server up. */
-function note(line, seen, server, listedLine) {
-  seen.listed ||= listedLine.test(line);
-  seen.clientStarted ||= line.includes(CLIENT_STARTED);
+/**
+ * Notes what a server's log line says: Luminel and Luminel for Shader Packs in its loader's list, either's client half
+ * starting, or the server up.
+ */
+function note(line, seen, server, listedLines) {
+  listedLines.forEach((listedLine, at) => {
+    seen.listed[at] ||= listedLine.test(line);
+  });
+  seen.clientStarted ||= line.includes(CLIENT_STARTED) || line.includes(PACKS_STARTED);
   if (!seen.up && /Done \(\d/.test(line)) {
     seen.up = true;
     server.stdin.write("stop\n");
   }
 }
 
-/** Starts a boot's server, stops it once it is up, and says what it saw: Luminel listed, its client half, its exit. */
+/**
+ * Starts a boot's server, stops it once it is up, and says what it saw: each mod listed, either's client half, its
+ * exit.
+ */
 async function run(boot, folder, java) {
-  const seen = { listed: false, clientStarted: false, up: false };
-  const listedLine = LISTED[boot.loader].line(treeProperties().mod_id);
+  const ids = [treeProperties().mod_id, packsProperties().mod_id];
+  const seen = { listed: ids.map(() => false), clientStarted: false, up: false };
+  const listedLines = ids.map((id) => LISTED[boot.loader].line(id));
   const server = spawn(java, boot.server.launch(), { cwd: folder, stdio: ["pipe", "pipe", "pipe"] });
   const timer = setTimeout(() => server.kill("SIGKILL"), BOOT_SECONDS * 1000);
-  createInterface({ input: server.stdout }).on("line", (line) => note(line, seen, server, listedLine));
-  createInterface({ input: server.stderr }).on("line", (line) => note(line, seen, server, listedLine));
+  createInterface({ input: server.stdout }).on("line", (line) => note(line, seen, server, listedLines));
+  createInterface({ input: server.stderr }).on("line", (line) => note(line, seen, server, listedLines));
   const [exit] = await once(server, "exit");
   clearTimeout(timer);
   return { ...seen, exit };
@@ -201,16 +214,18 @@ async function boot(item) {
     console.log(`  FAIL ${item.name}: no Java ${item.java} found`);
     return false;
   }
-  if (!existsSync(item.jar)) {
-    console.log(`  FAIL ${item.name}: no jar at ${item.jar}; run ./gradlew assemble`);
+  const missing = item.jars.find((jar) => !existsSync(jar));
+  if (missing) {
+    console.log(`  FAIL ${item.name}: no jar at ${missing}; run ./gradlew assemble`);
     return false;
   }
   await install(item, folder, java);
   await prepare(item, folder);
   const seen = await run(item, folder, java);
-  const listedAsExpected = seen.listed === LISTED[item.loader].expected;
+  const listedAsExpected = seen.listed.every((listed) => listed === LISTED[item.loader].expected);
   const held = listedAsExpected && !seen.clientStarted && seen.up && seen.exit === 0;
-  const what = [seen.listed ? "listed" : "not listed", seen.clientStarted ? "client half STARTED" : "client half idle",
+  const listing = seen.listed.every(Boolean) ? "listed" : seen.listed.some(Boolean) ? "one listed" : "not listed";
+  const what = [listing, seen.clientStarted ? "client half STARTED" : "client half idle",
     seen.up ? "up" : "never up", `exit ${seen.exit ?? "none"}`].join(", ");
   console.log(`  ${held ? "ok  " : "FAIL"} ${item.name}: ${what}`);
   return held;
