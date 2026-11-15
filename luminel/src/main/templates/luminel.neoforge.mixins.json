@@ -4,6 +4,7 @@
   "package": "dev.luminel.platform.neoforge.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "ClientChunkCacheMixin",
     "ClientLevelMixin"
   ],
   "injectors": {

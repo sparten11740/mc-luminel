@@ -6,15 +6,15 @@ import java.util.function.LongSupplier;
 import java.util.stream.IntStream;
 
 /**
- * The window of sections round the camera that the client's grid of the blocks that stop light keeps
- * ({@link OcclusionGrid}): 8 by 8 by 8 sections, 128 blocks a side, from four sections before the camera's to three
- * after it on each axis, so the camera is never nearer than 48 blocks to its edge. Each section is held in a slot of
- * its grid, {@code ((sy & 7) * 8 + (sz & 7)) * 8 + (sx & 7)} by its section coordinates, so the slots are reused round
- * the window like a torus: as the camera passes into another section only the sections coming in take the slots of
- * those going out, which their grid clears until they are read. Sections are read nearest the camera first within a
- * time budget each frame, at least one when any waits, and once every section is read one more is read again each
- * frame, in turn, as a safety net for any change its grid was not told of. What a slot holds and whether it is read is
- * its grid's own.
+ * The window of sections round the camera that the client's grids of the level keep, the blocks that stop light
+ * ({@link OcclusionGrid}) and the game's own light ({@link GameLightGrid}): 8 by 8 by 8 sections, 128 blocks a side,
+ * from four sections before the camera's to three after it on each axis, so the camera is never nearer than 48 blocks
+ * to its edge. Each section is held in a slot of its grid, {@code ((sy & 7) * 8 + (sz & 7)) * 8 + (sx & 7)} by its
+ * section coordinates, so the slots are reused round the window like a torus: as the camera passes into another
+ * section only the sections coming in take the slots of those going out, which their grid clears until they are read.
+ * Sections are read nearest the camera first within a time budget each frame, at least one when any waits, and once
+ * every section is read one more is read again each frame, in turn, as a safety net for any change its grid was not
+ * told of. What a slot holds and whether it is read is its grid's own.
  */
 final class SectionWindow {
     /** The window's edge, in sections. */

@@ -26,8 +26,11 @@ import net.minecraft.world.phys.Vec3;
 public final class LevelOcclusion implements OcclusionGrid.Sections {
     /** The time a frame may spend reading sections into the grid, in nanoseconds: half a millisecond. */
     private static final long READ_BUDGET_NANOS = 500_000L;
-    /** How long the grid is kept after the last frame whose lights needed it, in nanoseconds: half a minute. */
-    private static final long KEPT_NANOS = 30_000_000_000L;
+    /**
+     * How long the grid is kept after the last frame whose lights needed it, in nanoseconds: half a minute; the grid of
+     * the game's light ({@link LevelGameLight}) is kept as long.
+     */
+    static final long KEPT_NANOS = 30_000_000_000L;
     /** A section's bits all set, for a section of nothing but blocks that stop light. */
     private static final long ALL_STOP = -1L;
     /** A section's edge in blocks, less one: a block's coordinates within its section are its number's bits. */

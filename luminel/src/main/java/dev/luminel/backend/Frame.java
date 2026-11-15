@@ -1,6 +1,7 @@
 package dev.luminel.backend;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
+import dev.luminel.render.GameLightGrid;
 import dev.luminel.render.OcclusionGrid;
 import dev.luminel.render.ShipShadows;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -26,16 +27,23 @@ import org.joml.Matrix4fc;
  * @param ships       the ships of Sable's that may shadow the frame's lights, with their grids of the blocks that stop
  *                    light, for a backend drawing ships' shadows ({@link Backend#drawsShipShadows}), or null when
  *                    there is no grid round the camera
+ * @param gameLight   the game's own light round the camera, a byte a block, from which our renderer finds the colour
+ *                    of the game's light at each lit pixel, or null while the client keeps none
  */
 public record Frame(Matrix4fc modelView, Vec3 cameraPos, RenderTarget target, Frustum cullFrustum, boolean shadows,
-    OcclusionGrid occlusion, ShipShadows ships) {
+    OcclusionGrid occlusion, ShipShadows ships, GameLightGrid gameLight) {
     /** The frame as a version's wiring hands it over, before the client says whether it has shadows. */
     public Frame(Matrix4fc modelView, Vec3 cameraPos, RenderTarget target, Frustum cullFrustum) {
-        this(modelView, cameraPos, target, cullFrustum, false, null, null);
+        this(modelView, cameraPos, target, cullFrustum, false, null, null, null);
     }
 
     /** The same frame with or without shadows, and the blocks that stop light given, or none, and the ships'. */
     public Frame withShadows(boolean shadows, OcclusionGrid grid, ShipShadows ships) {
-        return new Frame(modelView, cameraPos, target, cullFrustum, shadows, grid, ships);
+        return new Frame(modelView, cameraPos, target, cullFrustum, shadows, grid, ships, gameLight);
+    }
+
+    /** The same frame with the game's light round the camera given, or none. */
+    public Frame withGameLight(GameLightGrid grid) {
+        return new Frame(modelView, cameraPos, target, cullFrustum, shadows, occlusion, ships, grid);
     }
 }

@@ -74,6 +74,13 @@ public final class NeoForgeEntrypoint {
         }
     }
 
+    /** Hands the client a section whose light the game has changed, by its section coordinates; called by a mixin. */
+    public static void lightChanged(int sectionX, int sectionY, int sectionZ) {
+        if (started != null) {
+            started.lightChanged(sectionX, sectionY, sectionZ);
+        }
+    }
+
     /** The version of the mod with that id, as NeoForge's mod list has it, or null when it is not loaded. */
     private static String modVersion(String modId) {
         return ModList.get().getModContainerById(modId).map(mod -> mod.getModInfo().getVersion().toString())

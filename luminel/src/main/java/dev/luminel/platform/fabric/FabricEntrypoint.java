@@ -68,6 +68,13 @@ public final class FabricEntrypoint implements ClientModInitializer {
         }
     }
 
+    /** Hands the client a section whose light the game has changed, by its section coordinates; called by a mixin. */
+    public static void lightChanged(int sectionX, int sectionY, int sectionZ) {
+        if (started != null) {
+            started.lightChanged(sectionX, sectionY, sectionZ);
+        }
+    }
+
     /** The version of the mod with that id, as Fabric's loader has it, or null when it is not loaded. */
     private static String modVersion(String modId) {
         return FabricLoader.getInstance().getModContainer(modId)

@@ -13,6 +13,7 @@ import dev.luminel.compat.Sable;
 import dev.luminel.lights.LightRegistry;
 import dev.luminel.lights.Sight;
 import dev.luminel.lights.Viewpoint;
+import dev.luminel.render.LevelGameLight;
 import dev.luminel.render.LevelOcclusion;
 import dev.luminel.render.OcclusionGrid;
 import dev.luminel.render.ShapingSetting;
@@ -50,6 +51,8 @@ public final class LuminelClient {
     private final LevelOcclusion occlusion = new LevelOcclusion();
     /** The ships that may shadow each of the frame's lights, named afresh each frame. */
     private final ShipShadows shipShadows = new ShipShadows(occlusion.ships());
+    /** The game's own light round the camera, kept while a backend that reads it draws lights. */
+    private final LevelGameLight gameLight = new LevelGameLight();
     /** The backend that drew the last frame; none until one has. */
     private Backend active = Backend.NONE;
     /** How many lights the last frame handed its backend, fading ones among them. */
@@ -175,7 +178,9 @@ public final class LuminelClient {
             shipShadows.clear();
         }
         OcclusionGrid grid = occlusion.frame(gridded, shipShadows.ships(), Minecraft.getInstance().level, camera);
-        active.draw(frame.withShadows(shadowed, grid, grid == null ? null : shipShadows), lights);
+        boolean needsGameLight = active.needsGameLight() && !lights.isEmpty();
+        active.draw(frame.withShadows(shadowed, grid, grid == null ? null : shipShadows)
+            .withGameLight(gameLight.frame(needsGameLight, Minecraft.getInstance().level, camera)), lights);
         registry.noteShown(active::showed);
     }
 
@@ -197,11 +202,18 @@ public final class LuminelClient {
     /** Notes a chunk arriving in the client level, for the blocks that stop light. */
     public void chunkArrived(ChunkAccess chunk) {
         occlusion.chunkArrived(chunk);
+        gameLight.chunkArrived(chunk);
+    }
+
+    /** Notes the game's light changing in a section of the client level, by its section coordinates. */
+    public void lightChanged(int sectionX, int sectionY, int sectionZ) {
+        gameLight.lightChanged(sectionX, sectionY, sectionZ);
     }
 
     /** Notes a chunk leaving the client level, for the blocks that stop light. */
     public void chunkLeft(ChunkAccess chunk) {
         occlusion.chunkLeft(chunk);
+        gameLight.chunkLeft(chunk);
     }
 
     /**
@@ -319,6 +331,11 @@ public final class LuminelClient {
     /** The blocks that stop light, round the camera and aboard ships, as kept for the level the player is in. */
     public LevelOcclusion occlusion() {
         return occlusion;
+    }
+
+    /** The game's own light round the camera, as kept for the level the player is in. */
+    public LevelGameLight gameLight() {
+        return gameLight;
     }
 
     /**

@@ -56,6 +56,14 @@ public interface Backend {
     }
 
     /**
+     * Whether it reads the game's own light round the camera, a byte a block, to find each lit surface's own colour
+     * under it, which the client then keeps while it draws and hands it in the {@link Frame}.
+     */
+    default boolean needsGameLight() {
+        return false;
+    }
+
+    /**
      * Whether it draws inside a shader pack's own lighting, handing the pack the frame's lights for the pack to light
      * its world with (docs/shader-packs.md): such a backend stays up while a pack draws the world, whatever the
      * player's setting for drawing over packs says, and is handed each frame's lights before the level is drawn, as the
