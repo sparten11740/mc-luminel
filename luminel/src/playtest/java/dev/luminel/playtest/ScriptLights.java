@@ -15,38 +15,34 @@ final class ScriptLights {
     /** The mod id the play tests place their lights as, apart from the command's test lights and every mod's. */
     static final String OWNER = "luminel-test";
 
-    /** A light placed: its handle and the light it was last set to. */
-    private record Placed(LightHandle handle, Light light) {
-    }
-
-    /** The lights by name, in the order first placed; a name whose handle is removed is forgotten when next asked. */
-    private final Map<String, Placed> placed = new LinkedHashMap<>();
+    /** The lights' handles by name, in the order first placed; a removed handle's name is forgotten when next asked. */
+    private final Map<String, LightHandle> placed = new LinkedHashMap<>();
     /** The test owner's group, made on the client's main thread the first time a light is placed. */
     private LightGroup group;
 
     /** Places a light by that name, or sets the light already placed by it to this one. */
     void put(String name, Light light) {
-        Placed before = live(name);
-        LightHandle handle = before == null ? group().add(light) : before.handle();
-        if (before != null) {
-            handle.set(light);
+        LightHandle before = live(name);
+        if (before == null) {
+            placed.put(name, group().add(light));
+        } else {
+            before.set(light);
         }
-        placed.put(name, new Placed(handle, light));
     }
 
     /** The light placed by that name, or null when there is none: leaving a level takes every light away. */
     Light get(String name) {
-        Placed light = live(name);
-        return light == null ? null : light.light();
+        LightHandle handle = live(name);
+        return handle == null ? null : handle.light();
     }
 
     /** Takes the light placed by that name away, fading out where it was drawn; whether there was one. */
     boolean remove(String name) {
-        Placed light = live(name);
-        if (light == null) {
+        LightHandle handle = live(name);
+        if (handle == null) {
             return false;
         }
-        light.handle().remove();
+        handle.remove();
         placed.remove(name);
         return true;
     }
@@ -63,20 +59,20 @@ final class ScriptLights {
 
     /** The lights still placed, by name, in the order first placed. */
     Map<String, Light> lights() {
-        placed.values().removeIf(light -> light.handle().removed());
+        placed.values().removeIf(LightHandle::removed);
         Map<String, Light> lights = new LinkedHashMap<>();
-        placed.forEach((name, light) -> lights.put(name, light.light()));
+        placed.forEach((name, handle) -> lights.put(name, handle.light()));
         return lights;
     }
 
-    /** The light placed by that name while its handle stands, forgetting it once removed. */
-    private Placed live(String name) {
-        Placed light = placed.get(name);
-        if (light != null && light.handle().removed()) {
+    /** The handle of the light placed by that name while it stands, forgetting it once removed. */
+    private LightHandle live(String name) {
+        LightHandle handle = placed.get(name);
+        if (handle != null && handle.removed()) {
             placed.remove(name);
             return null;
         }
-        return light;
+        return handle;
     }
 
     private LightGroup group() {

@@ -15,6 +15,7 @@ import org.joml.Vector3d;
  * removed or hidden.
  */
 final class PlacedLight implements DrawnLight {
+    /** The handle it is known by, or null when its group's {@code set} placed it, known by its position alone. */
     final LightHandle handle;
     final Group group;
     private Light light;

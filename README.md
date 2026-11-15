@@ -101,6 +101,10 @@ if (!luminelLoaded || !LampLight.drawing()) { drawHalo(); }  // nothing on this 
   `facing(nx, ny, nz)` keeps a light off what lies behind it, as a strip on a wall leaves the room behind dark.
 - A light at a block of a Sable ship, given that block's position in the ship's plot as a block entity aboard has it,
   is drawn where the ship shows the block, moving and turning with it, with no pose to write.
+- `group.set(lights)` makes a group's lights exactly those given, matched by position, so a mod need keep nothing but
+  the group: a light moved, recoloured or dimmed keeps its place without fading out and in, and only lights added or
+  dropped fade. It is a map write, cheap enough to give the whole list each tick. `handle.light()` gives back the
+  light a handle draws.
 - `group.follow(pose)` moves a group's lights with a ship or contraption, the lights given in its own coordinates;
   `group.priority(...)` says which lights stay when there are more than the backend draws; `group.lease(ticks)` takes
   a group's lights away when its owner stops renewing it, so lights never outlive what drew them.

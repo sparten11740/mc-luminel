@@ -1,5 +1,7 @@
 package dev.luminel.api;
 
+import java.util.List;
+
 /**
  * Luminel's side of the API: what owners, groups and handles hand their calls to. Luminel's light registry implements
  * it and starts it once, as Luminel starts on a client ({@link LuminelApi#start}); until then the calls are kept and
@@ -13,6 +15,15 @@ public interface LightEngine {
 
     /** Replaces the light of the handle; nothing happens if it is removed. */
     void set(LightHandle handle, Light light);
+
+    /**
+     * Makes the group's lights exactly these: each takes the place of the group's light at the same position, in the
+     * order they were placed, the positions it lacks are added and those past the last are removed.
+     */
+    void set(LightGroup group, List<? extends Light> lights);
+
+    /** The light the handle draws now, or null once it is removed. */
+    Light light(LightHandle handle);
 
     /** Takes the light of the handle away; nothing happens if it is removed already. */
     void remove(LightHandle handle);

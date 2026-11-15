@@ -16,7 +16,7 @@ import org.joml.Matrix4dc;
  */
 final class Group {
     final LightOwner owner;
-    /** The group's lights still placed. */
+    /** The group's lights still placed, in the order they were placed, which is their position for its set. */
     final List<PlacedLight> lights = new ArrayList<>();
     LightPriority priority = LightPriority.NORMAL;
     /** The pose the lights follow, or null when they are in world coordinates. */

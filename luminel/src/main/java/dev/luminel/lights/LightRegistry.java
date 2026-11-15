@@ -19,11 +19,11 @@ import java.util.WeakHashMap;
 
 /**
  * Every light placed through the API, behind it as its engine: the owners' groups, each with its lights, priority,
- * pose, lease and shadows, and each light by its handle. Each client tick it runs the leases down; each frame it
- * places the lights by their groups' poses, or aboard the ships whose plots they are given in ({@link Ships}), and
- * chooses those a backend draws ({@link Selection}). Leaving a level takes every light away. A group's settings are
- * kept as long as the mod keeps the group; its lights keep it alive while they are placed, so a lease still runs out
- * on lights whose mod has forgotten them.
+ * pose, lease and shadows, and each light added one by one by its handle. Each client tick it runs the leases down;
+ * each frame it places the lights by their groups' poses, or aboard the ships whose plots they are given in
+ * ({@link Ships}), and chooses those a backend draws ({@link Selection}). Leaving a level takes every light away. A
+ * group's settings are kept as long as the mod keeps the group; its lights keep it alive while they are placed, so a
+ * lease still runs out on lights whose mod has forgotten them.
  */
 public final class LightRegistry implements LightEngine {
     /** The status before Luminel has said what it can draw. */
@@ -33,8 +33,8 @@ public final class LightRegistry implements LightEngine {
     private final Map<LightGroup, Group> groups = new WeakHashMap<>();
     /** The groups with lights placed, in the order they were first lit. */
     private final Set<Group> lit = new LinkedHashSet<>();
-    /** Every light placed, by its handle. */
-    private final Map<LightHandle, PlacedLight> lights = new HashMap<>();
+    /** The lights placed with a handle, by it; those a group's {@code set} placed have none. */
+    private final Map<LightHandle, PlacedLight> byHandle = new HashMap<>();
     private final Selection selection;
     /** What Luminel can do at the moment, read on any thread. */
     private volatile LightStatus status = NOTHING_DRAWN;
@@ -49,27 +49,48 @@ public final class LightRegistry implements LightEngine {
 
     @Override
     public void add(LightGroup group, LightHandle handle, Light light) {
-        Group kept = group(group);
-        if (kept.lights.isEmpty()) {
-            kept.renew();
-            lit.add(kept);
-        }
-        PlacedLight placed = new PlacedLight(handle, kept, light);
-        kept.lights.add(placed);
-        lights.put(handle, placed);
+        byHandle.put(handle, place(group(group), handle, light));
     }
 
     @Override
     public void set(LightHandle handle, Light light) {
-        PlacedLight placed = lights.get(handle);
+        PlacedLight placed = byHandle.get(handle);
         if (placed != null) {
             placed.set(light);
         }
     }
 
+    /**
+     * Gives each of the group's lights, in the order placed, the light at its position, a map write that keeps its
+     * place and fade; places those beyond the group's lights, and takes away the group's lights beyond those given.
+     */
+    @Override
+    public void set(LightGroup group, List<? extends Light> given) {
+        Group kept = group(group);
+        for (int at = 0; at < given.size(); at++) {
+            if (at < kept.lights.size()) {
+                kept.lights.get(at).set(given.get(at));
+            } else {
+                place(kept, null, given.get(at));
+            }
+        }
+        while (kept.lights.size() > given.size()) {
+            byHandle.remove(kept.lights.remove(kept.lights.size() - 1).handle);
+        }
+        if (kept.lights.isEmpty()) {
+            lit.remove(kept);
+        }
+    }
+
+    @Override
+    public Light light(LightHandle handle) {
+        PlacedLight placed = byHandle.get(handle);
+        return placed == null ? null : placed.light();
+    }
+
     @Override
     public void remove(LightHandle handle) {
-        PlacedLight placed = lights.remove(handle);
+        PlacedLight placed = byHandle.remove(handle);
         if (placed == null) {
             return;
         }
@@ -81,7 +102,7 @@ public final class LightRegistry implements LightEngine {
 
     @Override
     public boolean removed(LightHandle handle) {
-        return !lights.containsKey(handle);
+        return !byHandle.containsKey(handle);
     }
 
     @Override
@@ -136,7 +157,7 @@ public final class LightRegistry implements LightEngine {
 
     /** How many lights are placed, drawn or not. */
     public int count() {
-        return lights.size();
+        return lit.stream().mapToInt(group -> group.lights.size()).sum();
     }
 
     /** A client tick: runs every lease down, clearing the groups whose lease runs out. */
@@ -173,9 +194,23 @@ public final class LightRegistry implements LightEngine {
         return groups.computeIfAbsent(group, made -> new Group(made.owner()));
     }
 
+    /**
+     * Places a light in a group, known by its handle or, placed by the group's {@code set}, by none; a group that had
+     * no lights is lit and starts its lease over. The light placed.
+     */
+    private PlacedLight place(Group group, LightHandle handle, Light light) {
+        if (group.lights.isEmpty()) {
+            group.renew();
+            lit.add(group);
+        }
+        PlacedLight placed = new PlacedLight(handle, group, light);
+        group.lights.add(placed);
+        return placed;
+    }
+
     /** Takes every light of a group away, their handles removed; they fade out where they were drawn. */
     private void clear(Group group) {
-        group.lights.forEach(placed -> lights.remove(placed.handle));
+        group.lights.forEach(placed -> byHandle.remove(placed.handle));
         group.lights.clear();
         lit.remove(group);
     }

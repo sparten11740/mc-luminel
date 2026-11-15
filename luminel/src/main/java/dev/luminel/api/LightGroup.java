@@ -1,9 +1,14 @@
 package dev.luminel.api;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
 import java.util.Objects;
 
 /**
- * Lights a mod keeps together: added, ranked, moved and taken away as one. A group has a priority for when there are
+ * Lights a mod keeps together: added, ranked, moved and taken away as one. A group's lights are placed one by one,
+ * each with a handle to change it by ({@link #add}), or all at once, the group's lights becoming exactly those given
+ * ({@link #set(Collection)}), so that a mod need keep nothing but the group. A group has a priority for when there are
  * more lights than can be drawn ({@link #priority}), may move with a moving thing, its lights then given in that
  * thing's own coordinates ({@link #follow}), may be leased, so that its lights go when whatever keeps them alive
  * stops renewing them ({@link #lease}), and casts shadows unless told not to, solid blocks stopping its lights
@@ -31,6 +36,29 @@ public final class LightGroup {
         LightHandle handle = new LightHandle();
         engine.add(this, handle, light);
         return handle;
+    }
+
+    /**
+     * Makes the group's lights exactly these, in the order the collection gives them (so give a list): each takes the
+     * place of the group's light at the same position, counted in the order the group's lights were placed, by
+     * {@link #add} or by this alike, as {@link LightHandle#set} would. A light moved, recoloured or dimmed so keeps its
+     * place, drawn changed from the next frame without fading out and in; a position the group lacked is added and
+     * fades in, and the group's lights past the last position given are removed and fade out, so an empty collection
+     * clears the group. A handle of a light at a position kept stays live, its light the new one.
+     *
+     * <p>It is a map write, cheap enough to give the whole list every tick: a light the same as before costs nothing
+     * on screen, so there is no need to compare lights first. It gives nothing back, as there is nothing to keep: the
+     * positions are the lights' identity, and a group cleared meanwhile, by its lease running out or the level being
+     * left, takes the lights again as new ones at the next call. A collection holding null is refused, changing
+     * nothing.
+     */
+    public void set(Collection<? extends Light> lights) {
+        Objects.requireNonNull(lights, "lights");
+        List<Light> given = new ArrayList<>(lights.size());
+        for (Light light : lights) {
+            given.add(Objects.requireNonNull(light, "a light of those given"));
+        }
+        LuminelApi.engine().set(this, given);
     }
 
     /** Takes every light of the group away; their handles are removed. */

@@ -1,6 +1,7 @@
 package dev.luminel.api;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -66,6 +67,34 @@ final class PendingLights implements LightEngine {
         if (!forwarded(engine -> engine.set(handle, light))) {
             lights.computeIfPresent(handle, (kept, placed) -> new Placed(placed.group(), light));
         }
+    }
+
+    /**
+     * Keeps the group's lights as given, matched by position with those kept for it, which keep their places in the
+     * order of all the lights kept.
+     */
+    @Override
+    public synchronized void set(LightGroup group, List<? extends Light> given) {
+        if (forwarded(engine -> engine.set(group, given))) {
+            return;
+        }
+        List<LightHandle> had = lights.entrySet().stream().filter(kept -> kept.getValue().group() == group)
+            .map(Map.Entry::getKey).toList();
+        for (int at = 0; at < given.size(); at++) {
+            LightHandle handle = at < had.size() ? had.get(at) : new LightHandle();
+            lights.put(handle, new Placed(group, given.get(at)));
+        }
+        had.subList(Math.min(given.size(), had.size()), had.size()).forEach(lights::remove);
+    }
+
+    @Override
+    public synchronized Light light(LightHandle handle) {
+        if (handedTo != null) {
+            LuminelApi.checkThread();
+            return handedTo.light(handle);
+        }
+        Placed placed = lights.get(handle);
+        return placed == null ? null : placed.light();
     }
 
     @Override

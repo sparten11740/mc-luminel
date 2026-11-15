@@ -73,6 +73,16 @@ final class TestEngine implements LightEngine {
     }
 
     @Override
+    public void set(LightGroup group, List<? extends Light> lights) {
+        registry.set(group, lights);
+    }
+
+    @Override
+    public Light light(LightHandle handle) {
+        return registry.light(handle);
+    }
+
+    @Override
     public void remove(LightHandle handle) {
         registry.remove(handle);
     }
