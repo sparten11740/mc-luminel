@@ -1,19 +1,17 @@
 # Luminel: notes for coding agents
 
-Luminel is a coloured-light library for Minecraft mods: a mod adds, moves and removes lights
-through one small client API (`dev.luminel.api`), and the library draws them with whichever backend the game
-in hand supports: our own renderer, Veil's lights where Veil exists (1.21.1), or none, which the mod can ask about and
-keep its own fallback for. Under an Iris shader pack every backend stands down by default, so the API says nothing is
-drawn and the mod keeps its fallback: the lights could only go over the pack's finished picture, once the whole level
-is drawn (the pack's own passes paint over anything put in sooner), without its grading, bloom, fog and shadows.
-`"drawUnderShaderPacks": true` in `config/luminel.json` draws them there all the same. Its first consumer is SignMod,
-an LED-strip mod.
+Luminel is a coloured-light library for Minecraft mods: a mod adds, moves and removes lights through one small client
+API (`dev.luminel.api`), and the library draws them with whichever backend the game in hand supports: our own
+renderer, Veil's lights where Veil exists (1.21.1), or none, which the mod can ask about and keep its own fallback for.
+Under an Iris shader pack every backend stands down by default, so the API says nothing is drawn and the mod keeps its
+fallback: the lights could only go over the pack's finished picture, once the whole level is drawn (the pack's own
+passes paint over anything put in sooner), without its grading, bloom, fog and shadows. `"drawUnderShaderPacks": true`
+in `config/luminel.json` draws them there all the same. Its first consumer is SignMod, an LED-strip mod.
 `README.md` is for the library's users, players and mod developers; how to build, run and test it is here.
 
-The repository starts as a spike on Minecraft 1.21.11 (NeoForge, Java 21): our own renderer lighting the opaque world
-from the depth buffer alone, judged in game by screenshots and frame cost. The depth-only approach patches no terrain
-shader, so it never fights Sodium; its price is that depth knows nothing of walls, so light passes through them until
-occlusion is added.
+Our renderer lights the opaque world from the depth buffer alone, judged in game by screenshots and frame cost. It
+patches no terrain shader, so it never fights Sodium; depth alone knows nothing of walls, which is what the grid of
+the blocks round the camera is for.
 
 ## Build and run
 
@@ -24,8 +22,7 @@ occlusion is added.
   JUnit, each class in a JVM of its own as the API starts once in one): handles and clearing, leases, ranking, the cap
   with fades, poses (one that throws hiding only its own group), the hand-over as Luminel starts, the uniform blocks
   every renderer writes and the pass's times, written with a full stop whatever the system's language. The build with
-  its tests, the audit and the boots are the automated checks, and the renderer is judged in game. Our renderer draws
-  on every node: 1.21.1, 1.21.11, 26.1.2, 26.2 and 26.3, on both loaders.
+  its tests, the audit and the boots are the automated checks, and the renderer is judged in game.
 - `luminel-api/` builds the API alone, `dev.luminel.api` from the shared tree, as `dev.luminel:luminel-api` at the
   library's version, compiled for Java 17 against JOML; `./gradlew :luminel-api:publishToMavenLocal` puts it in the
   local Maven repository for other mods to compile against. Its `checkApiSources`, part of the build, refuses Minecraft,
@@ -70,7 +67,7 @@ occlusion is added.
   (a fresh world is joined) and `lights`: a red light raises the redness of the spot under it by at least 40, moves a
   spot five blocks off by less than 5, and once removed leaves its spot within 5 of where it was; then a blue light
   likewise. Where `luminel:status` says no backend is available (`available=none`), `lights` expects `drawing=false`
-  and nothing drawn, and reports `skipped: no backend draws here`, so a node waiting for its renderer stays green; the
+  and nothing drawn, and reports `skipped: no backend draws here`, so a client where nothing can draw stays green; the
   play tests are skipped there too. `packs`, a smoke check too, plays only under a shader pack (skipped without one):
   by default the status says `drawing=false` and `available=none` and a red light leaves its spot within 5, and after
   `luminel:shaderpacks draw` the same light raises it by at least 40. Every other check starts with
@@ -94,10 +91,9 @@ occlusion is added.
   light by the share of the headroom the surface had filled.
 - `timer`, a play test too: with a grid of reach-8 lights round the player seen from 48 blocks over them, as
   docs/plan.md 5 measures the cost, the pass's average time in `luminel:status` reads one light above -0.05 ms and 64
-  lights at least 0.2 ms more; skipped where the pass goes untimed. One light's quad takes about 0.05 ms on 1.21.1,
-  within the settled timer's error of nothing (over nine runs it read -0.02 to 0.09 ms), so the one light may read a
-  little below zero. It failed on 1.21.11 under macOS's OpenGL before the timer settled the GPU first (one light read
-  -0.17 ms).
+  lights at least 0.2 ms more; skipped where the pass goes untimed. One light's quad takes about 0.05 ms, within the
+  timer's error of nothing, which is why the bar for it sits a little below zero; a timer that does not settle the GPU
+  first reads it far lower.
 - `--backend none` holds the backend's pick to none for the run (`luminel:backend none`): the negative control, under
   which the checks of light fail wherever a renderer could draw.
 - `--renderer <setup>` plays under a renderer or shader pack as players run them: `sodium`, `embeddium` (1.21.1
@@ -149,8 +145,8 @@ occlusion is added.
   `compat/Veil` whether Veil's lights can draw (Veil 4.3 up to 5 installed, Iris not installed at all),
   `compat/InstalledMods` what the loader says of other mods, and `compat/PlayTests`, which hands the client to the
   play tests' commands by name when Blockpilot is loaded; `client/ClientConfig` the player's settings in
-  `config/luminel.json` (`backend`: `auto` or a backend's id; `drawUnderShaderPacks`, false by default; a setting it
-  no longer has, as `surfaceColour`, passed over); `render/Shaping` the three ways our renderer shapes light and
+  `config/luminel.json` (`backend`: `auto` or a backend's id; `drawUnderShaderPacks`, false by default; a key it does
+  not know passed over); `render/Shaping` the three ways our renderer shapes light and
   `ShapingSetting` the one in use, `render/LightBlocks` the uniform blocks every version's renderer writes alike for
   the shared shader include, `render/LightVolume` the part of the screen a light reaches, worked out as view-space
   slopes without the projection, `render/LightQuads` the quads crowding lights share, and `render/PassTimes` the pass's
