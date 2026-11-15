@@ -113,8 +113,8 @@ if (!luminelLoaded || !LampLight.drawing()) { drawHalo(); }  // nothing on this 
   light's own block never shadows it, so a light set inside a lamp block lights round the lamp, and a strip lying on a
   wall lights the wall. `group.shadows(false)` lets a group's light pass walls
   to its reach; `LuminelApi.status().shadows()` says whether shadows are drawn at all on this client.
-- Lights are placed on the client's main thread, and calls made before Luminel starts are kept until it does. Leaving
-  a level takes every light away, which is why a removed handle's light is added again.
+- Lights are placed on the client's main thread, and calls made before Luminel starts are kept until it does, up to
+  4096 lights. Leaving a level takes every light away, which is why a removed handle's light is added again.
 - `LuminelApi.drawing()` is cheap enough to ask every frame; `LuminelApi.status()` says more: which backend draws, how
   many lights it takes, which kinds of light it draws, whether a shader pack is in use and whether shadows are drawn.
 

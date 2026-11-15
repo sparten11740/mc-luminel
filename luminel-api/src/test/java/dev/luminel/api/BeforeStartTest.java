@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
@@ -24,8 +23,10 @@ import org.junit.jupiter.api.TestMethodOrder;
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class BeforeStartTest {
-    /** What the engine Luminel starts was handed, call by call. */
-    private static final List<String> HANDED = new ArrayList<>();
+    /** The engine Luminel starts, which notes what it is handed. */
+    private static final RecordingEngine ENGINE = new RecordingEngine();
+    /** What it was handed, call by call. */
+    private static final List<String> HANDED = ENGINE.handed;
     private static LightHandle kept;
     private static LightHandle removed;
     private static LightGroup strip;
@@ -76,7 +77,7 @@ class BeforeStartTest {
     @Test
     @Order(5)
     void asLuminelStartsWhatWasCalledIsHandedOverSettingsFirst() {
-        LuminelApi.start(new RecordingEngine());
+        LuminelApi.start(ENGINE);
         assertEquals(List.of("priority HIGH", "follow null", "shadows false", "lease 20", "priority LOW", "follow null",
             "add PointLight[7.0 8.0 9.0, #FFFFFF, intensity 1.0, reach 8.0]",
             "add PointLight[13.0 0.0 0.0, #FFFFFF, intensity 1.0, reach 8.0]",
@@ -107,78 +108,5 @@ class BeforeStartTest {
     @Order(7)
     void luminelStartsOnlyOnce() {
         assertThrows(IllegalStateException.class, () -> LuminelApi.start(new RecordingEngine()));
-    }
-
-    /** An engine that notes what it is handed, and says it draws. */
-    private static final class RecordingEngine implements LightEngine {
-        @Override
-        public void add(LightGroup group, LightHandle handle, Light light) {
-            HANDED.add("add " + light);
-        }
-
-        @Override
-        public void set(LightHandle handle, Light light) {
-            HANDED.add("set " + light);
-        }
-
-        @Override
-        public void set(LightGroup group, List<? extends Light> lights) {
-            HANDED.add("set " + lights.size() + " lights");
-        }
-
-        @Override
-        public Light light(LightHandle handle) {
-            return null;
-        }
-
-        @Override
-        public void remove(LightHandle handle) {
-            HANDED.add("remove");
-        }
-
-        @Override
-        public boolean removed(LightHandle handle) {
-            return false;
-        }
-
-        @Override
-        public void clear(LightGroup group) {
-            HANDED.add("clear group");
-        }
-
-        @Override
-        public void clear(LightOwner owner) {
-            HANDED.add("clear owner");
-        }
-
-        @Override
-        public void priority(LightGroup group, LightPriority priority) {
-            HANDED.add("priority " + priority);
-        }
-
-        @Override
-        public void follow(LightGroup group, PoseSource pose) {
-            HANDED.add("follow " + pose);
-        }
-
-        @Override
-        public void lease(LightGroup group, int ticks) {
-            HANDED.add("lease " + ticks);
-        }
-
-        @Override
-        public void renew(LightGroup group) {
-            HANDED.add("renew");
-        }
-
-        @Override
-        public void shadows(LightGroup group, boolean on) {
-            HANDED.add("shadows " + on);
-        }
-
-        @Override
-        public LightStatus status() {
-            return LightStatus.none().backend("recording").drawing(true).maxLights(1).kinds(Set.of(PointLight.class));
-        }
     }
 }

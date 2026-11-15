@@ -1,0 +1,84 @@
+package dev.luminel.api;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * An engine for the API's tests to start it with: it notes each call it is handed, in order, gives back no light and
+ * says it draws. The API starts once in a JVM, so a test class starts one of these at most once.
+ */
+final class RecordingEngine implements LightEngine {
+    /** What the engine was handed, call by call. */
+    final List<String> handed = new ArrayList<>();
+
+    @Override
+    public void add(LightGroup group, LightHandle handle, Light light) {
+        handed.add("add " + light);
+    }
+
+    @Override
+    public void set(LightHandle handle, Light light) {
+        handed.add("set " + light);
+    }
+
+    @Override
+    public void set(LightGroup group, List<? extends Light> lights) {
+        handed.add("set " + lights.size() + " lights");
+    }
+
+    @Override
+    public Light light(LightHandle handle) {
+        return null;
+    }
+
+    @Override
+    public void remove(LightHandle handle) {
+        handed.add("remove");
+    }
+
+    @Override
+    public boolean removed(LightHandle handle) {
+        return false;
+    }
+
+    @Override
+    public void clear(LightGroup group) {
+        handed.add("clear group");
+    }
+
+    @Override
+    public void clear(LightOwner owner) {
+        handed.add("clear owner");
+    }
+
+    @Override
+    public void priority(LightGroup group, LightPriority priority) {
+        handed.add("priority " + priority);
+    }
+
+    @Override
+    public void follow(LightGroup group, PoseSource pose) {
+        handed.add("follow " + pose);
+    }
+
+    @Override
+    public void lease(LightGroup group, int ticks) {
+        handed.add("lease " + ticks);
+    }
+
+    @Override
+    public void renew(LightGroup group) {
+        handed.add("renew");
+    }
+
+    @Override
+    public void shadows(LightGroup group, boolean on) {
+        handed.add("shadows " + on);
+    }
+
+    @Override
+    public LightStatus status() {
+        return LightStatus.none().backend("recording").drawing(true).maxLights(1).kinds(Set.of(PointLight.class));
+    }
+}

@@ -12,14 +12,27 @@ import java.util.function.Consumer;
  * times is held once and a removed one not at all. Before Luminel starts the client's main thread is not known, so
  * calls may come from any thread, and each holds this object's lock; a call on its way as Luminel starts goes to the
  * engine.
+ *
+ * <p>What it keeps is bounded ({@link #MOST_KEPT}), as Luminel never starts on a server, whose mods may still call
+ * the API every tick: past the bound a call is let go, its light not placed, and the log says so once.
  */
 final class PendingLights implements LightEngine {
+    /**
+     * The most lights, and the most groups' settings, kept before Luminel starts: far more than a mod places before a
+     * level is even open, and little enough to hold, a few hundred kilobytes, wherever Luminel never starts.
+     */
+    static final int MOST_KEPT = 4096;
+    /** The API's log, through Java's own logging, as the API names nothing but Java, JOML and itself. */
+    private static final System.Logger LOG = System.getLogger("luminel");
+
     /** The lights placed and not taken away, by handle, in the order they were added. */
     private final Map<LightHandle, Placed> lights = new LinkedHashMap<>();
     /** The settings of each group given any, in the order they were first given. */
     private final Map<LightGroup, Settings> groups = new LinkedHashMap<>();
     /** The engine everything was handed to, once Luminel has started. */
     private LightEngine handedTo;
+    /** Whether a call let go past the bound has been logged, which is done once. */
+    private boolean letGoLogged;
 
     /** A light kept, and the group it was added to. */
     private record Placed(LightGroup group, Light light) {
@@ -58,7 +71,7 @@ final class PendingLights implements LightEngine {
 
     @Override
     public synchronized void add(LightGroup group, LightHandle handle, Light light) {
-        if (!forwarded(engine -> engine.add(group, handle, light))) {
+        if (!forwarded(engine -> engine.add(group, handle, light)) && room(lights.size())) {
             lights.put(handle, new Placed(group, light));
         }
     }
@@ -72,7 +85,7 @@ final class PendingLights implements LightEngine {
 
     /**
      * Keeps the group's lights as given, matched by position with those kept for it, which keep their places in the
-     * order of all the lights kept.
+     * order of all the lights kept; positions added past the bound are let go.
      */
     @Override
     public synchronized void set(LightGroup group, List<? extends Light> given) {
@@ -81,11 +94,14 @@ final class PendingLights implements LightEngine {
         }
         List<LightHandle> had = lights.entrySet().stream().filter(kept -> kept.getValue().group() == group)
             .map(Map.Entry::getKey).toList();
-        for (int at = 0; at < given.size(); at++) {
-            LightHandle handle = at < had.size() ? had.get(at) : new LightHandle();
-            lights.put(handle, new Placed(group, given.get(at)));
+        int keep = Math.min(given.size(), had.size());
+        for (int at = 0; at < keep; at++) {
+            lights.put(had.get(at), new Placed(group, given.get(at)));
         }
-        had.subList(Math.min(given.size(), had.size()), had.size()).forEach(lights::remove);
+        had.subList(keep, had.size()).forEach(lights::remove);
+        for (int at = keep; at < given.size() && room(lights.size()); at++) {
+            lights.put(new LightHandle(), new Placed(group, given.get(at)));
+        }
     }
 
     @Override
@@ -168,8 +184,34 @@ final class PendingLights implements LightEngine {
         return LightStatus.none();
     }
 
+    /** The settings kept for a group, or, past the bound, settings for it that are let go. */
     private Settings settings(LightGroup group) {
-        return groups.computeIfAbsent(group, kept -> new Settings());
+        Settings settings = groups.get(group);
+        if (settings == null) {
+            settings = new Settings();
+            if (room(groups.size())) {
+                groups.put(group, settings);
+            }
+        }
+        return settings;
+    }
+
+    /**
+     * Whether one more can be kept where {@code kept} are already, within the bound; the first time one cannot, the
+     * log says why.
+     */
+    private boolean room(int kept) {
+        if (kept < MOST_KEPT) {
+            return true;
+        }
+        if (!letGoLogged) {
+            letGoLogged = true;
+            LOG.log(System.Logger.Level.WARNING, "Luminel keeps at most " + MOST_KEPT + " lights, and as many groups'"
+                + " settings, placed through its API before it starts, and lets go of any more. It starts on a client's"
+                + " first tick and never on a server, so a mod calling the API on a server places lights nothing"
+                + " draws.");
+        }
+        return false;
     }
 
     /**

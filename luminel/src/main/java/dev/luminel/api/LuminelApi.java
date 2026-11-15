@@ -12,7 +12,8 @@ import java.util.regex.Pattern;
  *
  * <p>Lights are placed, changed and taken away on the client's main thread only; elsewhere the calls throw
  * {@link IllegalStateException}. The status may be read on any thread. Calls made before Luminel starts on a client
- * are kept and drawn once it has; on a dedicated server Luminel never starts, so they are kept and never drawn.
+ * are kept and drawn once it has; on a dedicated server Luminel never starts, so they are kept and never drawn. What
+ * is kept is bounded, at 4096 lights today: past that a light is let go, its handle coming back removed.
  * Leaving a level takes every light away and leaves every handle removed; owners and groups go on as they were.
  */
 public final class LuminelApi {

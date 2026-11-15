@@ -38,8 +38,10 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   32; an optional facing normal, so a strip on a wall does not light the room behind it. Light levels are not the
   unit (`reachOfLevel(int)` converts). Values are immutable final classes built fluently
   (`PointLight.at(x, y, z).colour(0xFFAA33).intensity(0.8F).reach(9)`), not records, so fields can be added later.
-- **Threading**: the client's main thread only. Calls before Luminel starts are buffered; on a server they do
-  nothing. Changes between two passes are drawn together; `set` is a map write.
+- **Threading**: the client's main thread only. Calls before Luminel starts are buffered, at most 4096 lights and as
+  many groups' settings (`PendingLights.MOST_KEPT`), past which calls are let go and the log says so once; on a
+  server, where Luminel never starts, they are never drawn, and the bound keeps what a mod calling there every tick
+  leaves small. Changes between two passes are drawn together; `set` is a map write.
 - **Status**: `LuminelApi.status()` gives the backend's id, whether light is drawn, the cap, the kinds drawn,
   whether a shader pack is on (under one nothing is drawn unless the player asks, section 5) and whether solid blocks
   stop light (`shadows()`: false where the backend cannot, or the player turned shadows off); `LuminelApi.drawing()`
