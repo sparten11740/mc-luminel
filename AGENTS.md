@@ -24,18 +24,20 @@ the blocks round the camera is for.
   JUnit, each class in a JVM of its own as the API starts once in one): handles and clearing, leases, ranking, the cap
   with fades, poses (one that throws hiding only its own group), lights given in a ship's plot (drawn where the ship
   shows them, turned with it, faded out once no ship holds them, left to a group's pose), Sable's ships as read (the
-  companion versions, a pose's transform, a world box turned back into the plot), the hand-over as Luminel starts,
-  groups' shadows, the uniform blocks every renderer writes, the grid of blocks that stop light (its addressing, rows
-  read at once, window, reading budget, slots reused as the camera moves, bits flipped, chunks arriving and leaving,
-  each slot noting when it last changed), the lights' visibility volumes (a wall's shadow, a pillar's as wide as it
-  hides, a lamp's own block and a strip on a wall hiding nothing, a light near a solid face shining from beyond it, the
-  clear box), how they are kept (entries, the frame's budget, worked out again only as a light moves or a block in its
-  box changes, forgotten once no longer drawn) and where they lie in their texture (shelves, reuse, growth), where a
-  backend whose shadows count a light's own block draws a strip from (`ClearOfBlocks`: half a block behind in the open
-  or run into a corner, just short of a wall behind it, just before a face it lies on, nowhere when set into a block),
-  and the pass's times, written with a full stop whatever the system's language, and the shader-pack contract: the
-  texture's packing read back as the include reads it (the header, the lights to the bit, the caps of 256 lights and 32
-  a tile, every light reaching a position found in its tile), the backend that writes it, and the include against the
+  companion versions, a pose's transform, a world box turned back into the plot), ships' grids (blocks addressed in plot
+  coordinates, the box grown a block, bits flipped, change counts, reading and the safety net, chunks read again, the
+  caps of 512 sections a grid and 2 MB in all, kept half a minute, made again once outgrown), the hand-over as Luminel
+  starts, groups' shadows, the uniform blocks every renderer writes, the grid of blocks that stop light (its addressing,
+  rows read at once, window, reading budget, slots reused as the camera moves, bits flipped, chunks arriving and
+  leaving, each slot noting when it last changed), the lights' visibility volumes (a wall's shadow, a pillar's as wide
+  as it hides, a lamp's own block and a strip on a wall hiding nothing, a light near a solid face shining from beyond
+  it, the clear box), how they are kept (entries, the frame's budget, worked out again only as a light moves or a block
+  in its box changes, forgotten once no longer drawn) and where they lie in their texture (shelves, reuse, growth),
+  where a backend whose shadows count a light's own block draws a strip from (`ClearOfBlocks`: half a block behind in
+  the open or run into a corner, just short of a wall behind it, just before a face it lies on, nowhere when set into a
+  block), and the pass's times, written with a full stop whatever the system's language, and the shader-pack contract:
+  the texture's packing read back as the include reads it (the header, the lights to the bit, the caps of 256 lights and
+  32 a tile, every light reaching a position found in its tile), the backend that writes it, and the include against the
   renderer's maths and the packing's layout. The build with its tests, the audit and the boots are the automated checks,
   and the renderer is judged in game.
 - `luminel-api/` builds the API alone, `dev.luminel.api` from the shared tree, as `dev.luminel:luminel-api` at the
@@ -197,7 +199,8 @@ the blocks round the camera is for.
   backend that would draw were the pick not held, `held`, `max`, `lights` placed by every owner, `test` placed by the
   script, `drawn` handed to the backend last frame, `pass`, the backend's report of its cost, `iris`, `shader_pack`,
   `under_packs`, `draw` or `skip`, `shadows`, whether solid blocks stop light, `sable`, whether Sable's ships are
-  read, `ships`, how many the last frame saw near the camera);
+  read, `ships`, how many the last frame saw near the camera, `ship_grids`, how many ships' grids are kept, and
+  `ship_blocks`, the blocks that stop light they hold);
   `luminel:light add|move <name> <x,y,z> [<x,y,z>] [colour=] [reach=] [intensity=] [facing=]`, a point or a segment by
   a name the script chooses (`move` keeps what it is not given), `luminel:light remove <name>` and `luminel:light
   clear`; `luminel:lights`, a row for each; `luminel:grid <count> [spacing] [reach]` round the player; and
@@ -251,10 +254,17 @@ the blocks round the camera is for.
   `render/LightVolume` the part of the screen a light reaches, worked out as view-space slopes without the projection,
   `render/LightQuads` the quads crowding lights share, `render/OcclusionGrid` the blocks that stop light round the
   camera, one bit a block in a window of 8 by 8 by 8 sections reused round like a torus, read nearest first within half
-  a millisecond a frame, each slot noting when it last changed, and `render/LevelOcclusion`, which keeps it for the
-  level the player is in (made as the first light with shadows is drawn, kept half a minute after the last, told of
-  chunks and block changes, read through the version's `render/Occluders`) and hands it to a backend drawing shadows
-  in the `Frame` unless it keeps its own record of the blocks, as Veil's backend does (`Backend.needsOcclusionGrid`);
+  a millisecond a frame, each slot noting when it last changed, `render/ShipGrid` the same for one of Sable's ships, at
+  its blocks' places in its plot, over the box of its blocks grown a block (at most 512 sections, 256 KB), the slots of
+  both laid out alike by `render/SectionSlots` and read by a volume through `render/Occupancy` (a row of 16 blocks, the
+  changes counted), `render/ShipGrids` the ships' grids the client keeps (one for each ship a frame's lights with
+  shadows lie aboard, kept half a minute after the last, 2 MB in all, a ship too large casting nothing, logged once,
+  made again should its blocks outgrow it), and `render/LevelOcclusion`, which keeps them for the level the player is
+  in (the camera's grid made as the first light with shadows is drawn, kept half a minute after the last, the ships'
+  grids read in what is left of the same half millisecond, both told of chunks and block changes, a ship's arriving
+  through the same events and mixin at its plot position, read through the version's `render/Occluders`) and hands the
+  camera's grid to a backend drawing shadows in the `Frame` unless it keeps its own record of the blocks, as Veil's
+  backend does (`Backend.needsOcclusionGrid`); nothing draws from the ships' grids yet;
   `render/VisibilityVolume` one light's visibility volume, the share of the light seen from the middle of each block
   within its reach, a ray marched block by block from each to the light (its own block never hiding it, a light within a
   quarter block of a solid face shining from beyond it), with the clear box round the light where
@@ -386,10 +396,10 @@ the blocks round the camera is for.
 - **Cost.** The pass runs once a frame, only when lights are placed, over at most `LightBlocks.MAX_LIGHTS`; a light
   costs only the pixels of its quad; the scene is copied once a frame lights are drawn. The grid of blocks that stop
   light exists only while lights with shadows are drawn (and half a minute after) and is read within half a millisecond
-  a frame; the lights' visibility volumes are worked out on the CPU within a millisecond a frame, again only as a light
-  moves or a block in its box changes, and the shader reads one texel a light a pixel, none inside the light's clear
-  box. Nothing scans anything every tick without a bound. A performance claim is measured
-  in game, never assumed.
+  a frame, the grids of the ships they lie aboard within what is left of it (at least a section of each that waits); the
+  lights' visibility volumes are worked out on the CPU within a millisecond a frame, again only as a light moves or a
+  block in its box changes, and the shader reads one texel a light a pixel, none inside the light's clear box. Nothing
+  scans anything every tick without a bound. A performance claim is measured in game, never assumed.
 - **Versions.** New rendering code goes in the version tree; the shared tree uses nothing that changed names between
   Minecraft versions where a stable name exists (JOML, Brigadier, `Vec3`, `RenderTarget`).
 

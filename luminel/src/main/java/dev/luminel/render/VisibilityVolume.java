@@ -68,7 +68,7 @@ final class VisibilityVolume {
     private static final byte SOURCE = 2;
     /** Cell flag: the cell lies beyond the light's reach, so no share is worked out for it. */
     private static final byte BEYOND = 4;
-    /** A row of the grid along x, in blocks, as {@link OcclusionGrid#stopsLightRow} gives it. */
+    /** A row of the grid along x, in blocks, as {@link Occupancy#stopsLightRow} gives it. */
     private static final int ROW = OcclusionGrid.SECTION_BLOCKS;
 
     /** The box's least cell in world blocks, and its size in cells along each axis. */
@@ -171,7 +171,7 @@ final class VisibilityVolume {
     }
 
     /** Whether a section the box touches has changed in the grid since the work began. */
-    boolean stale(OcclusionGrid grid) {
+    boolean stale(Occupancy grid) {
         if (grid.changes() == gridMark) {
             return false;
         }
@@ -186,7 +186,7 @@ final class VisibilityVolume {
         return false;
     }
 
-    private boolean staleRow(OcclusionGrid grid, int sectionY, int sectionZ, int shift) {
+    private boolean staleRow(Occupancy grid, int sectionY, int sectionZ, int shift) {
         for (int sectionX = leastX >> shift; sectionX <= leastX + sizeX - 1 >> shift; sectionX++) {
             if (grid.changedSince(sectionX, sectionY, sectionZ, gridMark)) {
                 return true;
@@ -199,7 +199,7 @@ final class VisibilityVolume {
      * Begins the work for the light it was last fitted to: reads which of the box's blocks stop light from the grid as
      * it holds them now and finds the cells the light shines from.
      */
-    void begin(OcclusionGrid grid, boolean hasFacing) {
+    void begin(Occupancy grid, boolean hasFacing) {
         int cells = sizeX * sizeY * sizeZ;
         if (flags.length < cells) {
             flags = new byte[cells];
@@ -328,7 +328,7 @@ final class VisibilityVolume {
     }
 
     /** Marks the cells whose blocks stop light, reading the grid a row of up to 16 blocks at a time. */
-    private void readBlocks(OcclusionGrid grid) {
+    private void readBlocks(Occupancy grid) {
         for (int z = 0; z < sizeZ; z++) {
             for (int y = 0; y < sizeY; y++) {
                 readRow(grid, z, y);
@@ -336,7 +336,7 @@ final class VisibilityVolume {
         }
     }
 
-    private void readRow(OcclusionGrid grid, int z, int y) {
+    private void readRow(Occupancy grid, int z, int y) {
         int cell = (z * sizeY + y) * sizeX;
         int worldY = leastY + y;
         int worldZ = leastZ + z;

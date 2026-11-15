@@ -1,6 +1,9 @@
 package dev.luminel.render;
 
+import dev.luminel.backend.Ship;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.List;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -15,8 +18,10 @@ import net.minecraft.world.phys.Vec3;
  * lights first need shadows, moved with the camera and read from the level within a budget each frame, told of
  * chunks arriving and leaving and of blocks changing, and dropped once no light has needed it for half a minute, or
  * as the level changes. Kept that long, lights that come and go, such as a leased strip the player turns
- * away from and back to, find it read already rather than letting light through walls while it is read again. Which
- * blocks stop light is the version's own question ({@link Occluders}).
+ * away from and back to, find it read already rather than letting light through walls while it is read again. Beside
+ * it the grids of the ships the frame's lights with shadows lie aboard ({@link ShipGrids}) are kept alike, read in
+ * what is left of the same budget, a ship's plot sections read from the level as any other. Which blocks stop light
+ * is the version's own question ({@link Occluders}).
  */
 public final class LevelOcclusion implements OcclusionGrid.Sections {
     /** The time a frame may spend reading sections into the grid, in nanoseconds: half a millisecond. */
@@ -32,6 +37,8 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
     private static final int Y_SHIFT = 8;
     /** The grid, or null while no light has needed one lately. */
     private OcclusionGrid grid;
+    /** The grids of the ships whose blocks may shadow the frame's lights. */
+    private final ShipGrids ships = new ShipGrids();
     /** The level the grid is read from, as last drawn. */
     private ClientLevel level;
     /** When a frame's lights last needed the grid, by {@link System#nanoTime()}. */
@@ -40,12 +47,16 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
     /**
      * The grid for a frame seen from {@code camera} in {@code level}, moved and read for it: made if {@code needed}
      * and there is none, kept for a while after, and dropped as the level changes; null when the frame's lights need
-     * no shadows, though a grid kept is still moved and read so it is ready when they do.
+     * no shadows, though a grid kept is still moved and read so it is ready when they do. The grids of the ships
+     * {@code aboard} are kept and read too while shadows are needed ({@link ShipGrids}).
      */
-    public OcclusionGrid frame(boolean needed, ClientLevel level, Vec3 camera) {
+    public OcclusionGrid frame(boolean needed, Collection<Ship> aboard, ClientLevel level, Vec3 camera) {
         long now = System.nanoTime();
         if (needed) {
             lastNeeded = now;
+        }
+        if (level != this.level) {
+            ships.clear();
         }
         if (level != this.level || !needed && now - lastNeeded > KEPT_NANOS) {
             grid = null;
@@ -54,33 +65,50 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
         if (needed && grid == null && level != null) {
             grid = new OcclusionGrid();
         }
-        if (grid == null) {
-            return null;
+        if (grid != null) {
+            grid.follow(camera.x, camera.y, camera.z);
+            grid.update(this, READ_BUDGET_NANOS, System::nanoTime);
         }
-        grid.follow(camera.x, camera.y, camera.z);
-        grid.update(this, READ_BUDGET_NANOS, System::nanoTime);
+        if (level != null) {
+            ships.frame(needed ? aboard : List.of(), this, now + READ_BUDGET_NANOS, System::nanoTime);
+        }
         return needed ? grid : null;
     }
 
-    /** Notes a block's new state, as the client level changes it. */
-    public void blockChanged(BlockPos pos, BlockState state) {
-        if (grid != null) {
-            grid.set(pos.getX(), pos.getY(), pos.getZ(), Occluders.stopsLight(state));
-        }
+    /** The grids of the ships whose blocks may shadow the frame's lights, as kept. */
+    public ShipGrids ships() {
+        return ships;
     }
 
-    /** Has a chunk's sections read again, as it arrives in the client level. */
+    /**
+     * Notes a block's new state, as the client level changes it, in the grid round the camera and the ships' grids,
+     * which a block aboard reaches at its place in its ship's plot.
+     */
+    public void blockChanged(BlockPos pos, BlockState state) {
+        if (grid == null && ships.count() == 0) {
+            return;
+        }
+        boolean stopsLight = Occluders.stopsLight(state);
+        if (grid != null) {
+            grid.set(pos.getX(), pos.getY(), pos.getZ(), stopsLight);
+        }
+        ships.blockChanged(pos.getX(), pos.getY(), pos.getZ(), stopsLight);
+    }
+
+    /** Has a chunk's sections read again, as it arrives in the client level, a ship's plot chunks among them. */
     public void chunkArrived(ChunkAccess chunk) {
         if (grid != null) {
             grid.chunkArrived(chunkX(chunk), chunkZ(chunk));
         }
+        ships.chunkChanged(chunkX(chunk), chunkZ(chunk));
     }
 
-    /** Clears a chunk's sections, as it leaves the client level. */
+    /** Clears a chunk's sections, as it leaves the client level; a ship's grid reads them again instead. */
     public void chunkLeft(ChunkAccess chunk) {
         if (grid != null) {
             grid.chunkLeft(chunkX(chunk), chunkZ(chunk));
         }
+        ships.chunkChanged(chunkX(chunk), chunkZ(chunk));
     }
 
     /** A chunk's coordinates, as whole chunks, by its corner's blocks, which every version names alike. */

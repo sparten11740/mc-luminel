@@ -48,10 +48,17 @@ public interface DrawnLight {
     boolean shadows();
 
     /**
-     * The light where the level keeps the blocks round it: itself, but for a light given at a block of a ship's plot,
-     * drawn where the ship shows that block ({@link Ship}), the same light at its place in the plot, its ends and
-     * facing as given, where the level holds the ship's blocks and the game's light on them. The same object every
-     * frame.
+     * The ship it lies aboard, given at a block of the ship's plot and drawn where the ship shows that block, as the
+     * ship was last seen; null for a light in the world or placed by its group's pose.
+     */
+    default Ship ship() {
+        return null;
+    }
+
+    /**
+     * The light where the level keeps the blocks round it: itself, but for a light aboard a ship ({@link #ship}), the
+     * same light at its place in the ship's plot, its ends and facing as given, where the level holds the ship's blocks
+     * and the game's light on them. The same object every frame.
      */
     default DrawnLight inLevel() {
         return this;

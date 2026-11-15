@@ -28,6 +28,8 @@ final class PlacedLight implements DrawnLight {
     private final DrawnLight asGiven = new AsGiven();
     /** Whether it lies in the plot grid, given at a block of a ship's plot in a group without a pose. */
     private boolean inPlotGrid;
+    /** The ship it was last placed aboard, kept while it fades out once no ship holds it. */
+    private Ship ship;
     /**
      * Whether it is placed this frame: false while it lies in the plot grid and no ship holds its place, so that it
      * is not chosen and fades out where it was last drawn.
@@ -83,6 +85,7 @@ final class PlacedLight implements DrawnLight {
         Ship holding = ships.holding(middleX, middleZ);
         placed = holding != null;
         if (placed) {
+            ship = holding;
             transform(holding.plotToWorld());
         }
     }
@@ -206,6 +209,11 @@ final class PlacedLight implements DrawnLight {
     }
 
     @Override
+    public Ship ship() {
+        return inPlotGrid ? ship : null;
+    }
+
+    @Override
     public DrawnLight inLevel() {
         return inPlotGrid ? asGiven : this;
     }
@@ -288,6 +296,11 @@ final class PlacedLight implements DrawnLight {
         @Override
         public boolean shadows() {
             return group.shadows;
+        }
+
+        @Override
+        public Ship ship() {
+            return PlacedLight.this.ship();
         }
 
         @Override

@@ -31,14 +31,14 @@ import net.minecraft.world.phys.Vec3;
 /**
  * The commands Luminel gives Blockpilot for the play tests (tools/playtest.mjs), in its {@code luminel:} namespace:
  * {@code status} says which backend draws and how (the one that would draw were it not held, the lights placed and
- * drawn, what the pass costs, whether a shader pack is in use, how many of Sable's ships are near);
- * {@code light add|move|remove|clear} places, moves and takes away a script's lights, each a point or a segment by a
- * name the script chooses, through the public API as the test owner {@value ScriptLights#OWNER}; {@code lights} lists
- * them; {@code grid} fills a square round the player with lights, past the backend's cap if asked; {@code backend}
- * holds the pick to one backend, "none" for a negative control, or lets it go; {@code shaderpacks} draws the lights
- * under a shader pack or leaves them out under one, as the player's setting does; and {@code shadows} lets solid
- * blocks stop the lights or not, as the player's setting does too. Built only into development runs, and handed the
- * client by {@code compat.PlayTests} while the mod loads, when Blockpilot is there.
+ * drawn, what the pass costs, whether a shader pack is in use, how many of Sable's ships are near and the grids of
+ * their blocks kept); {@code light add|move|remove|clear} places, moves and takes away a script's lights, each a point
+ * or a segment by a name the script chooses, through the public API as the test owner {@value ScriptLights#OWNER};
+ * {@code lights} lists them; {@code grid} fills a square round the player with lights, past the backend's cap if asked;
+ * {@code backend} holds the pick to one backend, "none" for a negative control, or lets it go; {@code shaderpacks}
+ * draws the lights under a shader pack or leaves them out under one, as the player's setting does; and {@code shadows}
+ * lets solid blocks stop the lights or not, as the player's setting does too. Built only into development runs, and
+ * handed the client by {@code compat.PlayTests} while the mod loads, when Blockpilot is there.
  */
 public final class PlayTestCommands {
     /** The group Blockpilot's help lists the commands under. */
@@ -88,7 +88,10 @@ public final class PlayTestCommands {
             .field("sable", "whether Sable's ships are read: Sable installed beside a companion Luminel reads, and"
                 + " reading them has not failed")
             .field("ships", "how many of Sable's ships the last frame saw near the camera, at most "
-                + Sable.MOST_NEAR + " within " + (int) Sable.NEAR_BLOCKS + " blocks; 0 without Sable"));
+                + Sable.MOST_NEAR + " within " + (int) Sable.NEAR_BLOCKS + " blocks; 0 without Sable")
+            .field("ship_grids", "how many ships' grids of the blocks that stop light are kept, for the lights with"
+                + " shadows aboard them")
+            .field("ship_blocks", "how many blocks that stop light those grids hold, as read so far"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("light", commands::light)
             .group(HELP_GROUP)
             .form(form -> form.keyword("op", "add", "move").arg("name", ArgType.WORD).arg("at", ArgType.POSITION)
@@ -169,7 +172,9 @@ public final class PlayTestCommands {
             .put("under_packs", underPacksName())
             .put("shadows", status.shadows())
             .put("sable", client.sable().on())
-            .put("ships", client.sable().near().size()));
+            .put("ships", client.sable().near().size())
+            .put("ship_grids", client.occlusion().ships().count())
+            .put("ship_blocks", client.occlusion().ships().blocksStoppingLight()));
     }
 
     /** What luminel:light answers, by its first word. */

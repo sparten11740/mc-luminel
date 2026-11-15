@@ -407,12 +407,13 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
 
 ## 6. Testing
 
-- **Unit tests**: the registry (handles, dead handles, leases, clearing on leaving), ranking and culling, the colour
-  parser, packing sizes against the shader's uniform block, the api jar free of Minecraft, groups' shadows, the
-  occlusion grid (addressing, rows, its window and reading budget, slots reused, bits flipped, chunks, the changes each
-  slot notes) and the visibility volumes (a wall's shadow, a pillar's as wide as it hides, a lamp's and a strip's own
-  block, a light near a face, the clear box, entries, the budget, working out again, forgetting, the texture's
-  shelves), and where Veil's backend draws a strip from, clear of solid blocks.
+- **Unit tests**: the registry (handles, dead handles, leases, clearing on leaving, lights given in a Sable ship's plot
+  drawn where it shows them), ranking and culling, the colour parser, packing sizes against the shader's uniform block,
+  the api jar free of Minecraft, groups' shadows, the occlusion grid (addressing, rows, its window and reading budget,
+  slots reused, bits flipped, chunks, the changes each slot notes), a Sable ship's grid as kept (addressing in plot
+  coordinates, bits flipped, change counts, the caps) and the visibility volumes (a wall's shadow, a pillar's as wide as
+  it hides, a lamp's and a strip's own block, a light near a face, the clear box, entries, the budget, working out
+  again, forgetting, the texture's shelves), and where Veil's backend draws a strip from, clear of solid blocks.
 - **Server boots** of every node: start, stop, no Luminel error.
 - **Blockpilot**: custom commands (`luminel:status`, `luminel:light add|move|remove|clear`, `luminel:lights`,
   `luminel:grid`, `luminel:backend auto|none|depth`) in a development source set, reached behind a mod-loaded check;

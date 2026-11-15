@@ -1,8 +1,5 @@
 package dev.luminel.render;
 
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.function.IntConsumer;
 import java.util.function.LongSupplier;
@@ -12,8 +9,8 @@ import java.util.stream.IntStream;
  * The blocks round the camera that stop light, one bit a block, from which the lights' visibility volumes are worked
  * out ({@link VisibilityVolume}): a window of 8 by 8 by 8 sections, 128 blocks a side, from four sections before the
  * camera's to three after it on each axis, so the camera is never nearer than 48 blocks to its edge. Each section's
- * 4096 bits fill a slot of 512 bytes, and the slots fill one buffer of 256 KB: a section's slot is
- * {@code ((sy & 7) * 8 + (sz & 7)) * 8 + (sx & 7)} by its section coordinates, and a block's bit within it
+ * 4096 bits fill a slot of 512 bytes ({@link SectionSlots}), and the slots fill one buffer of 256 KB: a section's slot
+ * is {@code ((sy & 7) * 8 + (sz & 7)) * 8 + (sx & 7)} by its section coordinates, and a block's bit within it
  * {@code ((y & 15) * 16 + (z & 15)) * 16 + (x & 15)}, the lowest bit of each byte first, so a row of 16 blocks along x
  * is two bytes.
  *
@@ -25,7 +22,7 @@ import java.util.stream.IntStream;
  * turn, as a safety net for any change the grid was not told of. Each slot notes when it last changed, by a count of
  * changes, so that a volume can tell whether a block in its box has changed since it was worked out.
  */
-public final class OcclusionGrid {
+public final class OcclusionGrid extends SectionSlots {
     /** The window's edge, in sections. */
     public static final int SECTIONS = 8;
     /** How many sections of the window lie before the camera's own on each axis; the rest, less one, after it. */
@@ -42,29 +39,15 @@ public final class OcclusionGrid {
     public static final int BYTES = SLOTS * SLOT_BYTES;
     /** A section's bits as longs, which the level's reader fills. */
     public static final int SECTION_LONGS = SECTION_BITS / Long.SIZE;
-    /** How far a section's coordinate is shifted from a block's: 16 blocks a section. */
-    private static final int SECTION_SHIFT = 4;
     /** The window's offsets from its least corner, as slot-ordered numbers, nearest the camera's section first. */
     private static final int[] NEAREST_FIRST = IntStream.range(0, SLOTS).boxed()
         .sorted(Comparator.comparingInt(OcclusionGrid::distanceFromCamera)).mapToInt(Integer::intValue).toArray();
 
-    /** The slots' bits. */
-    private final ByteBuffer bytes = ByteBuffer.allocate(BYTES).order(ByteOrder.LITTLE_ENDIAN);
-    /** Whether each slot holds its section as read, or waits to be read. */
-    private final boolean[] read = new boolean[SLOTS];
-    /** When each slot last changed, by {@link #changes}: 0 for one unchanged since the grid was made. */
-    private final long[] changedAt = new long[SLOTS];
-    /** How many times a slot has changed since the grid was made, counting up, so a later change has a higher count. */
-    private long changes;
-    /** A section's bits as the level's reader gives them, before they go into its slot. */
-    private final long[] reading = new long[SECTION_LONGS];
     /** The window's least corner, in sections, once it follows a camera. */
     private int leastX;
     private int leastY;
     private int leastZ;
     private boolean placed;
-    /** How many slots wait to be read: all of them until the grid follows a camera and reads them. */
-    private int waiting = SLOTS;
     /** Where the safety net reads next, among the window's offsets nearest first. */
     private int checked;
 
@@ -77,6 +60,10 @@ public final class OcclusionGrid {
         void read(int sectionX, int sectionY, int sectionZ, long[] bits);
     }
 
+    /** A grid following no camera yet, every slot waiting to be read once it does. */
+    public OcclusionGrid() {
+        super(SLOTS);
+    }
 
     /** The slot of a section, by its section coordinates, as every shader finds it. */
     public static int slot(int sectionX, int sectionY, int sectionZ) {
@@ -124,57 +111,18 @@ public final class OcclusionGrid {
         return placed && within(sectionX - leastX, sectionY - leastY, sectionZ - leastZ);
     }
 
-    /**
-     * Notes that a block now stops light or not, by its block coordinates, flipping its bit; a block outside the
-     * window, or in a section not read yet, waits for its section to be read.
-     */
-    public void set(int x, int y, int z, boolean stopsLight) {
-        int sectionX = x >> SECTION_SHIFT;
-        int sectionY = y >> SECTION_SHIFT;
-        int sectionZ = z >> SECTION_SHIFT;
-        if (!holds(sectionX, sectionY, sectionZ)) {
-            return;
-        }
-        int slot = slot(sectionX, sectionY, sectionZ);
-        if (!read[slot]) {
-            return;
-        }
-        int bit = bit(x, y, z);
-        int at = slot * SLOT_BYTES + (bit >> 3);
-        int mask = 1 << (bit & 7);
-        byte before = bytes.get(at);
-        byte after = (byte) (stopsLight ? before | mask : before & ~mask);
-        if (after != before) {
-            bytes.put(at, after);
-            markChanged(slot);
-        }
-    }
-
-    /** Whether a block stops light as the grid holds it now: false outside the window and in sections not read yet. */
-    public boolean stopsLight(int x, int y, int z) {
-        int sectionX = x >> SECTION_SHIFT;
-        int sectionY = y >> SECTION_SHIFT;
-        int sectionZ = z >> SECTION_SHIFT;
-        if (!holds(sectionX, sectionY, sectionZ)) {
-            return false;
-        }
-        int bit = bit(x, y, z);
-        return (bytes.get(slot(sectionX, sectionY, sectionZ) * SLOT_BYTES + (bit >> 3)) & 1 << (bit & 7)) != 0;
+    @Override
+    int slotOf(int sectionX, int sectionY, int sectionZ) {
+        return holds(sectionX, sectionY, sectionZ) ? slot(sectionX, sectionY, sectionZ) : -1;
     }
 
     /**
-     * Which of a row of 16 blocks along x stop light, as the grid holds them now, as the low 16 bits: the row of the
-     * section holding the block at those coordinates, its block of least x the lowest bit; none outside the window.
+     * Whether the slot a section takes round the window has changed since {@code mark}: for a section outside the
+     * window, the slot another section has taken from it, so a volume reaching a section gone out is worked out again.
      */
-    public int stopsLightRow(int x, int y, int z) {
-        int sectionX = x >> SECTION_SHIFT;
-        int sectionY = y >> SECTION_SHIFT;
-        int sectionZ = z >> SECTION_SHIFT;
-        if (!holds(sectionX, sectionY, sectionZ)) {
-            return 0;
-        }
-        int at = slot(sectionX, sectionY, sectionZ) * SLOT_BYTES + (bit(0, y, z) >> 3);
-        return bytes.getShort(at) & 0xFFFF;
+    @Override
+    public boolean changedSince(int sectionX, int sectionY, int sectionZ, long mark) {
+        return changedSince(slot(sectionX, sectionY, sectionZ), mark);
     }
 
     /** Has a chunk's sections in the window read again, as the chunk arrives with blocks the grid has not read. */
@@ -195,14 +143,14 @@ public final class OcclusionGrid {
         if (!placed) {
             return;
         }
-        if (waiting == 0) {
+        if (waiting() == 0) {
             checked = (checked + 1) % SLOTS;
-            readSection(sections, NEAREST_FIRST[checked]);
+            readOffset(sections, NEAREST_FIRST[checked]);
             return;
         }
         long deadline = clock.getAsLong() + budgetNanos;
         for (int at = nextWaiting(0); at < SLOTS; at = nextWaiting(at + 1)) {
-            readSection(sections, NEAREST_FIRST[at]);
+            readOffset(sections, NEAREST_FIRST[at]);
             if (clock.getAsLong() >= deadline) {
                 return;
             }
@@ -212,7 +160,7 @@ public final class OcclusionGrid {
     /** The first offset waiting to be read, among the window's offsets nearest first from {@code from} on. */
     private int nextWaiting(int from) {
         int at = from;
-        while (at < SLOTS && read[slotOfOffset(NEAREST_FIRST[at])]) {
+        while (at < SLOTS && isRead(slotOfOffset(NEAREST_FIRST[at]))) {
             at++;
         }
         return at;
@@ -220,66 +168,13 @@ public final class OcclusionGrid {
 
     /** How many of the window's sections hold their blocks as read, of {@link #SLOTS}. */
     public int sectionsRead() {
-        return SLOTS - waiting;
+        return SLOTS - waiting();
     }
 
-    /** Reads the section at that offset in the window into its slot, marking the slot changed if its bits did. */
-    private void readSection(Sections sections, int offset) {
-        int sectionX = leastX + offset % SECTIONS;
-        int sectionY = leastY + offset / (SECTIONS * SECTIONS);
-        int sectionZ = leastZ + offset / SECTIONS % SECTIONS;
-        int slot = slot(sectionX, sectionY, sectionZ);
-        Arrays.fill(reading, 0L);
-        sections.read(sectionX, sectionY, sectionZ, reading);
-        int base = slot * SLOT_BYTES;
-        for (int word = 0; word < SECTION_LONGS; word++) {
-            int at = base + word * Long.BYTES;
-            if (bytes.getLong(at) != reading[word]) {
-                bytes.putLong(at, reading[word]);
-                markChanged(slot);
-            }
-        }
-        markRead(slot, true);
-    }
-
-    /** Clears a slot, counted read (nothing there to read) or waiting to be read. */
-    private void clear(int slot, boolean countRead) {
-        int base = slot * SLOT_BYTES;
-        for (int word = 0; word < SECTION_LONGS; word++) {
-            bytes.putLong(base + word * Long.BYTES, 0L);
-        }
-        markChanged(slot);
-        markRead(slot, countRead);
-    }
-
-    /** Notes that a slot's bits changed, for {@link #changedSince}. */
-    private void markChanged(int slot) {
-        changedAt[slot] = ++changes;
-    }
-
-    /** How many times a slot has changed since the grid was made: a mark to ask {@link #changedSince} by later. */
-    public long changes() {
-        return changes;
-    }
-
-    /**
-     * Whether the slot of a section, by its section coordinates, has changed since the grid counted {@code mark}
-     * changes ({@link #changes}): its blocks read, cleared or flipped, or the slot taken by another section.
-     */
-    public boolean changedSince(int sectionX, int sectionY, int sectionZ, long mark) {
-        return changedAt[slot(sectionX, sectionY, sectionZ)] > mark;
-    }
-
-    /** Has a slot wait to be read again, keeping its bits until it is. */
-    private void readAgain(int slot) {
-        markRead(slot, false);
-    }
-
-    private void markRead(int slot, boolean isRead) {
-        if (read[slot] != isRead) {
-            read[slot] = isRead;
-            waiting += isRead ? -1 : 1;
-        }
+    /** Reads the section at that offset in the window into its slot. */
+    private void readOffset(Sections sections, int offset) {
+        readSection(sections, leastX + offset % SECTIONS, leastY + offset / (SECTIONS * SECTIONS),
+            leastZ + offset / SECTIONS % SECTIONS);
     }
 
     /** Does something to the slot of each of a chunk's sections in the window. */

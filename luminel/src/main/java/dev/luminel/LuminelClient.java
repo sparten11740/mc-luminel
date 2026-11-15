@@ -6,6 +6,7 @@ import dev.luminel.backend.Backend;
 import dev.luminel.backend.BackendSelector;
 import dev.luminel.backend.DrawnLight;
 import dev.luminel.backend.Frame;
+import dev.luminel.backend.Ship;
 import dev.luminel.client.ClientConfig;
 import dev.luminel.compat.Iris;
 import dev.luminel.compat.Sable;
@@ -15,6 +16,7 @@ import dev.luminel.lights.Viewpoint;
 import dev.luminel.render.LevelOcclusion;
 import dev.luminel.render.OcclusionGrid;
 import dev.luminel.render.ShapingSetting;
+import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -44,8 +46,10 @@ public final class LuminelClient {
     private final Iris iris;
     /** Sable's ships, read each frame where Sable is installed, which the registry places lights aboard. */
     private final Sable sable;
-    /** The blocks round the camera that stop light, kept while lights with shadows need them. */
+    /** The blocks round the camera that stop light, and aboard ships, kept while lights with shadows need them. */
     private final LevelOcclusion occlusion = new LevelOcclusion();
+    /** The ships the frame's lights with shadows lie aboard, gathered afresh each frame. */
+    private final List<Ship> aboard = new ArrayList<>();
     /** The backend that drew the last frame; none until one has. */
     private Backend active = Backend.NONE;
     /** How many lights the last frame handed its backend, fading ones among them. */
@@ -151,9 +155,20 @@ public final class LuminelClient {
         List<? extends DrawnLight> lights = registry.frame(view, active.maxLights());
         drawnLights = lights.size();
         boolean shadowed = shadows && active.drawsShadows() && anyShadowed(lights);
-        OcclusionGrid grid = occlusion.frame(shadowed && active.needsOcclusionGrid(), Minecraft.getInstance().level,
-            camera);
+        OcclusionGrid grid = occlusion.frame(shadowed && active.needsOcclusionGrid(), shipsAboard(lights),
+            Minecraft.getInstance().level, camera);
         active.draw(frame.withShadows(shadowed, grid), lights);
+    }
+
+    /** The ships the lights with shadows lie aboard, a ship once for each such light. */
+    private List<Ship> shipsAboard(List<? extends DrawnLight> lights) {
+        aboard.clear();
+        for (DrawnLight light : lights) {
+            if (light.shadows() && light.ship() != null) {
+                aboard.add(light.ship());
+            }
+        }
+        return aboard;
     }
 
     /** Whether any of the lights asks for shadows. */
@@ -278,6 +293,11 @@ public final class LuminelClient {
 
     public Sable sable() {
         return sable;
+    }
+
+    /** The blocks that stop light, round the camera and aboard ships, as kept for the level the player is in. */
+    public LevelOcclusion occlusion() {
+        return occlusion;
     }
 
     /** Tells the API what can be drawn now, when that has changed. */
