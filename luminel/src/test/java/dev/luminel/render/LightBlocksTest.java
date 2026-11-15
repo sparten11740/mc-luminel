@@ -14,12 +14,13 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The uniform blocks every version's renderer writes and every version's shader reads alike: their sizes against the
- * std140 layout the shader declares (a vec2, two ints and a float, rounded to a vec4; four vec4s a light, 256 of them
- * in the 16 KB every GPU allows a block; two vec4s a light's volume), and what goes where: the screen, the count and
- * the depth conventions, each light in view space, its ends taken from the camera in doubles, its colour dimmed by its
- * intensity and fade beside the game's light where it hangs, its facing turned with the view and zero for a light
- * facing every way, and each light's volume in the same place as the light, the lights round the camera first, sharing
- * one quad, and a light wholly behind the camera left out of both.
+ * std140 layout the shader declares (a vec2, two ints and a float, padded to a vec4, then a mat4, an ivec3 and a vec3;
+ * four vec4s a light, 256 of them in the 16 KB every GPU allows a block; two vec4s a light's volume), and what goes
+ * where: the screen, the count and the depth conventions, the view's inverse and the camera's block and where in it the
+ * camera is, each light in view space, whether it marches shadows, its ends taken from the camera in doubles, its
+ * colour dimmed by its intensity and fade beside the game's light where it hangs, its facing turned with the view and
+ * zero for a light facing every way, and each light's volume in the same place as the light, the lights round the
+ * camera first, sharing one quad, and a light wholly behind the camera left out of both.
  */
 class LightBlocksTest {
     /** How closely a float read back must match, in blocks or colour. */
@@ -33,7 +34,7 @@ class LightBlocksTest {
 
     @Test
     void theBlocksAreTheSizesTheShaderDeclares() {
-        assertEquals(32, LightBlocks.FRAME_BYTES);
+        assertEquals(128, LightBlocks.FRAME_BYTES);
         assertEquals(64, LightBlocks.LIGHT_BYTES);
         assertEquals(16 * 1024, LightBlocks.LIGHTS_BYTES);
         assertEquals(32, LightBlocks.VOLUME_BYTES);
@@ -43,16 +44,44 @@ class LightBlocksTest {
     @Test
     void theFrameBlockHoldsTheScreenTheCountAndTheDepthConventions() {
         ByteBuffer block = buffer(LightBlocks.FRAME_BYTES);
-        LightBlocks.writeFrame(block, 1920, 1080, 7, true, 0F);
+        LightBlocks.writeFrame(block, 1920, 1080, 7, true, 0F, VIEW, CAMERA);
         assertEquals(LightBlocks.FRAME_BYTES, block.position());
         assertEquals(1920F, block.getFloat(0));
         assertEquals(1080F, block.getFloat(4));
         assertEquals(7, block.getInt(8));
         assertEquals(1, block.getInt(12));
         assertEquals(0F, block.getFloat(16));
-        LightBlocks.writeFrame(block.clear(), 1920, 1080, 7, false, 1F);
+        LightBlocks.writeFrame(block.clear(), 1920, 1080, 7, false, 1F, VIEW, CAMERA);
         assertEquals(0, block.getInt(12));
         assertEquals(1F, block.getFloat(16));
+    }
+
+    @Test
+    void theFrameBlockTakesViewSpaceBackToTheWorldFromTheCamerasBlock() {
+        ByteBuffer block = buffer(LightBlocks.FRAME_BYTES);
+        LightBlocks.writeFrame(block, 1920, 1080, 7, false, 1F, VIEW, CAMERA);
+        Matrix4f viewToWorld = matrixAt(block, 32);
+        Vector3f seen = VIEW.transformPosition(new Vector3f(2, 1, -4));
+        assertVec(new Vector3f(2, 1, -4), viewToWorld.transformPosition(seen), "back to the world from the camera");
+        assertEquals(20_000_000, block.getInt(96), "the camera's block, as whole numbers");
+        assertEquals(64, block.getInt(100));
+        assertEquals(-4, block.getInt(104));
+        assertVec(new Vector3f(0.5F, 0F, 0.75F), block, 112);
+    }
+
+    @Test
+    void aLightMarchesShadowsOnlyWhenItAsksAndTheFrameMarchesThem() {
+        Light shadowed = point(1, 0, 0).withShadows(true);
+        Light through = point(0, 1, 0);
+        ByteBuffer marched = buffer(LightBlocks.LIGHTS_BYTES);
+        LightBlocks.writeLightsAndVolumes(marched, buffer(LightBlocks.VOLUMES_BYTES), VIEW, CAMERA,
+            List.of(shadowed, through), light -> OPEN_SKY, true);
+        assertEquals(1F, marched.getFloat(28), "the second end's fourth float");
+        assertEquals(0F, marched.getFloat(LightBlocks.LIGHT_BYTES + 28));
+        ByteBuffer unmarched = buffer(LightBlocks.LIGHTS_BYTES);
+        LightBlocks.writeLightsAndVolumes(unmarched, buffer(LightBlocks.VOLUMES_BYTES), VIEW, CAMERA,
+            List.of(shadowed), light -> OPEN_SKY, false);
+        assertEquals(0F, unmarched.getFloat(28), "a frame marching no shadows");
     }
 
     @Test
@@ -104,7 +133,7 @@ class LightBlocksTest {
         ByteBuffer lights = buffer(LightBlocks.LIGHTS_BYTES);
         ByteBuffer volumes = buffer(LightBlocks.VOLUMES_BYTES);
         assertEquals(1, LightBlocks.writeLightsAndVolumes(lights, volumes, VIEW, CAMERA, List.of(behind, ahead),
-            light -> OPEN_SKY));
+            light -> OPEN_SKY, false));
         assertEquals(LightBlocks.LIGHT_BYTES, lights.position());
         assertEquals(LightBlocks.VOLUME_BYTES, volumes.position());
         Vector3f aheadInView = VIEW.transformPosition(new Vector3f(20, 0, 0));
@@ -128,7 +157,7 @@ class LightBlocksTest {
         ByteBuffer lights = buffer(LightBlocks.LIGHTS_BYTES);
         ByteBuffer volumes = buffer(LightBlocks.VOLUMES_BYTES);
         assertEquals(3, LightBlocks.writeLightsAndVolumes(lights, volumes, VIEW, CAMERA, List.of(ahead, above,
-            before), light -> OPEN_SKY));
+            before), light -> OPEN_SKY, false));
         assertVec(VIEW.transformPosition(new Vector3f(0, 1, 0)), lights, 0);
         assertVec(VIEW.transformPosition(new Vector3f(1, 0, 0)), lights, LightBlocks.LIGHT_BYTES);
         assertVec(VIEW.transformPosition(new Vector3f(20, 0, 0)), lights, 2 * LightBlocks.LIGHT_BYTES);
@@ -151,7 +180,7 @@ class LightBlocksTest {
     private static ByteBuffer lightsRoundTheCamera(List<Light> lights, ToIntFunction<DrawnLight> gameLight) {
         ByteBuffer block = buffer(LightBlocks.LIGHTS_BYTES);
         assertEquals(lights.size(), LightBlocks.writeLightsAndVolumes(block, buffer(LightBlocks.VOLUMES_BYTES), VIEW,
-            CAMERA, lights, gameLight));
+            CAMERA, lights, gameLight, false));
         return block;
     }
 
@@ -166,6 +195,22 @@ class LightBlocksTest {
             1F, 8F, new Vector3f(), 1F);
     }
 
+    /** A mat4 as std140 lays it out in a block from that byte, a column after another. */
+    private static Matrix4f matrixAt(ByteBuffer block, int offset) {
+        float[] m = new float[16];
+        for (int at = 0; at < m.length; at++) {
+            m[at] = block.getFloat(offset + at * Float.BYTES);
+        }
+        return new Matrix4f(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11], m[12], m[13],
+            m[14], m[15]);
+    }
+
+    private static void assertVec(Vector3f expected, Vector3f actual, String what) {
+        assertEquals(expected.x, actual.x, CLOSE, what);
+        assertEquals(expected.y, actual.y, CLOSE, what);
+        assertEquals(expected.z, actual.z, CLOSE, what);
+    }
+
     private static void assertVec(Vector3f expected, ByteBuffer block, int offset) {
         assertEquals(expected.x, block.getFloat(offset), CLOSE);
         assertEquals(expected.y, block.getFloat(offset + 4), CLOSE);
@@ -174,7 +219,18 @@ class LightBlocksTest {
 
     /** A light as a backend is handed it, its facing zero when it faces every way. */
     private record Light(double x1, double y1, double z1, double x2, double y2, double z2, int colour,
-        float intensity, float reach, Vector3f facing, float fade) implements DrawnLight {
+        float intensity, float reach, Vector3f facing, float fade, boolean shadows) implements DrawnLight {
+        /** A light without shadows. */
+        Light(double x1, double y1, double z1, double x2, double y2, double z2, int colour, float intensity,
+            float reach, Vector3f facing, float fade) {
+            this(x1, y1, z1, x2, y2, z2, colour, intensity, reach, facing, fade, false);
+        }
+
+        /** The same light, asking for shadows or not. */
+        Light withShadows(boolean asks) {
+            return new Light(x1, y1, z1, x2, y2, z2, colour, intensity, reach, facing, fade, asks);
+        }
+
         @Override
         public boolean hasFacing() {
             return facing.lengthSquared() > 0;
@@ -193,11 +249,6 @@ class LightBlocksTest {
         @Override
         public double facingZ() {
             return facing.z;
-        }
-
-        @Override
-        public boolean shadows() {
-            return false;
         }
     }
 }

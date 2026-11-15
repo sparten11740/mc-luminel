@@ -1,6 +1,7 @@
 #version 330
 
 #moj_import <luminel:lighting.glsl>
+#moj_import <luminel:occlusion.glsl>
 
 // Lights the opaque world from its depth alone, quad by quad over the part of the screen each quad's lights reach,
 // after the opaque terrain and entities: each pixel's view-space position comes back from its depth and the game's
@@ -11,7 +12,8 @@
 // light first taking on some of a coloured surface's own colour, found with the game's lightmap where the quad's first
 // light hangs, and grown by the share the surface had filled, the quad's lights into one another as the pipeline's
 // blend screens the quad into the scene; 1 adds it multiplied by the scene's colour, 2 in the scene colour's hue.
-// Every mode reads a copy of the scene taken before the pass.
+// Every mode reads a copy of the scene taken before the pass. A light whose shadows are marched is first dimmed by the
+// share of it the blocks between let through, by the shared maths of luminel:occlusion.glsl.
 
 layout(std140) uniform LuminelFrame {
     vec2 ScreenSize;
@@ -21,6 +23,11 @@ layout(std140) uniform LuminelFrame {
     int DepthZeroToOne;
     // The depth where nothing was drawn and nothing is lit: 1, or 0 where the game draws depth reversed (26.2).
     float FarDepth;
+    // Taking view space back to world positions relative to the camera, for marching shadows.
+    mat4 ViewToWorld;
+    // The block the camera is in, as whole numbers, and where in it the camera is, for marching shadows.
+    ivec3 CameraBlock;
+    vec3 CameraFraction;
 };
 
 layout(std140) uniform LuminelLights {
@@ -34,12 +41,25 @@ uniform sampler2D SceneSampler;
 // The game's lightmap, the colour of its own light at each block and sky light level.
 uniform sampler2D LightmapSampler;
 #endif
+// The blocks round the camera that stop light, a bit each, four bytes to an RGBA8 texel, and which bricks of 4 by 4 by
+// 4 blocks hold any, likewise (render.OcclusionGrid).
+uniform samplerBuffer LuminelGrid;
+uniform samplerBuffer LuminelBricks;
 
 flat in int firstLight;
 flat in int lightCount;
 flat in mat4 inverseProjection;
 
 out vec4 fragColor;
+
+// Four of the grid's bytes, and of its bricks', as luminel:occlusion.glsl reads them.
+vec4 luminelGridTexel(int texel) {
+    return texelFetch(LuminelGrid, texel);
+}
+
+vec4 luminelBrickTexel(int texel) {
+    return texelFetch(LuminelBricks, texel);
+}
 
 // The view-space position of a pixel at that depth.
 vec3 viewPosition(ivec2 pixel, float depth) {
@@ -80,10 +100,13 @@ void main() {
     vec3 surface = luminelSurface(scene,
         texelFetch(LightmapSampler, luminelGameLightTexel(Lights[firstLight * 4 + 2]), 0).rgb);
 #endif
+    LuminelRays rays = luminelRays(position, normal, ViewToWorld, CameraFraction);
     vec3 light = vec3(0.0);
     for (; i < end; i++) {
         vec3 one = luminelShade(position, normal, Lights[i * 4], Lights[i * 4 + 1], Lights[i * 4 + 2],
             Lights[i * 4 + 3]);
+        one *= luminelVisibility(rays, one, Lights[i * 4], Lights[i * 4 + 1], Lights[i * 4 + 3], ViewToWorld,
+            CameraFraction, CameraBlock);
 #if SHAPING == 0
         // Taking on the surface's colour and grown by what it showed, then screened into what the lights before it
         // left, as the blend screens the quad into the scene.

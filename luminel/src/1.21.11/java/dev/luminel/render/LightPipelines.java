@@ -14,6 +14,7 @@ import com.mojang.blaze3d.platform.DepthTestFunction;
 //? if <26.2 {
 import com.mojang.blaze3d.platform.DestFactor;
 import com.mojang.blaze3d.platform.SourceFactor;
+import com.mojang.blaze3d.textures.TextureFormat;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 //?} else {
@@ -34,10 +35,12 @@ import java.util.Optional;
  * depth: the default shaping screened into it, the others added. Each reads a copy of the scene, which every mode
  * shapes its light by: the default grows each light by the share of the headroom the surface had filled and takes on
  * some of a coloured surface's own colour, reading the game's lightmap as well to find it, the others multiply by the
- * scene's colour or hue. On NeoForge the game compiles them as it loads its shaders, so a broken shader fails loudly
- * at start-up rather than on the first light; Fabric has no such registration, so there they compile as the first
- * light is drawn. 26.1 states a pipeline's colour target and depth as states of their own, and 26.2 gathers its
- * uniforms and samplers in a bind group layout and names the colour target's format.
+ * scene's colour or hue. Each reads the grid of blocks that stop light too, and its coarse level of bricks, as texel
+ * buffers of RGBA8 texels, to march the shadows of the lights that ask for them. On NeoForge the game compiles them as
+ * it loads its shaders, so a broken shader fails loudly at start-up rather than on the first light; Fabric has no such
+ * registration, so there they compile as the first light is drawn. 26.1 states a pipeline's colour target and depth
+ * as states of their own, and 26.2 gathers its uniforms and samplers in a bind group layout and names the colour
+ * target's format.
  */
 public final class LightPipelines {
     /**
@@ -58,6 +61,10 @@ public final class LightPipelines {
      * to take the game's light out of what a surface shows ({@link GameLight}).
      */
     public static final String LIGHTMAP_SAMPLER = "LightmapSampler";
+    /** The grid of blocks that stop light round the camera, as a texel buffer of four bytes a texel. */
+    public static final String GRID_UNIFORM = "LuminelGrid";
+    /** The grid's coarse level, which bricks of 4 by 4 by 4 blocks hold any that stops light, likewise. */
+    public static final String BRICKS_UNIFORM = "LuminelBricks";
     /** The define the shader picks its mode by. */
     private static final String SHAPING_DEFINE = "SHAPING";
     /** The define giving the shaders the room in the uniform blocks, as {@link LightBlocks#MAX_LIGHTS}. */
@@ -112,6 +119,8 @@ public final class LightPipelines {
             .withUniform(FRAME_UNIFORM, UniformType.UNIFORM_BUFFER)
             .withUniform(LIGHTS_UNIFORM, UniformType.UNIFORM_BUFFER)
             .withUniform(VOLUMES_UNIFORM, UniformType.UNIFORM_BUFFER)
+            .withUniform(GRID_UNIFORM, UniformType.TEXEL_BUFFER, TextureFormat.RGBA8)
+            .withUniform(BRICKS_UNIFORM, UniformType.TEXEL_BUFFER, TextureFormat.RGBA8)
             .withSampler(DEPTH_SAMPLER)
             .withSampler(SCENE_SAMPLER)
             .withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES);
@@ -124,6 +133,8 @@ public final class LightPipelines {
             .withUniform(FRAME_UNIFORM, UniformType.UNIFORM_BUFFER)
             .withUniform(LIGHTS_UNIFORM, UniformType.UNIFORM_BUFFER)
             .withUniform(VOLUMES_UNIFORM, UniformType.UNIFORM_BUFFER)
+            .withUniform(GRID_UNIFORM, UniformType.TEXEL_BUFFER, GpuFormat.RGBA8_UNORM)
+            .withUniform(BRICKS_UNIFORM, UniformType.TEXEL_BUFFER, GpuFormat.RGBA8_UNORM)
             .withSampler(DEPTH_SAMPLER)
             .withSampler(SCENE_SAMPLER);
         if (shaping.readsGameLight()) {

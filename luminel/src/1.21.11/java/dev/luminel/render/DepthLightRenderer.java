@@ -36,14 +36,18 @@ import java.util.OptionalInt;
  * shaped by a copy of the scene taken before the first and, in the default shaping, by the game's lightmap, which tells
  * the colour of the game's own light where each light hangs. Every light is drawn as the stretch between its ends, lit
  * from the nearest point of it, so a point light is a stretch of no length and a segment light is drawn whole. Nothing
- * of the game's own terrain shaders is touched, so it draws the same under Sodium; and knowing nothing but depth, it
- * cannot tell that a wall stands between a light and a surface, so light passes through walls until occlusion is added.
+ * of the game's own terrain shaders is touched, so it draws the same under Sodium. Depth alone cannot tell that a wall
+ * stands between a light and a surface, so for the lights that ask for shadows each pixel marches a ray to the light
+ * through the grid of blocks that stop light round the camera ({@link OcclusionGrid}), which the client keeps and this
+ * renderer uploads, the slots that changed, to texel buffers once a frame.
  */
 public final class DepthLightRenderer implements Backend {
     /** The usage of the uniform blocks' buffers: a uniform buffer written by mapping it. */
     private static final int UNIFORM_USAGE = GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_MAP_WRITE;
     /** The vertices of a light's quad: two triangles. */
     private static final int QUAD_VERTICES = 6;
+    /** The usage of the grid's buffer: a texel buffer the shader reads, written in runs of changed slots. */
+    private static final int GRID_USAGE = GpuBuffer.USAGE_UNIFORM_TEXEL_BUFFER | GpuBuffer.USAGE_COPY_DST;
     /** The usage of the scene copy: a texture to sample that the colour target is copied into. */
     private static final int SCENE_COPY_USAGE = GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING;
     /** The depth the depth buffer is cleared to, where nothing was drawn: 26.2 draws depth reversed, near at 1. */
@@ -58,6 +62,12 @@ public final class DepthLightRenderer implements Backend {
     private MappableRingBuffer frameUniforms;
     private MappableRingBuffer lightUniforms;
     private MappableRingBuffer volumeUniforms;
+    /**
+     * The grid of blocks that stop light and its coarse level of bricks, as the shader reads them: bound every frame,
+     * and written only by the frames that march shadows, which no light reads otherwise.
+     */
+    private GpuBuffer grid;
+    private GpuBuffer bricks;
     private GpuTexture sceneCopy;
     private GpuTextureView sceneCopyView;
 
@@ -86,6 +96,11 @@ public final class DepthLightRenderer implements Backend {
     }
 
     @Override
+    public boolean drawsShadows() {
+        return true;
+    }
+
+    @Override
     public void draw(Frame frame, List<? extends DrawnLight> lights) {
         if (lights.isEmpty()) {
             timer.forget();
@@ -104,6 +119,8 @@ public final class DepthLightRenderer implements Backend {
             lightUniforms = new MappableRingBuffer(() -> "Luminel lights", UNIFORM_USAGE, LightBlocks.LIGHTS_BYTES);
             volumeUniforms = new MappableRingBuffer(() -> "Luminel volumes", UNIFORM_USAGE,
                 LightBlocks.VOLUMES_BYTES);
+            grid = device.createBuffer(() -> "Luminel occlusion grid", GRID_USAGE, OcclusionGrid.BYTES);
+            bricks = device.createBuffer(() -> "Luminel occlusion bricks", GRID_USAGE, OcclusionGrid.BRICK_BYTES);
         }
         int count = writeLights(encoder, frame, taken);
         if (count == 0) {
@@ -111,6 +128,7 @@ public final class DepthLightRenderer implements Backend {
             return;
         }
         writeFrame(encoder, frame, count);
+        uploadGrid(encoder, frame.occlusion());
         Shaping mode = shaping.current();
         timer.begin(encoder);
         copyScene(device, encoder, target);
@@ -126,6 +144,8 @@ public final class DepthLightRenderer implements Backend {
             pass.setUniform(LightPipelines.FRAME_UNIFORM, frameUniforms.currentBuffer());
             pass.setUniform(LightPipelines.LIGHTS_UNIFORM, lightUniforms.currentBuffer());
             pass.setUniform(LightPipelines.VOLUMES_UNIFORM, volumeUniforms.currentBuffer());
+            pass.setUniform(LightPipelines.GRID_UNIFORM, grid);
+            pass.setUniform(LightPipelines.BRICKS_UNIFORM, bricks);
             pass.bindTexture(LightPipelines.DEPTH_SAMPLER, target.getDepthTextureView(),
                 RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             pass.bindTexture(LightPipelines.SCENE_SAMPLER, sceneCopyView,
@@ -181,7 +201,19 @@ public final class DepthLightRenderer implements Backend {
         //?} else
         /*try (GpuBufferSlice.MappedView view = frameUniforms.currentBuffer().map(false, true)) {*/
             LightBlocks.writeFrame(view.data(), frame.target().width, frame.target().height, count, depthZeroToOne(),
-                FAR_DEPTH);
+                FAR_DEPTH, frame.modelView(), frame.cameraPos());
+        }
+    }
+
+    /**
+     * Writes the slots of the grid of blocks that stop light changed since the last upload into the grid's buffers,
+     * their blocks and their bricks, when the frame marches shadows; the grid hands every slot over the first time, so
+     * the buffers start as it does.
+     */
+    private void uploadGrid(CommandEncoder encoder, OcclusionGrid occlusion) {
+        if (occlusion != null) {
+            occlusion.upload((offset, bytes) -> encoder.writeToBuffer(grid.slice(offset, bytes.remaining()), bytes),
+                (offset, bytes) -> encoder.writeToBuffer(bricks.slice(offset, bytes.remaining()), bytes));
         }
     }
 
@@ -209,7 +241,7 @@ public final class DepthLightRenderer implements Backend {
              GpuBufferSlice.MappedView volumes = volumeUniforms.currentBuffer().map(false, true)) {
         *///?}
             return LightBlocks.writeLightsAndVolumes(lights.data(), volumes.data(), frame.modelView(),
-                frame.cameraPos(), taken, GameLight::texelOf);
+                frame.cameraPos(), taken, GameLight::texelOf, frame.occlusion() != null);
         }
     }
 

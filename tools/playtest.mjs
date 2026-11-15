@@ -256,7 +256,8 @@ function midnight(node) {
 function backToStart(node, [x, y, z], backend) {
   send(node, "?luminel:light clear; ?camera reset");
   midnight(node);
-  must(node, `luminel:backend ${backend}; luminel:shaderpacks draw; server tp @p ${x} ${y} ${z} 0 0; wait 5t`);
+  must(node, `luminel:backend ${backend}; luminel:shaderpacks draw; luminel:shadows on; `
+    + `server tp @p ${x} ${y} ${z} 0 0; wait 5t`);
 }
 
 /** Leaves the test world, and deletes it when every check on the node held. */
@@ -821,6 +822,122 @@ function checkRoom(node, start) {
     `red +${red} under the red, blue +${blue} under the blue; between them past both reaches ${control.join(", ")}`);
 }
 
+// --- Shadows ---------------------------------------------------------------------------------------------------------
+
+// The wall the shadow checks stand on the pad: grey concrete one block thick, this far east of the pad's centre block,
+// this many blocks high and reaching this many blocks north and south of the centre.
+const WALL_EAST = 1;
+const WALL_HIGH = 3;
+const WALL_HALF = 3;
+// The red light beside the wall, hung over the pad's centre (half a block from the wall's face), its reach, and how
+// far west and east of it the spots on either side of the wall lie.
+const WALL_REACH = 6;
+const WALL_SPOT_OFF = 2.5;
+// How much the spot east of the wall rises at least where nothing stops the light: before the wall stands, and through
+// it with shadows off. It lies as far from the light as the western spot but reads dimmer (+34 against +75 on 1.21.11
+// NeoForge, the same with no grid at all), so it is held to less than LIT.
+const EAST_LIT = 20;
+// A strip lying on the wall's western face, facing out: how high on the wall, how far it runs north and south of the
+// centre, and its reach.
+const STRIP_HEIGHT = 2;
+const STRIP_HALF = 2;
+const MOUNTED_REACH = 4;
+// A lamp block of white concrete on the pad, with a light set inside it: how far west of the pad's centre it stands,
+// and the spot beside it, one block east of its centre, on the pad.
+const LAMP_WEST = 3;
+const LAMP_SPOT_EAST = 1;
+
+/**
+ * Whether shadows are drawn on this node: luminel:status says so once the play's start has turned them on. Where they
+ * are not, the check is skipped, saying so, and the caller plays no further.
+ */
+function shadowsHere(node, check) {
+  if (!drawsHere(node, check)) {
+    return false;
+  }
+  const status = must(node, "luminel:status");
+  if (status.shadows !== true) {
+    skip(check, "no shadows drawn here", `backend ${status.backend}, shadows ${status.shadows}`);
+    return false;
+  }
+  return true;
+}
+
+/** The corners of the wall east of the pad's centre, as a fill takes them: x y z x y z. */
+function wallBlocks(centre) {
+  const [x, y, z] = centre.map(Math.floor);
+  return `${x + WALL_EAST} ${y} ${z - WALL_HALF} ${x + WALL_EAST} ${y + WALL_HIGH - 1} ${z + WALL_HALF}`;
+}
+
+/** Fills the blocks between two corners, x y z x y z, with a block, and checks the first corner took it. */
+function fillBlocks(node, corners, block) {
+  send(node, `?server fill ${corners} minecraft:${block}`);
+  const [x, y, z] = corners.split(" ");
+  const laid = must(node, `block ${x},${y},${z}`).id;
+  if (laid !== block) {
+    throw new Error(`the block at ${x},${y},${z} is ${laid}, not ${block}`);
+  }
+}
+
+// Solid blocks stop light (docs/plan.md 5): a red light hung beside where a wall will stand tints a spot on the pad
+// west of it and one east of it alike; with a grey concrete wall between the light and the eastern spot, the western
+// spot is still tinted and the eastern not at all; and with shadows turned off, light passes the wall to it again.
+function checkWalls(node, start) {
+  if (!shadowsHere(node, "walls")) {
+    return;
+  }
+  const centre = layPad(node, start);
+  const spots = { west: onPad(centre, -WALL_SPOT_OFF), east: onPad(centre, WALL_SPOT_OFF) };
+  const light = addLight("lamp", over(centre, LIGHT_HEIGHT), "red", WALL_REACH);
+  try {
+    const open = [read(node, "", spots), read(node, light, spots)];
+    must(node, "luminel:light remove lamp");
+    fillBlocks(node, wallBlocks(centre), "gray_concrete");
+    const walled = [read(node, "", spots), read(node, light, spots)];
+    const passed = read(node, "luminel:shadows off", spots);
+    const [west, east] = [change(...open, "west", "r"), change(...open, "east", "r")];
+    const [shadowedWest, shadowedEast] = [change(...walled, "west", "r"), change(...walled, "east", "r")];
+    const through = change(walled[0], passed, "east", "r");
+    expect(west >= LIT && east >= EAST_LIT && shadowedWest >= LIT && Math.abs(shadowedEast) < STILL
+      && through >= EAST_LIT,
+    "a wall keeps a light off the pad behind it, and passes it with shadows off",
+    `without the wall west +${west}, east +${east}; with it west +${shadowedWest}, east ${shadowedEast}; `
+      + `shadows off, east +${through}`);
+  } finally {
+    send(node, `?server fill ${wallBlocks(centre)} minecraft:air`);
+  }
+}
+
+// A light's own block shadows nothing (docs/plan.md 5): a strip lying on a wall's face itself, facing out of it, tints
+// the pad at the wall's foot, and a light set inside a lamp block of white concrete tints the pad beside the lamp,
+// where a march that counted the light's own block would leave both dark.
+function checkMounted(node, start) {
+  if (!shadowsHere(node, "mounted")) {
+    return;
+  }
+  const centre = layPad(node, start);
+  const [x, y, z] = centre.map(Math.floor);
+  const lamp = `${x - LAMP_WEST} ${y} ${z} ${x - LAMP_WEST} ${y} ${z}`;
+  const spots = { strip: centre, lamp: onPad(centre, -LAMP_WEST + LAMP_SPOT_EAST) };
+  const face = x + WALL_EAST;
+  const strip = `luminel:light add strip ${pos([face, y + STRIP_HEIGHT, z + 0.5 - STRIP_HALF])} `
+    + `${pos([face, y + STRIP_HEIGHT, z + 0.5 + STRIP_HALF])} colour=red reach=${MOUNTED_REACH} facing=-1,0,0`;
+  const inLamp = addLight("lamp", [x - LAMP_WEST + 0.5, y + 0.5, z + 0.5], "red", MOUNTED_REACH);
+  try {
+    fillBlocks(node, wallBlocks(centre), "gray_concrete");
+    fillBlocks(node, lamp, "white_concrete");
+    const before = read(node, "", spots);
+    const lit = read(node, `${strip}; ${inLamp}`, spots);
+    const [onWall, inside] = [change(before, lit, "strip", "r"), change(before, lit, "lamp", "r")];
+    expect(onWall >= LIT && inside >= LIT,
+      "a strip on a wall's face and a light inside a lamp block light round them, their own blocks hiding nothing",
+      `pad under the strip +${onWall}, beside the lamp +${inside}`);
+  } finally {
+    send(node, `?server fill ${wallBlocks(centre)} minecraft:air`);
+    send(node, `?server fill ${lamp} minecraft:air`);
+  }
+}
+
 /**
  * The pass's average time on the GPU in milliseconds, as luminel:status reports it, with a grid of that many lights in
  * view from high over them; null while the pass goes untimed.
@@ -892,6 +1009,11 @@ const CHECKS = {
     about: "a light in sight is drawn before more lights than the cap out of sight",
   },
   room: { run: checkRoom, smoke: false, about: "a red and a blue light in a closed room tint the floor, each its own" },
+  walls: { run: checkWalls, smoke: false, about: "a wall keeps a light off the pad behind it, unless shadows are off" },
+  mounted: {
+    run: checkMounted, smoke: false,
+    about: "a strip on a wall's face and a light inside a lamp block light round them",
+  },
   timer: { run: checkTimer, smoke: false, about: "the pass's timer reads above zero, and more for more lights" },
 };
 

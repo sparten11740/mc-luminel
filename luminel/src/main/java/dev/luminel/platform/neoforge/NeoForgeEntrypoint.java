@@ -8,8 +8,11 @@ import dev.luminel.client.LuminelCommand;
 import dev.luminel.compat.Iris;
 import dev.luminel.compat.PlayTests;
 import dev.luminel.render.ShapingSetting;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
@@ -18,12 +21,15 @@ import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.ChunkEvent;
 
 /**
  * Starts the library on NeoForge, on clients only: a server has no lights to draw and loads none of this. It makes the
  * client with this version's backends and the player's settings, ticks it each client tick, registers the command,
- * hands the rest to this version's {@link NeoForgeRendering}, which wires the game's render events to it, and offers
- * the client to the play tests' commands, which a development run with Blockpilot has.
+ * tells it of chunks arriving in the client level and leaving it, hands the rest to this version's
+ * {@link NeoForgeRendering}, which wires the game's render events to it, and offers the client to the play tests'
+ * commands, which a development run with Blockpilot has. Block changes, which no NeoForge event hands the client,
+ * come through {@code mixin.ClientLevelMixin}.
  */
 @Mod(value = Luminel.MOD_ID, dist = Dist.CLIENT)
 public final class NeoForgeEntrypoint {
@@ -40,6 +46,9 @@ public final class NeoForgeEntrypoint {
         }
     };
 
+    /** The client started, which the mixin hands block changes to; null until it has started. */
+    private static LuminelClient started;
+
     private final LuminelClient client;
 
     public NeoForgeEntrypoint(IEventBus modBus) {
@@ -52,6 +61,16 @@ public final class NeoForgeEntrypoint {
         PlayTests.offer(client, ModList.get().isLoaded(PlayTests.BLOCKPILOT));
         NeoForge.EVENT_BUS.addListener(this::tick);
         NeoForge.EVENT_BUS.addListener(this::registerCommands);
+        NeoForge.EVENT_BUS.addListener(this::chunkArrived);
+        NeoForge.EVENT_BUS.addListener(this::chunkLeft);
+        started = client;
+    }
+
+    /** Hands the client a block's new state as the client level changes it; called by the mixin. */
+    public static void blockChanged(BlockPos pos, BlockState state) {
+        if (started != null) {
+            started.blockChanged(pos, state);
+        }
     }
 
     /** The version of the mod with that id, as NeoForge's mod list has it, or null when it is not loaded. */
@@ -62,6 +81,20 @@ public final class NeoForgeEntrypoint {
 
     private void tick(ClientTickEvent.Post event) {
         client.tick();
+    }
+
+    /** A chunk arriving in a level, which matters to the client only in the client level. */
+    private void chunkArrived(ChunkEvent.Load event) {
+        if (event.getLevel() instanceof ClientLevel) {
+            client.chunkArrived(event.getChunk());
+        }
+    }
+
+    /** A chunk leaving a level, which matters to the client only in the client level. */
+    private void chunkLeft(ChunkEvent.Unload event) {
+        if (event.getLevel() instanceof ClientLevel) {
+            client.chunkLeft(event.getChunk());
+        }
     }
 
     private void registerCommands(RegisterClientCommandsEvent event) {

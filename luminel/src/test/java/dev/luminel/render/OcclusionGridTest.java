@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -14,7 +15,8 @@ import org.junit.jupiter.api.Test;
  * The grid of blocks that stop light round the camera: sections and blocks addressed as every shader finds them, the
  * window from four sections before the camera's to three after, sections read nearest first within the budget and
  * then one again each frame in turn, slots reused round the window as the camera moves, a block's change flipping one
- * bit, chunks arriving read again and leaving cleared, and the changed slots handed over in runs.
+ * bit, chunks arriving read again and leaving cleared, the changed slots handed over in runs, and the coarse level of
+ * bricks saying which bricks of 4 by 4 by 4 blocks hold one that stops light.
  */
 class OcclusionGridTest {
     /** How long the tests' level takes to read a section, in nanoseconds. */
@@ -175,6 +177,33 @@ class OcclusionGridTest {
             "neighbouring slots go up as one run");
     }
 
+    @Test
+    void theBricksSayWhichBricksOfFourByFourByFourHoldABlockThatStopsLight() {
+        assertEquals(0, OcclusionGrid.brick(3, 3, 3));
+        assertEquals(1, OcclusionGrid.brick(4, 0, 0));
+        assertEquals(4, OcclusionGrid.brick(0, 0, 4));
+        assertEquals(16, OcclusionGrid.brick(0, 4, 0));
+        assertEquals(63, OcclusionGrid.brick(-1, -1, -1));
+        List<Run> fresh = brickRuns(new OcclusionGrid());
+        assertEquals(List.of(new Span(0, OcclusionGrid.BRICK_BYTES)), fresh.stream()
+            .map(run -> new Span(run.offset(), run.bytes().remaining())).toList(), "every brick slot, at first");
+        OcclusionGrid grid = readGrid(0.5, 0.5, 0.5);
+        assertTrue(grid.brickStopsLight(1, 2, 3), "the brick holding a section's first block, read from the level");
+        assertFalse(grid.brickStopsLight(4, 0, 0), "the brick beside it holds none");
+        runs(grid);
+        grid.set(6, 9, 13, true);
+        assertTrue(grid.brickStopsLight(5, 8, 12), "a block set fills its brick");
+        grid.set(7, 10, 14, true);
+        grid.set(6, 9, 13, false);
+        assertTrue(grid.brickStopsLight(5, 8, 12), "which another block of it still fills");
+        grid.set(7, 10, 14, false);
+        assertFalse(grid.brickStopsLight(5, 8, 12), "and once the last goes, the brick is air");
+        List<Run> changed = brickRuns(grid);
+        assertEquals(1, changed.size());
+        assertEquals(0, changed.get(0).offset(), "section 0 0 0's brick slot");
+        assertEquals(1L, changed.get(0).bytes().order(ByteOrder.LITTLE_ENDIAN).getLong(0), "its first brick alone");
+    }
+
     /** A grid following a camera at that place, every section of its window read. */
     private OcclusionGrid readGrid(double x, double y, double z) {
         OcclusionGrid grid = new OcclusionGrid();
@@ -191,10 +220,17 @@ class OcclusionGridTest {
         now += READ_NANOS;
     }
 
-    /** The runs of changed slots a grid hands over now, which counts them uploaded. */
+    /** The runs of changed slots' blocks a grid hands over now, which counts them uploaded. */
     private static List<Run> runs(OcclusionGrid grid) {
         List<Run> runs = new ArrayList<>();
-        grid.upload((offset, bytes) -> runs.add(new Run(offset, bytes)));
+        grid.upload((offset, bytes) -> runs.add(new Run(offset, bytes)), (offset, bytes) -> { });
+        return runs;
+    }
+
+    /** The runs of changed slots' bricks a grid hands over now, which counts them uploaded. */
+    private static List<Run> brickRuns(OcclusionGrid grid) {
+        List<Run> runs = new ArrayList<>();
+        grid.upload((offset, bytes) -> { }, (offset, bytes) -> runs.add(new Run(offset, bytes)));
         return runs;
     }
 

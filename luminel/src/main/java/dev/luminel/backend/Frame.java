@@ -1,6 +1,7 @@
 package dev.luminel.backend;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
+import dev.luminel.render.OcclusionGrid;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4fc;
@@ -16,6 +17,18 @@ import org.joml.Matrix4fc;
  * @param target      the main render target, holding the opaque world's colour and depth
  * @param cullFrustum the frustum the game culled the level by this frame, by which the lights in sight are ranked
  *                    first, or null while the wiring has kept none yet, when every light counts as in sight
+ * @param occlusion   the blocks round the camera that stop light, for a backend drawing shadows to march the lights
+ *                    that ask for them through, or null when no light of the frame needs shadows
  */
-public record Frame(Matrix4fc modelView, Vec3 cameraPos, RenderTarget target, Frustum cullFrustum) {
+public record Frame(Matrix4fc modelView, Vec3 cameraPos, RenderTarget target, Frustum cullFrustum,
+    OcclusionGrid occlusion) {
+    /** The frame as a version's wiring hands it over, before the client says whether it has shadows. */
+    public Frame(Matrix4fc modelView, Vec3 cameraPos, RenderTarget target, Frustum cullFrustum) {
+        this(modelView, cameraPos, target, cullFrustum, null);
+    }
+
+    /** The same frame with the blocks that stop light given, or none. */
+    public Frame withOcclusion(OcclusionGrid grid) {
+        return new Frame(modelView, cameraPos, target, cullFrustum, grid);
+    }
 }

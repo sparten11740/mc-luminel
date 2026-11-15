@@ -10,6 +10,10 @@ description='''
 Coloured light for other mods: one small client API, drawn by whichever backend the game in hand supports.
 '''
 
+# The client level's block changes, which no NeoForge event hands over (platform/neoforge/mixin).
+[[mixins]]
+config="${mod_id}.neoforge.mixins.json"
+
 [[dependencies.${mod_id}]]
 modId="neoforge"
 type="required"

@@ -4,6 +4,7 @@
   "package": "dev.luminel.platform.fabric.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "ClientLevelMixin",
     "GameRendererMixin"
   ],
   "injectors": {

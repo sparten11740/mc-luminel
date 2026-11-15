@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.ToIntFunction;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.joml.Vector3f;
 
@@ -13,17 +14,20 @@ import org.joml.Vector3f;
  * The uniform blocks our renderer hands its light shader each frame, laid out by std140 alike on every version, so
  * that every version's shader reads them through the shared include ({@code luminel:lighting.glsl}) and each version's
  * renderer only finds the buffer to write them into: the frame's block (the screen's size, how many lights, the depth
- * conventions), the lights' block (four vec4s a light) and the volumes' block beside it (two vec4s a light, the part of
- * the screen it reaches, as {@link LightVolume} works it out). The projection is not here: each version's shader takes
+ * conventions, and the view's inverse and the camera's block for marching shadows), the lights' block (four vec4s a
+ * light) and the volumes' block beside it (two vec4s a light, the part of the screen it reaches, as
+ * {@link LightVolume} works it out). The projection is not here: each version's shader takes
  * the game's own. All are written from the buffer's position on, in its byte order, which is the platform's for a
  * buffer the GPU reads.
  */
 public final class LightBlocks {
     /** The most lights the pass takes in one frame: 256 lights fill a 16 KB uniform block, which every GPU allows. */
     public static final int MAX_LIGHTS = 256;
-    /** The frame's block in bytes: a vec2 (8), two ints and a float (4 each), rounded up to a vec4 as std140 rounds a
-     * block. */
-    public static final int FRAME_BYTES = 32;
+    /**
+     * The frame's block in bytes: a vec2 (8), two ints and a float (4 each), padded to a vec4's boundary (32), a mat4
+     * (64), an ivec3 (16 with its padding) and a vec3, rounded up to a vec4 as std140 rounds a block.
+     */
+    public static final int FRAME_BYTES = 128;
     /** One light in the lights' block in bytes: four vec4s (each end, the colour, the facing). */
     public static final int LIGHT_BYTES = 64;
     /** The lights' block in bytes, room for {@link #MAX_LIGHTS}. */
@@ -39,12 +43,26 @@ public final class LightBlocks {
     /**
      * Writes the frame's block: the main target's size in pixels, how many lights the lights' block holds, whether the
      * depth buffer holds clip-space depth as it is, from 0 to 1, rather than moved there from -1..1 as OpenGL does, and
-     * the depth where nothing was drawn (1, or 0 where the game draws depth reversed), then the padding to its size.
+     * the depth where nothing was drawn (1, or 0 where the game draws depth reversed); then, for marching shadows
+     * through the blocks round the camera, the inverse of {@code modelView}, taking view space back to world positions
+     * relative to the camera, the block {@code camera} is in, as whole numbers so that no float holds a coordinate far
+     * out in the world, and where in that block the camera is; each with the padding std140 lays out.
      */
     public static void writeFrame(ByteBuffer into, int width, int height, int count, boolean depthZeroToOne,
-        float farDepth) {
+        float farDepth, Matrix4fc modelView, Vec3 camera) {
         into.putFloat(width).putFloat(height).putInt(count).putInt(depthZeroToOne ? 1 : 0).putFloat(farDepth);
         into.putInt(0).putInt(0).putInt(0);
+        Matrix4f viewToWorld = modelView.invert(new Matrix4f());
+        for (int column = 0; column < 4; column++) {
+            into.putFloat(viewToWorld.get(column, 0)).putFloat(viewToWorld.get(column, 1))
+                .putFloat(viewToWorld.get(column, 2)).putFloat(viewToWorld.get(column, 3));
+        }
+        int blockX = (int) Math.floor(camera.x);
+        int blockY = (int) Math.floor(camera.y);
+        int blockZ = (int) Math.floor(camera.z);
+        into.putInt(blockX).putInt(blockY).putInt(blockZ).putInt(0);
+        into.putFloat((float) (camera.x - blockX)).putFloat((float) (camera.y - blockY))
+            .putFloat((float) (camera.z - blockZ)).putFloat(0F);
     }
 
     /**
@@ -59,11 +77,12 @@ public final class LightBlocks {
      * y, most x, most y), then how far in front of the camera that is set up, in blocks, 1 where the quad covers the
      * whole screen instead and 0 where it does not, and how many lights the quad lights, its own first; for the other
      * lights of a quad, a quad lighting none. A light wholly behind the camera lights nothing on screen, so it is left
-     * out of both blocks.
+     * out of both blocks. With {@code shadows}, the frame marching shadows, the second end's fourth float is 1 for each
+     * light that asks for them, and 0 otherwise.
      */
     public static int writeLightsAndVolumes(ByteBuffer lightsInto, ByteBuffer volumesInto, Matrix4fc modelView,
-        Vec3 camera, List<? extends DrawnLight> lights, ToIntFunction<? super DrawnLight> gameLight) {
-        VolumeWriter writer = new VolumeWriter(lightsInto, volumesInto, modelView, camera, gameLight);
+        Vec3 camera, List<? extends DrawnLight> lights, ToIntFunction<? super DrawnLight> gameLight, boolean shadows) {
+        VolumeWriter writer = new VolumeWriter(lightsInto, volumesInto, modelView, camera, gameLight, shadows);
         List<DrawnLight> drawn = new ArrayList<>(lights.size());
         LightQuads quads = new LightQuads();
         for (DrawnLight light : lights) {
@@ -87,12 +106,13 @@ public final class LightBlocks {
 
     /**
      * One light's four vec4s, its ends already in view space and {@code gameLightTexel} the game's light where it
-     * hangs; {@code facing} is turned into view space here.
+     * hangs; {@code facing} is turned into view space here, and {@code shadows} says whether the frame marches the
+     * light's shadows.
      */
     private static void writeLight(ByteBuffer into, DrawnLight light, Matrix4fc modelView, Vector3f first,
-        Vector3f second, Vector3f facing, int gameLightTexel) {
+        Vector3f second, Vector3f facing, int gameLightTexel, boolean shadows) {
         putVec4(into, first, light.reach());
-        putVec4(into, second, 0F);
+        putVec4(into, second, shadows && light.shadows() ? 1F : 0F);
         float strength = light.intensity() * light.fade();
         into.putFloat(light.red() * strength).putFloat(light.green() * strength).putFloat(light.blue() * strength)
             .putFloat(gameLightTexel);
@@ -112,17 +132,20 @@ public final class LightBlocks {
         private final Matrix4fc modelView;
         private final Vec3 camera;
         private final ToIntFunction<? super DrawnLight> gameLight;
+        /** Whether the frame marches the shadows of the lights that ask for them. */
+        private final boolean shadows;
         private final Vector3f first = new Vector3f();
         private final Vector3f second = new Vector3f();
         private final Vector3f facing = new Vector3f();
 
         VolumeWriter(ByteBuffer lightsInto, ByteBuffer volumesInto, Matrix4fc modelView, Vec3 camera,
-            ToIntFunction<? super DrawnLight> gameLight) {
+            ToIntFunction<? super DrawnLight> gameLight, boolean shadows) {
             this.lightsInto = lightsInto;
             this.volumesInto = volumesInto;
             this.modelView = modelView;
             this.camera = camera;
             this.gameLight = gameLight;
+            this.shadows = shadows;
         }
 
         /** Measures a light's volume, which {@link #volume} then holds; false when it lights nothing on screen. */
@@ -137,7 +160,7 @@ public final class LightBlocks {
             for (int at = 0; at < lights.size(); at++) {
                 DrawnLight light = drawn.get(lights.get(at));
                 measure(light);
-                writeLight(lightsInto, light, modelView, first, second, facing, gameLight.applyAsInt(light));
+                writeLight(lightsInto, light, modelView, first, second, facing, gameLight.applyAsInt(light), shadows);
                 volumesInto.putFloat(quads.leastX(quad)).putFloat(quads.leastY(quad)).putFloat(quads.mostX(quad))
                     .putFloat(quads.mostY(quad));
                 volumesInto.putFloat(quads.depth(quad)).putFloat(quads.wholeScreen(quad) ? 1F : 0F)

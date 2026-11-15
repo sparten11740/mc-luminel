@@ -113,7 +113,7 @@ public final class DepthLightRenderer implements Backend {
             timer.forget();
             return;
         }
-        writeFrame(encoder, target, count);
+        writeFrame(encoder, frame, count);
         Shaping mode = shaping.current();
         timer.begin(encoder);
         copyScene(device, encoder, target);
@@ -161,10 +161,11 @@ public final class DepthLightRenderer implements Backend {
     }
 
     /** Fills this frame's uniform block, as {@link LightBlocks} lays it out. */
-    private void writeFrame(CommandEncoder encoder, RenderTarget target, int count) {
+    private void writeFrame(CommandEncoder encoder, Frame frame, int count) {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             ByteBuffer data = stack.malloc(LightBlocks.FRAME_BYTES);
-            LightBlocks.writeFrame(data, target.width, target.height, count, depthZeroToOne(), FAR_DEPTH);
+            LightBlocks.writeFrame(data, frame.target().width, frame.target().height, count, depthZeroToOne(),
+                FAR_DEPTH, frame.modelView(), frame.cameraPos());
             encoder.writeToBuffer(frameUniform.slice(), data.flip());
         }
     }
@@ -186,7 +187,7 @@ public final class DepthLightRenderer implements Backend {
         lightData.clear();
         volumeData.clear();
         int count = LightBlocks.writeLightsAndVolumes(lightData, volumeData, frame.modelView(), frame.cameraPos(),
-            taken, GameLight::texelOf);
+            taken, GameLight::texelOf, frame.occlusion() != null);
         if (count > 0) {
             encoder.writeToBuffer(lightUniform.slice(0, (long) count * LightBlocks.LIGHT_BYTES), lightData.flip());
             encoder.writeToBuffer(volumeUniform.slice(0, (long) count * LightBlocks.VOLUME_BYTES), volumeData.flip());

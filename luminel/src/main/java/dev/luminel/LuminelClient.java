@@ -11,21 +11,27 @@ import dev.luminel.compat.Iris;
 import dev.luminel.lights.LightRegistry;
 import dev.luminel.lights.Sight;
 import dev.luminel.lights.Viewpoint;
+import dev.luminel.render.LevelOcclusion;
+import dev.luminel.render.OcclusionGrid;
 import dev.luminel.render.ShapingSetting;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * The library as it runs on a client: the registry behind the API, the backends it may draw with, and the settings the
  * command changes. The loader's entry point makes one as the client starts, handing it this version's backends
- * ({@code backend.Backends}) and the player's settings, and calls {@link #tick()} each client tick; its version's
- * render wiring calls {@link #beforeLevel} each frame before the level is drawn and {@link #drawFrame} once the world
- * the lights light is on the main target. The API starts on the first tick, on the client's main thread, the
- * only thread that places lights from then on.
+ * ({@code backend.Backends}) and the player's settings, and calls {@link #tick()} each client tick, and tells it of
+ * chunks arriving and leaving and blocks changing, for the blocks that stop light; its version's render wiring calls
+ * {@link #beforeLevel} each frame before the level is drawn and {@link #drawFrame} once the world the lights light is
+ * on the main target. The API starts on the first tick, on the client's main thread, the only thread that places
+ * lights from then on.
  */
 public final class LuminelClient {
     /** Blocks in a chunk, to turn the game's render distance into blocks. */
@@ -35,6 +41,8 @@ public final class LuminelClient {
     private final LightRegistry registry = new LightRegistry();
     private final ShapingSetting shaping;
     private final Iris iris;
+    /** The blocks round the camera that stop light, kept while lights with shadows need them. */
+    private final LevelOcclusion occlusion = new LevelOcclusion();
     /** The backend that drew the last frame; none until one has. */
     private Backend active = Backend.NONE;
     /** How many lights the last frame handed its backend, fading ones among them. */
@@ -124,7 +132,10 @@ public final class LuminelClient {
         return active;
     }
 
-    /** Chooses the lights the active backend takes, from where the frame is seen and what is in sight, and draws. */
+    /**
+     * Chooses the lights the active backend takes, from where the frame is seen and what is in sight, hands it the
+     * blocks that stop light when it draws shadows, the player has them on and a light chosen asks for them, and draws.
+     */
     private void drawWithActive(Frame frame, float partialTick) {
         Vec3 camera = frame.cameraPos();
         double viewDistance = Minecraft.getInstance().options.getEffectiveRenderDistance() * CHUNK_BLOCKS;
@@ -132,7 +143,34 @@ public final class LuminelClient {
             sightThrough(frame.cullFrustum()));
         List<? extends DrawnLight> lights = registry.frame(view, active.maxLights());
         drawnLights = lights.size();
-        active.draw(frame, lights);
+        boolean shadowed = shadows && active.drawsShadows() && anyShadowed(lights);
+        OcclusionGrid grid = occlusion.frame(shadowed, Minecraft.getInstance().level, camera);
+        active.draw(frame.withOcclusion(grid), lights);
+    }
+
+    /** Whether any of the lights asks for shadows. */
+    private static boolean anyShadowed(List<? extends DrawnLight> lights) {
+        for (DrawnLight light : lights) {
+            if (light.shadows()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Notes a block's new state, as the client level changes it, for the blocks that stop light. */
+    public void blockChanged(BlockPos pos, BlockState state) {
+        occlusion.blockChanged(pos, state);
+    }
+
+    /** Notes a chunk arriving in the client level, for the blocks that stop light. */
+    public void chunkArrived(ChunkAccess chunk) {
+        occlusion.chunkArrived(chunk);
+    }
+
+    /** Notes a chunk leaving the client level, for the blocks that stop light. */
+    public void chunkLeft(ChunkAccess chunk) {
+        occlusion.chunkLeft(chunk);
     }
 
     /**

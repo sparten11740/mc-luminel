@@ -24,6 +24,10 @@ import java.util.stream.IntStream;
  * sections read again and one going clears them, and once every section is read one more is read again each frame, in
  * turn, as a safety net for any change the grid was not told of. The slots that changed are handed to the renderer to
  * upload once a frame, in runs.
+ *
+ * <p>Beside the blocks it keeps a coarse level, one bit for each brick of 4 by 4 by 4 blocks that holds any block that
+ * stops light, so that a ray can leap a brick of air whole: 64 bricks a section in 8 bytes at the section's slot
+ * number, a brick's bit {@code (((y & 15) >> 2) * 4 + ((z & 15) >> 2)) * 4 + ((x & 15) >> 2)}, 4 KB in all.
  */
 public final class OcclusionGrid {
     /** The window's edge, in sections. */
@@ -42,6 +46,21 @@ public final class OcclusionGrid {
     public static final int BYTES = SLOTS * SLOT_BYTES;
     /** A section's bits as longs, which the level's reader fills. */
     public static final int SECTION_LONGS = SECTION_BITS / Long.SIZE;
+    /** A brick's edge, in blocks: the coarse level's unit. */
+    public static final int BRICK_BLOCKS = 4;
+    /** A section's bricks, one bit each, in bytes: 64 bricks. */
+    public static final int BRICK_SLOT_BYTES = Long.BYTES;
+    /** The coarse level, in bytes: a section's bricks in each slot. */
+    public static final int BRICK_BYTES = SLOTS * BRICK_SLOT_BYTES;
+    /** The bricks along a section's edge. */
+    private static final int BRICKS_ACROSS = SECTION_BLOCKS / BRICK_BLOCKS;
+    /** The longs of a section's bits holding one layer of its blocks in y, each four rows in z, a brick deep. */
+    private static final int LAYER_LONGS = SECTION_BLOCKS * SECTION_BLOCKS / Long.SIZE;
+    /**
+     * One brick's blocks in a long of a section's bits, which holds four rows of 16 blocks along x, one brick deep in z
+     * and one layer in y: the four blocks of each row the brick of least x holds.
+     */
+    private static final long BRICK_ROWS = 0x000F_000F_000F_000FL;
     /** How far a section's coordinate is shifted from a block's: 16 blocks a section. */
     private static final int SECTION_SHIFT = 4;
     /** The window's offsets from its least corner, as slot-ordered numbers, nearest the camera's section first. */
@@ -50,6 +69,8 @@ public final class OcclusionGrid {
 
     /** The slots' bits, as the renderer uploads them. */
     private final ByteBuffer bytes = ByteBuffer.allocateDirect(BYTES).order(ByteOrder.LITTLE_ENDIAN);
+    /** The bricks' bits, a long a slot, as the renderer uploads them. */
+    private final ByteBuffer bricks = ByteBuffer.allocateDirect(BRICK_BYTES).order(ByteOrder.LITTLE_ENDIAN);
     /** Whether each slot holds its section as read, or waits to be read. */
     private final boolean[] read = new boolean[SLOTS];
     /** The slots changed since the renderer last uploaded them. */
@@ -90,6 +111,14 @@ public final class OcclusionGrid {
     public static int slot(int sectionX, int sectionY, int sectionZ) {
         return ((sectionY & (SECTIONS - 1)) * SECTIONS + (sectionZ & (SECTIONS - 1))) * SECTIONS
             + (sectionX & (SECTIONS - 1));
+    }
+
+    /** The bit of the brick holding a block within its section's brick slot, by the block's coordinates. */
+    public static int brick(int x, int y, int z) {
+        int across = (x & (SECTION_BLOCKS - 1)) / BRICK_BLOCKS;
+        int row = (z & (SECTION_BLOCKS - 1)) / BRICK_BLOCKS;
+        int layer = (y & (SECTION_BLOCKS - 1)) / BRICK_BLOCKS;
+        return (layer * BRICKS_ACROSS + row) * BRICKS_ACROSS + across;
     }
 
     /** A block's bit within its section's slot, by its block coordinates. */
@@ -133,8 +162,8 @@ public final class OcclusionGrid {
     }
 
     /**
-     * Notes that a block now stops light or not, by its block coordinates, flipping its bit; a block outside the window,
-     * or in a section not read yet, waits for its section to be read.
+     * Notes that a block now stops light or not, by its block coordinates, flipping its bit and its brick's; a block
+     * outside the window, or in a section not read yet, waits for its section to be read.
      */
     public void set(int x, int y, int z, boolean stopsLight) {
         int sectionX = x >> SECTION_SHIFT;
@@ -155,7 +184,20 @@ public final class OcclusionGrid {
         if (after != before) {
             bytes.put(at, after);
             changed.set(slot);
+            setBrick(slot, x, y, z, stopsLight || brickHolds(slot, x, y, z));
         }
+    }
+
+    /** Whether the brick holding a block holds any block that stops light, as the grid holds it now. */
+    public boolean brickStopsLight(int x, int y, int z) {
+        int sectionX = x >> SECTION_SHIFT;
+        int sectionY = y >> SECTION_SHIFT;
+        int sectionZ = z >> SECTION_SHIFT;
+        if (!holds(sectionX, sectionY, sectionZ)) {
+            return false;
+        }
+        long bits = bricks.getLong(slot(sectionX, sectionY, sectionZ) * BRICK_SLOT_BYTES);
+        return (bits & 1L << brick(x, y, z)) != 0;
     }
 
     /** Whether a block stops light as the grid holds it now: false outside the window and in sections not read yet. */
@@ -216,11 +258,16 @@ public final class OcclusionGrid {
         return SLOTS - waiting;
     }
 
-    /** Hands every run of slots changed since the last upload to {@code upload}, then counts them uploaded. */
-    public void upload(Upload upload) {
+    /**
+     * Hands every run of slots changed since the last upload over, its blocks to {@code blocks} and its bricks to
+     * {@code coarse}, then counts them uploaded.
+     */
+    public void upload(Upload blocks, Upload coarse) {
         for (int first = changed.nextSetBit(0); first >= 0; first = changed.nextSetBit(first)) {
             int end = changed.nextClearBit(first);
-            upload.bytes(first * SLOT_BYTES, bytes.slice(first * SLOT_BYTES, (end - first) * SLOT_BYTES));
+            blocks.bytes(first * SLOT_BYTES, bytes.slice(first * SLOT_BYTES, (end - first) * SLOT_BYTES));
+            coarse.bytes(first * BRICK_SLOT_BYTES,
+                bricks.slice(first * BRICK_SLOT_BYTES, (end - first) * BRICK_SLOT_BYTES));
             first = end;
         }
         changed.clear();
@@ -242,7 +289,56 @@ public final class OcclusionGrid {
                 changed.set(slot);
             }
         }
+        bricks.putLong(slot * BRICK_SLOT_BYTES, brickBits(reading));
         markRead(slot, true);
+    }
+
+    /** A section's brick bits, from its blocks' bits as longs. */
+    private static long brickBits(long[] blocks) {
+        long bits = 0L;
+        for (int word = 0; word < SECTION_LONGS; word++) {
+            bits |= bricksOf(blocks[word], word);
+        }
+        return bits;
+    }
+
+    /**
+     * The brick bits of the bricks a long of a section's blocks touches: the long numbered {@code index} holds the
+     * blocks of one layer in y and four rows in z, so it lies in one row of four bricks along x.
+     */
+    private static long bricksOf(long word, int index) {
+        int layer = index / LAYER_LONGS / BRICK_BLOCKS;
+        int row = index % LAYER_LONGS;
+        int first = (layer * BRICKS_ACROSS + row) * BRICKS_ACROSS;
+        long bits = 0L;
+        for (int across = 0; across < BRICKS_ACROSS; across++) {
+            if ((word & BRICK_ROWS << across * BRICK_BLOCKS) != 0) {
+                bits |= 1L << first + across;
+            }
+        }
+        return bits;
+    }
+
+    /** Whether the brick holding a block, in that slot, holds any block that stops light, by the slot's blocks. */
+    private boolean brickHolds(int slot, int x, int y, int z) {
+        long rows = BRICK_ROWS << (x & (SECTION_BLOCKS - 1)) / BRICK_BLOCKS * BRICK_BLOCKS;
+        int lowest = y & (SECTION_BLOCKS - 1) & -BRICK_BLOCKS;
+        int row = (z & (SECTION_BLOCKS - 1)) / BRICK_BLOCKS;
+        for (int layer = lowest; layer < lowest + BRICK_BLOCKS; layer++) {
+            long word = bytes.getLong(slot * SLOT_BYTES + (layer * LAYER_LONGS + row) * Long.BYTES);
+            if ((word & rows) != 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Sets or clears the bit of the brick holding a block, in that slot. */
+    private void setBrick(int slot, int x, int y, int z, boolean holds) {
+        int at = slot * BRICK_SLOT_BYTES;
+        long bit = 1L << brick(x, y, z);
+        long before = bricks.getLong(at);
+        bricks.putLong(at, holds ? before | bit : before & ~bit);
     }
 
     /** Clears a slot, counted read (nothing there to read) or waiting to be read. */
@@ -251,6 +347,7 @@ public final class OcclusionGrid {
         for (int word = 0; word < SECTION_LONGS; word++) {
             bytes.putLong(base + word * Long.BYTES, 0L);
         }
+        bricks.putLong(slot * BRICK_SLOT_BYTES, 0L);
         changed.set(slot);
         markRead(slot, countRead);
     }

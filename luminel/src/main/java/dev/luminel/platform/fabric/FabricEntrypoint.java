@@ -9,17 +9,21 @@ import dev.luminel.compat.PlayTests;
 import dev.luminel.render.ShapingSetting;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Starts the library on Fabric, as fabric.mod.json's client entry point: the mod is marked for clients only, so a
  * dedicated server never loads it. It makes the client with this version's backends and the player's settings, ticks
- * it each client tick, registers the command, hands the rest to this version's {@link FabricRendering}, which wires
- * the game's render events to it, and offers the client to the play tests' commands, which a development run with
- * Blockpilot has.
+ * it each client tick, registers the command, tells it of chunks arriving in the client level and leaving it, hands
+ * the rest to this version's {@link FabricRendering}, which wires the game's render events to it, and offers the
+ * client to the play tests' commands, which a development run with Blockpilot has. Block changes, which no Fabric
+ * event hands the client, come through {@code mixin.ClientLevelMixin}.
  */
 public final class FabricEntrypoint implements ClientModInitializer {
     /** How the command answers a Fabric client command source. */
@@ -35,6 +39,9 @@ public final class FabricEntrypoint implements ClientModInitializer {
         }
     };
 
+    /** The client started, which the mixin hands block changes to; null until it has started. */
+    private static LuminelClient started;
+
     @Override
     public void onInitializeClient() {
         FabricLoader loader = FabricLoader.getInstance();
@@ -48,6 +55,16 @@ public final class FabricEntrypoint implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(minecraft -> client.tick());
         ClientCommandRegistrationCallback.EVENT.register(
             (dispatcher, buildContext) -> LuminelCommand.register(dispatcher, client, FEEDBACK));
+        ClientChunkEvents.CHUNK_LOAD.register((level, chunk) -> client.chunkArrived(chunk));
+        ClientChunkEvents.CHUNK_UNLOAD.register((level, chunk) -> client.chunkLeft(chunk));
+        started = client;
+    }
+
+    /** Hands the client a block's new state as the client level changes it; called by the mixin. */
+    public static void blockChanged(BlockPos pos, BlockState state) {
+        if (started != null) {
+            started.blockChanged(pos, state);
+        }
     }
 
     /** The version of the mod with that id, as Fabric's loader has it, or null when it is not loaded. */
