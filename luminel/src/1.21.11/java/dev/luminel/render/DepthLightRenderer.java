@@ -19,23 +19,29 @@ import java.util.List;
 import java.util.Set;
 import net.minecraft.client.renderer.MappableRingBuffer;
 //? if <26.2 {
+import com.mojang.blaze3d.vertex.VertexFormat;
 import java.util.OptionalInt;
 //?} else
 /*import java.util.Optional;*/
 
 /**
- * Our own backend on 1.21.11, 26.1 and 26.2: lights the opaque world from its depth buffer alone, in one full-screen
- * pass after the opaque terrain and entities are drawn. Each pixel's position comes back from its depth and the
- * game's own projection buffer, inverted in the shader so it carries the view bobbing the depth was drawn with, its
- * normal from the positions of its neighbours, and every light in reach adds to it, blended into the main colour
- * target. Every light is drawn as the stretch between its ends, lit from the nearest point of it, so a point light is
- * a stretch of no length and a segment light is drawn whole. Nothing of the game's own terrain shaders is touched, so
- * it draws the same under Sodium; and knowing nothing but depth, it cannot tell that a wall stands between a light and
- * a surface, so light passes through walls until occlusion is added.
+ * Our own backend on 1.21.11, 26.1 and 26.2: lights the opaque world from its depth buffer alone, in one pass after
+ * the opaque terrain and entities are drawn, drawing the lights as quads over only the part of the screen they can
+ * reach ({@link LightVolume}), lights crowding the same part sharing one ({@link LightQuads}), all of them in one
+ * instanced draw, so that a light costs the pixels it covers rather than the whole screen. Each pixel's position
+ * comes back from its depth and the game's own projection buffer, inverted in the shader so it carries the view
+ * bobbing the depth was drawn with; a pixel beyond the reach of its quad's lights is let go there, and the rest take
+ * their normal from the positions of their neighbours and the lights in reach, added into the main colour target over
+ * the quads before. Every light is drawn as the stretch between its ends, lit from the
+ * nearest point of it, so a point light is a stretch of no length and a segment light is drawn whole. Nothing of the
+ * game's own terrain shaders is touched, so it draws the same under Sodium; and knowing nothing but depth, it cannot
+ * tell that a wall stands between a light and a surface, so light passes through walls until occlusion is added.
  */
 public final class DepthLightRenderer implements Backend {
-    /** The usage of the uniform block's buffers: a uniform buffer written by mapping it. */
+    /** The usage of the uniform blocks' buffers: a uniform buffer written by mapping it. */
     private static final int UNIFORM_USAGE = GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_MAP_WRITE;
+    /** The vertices of a light's quad: two triangles. */
+    private static final int QUAD_VERTICES = 6;
     /** The usage of the scene copy: a texture to sample that the colour target is copied into. */
     private static final int SCENE_COPY_USAGE = GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING;
     /** The depth the depth buffer is cleared to, where nothing was drawn: 26.2 draws depth reversed, near at 1. */
@@ -46,9 +52,10 @@ public final class DepthLightRenderer implements Backend {
 
     private final ShapingSetting shaping;
     private final PassTimer timer = new PassTimer();
-    /** The two uniform blocks, each three deep so a frame never writes the buffer the one before still reads. */
+    /** The uniform blocks, each three deep so a frame never writes the buffer the one before still reads. */
     private MappableRingBuffer frameUniforms;
     private MappableRingBuffer lightUniforms;
+    private MappableRingBuffer volumeUniforms;
     private GpuTexture sceneCopy;
     private GpuTextureView sceneCopyView;
 
@@ -93,12 +100,18 @@ public final class DepthLightRenderer implements Backend {
         if (frameUniforms == null) {
             frameUniforms = new MappableRingBuffer(() -> "Luminel frame", UNIFORM_USAGE, LightBlocks.FRAME_BYTES);
             lightUniforms = new MappableRingBuffer(() -> "Luminel lights", UNIFORM_USAGE, LightBlocks.LIGHTS_BYTES);
+            volumeUniforms = new MappableRingBuffer(() -> "Luminel volumes", UNIFORM_USAGE,
+                LightBlocks.VOLUMES_BYTES);
         }
-        writeFrame(encoder, frame, taken.size());
-        writeLights(encoder, frame, taken);
+        int count = writeLights(encoder, frame, taken);
+        if (count == 0) {
+            timer.forget();
+            return;
+        }
+        writeFrame(encoder, frame, count);
         Shaping mode = shaping.current();
         timer.begin(encoder);
-        if (mode.readsScene()) {
+        if (mode.shapedByScene()) {
             copyScene(device, encoder, target);
         }
         //? if <26.2 {
@@ -112,20 +125,34 @@ public final class DepthLightRenderer implements Backend {
             pass.setUniform(LightPipelines.PROJECTION_UNIFORM, projection);
             pass.setUniform(LightPipelines.FRAME_UNIFORM, frameUniforms.currentBuffer());
             pass.setUniform(LightPipelines.LIGHTS_UNIFORM, lightUniforms.currentBuffer());
+            pass.setUniform(LightPipelines.VOLUMES_UNIFORM, volumeUniforms.currentBuffer());
             pass.bindTexture(LightPipelines.DEPTH_SAMPLER, target.getDepthTextureView(),
                 RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-            if (mode.readsScene()) {
+            if (mode.shapedByScene()) {
                 pass.bindTexture(LightPipelines.SCENE_SAMPLER, sceneCopyView,
                     RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             }
-            //? if <26.2 {
-            pass.draw(0, 3);
-            //?} else
-            /*pass.draw(3, 1, 0, 0);*/
+            drawQuads(pass, count);
         }
         timer.end(encoder);
         frameUniforms.rotate();
         lightUniforms.rotate();
+        volumeUniforms.rotate();
+    }
+
+    /**
+     * Draws the quads of {@code count} lights in one instanced draw, an instance of six vertices a light, which the
+     * vertex shader places from their instance and vertex numbers alone, leaving empty those of lights drawn by
+     * another's quad. Before 26.2 an instanced draw goes through an index buffer, the game's own of indices counting
+     * up; from 26.2 it needs none.
+     */
+    private static void drawQuads(RenderPass pass, int count) {
+        //? if <26.2 {
+        RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(VertexFormat.Mode.TRIANGLES);
+        pass.setIndexBuffer(indices.getBuffer(QUAD_VERTICES), indices.type());
+        pass.drawIndexed(0, 0, QUAD_VERTICES, count);
+        //?} else
+        /*pass.draw(QUAD_VERTICES, count, 0, 0);*/
     }
 
     @Override
@@ -155,13 +182,20 @@ public final class DepthLightRenderer implements Backend {
         /*return RenderSystem.getDevice().getDeviceInfo().isZZeroToOne();*/
     }
 
-    /** Fills the lights' uniform block, as {@link LightBlocks} lays it out. */
-    private void writeLights(CommandEncoder encoder, Frame frame, List<? extends DrawnLight> taken) {
+    /**
+     * Fills the lights' uniform block and their volumes', as {@link LightBlocks} lays them out, with the lights
+     * reaching anything in front of the camera; how many those are.
+     */
+    private int writeLights(CommandEncoder encoder, Frame frame, List<? extends DrawnLight> taken) {
         //? if <26.2 {
-        try (GpuBuffer.MappedView view = encoder.mapBuffer(lightUniforms.currentBuffer(), false, true)) {
-        //?} else
-        /*try (GpuBufferSlice.MappedView view = lightUniforms.currentBuffer().map(false, true)) {*/
-            LightBlocks.writeLights(view.data(), frame.modelView(), frame.cameraPos(), taken);
+        try (GpuBuffer.MappedView lights = encoder.mapBuffer(lightUniforms.currentBuffer(), false, true);
+             GpuBuffer.MappedView volumes = encoder.mapBuffer(volumeUniforms.currentBuffer(), false, true)) {
+        //?} else {
+        /*try (GpuBufferSlice.MappedView lights = lightUniforms.currentBuffer().map(false, true);
+             GpuBufferSlice.MappedView volumes = volumeUniforms.currentBuffer().map(false, true)) {
+        *///?}
+            return LightBlocks.writeLightsAndVolumes(lights.data(), volumes.data(), frame.modelView(),
+                frame.cameraPos(), taken);
         }
     }
 

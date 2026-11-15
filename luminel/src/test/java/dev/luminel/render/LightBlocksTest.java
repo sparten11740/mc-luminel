@@ -12,11 +12,13 @@ import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 
 /**
- * The two uniform blocks every version's renderer writes and every version's shader reads alike: their sizes against
- * the std140 layout the shader declares (a vec2, two ints and a float, rounded to a vec4; four vec4s a light, 256 of
- * them in the 16 KB every GPU allows a block), and what goes where: the screen, the count and the depth conventions,
- * and each light in view space, its ends taken from the camera in doubles, its colour dimmed by its intensity and fade,
- * its facing turned with the view and zero for a light facing every way.
+ * The uniform blocks every version's renderer writes and every version's shader reads alike: their sizes against the
+ * std140 layout the shader declares (a vec2, two ints and a float, rounded to a vec4; four vec4s a light, 256 of them
+ * in the 16 KB every GPU allows a block; two vec4s a light's volume), and what goes where: the screen, the count and
+ * the depth conventions, each light in view space, its ends taken from the camera in doubles, its colour dimmed by its
+ * intensity and fade, its facing turned with the view and zero for a light facing every way, and each light's volume
+ * in the same place as the light, the lights round the camera first, sharing one quad, and a light wholly behind the
+ * camera left out of both.
  */
 class LightBlocksTest {
     /** How closely a float read back must match, in blocks or colour. */
@@ -31,6 +33,8 @@ class LightBlocksTest {
         assertEquals(32, LightBlocks.FRAME_BYTES);
         assertEquals(64, LightBlocks.LIGHT_BYTES);
         assertEquals(16 * 1024, LightBlocks.LIGHTS_BYTES);
+        assertEquals(32, LightBlocks.VOLUME_BYTES);
+        assertEquals(8 * 1024, LightBlocks.VOLUMES_BYTES);
     }
 
     @Test
@@ -83,6 +87,47 @@ class LightBlocksTest {
         LightBlocks.writeLights(block, VIEW, CAMERA, List.of(facing, point(0, 0, 0)));
         assertVec(VIEW.transformDirection(new Vector3f(1, 0, 0)), block, 48);
         assertVec(new Vector3f(), block, LightBlocks.LIGHT_BYTES + 48);
+    }
+
+    @Test
+    void eachVolumeSitsBesideItsLightAndALightBehindTheCameraIsLeftOut() {
+        Light ahead = point(20, 0, 0);
+        Light behind = point(-20, 0, 0);
+        ByteBuffer lights = buffer(LightBlocks.LIGHTS_BYTES);
+        ByteBuffer volumes = buffer(LightBlocks.VOLUMES_BYTES);
+        assertEquals(1, LightBlocks.writeLightsAndVolumes(lights, volumes, VIEW, CAMERA, List.of(behind, ahead)));
+        assertEquals(LightBlocks.LIGHT_BYTES, lights.position());
+        assertEquals(LightBlocks.VOLUME_BYTES, volumes.position());
+        Vector3f aheadInView = VIEW.transformPosition(new Vector3f(20, 0, 0));
+        assertVec(aheadInView, lights, 0);
+        LightVolume volume = new LightVolume();
+        volume.measure(aheadInView, aheadInView, 8F);
+        assertEquals(volume.leastX(), volumes.getFloat(0), CLOSE);
+        assertEquals(volume.leastY(), volumes.getFloat(4), CLOSE);
+        assertEquals(volume.mostX(), volumes.getFloat(8), CLOSE);
+        assertEquals(volume.mostY(), volumes.getFloat(12), CLOSE);
+        assertEquals(volume.depth(), volumes.getFloat(16), CLOSE);
+        assertEquals(0F, volumes.getFloat(20), "a light ahead covers part of the screen");
+        assertEquals(1F, volumes.getFloat(24), "a light ahead lights only itself");
+    }
+
+    @Test
+    void theLightsRoundTheCameraComeFirstAndShareTheFirstOnesQuad() {
+        Light ahead = point(20, 0, 0);
+        Light above = point(0, 1, 0);
+        Light before = point(1, 0, 0);
+        ByteBuffer lights = buffer(LightBlocks.LIGHTS_BYTES);
+        ByteBuffer volumes = buffer(LightBlocks.VOLUMES_BYTES);
+        assertEquals(3, LightBlocks.writeLightsAndVolumes(lights, volumes, VIEW, CAMERA, List.of(ahead, above,
+            before)));
+        assertVec(VIEW.transformPosition(new Vector3f(0, 1, 0)), lights, 0);
+        assertVec(VIEW.transformPosition(new Vector3f(1, 0, 0)), lights, LightBlocks.LIGHT_BYTES);
+        assertVec(VIEW.transformPosition(new Vector3f(20, 0, 0)), lights, 2 * LightBlocks.LIGHT_BYTES);
+        assertEquals(1F, volumes.getFloat(20), "the first light round the camera covers the whole screen");
+        assertEquals(2F, volumes.getFloat(24), "and lights both lights round the camera");
+        assertEquals(1F, volumes.getFloat(LightBlocks.VOLUME_BYTES + 20));
+        assertEquals(0F, volumes.getFloat(LightBlocks.VOLUME_BYTES + 24), "the second's own quad lights none");
+        assertEquals(1F, volumes.getFloat(2 * LightBlocks.VOLUME_BYTES + 24), "the light ahead lights itself");
     }
 
     /** A block's buffer as the renderers hand one over: direct, in the platform's byte order. */

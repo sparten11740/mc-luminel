@@ -9,6 +9,16 @@
 //   [1] xyz the other end, the first again for a point light; w unused;
 //   [2] rgb its colour times its intensity and fade; w unused;
 //   [3] xyz the way it faces, of unit length, or zero for a light facing every way; w unused.
+//
+// A renderer drawing lights over only the part of the screen they reach also hands over a volume for each light, two
+// vec4s more in a block of its own beside the lights' (render.LightBlocks), as the CPU works them out
+// (render.LightVolume, render.LightQuads). Lights crowding the same part of the screen share one quad: its first
+// light's volume carries it, and the others' volumes a quad lighting none.
+//   [0] the rectangle of view-space slopes the quad covers, x and y over the distance in front of the camera: least
+//       x, least y, most x, most y;
+//   [1] x how far in front of the camera the rectangle is set up, in blocks; y 1 when the quad covers the whole screen
+//       instead, 0 when it does not; z how many lights the quad lights, from this one on in the lights' block, 0 for
+//       none; w unused.
 
 // How tightly light gathers about its source beyond the smooth window to its reach, against the square of the distance
 // as a share of the reach: 0 leaves only the window; 1 leaves light at 45% of its strength halfway to its reach and 12%
@@ -23,6 +33,11 @@ const float LUMINEL_BEHIND_FADE = 0.5;
 const float LUMINEL_FACING_LIFT = 0.5;
 // Below this brightness a pixel's hue is too noisy to trust, so luminelHue fades it towards white.
 const float LUMINEL_HUE_FLOOR = 0.08;
+// The vertices of the quad over the part of the screen a light reaches: two triangles.
+const int LUMINEL_QUAD_VERTICES = 6;
+// Where each of those vertices falls on the light's rectangle, from its least corner (0, 0) to its most (1, 1).
+const vec2 LUMINEL_QUAD_CORNERS[LUMINEL_QUAD_VERTICES] = vec2[](vec2(0.0, 0.0), vec2(1.0, 0.0), vec2(1.0, 1.0),
+    vec2(0.0, 0.0), vec2(1.0, 1.0), vec2(0.0, 1.0));
 
 // The view-space position of a point on screen: screenUv its place, from (0, 0) at the bottom left of the projection's
 // clip space to (1, 1) at the top right; depth as the depth buffer holds it, from 0 to 1; inverseProjection the inverse
@@ -92,6 +107,31 @@ vec3 luminelShade(vec3 position, vec3 normal, vec4 first, vec4 second, vec4 colo
     vec3 toShine = toLight + facing.xyz * LUMINEL_FACING_LIFT;
     float lambert = max(dot(normal, toShine * inversesqrt(max(dot(toShine, toShine), 1e-8))), 0.0);
     return colour.rgb * (lambert * falloff * luminelFacingShare(position, nearest, facing.xyz));
+}
+
+// The clip-space position of vertex `vertex` (0 to LUMINEL_QUAD_VERTICES - 1) of the quad over the part of the screen
+// some lights reach, from a volume's two vec4s as packed above and the projection the scene was drawn with: that
+// corner of the rectangle set up at its depth in view space and projected, so that the view bobbing and screen effects
+// the projection carries move the quad with the lights; the screen's own corner, for a quad covering it all; or one
+// point, leaving no quad at all, for a volume lighting none.
+vec4 luminelQuadCorner(int vertex, vec4 slopes, vec4 placing, mat4 projection) {
+    vec2 corner = LUMINEL_QUAD_CORNERS[vertex];
+    if (placing.z < 0.5) {
+        return vec4(0.0, 0.0, 0.0, 1.0);
+    }
+    if (placing.y > 0.5) {
+        return vec4(corner * 2.0 - 1.0, 0.0, 1.0);
+    }
+    return projection * vec4(mix(slopes.xy, slopes.zw, corner) * placing.x, -placing.x, 1.0);
+}
+
+// Whether a light can add anything at a view-space position: within its reach of the nearest point of its stretch,
+// and not wholly behind the way it faces. A shader drawing a quad's lights lets a pixel go that no light of the quad
+// reaches before it rebuilds the pixel's normal, the costly part of lighting it.
+bool luminelReaches(vec3 position, vec4 first, vec4 second, vec4 facing) {
+    vec3 nearest = luminelNearestOnStretch(position, first.xyz, second.xyz);
+    vec3 toLight = nearest - position;
+    return dot(toLight, toLight) < first.w * first.w && luminelFacingShare(position, nearest, facing.xyz) > 0.0;
 }
 
 // The hue of a colour on screen with its brightness taken out, for shaping light by what a surface shows: a dark red

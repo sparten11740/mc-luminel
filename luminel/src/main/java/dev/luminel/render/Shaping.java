@@ -20,9 +20,20 @@ public enum Shaping {
         return ordinal();
     }
 
-    /** Whether the shader reads the scene's colour, which costs a copy of the colour target each frame. */
+    /**
+     * Whether a renderer lighting the whole screen in one pass reads the scene's colour, which costs a copy of the
+     * colour target each frame: HUE does, and SCENE takes it from the blend, which multiplies by what is on screen.
+     */
     public boolean readsScene() {
         return this == HUE;
+    }
+
+    /**
+     * Whether the light is shaped by the colour on screen, which a renderer blending each light on its own reads from
+     * a copy of the colour target: blended light by light, SCENE would multiply by the lights before too.
+     */
+    public boolean shapedByScene() {
+        return this != ADDITIVE;
     }
 
     /** The mode of that name, as the command spells it, or null. */
