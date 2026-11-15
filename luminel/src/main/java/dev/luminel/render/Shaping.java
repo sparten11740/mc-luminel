@@ -36,6 +36,14 @@ public enum Shaping {
         return this != ADDITIVE;
     }
 
+    /**
+     * Whether the surface term (the player's {@code surfaceColour} setting) shapes this mode's light: only one the
+     * colour on screen does not shape already, the light's own colour.
+     */
+    public boolean takesSurfaceColour() {
+        return !shapedByScene();
+    }
+
     /** The mode of that name, as the command spells it, or null. */
     public static Shaping byName(String name) {
         for (Shaping shaping : values()) {

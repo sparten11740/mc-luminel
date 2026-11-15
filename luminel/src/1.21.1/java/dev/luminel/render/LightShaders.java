@@ -29,6 +29,9 @@ public final class LightShaders {
     public static final String DEPTH_SAMPLER = "DepthSampler";
     /** A copy of the main target's colour, read by the modes that shape light by what is on screen. */
     public static final String SCENE_SAMPLER = "SceneSampler";
+    /** The additive mode's switch for the surface term: 1 while light takes on some of a strongly coloured surface's
+     * colour, read from the scene's copy, 0 while it keeps its own. */
+    public static final String SURFACE_COLOUR = "SurfaceColour";
     /** The uniform blocks as the shader names them: the frame's, and the lights'. */
     private static final String FRAME_BLOCK = "LuminelFrame";
     private static final String LIGHTS_BLOCK = "LuminelLights";

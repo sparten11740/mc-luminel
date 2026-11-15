@@ -43,9 +43,10 @@ public final class NeoForgeEntrypoint {
     private final LuminelClient client;
 
     public NeoForgeEntrypoint(IEventBus modBus) {
-        ShapingSetting shaping = new ShapingSetting();
+        ClientConfig config = ClientConfig.load(FMLPaths.CONFIGDIR.get());
+        ShapingSetting shaping = new ShapingSetting(config.surfaceColour());
         client = new LuminelClient(Backends.make(shaping, NeoForgeEntrypoint::modVersion), shaping,
-            new Iris(ModList.get().isLoaded(Iris.MOD_ID)), ClientConfig.load(FMLPaths.CONFIGDIR.get()));
+            new Iris(ModList.get().isLoaded(Iris.MOD_ID)), config);
         NeoForgeRendering.wire(modBus, client);
         PlayTests.offer(client, ModList.get().isLoaded(PlayTests.BLOCKPILOT));
         NeoForge.EVENT_BUS.addListener(this::tick);

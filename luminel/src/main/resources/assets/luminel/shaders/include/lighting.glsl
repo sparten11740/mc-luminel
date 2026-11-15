@@ -140,3 +140,27 @@ vec3 luminelHue(vec3 scene) {
     float brightest = max(max(scene.r, scene.g), scene.b);
     return mix(vec3(1.0), scene / max(brightest, 1e-4), smoothstep(0.0, LUMINEL_HUE_FLOOR, brightest));
 }
+
+// How saturated a colour on screen must be (1 less its darkest channel over its brightest) before light on it takes on
+// some of its colour, and how saturated before it takes on all luminelSurface gives: below the first a surface counts
+// as grey or white and keeps the light's own colour. The scene is read as lit, not as painted, so the game's own light
+// shifts it: at midnight white concrete shows 0.38, lavender enough to be taken for colour, and grass only 0.26, too
+// grey to be, which is why the surface term is off unless the player asks for it.
+const float LUMINEL_SURFACE_GREY = 0.25;
+const float LUMINEL_SURFACE_COLOURED = 0.5;
+// How strongly light on a fully coloured surface follows the surface's hue, as the power the hue is raised to: 1 would
+// keep only the surface's hue, as the hue shaping does; higher lets less of the channels the surface lacks through.
+const float LUMINEL_SURFACE_PULL = 1.5;
+
+// What each light is multiplied by on a surface showing that colour on screen, so that light on a strongly coloured
+// surface takes on some of its colour, as real light takes on the colour of what it falls on: rainbow light over grass
+// in daylight leaves it mostly green, and a blue lamp barely shows on red wool. Grey, white and dark surfaces, and
+// those only faintly tinted, give white, so light on them keeps its own colour and a lone light in a dark room is as
+// strong and saturated as without it.
+vec3 luminelSurface(vec3 scene) {
+    float brightest = max(max(scene.r, scene.g), scene.b);
+    float darkest = min(min(scene.r, scene.g), scene.b);
+    float saturation = 1.0 - darkest / max(brightest, 1e-4);
+    vec3 pulled = pow(luminelHue(scene), vec3(LUMINEL_SURFACE_PULL));
+    return mix(vec3(1.0), pulled, smoothstep(LUMINEL_SURFACE_GREY, LUMINEL_SURFACE_COLOURED, saturation));
+}

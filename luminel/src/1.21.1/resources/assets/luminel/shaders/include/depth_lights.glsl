@@ -1,8 +1,9 @@
 // The depth renderer's light shader on 1.21.1, imported by one fragment shader for each shaping mode
 // (core/depth_lights_<mode>.fsh), each defining SHAPING before it, since 1.21.1's core shaders take no defines from the
-// game: 0 lights in the light's own colour, 1 is blended against the scene's colour by the renderer's blend function,
-// 2 reads the scene's colour and keeps only its hue. One screen-filling quad after the opaque world: each pixel's
-// view-space position comes back from its depth and the game's projection, inverted here, its normal from its
+// game: 0 lights in the light's own colour (taking on some of a strongly coloured surface's colour, read from the
+// scene's copy, while the surface term is on), 1 is blended against the scene's colour by the renderer's blend
+// function, 2 reads the scene's colour and keeps only its hue. One screen-filling quad after the opaque world: each
+// pixel's view-space position comes back from its depth and the game's projection, inverted here, its normal from its
 // neighbours' positions, and every light in reach lights it, by the shared maths of luminel:lighting.glsl. In the
 // additive mode the lights are screen-blended: each takes its share of the headroom up to white that the scene and the
 // others have left, so the shader writes 1 - prod(1 - light) and the renderer blends it with ONE,
@@ -34,8 +35,13 @@ layout(std140) uniform LuminelLights {
 };
 
 uniform sampler2D DepthSampler;
-#if SHAPING == 2
+#if SHAPING == 0 || SHAPING == 2
 uniform sampler2D SceneSampler;
+#endif
+#if SHAPING == 0
+// 1 while light on a strongly coloured surface takes on some of its colour (luminelSurface), read from the scene's
+// copy; 0 while every light keeps its own colour, and nothing is read from the copy, which is not made then.
+uniform int SurfaceColour;
 #endif
 
 out vec4 fragColor;
@@ -56,6 +62,18 @@ vec3 untakenByLights(vec3 position, vec3 normal) {
     for (int i = 0; i < LightCount; i++) {
         untaken -= untaken * luminelShade(position, normal, Lights[i * 4], Lights[i * 4 + 1], Lights[i * 4 + 2],
             Lights[i * 4 + 3]);
+    }
+    return untaken;
+}
+
+// The same with each light multiplied first by what the surface does to it, at most 1 in each channel: a loop of its
+// own, so that light the surface term leaves alone is spared a multiplication for every light (8% of the pass at 256
+// lights).
+vec3 untakenByShapedLights(vec3 position, vec3 normal, vec3 surface) {
+    vec3 untaken = vec3(1.0);
+    for (int i = 0; i < LightCount; i++) {
+        untaken -= untaken * surface * luminelShade(position, normal, Lights[i * 4], Lights[i * 4 + 1],
+            Lights[i * 4 + 2], Lights[i * 4 + 3]);
     }
     return untaken;
 }
@@ -85,7 +103,13 @@ void main() {
         viewPosition(pixel + ivec2(0, 1), inverseProjection));
 
 #if SHAPING == 0
-    fragColor = vec4(1.0 - untakenByLights(position, normal), 1.0);
+    vec3 untaken;
+    if (SurfaceColour != 0) {
+        untaken = untakenByShapedLights(position, normal, luminelSurface(texelFetch(SceneSampler, pixel, 0).rgb));
+    } else {
+        untaken = untakenByLights(position, normal);
+    }
+    fragColor = vec4(1.0 - untaken, 1.0);
 #else
     vec3 light = addedByLights(position, normal);
 #if SHAPING == 2

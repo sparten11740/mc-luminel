@@ -75,7 +75,8 @@ Fabric, as `build/libs/luminel-<version>+<minecraft>-<loader>.jar`; our renderer
 `/luminel light <colour> [reach] [intensity]` puts a light where you look (a name such as `red` or `warm`, or `rrggbb`),
 `/luminel segment <colour> [length] [reach]` lays a segment light on the face you look at, facing out of it,
 `/luminel grid <count>` puts many round you, `/luminel shaping additive|scene|hue` switches how the light is shaped on
-surfaces whose colour the renderer cannot know, `/luminel clear` takes the test lights away and `/luminel status` says
+surfaces whose colour the renderer cannot know, `/luminel surface on|off` whether light on a strongly coloured surface
+takes on some of its colour, `/luminel clear` takes the test lights away and `/luminel status` says
 which backend draws, what its pass costs and whether an Iris shader pack is in use (the lights are drawn over a pack's
 picture too). `/luminel backend <id>` holds the pick to one backend, to see the same lights drawn by each, and
 `/luminel backend auto` lets it go. Depth-only light knows nothing of walls: a light behind one still lights the room
@@ -86,8 +87,10 @@ On 1.21.1, with Veil 4.3 or newer (before 5) installed and Iris not installed at
 one of Veil's area lights and a segment facing every way as point lights half its reach apart. Our renderer stays
 first there, so the same light looks the same on every version; `"backend": "veil"` below puts Veil first.
 
-`config/luminel.json`, written the first time the game starts, holds the player's one setting: `"backend": "auto"`
-leaves the pick to the version's own order of preference, and a backend's id puts that one first wherever it can draw.
+`config/luminel.json`, written the first time the game starts, holds the player's settings: `"backend": "auto"`
+leaves the pick to the version's own order of preference, and a backend's id puts that one first wherever it can draw;
+`"surfaceColour": true` lets our renderer's light on a strongly coloured surface take on some of its colour (on 1.21.1
+so far; off by default, as at night the game's own light makes white floors look coloured to it and grass grey).
 
 `node tools/playtest.mjs [--node <node> | --nodes all]` plays a node's dev client through Blockpilot and checks that a
 light placed tints the ground under it in its colour and nothing past its reach; AGENTS.md says what each check reads.

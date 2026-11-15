@@ -30,12 +30,12 @@ import net.minecraft.world.phys.Vec3;
 /**
  * The commands Luminel gives Blockpilot for the play tests (tools/playtest.mjs), in its {@code luminel:} namespace:
  * {@code status} says which backend draws and how (the one that would draw were it not held, the lights placed and
- * drawn, what the pass costs, whether a shader pack is in use); {@code light add|move|remove|clear} places, moves and
- * takes away a script's lights, each a point or a segment by a name the script chooses, through the public API as the
- * test owner {@value ScriptLights#OWNER}; {@code lights} lists them; {@code grid} fills a square round the player with
- * lights, past the backend's cap if asked; and {@code backend} holds the pick to one backend, "none" for a negative
- * control, or lets it go. Built only into development runs, and handed the client by {@code compat.PlayTests} while
- * the mod loads, when Blockpilot is there.
+ * drawn, what the pass costs, whether the surface term is on, whether a shader pack is in use); {@code light
+ * add|move|remove|clear} places, moves and takes away a script's lights, each a point or a segment by a name the
+ * script chooses, through the public API as the test owner {@value ScriptLights#OWNER}; {@code lights} lists them;
+ * {@code grid} fills a square round the player with lights, past the backend's cap if asked; and {@code backend} holds
+ * the pick to one backend, "none" for a negative control, or lets it go. Built only into development runs, and handed
+ * the client by {@code compat.PlayTests} while the mod loads, when Blockpilot is there.
  */
 public final class PlayTestCommands {
     /** The group Blockpilot's help lists the commands under. */
@@ -68,6 +68,8 @@ public final class PlayTestCommands {
             .field("test", "the lights placed by luminel:light and luminel:grid")
             .field("drawn", "the lights the last frame handed its backend, fading ones among them")
             .field("pass", "what the backend's pass costs, as its report says, or none")
+            .field("surface", "whether light on a strongly coloured surface takes on some of its colour, as"
+                + " /luminel surface on|off switches it")
             .field("iris", "whether Iris is loaded")
             .field("shader_pack", "whether an Iris shader pack is in use"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("light", commands::light)
@@ -128,6 +130,7 @@ public final class PlayTestCommands {
             .put("test", lights.lights().size())
             .put("drawn", client.drawnLights())
             .put("pass", pass, "pass=\"" + pass + "\"")
+            .put("surface", client.shaping().surfaceColour())
             .put("iris", client.iris().present())
             .put("shader_pack", status.shaderPack()));
     }

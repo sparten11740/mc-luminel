@@ -87,6 +87,12 @@ const SEGMENT_BESIDE = 4;
 // clip every channel to 255; and the least a channel may read below 255 under them, 0-255.
 const STACKED = 3;
 const HEADROOM = 5;
+// The surface check: how far each side of the pad's centre its two red lights hang, one over the white pad and one
+// over a patch of lime wool, and how far that patch stretches each way from the spot under its light, in blocks; and
+// the most of its tint on the lime with the surface term off that the light may keep with it on.
+const SURFACE_OFF = 3;
+const PATCH_HALF = 1;
+const SURFACE_KEEPS = 0.75;
 // The cap check's grid: how many lights it places past the backend's cap, their spacing and reach in blocks, small
 // enough that the grid round the player lights nothing of the pad.
 const CAP_EXTRA = 44;
@@ -497,6 +503,33 @@ function checkOverlap(node, start) {
     `one ${colour(one)}, ${STACKED} ${colour(all)}`);
 }
 
+// Light on a strongly coloured surface takes on some of its colour while the surface term is on (docs/plan.md 5): a
+// red light over a patch of lime wool tints it less red with the term on than off. The same light over the white pad
+// is read too and shown: at midnight the pad is lavender enough for the term to take some of its light as well, which
+// is why the term is off unless the player asks for it. The term is left as it was found.
+function checkSurface(node, start) {
+  if (!drawsHere(node, "surface")) {
+    return;
+  }
+  const centre = layPad(node, start);
+  const [white, lime] = [onPad(centre, -SURFACE_OFF), onPad(centre, SURFACE_OFF)];
+  const [x, y, z] = lime.map(Math.floor);
+  must(node, `server fill ${x - PATCH_HALF} ${y - 1} ${z - PATCH_HALF} ${x + PATCH_HALF} ${y - 1} ${z + PATCH_HALF} `
+    + "minecraft:lime_wool");
+  const { surface } = must(node, "luminel:status");
+  const spots = { white, lime };
+  const before = read(node, "cmd luminel surface off", spots);
+  const off = read(node, `${addLight("onWhite", over(white, LIGHT_HEIGHT), "red")}; `
+    + `${addLight("onLime", over(lime, LIGHT_HEIGHT), "red")}`, spots);
+  const on = read(node, "cmd luminel surface on", spots);
+  must(node, `cmd luminel surface ${surface ? "on" : "off"}`);
+  const [limeOff, limeOn, whiteOff, whiteOn] = [change(before, off, "lime", "r"), change(before, on, "lime", "r"),
+    change(before, off, "white", "r"), change(before, on, "white", "r")];
+  expect(limeOff >= LIT && limeOn <= SURFACE_KEEPS * limeOff,
+    "with the surface term on, a red light tints lime wool less red",
+    `lime +${limeOff} off, +${limeOn} on; white +${whiteOff} off, +${whiteOn} on`);
+}
+
 // More lights than the backend takes are capped, the best drawn (docs/plan.md 3): with a red light over the pad and a
 // grid of more than the cap round the player, the backend is handed just its cap, the red light, adding most to the
 // picture, still lights its spot, and once they are cleared every place is given up; the client goes on answering.
@@ -580,6 +613,10 @@ const CHECKS = {
   overlap: {
     run: checkOverlap, smoke: false,
     about: "overlapping lights share the headroom the surface has left rather than clip to white",
+  },
+  surface: {
+    run: checkSurface, smoke: false,
+    about: "with the surface term on, light on a strongly coloured surface takes on some of its colour",
   },
   cap: { run: checkCap, smoke: false, about: "more lights than the cap draw the best ones, and nothing crashes" },
   room: { run: checkRoom, smoke: false, about: "a red and a blue light in a closed room tint the floor, each its own" },
