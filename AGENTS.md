@@ -134,8 +134,8 @@ occlusion is added.
   `com.mojang.renderpearl`: the same renderer, drawn once the game's one main render pass has closed (NeoForge
   `AfterLevel`, Fabric `END_MAIN`, and its mixin's after-level moment under a shader pack), from the frame
   `render/LevelFrame` reads off the game's render state; its shader inverts the game's own projection buffer, view
-  bobbing included, reads depth reversed (the far plane at 0) and takes Vulkan's zero-to-one depth from the game's
-  `RENDERPEARL_DEPTH_IS_ZERO_TO_ONE`, importing the shared maths with `#include`. `src/1.21.1` predates the render
+  bobbing included, reads depth reversed (the far plane at 0) and takes Vulkan's zero-to-one depth from the frame's
+  block, as the device tells it, importing the shared maths with `#include`. `src/1.21.1` predates the render
   pipeline API: its `render/DepthLightRenderer` draws the same pass in plain OpenGL, with a core shader for each shaping
   from `render/LightShaders` (registered as the game loads its shaders), the uniform blocks in GL buffers bound by hand,
   the game's projection as `ProjMat`, and a framebuffer of its own holding only the main colour; its wiring draws after

@@ -38,7 +38,7 @@ public final class LightPipelines {
     public static final GpuFormat TARGET_FORMAT = GpuFormat.RGBA8_UNORM;
     /** The define the shader picks its mode by. */
     private static final String SHAPING_DEFINE = "SHAPING";
-    /** The define giving the shader the room in the uniform block, as {@link DepthLightRenderer#MAX_LIGHTS}. */
+    /** The define giving the shader the room in the uniform block, as {@link LightBlocks#MAX_LIGHTS}. */
     private static final String MAX_LIGHTS_DEFINE = "MAX_LIGHTS";
     /** Light multiplied by what is on screen and added to it: out = scene * light + scene. */
     private static final BlendFunction SCENE_MODULATED = new BlendFunction(BlendFactor.DST_COLOR, BlendFactor.ONE);
@@ -84,7 +84,7 @@ public final class LightPipelines {
             .withVertexShader("core/screenquad")
             .withFragmentShader(Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "core/depth_lights"))
             .withShaderDefine(SHAPING_DEFINE, shaping.define())
-            .withShaderDefine(MAX_LIGHTS_DEFINE, DepthLightRenderer.MAX_LIGHTS)
+            .withShaderDefine(MAX_LIGHTS_DEFINE, LightBlocks.MAX_LIGHTS)
             .withBindGroupLayout(BindGroupLayouts.PROJECTION)
             .withBindGroupLayout(LIGHTS_LAYOUT)
             .withColorTargetState(new ColorTargetState(Optional.of(blend), TARGET_FORMAT,

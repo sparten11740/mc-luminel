@@ -1,7 +1,5 @@
 package dev.luminel.render;
 
-import com.mojang.blaze3d.buffers.Std140Builder;
-import com.mojang.blaze3d.buffers.Std140SizeCalculator;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
@@ -24,9 +22,6 @@ import java.nio.ByteOrder;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix4fc;
-import org.joml.Vector3f;
 import org.lwjgl.system.MemoryStack;
 
 /**
@@ -40,22 +35,18 @@ import org.lwjgl.system.MemoryStack;
  * passes through walls until occlusion is added.
  */
 public final class DepthLightRenderer implements Backend {
-    /** The most lights the pass takes in one frame: 256 lights fill a 16 KB uniform block, which every GPU allows. */
-    public static final int MAX_LIGHTS = 256;
-    /** The frame's uniform block in bytes: the screen's size and the number of lights. */
-    private static final int FRAME_BYTES = new Std140SizeCalculator().putVec2().putInt().putFloat().get();
-    /** The lights' uniform block in bytes: four vec4s a light (each end, the colour, the facing). */
-    private static final int LIGHT_BYTES = new Std140SizeCalculator().putVec4().putVec4().putVec4().putVec4().get();
-    private static final int LIGHTS_BYTES = LIGHT_BYTES * MAX_LIGHTS;
     /** The usage of the uniform blocks' buffers: a uniform buffer written by copying into it. */
     private static final int UNIFORM_USAGE = GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST;
     /** The usage of the scene copy: a texture to sample that the colour target is copied into. */
     private static final int SCENE_COPY_USAGE = GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING;
+    /** The depth the depth buffer is cleared to, where nothing was drawn: 26.3 draws depth reversed, near at 1. */
+    private static final float FAR_DEPTH = 0F;
 
     private final ShapingSetting shaping;
     private final PassTimer timer = new PassTimer();
     /** The lights as written each frame, kept to spare an allocation a frame. */
-    private final ByteBuffer lightData = ByteBuffer.allocateDirect(LIGHTS_BYTES).order(ByteOrder.nativeOrder());
+    private final ByteBuffer lightData =
+        ByteBuffer.allocateDirect(LightBlocks.LIGHTS_BYTES).order(ByteOrder.nativeOrder());
     /** The two uniform blocks. Each is written in the command stream before the pass reads it, so one is enough. */
     private GpuBuffer frameUniform;
     private GpuBuffer lightUniform;
@@ -80,7 +71,7 @@ public final class DepthLightRenderer implements Backend {
 
     @Override
     public int maxLights() {
-        return MAX_LIGHTS;
+        return LightBlocks.MAX_LIGHTS;
     }
 
     @Override
@@ -99,12 +90,12 @@ public final class DepthLightRenderer implements Backend {
         if (!drawable(target) || projection == null) {
             return;
         }
-        List<? extends DrawnLight> taken = lights.subList(0, Math.min(lights.size(), MAX_LIGHTS));
+        List<? extends DrawnLight> taken = lights.subList(0, Math.min(lights.size(), LightBlocks.MAX_LIGHTS));
         GpuDevice device = RenderSystem.getDevice();
         CommandEncoder encoder = device.createCommandEncoder();
         if (frameUniform == null) {
-            frameUniform = device.createBuffer(() -> "Luminel frame", UNIFORM_USAGE, FRAME_BYTES);
-            lightUniform = device.createBuffer(() -> "Luminel lights", UNIFORM_USAGE, LIGHTS_BYTES);
+            frameUniform = device.createBuffer(() -> "Luminel frame", UNIFORM_USAGE, LightBlocks.FRAME_BYTES);
+            lightUniform = device.createBuffer(() -> "Luminel lights", UNIFORM_USAGE, LightBlocks.LIGHTS_BYTES);
         }
         writeFrame(encoder, target, taken.size());
         writeLights(encoder, frame, taken);
@@ -153,43 +144,32 @@ public final class DepthLightRenderer implements Backend {
         return false;
     }
 
-    /** Fills this frame's uniform block: the screen's size and how many lights there are. */
+    /** Fills this frame's uniform block, as {@link LightBlocks} lays it out. */
     private void writeFrame(CommandEncoder encoder, RenderTarget target, int count) {
         try (MemoryStack stack = MemoryStack.stackPush()) {
-            ByteBuffer data = Std140Builder.onStack(stack, FRAME_BYTES)
-                .putVec2(target.width, target.height)
-                .putInt(count)
-                .putFloat(0F)
-                .get();
-            encoder.writeToBuffer(frameUniform.slice(), data);
+            ByteBuffer data = stack.malloc(LightBlocks.FRAME_BYTES);
+            LightBlocks.writeFrame(data, target.width, target.height, count, depthZeroToOne(), FAR_DEPTH);
+            encoder.writeToBuffer(frameUniform.slice(), data.flip());
         }
     }
 
     /**
-     * Fills the lights' uniform block, four vec4s a light in view space, packed as the shared shader include
-     * ({@code luminel:lighting.glsl}) reads them: one end with the reach, then the other end, then the colour times
-     * its intensity and fade, then its facing, zero for a light facing every way. Each end is taken relative to the
-     * camera in doubles before it becomes a float, so a light far out keeps its place. Only the lights taken are
-     * written; the shader reads no further.
+     * Whether the device's depth buffer holds clip-space depth as it is, from 0 to 1, as Vulkan's does and OpenGL's
+     * with clip control; otherwise OpenGL moves it from -1..1. The game compiles its own shaders by the same answer.
+     */
+    private static boolean depthZeroToOne() {
+        return RenderSystem.getDevice().getDeviceInfo().isZZeroToOne();
+    }
+
+    /**
+     * Fills the lights' uniform block, as {@link LightBlocks} lays it out. Only the lights taken are copied in; the
+     * shader reads no further.
      */
     private void writeLights(CommandEncoder encoder, Frame frame, List<? extends DrawnLight> taken) {
-        Matrix4fc view = frame.modelView();
-        Vec3 camera = frame.cameraPos();
-        Vector3f end = new Vector3f();
-        Vector3f facing = new Vector3f();
         lightData.clear();
-        Std140Builder builder = Std140Builder.intoBuffer(lightData);
-        for (DrawnLight light : taken) {
-            view.transformPosition(end.set(light.x1() - camera.x, light.y1() - camera.y, light.z1() - camera.z));
-            builder.putVec4(end.x, end.y, end.z, light.reach());
-            view.transformPosition(end.set(light.x2() - camera.x, light.y2() - camera.y, light.z2() - camera.z));
-            builder.putVec4(end.x, end.y, end.z, 0F);
-            float strength = light.intensity() * light.fade();
-            builder.putVec4(light.red() * strength, light.green() * strength, light.blue() * strength, 0F);
-            view.transformDirection(facing.set(light.facingX(), light.facingY(), light.facingZ()));
-            builder.putVec4(facing.x, facing.y, facing.z, 0F);
-        }
-        encoder.writeToBuffer(lightUniform.slice(0, (long) taken.size() * LIGHT_BYTES), builder.get());
+        LightBlocks.writeLights(lightData, frame.modelView(), frame.cameraPos(), taken);
+        int written = lightData.position();
+        encoder.writeToBuffer(lightUniform.slice(0, written), lightData.flip());
     }
 
     /** Copies the colour target into the scene copy, remade at the target's size, since a pass cannot read what it
