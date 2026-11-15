@@ -283,27 +283,3 @@ vec3 luminelSurface(vec3 scene, vec3 gameLight, float shading) {
     float brightest = max(max(own.r, own.g), own.b);
     return mix(vec3(1.0), mix(vec3(brightest), own, seen) / max(brightest, LUMINEL_SURFACE_WHITE), lit);
 }
-
-// How saturated a surface's own colour must be (1 less its darkest channel over its brightest, the game's light taken
-// out) before light on it takes on some of that colour, and how saturated before it takes on all it can, where the
-// game's light is known only where a light hangs (the two-argument luminelSurface): below the first a surface counts
-// as grey or white and keeps the light's own colour. White concrete reads 0.03 by moonlight, grass 0.53.
-const float LUMINEL_SURFACE_GREY = 0.25;
-const float LUMINEL_SURFACE_COLOURED = 0.5;
-// How strongly light on a fully coloured surface follows the surface's hue there, as the power the hue is raised to.
-const float LUMINEL_SURFACE_PULL = 1.5;
-
-// What each light is multiplied by where the game's light is known only where the light hangs (gameLight, the
-// lightmap's texel at luminelGameLightTexel), for the trees whose shader does not yet read the grid of the game's
-// light: some of a strongly coloured surface's hue, the game's light taken out, on a surface the game shows lit enough
-// for its colour to be seen.
-vec3 luminelSurface(vec3 scene, vec3 gameLight) {
-    float lit = smoothstep(LUMINEL_SURFACE_DIM, LUMINEL_SURFACE_LIT, max(max(gameLight.r, gameLight.g), gameLight.b));
-    float seen = smoothstep(LUMINEL_SURFACE_UNSEEN, LUMINEL_SURFACE_SEEN, max(max(scene.r, scene.g), scene.b));
-    vec3 own = scene / max(gameLight, vec3(LUMINEL_SURFACE_LEAST_LIGHT));
-    float brightest = max(max(own.r, own.g), own.b);
-    float saturation = 1.0 - min(min(own.r, own.g), own.b) / max(brightest, 1e-4);
-    float coloured = smoothstep(LUMINEL_SURFACE_GREY, LUMINEL_SURFACE_COLOURED, saturation);
-    vec3 hue = own / max(brightest, 1e-4);
-    return mix(vec3(1.0), pow(hue, vec3(LUMINEL_SURFACE_PULL)), lit * seen * coloured);
-}

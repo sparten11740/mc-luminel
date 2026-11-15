@@ -7,15 +7,15 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.LightLayer;
 
 /**
- * The game's own light where a light hangs, as our renderer's shader reads it: the block light and the sky light there,
- * packed as the texel of the game's lightmap that gives that light's colour, block light across and sky light up, as
- * the game's own shaders read the lightmap. The shader divides what a surface shows by that colour to find the
- * surface's own colour ({@code luminelSurface} in {@code lighting.glsl}), so that moonlight's lavender or a torch's
- * orange is not taken for the colour of a white floor. It is read where the light hangs rather than at each surface, as
- * the shader knows only depth and colour and the level is the CPU's, so a light is taken to be in the same light as the
- * surfaces round it. A facing light is read half a block out along its facing, so that a strip lying on a wall reads
- * the air before the wall rather than the inside of the wall. A light aboard one of Sable's ships is read at its place
- * in the ship's plot ({@link DrawnLight#inLevel}), as the game lights the ship's blocks with the plot's light.
+ * The game's own light where a light hangs, as our renderer's shader reads it beyond the grid of the game's light round
+ * the camera ({@link GameLightGrid}): the block light and the sky light there, packed as the texel of the game's
+ * lightmap that gives that light's colour, block light across and sky light up, as the game's own shaders read the
+ * lightmap. Within the grid's reach the shader finds the game's light on each surface itself, from the grid; beyond it,
+ * fading in from 40 blocks to 48, it takes the surfaces a light's quad lights to lie in the light that light hangs in,
+ * and divides what a surface shows by that colour to find the surface's own colour ({@code luminelSurface} in
+ * {@code lighting.glsl}). A facing light is read half a block out along its facing, so that a strip lying on a wall
+ * reads the air before the wall rather than the inside of the wall. A light aboard one of Sable's ships is read at its
+ * place in the ship's plot ({@link DrawnLight#inLevel}), as the game lights the ship's blocks with the plot's light.
  */
 public final class GameLight {
     /**

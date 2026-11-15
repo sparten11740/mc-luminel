@@ -41,6 +41,8 @@ public final class LightShaders {
      * to take the game's light out of what a surface shows ({@link GameLight}).
      */
     public static final String LIGHTMAP_SAMPLER = "LightmapSampler";
+    /** The game's own light round the camera, a byte a block ({@link GameLightGrid}), read by the default shaping. */
+    public static final String GAME_LIGHT_SAMPLER = "GameLightSampler";
     /** The lights' visibility volumes, a texture made with linear filtering ({@link VisibilityVolumes}). */
     public static final String VOLUME_SAMPLER = "VolumeSampler";
 

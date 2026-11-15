@@ -7,8 +7,9 @@ package dev.luminel.render;
  */
 public enum Shaping {
     /** The light's own colour screened into the headroom the surface has left, grown first by what the surface
-     * showed, taking on some of a strongly coloured surface's own colour where the game's light shows it: a red light
-     * leaves red on grey stone and white concrete, and less of it on lime wool. */
+     * showed, multiplied by the surface's own colour where the game's light shows it: a red light leaves red on white
+     * concrete, less of it on lime wool and grey stone and next to none on black wool, and all of it on any surface in
+     * a room too dark for its colour to show. */
     ADDITIVE(true),
     /** The light multiplied by the colour already on screen, so it brightens what the surface shows and leaves black
      * black; the lit scene's own darkness damps it. */
@@ -24,8 +25,9 @@ public enum Shaping {
     }
 
     /**
-     * Whether the shader reads the game's lightmap, to take the game's own light out of what a surface shows and find
-     * the surface's own colour ({@link GameLight}); the scene and hue shapings shape light by the scene as it is.
+     * Whether the shader reads the game's own light, its lightmap and the grid of it round the camera
+     * ({@link GameLightGrid}), to take it out of what a surface shows and find the surface's own colour; the scene and
+     * hue shapings shape light by the scene as it is.
      */
     public boolean readsGameLight() {
         return readsGameLight;

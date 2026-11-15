@@ -5,25 +5,27 @@
 // inverted in the vertex shader; a pixel none of the quad's lights reaches (within its reach, and its cone for a spot
 // light) is let go before anything more is done, and the rest take their normal from their neighbours' positions and
 // the quad's lights, from the first in reach on, by the shared maths of luminel:lighting.glsl, blended over what the
-// quads before put there. 0 lights in the light's own colour, each light first taking on some of a coloured surface's
-// own colour, found with the game's lightmap where the quad's first light hangs, and grown by the share of the headroom
-// the surface had filled, then screened into the headroom it has left: the quad's lights into one another here, as the
-// renderer's blend (ONE, ONE_MINUS_SRC_COLOR) screens the quad into the scene and the quads before, the same in any
-// order and never past white. 1 adds the light multiplied by the scene's colour, 2 in the scene colour's hue, kept to
-// be compared as they are on the other trees. Every mode reads the scene from a copy taken before the pass. A light
-// with shadows is first dimmed by the share of it its visibility volume says reaches the pixel past the blocks between,
-// by the shared maths of luminel:occlusion.glsl, and, for a light one of Sable's ships may shadow, by the share its
-// ship volume lets past the ship's blocks.
+// quads before put there. 0 lights in the light's own colour, each light first taking on the surface's own colour,
+// found by taking out of the scene the game's own light on the surface, from the grid of it round the camera through
+// the game's lightmap (luminel:game_light.glsl), and grown by the share of the headroom the surface had filled, then
+// screened into the headroom it has left: the quad's lights into one another here, as the renderer's blend (ONE,
+// ONE_MINUS_SRC_COLOR) screens the quad into the scene and the quads before, the same in any order and never past
+// white. 1 adds the light multiplied by the scene's colour, 2 in the scene colour's hue, kept to be compared as they
+// are on the other trees. Every mode reads the scene from a copy taken before the pass. A light with shadows is first
+// dimmed by the share of it its visibility volume says reaches the pixel past the blocks between, by the shared maths
+// of luminel:occlusion.glsl, and, for a light one of Sable's ships may shadow, by the share its ship volume lets past
+// the ship's blocks.
 
 // Veil, which Sable carries, reads every core shader of the game's, writes it out again and links it, and looks up each
 // uniform the program then has, a uniform block's among them. Three things here are as they are for it. No function is
 // declared without its body, which Veil's writer fails on, so luminelVolumeTexel is defined before the import that
-// calls it. No while loop is used, whose body Veil writes out without its semicolons. And every uniform block holds
-// nothing but arrays, of two or more ints, floats, their vectors or float matrices: any other member Veil warns of,
-// each entry of an array of structs by name, every time the program is linked. So the frame's block, the shadows' and
-// the ships' shadows' are read as rows of four ints, in the bytes LightBlocks and VisibilityVolumes write, their floats
-// taken from the ints' bits. LightShaders checks every block for this as the shader loads, and the play tests' quiet
-// check reads the log for Veil's complaints.
+// calls it, as are the game light's readers (luminelGameLightGridTexel, luminelLightmapColour). No while loop is used,
+// whose body Veil writes out without its semicolons. And every uniform block holds nothing but arrays, of two or more
+// ints, floats, their vectors or float matrices: any other member Veil warns of, each entry of an array of structs by
+// name, every time the program is linked. So the frame's block, the shadows' and the ships' shadows' are read as rows
+// of four ints, in the bytes LightBlocks and VisibilityVolumes write, their floats taken from the ints' bits.
+// LightShaders checks every block for this as the shader loads, and the play tests' quiet check reads the log for
+// Veil's complaints.
 
 // The lights' visibility volumes, two slices of cells a texel, its texture made with linear filtering by the renderer.
 uniform sampler2D VolumeSampler;
@@ -36,10 +38,39 @@ vec4 luminelVolumeTexel(vec2 place) {
 
 #moj_import <luminel:lighting.glsl>
 #moj_import <luminel:occlusion.glsl>
+
+#if SHAPING == 0
+// The game's lightmap, the colour of its own light at each block and sky light level.
+uniform sampler2D LightmapSampler;
+// The game's own light round the camera, a byte a block (render.GameLightGrid).
+uniform sampler2D GameLightSampler;
+
+vec4 luminelGameLightGridTexel(ivec2 texel) {
+    return texelFetch(GameLightSampler, texel, 0);
+}
+
+// The lightmap read between its texels, as 1.21.1's terrain shader reads it for a corner of a face: at a level over
+// its texels' count, its first and last texels held at their middles, the game binding it with linear filtering.
+vec3 luminelLightmapColour(vec2 levels) {
+    float levelCount = float(LUMINEL_LIGHT_LEVELS);
+    return texture(LightmapSampler, clamp(levels / levelCount, vec2(0.5 / levelCount), vec2(15.5 / levelCount))).rgb;
+}
+#else
+vec4 luminelGameLightGridTexel(ivec2 texel) {
+    return vec4(0.0);
+}
+
+vec3 luminelLightmapColour(vec2 levels) {
+    return vec3(1.0);
+}
+#endif
+#define LUMINEL_GAME_LIGHT_READERS_DEFINED
+
+#moj_import <luminel:game_light.glsl>
 #moj_import <luminel:depth_lights_room.glsl>
 
 // How many rows of four ints the frame's block holds, a light's entry in the shadows' block, and in the ships'.
-#define FRAME_ROWS 7
+#define FRAME_ROWS 8
 #define SHADOW_ROWS 3
 #define SHIP_SHADOW_ROWS 6
 
@@ -49,7 +80,9 @@ layout(std140) uniform LuminelFrame {
     // from -1..1. Row 1: the depth where nothing was drawn and nothing is lit, a float: 1, or 0 where the game draws
     // depth reversed. Rows 2 to 5: the columns of the matrix taking view space back to world positions relative to the
     // camera, and row 6 where in its block the camera is, floats, for reading the visibility volumes, whose places are
-    // counted from that block.
+    // counted from that block, then how the dimension shades a face facing down. Row 7: the camera's block modulo the
+    // game light grid's edge, for finding a place's block in the grid, then how the dimension shades a face facing up,
+    // floats.
     ivec4 Frame[FRAME_ROWS];
 };
 
@@ -71,10 +104,6 @@ layout(std140) uniform LuminelShipShadows {
 
 uniform sampler2D DepthSampler;
 uniform sampler2D SceneSampler;
-#if SHAPING == 0
-// The game's lightmap, the colour of its own light at each block and sky light level.
-uniform sampler2D LightmapSampler;
-#endif
 flat in int firstLight;
 flat in int lightCount;
 flat in mat4 inverseProjection;
@@ -105,6 +134,21 @@ LuminelShipShadow shipShadowOf(int entry) {
 float shipVisibility(LuminelVolumePlace at, vec3 lit, int entry) {
     return entry > 0 ? luminelShipVisibility(at, lit, shipShadowOf(entry)) : 1.0;
 }
+
+#if SHAPING == 0
+// What each light is multiplied by on the pixel's surface (luminelSurface): the game's own light there taken out of
+// the scene, from the grid round the camera, or beyond it, or for a quad lit by a light aboard a ship, from where the
+// quad's first light hangs, the quad's lights crowding one part of the screen. viewToWorld is the frame's.
+vec3 surfaceAt(vec3 scene, vec3 position, vec3 normal, mat4 viewToWorld) {
+    vec3 hanging = texelFetch(LightmapSampler, luminelGameLightTexel(Lights[firstLight * 4 + 2]), 0).rgb;
+    vec4 cameraFraction = intBitsToFloat(Frame[6]);
+    vec4 cameraInGrid = intBitsToFloat(Frame[7]);
+    vec3 gridPlace = luminelGridPlace(position + normal * LUMINEL_GAME_LIGHT_LIFT, viewToWorld, cameraFraction.xyz);
+    vec4 gameLight = luminelGameLightAt(position, mat3(viewToWorld) * normal, gridPlace, cameraInGrid.xyz, hanging,
+        luminelAboardShip(Lights[firstLight * 4 + 2]), vec2(cameraFraction.w, cameraInGrid.w));
+    return luminelSurface(scene, gameLight.rgb, gameLight.a);
+}
+#endif
 
 // The view-space position of a pixel at that depth.
 vec3 viewPosition(ivec2 pixel, float depth) {
@@ -143,13 +187,11 @@ void main() {
     }
     vec3 normal = normalAt(pixel, position);
     vec3 scene = texelFetch(SceneSampler, pixel, 0).rgb;
-#if SHAPING == 0
-    // The quad's lights crowd one part of the screen, so they are taken to hang in the game's light its first does.
-    vec3 surface = luminelSurface(scene,
-        texelFetch(LightmapSampler, luminelGameLightTexel(Lights[firstLight * 4 + 2]), 0).rgb);
-#endif
     mat4 viewToWorld = mat4(intBitsToFloat(Frame[2]), intBitsToFloat(Frame[3]), intBitsToFloat(Frame[4]),
         intBitsToFloat(Frame[5]));
+#if SHAPING == 0
+    vec3 surface = surfaceAt(scene, position, normal, viewToWorld);
+#endif
     LuminelVolumePlace volumePlace = luminelVolumePlace(position, normal, viewToWorld, intBitsToFloat(Frame[6].xyz));
     vec3 light = vec3(0.0);
     for (; i < end; i++) {

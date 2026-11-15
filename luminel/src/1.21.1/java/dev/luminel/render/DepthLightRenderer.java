@@ -88,6 +88,12 @@ public final class DepthLightRenderer implements Backend {
     private int volumeTexture;
     private int volumeWidth;
     private int volumeHeight;
+    /**
+     * The GL texture holding the game's light round the camera, a byte a block as {@link GameLightGrid} lays it out,
+     * and the grid last uploaded into it, so that a grid made anew is uploaded whole; 0 and null until first drawn.
+     */
+    private int gameLightTexture;
+    private GameLightGrid uploadedGameLight;
     /** The vertex array the quads are drawn with, holding no vertices; 0 until first drawn. */
     private int noVertices;
     /** The framebuffer drawn into, holding only the main colour texture; 0 until first drawn. */
@@ -141,6 +147,11 @@ public final class DepthLightRenderer implements Backend {
     }
 
     @Override
+    public boolean needsGameLight() {
+        return shaping.current().readsGameLight();
+    }
+
+    @Override
     public void draw(Frame frame, List<? extends DrawnLight> lights) {
         if (lights.isEmpty()) {
             timer.forget();
@@ -160,6 +171,9 @@ public final class DepthLightRenderer implements Backend {
             return;
         }
         uploadVolumes();
+        if (mode.readsGameLight()) {
+            uploadGameLight(frame.gameLight());
+        }
         int bound = GlStateManager.getBoundFramebuffer();
         timer.begin();
         copyScene(target);
@@ -168,6 +182,7 @@ public final class DepthLightRenderer implements Backend {
         shader.setSampler(LightShaders.VOLUME_SAMPLER, volumeTexture);
         if (mode.readsGameLight()) {
             shader.setSampler(LightShaders.LIGHTMAP_SAMPLER, lightmapTexture());
+            shader.setSampler(LightShaders.GAME_LIGHT_SAMPLER, gameLightTexture);
         }
         shader.PROJECTION_MATRIX.set(RenderSystem.getProjectionMatrix());
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, lightTarget);
@@ -197,11 +212,17 @@ public final class DepthLightRenderer implements Backend {
         return lightmap;
     }
 
-    /** The pass's times on the GPU, once any are timed, and what the visibility volumes cost the CPU. */
+    /**
+     * The pass's times on the GPU, once any are timed, and what the visibility volumes and the game light's grid cost
+     * the CPU.
+     */
     @Override
     public String report() {
         String pass = timer.report();
-        return pass == null ? null : pass + "; " + volumes.report();
+        if (pass == null) {
+            return null;
+        }
+        return pass + "; " + volumes.report() + (uploadedGameLight == null ? "" : "; " + uploadedGameLight.report());
     }
 
     /**
@@ -298,12 +319,41 @@ public final class DepthLightRenderer implements Backend {
         GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_ROWS, 0);
         GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_PIXELS, 0);
         GlStateManager._pixelStore(GL11.GL_UNPACK_ALIGNMENT, VisibilityVolume.TEXEL_BYTES);
-        volumes.upload(DepthLightRenderer::writeVolume);
+        volumes.upload(DepthLightRenderer::writeRectangle);
         GlStateManager._bindTexture(0);
     }
 
-    /** Writes one volume's rectangle into the volumes' texture, which is bound. */
-    private static void writeVolume(int x, int y, int width, int height, ByteBuffer texels) {
+    /**
+     * Makes the game light's texture the first time, RGBA8 read texel by texel, and uploads the sections of the game's
+     * light changed since the last frame, or every section of a grid made anew, the rows packed one after another.
+     */
+    private void uploadGameLight(GameLightGrid grid) {
+        if (gameLightTexture == 0) {
+            gameLightTexture = TextureUtil.generateTextureId();
+            GlStateManager._bindTexture(gameLightTexture);
+            GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+            GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+            GlStateManager._texImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, GameLightGrid.TEXTURE_WIDTH,
+                GameLightGrid.TEXTURE_HEIGHT, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, null);
+        }
+        if (grid == null) {
+            return;
+        }
+        if (grid != uploadedGameLight) {
+            grid.uploadAllAgain();
+            uploadedGameLight = grid;
+        }
+        GlStateManager._bindTexture(gameLightTexture);
+        GlStateManager._pixelStore(GL11.GL_UNPACK_ROW_LENGTH, 0);
+        GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_ROWS, 0);
+        GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_PIXELS, 0);
+        GlStateManager._pixelStore(GL11.GL_UNPACK_ALIGNMENT, GameLightGrid.TEXEL_BYTES);
+        grid.upload(DepthLightRenderer::writeRectangle);
+        GlStateManager._bindTexture(0);
+    }
+
+    /** Writes a rectangle of RGBA8 texels into the texture bound: a volume's, or a section of the game's light. */
+    private static void writeRectangle(int x, int y, int width, int height, ByteBuffer texels) {
         GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, x, y, width, height, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, texels);
     }
 

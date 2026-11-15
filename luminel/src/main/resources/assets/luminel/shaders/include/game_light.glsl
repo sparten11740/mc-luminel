@@ -11,12 +11,15 @@
 // y, holding its 16 rows along z of 16 blocks along x, four blocks a texel, the least x in red. A block's byte is its
 // block light times 16 plus its sky light, 0 for a block giving neither or not read yet.
 
-// One texel of the game light grid's texture, its four bytes from 0 to 1.
+// One texel of the game light grid's texture, its four bytes from 0 to 1; and the colour of the game's lightmap at a
+// block and a sky light level, each from 0 to 15 and between, as the game reads it for a corner of a face. A shader
+// that defines both before this import says so with LUMINEL_GAME_LIGHT_READERS_DEFINED and is spared the
+// declarations, as 1.21.1's must: Veil writes that tree's shaders out again, and fails on a function declared without
+// its body.
+#ifndef LUMINEL_GAME_LIGHT_READERS_DEFINED
 vec4 luminelGameLightGridTexel(ivec2 texel);
-
-// The colour of the game's lightmap at a block and a sky light level, each from 0 to 15 and between, as the game reads
-// it for a corner of a face.
 vec3 luminelLightmapColour(vec2 levels);
+#endif
 
 // The grid's edge in blocks, and a section's.
 const int LUMINEL_GAME_LIGHT_WINDOW = 128;
@@ -83,15 +86,15 @@ vec4 luminelGameLightOnFace(vec3 place, vec3 worldNormal) {
     ivec3 down = extent.z >= extent.x && extent.z >= extent.y ? ivec3(0, 1, 0) : ivec3(0, 0, 1);
     ivec3 face = ivec3(floor(place));
     vec2 along = vec2(fract(dot(place, vec3(across))), fract(dot(place, vec3(down))));
-    float bytes[9];
-    for (int i = 0; i < 9; i++) {
-        bytes[i] = luminelGameLightByte(face + across * (i % 3 - 1) + down * (i / 3 - 1));
-    }
-    float own = bytes[4];
-    vec4 least = luminelCornerLight(own, bytes[3], bytes[1], bytes[0]);
-    vec4 acrossCorner = luminelCornerLight(own, bytes[5], bytes[1], bytes[2]);
-    vec4 downCorner = luminelCornerLight(own, bytes[3], bytes[7], bytes[6]);
-    vec4 most = luminelCornerLight(own, bytes[5], bytes[7], bytes[8]);
+    float own = luminelGameLightByte(face);
+    float before = luminelGameLightByte(face - across);
+    float after = luminelGameLightByte(face + across);
+    float below = luminelGameLightByte(face - down);
+    float above = luminelGameLightByte(face + down);
+    vec4 least = luminelCornerLight(own, before, below, luminelGameLightByte(face - across - down));
+    vec4 acrossCorner = luminelCornerLight(own, after, below, luminelGameLightByte(face + across - down));
+    vec4 downCorner = luminelCornerLight(own, before, above, luminelGameLightByte(face - across + down));
+    vec4 most = luminelCornerLight(own, after, above, luminelGameLightByte(face + across + down));
     return mix(mix(least, acrossCorner, along.x), mix(downCorner, most, along.x), along.y);
 }
 
