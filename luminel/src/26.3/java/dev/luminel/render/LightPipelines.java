@@ -23,7 +23,8 @@ import net.minecraft.resources.Identifier;
  * touching its alpha: the default shaping screened into it, the others added. Each takes the game's own projection
  * buffer beside the renderer's uniforms, since the quads are drawn through that projection and the shader inverts it,
  * and a copy of the scene, which every mode shapes its light by: the default grows each light by the share of the
- * headroom the surface had filled, the others multiply by the scene's colour or hue.
+ * headroom the surface had filled and takes on some of a coloured surface's own colour, reading the game's lightmap as
+ * well to find it, the others multiply by the scene's colour or hue.
  * On NeoForge the game compiles them as it loads its shaders, so a broken shader fails loudly at start-up rather than
  * on the first light; Fabric has no such registration, so there they compile as the first light is drawn.
  */
@@ -41,6 +42,11 @@ public final class LightPipelines {
     public static final String DEPTH_SAMPLER = "DepthSampler";
     /** A copy of the main target's colour as the level left it, before any light, read by every mode. */
     public static final String SCENE_SAMPLER = "SceneSampler";
+    /**
+     * The game's lightmap, the colour of its own light at each block and sky light level, read by the default shaping
+     * to take the game's light out of what a surface shows ({@link GameLight}).
+     */
+    public static final String LIGHTMAP_SAMPLER = "LightmapSampler";
     /** The colour format of the main target, which the pipelines draw into and the renderer checks before drawing. */
     public static final GpuFormat TARGET_FORMAT = GpuFormat.RGBA8_UNORM;
     /** The define the shaders pick their mode by. */
@@ -61,6 +67,10 @@ public final class LightPipelines {
         .withUniform(VOLUMES_UNIFORM, UniformType.UNIFORM_BUFFER)
         .withUniform(DEPTH_SAMPLER, UniformType.COMBINED_IMAGE_SAMPLER)
         .withUniform(SCENE_SAMPLER, UniformType.COMBINED_IMAGE_SAMPLER)
+        .build();
+    /** What the shapings reading the game's light bind besides: its lightmap. */
+    private static final BindGroupLayout GAME_LIGHT_LAYOUT = BindGroupLayout.builder()
+        .withUniform(LIGHTMAP_SAMPLER, UniformType.COMBINED_IMAGE_SAMPLER)
         .build();
 
     private static final Map<Shaping, RenderPipeline> PIPELINES = build();
@@ -89,14 +99,18 @@ public final class LightPipelines {
     private static RenderPipeline pipeline(Shaping shaping) {
         String name = shaping.name().toLowerCase();
         BlendFunction blend = shaping == Shaping.ADDITIVE ? SCREENED : BlendFunction.ADDITIVE;
-        return RenderPipeline.builder()
+        RenderPipeline.Builder builder = RenderPipeline.builder()
             .withLocation(Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "pipeline/depth_lights_" + name))
             .withVertexShader(SHADER)
             .withFragmentShader(SHADER)
             .withShaderDefine(SHAPING_DEFINE, shaping.define())
             .withShaderDefine(MAX_LIGHTS_DEFINE, LightBlocks.MAX_LIGHTS)
             .withBindGroupLayout(BindGroupLayouts.PROJECTION)
-            .withBindGroupLayout(LIGHTS_LAYOUT)
+            .withBindGroupLayout(LIGHTS_LAYOUT);
+        if (shaping.readsGameLight()) {
+            builder.withBindGroupLayout(GAME_LIGHT_LAYOUT);
+        }
+        return builder
             .withColorTargetState(new ColorTargetState(Optional.of(blend), TARGET_FORMAT, ColorTargetState.WRITE_COLOR))
             .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
             .build();

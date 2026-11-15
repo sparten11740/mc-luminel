@@ -22,6 +22,7 @@ import java.nio.ByteOrder;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import net.minecraft.client.Minecraft;
 import org.lwjgl.system.MemoryStack;
 
 /**
@@ -32,10 +33,11 @@ import org.lwjgl.system.MemoryStack;
  * game's own projection buffer, inverted in the shader so it carries the view bobbing the depth was drawn with; a pixel
  * beyond the reach of its quad's lights is let go there, and the rest take their normal from the positions of their
  * neighbours and the lights in reach, blended into the main colour target over the quads before, shaped by a copy of
- * the scene taken before the first. Every light is drawn as the stretch between its ends, lit from the nearest point of
- * it. The game's main pass is one render pass from the opaque terrain to the translucent, which nothing may open
- * another pass inside of, and the depth cannot be read while that pass draws into it; so the lights go on after it,
- * over translucent terrain too. Knowing nothing but depth, light passes through walls until occlusion is added.
+ * the scene taken before the first and, in the default shaping, by the game's lightmap, which tells the colour of the
+ * game's own light where each light hangs. Every light is drawn as the stretch between its ends, lit from the nearest
+ * point of it. The game's main pass is one render pass from the opaque terrain to the translucent, which nothing may
+ * open another pass inside of, and the depth cannot be read while that pass draws into it; so the lights go on after
+ * it, over translucent terrain too. Knowing nothing but depth, light passes through walls until occlusion is added.
  */
 public final class DepthLightRenderer implements Backend {
     /** The usage of the uniform blocks' buffers: a uniform buffer written by copying into it. */
@@ -125,6 +127,10 @@ public final class DepthLightRenderer implements Backend {
             pass.setUniform(LightPipelines.VOLUMES_UNIFORM, volumeUniform);
             pass.setUniform(LightPipelines.DEPTH_SAMPLER, target.getDepthTextureView(), nearest);
             pass.setUniform(LightPipelines.SCENE_SAMPLER, sceneCopyView, nearest);
+            if (mode.readsGameLight()) {
+                pass.setUniform(LightPipelines.LIGHTMAP_SAMPLER, Minecraft.getInstance().gameRenderer.levelLightmap(),
+                    nearest);
+            }
             pass.draw(QUAD_VERTICES, count, 0, 0);
         }
         timer.end(encoder);
