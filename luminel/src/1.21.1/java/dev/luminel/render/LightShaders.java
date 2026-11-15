@@ -16,9 +16,11 @@ import org.lwjgl.opengl.GL31;
  * assets/luminel/shaders/core/depth_lights_<mode>.json}, each a fragment shader defining its mode and importing the
  * light shader ({@code luminel:depth_lights.glsl}), since 1.21.1's shaders take no defines from the game. Each loader's
  * wiring registers them as the game loads its shaders, so a broken shader fails loudly as the game starts, and hands
- * each back here once loaded, where its two uniform blocks are bound to the binding points the renderer fills. The
- * blocks are checked to fit in what {@link LightBlocks} writes as they load, and the game's projection uniform ({@code
- * ProjMat}) for being there: a shader that disagrees is not used.
+ * each back here once loaded. Each shader's two uniform blocks are checked as it loads to fit in what {@link
+ * LightBlocks} writes, and the game's projection uniform ({@code ProjMat}) for being there: a shader that disagrees is
+ * not used. The blocks are bound to the binding points the renderer fills each time it draws ({@link #bindBlocks}),
+ * not once as it loads: linking a program again sets every block back to binding 0, and Veil links every core shader
+ * of the game's again once it has loaded them, and again each time its buffers go on or off.
  */
 public final class LightShaders {
     /** The vertex format the shaders are drawn with: the corners of a screen-filling quad, as the game's blit is. */
@@ -67,10 +69,19 @@ public final class LightShaders {
             return;
         }
         int program = shader.getId();
-        if (bindBlock(program, FRAME_BLOCK, LightBlocks.FRAME_BYTES, frameBinding)
-            && bindBlock(program, LIGHTS_BLOCK, LightBlocks.LIGHTS_BYTES, lightsBinding)) {
+        if (fits(program, FRAME_BLOCK, LightBlocks.FRAME_BYTES)
+            && fits(program, LIGHTS_BLOCK, LightBlocks.LIGHTS_BYTES)) {
             LOADED.put(shaping, shader);
         }
+    }
+
+    /**
+     * Binds the shader's two uniform blocks to the binding points the renderer fills, as it is about to draw, and
+     * answers whether both are there: the program may have been linked again since it loaded.
+     */
+    public static boolean bindBlocks(ShaderInstance shader) {
+        int program = shader.getId();
+        return bindBlock(program, FRAME_BLOCK, frameBinding) && bindBlock(program, LIGHTS_BLOCK, lightsBinding);
     }
 
     /** That mode's shader, or null while it has not loaded. */
@@ -88,8 +99,8 @@ public final class LightShaders {
         return lightsBinding;
     }
 
-    /** Binds a program's uniform block to a binding point, if the block is there and fits in what is written. */
-    private static boolean bindBlock(int program, String block, int bytes, int binding) {
+    /** Whether a program has that uniform block and it fits in what is written, saying why not when it does not. */
+    private static boolean fits(int program, String block, int bytes) {
         int index = GL31.glGetUniformBlockIndex(program, block);
         if (index == GL31.GL_INVALID_INDEX) {
             Luminel.LOGGER.error("The light shader has no uniform block {}; the lights are not drawn", block);
@@ -99,6 +110,15 @@ public final class LightShaders {
         if (size > bytes) {
             Luminel.LOGGER.error("The light shader's uniform block {} holds {} bytes where only {} are written; the"
                 + " lights are not drawn", block, size, bytes);
+            return false;
+        }
+        return true;
+    }
+
+    /** Binds a program's uniform block to a binding point, if the block is there. */
+    private static boolean bindBlock(int program, String block, int binding) {
+        int index = GL31.glGetUniformBlockIndex(program, block);
+        if (index == GL31.GL_INVALID_INDEX) {
             return false;
         }
         GL31.glUniformBlockBinding(program, index, binding);

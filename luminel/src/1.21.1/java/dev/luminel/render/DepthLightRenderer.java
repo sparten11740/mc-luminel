@@ -92,7 +92,7 @@ public final class DepthLightRenderer implements Backend {
         Shaping mode = shaping.current();
         ShaderInstance shader = LightShaders.of(mode);
         RenderTarget target = frame.target();
-        if (shader == null || !target.useDepth || !attach(target)) {
+        if (shader == null || !target.useDepth || !attach(target) || !LightShaders.bindBlocks(shader)) {
             return;
         }
         upload(frame, lights.subList(0, Math.min(lights.size(), LightBlocks.MAX_LIGHTS)));
