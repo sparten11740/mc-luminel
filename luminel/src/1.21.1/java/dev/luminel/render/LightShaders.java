@@ -37,6 +37,8 @@ public final class LightShaders {
      * to take the game's light out of what a surface shows ({@link GameLight}).
      */
     public static final String LIGHTMAP_SAMPLER = "LightmapSampler";
+    /** The lights' visibility volumes, a texture made with linear filtering ({@link VisibilityVolumes}). */
+    public static final String VOLUME_SAMPLER = "VolumeSampler";
 
     /** Each mode's shader as last loaded; a mode is missing until its shader has loaded and passed the check. */
     private static final Map<Shaping, ShaderInstance> LOADED = new EnumMap<>(Shaping.class);
@@ -48,12 +50,14 @@ public final class LightShaders {
 
     /**
      * The uniform blocks the shaders read, each by the name the shaders give it, with the bytes {@link LightBlocks}
-     * writes into it: the frame's, the lights' and the lights' volumes'.
+     * writes into it: the frame's, the lights', the lights' volumes' and their shadows', each light's entry for its
+     * visibility volume.
      */
     public enum UniformBlock {
         FRAME("LuminelFrame", LightBlocks.FRAME_BYTES),
         LIGHTS("LuminelLights", LightBlocks.LIGHTS_BYTES),
-        VOLUMES("LuminelVolumes", LightBlocks.VOLUMES_BYTES);
+        VOLUMES("LuminelVolumes", LightBlocks.VOLUMES_BYTES),
+        SHADOWS("LuminelShadows", VisibilityVolumes.BLOCK_BYTES);
 
         /** How many blocks there are, which take the topmost binding points. */
         private static final int COUNT = values().length;

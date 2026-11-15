@@ -134,8 +134,7 @@ class LightBlocksTest {
         Light behind = point(-20, 0, 0);
         ByteBuffer lights = buffer(LightBlocks.LIGHTS_BYTES);
         ByteBuffer volumes = buffer(LightBlocks.VOLUMES_BYTES);
-        assertEquals(1, LightBlocks.writeLightsAndVolumes(lights, volumes, VIEW, CAMERA, List.of(behind, ahead),
-            light -> OPEN_SKY));
+        assertEquals(1, write(lights, volumes, List.of(behind, ahead), light -> OPEN_SKY));
         assertEquals(LightBlocks.LIGHT_BYTES, lights.position());
         assertEquals(LightBlocks.VOLUME_BYTES, volumes.position());
         Vector3f aheadInView = VIEW.transformPosition(new Vector3f(20, 0, 0));
@@ -158,8 +157,7 @@ class LightBlocksTest {
         Light before = point(1, 0, 0);
         ByteBuffer lights = buffer(LightBlocks.LIGHTS_BYTES);
         ByteBuffer volumes = buffer(LightBlocks.VOLUMES_BYTES);
-        assertEquals(3, LightBlocks.writeLightsAndVolumes(lights, volumes, VIEW, CAMERA, List.of(ahead, above,
-            before), light -> OPEN_SKY));
+        assertEquals(3, write(lights, volumes, List.of(ahead, above, before), light -> OPEN_SKY));
         assertVec(VIEW.transformPosition(new Vector3f(0, 1, 0)), lights, 0);
         assertVec(VIEW.transformPosition(new Vector3f(1, 0, 0)), lights, LightBlocks.LIGHT_BYTES);
         assertVec(VIEW.transformPosition(new Vector3f(20, 0, 0)), lights, 2 * LightBlocks.LIGHT_BYTES);
@@ -181,9 +179,19 @@ class LightBlocksTest {
     /** The same, each light hanging in the game's light that function gives its lightmap texel. */
     private static ByteBuffer lightsRoundTheCamera(List<Light> lights, ToIntFunction<DrawnLight> gameLight) {
         ByteBuffer block = buffer(LightBlocks.LIGHTS_BYTES);
-        assertEquals(lights.size(), LightBlocks.writeLightsAndVolumes(block, buffer(LightBlocks.VOLUMES_BYTES), VIEW,
-            CAMERA, lights, gameLight));
+        assertEquals(lights.size(), write(block, buffer(LightBlocks.VOLUMES_BYTES), lights, gameLight));
         return block;
+    }
+
+    /**
+     * Writes the lights and their volumes from the test's view, their entries in a shadows' block of their own that
+     * the test leaves unread, each entry left as a gap of its size.
+     */
+    private static int write(ByteBuffer lights, ByteBuffer volumes, List<Light> written,
+        ToIntFunction<? super DrawnLight> gameLight) {
+        return LightBlocks.writeLightsAndVolumes(lights, volumes, buffer(VisibilityVolumes.BLOCK_BYTES),
+            (into, light) -> into.position(into.position() + VisibilityVolumes.ENTRY_BYTES), VIEW, CAMERA, written,
+            gameLight);
     }
 
     /** A block's buffer as the renderers hand one over: direct, in the platform's byte order. */

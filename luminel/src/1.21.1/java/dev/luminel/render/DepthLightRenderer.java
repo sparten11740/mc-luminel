@@ -19,6 +19,7 @@ import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GL31;
@@ -40,8 +41,11 @@ import org.lwjgl.opengl.GL31;
  * GL uniform buffers bound by hand (1.21.1's uniforms know no blocks), and a framebuffer of its own holding only the
  * main target's colour texture, so that the main depth texture is read while drawing into a framebuffer it is not
  * attached to (reading the depth of the framebuffer being drawn into is undefined, and macOS's driver holds to that).
- * Nothing of the game's own terrain shaders is touched, so it draws the same under Sodium; and knowing nothing but
- * depth, light passes through walls until occlusion is added.
+ * Nothing of the game's own terrain shaders is touched, so it draws the same under Sodium. Depth alone cannot tell that
+ * a wall stands between a light and a surface, so each light that asks for shadows is dimmed by its visibility volume,
+ * the share of it seen from each block round it, which {@link VisibilityVolumes} works out on the CPU from the grid of
+ * blocks that stop light the client keeps; this renderer holds them in one GL texture with linear filtering, uploading
+ * each volume as it is worked out, and the shader reads it once a light a pixel, as on the other trees.
  */
 public final class DepthLightRenderer implements Backend {
     /** The depth the depth buffer is cleared to, where nothing was drawn: 1.21.1 draws depth the usual way round. */
@@ -60,10 +64,19 @@ public final class DepthLightRenderer implements Backend {
         .order(ByteOrder.nativeOrder());
     private final ByteBuffer volumesBlock = ByteBuffer.allocateDirect(LightBlocks.VOLUMES_BYTES)
         .order(ByteOrder.nativeOrder());
+    private final ByteBuffer shadowsBlock = ByteBuffer.allocateDirect(VisibilityVolumes.BLOCK_BYTES)
+        .order(ByteOrder.nativeOrder());
     /** The GL uniform buffers the blocks are uploaded to, made on the first frame drawn; 0 until then. */
     private int frameBuffer;
     private int lightsBuffer;
     private int volumesBuffer;
+    private int shadowsBuffer;
+    /** The lights' visibility volumes, worked out on the CPU. */
+    private final VisibilityVolumes volumes = new VisibilityVolumes();
+    /** The GL texture holding the volumes, made at the size they ask; 0 until first drawn. */
+    private int volumeTexture;
+    private int volumeWidth;
+    private int volumeHeight;
     /** The vertex array the quads are drawn with, holding no vertices; 0 until first drawn. */
     private int noVertices;
     /** The framebuffer drawn into, holding only the main colour texture; 0 until first drawn. */
@@ -101,6 +114,11 @@ public final class DepthLightRenderer implements Backend {
     }
 
     @Override
+    public boolean drawsShadows() {
+        return true;
+    }
+
+    @Override
     public void draw(Frame frame, List<? extends DrawnLight> lights) {
         if (lights.isEmpty()) {
             timer.forget();
@@ -112,16 +130,20 @@ public final class DepthLightRenderer implements Backend {
         if (shader == null || !target.useDepth || !attach(target) || !LightShaders.bindBlocks(shader)) {
             return;
         }
-        int count = upload(frame, lights.subList(0, Math.min(lights.size(), LightBlocks.MAX_LIGHTS)));
+        List<? extends DrawnLight> taken = lights.subList(0, Math.min(lights.size(), LightBlocks.MAX_LIGHTS));
+        volumes.frame(frame.occlusion(), taken, frame.cameraPos());
+        int count = upload(frame, taken);
         if (count == 0) {
             timer.forget();
             return;
         }
+        uploadVolumes();
         int bound = GlStateManager.getBoundFramebuffer();
         timer.begin();
         copyScene(target);
         shader.setSampler(LightShaders.SCENE_SAMPLER, sceneCopy);
         shader.setSampler(LightShaders.DEPTH_SAMPLER, target.getDepthTextureId());
+        shader.setSampler(LightShaders.VOLUME_SAMPLER, volumeTexture);
         if (mode.readsGameLight()) {
             shader.setSampler(LightShaders.LIGHTMAP_SAMPLER, lightmapTexture());
         }
@@ -130,6 +152,7 @@ public final class DepthLightRenderer implements Backend {
         GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, UniformBlock.FRAME.binding(), frameBuffer);
         GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, UniformBlock.LIGHTS.binding(), lightsBuffer);
         GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, UniformBlock.VOLUMES.binding(), volumesBuffer);
+        GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, UniformBlock.SHADOWS.binding(), shadowsBuffer);
         GlStateManager._glBindBuffer(GL31.GL_UNIFORM_BUFFER, 0);
         drawQuads(shader, mode, count);
         timer.end();
@@ -151,9 +174,11 @@ public final class DepthLightRenderer implements Backend {
         return lightmap;
     }
 
+    /** The pass's times on the GPU, once any are timed, and what the visibility volumes cost the CPU. */
     @Override
     public String report() {
-        return timer.report();
+        String pass = timer.report();
+        return pass == null ? null : pass + "; " + volumes.report();
     }
 
     /**
@@ -190,20 +215,22 @@ public final class DepthLightRenderer implements Backend {
     }
 
     /**
-     * Writes the three blocks (OpenGL's depth is never zero-to-one), the lights and their volumes for the lights
-     * reaching anything in front of the camera, and uploads them; how many lights those are. Nothing is uploaded when
-     * there are none.
+     * Writes the four blocks (OpenGL's depth is never zero-to-one), the lights, their volumes and their shadows'
+     * entries for the lights reaching anything in front of the camera, and uploads them; how many lights those are.
+     * Nothing is uploaded when there are none.
      */
     private int upload(Frame frame, List<? extends DrawnLight> taken) {
         if (frameBuffer == 0) {
             frameBuffer = GlStateManager._glGenBuffers();
             lightsBuffer = GlStateManager._glGenBuffers();
             volumesBuffer = GlStateManager._glGenBuffers();
+            shadowsBuffer = GlStateManager._glGenBuffers();
         }
         lightsBlock.clear();
         volumesBlock.clear();
-        int count = LightBlocks.writeLightsAndVolumes(lightsBlock, volumesBlock, frame.modelView(), frame.cameraPos(),
-            taken, GameLight::texelOf);
+        shadowsBlock.clear();
+        int count = LightBlocks.writeLightsAndVolumes(lightsBlock, volumesBlock, shadowsBlock, volumes,
+            frame.modelView(), frame.cameraPos(), taken, GameLight::texelOf);
         if (count == 0) {
             return 0;
         }
@@ -213,8 +240,45 @@ public final class DepthLightRenderer implements Backend {
         uploadBlock(UniformBlock.FRAME, frameBuffer, frameBlock);
         uploadBlock(UniformBlock.LIGHTS, lightsBuffer, lightsBlock);
         uploadBlock(UniformBlock.VOLUMES, volumesBuffer, volumesBlock);
+        uploadBlock(UniformBlock.SHADOWS, shadowsBuffer, shadowsBlock);
         GlStateManager._glBindBuffer(GL31.GL_UNIFORM_BUFFER, 0);
         return count;
+    }
+
+    /**
+     * Makes the volumes' texture at the size they ask, again as they grow, RGBA8 read with linear filtering so that one
+     * read gives the eight blocks round a place, and uploads the volumes worked out or moved since the last frame. The
+     * game leaves the pixel store as its last upload set it, so the rows are told to be packed one after another.
+     */
+    private void uploadVolumes() {
+        if (volumeTexture == 0 || volumeWidth != volumes.textureWidth() || volumeHeight != volumes.textureHeight()) {
+            if (volumeTexture != 0) {
+                TextureUtil.releaseTextureId(volumeTexture);
+            }
+            volumeTexture = TextureUtil.generateTextureId();
+            volumeWidth = volumes.textureWidth();
+            volumeHeight = volumes.textureHeight();
+            GlStateManager._bindTexture(volumeTexture);
+            GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+            GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+            GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+            GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+            GlStateManager._texImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, volumeWidth, volumeHeight, 0,
+                GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, null);
+            volumes.uploadAllAgain();
+        }
+        GlStateManager._bindTexture(volumeTexture);
+        GlStateManager._pixelStore(GL11.GL_UNPACK_ROW_LENGTH, 0);
+        GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_ROWS, 0);
+        GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_PIXELS, 0);
+        GlStateManager._pixelStore(GL11.GL_UNPACK_ALIGNMENT, VisibilityVolume.TEXEL_BYTES);
+        volumes.upload(DepthLightRenderer::writeVolume);
+        GlStateManager._bindTexture(0);
+    }
+
+    /** Writes one volume's rectangle into the volumes' texture, which is bound. */
+    private static void writeVolume(int x, int y, int width, int height, ByteBuffer texels) {
+        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, x, y, width, height, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, texels);
     }
 
     /**

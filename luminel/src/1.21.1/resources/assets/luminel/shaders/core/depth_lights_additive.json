@@ -4,7 +4,8 @@
     "samplers": [
         { "name": "DepthSampler" },
         { "name": "SceneSampler" },
-        { "name": "LightmapSampler" }
+        { "name": "LightmapSampler" },
+        { "name": "VolumeSampler" }
     ],
     "uniforms": [
         {

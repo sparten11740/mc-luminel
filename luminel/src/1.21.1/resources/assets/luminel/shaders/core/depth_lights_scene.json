@@ -3,7 +3,8 @@
     "fragment": "luminel:depth_lights_scene",
     "samplers": [
         { "name": "DepthSampler" },
-        { "name": "SceneSampler" }
+        { "name": "SceneSampler" },
+        { "name": "VolumeSampler" }
     ],
     "uniforms": [
         {
