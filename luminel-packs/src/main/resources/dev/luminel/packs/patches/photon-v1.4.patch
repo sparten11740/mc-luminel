@@ -1,0 +1,47 @@
+# Photon v1.4, by SixthSurge (github.com/sixthsurge/photon), whose licence allows changes for personal use: Luminel's
+# lights on its block-light line, as Luminel's shader-pack contract asks (docs/shader-packs.md). Photon lights its
+# opaque surfaces in one deferred pass and its translucent ones as they are drawn, both through
+# get_diffuse_lighting, so one call there lights both, before the surface's colour, its fog, bloom and grading.
+pack Photon
+release v1.4
+zip 3857333 da0929b38f5fd99befaaa8cd141cbf60e1fad05b92d916d0eeeee7c79f86c0fd
+
+add shaders/luminel/photon.glsl
+| // Luminel's lights in Photon, added by Luminel for Shader Packs: Luminel's include, and its light in Photon's terms.
+| // Photon lights in linear light with Rec. 2020's primaries, so Luminel's light, linear with Rec. 709's, is turned to
+| // them, and scaled as Photon scales its own block light.
+| #if !defined LUMINEL_PACK_LIGHT
+| #define LUMINEL_PACK_LIGHT
+|
+| #include "/luminel/luminel.glsl"
+|
+| // How strong a light of Luminel's is in Photon beyond the scale of Photon's own block light: about what Photon's
+| // falloff gives its brightest block light at night, so that a light of Luminel's lights the ground under it as a
+| // torch does.
+| const float LUMINEL_PHOTON_SCALE = 2.0;
+|
+| // The light Luminel's lights give a surface at a position relative to the camera, facing that way, in world axes: in
+| // Photon's working colour space and units.
+| vec3 luminelPackLight(vec3 scenePos, vec3 worldNormal) {
+|     return (luminelLight(scenePos, worldNormal) * rec709_to_rec2020) * (blocklight_scale * LUMINEL_PHOTON_SCALE);
+| }
+|
+| #endif
+
+in shaders/shaders.properties
+append
+|
+| # Luminel's lights, by Luminel's shader-pack contract (added by Luminel for Shader Packs)
+| customTexture.luminelLights = luminel:lights
+
+in shaders/include/lighting/diffuse_lighting.glsl
+after
+| #include "/include/utility/spherical_harmonics.glsl"
+insert
+| #include "/luminel/photon.glsl"
+before
+|     lighting += material.emission * emission_scale;
+insert
+|     // Luminel's lights, with the block light, darkened in corners as it is
+|     lighting += luminelPackLight(scene_pos, normal) * ao;
+|
