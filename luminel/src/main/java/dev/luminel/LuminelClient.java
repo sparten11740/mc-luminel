@@ -8,6 +8,7 @@ import dev.luminel.backend.DrawnLight;
 import dev.luminel.backend.Frame;
 import dev.luminel.client.ClientConfig;
 import dev.luminel.compat.Iris;
+import dev.luminel.compat.Sable;
 import dev.luminel.lights.LightRegistry;
 import dev.luminel.lights.Sight;
 import dev.luminel.lights.Viewpoint;
@@ -41,6 +42,8 @@ public final class LuminelClient {
     private final LightRegistry registry = new LightRegistry();
     private final ShapingSetting shaping;
     private final Iris iris;
+    /** Sable's ships, read each frame where Sable is installed. */
+    private final Sable sable;
     /** The blocks round the camera that stop light, kept while lights with shadows need them. */
     private final LevelOcclusion occlusion = new LevelOcclusion();
     /** The backend that drew the last frame; none until one has. */
@@ -62,15 +65,16 @@ public final class LuminelClient {
      * Starts the client half: {@code backends} are those this version draws with, in its own order of preference,
      * which the player's settings in {@code config} may change; {@code shaping} is the setting our renderer reads.
      */
-    public LuminelClient(List<Backend> backends, ShapingSetting shaping, Iris iris, ClientConfig config) {
+    public LuminelClient(List<Backend> backends, ShapingSetting shaping, Iris iris, Sable sable, ClientConfig config) {
         this.shaping = shaping;
         this.iris = iris;
+        this.sable = sable;
         selector = new BackendSelector(backends, config.preferredBackend());
         selector.drawUnderShaderPacks(config.drawUnderShaderPacks());
         shadows = config.shadows();
         Luminel.LOGGER.info("Luminel started; backends {}, best first; Iris {}; lights under shader packs {}; shadows"
-            + " {}", selector.ids(), iris.present() ? "present" : "absent",
-            config.drawUnderShaderPacks() ? "drawn" : "not drawn", shadows ? "on" : "off");
+            + " {}; {}", selector.ids(), iris.present() ? "present" : "absent",
+            config.drawUnderShaderPacks() ? "drawn" : "not drawn", shadows ? "on" : "off", sable.describe());
         if (config.preferredBackend() != null && !selector.ids().contains(config.preferredBackend())) {
             Luminel.LOGGER.warn("No backend called {} on this version, as config/luminel.json asks; Luminel picks as"
                 + " if it said {}", config.preferredBackend(), ClientConfig.AUTO);
@@ -133,12 +137,13 @@ public final class LuminelClient {
     }
 
     /**
-     * Chooses the lights the active backend takes, from where the frame is seen and what is in sight, tells it whether
-     * to draw shadows (it draws them, the player has them on and a light chosen asks for them), hands it the blocks
-     * that stop light then unless it keeps its own, and draws.
+     * Reads the ships near the camera, chooses the lights the active backend takes, from where the frame is seen and
+     * what is in sight, tells it whether to draw shadows (it draws them, the player has them on and a light chosen
+     * asks for them), hands it the blocks that stop light then unless it keeps its own, and draws.
      */
     private void drawWithActive(Frame frame, float partialTick) {
         Vec3 camera = frame.cameraPos();
+        sable.frame(Minecraft.getInstance().level, camera.x, camera.y, camera.z);
         double viewDistance = Minecraft.getInstance().options.getEffectiveRenderDistance() * CHUNK_BLOCKS;
         Viewpoint view = new Viewpoint(camera.x, camera.y, camera.z, partialTick, viewDistance,
             sightThrough(frame.cullFrustum()));
@@ -268,6 +273,10 @@ public final class LuminelClient {
 
     public Iris iris() {
         return iris;
+    }
+
+    public Sable sable() {
+        return sable;
     }
 
     /** Tells the API what can be drawn now, when that has changed. */

@@ -185,7 +185,8 @@ the blocks round the camera is for.
 - Luminel's commands for Blockpilot, `help luminel:` in game: `luminel:status` (`backend`, `drawing`, `available`, the
   backend that would draw were the pick not held, `held`, `max`, `lights` placed by every owner, `test` placed by the
   script, `drawn` handed to the backend last frame, `pass`, the backend's report of its cost, `iris`, `shader_pack`,
-  `under_packs`, `draw` or `skip`, `shadows`, whether solid blocks stop light);
+  `under_packs`, `draw` or `skip`, `shadows`, whether solid blocks stop light, `sable`, whether Sable's ships are
+  read, `ships`, how many the last frame saw near the camera);
   `luminel:light add|move <name> <x,y,z> [<x,y,z>] [colour=] [reach=] [intensity=] [facing=]`, a point or a segment by
   a name the script chooses (`move` keeps what it is not given), `luminel:light remove <name>` and `luminel:light
   clear`; `luminel:lights`, a row for each; `luminel:grid <count> [spacing] [reach]` round the player; and
@@ -220,13 +221,18 @@ the blocks round the camera is for.
   the none backend (`Backend.NONE`); `compat/Iris` the reflective shader-pack check, reported in the status and the
   log, and whether the pack in use declares the contract (its properties name `luminel:lights`, read from Iris's own
   classes), `compat/Veil` whether Veil's lights can draw (Veil 4.3 up to 5 installed, Iris not installed at all),
-  `compat/InstalledMods` what the loader says of other mods, and `compat/PlayTests`, which hands the client to the
-  play tests' commands by name when Blockpilot is loaded; `client/ClientConfig` the player's settings in
-  `config/luminel.json` (`backend`: `auto` or a backend's id; `drawUnderShaderPacks`, false by default; `shadows`,
-  true by default; a key it does not know passed over); `render/Shaping` the three ways our renderer shapes light and
-  `ShapingSetting` the one in use, `render/LightBlocks` the uniform blocks every version's renderer writes alike for
-  the shared shader include, `render/GameLight` the game's block and sky light where each light hangs, packed as the
-  texel of the game's lightmap by which the shader takes the game's own light out of a surface's colour,
+  `compat/Sable` Sable's ships, read by reflection through the companion API Sable carries (`sablecompanion` 1.x from
+  1.6, the exact box of a ship's blocks from Sable's own classes where they can be reached): each frame those within
+  80 blocks of the camera, at most 8, nearest first, each a `backend/Ship` with the box of its blocks in its plot and
+  where it is drawn (`renderPose()`, its scale left out, as Sable's renderer draws), off for good, logged once, should
+  any call fail. `compat/InstalledMods` says what the loader says of
+  other mods, and `compat/PlayTests` hands the client to the play tests' commands by name when Blockpilot is loaded;
+  `client/ClientConfig` the player's settings in `config/luminel.json` (`backend`: `auto` or a backend's id;
+  `drawUnderShaderPacks`, false by default; `shadows`, true by default; a key it does not know passed over);
+  `render/Shaping` the three ways our renderer shapes light and `ShapingSetting` the one in use, `render/LightBlocks`
+  the uniform blocks every version's renderer writes alike for the shared shader include, `render/GameLight` the
+  game's block and sky light where each light hangs, packed as the texel of the game's lightmap by which the shader
+  takes the game's own light out of a surface's colour,
   `render/LightVolume` the part of the screen a light reaches, worked out as view-space slopes without the projection,
   `render/LightQuads` the quads crowding lights share, `render/OcclusionGrid` the blocks that stop light round the
   camera, one bit a block in a window of 8 by 8 by 8 sections reused round like a torus, read nearest first within half
@@ -357,7 +363,9 @@ the blocks round the camera is for.
   `src/playtest`, which never reaches the jar, while Blockpilot itself only joins the dev client's runtime classpath.
   Veil is compiled against on the 1.21.1 nodes alone (`compileOnly`, Veil 4.3.0, the first it draws with, from Veil's
   Maven; `luminel/veil.gradle.kts`), touched only in that tree's `backend/VeilLights`, made only once `compat/Veil` has
-  found it installed, and never bundled (the audit refuses its classes in any jar). Nothing of the game's or Sodium's
+  found it installed, and never bundled (the audit refuses its classes in any jar). Sable is never compiled against:
+  its ships are read by reflection behind a mod-list check (`compat/Sable`), through its companion API's public names
+  and, where they can be reached, Sable's own for the exact box of a ship's blocks. Nothing of the game's or Sodium's
   terrain shaders is patched. A mixin only hands over what a loader's events do not; it lives in
   `platform/<loader>/mixin`, and its config is not required.
 - **Cost.** The pass runs once a frame, only when lights are placed, over at most `LightBlocks.MAX_LIGHTS`; a light

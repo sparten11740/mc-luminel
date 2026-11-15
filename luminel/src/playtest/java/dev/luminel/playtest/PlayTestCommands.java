@@ -20,6 +20,7 @@ import dev.luminel.api.SegmentLight;
 import dev.luminel.backend.BackendSelector;
 import dev.luminel.client.Colours;
 import dev.luminel.client.LightGrid;
+import dev.luminel.compat.Sable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -30,14 +31,14 @@ import net.minecraft.world.phys.Vec3;
 /**
  * The commands Luminel gives Blockpilot for the play tests (tools/playtest.mjs), in its {@code luminel:} namespace:
  * {@code status} says which backend draws and how (the one that would draw were it not held, the lights placed and
- * drawn, what the pass costs, whether a shader pack is in use); {@code light add|move|remove|clear} places, moves
- * and takes away a script's lights, each a point or a segment by a name the script chooses, through the public API as
- * the test owner {@value ScriptLights#OWNER}; {@code lights} lists them; {@code grid} fills a square round the player
- * with lights, past the backend's cap if asked; {@code backend} holds the pick to one backend, "none" for a
- * negative control, or lets it go; {@code shaderpacks} draws the lights under a shader pack or leaves them out
- * under one, as the player's setting does; and {@code shadows} lets solid blocks stop the lights or not, as the
- * player's setting does too. Built only into development runs, and handed the client by
- * {@code compat.PlayTests} while the mod loads, when Blockpilot is there.
+ * drawn, what the pass costs, whether a shader pack is in use, how many of Sable's ships are near);
+ * {@code light add|move|remove|clear} places, moves and takes away a script's lights, each a point or a segment by a
+ * name the script chooses, through the public API as the test owner {@value ScriptLights#OWNER}; {@code lights} lists
+ * them; {@code grid} fills a square round the player with lights, past the backend's cap if asked; {@code backend}
+ * holds the pick to one backend, "none" for a negative control, or lets it go; {@code shaderpacks} draws the lights
+ * under a shader pack or leaves them out under one, as the player's setting does; and {@code shadows} lets solid
+ * blocks stop the lights or not, as the player's setting does too. Built only into development runs, and handed the
+ * client by {@code compat.PlayTests} while the mod loads, when Blockpilot is there.
  */
 public final class PlayTestCommands {
     /** The group Blockpilot's help lists the commands under. */
@@ -66,7 +67,8 @@ public final class PlayTestCommands {
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("status", (context, args) -> commands.status())
             .group(HELP_GROUP)
             .help("which backend draws and how: the one drawing, whether it draws, the one that would draw were the"
-                + " pick not held, the lights placed and drawn, the pass's cost and whether a shader pack is in use")
+                + " pick not held, the lights placed and drawn, the pass's cost, whether a shader pack is in use and"
+                + " the ships near")
             .field("backend", "the backend that drew the last frame: depth, veil, shaderpack (the shader pack draws"
                 + " the lights itself) or none")
             .field("drawing", "whether light is drawn, as the API tells mods")
@@ -82,7 +84,11 @@ public final class PlayTestCommands {
             .field("under_packs", "draw where the lights are drawn under a shader pack, skip where every backend"
                 + " stands down under one, the default")
             .field("shadows", "whether solid blocks stop light, as the API tells mods: false where the backend"
-                + " drawing cannot, or luminel:shadows has turned them off"));
+                + " drawing cannot, or luminel:shadows has turned them off")
+            .field("sable", "whether Sable's ships are read: Sable installed beside a companion Luminel reads, and"
+                + " reading them has not failed")
+            .field("ships", "how many of Sable's ships the last frame saw near the camera, at most "
+                + Sable.MOST_NEAR + " within " + (int) Sable.NEAR_BLOCKS + " blocks; 0 without Sable"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("light", commands::light)
             .group(HELP_GROUP)
             .form(form -> form.keyword("op", "add", "move").arg("name", ArgType.WORD).arg("at", ArgType.POSITION)
@@ -161,7 +167,9 @@ public final class PlayTestCommands {
             .put("iris", client.iris().present())
             .put("shader_pack", status.shaderPack())
             .put("under_packs", underPacksName())
-            .put("shadows", status.shadows()));
+            .put("shadows", status.shadows())
+            .put("sable", client.sable().on())
+            .put("ships", client.sable().near().size()));
     }
 
     /** What luminel:light answers, by its first word. */

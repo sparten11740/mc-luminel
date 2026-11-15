@@ -1,8 +1,5 @@
 package dev.luminel.compat;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * Whether Veil's lights can draw Luminel's on this client, as the loader's mod list tells it: Veil installed, in a
  * version whose light renderer Luminel was built against, and Iris not installed at all. Veil leaves out the mixins
@@ -25,8 +22,6 @@ public record Veil(String version, boolean irisLoaded) {
     static final int FIRST_MINOR = 3;
     /** The first major version Luminel does not draw with: Veil 5 changes the light data's return types. */
     static final int LAST_MAJOR_EXCLUDED = 5;
-    /** The major and minor version at the start of a version string such as {@code 4.5.2} or {@code 4.3.2+mc1.21.1}. */
-    private static final Pattern MAJOR_MINOR = Pattern.compile("^(\\d{1,6})\\.(\\d{1,6})");
 
     /** What the mod list says of Veil and Iris. */
     public static Veil of(InstalledMods mods) {
@@ -55,13 +50,6 @@ public record Veil(String version, boolean irisLoaded) {
 
     /** Whether Luminel draws with that version of Veil: from 4.3 up to, not including, 5. */
     static boolean supported(String version) {
-        Matcher matcher = MAJOR_MINOR.matcher(version);
-        if (!matcher.find()) {
-            return false;
-        }
-        int major = Integer.parseInt(matcher.group(1));
-        int minor = Integer.parseInt(matcher.group(2));
-        boolean fromFirst = major > FIRST_MAJOR || major == FIRST_MAJOR && minor >= FIRST_MINOR;
-        return fromFirst && major < LAST_MAJOR_EXCLUDED;
+        return ModVersions.between(version, FIRST_MAJOR, FIRST_MINOR, LAST_MAJOR_EXCLUDED);
     }
 }
