@@ -11,7 +11,8 @@
 //   [1] xyz the other end, the first again for a point light and a spot light; w the cosine of a spot light's inner
 //       cone's half-angle, LUMINEL_OPEN_CONE for any other light;
 //   [2] rgb its colour times its intensity and fade; w the game's own light where it hangs, its block light times
-//       LUMINEL_LIGHT_LEVELS plus its sky light (luminelGameLightTexel);
+//       LUMINEL_LIGHT_LEVELS plus its sky light (luminelGameLightTexel), LUMINEL_ABOARD_SHIP more for a light aboard
+//       one of Sable's ships, whose blocks the game lights with their plot's light (luminelAboardShip);
 //   [3] xyz the way it faces, of unit length (a spot light's aim), or zero for a light facing every way; w the cosine
 //       of a spot light's outer cone's half-angle, LUMINEL_OPEN_CONE for any other light.
 //
@@ -228,25 +229,22 @@ vec3 luminelHeadroomBoost(vec3 light, vec3 scene, float boost) {
 
 // The game's light levels, 0 to 15, which are also the texels of its lightmap along each axis.
 const int LUMINEL_LIGHT_LEVELS = 16;
-// How bright the game's own light must be where a light hangs, in its brightest channel, before the light takes on any
-// of its surfaces' own colours (luminelSurface), and how bright before it takes on all it can: dimmer, the game shows
-// those surfaces too dark for their colours to be seen, and the light keeps its own colour, as strong and saturated as
-// ever. A closed room at night gives 0.1 at the game's default brightness, moonlight under the open sky 0.49, a room
-// lit by torches about 0.3 a few blocks from them, daylight 1.
+// What a light aboard one of Sable's ships adds to its lightmap texel in its colour's w, past every texel's number.
+const int LUMINEL_ABOARD_SHIP = LUMINEL_LIGHT_LEVELS * LUMINEL_LIGHT_LEVELS;
+// How bright the game's own light must be on a surface, in its brightest channel, before light on it takes on any of
+// the surface's own colour (luminelSurface), and how bright before it takes on all of it: dimmer, the game shows the
+// surface too dark for its colour to be known, and the light keeps its own colour, as strong and saturated as ever. A
+// closed room at night gives 0.1 at the game's default brightness, moonlight under the open sky 0.49, a room lit by
+// torches about 0.3 a few blocks from them, daylight 1.
 const float LUMINEL_SURFACE_DIM = 0.2;
 const float LUMINEL_SURFACE_LIT = 0.35;
-// How saturated a surface's own colour must be (1 less its darkest channel over its brightest, the game's light taken
-// out) before light on it takes on some of that colour, and how saturated before it takes on all it can: below the
-// first a surface counts as grey or white and keeps the light's own colour. White concrete reads 0.03 by moonlight,
-// grass 0.53 by moonlight and by day.
-const float LUMINEL_SURFACE_GREY = 0.25;
-const float LUMINEL_SURFACE_COLOURED = 0.5;
-// How strongly light on a fully coloured surface follows the surface's hue, as the power the hue is raised to: 1 keeps
-// only the surface's hue; higher lets less of the channels the surface lacks through.
-const float LUMINEL_SURFACE_PULL = 1.5;
-// How bright a pixel on screen must be, in its brightest channel, before its colour counts at all, and how bright
-// before it counts fully: darker, the 8-bit picture keeps too little of its hue to go by (black concrete by moonlight
-// reads 2 3 7), so light on it keeps its own colour.
+// The brightest channel of a surface's own colour that counts as white, which takes a light whole: white concrete's
+// (0.81, 0.83, 0.84 on its face); a darker surface takes its own colour's share of each channel, a whiter one no more
+// than all.
+const float LUMINEL_SURFACE_WHITE = 0.84;
+// How bright a pixel on screen must be, in its brightest channel, before its hue counts at all, and how bright before
+// it counts fully: darker, the 8-bit picture keeps too little of its hue to go by (black concrete by moonlight reads
+// 2 3 7), so light on it takes on only how dark the surface is, not its hue.
 const float LUMINEL_SURFACE_UNSEEN = 0.04;
 const float LUMINEL_SURFACE_SEEN = 0.08;
 // The least the game's light is taken to give in a channel, one step of an 8-bit lightmap, so that a channel the
@@ -255,20 +253,50 @@ const float LUMINEL_SURFACE_LEAST_LIGHT = 1.0 / 255.0;
 
 // The texel of the game's lightmap that gives the colour of the game's own light where a light hangs, from the light's
 // colour vec4 as packed above: across, the block light there, and up, the sky light, as the game's own shaders read the
-// lightmap.
+// lightmap. Beyond the grid of the game's light round the camera (luminel:game_light.glsl) a surface is taken to lie
+// in the light its quad's first light hangs in.
 ivec2 luminelGameLightTexel(vec4 colour) {
-    int levels = int(colour.w + 0.5);
+    int levels = int(colour.w + 0.5) % LUMINEL_ABOARD_SHIP;
     return ivec2(levels / LUMINEL_LIGHT_LEVELS, levels - levels / LUMINEL_LIGHT_LEVELS * LUMINEL_LIGHT_LEVELS);
 }
 
-// What each light is multiplied by on a surface showing scene on screen before any light, so that light on a strongly
-// coloured surface takes on some of its colour, as real light takes on the colour of what it falls on: rainbow light
-// over grass leaves it green, and a red light barely shows on lime. gameLight is the colour of the game's own light
-// where the light hangs, the lightmap's texel at luminelGameLightTexel; the game draws a surface as its own colour
-// times that light, so the scene over it is the surface's own colour, up to its brightness, and moonlight's lavender
-// or a torch's orange no longer passes for the colour of a white floor. Grey, white and near-black surfaces give
-// white, so light on them keeps its own colour; so does every surface where the game's light is too dim to show its
-// colour.
+// Whether a light lies aboard one of Sable's ships, from its colour vec4 as packed above: the game lights the ship's
+// blocks with their plot's light, which the grid of the game's light round the camera does not hold.
+bool luminelAboardShip(vec4 colour) {
+    return colour.w > float(LUMINEL_ABOARD_SHIP) - 0.5;
+}
+
+// What each light is multiplied by on a surface showing scene on screen before any light, so that light takes on the
+// surface's own colour, as real light does, and as every renderer that knows a surface's colour multiplies by it: a
+// white light on black wool leaves it dark, on bricks shows their mortar, and rainbow light over grass leaves it green.
+// gameLight is the colour of the game's own light on the surface and shading how the game shaded the surface for its
+// facing and its corners (luminelGameLightAt); the game draws a surface as its own colour times both, so the scene over
+// them is the surface's own colour, and moonlight's lavender or a torch's orange no longer passes for the colour of a
+// white floor. The own colour is taken against white (LUMINEL_SURFACE_WHITE), so a white surface takes a light whole;
+// a pixel too dark on screen for its hue to be trusted gives only its brightness. Where the game's light is too dim
+// for the surface's colour to show, the light keeps its own colour, as strong and saturated as ever: a lamp in a closed
+// room at night lights its walls in its own colour, whatever they are made of.
+vec3 luminelSurface(vec3 scene, vec3 gameLight, float shading) {
+    float lit = smoothstep(LUMINEL_SURFACE_DIM, LUMINEL_SURFACE_LIT, max(max(gameLight.r, gameLight.g), gameLight.b));
+    float seen = smoothstep(LUMINEL_SURFACE_UNSEEN, LUMINEL_SURFACE_SEEN, max(max(scene.r, scene.g), scene.b));
+    vec3 own = scene / max(gameLight * shading, vec3(LUMINEL_SURFACE_LEAST_LIGHT));
+    float brightest = max(max(own.r, own.g), own.b);
+    return mix(vec3(1.0), mix(vec3(brightest), own, seen) / max(brightest, LUMINEL_SURFACE_WHITE), lit);
+}
+
+// How saturated a surface's own colour must be (1 less its darkest channel over its brightest, the game's light taken
+// out) before light on it takes on some of that colour, and how saturated before it takes on all it can, where the
+// game's light is known only where a light hangs (the two-argument luminelSurface): below the first a surface counts
+// as grey or white and keeps the light's own colour. White concrete reads 0.03 by moonlight, grass 0.53.
+const float LUMINEL_SURFACE_GREY = 0.25;
+const float LUMINEL_SURFACE_COLOURED = 0.5;
+// How strongly light on a fully coloured surface follows the surface's hue there, as the power the hue is raised to.
+const float LUMINEL_SURFACE_PULL = 1.5;
+
+// What each light is multiplied by where the game's light is known only where the light hangs (gameLight, the
+// lightmap's texel at luminelGameLightTexel), for the trees whose shader does not yet read the grid of the game's
+// light: some of a strongly coloured surface's hue, the game's light taken out, on a surface the game shows lit enough
+// for its colour to be seen.
 vec3 luminelSurface(vec3 scene, vec3 gameLight) {
     float lit = smoothstep(LUMINEL_SURFACE_DIM, LUMINEL_SURFACE_LIT, max(max(gameLight.r, gameLight.g), gameLight.b));
     float seen = smoothstep(LUMINEL_SURFACE_UNSEEN, LUMINEL_SURFACE_SEEN, max(max(scene.r, scene.g), scene.b));

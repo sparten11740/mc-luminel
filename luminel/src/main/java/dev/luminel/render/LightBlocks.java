@@ -26,9 +26,9 @@ public final class LightBlocks {
     public static final int MAX_LIGHTS = 256;
     /**
      * The frame's block in bytes: a vec2 (8), two ints and a float (4 each), padded to a vec4's boundary (32), a mat4
-     * (64) and a vec3, rounded up to a vec4 as std140 rounds a block.
+     * (64), a vec3 and a float (16), and a vec3 and a float (16).
      */
-    public static final int FRAME_BYTES = 112;
+    public static final int FRAME_BYTES = 128;
     /** One light in the lights' block in bytes: four vec4s (each end, the colour, the facing). */
     public static final int LIGHT_BYTES = 64;
     /** The lights' block in bytes, room for {@link #MAX_LIGHTS}. */
@@ -42,6 +42,12 @@ public final class LightBlocks {
      * LUMINEL_OPEN_CONE}.
      */
     static final float OPEN_CONE_COSINE = -1F;
+    /**
+     * What a light aboard one of Sable's ships adds to the lightmap texel in its colour's fourth float, past every
+     * texel's number (16 by 16), so that the shader takes the surfaces it lights to lie in the game's light where it
+     * hangs, its ship's blocks being lit by their plot's light, which the grid round the camera does not hold.
+     */
+    static final int ABOARD_SHIP = GameLight.LEVELS * GameLight.LEVELS;
 
     /** Writes each light's entry in the shadows' block, as {@link VisibilityVolumes} does. */
     public interface ShadowEntries {
@@ -57,11 +63,12 @@ public final class LightBlocks {
      * depth buffer holds clip-space depth as it is, from 0 to 1, rather than moved there from -1..1 as OpenGL does, and
      * the depth where nothing was drawn (1, or 0 where the game draws depth reversed); then, for reading the visibility
      * volumes, whose places are counted from the block {@code camera} is in, the inverse of {@code modelView}, taking
-     * view space back to world positions relative to the camera, and where in that block the camera is; each with the
-     * padding std140 lays out.
+     * view space back to world positions relative to the camera, and where in that block the camera is; then, for
+     * reading the game's light round the camera ({@link GameLightGrid}), how the dimension shades a face facing down
+     * and one facing up, and the camera's block modulo the grid's edge; each with the padding std140 lays out.
      */
     public static void writeFrame(ByteBuffer into, int width, int height, int count, boolean depthZeroToOne,
-        float farDepth, Matrix4fc modelView, Vec3 camera) {
+        float farDepth, Matrix4fc modelView, Vec3 camera, float faceShadeDown, float faceShadeUp) {
         into.putFloat(width).putFloat(height).putInt(count).putInt(depthZeroToOne ? 1 : 0).putFloat(farDepth);
         into.putInt(0).putInt(0).putInt(0);
         Matrix4f viewToWorld = modelView.invert(new Matrix4f());
@@ -70,7 +77,14 @@ public final class LightBlocks {
                 .putFloat(viewToWorld.get(column, 2)).putFloat(viewToWorld.get(column, 3));
         }
         into.putFloat((float) (camera.x - Math.floor(camera.x))).putFloat((float) (camera.y - Math.floor(camera.y)))
-            .putFloat((float) (camera.z - Math.floor(camera.z))).putFloat(0F);
+            .putFloat((float) (camera.z - Math.floor(camera.z))).putFloat(faceShadeDown);
+        into.putFloat(inGameLightGrid(camera.x)).putFloat(inGameLightGrid(camera.y)).putFloat(inGameLightGrid(camera.z))
+            .putFloat(faceShadeUp);
+    }
+
+    /** A camera coordinate's block modulo the edge of the game light grid's window, from 0 up. */
+    private static float inGameLightGrid(double coordinate) {
+        return Math.floorMod((int) Math.floor(coordinate), GameLightGrid.WINDOW_BLOCKS);
     }
 
     /**
@@ -78,7 +92,8 @@ public final class LightBlocks {
      * within reach in front of the camera; how many lights it wrote. The lights' block takes four vec4s a light in view
      * space: one end with the reach, then the other end with the cosine of a spot light's inner cone, then the colour
      * times its intensity and fade with the game's own light where it hangs, as {@code gameLight} gives its lightmap
-     * texel ({@link GameLight#texelOf}), then its facing, zero for a light facing every way, with the cosine of a spot
+     * texel ({@link GameLight#texelOf}), {@link #ABOARD_SHIP} more for a light aboard one of Sable's ships, then its
+     * facing, zero for a light facing every way, with the cosine of a spot
      * light's outer cone; both cosines {@link #OPEN_CONE_COSINE} for any other light. {@code modelView} takes positions
      * relative to the camera, at {@code camera} in the world, into view space; each end is taken relative to the camera
      * in doubles before it becomes a float, so a light far out keeps its place. The lights go quad by quad, as {@link
@@ -129,7 +144,7 @@ public final class LightBlocks {
         putVec4(into, second, coneCosine(light, light.coneInner()));
         float strength = light.intensity() * light.fade();
         into.putFloat(light.red() * strength).putFloat(light.green() * strength).putFloat(light.blue() * strength)
-            .putFloat(gameLightTexel);
+            .putFloat(gameLightTexel + (light.ship() == null ? 0 : ABOARD_SHIP));
         modelView.transformDirection(facing.set(light.facingX(), light.facingY(), light.facingZ()));
         putVec4(into, facing, coneCosine(light, light.coneOuter()));
     }

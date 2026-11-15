@@ -3,11 +3,14 @@ package dev.luminel.render;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import dev.luminel.backend.DrawnLight;
+import dev.luminel.backend.Ship;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.ToIntFunction;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4d;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
@@ -37,7 +40,7 @@ class LightBlocksTest {
 
     @Test
     void theBlocksAreTheSizesTheShaderDeclares() {
-        assertEquals(112, LightBlocks.FRAME_BYTES);
+        assertEquals(128, LightBlocks.FRAME_BYTES);
         assertEquals(64, LightBlocks.LIGHT_BYTES);
         assertEquals(16 * 1024, LightBlocks.LIGHTS_BYTES);
         assertEquals(32, LightBlocks.VOLUME_BYTES);
@@ -51,14 +54,14 @@ class LightBlocksTest {
     @Test
     void theFrameBlockHoldsTheScreenTheCountAndTheDepthConventions() {
         ByteBuffer block = buffer(LightBlocks.FRAME_BYTES);
-        LightBlocks.writeFrame(block, 1920, 1080, 7, true, 0F, VIEW, CAMERA);
+        LightBlocks.writeFrame(block, 1920, 1080, 7, true, 0F, VIEW, CAMERA, 0.5F, 1F);
         assertEquals(LightBlocks.FRAME_BYTES, block.position());
         assertEquals(1920F, block.getFloat(0));
         assertEquals(1080F, block.getFloat(4));
         assertEquals(7, block.getInt(8));
         assertEquals(1, block.getInt(12));
         assertEquals(0F, block.getFloat(16));
-        LightBlocks.writeFrame(block.clear(), 1920, 1080, 7, false, 1F, VIEW, CAMERA);
+        LightBlocks.writeFrame(block.clear(), 1920, 1080, 7, false, 1F, VIEW, CAMERA, 0.5F, 1F);
         assertEquals(0, block.getInt(12));
         assertEquals(1F, block.getFloat(16));
     }
@@ -66,11 +69,20 @@ class LightBlocksTest {
     @Test
     void theFrameBlockTakesViewSpaceBackToTheWorldFromTheCamerasBlock() {
         ByteBuffer block = buffer(LightBlocks.FRAME_BYTES);
-        LightBlocks.writeFrame(block, 1920, 1080, 7, false, 1F, VIEW, CAMERA);
+        LightBlocks.writeFrame(block, 1920, 1080, 7, false, 1F, VIEW, CAMERA, 0.5F, 1F);
         Matrix4f viewToWorld = matrixAt(block, 32);
         Vector3f seen = VIEW.transformPosition(new Vector3f(2, 1, -4));
         assertVec(new Vector3f(2, 1, -4), viewToWorld.transformPosition(seen), "back to the world from the camera");
         assertVec(new Vector3f(0.5F, 0F, 0.75F), block, 96);
+    }
+
+    @Test
+    void theFrameBlockPlacesTheCameraInTheGameLightGridAndShadesFaces() {
+        ByteBuffer block = buffer(LightBlocks.FRAME_BYTES);
+        LightBlocks.writeFrame(block, 1920, 1080, 7, false, 1F, VIEW, CAMERA, 0.9F, 0.8F);
+        assertEquals(0.9F, block.getFloat(108), "facing down, beside where in its block the camera is");
+        assertVec(new Vector3f(0F, 64F, 124F), block, 112);
+        assertEquals(0.8F, block.getFloat(124), "facing up, beside the camera's block in the grid");
     }
 
     @Test
@@ -90,6 +102,14 @@ class LightBlocksTest {
         assertEquals(0, shadows.getInt(VisibilityVolumes.ENTRY_BYTES));
         assertEquals(LightBlocks.OPEN_CONE_COSINE, lights.getFloat(28), "a point's inner cone open all round");
         assertEquals(LightBlocks.OPEN_CONE_COSINE, lights.getFloat(60), "and its outer cone");
+    }
+
+    @Test
+    void aLightAboardAShipIsMarkedSoTheShaderTakesTheLightItHangsIn() {
+        Ship ship = new Ship(UUID.randomUUID(), 0, 0, 0, 1, 1, 1, new Matrix4d());
+        ByteBuffer block = lightsRoundTheCamera(List.of(point(1, 0, 0), point(0, 1, 0).aboard(ship)), light -> 37);
+        assertEquals(37F, block.getFloat(44), "the lightmap texel where a light in the world hangs");
+        assertEquals(37F + 256F, block.getFloat(LightBlocks.LIGHT_BYTES + 44), "256 more for one aboard a ship");
     }
 
     @Test
@@ -263,12 +283,24 @@ class LightBlocksTest {
      * round but for a spot light.
      */
     private record Light(double x1, double y1, double z1, double x2, double y2, double z2, int colour,
-        float intensity, float reach, Vector3f facing, float fade, boolean shadows, float coneInner, float coneOuter)
-        implements DrawnLight {
-        /** A light without shadows or a cone. */
+        float intensity, float reach, Vector3f facing, float fade, boolean shadows, float coneInner, float coneOuter,
+        Ship ship) implements DrawnLight {
+        /** A light without shadows or a cone, in the world. */
         Light(double x1, double y1, double z1, double x2, double y2, double z2, int colour, float intensity,
             float reach, Vector3f facing, float fade) {
             this(x1, y1, z1, x2, y2, z2, colour, intensity, reach, facing, fade, false, OPEN_CONE, OPEN_CONE);
+        }
+
+        /** A light in the world. */
+        Light(double x1, double y1, double z1, double x2, double y2, double z2, int colour, float intensity,
+            float reach, Vector3f facing, float fade, boolean shadows, float coneInner, float coneOuter) {
+            this(x1, y1, z1, x2, y2, z2, colour, intensity, reach, facing, fade, shadows, coneInner, coneOuter, null);
+        }
+
+        /** The same light aboard a ship. */
+        Light aboard(Ship aboard) {
+            return new Light(x1, y1, z1, x2, y2, z2, colour, intensity, reach, facing, fade, shadows, coneInner,
+                coneOuter, aboard);
         }
 
         @Override

@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import org.lwjgl.system.MemoryStack;
 
 /**
@@ -56,6 +57,9 @@ public final class DepthLightRenderer implements Backend {
     private static final int SAMPLED_COPY_USAGE = GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING;
     /** The depth the depth buffer is cleared to, where nothing was drawn: 26.3 draws depth reversed, near at 1. */
     private static final float FAR_DEPTH = 0F;
+    /** How the overworld shades a block's face facing down and facing up, taken while no level is loaded. */
+    private static final float OVERWORLD_DOWN_SHADE = 0.5F;
+    private static final float OVERWORLD_UP_SHADE = 1F;
 
     private final ShapingSetting shaping;
     private final PassTimer timer = new PassTimer();
@@ -221,7 +225,7 @@ public final class DepthLightRenderer implements Backend {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             ByteBuffer data = stack.malloc(LightBlocks.FRAME_BYTES);
             LightBlocks.writeFrame(data, frame.target().width, frame.target().height, count, depthZeroToOne(),
-                FAR_DEPTH, frame.modelView(), frame.cameraPos());
+                FAR_DEPTH, frame.modelView(), frame.cameraPos(), faceShade(false), faceShade(true));
             encoder.writeToBuffer(frameUniform.slice(), data.flip());
         }
     }
@@ -281,5 +285,17 @@ public final class DepthLightRenderer implements Backend {
             sceneCopy.close();
             sceneCopy = null;
         }
+    }
+
+    /**
+     * How the dimension shades a block's face facing up or down, as the game shades the level's blocks by its cardinal
+     * lighting, which the shader takes out of what a surface shows with the game's light.
+     */
+    private static float faceShade(boolean up) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null) {
+            return up ? OVERWORLD_UP_SHADE : OVERWORLD_DOWN_SHADE;
+        }
+        return up ? level.cardinalLighting().up() : level.cardinalLighting().down();
     }
 }

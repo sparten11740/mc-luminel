@@ -33,13 +33,13 @@ import java.util.Optional;
  * quads over the part of the screen their lights reach, each blended into the main colour target without touching
  * depth: the default shaping screened into it, the others added. Each reads a copy of the scene, which every mode
  * shapes its light by: the default grows each light by the share of the headroom the surface had filled and takes on
- * some of a coloured surface's own colour, reading the game's lightmap as well to find it, the others multiply by the
- * scene's colour or hue. Each reads the lights' visibility volumes too, a texture with linear filtering and an entry
- * for each light in a uniform block of its own, for the shadows of the lights that ask for them. On NeoForge the game
- * compiles them as it loads its shaders, so a broken shader fails loudly at start-up rather than on the first light;
- * Fabric has no such registration, so there they compile as the first light is drawn. 26.1 states a pipeline's colour
- * target and depth as states of their own, and 26.2 gathers its uniforms and samplers in a bind group layout and names
- * the colour target's format.
+ * the surface's own colour, reading the game's lightmap and the grid of the game's light round the camera as well to
+ * find it, the others multiply by the scene's colour or hue. Each reads the lights' visibility volumes too, a texture
+ * with linear filtering and an entry for each light in a uniform block of its own, for the shadows of the lights that
+ * ask for them. On NeoForge the game compiles them as it loads its shaders, so a broken shader fails loudly at start-up
+ * rather than on the first light; Fabric has no such registration, so there they compile as the first light is drawn.
+ * 26.1 states a pipeline's colour target and depth as states of their own, and 26.2 gathers its uniforms and samplers
+ * in a bind group layout and names the colour target's format.
  */
 public final class LightPipelines {
     /**
@@ -60,6 +60,8 @@ public final class LightPipelines {
      * to take the game's light out of what a surface shows ({@link GameLight}).
      */
     public static final String LIGHTMAP_SAMPLER = "LightmapSampler";
+    /** The game's own light round the camera, a byte a block ({@link GameLightGrid}), read by the default shaping. */
+    public static final String GAME_LIGHT_SAMPLER = "GameLightSampler";
     /** Each light's entry for its visibility volume, a uniform block beside the lights'. */
     public static final String SHADOWS_UNIFORM = "LuminelShadows";
     /** The lights' visibility volumes, a texture read with linear filtering. */
@@ -124,7 +126,7 @@ public final class LightPipelines {
             .withSampler(VOLUME_SAMPLER)
             .withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES);
         if (shaping.readsGameLight()) {
-            builder.withSampler(LIGHTMAP_SAMPLER);
+            builder.withSampler(LIGHTMAP_SAMPLER).withSampler(GAME_LIGHT_SAMPLER);
         }
         //?} else {
         /*BindGroupLayout.Builder bindings = BindGroupLayout.builder()
@@ -137,7 +139,7 @@ public final class LightPipelines {
             .withSampler(SCENE_SAMPLER)
             .withSampler(VOLUME_SAMPLER);
         if (shaping.readsGameLight()) {
-            bindings.withSampler(LIGHTMAP_SAMPLER);
+            bindings.withSampler(LIGHTMAP_SAMPLER).withSampler(GAME_LIGHT_SAMPLER);
         }
         builder.withBindGroupLayout(bindings.build())
             .withPrimitiveTopology(PrimitiveTopology.TRIANGLES);

@@ -19,7 +19,11 @@ import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.MappableRingBuffer;
+//? if <26.1 {
+import net.minecraft.core.Direction;
+//?}
 //? if <26.2 {
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.textures.TextureFormat;
@@ -62,6 +66,9 @@ public final class DepthLightRenderer implements Backend {
     private static final float FAR_DEPTH = 1F;
     //?} else
     /*private static final float FAR_DEPTH = 0F;*/
+    /** How the overworld shades a block's face facing down and facing up, taken while no level is loaded. */
+    private static final float OVERWORLD_DOWN_SHADE = 0.5F;
+    private static final float OVERWORLD_UP_SHADE = 1F;
 
     private final ShapingSetting shaping;
     private final PassTimer timer = new PassTimer();
@@ -77,6 +84,11 @@ public final class DepthLightRenderer implements Backend {
     private final VisibilityVolumes volumes = new VisibilityVolumes();
     private GpuTexture volumeTexture;
     private GpuTextureView volumeTextureView;
+    /** The game's light round the camera, a byte a block, as {@link GameLightGrid} lays it out. */
+    private GpuTexture gameLightTexture;
+    private GpuTextureView gameLightTextureView;
+    /** The grid last uploaded, so that a grid made anew is uploaded whole; null before the first. */
+    private GameLightGrid uploadedGameLight;
 
     public DepthLightRenderer(ShapingSetting shaping) {
         this.shaping = shaping;
@@ -114,6 +126,11 @@ public final class DepthLightRenderer implements Backend {
     }
 
     @Override
+    public boolean needsGameLight() {
+        return shaping.current().readsGameLight();
+    }
+
+    @Override
     public void draw(Frame frame, List<? extends DrawnLight> lights) {
         if (lights.isEmpty()) {
             timer.forget();
@@ -144,6 +161,9 @@ public final class DepthLightRenderer implements Backend {
         writeFrame(encoder, frame, count);
         uploadVolumes(device, encoder);
         Shaping mode = shaping.current();
+        if (mode.readsGameLight()) {
+            uploadGameLight(device, encoder, frame.gameLight());
+        }
         timer.begin(encoder);
         copyScene(device, encoder, target);
         //? if <26.2 {
@@ -167,6 +187,8 @@ public final class DepthLightRenderer implements Backend {
                 RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             if (mode.readsGameLight()) {
                 pass.bindTexture(LightPipelines.LIGHTMAP_SAMPLER, lightmap(),
+                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+                pass.bindTexture(LightPipelines.GAME_LIGHT_SAMPLER, gameLightTextureView,
                     RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             }
             drawQuads(pass, count);
@@ -209,7 +231,10 @@ public final class DepthLightRenderer implements Backend {
     @Override
     public String report() {
         String pass = timer.report();
-        return pass == null ? null : pass + "; " + volumes.report();
+        if (pass == null) {
+            return null;
+        }
+        return pass + "; " + volumes.report() + (uploadedGameLight == null ? "" : "; " + uploadedGameLight.report());
     }
 
     /**
@@ -236,6 +261,40 @@ public final class DepthLightRenderer implements Backend {
         volumes.upload((x, y, width, height, texels) -> writeVolume(encoder, x, y, width, height, texels));
     }
 
+    /**
+     * Makes the game light's texture the first time, and uploads the sections of the game's light changed since the
+     * last frame, or every section of a grid made anew.
+     */
+    private void uploadGameLight(GpuDevice device, CommandEncoder encoder, GameLightGrid grid) {
+        if (gameLightTexture == null) {
+            //? if <26.2 {
+            gameLightTexture = device.createTexture(() -> "Luminel game light", SAMPLED_COPY_USAGE,
+                TextureFormat.RGBA8, GameLightGrid.TEXTURE_WIDTH, GameLightGrid.TEXTURE_HEIGHT, 1, 1);
+            //?} else {
+            /*gameLightTexture = device.createTexture(() -> "Luminel game light", SAMPLED_COPY_USAGE,
+                GpuFormat.RGBA8_UNORM, GameLightGrid.TEXTURE_WIDTH, GameLightGrid.TEXTURE_HEIGHT, 1, 1);
+            *///?}
+            gameLightTextureView = device.createTextureView(gameLightTexture);
+            uploadedGameLight = null;
+        }
+        if (grid == null) {
+            return;
+        }
+        if (grid != uploadedGameLight) {
+            grid.uploadAllAgain();
+            uploadedGameLight = grid;
+        }
+        grid.upload((x, y, width, height, texels) -> writeGameLight(encoder, x, y, width, height, texels));
+    }
+
+    /** Writes one section's rectangle into the game light's texture. */
+    private void writeGameLight(CommandEncoder encoder, int x, int y, int width, int height, ByteBuffer texels) {
+        //? if <26.2 {
+        encoder.writeToTexture(gameLightTexture, texels, NativeImage.Format.RGBA, 0, 0, x, y, width, height);
+        //?} else
+        /*encoder.writeToTexture(gameLightTexture, texels, 0, 0, x, y, width, height);*/
+    }
+
     /** Writes one volume's rectangle into the volumes' texture. */
     private void writeVolume(CommandEncoder encoder, int x, int y, int width, int height, ByteBuffer texels) {
         //? if <26.2 {
@@ -251,8 +310,24 @@ public final class DepthLightRenderer implements Backend {
         //?} else
         /*try (GpuBufferSlice.MappedView view = frameUniforms.currentBuffer().map(false, true)) {*/
             LightBlocks.writeFrame(view.data(), frame.target().width, frame.target().height, count, depthZeroToOne(),
-                FAR_DEPTH, frame.modelView(), frame.cameraPos());
+                FAR_DEPTH, frame.modelView(), frame.cameraPos(), faceShade(false), faceShade(true));
         }
+    }
+
+    /**
+     * How the dimension shades a block's face facing up or down, as the game shades the level's blocks, which the
+     * shader takes out of what a surface shows with the game's light: 26.1 moved it from the level's shade by
+     * direction to its cardinal lighting.
+     */
+    private static float faceShade(boolean up) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null) {
+            return up ? OVERWORLD_UP_SHADE : OVERWORLD_DOWN_SHADE;
+        }
+        //? if <26.1 {
+        return level.getShade(up ? Direction.UP : Direction.DOWN, true);
+        //?} else
+        /*return up ? level.cardinalLighting().up() : level.cardinalLighting().down();*/
     }
 
     /**

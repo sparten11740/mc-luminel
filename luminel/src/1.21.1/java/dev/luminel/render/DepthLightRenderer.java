@@ -17,6 +17,8 @@ import java.nio.ByteOrder;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.Direction;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.ShaderInstance;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
@@ -53,6 +55,9 @@ import org.lwjgl.opengl.GL31;
 public final class DepthLightRenderer implements Backend {
     /** The depth the depth buffer is cleared to, where nothing was drawn: 1.21.1 draws depth the usual way round. */
     private static final float FAR_DEPTH = 1F;
+    /** How the overworld shades a block's face facing down and facing up, taken while no level is loaded. */
+    private static final float OVERWORLD_DOWN_SHADE = 0.5F;
+    private static final float OVERWORLD_UP_SHADE = 1F;
     /** The vertices of a light's quad: two triangles. */
     private static final int QUAD_VERTICES = 6;
     /** Which of the textures the game hands its shaders is the lightmap: the third, its shaders' Sampler2. */
@@ -255,7 +260,7 @@ public final class DepthLightRenderer implements Backend {
         }
         frameBlock.clear();
         LightBlocks.writeFrame(frameBlock, frame.target().width, frame.target().height, count, false, FAR_DEPTH,
-            frame.modelView(), frame.cameraPos());
+            frame.modelView(), frame.cameraPos(), faceShade(false), faceShade(true));
         uploadBlock(UniformBlock.FRAME, frameBuffer, frameBlock);
         uploadBlock(UniformBlock.LIGHTS, lightsBuffer, lightsBlock);
         uploadBlock(UniformBlock.VOLUMES, volumesBuffer, volumesBlock);
@@ -368,5 +373,17 @@ public final class DepthLightRenderer implements Backend {
         RenderSystem.colorMask(true, true, true, true);
         RenderSystem.depthMask(true);
         RenderSystem.enableDepthTest();
+    }
+
+    /**
+     * How the dimension shades a block's face facing up or down, as the game shades the level's blocks, which the
+     * shader takes out of what a surface shows with the game's light.
+     */
+    private static float faceShade(boolean up) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null) {
+            return up ? OVERWORLD_UP_SHADE : OVERWORLD_DOWN_SHADE;
+        }
+        return level.getShade(up ? Direction.UP : Direction.DOWN, true);
     }
 }
