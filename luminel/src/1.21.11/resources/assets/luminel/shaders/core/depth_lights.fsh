@@ -7,9 +7,17 @@
 // projection, inverted in the vertex shader; a pixel none of the quad's lights reaches is let go before anything more
 // is done, and the rest take their normal from their neighbours' positions and the quad's lights, from the first in
 // reach on, by the shared maths of luminel:lighting.glsl, blended over what the quads before put there. SHAPING and
-// MAX_LIGHTS are defined by the pipeline: 0 screens the light's colour into the headroom the surface has left, the
-// quad's lights into one another as the pipeline's blend screens the quad into the scene; 1 adds it multiplied by
-// the scene's colour, 2 in the scene colour's hue; the last two read a copy of the scene.
+// MAX_LIGHTS are defined by the pipeline: 0 screens the light's colour into the headroom the surface has left, each
+// light first grown by the share the surface had filled, the quad's lights into one another as the pipeline's blend
+// screens the quad into the scene; 1 adds it multiplied by the scene's colour, 2 in the scene colour's hue. Every
+// mode reads a copy of the scene taken before the pass.
+
+// How much each light grows for each share of a channel the surface already showed before any light, for the default
+// shaping (luminelHeadroomBoost), as on 26.3: 0 screens light as it is, which left a lone light on the moonlit white
+// floor 81% of the red and 52% of the blue that adding gave on 1.21.11; 1 gives scene + light * (1 - scene^2), 97% and
+// 78%, with noon pools nearly twice as strong as screened and still unclipped. Above 1 a light near its source passes 1
+// and is held there flat, which from 1.25 clipped the noon floor under a grid of 64 lights on 26.3 (not tried here).
+const float LUMINEL_HEADROOM_BOOST = 1.0;
 
 layout(std140) uniform LuminelFrame {
     vec2 ScreenSize;
@@ -27,9 +35,7 @@ layout(std140) uniform LuminelLights {
 };
 
 uniform sampler2D DepthSampler;
-#if SHAPING != 0
 uniform sampler2D SceneSampler;
-#endif
 
 flat in int firstLight;
 flat in int lightCount;
@@ -70,22 +76,24 @@ void main() {
         discard;
     }
     vec3 normal = normalAt(pixel, position);
+    vec3 scene = texelFetch(SceneSampler, pixel, 0).rgb;
     vec3 light = vec3(0.0);
     for (; i < end; i++) {
         vec3 one = luminelShade(position, normal, Lights[i * 4], Lights[i * 4 + 1], Lights[i * 4 + 2],
             Lights[i * 4 + 3]);
 #if SHAPING == 0
-        // Screened into what the lights before it left, as the blend screens the quad into the scene.
-        light += one * (1.0 - light);
+        // Grown by what the surface showed, then screened into what the lights before it left, as the blend screens
+        // the quad into the scene.
+        light += luminelHeadroomBoost(one, scene, LUMINEL_HEADROOM_BOOST) * (1.0 - light);
 #else
         light += one;
 #endif
     }
 
 #if SHAPING == 1
-    light *= texelFetch(SceneSampler, pixel, 0).rgb;
+    light *= scene;
 #elif SHAPING == 2
-    light *= luminelHue(texelFetch(SceneSampler, pixel, 0).rgb);
+    light *= luminelHue(scene);
 #endif
 
     fragColor = vec4(light, 1.0);

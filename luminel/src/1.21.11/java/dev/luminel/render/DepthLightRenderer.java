@@ -31,11 +31,12 @@ import java.util.OptionalInt;
  * instanced draw, so that a light costs the pixels it covers rather than the whole screen. Each pixel's position
  * comes back from its depth and the game's own projection buffer, inverted in the shader so it carries the view
  * bobbing the depth was drawn with; a pixel beyond the reach of its quad's lights is let go there, and the rest take
- * their normal from the positions of their neighbours and the lights in reach, added into the main colour target over
- * the quads before. Every light is drawn as the stretch between its ends, lit from the
- * nearest point of it, so a point light is a stretch of no length and a segment light is drawn whole. Nothing of the
- * game's own terrain shaders is touched, so it draws the same under Sodium; and knowing nothing but depth, it cannot
- * tell that a wall stands between a light and a surface, so light passes through walls until occlusion is added.
+ * their normal from the positions of their neighbours and the lights in reach, blended into the main colour target
+ * over the quads before, shaped by a copy of the scene taken before the first. Every light is drawn as the stretch
+ * between its ends, lit from the nearest point of it, so a point light is a stretch of no length and a segment light
+ * is drawn whole. Nothing of the game's own terrain shaders is touched, so it draws the same under Sodium; and knowing
+ * nothing but depth, it cannot tell that a wall stands between a light and a surface, so light passes through walls
+ * until occlusion is added.
  */
 public final class DepthLightRenderer implements Backend {
     /** The usage of the uniform blocks' buffers: a uniform buffer written by mapping it. */
@@ -111,9 +112,7 @@ public final class DepthLightRenderer implements Backend {
         writeFrame(encoder, frame, count);
         Shaping mode = shaping.current();
         timer.begin(encoder);
-        if (mode.shapedByScene()) {
-            copyScene(device, encoder, target);
-        }
+        copyScene(device, encoder, target);
         //? if <26.2 {
         try (RenderPass pass = encoder.createRenderPass(() -> "Luminel depth lights", target.getColorTextureView(),
             OptionalInt.empty())) {
@@ -128,10 +127,8 @@ public final class DepthLightRenderer implements Backend {
             pass.setUniform(LightPipelines.VOLUMES_UNIFORM, volumeUniforms.currentBuffer());
             pass.bindTexture(LightPipelines.DEPTH_SAMPLER, target.getDepthTextureView(),
                 RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-            if (mode.shapedByScene()) {
-                pass.bindTexture(LightPipelines.SCENE_SAMPLER, sceneCopyView,
-                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-            }
+            pass.bindTexture(LightPipelines.SCENE_SAMPLER, sceneCopyView,
+                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             drawQuads(pass, count);
         }
         timer.end(encoder);
@@ -199,8 +196,11 @@ public final class DepthLightRenderer implements Backend {
         }
     }
 
-    /** Copies the colour target into the scene copy, remade at the target's size, since a pass cannot read what it
-     * writes. */
+    /**
+     * Copies the colour target into the scene copy, remade at the target's size, since a pass cannot read what it
+     * writes: every mode shapes its light by the scene as it was before any light, the default by the headroom each
+     * surface had left, so the copy is taken once a frame lights are drawn, before the first quad.
+     */
     private void copyScene(GpuDevice device, CommandEncoder encoder, RenderTarget target) {
         GpuTexture colour = target.getColorTexture();
         if (sceneCopy == null || sceneCopy.getWidth(0) != colour.getWidth(0)

@@ -95,7 +95,7 @@ const HEADROOM = 5;
 const STRENGTH_OFF = 3;
 const DARK_HALF = 1;
 const KEEPS_ON_GREY = 0.9;
-const HEADROOM_GROWN = ["26.3"];
+const HEADROOM_GROWN = ["1.21.11", "26.1.2", "26.2", "26.3"];
 // The cap check's grid: how many lights it places past the backend's cap, their spacing and reach in blocks, small
 // enough that the grid round the player lights nothing of the pad.
 const CAP_EXTRA = 44;

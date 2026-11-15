@@ -86,8 +86,8 @@ occlusion is added.
   not at all.
 - `strength`, a play test too: a red light over the white pad raises its red by at least 90% of what the same light
   raises over a patch of black concrete beside it, where screening takes almost nothing, as the renderer grows each
-  light by the share of the headroom the surface had filled; skipped on nodes whose renderer does not yet (only 26.3
-  does).
+  light by the share of the headroom the surface had filled; skipped on nodes whose renderer does not yet (1.21.1's
+  does not).
 - `timer`, a play test too: with a grid of reach-8 lights round the player seen from 48 blocks over them, as
   docs/plan.md 5 measures the cost, the pass's average time in `luminel:status` is above zero for one light and higher
   for 64; skipped where the pass goes untimed. It failed on 1.21.11 under macOS's OpenGL before the timer settled the
@@ -159,9 +159,12 @@ occlusion is added.
   loaders' wiring hands it, each version's calls in `//? if` blocks (26.2's bind group layouts, timestamps, Vulkan's
   zero-to-one depth and reversed depth among them); the renderer draws after the opaque terrain and entities, its lights
   as quads over the part of the screen they reach in one instanced draw, projecting them through the game's own
-  projection buffer and inverting it in the shader, and Fabric's wiring takes the after-level moment, where the lights
-  go under a shader pack, from `platform/fabric/mixin/GameRendererMixin`, named in fabric.mod.json only where the tree
-  has a mixin config (`src/<tree>/templates/luminel.mixins.json`). `src/1.21.11/resources` holds the vertex and fragment
+  projection buffer and inverting it in the shader, its default shaping growing each light by the share of each
+  channel the surface showed before any light (`LUMINEL_HEADROOM_BOOST` in its fragment shader, read from a copy of the
+  scene taken each frame lights are drawn), so that screened light keeps more of its strength on a mid-grey surface;
+  and Fabric's wiring takes the after-level moment, where the lights go under a shader pack, from
+  `platform/fabric/mixin/GameRendererMixin`, named in fabric.mod.json only where the tree has a mixin config
+  (`src/<tree>/templates/luminel.mixins.json`). `src/1.21.11/resources` holds the vertex and fragment
   shaders, which import the lighting maths every version's shader shares (`#moj_import <luminel:lighting.glsl>`, in
   `src/main/resources/assets/luminel/shaders/include`). `src/26.3` serves 26.3, whose GPU API moved to
   `com.mojang.renderpearl`: the same renderer, drawn once the game's one main render pass has closed (NeoForge
@@ -169,9 +172,7 @@ occlusion is added.
   `render/LevelFrame` reads off the game's render state; its lights are drawn as quads through the game's own projection
   buffer, view bobbing included, which its shader inverts, reading depth reversed (the far plane at 0) and Vulkan's
   zero-to-one depth from the frame's block, importing the shared maths with `#include`; its default shaping grows each
-  light by the share of each channel the surface showed before any light (`LUMINEL_HEADROOM_BOOST` in its fragment
-  shader, read from a copy of the scene taken each frame lights are drawn), so that screened light keeps more of its
-  strength on a mid-grey surface. `src/1.21.1` predates the render
+  light by the share of the headroom the surface had filled, as 1.21.11's does. `src/1.21.1` predates the render
   pipeline API: its `render/DepthLightRenderer` draws the same pass in plain OpenGL, its lights as quads over the part
   of the screen they reach in one instanced draw from no vertices, projected through the game's projection
   (`RenderSystem`'s, view bobbing included) as `ProjMat`, which its vertex shader inverts, the default shaping's quads
@@ -214,8 +215,9 @@ occlusion is added.
   shaders is patched. A mixin only hands over what a loader's events do not; it lives in `platform/<loader>/mixin`, and
   its config is not required.
 - **Cost.** The pass runs once a frame, only when lights are placed, over at most `LightBlocks.MAX_LIGHTS`; a light
-  costs only the pixels of its quad; the scene is copied only for the modes that read it. Nothing scans anything every
-  tick without a bound. A performance claim is measured in game, never assumed.
+  costs only the pixels of its quad; the scene is copied once a frame lights are drawn (on 1.21.1 only for the modes
+  that read it). Nothing scans anything every tick without a bound. A performance claim is measured in game, never
+  assumed.
 - **Versions.** New rendering code goes in the version tree; the shared tree uses nothing that changed names between
   Minecraft versions where a stable name exists (JOML, Brigadier, `Vec3`, `RenderTarget`).
 

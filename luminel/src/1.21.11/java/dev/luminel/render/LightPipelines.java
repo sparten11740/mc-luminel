@@ -31,11 +31,12 @@ import java.util.Optional;
  * The render pipelines of the depth renderer, one for each shaping mode: the same shaders
  * ({@code assets/luminel/shaders/core/depth_lights.vsh} and {@code .fsh}) compiled with that mode's define, drawing
  * quads over the part of the screen their lights reach, each blended into the main colour target without touching
- * depth: the default shaping screened into it, the others added. On NeoForge the game compiles them as it loads its
- * shaders, so a broken shader fails loudly at start-up rather than on the first light; Fabric has no such
- * registration, so there they compile as the first light is drawn. 26.1 states a pipeline's colour target and depth
- * as states of their own, and 26.2 gathers its uniforms and samplers in a bind group layout and names the colour
- * target's format.
+ * depth: the default shaping screened into it, the others added. Each reads a copy of the scene, which every mode
+ * shapes its light by: the default grows each light by the share of the headroom the surface had filled, the others
+ * multiply by the scene's colour or hue. On NeoForge the game compiles them as it loads its shaders, so a broken
+ * shader fails loudly at start-up rather than on the first light; Fabric has no such registration, so there they
+ * compile as the first light is drawn. 26.1 states a pipeline's colour target and depth as states of their own, and
+ * 26.2 gathers its uniforms and samplers in a bind group layout and names the colour target's format.
  */
 public final class LightPipelines {
     /**
@@ -49,7 +50,7 @@ public final class LightPipelines {
     public static final String PROJECTION_UNIFORM = "Projection";
     /** The main target's depth, read as a texture. */
     public static final String DEPTH_SAMPLER = "DepthSampler";
-    /** A copy of the main target's colour, read by the modes that shape light by what is on screen. */
+    /** A copy of the main target's colour as the level left it, before any light, read by every mode. */
     public static final String SCENE_SAMPLER = "SceneSampler";
     /** The define the shader picks its mode by. */
     private static final String SHAPING_DEFINE = "SHAPING";
@@ -106,21 +107,18 @@ public final class LightPipelines {
             .withUniform(LIGHTS_UNIFORM, UniformType.UNIFORM_BUFFER)
             .withUniform(VOLUMES_UNIFORM, UniformType.UNIFORM_BUFFER)
             .withSampler(DEPTH_SAMPLER)
+            .withSampler(SCENE_SAMPLER)
             .withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES);
-        if (shaping.shapedByScene()) {
-            builder.withSampler(SCENE_SAMPLER);
-        }
         //?} else {
-        /*BindGroupLayout.Builder bindings = BindGroupLayout.builder()
+        /*BindGroupLayout bindings = BindGroupLayout.builder()
             .withUniform(PROJECTION_UNIFORM, UniformType.UNIFORM_BUFFER)
             .withUniform(FRAME_UNIFORM, UniformType.UNIFORM_BUFFER)
             .withUniform(LIGHTS_UNIFORM, UniformType.UNIFORM_BUFFER)
             .withUniform(VOLUMES_UNIFORM, UniformType.UNIFORM_BUFFER)
-            .withSampler(DEPTH_SAMPLER);
-        if (shaping.shapedByScene()) {
-            bindings.withSampler(SCENE_SAMPLER);
-        }
-        builder.withBindGroupLayout(bindings.build())
+            .withSampler(DEPTH_SAMPLER)
+            .withSampler(SCENE_SAMPLER)
+            .build();
+        builder.withBindGroupLayout(bindings)
             .withPrimitiveTopology(PrimitiveTopology.TRIANGLES);
         *///?}
         //? if <26.1 {
