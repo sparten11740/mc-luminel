@@ -7,7 +7,7 @@
 // pad at midnight, seen from straight above so that no sky is in it.
 //
 //   node tools/playtest.mjs [--node <node> | --nodes all] [--smoke] [--keep] [--backend <id>]
-//     [--blockpilot-jar <jar>] [--list] [check...]
+//     [--renderer <setup>] [--shots <folder>] [--blockpilot-jar <jar>] [--list] [check...]
 //
 // --node names the node to play (default the checked-in node); --nodes all plays every node Blockpilot has a jar for,
 // one after another. --smoke plays only the smoke checks, which say a node starts and draws light at all; naming checks
@@ -16,14 +16,19 @@
 // unless --keep. --backend holds the backend's pick to the one of that id for the whole run, as luminel:backend does:
 // under --backend none the checks of light must fail wherever a renderer could draw. On a node where nothing can draw
 // (luminel:status says none is available), the lights check expects nothing drawn instead, and the checks of light
-// say they were skipped, so the run stays green while renderers arrive. The checks play in a fresh flat world, made
-// for them and deleted again once every check held; a failed run leaves it to be looked at. The exit code is 0 when
-// every check held or was skipped, 1 when one failed, and 2 when a game could not be started or reached.
+// say they were skipped, so the run stays green while renderers arrive. --renderer plays under a renderer or shader
+// pack as players run them, a setup of tools/renderers.mjs (sodium, embeddium, iris:complementary, ...): its pinned
+// builds are put into the node's run folder for the run, which starts a client of its own, and taken out again once it
+// has closed. --shots keeps a screenshot of each lit scene in a folder, named for the node and setup: the pad under a
+// red light and under a blue, and the room. The checks play in a fresh flat world, made for them and deleted again once
+// every check held; a failed run leaves it to be looked at. The exit code is 0 when every check held or was skipped,
+// 1 when one failed, and 2 when a game could not be started or reached.
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { answers, GameGone, launcher, must, REPLY_SECONDS, send } from "./blockpilot.mjs";
-import { checkedIn, CLIENT_STARTED, nodeDir, nodeProperties, nodes, ROOT } from "./nodes.mjs";
+import { checkedIn, CLIENT_STARTED, nodeProperties, nodes, ROOT, runDir } from "./nodes.mjs";
+import { clearRenderer, prepareRenderer, rendererLeft, setupOn } from "./renderers.mjs";
 
 // The Blockpilot release the dev clients run, from its GitHub releases (see luminel/blockpilot.gradle.kts).
 const BLOCKPILOT_VERSION = "1.3.1";
@@ -32,6 +37,8 @@ const WORLD = "luminel-test";
 // How long a client may take to start, and a world to be made or left, in seconds.
 const START_SECONDS = 600;
 const WORLD_SECONDS = 120;
+// How long a client told to quit may take to close, in seconds, before what a renderer run put in is taken out.
+const QUIT_SECONDS = 60;
 // The time of day the checks of light play at, midnight, in ticks, and what 26.3 answers when the clock shows it
 // already.
 const MIDNIGHT = 18000;
@@ -81,6 +88,22 @@ const SEGMENT_BESIDE = 4;
 const CAP_EXTRA = 44;
 const CAP_SPACING = 1;
 const CAP_REACH = 4;
+// The room check's closed room: how far south of where the player starts its centre lies, in blocks, clear of the pad
+// and of the cap check's grid; how far its white floor stretches each way from its centre, and how high it is inside.
+const ROOM_SOUTH = 24;
+const ROOM_HALF = 4;
+const ROOM_HEIGHT = 6;
+// Its red light hangs so far west of its centre and its blue so far east, in blocks, beyond each other's reach; its
+// control spot lies so far south of its centre, past both reaches and still in the camera's picture.
+const ROOM_LIGHT_OFF = 2.5;
+const ROOM_CONTROL_OFF = 2;
+// How high over the room's floor the camera that reads it hangs, looking straight down, in blocks: under its ceiling.
+const ROOM_CAMERA_HEIGHT = 5.5;
+
+// How this run plays, as its options set it: the folder lit scenes are photographed into (or null) and the setup of
+// tools/renderers.mjs it is played under, or plain for none.
+const PLAIN = "plain";
+const RUN = { shots: null, setup: PLAIN };
 
 const failures = [];
 const skipped = [];
@@ -272,6 +295,27 @@ function change(before, after, name, channel) {
   return Math.round(tint(after[name], channel) - tint(before[name], channel));
 }
 
+/**
+ * Keeps a screenshot of what the camera sees now, when the run keeps them: in its folder, named for the node, the
+ * renderer and the scene.
+ */
+function photograph(node, scene) {
+  if (!RUN.shots) {
+    return;
+  }
+  const { file } = must(node, "screenshot 1280 hud=off");
+  const kept = join(RUN.shots, `${node}-${RUN.setup.replace(":", "-")}-${scene}.png`);
+  copyFileSync(file, kept);
+  console.log(`    screenshot: ${kept}`);
+}
+
+/** Prints what luminel:status says of the drawing now: the backend, the shader pack and the pass's cost. */
+function tellStatus(node) {
+  const status = must(node, "luminel:status");
+  console.log(`    status: backend ${status.backend}, drawing ${status.drawing}, iris ${status.iris}, `
+    + `shader pack ${status.shader_pack}, ${status.pass}`);
+}
+
 /** A light's step, as luminel:light takes it: a point light added by that name, of that colour and reach. */
 function addLight(name, at, colour, reach = LIGHT_REACH) {
   return `luminel:light add ${name} ${pos(at)} colour=${colour} reach=${reach}`;
@@ -294,7 +338,7 @@ function drawsHere(node, check) {
 
 // The game starts with Luminel in it: its client half logs that it started, and the play tests' commands answer.
 function checkLoads(node) {
-  const log = join(nodeDir(node), "run", "logs", "latest.log");
+  const log = join(runDir(node), "logs", "latest.log");
   const lines = existsSync(log) ? readFileSync(log, "utf8").split("\n") : [];
   const line = lines.find((entry) => entry.includes(CLIENT_STARTED));
   const status = must(node, "luminel:status");
@@ -319,6 +363,8 @@ function lightsAndGoes(node, colour, centre) {
   const spots = { lit: centre, control: onPad(centre, CONTROL_OFF) };
   const before = read(node, "", spots);
   const lit = read(node, addLight(colour, over(centre, LIGHT_HEIGHT), colour), spots);
+  tellStatus(node);
+  photograph(node, `pad-${colour}`);
   const gone = read(node, `luminel:light remove ${colour}`, spots);
   const [rise, control, back] = [change(before, lit, "lit", channel), change(before, lit, "control", channel),
     change(before, gone, "lit", channel)];
@@ -447,6 +493,53 @@ function checkCap(node, start) {
       + `${cleared.drawn} drawn once cleared`);
 }
 
+/**
+ * Builds the closed room south of where the check starts, unless an earlier check has: grey concrete walls and
+ * ceiling round a white concrete floor level with the ground, shut off from the sky. The centre of its floor.
+ */
+function buildRoom(node, start) {
+  const [x, y, z] = start.map(Math.floor);
+  const [cx, cz] = [x, z + ROOM_SOUTH];
+  const wall = ROOM_HALF + 1;
+  send(node, `?server fill ${cx - wall} ${y - 1} ${cz - wall} ${cx + wall} ${y + ROOM_HEIGHT} ${cz + wall} `
+    + "minecraft:gray_concrete hollow");
+  send(node, `?server fill ${cx - ROOM_HALF} ${y - 1} ${cz - ROOM_HALF} ${cx + ROOM_HALF} ${y - 1} ${cz + ROOM_HALF} `
+    + "minecraft:white_concrete");
+  const laid = must(node, `block ${cx},${y + ROOM_HEIGHT},${cz}`).id;
+  if (laid !== "gray_concrete") {
+    throw new Error(`the room's ceiling is ${laid}, not grey concrete`);
+  }
+  return [cx + 0.5, y, cz + 0.5];
+}
+
+// Lights of two colours side by side in a closed room each light the floor under them in their own colour
+// (docs/plan.md 5): in a room shut off from the sky at midnight, a red light west of its centre and a blue east tint
+// the white floor under each in its colour, and a spot between them past both reaches not at all. Seen from a corner
+// too, for a screenshot, when the run keeps them.
+function checkRoom(node, start) {
+  if (!drawsHere(node, "room")) {
+    return;
+  }
+  const centre = buildRoom(node, start);
+  const spots = { red: onPad(centre, -ROOM_LIGHT_OFF), blue: onPad(centre, ROOM_LIGHT_OFF),
+    control: onPad(centre, 0, ROOM_CONTROL_OFF) };
+  must(node, `camera at ${pos(over(centre, ROOM_CAMERA_HEIGHT))} look ${pos(centre)}; wait ${SETTLE}`);
+  const before = read(node, "", spots);
+  const lit = read(node, `${addLight("red", over(spots.red, LIGHT_HEIGHT), "red")}; `
+    + addLight("blue", over(spots.blue, LIGHT_HEIGHT), "blue"), spots);
+  const [red, blue] = [change(before, lit, "red", "r"), change(before, lit, "blue", "b")];
+  const control = [change(before, lit, "control", "r"), change(before, lit, "control", "b")];
+  if (RUN.shots) {
+    const corner = onPad(centre, -ROOM_HALF + 0.5, -ROOM_HALF + 0.5);
+    must(node, `camera at ${pos(over(corner, ROOM_CAMERA_HEIGHT))} look ${pos(onPad(centre, ROOM_HALF, ROOM_HALF))}; `
+      + `wait ${SETTLE}`);
+    photograph(node, "room");
+  }
+  expect(red >= LIT && blue >= LIT && control.every((moved) => Math.abs(moved) < STILL),
+    "a red and a blue light side by side in a closed room each tint the floor under them in their own colour",
+    `red +${red} under the red, blue +${blue} under the blue; between them past both reaches ${control.join(", ")}`);
+}
+
 // The checks, in the order they play: what each says held, and whether it is a smoke check, played on every node.
 const CHECKS = {
   loads: { run: checkLoads, smoke: true, about: "the game starts with Luminel, whose commands answer for Blockpilot" },
@@ -459,16 +552,65 @@ const CHECKS = {
   fades: { run: checkFades, smoke: false, about: "a removed light fades out over a few ticks, no pop" },
   segment: { run: checkSegment, smoke: false, about: "a segment light lights a band along its whole length" },
   cap: { run: checkCap, smoke: false, about: "more lights than the cap draw the best ones, and nothing crashes" },
+  room: { run: checkRoom, smoke: false, about: "a red and a blue light in a closed room tint the floor, each its own" },
 };
 
+/**
+ * Readies a node's run folder for the run: takes out whatever an earlier renderer run left there, and puts the run's
+ * renderer in; whether it did. A client already running cannot be given a renderer, nor be trusted to have none when
+ * one was left in, so such a run starts a client of its own.
+ */
+async function prepareRun(node) {
+  if (answers(node)) {
+    if (RUN.setup !== PLAIN || rendererLeft(node)) {
+      throw new GameGone(`${node}'s dev client runs already, under ${rendererLeft(node) ?? "no renderer"}: close it, `
+        + `so that the run starts one under ${RUN.setup}`);
+    }
+    return false;
+  }
+  clearRenderer(node);
+  if (RUN.setup === PLAIN) {
+    return false;
+  }
+  let prepared;
+  try {
+    prepared = await prepareRenderer(node, RUN.setup);
+  } catch (error) {
+    clearRenderer(node);
+    throw new GameGone(`${RUN.setup} could not be put into ${node}'s run folder: ${error.message}`);
+  }
+  console.log(`  with ${[...prepared.mods, prepared.pack].filter(Boolean).map((build) => build.name).join(", ")}`
+    + `${prepared.beside.length ? `; beside them in run/mods: ${prepared.beside.join(", ")}` : ""}`);
+  return true;
+}
+
+/**
+ * Takes the run's renderer out of a node's run folder once its client has closed, or, when the client is kept
+ * running, says how to once it is closed.
+ */
+function finishRun(node, kept) {
+  if (kept) {
+    console.log(`  ${RUN.setup} stays in ${node}'s run folder while its client runs: once it is closed, `
+      + `node tools/renderers.mjs --clear ${node}, or the next play test, takes it out`);
+    return;
+  }
+  const deadline = Date.now() + QUIT_SECONDS * 1000;
+  while (answers(node) && Date.now() < deadline) {
+    spawnSync("sleep", ["1"]);
+  }
+  clearRenderer(node);
+}
+
 /** Plays the checks chosen on one node, starting its client if need be and closing it again unless kept. */
-function playNode(node, chosen, clientProperties, keep, backend) {
-  console.log(`\n${node}`);
+async function playNode(node, chosen, clientProperties, keep, backend) {
+  console.log(`\n${node}${RUN.setup === PLAIN ? "" : ` under ${RUN.setup}`}`);
+  let prepared = false;
   let started = false;
   let reached = true;
   const failedBefore = failures.length;
   const skippedBefore = skipped.length;
   try {
+    prepared = await prepareRun(node);
     started = reachGame(node, clientProperties);
     const start = freshWorld(node);
     chosen.forEach((name) => runCheck(name, node, start, backend));
@@ -490,10 +632,13 @@ function playNode(node, chosen, clientProperties, keep, backend) {
   if (started && !keep) {
     closeGame(node);
   }
+  if (prepared) {
+    finishRun(node, started && keep);
+  }
   return reached;
 }
 
-function main() {
+async function main() {
   const args = process.argv.slice(2);
   if (args.includes("--list")) {
     const row = ([name, check]) => `${name.padEnd(12)}${check.smoke ? "smoke " : "      "}${check.about}`;
@@ -522,7 +667,17 @@ function main() {
     return 2;
   }
   const backend = valueOf("--backend") ?? "auto";
-  const takesValue = ["--node", "--nodes", "--blockpilot-jar", "--backend"];
+  RUN.setup = valueOf("--renderer") ?? PLAIN;
+  const unfit = RUN.setup === PLAIN ? [] : nodesPlayed.map((node) => setupOn(RUN.setup, node).reason).filter(Boolean);
+  if (unfit.length) {
+    console.error(`--renderer ${RUN.setup}: ${unfit.join("; ")}. See node tools/renderers.mjs.`);
+    return 2;
+  }
+  RUN.shots = valueOf("--shots") ? resolve(valueOf("--shots")) : null;
+  if (RUN.shots) {
+    mkdirSync(RUN.shots, { recursive: true });
+  }
+  const takesValue = ["--node", "--nodes", "--blockpilot-jar", "--backend", "--renderer", "--shots"];
   const named = args.filter((arg, i) => !arg.startsWith("--") && !takesValue.includes(args[i - 1]));
   const unknown = named.filter((name) => !CHECKS[name]);
   if (unknown.length) {
@@ -533,8 +688,12 @@ function main() {
   const chosen = Object.keys(CHECKS).filter(wanted);
   const clientProperties = [blockpilotJar ? `-Pluminel.blockpilotJar=${blockpilotJar}`
     : `-Pluminel.blockpilot=${BLOCKPILOT_VERSION}`];
-  const unreached = nodesPlayed.filter((node) => !playNode(node, chosen, clientProperties, args.includes("--keep"),
-    backend));
+  const unreached = [];
+  for (const node of nodesPlayed) {
+    if (!(await playNode(node, chosen, clientProperties, args.includes("--keep"), backend))) {
+      unreached.push(node);
+    }
+  }
   if (skipped.length) {
     console.log(`\n${skipped.length} skipped:\n  ${skipped.join("\n  ")}`);
   }
@@ -551,4 +710,4 @@ function main() {
   return failures.length === 0 ? 0 : 1;
 }
 
-process.exit(main());
+process.exit(await main());

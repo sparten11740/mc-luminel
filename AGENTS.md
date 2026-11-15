@@ -52,13 +52,13 @@ occlusion is added.
 
 ## Testing in the dev client
 
-- `node tools/playtest.mjs [--node <node> | --nodes all] [--smoke] [--keep] [--backend <id>] [check...]` plays a
-  node's dev client through Blockpilot and says what held; `--list` names the checks, `--smoke` plays only the smoke
-  checks, naming checks plays those. With no client of the node running it starts one with Blockpilot's release
-  (`runClient -Pluminel.blockpilot=1.3.1`, or `--blockpilot-jar <jar>` for one built locally) and quits it at the end
-  unless `--keep`. It plays in a fresh flat world, `luminel-test`, kept to be looked at when a check fails. It exits 0
-  when every check held or was skipped, 1 when one failed and 2 when the game could not be reached. One dev client at
-  a time on a machine: the GPU is shared.
+- `node tools/playtest.mjs [--node <node> | --nodes all] [--smoke] [--keep] [--backend <id>] [--renderer <setup>]
+  [--shots <folder>] [check...]` plays a node's dev client through Blockpilot and says what held; `--list` names the
+  checks, `--smoke` plays only the smoke checks, naming checks plays those. With no client of the node running it
+  starts one with Blockpilot's release (`runClient -Pluminel.blockpilot=1.3.1`, or `--blockpilot-jar <jar>` for one
+  built locally) and quits it at the end unless `--keep`. It plays in a fresh flat world, `luminel-test`, kept to be
+  looked at when a check fails. It exits 0 when every check held or was skipped, 1 when one failed and 2 when the game
+  could not be reached. One dev client at a time on a machine: the GPU is shared.
 - The checks of light read the picture on a white concrete pad at midnight, the daylight cycle off, from a camera ten
   blocks over its centre looking straight down, so no sky is in it: Blockpilot's `pixels name=@x,y,z r=0.3` gives a
   spot's mean colour, and a light's tint there is its channel over the mean of the other two (redness r - (g+b)/2).
@@ -76,8 +76,24 @@ occlusion is added.
   middle, which a point at its middle with its reach could not, and not three blocks past its end or four beside it)
   and `cap` (a grid of 44 more lights than the backend takes, round the player, beside a red light over the pad: the
   backend is handed its cap, the red light still tints its spot, and once cleared none are handed).
+- `room`, a play test too: a red light and a blue, side by side in a closed room of grey concrete with a white floor,
+  shut off from the sky, each tint the floor under it in its own colour, and a spot between them past both reaches
+  not at all.
 - `--backend none` holds the backend's pick to none for the run (`luminel:backend none`): the negative control, under
   which the checks of light fail wherever a renderer could draw.
+- `--renderer <setup>` plays under a renderer or shader pack as players run them: `sodium`, `embeddium` (1.21.1
+  NeoForge), or `iris:<pack>` with `complementary`, `bsl`, `photon`, `sildurs` or `makeup`, Iris bringing the Sodium
+  build it requires. `tools/renderers.mjs` pins each build on Modrinth by version id and SHA-1 per node (`--list`
+  shows them, `--check` asks Modrinth about every pin), downloads it once into `build/renderers`, checks it against
+  Modrinth before every use (its SHA-1 must name the pinned version and its SHA-512 match), and copies it into the
+  node's run folder for the run: mods into `mods/` (the run names any jar already there, Veil's say), the pack into
+  `shaderpacks/` with `config/iris.properties` switching it on, and on NeoForge `enableB3DValidationLayer=false` in
+  `config/neoforge-client.toml`, as NeoForge's development validation layer crashes Sodium. `run/renderers.json` names
+  what was copied and changed; it is all taken out and put back once the client closes, and before every run in case
+  one died midway (`node tools/renderers.mjs --clear <node>` by hand). A renderer run starts a client of its own.
+  The lights check prints `luminel:status` while each light is lit (backend, shader pack, pass cost), and `--shots`
+  keeps a screenshot of each lit scene, `<node>-<setup>-<scene>.png`: the pad under the red light and under the blue,
+  and the room seen from a corner.
 - Luminel's commands for Blockpilot, `help luminel:` in game: `luminel:status` (`backend`, `drawing`, `available`, the
   backend that would draw were the pick not held, `held`, `max`, `lights` placed by every owner, `test` placed by the
   script, `drawn` handed to the backend last frame, `pass`, the backend's report of its cost, `iris`, `shader_pack`);

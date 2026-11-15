@@ -4,7 +4,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { nodeDir } from "./nodes.mjs";
+import { runDir } from "./nodes.mjs";
 
 // How long a reply may take, in seconds, unless a script says otherwise.
 export const REPLY_SECONDS = 60;
@@ -14,7 +14,7 @@ export class GameGone extends Error {}
 
 /** The launcher a node's client writes as it starts. */
 export function launcher(node) {
-  return join(nodeDir(node), "run", "blockpilot", "blockpilot");
+  return join(runDir(node), "blockpilot", "blockpilot");
 }
 
 /** Runs a script of Blockpilot commands on a node's client; its replies, one per command. */

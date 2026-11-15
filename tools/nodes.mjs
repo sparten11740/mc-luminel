@@ -23,6 +23,11 @@ export function nodeDir(node) {
   return join(TREE, "versions", node);
 }
 
+/** A node's run folder, where its dev client plays: its world, logs, settings and mods. */
+export function runDir(node) {
+  return join(nodeDir(node), "run");
+}
+
 /** The node the sources are checked in for, as stonecutter.gradle.kts names it active. */
 export function checkedIn() {
   return readFileSync(join(TREE, "stonecutter.gradle.kts"), "utf8").match(/^stonecutter active "([^"]+)"/m)[1];
