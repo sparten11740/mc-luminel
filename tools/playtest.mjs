@@ -107,6 +107,13 @@ const HEADROOM_GROWN = ["26.3"];
 const CAP_EXTRA = 44;
 const CAP_SPACING = 1;
 const CAP_REACH = 4;
+// The sight check's grid, as many lights as the cap check's: how far over the camera the player's feet are put to
+// place it round their eye, and its spacing and reach in blocks, so that it lies wholly over the camera, out of its
+// sight looking straight down, and each of its lights, nearer the camera than the light over the pad and reaching
+// farther, outranks that light by what it adds to the picture.
+const SIGHT_ABOVE = 4;
+const SIGHT_SPACING = 0.5;
+const SIGHT_REACH = 3.5;
 // The room check's closed room: how far south of where the player starts its centre lies, in blocks, clear of the pad
 // and of the cap check's grid; how far its white floor stretches each way from its centre, and how high it is inside.
 const ROOM_SOUTH = 24;
@@ -599,6 +606,29 @@ function checkCap(node, start) {
       + `${cleared.drawn} drawn once cleared`);
 }
 
+// The lights in sight take the backend's places before lights out of view (docs/plan.md 3): with more lights than the
+// cap hung over the camera, out of its sight as it looks straight down at the pad, each nearer than a red light over
+// the pad and so adding more by the ranking's estimate, the red light still lights its spot, where ranked by that
+// estimate alone it would lose its place to them.
+function checkSight(node, start) {
+  if (!drawsHere(node, "sight")) {
+    return;
+  }
+  const centre = layPad(node, start);
+  const { max } = must(node, "luminel:status");
+  const spots = { lit: centre };
+  const before = read(node, "", spots);
+  const [above, back] = [over(centre, CAMERA_HEIGHT + SIGHT_ABOVE), start].map((at) => pos(at).replaceAll(",", " "));
+  must(node, `fly on; server tp @p ${above}; wait 5t; luminel:grid ${max + CAP_EXTRA} ${SIGHT_SPACING} `
+    + `${SIGHT_REACH}; server tp @p ${back}; fly off`);
+  const lit = read(node, addLight("seen", over(centre, LIGHT_HEIGHT), "red"), spots);
+  const { drawn } = must(node, "luminel:status");
+  const rise = change(before, lit, "lit", "r");
+  expect(rise >= LIT && drawn === max,
+    "a light in sight is drawn before more lights than the cap out of sight, though each of them ranks higher",
+    `${drawn} drawn of at most ${max}, the light in sight's spot +${rise}`);
+}
+
 /**
  * Builds the closed room south of where the check starts, unless an earlier check has: grey concrete walls and
  * ceiling round a white concrete floor level with the ground, shut off from the sky. The centre of its floor.
@@ -700,6 +730,10 @@ const CHECKS = {
     about: "a lone light keeps its strength on a surface the night already lights, as on black",
   },
   cap: { run: checkCap, smoke: false, about: "more lights than the cap draw the best ones, and nothing crashes" },
+  sight: {
+    run: checkSight, smoke: false,
+    about: "a light in sight is drawn before more lights than the cap out of sight",
+  },
   room: { run: checkRoom, smoke: false, about: "a red and a blue light in a closed room tint the floor, each its own" },
   timer: { run: checkTimer, smoke: false, about: "the pass's timer reads above zero, and more for more lights" },
 };

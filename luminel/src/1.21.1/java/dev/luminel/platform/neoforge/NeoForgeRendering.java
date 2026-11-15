@@ -18,9 +18,10 @@ import net.neoforged.neoforge.common.NeoForge;
 /**
  * The library's wiring into NeoForge's render events on 1.21.1: the light shaders are registered as the game loads its
  * shaders, and the lights are drawn once the opaque world, entities and block entities included, is on the main
- * target, from the stage event fired there, with the event's view (the renderer takes the projection from the game).
- * Under an Iris shader pack they are drawn once the whole level is, over the pack's finished picture instead, since the
- * pack's own passes paint over anything put on the main target sooner.
+ * target, from the stage event fired there, with the event's view (the renderer takes the projection from the game)
+ * and the frustum the game culled the level by, so the lights in sight are ranked first. Under an Iris shader pack they
+ * are drawn once the whole level is, over the pack's finished picture instead, since the pack's own passes paint over
+ * anything put on the main target sooner.
  */
 public final class NeoForgeRendering {
     private final LuminelClient client;
@@ -67,6 +68,7 @@ public final class NeoForgeRendering {
     private void drawLights(RenderLevelStageEvent event) {
         Minecraft minecraft = Minecraft.getInstance();
         client.drawFrame(new Frame(event.getModelViewMatrix(), event.getCamera().getPosition(),
-            minecraft.getMainRenderTarget()), event.getPartialTick().getGameTimeDeltaPartialTick(false));
+            minecraft.getMainRenderTarget(), event.getFrustum()),
+            event.getPartialTick().getGameTimeDeltaPartialTick(false));
     }
 }

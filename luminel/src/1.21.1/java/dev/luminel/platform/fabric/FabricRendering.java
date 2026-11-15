@@ -10,6 +10,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.CoreShaderRegistrationCallbac
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -17,9 +18,10 @@ import org.joml.Matrix4f;
 /**
  * The library's wiring into Fabric's render events on 1.21.1, as NeoForgeRendering's is into NeoForge's: the light
  * shaders are registered as the game loads its core shaders, the view and the camera are kept as the level starts to
- * draw (the renderer takes the projection from the game), and the lights are drawn once the opaque world, entities and
- * block entities included, is on the main target, just before the debug renderer and the translucent terrain. Under an
- * Iris shader pack they are drawn once the whole level is, over the pack's finished picture instead, through {@code
+ * draw (the renderer takes the projection from the game) and the frustum the game culls the level by once it is set
+ * up, so the lights in sight are ranked first, and the lights are drawn once the opaque world, entities and block
+ * entities included, is on the main target, just before the debug renderer and the translucent terrain. Under an Iris
+ * shader pack they are drawn once the whole level is, over the pack's finished picture instead, through {@code
  * mixin.GameRendererMixin}, as Fabric has no event there.
  */
 public final class FabricRendering {
@@ -30,6 +32,8 @@ public final class FabricRendering {
     /** The level's view matrix this frame, taking positions relative to the camera into view space. */
     private final Matrix4f modelView = new Matrix4f();
     private Vec3 cameraPos = Vec3.ZERO;
+    /** The frustum the game culled the level by this frame, or null before the first. */
+    private Frustum cullFrustum;
 
     private FabricRendering(LuminelClient client) {
         this.client = client;
@@ -40,6 +44,7 @@ public final class FabricRendering {
         FabricRendering rendering = new FabricRendering(client);
         CoreShaderRegistrationCallback.EVENT.register(FabricRendering::registerShaders);
         WorldRenderEvents.START.register(rendering::keepView);
+        WorldRenderEvents.AFTER_SETUP.register(rendering::keepFrustum);
         WorldRenderEvents.BEFORE_DEBUG_RENDER.register(rendering::drawAfterBlockEntities);
         wired = rendering;
     }
@@ -65,6 +70,10 @@ public final class FabricRendering {
         client.noteShaderPack();
     }
 
+    private void keepFrustum(WorldRenderContext context) {
+        cullFrustum = context.frustum();
+    }
+
     private void drawAfterBlockEntities(WorldRenderContext context) {
         if (!client.shaderPackInUse()) {
             drawLights();
@@ -73,7 +82,7 @@ public final class FabricRendering {
 
     private void drawLights() {
         Minecraft minecraft = Minecraft.getInstance();
-        client.drawFrame(new Frame(modelView, cameraPos, minecraft.getMainRenderTarget()),
+        client.drawFrame(new Frame(modelView, cameraPos, minecraft.getMainRenderTarget(), cullFrustum),
             minecraft.getTimer().getGameTimeDeltaPartialTick(false));
     }
 }

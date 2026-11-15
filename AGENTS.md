@@ -75,7 +75,10 @@ occlusion is added.
   the way and none by the sixth tick), `segment` (a segment six blocks long tints the pad under both ends and its
   middle, which a point at its middle with its reach could not, and not three blocks past its end or four beside it),
   `cap` (a grid of 44 more lights than the backend takes, round the player, beside a red light over the pad: the
-  backend is handed its cap, the red light still tints its spot, and once cleared none are handed), `overlap`
+  backend is handed its cap, the red light still tints its spot, and once cleared none are handed), `sight` (as many
+  lights hung over the camera, out of its sight as it looks down at the pad, each ranking above a red light over the
+  pad by what it adds: the red light, in sight, still tints its spot, where a backend not handed the frustum the game
+  culled by would drop it), `overlap`
   (three warm lights hung together light the spot under them more than one alone, yet leave every channel at most
   250: overlapping lights share the headroom up to white rather than clip, so it fails where a renderer still adds)
   and `surface` (a red light over a patch of lime wool tints it at most three quarters as red with the surface term
