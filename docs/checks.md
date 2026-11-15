@@ -60,6 +60,13 @@ These rows were played while the lights were drawn under every pack. Since then 
 `drawUnderShaderPacks` asks for it (docs/plan.md 5); the play tests ask for it before every check but `packs`, which
 plays the default, so the same rows play as before.
 
+Played again on 15 November at dc80604 (light volumes, the headroom boost, the lights asked for under the pack), with
+the same builds: 1.21.11-neoforge (`--smoke`), 26.2-fabric and 26.3-fabric (`lights packs room`) all pass, the red
++92 and the blue +72 or +73 on the pad, the room +84 and +77, and `packs` held on each (by default drawing false and
+the spot moved 0; asked for, +92). On 26.2 and 26.3 Iris undoes the game's reversed depth while a pack draws the
+level, so the depth buffer runs the other way from the game's projection; the lights still fell where they should,
+on the pad from above and on the room's floor and walls from its corner, so the renderer reads that depth right.
+
 Seen: the light is drawn over the pack's finished picture, so the pack never touches it: Complementary darkens and
 vignettes the pad and greys the night, while the spot keeps its full colour, with no bloom round it and none of the
 pack's shadows. It sits where the light is, once, never doubled. The tints are the same as without a pack, to the unit,
