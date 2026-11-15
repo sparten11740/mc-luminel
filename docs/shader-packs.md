@@ -1,0 +1,142 @@
+# Luminel in shader packs: the contract
+
+How a shader pack lights its world with Luminel's lights itself, inside its own lighting, so that its fog, bloom, tone
+mapping and grading treat them as they treat a torch. Without it, Luminel can only put its light over a pack's
+finished picture, which it does not do by default (docs/plan.md 5). The contract is small: Luminel hands the pack its
+lights as a texture it rewrites every frame, and the pack adds one line to its properties, one include and one call
+on the line where it sums its block light. This is version 1 of it.
+
+## What a pack adds
+
+1. In `shaders.properties`:
+
+   ```properties
+   customTexture.luminelLights = luminel:lights
+   ```
+
+   Iris looks the texture up in Minecraft's texture manager each time it binds it, so the pack sees each frame's
+   lights as Luminel writes them. Without Luminel, Iris binds its missing texture instead, and the include gives no
+   light.
+
+2. `luminel.glsl` (`luminel/src/main/resources/assets/luminel/shaderpack/luminel.glsl` here, the same file in every
+   Luminel jar under `assets/luminel/shaderpack/` and in `docs/luminel.glsl`), copied into the pack and included in the
+   programs that light surfaces: `#include "/lib/luminel.glsl"`. It declares the sampler `luminelLights`, so the
+   texture's name in the properties line is fixed. It needs GLSL 3.30 (`texelFetch`, `uintBitsToFloat`, unsigned
+   integers).
+
+3. One call on the pack's block-light line, before the light is multiplied by the surface's colour, in each program
+   that lights surfaces (the translucent ones too where they keep their own copy):
+
+   ```glsl
+   blockLight += luminelLight(playerPos, worldNormal) * MY_BLOCKLIGHT_SCALE;
+   ```
+
+   `playerPos` is the surface's position relative to the camera in world axes, in blocks, what packs call player
+   space (`(gbufferModelViewInverse * viewPos).xyz`, before `cameraPosition` is added); `worldNormal` its unit normal
+   in world axes (`mat3(gbufferModelViewInverse) * viewNormal`).
+
+## The include
+
+- `bool luminelPresent()`: whether Luminel is handing this pack its lights this frame (the header's magic and a
+  contract version the include knows). False without Luminel, and while Luminel's own pass draws instead.
+- `vec3 luminelLight(vec3 playerPos, vec3 worldNormal)`: the light Luminel's lights give a surface at that position
+  facing that way, in linear RGB. It looks up the screen tile the position falls in and adds the lights listed there,
+  each by the same maths as Luminel's own renderer (`assets/luminel/shaders/include/lighting.glsl`): its falloff to its
+  reach from the nearest point of its stretch, how squarely the surface faces that point, and how much of it the way
+  it faces lets through. The include's copy of that maths is generated from the renderer's by `node tools/include.mjs`,
+  and a unit test fails when the two differ.
+- `int luminelLightCount()`: how many lights the texture holds this frame.
+
+**Units and colour space.** Linear RGB with Rec. 709 primaries (sRGB's): each light's colour is stored with the sRGB
+curve taken off, times its intensity and its fade. 1 is what a light of intensity 1 and white colour gives a surface
+facing it at the light itself, the strength of the game's brightest block light (level 15) in the lightmap, so a pack
+multiplies by what it multiplies its block light by at level 15 (Photon's `blocklight_scale`, say), and converts to its
+own working space if that is not linear Rec. 709 (Photon's Rec. 2020; Complementary's squared sum). Luminel's light
+never reaches past its reach, and leaves tone mapping to the pack: overlapping lights add.
+
+## The texture
+
+`luminel:lights`: RGBA8, 256 texels wide and as many rows as the layout takes (28 in version 1); a pack never reads
+anything but the header's words at fixed places, and finds everything else from them. It is read with `texelFetch`, so
+its filtering does not matter.
+
+**Words.** Every texel holds one 32-bit word, its four bytes in red, green, blue and alpha, least significant first
+(`word = r | g << 8 | b << 16 | a << 24`, each byte read back as `round(channel * 255)`). The texels run along each row,
+row after row: word `i` is texel `(i % 256, i / 256)`. A float is the word's bits as an IEEE 754 single
+(`uintBitsToFloat`), exactly as Luminel worked it out; a count or an index is the word as an unsigned integer. RGBA8 is
+the one format Minecraft's texture manager takes on every version Luminel runs on (1.21.11 and 26.1.2 have no float
+format at all; 26.2 and 26.3 add RGBA16F and RGBA32F, and 1.21.1's plain OpenGL could make one), and a word a texel
+keeps every float to the bit on all of them, so one layout and one include serve every version.
+
+**Header**, words 0 to 31:
+
+| Word | What |
+|---|---|
+| 0 | magic, `0x4C4E4D4C` (the bytes `LMNL`) |
+| 1 | contract version, 1 |
+| 2 | how many lights follow, at most 256 |
+| 3 | the word the lights start at (32) |
+| 4 | words a light (16) |
+| 5 | the word the tiles start at |
+| 6 | words a tile (5) |
+| 7 | the most lights a tile lists (16) |
+| 8, 9 | the tile grid's columns and rows (32, 18) |
+| 10 to 13 | the grid's rectangle of view slopes: least x, least y, most x, most y (floats) |
+| 14 to 22 | the view's rotation, three columns of three (floats) |
+| 23 to 25 | the view's translation, which with the rotation takes a position relative to the camera into view space |
+| 26 | a frame number, one more each frame Luminel writes the texture |
+| 27 to 31 | 0, kept for later versions |
+
+**A light**, 16 words, in the order Luminel ranks them (in sight first, then by priority, then by what each adds):
+
+| Words | What |
+|---|---|
+| 0 to 2 | one end of the stretch it shines from, relative to the camera in world axes, in blocks |
+| 3 | its reach, in blocks, from the nearest point of the stretch |
+| 4 to 6 | the other end; the first again for a point light |
+| 7 | its intensity, 0 to 1 |
+| 8 to 10 | its colour, linear RGB, 0 to 1 |
+| 11 | its fade, 0 to 1, as it comes and goes over three ticks |
+| 12 to 14 | the way it faces, a unit vector in world axes, or 0 for a light facing every way |
+| 15 | 0, kept for later versions |
+
+Positions are relative to the camera, never absolute world coordinates, which a float could not hold to the block
+where a Sable plot lies 2e7 blocks out.
+
+**Tiles.** The tiles divide the view into a grid of rectangles of view slopes, x and y over the distance in front of
+the camera in view space, which a perspective projection maps to rectangles on screen. They are laid over the part of
+the view the lights reach, at most four slopes either way. A tile lists, in the lights' order, at most 16 of the lights
+whose screen volume (`render.LightVolume`, the part of the view each light can reach) overlaps it: every light reaching
+round the camera, and the others by their rectangles. A tile is 5 words: the count, then the lights' indices a byte
+each, four to a word, least significant byte first. The tile a position falls in: `v = R * playerPos + t` with the
+header's view; the slopes `v.xy / max(-v.z, 1e-4)`; column and row their place in the grid's rectangle, clamped into
+the grid; tile `row * columns + column`. Clamping keeps the lookup whole: a position past the grid's edge falls in an
+edge tile, whose list holds every light reaching past that edge. Because the include works the tile out from the
+position with Luminel's own view, the lookup is the same whatever the pack's resolution, render scale, TAA jitter or
+view bobbing.
+
+Beyond 16 lights in one tile, the least ranked are left out of that tile; a forward pack so tests at most 16 lights a
+pixel, and most pixels far fewer.
+
+## How Luminel knows a pack draws its light
+
+Luminel asks Iris, through its compat (`compat/Iris`), for the custom textures of the pack in use, as Iris read them
+from `shaders.properties` with the pack's options applied. When they hold `luminelLights` naming `luminel:lights`,
+Luminel's backend `shaderpack` draws: each frame, before the level is drawn, it writes the frame's lights into the
+texture, and Luminel's own pass stands down. The API then says light is drawn (`LuminelApi.drawing()` true, backend
+`shaderpack`, `shaderPack()` true), so a mod such as SignMod keeps its light rather than its halo, and
+`luminel:status` names the backend. The player's `drawUnderShaderPacks` setting concerns only packs that do not
+declare the contract: they are drawn over, or not at all, as before. Holding the backend to another
+(`/luminel backend depth`) leaves the texture without its magic, so the pack draws none of it.
+
+## Not yet
+
+- A pack cannot yet ask whether Luminel is installed before it compiles (a `#define LUMINEL`); `luminelPresent()` is
+  read at run time. A define needs a hook into Iris, which phase 2 of the plan may add.
+- Occlusion: the grid Luminel's renderer builds to keep light from passing walls (128 blocks a side, a bit a block)
+  could be offered to packs as a second 2D texture, the only kind a pack can name. Not part of version 1.
+- A float texture: on the versions that have one it could halve the fetches a light takes, as a new texture name in a
+  later version, beside this one.
+
+Any change that would break a pack's include comes as a new texture name; within `luminel:lights` the layout only
+grows, the version saying what is there.
