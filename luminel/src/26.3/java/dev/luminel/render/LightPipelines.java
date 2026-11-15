@@ -23,12 +23,12 @@ import net.minecraft.resources.Identifier;
  * touching its alpha: the default shaping screened into it, the others added. Each takes the game's own projection
  * buffer beside the renderer's uniforms, since the quads are drawn through that projection and the shader inverts it,
  * and a copy of the scene, which every mode shapes its light by: the default grows each light by the share of the
- * headroom the surface had filled and takes on some of a coloured surface's own colour, reading the game's lightmap as
- * well to find it, the others multiply by the scene's colour or hue. Each reads the lights' visibility volumes too, a
- * texture with linear filtering and an entry for each light in a uniform block of its own, for the shadows of the
- * lights that ask for them. On NeoForge the game compiles them as it loads its shaders, so a broken shader fails loudly
- * at start-up rather than on the first light; Fabric has no such registration, so there they compile as the first light
- * is drawn.
+ * headroom the surface had filled and takes on the surface's own colour, reading the game's lightmap and the grid of
+ * the game's light round the camera as well to find it, the others multiply by the scene's colour or hue. Each reads
+ * the lights' visibility volumes too, a texture with linear filtering and an entry for each light in a uniform block of
+ * its own, for the shadows of the lights that ask for them. On NeoForge the game compiles them as it loads its shaders,
+ * so a broken shader fails loudly at start-up rather than on the first light; Fabric has no such registration, so there
+ * they compile as the first light is drawn.
  */
 public final class LightPipelines {
     /**
@@ -49,6 +49,8 @@ public final class LightPipelines {
      * to take the game's light out of what a surface shows ({@link GameLight}).
      */
     public static final String LIGHTMAP_SAMPLER = "LightmapSampler";
+    /** The game's own light round the camera, a byte a block ({@link GameLightGrid}), read by the default shaping. */
+    public static final String GAME_LIGHT_SAMPLER = "GameLightSampler";
     /** Each light's entry for its visibility volume, a uniform block beside the lights'. */
     public static final String SHADOWS_UNIFORM = "LuminelShadows";
     /** The lights' visibility volumes, a texture read with linear filtering. */
@@ -79,9 +81,10 @@ public final class LightPipelines {
         .withUniform(SCENE_SAMPLER, UniformType.COMBINED_IMAGE_SAMPLER)
         .withUniform(VOLUME_SAMPLER, UniformType.COMBINED_IMAGE_SAMPLER)
         .build();
-    /** What the shapings reading the game's light bind besides: its lightmap. */
+    /** What the shapings reading the game's light bind besides: its lightmap and the grid of it round the camera. */
     private static final BindGroupLayout GAME_LIGHT_LAYOUT = BindGroupLayout.builder()
         .withUniform(LIGHTMAP_SAMPLER, UniformType.COMBINED_IMAGE_SAMPLER)
+        .withUniform(GAME_LIGHT_SAMPLER, UniformType.COMBINED_IMAGE_SAMPLER)
         .build();
 
     private static final Map<Shaping, RenderPipeline> PIPELINES = build();

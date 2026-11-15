@@ -81,6 +81,11 @@ public final class DepthLightRenderer implements Backend {
     private final VisibilityVolumes volumes = new VisibilityVolumes();
     private GpuTexture volumeTexture;
     private GpuTextureView volumeTextureView;
+    /** The game's light round the camera, a byte a block, as {@link GameLightGrid} lays it out. */
+    private GpuTexture gameLightTexture;
+    private GpuTextureView gameLightTextureView;
+    /** The grid last uploaded, so that a grid made anew is uploaded whole; null before the first. */
+    private GameLightGrid uploadedGameLight;
     /** Whether a main target of another colour format has been logged, which is done once. */
     private boolean warnedFormat;
 
@@ -114,6 +119,11 @@ public final class DepthLightRenderer implements Backend {
     }
 
     @Override
+    public boolean needsGameLight() {
+        return shaping.current().readsGameLight();
+    }
+
+    @Override
     public void draw(Frame frame, List<? extends DrawnLight> lights) {
         if (lights.isEmpty()) {
             timer.forget();
@@ -142,6 +152,9 @@ public final class DepthLightRenderer implements Backend {
         writeFrame(encoder, frame, count);
         uploadVolumes(device, encoder);
         Shaping mode = shaping.current();
+        if (mode.readsGameLight()) {
+            uploadGameLight(device, encoder, frame.gameLight());
+        }
         timer.begin(encoder);
         copyScene(device, encoder, target);
         GpuSampler nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
@@ -159,18 +172,46 @@ public final class DepthLightRenderer implements Backend {
             pass.setUniform(LightPipelines.SCENE_SAMPLER, sceneCopyView, nearest);
             if (mode.readsGameLight()) {
                 pass.setUniform(LightPipelines.LIGHTMAP_SAMPLER, Minecraft.getInstance().gameRenderer.levelLightmap(),
-                    nearest);
+                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+                pass.setUniform(LightPipelines.GAME_LIGHT_SAMPLER, gameLightTextureView, nearest);
             }
             pass.draw(QUAD_VERTICES, count, 0, 0);
         }
         timer.end(encoder);
     }
 
-    /** The pass's times on the GPU, once any are timed, and what the visibility volumes cost the CPU. */
+    /**
+     * The pass's times on the GPU, once any are timed, and what the visibility volumes and the game light's grid cost
+     * the CPU.
+     */
     @Override
     public String report() {
         String pass = timer.report();
-        return pass == null ? null : pass + "; " + volumes.report();
+        if (pass == null) {
+            return null;
+        }
+        return pass + "; " + volumes.report() + (uploadedGameLight == null ? "" : "; " + uploadedGameLight.report());
+    }
+
+    /**
+     * Makes the game light's texture the first time, and uploads the sections of the game's light changed since the
+     * last frame, or every section of a grid made anew.
+     */
+    private void uploadGameLight(GpuDevice device, CommandEncoder encoder, GameLightGrid grid) {
+        if (gameLightTexture == null) {
+            gameLightTexture = device.createTexture(() -> "Luminel game light", SAMPLED_COPY_USAGE,
+                GpuFormat.RGBA8_UNORM, GameLightGrid.TEXTURE_WIDTH, GameLightGrid.TEXTURE_HEIGHT, 1, 1);
+            gameLightTextureView = device.createTextureView(gameLightTexture);
+        }
+        if (grid == null) {
+            return;
+        }
+        if (grid != uploadedGameLight) {
+            grid.uploadAllAgain();
+            uploadedGameLight = grid;
+        }
+        grid.upload((x, y, width, height, texels) -> encoder.writeToTexture(gameLightTexture, texels, 0, 0, x, y,
+            width, height));
     }
 
     /**
