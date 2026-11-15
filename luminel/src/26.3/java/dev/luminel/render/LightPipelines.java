@@ -2,6 +2,7 @@ package dev.luminel.render;
 
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
+import com.mojang.renderpearl.api.pipeline.BlendFactor;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
@@ -18,11 +19,11 @@ import net.minecraft.resources.Identifier;
 /**
  * The render pipelines of the depth renderer, one for each shaping mode: the same shaders
  * ({@code assets/luminel/shaders/core/depth_lights.vsh} and {@code .fsh}) compiled with that mode's define, drawing
- * quads over the part of the screen their lights reach, each added to the main colour target's colour without touching
- * its alpha. Each takes the game's own projection buffer beside the renderer's uniforms, since the quads are drawn
- * through that projection and the shader inverts it. On NeoForge the game compiles them as it loads its shaders, so a
- * broken shader fails loudly at start-up rather than on the first light; Fabric has no such registration, so there
- * they compile as the first light is drawn.
+ * quads over the part of the screen their lights reach, each blended into the main colour target's colour without
+ * touching its alpha: the default shaping screened into it, the others added. Each takes the game's own projection
+ * buffer beside the renderer's uniforms, since the quads are drawn through that projection and the shader inverts it.
+ * On NeoForge the game compiles them as it loads its shaders, so a broken shader fails loudly at start-up rather than
+ * on the first light; Fabric has no such registration, so there they compile as the first light is drawn.
  */
 public final class LightPipelines {
     /**
@@ -44,6 +45,11 @@ public final class LightPipelines {
     private static final String SHAPING_DEFINE = "SHAPING";
     /** The define giving the shaders the room in the uniform blocks, as {@link LightBlocks#MAX_LIGHTS}. */
     private static final String MAX_LIGHTS_DEFINE = "MAX_LIGHTS";
+    /**
+     * Light screened into the headroom the surface has left: out = 1 - (1 - scene) * (1 - light), so overlapping
+     * lights brighten towards white, in any order, and never past it, where adding them blew the picture out.
+     */
+    private static final BlendFunction SCREENED = new BlendFunction(BlendFactor.ONE, BlendFactor.ONE_MINUS_SRC_COLOR);
     /** The shaders, the vertex and the fragment shader under the same name. */
     private static final Identifier SHADER = Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "core/depth_lights");
     /** What every mode binds of its own: the three uniform blocks and the depth. */
@@ -83,6 +89,7 @@ public final class LightPipelines {
 
     private static RenderPipeline pipeline(Shaping shaping) {
         String name = shaping.name().toLowerCase();
+        BlendFunction blend = shaping == Shaping.ADDITIVE ? SCREENED : BlendFunction.ADDITIVE;
         RenderPipeline.Builder builder = RenderPipeline.builder()
             .withLocation(Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "pipeline/depth_lights_" + name))
             .withVertexShader(SHADER)
@@ -91,8 +98,7 @@ public final class LightPipelines {
             .withShaderDefine(MAX_LIGHTS_DEFINE, LightBlocks.MAX_LIGHTS)
             .withBindGroupLayout(BindGroupLayouts.PROJECTION)
             .withBindGroupLayout(LIGHTS_LAYOUT)
-            .withColorTargetState(new ColorTargetState(Optional.of(BlendFunction.ADDITIVE), TARGET_FORMAT,
-                ColorTargetState.WRITE_COLOR))
+            .withColorTargetState(new ColorTargetState(Optional.of(blend), TARGET_FORMAT, ColorTargetState.WRITE_COLOR))
             .withPrimitiveTopology(PrimitiveTopology.TRIANGLES);
         if (shaping.shapedByScene()) {
             builder.withBindGroupLayout(SCENE_LAYOUT);
