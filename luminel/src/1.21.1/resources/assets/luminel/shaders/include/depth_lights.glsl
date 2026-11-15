@@ -2,16 +2,17 @@
 // (core/depth_lights_<mode>.fsh), each defining SHAPING before it, since 1.21.1's core shaders take no defines from the
 // game. It lights the opaque world from its depth alone, quad by quad over the part of the screen each quad's lights
 // reach (core/depth_lights.vsh): each pixel's view-space position comes back from its depth and the game's projection,
-// inverted in the vertex shader; a pixel none of the quad's lights reaches is let go before anything more is done, and
-// the rest take their normal from their neighbours' positions and the quad's lights, from the first in reach on, by the
-// shared maths of luminel:lighting.glsl, blended over what the quads before put there. 0 lights in the light's own
-// colour, each light first taking on some of a coloured surface's own colour, found with the game's lightmap where the
-// quad's first light hangs, and grown by the share of the headroom the surface had filled, then screened into the
-// headroom it has left: the quad's lights into one another here, as the renderer's blend (ONE, ONE_MINUS_SRC_COLOR)
-// screens the quad into the scene and the quads before, the same in any order and never past white. 1 adds the light
-// multiplied by the scene's colour, 2 in the scene colour's hue, kept to be compared as they are on the other trees.
-// Every mode reads the scene from a copy taken before the pass. A light with shadows is first dimmed by the share of it
-// its visibility volume says reaches the pixel past the blocks between, by the shared maths of luminel:occlusion.glsl.
+// inverted in the vertex shader; a pixel none of the quad's lights reaches (within its reach, and its cone for a spot
+// light) is let go before anything more is done, and the rest take their normal from their neighbours' positions and
+// the quad's lights, from the first in reach on, by the shared maths of luminel:lighting.glsl, blended over what the
+// quads before put there. 0 lights in the light's own colour, each light first taking on some of a coloured surface's
+// own colour, found with the game's lightmap where the quad's first light hangs, and grown by the share of the headroom
+// the surface had filled, then screened into the headroom it has left: the quad's lights into one another here, as the
+// renderer's blend (ONE, ONE_MINUS_SRC_COLOR) screens the quad into the scene and the quads before, the same in any
+// order and never past white. 1 adds the light multiplied by the scene's colour, 2 in the scene colour's hue, kept to
+// be compared as they are on the other trees. Every mode reads the scene from a copy taken before the pass. A light
+// with shadows is first dimmed by the share of it its visibility volume says reaches the pixel past the blocks between,
+// by the shared maths of luminel:occlusion.glsl.
 
 // Veil, which Sable carries, reads every core shader of the game's, writes it out again and links it, and looks up each
 // uniform the program then has, a uniform block's among them. Three things here are as they are for it. No function is
@@ -111,7 +112,7 @@ void main() {
     int end = firstLight + lightCount;
     // A for loop, as Veil writes a while loop's body out without its semicolons.
     for (; i < end; i++) {
-        if (luminelReaches(position, Lights[i * 4], Lights[i * 4 + 1], Lights[i * 4 + 3])) {
+        if (luminelReachesInCone(position, Lights[i * 4], Lights[i * 4 + 1], Lights[i * 4 + 3])) {
             break;
         }
     }
@@ -130,7 +131,7 @@ void main() {
     LuminelVolumePlace volumePlace = luminelVolumePlace(position, normal, viewToWorld, intBitsToFloat(Frame[6].xyz));
     vec3 light = vec3(0.0);
     for (; i < end; i++) {
-        vec3 one = luminelShade(position, normal, Lights[i * 4], Lights[i * 4 + 1], Lights[i * 4 + 2],
+        vec3 one = luminelShadeInCone(position, normal, Lights[i * 4], Lights[i * 4 + 1], Lights[i * 4 + 2],
             Lights[i * 4 + 3]);
         one *= luminelVolumeVisibility(volumePlace, one, shadowOf(i));
 #if SHAPING == 0
