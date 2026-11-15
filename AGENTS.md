@@ -202,18 +202,20 @@ the blocks round the camera is for.
   `config/luminel.json` (`backend`: `auto` or a backend's id; `drawUnderShaderPacks`, false by default; a key it does
   not know passed over); `render/Shaping` the three ways our renderer shapes light and
   `ShapingSetting` the one in use, `render/LightBlocks` the uniform blocks every version's renderer writes alike for
-  the shared shader include, `render/LightVolume` the part of the screen a light reaches, worked out as view-space
-  slopes without the projection, `render/LightQuads` the quads crowding lights share, `render/PassTimes` the pass's
-  GPU times the status reports, and for the shader-pack contract `render/ShaderPackLights`, what the texture holds
-  (RGBA8, a word a texel: header, lights, tiles), `render/LightTiles` the tiles of the view each listing the lights
-  reaching it, and `render/LightsTexture`, the texture as each tree holds it; `client/` the `/luminel` command, the same
-  for every loader's command source, its test lights and their grid (`LightGrid`); `LuminelClient` what starts on a
-  client: it starts the API on the first client tick, ticks the leases, takes every light away when the player leaves a
-  level, publishes the status and draws each frame: before the level is drawn for a backend drawing inside a shader pack
-  (`beforeLevel`), and once the world the lights light is drawn for every other (`drawFrame`).
-  `resources/assets/luminel/shaderpack/luminel.glsl` is the contract's include, which packs copy, written by
-  `tools/include.mjs`. `platform/neoforge/` and `platform/fabric/` hold each loader's entry point, which starts the
-  client, ticks it and registers the command; nothing outside `platform/` names a loader.
+  the shared shader include, `render/GameLight` the game's block and sky light where each light hangs, packed as the
+  texel of the game's lightmap by which the shader takes the game's own light out of a surface's colour,
+  `render/LightVolume` the part of the screen a light reaches, worked out as view-space slopes without the projection,
+  `render/LightQuads` the quads crowding lights share, `render/PassTimes` the pass's GPU times the status reports, and
+  for the shader-pack contract `render/ShaderPackLights`, what the texture holds (RGBA8, a word a texel: header, lights,
+  tiles), `render/LightTiles` the tiles of the view each listing the lights reaching it, and `render/LightsTexture`, the
+  texture as each tree holds it; `client/` the `/luminel` command, the same for every loader's command source, its test
+  lights and their grid (`LightGrid`); `LuminelClient` what starts on a client: it starts the API on the first client
+  tick, ticks the leases, takes every light away when the player leaves a level, publishes the status and draws each
+  frame: before the level is drawn for a backend drawing inside a shader pack (`beforeLevel`), and once the world the
+  lights light is drawn for every other (`drawFrame`). `resources/assets/luminel/shaderpack/luminel.glsl` is the
+  contract's include, which packs copy, written by `tools/include.mjs`. `platform/neoforge/` and `platform/fabric/` hold
+  each loader's entry point, which starts the client, ticks it and registers the command; nothing outside `platform/`
+  names a loader.
 - `luminel/src/<tree>/java/dev/luminel`: what only a range of versions has, kept thin, the same classes in each tree:
   `backend/Backends` the backends the client starts with, the shader-pack backend first,
   `render/RegisteredLightsTexture` the texture `luminel:lights` registered in the game's texture manager the first time
@@ -229,32 +231,37 @@ the blocks round the camera is for.
   projecting them through the game's own projection buffer and inverting it in the shader, its default shaping growing
   each light by the share of each channel the surface showed before any light (`LUMINEL_HEADROOM_BOOST` in the shared
   `lighting.glsl`, read from a copy of the scene taken each frame lights are drawn), so that screened light keeps more
-  of its strength on a mid-grey surface; and Fabric's wiring takes the after-level moment, where the lights go under a
-  shader pack, from `platform/fabric/mixin/GameRendererMixin`, named in fabric.mod.json only where the tree has a mixin
-  config (`src/<tree>/templates/luminel.mixins.json`). `src/1.21.11/resources` holds the vertex and fragment shaders,
-  which import the lighting maths every version's shader shares (`#moj_import <luminel:lighting.glsl>`, in
+  of its strength on a mid-grey surface, and multiplying it first by the hue of a strongly coloured surface, the scene
+  copy divided by the colour of the game's own light where the light hangs (`luminelSurface` in `lighting.glsl`, the
+  game's lightmap bound as a third sampler: `LightTexture`'s view on 1.21.11, the game renderer's `levelLightmap()` from
+  26.1); and Fabric's wiring takes the after-level moment, where the lights go under a shader pack, from
+  `platform/fabric/mixin/GameRendererMixin`, named in fabric.mod.json only where the tree has a mixin config
+  (`src/<tree>/templates/luminel.mixins.json`). `src/1.21.11/resources` holds the vertex and fragment shaders, which
+  import the lighting maths every version's shader shares (`#moj_import <luminel:lighting.glsl>`, in
   `src/main/resources/assets/luminel/shaders/include`). `src/26.3` serves 26.3, whose GPU API moved to
   `com.mojang.renderpearl`: the same renderer, drawn once the game's one main render pass has closed (NeoForge
   `AfterLevel`, Fabric `END_MAIN`, and its mixin's after-level moment under a shader pack), from the frame
   `render/LevelFrame` reads off the game's render state; its lights are drawn as quads through the game's own projection
   buffer, view bobbing included, which its shader inverts, reading depth reversed (the far plane at 0) and Vulkan's
   zero-to-one depth from the frame's block, importing the shared maths with `#include`; its default shaping grows each
-  light by the share of the headroom the surface had filled, as 1.21.11's does. `src/1.21.1` predates the render
-  pipeline API: its `render/DepthLightRenderer` draws the same pass in plain OpenGL, its lights as quads over the part
-  of the screen they reach in one instanced draw from no vertices, projected through the game's projection
-  (`RenderSystem`'s, view bobbing included) as `ProjMat`, which its vertex shader inverts, the default shaping's quads
-  blended ONE, ONE_MINUS_SRC_COLOR, each light grown first as on the other trees (by the shared
-  `LUMINEL_HEADROOM_BOOST`, from a copy of the scene taken each frame lights are drawn), with a core shader for each
-  shaping from `render/LightShaders` (registered as the game loads its shaders), the uniform blocks in GL buffers bound
-  by hand each time it draws, and a framebuffer of its own holding only the main colour; its wiring draws after block
-  entities (NeoForge's `AFTER_BLOCK_ENTITIES`, Fabric's `BEFORE_DEBUG_RENDER`) and, under a shader pack, after the level
-  (NeoForge's `AFTER_LEVEL`, Fabric's own `GameRendererMixin`). `src/1.21.1/resources` holds its shaders: the vertex
-  shader placing the quads, each shaping's fragment shader defining its mode and importing the shader's body
-  (`luminel:depth_lights.glsl`), and the room in the uniform blocks both import (`luminel:depth_lights_room.glsl`).
-  1.21.1 has Veil too: `backend/VeilBackend` is the backend handing each frame's lights to Veil's light renderer,
-  available once `compat/Veil` allows and the player has first been in a world ten seconds, and `backend/VeilLights` the
-  calls into Veil (a light facing every way as point lights, a segment as points half its reach apart; a facing light as
-  an area light), Veil's buffers held on from the first light drawn until another backend takes over.
+  light by the share of the headroom the surface had filled and takes on a coloured surface's own colour by the game's
+  lightmap (`levelLightmap()`), as 1.21.11's does. `src/1.21.1` predates the render pipeline API: its
+  `render/DepthLightRenderer` draws the same pass in plain OpenGL, its lights as quads over the part of the screen they
+  reach in one instanced draw from no vertices, projected through the game's projection (`RenderSystem`'s, view bobbing
+  included) as `ProjMat`, which its vertex shader inverts, the default shaping's quads blended ONE, ONE_MINUS_SRC_COLOR,
+  each light grown first as on the other trees (by the shared `LUMINEL_HEADROOM_BOOST`, from a copy of the scene taken
+  each frame lights are drawn) and taking on a coloured surface's own colour by the game's lightmap, whose GL texture
+  the game hands its shaders as their third, with a core shader for each shaping from `render/LightShaders` (registered
+  as the game loads its shaders), the uniform blocks in GL buffers bound by hand each time it draws, and a framebuffer
+  of its own holding only the main colour; its wiring draws after block entities (NeoForge's `AFTER_BLOCK_ENTITIES`,
+  Fabric's `BEFORE_DEBUG_RENDER`) and, under a shader pack, after the level (NeoForge's `AFTER_LEVEL`, Fabric's own
+  `GameRendererMixin`). `src/1.21.1/resources` holds its shaders: the vertex shader placing the quads, each shaping's
+  fragment shader defining its mode and importing the shader's body (`luminel:depth_lights.glsl`), and the room in the
+  uniform blocks both import (`luminel:depth_lights_room.glsl`). 1.21.1 has Veil too: `backend/VeilBackend` is the
+  backend handing each frame's lights to Veil's light renderer, available once `compat/Veil` allows and the player has
+  first been in a world ten seconds, and `backend/VeilLights` the calls into Veil (a light facing every way as point
+  lights, a segment as points half its reach apart; a facing light as an area light), Veil's buffers held on from the
+  first light drawn until another backend takes over.
 - `luminel/src/playtest/java/dev/luminel/playtest`: the play tests' commands for Blockpilot, `PlayTestCommands`, and
   `ScriptLights`, the lights a script places by name as the test owner `luminel-test`, through the public API. A source
   set of its own (`luminel/playtest.gradle.kts`) that every build compiles against Blockpilot's API and the dev client

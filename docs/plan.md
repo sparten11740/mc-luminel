@@ -78,8 +78,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   (and on NeoForge over clouds and weather too). Matrices: the game's own projection buffer (with view bobbing)
   inverted in the shader from 1.21.11 on; on 1.21.1 the game's projection (`RenderSystem`'s, with view bobbing)
   inverted in the shader too, and the events' view.
-- **Shading**: additive by default (the only shaping that keeps the light's own colour on coloured surfaces); scene and
-  hue kept for comparison. The default screens each light into the headroom the surface has left,
+- **Shading**: additive by default (the only shaping that keeps the light's own colour on coloured surfaces, but for
+  some of a strongly coloured one's, below); scene and hue kept for comparison. The default screens each light into
+  the headroom the surface has left,
   `out=1-(1-scene)*(1-light)`, in any order and never past white, where plain adding blew overlapping lights out (the
   panel, 15 November; fixed in the renderer, not an API field, and stated in `Light`'s javadoc): on every tree the
   blend `ONE, ONE_MINUS_SRC_COLOR`, a quad's lights screened into one another in the shader. It weakens light on
@@ -93,14 +94,42 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   camera; on 1.21.11 the copy and the growth are lost in the noise between two rounds (0.16 to 0.18, 0.30 to 0.42,
   0.80 to 0.96 ms at 16, 64 and 256 from above and 1.16 to 1.18 ms for 32 round the camera, with or without them), and
   1.21.1 with them reads 0.24, 0.45 to 0.48, 0.83 to 0.92 and 1.19 to 1.21 ms against the table's 0.22, 0.40, 0.91 and
-  1.20 without. Growing more clipped the noon floor under many lights. The panel's gated surface term (each light times
-  the scene's `hue^1.5` where the scene is saturated) was tried on 1.21.1 and taken out again: it reads the scene as
-  lit, so at night the game's own light passed for the surface's colour (white concrete read lavender, grass grey); it
-  waits for the surface's own colour (albedo) or the occlusion grid. No RGBA16F light buffer until every tree has a
-  float colour format. The spike's falloff was too steep; it now falls by the distance as a share of the reach, tuned by
-  screenshots, so a light keeps 45% of its strength halfway to its reach and a longer reach lights its middle more
-  strongly. A facing light shines on surfaces from half a block before its nearest point (`LUMINEL_FACING_LIFT`), so a
-  strip lying on a floor lights the floor round it; reach and the fade behind it are measured from the strip itself.
+  1.20 without. Growing more clipped the noon floor under many lights. On a strongly coloured surface a light takes on
+  some of its colour, as real light does (15 November, every tree): before it grows, each light is multiplied by
+  `mix(1, hue^1.5, gate)`, the hue of the scene copy divided by the colour of the game's own light where the light
+  hangs. The panel's first surface term took the hue of the scene as it was lit, so at night the game's light passed
+  for the surface's colour (white concrete read lavender, grass grey), and it was taken out again; now the CPU reads
+  the block and sky light where each light hangs (`render.GameLight`: the middle of its stretch, half a block out along
+  a facing light's facing) into the spare w of its colour, and the shader divides by that texel of the game's
+  lightmap, bound to the default shaping alone, a quad's lights taking its first light's. Three gates leave a light
+  its own colour: the game's light where it hangs too dim to show colours (its brightest channel from 0.2 to 0.35; a
+  closed room at night reads 0.1, moonlight under the open sky 0.49), a pixel too dark for its hue to be more than
+  8-bit rounding (0.04 to 0.08) and a surface little saturated once the game's light is taken out (0.25 to 0.5; white
+  concrete 0.03, grass 0.53). Against the renderer before it, the same scenes shot under both on NeoForge (26.3 on
+  OpenGL, the backend it picks here, but its torch room and cost on Vulkan, where alone its pass is timed); the pass by
+  its timer seen from above with the window unfocused, so at the GPU's idle clocks, two rounds each on 1.21.11 and
+  1.21.1, five on 26.3 with both renderers taken in turn in one session through a switch since removed:
+
+  | | 1.21.11 | 1.21.1 | 26.3 |
+  |---|---|---|---|
+  | red and blue pools on the moonlit white floor | +98, +74 both ways | +97, +77 both ways | +99, +73 both ways |
+  | a closed stone room at night, a blue light | the same to the bit | the same to the bit | the same to the bit |
+  | lit grass green-hued under 64 lights, midnight | 29.2% to 61.9% | 30.5% to 61.6% | 29.1% to 62.5% |
+  | the same at noon | 50.8% to 65.5% | 50.1% to 64.4% | 51.1% to 65.7% |
+  | a blue lamp in a closed red wool room at night | +84 both ways | +84 both ways | +84 both ways |
+  | a blue light in a white room lit by torches | the same | blueness +149 to +147 | the same |
+  | the pass at 16, 64 and 256 lights | +0.03, +0.05, +0.17 ms | -0.01, +0.03, +0.07 ms | +0.05, -0.02, +0.12 ms |
+
+  The white floor under the grid reaches 255 nowhere at midnight, and at noon only where 254 rounds up a step (0.03% of
+  it on 1.21.11, 0.05% on 26.3); strip cores are as before. The `surface` play test's red light raises lime wool's
+  redness by 44 against the moonlit pad's 92 or 93 on every tree, where 1.21.1 before its port raised it by 95. The
+  ungated form, each light times every surface's own colour as Veil draws it, is the option not taken: on 1.21.11 it
+  left the blue lamp in the red wool room +8, as dim as under Veil, where the game shows the wool too dark to have a
+  colour. No RGBA16F light buffer until every tree has a float colour format. The spike's falloff was too steep; it now
+  falls by the distance as a share of the reach, tuned by screenshots, so a light keeps 45% of its strength halfway to
+  its reach and a longer reach lights its middle more strongly. A facing light shines on surfaces from half a block
+  before its nearest point (`LUMINEL_FACING_LIFT`), so a strip lying on a floor lights the floor round it; reach and the
+  fade behind it are measured from the strip itself.
 - **Normals**: rebuilt from depth, checked on 15 November against Veil 4.5.2's own normal buffer in the same frame
   (1.21.1 NeoForge, nine views): they agree on block faces (99% within 2.1 degrees) and entity bodies, and differ only
   on the one-pixel line of a crease, where either face is right, on entities' outlines (2 to 4% of their pixels by
@@ -108,8 +137,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   Veil's entities look more natural not for its normals (shading ours with them changes nothing measurable) but for
   light times the surface's own colour and a wrap that still lights faces turned away at 29%: with both, our light on
   entities follows Veil's at a correlation of 0.94, against 0.77 as it is. Neither is taken: the surface's own colour
-  needs a buffer the depth-only pass does not have (stand-ins from the scene copy did worse, 0.74), and the wrap would
-  light walls turned away from a light. Our N·L is already the stronger, 3.6 times Veil's light on entities.
+  needs a buffer the depth-only pass does not have (stand-ins from the scene copy did worse, 0.74; Shading's surface
+  term takes on only a strongly coloured surface's hue, where the game's light shows it), and the wrap would light walls
+  turned away from a light. Our N·L is already the stronger, 3.6 times Veil's light on entities.
 - **Cost**: screen-space light volumes, on every tree. The CPU works out the part of the screen each light reaches as
   a rectangle of view-space slopes (`render.LightVolume`: the tangent planes through the eye of the sphere round each
   end of its stretch, a quarter block wider for the view bobbing), set up at the farthest depth the light reaches; the
