@@ -101,7 +101,7 @@ public final class DepthLightRenderer implements Backend {
 
     @Override
     public Set<Class<? extends Light>> kinds() {
-        return LightKind.stretches();
+        return LightKind.all();
     }
 
     @Override

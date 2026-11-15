@@ -5,16 +5,17 @@
 #include <luminel:occlusion.glsl>
 
 // Lights the world from its depth alone, quad by quad over the part of the screen each quad's lights reach, once the
-// level is drawn: each pixel's view-space position comes back from its depth and the game's projection, inverted in
-// the vertex shader; a pixel none of the quad's lights reaches is let go before anything more is done, and the rest
-// take their normal from their neighbours' positions and the quad's lights, from the first in reach on, by the shared
-// maths of luminel:lighting.glsl, blended over what the quads before put there. SHAPING and MAX_LIGHTS are defined by
-// the pipeline: 0 screens the light's colour into the headroom the surface has left, each light first taking on some
-// of a coloured surface's own colour, found with the game's lightmap where the quad's first light hangs, and grown by
-// the share the surface had filled, the quad's lights into one another as the pipeline's blend screens the quad into
-// the scene; 1 adds it multiplied by the scene's colour, 2 in the scene colour's hue. Every mode reads a copy of the
-// scene taken before the pass. A light with shadows is first dimmed by the share of it its visibility volume says
-// reaches the pixel past the blocks between, by the shared maths of luminel:occlusion.glsl.
+// level is drawn: each pixel's view-space position comes back from its depth and the game's projection, inverted in the
+// vertex shader; a pixel none of the quad's lights reaches (within its reach, and its cone for a spot light) is let go
+// before anything more is done, and the rest take their normal from their neighbours' positions and the quad's lights,
+// from the first in reach on, by the shared maths of luminel:lighting.glsl, blended over what the quads before put
+// there. SHAPING and MAX_LIGHTS are defined by the pipeline: 0 screens the light's colour into the headroom the surface
+// has left, each light first taking on some of a coloured surface's own colour, found with the game's lightmap where
+// the quad's first light hangs, and grown by the share the surface had filled, the quad's lights into one another as
+// the pipeline's blend screens the quad into the scene; 1 adds it multiplied by the scene's colour, 2 in the scene
+// colour's hue. Every mode reads a copy of the scene taken before the pass. A light with shadows is first dimmed by the
+// share of it its visibility volume says reaches the pixel past the blocks between, by the shared maths of
+// luminel:occlusion.glsl.
 
 layout(std140) uniform LuminelFrame {
     vec2 ScreenSize;
@@ -87,7 +88,7 @@ void main() {
     vec3 position = viewPosition(pixel, depth);
     int i = firstLight;
     int end = firstLight + lightCount;
-    while (i < end && !luminelReaches(position, Lights[i * 4], Lights[i * 4 + 1], Lights[i * 4 + 3])) {
+    while (i < end && !luminelReachesInCone(position, Lights[i * 4], Lights[i * 4 + 1], Lights[i * 4 + 3])) {
         i++;
     }
     if (i == end) {
@@ -103,7 +104,7 @@ void main() {
     LuminelVolumePlace volumePlace = luminelVolumePlace(position, normal, ViewToWorld, CameraFraction);
     vec3 light = vec3(0.0);
     for (; i < end; i++) {
-        vec3 one = luminelShade(position, normal, Lights[i * 4], Lights[i * 4 + 1], Lights[i * 4 + 2],
+        vec3 one = luminelShadeInCone(position, normal, Lights[i * 4], Lights[i * 4 + 1], Lights[i * 4 + 2],
             Lights[i * 4 + 3]);
         one *= luminelVolumeVisibility(volumePlace, one, Shadows[i]);
 #if SHAPING == 0
