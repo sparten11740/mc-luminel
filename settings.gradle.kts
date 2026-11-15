@@ -14,7 +14,7 @@ plugins {
 
 rootProject.name = "luminel-monorepo"
 
-// The library is built once per Minecraft version and loader from the one source tree, as SignMod is: each node is
+// The library is built once per Minecraft version and loader from the one source tree: each node is
 // named <minecraft>-<loader> and built by that loader's script. See luminel/stonecutter.gradle.kts.
 stonecutter {
     create("luminel") {

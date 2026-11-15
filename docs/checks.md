@@ -1,6 +1,6 @@
 # Checks by eye
 
-What the play tests cannot judge alone, looked at on screen, with what was seen (docs/plan.md 7: renderers and shader
+What the play tests cannot judge alone, looked at on screen, with what was seen (docs/plan.md 6: renderers and shader
 packs). The screenshots are kept outside the repository, named as `--shots` names them
 (`<node>-<setup>-<scene>.png`); each section says what they showed. A row is redone when what it plays changes (the
 renderer, its wiring, or a build pinned in `tools/renderers.mjs`), and before a release.

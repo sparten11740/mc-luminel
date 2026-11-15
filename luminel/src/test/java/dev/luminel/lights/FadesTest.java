@@ -29,7 +29,7 @@ class FadesTest {
     @BeforeEach
     void freshRegistry() {
         registry = TestEngine.freshRegistry();
-        owner = LuminelApi.owner("signmod");
+        owner = LuminelApi.owner("mymod");
     }
 
     @Test

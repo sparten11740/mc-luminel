@@ -10,18 +10,17 @@ decisions come from a panel of three agents (API and ecosystem; rendering and pe
 - One API any mod calls to add, move and remove coloured lights; Luminel draws them with whichever backend the game
   in hand can run, or says plainly that none can, so the mod keeps its own fallback.
 - The foundation others build on: the API stays the same on every node and changes only by semantic versioning.
-- First consumer: SignMod (LED strips), which uses Luminel when it is installed, keeps its halo otherwise, and
-  declares Luminel a required dependency on CurseForge.
+- Consumers use Luminel when it is installed and keep their own fallback otherwise.
 - Client only. A dedicated server with Luminel installed starts and runs as if it were not there.
 
 ## 2. Nodes
 
-Minecraft 1.21.1, 1.21.11, 26.1.2, 26.2 and 26.3, each on Fabric and NeoForge: ten nodes, built by Stonecutter as
-SignMod's are, with SignMod's version numbers. Older versions (1.20.1) and Forge after 1.20.1 come when asked.
+Minecraft 1.21.1, 1.21.11, 26.1.2, 26.2 and 26.3, each on Fabric and NeoForge: ten nodes, built by Stonecutter.
+Older versions (1.20.1) and Forge after 1.20.1 come when asked.
 
 ## 3. The API (`dev.luminel.api`)
 
-- **Entry point**: `LuminelApi`. `LuminelApi.owner("signmod")` gives a `LightOwner`; `owner.group()` a `LightGroup`;
+- **Entry point**: `LuminelApi`. `LuminelApi.owner("mymod")` gives a `LightOwner`; `owner.group()` a `LightGroup`;
   `group.add(light)` a `LightHandle` with `set(light)`, `remove()` and `removed()`. `owner.clear()` and `group.clear()`
   take lights away together. Leaving a level clears every light; its handles go dead.
 - **Light kinds**: `PointLight` and `SegmentLight` (two ends, reach measured from the nearest point on the segment, so
@@ -52,8 +51,8 @@ SignMod's are, with SignMod's version numbers. Older versions (1.20.1) and Forge
 - The api package has no Minecraft or loader types, compiles for Java 17, and is also built alone as
   `dev.luminel:luminel-api`, as Blockpilot builds blockpilot-api; consumers compile against it (`compileOnly`) and
   never bundle it. A build check refuses Stonecutter comments in `api/`.
-- The API's version is the mod's major.minor. 0.x while SignMod is the only consumer; 1.0 once a second consumer
-  has proved it. Within a major version nothing public is removed or changed; types Luminel implements are final
+- The API's version is the mod's major.minor. 0.x until a second consumer has proved it, then
+  1.0. Within a major version nothing public is removed or changed; types Luminel implements are final
   and may gain methods; `PoseSource`, the one interface consumers implement, never gains abstract methods.
   Deprecations name their replacement and stay a minor version at least; a real break goes into
   `dev.luminel.api.v2`, v1 kept as a shim.
@@ -193,20 +192,11 @@ SignMod's are, with SignMod's version numbers. Older versions (1.20.1) and Forge
   draw beside Iris and waits ten seconds after joining. Its strengths, colour following the surface and true normals,
   are for our renderer to learn.
 
-## 6. SignMod
-
-`compat/luminel` in SignMod is decision 12's light sink: one leased group per panel, one segment light per straight
-stretch of bars on one face, facing that face; multi-colour modes split stretches into pieces of at most four
-strips; at most 32 lights a panel. Colours follow each piece's average light each frame, so SignMod's flash limits
-and calm lights hold; `set` only when colour or brightness changes visibly. Reach and intensity from the glow. The
-halo is drawn whenever a panel's runs fed no light: Luminel absent, switched off or not drawing, or SignMod's
-1.20.1 nodes. SignMod compiles its compat against luminel-api from the local Maven repository.
-
-## 7. Testing
+## 6. Testing
 
 - **Unit tests**: the registry (handles, dead handles, leases, clearing on leaving), ranking and culling, the colour
   parser, packing sizes against the shader's uniform block, the api jar free of Minecraft.
-- **Server boots** of every node with Luminel alone and beside SignMod: start, stop, no Luminel error.
+- **Server boots** of every node: start, stop, no Luminel error.
 - **Blockpilot**: custom commands (`luminel:status`, `luminel:light add|move|remove|clear`, `luminel:lights`,
   `luminel:grid`, `luminel:backend auto|none|depth`) in a development source set, reached behind a mod-loaded check;
   smoke checks (loads, in a world, a light colours a white floor: its redness rises, a spot beyond its reach does
@@ -216,7 +206,7 @@ halo is drawn whenever a panel's runs fed no light: Luminel absent, switched off
   git (`tools/renderers.mjs`, `tools/playtest.mjs --renderer`), recorded in `docs/checks.md`. NeoForge's development
   validation layer crashes Sodium, so Sodium runs set `enableB3DValidationLayer=false`.
 
-## 8. Order of work (night of 14 November 2026)
+## 7. Order of work (night of 14 November 2026)
 
 1. Rename to Luminel (done).
 2. Ten-node build, platform layer, metadata, audit, server boots, CI.
@@ -224,10 +214,9 @@ halo is drawn whenever a panel's runs fed no light: Luminel absent, switched off
 4. Blockpilot commands and the smoke on 1.21.11.
 5. Renderer on every tree: 1.21.11 and 26.x first, then 1.21.1, where Veil's backend comes too: the same scenes
    drawn by both, side by side, with their cost, for the owner to compare (his ask, 14 November).
-6. SignMod's integration, its boots and a play test showing real light beyond the halo.
-7. The renderer and shader-pack matrix.
-8. Performance: light volumes, culling, measured before and after.
-9. Docs and the morning report, saying plainly what was not verified.
+6. The renderer and shader-pack matrix.
+7. Performance: light volumes, culling, measured before and after.
+8. Docs and the morning report, saying plainly what was not verified.
 
 Cut first if time runs short: performance work (keep the measurements), packs beyond Complementary. Never cut: ten
 nodes building, server boots, a smoke on every node, a review before every commit, no release.

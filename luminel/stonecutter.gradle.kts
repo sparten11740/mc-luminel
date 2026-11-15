@@ -7,7 +7,7 @@ stonecutter active "1.21.11-neoforge"
 
 stonecutter parameters {
     // `//? if fabric` and `//? if neoforge` in the sources, from the loader half of the node's name. What differs
-    // between Minecraft versions goes in `//? if <26.1` blocks, plain renames (replacements.string, as SignMod's), or
+    // between Minecraft versions goes in `//? if <26.1` blocks, plain renames (replacements.string), or
     // a version tree of its own.
     val loader = current.project.substringAfterLast('-')
     constants.match(loader, "fabric", "neoforge")

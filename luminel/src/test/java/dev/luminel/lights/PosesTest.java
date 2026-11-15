@@ -38,7 +38,7 @@ class PosesTest {
     @BeforeEach
     void freshRegistry() {
         registry = TestEngine.freshRegistry();
-        ship = LuminelApi.owner("signmod").group();
+        ship = LuminelApi.owner("mymod").group();
     }
 
     @Test

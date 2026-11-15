@@ -8,7 +8,7 @@ Luminel runs on the client only: a server with it installed runs as if it were n
 
 ## For players
 
-Install Luminel beside a mod that uses it, such as SignMod. It works with Sodium and Embeddium.
+Install Luminel beside a mod that uses it. It works with Sodium and Embeddium.
 
 `config/luminel.json`, written the first time the game starts, holds the settings:
 
@@ -16,7 +16,7 @@ Install Luminel beside a mod that uses it, such as SignMod. It works with Sodium
   5) installed and Iris not installed, `"veil"` hands the lights to Veil's renderer instead.
 - `"drawUnderShaderPacks": false` draws no light while an Iris shader pack draws the world. Luminel could only lay its
   light over the pack's finished picture, untouched by the pack's grading, bloom and fog, so it stands down and mods
-  show their own fallback (SignMod its halo). `true` draws the light over the pack's picture all the same.
+  show their own fallback. `true` draws the light over the pack's picture all the same.
 
 In game, `/luminel status` says which backend draws, what its pass costs and whether a shader pack is in use.
 `/luminel backend <id>` holds the pick to one backend and `/luminel backend auto` lets it go; `/luminel shaderpacks

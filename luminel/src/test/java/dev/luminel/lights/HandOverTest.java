@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 class HandOverTest {
     @Test
     void lightsPlacedBeforeLuminelStartsAreDrawnOnceItHas() {
-        LightGroup panel = LuminelApi.owner("signmod").group().priority(LightPriority.HIGH).lease(2).shadows(false);
+        LightGroup panel = LuminelApi.owner("mymod").group().priority(LightPriority.HIGH).lease(2).shadows(false);
         LightHandle strip = panel.add(SegmentLight.between(1, 0, 0, 2, 0, 0));
         strip.set(SegmentLight.between(3, 0, 0, 4, 0, 0));
         LightHandle gone = panel.add(SegmentLight.between(5, 0, 0, 6, 0, 0));

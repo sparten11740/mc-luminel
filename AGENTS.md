@@ -6,7 +6,7 @@ renderer, Veil's lights where Veil exists (1.21.1), or none, which the mod can a
 Under an Iris shader pack every backend stands down by default, so the API says nothing is drawn and the mod keeps its
 fallback: the lights could only go over the pack's finished picture, once the whole level is drawn (the pack's own
 passes paint over anything put in sooner), without its grading, bloom, fog and shadows. `"drawUnderShaderPacks": true`
-in `config/luminel.json` draws them there all the same. Its first consumer is SignMod, an LED-strip mod.
+in `config/luminel.json` draws them there all the same.
 `README.md` is for the library's users, players and mod developers; how to build, run and test it is here.
 
 Our renderer lights the opaque world from the depth buffer alone, judged in game by screenshots and frame cost. It
@@ -15,7 +15,7 @@ the blocks round the camera is for.
 
 ## Build and run
 
-- One source tree builds ten nodes with Stonecutter, as SignMod's does: Minecraft 1.21.1, 1.21.11, 26.1.2, 26.2 and
+- One source tree builds ten nodes with Stonecutter: Minecraft 1.21.1, 1.21.11, 26.1.2, 26.2 and
   26.3, each on NeoForge and Fabric, each node named `<minecraft>-<loader>`. `./gradlew build` builds them all;
   `./gradlew :luminel:<node>:build` does one, as `:luminel:1.21.11-neoforge:build`. Jars land in `build/libs` as
   `luminel-<version>+<minecraft>-<loader>.jar`. Every node's build runs the registry's unit tests (`luminel/src/test`,
@@ -127,7 +127,7 @@ the blocks round the camera is for.
   `luminel/stonecutter.gradle.kts`: the active node and the loader constants (`//? if fabric`, `//? if neoforge`).
   `luminel/build.<loader>.gradle.kts`: each loader's build, sharing `common.gradle.kts` (identity, Java, licences,
   leaving the other loader's half out) and `version-sources.gradle.kts` (the version tree).
-  `luminel/versions/<node>/gradle.properties`: each node's numbers, SignMod's, and its version tree
+  `luminel/versions/<node>/gradle.properties`: each node's numbers and its version tree
   (`version_sources`). `luminel/src/main/templates`: each loader's metadata.
 - `luminel/src/main/java/dev/luminel`: the code the same on every version. `api/` is what consumers call, as
   docs/plan.md section 3 says: `LuminelApi` gives owners, owners groups, groups handles; `PointLight` and `SegmentLight`
@@ -205,7 +205,7 @@ the blocks round the camera is for.
 - **The API.** `dev.luminel.api` is what other mods compile against, through `luminel-api`, so it changes only as
   docs/plan.md section 4 says. It names nothing of Minecraft's or a loader's and holds no Stonecutter condition
   (`checkApiSources` and the purity test refuse them), and keeps to Java 17. Its version is the mod's major.minor: 0.x
-  while SignMod is its only consumer, 1.0 once a second has proved it. Within a major version nothing public is
+  until a second consumer has proved it, then 1.0. Within a major version nothing public is
   removed or changed: the types Luminel implements are final (`Light` sealed) and may gain methods, and `PoseSource`,
   the one interface mods implement, never gains an abstract method (a new one comes with a default). `LightEngine` is
   Luminel's own side, which mods never touch, and may change in any version. A deprecation names its replacement and

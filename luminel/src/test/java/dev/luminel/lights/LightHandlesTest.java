@@ -27,7 +27,7 @@ class LightHandlesTest {
     @BeforeEach
     void freshRegistry() {
         registry = TestEngine.freshRegistry();
-        owner = LuminelApi.owner("signmod");
+        owner = LuminelApi.owner("mymod");
     }
 
     @Test
@@ -93,7 +93,7 @@ class LightHandlesTest {
 
     @Test
     void theSameModIdGivesTheSameOwner() {
-        assertEquals(owner, LuminelApi.owner("signmod"));
+        assertEquals(owner, LuminelApi.owner("mymod"));
     }
 
     @Test

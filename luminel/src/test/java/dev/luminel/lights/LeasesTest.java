@@ -26,7 +26,7 @@ class LeasesTest {
     @BeforeEach
     void freshRegistry() {
         registry = TestEngine.freshRegistry();
-        panel = LuminelApi.owner("signmod").group().lease(LEASE);
+        panel = LuminelApi.owner("mymod").group().lease(LEASE);
     }
 
     @Test
@@ -65,7 +65,7 @@ class LeasesTest {
 
     @Test
     void aGroupWithoutALeaseKeepsItsLights() {
-        LightHandle lamp = LuminelApi.owner("signmod").group().add(PointLight.at(1, 2, 3));
+        LightHandle lamp = LuminelApi.owner("mymod").group().add(PointLight.at(1, 2, 3));
         for (int tick = 0; tick < LEASE * 4; tick++) {
             registry.tick();
         }

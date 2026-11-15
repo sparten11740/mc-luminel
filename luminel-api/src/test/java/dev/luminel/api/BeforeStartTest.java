@@ -40,7 +40,7 @@ class BeforeStartTest {
     @Test
     @Order(2)
     void aMalformedModIdIsRefused() {
-        for (String modId : new String[] {null, "", "g", "SignMod", "sign mod", "1signmod"}) {
+        for (String modId : new String[] {null, "", "g", "MyMod", "my mod", "1mymod"}) {
             assertThrows(IllegalArgumentException.class, () -> LuminelApi.owner(modId), String.valueOf(modId));
         }
     }
@@ -48,7 +48,7 @@ class BeforeStartTest {
     @Test
     @Order(3)
     void callsBeforeLuminelStartsAreKeptFromAnyThread() throws InterruptedException {
-        LightGroup panel = LuminelApi.owner("signmod").group().priority(LightPriority.HIGH).lease(20).shadows(false);
+        LightGroup panel = LuminelApi.owner("mymod").group().priority(LightPriority.HIGH).lease(20).shadows(false);
         Thread loading = new Thread(() -> removed = panel.add(PointLight.at(1, 2, 3)));
         loading.start();
         loading.join();
