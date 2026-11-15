@@ -86,7 +86,10 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
 
 - The api package has no Minecraft or loader types, compiles for Java 17, and is also built alone as
   `dev.luminel:luminel-api`, as Blockpilot builds blockpilot-api; consumers compile against it (`compileOnly`) and
-  never bundle it. A build check refuses Stonecutter comments in `api/`.
+  never bundle it. A build check refuses Stonecutter comments in `api/`. A mod that bundles or shades it puts a second
+  copy beside Luminel's, and whichever loads first serves every mod; Luminel looks once as it starts and warns,
+  naming the jars (`compat/ApiCopies`, decided 15 November 2026), when its class loader finds the API twice (Fabric's
+  sees every jar) or the API it runs with came from a jar not its own.
 - The API's version is the mod's major.minor. 0.x until a second consumer has proved it, then
   1.0. Within a major version nothing public is removed or changed; types Luminel implements are final
   and may gain methods; `PoseSource`, the one interface consumers implement, never gains abstract methods.

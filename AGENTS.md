@@ -247,8 +247,9 @@ the blocks round the camera is for.
   it, placing a light given in a ship's plot (`isInPlotGrid`), in a group without a pose, where the ship shows that
   block, and hiding it, to fade out, while no ship holds it; such a light's `DrawnLight.inLevel()` is the same light
   at its place in the plot, where `render/GameLight` reads the game's light. `compat/InstalledMods` says what the
-  loader says of
-  other mods, and `compat/PlayTests` hands the client to the play tests' commands by name when Blockpilot is loaded;
+  loader says of other mods, `compat/ApiCopies` warns as Luminel starts when another mod's jar carries a copy of the
+  API (its class loader finding it twice, or the API loaded from a jar not Luminel's), and `compat/PlayTests` hands
+  the client to the play tests' commands by name when Blockpilot is loaded;
   `client/ClientConfig` the player's settings in `config/luminel.json` (`backend`: `auto` or a backend's id;
   `drawUnderShaderPacks`, false by default; `shadows`, true by default; a key it does not know passed over);
   `render/Shaping` the three ways our renderer shapes light and `ShapingSetting` the one in use, `render/LightBlocks`

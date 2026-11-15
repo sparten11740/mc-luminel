@@ -8,6 +8,7 @@ import dev.luminel.backend.DrawnLight;
 import dev.luminel.backend.Frame;
 import dev.luminel.backend.Ship;
 import dev.luminel.client.ClientConfig;
+import dev.luminel.compat.ApiCopies;
 import dev.luminel.compat.Iris;
 import dev.luminel.compat.Sable;
 import dev.luminel.lights.LightRegistry;
@@ -67,7 +68,8 @@ public final class LuminelClient {
 
     /**
      * Starts the client half: {@code backends} are those this version draws with, in its own order of preference,
-     * which the player's settings in {@code config} may change; {@code shaping} is the setting our renderer reads.
+     * which the player's settings in {@code config} may change; {@code shaping} is the setting our renderer reads. It
+     * warns if another mod's jar carries a copy of the API ({@link ApiCopies}).
      */
     public LuminelClient(List<Backend> backends, ShapingSetting shaping, Iris iris, Sable sable, ClientConfig config) {
         this.shaping = shaping;
@@ -84,6 +86,7 @@ public final class LuminelClient {
             Luminel.LOGGER.warn("No backend called {} on this version, as config/luminel.json asks; Luminel picks as"
                 + " if it said {}", config.preferredBackend(), ClientConfig.AUTO);
         }
+        ApiCopies.warnOfCopies();
     }
 
     /**

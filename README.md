@@ -43,8 +43,9 @@ mod, `/luminel light <colour> [reach] [intensity]` puts a light where you look (
 ### Depending on Luminel
 
 Compile against `dev.luminel:luminel-api`: the API alone, for Java 17, holding nothing of Minecraft's or a loader's,
-so one jar serves every Minecraft version and loader. Never bundle it, as Luminel's own jar carries the same classes,
-and declare Luminel optional:
+so one jar serves every Minecraft version and loader. Never bundle or shade it, as Luminel's own jar carries the same
+classes and whichever copy loads first serves every mod (Luminel warns in the log, naming the jars, when it finds a
+second copy), and declare Luminel optional:
 
 ```kotlin
 dependencies { compileOnly("dev.luminel:luminel-api:0.1.0") }
