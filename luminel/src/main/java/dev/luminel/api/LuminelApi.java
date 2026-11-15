@@ -10,10 +10,14 @@ import java.util.regex.Pattern;
  * groups and adds lights, and {@link #status()} says what can be drawn on this client. A mod that keeps a fallback of
  * its own asks {@link #drawing()} each frame and draws the fallback while it is false.
  *
- * <p>Lights are placed, changed and taken away on the client's main thread only; elsewhere the calls throw
- * {@link IllegalStateException}. The status may be read on any thread. Calls made before Luminel starts on a client
- * are kept and drawn once it has; on a dedicated server Luminel never starts, so they are kept and never drawn. What
- * is kept is bounded, at 4096 lights today: past that a light is let go, its handle coming back removed.
+ * <p>One rule for threads: whatever places nothing may be called on any thread at any time, which is making an owner
+ * or a group and reading the status; whatever places, changes, reads back or takes away lights, or gives a group its
+ * settings, belongs to the client's main thread. Luminel learns that thread as it starts, on the client's first tick,
+ * which comes before any level can be opened; until then such calls from any thread are kept, as mods load on several
+ * threads, and from then on one from any other thread throws {@link IllegalStateException}, the integrated server's
+ * among them. Calls kept before Luminel starts on a client are drawn once it has; on a dedicated server Luminel never
+ * starts, so they are kept and never drawn. What is kept is bounded, at 4096 lights today: past that a light is let
+ * go, its handle coming back removed.
  * Leaving a level takes every light away and leaves every handle removed; owners and groups go on as they were.
  */
 public final class LuminelApi {
@@ -32,9 +36,11 @@ public final class LuminelApi {
     private LuminelApi() {
     }
 
-    /** The lights of the mod with that id; the same id always gives the same owner. A malformed id is refused. */
+    /**
+     * The lights of the mod with that id; the same id always gives the same owner. A malformed id is refused. Any
+     * thread may ask, at any time, so a mod may keep its owner in a field set as its classes load.
+     */
     public static LightOwner owner(String modId) {
-        checkThread();
         if (modId == null || !MOD_ID.matcher(modId).matches()) {
             throw new IllegalArgumentException("A mod id is 2 to 64 of a-z, 0-9, _ and -, starting with a letter, not "
                 + modId);

@@ -375,8 +375,8 @@ the blocks round the camera is for.
 ## Rules the code keeps
 
 - **Client only.** Everything runs on the client's main (render) thread; a server loads none of it. Once Luminel has
-  started, the API refuses to place lights from any other thread; before then calls from any thread are kept, up to
-  a bound, as `PendingLights` says. The status may be read anywhere.
+  started, the API refuses to place lights or set groups from any other thread; before then calls from any thread are
+  kept, up to a bound, as `PendingLights` says. Owners and groups may be made, and the status read, anywhere.
 - **The API.** `dev.luminel.api` is what other mods compile against, through `luminel-api`, so it changes only as
   docs/plan.md section 4 says. It names nothing of Minecraft's or a loader's and holds no Stonecutter condition
   (`checkApiSources` and the purity test refuse them), and keeps to Java 17. Its version is the mod's major.minor: 0.x

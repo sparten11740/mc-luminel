@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
@@ -18,8 +19,9 @@ import org.junit.jupiter.api.TestMethodOrder;
  * The API before and as Luminel starts, in order, as a game goes through it: before, nothing is drawn, malformed mod
  * ids are refused and calls from any thread are kept, a group's lights given all at once by position; as Luminel
  * starts, what the calls left is handed over, groups' settings first, shadows among them where a group gave them (the
- * engine holds the default), removed lights left out; after, lights are placed on the client's main thread only,
- * while the status may be read on any, and Luminel starts only once.
+ * engine holds the default), removed lights left out; after, lights are placed and groups given settings on the
+ * client's main thread only, while owners and groups are made and the status read on any, and Luminel starts only
+ * once.
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class BeforeStartTest {
@@ -106,7 +108,42 @@ class BeforeStartTest {
 
     @Test
     @Order(7)
+    void afterLuminelStartsOwnersAndGroupsAreMadeOnAnyThreadWhileSettingsAreNot() throws InterruptedException {
+        LightGroup made = onAnotherThread(() -> LuminelApi.owner("late-mod").group());
+        assertEquals("late-mod", made.owner().modId());
+        assertThrows(IllegalStateException.class, () -> onAnotherThread(() -> made.priority(LightPriority.HIGH)));
+        made.priority(LightPriority.HIGH);
+        assertEquals("priority HIGH", HANDED.get(HANDED.size() - 1));
+    }
+
+    @Test
+    @Order(8)
     void luminelStartsOnlyOnce() {
         assertThrows(IllegalStateException.class, () -> LuminelApi.start(new RecordingEngine()));
+    }
+
+    /**
+     * What {@code call} gives on a thread of its own, as a mod loading on another thread would call it; what it threw
+     * there is thrown here.
+     */
+    private static <T> T onAnotherThread(Supplier<T> call) throws InterruptedException {
+        AtomicReference<T> given = new AtomicReference<>();
+        AtomicReference<RuntimeException> thrown = new AtomicReference<>();
+        Thread other = new Thread(() -> callInto(call, given, thrown));
+        other.start();
+        other.join();
+        if (thrown.get() != null) {
+            throw thrown.get();
+        }
+        return given.get();
+    }
+
+    private static <T> void callInto(Supplier<T> call, AtomicReference<T> given,
+        AtomicReference<RuntimeException> thrown) {
+        try {
+            given.set(call.get());
+        } catch (RuntimeException failure) {
+            thrown.set(failure);
+        }
     }
 }

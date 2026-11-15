@@ -38,7 +38,12 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   32; an optional facing normal, so a strip on a wall does not light the room behind it. Light levels are not the
   unit (`reachOfLevel(int)` converts). Values are immutable final classes built fluently
   (`PointLight.at(x, y, z).colour(0xFFAA33).intensity(0.8F).reach(9)`), not records, so fields can be added later.
-- **Threading**: the client's main thread only. Calls before Luminel starts are buffered, at most 4096 lights and as
+- **Threading**: the client's main thread only, for whatever places, changes, reads back or takes away lights or
+  gives a group its settings; making an owner or a group and reading the status place nothing and may be done on any
+  thread at any time (one rule, decided 15 November 2026: owners and groups were bound to the main thread too, so a
+  mod making its group in a field as its classes loaded on a mod-loading thread threw once Luminel had started and not
+  before). Luminel learns the main thread on the client's first tick, before any level can be opened, so the
+  integrated server's thread is always refused. Calls before Luminel starts are buffered, at most 4096 lights and as
   many groups' settings (`PendingLights.MOST_KEPT`), past which calls are let go and the log says so once; on a
   server, where Luminel never starts, they are never drawn, and the bound keeps what a mod calling there every tick
   leaves small. Changes between two passes are drawn together; `set` is a map write.

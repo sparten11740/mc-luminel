@@ -16,9 +16,11 @@ public final class LightOwner {
         return modId;
     }
 
-    /** A new, empty group of the mod's lights, at normal priority, in world coordinates, with no lease. */
+    /**
+     * A new, empty group of the mod's lights, at normal priority, in world coordinates, with no lease. Any thread may
+     * ask, at any time, as making a group places nothing; giving it settings or lights is the client's main thread's.
+     */
     public LightGroup group() {
-        LuminelApi.checkThread();
         return new LightGroup(this);
     }
 
