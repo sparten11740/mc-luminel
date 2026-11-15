@@ -296,5 +296,10 @@ class ShaderPackLightsTest {
         public double facingZ() {
             return facing.z;
         }
+
+        @Override
+        public boolean shadows() {
+            return false;
+        }
     }
 }
