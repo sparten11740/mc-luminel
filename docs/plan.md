@@ -43,7 +43,10 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
 - **Status**: `LuminelApi.status()` gives the backend's id, whether light is drawn, the cap, the kinds drawn,
   whether a shader pack is on (under one nothing is drawn unless the player asks, section 5) and whether solid blocks
   stop light (`shadows()`: false where the backend cannot, or the player turned shadows off); `LuminelApi.drawing()`
-  is the short form, polled each frame (a volatile read). No events in 1.0.
+  is the short form, polled each frame (a volatile read). No events in 1.0. A status is a value made from
+  `LightStatus.none()` by withers (`none().backend("depth").drawing(true).maxLights(256)`), decided 15 November 2026
+  in place of a factory whose overloads grew with every field: a new field adds a wither, never an overload, and a
+  wither changing nothing gives the same status back, so Luminel makes nothing new each frame while nothing changes.
 - **Shadows**: `group.shadows(boolean)`, on for every group unless it says otherwise (`LightGroup.DEFAULT_SHADOWS`):
   a full opaque block between a light and a surface keeps that light off it, and a light's own block shadows nothing,
   so a light set in a lamp block lights round the lamp. The plan first said shadows would be marched only for lights

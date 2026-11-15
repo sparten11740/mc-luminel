@@ -26,9 +26,6 @@ import java.util.WeakHashMap;
  * lease still runs out on lights whose mod has forgotten them.
  */
 public final class LightRegistry implements LightEngine {
-    /** The status before Luminel has said what it can draw. */
-    private static final LightStatus NOTHING_DRAWN = LightStatus.of("none", false, 0, Set.of(), false);
-
     /** Each group of the API given a light or a setting, kept while the mod keeps the group. */
     private final Map<LightGroup, Group> groups = new WeakHashMap<>();
     /** The groups with lights placed, in the order they were first lit. */
@@ -37,7 +34,7 @@ public final class LightRegistry implements LightEngine {
     private final Map<LightHandle, PlacedLight> byHandle = new HashMap<>();
     private final Selection selection;
     /** What Luminel can do at the moment, read on any thread. */
-    private volatile LightStatus status = NOTHING_DRAWN;
+    private volatile LightStatus status = LightStatus.none();
     /** Client ticks counted since the registry started, and the time of the last frame in ticks, or -1 before one. */
     private long ticks;
     private double lastFrame = -1;

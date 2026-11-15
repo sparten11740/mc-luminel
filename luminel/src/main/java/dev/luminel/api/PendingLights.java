@@ -3,7 +3,6 @@ package dev.luminel.api;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.Consumer;
 
 /**
@@ -15,9 +14,6 @@ import java.util.function.Consumer;
  * engine.
  */
 final class PendingLights implements LightEngine {
-    /** The status until Luminel starts: nothing drawn. */
-    private static final LightStatus NOT_STARTED = LightStatus.of("none", false, 0, Set.of(), false);
-
     /** The lights placed and not taken away, by handle, in the order they were added. */
     private final Map<LightHandle, Placed> lights = new LinkedHashMap<>();
     /** The settings of each group given any, in the order they were first given. */
@@ -161,9 +157,10 @@ final class PendingLights implements LightEngine {
         forwarded(engine -> engine.renew(group));
     }
 
+    /** Nothing is drawn until Luminel starts. */
     @Override
     public LightStatus status() {
-        return NOT_STARTED;
+        return LightStatus.none();
     }
 
     private Settings settings(LightGroup group) {

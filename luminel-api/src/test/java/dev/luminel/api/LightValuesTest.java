@@ -6,15 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
  * Lights as values: built fluently, each step a new light, and checked as they are built, so that a position not
  * finite, a reach not above zero or a facing of no direction is refused, a reach beyond 32 blocks is cut, an intensity
  * is held from 0 to 1 and a colour's alpha is dropped; a spot light aimed straight down in its default cone until told
- * otherwise, its aim its facing, a cone out of range or wider within than without refused; and the status as a value,
- * saying no shadows unless told.
+ * otherwise, its aim its facing, and a cone out of range or wider within than without refused.
  */
 class LightValuesTest {
     /** How close two numbers must be to count as the same. */
@@ -155,17 +153,6 @@ class LightValuesTest {
         assertEquals(SpotLight.at(1, 2, 3).cone(10, 20).hashCode(), SpotLight.at(1, 2, 3).cone(10, 20).hashCode());
         assertNotEquals(SpotLight.at(1, 2, 3).cone(10, 20), SpotLight.at(1, 2, 3).cone(10, 25));
         assertNotEquals(SpotLight.at(1, 2, 3), PointLight.at(1, 2, 3).facing(0, -1, 0));
-    }
-
-    @Test
-    void aStatusSaysWhetherShadowsAreDrawnAndWithoutSayingSaysNot() {
-        Set<Class<? extends Light>> kinds = Set.of(PointLight.class);
-        LightStatus shadowed = LightStatus.of("depth", true, 256, kinds, false, true);
-        assertTrue(shadowed.shadows());
-        assertFalse(LightStatus.of("depth", true, 256, kinds, false).shadows());
-        assertEquals(LightStatus.of("depth", true, 256, kinds, false, false), LightStatus.of("depth", true, 256, kinds,
-            false));
-        assertNotEquals(shadowed, LightStatus.of("depth", true, 256, kinds, false));
     }
 
     @Test

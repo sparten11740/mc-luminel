@@ -44,8 +44,8 @@ the blocks round the camera is for.
   library's version, compiled for Java 17 against JOML; `./gradlew :luminel-api:publishToMavenLocal` puts it in the
   local Maven repository for other mods to compile against. Its `checkApiSources`, part of the build, refuses Minecraft,
   loader and Stonecutter names in the API's sources, and its unit tests (`luminel-api/src/test`, JUnit) check the lights
-  as values, the API before and as Luminel starts, and that its compiled classes name nothing but Java, JOML and the
-  API. They start the API, which starts once in a JVM, so each test class runs in a JVM of its own.
+  and the status as values, the API before and as Luminel starts, and that its compiled classes name nothing but Java,
+  JOML and the API. They start the API, which starts once in a JVM, so each test class runs in a JVM of its own.
 - `luminel-packs/` builds Luminel for Shader Packs (`luminel_packs`), the optional jar beside Luminel that writes a
   patched copy of each shader pack it knows on the player's machine (docs/shader-packs.md), one jar per loader,
   `luminel-packs-<version>+neoforge.jar` and `+fabric.jar` in `build/libs`, at its own version

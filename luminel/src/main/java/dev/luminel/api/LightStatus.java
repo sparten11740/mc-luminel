@@ -7,9 +7,18 @@ import java.util.Set;
  * What Luminel can do on this client at the moment, from {@link LuminelApi#status()}: which backend draws the lights,
  * whether light is drawn at all, how many lights it draws at once, which kinds, whether a shader pack is on and whether
  * solid blocks stop light. A mod that keeps a fallback of its own (a halo, a glow texture) draws it whenever
- * {@link #drawing()} is false. A status is a value: a new one is made when anything in it changes.
+ * {@link #drawing()} is false.
+ *
+ * <p>A status is a value, made from {@link #none()} by withers, each giving a new status with one thing changed, as
+ * lights are built: {@code LightStatus.none().backend("depth").drawing(true).maxLights(256)}. So what a status says can
+ * grow without another way to make one. A wither given what the status says already gives the same status back, so
+ * making the status again each frame makes nothing new while nothing changes. Luminel makes its status this way; a mod
+ * may make one too, for its own tests.
  */
 public final class LightStatus {
+    /** Nothing drawn, which every status is made from. */
+    private static final LightStatus NONE = new LightStatus("none", false, 0, Set.of(), false, false);
+
     private final String backend;
     private final boolean drawing;
     private final int maxLights;
@@ -27,22 +36,23 @@ public final class LightStatus {
         this.shadows = shadows;
     }
 
-    /** A status as Luminel reports it, without shadows; the kinds are copied. */
-    public static LightStatus of(String backend, boolean drawing, int maxLights, Set<Class<? extends Light>> kinds,
-        boolean shaderPack) {
-        return of(backend, drawing, maxLights, kinds, shaderPack, false);
-    }
-
-    /** A status as Luminel reports it, with whether shadows are drawn; the kinds are copied. */
-    public static LightStatus of(String backend, boolean drawing, int maxLights, Set<Class<? extends Light>> kinds,
-        boolean shaderPack, boolean shadows) {
-        return new LightStatus(Objects.requireNonNull(backend, "backend"), drawing, maxLights, Set.copyOf(kinds),
-            shaderPack, shadows);
+    /**
+     * Nothing drawn: the backend {@code "none"}, not drawing, no lights at once, no kinds, no shader pack and no
+     * shadows, the status before Luminel starts and the one every other is made from.
+     */
+    public static LightStatus none() {
+        return NONE;
     }
 
     /** The backend drawing the lights, by its id: {@code "depth"} for Luminel's own renderer, {@code "none"}. */
     public String backend() {
         return backend;
+    }
+
+    /** The same status with the backend of that id drawing. */
+    public LightStatus backend(String id) {
+        Objects.requireNonNull(id, "backend");
+        return id.equals(backend) ? this : new LightStatus(id, drawing, maxLights, kinds, shaderPack, shadows);
     }
 
     /**
@@ -53,14 +63,33 @@ public final class LightStatus {
         return drawing;
     }
 
+    /** The same status saying whether light is drawn. */
+    public LightStatus drawing(boolean drawn) {
+        return drawn == drawing ? this : new LightStatus(backend, drawn, maxLights, kinds, shaderPack, shadows);
+    }
+
     /** The most lights drawn at once; beyond it the lights that matter least are left out. */
     public int maxLights() {
         return maxLights;
     }
 
+    /** The same status drawing at most that many lights at once, none or more; fewer than none is refused. */
+    public LightStatus maxLights(int lights) {
+        if (lights < 0) {
+            throw new IllegalArgumentException("The most lights drawn at once is none or more, not " + lights);
+        }
+        return lights == maxLights ? this : new LightStatus(backend, drawing, lights, kinds, shaderPack, shadows);
+    }
+
     /** The kinds of light drawn, such as {@code PointLight.class}. */
     public Set<Class<? extends Light>> kinds() {
         return kinds;
+    }
+
+    /** The same status drawing lights of those kinds, which are copied. */
+    public LightStatus kinds(Set<Class<? extends Light>> drawn) {
+        Set<Class<? extends Light>> copy = Set.copyOf(drawn);
+        return copy.equals(kinds) ? this : new LightStatus(backend, drawing, maxLights, copy, shaderPack, shadows);
     }
 
     /** Whether lights of that kind are drawn. */
@@ -77,6 +106,11 @@ public final class LightStatus {
         return shaderPack;
     }
 
+    /** The same status saying whether a shader pack draws the world. */
+    public LightStatus shaderPack(boolean inUse) {
+        return inUse == shaderPack ? this : new LightStatus(backend, drawing, maxLights, kinds, inUse, shadows);
+    }
+
     /**
      * Whether solid blocks stop light at the moment, as a wall stops the game's own: false where the backend drawing
      * cannot, or the player has turned shadows off, and the lights then pass walls to their reach. Groups ask for
@@ -84,6 +118,11 @@ public final class LightStatus {
      */
     public boolean shadows() {
         return shadows;
+    }
+
+    /** The same status saying whether solid blocks stop light. */
+    public LightStatus shadows(boolean drawn) {
+        return drawn == shadows ? this : new LightStatus(backend, drawing, maxLights, kinds, shaderPack, drawn);
     }
 
     @Override

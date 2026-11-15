@@ -300,11 +300,15 @@ public final class LuminelClient {
         return occlusion;
     }
 
-    /** Tells the API what can be drawn now, when that has changed. */
+    /**
+     * Tells the API what can be drawn now, when that has changed: the status as it was, each thing it says set anew,
+     * which makes nothing new while nothing changes.
+     */
     private void publishStatus() {
-        LightStatus now = LightStatus.of(active.id(), active != Backend.NONE, active.maxLights(), active.kinds(),
-            shaderPackInUse, shadows && active.drawsShadows());
-        if (!now.equals(registry.status())) {
+        LightStatus was = registry.status();
+        LightStatus now = was.backend(active.id()).drawing(active != Backend.NONE).maxLights(active.maxLights())
+            .kinds(active.kinds()).shaderPack(shaderPackInUse).shadows(shadows && active.drawsShadows());
+        if (!now.equals(was)) {
             registry.publish(now);
         }
     }

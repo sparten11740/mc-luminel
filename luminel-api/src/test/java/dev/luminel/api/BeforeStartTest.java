@@ -176,7 +176,7 @@ class BeforeStartTest {
 
         @Override
         public LightStatus status() {
-            return LightStatus.of("recording", true, 1, Set.of(PointLight.class), false);
+            return LightStatus.none().backend("recording").drawing(true).maxLights(1).kinds(Set.of(PointLight.class));
         }
     }
 }
