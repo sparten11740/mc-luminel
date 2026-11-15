@@ -201,9 +201,10 @@ A contraption's pose is its own transform the same way. A Sable ship needs none 
 
 The API follows semantic versioning. Within a major version nothing public is removed or changed: the types Luminel
 implements may gain methods, and `PoseSource`, the one interface a mod implements, never gains abstract ones. A
-deprecation names its replacement and stays for at least a minor version. Before 1.0, a minor version may still
-change the API. `LuminelApi.atLeast(major, minor)` says whether the Luminel installed carries at least that version
-of the API, so a mod that supports older ones asks before calling what came later.
+deprecation names its replacement and stays for at least a minor version. Before 1.0, a minor version may still change
+the API, and every change to it is recorded in `luminel-api/api/luminel-api.api`, which the build holds the API to.
+`LuminelApi.atLeast(major, minor)` says whether the Luminel installed carries at least that version of the API, so a mod
+that supports older ones asks before calling what came later.
 
 ## Licence
 

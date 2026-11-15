@@ -132,6 +132,11 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
 - Consumers declare it optional: NeoForge `type="optional" versionRange="[0.1,1)"`, Fabric `suggests` and `breaks`
   outside the range. While Luminel's builds are alphas the NeoForge range starts at one, `[0.1.0-alpha,1)`, since
   Maven puts `0.1.0-alpha.N` before `0.1`; Fabric's are `suggests` `>=0.1.0-` and `breaks` `>=1.0.0-`.
+- A compatibility gate (decided 15 November 2026): `luminel-api/api/luminel-api.api` holds the API's public and
+  protected signatures, read from the compiled classes by the toolchain's javap with constants' values, each class's
+  members sorted; `checkApiDump`, part of the build, fails when the API differs from it, and `apiDump` writes it
+  afresh, committed with the change it records, so no change to the API goes unseen. Once a release is published, a
+  check against the last published jar (japicmp) can join it.
 - The README's Java examples are what consumers copy, so each is held verbatim in luminel-api's tests
   (`dev.luminel.examples`, outside the API's package), compiled against the API's public types alone and run: a lamp
   set from its block entity's client tick, and a glow following an entity by a pose interpolated by partial tick.

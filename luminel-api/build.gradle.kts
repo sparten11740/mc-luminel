@@ -1,4 +1,6 @@
+import java.io.ByteArrayOutputStream
 import java.util.Properties
+import javax.inject.Inject
 
 // The public API alone, for other mods to compile against: dev.luminel.api from the library's own sources, as
 // dev.luminel:luminel-api at the library's version. It holds no type of Minecraft's or of any loader's, so this one
@@ -80,8 +82,117 @@ val checkApiSources = tasks.register("checkApiSources") {
     }
 }
 
+// The API's compatibility gate. api/luminel-api.api holds the API's public and protected signatures as compiled, read
+// from its classes by the toolchain's javap, constants with their values (a mod compiles those into itself), each
+// class's members sorted, so that the text changes only as the API does. checkApiDump, part of the build, fails when
+// the API differs from it, so that no change to the API goes unseen; `./gradlew :luminel-api:apiDump` writes it afresh,
+// deliberately, committed with the change to the API.
+abstract class ApiSignatures : DefaultTask() {
+    /** The API's compiled classes. */
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val classes: ConfigurableFileCollection
+
+    /** The javap of the toolchain the API compiles with, so that the text never changes with the JDK running Gradle. */
+    @get:Input
+    abstract val javap: Property<String>
+
+    @get:Inject
+    abstract val exec: ExecOperations
+
+    /** The API's signatures as the dump holds them: each public class, then its members, sorted. */
+    protected fun signatures(): String {
+        val files = classes.asFileTree.matching { include("dev/luminel/api/**/*.class") }.files.map { it.path }.sorted()
+        val output = ByteArrayOutputStream()
+        exec.exec {
+            commandLine(listOf(javap.get(), "-protected", "-constants") + files)
+            standardOutput = output
+        }
+        return text(parse(output.toString(Charsets.UTF_8)))
+    }
+
+    /** Each class's header and members in javap's text or the dump's, the classes not public or protected left out. */
+    protected fun parse(text: String): Map<String, List<String>> {
+        val found = sortedMapOf<String, List<String>>()
+        var header = ""
+        val members = mutableListOf<String>()
+        for (line in text.lines()) {
+            when {
+                line.endsWith("{") -> header = line.removeSuffix("{").trim().also { members.clear() }
+                line == "}" && (header.startsWith("public ") || header.startsWith("protected ")) ->
+                    found[header] = members.sorted()
+                line.startsWith("  ") -> members += line.trim()
+            }
+        }
+        return found
+    }
+
+    private fun text(signatures: Map<String, List<String>>): String =
+        signatures.entries.joinToString("\n") { (header, members) ->
+            "$header {\n" + members.joinToString("") { "  $it\n" } + "}\n"
+        }
+}
+
+/** Fails when the API's signatures differ from the dump, saying what was added and what is gone. */
+abstract class CheckApiDump : ApiSignatures() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val dump: RegularFileProperty
+
+    @TaskAction
+    fun check() {
+        val now = signatures()
+        val was = dump.get().asFile.readText()
+        if (now == was) {
+            return
+        }
+        val before = flat(parse(was))
+        val after = flat(parse(now))
+        val changes = (before - after).map { "- $it" } + (after - before).map { "+ $it" }
+        throw GradleException("The API differs from luminel-api/api/luminel-api.api:\n  "
+            + changes.joinToString("\n  ") + "\nIf the change is meant, as docs/plan.md section 4 allows, run "
+            + "`./gradlew :luminel-api:apiDump` and commit the dump with it.")
+    }
+
+    private fun flat(signatures: Map<String, List<String>>): Set<String> =
+        signatures.flatMap { (header, members) -> listOf(header) + members.map { "$header: $it" } }.toSet()
+}
+
+/** Writes the API's signatures to the dump. */
+abstract class WriteApiDump : ApiSignatures() {
+    @get:OutputFile
+    abstract val dump: RegularFileProperty
+
+    @TaskAction
+    fun write() {
+        dump.get().asFile.writeText(signatures())
+    }
+}
+
+val apiDumpFile = layout.projectDirectory.file("api/luminel-api.api")
+val apiJavap = javaToolchains.launcherFor(java.toolchain).map {
+    it.metadata.installationPath.file(if (System.getProperty("os.name").startsWith("Windows")) "bin/javap.exe"
+        else "bin/javap").asFile.absolutePath
+}
+
+val checkApiDump = tasks.register<CheckApiDump>("checkApiDump") {
+    group = "verification"
+    description = "Fails when the API's signatures differ from api/luminel-api.api."
+    classes.from(sourceSets.main.get().output.classesDirs)
+    javap = apiJavap
+    dump = apiDumpFile
+}
+
+tasks.register<WriteApiDump>("apiDump") {
+    group = "build"
+    description = "Writes the API's signatures to api/luminel-api.api, for a change to the API that is meant."
+    classes.from(sourceSets.main.get().output.classesDirs)
+    javap = apiJavap
+    dump = apiDumpFile
+}
+
 tasks.named("check") {
-    dependsOn(checkApiSources)
+    dependsOn(checkApiSources, checkApiDump)
 }
 
 tasks.jar {
