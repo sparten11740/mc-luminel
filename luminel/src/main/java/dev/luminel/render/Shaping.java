@@ -20,14 +20,6 @@ public enum Shaping {
         return ordinal();
     }
 
-    /**
-     * Whether the light is shaped by the colour on screen, which the renderer reads from a copy of the colour target:
-     * blended quad by quad, SCENE would multiply by the light the quads before added too.
-     */
-    public boolean shapedByScene() {
-        return this != ADDITIVE;
-    }
-
     /** The mode of that name, as the command spells it, or null. */
     public static Shaping byName(String name) {
         for (Shaping shaping : values()) {

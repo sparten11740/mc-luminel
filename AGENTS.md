@@ -86,8 +86,7 @@ occlusion is added.
   not at all.
 - `strength`, a play test too: a red light over the white pad raises its red by at least 90% of what the same light
   raises over a patch of black concrete beside it, where screening takes almost nothing, as the renderer grows each
-  light by the share of the headroom the surface had filled; skipped on nodes whose renderer does not yet (1.21.1's
-  does not).
+  light by the share of the headroom the surface had filled.
 - `timer`, a play test too: with a grid of reach-8 lights round the player seen from 48 blocks over them, as
   docs/plan.md 5 measures the cost, the pass's average time in `luminel:status` is above zero for one light and higher
   for 64; skipped where the pass goes untimed. It failed on 1.21.11 under macOS's OpenGL before the timer settled the
@@ -176,17 +175,18 @@ occlusion is added.
   pipeline API: its `render/DepthLightRenderer` draws the same pass in plain OpenGL, its lights as quads over the part
   of the screen they reach in one instanced draw from no vertices, projected through the game's projection
   (`RenderSystem`'s, view bobbing included) as `ProjMat`, which its vertex shader inverts, the default shaping's quads
-  blended ONE, ONE_MINUS_SRC_COLOR, with a core shader for each shaping from `render/LightShaders` (registered as the
-  game loads its shaders), the uniform blocks in GL buffers bound by hand each time it draws, and a framebuffer of its
-  own holding only the main colour; its wiring draws after block entities (NeoForge's `AFTER_BLOCK_ENTITIES`, Fabric's
-  `BEFORE_DEBUG_RENDER`) and, under a shader pack, after the level (NeoForge's `AFTER_LEVEL`, Fabric's own
-  `GameRendererMixin`). `src/1.21.1/resources` holds its shaders: the vertex shader placing the quads, each shaping's
-  fragment shader defining its mode and importing the shader's body (`luminel:depth_lights.glsl`), and the room in
-  the uniform blocks both import (`luminel:depth_lights_room.glsl`). 1.21.1 has Veil too: `backend/VeilBackend` is the
-  backend handing each frame's lights to Veil's light renderer, available once `compat/Veil` allows and the player has
-  first been in a world ten seconds, and `backend/VeilLights` the calls into Veil (a light facing every way as point
-  lights, a segment as points half its reach apart; a facing light as an area light), Veil's buffers held on from the
-  first light drawn until another backend takes over.
+  blended ONE, ONE_MINUS_SRC_COLOR, each light grown first as on the other trees (`LUMINEL_HEADROOM_BOOST` in the
+  shader's body, from a copy of the scene taken each frame lights are drawn), with a core shader for each shaping from
+  `render/LightShaders` (registered as the game loads its shaders), the uniform blocks in GL buffers bound by hand each
+  time it draws, and a framebuffer of its own holding only the main colour; its wiring draws after block entities
+  (NeoForge's `AFTER_BLOCK_ENTITIES`, Fabric's `BEFORE_DEBUG_RENDER`) and, under a shader pack, after the level
+  (NeoForge's `AFTER_LEVEL`, Fabric's own `GameRendererMixin`). `src/1.21.1/resources` holds its shaders: the vertex
+  shader placing the quads, each shaping's fragment shader defining its mode and importing the shader's body
+  (`luminel:depth_lights.glsl`), and the room in the uniform blocks both import (`luminel:depth_lights_room.glsl`).
+  1.21.1 has Veil too: `backend/VeilBackend` is the backend handing each frame's lights to Veil's light renderer,
+  available once `compat/Veil` allows and the player has first been in a world ten seconds, and `backend/VeilLights` the
+  calls into Veil (a light facing every way as point lights, a segment as points half its reach apart; a facing light as
+  an area light), Veil's buffers held on from the first light drawn until another backend takes over.
 - `luminel/src/playtest/java/dev/luminel/playtest`: the play tests' commands for Blockpilot, `PlayTestCommands`, and
   `ScriptLights`, the lights a script places by name as the test owner `luminel-test`, through the public API. A source
   set of its own (`luminel/playtest.gradle.kts`) that every build compiles against Blockpilot's API and the dev client
@@ -215,9 +215,8 @@ occlusion is added.
   shaders is patched. A mixin only hands over what a loader's events do not; it lives in `platform/<loader>/mixin`, and
   its config is not required.
 - **Cost.** The pass runs once a frame, only when lights are placed, over at most `LightBlocks.MAX_LIGHTS`; a light
-  costs only the pixels of its quad; the scene is copied once a frame lights are drawn (on 1.21.1 only for the modes
-  that read it). Nothing scans anything every tick without a bound. A performance claim is measured in game, never
-  assumed.
+  costs only the pixels of its quad; the scene is copied once a frame lights are drawn. Nothing scans anything every
+  tick without a bound. A performance claim is measured in game, never assumed.
 - **Versions.** New rendering code goes in the version tree; the shared tree uses nothing that changed names between
   Minecraft versions where a stable name exists (JOML, Brigadier, `Vec3`, `RenderTarget`).
 

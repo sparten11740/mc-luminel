@@ -89,13 +89,10 @@ const STACKED = 3;
 const HEADROOM = 5;
 // The strength check: how far each side of the pad's centre its two red lights hang, one over the white pad and one
 // over a patch of black concrete, and how far that patch stretches each way from the spot under its light, in blocks;
-// the least share of what the light adds to the black concrete's red that it must add to the pad's; and the Minecraft
-// versions whose renderer grows each light by the headroom the surface had already filled (docs/plan.md 5), the check
-// skipped on the others until their trees do too.
+// and the least share of what the light adds to the black concrete's red that it must add to the pad's.
 const STRENGTH_OFF = 3;
 const DARK_HALF = 1;
 const KEEPS_ON_GREY = 0.9;
-const HEADROOM_GROWN = ["1.21.11", "26.1.2", "26.2", "26.3"];
 // The cap check's grid: how many lights it places past the backend's cap, their spacing and reach in blocks, small
 // enough that the grid round the player lights nothing of the pad.
 const CAP_EXTRA = 44;
@@ -533,10 +530,6 @@ function checkOverlap(node, start) {
 // takes almost nothing.
 function checkStrength(node, start) {
   if (!drawsHere(node, "strength")) {
-    return;
-  }
-  if (!HEADROOM_GROWN.some((version) => node.startsWith(`${version}-`))) {
-    skip("strength", "this node's renderer does not grow light by the surface's headroom yet");
     return;
   }
   const centre = layPad(node, start);

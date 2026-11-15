@@ -27,13 +27,14 @@ import org.lwjgl.opengl.GL31;
  * drawn, as the 1.21.11 renderer does, drawing the lights as quads over only the part of the screen they can reach
  * ({@link LightVolume}), lights crowding the same part sharing one ({@link LightQuads}), all of them in one instanced
  * draw, so that a light costs the pixels it covers rather than the whole screen. Each pixel's position comes back from
- * its depth and the game's projection of the level (view bobbing included, as the depth was drawn with it), inverted
- * in the shader; a pixel beyond the reach of its quad's lights is let go there, and the rest take their normal from the
+ * its depth and the game's projection of the level (view bobbing included, as the depth was drawn with it), inverted in
+ * the shader; a pixel beyond the reach of its quad's lights is let go there, and the rest take their normal from the
  * positions of their neighbours and the lights in reach. In the default additive shaping the light is screen-blended:
- * each light takes its share of the headroom up to white that the scene and the other lights have left, so overlapping
- * lights never push a surface past white, keep their gradients where adding them would clip, and come out the same in
- * any order (see {@link #drawQuads}). 1.21.1 predates the render pipeline API, so the pass is plain OpenGL: a core
- * shader of the game's ({@link LightShaders}), the uniform blocks in GL uniform buffers bound by hand (1.21.1's
+ * each light, first grown by the share of the headroom the surface had filled (read from a copy of the scene taken
+ * before the first quad), takes its share of the headroom up to white that the scene and the other lights have left, so
+ * overlapping lights never push a surface past white, keep their gradients where adding them would clip, and come out
+ * the same in any order (see {@link #drawQuads}). 1.21.1 predates the render pipeline API, so the pass is plain OpenGL:
+ * a core shader of the game's ({@link LightShaders}), the uniform blocks in GL uniform buffers bound by hand (1.21.1's
  * uniforms know no blocks), and a framebuffer of its own holding only the main target's colour texture, so that the
  * main depth texture is read while drawing into a framebuffer it is not attached to (reading the depth of the
  * framebuffer being drawn into is undefined, and macOS's driver holds to that). Nothing of the game's own terrain
@@ -66,8 +67,7 @@ public final class DepthLightRenderer implements Backend {
     /** The id of the colour texture the framebuffer last held, and whether it is complete with it. */
     private int attachedColour = -1;
     private boolean attachedComplete;
-    /** The copy of the main colour the scene and hue modes read, made at the main target's size; 0 until first
-     * needed. */
+    /** The copy of the main colour every mode reads, made at the main target's size; 0 until first drawn. */
     private int sceneCopy;
     private int sceneWidth;
     private int sceneHeight;
@@ -115,10 +115,8 @@ public final class DepthLightRenderer implements Backend {
         }
         int bound = GlStateManager.getBoundFramebuffer();
         timer.begin();
-        if (mode.shapedByScene()) {
-            copyScene(target);
-            shader.setSampler(LightShaders.SCENE_SAMPLER, sceneCopy);
-        }
+        copyScene(target);
+        shader.setSampler(LightShaders.SCENE_SAMPLER, sceneCopy);
         shader.setSampler(LightShaders.DEPTH_SAMPLER, target.getDepthTextureId());
         shader.PROJECTION_MATRIX.set(RenderSystem.getProjectionMatrix());
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, lightTarget);
@@ -207,8 +205,11 @@ public final class DepthLightRenderer implements Backend {
         GL15.glBufferSubData(GL31.GL_UNIFORM_BUFFER, 0, written.flip());
     }
 
-    /** Copies the main colour into the scene copy, remade at the target's size, since a pass cannot read what it
-     * writes. */
+    /**
+     * Copies the main colour into the scene copy, remade at the target's size, since a pass cannot read what it writes:
+     * every mode shapes its light by the scene as it was before any light, the default by the headroom each surface had
+     * left, so the copy is taken once a frame lights are drawn, before the first quad.
+     */
     private void copyScene(RenderTarget target) {
         if (sceneCopy == 0 || sceneWidth != target.width || sceneHeight != target.height) {
             if (sceneCopy != 0) {

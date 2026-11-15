@@ -84,23 +84,24 @@ SignMod's are, with SignMod's version numbers. Older versions (1.20.1) and Forge
   `out=1-(1-scene)*(1-light)`, in any order and never past white, where plain adding blew overlapping lights out (the
   panel, 15 November; fixed in the renderer, not an API field, and stated in `Light`'s javadoc): on every tree the
   blend `ONE, ONE_MINUS_SRC_COLOR`, a quad's lights screened into one another in the shader. It weakens light on
-  mid-bright surfaces (night floor pools, noon pools most). Every tree but 1.21.1 gives some of it back: each light
-  first grows by the share of each channel the surface showed before any light, `min(light*(1+scene), 1)` from a copy
-  of the scene, so a lone light gives `scene+light*(1-scene^2)`, and the lights still meet in any order and never pass
-  white; measured against adding on the moonlit white floor, 97% of a red pool and 77% of a blue on 26.3 (81% and 50%
-  screened alone), 97% and 78% on 1.21.11 (81% and 52%), noon pools about twice as strong as screened and unclipped,
-  strip cores 246 and 254 where screened they stopped near 211 and 225. On 26.3 it costs 0.05 ms more at 16 and 64
-  lights and 0.3 ms at 256 seen from above, 0.2 to 0.6 ms with the lights round the camera; on 1.21.11 the copy and
-  the growth are lost in the noise between two rounds (0.16 to 0.18, 0.30 to 0.42, 0.80 to 0.96 ms at 16, 64 and 256
-  from above and 1.16 to 1.18 ms for 32 round the camera, with or without them). Growing more clipped the noon floor
-  under many lights; 1.21.1 is to follow. The panel's gated surface term (each light times the scene's `hue^1.5` where
-  the scene is saturated) was tried on 1.21.1 and taken out again: it reads the scene as lit, so at night the game's own
-  light passed for the surface's colour (white concrete read lavender, grass grey); it waits for the surface's own
-  colour (albedo) or the occlusion grid. No RGBA16F light buffer until every tree has a float colour format. The spike's
-  falloff was too steep; it now falls by the distance as a share of the reach, tuned by screenshots, so a light keeps
-  45% of its strength halfway to its reach and a longer reach lights its middle more strongly. A facing light shines on
-  surfaces from half a block before its nearest point (`LUMINEL_FACING_LIFT`), so a strip lying on a floor lights the
-  floor round it; reach and the fade behind it are measured from the strip itself.
+  mid-bright surfaces (night floor pools, noon pools most). Every tree gives some of it back: each light first grows
+  by the share of each channel the surface showed before any light, `min(light*(1+scene), 1)` from a copy of the
+  scene, so a lone light gives `scene+light*(1-scene^2)`, and the lights still meet in any order and never pass white;
+  measured against adding on the moonlit white floor, 97% of a red pool and 77% of a blue on 26.3 (81% and 50%
+  screened alone), 97% and 78% on 1.21.11 (81% and 52%), 96% and 81% on 1.21.1 (79% and 56%), noon pools about twice
+  as strong as screened and unclipped, strip cores 246 and 254 where screened they stopped near 211 and 225. On 26.3
+  it costs 0.05 ms more at 16 and 64 lights and 0.3 ms at 256 seen from above, 0.2 to 0.6 ms with the lights round the
+  camera; on 1.21.11 the copy and the growth are lost in the noise between two rounds (0.16 to 0.18, 0.30 to 0.42,
+  0.80 to 0.96 ms at 16, 64 and 256 from above and 1.16 to 1.18 ms for 32 round the camera, with or without them), and
+  1.21.1 with them reads 0.24, 0.45 to 0.48, 0.83 to 0.92 and 1.19 to 1.21 ms against the table's 0.22, 0.40, 0.91 and
+  1.20 without. Growing more clipped the noon floor under many lights. The panel's gated surface term (each light times
+  the scene's `hue^1.5` where the scene is saturated) was tried on 1.21.1 and taken out again: it reads the scene as
+  lit, so at night the game's own light passed for the surface's colour (white concrete read lavender, grass grey); it
+  waits for the surface's own colour (albedo) or the occlusion grid. No RGBA16F light buffer until every tree has a
+  float colour format. The spike's falloff was too steep; it now falls by the distance as a share of the reach, tuned by
+  screenshots, so a light keeps 45% of its strength halfway to its reach and a longer reach lights its middle more
+  strongly. A facing light shines on surfaces from half a block before its nearest point (`LUMINEL_FACING_LIFT`), so a
+  strip lying on a floor lights the floor round it; reach and the fade behind it are measured from the strip itself.
 - **Cost**: screen-space light volumes, on every tree. The CPU works out the part of the screen each light reaches as
   a rectangle of view-space slopes (`render.LightVolume`: the tangent planes through the eye of the sphere round each
   end of its stretch, a quarter block wider for the view bobbing), set up at the farthest depth the light reaches; the

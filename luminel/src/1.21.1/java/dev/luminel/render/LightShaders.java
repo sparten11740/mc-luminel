@@ -30,7 +30,7 @@ public final class LightShaders {
     public static final VertexFormat FORMAT = VertexFormat.builder().build();
     /** The main target's depth, read as a texture. */
     public static final String DEPTH_SAMPLER = "DepthSampler";
-    /** A copy of the main target's colour, read by the modes that shape light by what is on screen. */
+    /** A copy of the main target's colour as the level left it, before any light, read by every mode. */
     public static final String SCENE_SAMPLER = "SceneSampler";
 
     /** Each mode's shader as last loaded; a mode is missing until its shader has loaded and passed the check. */
