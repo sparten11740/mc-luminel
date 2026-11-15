@@ -406,15 +406,34 @@ function drawsHere(node, check) {
 
 // --- Checks ----------------------------------------------------------------------------------------------------------
 
+/** The lines of the node's client's log so far, none where there is no log. */
+function logLines(node) {
+  const log = join(runDir(node), "logs", "latest.log");
+  return existsSync(log) ? readFileSync(log, "utf8").split("\n") : [];
+}
+
 // The game starts with Luminel in it: its client half logs that it started, and the play tests' commands answer.
 function checkLoads(node) {
-  const log = join(runDir(node), "logs", "latest.log");
-  const lines = existsSync(log) ? readFileSync(log, "utf8").split("\n") : [];
-  const line = lines.find((entry) => entry.includes(CLIENT_STARTED));
+  const line = logLines(node).find((entry) => entry.includes(CLIENT_STARTED));
   const status = must(node, "luminel:status");
   expect(Boolean(line) && typeof status.backend === "string",
     "the game starts with Luminel, whose commands answer for Blockpilot",
     `${line ? line.slice(line.indexOf(CLIENT_STARTED)) : "no line in the log"}; backend ${status.backend}`);
+}
+
+/**
+ * What the log holds against Luminel's shaders: Veil's lines where it could not write one out again, compile what it
+ * wrote or look up a uniform of one (it walks every core shader, on 1.21.1), and Luminel's own of a uniform block Veil
+ * would warn of.
+ */
+const SHADER_COMPLAINTS = [/Couldn't load vanilla shader from luminel:/, /Failed to recompile vanilla shader: luminel:/,
+  /Shader luminel:\S+ could not find uniform/, /The light shader \S+ has \S+ in a uniform block/];
+
+// The log holds nothing against Luminel's shaders, played last so that it reads the whole run's log.
+function checkQuiet(node) {
+  const complaints = logLines(node).filter((entry) => SHADER_COMPLAINTS.some((complaint) => complaint.test(entry)));
+  expect(complaints.length === 0, "the log holds nothing against Luminel's shaders, of Veil's or Luminel's own",
+    complaints.length ? `${complaints.length} lines, the first: ${complaints[0].trim()}` : "");
 }
 
 // A world can be made and played: the player stands in it, alive.
@@ -1096,6 +1115,7 @@ const CHECKS = {
     about: "a light at a block of a Sable ship's plot lights the ship's deck where it is, and moves with it",
   },
   timer: { run: checkTimer, smoke: false, about: "the pass's timer reads above zero, and more for more lights" },
+  quiet: { run: checkQuiet, smoke: true, about: "the log holds nothing against Luminel's shaders" },
 };
 
 /** What the run brings, as messages name it: its setup and other mods, "sodium with sable", or plain for neither. */

@@ -17,8 +17,12 @@
 // Places are in blocks from the least corner of the block the camera is in, so that no float holds a coordinate far out
 // in the world.
 
-// Four bytes of the volumes' texture at a place in texels, filtered between the four texels round it.
+// Four bytes of the volumes' texture at a place in texels, filtered between the four texels round it. A shader that
+// defines it before this import says so with LUMINEL_VOLUME_TEXEL_DEFINED and is spared the declaration, as 1.21.1's
+// must: Veil writes that tree's shaders out again, and fails on a function declared without its body.
+#ifndef LUMINEL_VOLUME_TEXEL_DEFINED
 vec4 luminelVolumeTexel(vec2 place);
+#endif
 
 // How far from the camera, in blocks, shadows start to fade out, and where they are gone: the grid holds every block
 // within 48 blocks of the camera, so a volume sees the blocks between a surface nearer than that and its light.

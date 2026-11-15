@@ -112,7 +112,10 @@ the blocks round the camera is for.
   drawing, and the red light raises its spot by at least 40. `contract`, a smoke check too, plays only under a pack
   declaring the contract (skipped otherwise): the backend `shaderpack` draws, and a red light raises its spot by at
   least 40 and moves a spot five blocks off by less than 5. Every other check starts with `luminel:shaderpacks draw`,
-  so under a pack that does not declare the contract it reads the lights over the pack's picture.
+  so under a pack that does not declare the contract it reads the lights over the pack's picture. `quiet`, a smoke
+  check too, played last: the log holds no line of Veil's against a shader of Luminel's (one it could not write out
+  again, compile or find a uniform of) nor Luminel's own of a uniform block Veil would warn of; `--mods sable` brings
+  Veil, so a change to the 1.21.1 shaders is played with it.
 - The play tests: `moves` (a light moved from three blocks west of the centre to three east tints the spot under it
   there, the western one back as it was), `fades` (sampled a tick apart once removed, the spot shows part of its tint on
   the way and none by the sixth tick), `segment` (a segment six blocks long tints the pad under both ends and its
@@ -343,6 +346,7 @@ the blocks round the camera is for.
   (NeoForge's `AFTER_LEVEL`, Fabric's own `GameRendererMixin`). `src/1.21.1/resources` holds its shaders: the vertex
   shader placing the quads, each shaping's fragment shader defining its mode and importing the shader's body
   (`luminel:depth_lights.glsl`), and the room in the uniform blocks both import (`luminel:depth_lights_room.glsl`).
+  They are written for Veil, which reads every core shader, writes it out again and links it (see Rules, Other mods).
   1.21.1 has Veil too: `backend/VeilBackend` is the backend handing each frame's lights to Veil's light renderer,
   available once `compat/Veil` allows and the player has first been in a world ten seconds, and `backend/VeilLights` the
   calls into Veil (a light facing every way as point lights, a segment as points half its reach apart; a facing light as
@@ -394,6 +398,15 @@ the blocks round the camera is for.
   and, where they can be reached, Sable's own for the exact box of a ship's blocks. Nothing of the game's or Sodium's
   terrain shaders is patched. A mixin only hands over what a loader's events do not; it lives in
   `platform/<loader>/mixin`, and its config is not required.
+- **Veil and the 1.21.1 shaders.** Veil, which Sable carries, parses every core shader, ours among them, writes it out
+  again and links it, then looks up every uniform the program has. So the 1.21.1 shaders, with what they import from
+  the shared tree, declare no function without its body (Veil's writer throws on one; `luminel:occlusion.glsl` leaves
+  its declaration out for a shader defining `LUMINEL_VOLUME_TEXEL_DEFINED`), use no while loop (written out without
+  its semicolons), and keep every uniform block to arrays of two or more ints, floats, their vectors or float matrices:
+  a lone member, or an array of structs, is warned of member by member at every link. A block is declared as rows
+  (`ivec4 Frame[7]`, `ivec4 Shadows[MAX_LIGHTS * 3]`) in the bytes the shared code writes, floats read with
+  `intBitsToFloat`. `LightShaders` logs any member of any block that breaks this as a shader loads, and the `quiet`
+  check fails on that line and on Veil's.
 - **Cost.** The pass runs once a frame, only when lights are placed, over at most `LightBlocks.MAX_LIGHTS`; a light
   costs only the pixels of its quad; the scene is copied once a frame lights are drawn. The grid of blocks that stop
   light exists only while lights with shadows are drawn (and half a minute after) and is read within half a millisecond

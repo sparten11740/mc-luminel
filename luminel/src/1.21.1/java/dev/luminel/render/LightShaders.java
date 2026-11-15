@@ -5,9 +5,11 @@ import dev.luminel.Luminel;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL31;
 
 /**
@@ -20,7 +22,9 @@ import org.lwjgl.opengl.GL31;
  * ({@code ProjMat}) for being there: a shader that disagrees is not used. The blocks are bound to the binding points
  * the renderer fills each time it draws ({@link #bindBlocks}), not once as it loads: linking a program again sets
  * every block back to binding 0, and Veil links every core shader of the game's again once it has loaded them, and
- * again each time its buffers go on or off.
+ * again each time its buffers go on or off. Each time it does it looks up every uniform the program has, a block's
+ * among them, and warns of every one that is not an array of a kind it knows, so a shader's blocks are checked for
+ * holding nothing else too ({@link #logWhatVeilWarnsOf}), which is logged for the play tests to fail on.
  */
 public final class LightShaders {
     /**
@@ -39,6 +43,14 @@ public final class LightShaders {
     public static final String LIGHTMAP_SAMPLER = "LightmapSampler";
     /** The lights' visibility volumes, a texture made with linear filtering ({@link VisibilityVolumes}). */
     public static final String VOLUME_SAMPLER = "VolumeSampler";
+
+    /**
+     * The kinds of uniform Veil knows, which it passes over in a block when they come as an array: ints, floats, their
+     * vectors and the square float matrices.
+     */
+    private static final Set<Integer> KINDS_VEIL_KNOWS = Set.of(GL11.GL_INT, GL20.GL_INT_VEC2, GL20.GL_INT_VEC3,
+        GL20.GL_INT_VEC4, GL11.GL_FLOAT, GL20.GL_FLOAT_VEC2, GL20.GL_FLOAT_VEC3, GL20.GL_FLOAT_VEC4, GL20.GL_FLOAT_MAT2,
+        GL20.GL_FLOAT_MAT3, GL20.GL_FLOAT_MAT4);
 
     /** Each mode's shader as last loaded; a mode is missing until its shader has loaded and passed the check. */
     private static final Map<Shaping, ShaderInstance> LOADED = new EnumMap<>(Shaping.class);
@@ -96,7 +108,8 @@ public final class LightShaders {
 
     /**
      * Takes a mode's shader as the game has loaded it, unless one of its uniform blocks needs more than the renderer
-     * writes or it has no projection uniform, which is logged.
+     * writes or it has no projection uniform, which is logged. A block Veil would warn of is logged too, but drawn
+     * with: it costs only lines in the log.
      */
     public static void loaded(Shaping shaping, ShaderInstance shader) {
         LOADED.remove(shaping);
@@ -113,6 +126,7 @@ public final class LightShaders {
                 return;
             }
         }
+        logWhatVeilWarnsOf(shader);
         LOADED.put(shaping, shader);
     }
 
@@ -135,6 +149,32 @@ public final class LightShaders {
     /** That mode's shader, or null while it has not loaded. */
     public static ShaderInstance of(Shaping shaping) {
         return LOADED.get(shaping);
+    }
+
+    /**
+     * Logs every uniform in a block of the shader's, whichever block, that Veil would warn of each time it links the
+     * shader again: one that is not an array of two or more of a kind Veil knows. A lone value is one, and so is every
+     * member of every entry of an array of structs, which is why the 1.21.1 shaders' blocks hold rows of ints or floats
+     * alone. The play tests fail on the line ({@code quiet}).
+     */
+    private static void logWhatVeilWarnsOf(ShaderInstance shader) {
+        int program = shader.getId();
+        int uniforms = GL20.glGetProgrami(program, GL20.GL_ACTIVE_UNIFORMS);
+        for (int uniform = 0; uniform < uniforms; uniform++) {
+            if (GL31.glGetActiveUniformsi(program, uniform, GL31.GL_UNIFORM_BLOCK_INDEX) == GL31.GL_INVALID_INDEX
+                || passedOverByVeil(program, uniform)) {
+                continue;
+            }
+            Luminel.LOGGER.error("The light shader {} has {} in a uniform block, which is not an array of ints, floats,"
+                + " their vectors or float matrices; Veil warns of it each time it links the shader",
+                shader.getName(), GL31.glGetActiveUniformName(program, uniform));
+        }
+    }
+
+    /** Whether a uniform in a block is an array of two or more of a kind Veil knows, which Veil says nothing of. */
+    private static boolean passedOverByVeil(int program, int uniform) {
+        return GL31.glGetActiveUniformsi(program, uniform, GL31.GL_UNIFORM_SIZE) > 1
+            && KINDS_VEIL_KNOWS.contains(GL31.glGetActiveUniformsi(program, uniform, GL31.GL_UNIFORM_TYPE));
     }
 
     /** Whether a program has that uniform block and it fits in what is written, saying why not when it does not. */

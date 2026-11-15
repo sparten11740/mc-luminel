@@ -13,22 +13,41 @@
 // Every mode reads the scene from a copy taken before the pass. A light with shadows is first dimmed by the share of it
 // its visibility volume says reaches the pixel past the blocks between, by the shared maths of luminel:occlusion.glsl.
 
+// Veil, which Sable carries, reads every core shader of the game's, writes it out again and links it, and looks up each
+// uniform the program then has, a uniform block's among them. Three things here are as they are for it. No function is
+// declared without its body, which Veil's writer fails on, so luminelVolumeTexel is defined before the import that
+// calls it. No while loop is used, whose body Veil writes out without its semicolons. And every uniform block holds
+// nothing but arrays, of two or more ints, floats, their vectors or float matrices: any other member Veil warns of,
+// each entry of an array of structs by name, every time the program is linked. So the frame's block and the shadows'
+// are read as rows of four ints, in the bytes LightBlocks and VisibilityVolumes write, their floats taken from the
+// ints' bits. LightShaders checks every block for this as the shader loads, and the play tests' quiet check reads the
+// log for Veil's complaints.
+
+// The lights' visibility volumes, two slices of cells a texel, its texture made with linear filtering by the renderer.
+uniform sampler2D VolumeSampler;
+
+// The volumes' texture at a place in texels, filtered between the four texels round it.
+vec4 luminelVolumeTexel(vec2 place) {
+    return texture(VolumeSampler, place / vec2(textureSize(VolumeSampler, 0)));
+}
+#define LUMINEL_VOLUME_TEXEL_DEFINED
+
 #moj_import <luminel:lighting.glsl>
 #moj_import <luminel:occlusion.glsl>
 #moj_import <luminel:depth_lights_room.glsl>
 
+// How many rows of four ints the frame's block holds, and a light's entry in the shadows' block.
+#define FRAME_ROWS 7
+#define SHADOW_ROWS 3
+
 layout(std140) uniform LuminelFrame {
-    vec2 ScreenSize;
-    // How many lights the lights' block holds; each quad names its own.
-    int LightCount;
-    // 1 when the depth buffer holds clip-space depth as it is (zero-to-one depth), 0 when OpenGL moved it from -1..1.
-    int DepthZeroToOne;
-    // The depth where nothing was drawn and nothing is lit: 1, or 0 where the game draws depth reversed.
-    float FarDepth;
-    // Taking view space back to world positions relative to the camera, and where in its block the camera is, for
-    // reading the visibility volumes, whose places are counted from that block.
-    mat4 ViewToWorld;
-    vec3 CameraFraction;
+    // Row 0: the screen's size in pixels, two floats; how many lights the lights' block holds (each quad names its
+    // own); and 1 when the depth buffer holds clip-space depth as it is (zero-to-one depth), 0 when OpenGL moved it
+    // from -1..1. Row 1: the depth where nothing was drawn and nothing is lit, a float: 1, or 0 where the game draws
+    // depth reversed. Rows 2 to 5: the columns of the matrix taking view space back to world positions relative to the
+    // camera, and row 6 where in its block the camera is, floats, for reading the visibility volumes, whose places are
+    // counted from that block.
+    ivec4 Frame[FRAME_ROWS];
 };
 
 layout(std140) uniform LuminelLights {
@@ -37,8 +56,8 @@ layout(std140) uniform LuminelLights {
 };
 
 layout(std140) uniform LuminelShadows {
-    // An entry a light, in the light's place (render.VisibilityVolumes).
-    LuminelShadow Shadows[MAX_LIGHTS];
+    // Three rows a light, in the light's place: a LuminelShadow's two vec4s and its ivec4 (render.VisibilityVolumes).
+    ivec4 Shadows[MAX_LIGHTS * SHADOW_ROWS];
 };
 
 uniform sampler2D DepthSampler;
@@ -47,28 +66,31 @@ uniform sampler2D SceneSampler;
 // The game's lightmap, the colour of its own light at each block and sky light level.
 uniform sampler2D LightmapSampler;
 #endif
-// The lights' visibility volumes, two slices of cells a texel, its texture made with linear filtering by the renderer.
-uniform sampler2D VolumeSampler;
-
 flat in int firstLight;
 flat in int lightCount;
 flat in mat4 inverseProjection;
 
 out vec4 fragColor;
 
-// The volumes' texture at a place in texels, filtered between the four texels round it.
-vec4 luminelVolumeTexel(vec2 place) {
-    return texture(VolumeSampler, place / vec2(textureSize(VolumeSampler, 0)));
+// The screen's size in pixels, from the frame's block.
+vec2 screenSize() {
+    return intBitsToFloat(Frame[0].xy);
+}
+
+// A light's entry in the shadows' block.
+LuminelShadow shadowOf(int light) {
+    int row = light * SHADOW_ROWS;
+    return LuminelShadow(intBitsToFloat(Shadows[row]), intBitsToFloat(Shadows[row + 1]), Shadows[row + 2]);
 }
 
 // The view-space position of a pixel at that depth.
 vec3 viewPosition(ivec2 pixel, float depth) {
-    return luminelViewPosition((vec2(pixel) + 0.5) / ScreenSize, depth, inverseProjection, DepthZeroToOne != 0);
+    return luminelViewPosition((vec2(pixel) + 0.5) / screenSize(), depth, inverseProjection, Frame[0].w != 0);
 }
 
 // The view-space position of a pixel, from its depth; a pixel off the screen takes its nearest edge's.
 vec3 viewPosition(ivec2 pixel) {
-    ivec2 clamped = clamp(pixel, ivec2(0), ivec2(ScreenSize) - 1);
+    ivec2 clamped = clamp(pixel, ivec2(0), ivec2(screenSize()) - 1);
     return viewPosition(clamped, texelFetch(DepthSampler, clamped, 0).r);
 }
 
@@ -81,14 +103,17 @@ vec3 normalAt(ivec2 pixel, vec3 position) {
 void main() {
     ivec2 pixel = ivec2(gl_FragCoord.xy);
     float depth = texelFetch(DepthSampler, pixel, 0).r;
-    if (depth == FarDepth) {
+    if (depth == intBitsToFloat(Frame[1].x)) {
         discard;
     }
     vec3 position = viewPosition(pixel, depth);
     int i = firstLight;
     int end = firstLight + lightCount;
-    while (i < end && !luminelReaches(position, Lights[i * 4], Lights[i * 4 + 1], Lights[i * 4 + 3])) {
-        i++;
+    // A for loop, as Veil writes a while loop's body out without its semicolons.
+    for (; i < end; i++) {
+        if (luminelReaches(position, Lights[i * 4], Lights[i * 4 + 1], Lights[i * 4 + 3])) {
+            break;
+        }
     }
     if (i == end) {
         discard;
@@ -100,12 +125,14 @@ void main() {
     vec3 surface = luminelSurface(scene,
         texelFetch(LightmapSampler, luminelGameLightTexel(Lights[firstLight * 4 + 2]), 0).rgb);
 #endif
-    LuminelVolumePlace volumePlace = luminelVolumePlace(position, normal, ViewToWorld, CameraFraction);
+    mat4 viewToWorld = mat4(intBitsToFloat(Frame[2]), intBitsToFloat(Frame[3]), intBitsToFloat(Frame[4]),
+        intBitsToFloat(Frame[5]));
+    LuminelVolumePlace volumePlace = luminelVolumePlace(position, normal, viewToWorld, intBitsToFloat(Frame[6].xyz));
     vec3 light = vec3(0.0);
     for (; i < end; i++) {
         vec3 one = luminelShade(position, normal, Lights[i * 4], Lights[i * 4 + 1], Lights[i * 4 + 2],
             Lights[i * 4 + 3]);
-        one *= luminelVolumeVisibility(volumePlace, one, Shadows[i]);
+        one *= luminelVolumeVisibility(volumePlace, one, shadowOf(i));
 #if SHAPING == 0
         // Taking on the surface's colour and grown by what it showed, then screened into what the lights before it
         // left, as the blend screens the quad into the scene. No light grows past 1 in a channel, so nothing passes

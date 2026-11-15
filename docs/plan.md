@@ -414,7 +414,12 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   client running, two rounds each against the same view with no backend, Veil's lights cost the strip room 1.9 ms a
   frame with shadows off and 4.3 ms with them on, 64 lights seen from 20 blocks up 3.9 and 5.3 ms, and 32 lights round
   the camera 3.2 and 7.2 ms: its occlusion adds 2.3 to 2.5, 0.8 to 2.1 and 3.8 to 4.1 ms, where shadows add 0.04 to 0.12
-  ms to our renderer's pass in the same scenes by its timer (the cost table above).
+  ms to our renderer's pass in the same scenes by its timer (the cost table above). Veil also takes our own
+  renderer's core shaders through its GLSL processor (0.2.3 in Veil 4.3.2, which Sable 2.0.6 carries) and looks up
+  every uniform of the linked program (`ShaderInstanceMixin.updateLocations`): it threw on a function declared without
+  its body, wrote a while loop's body without semicolons, and warned of every uniform block member that is not an
+  array of a kind it knows, 2,322 lines a start. The 1.21.1 shaders now avoid all three, their blocks rows of ints or
+  floats, which the play tests' `quiet` check holds them to.
 
 ## 6. Testing
 
