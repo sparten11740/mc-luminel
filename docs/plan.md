@@ -176,40 +176,91 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   camera; on 1.21.11 the copy and the growth are lost in the noise between two rounds (0.16 to 0.18, 0.30 to 0.42,
   0.80 to 0.96 ms at 16, 64 and 256 from above and 1.16 to 1.18 ms for 32 round the camera, with or without them), and
   1.21.1 with them reads 0.24, 0.45 to 0.48, 0.83 to 0.92 and 1.19 to 1.21 ms against the table's 0.22, 0.40, 0.91 and
-  1.20 without. Growing more clipped the noon floor under many lights. On a strongly coloured surface a light takes on
-  some of its colour, as real light does (15 November, every tree): before it grows, each light is multiplied by
-  `mix(1, hue^1.5, gate)`, the hue of the scene copy divided by the colour of the game's own light where the light
-  hangs. The panel's first surface term took the hue of the scene as it was lit, so at night the game's light passed
-  for the surface's colour (white concrete read lavender, grass grey), and it was taken out again; now the CPU reads
-  the block and sky light where each light hangs (`render.GameLight`: the middle of its stretch, half a block out along
-  a facing light's facing) into the spare w of its colour, and the shader divides by that texel of the game's
-  lightmap, bound to the default shaping alone, a quad's lights taking its first light's. Three gates leave a light
-  its own colour: the game's light where it hangs too dim to show colours (its brightest channel from 0.2 to 0.35; a
-  closed room at night reads 0.1, moonlight under the open sky 0.49), a pixel too dark for its hue to be more than
-  8-bit rounding (0.04 to 0.08) and a surface little saturated once the game's light is taken out (0.25 to 0.5; white
-  concrete 0.03, grass 0.53). Against the renderer before it, the same scenes shot under both on NeoForge (26.3 on
-  OpenGL, the backend it picks here, but its torch room and cost on Vulkan, where alone its pass is timed); the pass by
-  its timer seen from above with the window unfocused, so at the GPU's idle clocks, two rounds each on 1.21.11 and
-  1.21.1, five on 26.3 with both renderers taken in turn in one session through a switch since removed:
+  1.20 without. Growing more clipped the noon floor under many lights. Before it grows, each light is multiplied by the
+  surface's own colour, as every renderer that knows that colour multiplies by it (16 November, every tree): the scene
+  copy divided by the game's own light on the surface as the game lit it (`luminelSurface`), taken against white
+  concrete's own colour (its brightest channel, 0.84, counting as white, so a white surface takes a light whole), so a
+  white light leaves black wool dark and shows bricks' mortar and grass's blades through it, and a red light barely
+  shows on lime. The game's light comes from the grid of it round the camera (`render.GameLightGrid`: block and sky
+  light a byte a block in the occlusion grid's window, `render.SectionWindow`, read from the light engine's stored
+  nibbles within a quarter of a millisecond a frame, told of chunks and, by a mixin at `ClientChunkCache.onLightUpdate`,
+  of each section whose light the engine changes; each section a 64 by 16 rectangle of an RGBA8 texture of 512 by 1024,
+  uploaded as its bytes change, at most 64 a frame), read in the layer of air before each pixel's face as the game's
+  smooth lighting reads it (`game_light.glsl`: each corner the mean of its four blocks' levels, a block giving none
+  taking the face's own and darkening the corner by 0.2 of 1 as the game's ambient occlusion does, the corners blended
+  over the face), through the lightmap read as each version's terrain shader reads it, times the face's shade for its
+  facing (0.5 down, 1 up, 0.8 and 0.6 across, the Nether's 0.9 from the dimension). Interpolated straight between the
+  blocks' middles instead, it left bright lines along the valleys between torches; with the corners as the game makes
+  them, a white concrete room lit by four torches comes back as 0.81, 0.83, 0.84 at every spot read, from its darkest
+  middle to beside a torch, and the palette's wools as their textures. Two gates leave a light its own colour: the
+  game's light on the surface too dim to show colours (its brightest channel from 0.2 to 0.35; a closed room at night
+  reads 0.1, moonlight 0.49), so a lamp in a dark room lights its walls as strongly and saturated as ever, whatever they
+  are made of; and a pixel too dark for its hue to be more than 8-bit rounding (0.04 to 0.08) gives only its
+  brightness. Beyond the grid's 48 blocks, fading in from 40, and for a quad whose first light is aboard one of
+  Sable's ships, whose blocks the game lights by their plot's light, a surface is taken to lie in the light the quad's
+  first light hangs in (`render.GameLight`), as the whole term did before: it multiplied a light only by a strongly
+  coloured surface's hue (`mix(1, hue^1.5, gate)`, gated on saturation from 0.25 to 0.5), which kept grass green but
+  painted black wool, a black cow and dark grass in the light's full strength and washed every texture under it flat.
+  The panel's per-pixel proposal was prototyped on 1.21.11 NeoForge and shot against that term, both in turn in one
+  session through a switch since removed, with four other variants: the old term with the game's light per pixel
+  (which changed nothing visible but in mixed light), the surface's colour with a floor of 0.3 (which put a grey glow
+  back on black wool and pink on grass), and the old saturated hue times half or all of the colour's brightness (between
+  the two), judged by sheets of each scene side by side and beside the night's Veil shots, kept outside the repository;
+  the committed form shoots within 5 of 255 of the variant chosen on every lit pixel but a crease's line. The closed
+  stone room (a red light and a blue, and a blue alone), the strip room (16 strips, closed) and the orange room (8
+  strips round the stone room) are lit the same to the bit; the rest below. The lights hang 1.5 blocks over the floor,
+  so the pools are stronger than in the table above; texture kept is the mean local contrast of the pixels a light
+  raised, lit over unlit, 1 keeping the surface as the night showed it:
 
-  | | 1.21.11 | 1.21.1 | 26.3 |
+  | 1.21.11 NeoForge | before | per pixel |
+  |---|---|---|
+  | red and blue pools on the moonlit white floor | +163, +109 | +159, +109 |
+  | the same at noon | +43, +33 | +42, +33 |
+  | a blue lamp in a closed red wool room | +84 | +84 |
+  | a blue light in a white room lit by torches | blueness +148 | +149 |
+  | strip cores on the floor; on a wall | 81 250 146; 73 255 133 | 80 249 146; 72 255 133 |
+  | 32 green strips on a white wall: green at 255; saturation | 35.7%; 0.48 | 34.6%; 0.48 |
+  | 64 lights at midnight: lit grass green-hued; its rise; floor at 255 | 61.9%; +60; none | 61.1%; +38; none |
+  | the same at noon | 65.5%; +52; none | 66.4%; +34; none |
+  | texture kept: the palette under white, red, blue light; at noon | 0.59, 0.55, 0.56; 0.65 | 0.92, 0.90, 0.96; 0.92 |
+  | texture kept: the grid's grass at midnight, at noon; entities | 0.35, 0.47; 0.94 | 0.94, 0.83; 1.22 |
+  | a white light on black wool (the rise of each channel) | +161 +161 +160 | +20 +20 +20 |
+  | a red light on red wool; on lime wool (red's rise) | +95; +66 | +73; +75 |
+  | a blue light on blue wool; on black wool (blue's rise) | +69; +160 | +52; +20 |
+
+  Cost on 1.21.11 NeoForge, by the pass's timer at the dev client's window, frame rate unlimited, the two taken in turn
+  in one session through a switch since removed, four rounds, the grids and the strip room as in Occlusion below. It
+  could not be timed with the GPU to itself: other agents' game clients ran throughout (two of Luminel's and one other
+  mod's), so the times wander between rounds by up to a millisecond, and only a round's difference counts, in ms:
+
+  | | before | per pixel | per pixel over before, round by round |
   |---|---|---|---|
-  | red and blue pools on the moonlit white floor | +98, +74 both ways | +97, +77 both ways | +99, +73 both ways |
-  | a closed stone room at night, a blue light | the same to the bit | the same to the bit | the same to the bit |
-  | lit grass green-hued under 64 lights, midnight | 29.2% to 61.9% | 30.5% to 61.6% | 29.1% to 62.5% |
-  | the same at noon | 50.8% to 65.5% | 50.1% to 64.4% | 51.1% to 65.7% |
-  | a blue lamp in a closed red wool room at night | +84 both ways | +84 both ways | +84 both ways |
-  | a blue light in a white room lit by torches | the same | blueness +149 to +147 | the same |
-  | the pass at 16, 64 and 256 lights | +0.03, +0.05, +0.17 ms | -0.01, +0.03, +0.07 ms | +0.05, -0.02, +0.12 ms |
+  | the strip room | 2.22, 2.05, 2.27, 2.41 | 2.48, 2.40, 2.35, 2.64 | +0.26, +0.35, +0.08, +0.23 |
+  | 16 lights from 48 blocks up | 0.35, 0.36, 0.36, 0.38 | 0.43, 0.40, 0.39, 0.36 | +0.08, +0.04, +0.03, -0.02 |
+  | 64 lights from 48 blocks up | 1.11, 1.18, 1.19, 1.17 | 1.11, 1.13, 1.21, 0.91 | lost in the noise |
+  | 256 lights from 48 blocks up | 2.57, 2.40, 1.92, 3.94 | 2.30, 2.74, 3.31, 4.01 | lost in the noise |
+  | 32 lights round the camera, moonlit | 5.44, 5.62, 5.48, 5.67 | 6.30, 6.63, 6.36, 6.38 | +0.86, +1.01, +0.88, +0.71 |
 
-  The white floor under the grid reaches 255 nowhere at midnight, and at noon only where 254 rounds up a step (0.03% of
-  it on 1.21.11, 0.05% on 26.3); strip cores are as before. The `surface` play test's red light raises lime wool's
-  redness by 44 against the moonlit pad's 92 or 93 on every tree, where 1.21.1 before its port raised it by 95. The
-  ungated form, each light times every surface's own colour as Veil draws it, is the option not taken: on 1.21.11 it
-  left the blue lamp in the red wool room +8, as dim as under Veil, where the game shows the wool too dark to have a
-  colour. No RGBA16F light buffer until every tree has a float colour format. The spike's falloff was too steep; it now
-  falls by the distance as a share of the reach, tuned by screenshots, so a light keeps 45% of its strength halfway to
-  its reach and a longer reach lights its middle more strongly.
+  Reading the corners costs most where every pixel of the screen is lit by two quads under the open sky; in a closed
+  room at night a face's own block, read first, shows it too dark for the corners to matter, and the strip room cost
+  0.4 to 1.0 ms more before that was so. Read with an array of the nine blocks, as first written, the 32 lights round
+  the camera cost +0.4 to +2.3 ms. The grid costs the CPU 0.010 ms a frame once read (0.06 ms at worst), 0.016 to
+  0.023 ms while a light is carried across sections, at most 0.36 to 0.40 ms in the frames of a crossing and 0.48 ms
+  after flying 200 blocks; the play tests read 0.02 ms a frame on every tree. Not timed on 26.3 or 1.21.1.
+
+  Light on a dark surface the game lights is weaker than it was, as it is under every renderer that multiplies: red on
+  red wool keeps 77% of what it had, the grass under the grid two thirds, grey stone about 60%; on white surfaces, and
+  on any surface in a room too dark for its colour to show, the light is as strong and saturated as before. 26.3
+  (NeoForge on OpenGL) adds within 4 of 255 of the light 1.21.11 adds in the same scenes on 99.8% of the picture or
+  more, and 1.21.1 NeoForge matches 1.21.11's measures (lit grass green-hued 60.9%, its rise +37, texture kept 0.92
+  under the grid and 0.93 on the palette). The `surface` play test's red light raises lime wool's redness by 50 against
+  the pad's 88 and black concrete's red by 5 to 8 against the pad's 100 on every node played, where the old term raised
+  black concrete's by 111 against 105; the `strength` play test compares the pad with the closed room's dark floor, +100
+  against +110. The ungated form, each light times every surface's own colour as Veil draws it, is still not taken: it
+  left the blue lamp in the red wool room +8 on 1.21.11, as dim as under Veil, where the game shows the wool too dark to
+  have a colour. No RGBA16F light buffer until every tree has a float colour format. The spike's falloff was too steep;
+  it now falls by the distance as a share of the reach, tuned by screenshots, so a light keeps 45% of its strength
+  halfway to its reach and a longer reach lights its middle more strongly.
 - **Line lights** (16 November 2026, every tree, through the shared maths): a segment's strength falls from the
   nearest point of its stretch, as a point's does, so a segment of no length is a point, a strip's core is as bright
   however long the strip, and reach means what the API says; but how squarely a surface faces it is taken from the
@@ -278,10 +329,10 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   more than 45 degrees) and on plants a few pixels wide in the distance (22 to 33%), whose normal depth cannot know.
   Veil's entities look more natural not for its normals (shading ours with them changes nothing measurable) but for
   light times the surface's own colour and a wrap that still lights faces turned away at 29%: with both, our light on
-  entities follows Veil's at a correlation of 0.94, against 0.77 as it is. Neither is taken: the surface's own colour
-  needs a buffer the depth-only pass does not have (stand-ins from the scene copy did worse, 0.74; Shading's surface
-  term takes on only a strongly coloured surface's hue, where the game's light shows it), and the wrap would light walls
-  turned away from a light. Our N·L is already the stronger, 3.6 times Veil's light on entities.
+  entities follows Veil's at a correlation of 0.94, against 0.77 as it is. The surface's own colour is taken since 16
+  November without a buffer of the game's, from the scene with the game's light at each pixel taken out (Shading,
+  above; stand-ins from the scene alone had done worse, 0.74); the wrap is not, as it would light walls turned away
+  from a light. Our N·L is already the stronger, 3.6 times Veil's light on entities.
 - **Cost**: screen-space light volumes, on every tree. The CPU works out the part of the screen each light reaches as
   a rectangle of view-space slopes (`render.LightVolume`: the tangent planes through the eye of the sphere round each
   end of its stretch, a quarter block wider for the view bobbing), set up at the farthest depth the light reaches; the
