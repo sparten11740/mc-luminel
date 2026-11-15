@@ -77,7 +77,8 @@ SignMod's are, with SignMod's version numbers. Older versions (1.20.1) and Forge
   and weather stay unlit, but on 26.3: its main pass runs from the opaque terrain through the translucent as one open
   render pass, whose depth cannot be read inside it, so the lights go on once it closes, over translucent terrain
   (and on NeoForge over clouds and weather too). Matrices: the game's own projection buffer (with view bobbing)
-  inverted in the shader from 1.21.11 on; the events' matrices on 1.21.1.
+  inverted in the shader from 1.21.11 on; on 1.21.1 the game's projection (`RenderSystem`'s, with view bobbing)
+  inverted in the shader too, and the events' view.
 - **Shading**: additive by default (the only shaping that keeps the light's own colour on coloured surfaces); scene
   and hue kept for comparison. The spike's falloff was too steep; it now falls by the distance as a share of the
   reach, tuned by screenshots, so a light keeps 45% of its strength halfway to its reach and a longer reach lights its

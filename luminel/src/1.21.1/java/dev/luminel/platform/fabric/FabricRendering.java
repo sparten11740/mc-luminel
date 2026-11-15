@@ -1,16 +1,79 @@
 package dev.luminel.platform.fabric;
 
 import dev.luminel.LuminelClient;
+import dev.luminel.backend.Frame;
+import dev.luminel.render.LightShaders;
+import dev.luminel.render.Shaping;
+import java.io.IOException;
+import java.util.Map;
+import net.fabricmc.fabric.api.client.rendering.v1.CoreShaderRegistrationCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
 
 /**
- * The library's wiring into Fabric's render events. 1.21.1 has no renderer of its own yet, so nothing is wired: the
- * lights are not drawn and consumers keep their own fallbacks. A 1.21.1 renderer hooks into the game here.
+ * The library's wiring into Fabric's render events on 1.21.1, as NeoForgeRendering's is into NeoForge's: the light
+ * shaders are registered as the game loads its core shaders, the view and the camera are kept as the level starts to
+ * draw (the renderer takes the projection from the game), and the lights are drawn once the opaque world, entities and
+ * block entities included, is on the main target, just before the debug renderer and the translucent terrain. Under an
+ * Iris shader pack they are drawn once the whole level is, over the pack's finished picture instead, through {@code
+ * mixin.GameRendererMixin}, as Fabric has no event there.
  */
 public final class FabricRendering {
-    private FabricRendering() {
+    /** The wiring the mixin reaches, once the client has started. */
+    private static FabricRendering wired;
+
+    private final LuminelClient client;
+    /** The level's view matrix this frame, taking positions relative to the camera into view space. */
+    private final Matrix4f modelView = new Matrix4f();
+    private Vec3 cameraPos = Vec3.ZERO;
+
+    private FabricRendering(LuminelClient client) {
+        this.client = client;
     }
 
     /** Wires the client's drawing to the game's render events, where this version draws. */
     public static void wire(LuminelClient client) {
+        FabricRendering rendering = new FabricRendering(client);
+        CoreShaderRegistrationCallback.EVENT.register(FabricRendering::registerShaders);
+        WorldRenderEvents.START.register(rendering::keepView);
+        WorldRenderEvents.BEFORE_DEBUG_RENDER.register(rendering::drawAfterBlockEntities);
+        wired = rendering;
+    }
+
+    /** Draws over the finished level when a shader pack is in use; called by the mixin once the level is drawn. */
+    public static void afterLevel() {
+        if (wired != null && wired.client.shaderPackInUse()) {
+            wired.drawLights();
+        }
+    }
+
+    private static void registerShaders(CoreShaderRegistrationCallback.RegistrationContext context)
+        throws IOException {
+        for (Map.Entry<Shaping, ResourceLocation> shader : LightShaders.locations().entrySet()) {
+            Shaping shaping = shader.getKey();
+            context.register(shader.getValue(), LightShaders.FORMAT, loaded -> LightShaders.loaded(shaping, loaded));
+        }
+    }
+
+    private void keepView(WorldRenderContext context) {
+        modelView.set(context.positionMatrix());
+        cameraPos = context.camera().getPosition();
+        client.noteShaderPack();
+    }
+
+    private void drawAfterBlockEntities(WorldRenderContext context) {
+        if (!client.shaderPackInUse()) {
+            drawLights();
+        }
+    }
+
+    private void drawLights() {
+        Minecraft minecraft = Minecraft.getInstance();
+        client.drawFrame(new Frame(modelView, cameraPos, minecraft.getMainRenderTarget()),
+            minecraft.getTimer().getGameTimeDeltaPartialTick(false));
     }
 }

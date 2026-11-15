@@ -70,12 +70,12 @@ rest, and section 4 how the API may change.
 ## Trying it
 
 `./gradlew build` makes a jar for each of ten nodes, Minecraft 1.21.1, 1.21.11, 26.1.2, 26.2 and 26.3 on NeoForge and
-Fabric, as `build/libs/luminel-<version>+<minecraft>-<loader>.jar`; our renderer draws on 1.21.11, 26.1.2, 26.2 and
-26.3, and 1.21.1 reports that nothing draws yet. `./gradlew :luminel:1.21.11-neoforge:runClient` (or `1.21.11-fabric`)
-starts a dev client. In game, `/luminel light <colour> [reach] [intensity]` puts a light where you look (a name such as
-`red` or `warm`, or `rrggbb`), `/luminel segment <colour> [length] [reach]` lays a segment light on the face you look
-at, facing out of it, `/luminel grid <count>` puts many round you, `/luminel shaping additive|scene|hue`
-switches how the light is shaped on surfaces whose colour the renderer cannot know, `/luminel clear` takes the test
-lights away and `/luminel status` says which backend draws, what its pass costs and whether an Iris shader pack is
-in use (the lights are drawn over a pack's picture too). Depth-only light knows nothing of walls: a light behind one
-still lights the room in front of it until occlusion is added.
+Fabric, as `build/libs/luminel-<version>+<minecraft>-<loader>.jar`; our renderer draws on every one of them.
+`./gradlew :luminel:1.21.11-neoforge:runClient` (or any other node's) starts a dev client. In game,
+`/luminel light <colour> [reach] [intensity]` puts a light where you look (a name such as `red` or `warm`, or `rrggbb`),
+`/luminel segment <colour> [length] [reach]` lays a segment light on the face you look at, facing out of it,
+`/luminel grid <count>` puts many round you, `/luminel shaping additive|scene|hue` switches how the light is shaped on
+surfaces whose colour the renderer cannot know, `/luminel clear` takes the test lights away and `/luminel status` says
+which backend draws, what its pass costs and whether an Iris shader pack is in use (the lights are drawn over a pack's
+picture too). Depth-only light knows nothing of walls: a light behind one still lights the room in front of it until
+occlusion is added.

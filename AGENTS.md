@@ -22,8 +22,7 @@ occlusion is added.
   JUnit, each class in a JVM of its own as the API starts once in one): handles and clearing, leases, ranking, the cap
   with fades, poses (one that throws hiding only its own group), the hand-over as Luminel starts and the uniform blocks
   every renderer writes. The build with its tests, the audit and the boots are the automated checks, and the renderer is
-  judged in game. Our renderer draws on 1.21.11, 26.1.2, 26.2 and 26.3 (both loaders); 1.21.1 starts and reports the
-  none backend until its renderer comes.
+  judged in game. Our renderer draws on every node: 1.21.1, 1.21.11, 26.1.2, 26.2 and 26.3, on both loaders.
 - `luminel-api/` builds the API alone, `dev.luminel.api` from the shared tree, as `dev.luminel:luminel-api` at the
   library's version, compiled for Java 17 against JOML; `./gradlew :luminel-api:publishToMavenLocal` puts it in the
   local Maven repository for other mods to compile against. Its `checkApiSources`, part of the build, refuses Minecraft,
@@ -88,8 +87,14 @@ occlusion is added.
   `AfterLevel`, Fabric `END_MAIN`, and its mixin's after-level moment under a shader pack), from the frame
   `render/LevelFrame` reads off the game's render state; its shader inverts the game's own projection buffer, view
   bobbing included, reads depth reversed (the far plane at 0) and takes Vulkan's zero-to-one depth from the game's
-  `RENDERPEARL_DEPTH_IS_ZERO_TO_ONE`, importing the shared maths with `#include`. `src/1.21.1` only starts the
-  library, reporting the none backend.
+  `RENDERPEARL_DEPTH_IS_ZERO_TO_ONE`, importing the shared maths with `#include`. `src/1.21.1` predates the render
+  pipeline API: its `render/DepthLightRenderer` draws the same pass in plain OpenGL, with a core shader for each
+  shaping from `render/LightShaders` (registered as the game loads its shaders), the uniform blocks in GL buffers bound
+  by hand, the game's projection as `ProjMat`, and a framebuffer of its own holding only the main colour; its wiring
+  draws after block entities (NeoForge's `AFTER_BLOCK_ENTITIES`, Fabric's `BEFORE_DEBUG_RENDER`) and, under a shader
+  pack, after the level (NeoForge's `AFTER_LEVEL`, Fabric's own `GameRendererMixin`). `src/1.21.1/resources` holds its
+  shaders, each shaping's fragment shader defining its mode and importing the shader's body
+  (`luminel:depth_lights.glsl`).
 
 ## Rules the code keeps
 
