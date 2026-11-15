@@ -63,7 +63,7 @@ public final class DepthLightRenderer implements Backend {
     private int noVertices;
     /** The framebuffer drawn into, holding only the main colour texture; 0 until first drawn. */
     private int lightTarget;
-    /** The colour texture the framebuffer holds now, and whether it is complete with it; remade on a resize. */
+    /** The id of the colour texture the framebuffer last held, and whether it is complete with it. */
     private int attachedColour = -1;
     private boolean attachedComplete;
     /** The copy of the main colour the scene and hue modes and the surface term read, made at the main target's size;
@@ -139,29 +139,36 @@ public final class DepthLightRenderer implements Backend {
     }
 
     /**
-     * Has the light framebuffer hold the main target's colour texture, attaching it again when the target has been
-     * remade (a resize makes a new texture), and answers whether the framebuffer is complete with it.
+     * Has the light framebuffer hold the main target's colour texture, and answers whether it is complete with it,
+     * checked whenever the texture's id changes. The texture is attached again every frame: a resize deletes the
+     * target's texture and makes a new one, which the driver may hand the same id, and a framebuffer not bound as a
+     * texture is deleted goes on holding the deleted one, so the lights would be drawn where nothing shows them.
      */
     private boolean attach(RenderTarget target) {
-        int colour = target.getColorTextureId();
-        if (colour == attachedColour) {
-            return attachedComplete;
-        }
         if (lightTarget == 0) {
             lightTarget = GlStateManager.glGenFramebuffers();
         }
+        int colour = target.getColorTextureId();
         int bound = GlStateManager.getBoundFramebuffer();
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, lightTarget);
         GlStateManager._glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D,
             colour, 0);
-        attachedComplete = GlStateManager.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER) == GL30.GL_FRAMEBUFFER_COMPLETE;
+        if (colour != attachedColour) {
+            attachedColour = colour;
+            attachedComplete = complete();
+        }
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, bound);
-        attachedColour = colour;
-        if (!attachedComplete) {
+        return attachedComplete;
+    }
+
+    /** Whether the bound framebuffer is complete, saying so in the log when it is not. */
+    private static boolean complete() {
+        boolean complete = GlStateManager.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER) == GL30.GL_FRAMEBUFFER_COMPLETE;
+        if (!complete) {
             Luminel.LOGGER.error("The light framebuffer is incomplete with the main colour texture; the lights are not"
                 + " drawn");
         }
-        return attachedComplete;
+        return complete;
     }
 
     /**
