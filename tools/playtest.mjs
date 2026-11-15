@@ -93,6 +93,15 @@ const HEADROOM = 5;
 const SURFACE_OFF = 3;
 const PATCH_HALF = 1;
 const SURFACE_KEEPS = 0.75;
+// The strength check: how far each side of the pad's centre its two red lights hang, one over the white pad and one
+// over a patch of black concrete, and how far that patch stretches each way from the spot under its light, in blocks;
+// the least share of what the light adds to the black concrete's red that it must add to the pad's; and the Minecraft
+// versions whose renderer grows each light by the headroom the surface had already filled (docs/plan.md 5), the check
+// skipped on the others until their trees do too.
+const STRENGTH_OFF = 3;
+const DARK_HALF = 1;
+const KEEPS_ON_GREY = 0.9;
+const HEADROOM_GROWN = ["26.3"];
 // The cap check's grid: how many lights it places past the backend's cap, their spacing and reach in blocks, small
 // enough that the grid round the player lights nothing of the pad.
 const CAP_EXTRA = 44;
@@ -280,18 +289,22 @@ function over([x, y, z], height) {
 }
 
 /**
- * Lays the white concrete pad level with the ground, unless an earlier check has (the game refuses a fill that changes
- * nothing), and hangs the camera over its centre looking straight down; the pad's centre.
+ * Lays a square of a block level with the ground round a point of its surface, reaching so many blocks each way,
+ * unless an earlier check has (the game refuses a fill that changes nothing).
  */
+function layPatch(node, at, half, block) {
+  const [x, y, z] = at.map(Math.floor);
+  send(node, `?server fill ${x - half} ${y - 1} ${z - half} ${x + half} ${y - 1} ${z + half} minecraft:${block}`);
+  const laid = must(node, `block ${x},${y - 1},${z}`).id;
+  if (laid !== block) {
+    throw new Error(`the ground at ${x},${y - 1},${z} is ${laid}, not ${block}`);
+  }
+}
+
+/** Lays the white concrete pad and hangs the camera over its centre looking straight down; the pad's centre. */
 function layPad(node, start) {
   const centre = padCentre(start);
-  const [x, y, z] = centre.map(Math.floor);
-  send(node, `?server fill ${x - PAD_HALF} ${y - 1} ${z - PAD_HALF} ${x + PAD_HALF} ${y - 1} ${z + PAD_HALF} `
-    + "minecraft:white_concrete");
-  const laid = must(node, `block ${x},${y - 1},${z}`).id;
-  if (laid !== "white_concrete") {
-    throw new Error(`the pad's centre is ${laid}, not white concrete`);
-  }
+  layPatch(node, centre, PAD_HALF, "white_concrete");
   must(node, `camera at ${pos(over(centre, CAMERA_HEIGHT))} look ${pos(centre)}; wait ${SETTLE}`);
   return centre;
 }
@@ -539,6 +552,31 @@ function checkSurface(node, start) {
     `lime +${limeOff} off, +${limeOn} on; white +${whiteOff} off, +${whiteOn} on`);
 }
 
+// A lone light keeps its strength on a surface the night already lights (docs/plan.md 5): screened, light fills only
+// the headroom a surface has left, which took a fifth of a red light's strength on the moonlit pad, a quarter of whose
+// red is filled already, so the renderer grows each light by the share the surface had filled. A red light over the
+// pad raises its red nearly as much as the same light raises the red of a patch of black concrete, where screening
+// takes almost nothing.
+function checkStrength(node, start) {
+  if (!drawsHere(node, "strength")) {
+    return;
+  }
+  if (!HEADROOM_GROWN.some((version) => node.startsWith(`${version}-`))) {
+    skip("strength", "this node's renderer does not grow light by the surface's headroom yet");
+    return;
+  }
+  const centre = layPad(node, start);
+  const spots = { pad: onPad(centre, -STRENGTH_OFF), dark: onPad(centre, STRENGTH_OFF) };
+  layPatch(node, spots.dark, DARK_HALF, "black_concrete");
+  const before = read(node, "", spots);
+  const lit = read(node, `${addLight("onPad", over(spots.pad, LIGHT_HEIGHT), "red")}; `
+    + `${addLight("onDark", over(spots.dark, LIGHT_HEIGHT), "red")}`, spots);
+  const [pad, dark] = ["pad", "dark"].map((name) => Math.round(lit[name].r - before[name].r));
+  expect(dark >= LIT && pad >= KEEPS_ON_GREY * dark,
+    "a red light brightens the moonlit pad's red nearly as much as black concrete's",
+    `pad ${Math.round(before.pad.r)} +${pad}, black concrete ${Math.round(before.dark.r)} +${dark}`);
+}
+
 // More lights than the backend takes are capped, the best drawn (docs/plan.md 3): with a red light over the pad and a
 // grid of more than the cap round the player, the backend is handed just its cap, the red light, adding most to the
 // picture, still lights its spot, and once they are cleared every place is given up; the client goes on answering.
@@ -656,6 +694,10 @@ const CHECKS = {
   surface: {
     run: checkSurface, smoke: false,
     about: "with the surface term on, light on a strongly coloured surface takes on some of its colour",
+  },
+  strength: {
+    run: checkStrength, smoke: false,
+    about: "a lone light keeps its strength on a surface the night already lights, as on black",
   },
   cap: { run: checkCap, smoke: false, about: "more lights than the cap draw the best ones, and nothing crashes" },
   room: { run: checkRoom, smoke: false, about: "a red and a blue light in a closed room tint the floor, each its own" },

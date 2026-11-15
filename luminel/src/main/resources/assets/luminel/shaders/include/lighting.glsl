@@ -141,6 +141,17 @@ vec3 luminelHue(vec3 scene) {
     return mix(vec3(1.0), scene / max(brightest, 1e-4), smoothstep(0.0, LUMINEL_HUE_FLOOR, brightest));
 }
 
+// One light's colour grown, channel by channel, by how much of that channel the surface already showed before any light
+// fell on it, for light screened into the scene: scene is the colour on screen then, from a copy taken before the pass,
+// and boost how much the light grows for all of a channel filled. Screened, a light fills only the headroom
+// (1 - scene) a surface has left, so on a mid-grey surface it loses much of the strength it would have added; grown by
+// (1 + boost * scene) a lone light gives scene + light * (1 + boost * scene) * (1 - scene), which with boost 1 is
+// scene + light * (1 - scene^2). It is held to 1, so screened lights still meet in any order and never pass white, and
+// every light of a pixel is grown by the same scene, whichever quad draws it.
+vec3 luminelHeadroomBoost(vec3 light, vec3 scene, float boost) {
+    return clamp(light * (1.0 + boost * scene), 0.0, 1.0);
+}
+
 // How saturated a colour on screen must be (1 less its darkest channel over its brightest) before light on it takes on
 // some of its colour, and how saturated before it takes on all luminelSurface gives: below the first a surface counts
 // as grey or white and keeps the light's own colour. The scene is read as lit, not as painted, so the game's own light

@@ -85,7 +85,13 @@ SignMod's are, with SignMod's version numbers. Older versions (1.20.1) and Forge
   panel, 15 November; fixed in the renderer, not an API field, and stated in `Light`'s javadoc): on every tree but
   1.21.1 the blend `ONE, ONE_MINUS_SRC_COLOR`, a quad's lights screened into one another in the shader; on 1.21.1 the
   one pass writes `1-prod(1-light)` and blends once the same way. It weakens light on mid-bright surfaces (night floor
-  pools, noon pools most). The panel's gated surface term (each light times the scene's `hue^1.5` where the scene is
+  pools, noon pools most). 26.3 gives some of it back: each light first grows by the share of each channel the surface
+  showed before any light, `min(light*(1+scene), 1)` from a copy of the scene, so a lone light gives
+  `scene+light*(1-scene^2)`, and the lights still meet in any order and never pass white; measured against adding on
+  the moonlit white floor, 97% of a red pool and 77% of a blue (81% and 50% screened alone), noon pools twice as strong
+  as screened and unclipped, for 0.05 ms more at 16 and 64 lights and 0.3 ms at 256 seen from above, 0.2 to 0.6 ms
+  with the lights round the camera. Growing more clipped the noon floor under many lights; the other trees are to
+  follow. The panel's gated surface term (each light times the scene's `hue^1.5` where the scene is
   saturated) is the player's setting `surfaceColour`, off by default and on 1.21.1 only: its proof failed, as night
   light makes white concrete read lavender and grass grey. No RGBA16F light buffer until every tree has a float colour
   format. The spike's falloff was too steep; it now falls by the distance as a share of the reach, tuned by

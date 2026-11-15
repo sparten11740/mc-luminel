@@ -83,6 +83,10 @@ occlusion is added.
 - `room`, a play test too: a red light and a blue, side by side in a closed room of grey concrete with a white floor,
   shut off from the sky, each tint the floor under it in its own colour, and a spot between them past both reaches
   not at all.
+- `strength`, a play test too: a red light over the white pad raises its red by at least 90% of what the same light
+  raises over a patch of black concrete beside it, where screening takes almost nothing, as the renderer grows each
+  light by the share of the headroom the surface had filled; skipped on nodes whose renderer does not yet (only 26.3
+  does).
 - `timer`, a play test too: with a grid of reach-8 lights round the player seen from 48 blocks over them, as
   docs/plan.md 5 measures the cost, the pass's average time in `luminel:status` is above zero for one light and higher
   for 64; skipped where the pass goes untimed. It failed on 1.21.11 under macOS's OpenGL before the timer settled the
@@ -162,7 +166,10 @@ occlusion is added.
   `AfterLevel`, Fabric `END_MAIN`, and its mixin's after-level moment under a shader pack), from the frame
   `render/LevelFrame` reads off the game's render state; its lights are drawn as quads through the game's own projection
   buffer, view bobbing included, which its shader inverts, reading depth reversed (the far plane at 0) and Vulkan's
-  zero-to-one depth from the frame's block, importing the shared maths with `#include`. `src/1.21.1` predates the render
+  zero-to-one depth from the frame's block, importing the shared maths with `#include`; its default shaping grows each
+  light by the share of each channel the surface showed before any light (`LUMINEL_HEADROOM_BOOST` in its fragment
+  shader, read from a copy of the scene taken each frame lights are drawn), so that screened light keeps more of its
+  strength on a mid-grey surface. `src/1.21.1` predates the render
   pipeline API: its `render/DepthLightRenderer` draws the same pass in plain OpenGL, the default shaping's lights
   screen-blended (the shader writes 1 - prod(1 - light), blended with ONE, ONE_MINUS_SRC_COLOR), with a core shader
   for each shaping from `render/LightShaders` (registered as the game loads its shaders), the uniform blocks in GL

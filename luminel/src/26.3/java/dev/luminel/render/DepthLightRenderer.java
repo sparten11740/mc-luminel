@@ -29,13 +29,13 @@ import org.lwjgl.system.MemoryStack;
  * pass is drawn, drawing the lights as quads over only the part of the screen they can reach ({@link LightVolume}),
  * lights crowding the same part sharing one ({@link LightQuads}), all of them in one instanced draw, so that a light
  * costs the pixels it covers rather than the whole screen. Each pixel's position comes back from its depth and the
- * game's own projection buffer, inverted in the shader so it carries the view bobbing the depth was drawn with; a
- * pixel beyond the reach of its quad's lights is let go there, and the rest take their normal from the positions of
- * their neighbours and the lights in reach, added into the main colour target over the quads before. Every light is
- * drawn as the stretch between its ends, lit from the nearest point of it. The game's main pass is one render pass
- * from the opaque terrain to the translucent, which nothing may open another pass inside of, and the depth cannot be
- * read while that pass draws into it; so the lights go on after it, over translucent terrain too. Knowing nothing but
- * depth, light passes through walls until occlusion is added.
+ * game's own projection buffer, inverted in the shader so it carries the view bobbing the depth was drawn with; a pixel
+ * beyond the reach of its quad's lights is let go there, and the rest take their normal from the positions of their
+ * neighbours and the lights in reach, blended into the main colour target over the quads before, shaped by a copy of
+ * the scene taken before the first. Every light is drawn as the stretch between its ends, lit from the nearest point of
+ * it. The game's main pass is one render pass from the opaque terrain to the translucent, which nothing may open
+ * another pass inside of, and the depth cannot be read while that pass draws into it; so the lights go on after it,
+ * over translucent terrain too. Knowing nothing but depth, light passes through walls until occlusion is added.
  */
 public final class DepthLightRenderer implements Backend {
     /** The usage of the uniform blocks' buffers: a uniform buffer written by copying into it. */
@@ -114,9 +114,7 @@ public final class DepthLightRenderer implements Backend {
         writeFrame(encoder, target, count);
         Shaping mode = shaping.current();
         timer.begin(encoder);
-        if (mode.shapedByScene()) {
-            copyScene(device, encoder, target);
-        }
+        copyScene(device, encoder, target);
         GpuSampler nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
         try (RenderPass pass = encoder.createRenderPass(() -> "Luminel depth lights", target.getColorTextureView(),
             Optional.empty())) {
@@ -126,9 +124,7 @@ public final class DepthLightRenderer implements Backend {
             pass.setUniform(LightPipelines.LIGHTS_UNIFORM, lightUniform);
             pass.setUniform(LightPipelines.VOLUMES_UNIFORM, volumeUniform);
             pass.setUniform(LightPipelines.DEPTH_SAMPLER, target.getDepthTextureView(), nearest);
-            if (mode.shapedByScene()) {
-                pass.setUniform(LightPipelines.SCENE_SAMPLER, sceneCopyView, nearest);
-            }
+            pass.setUniform(LightPipelines.SCENE_SAMPLER, sceneCopyView, nearest);
             pass.draw(QUAD_VERTICES, count, 0, 0);
         }
         timer.end(encoder);
@@ -192,8 +188,11 @@ public final class DepthLightRenderer implements Backend {
         return count;
     }
 
-    /** Copies the colour target into the scene copy, remade at the target's size, since a pass cannot read what it
-     * writes. */
+    /**
+     * Copies the colour target into the scene copy, remade at the target's size, since a pass cannot read what it
+     * writes: every mode shapes its light by the scene as it was before any light, the default by the headroom each
+     * surface had left, so the copy is taken once a frame lights are drawn, before the first quad.
+     */
     private void copyScene(GpuDevice device, CommandEncoder encoder, RenderTarget target) {
         GpuTexture colour = target.getColorTexture();
         int width = colour.getWidth(0);

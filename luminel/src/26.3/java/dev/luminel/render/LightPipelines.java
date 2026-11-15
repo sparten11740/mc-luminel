@@ -21,7 +21,9 @@ import net.minecraft.resources.Identifier;
  * ({@code assets/luminel/shaders/core/depth_lights.vsh} and {@code .fsh}) compiled with that mode's define, drawing
  * quads over the part of the screen their lights reach, each blended into the main colour target's colour without
  * touching its alpha: the default shaping screened into it, the others added. Each takes the game's own projection
- * buffer beside the renderer's uniforms, since the quads are drawn through that projection and the shader inverts it.
+ * buffer beside the renderer's uniforms, since the quads are drawn through that projection and the shader inverts it,
+ * and a copy of the scene, which every mode shapes its light by: the default grows each light by the share of the
+ * headroom the surface had filled, the others multiply by the scene's colour or hue.
  * On NeoForge the game compiles them as it loads its shaders, so a broken shader fails loudly at start-up rather than
  * on the first light; Fabric has no such registration, so there they compile as the first light is drawn.
  */
@@ -37,7 +39,7 @@ public final class LightPipelines {
     public static final String PROJECTION_UNIFORM = "Projection";
     /** The main target's depth, read as a texture. */
     public static final String DEPTH_SAMPLER = "DepthSampler";
-    /** A copy of the main target's colour, read by the modes that shape light by what is on screen. */
+    /** A copy of the main target's colour as the level left it, before any light, read by every mode. */
     public static final String SCENE_SAMPLER = "SceneSampler";
     /** The colour format of the main target, which the pipelines draw into and the renderer checks before drawing. */
     public static final GpuFormat TARGET_FORMAT = GpuFormat.RGBA8_UNORM;
@@ -52,15 +54,12 @@ public final class LightPipelines {
     private static final BlendFunction SCREENED = new BlendFunction(BlendFactor.ONE, BlendFactor.ONE_MINUS_SRC_COLOR);
     /** The shaders, the vertex and the fragment shader under the same name. */
     private static final Identifier SHADER = Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "core/depth_lights");
-    /** What every mode binds of its own: the three uniform blocks and the depth. */
+    /** What every mode binds of its own: the three uniform blocks, the depth and the scene's copy. */
     private static final BindGroupLayout LIGHTS_LAYOUT = BindGroupLayout.builder()
         .withUniform(FRAME_UNIFORM, UniformType.UNIFORM_BUFFER)
         .withUniform(LIGHTS_UNIFORM, UniformType.UNIFORM_BUFFER)
         .withUniform(VOLUMES_UNIFORM, UniformType.UNIFORM_BUFFER)
         .withUniform(DEPTH_SAMPLER, UniformType.COMBINED_IMAGE_SAMPLER)
-        .build();
-    /** What the modes shaped by the scene bind besides. */
-    private static final BindGroupLayout SCENE_LAYOUT = BindGroupLayout.builder()
         .withUniform(SCENE_SAMPLER, UniformType.COMBINED_IMAGE_SAMPLER)
         .build();
 
@@ -90,7 +89,7 @@ public final class LightPipelines {
     private static RenderPipeline pipeline(Shaping shaping) {
         String name = shaping.name().toLowerCase();
         BlendFunction blend = shaping == Shaping.ADDITIVE ? SCREENED : BlendFunction.ADDITIVE;
-        RenderPipeline.Builder builder = RenderPipeline.builder()
+        return RenderPipeline.builder()
             .withLocation(Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "pipeline/depth_lights_" + name))
             .withVertexShader(SHADER)
             .withFragmentShader(SHADER)
@@ -99,10 +98,7 @@ public final class LightPipelines {
             .withBindGroupLayout(BindGroupLayouts.PROJECTION)
             .withBindGroupLayout(LIGHTS_LAYOUT)
             .withColorTargetState(new ColorTargetState(Optional.of(blend), TARGET_FORMAT, ColorTargetState.WRITE_COLOR))
-            .withPrimitiveTopology(PrimitiveTopology.TRIANGLES);
-        if (shaping.shapedByScene()) {
-            builder.withBindGroupLayout(SCENE_LAYOUT);
-        }
-        return builder.build();
+            .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+            .build();
     }
 }
