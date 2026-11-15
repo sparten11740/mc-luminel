@@ -27,9 +27,10 @@
 // brings other mods tools/renderers.mjs pins into the run the same way, beside any renderer: sable, whose ships the
 // ship checks build (skipped without it).
 // --shots keeps a screenshot of each lit scene in a folder, named for the node and setup: the pad under a red light and
-// under a blue, and the room. The checks play in a fresh flat world, made for them and deleted again once every check
-// held; a failed run leaves it to be looked at. The exit code is 0 when every check held or was skipped,
-// 1 when one failed, and 2 when a game could not be started or reached.
+// under a blue, the room, the wall's shadow with shadows on and off, and the strip and lamp of the mounted check. The
+// checks play in a fresh flat world, made for them and deleted again once every check held; a failed run leaves it to
+// be looked at. The exit code is 0 when every check held or was skipped, 1 when one failed, and 2 when a game could
+// not be started or reached.
 import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -896,7 +897,9 @@ function checkWalls(node, start) {
     must(node, "luminel:light remove lamp");
     fillBlocks(node, wallBlocks(centre), "gray_concrete");
     const walled = [read(node, "", spots), read(node, light, spots)];
+    photograph(node, "walls");
     const passed = read(node, "luminel:shadows off", spots);
+    photograph(node, "walls-shadows-off");
     const [west, east] = [change(...open, "west", "r"), change(...open, "east", "r")];
     const [shadowedWest, shadowedEast] = [change(...walled, "west", "r"), change(...walled, "east", "r")];
     const through = change(walled[0], passed, "east", "r");
@@ -930,6 +933,7 @@ function checkMounted(node, start) {
     fillBlocks(node, lamp, "white_concrete");
     const before = read(node, "", spots);
     const lit = read(node, `${strip}; ${inLamp}`, spots);
+    photograph(node, "mounted");
     const [onWall, inside] = [change(before, lit, "strip", "r"), change(before, lit, "lamp", "r")];
     expect(onWall >= LIT && inside >= LIT,
       "a strip on a wall's face and a light inside a lamp block light round them, their own blocks hiding nothing",
