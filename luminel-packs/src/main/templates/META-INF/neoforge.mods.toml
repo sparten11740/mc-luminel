@@ -1,0 +1,41 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="${mod_license}"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+description='''
+Luminel's coloured lights inside shader packs that do not draw them yet: a patched copy of each pack it knows, written beside the original, to pick in Iris's list.
+'''
+
+[[dependencies.${mod_id}]]
+modId="neoforge"
+type="required"
+versionRange="${neo_version_range}"
+ordering="NONE"
+side="CLIENT"
+
+[[dependencies.${mod_id}]]
+modId="minecraft"
+type="required"
+versionRange="${minecraft_version_range}"
+ordering="NONE"
+side="CLIENT"
+
+# Luminel, whose lights the copies draw, and Iris, which runs them: each needed for the copies to matter, neither to
+# load.
+[[dependencies.${mod_id}]]
+modId="luminel"
+type="optional"
+versionRange="[0,)"
+ordering="NONE"
+side="CLIENT"
+
+[[dependencies.${mod_id}]]
+modId="iris"
+type="optional"
+versionRange="[0,)"
+ordering="NONE"
+side="CLIENT"
