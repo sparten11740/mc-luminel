@@ -279,7 +279,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   reached left specks of light inside shadows. Sharpening the filter made the steps between blocks show. Marching per
   pixel only where a light's eight blocks disagree matched the march to the bit for about what the volumes then cost in
   the strip room, but kept the grid and the march on the GPU, and with 32 lights round the camera cost twice what they
-  did: the way to exact edges, should they be wanted.
+  did: the way to exact edges, which the owner chose not to take (15 November): the soft, block-sized edges stay, as
+  exact ones are not worth what they cost with many lights round the camera.
 
   On 26.3 (15 November) the same renderer draws them, its pass once the main pass has closed: the volumes' texture and
   the shadows' block go in its bind group layout and are written in the command stream as its other blocks are, and its
