@@ -2,6 +2,7 @@ package dev.luminel.render;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.Locale;
 
 /**
  * The light pass's times on the GPU over the last frames, which each version's pass timer adds to as its timer
@@ -52,7 +53,7 @@ public final class PassTimes {
             total += nanos;
             worst = Math.max(worst, nanos);
         }
-        return String.format("pass %.3f ms avg, %.3f ms worst, over %d frames", total / NANOS_PER_MILLI
-            / finished.size(), worst / NANOS_PER_MILLI, finished.size());
+        return String.format(Locale.ROOT, "pass %.3f ms avg, %.3f ms worst, over %d frames",
+            total / NANOS_PER_MILLI / finished.size(), worst / NANOS_PER_MILLI, finished.size());
     }
 }

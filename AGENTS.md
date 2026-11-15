@@ -20,9 +20,10 @@ occlusion is added.
   `./gradlew :luminel:<node>:build` does one, as `:luminel:1.21.11-neoforge:build`. Jars land in `build/libs` as
   `luminel-<version>+<minecraft>-<loader>.jar`. Every node's build runs the registry's unit tests (`luminel/src/test`,
   JUnit, each class in a JVM of its own as the API starts once in one): handles and clearing, leases, ranking, the cap
-  with fades, poses (one that throws hiding only its own group), the hand-over as Luminel starts and the uniform blocks
-  every renderer writes. The build with its tests, the audit and the boots are the automated checks, and the renderer is
-  judged in game. Our renderer draws on every node: 1.21.1, 1.21.11, 26.1.2, 26.2 and 26.3, on both loaders.
+  with fades, poses (one that throws hiding only its own group), the hand-over as Luminel starts, the uniform blocks
+  every renderer writes and the pass's times, written with a full stop whatever the system's language. The build with
+  its tests, the audit and the boots are the automated checks, and the renderer is judged in game. Our renderer draws
+  on every node: 1.21.1, 1.21.11, 26.1.2, 26.2 and 26.3, on both loaders.
 - `luminel-api/` builds the API alone, `dev.luminel.api` from the shared tree, as `dev.luminel:luminel-api` at the
   library's version, compiled for Java 17 against JOML; `./gradlew :luminel-api:publishToMavenLocal` puts it in the
   local Maven repository for other mods to compile against. Its `checkApiSources`, part of the build, refuses Minecraft,

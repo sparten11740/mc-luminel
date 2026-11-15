@@ -6,6 +6,7 @@ import com.mojang.renderpearl.api.commands.GpuQueryPool;
 import dev.luminel.Luminel;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.Locale;
 import java.util.OptionalLong;
 
 /**
@@ -124,7 +125,7 @@ public final class PassTimer {
             total += nanos;
             worst = Math.max(worst, nanos);
         }
-        return String.format("pass %.3f ms avg, %.3f ms worst, over %d frames", total / NANOS_PER_MILLI
-            / finished.size(), worst / NANOS_PER_MILLI, finished.size());
+        return String.format(Locale.ROOT, "pass %.3f ms avg, %.3f ms worst, over %d frames",
+            total / NANOS_PER_MILLI / finished.size(), worst / NANOS_PER_MILLI, finished.size());
     }
 }

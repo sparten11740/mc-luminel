@@ -18,6 +18,7 @@ import dev.luminel.api.PointLight;
 import dev.luminel.api.SegmentLight;
 import dev.luminel.render.Shaping;
 import java.util.Arrays;
+import java.util.Locale;
 import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -132,7 +133,7 @@ public final class LuminelCommand<S> {
         }
         Vec3 at = lookedAt(OFF_FACE);
         testLights.add(PointLight.at(at.x, at.y, at.z).colour(rgb).reach(reach).intensity(intensity));
-        feedback.success(context.getSource(), Component.literal(String.format(
+        feedback.success(context.getSource(), Component.literal(String.format(Locale.ROOT,
             "Light %s, reach %.1f, at %.1f %.1f %.1f", word, reach, at.x, at.y, at.z)));
         return 1;
     }
@@ -150,8 +151,9 @@ public final class LuminelCommand<S> {
         SegmentLight segment = SegmentLight.between(centre.x - half.x, centre.y - half.y, centre.z - half.z,
             centre.x + half.x, centre.y + half.y, centre.z + half.z).colour(rgb).reach(reach);
         testLights.add(face == null ? segment : segment.facing(face.getStepX(), face.getStepY(), face.getStepZ()));
-        feedback.success(context.getSource(), Component.literal(String.format("Segment %s, %.1f long, reach %.1f%s",
-            word, length, reach, face == null ? "" : ", facing " + face.name().toLowerCase())));
+        feedback.success(context.getSource(), Component.literal(String.format(Locale.ROOT,
+            "Segment %s, %.1f long, reach %.1f%s", word, length, reach,
+            face == null ? "" : ", facing " + face.name().toLowerCase())));
         return 1;
     }
 
@@ -231,10 +233,10 @@ public final class LuminelCommand<S> {
     private int status(CommandContext<S> context) {
         LightStatus status = LuminelApi.status();
         String kinds = status.kinds().stream().map(Class::getSimpleName).sorted().collect(Collectors.joining(", "));
-        String message = String.format("Backend %s, %s, at most %d lights (%s); %d placed (%d by this command),"
-            + " shaping %s, Iris %s", status.backend(), status.drawing() ? "drawing" : "not drawing",
-            status.maxLights(), kinds, client.registry().count(), testLights.count(),
-            client.shaping().current().name().toLowerCase(),
+        String message = String.format(Locale.ROOT, "Backend %s, %s, at most %d lights (%s); %d placed"
+            + " (%d by this command), shaping %s, Iris %s", status.backend(),
+            status.drawing() ? "drawing" : "not drawing", status.maxLights(), kinds, client.registry().count(),
+            testLights.count(), client.shaping().current().name().toLowerCase(),
             client.iris().present() ? (status.shaderPack() ? "pack in use" : "no pack") : "absent");
         feedback.success(context.getSource(), Component.literal(message));
         String report = client.activeBackend().report();
