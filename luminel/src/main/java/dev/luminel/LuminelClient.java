@@ -6,7 +6,6 @@ import dev.luminel.backend.Backend;
 import dev.luminel.backend.BackendSelector;
 import dev.luminel.backend.DrawnLight;
 import dev.luminel.backend.Frame;
-import dev.luminel.backend.Ship;
 import dev.luminel.client.ClientConfig;
 import dev.luminel.compat.ApiCopies;
 import dev.luminel.compat.Iris;
@@ -17,7 +16,7 @@ import dev.luminel.lights.Viewpoint;
 import dev.luminel.render.LevelOcclusion;
 import dev.luminel.render.OcclusionGrid;
 import dev.luminel.render.ShapingSetting;
-import java.util.ArrayList;
+import dev.luminel.render.ShipShadows;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -49,8 +48,8 @@ public final class LuminelClient {
     private final Sable sable;
     /** The blocks round the camera that stop light, and aboard ships, kept while lights with shadows need them. */
     private final LevelOcclusion occlusion = new LevelOcclusion();
-    /** The ships the frame's lights with shadows lie aboard, gathered afresh each frame. */
-    private final List<Ship> aboard = new ArrayList<>();
+    /** The ships that may shadow each of the frame's lights, named afresh each frame. */
+    private final ShipShadows shipShadows = new ShipShadows(occlusion.ships());
     /** The backend that drew the last frame; none until one has. */
     private Backend active = Backend.NONE;
     /** How many lights the last frame handed its backend, fading ones among them. */
@@ -61,6 +60,11 @@ public final class LuminelClient {
     private boolean packDeclaresContract;
     /** Whether solid blocks stop the lights of the groups that ask, as the player's settings or the command say. */
     private boolean shadows;
+    /**
+     * Whether the blocks of Sable's ships stop light too, where the backend draws ships' shadows: always, but while the
+     * play tests hold them off for their negative controls.
+     */
+    private boolean shipShadowsOn = true;
     /** Whether the API has been started, which the first tick does. */
     private boolean started;
     /** The level the player was in at the last tick, so that leaving it is seen. */
@@ -147,7 +151,8 @@ public final class LuminelClient {
     /**
      * Reads the ships near the camera, chooses the lights the active backend takes, of the kinds it draws, from where
      * the frame is seen and what is in sight, tells it whether to draw shadows (it draws them, the player has them on
-     * and a light chosen asks for them), hands it the blocks that stop light then unless it keeps its own, and draws.
+     * and a light chosen asks for them), hands it the blocks that stop light then unless it keeps its own, with the
+     * ships that may shadow the lights and their blocks where it draws ships' shadows, and draws.
      */
     private void drawWithActive(Frame frame, float partialTick) {
         Vec3 camera = frame.cameraPos();
@@ -158,20 +163,14 @@ public final class LuminelClient {
         List<? extends DrawnLight> lights = registry.frame(view, active.maxLights(), active.kinds());
         drawnLights = lights.size();
         boolean shadowed = shadows && active.drawsShadows() && anyShadowed(lights);
-        OcclusionGrid grid = occlusion.frame(shadowed && active.needsOcclusionGrid(), shipsAboard(lights),
-            Minecraft.getInstance().level, camera);
-        active.draw(frame.withShadows(shadowed, grid), lights);
-    }
-
-    /** The ships the lights with shadows lie aboard, a ship once for each such light. */
-    private List<Ship> shipsAboard(List<? extends DrawnLight> lights) {
-        aboard.clear();
-        for (DrawnLight light : lights) {
-            if (light.shadows() && light.ship() != null) {
-                aboard.add(light.ship());
-            }
+        boolean gridded = shadowed && active.needsOcclusionGrid();
+        if (gridded && shipShadowsOn && active.drawsShipShadows()) {
+            shipShadows.frame(sable.near(), lights, camera);
+        } else {
+            shipShadows.clear();
         }
-        return aboard;
+        OcclusionGrid grid = occlusion.frame(gridded, shipShadows.ships(), Minecraft.getInstance().level, camera);
+        active.draw(frame.withShadows(shadowed, grid, grid == null ? null : shipShadows), lights);
     }
 
     /** Whether any of the lights asks for shadows. */
@@ -262,6 +261,19 @@ public final class LuminelClient {
     /** Turns shadows on or off from the next frame, until the game restarts, whatever the settings say. */
     public void shadows(boolean on) {
         shadows = on;
+    }
+
+    /** Whether the blocks of Sable's ships stop light, where the backend draws ships' shadows. */
+    public boolean shipShadows() {
+        return shipShadowsOn;
+    }
+
+    /**
+     * Lets the blocks of Sable's ships stop light from the next frame, or holds ships' shadows off, as the play tests'
+     * negative controls do.
+     */
+    public void shipShadows(boolean on) {
+        shipShadowsOn = on;
     }
 
     /** The backend that drew the last frame. */

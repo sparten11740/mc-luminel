@@ -47,6 +47,15 @@ public interface Backend {
     }
 
     /**
+     * Whether it also keeps light off surfaces that the blocks of Sable's ships hide from it, from the grids of the
+     * ships' blocks the client then keeps and hands it in the {@link Frame}: our own renderer, where a version's shader
+     * reads them.
+     */
+    default boolean drawsShipShadows() {
+        return false;
+    }
+
+    /**
      * Whether it draws inside a shader pack's own lighting, handing the pack the frame's lights for the pack to light
      * its world with (docs/shader-packs.md): such a backend stays up while a pack draws the world, whatever the
      * player's setting for drawing over packs says, and is handed each frame's lights before the level is drawn, as the

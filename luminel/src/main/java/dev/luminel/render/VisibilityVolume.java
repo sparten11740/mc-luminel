@@ -153,6 +153,11 @@ final class VisibilityVolume {
         return next >= 0;
     }
 
+    /** Gives up the work under way, as for a light now in another ship's frame; the texels kept stay as they are. */
+    void stop() {
+        next = -1;
+    }
+
     /**
      * Notes the light it is for and sets the box: the blocks within its reach of its stretch, a whole number of blocks
      * round the blocks its ends are in; false when it is too large to work out, which leaves the light without
@@ -184,12 +189,15 @@ final class VisibilityVolume {
     }
 
     /**
-     * Whether the light still has the reach and facing, and its ends lie within {@code tolerance} blocks, as when it
-     * was last fitted.
+     * Whether the light still has the reach, and its ends lie within {@code tolerance} blocks and each of its facing's
+     * parts within as much, as when it was last fitted: a facing so near moves the place a facing light shines from,
+     * {@link #FACING_LIFT} before it, by no more than half as much, as a light in the world turns in a turning ship's
+     * frame.
      */
     boolean fits(DrawnLight light, double tolerance) {
-        return light.reach() == reach && light.facingX() == facing[0] && light.facingY() == facing[1]
-            && light.facingZ() == facing[2] && Math.abs(light.x1() - ends[0]) <= tolerance
+        return light.reach() == reach && Math.abs(light.facingX() - facing[0]) <= tolerance
+            && Math.abs(light.facingY() - facing[1]) <= tolerance && Math.abs(light.facingZ() - facing[2]) <= tolerance
+            && Math.abs(light.x1() - ends[0]) <= tolerance
             && Math.abs(light.y1() - ends[1]) <= tolerance && Math.abs(light.z1() - ends[2]) <= tolerance
             && Math.abs(light.x2() - ends[3]) <= tolerance && Math.abs(light.y2() - ends[4]) <= tolerance
             && Math.abs(light.z2() - ends[5]) <= tolerance;

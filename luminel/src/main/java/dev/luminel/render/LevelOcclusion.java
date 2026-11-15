@@ -19,9 +19,9 @@ import net.minecraft.world.phys.Vec3;
  * chunks arriving and leaving and of blocks changing, and dropped once no light has needed it for half a minute, or
  * as the level changes. Kept that long, lights that come and go, such as a leased strip the player turns
  * away from and back to, find it read already rather than letting light through walls while it is read again. Beside
- * it the grids of the ships the frame's lights with shadows lie aboard ({@link ShipGrids}) are kept alike, read in
- * what is left of the same budget, a ship's plot sections read from the level as any other. Which blocks stop light
- * is the version's own question ({@link Occluders}).
+ * it the grids of the ships that may shadow the frame's lights ({@link ShipGrids}, {@link ShipShadows}) are kept alike,
+ * read in what is left of the same budget, a ship's plot sections read from the level as any other. Which blocks stop
+ * light is the version's own question ({@link Occluders}).
  */
 public final class LevelOcclusion implements OcclusionGrid.Sections {
     /** The time a frame may spend reading sections into the grid, in nanoseconds: half a millisecond. */
@@ -47,10 +47,11 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
     /**
      * The grid for a frame seen from {@code camera} in {@code level}, moved and read for it: made if {@code needed}
      * and there is none, kept for a while after, and dropped as the level changes; null when the frame's lights need
-     * no shadows, though a grid kept is still moved and read so it is ready when they do. The grids of the ships
-     * {@code aboard} are kept and read too while shadows are needed ({@link ShipGrids}).
+     * no shadows, though a grid kept is still moved and read so it is ready when they do. The grids of the ships that
+     * may shadow the frame's lights ({@code shadowing}) are kept and read too while shadows are needed
+     * ({@link ShipGrids}).
      */
-    public OcclusionGrid frame(boolean needed, Collection<Ship> aboard, ClientLevel level, Vec3 camera) {
+    public OcclusionGrid frame(boolean needed, Collection<Ship> shadowing, ClientLevel level, Vec3 camera) {
         long now = System.nanoTime();
         if (needed) {
             lastNeeded = now;
@@ -70,7 +71,7 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
             grid.update(this, READ_BUDGET_NANOS, System::nanoTime);
         }
         if (level != null) {
-            ships.frame(needed ? aboard : List.of(), this, now + READ_BUDGET_NANOS, System::nanoTime);
+            ships.frame(needed ? shadowing : List.of(), this, now + READ_BUDGET_NANOS, System::nanoTime);
         }
         return needed ? grid : null;
     }
