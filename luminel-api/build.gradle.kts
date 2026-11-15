@@ -22,7 +22,9 @@ version = treeProperties.getProperty("mod_version")
 
 java {
     toolchain.languageVersion = JavaLanguageVersion.of(21)
+    // A mod's IDE shows the API's sources and javadoc beside its classes, from the jars published with it.
     withSourcesJar()
+    withJavadocJar()
 }
 
 sourceSets.main {
@@ -60,6 +62,16 @@ tasks.test {
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
     options.release = 17
+}
+
+// The javadoc for Java 17, as the API compiles for it. The API's javadoc is prose, without @param and @return tags, so
+// doclint leaves out its check for them; a broken link or bad HTML still fails the build.
+tasks.javadoc {
+    val javadoc = options as StandardJavadocDocletOptions
+    javadoc.encoding = "UTF-8"
+    javadoc.addStringOption("-release", "17")
+    javadoc.addBooleanOption("Xdoclint:all,-missing", true)
+    javadoc.windowTitle = "Luminel API $version"
 }
 
 // The API is the same on every node, so its sources name nothing of Minecraft's or of a loader's, and hold no
@@ -195,7 +207,8 @@ tasks.named("check") {
     dependsOn(checkApiSources, checkApiDump)
 }
 
-tasks.jar {
+// Both licences in every jar published, the classes', the sources' and the javadoc's.
+tasks.withType<Jar>().configureEach {
     from(rootProject.files("LICENSE-APACHE", "LICENSE-MIT")) { rename { "${it}_$apiId" } }
 }
 

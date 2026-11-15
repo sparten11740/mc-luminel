@@ -48,16 +48,16 @@ the blocks round the camera is for.
   backend that writes it, and the include against the renderer's maths and the packing's layout. The build with its
   tests, the audit and the boots are the automated checks, and the renderer is judged in game.
 - `luminel-api/` builds the API alone, `dev.luminel.api` from the shared tree, as `dev.luminel:luminel-api` at the
-  library's version, compiled for Java 17 against JOML; `./gradlew :luminel-api:publishToMavenLocal` puts it in the
-  local Maven repository for other mods to compile against. Its `checkApiDump`, part of the build, fails when the API's
-  public and protected signatures, read from its classes by the toolchain's javap, differ from
-  `luminel-api/api/luminel-api.api`, which `./gradlew :luminel-api:apiDump` writes afresh. Its `checkApiSources`, part
-  of the build, refuses Minecraft, loader and Stonecutter names in the API's sources, and its unit tests
-  (`luminel-api/src/test`, JUnit) check the lights and the status as values, the API before and as Luminel starts, its
-  version against the library's, the README's Java examples (held verbatim in `src/test`'s `dev.luminel.examples`,
-  outside the API's package, so they compile against its public types alone, and run), and that its compiled classes
-  name nothing but Java, JOML and the API. They start the API, which starts once in a JVM, so each test class runs in a
-  JVM of its own.
+  library's version, compiled for Java 17 against JOML; `./gradlew :luminel-api:publishToMavenLocal` puts it, with its
+  sources and javadoc jars, in the local Maven repository for other mods to compile against. Its `checkApiDump`, part of
+  the build, fails when the API's public and protected signatures, read from its classes by the toolchain's javap,
+  differ from `luminel-api/api/luminel-api.api`, which `./gradlew :luminel-api:apiDump` writes afresh. Its
+  `checkApiSources`, part of the build, refuses Minecraft, loader and Stonecutter names in the API's sources, and its
+  unit tests (`luminel-api/src/test`, JUnit) check the lights and the status as values, the API before and as Luminel
+  starts, its version against the library's, the README's Java examples (held verbatim in `src/test`'s
+  `dev.luminel.examples`, outside the API's package, so they compile against its public types alone, and run), and that
+  its compiled classes name nothing but Java, JOML and the API. They start the API, which starts once in a JVM, so each
+  test class runs in a JVM of its own.
 - `luminel-packs/` builds Luminel for Shader Packs (`luminel_packs`), the optional jar beside Luminel that writes a
   patched copy of each shader pack it knows on the player's machine (docs/shader-packs.md), one jar per loader,
   `luminel-packs-<version>+neoforge.jar` and `+fabric.jar` in `build/libs`, at its own version

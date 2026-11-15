@@ -140,7 +140,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
 - The README's Java examples are what consumers copy, so each is held verbatim in luminel-api's tests
   (`dev.luminel.examples`, outside the API's package), compiled against the API's public types alone and run: a lamp
   set from its block entity's client tick, and a glow following an entity by a pose interpolated by partial tick.
-- Maven: `publishToMavenLocal` now; the api jar attached to releases later; a public repository later still.
+- Maven: `publishToMavenLocal` now, the api jar with its sources and javadoc jars (both licences in each), so a mod's
+  IDE shows the API's own words; the api jar attached to releases later; a public repository later still.
 
 ## 5. Rendering
 
