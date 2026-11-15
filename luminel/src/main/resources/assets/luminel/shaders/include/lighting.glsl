@@ -16,6 +16,10 @@ const float LUMINEL_DISTANCE_FALLOFF = 1.0;
 // How far behind a facing light a surface fades out, in blocks: the wall a strip lies on is lit, the room behind the
 // wall is not.
 const float LUMINEL_BEHIND_FADE = 0.5;
+// How far before its nearest point, along its facing, a facing light seems to shine from when a surface turns to it,
+// in blocks: a strip lying on a floor lights the floor round it, as an LED strip does, where light from the floor's own
+// plane would only graze it. Its distance and reach are still measured from the strip itself.
+const float LUMINEL_FACING_LIFT = 0.5;
 // Below this brightness a pixel's hue is too noisy to trust, so luminelHue fades it towards white.
 const float LUMINEL_HUE_FLOOR = 0.08;
 
@@ -75,17 +79,17 @@ float luminelFalloff(float distanceSquared, float reach) {
 }
 
 // The colour one light adds to a surface at a view-space position with that normal, from the light's four vec4s as
-// packed above: its falloff from the nearest point of its stretch, how squarely the surface faces that point, and how
-// much of it the way it faces lets through.
+// packed above: its falloff from the nearest point of its stretch, how squarely the surface faces that point (lifted
+// LUMINEL_FACING_LIFT along a facing light's facing), and how much of it the way it faces lets through.
 vec3 luminelShade(vec3 position, vec3 normal, vec4 first, vec4 second, vec4 colour, vec4 facing) {
     vec3 nearest = luminelNearestOnStretch(position, first.xyz, second.xyz);
     vec3 toLight = nearest - position;
-    float distanceSquared = dot(toLight, toLight);
-    float falloff = luminelFalloff(distanceSquared, first.w);
+    float falloff = luminelFalloff(dot(toLight, toLight), first.w);
     if (falloff <= 0.0) {
         return vec3(0.0);
     }
-    float lambert = max(dot(normal, toLight * inversesqrt(max(distanceSquared, 1e-8))), 0.0);
+    vec3 toShine = toLight + facing.xyz * LUMINEL_FACING_LIFT;
+    float lambert = max(dot(normal, toShine * inversesqrt(max(dot(toShine, toShine), 1e-8))), 0.0);
     return colour.rgb * (lambert * falloff * luminelFacingShare(position, nearest, facing.xyz));
 }
 

@@ -79,7 +79,9 @@ SignMod's are, with SignMod's version numbers. Older versions (1.20.1) and Forge
 - **Shading**: additive by default (the only shaping that keeps the light's own colour on coloured surfaces); scene
   and hue kept for comparison. The spike's falloff was too steep; it now falls by the distance as a share of the
   reach, tuned by screenshots, so a light keeps 45% of its strength halfway to its reach and a longer reach lights its
-  middle more strongly.
+  middle more strongly. A facing light shines on surfaces from half a block before its nearest point
+  (`LUMINEL_FACING_LIFT`), so a strip lying on a floor lights the floor round it; reach and the fade behind it are
+  measured from the strip itself.
 - **Cost**: screen-space light volumes: one instanced quad per light over the screen rectangle it can reach, its
   view-depth range discarding pixels it cannot touch, so cost grows with the pixels a light covers, not lights
   times the screen (the spike's loop cost about 30 µs per light at full screen). The CPU culls by frustum and
