@@ -77,8 +77,12 @@ Fabric, as `build/libs/luminel-<version>+<minecraft>-<loader>.jar`; our renderer
 `/luminel grid <count>` puts many round you, `/luminel shaping additive|scene|hue` switches how the light is shaped on
 surfaces whose colour the renderer cannot know, `/luminel clear` takes the test lights away and `/luminel status` says
 which backend draws, what its pass costs and whether an Iris shader pack is in use (the lights are drawn over a pack's
-picture too). Depth-only light knows nothing of walls: a light behind one still lights the room in front of it until
-occlusion is added.
+picture too). `/luminel backend <id>` holds the pick to one backend, to see the same lights drawn by each, and
+`/luminel backend auto` lets it go. Depth-only light knows nothing of walls: a light behind one still lights the room
+in front of it until occlusion is added.
+
+`config/luminel.json`, written the first time the game starts, holds the player's one setting: `"backend": "auto"`
+leaves the pick to the version's own order of preference, and a backend's id puts that one first wherever it can draw.
 
 `node tools/playtest.mjs [--node <node> | --nodes all]` plays a node's dev client through Blockpilot and checks that a
 light placed tints the ground under it in its colour and nothing past its reach; AGENTS.md says what each check reads.

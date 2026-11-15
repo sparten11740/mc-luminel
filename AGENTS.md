@@ -100,17 +100,19 @@ occlusion is added.
   by its handle, and `Selection` chooses each frame's lights (culled by distance, ranked by priority then contribution,
   capped at the backend's maximum, faded in and out over three ticks); `LightKind` turns each kind of light into the
   stretch backends draw. `backend/` the `Backend` interface, the `Frame` and the `DrawnLight`s (each a stretch between
-  two ends, with its fade) a backend is handed each frame, the `BackendSelector` that picks one each frame,
+  two ends, with its fade) a backend is handed each frame, the `BackendSelector` that picks one each frame (in the
+  version's order of preference, the player's setting putting one first, or held to one by the command),
   `VeilBackend` (the slot for Veil, unavailable yet) and the none backend (`Backend.NONE`); `compat/Iris` the reflective
   shader-pack check, reported in the status and the log, and `compat/PlayTests`, which hands the client to the play
-  tests' commands by name when Blockpilot is loaded; `render/Shaping` the three ways our renderer shapes light and
-  `ShapingSetting` the one in use, `render/LightBlocks` the two uniform blocks every version's renderer writes alike for
-  the shared shader include, and `render/PassTimes` the pass's GPU times the status reports; `client/` the `/luminel`
-  command, the same for every loader's command source, its test lights and their grid (`LightGrid`); `LuminelClient`
-  what starts on a client: it starts the API on the first client tick, ticks the leases, takes every light away when the
-  player leaves a level, publishes the status and draws each frame. `platform/neoforge/` and `platform/fabric/` hold
-  each loader's entry point, which starts the client, ticks it and registers the command; nothing outside `platform/`
-  names a loader.
+  tests' commands by name when Blockpilot is loaded; `client/ClientConfig` the player's settings in
+  `config/luminel.json` (`backend`: `auto` or a backend's id); `render/Shaping` the three ways our renderer shapes
+  light and `ShapingSetting` the one in use, `render/LightBlocks` the two uniform blocks every version's renderer
+  writes alike for the shared shader include, and `render/PassTimes` the pass's GPU times the status reports;
+  `client/` the `/luminel` command, the same for every loader's command source, its test lights and their grid
+  (`LightGrid`); `LuminelClient` what starts on a client: it starts the API on the first client tick, ticks the
+  leases, takes every light away when the player leaves a level, publishes the status and draws each frame.
+  `platform/neoforge/` and `platform/fabric/` hold each loader's entry point, which starts the client, ticks it and
+  registers the command; nothing outside `platform/` names a loader.
 - `luminel/src/<tree>/java/dev/luminel`: what only a range of versions has, kept thin, the same classes in each tree:
   `render/OwnRenderer` the renderer the client starts with, and `platform/<loader>/<Loader>Rendering` the wiring of
   the game's render events to it. `src/1.21.11` serves 1.21.11, 26.1.2 and 26.2: `render/DepthLightRenderer` is our

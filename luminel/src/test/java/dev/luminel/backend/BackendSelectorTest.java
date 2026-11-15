@@ -9,9 +9,9 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
- * Which backend draws: the first available in order of preference, and, held to one by its id as the play tests hold
- * it, that one alone while it is available, nothing when held to "none" or to one unavailable, and the best again once
- * let go; the best is still told while the pick is held.
+ * Which backend draws: the first available in order of preference, the player's settings putting one first; and,
+ * held to one by its id as the command and the play tests hold it, that one alone while it is available, nothing when
+ * held to "none" or to one unavailable, and the best again once let go; the best is still told while the pick is held.
  */
 class BackendSelectorTest {
     private final Backend own = new Candidate("depth", true);
@@ -52,6 +52,24 @@ class BackendSelectorTest {
         selector.hold("none");
         selector.hold(null);
         assertSame(own, selector.pick());
+    }
+
+    @Test
+    void theSettingsPutTheBackendTheyNameFirst() {
+        BackendSelector selector = new BackendSelector(List.of(own, other), "veil");
+        assertSame(other, selector.pick());
+        assertEquals(List.of("veil", "depth", "none"), selector.ids());
+    }
+
+    @Test
+    void thePreferredBackendUnavailableTheNextDraws() {
+        assertSame(own, new BackendSelector(List.of(own, gone), "gone").pick());
+    }
+
+    @Test
+    void noPreferenceOrOneNoBackendHasKeepsTheVersionsOrder() {
+        assertSame(own, new BackendSelector(List.of(own, other), null).pick());
+        assertEquals(List.of("depth", "veil", "none"), new BackendSelector(List.of(own, other), "sky").ids());
     }
 
     @Test

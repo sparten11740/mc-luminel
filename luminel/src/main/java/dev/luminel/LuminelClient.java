@@ -7,6 +7,7 @@ import dev.luminel.backend.BackendSelector;
 import dev.luminel.backend.DrawnLight;
 import dev.luminel.backend.Frame;
 import dev.luminel.backend.VeilBackend;
+import dev.luminel.client.ClientConfig;
 import dev.luminel.compat.Iris;
 import dev.luminel.lights.LightRegistry;
 import dev.luminel.lights.Viewpoint;
@@ -19,9 +20,9 @@ import net.minecraft.world.phys.Vec3;
 /**
  * The library as it runs on a client: the registry behind the API, the backends it may draw with, and the settings the
  * command changes. The loader's entry point makes one as the client starts, handing it this version's own renderer
- * ({@code render.OwnRenderer}), and calls {@link #tick()} each client tick; its version's render wiring calls
- * {@link #drawFrame} each frame. The API starts on the first tick, on the client's main thread, the only thread that
- * places lights from then on.
+ * ({@code render.OwnRenderer}) and the player's settings, and calls {@link #tick()} each client tick; its version's
+ * render wiring calls {@link #drawFrame} each frame. The API starts on the first tick, on the client's main thread, the
+ * only thread that places lights from then on.
  */
 public final class LuminelClient {
     /** Blocks in a chunk, to turn the game's render distance into blocks. */
@@ -44,13 +45,19 @@ public final class LuminelClient {
 
     /**
      * Starts the client half: {@code ownRenderer} is this version's own renderer, preferred over Veil's lights where
-     * both could draw, and {@code shaping} the setting it reads.
+     * both could draw unless the player's settings in {@code config} say otherwise, and {@code shaping} the setting it
+     * reads.
      */
-    public LuminelClient(Backend ownRenderer, ShapingSetting shaping, Iris iris) {
+    public LuminelClient(Backend ownRenderer, ShapingSetting shaping, Iris iris, ClientConfig config) {
         this.shaping = shaping;
         this.iris = iris;
-        selector = new BackendSelector(List.of(ownRenderer, new VeilBackend()));
-        Luminel.LOGGER.info("Luminel started; Iris {}", iris.present() ? "present" : "absent");
+        selector = new BackendSelector(List.of(ownRenderer, new VeilBackend()), config.preferredBackend());
+        Luminel.LOGGER.info("Luminel started; backends {}, best first; Iris {}", selector.ids(),
+            iris.present() ? "present" : "absent");
+        if (config.preferredBackend() != null && !selector.ids().contains(config.preferredBackend())) {
+            Luminel.LOGGER.warn("No backend called {} on this version, as config/luminel.json asks; Luminel picks as"
+                + " if it said {}", config.preferredBackend(), ClientConfig.AUTO);
+        }
     }
 
     /**
@@ -115,7 +122,10 @@ public final class LuminelClient {
         return drawnLights;
     }
 
-    /** What picks each frame's backend, which the play tests hold to one backend for their negative controls. */
+    /**
+     * What picks each frame's backend, which the command holds to one backend for comparing them and the play tests
+     * for their negative controls.
+     */
     public BackendSelector selector() {
         return selector;
     }

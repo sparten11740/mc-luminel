@@ -16,10 +16,12 @@ import dev.luminel.api.LightStatus;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import dev.luminel.api.SegmentLight;
+import dev.luminel.backend.BackendSelector;
 import dev.luminel.render.Shaping;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.commands.SharedSuggestionProvider;
@@ -34,10 +36,10 @@ import net.minecraft.world.phys.Vec3;
  * {@code /luminel light <colour> [reach] [intensity]} places a light where the player looks, {@code segment <colour>
  * [length] [reach]} a segment light lying on the face looked at and facing out of it, {@code grid <count> [spacing]
  * [reach]} many lights round the player for timing, {@code clear} takes them away, {@code shaping <mode>}
- * switches how the light is shaped, and {@code status} says what the API reports (which backend draws, how many lights
- * at most, which kinds, whether a shader pack is in use), how many lights there are and what the pass costs. It is the
- * same on every loader: each hands it the client command dispatcher of its own source type ({@code S}) and how to
- * answer one.
+ * switches how the light is shaped, {@code backend <id>} holds the pick to one backend for comparing them ({@code auto}
+ * lets it go), and {@code status} says what the API reports (which backend draws, how many lights at most, which
+ * kinds, whether a shader pack is in use), how many lights there are and what the pass costs. It is the same on every
+ * loader: each hands it the client command dispatcher of its own source type ({@code S}) and how to answer one.
  */
 public final class LuminelCommand<S> {
     /** How far off the face looked at a light is placed, in blocks, so it is not inside the surface it lights. */
@@ -80,6 +82,8 @@ public final class LuminelCommand<S> {
             (context, builder) -> SharedSuggestionProvider.suggest(Colours.names(), builder);
         SuggestionProvider<S> shapings = (context, builder) -> SharedSuggestionProvider.suggest(
             Arrays.stream(Shaping.values()).map(shaping -> shaping.name().toLowerCase()), builder);
+        SuggestionProvider<S> backends = (context, builder) -> SharedSuggestionProvider.suggest(
+            Stream.concat(Stream.of(ClientConfig.AUTO), client.selector().ids().stream()), builder);
         return literal(Luminel.MOD_ID)
             .then(literal("light")
                 .then(argument("colour", StringArgumentType.word()).suggests(colours)
@@ -112,6 +116,9 @@ public final class LuminelCommand<S> {
             .then(literal("shaping")
                 .then(argument("mode", StringArgumentType.word()).suggests(shapings)
                     .executes(this::shaping)))
+            .then(literal("backend")
+                .then(argument("id", StringArgumentType.word()).suggests(backends)
+                    .executes(this::backend)))
             .then(literal("status").executes(this::status));
     }
 
@@ -230,13 +237,39 @@ public final class LuminelCommand<S> {
         return 1;
     }
 
+    /**
+     * Holds the pick to the backend with that id, so that the same lights can be seen drawn by each in turn, or lets it
+     * go back to the order of preference with {@code auto}.
+     */
+    private int backend(CommandContext<S> context) {
+        String id = StringArgumentType.getString(context, "id");
+        BackendSelector selector = client.selector();
+        if (id.equals(ClientConfig.AUTO)) {
+            selector.hold(null);
+            feedback.success(context.getSource(), Component.literal("Backend picked by preference: "
+                + selector.pick().id()));
+            return 1;
+        }
+        if (!selector.ids().contains(id)) {
+            feedback.failure(context.getSource(), Component.literal("No backend called " + id + ": "
+                + ClientConfig.AUTO + ", " + String.join(", ", selector.ids())));
+            return 0;
+        }
+        selector.hold(id);
+        boolean draws = selector.pick().id().equals(id);
+        feedback.success(context.getSource(), Component.literal("Backend held to " + id
+            + (draws ? "" : ", which cannot draw now, so nothing is drawn until it can")));
+        return 1;
+    }
+
     private int status(CommandContext<S> context) {
         LightStatus status = LuminelApi.status();
         String kinds = status.kinds().stream().map(Class::getSimpleName).sorted().collect(Collectors.joining(", "));
-        String message = String.format(Locale.ROOT, "Backend %s, %s, at most %d lights (%s); %d placed"
+        String message = String.format(Locale.ROOT, "Backend %s%s, %s, at most %d lights (%s); %d placed"
             + " (%d by this command), shaping %s, Iris %s", status.backend(),
-            status.drawing() ? "drawing" : "not drawing", status.maxLights(), kinds, client.registry().count(),
-            testLights.count(), client.shaping().current().name().toLowerCase(),
+            client.selector().held() == null ? "" : " (held)", status.drawing() ? "drawing" : "not drawing",
+            status.maxLights(), kinds, client.registry().count(), testLights.count(),
+            client.shaping().current().name().toLowerCase(),
             client.iris().present() ? (status.shaderPack() ? "pack in use" : "no pack") : "absent");
         feedback.success(context.getSource(), Component.literal(message));
         String report = client.activeBackend().report();

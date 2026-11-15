@@ -2,6 +2,7 @@ package dev.luminel.platform.neoforge;
 
 import dev.luminel.Luminel;
 import dev.luminel.LuminelClient;
+import dev.luminel.client.ClientConfig;
 import dev.luminel.client.LuminelCommand;
 import dev.luminel.compat.Iris;
 import dev.luminel.compat.PlayTests;
@@ -13,15 +14,16 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
 /**
  * Starts the library on NeoForge, on clients only: a server has no lights to draw and loads none of this. It makes the
- * client with this version's own renderer, ticks it each client tick, registers the command, hands the rest to this
- * version's {@link NeoForgeRendering}, which wires the game's render events to it, and offers the client to the play
- * tests' commands, which a development run with Blockpilot has.
+ * client with this version's own renderer and the player's settings, ticks it each client tick, registers the command,
+ * hands the rest to this version's {@link NeoForgeRendering}, which wires the game's render events to it, and offers
+ * the client to the play tests' commands, which a development run with Blockpilot has.
  */
 @Mod(value = Luminel.MOD_ID, dist = Dist.CLIENT)
 public final class NeoForgeEntrypoint {
@@ -42,7 +44,8 @@ public final class NeoForgeEntrypoint {
 
     public NeoForgeEntrypoint(IEventBus modBus) {
         ShapingSetting shaping = new ShapingSetting();
-        client = new LuminelClient(OwnRenderer.make(shaping), shaping, new Iris(ModList.get().isLoaded(Iris.MOD_ID)));
+        client = new LuminelClient(OwnRenderer.make(shaping), shaping, new Iris(ModList.get().isLoaded(Iris.MOD_ID)),
+            ClientConfig.load(FMLPaths.CONFIGDIR.get()));
         NeoForgeRendering.wire(modBus, client);
         PlayTests.offer(client, ModList.get().isLoaded(PlayTests.BLOCKPILOT));
         NeoForge.EVENT_BUS.addListener(this::tick);
