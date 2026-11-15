@@ -171,6 +171,7 @@ public final class LuminelClient {
         }
         OcclusionGrid grid = occlusion.frame(gridded, shipShadows.ships(), Minecraft.getInstance().level, camera);
         active.draw(frame.withShadows(shadowed, grid, grid == null ? null : shipShadows), lights);
+        registry.noteShown(active::showed);
     }
 
     /** Whether any of the lights asks for shadows. */

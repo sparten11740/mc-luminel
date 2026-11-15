@@ -112,6 +112,9 @@ if (!luminelLoaded || !LampLight.drawing()) { drawHalo(); }  // nothing on this 
   the group: a light moved, recoloured or dimmed keeps its place without fading out and in, and only lights added or
   dropped fade. It is a map write, cheap enough to give the whole list each tick, and it renews the group's lease.
   `handle.light()` gives back the light a handle draws.
+- `handle.drawn()`, or `group.drawn(position)` for lights given at once, says whether a light was drawn in the last
+  frame: false past the cap, while it waits for its first shadow, or where nothing draws, so a mod can show its own
+  fallback for just the lights missing.
 - `group.flash(light, ticks)` lights a light for a moment, with no handle to keep: drawn at full strength at once,
   it fades out by itself after that many ticks, for a muzzle flash, a spark or a spell's impact.
 - `group.follow(pose)` moves a group's lights with a ship or contraption, the lights given in its own coordinates;

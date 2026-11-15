@@ -1,12 +1,14 @@
 package dev.luminel.lights;
 
 import dev.luminel.api.Light;
+import dev.luminel.backend.DrawnLight;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * Each frame's choice of the lights a backend draws, when more are placed than it can take. Lights farther from the
@@ -69,6 +71,11 @@ final class Selection {
         admit(maxLights, step);
         trim(maxLights);
         return drawn;
+    }
+
+    /** Notes which of the lights handed to the backend in the frame it last drew it showed. */
+    void noteShown(Predicate<DrawnLight> showed) {
+        drawn.forEach(light -> light.shown = showed.test(light));
     }
 
     /** Forgets every light drawn, as the level they lit is left. */

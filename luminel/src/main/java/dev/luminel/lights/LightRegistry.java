@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.function.Predicate;
 
 /**
  * Every light placed through the API, behind it as its engine: the owners' groups, each with its lights, priority,
@@ -130,6 +131,19 @@ public final class LightRegistry implements LightEngine {
     }
 
     @Override
+    public boolean drawn(LightHandle handle) {
+        PlacedLight placed = byHandle.get(handle);
+        return placed != null && placed.drawnLastFrame();
+    }
+
+    @Override
+    public boolean drawn(LightGroup group, int position) {
+        Group kept = groups.get(group);
+        return kept != null && position >= 0 && position < kept.lights.size()
+            && kept.lights.get(position).drawnLastFrame();
+    }
+
+    @Override
     public boolean removed(LightHandle handle) {
         return !byHandle.containsKey(handle);
     }
@@ -217,6 +231,14 @@ public final class LightRegistry implements LightEngine {
         lastFrame = now;
         expireFlashes(now);
         return selection.choose(lit, view, maxLights, kinds, elapsed);
+    }
+
+    /**
+     * Notes which of the frame's lights the backend showed once it has drawn them, as {@code showed} says of each, for
+     * the API's {@code drawn}: a backend may hold a light back, as one waiting for its first shadow volume.
+     */
+    public void noteShown(Predicate<DrawnLight> showed) {
+        selection.noteShown(showed);
     }
 
     /** The registry's record of a group of the API, made as it is first given a light or a setting. */

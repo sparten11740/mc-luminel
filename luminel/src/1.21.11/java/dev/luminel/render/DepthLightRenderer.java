@@ -107,6 +107,12 @@ public final class DepthLightRenderer implements Backend {
         return true;
     }
 
+    /** A light with shadows waiting for its first visibility volume shows nothing yet. */
+    @Override
+    public boolean showed(DrawnLight light) {
+        return !volumes.waiting(light);
+    }
+
     @Override
     public void draw(Frame frame, List<? extends DrawnLight> lights) {
         if (lights.isEmpty()) {

@@ -81,6 +81,17 @@ public final class LightGroup {
         LuminelApi.engine().flash(this, light, ticks);
     }
 
+    /**
+     * Whether the group's light at that position, counted from 0 in the order its lights were placed as
+     * {@link #set(Collection)} counts them, was drawn in the last frame, as {@link LightHandle#drawn()} says of a
+     * handle's: so a mod giving its lights at once, with no handles, keeps a fallback for each light that is not. A
+     * position the group has no light at is not drawn. It answers by position, the lights' identity, so a mod asks of
+     * the lights it cares about and nothing is counted or made.
+     */
+    public boolean drawn(int position) {
+        return LuminelApi.engine().drawn(this, position);
+    }
+
     /** Takes every light of the group away; their handles are removed. */
     public void clear() {
         LuminelApi.engine().clear(this);

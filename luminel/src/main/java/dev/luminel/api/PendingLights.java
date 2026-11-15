@@ -120,6 +120,26 @@ final class PendingLights implements LightEngine {
         return placed == null ? null : placed.light();
     }
 
+    /** Nothing is drawn before Luminel starts. */
+    @Override
+    public synchronized boolean drawn(LightHandle handle) {
+        if (handedTo != null) {
+            LuminelApi.checkThread();
+            return handedTo.drawn(handle);
+        }
+        return false;
+    }
+
+    /** Nothing is drawn before Luminel starts. */
+    @Override
+    public synchronized boolean drawn(LightGroup group, int position) {
+        if (handedTo != null) {
+            LuminelApi.checkThread();
+            return handedTo.drawn(group, position);
+        }
+        return false;
+    }
+
     @Override
     public synchronized void remove(LightHandle handle) {
         if (!forwarded(engine -> engine.remove(handle))) {

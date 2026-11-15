@@ -38,6 +38,16 @@ final class RecordingEngine implements LightEngine {
     }
 
     @Override
+    public boolean drawn(LightHandle handle) {
+        return false;
+    }
+
+    @Override
+    public boolean drawn(LightGroup group, int position) {
+        return false;
+    }
+
+    @Override
     public void remove(LightHandle handle) {
         handed.add("remove");
     }

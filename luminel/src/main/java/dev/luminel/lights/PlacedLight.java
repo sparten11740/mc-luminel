@@ -42,6 +42,8 @@ final class PlacedLight implements DrawnLight {
     boolean placed;
     /** Whether it holds one of the backend's places, drawn at its fade. */
     boolean drawn;
+    /** Whether the backend showed it in the frame it last drew, rather than holding it back. */
+    boolean shown;
     /** Whether it is among the lights the frame chose to draw. */
     boolean chosen;
     float fade;
@@ -76,6 +78,11 @@ final class PlacedLight implements DrawnLight {
 
     Light light() {
         return light;
+    }
+
+    /** Whether it was drawn in the last frame: holding one of the backend's places, and shown by it. */
+    boolean drawnLastFrame() {
+        return drawn && shown;
     }
 
     /**

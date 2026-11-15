@@ -65,6 +65,15 @@ public interface Backend {
         return false;
     }
 
+    /**
+     * Whether it showed a light it was handed in the frame it last drew, for the API's {@code drawn}: false for one it
+     * held back, as a renderer holds back a light with shadows until its first visibility volume is ready, lest it
+     * shine through walls meanwhile. Every light handed is shown unless a backend says otherwise.
+     */
+    default boolean showed(DrawnLight light) {
+        return true;
+    }
+
     /** A line on how the backend is doing, for the status command (what its pass costs), or null when it has none. */
     default String report() {
         return null;

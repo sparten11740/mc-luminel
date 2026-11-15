@@ -1,6 +1,7 @@
 package dev.luminel.render;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.luminel.backend.DrawnLight;
@@ -65,6 +66,7 @@ class VisibilityVolumesTest {
         volumes.frame(grid(), List.of(through, far), CAMERA);
         assertEquals(NONE, says(entry(volumes, through)));
         assertEquals(NONE, says(entry(volumes, far)), "60 blocks out, its reach ends past 48");
+        assertFalse(volumes.waiting(through) || volumes.waiting(far), "neither held back");
         volumes.frame(null, List.of(through, far), CAMERA);
         assertEquals(NONE, says(entry(volumes, new TestLight(100.5, 64.5, -199.5, 8, true))),
             "a frame without the grid draws no shadows");
@@ -83,11 +85,15 @@ class VisibilityVolumesTest {
         long waiting = lights.stream().filter(light -> says(entry(volumes, light)).equals(WAITING)).count();
         assertTrue(shown >= 1 && shown < lights.size(), "some shown within the budget, " + shown);
         assertEquals(lights.size(), shown + waiting, "the rest wait, unshown");
+        for (DrawnLight light : lights) {
+            assertEquals(says(entry(volumes, light)).equals(WAITING), volumes.waiting(light), "held back as it waits");
+        }
         for (int frame = 0; frame < lights.size(); frame++) {
             volumes.frame(grid, lights, CAMERA);
         }
         for (DrawnLight light : lights) {
             assertEquals(SHOWN, says(entry(volumes, light)), "every one shown in later frames");
+            assertFalse(volumes.waiting(light));
         }
     }
 

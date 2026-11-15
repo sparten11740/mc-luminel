@@ -439,6 +439,20 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     }
 
     /**
+     * Whether a light of the frame last brought up to date shows nothing yet, as its entries tell the shader: it waits
+     * for its first volume, or, aboard a ship, for its first ship volume. A renderer reports it as held back.
+     */
+    public boolean waiting(DrawnLight light) {
+        Held h = grid == null || !light.shadows() ? null : held.get(light);
+        if (h == null) {
+            return false;
+        }
+        boolean worldWaits = !h.far && !h.world.unshadowed && h.world.shown == null;
+        boolean shipWaits = h.shipEntry >= 0 && h.aboard && h.ship.shown == null;
+        return worldWaits || shipWaits;
+    }
+
+    /**
      * Writes a light's entry in the shadows' block, from the buffer's position on, for the frame last brought up to
      * date: as the class says.
      */

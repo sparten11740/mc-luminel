@@ -88,6 +88,16 @@ final class TestEngine implements LightEngine {
     }
 
     @Override
+    public boolean drawn(LightHandle handle) {
+        return registry.drawn(handle);
+    }
+
+    @Override
+    public boolean drawn(LightGroup group, int position) {
+        return registry.drawn(group, position);
+    }
+
+    @Override
     public void remove(LightHandle handle) {
         registry.remove(handle);
     }

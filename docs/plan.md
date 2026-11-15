@@ -91,6 +91,12 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   plot grid is asked of Sable for each light without a pose each frame (`isInPlotGrid`), a reflective call timed at
   50 to 80 ns in a bare JVM (13 to 21 µs a frame for 256 lights; not timed in game), kept rather than a test of the
   grid's extent written into Luminel, which Sable's container sets.
+- **Whether a light was drawn** (decided 15 November 2026, after a consumer's test): `handle.drawn()` and
+  `group.drawn(position)` say whether a light was drawn in the last frame, false past the cap, while a backend holds
+  it back (a light with shadows waiting for its first visibility volume, `Backend.showed`), where nothing draws and
+  before Luminel starts, so a mod keeps its fallback for each light missing rather than for all or none. The group
+  answers by position, as `set` matches, since lights given at once have no handles; no count or share is offered, as
+  a mod asks of the lights it cares about and nothing need be counted each frame.
 - **Flashes** (decided 15 November 2026): `group.flash(light, ticks)` lights a light for a moment with no handle, for
   muzzle flashes, sparks and spells' impacts: drawn at full strength at once (the one light that does not fade in),
   it stays its ticks from the first frame that sees it, then fades out over three as a removed light does. It belongs
