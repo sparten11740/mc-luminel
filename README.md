@@ -18,6 +18,9 @@ Install Luminel beside a mod that uses it. It works with Sodium and Embeddium.
   light over the pack's finished picture, untouched by the pack's grading, bloom and fog, so it stands down and mods
   show their own fallback. `true` draws the light over the pack's picture all the same. A pack that declares
   Luminel's contract draws the light itself, inside its own lighting, fog and bloom, whatever this says.
+- `"shadows": true` lets solid blocks stop light, so a lamp behind a wall leaves the room in front of it dark.
+  `false` lets light pass walls to its reach, which spares the frame what shadows cost. Shadows are drawn on Minecraft
+  1.21.11, 26.1.2 and 26.2 so far; elsewhere light still passes walls.
 
 Shader packs that do not draw the light themselves yet can be given it: install Luminel for Shader Packs beside
 Luminel and Iris, put Photon v1.4 or MakeUp Ultra Fast 9.6 from Modrinth in your `shaderpacks` folder and start the
@@ -26,9 +29,10 @@ game, then pick its "+ Luminel" copy in Iris's list; the pack you downloaded sta
 Shader pack authors: [docs/shader-packs.md](docs/shader-packs.md) is the contract, one properties line, one include
 ([docs/luminel.glsl](docs/luminel.glsl), CC0) and one call on the block-light line.
 
-In game, `/luminel status` says which backend draws, what its pass costs and whether a shader pack is in use.
-`/luminel backend <id>` holds the pick to one backend and `/luminel backend auto` lets it go; `/luminel shaderpacks
-draw|skip` draws or leaves out the light under a shader pack until the game restarts. To see light without another
+In game, `/luminel status` says which backend draws, what its pass costs, whether a shader pack is in use and whether
+shadows are drawn. `/luminel backend <id>` holds the pick to one backend and `/luminel backend auto` lets it go;
+`/luminel shaderpacks draw|skip` draws or leaves out the light under a shader pack, and `/luminel shadows on|off`
+turns shadows on or off, until the game restarts. To see light without another
 mod, `/luminel light <colour> [reach] [intensity]` puts a light where you look (a name such as `red` or `warm`, or
 `rrggbb`), `/luminel segment <colour> [length] [reach]` lays a strip of light on the face you look at, `/luminel grid
 <count>` puts many round you and `/luminel clear` takes them away.
@@ -97,10 +101,14 @@ if (!luminelLoaded || !LampLight.drawing()) { drawHalo(); }  // nothing on this 
 - `group.follow(pose)` moves a group's lights with a ship or contraption, the lights given in its own coordinates;
   `group.priority(...)` says which lights stay when there are more than the backend draws; `group.lease(ticks)` takes
   a group's lights away when its owner stops renewing it, so lights never outlive what drew them.
+- Solid blocks stop a group's lights, as walls stop the game's own light: a full opaque block between a light and a
+  surface keeps the light off it. A light's own block never shadows it, so a light set inside a lamp block lights
+  round the lamp, and a strip lying on a wall lights the wall. `group.shadows(false)` lets a group's light pass walls
+  to its reach; `LuminelApi.status().shadows()` says whether shadows are drawn at all on this client.
 - Lights are placed on the client's main thread, and calls made before Luminel starts are kept until it does. Leaving
   a level takes every light away, which is why a removed handle's light is added again.
 - `LuminelApi.drawing()` is cheap enough to ask every frame; `LuminelApi.status()` says more: which backend draws, how
-  many lights it takes, which kinds of light it draws and whether a shader pack is in use.
+  many lights it takes, which kinds of light it draws, whether a shader pack is in use and whether shadows are drawn.
 
 ### Stability
 

@@ -33,9 +33,17 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   (`PointLight.at(x, y, z).colour(0xFFAA33).intensity(0.8F).reach(9)`), not records, so fields can be added later.
 - **Threading**: the client's main thread only. Calls before Luminel starts are buffered; on a server they do
   nothing. Changes between two passes are drawn together; `set` is a map write.
-- **Status**: `LuminelApi.status()` gives the backend's id, whether light is drawn, the cap, the kinds drawn and
-  whether a shader pack is on (under one nothing is drawn unless the player asks, section 5); `LuminelApi.drawing()`
+- **Status**: `LuminelApi.status()` gives the backend's id, whether light is drawn, the cap, the kinds drawn,
+  whether a shader pack is on (under one nothing is drawn unless the player asks, section 5) and whether solid blocks
+  stop light (`shadows()`: false where the backend cannot, or the player turned shadows off); `LuminelApi.drawing()`
   is the short form, polled each frame (a volatile read). No events in 1.0.
+- **Shadows**: `group.shadows(boolean)`, on for every group unless it says otherwise (`LightGroup.DEFAULT_SHADOWS`):
+  a full opaque block between a light and a surface keeps that light off it, and a light's own block shadows nothing,
+  so a light set in a lamp block lights round the lamp. The plan first said shadows would be marched only for lights
+  that ask; decided otherwise on 15 November 2026, as light through walls is the fault the owner reported and a mod
+  should not have to opt in to correct light. The default is the one constant, should the owner want it flipped.
+  Kept by `PendingLights` before Luminel starts and carried to each `DrawnLight`; the player's `"shadows"` setting and
+  `/luminel shadows on|off` switch them off for every group.
 - **Beyond the cap**: lights outside the view are dropped; the rest are ranked by group priority (low, normal,
   high), then by estimated contribution (intensity times reach squared over distance squared), lights drawn last
   frame favoured; lights fade in and out over at least three ticks, so nothing pops or flickers at the cap.
@@ -202,8 +210,48 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   little more, as every pixel is lit by all of them. The pictures match the loop's, on 26.3 and 1.21.1 too: one
   light alone to the bit (within 1 of 255 on 1.21.1), overlapping lights in separate quads within 2 of 255 where each
   quad's light is rounded to the target's 8 bits before the next is added.
-- **Occlusion**: version one lets light through walls, with a `shadows` flag reserved in the API. Next: a voxel
-  occupancy grid round the camera (Veil's approach), marched only for lights that ask for shadows.
+- **Occlusion** (15 November 2026; drawn on the 1.21.11 tree, so on 1.21.11, 26.1.2 and 26.2; 26.3 and 1.21.1 next,
+  their lights passing walls until then and their status saying `shadows` false): solid blocks stop light, for every
+  group unless it says otherwise (section 3). The client keeps a grid of the blocks round the camera that stop light, a
+  full opaque cube each (`canOcclude` and `isSolidRender`, as Veil counts them; slabs, glass, leaves and doors let light
+  through), one bit a block in 8 by 8 by 8 sections round the camera's, 128 blocks a side and 256 KB, the same bytes on
+  every version (`render.OcclusionGrid`). As the camera moves into another section only the 64 sections coming in are
+  read (the slots reused round like a torus); sections are read nearest first within half a millisecond a frame, block
+  by block where the palette holds both kinds (a section's own `getAll` hands each different state over once, not each
+  block, so it cannot be used); a block's change flips its bit (a mixin at the head of `ClientLevel.setBlocksDirty`,
+  which every client block change reaches on every version and no loader's event hands over), chunks arriving are read
+  again and leaving cleared (NeoForge's `ChunkEvent`, Fabric's `ClientChunkEvents`), and one section a frame is read
+  again in turn as a safety net. The grid exists only while lights with shadows are drawn, and half a minute after, so a
+  strip turned away from and back to finds it read; beside it a coarse level holds a bit for each brick of 4 by 4 by 4
+  blocks holding any that stops light (4 KB). The renderer uploads the slots that changed to texel buffers of RGBA8
+  texels and, for each light with shadows adding at least 1/255 to a pixel, walks a ray block by block (Amanatides and
+  Woo) from just off the surface to the light, leaping each brick of air whole, at most 64 steps, in blocks from the
+  grid's corner so no float holds a coordinate far out: the surface's block and the light's never count, and the walk
+  never goes past the light's block (a lamp's target lies on the floor's face, which 32-bit floats rounded short of it,
+  walking a quarter of its rays into the floor); a facing light aims from half a block before its strip
+  (`LUMINEL_FACING_LIFT`), so a strip lying on a wall lights the wall; a light within a quarter block of a solid block's
+  face shines from that face, so the end of a strip run into a room's corner does not light the next room; one set
+  deeper, as in a lamp, from the point of its block nearest the surface, so it lights round the lamp; a segment whose
+  nearest point is hidden tries two more points, as far along it either way as the surface is from it, for a soft edge
+  behind posts. Edges are otherwise hard and exact for whole blocks. Shadows fade out from 40 to 48 blocks from the
+  camera, the grid's reach, beyond which light passes walls as Veil's does. Seen in game on 1.21.11 NeoForge: a light
+  behind a wall leaves the room in front of it as dark as unlit, to the bit; the room beside a strip room, through a
+  doorway, within 1 of 255 of unlit by the shared wall; strips on a wall and on a floor and a light inside a lamp block
+  exactly as with shadows off; no acne at the grazing angles seen. A march counting the light's own block, as Veil's
+  does, leaves the pad by a strip on a wall and by a lamp dark, as the play test `mounted` was seen to show. Cost, by
+  the pass's timer at the dev client's window (about 1708 pixels wide, 1.27 times fewer pixels than 1080p), the frame
+  rate unlimited: seen from 48 blocks above, as the table above measures, shadows add nothing measurable at 16, 64 and
+  256 lights, as they have faded out by 48 blocks; from 20 blocks above they add about 1.3, 3.8 and 2.3 ms; 32 lights
+  round the camera about 4.2 ms; and a strip room (a closed room about 9 by 9 by 4 with 16 segment lights of reach 8
+  along its walls at the ceiling's edge, facing in, the camera inside) 2.3 ms in the one run that had the GPU to itself
+  (1.2 ms to 3.5 ms), about 2.9 ms at 1080p, past the 1 ms allowed it. Every run after that one shared the GPU with
+  another project's client, which the client slots did not keep off, so its readings came to two or three times this
+  morning's with shadows off, and stand as ratios more than as times: with shadows over without, 2.9 in the strip room,
+  1.8 round the camera, 2.0 at 16 and 64 lights from 20 blocks and 1.3 at 256. The coarse level of bricks cuts a ray's
+  steps threefold in open air, by the step counts (round the camera, 8.4 to 2.6), but not in a room bounded by walls,
+  whose bricks all touch a wall; the first march, the cheaper steps alone and the final one could not be told apart in
+  the timings. What would bring a strip room within its budget is fewer marches rather than a finer grid: visibility
+  worked out at a lower resolution than the screen's, or once a block face rather than once a pixel.
 - **Under shader packs**: switched off by default, a setting draws them anyway (the owner, 15 November 2026). Drawn,
   the lights can only go over the pack's finished picture (NeoForge `AfterLevel`; Fabric through one game-renderer
   mixin after the level is rendered), its translucents lit too, but untouched by the pack's grading, bloom, fog and
@@ -234,12 +282,15 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
 ## 6. Testing
 
 - **Unit tests**: the registry (handles, dead handles, leases, clearing on leaving), ranking and culling, the colour
-  parser, packing sizes against the shader's uniform block, the api jar free of Minecraft.
+  parser, packing sizes against the shader's uniform block, the api jar free of Minecraft, groups' shadows and the
+  occlusion grid (addressing, its window and reading budget, slots reused, bits flipped, chunks, uploads, bricks).
 - **Server boots** of every node: start, stop, no Luminel error.
 - **Blockpilot**: custom commands (`luminel:status`, `luminel:light add|move|remove|clear`, `luminel:lights`,
   `luminel:grid`, `luminel:backend auto|none|depth`) in a development source set, reached behind a mod-loaded check;
   smoke checks (loads, in a world, a light colours a white floor: its redness rises, a spot beyond its reach does
-  not, removed it returns) on every node, with the backend forced to none as the negative control.
+  not, removed it returns) on every node, with the backend forced to none as the negative control; and, where shadows
+  are drawn, a wall keeping a light off the pad behind it (`walls`) and a light's own block shadowing nothing round it
+  (`mounted`), each seen to fail without the march it checks.
 - **Renderers and shader packs**: Sodium on every node; Iris with Complementary Reimagined per Iris line; BSL,
   Photon, Sildur's Vibrant and MakeUp on one node; downloads pinned and checked against Modrinth's hashes, never in
   git (`tools/renderers.mjs`, `tools/playtest.mjs --renderer`), recorded in `docs/checks.md`. NeoForge's development

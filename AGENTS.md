@@ -22,8 +22,10 @@ the blocks round the camera is for.
   `./gradlew :luminel:<node>:build` does one, as `:luminel:1.21.11-neoforge:build`. Jars land in `build/libs` as
   `luminel-<version>+<minecraft>-<loader>.jar`. Every node's build runs the registry's unit tests (`luminel/src/test`,
   JUnit, each class in a JVM of its own as the API starts once in one): handles and clearing, leases, ranking, the cap
-  with fades, poses (one that throws hiding only its own group), the hand-over as Luminel starts, the uniform blocks
-  every renderer writes and the pass's times, written with a full stop whatever the system's language, and the
+  with fades, poses (one that throws hiding only its own group), the hand-over as Luminel starts, groups' shadows, the
+  uniform blocks every renderer writes, the grid of blocks that stop light (its addressing, window, reading budget,
+  slots reused as the camera moves, bits flipped, chunks arriving and leaving, uploads in runs, its coarse level of
+  bricks) and the pass's times, written with a full stop whatever the system's language, and the
   shader-pack contract: the texture's packing read back as the include reads it (the header, the lights to the bit, the
   caps of 256 lights and 32 a tile, every light reaching a position found in its tile), the backend that writes it, and
   the include against the renderer's maths and the packing's layout. The build with
@@ -129,6 +131,15 @@ the blocks round the camera is for.
   what the same light raises over the white pad beside it, as the renderer multiplies each light on a strongly
   coloured surface by the surface's own hue, the moonlight's lavender taken out first; were each light to keep its own
   colour on every surface, the lime would redden at least as much as the pad.
+- `walls`, a play test too: a red light of reach 6 hung over the pad's centre, half a block west of where a grey
+  concrete wall one block thick and three high will stand, tints spots 2.5 blocks west and east of it (the western by
+  at least 40, the eastern, which reads dimmer for no fault of the light's, by at least 20); with the wall standing,
+  the western spot still rises by at least 40 and the eastern by less than 5; with `luminel:shadows off`, the eastern
+  rises by at least 20 again. Skipped where `luminel:status` says `shadows=false`, as on a tree whose renderer does not
+  march shadows yet.
+- `mounted`, a play test too: a strip lying on that wall's face itself, facing out, tints the pad at the wall's foot,
+  and a light set inside a lamp block of white concrete on the pad tints the pad beside the lamp, each by at least 40,
+  where a march that counted the light's own block, as Veil's does, leaves both dark. Skipped likewise.
 - `timer`, a play test too: with a grid of reach-8 lights round the player seen from 48 blocks over them, as
   docs/plan.md 5 measures the cost, the pass's average time in `luminel:status` reads one light above -0.05 ms and 64
   lights at least 0.2 ms more; skipped where the pass goes untimed. One light's quad takes about 0.05 ms, within the
@@ -164,13 +175,14 @@ the blocks round the camera is for.
 - Luminel's commands for Blockpilot, `help luminel:` in game: `luminel:status` (`backend`, `drawing`, `available`, the
   backend that would draw were the pick not held, `held`, `max`, `lights` placed by every owner, `test` placed by the
   script, `drawn` handed to the backend last frame, `pass`, the backend's report of its cost, `iris`, `shader_pack`,
-  `under_packs`, `draw` or `skip`);
+  `under_packs`, `draw` or `skip`, `shadows`, whether solid blocks stop light);
   `luminel:light add|move <name> <x,y,z> [<x,y,z>] [colour=] [reach=] [intensity=] [facing=]`, a point or a segment by
   a name the script chooses (`move` keeps what it is not given), `luminel:light remove <name>` and `luminel:light
   clear`; `luminel:lights`, a row for each; `luminel:grid <count> [spacing] [reach]` round the player; and
   `luminel:backend auto|none|<id>`, holding the pick from the next frame; and `luminel:shaderpacks draw|skip`, drawing
-  the lights under a shader pack or standing every backend down under one, as the player's setting does. They place
-  their lights as the test owner `luminel-test`, through the public API.
+  the lights under a shader pack or standing every backend down under one, as the player's setting does; and
+  `luminel:shadows on|off`, as the player's setting `shadows` does. They place their lights as the test owner
+  `luminel-test`, through the public API.
 
 ## Layout
 
@@ -199,25 +211,36 @@ the blocks round the camera is for.
   classes), `compat/Veil` whether Veil's lights can draw (Veil 4.3 up to 5 installed, Iris not installed at all),
   `compat/InstalledMods` what the loader says of other mods, and `compat/PlayTests`, which hands the client to the
   play tests' commands by name when Blockpilot is loaded; `client/ClientConfig` the player's settings in
-  `config/luminel.json` (`backend`: `auto` or a backend's id; `drawUnderShaderPacks`, false by default; a key it does
-  not know passed over); `render/Shaping` the three ways our renderer shapes light and
+  `config/luminel.json` (`backend`: `auto` or a backend's id; `drawUnderShaderPacks`, false by default; `shadows`,
+  true by default; a key it does not know passed over); `render/Shaping` the three ways our renderer shapes light and
   `ShapingSetting` the one in use, `render/LightBlocks` the uniform blocks every version's renderer writes alike for
   the shared shader include, `render/GameLight` the game's block and sky light where each light hangs, packed as the
   texel of the game's lightmap by which the shader takes the game's own light out of a surface's colour,
   `render/LightVolume` the part of the screen a light reaches, worked out as view-space slopes without the projection,
-  `render/LightQuads` the quads crowding lights share, `render/PassTimes` the pass's GPU times the status reports, and
+  `render/LightQuads` the quads crowding lights share, `render/OcclusionGrid` the blocks that stop light round the
+  camera, one bit a block in a window of 8 by 8 by 8 sections reused round like a torus, with a coarse level of a bit
+  for each brick of 4 by 4 by 4 blocks holding any, read nearest first within half a millisecond a frame, and
+  `render/LevelOcclusion`, which keeps it for the level the player is in (made as the first light with shadows is
+  drawn, kept half a minute after the last, told of chunks and block changes, read through the version's
+  `render/Occluders`) and hands it to a backend drawing shadows in the `Frame`, `render/PassTimes` the pass's GPU times
+  the status reports, and
   for the shader-pack contract `render/ShaderPackLights`, what the texture holds (RGBA8, a word a texel: header, lights,
   tiles), `render/LightTiles` the tiles of the view each listing the lights reaching it, and `render/LightsTexture`, the
   texture as each tree holds it; `client/` the `/luminel` command, the same for every loader's command source, its test
   lights and their grid (`LightGrid`); `LuminelClient` what starts on a client: it starts the API on the first client
   tick, ticks the leases, takes every light away when the player leaves a level, publishes the status and draws each
   frame: before the level is drawn for a backend drawing inside a shader pack (`beforeLevel`), and once the world the
-  lights light is drawn for every other (`drawFrame`). `resources/assets/luminel/shaderpack/luminel.glsl` is the
-  contract's include, which packs copy, written by `tools/include.mjs`. `platform/neoforge/` and `platform/fabric/` hold
-  each loader's entry point, which starts the client, ticks it and registers the command; nothing outside `platform/`
-  names a loader.
+  lights light is drawn for every other (`drawFrame`), handing the backend the grid when it draws shadows, the player
+  has them on and a light drawn asks for them. `resources/assets/luminel/shaderpack/luminel.glsl` is the contract's
+  include, which packs copy, written by `tools/include.mjs`. `platform/neoforge/` and `platform/fabric/` hold each
+  loader's entry point, which starts the client, ticks it, registers the command and tells it of chunks arriving in the
+  client level and leaving it, and each loader's `mixin/ClientLevelMixin`, handing it every block the client level
+  changes (`ClientLevel.setBlocksDirty`, the same on every version), which no loader's event does; NeoForge's mixin
+  config is `src/main/templates/luminel.neoforge.mixins.json`, named in its mods.toml, and Fabric's each tree's own.
+  Nothing outside `platform/` names a loader.
 - `luminel/src/<tree>/java/dev/luminel`: what only a range of versions has, kept thin, the same classes in each tree:
-  `backend/Backends` the backends the client starts with, the shader-pack backend first,
+  `backend/Backends` the backends the client starts with, the shader-pack backend first, `render/Occluders` which
+  blocks stop light (a full opaque cube; 1.21.1 asks the block's place),
   `render/RegisteredLightsTexture` the texture `luminel:lights` registered in the game's texture manager the first time
   it is written (an RGBA8 texture of the GPU API from 1.21.11, a plain OpenGL one on 1.21.1), and
   `platform/<loader>/<Loader>Rendering` the wiring of the game's render events to them, which hands the frame over
@@ -234,7 +257,13 @@ the blocks round the camera is for.
   of its strength on a mid-grey surface, and multiplying it first by the hue of a strongly coloured surface, the scene
   copy divided by the colour of the game's own light where the light hangs (`luminelSurface` in `lighting.glsl`, the
   game's lightmap bound as a third sampler: `LightTexture`'s view on 1.21.11, the game renderer's `levelLightmap()` from
-  26.1); and Fabric's wiring takes the after-level moment, where the lights go under a shader pack, from
+  26.1); for the lights with shadows it marches a ray from each lit pixel to the light through the grid of blocks that
+  stop light, uploaded in the runs that changed to texel buffers of RGBA8 texels (`LuminelGrid`, `LuminelBricks`), by
+  the march every version's shader shares (`#moj_import <luminel:occlusion.glsl>`: a walk block by block that leaps
+  bricks of air, never counts the lit surface's block or the light's and never goes past the light's; a light near a
+  solid block's face shines from that face, one deep inside it, as in a lamp, from the block's point nearest the
+  surface; a segment behind a block given two more rays for a soft edge; shadows fading out from 40 to 48 blocks from
+  the camera); and Fabric's wiring takes the after-level moment, where the lights go under a shader pack, from
   `platform/fabric/mixin/GameRendererMixin`, named in fabric.mod.json only where the tree has a mixin config
   (`src/<tree>/templates/luminel.mixins.json`). `src/1.21.11/resources` holds the vertex and fragment shaders, which
   import the lighting maths every version's shader shares (`#moj_import <luminel:lighting.glsl>`, in
@@ -303,8 +332,11 @@ the blocks round the camera is for.
   terrain shaders is patched. A mixin only hands over what a loader's events do not; it lives in
   `platform/<loader>/mixin`, and its config is not required.
 - **Cost.** The pass runs once a frame, only when lights are placed, over at most `LightBlocks.MAX_LIGHTS`; a light
-  costs only the pixels of its quad; the scene is copied once a frame lights are drawn. Nothing scans anything every
-  tick without a bound. A performance claim is measured in game, never assumed.
+  costs only the pixels of its quad; the scene is copied once a frame lights are drawn. The grid of blocks that stop
+  light exists only while lights with shadows are drawn (and half a minute after), is read within half a millisecond
+  a frame and uploads only the slots that changed; a ray is marched only for a light with shadows that adds something
+  to the pixel, at most 64 steps. Nothing scans anything every tick without a bound. A performance claim is measured
+  in game, never assumed.
 - **Versions.** New rendering code goes in the version tree; the shared tree uses nothing that changed names between
   Minecraft versions where a stable name exists (JOML, Brigadier, `Vec3`, `RenderTarget`).
 
