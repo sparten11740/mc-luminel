@@ -6,17 +6,18 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 /**
- * The library's wiring into Fabric's render events on 26.3, as NeoForgeRendering's is into NeoForge's: the view and
- * the camera are kept as the level's render state is extracted, and the lights are drawn once the game's one main
- * render pass has closed, from the event fired as it ends; no other pass may open inside it, and its depth cannot be
- * read while it draws, so they go on over translucent terrain too, and under clouds and weather, drawn later.
- * Under an Iris shader pack they are drawn once the whole level is, over the pack's finished picture instead, through
- * {@code mixin.GameRendererMixin}, as Fabric has no event there.
+ * The library's wiring into Fabric's render events on 26.3, as NeoForgeRendering's is into NeoForge's: the view, the
+ * camera and the frustum the game culls the level by are kept as the level's render state is extracted, and the
+ * lights are drawn once the game's one main render pass has closed, from the event fired as it ends; no other pass
+ * may open inside it, and its depth cannot be read while it draws, so they go on over translucent terrain too, and
+ * under clouds and weather, drawn later. Under an Iris shader pack they are drawn once the whole level is, over the
+ * pack's finished picture instead, through {@code mixin.GameRendererMixin}, as Fabric has no event there.
  */
 public final class FabricRendering {
     /** The wiring the mixin reaches, once the client has started. */
@@ -26,6 +27,8 @@ public final class FabricRendering {
     /** The level's view matrix this frame, taking positions relative to the camera into view space. */
     private final Matrix4f modelView = new Matrix4f();
     private Vec3 cameraPos = Vec3.ZERO;
+    /** The frustum the game culled the level by this frame, or null before the first. */
+    private Frustum cullFrustum;
 
     private FabricRendering(LuminelClient client) {
         this.client = client;
@@ -50,6 +53,7 @@ public final class FabricRendering {
         CameraRenderState camera = context.levelState().cameraRenderState;
         modelView.set(camera.viewRotationMatrix);
         cameraPos = camera.pos;
+        cullFrustum = camera.cullFrustum;
         client.noteShaderPack();
     }
 
@@ -60,6 +64,6 @@ public final class FabricRendering {
     }
 
     private void drawLights() {
-        LevelFrame.draw(client, modelView, cameraPos);
+        LevelFrame.draw(client, modelView, cameraPos, cullFrustum);
     }
 }

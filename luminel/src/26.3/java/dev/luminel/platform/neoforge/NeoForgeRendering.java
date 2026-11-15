@@ -3,6 +3,7 @@ package dev.luminel.platform.neoforge;
 import dev.luminel.LuminelClient;
 import dev.luminel.render.LevelFrame;
 import dev.luminel.render.LightPipelines;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.RegisterRenderPipelinesEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
@@ -14,7 +15,8 @@ import net.neoforged.neoforge.common.NeoForge;
  * handlers the game's one main render pass, from the opaque terrain to the translucent, which no other pass may open
  * inside of and whose depth cannot be read while it draws; so this is the first moment the lights can go on, over
  * translucents, particles, clouds and weather too. It is also where they go under an Iris shader pack, over the pack's
- * finished picture, so there the pack is only noted.
+ * finished picture, so there the pack is only noted. The frustum the game culled the level by comes with the level's
+ * render state, so the lights in sight are ranked first.
  */
 public final class NeoForgeRendering {
     private final LuminelClient client;
@@ -36,6 +38,7 @@ public final class NeoForgeRendering {
 
     private void drawAfterLevel(RenderLevelStageEvent.AfterLevel event) {
         client.noteShaderPack();
-        LevelFrame.draw(client, event.getModelViewMatrix(), event.getLevelRenderState().cameraRenderState.pos);
+        CameraRenderState camera = event.getLevelRenderState().cameraRenderState;
+        LevelFrame.draw(client, event.getModelViewMatrix(), camera.pos, camera.cullFrustum);
     }
 }
