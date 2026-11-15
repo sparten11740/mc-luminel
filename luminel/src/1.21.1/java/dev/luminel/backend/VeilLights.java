@@ -64,11 +64,12 @@ final class VeilLights {
      */
     private static final float FACING_ANGLE = (float) Math.PI;
     /**
-     * How far behind a facing light its area light lies at most, in blocks, as our renderer's shader lifts a facing
-     * light ({@code LUMINEL_FACING_LIFT}): a strip held off a floor or a wall has that surface straight below its own
-     * plane, where Veil's fade by the angle from straight out leaves nothing, a dark seam along the strip; moved back,
-     * the surface lies before the light. A strip lying on a solid block moves back only to just short of it ({@link
-     * ClearOfBlocks}), so its seam narrows to a hairline, where the strip's own model lies.
+     * How far behind a facing light its area light lies at most, in blocks, as far as our renderer's shader lifts a
+     * facing light for the surface it lies on ({@code LUMINEL_FACING_LIFT}): a strip held off a floor or a wall has
+     * that surface straight below its own plane, where Veil's fade by the angle from straight out leaves nothing, a
+     * dark seam along the strip; moved back, the surface lies before the light. A strip lying on a solid block moves
+     * back only to just short of it ({@link ClearOfBlocks}), so its seam narrows to a hairline, where the strip's own
+     * model lies.
      */
     private static final double AREA_BEHIND = 0.5;
     /**

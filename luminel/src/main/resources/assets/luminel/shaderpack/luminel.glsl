@@ -71,9 +71,11 @@ const float LUMINEL_DISTANCE_FALLOFF = 1.0;
 // How far behind a facing light a surface fades out, in blocks: the wall a strip lies on is lit, the room behind the
 // wall is not.
 const float LUMINEL_BEHIND_FADE = 0.5;
-// How far before its stretch, along its facing, a facing light seems to shine from when a surface turns to it, in
-// blocks: a strip lying on a floor lights the floor round it, as an LED strip does, where light from the floor's own
-// plane would only graze it. Its distance and reach are still measured from the strip itself.
+// How far before its stretch, along its facing, a facing light seems to shine from on a surface turned the same way as
+// the light, in blocks: a strip lying on a floor lights the floor round it, as an LED strip does, where light from the
+// floor's own plane would only graze it. A surface turned square to the light takes its light from the stretch itself,
+// so a wall above a strip on the floor is brightest by the strip, as cove light is; a surface between takes it from
+// part of the way. Distance, reach and the fade behind the light are still measured from the strip itself.
 const float LUMINEL_FACING_LIFT = 0.5;
 // </shared with luminel.glsl>
 
@@ -130,8 +132,8 @@ float luminelStretchLambert(vec3 normal, vec3 toStart, vec3 toEnd) {
 // The colour one light adds to a surface at a position with that normal, from the light's four vec4s (one end with its
 // reach, the other end, its colour times its intensity and fade, the way it faces), all in one space: view space in
 // Luminel's renderer, world axes relative to the camera in a shader pack. Its falloff from the nearest point of its
-// stretch, how squarely the surface faces the stretch (luminelStretchLambert, lifted LUMINEL_FACING_LIFT along a
-// facing light's facing), and how much of it the way it faces lets through.
+// stretch, how squarely the surface faces the stretch (luminelStretchLambert, lifted along a facing light's facing by
+// LUMINEL_FACING_LIFT as far as the surface turns the same way), and how much of it the way it faces lets through.
 vec3 luminelShade(vec3 position, vec3 normal, vec4 first, vec4 second, vec4 colour, vec4 facing) {
     vec3 nearest = luminelNearestOnStretch(position, first.xyz, second.xyz);
     vec3 toLight = nearest - position;
@@ -139,7 +141,7 @@ vec3 luminelShade(vec3 position, vec3 normal, vec4 first, vec4 second, vec4 colo
     if (falloff <= 0.0) {
         return vec3(0.0);
     }
-    vec3 lift = facing.xyz * LUMINEL_FACING_LIFT;
+    vec3 lift = facing.xyz * (LUMINEL_FACING_LIFT * max(dot(normal, facing.xyz), 0.0));
     float lambert = luminelStretchLambert(normal, first.xyz + lift - position, second.xyz + lift - position);
     return colour.rgb * (lambert * falloff * luminelFacingShare(position, nearest, facing.xyz));
 }

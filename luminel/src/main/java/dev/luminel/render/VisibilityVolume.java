@@ -19,11 +19,11 @@ import java.util.function.LongSupplier;
  * of 8 but blurred a pillar's shadow away within a few blocks, or, taking the nearest neighbour alone, let the rays
  * drift past it.
  *
- * <p>The light shines from the cells its stretch passes through, lifted half a block before a facing light's facing as
- * the shader lights from there ({@code LUMINEL_FACING_LIFT}). Its own block never hides it: a light inside a solid
- * block, as in a lamp, shines from that block to all round it; but one within a quarter of a block of a solid block's
- * face shines from the cell beyond that face instead, so that the end of a strip run into the corner of a room does not
- * pass its light through the wall to the next room.
+ * <p>The light shines from the cells its stretch passes through, lifted half a block before a facing light's facing, as
+ * the shader lights a surface turned the light's way from there ({@code LUMINEL_FACING_LIFT}). Its own block never
+ * hides it: a light inside a solid block, as in a lamp, shines from that block to all round it; but one within a
+ * quarter of a block of a solid block's face shines from the cell beyond that face instead, so that the end of a strip
+ * run into the corner of a room does not pass its light through the wall to the next room.
  *
  * <p>The work goes cell by cell and can stop at any cell and go on in a later frame ({@link #advance}), so a light of
  * long reach is worked out over several frames rather than holding one up. Cells whose blocks stop light, and cells
@@ -41,7 +41,10 @@ import java.util.function.LongSupplier;
  * from the wall's own cells. A lamp's own block counts as letting its light through.
  */
 final class VisibilityVolume {
-    /** How far before a facing light's stretch it shines from, in blocks, as the shader's LUMINEL_FACING_LIFT. */
+    /**
+     * How far before a facing light's stretch it shines from, in blocks: as far as the shader's LUMINEL_FACING_LIFT
+     * lifts it for a surface turned the light's way.
+     */
     static final double FACING_LIFT = 0.5;
     /**
      * How deep inside a solid block a light must lie, in blocks, to shine from that block itself, as from a lamp; one
