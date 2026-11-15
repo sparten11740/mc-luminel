@@ -162,7 +162,8 @@ A contraption's pose is its own transform the same way. A Sable ship needs none 
 
 - Positions are world coordinates in doubles; colours are `0xRRGGBB` as they look on a block; intensity runs
   from 0 to 1 apart from the colour, so dimming keeps the hue; reach is in blocks, at most 32.
-- `SegmentLight.between(...)` is a straight run lit from its nearest point, so a row of lamps is one light, and
+- `SegmentLight.between(...)` is a straight run, reaching as far from its nearest point as a point light does and
+  shining along its whole length, so a row of lamps is one light and the wall at its end is lit too;
   `facing(nx, ny, nz)` keeps a light off what lies behind it, as a strip on a wall leaves the room behind dark.
 - `SpotLight.at(x, y, z).aim(dx, dy, dz).cone(inner, outer)` shines in a cone round its aim, for flashlights,
   headlights and searchlights: full strength within `inner` degrees of the aim, fading to nothing at `outer`, at most

@@ -33,8 +33,8 @@ const float LUMINEL_DISTANCE_FALLOFF = 1.0;
 // How far behind a facing light a surface fades out, in blocks: the wall a strip lies on is lit, the room behind the
 // wall is not.
 const float LUMINEL_BEHIND_FADE = 0.5;
-// How far before its nearest point, along its facing, a facing light seems to shine from when a surface turns to it,
-// in blocks: a strip lying on a floor lights the floor round it, as an LED strip does, where light from the floor's own
+// How far before its stretch, along its facing, a facing light seems to shine from when a surface turns to it, in
+// blocks: a strip lying on a floor lights the floor round it, as an LED strip does, where light from the floor's own
 // plane would only graze it. Its distance and reach are still measured from the strip itself.
 const float LUMINEL_FACING_LIFT = 0.5;
 // </shared with luminel.glsl>
@@ -102,11 +102,33 @@ float luminelFalloff(float distanceSquared, float reach) {
     return window * window / (1.0 + LUMINEL_DISTANCE_FALLOFF * share);
 }
 
+// How squarely a surface with that normal faces a stretch of light, from 0 to 1, by the ways from the surface to the
+// stretch's two ends: the cosine between the normal and the bisector of those two ways. A uniform line of diffuse light
+// lights a surface most when the surface turns to that bisector, and by the cosine as it turns away (the closed form of
+// its irradiance, Picott's), so a wall square to a strip at its end is lit by the strip running away from it, where the
+// strip's nearest point, the end, would only graze the wall. What lies behind the surface is cut off first, as the
+// surface cannot see it. Both ends the same, it is the cosine towards that point, as for a point light.
+float luminelStretchLambert(vec3 normal, vec3 toStart, vec3 toEnd) {
+    float startHeight = dot(normal, toStart);
+    float endHeight = dot(normal, toEnd);
+    if (max(startHeight, endHeight) <= 0.0) {
+        return 0.0;
+    }
+    if (startHeight < 0.0) {
+        toStart = mix(toStart, toEnd, startHeight / (startHeight - endHeight));
+    } else if (endHeight < 0.0) {
+        toEnd = mix(toEnd, toStart, endHeight / (endHeight - startHeight));
+    }
+    vec3 bisector = toStart * inversesqrt(max(dot(toStart, toStart), 1e-8))
+        + toEnd * inversesqrt(max(dot(toEnd, toEnd), 1e-8));
+    return max(dot(normal, bisector), 0.0) * inversesqrt(max(dot(bisector, bisector), 1e-8));
+}
+
 // The colour one light adds to a surface at a position with that normal, from the light's four vec4s (one end with its
 // reach, the other end, its colour times its intensity and fade, the way it faces), all in one space: view space in
 // Luminel's renderer, world axes relative to the camera in a shader pack. Its falloff from the nearest point of its
-// stretch, how squarely the surface faces that point (lifted LUMINEL_FACING_LIFT along a facing light's facing), and
-// how much of it the way it faces lets through.
+// stretch, how squarely the surface faces the stretch (luminelStretchLambert, lifted LUMINEL_FACING_LIFT along a
+// facing light's facing), and how much of it the way it faces lets through.
 vec3 luminelShade(vec3 position, vec3 normal, vec4 first, vec4 second, vec4 colour, vec4 facing) {
     vec3 nearest = luminelNearestOnStretch(position, first.xyz, second.xyz);
     vec3 toLight = nearest - position;
@@ -114,8 +136,8 @@ vec3 luminelShade(vec3 position, vec3 normal, vec4 first, vec4 second, vec4 colo
     if (falloff <= 0.0) {
         return vec3(0.0);
     }
-    vec3 toShine = toLight + facing.xyz * LUMINEL_FACING_LIFT;
-    float lambert = max(dot(normal, toShine * inversesqrt(max(dot(toShine, toShine), 1e-8))), 0.0);
+    vec3 lift = facing.xyz * LUMINEL_FACING_LIFT;
+    float lambert = luminelStretchLambert(normal, first.xyz + lift - position, second.xyz + lift - position);
     return colour.rgb * (lambert * falloff * luminelFacingShare(position, nearest, facing.xyz));
 }
 // </shared with luminel.glsl>

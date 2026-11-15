@@ -43,7 +43,7 @@ on the line where it sums its block light. This is version 1 of it.
 - `vec3 luminelLight(vec3 playerPos, vec3 worldNormal)`: the light Luminel's lights give a surface at that position
   facing that way, in linear RGB. It looks up the screen tile the position falls in and adds the lights listed there,
   each by the same maths as Luminel's own renderer (`assets/luminel/shaders/include/lighting.glsl`): its falloff to its
-  reach from the nearest point of its stretch, how squarely the surface faces that point, and how much of it the way
+  reach from the nearest point of its stretch, how squarely the surface faces the stretch, and how much of it the way
   it faces lets through. The include's copy of that maths is generated from the renderer's by `node tools/include.mjs`,
   and a unit test fails when the two differ.
 - `int luminelLightCount()`: how many lights the texture holds this frame.
