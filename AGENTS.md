@@ -73,9 +73,11 @@ occlusion is added.
 - The play tests: `moves` (a light moved from three blocks west of the centre to three east tints the spot under it
   there, the western one back as it was), `fades` (sampled a tick apart once removed, the spot shows part of its tint on
   the way and none by the sixth tick), `segment` (a segment six blocks long tints the pad under both ends and its
-  middle, which a point at its middle with its reach could not, and not three blocks past its end or four beside it)
-  and `cap` (a grid of 44 more lights than the backend takes, round the player, beside a red light over the pad: the
-  backend is handed its cap, the red light still tints its spot, and once cleared none are handed).
+  middle, which a point at its middle with its reach could not, and not three blocks past its end or four beside it),
+  `cap` (a grid of 44 more lights than the backend takes, round the player, beside a red light over the pad: the
+  backend is handed its cap, the red light still tints its spot, and once cleared none are handed) and `overlap`
+  (three warm lights hung together light the spot under them more than one alone, yet leave every channel at most
+  250: overlapping lights share the headroom up to white rather than clip, so it fails where a renderer still adds).
 - `room`, a play test too: a red light and a blue, side by side in a closed room of grey concrete with a white floor,
   shut off from the sky, each tint the floor under it in its own colour, and a spot between them past both reaches
   not at all.
@@ -153,16 +155,18 @@ occlusion is added.
   `render/LevelFrame` reads off the game's render state; its lights are drawn as quads through the game's own projection
   buffer, view bobbing included, which its shader inverts, reading depth reversed (the far plane at 0) and Vulkan's
   zero-to-one depth from the frame's block, importing the shared maths with `#include`. `src/1.21.1` predates the render
-  pipeline API: its `render/DepthLightRenderer` draws the same pass in plain OpenGL, with a core shader for each shaping
-  from `render/LightShaders` (registered as the game loads its shaders), the uniform blocks in GL buffers bound by hand,
-  the game's projection as `ProjMat`, and a framebuffer of its own holding only the main colour; its wiring draws after
-  block entities (NeoForge's `AFTER_BLOCK_ENTITIES`, Fabric's `BEFORE_DEBUG_RENDER`) and, under a shader pack, after the
-  level (NeoForge's `AFTER_LEVEL`, Fabric's own `GameRendererMixin`). `src/1.21.1/resources` holds its shaders, each
-  shaping's fragment shader defining its mode and importing the shader's body (`luminel:depth_lights.glsl`). 1.21.1 has
-  Veil too: `backend/VeilBackend` is the backend handing each frame's lights to Veil's light renderer, available once
-  `compat/Veil` allows and the player has first been in a world ten seconds, and `backend/VeilLights` the calls into
-  Veil (a light facing every way as point lights, a segment as points half its reach apart; a facing light as an area
-  light), Veil's buffers held on from the first light drawn until another backend takes over.
+  pipeline API: its `render/DepthLightRenderer` draws the same pass in plain OpenGL, the default shaping's lights
+  screen-blended (the shader writes 1 - prod(1 - light), blended with ONE, ONE_MINUS_SRC_COLOR), with a core shader
+  for each shaping from `render/LightShaders` (registered as the game loads its shaders), the uniform blocks in GL
+  buffers bound by hand, the game's projection as `ProjMat`, and a framebuffer of its own holding only the main colour;
+  its wiring draws after block entities (NeoForge's `AFTER_BLOCK_ENTITIES`, Fabric's `BEFORE_DEBUG_RENDER`) and, under
+  a shader pack, after the level (NeoForge's `AFTER_LEVEL`, Fabric's own `GameRendererMixin`). `src/1.21.1/resources`
+  holds its shaders, each shaping's fragment shader defining its mode and importing the shader's body
+  (`luminel:depth_lights.glsl`). 1.21.1 has Veil too: `backend/VeilBackend` is the backend handing each frame's lights
+  to Veil's light renderer, available once `compat/Veil` allows and the player has first been in a world ten seconds,
+  and `backend/VeilLights` the calls into Veil (a light facing every way as point lights, a segment as points half its
+  reach apart; a facing light as an area light), Veil's buffers held on from the first light drawn until another
+  backend takes over.
 - `luminel/src/playtest/java/dev/luminel/playtest`: the play tests' commands for Blockpilot, `PlayTestCommands`, and
   `ScriptLights`, the lights a script places by name as the test owner `luminel-test`, through the public API. A source
   set of its own (`luminel/playtest.gradle.kts`) that every build compiles against Blockpilot's API and the dev client

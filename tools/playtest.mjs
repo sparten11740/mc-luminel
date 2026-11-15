@@ -83,6 +83,10 @@ const SEGMENT_REACH = 2.5;
 // How far past a segment's end, and beside its middle, its control spots lie, in blocks.
 const SEGMENT_BEYOND = 3;
 const SEGMENT_BESIDE = 4;
+// The overlap check: how many lights of one colour hang together over the pad's centre, enough that adding them would
+// clip every channel to 255; and the least a channel may read below 255 under them, 0-255.
+const STACKED = 3;
+const HEADROOM = 5;
 // The cap check's grid: how many lights it places past the backend's cap, their spacing and reach in blocks, small
 // enough that the grid round the player lights nothing of the pad.
 const CAP_EXTRA = 44;
@@ -473,6 +477,26 @@ function checkSegment(node, start) {
     Object.entries(rises).map(([name, rise]) => `${name} ${rise}`).join(", "));
 }
 
+// Overlapping lights share the headroom a surface has left rather than add past white (docs/plan.md 5): three warm
+// lights hung together over the pad light the spot under them more than one alone, yet leave every channel short of
+// 255, where adding them would clip the spot to flat white.
+function checkOverlap(node, start) {
+  if (!drawsHere(node, "overlap")) {
+    return;
+  }
+  const centre = layPad(node, start);
+  const spots = { lit: centre };
+  const at = over(centre, LIGHT_HEIGHT);
+  const one = read(node, addLight("warm0", at, "warm"), spots).lit;
+  const more = Array.from({ length: STACKED - 1 }, (_, i) => addLight(`warm${i + 1}`, at, "warm"));
+  const all = read(node, more.join("; "), spots).lit;
+  const brightness = (region) => region.r + region.g + region.b;
+  const colour = (region) => [region.r, region.g, region.b].map(Math.round).join(" ");
+  expect(brightness(all) >= brightness(one) + LIT && Math.max(all.r, all.g, all.b) <= 255 - HEADROOM,
+    `${STACKED} warm lights together light the pad more than one, every channel short of white`,
+    `one ${colour(one)}, ${STACKED} ${colour(all)}`);
+}
+
 // More lights than the backend takes are capped, the best drawn (docs/plan.md 3): with a red light over the pad and a
 // grid of more than the cap round the player, the backend is handed just its cap, the red light, adding most to the
 // picture, still lights its spot, and once they are cleared every place is given up; the client goes on answering.
@@ -553,6 +577,10 @@ const CHECKS = {
   moves: { run: checkMoves, smoke: false, about: "a light moved lights where it is now and no longer where it was" },
   fades: { run: checkFades, smoke: false, about: "a removed light fades out over a few ticks, no pop" },
   segment: { run: checkSegment, smoke: false, about: "a segment light lights a band along its whole length" },
+  overlap: {
+    run: checkOverlap, smoke: false,
+    about: "overlapping lights share the headroom the surface has left rather than clip to white",
+  },
   cap: { run: checkCap, smoke: false, about: "more lights than the cap draw the best ones, and nothing crashes" },
   room: { run: checkRoom, smoke: false, about: "a red and a blue light in a closed room tint the floor, each its own" },
 };

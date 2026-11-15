@@ -27,13 +27,16 @@ import org.lwjgl.opengl.GL31;
  * Our own backend on 1.21.1: lights the opaque world from its depth buffer alone, in one full-screen pass after the
  * opaque world is drawn, as the 1.21.11 renderer does. Each pixel's position comes back from its depth and the game's
  * projection of the level (view bobbing included, as the depth was drawn with it), inverted in the shader, its normal
- * from the positions of its neighbours, and every light in reach adds to it. 1.21.1 predates the render pipeline API,
- * so the pass is plain OpenGL: a core shader of the game's ({@link LightShaders}), the two uniform blocks in GL uniform
- * buffers bound by hand (1.21.1's uniforms know no blocks), and a framebuffer of its own holding only the main target's
- * colour texture, so that the main depth texture is read while drawing into a framebuffer it is not attached to
- * (reading the depth of the framebuffer being drawn into is undefined, and macOS's driver holds to that). Nothing of
- * the game's own terrain shaders is touched, so it draws the same under Sodium; and knowing nothing but depth, light
- * passes through walls until occlusion is added.
+ * from the positions of its neighbours, and every light in reach brightens it, screen-blended in the default additive
+ * shaping: each light takes its share of the headroom up to white that the scene and the other lights have left, so
+ * overlapping lights never push a surface past white, keep their gradients where adding them would clip, and come out
+ * the same in any order (see {@link #drawScreen}). 1.21.1 predates the render pipeline API, so the pass is plain
+ * OpenGL: a core shader of the game's ({@link LightShaders}), the two uniform blocks in GL uniform buffers bound by
+ * hand (1.21.1's uniforms know no blocks), and a framebuffer of its own holding only the main target's colour texture,
+ * so that the main depth texture is read while drawing into a framebuffer it is not attached to (reading the depth of
+ * the framebuffer being drawn into is undefined, and macOS's driver holds to that). Nothing of the game's own terrain
+ * shaders is touched, so it draws the same under Sodium; and knowing nothing but depth, light passes through walls
+ * until occlusion is added.
  */
 public final class DepthLightRenderer implements Backend {
     /** The depth the depth buffer is cleared to, where nothing was drawn: 1.21.1 draws depth the usual way round. */
@@ -190,17 +193,22 @@ public final class DepthLightRenderer implements Backend {
 
     /**
      * Draws the shader over the whole screen, as the game draws its blit: a quad from corner to corner, blended into
-     * the colour without depth and without touching alpha, the state set back to the game's defaults afterwards.
+     * the colour without depth and without touching alpha, the state set back to the game's defaults afterwards. In
+     * the additive mode the shader writes the lights already screen-blended among themselves, 1 - prod(1 - light);
+     * blended with ONE, ONE_MINUS_SRC_COLOR that gives 1 - (1 - scene) * prod(1 - light), the screen blend of every
+     * light with the scene. The scene and hue modes add their summed light as before, scene times the scene's colour
+     * (DST_COLOR, ONE), as they do on the other trees.
      */
     private static void drawScreen(ShaderInstance shader, Shaping mode) {
         RenderSystem.disableDepthTest();
         RenderSystem.depthMask(false);
         RenderSystem.colorMask(true, true, true, false);
         RenderSystem.enableBlend();
-        if (mode == Shaping.SCENE) {
-            RenderSystem.blendFunc(GlStateManager.SourceFactor.DST_COLOR, GlStateManager.DestFactor.ONE);
-        } else {
-            RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE);
+        switch (mode) {
+            case ADDITIVE -> RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE,
+                GlStateManager.DestFactor.ONE_MINUS_SRC_COLOR);
+            case SCENE -> RenderSystem.blendFunc(GlStateManager.SourceFactor.DST_COLOR, GlStateManager.DestFactor.ONE);
+            case HUE -> RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE);
         }
         shader.apply();
         BufferBuilder quad = RenderSystem.renderThreadTesselator().begin(VertexFormat.Mode.QUADS, LightShaders.FORMAT);

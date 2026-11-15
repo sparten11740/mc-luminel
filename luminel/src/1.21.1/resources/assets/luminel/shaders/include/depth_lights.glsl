@@ -1,9 +1,14 @@
 // The depth renderer's light shader on 1.21.1, imported by one fragment shader for each shaping mode
 // (core/depth_lights_<mode>.fsh), each defining SHAPING before it, since 1.21.1's core shaders take no defines from the
-// game: 0 adds the light's colour, 1 is blended against the scene's colour by the renderer's blend function, 2 reads
-// the scene's colour and keeps only its hue. One screen-filling quad after the opaque world: each pixel's view-space
-// position comes back from its depth and the game's projection, inverted here, its normal from its neighbours'
-// positions, and every light in reach adds to it, by the shared maths of luminel:lighting.glsl.
+// game: 0 lights in the light's own colour, 1 is blended against the scene's colour by the renderer's blend function,
+// 2 reads the scene's colour and keeps only its hue. One screen-filling quad after the opaque world: each pixel's
+// view-space position comes back from its depth and the game's projection, inverted here, its normal from its
+// neighbours' positions, and every light in reach lights it, by the shared maths of luminel:lighting.glsl. In the
+// additive mode the lights are screen-blended: each takes its share of the headroom up to white that the scene and the
+// others have left, so the shader writes 1 - prod(1 - light) and the renderer blends it with ONE,
+// ONE_MINUS_SRC_COLOR, giving 1 - (1 - scene) * prod(1 - light), the same in any order and never past white, as a pass
+// drawing each light on its own with that blend would. The scene and hue modes add their lights, as before, kept to
+// be compared as they are on the other trees.
 
 #moj_import <luminel:lighting.glsl>
 
@@ -42,6 +47,31 @@ vec3 viewPosition(ivec2 pixel, mat4 inverseProjection) {
     return luminelViewPosition((vec2(clamped) + 0.5) / ScreenSize, depth, inverseProjection, DepthZeroToOne != 0);
 }
 
+#if SHAPING == 0
+// The share of each channel's headroom up to white that every light in reach leaves untaken at a surface: each light
+// takes its share of what the others have left. No light gives more than 1 in a channel (its colour times intensity
+// and fade, falloff, how squarely it faces and the way it faces are each at most 1), so no share goes below 0.
+vec3 untakenByLights(vec3 position, vec3 normal) {
+    vec3 untaken = vec3(1.0);
+    for (int i = 0; i < LightCount; i++) {
+        untaken -= untaken * luminelShade(position, normal, Lights[i * 4], Lights[i * 4 + 1], Lights[i * 4 + 2],
+            Lights[i * 4 + 3]);
+    }
+    return untaken;
+}
+
+#else
+// The light every light in reach adds at a surface, summed.
+vec3 addedByLights(vec3 position, vec3 normal) {
+    vec3 light = vec3(0.0);
+    for (int i = 0; i < LightCount; i++) {
+        light += luminelShade(position, normal, Lights[i * 4], Lights[i * 4 + 1], Lights[i * 4 + 2],
+            Lights[i * 4 + 3]);
+    }
+    return light;
+}
+#endif
+
 void main() {
     ivec2 pixel = ivec2(gl_FragCoord.xy);
     float depth = texelFetch(DepthSampler, pixel, 0).r;
@@ -54,15 +84,13 @@ void main() {
         viewPosition(pixel + ivec2(1, 0), inverseProjection), viewPosition(pixel + ivec2(0, -1), inverseProjection),
         viewPosition(pixel + ivec2(0, 1), inverseProjection));
 
-    vec3 light = vec3(0.0);
-    for (int i = 0; i < LightCount; i++) {
-        light += luminelShade(position, normal, Lights[i * 4], Lights[i * 4 + 1], Lights[i * 4 + 2],
-            Lights[i * 4 + 3]);
-    }
-
+#if SHAPING == 0
+    fragColor = vec4(1.0 - untakenByLights(position, normal), 1.0);
+#else
+    vec3 light = addedByLights(position, normal);
 #if SHAPING == 2
     light *= luminelHue(texelFetch(SceneSampler, pixel, 0).rgb);
 #endif
-
     fragColor = vec4(light, 1.0);
+#endif
 }
