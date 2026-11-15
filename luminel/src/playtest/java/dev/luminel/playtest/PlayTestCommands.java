@@ -36,8 +36,10 @@ import net.minecraft.world.phys.Vec3;
  * or a segment by a name the script chooses, through the public API as the test owner {@value ScriptLights#OWNER};
  * {@code lights} lists them; {@code grid} fills a square round the player with lights, past the backend's cap if asked;
  * {@code backend} holds the pick to one backend, "none" for a negative control, or lets it go; {@code shaderpacks}
- * draws the lights under a shader pack or leaves them out under one, as the player's setting does; and {@code shadows}
- * lets solid blocks stop the lights or not, as the player's setting does too. Built only into development runs, and
+ * draws the lights under a shader pack or leaves them out under one, as the player's setting does; {@code shadows}
+ * lets solid blocks stop the lights or not, as the player's setting does too; and {@code shipshadows} lets the blocks
+ * of Sable's ships stop them or holds ships' shadows off, for the ship checks' negative controls. Built only into
+ * development runs, and
  * handed the client by {@code compat.PlayTests} while the mod loads, when Blockpilot is there.
  */
 public final class PlayTestCommands {
@@ -90,8 +92,10 @@ public final class PlayTestCommands {
             .field("ships", "how many of Sable's ships the last frame saw near the camera, at most "
                 + Sable.MOST_NEAR + " within " + (int) Sable.NEAR_BLOCKS + " blocks; 0 without Sable")
             .field("ship_grids", "how many ships' grids of the blocks that stop light are kept, for the lights with"
-                + " shadows aboard them")
-            .field("ship_blocks", "how many blocks that stop light those grids hold, as read so far"));
+                + " shadows aboard them or near them")
+            .field("ship_blocks", "how many blocks that stop light those grids hold, as read so far")
+            .field("ship_shadows", "whether the blocks of Sable's ships stop light: the backend drawing draws ships'"
+                + " shadows, and luminel:shipshadows has not held them off"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("light", commands::light)
             .group(HELP_GROUP)
             .form(form -> form.keyword("op", "add", "move").arg("name", ArgType.WORD).arg("at", ArgType.POSITION)
@@ -150,6 +154,15 @@ public final class PlayTestCommands {
             .field("shadows", "whether shadows are drawn now, as the status will say from the next frame: false"
                 + " where the backend drawing cannot")
             .example("luminel:shadows off"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("shipshadows", commands::shipShadows)
+            .group(HELP_GROUP)
+            .keyword("setting", ON, OFF)
+            .help("from the next frame lets the blocks of Sable's ships stop the lights, or holds ships' shadows off,"
+                + " so that a check of a ship's shadow can be seen to fail")
+            .field("setting", "on or off, as asked")
+            .field("ship_shadows", "whether ships' shadows are drawn now, as the status will say from the next frame:"
+                + " false where the backend drawing draws none")
+            .example("luminel:shipshadows off"));
     }
 
     /** What luminel:status answers. */
@@ -174,7 +187,8 @@ public final class PlayTestCommands {
             .put("sable", client.sable().on())
             .put("ships", client.sable().near().size())
             .put("ship_grids", client.occlusion().ships().count())
-            .put("ship_blocks", client.occlusion().ships().blocksStoppingLight()));
+            .put("ship_blocks", client.occlusion().ships().blocksStoppingLight())
+            .put("ship_shadows", client.shipShadows() && client.activeBackend().drawsShipShadows()));
     }
 
     /** What luminel:light answers, by its first word. */
@@ -304,6 +318,14 @@ public final class PlayTestCommands {
         client.shadows(on);
         return Result.ok(new Fields().put("setting", on ? ON : OFF)
             .put("shadows", on && client.activeBackend().drawsShadows()));
+    }
+
+    /** What luminel:shipshadows answers: the blocks of ships stop the lights, or ships' shadows are held off. */
+    private Result shipShadows(CommandContext context, Args args) {
+        boolean on = args.word("setting").equals(ON);
+        client.shipShadows(on);
+        return Result.ok(new Fields().put("setting", on ? ON : OFF)
+            .put("ship_shadows", on && client.activeBackend().drawsShipShadows()));
     }
 
     /** Whether the lights are drawn under a shader pack: draw or skip. */

@@ -7,7 +7,8 @@
 // pad at midnight, seen from straight above so that no sky is in it.
 //
 //   node tools/playtest.mjs [--node <node> | --nodes all] [--smoke] [--keep] [--backend <id>]
-//     [--renderer <setup>] [--mods <mod,...>] [--shots <folder>] [--blockpilot-jar <jar>] [--list] [check...]
+//     [--renderer <setup>] [--mods <mod,...>] [--ship-shadows off] [--shots <folder>] [--blockpilot-jar <jar>]
+//     [--list] [check...]
 //
 // --node names the node to play (default the checked-in node); --nodes all plays every node Blockpilot has a jar for,
 // one after another. --smoke plays only the smoke checks, which say a node starts and draws light at all; naming checks
@@ -25,7 +26,8 @@
 // read under the test pack (iris:luminel-test), its fog and bloom seen to act on the lights, and under the packs
 // Luminel for Shader Packs patches (iris:photon+luminel, iris:makeup+luminel), whose bloom they leave be. --mods
 // brings other mods tools/renderers.mjs pins into the run the same way, beside any renderer: sable, whose ships the
-// ship checks build (skipped without it).
+// ship checks build (skipped without it). --ship-shadows off holds the shadows of Sable's ships off for the whole run,
+// as luminel:shipshadows does: under it the checks of a ship's shadow must fail.
 // --shots keeps a screenshot of each lit scene in a folder, named for the node and setup: the pad under a red light and
 // under a blue, the room, the wall's shadow with shadows on and off, and the strip and lamp of the mounted check. The
 // checks play in a fresh flat world, made for them and deleted again once every check held; a failed run leaves it to
@@ -160,9 +162,10 @@ const TIMER_ERROR_MS = 0.05;
 const TIMER_MORE_MS = 0.2;
 
 // How this run plays, as its options set it: the folder lit scenes are photographed into (or null), the setup of
-// tools/renderers.mjs it is played under, or plain for none, and the other mods it pins that the run brings.
+// tools/renderers.mjs it is played under, or plain for none, the other mods it pins that the run brings, and whether
+// the shadows of Sable's ships are drawn (on) or held off (off).
 const PLAIN = "plain";
-const RUN = { shots: null, setup: PLAIN, mods: [] };
+const RUN = { shots: null, setup: PLAIN, mods: [], shipShadows: "on" };
 
 const failures = [];
 const skipped = [];
@@ -253,14 +256,15 @@ function midnight(node) {
 
 /**
  * Puts everything back as every check starts: no test lights, the backend picked as the run asks, the lights drawn
- * under a shader pack where the run has one (the packs check alone plays the setting's default), the camera the
- * player's own and the player on the spot they joined the world on, at midnight.
+ * under a shader pack where the run has one (the packs check alone plays the setting's default), shadows on and ships'
+ * shadows as the run asks, the camera the player's own and the player on the spot they joined the world on, at
+ * midnight.
  */
 function backToStart(node, [x, y, z], backend) {
   send(node, "?luminel:light clear; ?camera reset");
   midnight(node);
   must(node, `luminel:backend ${backend}; luminel:shaderpacks draw; luminel:shadows on; `
-    + `server tp @p ${x} ${y} ${z} 0 0; wait 5t`);
+    + `luminel:shipshadows ${RUN.shipShadows}; server tp @p ${x} ${y} ${z} 0 0; wait 5t`);
 }
 
 /** Leaves the test world, and deletes it when every check on the node held. */
@@ -998,12 +1002,25 @@ function buildShip(node, at) {
   const [x, y, z] = at.map(Math.floor);
   const corners = `${x - DECK_HALF} ${y} ${z - DECK_HALF} ${x + DECK_HALF} ${y} ${z + DECK_HALF}`;
   fillBlocks(node, corners, "white_concrete");
+  return assembleShip(node, corners);
+}
+
+/**
+ * Assembles the blocks between two corners, x y z x y z, into a ship with Sable's command, which comes to rest on the
+ * pad: its id and where its pose puts it, as Blockpilot lists the nearest ship.
+ */
+function assembleShip(node, corners) {
   must(node, `server sable assemble area ${corners}; wait 20t`);
   const nearest = must(node, `sable:list ${SHIP_SEARCH}`).rows?.[0];
   if (!nearest) {
-    throw new Error(`no ship was assembled from the deck at ${corners}`);
+    throw new Error(`no ship was assembled from the blocks between ${corners}`);
   }
   return { id: nearest.id, at: nearest.at_abs };
+}
+
+/** Where a place in a ship's plot is in the world now, as Blockpilot's sable:world finds it. */
+function inWorld(node, plot) {
+  return must(node, `sable:world ${pos(plot)}`).world;
 }
 
 // A light given at a block of a Sable ship's plot is drawn where the ship shows that block (docs/plan.md 3): a red
@@ -1031,6 +1048,166 @@ function checkShipLight(node, start) {
         + `where it was ${westMoved}`);
   } finally {
     send(node, `?server sable remove ${ship.id}`);
+  }
+}
+
+// --- Ships' shadows --------------------------------------------------------------------------------------------------
+
+// The ship the cabin check builds: a deck of grey concrete five blocks square on the pad, the deck's middle of white
+// concrete, under a closed cabin of grey concrete round its edge, its walls one block thick and so many blocks high
+// inside, roofed; the red light inside hangs in the middle of the cabin, of this reach, and the camera inside so high
+// over its floor, looking down at it. The pad spot the cabin must keep dark lies so far beyond the outer face of its
+// east wall, in blocks, within the light's reach; and the ship is then turned by so many degrees about the vertical.
+const CABIN_HIGH = 3;
+const CABIN_REACH = 8;
+const CABIN_CAMERA = 2.6;
+const CABIN_OUTSIDE = 2.5;
+const CABIN_TURN = 45;
+// The ship the roof check builds: a table, its top of grey concrete five blocks square on four legs so many blocks high
+// at its corners; a red light two blocks over its top, of this reach, so far out that the pad past the table's
+// shadow lies within it; the pad spot past the table's edge so far east of the light, in blocks, and how far west the
+// table is then moved, in blocks, the light's spot no longer under it. The camera looks under the table from so far
+// east of the light and so high over the pad.
+const TABLE_HALF = 2;
+const TABLE_LEGS = 2;
+const TABLE_LIGHT = 2;
+const TABLE_REACH = 16;
+const TABLE_EDGE = 7.5;
+const TABLE_MOVE = 4;
+const TABLE_CAMERA_EAST = 9.5;
+const TABLE_CAMERA_HEIGHT = 1.2;
+// How much the pad past the table's edge must redden at least: it lies near the end of the light's reach.
+const EDGE_LIT = 20;
+
+/**
+ * Whether ships' shadows can be checked on this run: light is drawn with shadows, and Sable's ships are read. Where
+ * either is not, the check is skipped, saying so, and the caller plays no further.
+ */
+function shipShadowsHere(node, check) {
+  return shadowsHere(node, check) && sableHere(node, check);
+}
+
+/**
+ * Builds the cabin on the pad, centred on a point of its surface, and assembles it into a ship: the ship, and the
+ * places in its plot of the light inside, the floor under it and the camera over it.
+ */
+function buildCabin(node, at) {
+  const [x, y, z] = at.map(Math.floor);
+  const shell = `${x - DECK_HALF} ${y} ${z - DECK_HALF} ${x + DECK_HALF} ${y + CABIN_HIGH + 1} ${z + DECK_HALF}`;
+  send(node, `?server fill ${shell} minecraft:gray_concrete hollow`);
+  fillBlocks(node, `${x - DECK_HALF + 1} ${y} ${z - DECK_HALF + 1} ${x + DECK_HALF - 1} ${y} ${z + DECK_HALF - 1}`,
+    "white_concrete");
+  const ship = assembleShip(node, shell);
+  const floor = [x + 0.5, y + 1, z + 0.5];
+  const plot = (place) => must(node, `sable:plot ${ship.id} ${pos(place)}`).plot;
+  return { ship, light: plot(over(floor, LIGHT_HEIGHT)), floor: plot(floor), eye: plot(over(floor, CABIN_CAMERA)) };
+}
+
+/**
+ * Runs a script of steps, then reads the cabin's floor from inside it, where the ship shows it now, and the pad spot
+ * outside from over the pad: each one's mean colour by its name.
+ */
+function readCabin(node, steps, cabin, outside, centre) {
+  if (steps) {
+    must(node, steps);
+  }
+  const [eye, floor] = [inWorld(node, cabin.eye), inWorld(node, cabin.floor)];
+  const inside = read(node, `camera at ${pos(eye)} look ${pos(floor)}`, { floor });
+  const pad = read(node, `camera at ${pos(over(centre, CAMERA_HEIGHT))} look ${pos(centre)}`, { outside });
+  return { ...inside, ...pad };
+}
+
+// A ship's blocks stop light as the world's do (docs/plan.md 5): a red light in a closed cabin aboard a ship tints the
+// cabin's floor and leaves the pad outside the cabin's wall, within its reach, as it was; again once the ship is turned
+// 45 degrees. Without ships' shadows the light passes the cabin's walls to the pad. Skipped without Sable.
+function checkShipCabin(node, start) {
+  if (!shipShadowsHere(node, "ship-cabin")) {
+    return;
+  }
+  const centre = layPad(node, start);
+  const deck = onPad(centre, -DECK_WEST);
+  const cabin = buildCabin(node, deck);
+  const outside = onPad(deck, DECK_HALF + 0.5 + CABIN_OUTSIDE);
+  try {
+    const before = readCabin(node, "", cabin, outside, centre);
+    const lit = readCabin(node, `luminel:light add cabin ${pos(cabin.light)} colour=red reach=${CABIN_REACH}`, cabin,
+      outside, centre);
+    photographCabin(node, cabin, "cabin");
+    const [x, y, z] = cabin.ship.at;
+    const turnedLit = readCabin(node, `server sable teleport ${cabin.ship.id} ${x} ${y} ${z} ${CABIN_TURN} 0; `
+      + `wait ${SETTLE}`, cabin, outside, centre);
+    photographCabin(node, cabin, "cabin-turned");
+    const turned = readCabin(node, "luminel:light remove cabin", cabin, outside, centre);
+    const [floor, pad] = [change(before, lit, "floor", "r"), change(before, lit, "outside", "r")];
+    const [turnedFloor, turnedPad] = [change(turned, turnedLit, "floor", "r"),
+      change(turned, turnedLit, "outside", "r")];
+    expect(floor >= LIT && Math.abs(pad) < STILL && turnedFloor >= LIT && Math.abs(turnedPad) < STILL,
+      "a light in a closed cabin aboard a ship lights its floor and not the pad outside its wall, turned or not",
+      `floor +${floor}, pad outside ${pad}; turned ${CABIN_TURN} degrees: floor +${turnedFloor}, pad outside `
+        + `${turnedPad}`);
+  } finally {
+    send(node, `?luminel:light clear; ?server sable remove ${cabin.ship.id}`);
+  }
+}
+
+/** Keeps a screenshot of the lit cabin from a corner inside it, when the run keeps them. */
+function photographCabin(node, cabin, scene) {
+  if (!RUN.shots) {
+    return;
+  }
+  const [eye, floor] = [inWorld(node, cabin.eye), inWorld(node, cabin.floor)];
+  must(node, `camera at ${pos(eye)} look ${pos(onPad(floor, 0.9, 0.9))}; wait ${SETTLE}`);
+  photograph(node, scene);
+}
+
+/**
+ * Builds the table on the pad, its top centred over a point of the pad's surface, and assembles it into a ship: the
+ * ship.
+ */
+function buildTable(node, at) {
+  const [x, y, z] = at.map(Math.floor);
+  const top = y + TABLE_LEGS;
+  for (const [legX, legZ] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
+    const [lx, lz] = [x + legX * TABLE_HALF, z + legZ * TABLE_HALF];
+    fillBlocks(node, `${lx} ${y} ${lz} ${lx} ${top - 1} ${lz}`, "gray_concrete");
+  }
+  fillBlocks(node, `${x - TABLE_HALF} ${top} ${z - TABLE_HALF} ${x + TABLE_HALF} ${top} ${z + TABLE_HALF}`,
+    "gray_concrete");
+  return assembleShip(node, `${x - TABLE_HALF} ${y} ${z - TABLE_HALF} ${x + TABLE_HALF} ${top} ${z + TABLE_HALF}`);
+}
+
+// A ship's blocks shadow a light in the world, and the shadow follows the ship (docs/plan.md 5): a red light two
+// blocks over a table assembled into a ship leaves the pad under it as it was and tints the pad past the table's edge;
+// once the table is moved four blocks west, the light still, the pad under the light is tinted. Without ships'
+// shadows the light passes the table's top; with a ship volume not worked out again as the ship moves, the old shadow
+// moves with the table and keeps the pad under the light dark. Skipped without Sable.
+function checkShipRoof(node, start) {
+  if (!shipShadowsHere(node, "ship-roof")) {
+    return;
+  }
+  const centre = layPad(node, start);
+  const middle = onPad(centre, -DECK_WEST);
+  const ship = buildTable(node, middle);
+  const light = over(middle, TABLE_LEGS + 1 + TABLE_LIGHT);
+  const spots = { under: middle, edge: onPad(middle, TABLE_EDGE) };
+  try {
+    must(node, `camera at ${pos(over(onPad(middle, TABLE_CAMERA_EAST), TABLE_CAMERA_HEIGHT))} `
+      + `look ${pos(middle)}; wait ${SETTLE}`);
+    const before = read(node, "", spots);
+    const lit = read(node, addLight("roof", light, "red", TABLE_REACH), spots);
+    photograph(node, "roof");
+    const [x, y, z] = ship.at;
+    const moved = read(node, `server sable teleport ${ship.id} ${x - TABLE_MOVE} ${y} ${z}`, spots);
+    photograph(node, "roof-moved");
+    const bare = read(node, "luminel:light remove roof", spots);
+    const [under, edge, uncovered] = [change(before, lit, "under", "r"), change(before, lit, "edge", "r"),
+      change(bare, moved, "under", "r")];
+    expect(Math.abs(under) < STILL && edge >= EDGE_LIT && uncovered >= LIT,
+      "a ship's table keeps a light over it off the pad under it, and its shadow goes with the table",
+      `under the light ${under}, past the table's edge +${edge}; table moved ${TABLE_MOVE} blocks west: under the `
+        + `light +${uncovered}`);
+  } finally {
+    send(node, `?luminel:light clear; ?server sable remove ${ship.id}`);
   }
 }
 
@@ -1113,6 +1290,14 @@ const CHECKS = {
   "ship-light": {
     run: checkShipLight, smoke: false,
     about: "a light at a block of a Sable ship's plot lights the ship's deck where it is, and moves with it",
+  },
+  "ship-cabin": {
+    run: checkShipCabin, smoke: false,
+    about: "a light in a closed cabin aboard a Sable ship lights its floor and not the pad outside, turned or not",
+  },
+  "ship-roof": {
+    run: checkShipRoof, smoke: false,
+    about: "a Sable ship's table shadows the pad under a light over it, and its shadow goes with the table",
   },
   timer: { run: checkTimer, smoke: false, about: "the pass's timer reads above zero, and more for more lights" },
   quiet: { run: checkQuiet, smoke: true, about: "the log holds nothing against Luminel's shaders" },
@@ -1248,11 +1433,17 @@ async function main() {
     console.error(`${runSetup()}: ${unfit.join("; ")}. See node tools/renderers.mjs.`);
     return 2;
   }
+  RUN.shipShadows = valueOf("--ship-shadows") ?? "on";
+  if (!["on", "off"].includes(RUN.shipShadows)) {
+    console.error("--ship-shadows takes on or off");
+    return 2;
+  }
   RUN.shots = valueOf("--shots") ? resolve(valueOf("--shots")) : null;
   if (RUN.shots) {
     mkdirSync(RUN.shots, { recursive: true });
   }
-  const takesValue = ["--node", "--nodes", "--blockpilot-jar", "--backend", "--renderer", "--mods", "--shots"];
+  const takesValue = ["--node", "--nodes", "--blockpilot-jar", "--backend", "--renderer", "--mods", "--ship-shadows",
+    "--shots"];
   const named = args.filter((arg, i) => !arg.startsWith("--") && !takesValue.includes(args[i - 1]));
   const unknown = named.filter((name) => !CHECKS[name]);
   if (unknown.length) {
