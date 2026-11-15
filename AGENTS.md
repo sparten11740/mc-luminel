@@ -83,6 +83,10 @@ occlusion is added.
 - `room`, a play test too: a red light and a blue, side by side in a closed room of grey concrete with a white floor,
   shut off from the sky, each tint the floor under it in its own colour, and a spot between them past both reaches
   not at all.
+- `timer`, a play test too: with a grid of reach-8 lights round the player seen from 48 blocks over them, as
+  docs/plan.md 5 measures the cost, the pass's average time in `luminel:status` is above zero for one light and higher
+  for 64; skipped where the pass goes untimed. It failed on 1.21.11 under macOS's OpenGL before the timer settled the
+  GPU first (one light read -0.17 ms).
 - `--backend none` holds the backend's pick to none for the run (`luminel:backend none`): the negative control, under
   which the checks of light fail wherever a renderer could draw.
 - `--renderer <setup>` plays under a renderer or shader pack as players run them: `sodium`, `embeddium` (1.21.1

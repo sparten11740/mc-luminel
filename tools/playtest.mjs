@@ -109,6 +109,15 @@ const ROOM_LIGHT_OFF = 2.5;
 const ROOM_CONTROL_OFF = 2;
 // How high over the room's floor the camera that reads it hangs, looking straight down, in blocks: under its ceiling.
 const ROOM_CAMERA_HEIGHT = 5.5;
+// The timer check reads the pass's time as docs/plan.md 5 measures its cost: a grid of lights round the player at eye
+// height, so many blocks apart and of such a reach, seen from so many blocks over them, first one light and then many,
+// each read once its times have come in for so long (a light fades in over three ticks).
+const TIMER_SPACING = 4;
+const TIMER_REACH = 8;
+const TIMER_MANY = 64;
+const TIMER_HEIGHT = 48;
+const EYE_HEIGHT = 1.62;
+const TIMER_SETTLE = "100t";
 
 // How this run plays, as its options set it: the folder lit scenes are photographed into (or null) and the setup of
 // tools/renderers.mjs it is played under, or plain for none.
@@ -599,6 +608,36 @@ function checkRoom(node, start) {
     `red +${red} under the red, blue +${blue} under the blue; between them past both reaches ${control.join(", ")}`);
 }
 
+/**
+ * The pass's average time on the GPU in milliseconds, as luminel:status reports it, with a grid of that many lights in
+ * view from high over them; null while the pass goes untimed.
+ */
+function passTime(node, [x, y, z], count) {
+  send(node, "?luminel:light clear");
+  must(node, `wait 5t; luminel:grid ${count} ${TIMER_SPACING} ${TIMER_REACH}; `
+    + `camera at ${pos([x, y + EYE_HEIGHT + TIMER_HEIGHT, z])} look ${pos([x, y, z + 0.001])}; wait ${TIMER_SETTLE}`);
+  const average = /^pass (-?[0-9.]+) ms avg/.exec(must(node, "luminel:status").pass);
+  return average ? Number(average[1]) : null;
+}
+
+// The pass's timer measures the pass (docs/plan.md 5): with a grid of reach-8 lights seen from 48 blocks over it, as
+// the plan's costs are measured, one light's pass takes more than no time, and 64 lights' more than one's. A timer
+// that brackets the pass badly reads round zero, and below it under a shader pack, as 1.21.11's did on macOS's OpenGL
+// once each light drew only its own part of the screen. Where the status says the pass goes untimed, it is skipped.
+function checkTimer(node, start) {
+  if (!drawsHere(node, "timer")) {
+    return;
+  }
+  const one = passTime(node, start, 1);
+  const many = passTime(node, start, TIMER_MANY);
+  if (one === null || many === null) {
+    skip("timer", "the pass goes untimed here", must(node, "luminel:status").pass);
+    return;
+  }
+  expect(one > 0 && many > one, `the pass's timer reads more than nothing for one light and more for ${TIMER_MANY}`,
+    `1 light ${one} ms, ${TIMER_MANY} lights ${many} ms`);
+}
+
 // The checks, in the order they play: what each says held, and whether it is a smoke check, played on every node.
 const CHECKS = {
   loads: { run: checkLoads, smoke: true, about: "the game starts with Luminel, whose commands answer for Blockpilot" },
@@ -620,6 +659,7 @@ const CHECKS = {
   },
   cap: { run: checkCap, smoke: false, about: "more lights than the cap draw the best ones, and nothing crashes" },
   room: { run: checkRoom, smoke: false, about: "a red and a blue light in a closed room tint the floor, each its own" },
+  timer: { run: checkTimer, smoke: false, about: "the pass's timer reads above zero, and more for more lights" },
 };
 
 /**
