@@ -2,6 +2,7 @@ package dev.luminel.render;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
@@ -37,31 +38,45 @@ import org.lwjgl.system.MemoryStack;
  * game's own light where each light hangs. Every light is drawn as the stretch between its ends, lit from the nearest
  * point of it. The game's main pass is one render pass from the opaque terrain to the translucent, which nothing may
  * open another pass inside of, and the depth cannot be read while that pass draws into it; so the lights go on after
- * it, over translucent terrain too. Knowing nothing but depth, light passes through walls until occlusion is added.
+ * it, over translucent terrain too. Depth alone cannot tell that a wall stands between a light and a surface, so each
+ * light that asks for shadows is dimmed by its visibility volume, the share of it seen from each block round it, which
+ * {@link VisibilityVolumes} works out on the CPU from the grid of blocks that stop light the client keeps; this
+ * renderer holds them in one texture, uploading each volume as it is worked out, and the shader reads it once a light a
+ * pixel.
  */
 public final class DepthLightRenderer implements Backend {
     /** The usage of the uniform blocks' buffers: a uniform buffer written by copying into it. */
     private static final int UNIFORM_USAGE = GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST;
     /** The vertices of a light's quad: two triangles. */
     private static final int QUAD_VERTICES = 6;
-    /** The usage of the scene copy: a texture to sample that the colour target is copied into. */
-    private static final int SCENE_COPY_USAGE = GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING;
+    /**
+     * The usage of the scene copy and of the volumes' texture: a texture to sample that the colour target is copied
+     * into, or the volumes written into.
+     */
+    private static final int SAMPLED_COPY_USAGE = GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING;
     /** The depth the depth buffer is cleared to, where nothing was drawn: 26.3 draws depth reversed, near at 1. */
     private static final float FAR_DEPTH = 0F;
 
     private final ShapingSetting shaping;
     private final PassTimer timer = new PassTimer();
-    /** The lights and their volumes as written each frame, kept to spare an allocation a frame. */
+    /** The lights, their volumes and their shadows' entries as written each frame, kept to spare an allocation. */
     private final ByteBuffer lightData =
         ByteBuffer.allocateDirect(LightBlocks.LIGHTS_BYTES).order(ByteOrder.nativeOrder());
     private final ByteBuffer volumeData =
         ByteBuffer.allocateDirect(LightBlocks.VOLUMES_BYTES).order(ByteOrder.nativeOrder());
+    private final ByteBuffer shadowData =
+        ByteBuffer.allocateDirect(VisibilityVolumes.BLOCK_BYTES).order(ByteOrder.nativeOrder());
     /** The uniform blocks. Each is written in the command stream before the pass reads it, so one is enough. */
     private GpuBuffer frameUniform;
     private GpuBuffer lightUniform;
     private GpuBuffer volumeUniform;
+    private GpuBuffer shadowUniform;
     private GpuTexture sceneCopy;
     private GpuTextureView sceneCopyView;
+    /** The lights' visibility volumes, worked out on the CPU, and the texture holding them, made at their size. */
+    private final VisibilityVolumes volumes = new VisibilityVolumes();
+    private GpuTexture volumeTexture;
+    private GpuTextureView volumeTextureView;
     /** Whether a main target of another colour format has been logged, which is done once. */
     private boolean warnedFormat;
 
@@ -90,6 +105,11 @@ public final class DepthLightRenderer implements Backend {
     }
 
     @Override
+    public boolean drawsShadows() {
+        return true;
+    }
+
+    @Override
     public void draw(Frame frame, List<? extends DrawnLight> lights) {
         if (lights.isEmpty()) {
             timer.forget();
@@ -107,13 +127,16 @@ public final class DepthLightRenderer implements Backend {
             frameUniform = device.createBuffer(() -> "Luminel frame", UNIFORM_USAGE, LightBlocks.FRAME_BYTES);
             lightUniform = device.createBuffer(() -> "Luminel lights", UNIFORM_USAGE, LightBlocks.LIGHTS_BYTES);
             volumeUniform = device.createBuffer(() -> "Luminel volumes", UNIFORM_USAGE, LightBlocks.VOLUMES_BYTES);
+            shadowUniform = device.createBuffer(() -> "Luminel shadows", UNIFORM_USAGE, VisibilityVolumes.BLOCK_BYTES);
         }
+        volumes.frame(frame.occlusion(), taken, frame.cameraPos());
         int count = writeLights(encoder, frame, taken);
         if (count == 0) {
             timer.forget();
             return;
         }
         writeFrame(encoder, frame, count);
+        uploadVolumes(device, encoder);
         Shaping mode = shaping.current();
         timer.begin(encoder);
         copyScene(device, encoder, target);
@@ -125,6 +148,9 @@ public final class DepthLightRenderer implements Backend {
             pass.setUniform(LightPipelines.FRAME_UNIFORM, frameUniform);
             pass.setUniform(LightPipelines.LIGHTS_UNIFORM, lightUniform);
             pass.setUniform(LightPipelines.VOLUMES_UNIFORM, volumeUniform);
+            pass.setUniform(LightPipelines.SHADOWS_UNIFORM, shadowUniform);
+            pass.setUniform(LightPipelines.VOLUME_SAMPLER, volumeTextureView,
+                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
             pass.setUniform(LightPipelines.DEPTH_SAMPLER, target.getDepthTextureView(), nearest);
             pass.setUniform(LightPipelines.SCENE_SAMPLER, sceneCopyView, nearest);
             if (mode.readsGameLight()) {
@@ -136,9 +162,39 @@ public final class DepthLightRenderer implements Backend {
         timer.end(encoder);
     }
 
+    /** The pass's times on the GPU, once any are timed, and what the visibility volumes cost the CPU. */
     @Override
     public String report() {
-        return timer.report();
+        String pass = timer.report();
+        return pass == null ? null : pass + "; " + volumes.report();
+    }
+
+    /**
+     * Makes the volumes' texture at the size they ask, again as they grow, and uploads the volumes worked out or
+     * moved since the last frame.
+     */
+    private void uploadVolumes(GpuDevice device, CommandEncoder encoder) {
+        if (volumeTexture == null || volumeTexture.getWidth(0) != volumes.textureWidth()
+            || volumeTexture.getHeight(0) != volumes.textureHeight()) {
+            closeVolumeTexture();
+            volumeTexture = device.createTexture(() -> "Luminel visibility volumes", SAMPLED_COPY_USAGE,
+                GpuFormat.RGBA8_UNORM, volumes.textureWidth(), volumes.textureHeight(), 1, 1);
+            volumeTextureView = device.createTextureView(volumeTexture);
+            volumes.uploadAllAgain();
+        }
+        volumes.upload((x, y, width, height, texels) -> encoder.writeToTexture(volumeTexture, texels, 0, 0, x, y,
+            width, height));
+    }
+
+    private void closeVolumeTexture() {
+        if (volumeTextureView != null) {
+            volumeTextureView.close();
+            volumeTextureView = null;
+        }
+        if (volumeTexture != null) {
+            volumeTexture.close();
+            volumeTexture = null;
+        }
     }
 
     /**
@@ -179,18 +235,21 @@ public final class DepthLightRenderer implements Backend {
     }
 
     /**
-     * Fills the lights' uniform block and their volumes', as {@link LightBlocks} lays them out, with the lights
-     * reaching anything in front of the camera; how many those are. Only the lights written are copied in, an instance
-     * of the quads' draw each; the shaders read no further.
+     * Fills the lights' uniform block, their volumes' and their shadows', as {@link LightBlocks} lays them out, with
+     * the lights reaching anything in front of the camera; how many those are. Only the lights written are copied in,
+     * an instance of the quads' draw each; the shaders read no further.
      */
     private int writeLights(CommandEncoder encoder, Frame frame, List<? extends DrawnLight> taken) {
         lightData.clear();
         volumeData.clear();
-        int count = LightBlocks.writeLightsAndVolumes(lightData, volumeData, frame.modelView(), frame.cameraPos(),
-            taken, GameLight::texelOf);
+        shadowData.clear();
+        int count = LightBlocks.writeLightsAndVolumes(lightData, volumeData, shadowData, volumes, frame.modelView(),
+            frame.cameraPos(), taken, GameLight::texelOf);
         if (count > 0) {
             encoder.writeToBuffer(lightUniform.slice(0, (long) count * LightBlocks.LIGHT_BYTES), lightData.flip());
             encoder.writeToBuffer(volumeUniform.slice(0, (long) count * LightBlocks.VOLUME_BYTES), volumeData.flip());
+            encoder.writeToBuffer(shadowUniform.slice(0, (long) count * VisibilityVolumes.ENTRY_BYTES),
+                shadowData.flip());
         }
         return count;
     }
@@ -206,7 +265,7 @@ public final class DepthLightRenderer implements Backend {
         int height = colour.getHeight(0);
         if (sceneCopy == null || sceneCopy.getWidth(0) != width || sceneCopy.getHeight(0) != height) {
             closeSceneCopy();
-            sceneCopy = device.createTexture(() -> "Luminel scene copy", SCENE_COPY_USAGE, colour.getFormat(), width,
+            sceneCopy = device.createTexture(() -> "Luminel scene copy", SAMPLED_COPY_USAGE, colour.getFormat(), width,
                 height, 1, 1);
             sceneCopyView = device.createTextureView(sceneCopy);
         }

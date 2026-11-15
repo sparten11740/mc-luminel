@@ -2,6 +2,7 @@
 #extension GL_ARB_separate_shader_objects : require
 
 #include <luminel:lighting.glsl>
+#include <luminel:occlusion.glsl>
 
 // Lights the world from its depth alone, quad by quad over the part of the screen each quad's lights reach, once the
 // level is drawn: each pixel's view-space position comes back from its depth and the game's projection, inverted in
@@ -12,7 +13,8 @@
 // of a coloured surface's own colour, found with the game's lightmap where the quad's first light hangs, and grown by
 // the share the surface had filled, the quad's lights into one another as the pipeline's blend screens the quad into
 // the scene; 1 adds it multiplied by the scene's colour, 2 in the scene colour's hue. Every mode reads a copy of the
-// scene taken before the pass.
+// scene taken before the pass. A light with shadows is first dimmed by the share of it its visibility volume says
+// reaches the pixel past the blocks between, by the shared maths of luminel:occlusion.glsl.
 
 layout(std140) uniform LuminelFrame {
     vec2 ScreenSize;
@@ -23,11 +25,20 @@ layout(std140) uniform LuminelFrame {
     int DepthZeroToOne;
     // The depth where nothing was drawn and nothing is lit: 0, as the game draws depth reversed, near at 1.
     float FarDepth;
+    // Taking view space back to world positions relative to the camera, and where in its block the camera is, for
+    // reading the visibility volumes, whose places are counted from that block.
+    mat4 ViewToWorld;
+    vec3 CameraFraction;
 };
 
 layout(std140) uniform LuminelLights {
     // Four vec4s a light, packed as luminel:lighting.glsl says.
     vec4 Lights[MAX_LIGHTS * 4];
+};
+
+layout(std140) uniform LuminelShadows {
+    // An entry a light, in the light's place (render.VisibilityVolumes).
+    LuminelShadow Shadows[MAX_LIGHTS];
 };
 
 uniform sampler2D DepthSampler;
@@ -36,12 +47,19 @@ uniform sampler2D SceneSampler;
 // The game's lightmap, the colour of its own light at each block and sky light level.
 uniform sampler2D LightmapSampler;
 #endif
+// The lights' visibility volumes, two slices of cells a texel, read with linear filtering (render.VisibilityVolumes).
+uniform sampler2D VolumeSampler;
 
 layout(location = 0) flat in int firstLight;
 layout(location = 1) flat in int lightCount;
 layout(location = 2) flat in mat4 inverseProjection;
 
 layout(location = 0) out vec4 fragColor;
+
+// The volumes' texture at a place in texels, filtered between the four texels round it.
+vec4 luminelVolumeTexel(vec2 place) {
+    return texture(VolumeSampler, place / vec2(textureSize(VolumeSampler, 0)));
+}
 
 // The view-space position of a pixel at that depth.
 vec3 viewPosition(ivec2 pixel, float depth) {
@@ -82,10 +100,12 @@ void main() {
     vec3 surface = luminelSurface(scene,
         texelFetch(LightmapSampler, luminelGameLightTexel(Lights[firstLight * 4 + 2]), 0).rgb);
 #endif
+    LuminelVolumePlace volumePlace = luminelVolumePlace(position, normal, ViewToWorld, CameraFraction);
     vec3 light = vec3(0.0);
     for (; i < end; i++) {
         vec3 one = luminelShade(position, normal, Lights[i * 4], Lights[i * 4 + 1], Lights[i * 4 + 2],
             Lights[i * 4 + 3]);
+        one *= luminelVolumeVisibility(volumePlace, one, Shadows[i]);
 #if SHAPING == 0
         // Taking on the surface's colour and grown by what it showed, then screened into what the lights before it
         // left, as the blend screens the quad into the scene.

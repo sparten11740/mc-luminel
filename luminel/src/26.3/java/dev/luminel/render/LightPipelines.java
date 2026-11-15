@@ -24,9 +24,11 @@ import net.minecraft.resources.Identifier;
  * buffer beside the renderer's uniforms, since the quads are drawn through that projection and the shader inverts it,
  * and a copy of the scene, which every mode shapes its light by: the default grows each light by the share of the
  * headroom the surface had filled and takes on some of a coloured surface's own colour, reading the game's lightmap as
- * well to find it, the others multiply by the scene's colour or hue.
- * On NeoForge the game compiles them as it loads its shaders, so a broken shader fails loudly at start-up rather than
- * on the first light; Fabric has no such registration, so there they compile as the first light is drawn.
+ * well to find it, the others multiply by the scene's colour or hue. Each reads the lights' visibility volumes too, a
+ * texture with linear filtering and an entry for each light in a uniform block of its own, for the shadows of the
+ * lights that ask for them. On NeoForge the game compiles them as it loads its shaders, so a broken shader fails loudly
+ * at start-up rather than on the first light; Fabric has no such registration, so there they compile as the first light
+ * is drawn.
  */
 public final class LightPipelines {
     /**
@@ -47,6 +49,10 @@ public final class LightPipelines {
      * to take the game's light out of what a surface shows ({@link GameLight}).
      */
     public static final String LIGHTMAP_SAMPLER = "LightmapSampler";
+    /** Each light's entry for its visibility volume, a uniform block beside the lights'. */
+    public static final String SHADOWS_UNIFORM = "LuminelShadows";
+    /** The lights' visibility volumes, a texture read with linear filtering. */
+    public static final String VOLUME_SAMPLER = "VolumeSampler";
     /** The colour format of the main target, which the pipelines draw into and the renderer checks before drawing. */
     public static final GpuFormat TARGET_FORMAT = GpuFormat.RGBA8_UNORM;
     /** The define the shaders pick their mode by. */
@@ -60,13 +66,18 @@ public final class LightPipelines {
     private static final BlendFunction SCREENED = new BlendFunction(BlendFactor.ONE, BlendFactor.ONE_MINUS_SRC_COLOR);
     /** The shaders, the vertex and the fragment shader under the same name. */
     private static final Identifier SHADER = Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "core/depth_lights");
-    /** What every mode binds of its own: the three uniform blocks, the depth and the scene's copy. */
+    /**
+     * What every mode binds of its own: the four uniform blocks, the depth, the scene's copy and the visibility
+     * volumes.
+     */
     private static final BindGroupLayout LIGHTS_LAYOUT = BindGroupLayout.builder()
         .withUniform(FRAME_UNIFORM, UniformType.UNIFORM_BUFFER)
         .withUniform(LIGHTS_UNIFORM, UniformType.UNIFORM_BUFFER)
         .withUniform(VOLUMES_UNIFORM, UniformType.UNIFORM_BUFFER)
+        .withUniform(SHADOWS_UNIFORM, UniformType.UNIFORM_BUFFER)
         .withUniform(DEPTH_SAMPLER, UniformType.COMBINED_IMAGE_SAMPLER)
         .withUniform(SCENE_SAMPLER, UniformType.COMBINED_IMAGE_SAMPLER)
+        .withUniform(VOLUME_SAMPLER, UniformType.COMBINED_IMAGE_SAMPLER)
         .build();
     /** What the shapings reading the game's light bind besides: its lightmap. */
     private static final BindGroupLayout GAME_LIGHT_LAYOUT = BindGroupLayout.builder()
