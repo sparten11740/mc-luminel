@@ -16,8 +16,9 @@ import org.junit.jupiter.api.Test;
 /**
  * Which lights are drawn when more are placed than a backend takes: those out of reach of anything drawn are left
  * out, lights in sight win over any out of it, which keep their places while the backend has room, a higher priority
- * wins over any contribution, then the lights adding most to the picture (intensity times reach squared over square
- * distance) win, and a light already drawn keeps its place against one only a little better.
+ * wins over any contribution, then the lights adding most to the picture (the colour's luminance times intensity times
+ * reach squared over square distance, so a dim colour at full intensity ranks below white) win, and a light already
+ * drawn keeps its place against one only a little better.
  */
 class RankingTest {
     /** Sight of everything ahead of the camera, which looks along positive x from the origin. */
@@ -91,6 +92,24 @@ class RankingTest {
     }
 
     /** The first ends' x of the lights drawn, which tell the tests' lights apart. */
+    @Test
+    void aDimColourAtFullIntensityRanksBelowWhite() {
+        owner.group().add(PointLight.at(-3, 0, 0).colour(0x202020));
+        owner.group().add(PointLight.at(3, 0, 0).colour(0xFFFFFF));
+        assertEquals(Set.of(3.0), xs(TestEngine.frame(registry, 1, 0F)));
+    }
+
+    @Test
+    void howBrightALightIsIsItsColoursLuminanceTimesItsIntensity() {
+        owner.group().add(PointLight.at(-3, 0, 0).colour(0xFFFFFF).intensity(0.25F));
+        owner.group().add(PointLight.at(3, 0, 0).colour(0x808080));
+        assertEquals(Set.of(3.0), xs(TestEngine.frame(registry, 1, 0F)), "mid grey at full intensity, 0.5, wins");
+        LightRegistry blue = TestEngine.freshRegistry();
+        owner.group().add(PointLight.at(-3, 0, 0).colour(0x0000FF));
+        owner.group().add(PointLight.at(3, 0, 0).colour(0xFFFFFF).intensity(0.25F));
+        assertEquals(Set.of(3.0), xs(TestEngine.frame(blue, 1, 0F)), "white at a quarter wins over blue, 0.07");
+    }
+
     private static Set<Double> xs(List<? extends DrawnLight> drawn) {
         return drawn.stream().map(DrawnLight::x1).collect(Collectors.toSet());
     }

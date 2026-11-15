@@ -115,8 +115,10 @@ if (!luminelLoaded || !LampLight.drawing()) { drawHalo(); }  // nothing on this 
 - `group.flash(light, ticks)` lights a light for a moment, with no handle to keep: drawn at full strength at once,
   it fades out by itself after that many ticks, for a muzzle flash, a spark or a spell's impact.
 - `group.follow(pose)` moves a group's lights with a ship or contraption, the lights given in its own coordinates;
-  `group.priority(...)` says which lights stay when there are more than the backend draws; `group.lease(ticks)` takes
-  a group's lights away when its owner stops renewing it, so lights never outlive what drew them.
+  `group.priority(...)` says which lights stay when there are more than the backend draws, and within a priority the
+  brightest near the camera stay, by the colour's own brightness times intensity, so give a light its true colour;
+  `group.lease(ticks)` takes a group's lights away when its owner stops renewing it, so lights never outlive what drew
+  them.
 - Solid blocks stop a group's lights, as walls stop the game's own light: a full opaque block between a light and a
   surface keeps the light off it, its shadow's edge soft over about a block, as the game's smooth lighting is. A
   light's own block never shadows it, so a light set inside a lamp block lights round the lamp, and a strip lying on a

@@ -75,8 +75,11 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   Luminel starts only once a group says otherwise, and carried to each `DrawnLight`; the player's `"shadows"` setting
   and `/luminel shadows on|off` switch them off for every group.
 - **Beyond the cap**: lights outside the view are dropped; the rest are ranked by group priority (low, normal,
-  high), then by estimated contribution (intensity times reach squared over distance squared), lights drawn last
-  frame favoured; lights fade in and out over at least three ticks, so nothing pops or flickers at the cap.
+  high), then by estimated contribution (the colour's luminance times intensity times reach squared over distance
+  squared), lights drawn last frame favoured; lights fade in and out over at least three ticks, so nothing pops or
+  flickers at the cap. The luminance (Rec. 709 weights on the colour as given) came in on 15 November 2026, after a
+  consumer's test: ranked by intensity alone, a dim colour at full intensity ranked as high as white, so mods split
+  their colours into a full hue and an intensity by hand.
 - **Moving things**: `group.follow(PoseSource)`, `boolean pose(float partialTick, Matrix4d localToWorld)`, asked just
   before the pass, the group's lights given in the contraption's or plot's own coordinates; false hides the group, and
   so does a pose that throws, logged once for the group, so one mod's bug never stops the frame for the others.
