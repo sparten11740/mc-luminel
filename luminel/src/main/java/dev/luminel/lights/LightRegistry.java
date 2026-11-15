@@ -80,11 +80,12 @@ public final class LightRegistry implements LightEngine {
     /**
      * Gives each of the group's lights, in the order placed, the light at its position, a map write that keeps its
      * place and fade; places those beyond the group's lights, as the owner's cap allows, and takes away the group's
-     * lights beyond those given.
+     * lights beyond those given. The group's lease starts over, as setting its lights says it is alive.
      */
     @Override
     public void set(LightGroup group, List<? extends Light> given) {
         Group kept = group(group);
+        kept.renew();
         int keep = Math.min(kept.lights.size(), given.size());
         for (int at = 0; at < keep; at++) {
             kept.lights.get(at).set(given.get(at));

@@ -106,8 +106,8 @@ if (!luminelLoaded || !LampLight.drawing()) { drawHalo(); }  // nothing on this 
   it as the world's do, and stop the lights round the ship too, wherever the ship goes.
 - `group.set(lights)` makes a group's lights exactly those given, matched by position, so a mod need keep nothing but
   the group: a light moved, recoloured or dimmed keeps its place without fading out and in, and only lights added or
-  dropped fade. It is a map write, cheap enough to give the whole list each tick. `handle.light()` gives back the
-  light a handle draws.
+  dropped fade. It is a map write, cheap enough to give the whole list each tick, and it renews the group's lease.
+  `handle.light()` gives back the light a handle draws.
 - `group.follow(pose)` moves a group's lights with a ship or contraption, the lights given in its own coordinates;
   `group.priority(...)` says which lights stay when there are more than the backend draws; `group.lease(ticks)` takes
   a group's lights away when its owner stops renewing it, so lights never outlive what drew them.

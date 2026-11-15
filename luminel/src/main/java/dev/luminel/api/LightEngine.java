@@ -18,7 +18,8 @@ public interface LightEngine {
 
     /**
      * Makes the group's lights exactly these: each takes the place of the group's light at the same position, in the
-     * order they were placed, the positions it lacks are added and those past the last are removed.
+     * order they were placed, the positions it lacks are added and those past the last are removed; the group's lease
+     * starts over.
      */
     void set(LightGroup group, List<? extends Light> lights);
 

@@ -45,7 +45,8 @@ public final class LightGroup {
      * {@link #add} or by this alike, as {@link LightHandle#set} would. A light moved, recoloured or dimmed so keeps its
      * place, drawn changed from the next frame without fading out and in; a position the group lacked is added and
      * fades in, and the group's lights past the last position given are removed and fade out, so an empty collection
-     * clears the group. A handle of a light at a position kept stays live, its light the new one.
+     * clears the group. A handle of a light at a position kept stays live, its light the new one. Setting a group's
+     * lights says it is alive, so it starts the group's lease over, as {@link #renew()} would.
      *
      * <p>It is a map write, cheap enough to give the whole list every tick: a light the same as before costs nothing
      * on screen, so there is no need to compare lights first. It gives nothing back, as there is nothing to keep: the
@@ -86,10 +87,12 @@ public final class LightGroup {
     }
 
     /**
-     * Leases the group for that many client ticks, at least one: unless {@link #renew()} is called within them, every
-     * light of the group is taken away, and the lease starts over for whatever is added next. A renderer that renews
-     * its group each time it draws keeps its lights exactly as long as it is drawn; ticks come twenty a second, so
-     * the lease should outlast the gap between two frames.
+     * Leases the group for that many client ticks, at least one: unless {@link #renew()} or {@link #set(Collection)}
+     * is called within them, every light of the group is taken away, and the lease starts over for whatever is added
+     * next. A group renewed or set from the client tick of what holds its lights, a block entity's or an entity's,
+     * keeps them as long as that thing ticks, on screen or not, and loses them a lease after it stops, as when its
+     * chunk unloads; ticks come twenty a second. A renderer is a poor place to renew from: the game skips the renderers
+     * of things whose own box is off screen, though their light may fall on what is in view.
      */
     public LightGroup lease(int ticks) {
         if (ticks < 1) {
