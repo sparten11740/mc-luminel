@@ -46,6 +46,8 @@ tasks.test {
     useJUnitPlatform()
     // The API starts once in a game, and its tests start it, so each test class runs in a JVM of its own.
     forkEvery = 1
+    // The library's version, which the version LuminelApi.atLeast answers by must match.
+    systemProperty("luminel.version", version.toString())
 }
 
 tasks.withType<JavaCompile>().configureEach {

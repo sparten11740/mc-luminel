@@ -44,8 +44,9 @@ the blocks round the camera is for.
   library's version, compiled for Java 17 against JOML; `./gradlew :luminel-api:publishToMavenLocal` puts it in the
   local Maven repository for other mods to compile against. Its `checkApiSources`, part of the build, refuses Minecraft,
   loader and Stonecutter names in the API's sources, and its unit tests (`luminel-api/src/test`, JUnit) check the lights
-  and the status as values, the API before and as Luminel starts, and that its compiled classes name nothing but Java,
-  JOML and the API. They start the API, which starts once in a JVM, so each test class runs in a JVM of its own.
+  and the status as values, the API before and as Luminel starts, its version against the library's, and that its
+  compiled classes name nothing but Java, JOML and the API. They start the API, which starts once in a JVM, so each test
+  class runs in a JVM of its own.
 - `luminel-packs/` builds Luminel for Shader Packs (`luminel_packs`), the optional jar beside Luminel that writes a
   patched copy of each shader pack it knows on the player's machine (docs/shader-packs.md), one jar per loader,
   `luminel-packs-<version>+neoforge.jar` and `+fabric.jar` in `build/libs`, at its own version
@@ -381,7 +382,9 @@ the blocks round the camera is for.
 - **The API.** `dev.luminel.api` is what other mods compile against, through `luminel-api`, so it changes only as
   docs/plan.md section 4 says. It names nothing of Minecraft's or a loader's and holds no Stonecutter condition
   (`checkApiSources` and the purity test refuse them), and keeps to Java 17. Its version is the mod's major.minor: 0.x
-  until a second consumer has proved it, then 1.0. Within a major version nothing public is
+  until a second consumer has proved it, then 1.0; `LuminelApi.atLeast` answers by it, from two private numbers that
+  luminel-api's `VersionTest` holds to `mod_version`, so a new minor version changes them. Within a major version
+  nothing public is
   removed or changed: the types Luminel implements are final (`Light` sealed) and may gain methods, and `PoseSource`,
   the one interface mods implement, never gains an abstract method (a new one comes with a default). `LightEngine` is
   Luminel's own side, which mods never touch, and may change in any version. A deprecation names its replacement and

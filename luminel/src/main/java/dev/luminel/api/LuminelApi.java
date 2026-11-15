@@ -21,6 +21,12 @@ import java.util.regex.Pattern;
  * Leaving a level takes every light away and leaves every handle removed; owners and groups go on as they were.
  */
 public final class LuminelApi {
+    /**
+     * The version of the API this Luminel carries, major and minor, the mod's own major.minor; luminel-api's tests
+     * hold them to the version the build is given. Private, so that no mod compiles them into itself.
+     */
+    private static final int MAJOR = 0;
+    private static final int MINOR = 1;
     /** What a mod id is made of, as the loaders allow it. */
     private static final Pattern MOD_ID = Pattern.compile("[a-z][a-z0-9_-]{1,63}");
 
@@ -56,6 +62,18 @@ public final class LuminelApi {
     /** Whether light is drawn at the moment, the short form of {@link #status()}, cheap enough to ask each frame. */
     public static boolean drawing() {
         return engine.status().drawing();
+    }
+
+    /**
+     * Whether the Luminel running carries at least that version of the API, {@code major.minor}: a mod built against
+     * a later API than the oldest Luminel it supports asks before calling what came later, as
+     * {@code LuminelApi.atLeast(0, 2)}. Any thread may ask, at any time; a version below 0 is refused.
+     */
+    public static boolean atLeast(int major, int minor) {
+        if (major < 0 || minor < 0) {
+            throw new IllegalArgumentException("A version is two numbers from 0 up, not " + major + "." + minor);
+        }
+        return MAJOR == major ? MINOR >= minor : MAJOR > major;
     }
 
     /**

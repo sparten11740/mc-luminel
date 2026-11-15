@@ -94,7 +94,10 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   1.0. Within a major version nothing public is removed or changed; types Luminel implements are final
   and may gain methods; `PoseSource`, the one interface consumers implement, never gains abstract methods.
   Deprecations name their replacement and stay a minor version at least; a real break goes into
-  `dev.luminel.api.v2`, v1 kept as a shim.
+  `dev.luminel.api.v2`, v1 kept as a shim. `LuminelApi.atLeast(major, minor)` says whether the Luminel running carries
+  at least that version, so a mod built against a later API than the oldest it supports asks before calling what came
+  later; it answers from two private numbers in `LuminelApi` (never a public constant, which mods would compile into
+  themselves), which luminel-api's tests hold to `mod_version`, so a new minor version changes them too.
 - Consumers declare it optional: NeoForge `type="optional" versionRange="[0.1,1)"`, Fabric `suggests` and `breaks`
   outside the range. While Luminel's builds are alphas the NeoForge range starts at one, `[0.1.0-alpha,1)`, since
   Maven puts `0.1.0-alpha.N` before `0.1`; Fabric's are `suggests` `>=0.1.0-` and `breaks` `>=1.0.0-`.
