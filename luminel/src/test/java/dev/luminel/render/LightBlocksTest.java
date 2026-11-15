@@ -18,9 +18,10 @@ import org.junit.jupiter.api.Test;
  * vec4s a light, 256 of them in the 16 KB every GPU allows a block; two vec4s a light's volume), and what goes where:
  * the screen, the count and the depth conventions, the view's inverse and where in its block the camera is, each light
  * in view space, its ends taken from the camera in doubles, its colour dimmed by its intensity and fade beside the
- * game's light where it hangs, its facing turned with the view and zero for a light facing every way, each light's
- * volume and its shadows' entry in the same place as the light, the lights round the camera first, sharing one quad,
- * and a light wholly behind the camera left out of all of them.
+ * game's light where it hangs, its facing turned with the view and zero for a light facing every way, a spot light's
+ * cones as cosines beside its second end and its facing, its aim, and every other light's open all round, each light's
+ * volume and its shadows' entry in the same place as the light, a spot light's volume held by its cone, the lights
+ * round the camera first, sharing one quad, and a light wholly behind the camera left out of all of them.
  */
 class LightBlocksTest {
     /** How closely a float read back must match, in blocks or colour. */
@@ -83,7 +84,8 @@ class LightBlocksTest {
         assertEquals(2 * VisibilityVolumes.ENTRY_BYTES, shadows.position(), "none for the light behind the camera");
         assertEquals(1, shadows.getInt(0), "the light round the camera first, as in the lights' block");
         assertEquals(0, shadows.getInt(VisibilityVolumes.ENTRY_BYTES));
-        assertEquals(0F, lights.getFloat(28), "the second end's fourth float unused");
+        assertEquals(LightBlocks.OPEN_CONE_COSINE, lights.getFloat(28), "a point's inner cone open all round");
+        assertEquals(LightBlocks.OPEN_CONE_COSINE, lights.getFloat(60), "and its outer cone");
     }
 
     @Test
@@ -126,6 +128,31 @@ class LightBlocksTest {
         ByteBuffer block = lightsRoundTheCamera(List.of(facing, point(0, 0, 0)));
         assertVec(VIEW.transformDirection(new Vector3f(1, 0, 0)), block, 48);
         assertVec(new Vector3f(), block, LightBlocks.LIGHT_BYTES + 48);
+    }
+
+    @Test
+    void aSpotLightCarriesTheCosinesOfItsConesBesideItsSecondEndAndItsAim() {
+        Light spot = new Light(CAMERA.x, CAMERA.y, CAMERA.z, CAMERA.x, CAMERA.y, CAMERA.z, 0xFFFFFF, 1F, 8F,
+            new Vector3f(1, 0, 0), 1F, false, (float) Math.toRadians(20), (float) Math.toRadians(30));
+        ByteBuffer block = lightsRoundTheCamera(List.of(spot));
+        assertEquals((float) Math.cos(Math.toRadians(20)), block.getFloat(28), CLOSE);
+        assertVec(VIEW.transformDirection(new Vector3f(1, 0, 0)), block, 48);
+        assertEquals((float) Math.cos(Math.toRadians(30)), block.getFloat(60), CLOSE);
+    }
+
+    @Test
+    void aSpotLightsVolumeIsHeldByItsCone() {
+        Vector3f down = new Vector3f(0, -1, 0);
+        Light spot = new Light(CAMERA.x + 20, CAMERA.y, CAMERA.z, CAMERA.x + 20, CAMERA.y, CAMERA.z, 0xFFFFFF, 1F, 8F,
+            down, 1F, false, 0F, (float) Math.toRadians(25));
+        ByteBuffer volumes = buffer(LightBlocks.VOLUMES_BYTES);
+        assertEquals(1, write(buffer(LightBlocks.LIGHTS_BYTES), volumes, List.of(spot), light -> OPEN_SKY));
+        LightVolume cone = new LightVolume();
+        cone.measureCone(VIEW.transformPosition(new Vector3f(20, 0, 0)), VIEW.transformDirection(down), 8F,
+            (float) Math.toRadians(25));
+        assertEquals(cone.leastX(), volumes.getFloat(0), CLOSE);
+        assertEquals(cone.mostY(), volumes.getFloat(12), CLOSE);
+        assertEquals(cone.depth(), volumes.getFloat(16), CLOSE);
     }
 
     @Test
@@ -227,13 +254,17 @@ class LightBlocksTest {
         assertEquals(expected.z, block.getFloat(offset + 8), CLOSE);
     }
 
-    /** A light as a backend is handed it, its facing zero when it faces every way. */
+    /**
+     * A light as a backend is handed it, its facing zero when it faces every way, its cones' angles in radians open all
+     * round but for a spot light.
+     */
     private record Light(double x1, double y1, double z1, double x2, double y2, double z2, int colour,
-        float intensity, float reach, Vector3f facing, float fade, boolean shadows) implements DrawnLight {
-        /** A light without shadows. */
+        float intensity, float reach, Vector3f facing, float fade, boolean shadows, float coneInner, float coneOuter)
+        implements DrawnLight {
+        /** A light without shadows or a cone. */
         Light(double x1, double y1, double z1, double x2, double y2, double z2, int colour, float intensity,
             float reach, Vector3f facing, float fade) {
-            this(x1, y1, z1, x2, y2, z2, colour, intensity, reach, facing, fade, false);
+            this(x1, y1, z1, x2, y2, z2, colour, intensity, reach, facing, fade, false, OPEN_CONE, OPEN_CONE);
         }
 
         @Override

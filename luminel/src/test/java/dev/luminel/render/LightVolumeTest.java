@@ -11,8 +11,9 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The part of the screen a light can reach, as the renderer's quads cover it: a light in front of the camera, beside
- * the view, behind the camera and round it; a segment, and one passing beside the camera; and the quad still holding
- * the light when the view bobbing moves the eye. A rectangle holds a light when every point within its reach, seen
+ * the view, behind the camera and round it; a segment, and one passing beside the camera; a spot light's narrow cone,
+ * held by less of the screen than its reach, and a wide one by its reach; and the quad still holding the light when the
+ * view bobbing moves the eye. A rectangle holds a light when every point within its reach, seen
  * from the eye, crosses the rectangle's plane inside it.
  */
 class LightVolumeTest {
@@ -20,6 +21,8 @@ class LightVolumeTest {
     private static final float SLOPE_TOLERANCE = 1e-4F;
     /** How many directions round each end the tests sample points of the light's reach in. */
     private static final int DIRECTIONS = 400;
+    /** How nearly straight up or down an aim may be for "up" still to give a way across it, as a cosine. */
+    private static final float NEARLY_UP = 0.9F;
 
     private final LightVolume volume = new LightVolume();
 
@@ -93,6 +96,32 @@ class LightVolumeTest {
     }
 
     @Test
+    void aSpotLightsNarrowConeReachesLessOfTheScreenThanItsReachYetHoldsAllOfIt() {
+        Vector3f apex = new Vector3f(2, 6, -20);
+        Vector3f down = new Vector3f(0, -1, 0);
+        float outer = (float) Math.toRadians(20);
+        assertTrue(volume.measureCone(apex, down, 12, outer));
+        assertFalse(volume.wholeScreen());
+        assertHolds(volume, coneOf(apex, down, 12, outer), new Vector3f());
+        LightVolume round = new LightVolume();
+        round.measure(apex, apex, 12);
+        assertTrue(area(volume) < area(round) / 2, "a cone of 20 degrees takes under half its reach's rectangle");
+    }
+
+    @Test
+    void aSpotLightsWideConeKeepsItsReachRoundIt() {
+        Vector3f apex = new Vector3f(2, 6, -20);
+        assertTrue(volume.measureCone(apex, new Vector3f(1, 0, 0), 6, (float) Math.toRadians(75)));
+        LightVolume round = new LightVolume();
+        round.measure(apex, apex, 6);
+        assertEquals(round.leastX(), volume.leastX(), SLOPE_TOLERANCE);
+        assertEquals(round.mostX(), volume.mostX(), SLOPE_TOLERANCE);
+        assertEquals(round.leastY(), volume.leastY(), SLOPE_TOLERANCE);
+        assertEquals(round.mostY(), volume.mostY(), SLOPE_TOLERANCE);
+        assertEquals(round.depth(), volume.depth(), SLOPE_TOLERANCE);
+    }
+
+    @Test
     void theQuadStillHoldsTheLightSeenFromAnEyeMovedByTheViewBobbing() {
         Vector3f first = new Vector3f(0.5F, -1, -3);
         Vector3f second = new Vector3f(-2, -1.5F, -12);
@@ -137,6 +166,33 @@ class LightVolumeTest {
             points.add(new Vector3f(middle).add(direction));
         }
         return points;
+    }
+
+    /**
+     * Points of the part of a spot light's reach within its cone: the apex, and on rings round the aim at the cone's
+     * edge and half way to it, at its reach and half of it, and on the aim itself at its reach.
+     */
+    private static List<Vector3f> coneOf(Vector3f apex, Vector3f aim, float reach, float outerAngle) {
+        boolean upright = Math.abs(aim.y) >= NEARLY_UP;
+        Vector3f across = new Vector3f(aim).cross(upright ? 1 : 0, upright ? 0 : 1, 0).normalize();
+        Vector3f up = new Vector3f(aim).cross(across).normalize();
+        List<Vector3f> points = new ArrayList<>(List.of(new Vector3f(apex), new Vector3f(aim).mul(reach).add(apex)));
+        for (int i = 0; i < DIRECTIONS; i++) {
+            double turn = 2 * Math.PI * i / DIRECTIONS;
+            for (float angle : new float[] {outerAngle, outerAngle / 2}) {
+                Vector3f direction = new Vector3f(across).mul((float) (Math.sin(angle) * Math.cos(turn)))
+                    .add(new Vector3f(up).mul((float) (Math.sin(angle) * Math.sin(turn))))
+                    .add(new Vector3f(aim).mul((float) Math.cos(angle)));
+                points.add(new Vector3f(direction).mul(reach).add(apex));
+                points.add(new Vector3f(direction).mul(reach / 2).add(apex));
+            }
+        }
+        return points;
+    }
+
+    /** The area of a volume's rectangle, in square slopes. */
+    private static float area(LightVolume volume) {
+        return (volume.mostX() - volume.leastX()) * (volume.mostY() - volume.leastY());
     }
 
     /** The {@code i}th of {@link #DIRECTIONS} directions spread evenly over a sphere, of unit length. */

@@ -37,6 +37,11 @@ public final class LightBlocks {
     public static final int VOLUME_BYTES = 32;
     /** The volumes' block in bytes, room for {@link #MAX_LIGHTS}. */
     public static final int VOLUMES_BYTES = VOLUME_BYTES * MAX_LIGHTS;
+    /**
+     * The cosine written for both cones of a light without one, a cone open all the way round, as the shader's {@code
+     * LUMINEL_OPEN_CONE}.
+     */
+    static final float OPEN_CONE_COSINE = -1F;
 
     /** Writes each light's entry in the shadows' block, as {@link VisibilityVolumes} does. */
     public interface ShadowEntries {
@@ -71,17 +76,18 @@ public final class LightBlocks {
     /**
      * Writes the lights' block, the volumes' block and the shadows' block beside them, for the lights with anything
      * within reach in front of the camera; how many lights it wrote. The lights' block takes four vec4s a light in view
-     * space: one end with the reach, then the other end, then the colour times its intensity and fade with the game's
-     * own light where it hangs, as {@code gameLight} gives its lightmap texel ({@link GameLight#texelOf}), then its
-     * facing, zero for a light facing every way. {@code modelView} takes positions relative to the camera, at {@code
-     * camera} in the world, into view space; each end is taken relative to the camera in doubles before it becomes a
-     * float, so a light far out keeps its place. The lights go quad by quad, as {@link LightQuads} gathers them, and
-     * each light's volume and its entry in the shadows' block, written by {@code entries}, in the same place as the
-     * light: the volume, for the first light of a quad, is the quad's rectangle of view-space slopes (least x, least y,
-     * most x, most y), then how far in front of the camera that is set up, in blocks, 1 where the quad covers the whole
-     * screen instead and 0 where it does not, and how many lights the quad lights, its own first; for the other lights
-     * of a quad, a quad lighting none. A light wholly behind the camera lights nothing on screen, so it is left out of
-     * all three blocks.
+     * space: one end with the reach, then the other end with the cosine of a spot light's inner cone, then the colour
+     * times its intensity and fade with the game's own light where it hangs, as {@code gameLight} gives its lightmap
+     * texel ({@link GameLight#texelOf}), then its facing, zero for a light facing every way, with the cosine of a spot
+     * light's outer cone; both cosines {@link #OPEN_CONE_COSINE} for any other light. {@code modelView} takes positions
+     * relative to the camera, at {@code camera} in the world, into view space; each end is taken relative to the camera
+     * in doubles before it becomes a float, so a light far out keeps its place. The lights go quad by quad, as {@link
+     * LightQuads} gathers them, and each light's volume and its entry in the shadows' block, written by {@code
+     * entries}, in the same place as the light: the volume, for the first light of a quad, is the quad's rectangle of
+     * view-space slopes (least x, least y, most x, most y), a spot light's held by its cone, then how far in front of
+     * the camera that is set up, in blocks, 1 where the quad covers the whole screen instead and 0 where it does not,
+     * and how many lights the quad lights, its own first; for the other lights of a quad, a quad lighting none. A light
+     * wholly behind the camera lights nothing on screen, so it is left out of all three blocks.
      */
     public static int writeLightsAndVolumes(ByteBuffer lightsInto, ByteBuffer volumesInto, ByteBuffer shadowsInto,
         ShadowEntries entries, Matrix4fc modelView, Vec3 camera, List<? extends DrawnLight> lights,
@@ -120,12 +126,17 @@ public final class LightBlocks {
     private static void writeLight(ByteBuffer into, DrawnLight light, Matrix4fc modelView, Vector3f first,
         Vector3f second, Vector3f facing, int gameLightTexel) {
         putVec4(into, first, light.reach());
-        putVec4(into, second, 0F);
+        putVec4(into, second, coneCosine(light, light.coneInner()));
         float strength = light.intensity() * light.fade();
         into.putFloat(light.red() * strength).putFloat(light.green() * strength).putFloat(light.blue() * strength)
             .putFloat(gameLightTexel);
         modelView.transformDirection(facing.set(light.facingX(), light.facingY(), light.facingZ()));
-        putVec4(into, facing, 0F);
+        putVec4(into, facing, coneCosine(light, light.coneOuter()));
+    }
+
+    /** The cosine of the half-angle of one of a light's cones, or {@link #OPEN_CONE_COSINE} for a light without. */
+    private static float coneCosine(DrawnLight light, float angle) {
+        return light.hasCone() ? (float) Math.cos(angle) : OPEN_CONE_COSINE;
     }
 
     private static void putVec4(ByteBuffer into, Vector3f xyz, float w) {
@@ -149,6 +160,8 @@ public final class LightBlocks {
         private final Vector3f first = new Vector3f();
         private final Vector3f second = new Vector3f();
         private final Vector3f facing = new Vector3f();
+        /** A spot light's aim in view space, as its volume is measured. */
+        private final Vector3f aim = new Vector3f();
 
         VolumeWriter(ByteBuffer lightsInto, ByteBuffer volumesInto, ByteBuffer shadowsInto, ShadowEntries entries,
             Matrix4fc modelView, Vec3 camera, ToIntFunction<? super DrawnLight> gameLight) {
@@ -161,10 +174,17 @@ public final class LightBlocks {
             this.gameLight = gameLight;
         }
 
-        /** Measures a light's volume, which {@link #volume} then holds; false when it lights nothing on screen. */
+        /**
+         * Measures a light's volume, which {@link #volume} then holds, a spot light's by its cone; false when it lights
+         * nothing on screen.
+         */
         boolean measure(DrawnLight light) {
             viewEnds(light, modelView, camera, first, second);
-            return volume.measure(first, second, light.reach());
+            if (!light.hasCone()) {
+                return volume.measure(first, second, light.reach());
+            }
+            modelView.transformDirection(aim.set(light.facingX(), light.facingY(), light.facingZ()));
+            return volume.measureCone(first, aim, light.reach(), light.coneOuter());
         }
 
         /** Writes the lights of that quad, the first carrying the quad's volume and the others a quad lighting none. */

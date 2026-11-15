@@ -1,5 +1,6 @@
 package dev.luminel.render;
 
+import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
 /**
@@ -18,6 +19,10 @@ import org.joml.Vector3fc;
  * light when the projection moves the eye by up to {@link #BOB_MARGIN}: a point of the light seen from the moved eye
  * lands on the quad's plane within that distance of where it lands seen from the eye itself, never farther, as long as
  * the plane lies beyond it.
+ *
+ * <p>A spot light lights only the part of its reach within its outer cone, which is held by a smaller sphere than its
+ * reach round it while the cone is narrower than 60 degrees from its aim ({@link #measureCone}), so its rectangle is
+ * that sphere's.
  */
 public final class LightVolume {
     /**
@@ -38,6 +43,8 @@ public final class LightVolume {
     private float mostX;
     private float mostY;
     private float depth;
+    /** The middle of the sphere round a spot light's cone, kept, as lights are measured each frame. */
+    private final Vector3f coneMiddle = new Vector3f();
 
     /**
      * Works out the volume of a light whose stretch runs between those view-space ends, reaching that far from its
@@ -60,6 +67,23 @@ public final class LightVolume {
         mostY = Math.max(mostSlope(first.y(), firstDepth, radius), mostSlope(second.y(), secondDepth, radius));
         depth = Math.max(firstDepth, secondDepth) + radius;
         return true;
+    }
+
+    /**
+     * Works out the volume of a spot light shining from that view-space apex along {@code aim}, of unit length,
+     * reaching that far in blocks, its outer cone that angle from its aim in radians: as {@link #measure} does for the
+     * smallest sphere holding the part of its reach within the cone, where that is smaller than its reach round the
+     * apex, and for that reach otherwise. Such a sphere's middle lies on the aim as far from the apex as from the rim
+     * of the cone's cap, {@code reach / (2 cos angle)}, which is its radius too; the cap's tip and every point within
+     * the cone lie nearer to it. It is smaller than the reach for a cone narrower than 60 degrees.
+     */
+    public boolean measureCone(Vector3fc apex, Vector3fc aim, float reach, float outerAngle) {
+        float radius = reach / (2F * (float) Math.cos(outerAngle));
+        if (!(radius > 0F && radius < reach)) {
+            return measure(apex, apex, reach);
+        }
+        coneMiddle.set(aim).mul(radius).add(apex);
+        return measure(coneMiddle, coneMiddle, radius);
     }
 
     /** Whether the light reaches round the camera, or near the plane through the eye, and covers the whole screen. */

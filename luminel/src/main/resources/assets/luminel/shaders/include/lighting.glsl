@@ -8,10 +8,12 @@
 //
 // A light is packed as four vec4s, the same in every version's uniform block, so that luminelShade can read it whole:
 //   [0] xyz one end of the stretch it shines from, w its reach in blocks, measured from the nearest point of it;
-//   [1] xyz the other end, the first again for a point light; w unused;
+//   [1] xyz the other end, the first again for a point light and a spot light; w the cosine of a spot light's inner
+//       cone's half-angle, LUMINEL_OPEN_CONE for any other light;
 //   [2] rgb its colour times its intensity and fade; w the game's own light where it hangs, its block light times
 //       LUMINEL_LIGHT_LEVELS plus its sky light (luminelGameLightTexel);
-//   [3] xyz the way it faces, of unit length, or zero for a light facing every way; w unused.
+//   [3] xyz the way it faces, of unit length (a spot light's aim), or zero for a light facing every way; w the cosine
+//       of a spot light's outer cone's half-angle, LUMINEL_OPEN_CONE for any other light.
 //
 // Every version's renderer draws lights over only the part of the screen they reach, so it also hands over a volume
 // for each light, two vec4s more in a block of its own beside the lights' (render.LightBlocks), as the CPU works them
@@ -141,6 +143,38 @@ bool luminelReaches(vec3 position, vec4 first, vec4 second, vec4 facing) {
     vec3 nearest = luminelNearestOnStretch(position, first.xyz, second.xyz);
     vec3 toLight = nearest - position;
     return dot(toLight, toLight) < first.w * first.w && luminelFacingShare(position, nearest, facing.xyz) > 0.0;
+}
+
+// The cosine of the half-angle a light without a cone is written with for both its cones, a cone open all the way
+// round: every light but a spot light, which luminelConeShare then lets through everywhere.
+const float LUMINEL_OPEN_CONE = -1.0;
+// The least a spot light's cone fades over, as a cosine from its outer cone to its inner: a cone given a hard edge, its
+// two angles the same, fades over this sliver rather than dividing by nothing.
+const float LUMINEL_CONE_LEAST_FADE = 1e-4;
+
+// How much of a light its cone lets through to a position, by the angle between the light's facing (a spot light's
+// aim) and the way from the light to the position: all of it within the inner cone, fading smoothly to none at the
+// outer, and all of it for a light without a cone. A spot light shines from its first end; the cosines of its cones'
+// half-angles are the w of its second and fourth vec4s, as packed above.
+float luminelConeShare(vec3 position, vec4 first, vec4 second, vec4 facing) {
+    if (facing.w <= LUMINEL_OPEN_CONE) {
+        return 1.0;
+    }
+    vec3 away = position - first.xyz;
+    float along = dot(away, facing.xyz) * inversesqrt(max(dot(away, away), 1e-8));
+    return smoothstep(facing.w, max(second.w, facing.w + LUMINEL_CONE_LEAST_FADE), along);
+}
+
+// Whether a light can add anything at a position, as luminelReaches says, and within its cone: a pixel outside the
+// cones of all its quad's spot lights is let go before its normal is rebuilt.
+bool luminelReachesInCone(vec3 position, vec4 first, vec4 second, vec4 facing) {
+    return luminelReaches(position, first, second, facing) && luminelConeShare(position, first, second, facing) > 0.0;
+}
+
+// The colour one light adds to a surface, as luminelShade gives it, times what its cone lets through.
+vec3 luminelShadeInCone(vec3 position, vec3 normal, vec4 first, vec4 second, vec4 colour, vec4 facing) {
+    return luminelShade(position, normal, first, second, colour, facing)
+        * luminelConeShare(position, first, second, facing);
 }
 
 // The hue of a colour on screen with its brightness taken out, for shaping light by what a surface shows: a dark red
