@@ -39,6 +39,11 @@ public final class PassTimer {
     //? if <26.2 {
     /** How long after one timed frame the next may be timed, in nanoseconds: waiting for the GPU costs the frame. */
     private static final long TIMED_EVERY_NANOS = 250_000_000L;
+    /**
+     * The usage of the wake-up texture: drawn into, and cleared by the command encoder, which from 26.1 clears only a
+     * texture it may copy into.
+     */
+    private static final int WAKE_UP_USAGE = GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_COPY_DST;
 
     /** The queries whose results the GPU has not given back yet, oldest first. */
     private final Deque<GpuQuery> pending = new ArrayDeque<>();
@@ -149,8 +154,8 @@ public final class PassTimer {
     private void settle(CommandEncoder encoder) {
         GL11C.glFinish();
         if (wakeUp == null) {
-            wakeUp = RenderSystem.getDevice().createTexture(() -> "Luminel timer wake-up",
-                GpuTexture.USAGE_RENDER_ATTACHMENT, TextureFormat.RGBA8, 1, 1, 1, 1);
+            wakeUp = RenderSystem.getDevice().createTexture(() -> "Luminel timer wake-up", WAKE_UP_USAGE,
+                TextureFormat.RGBA8, 1, 1, 1, 1);
         }
         encoder.clearColorTexture(wakeUp, 0);
     }
