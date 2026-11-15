@@ -29,10 +29,10 @@
 // ship checks build (skipped without it). --ship-shadows off holds the shadows of Sable's ships off for the whole run,
 // as luminel:shipshadows does: under it the checks of a ship's shadow must fail.
 // --shots keeps a screenshot of each lit scene in a folder, named for the node and setup: the pad under a red light and
-// under a blue, the room, the wall's shadow with shadows on and off, and the strip and lamp of the mounted check. The
-// checks play in a fresh flat world, made for them and deleted again once every check held; a failed run leaves it to
-// be looked at. The exit code is 0 when every check held or was skipped, 1 when one failed, and 2 when a game could
-// not be started or reached.
+// under a blue, the spot light's pool, the room, the wall's shadow with shadows on and off, and the strip and lamp of
+// the mounted check. The checks play in a fresh flat world, made for them and deleted again once every check held; a
+// failed run leaves it to be looked at. The exit code is 0 when every check held or was skipped, 1 when one failed, and
+// 2 when a game could not be started or reached.
 import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -95,6 +95,16 @@ const SEGMENT_REACH = 2.5;
 // How far past a segment's end, and beside its middle, its control spots lie, in blocks.
 const SEGMENT_BEYOND = 3;
 const SEGMENT_BESIDE = 4;
+// The spot check's light, hung higher than the others and reaching farther, so that a light without a cone lights the
+// pad beside the spot under it clearly: its height and reach in blocks, its inner and outer cones in degrees from its
+// aim (lighting a disc about two blocks across round the spot under it), how far east of the centre the spot beside
+// lies, within its reach but some 40 degrees from its aim, and how much a light without a cone must tint that spot
+// there for the spot light's leaving it be to mean anything.
+const SPOT_HEIGHT = 3;
+const SPOT_REACH = 6;
+const SPOT_CONE = [10, 20];
+const SPOT_BESIDE = 2.5;
+const BESIDE_LIT = 20;
 // The overlap check: how many lights of one colour hang together over the pad's centre, enough that adding them would
 // clip every channel to 255; and the least a channel may read below 255 under them, 0-255.
 const STACKED = 3;
@@ -693,6 +703,37 @@ function checkSegment(node, start) {
     Object.entries(rises).map(([name, rise]) => `${name} ${rise}`).join(", "));
 }
 
+// A spot light shines in its cone and nowhere else (docs/plan.md 3): hung over the pad, a red point light tints the
+// spot under it and one beside it, within its reach; turned into a spot aimed straight down, it tints the spot under
+// it and leaves the one beside it, outside its cone, as it was; aimed sideways, it leaves the spot under it as it was
+// too. Skipped where the backend drawing draws lights but not spot lights (luminel:status's kinds), as a shader pack
+// declaring the contract does.
+function checkSpot(node, start) {
+  if (!drawsHere(node, "spot")) {
+    return;
+  }
+  const status = must(node, "luminel:status");
+  if (status.drawing && !status.kinds.includes("SpotLight")) {
+    skip("spot", "the backend drawing draws no spot lights", `backend ${status.backend}, kinds ${status.kinds}`);
+    return;
+  }
+  const centre = layPad(node, start);
+  const spots = { under: centre, beside: onPad(centre, SPOT_BESIDE) };
+  const lamp = `luminel:light add lamp ${pos(over(centre, SPOT_HEIGHT))} colour=red reach=${SPOT_REACH}`;
+  const before = read(node, "", spots);
+  const point = read(node, lamp, spots);
+  const down = read(node, `${lamp} aim=0,-1,0 cone=${SPOT_CONE.join(",")}`, spots);
+  photograph(node, "spot");
+  const sideways = read(node, `luminel:light move lamp ${pos(over(centre, SPOT_HEIGHT))} aim=1,0,0`, spots);
+  send(node, "?luminel:light remove lamp");
+  const [pointBeside, under, beside, turned] = [change(before, point, "beside", "r"),
+    change(before, down, "under", "r"), change(before, down, "beside", "r"), change(before, sideways, "under", "r")];
+  expect(pointBeside >= BESIDE_LIT && under >= LIT && Math.abs(beside) < STILL && Math.abs(turned) < STILL,
+    "a spot light aimed down tints the pad under it and not beside it, where a point light tints both, and aimed "
+      + "sideways leaves the pad under it as it was",
+    `a point beside +${pointBeside}; the spot under +${under}, beside ${beside}; aimed sideways, under ${turned}`);
+}
+
 // Overlapping lights share the headroom a surface has left rather than add past white (docs/plan.md 5): three warm
 // lights hung together over the pad light the spot under them more than one alone, yet leave every channel short of
 // 255, where adding them would clip the spot to flat white.
@@ -1264,6 +1305,7 @@ const CHECKS = {
   moves: { run: checkMoves, smoke: false, about: "a light moved lights where it is now and no longer where it was" },
   fades: { run: checkFades, smoke: false, about: "a removed light fades out over a few ticks, no pop" },
   segment: { run: checkSegment, smoke: false, about: "a segment light lights a band along its whole length" },
+  spot: { run: checkSpot, smoke: false, about: "a spot light lights the pad within its cone and nowhere else" },
   overlap: {
     run: checkOverlap, smoke: false,
     about: "overlapping lights share the headroom the surface has left rather than clip to white",

@@ -17,6 +17,7 @@ import dev.luminel.api.LightStatus;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import dev.luminel.api.SegmentLight;
+import dev.luminel.api.SpotLight;
 import dev.luminel.backend.BackendSelector;
 import dev.luminel.client.Colours;
 import dev.luminel.client.LightGrid;
@@ -32,8 +33,9 @@ import net.minecraft.world.phys.Vec3;
  * The commands Luminel gives Blockpilot for the play tests (tools/playtest.mjs), in its {@code luminel:} namespace:
  * {@code status} says which backend draws and how (the one that would draw were it not held, the lights placed and
  * drawn, what the pass costs, whether a shader pack is in use, how many of Sable's ships are near and the grids of
- * their blocks kept); {@code light add|move|remove|clear} places, moves and takes away a script's lights, each a point
- * or a segment by a name the script chooses, through the public API as the test owner {@value ScriptLights#OWNER};
+ * their blocks kept); {@code light add|move|remove|clear} places, moves and takes away a script's lights, each a point,
+ * a segment or a spot by a name the script chooses, through the public API as the test owner {@value
+ * ScriptLights#OWNER};
  * {@code lights} lists them; {@code grid} fills a square round the player with lights, past the backend's cap if asked;
  * {@code backend} holds the pick to one backend, "none" for a negative control, or lets it go; {@code shaderpacks}
  * draws the lights under a shader pack or leaves them out under one, as the player's setting does; {@code shadows}
@@ -52,6 +54,8 @@ public final class PlayTestCommands {
     /** The words that draw the lights under a shader pack, or leave them out under one. */
     private static final String DRAW = "draw";
     private static final String SKIP = "skip";
+    /** What parts a spot light's two cone angles in the light command's cone option. */
+    private static final String CONE_SEPARATOR = ",";
     /** The words that turn shadows on and off. */
     private static final String ON = "on";
     private static final String OFF = "off";
@@ -74,6 +78,7 @@ public final class PlayTestCommands {
             .field("backend", "the backend that drew the last frame: depth, veil, shaderpack (the shader pack draws"
                 + " the lights itself) or none")
             .field("drawing", "whether light is drawn, as the API tells mods")
+            .field("kinds", "the kinds of light drawn, as the API tells mods: PointLight, SegmentLight, SpotLight")
             .field("available", "the backend that would draw were the pick not held; none where nothing can draw")
             .field("held", "the backend the pick is held to by luminel:backend, or auto")
             .field("max", "the most lights the backend drawing takes")
@@ -107,13 +112,19 @@ public final class PlayTestCommands {
                 ArgType.NUMBER)
             .option("intensity", "how bright, from 0 to 1; 1 unless given", ArgType.NUMBER)
             .option("facing", "the way it faces, nx,ny,nz, lighting nothing behind it", ArgType.POSITION)
-            .help("places a light by a name of the script's (a point at <at>, or a segment from <at> to <to>), sets"
-                + " the one placed by it already, moves it keeping what is not given, or takes it away; clear takes"
-                + " every light of the script's away")
+            .option("aim", "a spot light's aim, dx,dy,dz, the same as its facing; makes the light at <at> a spot",
+                ArgType.POSITION)
+            .option("cone", "a spot light's inner and outer cones, degrees from its aim, inner,outer; makes the light"
+                + " at <at> a spot, " + SpotLight.DEFAULT_INNER_ANGLE + CONE_SEPARATOR + SpotLight.DEFAULT_OUTER_ANGLE
+                + " unless given")
+            .help("places a light by a name of the script's (a point at <at>, a segment from <at> to <to>, or a spot at"
+                + " <at> given an aim or a cone), sets the one placed by it already, moves it keeping what is not"
+                + " given, or takes it away; clear takes every light of the script's away")
             .field("name", "the light's name")
-            .field("kind", "point or segment")
-            .field("at", "the point, or the segment's first end")
+            .field("kind", "point, segment or spot")
+            .field("at", "the point, the segment's first end or the spot")
             .field("to", "the segment's other end")
+            .field("cone", "the spot's inner and outer cones, in degrees from its aim")
             .field("count", "the script's lights placed now")
             .example("luminel:light add lamp 10.5,-58.5,3.5 colour=red reach=3"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("lights", (context, args) -> commands.lights())
@@ -173,6 +184,7 @@ public final class PlayTestCommands {
         return Result.ok(new Fields()
             .put("backend", status.backend())
             .put("drawing", status.drawing())
+            .put("kinds", status.kinds().stream().map(Class::getSimpleName).sorted().toList())
             .put("available", client.selector().best().id())
             .put("held", heldName())
             .put("max", status.maxLights())
@@ -203,15 +215,15 @@ public final class PlayTestCommands {
     }
 
     /**
-     * The light a call places: a point at its {@code at}, or a segment on to its {@code to}, of the colour, reach,
-     * intensity and facing it gives, the rest as {@code before} had them, or the API's defaults for a new light.
+     * The light a call places: a point at its {@code at}, a segment on to its {@code to}, or a spot at its {@code at}
+     * when it gives an aim or a cone or {@code before} was a spot, of the colour, reach, intensity, facing and cone it
+     * gives, the rest as {@code before} had them, or the API's defaults for a new light.
      */
     private static Light lightOf(CommandContext context, Args args, Light before) throws CommandException {
         Position at = context.resolve(args.position("at"));
         Position to = args.has("to") ? context.resolve(args.position("to")) : null;
-        Light light = to == null ? PointLight.at(at.x(), at.y(), at.z())
-            : SegmentLight.between(at.x(), at.y(), at.z(), to.x(), to.y(), to.z());
         try {
+            Light light = shapeOf(at, to, args, before);
             light = light.colour(colour(args, before))
                 .reach((float) args.numberOption("reach", before == null ? Light.DEFAULT_REACH : before.reach()))
                 .intensity((float) args.numberOption("intensity",
@@ -219,6 +231,35 @@ public final class PlayTestCommands {
             return facing(light, args, before);
         } catch (IllegalArgumentException e) {
             throw new CommandException("bad_light", e.getMessage());
+        }
+    }
+
+    /**
+     * The light's shape before its colour and the rest: a segment when the call gives two ends, a spot when it gives an
+     * aim or a cone or {@code before} was a spot, in the cone it gives or {@code before} had, a point otherwise.
+     */
+    private static Light shapeOf(Position at, Position to, Args args, Light before) throws CommandException {
+        if (to != null) {
+            return SegmentLight.between(at.x(), at.y(), at.z(), to.x(), to.y(), to.z());
+        }
+        String cone = args.option("cone");
+        if (args.option("aim") == null && cone == null && !(before instanceof SpotLight)) {
+            return PointLight.at(at.x(), at.y(), at.z());
+        }
+        SpotLight spot = SpotLight.at(at.x(), at.y(), at.z());
+        if (cone != null) {
+            return spot.cone(angle(cone, 0), angle(cone, 1));
+        }
+        return before instanceof SpotLight earlier ? spot.cone(earlier.innerAngle(), earlier.outerAngle()) : spot;
+    }
+
+    /** One of the two angles of a cone option, inner,outer, in degrees, by its place: 0 inner, 1 outer. */
+    private static float angle(String cone, int place) throws CommandException {
+        String[] angles = cone.split(CONE_SEPARATOR);
+        try {
+            return Float.parseFloat(angles[place]);
+        } catch (NumberFormatException | ArrayIndexOutOfBoundsException e) {
+            throw new CommandException("bad_cone", cone);
         }
     }
 
@@ -235,9 +276,13 @@ public final class PlayTestCommands {
         return rgb;
     }
 
-    /** The light facing the way a call asks, or the way {@code before} faced, or every way. */
+    /**
+     * The light facing the way a call asks, a spot's aim being its facing, or the way {@code before} faced, or as it
+     * was made: every way, or a new spot straight down.
+     */
     private static Light facing(Light light, Args args, Light before) {
-        Position facing = args.option("facing") == null ? null : Position.parse(args.option("facing"));
+        String given = args.option("aim") == null ? args.option("facing") : args.option("aim");
+        Position facing = given == null ? null : Position.parse(given);
         if (facing != null) {
             return light.facing(facing.x(), facing.y(), facing.z());
         }
@@ -339,7 +384,7 @@ public final class PlayTestCommands {
         return held == null ? AUTO : held;
     }
 
-    /** A light's name and what it is: its kind, ends, colour, reach, intensity and facing. */
+    /** A light's name and what it is: its kind, ends, cone, colour, reach, intensity and facing. */
     private static Fields describe(String name, Light light) {
         Fields fields = new Fields().put("name", name);
         if (light instanceof SegmentLight segment) {
@@ -348,6 +393,9 @@ public final class PlayTestCommands {
                 .put("to", List.of(segment.x2(), segment.y2(), segment.z2()));
         } else if (light instanceof PointLight point) {
             fields.put("kind", "point").put("at", List.of(point.x(), point.y(), point.z()));
+        } else if (light instanceof SpotLight spot) {
+            fields.put("kind", "spot").put("at", List.of(spot.x(), spot.y(), spot.z()))
+                .put("cone", List.of((double) spot.innerAngle(), (double) spot.outerAngle()));
         }
         fields.put("colour", String.format("%06x", light.colour()))
             .put("reach", (double) light.reach())
