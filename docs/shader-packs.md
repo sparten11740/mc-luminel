@@ -117,7 +117,8 @@ view bobbing.
 
 Beyond 32 lights in one tile, the least ranked are left out of that tile; a forward pack so tests at most 32 lights a
 pixel, and most pixels far fewer. Every light reaching round the camera is listed in every tile, so a room hung with
-many lights fills the tiles soonest.
+many lights fills the tiles soonest. A pack may test fewer by defining `LUMINEL_MOST_LIGHTS_A_PIXEL` before the
+include, for its lighter profiles: the lights it leaves out are again the least ranked.
 
 ## How Luminel knows a pack draws its light
 

@@ -1,0 +1,204 @@
+// Luminel's lights in a shader pack: the include of Luminel's shader-pack contract, version 1, as docs/shader-packs.md
+// in Luminel's repository describes it (github.com/sparten11740/mc-luminel).
+//
+// Licence: CC0 1.0 Universal (creativecommons.org/publicdomain/zero/1.0). To the extent possible under law, Luminel's
+// authors waive all copyright and related or neighbouring rights to this file, so that any shader pack may copy it
+// under whatever licence the pack has. CC0 is the working assumption while the choice of licence for this file is
+// still open; Luminel itself is Apache-2.0 or MIT.
+//
+// A pack names Luminel's texture in its shaders.properties,
+//     customTexture.luminelLights = luminel:lights
+// includes this file in the programs that light surfaces, and adds Luminel's light to its block light before it
+// multiplies by the surface's colour:
+//     blockLight += luminelLight(playerPos, worldNormal) * MY_BLOCKLIGHT_SCALE;
+// where playerPos is the surface's position relative to the camera in world axes, in blocks, and worldNormal its unit
+// normal in world axes. The light is linear RGB with Rec. 709 primaries; 1 is what a white light of intensity 1 gives a
+// surface facing it at the light itself, the strength of the game's brightest block light, so a pack scales it by what
+// it scales its own block light by at level 15. Without Luminel, Iris binds its missing texture and the light is 0.
+//
+// It needs GLSL 3.30 or newer (texelFetch, uintBitsToFloat, unsigned integers). The parts between the markers are
+// Luminel's own lighting maths, copied from its renderer (assets/luminel/shaders/include/lighting.glsl) by
+// tools/include.mjs, so that a light looks the same drawn by a pack as by Luminel: change them there, not here.
+
+uniform sampler2D luminelLights;
+
+// The header's first word, the bytes L, M, N, L, red to alpha; and the contract's version this file reads, which a
+// texture of the same or a later version holds, as its layout only grows.
+const uint LUMINEL_MAGIC = 0x4C4E4D4Cu;
+const uint LUMINEL_CONTRACT = 1u;
+// Texels a row of the texture, each holding one word.
+const int LUMINEL_WIDTH = 256;
+// Where the header keeps each thing, by word: the version, the light count, where the lights start and the words a
+// light takes, where the tiles start, the words a tile takes and the most lights a tile lists, the grid's columns and
+// rows, its rectangle of view slopes (least x, least y, most x, most y), and the view (three columns of a rotation,
+// then a translation) taking a position relative to the camera into view space.
+const int LUMINEL_AT_CONTRACT = 1;
+const int LUMINEL_AT_COUNT = 2;
+const int LUMINEL_AT_LIGHTS = 3;
+const int LUMINEL_AT_LIGHT_WORDS = 4;
+const int LUMINEL_AT_TILES = 5;
+const int LUMINEL_AT_TILE_WORDS = 6;
+const int LUMINEL_AT_TILE_LIGHTS = 7;
+const int LUMINEL_AT_COLUMNS = 8;
+const int LUMINEL_AT_ROWS = 9;
+const int LUMINEL_AT_GRID = 10;
+const int LUMINEL_AT_VIEW = 14;
+// Where a light keeps each thing, by word from its first: one end, its reach, the other end, its intensity, its colour
+// (linear), its fade, and the way it faces (zero for a light facing every way).
+const int LUMINEL_LIGHT_FIRST = 0;
+const int LUMINEL_LIGHT_REACH = 3;
+const int LUMINEL_LIGHT_SECOND = 4;
+const int LUMINEL_LIGHT_INTENSITY = 7;
+const int LUMINEL_LIGHT_COLOUR = 8;
+const int LUMINEL_LIGHT_FADE = 11;
+const int LUMINEL_LIGHT_FACING = 12;
+// Lights' numbers a tile packs into each of its words, a byte each.
+const int LUMINEL_NUMBERS_A_WORD = 4;
+// The most lights luminelLight tests for one pixel, the least ranked of a tile left out beyond it; a pack may define it
+// lower before including this file, for its lighter profiles. A tile lists at most 32.
+#ifndef LUMINEL_MOST_LIGHTS_A_PIXEL
+#define LUMINEL_MOST_LIGHTS_A_PIXEL 32
+#endif
+// How far in front of the camera a position's slopes are taken at least, in blocks, so that a position at the camera
+// or behind it falls in an edge tile rather than dividing by nothing.
+const float LUMINEL_NEAREST = 1e-4;
+
+// <shared with luminel.glsl>
+// How tightly light gathers about its source beyond the smooth window to its reach, against the square of the distance
+// as a share of the reach: 0 leaves only the window; 1 leaves light at 45% of its strength halfway to its reach and 12%
+// three quarters of the way. A longer reach spreads the same shape farther, so it lights its middle more strongly too.
+const float LUMINEL_DISTANCE_FALLOFF = 1.0;
+// How far behind a facing light a surface fades out, in blocks: the wall a strip lies on is lit, the room behind the
+// wall is not.
+const float LUMINEL_BEHIND_FADE = 0.5;
+// How far before its nearest point, along its facing, a facing light seems to shine from when a surface turns to it,
+// in blocks: a strip lying on a floor lights the floor round it, as an LED strip does, where light from the floor's own
+// plane would only graze it. Its distance and reach are still measured from the strip itself.
+const float LUMINEL_FACING_LIFT = 0.5;
+// </shared with luminel.glsl>
+
+// <shared with luminel.glsl>
+// The point of the stretch from start to end nearest a position: start when the two are the same point.
+vec3 luminelNearestOnStretch(vec3 position, vec3 start, vec3 end) {
+    vec3 along = end - start;
+    float lengthSquared = dot(along, along);
+    float t = lengthSquared > 0.0 ? clamp(dot(position - start, along) / lengthSquared, 0.0, 1.0) : 0.0;
+    return start + along * t;
+}
+
+// How much of a light reaches a position from its nearest point, by the way it faces: all of it before the light and
+// level with it, fading out over LUMINEL_BEHIND_FADE behind it, and all of it for a light facing every way (a zero
+// facing).
+float luminelFacingShare(vec3 position, vec3 nearest, vec3 facing) {
+    return clamp(1.0 + dot(position - nearest, facing) / LUMINEL_BEHIND_FADE, 0.0, 1.0);
+}
+
+// How much of a light's strength is left at a distance (squared, in blocks) from its nearest point: 1 at the light,
+// falling smoothly to 0 at its reach and nothing beyond.
+float luminelFalloff(float distanceSquared, float reach) {
+    float reachSquared = reach * reach;
+    if (distanceSquared >= reachSquared) {
+        return 0.0;
+    }
+    float share = distanceSquared / reachSquared;
+    float window = 1.0 - share;
+    return window * window / (1.0 + LUMINEL_DISTANCE_FALLOFF * share);
+}
+
+// The colour one light adds to a surface at a position with that normal, from the light's four vec4s (one end with its
+// reach, the other end, its colour times its intensity and fade, the way it faces), all in one space: view space in
+// Luminel's renderer, world axes relative to the camera in a shader pack. Its falloff from the nearest point of its
+// stretch, how squarely the surface faces that point (lifted LUMINEL_FACING_LIFT along a facing light's facing), and
+// how much of it the way it faces lets through.
+vec3 luminelShade(vec3 position, vec3 normal, vec4 first, vec4 second, vec4 colour, vec4 facing) {
+    vec3 nearest = luminelNearestOnStretch(position, first.xyz, second.xyz);
+    vec3 toLight = nearest - position;
+    float falloff = luminelFalloff(dot(toLight, toLight), first.w);
+    if (falloff <= 0.0) {
+        return vec3(0.0);
+    }
+    vec3 toShine = toLight + facing.xyz * LUMINEL_FACING_LIFT;
+    float lambert = max(dot(normal, toShine * inversesqrt(max(dot(toShine, toShine), 1e-8))), 0.0);
+    return colour.rgb * (lambert * falloff * luminelFacingShare(position, nearest, facing.xyz));
+}
+// </shared with luminel.glsl>
+
+// One word of the texture: its texel's four bytes, red the least significant.
+uint luminelWord(int index) {
+    vec4 texel = texelFetch(luminelLights, ivec2(index % LUMINEL_WIDTH, index / LUMINEL_WIDTH), 0);
+    uvec4 bytes = uvec4(texel * 255.0 + 0.5);
+    return bytes.r | (bytes.g << 8u) | (bytes.b << 16u) | (bytes.a << 24u);
+}
+
+// One word as a count or an index.
+int luminelInt(int index) {
+    return int(luminelWord(index));
+}
+
+// One word as a float, to the bit as Luminel worked it out.
+float luminelFloat(int index) {
+    return uintBitsToFloat(luminelWord(index));
+}
+
+// Three words in a row as a vector.
+vec3 luminelVec3(int index) {
+    return vec3(luminelFloat(index), luminelFloat(index + 1), luminelFloat(index + 2));
+}
+
+// Whether Luminel hands this pack its lights this frame: the texture is Luminel's, of a version this file reads.
+// False without Luminel, and while Luminel's own pass draws the lights instead.
+bool luminelPresent() {
+    return luminelWord(0) == LUMINEL_MAGIC && luminelWord(LUMINEL_AT_CONTRACT) >= LUMINEL_CONTRACT;
+}
+
+// How many lights the texture holds this frame, 0 without Luminel.
+int luminelLightCount() {
+    return luminelPresent() ? luminelInt(LUMINEL_AT_COUNT) : 0;
+}
+
+// The tile a position relative to the camera falls in: its slopes in Luminel's view, x and y over the distance in
+// front of the camera, placed in the grid's rectangle and held to the grid, the tiles numbered row after row.
+int luminelTile(vec3 playerPos) {
+    mat3 rotation = mat3(luminelVec3(LUMINEL_AT_VIEW), luminelVec3(LUMINEL_AT_VIEW + 3),
+        luminelVec3(LUMINEL_AT_VIEW + 6));
+    vec3 view = rotation * playerPos + luminelVec3(LUMINEL_AT_VIEW + 9);
+    vec2 slope = view.xy / max(-view.z, LUMINEL_NEAREST);
+    vec2 grid = vec2(luminelInt(LUMINEL_AT_COLUMNS), luminelInt(LUMINEL_AT_ROWS));
+    vec2 least = vec2(luminelFloat(LUMINEL_AT_GRID), luminelFloat(LUMINEL_AT_GRID + 1));
+    vec2 most = vec2(luminelFloat(LUMINEL_AT_GRID + 2), luminelFloat(LUMINEL_AT_GRID + 3));
+    ivec2 place = ivec2(clamp(floor((slope - least) / (most - least) * grid), vec2(0.0), grid - 1.0));
+    return place.y * int(grid.x) + place.x;
+}
+
+// The light one of Luminel's lights, by its number, gives a surface at a position relative to the camera facing that
+// way, both in world axes: nothing beyond its reach, read no further than its ends and reach.
+vec3 luminelLightOf(int light, vec3 playerPos, vec3 worldNormal) {
+    int at = luminelInt(LUMINEL_AT_LIGHTS) + light * luminelInt(LUMINEL_AT_LIGHT_WORDS);
+    vec4 first = vec4(luminelVec3(at + LUMINEL_LIGHT_FIRST), luminelFloat(at + LUMINEL_LIGHT_REACH));
+    vec4 second = vec4(luminelVec3(at + LUMINEL_LIGHT_SECOND), 0.0);
+    vec3 toLight = luminelNearestOnStretch(playerPos, first.xyz, second.xyz) - playerPos;
+    if (dot(toLight, toLight) >= first.w * first.w) {
+        return vec3(0.0);
+    }
+    float strength = luminelFloat(at + LUMINEL_LIGHT_INTENSITY) * luminelFloat(at + LUMINEL_LIGHT_FADE);
+    vec4 colour = vec4(luminelVec3(at + LUMINEL_LIGHT_COLOUR) * strength, 0.0);
+    vec4 facing = vec4(luminelVec3(at + LUMINEL_LIGHT_FACING), 0.0);
+    return luminelShade(playerPos, worldNormal, first, second, colour, facing);
+}
+
+// The light Luminel's lights give a surface at a position relative to the camera, in world axes and blocks, with that
+// unit normal in world axes: linear RGB, the lights listed in the position's tile added together; 0 without Luminel.
+vec3 luminelLight(vec3 playerPos, vec3 worldNormal) {
+    if (!luminelPresent()) {
+        return vec3(0.0);
+    }
+    int record = luminelInt(LUMINEL_AT_TILES) + luminelTile(playerPos) * luminelInt(LUMINEL_AT_TILE_WORDS);
+    int count = min(min(luminelInt(record), luminelInt(LUMINEL_AT_TILE_LIGHTS)), LUMINEL_MOST_LIGHTS_A_PIXEL);
+    vec3 light = vec3(0.0);
+    for (int listed = 0; listed < count; listed++) {
+        uint numbers = luminelWord(record + 1 + listed / LUMINEL_NUMBERS_A_WORD);
+        int number = int((numbers >> (8u * uint(listed % LUMINEL_NUMBERS_A_WORD))) & 0xFFu);
+        light += luminelLightOf(number, playerPos, worldNormal);
+    }
+    return light;
+}

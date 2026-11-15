@@ -2,7 +2,9 @@
 // #moj_import <luminel:lighting.glsl> (#include on 26.3, whose shaders go through shaderc) and keeps only what
 // differs between versions (its uniform blocks, how it reads the depth buffer, its shaping). Everything here works in
 // view space, in blocks, and reads no uniform or sampler of its own, so the shader that imports it decides how its
-// inputs arrive.
+// inputs arrive. The parts between the markers <shared with luminel.glsl> are the shader-pack include's too
+// (assets/luminel/shaderpack/luminel.glsl): tools/include.mjs copies them there, and a unit test fails while the two
+// differ, so a light drawn by a pack keeps the falloff, nearest point and facing it has here.
 //
 // A light is packed as four vec4s, the same in every version's uniform block, so that luminelShade can read it whole:
 //   [0] xyz one end of the stretch it shines from, w its reach in blocks, measured from the nearest point of it;
@@ -20,6 +22,7 @@
 //       instead, 0 when it does not; z how many lights the quad lights, from this one on in the lights' block, 0 for
 //       none; w unused.
 
+// <shared with luminel.glsl>
 // How tightly light gathers about its source beyond the smooth window to its reach, against the square of the distance
 // as a share of the reach: 0 leaves only the window; 1 leaves light at 45% of its strength halfway to its reach and 12%
 // three quarters of the way. A longer reach spreads the same shape farther, so it lights its middle more strongly too.
@@ -31,6 +34,7 @@ const float LUMINEL_BEHIND_FADE = 0.5;
 // in blocks: a strip lying on a floor lights the floor round it, as an LED strip does, where light from the floor's own
 // plane would only graze it. Its distance and reach are still measured from the strip itself.
 const float LUMINEL_FACING_LIFT = 0.5;
+// </shared with luminel.glsl>
 // Below this brightness a pixel's hue is too noisy to trust, so luminelHue fades it towards white.
 const float LUMINEL_HUE_FLOOR = 0.08;
 // The vertices of the quad over the part of the screen a light reaches: two triangles.
@@ -67,6 +71,7 @@ vec3 luminelNormal(vec3 centre, vec3 left, vec3 right, vec3 below, vec3 above) {
     return dot(normal, centre) > 0.0 ? -normal : normal;
 }
 
+// <shared with luminel.glsl>
 // The point of the stretch from start to end nearest a position: start when the two are the same point.
 vec3 luminelNearestOnStretch(vec3 position, vec3 start, vec3 end) {
     vec3 along = end - start;
@@ -94,9 +99,11 @@ float luminelFalloff(float distanceSquared, float reach) {
     return window * window / (1.0 + LUMINEL_DISTANCE_FALLOFF * share);
 }
 
-// The colour one light adds to a surface at a view-space position with that normal, from the light's four vec4s as
-// packed above: its falloff from the nearest point of its stretch, how squarely the surface faces that point (lifted
-// LUMINEL_FACING_LIFT along a facing light's facing), and how much of it the way it faces lets through.
+// The colour one light adds to a surface at a position with that normal, from the light's four vec4s (one end with its
+// reach, the other end, its colour times its intensity and fade, the way it faces), all in one space: view space in
+// Luminel's renderer, world axes relative to the camera in a shader pack. Its falloff from the nearest point of its
+// stretch, how squarely the surface faces that point (lifted LUMINEL_FACING_LIFT along a facing light's facing), and
+// how much of it the way it faces lets through.
 vec3 luminelShade(vec3 position, vec3 normal, vec4 first, vec4 second, vec4 colour, vec4 facing) {
     vec3 nearest = luminelNearestOnStretch(position, first.xyz, second.xyz);
     vec3 toLight = nearest - position;
@@ -108,6 +115,7 @@ vec3 luminelShade(vec3 position, vec3 normal, vec4 first, vec4 second, vec4 colo
     float lambert = max(dot(normal, toShine * inversesqrt(max(dot(toShine, toShine), 1e-8))), 0.0);
     return colour.rgb * (lambert * falloff * luminelFacingShare(position, nearest, facing.xyz));
 }
+// </shared with luminel.glsl>
 
 // The clip-space position of vertex `vertex` (0 to LUMINEL_QUAD_VERTICES - 1) of the quad over the part of the screen
 // some lights reach, from a volume's two vec4s as packed above and the projection the scene was drawn with: that
