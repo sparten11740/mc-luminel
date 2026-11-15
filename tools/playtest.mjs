@@ -7,7 +7,7 @@
 // pad at midnight, seen from straight above so that no sky is in it.
 //
 //   node tools/playtest.mjs [--node <node> | --nodes all] [--smoke] [--keep] [--backend <id>]
-//     [--renderer <setup>] [--shots <folder>] [--blockpilot-jar <jar>] [--list] [check...]
+//     [--renderer <setup>] [--mods <mod,...>] [--shots <folder>] [--blockpilot-jar <jar>] [--list] [check...]
 //
 // --node names the node to play (default the checked-in node); --nodes all plays every node Blockpilot has a jar for,
 // one after another. --smoke plays only the smoke checks, which say a node starts and draws light at all; naming checks
@@ -23,7 +23,9 @@
 // check asks for the lights under the pack (luminel:shaderpacks draw), so it reads them over the pack's picture; but a
 // pack declaring Luminel's contract (docs/shader-packs.md) draws them itself, which the contract, fog and bloom checks
 // read under the test pack (iris:luminel-test), its fog and bloom seen to act on the lights, and under the packs
-// Luminel for Shader Packs patches (iris:photon+luminel, iris:makeup+luminel), whose bloom they leave be.
+// Luminel for Shader Packs patches (iris:photon+luminel, iris:makeup+luminel), whose bloom they leave be. --mods
+// brings other mods tools/renderers.mjs pins into the run the same way, beside any renderer: sable, whose ships the
+// ship checks build (skipped without it).
 // --shots keeps a screenshot of each lit scene in a folder, named for the node and setup: the pad under a red light and
 // under a blue, and the room. The checks play in a fresh flat world, made for them and deleted again once every check
 // held; a failed run leaves it to be looked at. The exit code is 0 when every check held or was skipped,
@@ -33,7 +35,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { answers, GameGone, launcher, must, REPLY_SECONDS, send } from "./blockpilot.mjs";
 import { checkedIn, CLIENT_STARTED, nodeProperties, nodes, ROOT, runDir } from "./nodes.mjs";
-import { clearRenderer, prepareRenderer, rendererLeft, setupOn } from "./renderers.mjs";
+import { clearRenderer, described, otherModsOn, prepareRenderer, rendererLeft, setupOn } from "./renderers.mjs";
 
 // The Blockpilot release the dev clients run, from its GitHub releases (see luminel/blockpilot.gradle.kts).
 const BLOCKPILOT_VERSION = "1.3.1";
@@ -156,10 +158,10 @@ const TIMER_SETTLE = "100t";
 const TIMER_ERROR_MS = 0.05;
 const TIMER_MORE_MS = 0.2;
 
-// How this run plays, as its options set it: the folder lit scenes are photographed into (or null) and the setup of
-// tools/renderers.mjs it is played under, or plain for none.
+// How this run plays, as its options set it: the folder lit scenes are photographed into (or null), the setup of
+// tools/renderers.mjs it is played under, or plain for none, and the other mods it pins that the run brings.
 const PLAIN = "plain";
-const RUN = { shots: null, setup: PLAIN };
+const RUN = { shots: null, setup: PLAIN, mods: [] };
 
 const failures = [];
 const skipped = [];
@@ -938,6 +940,77 @@ function checkMounted(node, start) {
   }
 }
 
+// --- Ships -----------------------------------------------------------------------------------------------------------
+
+// The deck of the ship the ship checks build: white concrete one block thick on the pad, reaching so many blocks each
+// way from its centre, which lies so far west of the pad's centre; and how far east the ship is then moved, in blocks,
+// so that the deck's centre lies as far east of the pad's centre, its old place past the reach of a light over it.
+const DECK_HALF = 2;
+const DECK_WEST = 4;
+const SHIP_MOVE = 8;
+// How far a ship's deck lies over the pad it rests on, in blocks: its top face, one block up.
+const DECK_HEIGHT = 1;
+// How far from the player, who stands south of the pad, the ship just assembled is looked for, in blocks.
+const SHIP_SEARCH = 64;
+
+/**
+ * Whether Sable's ships are read on this run: luminel:status says so where Sable is installed beside a companion
+ * Luminel reads (--mods sable brings it). Where they are not, the check is skipped, saying so, and the caller plays no
+ * further.
+ */
+function sableHere(node, check) {
+  const status = must(node, "luminel:status");
+  if (status.sable !== true) {
+    skip(check, "no Sable here, whose ships it builds (--mods sable brings it)", `sable ${status.sable}`);
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Lays a deck of white concrete on the pad centred on a point of its surface and assembles it into a ship with Sable's
+ * command, which rests on the pad: its id, Sable's UUID for it, and where its pose puts it, as Blockpilot lists it.
+ */
+function buildShip(node, at) {
+  const [x, y, z] = at.map(Math.floor);
+  const corners = `${x - DECK_HALF} ${y} ${z - DECK_HALF} ${x + DECK_HALF} ${y} ${z + DECK_HALF}`;
+  fillBlocks(node, corners, "white_concrete");
+  must(node, `server sable assemble area ${corners}; wait 20t`);
+  const nearest = must(node, `sable:list ${SHIP_SEARCH}`).rows?.[0];
+  if (!nearest) {
+    throw new Error(`no ship was assembled from the deck at ${corners}`);
+  }
+  return { id: nearest.id, at: nearest.at_abs };
+}
+
+// A light given at a block of a Sable ship's plot is drawn where the ship shows that block (docs/plan.md 3): a red
+// light hung over a ship's white deck, at its place in the ship's plot, tints the deck under it, and once the ship is
+// moved eight blocks east, the deck where it is then, the pad where it was as it was. Skipped without Sable.
+function checkShipLight(node, start) {
+  if (!drawsHere(node, "ship-light") || !sableHere(node, "ship-light")) {
+    return;
+  }
+  const centre = layPad(node, start);
+  const ship = buildShip(node, onPad(centre, -DECK_WEST));
+  try {
+    const spots = { west: over(onPad(centre, -DECK_WEST), DECK_HEIGHT),
+      east: over(onPad(centre, SHIP_MOVE - DECK_WEST), DECK_HEIGHT) };
+    const before = read(node, "", spots);
+    const { plot } = must(node, `sable:plot ${ship.id} ${pos(over(spots.west, LIGHT_HEIGHT))}`);
+    const lit = read(node, `luminel:light add aboard ${pos(plot)} colour=red reach=${LIGHT_REACH}`, spots);
+    const [x, y, z] = ship.at;
+    const moved = read(node, `server sable teleport ${ship.id} ${x + SHIP_MOVE} ${y} ${z}`, spots);
+    const [westLit, eastLit, eastMoved, westMoved] = [change(before, lit, "west", "r"),
+      change(before, lit, "east", "r"), change(before, moved, "east", "r"), change(before, moved, "west", "r")];
+    expect(westLit >= LIT && Math.abs(eastLit) < STILL && eastMoved >= LIT && Math.abs(westMoved) < STILL,
+      "a light at a block of a ship's plot lights the ship's deck where the ship is, and moves with it",
+      `deck +${westLit}, pad ${SHIP_MOVE} blocks east ${eastLit}; ship moved east: deck there +${eastMoved}, `
+        + `where it was ${westMoved}`);
+  } finally {
+    send(node, `?server sable remove ${ship.id}`);
+  }
+}
+
 /**
  * The pass's average time on the GPU in milliseconds, as luminel:status reports it, with a grid of that many lights in
  * view from high over them; null while the pass goes untimed.
@@ -1014,32 +1087,46 @@ const CHECKS = {
     run: checkMounted, smoke: false,
     about: "a strip on a wall's face and a light inside a lamp block light round them",
   },
+  "ship-light": {
+    run: checkShipLight, smoke: false,
+    about: "a light at a block of a Sable ship's plot lights the ship's deck where it is, and moves with it",
+  },
   timer: { run: checkTimer, smoke: false, about: "the pass's timer reads above zero, and more for more lights" },
 };
 
+/** What the run brings, as messages name it: its setup and other mods, "sodium with sable", or plain for neither. */
+function runSetup() {
+  return described(RUN.setup === PLAIN ? null : RUN.setup, RUN.mods) || PLAIN;
+}
+
+/** Whether the run brings nothing into the run folder: no renderer and no other mod. */
+function plainRun() {
+  return RUN.setup === PLAIN && RUN.mods.length === 0;
+}
+
 /**
  * Readies a node's run folder for the run: takes out whatever an earlier renderer run left there, and puts the run's
- * renderer in; whether it did. A client already running cannot be given a renderer, nor be trusted to have none when
- * one was left in, so such a run starts a client of its own.
+ * renderer and other mods in; whether it did. A client already running cannot be given them, nor be trusted to have
+ * none when some were left in, so the run plays on it only when it was started under just what the run brings.
  */
 async function prepareRun(node) {
   if (answers(node)) {
-    if (RUN.setup !== PLAIN || rendererLeft(node)) {
+    if ((rendererLeft(node) ?? PLAIN) !== runSetup()) {
       throw new GameGone(`${node}'s dev client runs already, under ${rendererLeft(node) ?? "no renderer"}: close it, `
-        + `so that the run starts one under ${RUN.setup}`);
+        + `so that the run starts one under ${runSetup()}`);
     }
     return false;
   }
   clearRenderer(node);
-  if (RUN.setup === PLAIN) {
+  if (plainRun()) {
     return false;
   }
   let prepared;
   try {
-    prepared = await prepareRenderer(node, RUN.setup);
+    prepared = await prepareRenderer(node, RUN.setup === PLAIN ? null : RUN.setup, RUN.mods);
   } catch (error) {
     clearRenderer(node);
-    throw new GameGone(`${RUN.setup} could not be put into ${node}'s run folder: ${error.message}`);
+    throw new GameGone(`${runSetup()} could not be put into ${node}'s run folder: ${error.message}`);
   }
   console.log(`  with ${[...prepared.mods, prepared.pack].filter(Boolean).map((build) => build.name).join(", ")}`
     + `${prepared.beside.length ? `; beside them in run/mods: ${prepared.beside.join(", ")}` : ""}`);
@@ -1052,7 +1139,7 @@ async function prepareRun(node) {
  */
 function finishRun(node, kept) {
   if (kept) {
-    console.log(`  ${RUN.setup} stays in ${node}'s run folder while its client runs: once it is closed, `
+    console.log(`  ${runSetup()} stays in ${node}'s run folder while its client runs: once it is closed, `
       + `node tools/renderers.mjs --clear ${node}, or the next play test, takes it out`);
     return;
   }
@@ -1065,7 +1152,7 @@ function finishRun(node, kept) {
 
 /** Plays the checks chosen on one node, starting its client if need be and closing it again unless kept. */
 async function playNode(node, chosen, clientProperties, keep, backend) {
-  console.log(`\n${node}${RUN.setup === PLAIN ? "" : ` under ${RUN.setup}`}`);
+  console.log(`\n${node}${plainRun() ? "" : ` under ${runSetup()}`}`);
   let prepared = false;
   let started = false;
   let reached = true;
@@ -1130,16 +1217,18 @@ async function main() {
   }
   const backend = valueOf("--backend") ?? "auto";
   RUN.setup = valueOf("--renderer") ?? PLAIN;
-  const unfit = RUN.setup === PLAIN ? [] : nodesPlayed.map((node) => setupOn(RUN.setup, node).reason).filter(Boolean);
+  RUN.mods = valueOf("--mods")?.split(",") ?? [];
+  const unfit = nodesPlayed.flatMap((node) => [RUN.setup === PLAIN ? null : setupOn(RUN.setup, node).reason,
+    otherModsOn(RUN.mods, node).reason]).filter(Boolean);
   if (unfit.length) {
-    console.error(`--renderer ${RUN.setup}: ${unfit.join("; ")}. See node tools/renderers.mjs.`);
+    console.error(`${runSetup()}: ${unfit.join("; ")}. See node tools/renderers.mjs.`);
     return 2;
   }
   RUN.shots = valueOf("--shots") ? resolve(valueOf("--shots")) : null;
   if (RUN.shots) {
     mkdirSync(RUN.shots, { recursive: true });
   }
-  const takesValue = ["--node", "--nodes", "--blockpilot-jar", "--backend", "--renderer", "--shots"];
+  const takesValue = ["--node", "--nodes", "--blockpilot-jar", "--backend", "--renderer", "--mods", "--shots"];
   const named = args.filter((arg, i) => !arg.startsWith("--") && !takesValue.includes(args[i - 1]));
   const unknown = named.filter((name) => !CHECKS[name]);
   if (unknown.length) {

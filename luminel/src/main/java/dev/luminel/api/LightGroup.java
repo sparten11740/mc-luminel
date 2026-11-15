@@ -47,7 +47,9 @@ public final class LightGroup {
 
     /**
      * Has the group's lights move with the pose given, asked each frame, their positions and facings read as the
-     * pose's own coordinates; null puts them back in world coordinates.
+     * pose's own coordinates; null puts them back in world coordinates. A group needs no pose for lights aboard one of
+     * Sable's ships: a light at a block of the ship's plot, in a group without one, is drawn where the ship shows that
+     * block ({@link Light}); a group following a pose is placed by its pose alone.
      */
     public LightGroup follow(PoseSource pose) {
         LuminelApi.engine().follow(this, pose);

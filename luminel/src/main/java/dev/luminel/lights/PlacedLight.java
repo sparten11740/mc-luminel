@@ -3,14 +3,15 @@ package dev.luminel.lights;
 import dev.luminel.api.Light;
 import dev.luminel.api.LightHandle;
 import dev.luminel.backend.DrawnLight;
-import org.joml.Matrix4d;
+import dev.luminel.backend.Ship;
+import org.joml.Matrix4dc;
 import org.joml.Vector3d;
 
 /**
  * A light placed through the API, as the registry keeps it and a backend draws it: the light as last set, its ends in
- * its group's own coordinates, those ends and its facing in the world this frame, and how it stands in the frame's
- * choice, its distance and rank and the fade it is drawn at. It goes on being drawn while it fades out after it is
- * removed.
+ * its group's own coordinates, those ends and its facing in the world this frame (placed by its group's pose, or
+ * aboard the ship whose plot it is given in), and how it stands in the frame's choice, its distance and rank and the
+ * fade it is drawn at. It goes on being drawn where it was last placed while it fades out, removed or hidden.
  */
 final class PlacedLight implements DrawnLight {
     final LightHandle handle;
@@ -23,6 +24,15 @@ final class PlacedLight implements DrawnLight {
     private final Vector3d facing = new Vector3d();
     /** An end on its way through the pose, kept so that placing a light each frame makes nothing new. */
     private final Vector3d end = new Vector3d();
+    /** The light as given, in the level's own blocks, for what reads the level round it ({@link #inLevel}). */
+    private final DrawnLight asGiven = new AsGiven();
+    /** Whether it lies in the plot grid, given at a block of a ship's plot in a group without a pose. */
+    private boolean inPlotGrid;
+    /**
+     * Whether it is placed this frame: false while it lies in the plot grid and no ship holds its place, so that it
+     * is not chosen and fades out where it was last drawn.
+     */
+    boolean placed;
     /** Whether it holds one of the backend's places, drawn at its fade. */
     boolean drawn;
     /** Whether it is among the lights the frame chose to draw. */
@@ -38,7 +48,7 @@ final class PlacedLight implements DrawnLight {
         this.handle = handle;
         this.group = group;
         set(light);
-        place(null);
+        transform(null);
     }
 
     /** Takes a new value: a map write, drawn from the next frame on. */
@@ -51,8 +61,34 @@ final class PlacedLight implements DrawnLight {
         return light;
     }
 
-    /** Places the light in the world for this frame: by the pose given, or where it was put when there is none. */
-    void place(Matrix4d localToWorld) {
+    /**
+     * Places the light in the world for this frame: by its group's pose when it follows one; otherwise where it was
+     * put, or, given in the plot grid, where the ship whose plot holds it shows that place this frame, and not at all
+     * while no ship does.
+     */
+    void place(Matrix4dc localToWorld, Ships ships) {
+        placed = true;
+        inPlotGrid = false;
+        if (localToWorld != null) {
+            transform(localToWorld);
+            return;
+        }
+        double middleX = (local[0] + local[3]) / 2;
+        double middleZ = (local[2] + local[5]) / 2;
+        inPlotGrid = ships.inPlotGrid(middleX, middleZ);
+        if (!inPlotGrid) {
+            transform(null);
+            return;
+        }
+        Ship holding = ships.holding(middleX, middleZ);
+        placed = holding != null;
+        if (placed) {
+            transform(holding.plotToWorld());
+        }
+    }
+
+    /** Puts the ends and the facing in the world through a transform, or as they are given when there is none. */
+    private void transform(Matrix4dc localToWorld) {
         facing.set(light.facingX(), light.facingY(), light.facingZ());
         if (localToWorld == null) {
             System.arraycopy(local, 0, world, 0, local.length);
@@ -167,5 +203,96 @@ final class PlacedLight implements DrawnLight {
     @Override
     public boolean shadows() {
         return group.shadows;
+    }
+
+    @Override
+    public DrawnLight inLevel() {
+        return inPlotGrid ? asGiven : this;
+    }
+
+    /**
+     * The light as it was given, its ends and facing in the plot of the ship it lies aboard, where the level keeps the
+     * ship's blocks and the game's light on them; all else as the light drawn.
+     */
+    private final class AsGiven implements DrawnLight {
+        @Override
+        public double x1() {
+            return local[0];
+        }
+
+        @Override
+        public double y1() {
+            return local[1];
+        }
+
+        @Override
+        public double z1() {
+            return local[2];
+        }
+
+        @Override
+        public double x2() {
+            return local[3];
+        }
+
+        @Override
+        public double y2() {
+            return local[4];
+        }
+
+        @Override
+        public double z2() {
+            return local[5];
+        }
+
+        @Override
+        public int colour() {
+            return light.colour();
+        }
+
+        @Override
+        public float intensity() {
+            return light.intensity();
+        }
+
+        @Override
+        public float reach() {
+            return light.reach();
+        }
+
+        @Override
+        public boolean hasFacing() {
+            return light.hasFacing();
+        }
+
+        @Override
+        public double facingX() {
+            return light.facingX();
+        }
+
+        @Override
+        public double facingY() {
+            return light.facingY();
+        }
+
+        @Override
+        public double facingZ() {
+            return light.facingZ();
+        }
+
+        @Override
+        public float fade() {
+            return fade;
+        }
+
+        @Override
+        public boolean shadows() {
+            return group.shadows;
+        }
+
+        @Override
+        public DrawnLight inLevel() {
+            return this;
+        }
     }
 }

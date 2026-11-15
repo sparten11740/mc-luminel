@@ -11,6 +11,11 @@ package dev.luminel.api;
  * before it, so a strip on a wall does not light the room behind the wall. Solid blocks stop light, as walls stop the
  * game's own, unless its group says otherwise ({@link LightGroup#shadows}).
  *
+ * <p>A light is placed at a position in world blocks. A position aboard one of Sable's ships, in the plot far out in
+ * the level where Sable keeps the ship's blocks (as a block entity aboard has it for its own), is drawn where the ship
+ * shows that block, moving and turning with it, unless the light's group follows a pose ({@link LightGroup#follow});
+ * once no ship holds that place, the light fades out where it was last drawn.
+ *
  * <p>Where lights overlap, each adds only into the headroom the surface has left up to white, never past it, and
  * lights in any number come out the same in any order: on a dark surface a light shows as strong as its colour, on a
  * bright one only as much as the surface has room for, and many lights together brighten it towards white without

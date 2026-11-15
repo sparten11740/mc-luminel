@@ -50,6 +50,11 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
 - **Moving things**: `group.follow(PoseSource)`, `boolean pose(float partialTick, Matrix4d localToWorld)`, asked just
   before the pass, the group's lights given in the contraption's or plot's own coordinates; false hides the group, and
   so does a pose that throws, logged once for the group, so one mod's bug never stops the frame for the others.
+  Sable's ships need no pose (decided 15 November 2026): a light at a block of a ship's plot, where a block entity
+  aboard has its own position, in a group without a pose, is drawn where the ship shows that block, Luminel finding
+  the ship through Sable's companion API by reflection (`compat/Sable`) and placing it by the pose Sable draws it by;
+  its ship gone, the light fades out. A group following a pose keeps it. The game's light where such a light hangs is
+  read at its place in the plot, as Sable lights the ship's blocks with the plot's light.
 - **Leases**: `group.lease(ticks)` with `renew()`: a group not renewed in time is cleared, so lights a renderer
   keeps alive die when it stops drawing.
 - Input is checked: positions not finite, or reach not positive, are refused.
@@ -414,7 +419,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   smoke checks (loads, in a world, a light colours a white floor: its redness rises, a spot beyond its reach does
   not, removed it returns) on every node, with the backend forced to none as the negative control; and, where shadows
   are drawn, a wall keeping a light off the pad behind it (`walls`) and a light's own block shadowing nothing round it
-  (`mounted`), each seen to fail without the shadows it checks.
+  (`mounted`), each seen to fail without the shadows it checks; with Sable (`--mods sable`), a light at a block of a
+  ship's plot lighting the ship's deck where it is, and where it has been moved to (`ship-light`), seen to fail
+  without the placement of lights aboard.
 - **Renderers and shader packs**: Sodium on every node; Iris with Complementary Reimagined per Iris line; BSL,
   Photon, Sildur's Vibrant and MakeUp on one node; downloads pinned and checked against Modrinth's hashes, never in
   git (`tools/renderers.mjs`, `tools/playtest.mjs --renderer`), recorded in `docs/checks.md`. NeoForge's development

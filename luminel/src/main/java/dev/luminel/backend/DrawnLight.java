@@ -47,6 +47,16 @@ public interface DrawnLight {
     /** Whether solid blocks stop it, as its group asks; a backend drawing no shadows passes it through them. */
     boolean shadows();
 
+    /**
+     * The light where the level keeps the blocks round it: itself, but for a light given at a block of a ship's plot,
+     * drawn where the ship shows that block ({@link Ship}), the same light at its place in the plot, its ends and
+     * facing as given, where the level holds the ship's blocks and the game's light on them. The same object every
+     * frame.
+     */
+    default DrawnLight inLevel() {
+        return this;
+    }
+
     /** The colour's red, from 0 to 1. */
     default float red() {
         return (colour() >> 16 & 0xFF) / 255F;

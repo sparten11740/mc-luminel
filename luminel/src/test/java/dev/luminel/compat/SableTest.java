@@ -3,6 +3,7 @@ package dev.luminel.compat;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Map;
@@ -52,6 +53,8 @@ class SableTest {
     void untilAFrameInALevelHasReadTheShipsNoneIsFound() {
         Sable sable = Sable.of(mods(Map.of(Sable.MOD_ID, "2.0.6", Sable.COMPANION_ID, "1.6.0")));
         assertTrue(sable.near().isEmpty(), "before any frame");
+        assertFalse(sable.inPlotGrid(ROTATION_POINT.x, ROTATION_POINT.z));
+        assertNull(sable.holding(ROTATION_POINT.x, ROTATION_POINT.z));
         sable.frame(null, 0, 0, 0);
         assertTrue(sable.near().isEmpty(), "no level, no ships");
         assertTrue(sable.on(), "a frame without a level asks Sable nothing");

@@ -20,9 +20,10 @@ import java.util.WeakHashMap;
 /**
  * Every light placed through the API, behind it as its engine: the owners' groups, each with its lights, priority,
  * pose, lease and shadows, and each light by its handle. Each client tick it runs the leases down; each frame it
- * places the lights by their groups' poses and chooses those a backend draws ({@link Selection}). Leaving a level takes
- * every light away. A group's settings are kept as long as the mod keeps the group; its lights keep it alive while
- * they are placed, so a lease still runs out on lights whose mod has forgotten them.
+ * places the lights by their groups' poses, or aboard the ships whose plots they are given in ({@link Ships}), and
+ * chooses those a backend draws ({@link Selection}). Leaving a level takes every light away. A group's settings are
+ * kept as long as the mod keeps the group; its lights keep it alive while they are placed, so a lease still runs out
+ * on lights whose mod has forgotten them.
  */
 public final class LightRegistry implements LightEngine {
     /** The status before Luminel has said what it can draw. */
@@ -34,12 +35,17 @@ public final class LightRegistry implements LightEngine {
     private final Set<Group> lit = new LinkedHashSet<>();
     /** Every light placed, by its handle. */
     private final Map<LightHandle, PlacedLight> lights = new HashMap<>();
-    private final Selection selection = new Selection();
+    private final Selection selection;
     /** What Luminel can do at the moment, read on any thread. */
     private volatile LightStatus status = NOTHING_DRAWN;
     /** Client ticks counted since the registry started, and the time of the last frame in ticks, or -1 before one. */
     private long ticks;
     private double lastFrame = -1;
+
+    /** A registry placing lights given in a ship's plot aboard the ship of {@code ships} that holds them. */
+    public LightRegistry(Ships ships) {
+        selection = new Selection(ships);
+    }
 
     @Override
     public void add(LightGroup group, LightHandle handle, Light light) {

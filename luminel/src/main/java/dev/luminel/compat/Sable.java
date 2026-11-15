@@ -2,12 +2,15 @@ package dev.luminel.compat;
 
 import dev.luminel.Luminel;
 import dev.luminel.backend.Ship;
+import dev.luminel.lights.Ships;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import net.minecraft.world.level.Level;
 import org.joml.Matrix4d;
@@ -19,18 +22,21 @@ import org.joml.Vector3dc;
 /**
  * The ships of Sable (github.com/ryanhcode/sable), asked of Sable by reflection so the library compiles without it and
  * runs without it. Sable keeps each ship's blocks in a plot of its own, far out in the client level (x and z from
- * 20,480,000 on), and draws them wherever the ship is. Each frame the ships near the camera are listed, nearest first,
+ * 20,480,000 on), and draws them wherever the ship is; a light a mod places at a block of a ship's plot is drawn where
+ * the ship shows that block ({@link Ships}). Each frame the ships near the camera are listed as well, nearest first,
  * each with the box of its blocks in its plot and where it is drawn, for the status and for their shadows.
  *
  * <p>It is asked through Sable's companion API, which Sable carries (mod id {@value #COMPANION_ID}), in the 1.x line
- * from 1.6, whose public names it keeps: {@code SableCompanion.INSTANCE} and its {@code getAllIntersecting}, and a
- * ship's {@code renderPose}, {@code boundingBox} and {@code getUniqueId}. The exact box of a ship's blocks is Sable's
+ * from 1.6, whose public names it keeps: {@code SableCompanion.INSTANCE} and its {@code getAllIntersecting},
+ * {@code getContaining} and {@code isInPlotGrid}, and a ship's {@code renderPose}, {@code boundingBox} and
+ * {@code getUniqueId}. The exact box of a ship's blocks is Sable's
  * own ({@code SubLevel.getPlot().getBoundingBox()}), read where it can be reached; otherwise the ship's box in the
  * world is turned back into its plot, a box that grows as the ship turns. A ship is placed by the pose Sable's renderer
  * draws it by, which puts a plot block at {@code position + R(orientation)(block - rotationPoint)} and leaves out the
- * pose's scale. Should any of it fail, Sable is off from then on, logged once, and no ship is listed.
+ * pose's scale. Should any of it fail, Sable is off from then on, logged once: no ship is listed, and lights in a
+ * plot are no longer drawn aboard.
  */
-public final class Sable {
+public final class Sable implements Ships {
     /** Sable's mod id, and its companion's, by which the loader says whether they are there. */
     public static final String MOD_ID = "sable";
     public static final String COMPANION_ID = "sablecompanion";
@@ -41,6 +47,8 @@ public final class Sable {
     public static final double NEAR_BLOCKS = 80;
     /** The most ships listed in a frame, the nearest. */
     public static final int MOST_NEAR = 8;
+    /** How far a block's coordinate is shifted to give its chunk's: 16 blocks a chunk. */
+    private static final int CHUNK_SHIFT = 4;
     /**
      * How far, in blocks, a corner of a ship's world box turned back into its plot may lie past a whole block and
      * still count as on it, for the rounding of the turn.
@@ -56,9 +64,13 @@ public final class Sable {
     private boolean on;
     /** Sable's calls, looked up as the first frame in a level asks for ships; null until then. */
     private Calls calls;
+    /** The level the frame is drawn in, which every call names. */
+    private Level level;
     /** The ships near the camera this frame, nearest first, and the view of them handed out. */
     private final List<Ship> near = new ArrayList<>();
     private final List<Ship> nearView = Collections.unmodifiableList(near);
+    /** This frame's ships, by Sable's own object for each, so that each is read once a frame. */
+    private final Map<Object, Ship> seen = new IdentityHashMap<>();
 
     /** A ship near the camera as it is first found, Sable's object for it and its distance in blocks. */
     private record Nearby(Object ship, double distance) {
@@ -106,15 +118,17 @@ public final class Sable {
      */
     public void frame(Level level, double x, double y, double z) {
         near.clear();
+        seen.clear();
+        this.level = level;
         if (!on || level == null) {
             return;
         }
         try {
             if (calls == null) {
                 calls = Calls.find();
-                Luminel.LOGGER.info("Sable's ships are read");
+                Luminel.LOGGER.info("Sable's ships are read: lights placed in a ship's plot are drawn aboard it");
             }
-            listNear(level, x, y, z);
+            listNear(x, y, z);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             fail(e);
         }
@@ -125,8 +139,35 @@ public final class Sable {
         return nearView;
     }
 
+    @Override
+    public boolean inPlotGrid(double x, double z) {
+        if (!on || calls == null) {
+            return false;
+        }
+        try {
+            return (Boolean) calls.inPlotGrid.invoke(calls.companion, level, chunk(x), chunk(z));
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            fail(e);
+            return false;
+        }
+    }
+
+    @Override
+    public Ship holding(double x, double z) {
+        if (!on || calls == null) {
+            return null;
+        }
+        try {
+            Object ship = calls.containing.invoke(calls.companion, level, chunk(x), chunk(z));
+            return calls.clientShip.isInstance(ship) ? shipOf(ship) : null;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            fail(e);
+            return null;
+        }
+    }
+
     /** Lists the ships near the camera, nearest first, the nearest {@link #MOST_NEAR}. */
-    private void listNear(Level level, double x, double y, double z) throws ReflectiveOperationException {
+    private void listNear(double x, double y, double z) throws ReflectiveOperationException {
         Object box = calls.newWorldBox.newInstance(x - NEAR_BLOCKS, y - NEAR_BLOCKS, z - NEAR_BLOCKS,
             x + NEAR_BLOCKS, y + NEAR_BLOCKS, z + NEAR_BLOCKS);
         List<Nearby> found = new ArrayList<>();
@@ -143,8 +184,12 @@ public final class Sable {
         }
     }
 
-    /** A ship as this frame sees it, read from Sable's object for it. */
+    /** A ship as this frame sees it, read from Sable's object for it once a frame. */
     private Ship shipOf(Object ship) throws ReflectiveOperationException {
+        Ship known = seen.get(ship);
+        if (known != null) {
+            return known;
+        }
         Object pose = calls.renderPose.invoke(ship);
         Matrix4d plotToWorld = plotToWorld((Vector3dc) calls.position.invoke(pose),
             (Quaterniondc) calls.orientation.invoke(pose), (Vector3dc) calls.rotationPoint.invoke(pose),
@@ -153,8 +198,10 @@ public final class Sable {
         if (bounds == null) {
             bounds = plotBox(plotToWorld, worldBox(ship));
         }
-        return new Ship((UUID) calls.uniqueId.invoke(ship), bounds[0], bounds[1], bounds[2], bounds[3], bounds[4],
+        Ship read = new Ship((UUID) calls.uniqueId.invoke(ship), bounds[0], bounds[1], bounds[2], bounds[3], bounds[4],
             bounds[5], plotToWorld);
+        seen.put(ship, read);
+        return read;
     }
 
     /** A ship's box in the world, as its companion gives it: its least corner's x, y and z, then its most's. */
@@ -171,9 +218,16 @@ public final class Sable {
     private void fail(Throwable failure) {
         if (on) {
             on = false;
-            Luminel.LOGGER.warn("Sable's ships could not be read; none is listed from now on", failure);
+            Luminel.LOGGER.warn("Sable's ships could not be read; none is listed from now on, and lights placed in a"
+                + " ship's plot are no longer drawn aboard it", failure);
         }
         near.clear();
+        seen.clear();
+    }
+
+    /** The chunk a coordinate in world blocks falls in. */
+    private static int chunk(double coordinate) {
+        return (int) Math.floor(coordinate) >> CHUNK_SHIFT;
     }
 
     /**
@@ -229,9 +283,11 @@ public final class Sable {
         private static final String PLOT = "dev.ryanhcode.sable.sublevel.plot.LevelPlot";
         private static final String PLOT_BOX = "dev.ryanhcode.sable.companion.math.BoundingBox3ic";
 
-        /** The companion, and its calls: a ship's methods, its world box's, a new world box, and a pose's. */
+        /** The companion, and its calls: its own, a ship's, its world box's, a new world box, and a pose's. */
         final Object companion;
         final Method intersecting;
+        final Method containing;
+        final Method inPlotGrid;
         final Class<?> clientShip;
         final Method renderPose;
         final Method uniqueId;
@@ -251,6 +307,8 @@ public final class Sable {
             companion = companionClass.getField("INSTANCE").get(null);
             Class<?> worldBox = Class.forName(WORLD_BOX);
             intersecting = companionClass.getMethod("getAllIntersecting", Level.class, worldBox);
+            containing = companionClass.getMethod("getContaining", Level.class, int.class, int.class);
+            inPlotGrid = companionClass.getMethod("isInPlotGrid", Level.class, int.class, int.class);
             Class<?> ship = Class.forName(SHIP);
             clientShip = Class.forName(CLIENT_SHIP);
             renderPose = clientShip.getMethod("renderPose");

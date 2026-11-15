@@ -8,6 +8,7 @@ import dev.luminel.api.PoseSource;
 import java.util.ArrayList;
 import java.util.List;
 import org.joml.Matrix4d;
+import org.joml.Matrix4dc;
 
 /**
  * What the registry keeps of a group of the API: its owner, its lights, how they rank, the pose they follow, the
@@ -36,11 +37,15 @@ final class Group {
         this.owner = owner;
     }
 
-    /** Places the group's lights for this frame, by its pose if it follows one; whether it is shown. */
-    boolean place(float partialTick) {
+    /**
+     * Places the group's lights for this frame, by its pose if it follows one, else each where it was put or aboard
+     * the ship of {@code ships} whose plot it is given in; whether the group is shown.
+     */
+    boolean place(float partialTick, Ships ships) {
         shown = pose == null || poseShows(partialTick);
         if (shown) {
-            lights.forEach(light -> light.place(pose == null ? null : localToWorld));
+            Matrix4dc byPose = pose == null ? null : localToWorld;
+            lights.forEach(light -> light.place(byPose, ships));
         }
         return shown;
     }

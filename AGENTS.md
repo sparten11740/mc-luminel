@@ -22,20 +22,22 @@ the blocks round the camera is for.
   `./gradlew :luminel:<node>:build` does one, as `:luminel:1.21.11-neoforge:build`. Jars land in `build/libs` as
   `luminel-<version>+<minecraft>-<loader>.jar`. Every node's build runs the registry's unit tests (`luminel/src/test`,
   JUnit, each class in a JVM of its own as the API starts once in one): handles and clearing, leases, ranking, the cap
-  with fades, poses (one that throws hiding only its own group), the hand-over as Luminel starts, groups' shadows, the
-  uniform blocks every renderer writes, the grid of blocks that stop light (its addressing, rows read at once, window,
-  reading budget, slots reused as the camera moves, bits flipped, chunks arriving and leaving, each slot noting when it
-  last changed), the lights' visibility volumes (a wall's shadow, a pillar's as wide as it hides, a lamp's own block and
-  a strip on a wall hiding nothing, a light near a solid face shining from beyond it, the clear box), how they are kept
-  (entries, the frame's budget, worked out again only as a light moves or a block in its box changes, forgotten once
-  no longer drawn) and where they lie in their texture (shelves, reuse, growth), where a backend whose shadows count a
-  light's own block draws a strip from (`ClearOfBlocks`: half a block behind in the open or run into a corner, just
-  short of a wall behind it, just before a face it lies on, nowhere when set into a block), and the pass's times,
-  written with a full stop whatever the system's language, and the shader-pack contract: the texture's packing read back
-  as the include reads it (the header, the lights to the bit, the caps of 256 lights and 32 a tile, every light reaching
-  a position found in its tile), the backend that writes it, and the include against the renderer's maths and the
-  packing's layout. The build with its tests, the audit and the boots are the automated checks, and the renderer is
-  judged in game.
+  with fades, poses (one that throws hiding only its own group), lights given in a ship's plot (drawn where the ship
+  shows them, turned with it, faded out once no ship holds them, left to a group's pose), Sable's ships as read (the
+  companion versions, a pose's transform, a world box turned back into the plot), the hand-over as Luminel starts,
+  groups' shadows, the uniform blocks every renderer writes, the grid of blocks that stop light (its addressing, rows
+  read at once, window, reading budget, slots reused as the camera moves, bits flipped, chunks arriving and leaving,
+  each slot noting when it last changed), the lights' visibility volumes (a wall's shadow, a pillar's as wide as it
+  hides, a lamp's own block and a strip on a wall hiding nothing, a light near a solid face shining from beyond it, the
+  clear box), how they are kept (entries, the frame's budget, worked out again only as a light moves or a block in its
+  box changes, forgotten once no longer drawn) and where they lie in their texture (shelves, reuse, growth), where a
+  backend whose shadows count a light's own block draws a strip from (`ClearOfBlocks`: half a block behind in the open
+  or run into a corner, just short of a wall behind it, just before a face it lies on, nowhere when set into a block),
+  and the pass's times, written with a full stop whatever the system's language, and the shader-pack contract: the
+  texture's packing read back as the include reads it (the header, the lights to the bit, the caps of 256 lights and 32
+  a tile, every light reaching a position found in its tile), the backend that writes it, and the include against the
+  renderer's maths and the packing's layout. The build with its tests, the audit and the boots are the automated checks,
+  and the renderer is judged in game.
 - `luminel-api/` builds the API alone, `dev.luminel.api` from the shared tree, as `dev.luminel:luminel-api` at the
   library's version, compiled for Java 17 against JOML; `./gradlew :luminel-api:publishToMavenLocal` puts it in the
   local Maven repository for other mods to compile against. Its `checkApiSources`, part of the build, refuses Minecraft,
@@ -150,6 +152,12 @@ the blocks round the camera is for.
   `--backend veil` both play with Veil's occlusion and fail on brightness alone, Veil's light being dimmer than ours:
   `walls` reads west +26 and east +10 without the wall and east 0 with it, `mounted` +11 under the strip and +39
   beside the lamp, as with shadows off, where Veil's occlusion as it comes read +0 and +0.
+- `ship-light`, a play test with Sable (`--mods sable`; skipped where `luminel:status` says `sable=false`): a deck of
+  white concrete five blocks square, laid on the pad four blocks west of its centre, is assembled into a ship
+  (`sable assemble area`), which rests on the pad; a red light at the place in the ship's plot 1.5 blocks over the
+  deck's middle (`sable:plot`) tints the deck under it by at least 40 and the pad eight blocks east not at all, and once
+  the ship is moved eight blocks east (`sable teleport`), the deck there by at least 40 and the pad where it was not at
+  all. Without the placement of lights aboard, the light lies 20 million blocks out and nothing is drawn (+0).
 - `timer`, a play test too: with a grid of reach-8 lights round the player seen from 48 blocks over them, as
   docs/plan.md 5 measures the cost, the pass's average time in `luminel:status` reads one light above -0.05 ms and 64
   lights at least 0.2 ms more; skipped where the pass goes untimed. One light's quad takes about 0.05 ms, within the
@@ -168,7 +176,10 @@ the blocks round the camera is for.
   the pack as the client starts (`photon_v1.4 + Luminel`), and give Photon's copy the options under which Iris runs it
   on macOS (`SHADOW`, `CLOUD_SHADOWS`, `SHADOW_COLOR` and `SH_SKYLIGHT` off: its sky-light compute pass needs compute
   shaders, and its deferred lighting more samplers than macOS allows, unless shadows are off); the copy and its
-  options file are taken out with the rest.
+  options file are taken out with the rest. `--mods <mod,...>` brings other mods the same way, beside any renderer or
+  none: `sable`, Sable 2.0.6 on 1.21.1 NeoForge, which carries its own Veil 4.3.2, so that node's `run/mods` must hold
+  no Veil of its own then. A client kept running (`--keep`) is played on again only by a run bringing just what it
+  was started with.
   `tools/renderers.mjs` pins each build on Modrinth by version id and SHA-1 per node (`--list` shows them, `--check`
   asks Modrinth about every pin), downloads it once into `build/renderers`, checks it against Modrinth before every use
   (its SHA-1 must name the pinned version and its SHA-512 match), and copies it into the node's run folder for the run:
@@ -224,8 +235,12 @@ the blocks round the camera is for.
   `compat/Sable` Sable's ships, read by reflection through the companion API Sable carries (`sablecompanion` 1.x from
   1.6, the exact box of a ship's blocks from Sable's own classes where they can be reached): each frame those within
   80 blocks of the camera, at most 8, nearest first, each a `backend/Ship` with the box of its blocks in its plot and
-  where it is drawn (`renderPose()`, its scale left out, as Sable's renderer draws), off for good, logged once, should
-  any call fail. `compat/InstalledMods` says what the loader says of
+  where it is drawn (`renderPose()`, its scale left out, as Sable's renderer draws), and the ship whose plot holds a
+  place (`getContaining`), off for good, logged once, should any call fail; `lights/Ships` is how the registry reaches
+  it, placing a light given in a ship's plot (`isInPlotGrid`), in a group without a pose, where the ship shows that
+  block, and hiding it, to fade out, while no ship holds it; such a light's `DrawnLight.inLevel()` is the same light
+  at its place in the plot, where `render/GameLight` reads the game's light. `compat/InstalledMods` says what the
+  loader says of
   other mods, and `compat/PlayTests` hands the client to the play tests' commands by name when Blockpilot is loaded;
   `client/ClientConfig` the player's settings in `config/luminel.json` (`backend`: `auto` or a backend's id;
   `drawUnderShaderPacks`, false by default; `shadows`, true by default; a key it does not know passed over);

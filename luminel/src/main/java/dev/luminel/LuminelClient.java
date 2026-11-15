@@ -39,10 +39,10 @@ public final class LuminelClient {
     private static final int CHUNK_BLOCKS = 16;
 
     private final BackendSelector selector;
-    private final LightRegistry registry = new LightRegistry();
+    private final LightRegistry registry;
     private final ShapingSetting shaping;
     private final Iris iris;
-    /** Sable's ships, read each frame where Sable is installed. */
+    /** Sable's ships, read each frame where Sable is installed, which the registry places lights aboard. */
     private final Sable sable;
     /** The blocks round the camera that stop light, kept while lights with shadows need them. */
     private final LevelOcclusion occlusion = new LevelOcclusion();
@@ -69,6 +69,7 @@ public final class LuminelClient {
         this.shaping = shaping;
         this.iris = iris;
         this.sable = sable;
+        registry = new LightRegistry(sable);
         selector = new BackendSelector(backends, config.preferredBackend());
         selector.drawUnderShaderPacks(config.drawUnderShaderPacks());
         shadows = config.shadows();

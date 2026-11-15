@@ -99,6 +99,8 @@ if (!luminelLoaded || !LampLight.drawing()) { drawHalo(); }  // nothing on this 
   from 0 to 1 apart from the colour, so dimming keeps the hue; reach is in blocks, at most 32.
 - `SegmentLight.between(...)` is a straight run lit from its nearest point, so a row of lamps is one light, and
   `facing(nx, ny, nz)` keeps a light off what lies behind it, as a strip on a wall leaves the room behind dark.
+- A light at a block of a Sable ship, given that block's position in the ship's plot as a block entity aboard has it,
+  is drawn where the ship shows the block, moving and turning with it, with no pose to write.
 - `group.follow(pose)` moves a group's lights with a ship or contraption, the lights given in its own coordinates;
   `group.priority(...)` says which lights stay when there are more than the backend draws; `group.lease(ticks)` takes
   a group's lights away when its owner stops renewing it, so lights never outlive what drew them.

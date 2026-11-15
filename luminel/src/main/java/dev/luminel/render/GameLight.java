@@ -14,7 +14,8 @@ import net.minecraft.world.level.LightLayer;
  * orange is not taken for the colour of a white floor. It is read where the light hangs rather than at each surface, as
  * the shader knows only depth and colour and the level is the CPU's, so a light is taken to be in the same light as the
  * surfaces round it. A facing light is read half a block out along its facing, so that a strip lying on a wall reads
- * the air before the wall rather than the inside of the wall.
+ * the air before the wall rather than the inside of the wall. A light aboard one of Sable's ships is read at its place
+ * in the ship's plot ({@link DrawnLight#inLevel}), as the game lights the ship's blocks with the plot's light.
  */
 public final class GameLight {
     /**
@@ -32,13 +33,14 @@ public final class GameLight {
 
     /**
      * The lightmap texel of the game's light where that light hangs: its block light times {@link #LEVELS} plus its sky
-     * light, read at the middle of its stretch.
+     * light, read at the middle of its stretch where the level keeps the blocks round it.
      */
-    public static int texelOf(DrawnLight light) {
+    public static int texelOf(DrawnLight drawn) {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null) {
             return FULL_SKY;
         }
+        DrawnLight light = drawn.inLevel();
         BlockPos at = BlockPos.containing((light.x1() + light.x2()) / 2 + light.facingX() * FACING_LIFT,
             (light.y1() + light.y2()) / 2 + light.facingY() * FACING_LIFT,
             (light.z1() + light.z2()) / 2 + light.facingZ() * FACING_LIFT);

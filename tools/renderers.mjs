@@ -4,24 +4,25 @@
 // for the mods and once for each pack, which serves every game version, beside the packs kept in this repository (the
 // test pack). A setup names what a run brings: `sodium`, `embeddium`, or `iris:<pack>`, Iris with the Sodium build it
 // requires and the pack switched on; `iris:<pack>+luminel` brings a pinned pack Luminel for Shader Packs patches, with
-// that jar, and switches on the patched copy it writes beside the pack as the client starts.
+// that jar, and switches on the patched copy it writes beside the pack as the client starts. Other mods Luminel works
+// with are pinned the same way, per node, for a run to bring beside any setup: Sable, whose ships carry lights.
 //
 //   node tools/renderers.mjs [--list] [--check] [--fetch [<pack>...]] [--clear <node>...]
 //
-// --list (the default) prints every setup and the builds it brings on each node. --check asks Modrinth about every
-// pin: that the version exists and is for the node's game version and loader, and that its file has the SHA-1 pinned.
-// --fetch downloads every pinned file into the cache, build/renderers, checking each, or only the packs named (photon
-// makeup, the releases Luminel for Shader Packs' patches are for, which its unit tests patch there). --clear takes out
-// of a node's run folder whatever a renderer run left there, as the next run would anyway.
+// --list (the default) prints every setup and the builds it brings on each node, then the other mods. --check asks
+// Modrinth about every pin: that the version exists and is for the node's game version and loader, and that its file
+// has the SHA-1 pinned. --fetch downloads every pinned file into the cache, build/renderers, checking each, or only the
+// packs named (photon makeup, the releases Luminel for Shader Packs' patches are for, which its unit tests patch
+// there). --clear takes out of a node's run folder whatever a renderer run left there, as the next run would anyway.
 //
-// tools/playtest.mjs --renderer <setup> plays a node under a setup through prepareRenderer and clearRenderer: each file
-// is downloaded into the cache once, and before every use checked against Modrinth (the file's SHA-1 must name the
-// pinned version, and its SHA-512 match Modrinth's), then copied into the node's run folder: the mods into mods/, the
-// pack into shaderpacks/, and Iris's settings (config/iris.properties) written to switch the pack on; on NeoForge the
-// development validation layer, which crashes Sodium, is switched off in config/neoforge-client.toml. A manifest in
-// the run folder (renderers.json) names every file copied and every setting changed, and clearRenderer removes the one
-// and puts the other back, so no later run is tainted by a jar left behind; it runs before every run as well, in case
-// one before it died midway.
+// tools/playtest.mjs --renderer <setup> plays a node under a setup, and --mods <mod,...> with other mods, through
+// prepareRenderer and clearRenderer: each file is downloaded into the cache once, and before every use checked against
+// Modrinth (the file's SHA-1 must name the pinned version, and its SHA-512 match Modrinth's), then copied into the
+// node's run folder: the mods into mods/, the pack into shaderpacks/, and Iris's settings (config/iris.properties)
+// written to switch the pack on; on NeoForge, under a setup, the development validation layer, which crashes Sodium,
+// is switched off in config/neoforge-client.toml. A manifest in the run folder (renderers.json) names every file copied
+// and every setting changed, and clearRenderer removes the one and puts the other back, so no later run is tainted by a
+// jar left behind; it runs before every run as well, in case one before it died midway.
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync }
   from "node:fs";
@@ -82,6 +83,18 @@ const MODS = {
   },
 };
 
+// The other mods a run may bring beside any setup, each by its Modrinth project, a build per node it serves, as the
+// renderers' are. Sable 2.0.6 carries the companion API Luminel reads its ships through, and its own Veil (4.3.2), so
+// a run with it must have no other Veil in run/mods, where two would clash.
+const OTHER_MODS = {
+  sable: {
+    name: "Sable",
+    builds: {
+      "1.21.1-neoforge": ["fg9dTRz9", "2.0.6", "cf46f7e8c1511f170abcdbee739944f0540549bf"],
+    },
+  },
+};
+
 // The shader packs, each by the name a setup gives it: its Modrinth project, and its one build for every game
 // version, as [version id, version, SHA-1 of its file]. Sildur's Vibrant comes in several strengths; High is its
 // middle one.
@@ -130,9 +143,9 @@ function pinned([id, version, sha1], name, project) {
   return { id, version, sha1, project, name: `${name} ${version}` };
 }
 
-/** Every mod pinned, a build for each node, as [node, build]. */
+/** Every mod pinned, renderers and other mods, a build for each node, as [node, build]. */
 function modPins() {
-  return Object.entries(MODS).flatMap(([project, mod]) => Object.entries(mod.builds)
+  return Object.entries({ ...MODS, ...OTHER_MODS }).flatMap(([project, mod]) => Object.entries(mod.builds)
     .map(([node, build]) => [node, pinned(build, mod.name, project)]));
 }
 
@@ -187,6 +200,19 @@ export function setupOn(setup, node) {
   }
   const mods = modIds.map((mod) => pinned(MODS[mod].builds[node], MODS[mod].name, mod));
   return { mods: pack?.patched ? [...mods, packsJar(node)] : mods, pack };
+}
+
+/** Other mods by their names on a node: their pinned builds; or a reason one cannot run there. */
+export function otherModsOn(names, node) {
+  const unknown = names.filter((name) => !OTHER_MODS[name]);
+  if (unknown.length) {
+    return { reason: `no other mod ${unknown.join(", ")}: the others are ${Object.keys(OTHER_MODS).join(", ")}` };
+  }
+  const missing = names.filter((name) => !OTHER_MODS[name].builds[node]);
+  if (missing.length) {
+    return { reason: `${missing.map((name) => OTHER_MODS[name].name).join(" and ")} has no build pinned for ${node}` };
+  }
+  return { mods: names.map((name) => pinned(OTHER_MODS[name].builds[node], OTHER_MODS[name].name, name)) };
 }
 
 // --- Modrinth and the cache ------------------------------------------------------------------------------------------
@@ -268,9 +294,15 @@ function manifestOf(node) {
   return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
 }
 
-/** The setup a renderer run left in a node's run folder, or null when none is left there. */
+/** What a run brings, as messages name it: its setup (null for none) with its other mods, "sodium with sable". */
+export function described(setup, others) {
+  return [setup, ...others].filter(Boolean).join(" with ");
+}
+
+/** What a renderer run left in a node's run folder, as {@link described} names it, or null when it left nothing. */
 export function rendererLeft(node) {
-  return manifestOf(node)?.setup ?? null;
+  const manifest = manifestOf(node);
+  return manifest ? described(manifest.setup, manifest.mods ?? []) : null;
 }
 
 /** Writes what a renderer run has copied and changed so far, so that a run cut off midway is still undone. */
@@ -364,20 +396,23 @@ export function clearRenderer(node) {
 }
 
 /**
- * Puts a setup into a node's run folder for its next run, once whatever an earlier run left is cleared: the mods into
- * mods/, the shader pack into shaderpacks/ with Iris's settings switching it on, and on NeoForge the validation layer
- * off. Each file is checked against Modrinth first. What the setup brings, its mods and pack, with the jars the run
- * folder's mods/ held already (Veil's, say), which play beside it.
+ * Puts a setup, or none (null), and other mods by their names into a node's run folder for its next run, once
+ * whatever an earlier run left is cleared: the mods into mods/, the shader pack into shaderpacks/ with Iris's settings
+ * switching it on, and on NeoForge, under a setup, the validation layer off. Each file is checked against Modrinth
+ * first. What the run brings, its mods and pack, with the jars the run folder's mods/ held already (Veil's, say),
+ * which play beside them.
  */
-export async function prepareRenderer(node, setup) {
-  const chosen = setupOn(setup, node);
-  if (chosen.reason) {
-    throw new Error(chosen.reason);
+export async function prepareRenderer(node, setup, others = []) {
+  const chosen = setup ? setupOn(setup, node) : { mods: [], pack: null };
+  const withOthers = otherModsOn(others, node);
+  if (chosen.reason || withOthers.reason) {
+    throw new Error(chosen.reason ?? withOthers.reason);
   }
   clearRenderer(node);
   const beside = jarsIn(node);
-  const files = await Promise.all(chosen.mods.map(modFile));
-  const manifest = { setup, copied: [], settings: [] };
+  const mods = [...chosen.mods, ...withOthers.mods];
+  const files = await Promise.all(mods.map(modFile));
+  const manifest = { setup, mods: others, copied: [], settings: [] };
   const run = runDir(node);
   mkdirSync(run, { recursive: true });
   files.forEach((file) => copyIn(node, manifest, file, join(run, "mods")));
@@ -388,25 +423,27 @@ export async function prepareRenderer(node, setup) {
     changeSetting(node, manifest, join(run, "config", "iris.properties"),
       `enableShaders=true\nshaderPack=${selected}\n`);
   }
-  if (loaderOf(node) === "neoforge") {
+  if (setup && loaderOf(node) === "neoforge") {
     const settings = join(run, "config", "neoforge-client.toml");
     changeSetting(node, manifest, settings, withoutValidationLayer(settings));
   }
-  return { ...chosen, beside };
+  return { mods, pack: chosen.pack, beside };
 }
 
 // --- The command line ------------------------------------------------------------------------------------------------
 
-/** Prints every setup and what it brings on each node, or why it cannot run there. */
+/** Prints every setup and what it brings on each node, or why it cannot run there; then the other mods likewise. */
 function list() {
+  const row = (node, chosen) => console.log(`  ${node.padEnd(17)} ${chosen.reason ?? [...chosen.mods, chosen.pack]
+    .filter(Boolean).map((build) => `${build.name} (${build.id ?? relative(ROOT, build.folder ?? build.file)})`)
+    .join(", ")}`);
   for (const setup of setups()) {
     console.log(setup);
-    for (const node of nodes()) {
-      const chosen = setupOn(setup, node);
-      const what = chosen.reason ?? [...chosen.mods, chosen.pack].filter(Boolean)
-        .map((build) => `${build.name} (${build.id ?? relative(ROOT, build.folder ?? build.file)})`).join(", ");
-      console.log(`  ${node.padEnd(17)} ${what}`);
-    }
+    nodes().forEach((node) => row(node, setupOn(setup, node)));
+  }
+  for (const other of Object.keys(OTHER_MODS)) {
+    console.log(`--mods ${other}`);
+    nodes().forEach((node) => row(node, otherModsOn([other], node)));
   }
 }
 

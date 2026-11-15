@@ -12,9 +12,10 @@ import java.util.List;
  * (lights none of whose reach is in view, beside or behind the camera, take only the places left over, see
  * {@link Sight}), then by their group's priority, then by how much each adds to the picture, its intensity times its
  * reach squared over its square distance, those drawn last frame favoured so that two lights near the cap do not trade
- * places frame after frame. The best are chosen, as many as the backend takes. Lights fade in and out over
- * {@link #FADE_TICKS}: one no longer chosen, hidden or removed fades out in its place, and a newly chosen one takes a
- * place only once one is free, so the backend never draws more than it takes and no light pops in or out.
+ * places frame after frame. The best are chosen, as many as the backend takes. A light given in a ship's plot that no
+ * ship holds this frame is not placed, and so not chosen. Lights fade in and out over {@link #FADE_TICKS}: one no
+ * longer chosen, hidden or removed fades out in its place, and a newly chosen one takes a place only once one is free,
+ * so the backend never draws more than it takes and no light pops in or out.
  */
 final class Selection {
     /** Ticks a light takes to fade fully in or out. */
@@ -33,10 +34,17 @@ final class Selection {
     private final List<PlacedLight> candidates = new ArrayList<>();
     /** The lights holding the backend's places, still placed or fading out. */
     private final List<PlacedLight> drawn = new ArrayList<>();
+    /** The ships whose plots lights may be given in, which place them aboard. */
+    private final Ships ships;
+
+    Selection(Ships ships) {
+        this.ships = ships;
+    }
 
     /**
-     * Chooses the frame's lights from the groups', each group placed by its pose first, for a backend taking
-     * {@code maxLights}, fading them by the ticks gone since the last frame; the lights to draw, each at its fade.
+     * Chooses the frame's lights from the groups', each placed by its group's pose or aboard its ship first, for a
+     * backend taking {@code maxLights}, fading them by the ticks gone since the last frame; the lights to draw, each at
+     * its fade.
      */
     List<PlacedLight> choose(Collection<Group> groups, Viewpoint view, int maxLights, float elapsedTicks) {
         drawn.forEach(light -> light.chosen = false);
@@ -57,18 +65,24 @@ final class Selection {
         candidates.clear();
     }
 
-    /** Places every group's lights and gathers those shown and in reach of anything drawn. */
+    /** Places every group's lights and gathers those shown, placed and in reach of anything drawn. */
     private void gather(Collection<Group> groups, Viewpoint view) {
         candidates.clear();
         for (Group group : groups) {
-            if (group.place(view.partialTick())) {
+            if (group.place(view.partialTick(), ships)) {
                 group.lights.forEach(light -> consider(light, view));
             }
         }
     }
 
-    /** Measures a light and gathers it, with what it adds to the picture, unless it is out of reach. */
+    /**
+     * Measures a light and gathers it, with what it adds to the picture, unless it is not placed this frame or out of
+     * reach.
+     */
     private void consider(PlacedLight light, Viewpoint view) {
+        if (!light.placed) {
+            return;
+        }
         light.measure(view);
         light.chosen = false;
         double reach = light.reach() + view.viewDistance();

@@ -23,15 +23,20 @@ final class TestEngine implements LightEngine {
     private static final TestEngine ENGINE = new TestEngine();
     private static boolean started;
 
-    private LightRegistry registry = new LightRegistry();
+    private LightRegistry registry = new LightRegistry(Ships.NONE);
 
-    /** A fresh registry behind the API, which is started with this engine if it is not yet. */
+    /** A fresh registry behind the API, with no ships, which is started with this engine if it is not yet. */
     static LightRegistry freshRegistry() {
+        return freshRegistry(Ships.NONE);
+    }
+
+    /** A fresh registry behind the API, placing lights aboard the ships given. */
+    static LightRegistry freshRegistry(Ships ships) {
         if (!started) {
             started = true;
             LuminelApi.start(ENGINE);
         }
-        ENGINE.registry = new LightRegistry();
+        ENGINE.registry = new LightRegistry(ships);
         return ENGINE.registry;
     }
 
