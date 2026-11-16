@@ -9,9 +9,9 @@ export const PLAIN = "plain";
 
 /**
  * How this run plays: the folder lit scenes are photographed into (or null), its setup of tools/renderers.mjs, the
- * other mods it brings, and whether the shadows of Sable's ships are on or off.
+ * other mods it brings, and whether the shadows of Sable's ships and the game's fog on the lights are on or off.
  */
-export const RUN = { shots: null, setup: PLAIN, mods: [], shipShadows: "on" };
+export const RUN = { shots: null, setup: PLAIN, mods: [], shipShadows: "on", gameFog: "on" };
 
 /** The backend drawing inside a shader pack that declares Luminel's contract (docs/shader-packs.md). */
 export const INSIDE_PACK = "shaderpack";

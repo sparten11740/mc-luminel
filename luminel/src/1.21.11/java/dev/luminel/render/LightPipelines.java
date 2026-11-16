@@ -38,6 +38,8 @@ import java.util.Optional;
 public final class LightPipelines {
     /** The game's own projection of the level, as its shaders name it, which the quad is drawn through. */
     public static final String PROJECTION_UNIFORM = "Projection";
+    /** The game's own fog over the level, as its shaders name it, which the lights are fogged by. */
+    public static final String FOG_UNIFORM = "Fog";
     //? if >=26.2 {
     /*/^* The colour format of the main target, which the pipelines draw into and the renderer checks before drawing. ^/
     public static final GpuFormat TARGET_FORMAT = GpuFormat.RGBA8_UNORM;
@@ -117,6 +119,7 @@ public final class LightPipelines {
     private static void bind(RenderPipeline.Builder builder, boolean standIn) {
         //? if <26.2 {
         builder.withUniform(PROJECTION_UNIFORM, UniformType.UNIFORM_BUFFER)
+            .withUniform(FOG_UNIFORM, UniformType.UNIFORM_BUFFER)
             .withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES);
         for (Block block : Block.WITHOUT_SHIPS) {
             builder.withUniform(block.shaderName(), UniformType.UNIFORM_BUFFER);
@@ -127,7 +130,8 @@ public final class LightPipelines {
         //?}
         //? if >=26.2 && <26.3 {
         /*BindGroupLayout.Builder bindings = BindGroupLayout.builder()
-            .withUniform(PROJECTION_UNIFORM, UniformType.UNIFORM_BUFFER);
+            .withUniform(PROJECTION_UNIFORM, UniformType.UNIFORM_BUFFER)
+            .withUniform(FOG_UNIFORM, UniformType.UNIFORM_BUFFER);
         for (Block block : Block.WITHOUT_SHIPS) {
             bindings.withUniform(block.shaderName(), UniformType.UNIFORM_BUFFER);
         }
@@ -144,8 +148,8 @@ public final class LightPipelines {
         for (String sampler : ShaderContract.samplers(standIn)) {
             bindings.withUniform(sampler, UniformType.COMBINED_IMAGE_SAMPLER);
         }
-        builder.withBindGroupLayout(BindGroupLayouts.PROJECTION).withBindGroupLayout(bindings.build())
-            .withPrimitiveTopology(PrimitiveTopology.TRIANGLES);
+        builder.withBindGroupLayout(BindGroupLayouts.PROJECTION).withBindGroupLayout(BindGroupLayouts.FOG)
+            .withBindGroupLayout(bindings.build()).withPrimitiveTopology(PrimitiveTopology.TRIANGLES);
         *///?}
     }
 }

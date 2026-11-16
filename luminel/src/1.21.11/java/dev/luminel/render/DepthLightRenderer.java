@@ -134,7 +134,7 @@ public final class DepthLightRenderer implements DepthGpu {
     public boolean ready(Frame frame) {
         RenderTarget target = frame.target();
         if (target.getColorTextureView() == null || target.getDepthTextureView() == null
-            || RenderSystem.getProjectionMatrixBuffer() == null) {
+            || RenderSystem.getProjectionMatrixBuffer() == null || RenderSystem.getShaderFog() == null) {
             return false;
         }
         //? if >=26.2 {
@@ -225,6 +225,7 @@ public final class DepthLightRenderer implements DepthGpu {
         *///?}
             setPipeline(drawn, pass.standIn() ? LightPipelines.standIn() : LightPipelines.lights());
             drawn.setUniform(LightPipelines.PROJECTION_UNIFORM, RenderSystem.getProjectionMatrixBuffer());
+            drawn.setUniform(LightPipelines.FOG_UNIFORM, RenderSystem.getShaderFog());
             for (Block block : Block.WITHOUT_SHIPS) {
                 //? if <26.3 {
                 drawn.setUniform(block.shaderName(), uniforms.get(block).currentBuffer());

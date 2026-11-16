@@ -154,6 +154,7 @@ public final class DepthLightRenderer implements DepthGpu {
             shader.setSampler(ShaderContract.GAME_LIGHT_WITHOUT_SAMPLER, id(pass.gameLightWithout()));
         }
         shader.PROJECTION_MATRIX.set(RenderSystem.getProjectionMatrix());
+        setFog(shader);
         int bound = GlStateManager.getBoundFramebuffer();
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, lightTarget);
         for (Block block : Block.values()) {
@@ -162,6 +163,18 @@ public final class DepthLightRenderer implements DepthGpu {
         GlStateManager._glBindBuffer(GL31.GL_UNIFORM_BUFFER, 0);
         drawQuad(shader, standIn);
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, bound);
+    }
+
+    /** Hands the shader the fog the game drew the level with, which its own shaders take the same way. */
+    private static void setFog(ShaderInstance shader) {
+        if (shader.FOG_START == null || shader.FOG_END == null || shader.FOG_COLOR == null
+            || shader.FOG_SHAPE == null) {
+            return;
+        }
+        shader.FOG_START.set(RenderSystem.getShaderFogStart());
+        shader.FOG_END.set(RenderSystem.getShaderFogEnd());
+        shader.FOG_COLOR.set(RenderSystem.getShaderFogColor());
+        shader.FOG_SHAPE.set(RenderSystem.getShaderFogShape().getIndex());
     }
 
     private static int id(Texture texture) {

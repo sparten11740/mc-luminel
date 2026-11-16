@@ -156,7 +156,7 @@ the build: change the example and its copy together, and the guide's prose with 
 ## Testing in the dev client
 
 - `node tools/playtest.mjs [--node <node> | --nodes all] [--smoke] [--keep] [--backend <id>] [--renderer <setup>]
-  [--mods <mod,...>] [--ship-shadows off] [--shots <folder>] [check...]` plays a node's dev client through Blockpilot
+  [--mods <mod,...>] [--ship-shadows off] [--game-fog off] [--shots <folder>] [check...]` plays a node's dev client through Blockpilot
   and says what held; `--list` names each check and what it plays, `--smoke` plays only the smoke checks, naming checks
   plays those. With no client of the node running it starts one with Blockpilot's release (`runClient
   -Pluminel.blockpilot=1.3.1`, or `--blockpilot-jar <jar>` for one built locally) and quits it at the end unless
@@ -207,6 +207,9 @@ the build: change the example and its copy together, and the guide's prose with 
   only the headroom the moonlight leaves, it kept under 80%.
 - `surface`: with each light keeping its own colour on every surface, the lime reddened at least as much as the pad and
   the black concrete's red rose as much.
+- `game-fog`: the water's fog ends at 24 blocks with the player out of it, and blindness's runs from 1.25 to 5, so
+  the pool is fogged once and not twice. It fails under `--game-fog off` (water +96 from both heights, at noon as
+  much far as near).
 - `walls` and `mounted` are skipped where `shadows=false` (a pack drawing the lights itself, `--backend none`). The spot
   east of the wall reads dimmer for no fault of the light's (+34 against +75 on 1.21.11), so it is held to 20. Shadows
   counting a light's own block, as Veil's own march does, leave `mounted` dark. Under `--backend veil` both play with
@@ -245,7 +248,8 @@ the build: change the example and its copy together, and the guide's prose with 
   which the checks of light fail wherever a renderer could draw. Under the test pack `--backend depth` is the inside
   checks' control: the lights drawn over the pack's finished picture, as before the contract, fail `contract`, `fog`
   and `bloom`. `--ship-shadows off` holds the shadows of Sable's ships off for the run (`luminel:shipshadows off`): the
-  ship checks' control.
+  ship checks' control. `--game-fog off` has our renderer draw the lights unfogged (`luminel:gamefog off`): the
+  control of `game-fog`.
 - `--renderer <setup>` plays under a renderer or shader pack as players run them: `sodium`, `embeddium` (1.21.1
   NeoForge), or `iris:<pack>` with `complementary`, `bsl`, `photon`, `sildurs` or `makeup`, or `luminel-test`, the
   test pack kept in `testpacks/luminel-test` (CC0): vanilla-like lighting with Luminel's lights on its block-light
@@ -300,7 +304,8 @@ the build: change the example and its copy together, and the guide's prose with 
   auto|none|<id>`, holding the pick from the next frame; and `luminel:shaderpacks draw|skip`, drawing the lights under a
   shader pack or standing every backend down under one, as the player's setting does; and `luminel:shadows on|off`, as
   the player's setting `shadows` does; and `luminel:shipshadows on|off`, letting the blocks of Sable's ships stop light
-  or holding ships' shadows off; `luminel:smooth on|off`, easing the script's lights between ticks or drawing each as
+  or holding ships' shadows off; `luminel:gamefog on|off`, fogging our renderer's lights by the game's fog or not;
+  `luminel:smooth on|off`, easing the script's lights between ticks or drawing each as
   set; `luminel:pose ship <x,y,z>|none`, having the script's lights follow, from the next frame, the pose of the Sable
   ship whose plot holds that place, in its plot's coordinates, as a mod's own pose may, or no pose (`ShipPose`);
   `luminel:contraption lamps on|off`, making smooth quartz a lamp on Create's contraptions assembled from then on, lit
@@ -542,7 +547,9 @@ the build: change the example and its copy together, and the guide's prose with 
   `depth_lights.glsl`, with `depth_lights_inputs.glsl` (the samplers and their texel readers), `lighting.glsl` (the
   maths packs share too), `occlusion.glsl` (the visibility volumes) and `game_light.glsl` (the game's light on a
   surface, and stand-ins). A tree's fragment shader is its header: the version line, the imports in order, how its
-  game reads the lightmap, its in and out (`src/1.21.11/resources`; on 1.21.1 `include/depth_lights_header.glsl`,
+  game reads the lightmap and fogs the level (`luminelFog`: the game's `Fog` block and its own `fog.glsl` from
+  1.21.11, bound from `RenderSystem.getShaderFog()`; 1.21.1's `FogStart`, `FogEnd`, `FogColor` and `FogShape`,
+  set from `RenderSystem`), its in and out (`src/1.21.11/resources`; on 1.21.1 `include/depth_lights_header.glsl`,
   imported by `core/depth_lights.fsh` and `core/depth_lights_stand_in.fsh`, with `depth_lights_room.glsl` for the
   blocks' room and `LUMINEL_SHIP_SHADOWS`). The body lights each pixel from its depth: it tries the lights round the
   camera and those its tile lists, takes its normal from its neighbours, multiplies each light by the surface's own
@@ -553,7 +560,9 @@ the build: change the example and its copy together, and the guide's prose with 
   as much, turns the rest to their hue (`luminelStandInBase`, `luminelStandInColour`) and writes the finished colour
   unblended; each light stands in as far as its colour's w says (`luminelStandInShare`), and a face of a block a
   light standing in lies in, the pixel stepped back into its surface (`luminelInFaceBlock`), keeps its own glow,
-  which no light standing in changes or adds to. The body is written for
+  which no light standing in changes or adds to. Without a shader pack the game's fog is taken out of the scene's
+  copy first and what the lights change is let through the fog as the surface was, a pixel the fog hides taking
+  none. The body is written for
   Veil, which reads every core shader of 1.21.1's, writes it out again and links it (see Rules). 1.21.1 has Veil too:
   `render/VeilBackend` is the
   backend handing each frame's lights to Veil's light renderer, available once `compat/Veil` allows and the player has

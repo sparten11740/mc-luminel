@@ -929,3 +929,28 @@ Not played: 26.1.2 and 26.2, and Fabric but for the rooms above on 26.3; Sodium 
 timed on 1.21.11 with another client running beside, before the face's first read was taken out (docs/plan.md 5). At
 Moody with no game light, blackstone's own picture holds 0 to 2 of 255 and shows under a light in those steps, its
 darkest texels black.
+
+## The game's fog, 17 Nov 2026
+
+Our renderer's light, added to the finished picture, stood out of the game's fog; each pixel's light is now fogged
+as the game fogged the surface under it (docs/plan.md 5). Read on the white pad under a red light of reach 3, the
+camera straight over it, on 1.21.11 NeoForge, unfogged then fogged:
+
+| Scene | Unfogged | Fogged | The fog lets through |
+| --- | --- | --- | --- |
+| Water, from 3, 6, 10, 12 blocks | +96, +96, +97, +97 | +63, +54, +42, +36 | 66, 56, 44, 38% |
+| Noon, from 95, 97, 99% of 12 chunks | +34, +35, +34 | +17, +11, +4 | 52, 31, 10% |
+| Midnight, from 95, 97, 99% | +69, +45, +22 | +44, +27, +8 | 52, 31, 10% of +88 |
+| Blindness, from 2, 3, 4 blocks | +90, +61, +26 | +71, +47, +23 | 80, 53, 27% of +88 |
+| The nether, from 30, 50, 70, 90 blocks | +93, +95, +99, +99 | +69, +47, +27, +6 | 78, 56, 33, 11% of +90 |
+
+`game-fog` held on 1.21.11 NeoForge (water +63 and +36, blindness +71, +47 and 0, noon +34 and +11), 26.3 NeoForge
+(the same but noon +32 and +11 from 248 blocks) and 1.21.1 NeoForge with Sable 2.0.6 and its Veil 4.3.2, the log
+quiet (water +69 and +31, blindness +79 and +48, its fog easing in; noon +40 and +9 from 186 blocks), and failed on
+each under `--game-fog off` (water +96 and +97). A light-blue strip standing in for its blocks read through blindness
+the fog's share of its colour in clear air (26.3: 83,127,171 from 2 blocks against 106,160,217), where unfogged it
+read 91,145,198. Every other check of light played beside it held on the three nodes, the ship checks on 1.21.1.
+
+Not played: the end, lava, powder snow, darkness (its fog pulses, so two readings do not compare), a
+biome's thick fog, rain; 26.1.2 and 26.2, Fabric, Sodium. The cost was not measured cleanly: with other clients
+running the timer read 0.5 to 0.8 ms for one light and for 64 alike, fogged or not.

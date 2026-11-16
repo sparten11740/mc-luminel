@@ -5,18 +5,18 @@
 // white concrete pad at midnight, seen from straight above, with Blockpilot's pixels.
 //
 //   node tools/playtest.mjs [--node <node> | --nodes all] [--smoke] [--keep] [--backend <id>]
-//     [--renderer <setup>] [--mods <mod,...>] [--ship-shadows off] [--shots <folder>] [--blockpilot-jar <jar>]
-//     [--list] [check...]
+//     [--renderer <setup>] [--mods <mod,...>] [--ship-shadows off] [--game-fog off] [--shots <folder>]
+//     [--blockpilot-jar <jar>] [--list] [check...]
 //
 // --node plays one node (by default the checked-in one), --nodes all every node Blockpilot has a jar for; --smoke
 // plays only the smoke checks and naming checks only those; --list names every check and what it plays. A client is
 // started (with Blockpilot's release, or the jar --blockpilot-jar names) unless one answers, and quit at the end unless
-// --keep. --backend holds the backend's pick for the run (none is the negative control), and --ship-shadows off holds
-// Sable ships' shadows off. --renderer plays under a setup of tools/renderers.mjs (sodium, iris:<pack>, ...) and --mods
-// with other mods it pins (sable, create, veil), put into the run folder for the run and taken out once the client has
-// closed. --shots keeps a screenshot of each lit scene in a folder. The checks play in a fresh flat world, deleted
-// once every check held. The exit code is 0 when every check held or was skipped, 1 when one failed, and 2 when a game
-// could not be started or reached.
+// --keep. --backend holds the backend's pick for the run (none is the negative control), --ship-shadows off holds
+// Sable ships' shadows off, and --game-fog off draws the lights unfogged (game-fog's control). --renderer plays under
+// a setup of tools/renderers.mjs (sodium, iris:<pack>, ...) and --mods with other mods it pins (sable, create, veil),
+// put into the run folder for the run and taken out once the client has closed. --shots keeps a screenshot of each
+// lit scene in a folder. The checks play in a fresh flat world, deleted once every check held. The exit code is 0
+// when every check held or was skipped, 1 when one failed, and 2 when a game could not be started or reached.
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
 import { basename, resolve } from "node:path";
@@ -85,6 +85,7 @@ const OPTIONS = {
   renderer: { type: "string" },
   mods: { type: "string" },
   "ship-shadows": { type: "string", default: "on" },
+  "game-fog": { type: "string", default: "on" },
   shots: { type: "string" },
   "blockpilot-jar": { type: "string" },
   list: { type: "boolean" },
@@ -143,14 +144,16 @@ function reachGame(node, clientProperties) {
 
 /**
  * A fresh flat world at midnight, the daylight cycle and mob spawning off (bats would fly through the pictures; the
- * rules were renamed in 1.21.11, so both names are tried), its chunks in view arrived. Where the player stands.
+ * rules were renamed in 1.21.11, so both names are tried), the weather held clear (rain thickens the game's fog), its
+ * chunks in view arrived. Where the player stands.
  */
 function freshWorld(node) {
   send(node, "?leave", WORLD_SECONDS);
   send(node, `?delete world ${WORLD}`);
   must(node, `create world ${WORLD} flat peaceful`, WORLD_SECONDS);
   send(node, "?server gamerule doDaylightCycle false; ?server gamerule advance_time false; "
-    + "?server gamerule doMobSpawning false; ?server gamerule spawn_mobs false");
+    + "?server gamerule doMobSpawning false; ?server gamerule spawn_mobs false; "
+    + "?server gamerule doWeatherCycle false; ?server gamerule advance_weather false; ?server weather clear");
   midnight(node);
   return must(node, `wait 40t; settle timeout=${WORLD_SECONDS}s; status`, WORLD_SECONDS + REPLY_SECONDS).pos;
 }
@@ -165,14 +168,15 @@ function midnight(node) {
 
 /**
  * Puts everything back as every check starts: no test lights, glow or overlay, the backend as the run asks, lights
- * drawn under a shader pack, shadows on, ships' shadows as the run asks, smoothing on, the player's own camera and the
- * player where they joined, at midnight.
+ * drawn under a shader pack, shadows on, ships' shadows and the game's fog as the run asks, smoothing on, the
+ * player's own camera and the player where they joined, at midnight.
  */
 function backToStart(node, [x, y, z], backend) {
   send(node, "?luminel:light clear; ?luminel:glow off; ?cmd luminel debug off; ?camera reset");
   midnight(node);
   must(node, `luminel:backend ${backend}; luminel:shaderpacks draw; luminel:shadows on; `
-    + `luminel:shipshadows ${RUN.shipShadows}; luminel:smooth on; server tp @p ${x} ${y} ${z} 0 0; wait 5t`);
+    + `luminel:shipshadows ${RUN.shipShadows}; luminel:gamefog ${RUN.gameFog}; luminel:smooth on; `
+    + `server tp @p ${x} ${y} ${z} 0 0; wait 5t`);
 }
 
 /** Leaves the test world, and deletes it when every check on the node held. */
@@ -361,8 +365,9 @@ async function main() {
     return 2;
   }
   RUN.shipShadows = options["ship-shadows"];
-  if (!["on", "off"].includes(RUN.shipShadows)) {
-    console.error("--ship-shadows takes on or off");
+  RUN.gameFog = options["game-fog"];
+  if (![RUN.shipShadows, RUN.gameFog].every((setting) => ["on", "off"].includes(setting))) {
+    console.error("--ship-shadows and --game-fog take on or off");
     return 2;
   }
   RUN.shots = options.shots ? resolve(options.shots) : null;

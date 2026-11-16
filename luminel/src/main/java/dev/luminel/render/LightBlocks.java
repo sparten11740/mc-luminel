@@ -76,15 +76,15 @@ public final class LightBlocks {
 
     /**
      * Writes the frame's block in rows of four: (width, height, light count, depth already 0 to 1 rather than
-     * OpenGL's -1 to 1), ({@code farDepth}, any light with shadows, padding), the inverse of {@code modelView}, (the
-     * camera's place in its block, the down face's shade), (the camera's block modulo the {@link GameLightGrid}'s
-     * edge, the up face's shade), then the tiles ({@link TiledLights#writeFrame}).
+     * OpenGL's -1 to 1), ({@code farDepth}, any light with shadows, the game's fog over the scene, padding), the
+     * inverse of {@code modelView}, (the camera's place in its block, the down face's shade), (the camera's block
+     * modulo the {@link GameLightGrid}'s edge, the up face's shade), then the tiles ({@link TiledLights#writeFrame}).
      */
     public void writeFrame(ByteBuffer into, int width, int height, int count, boolean depthZeroToOne,
-        float farDepth, boolean shadows, Matrix4fc modelView, Vec3 camera, float faceShadeDown, float faceShadeUp,
-        TiledLights tiled) {
+        float farDepth, boolean shadows, boolean fogged, Matrix4fc modelView, Vec3 camera, float faceShadeDown,
+        float faceShadeUp, TiledLights tiled) {
         into.putFloat(width).putFloat(height).putInt(count).putInt(depthZeroToOne ? 1 : 0).putFloat(farDepth);
-        into.putInt(shadows ? 1 : 0).putInt(0).putInt(0);
+        into.putInt(shadows ? 1 : 0).putInt(fogged ? 1 : 0).putInt(0);
         modelView.invert(viewToWorld);
         for (int column = 0; column < 4; column++) {
             into.putFloat(viewToWorld.get(column, 0)).putFloat(viewToWorld.get(column, 1))

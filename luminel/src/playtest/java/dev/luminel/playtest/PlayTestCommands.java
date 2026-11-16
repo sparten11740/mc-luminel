@@ -207,6 +207,13 @@ public final class PlayTestCommands {
             .field("ship_shadows", "whether ships' shadows are drawn now, as the status will say from the next frame:"
                 + " false where the backend drawing draws none")
             .example("luminel:shipshadows off"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("gamefog", commands::gameFog)
+            .group(HELP_GROUP)
+            .keyword("setting", ON, OFF)
+            .help("from the next frame has Luminel's own renderer fog the lights as the game fogged the surfaces they"
+                + " light, or draw them unfogged, so that the check of the game's fog can be seen to fail")
+            .field("setting", "on or off, as asked")
+            .example("luminel:gamefog off"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("entityshadows", commands::entityShadows)
             .group(HELP_GROUP)
             .arg("most", ArgType.INT)
@@ -497,6 +504,13 @@ public final class PlayTestCommands {
         client.depthLights().shipShadows(on);
         return Result.ok(new Fields().put("setting", on ? ON : OFF)
             .put("ship_shadows", on && client.activeBackend().capabilities().shipShadows()));
+    }
+
+    /** What luminel:gamefog answers: our renderer fogs the lights with the game's fog, or draws them unfogged. */
+    private Result gameFog(CommandContext context, Args args) {
+        boolean on = args.word("setting").equals(ON);
+        client.depthLights().gameFog(on);
+        return Result.ok(new Fields().put("setting", on ? ON : OFF));
     }
 
     /** What luminel:entityshadows answers: how many of the nearest lights of items and entities cast shadows. */

@@ -1,8 +1,10 @@
 // The checks of how Luminel's renderer shades light on a surface: overlapping lights' headroom, a light's strength on
-// a lit surface, and the surface's own colour.
-import { must } from "../blockpilot.mjs";
+// a lit surface, the surface's own colour, and the game's fog over it.
+import { must, send } from "../blockpilot.mjs";
+import { renderDistance } from "./packs.mjs";
 import {
-  addLight, buildRoom, change, layPad, layPatch, LIGHT_HEIGHT, LIT, onPad, over, pos, read, ROOM_CAMERA_HEIGHT, tint,
+  addLight, buildRoom, CAMERA_HEIGHT, change, layPad, layPatch, LIGHT_HEIGHT, LIT, onPad, over, PAD_HALF, photograph,
+  pos, read, ROOM_CAMERA_HEIGHT, STILL, tint,
 } from "./pad.mjs";
 import { expect } from "./run.mjs";
 
@@ -19,6 +21,22 @@ const SURFACE_OFF = 3;
 const PATCH_HALF = 1;
 const LIME_KEEPS = 0.7;
 const BLACK_KEEPS = 0.35;
+// The game-fog check's tank of water over the pad, in blocks, and the heights in it the pad is read from: with the
+// player out of the water its fog ends at 24 blocks. From the far height the pool keeps at most this share of its tint.
+const TANK_DEPTH = 14;
+const WATER_HEIGHTS = [3, 12];
+const WATER_KEEPS = 0.7;
+// Blindness's black fog runs from 1.25 to 5 blocks: the heights the pad is read from, and the shares of its tint the
+// pool keeps from the second, fogged once and not twice; from the third, past the fog's end, it shows nothing.
+const BLIND_HEIGHTS = [2, 3, 10];
+const BLIND_KEEPS = [0.5, 0.85];
+// Noon, when the fog at the render distance's edge is pale; the share of that distance the pad is read from, where
+// the fog hides about 70% and the camera is under the clouds at 12 or 16 chunks; the least the pool must tint the pad
+// near by, and the most of that it keeps far off.
+const NOON = 6000;
+const NOON_SHARE = 0.97;
+const NOON_LIT = 20;
+const NOON_KEEPS = 0.5;
 
 function checkOverlap(node, start) {
   const centre = layPad(node, start);
@@ -69,6 +87,70 @@ function checkSurface(node, start) {
       + `+${lime}; red: pad +${padRed}, black concrete ${Math.round(before.black.r)} +${blackRed}`);
 }
 
+/** How much a red light over the pad's centre tints the spot under it, seen from each height over the pad. */
+function poolFrom(node, centre, heights) {
+  const spots = { lit: centre };
+  return heights.map((height) => {
+    const before = read(node, `luminel:light clear; camera at ${pos(over(centre, height))} look ${pos(centre)}`, spots);
+    const lit = read(node, addLight("red", over(centre, LIGHT_HEIGHT), "red"), spots);
+    return change(before, lit, "lit", "r");
+  });
+}
+
+/** The red pool under water, in a glass tank over the pad, from near and far; the tank is taken away again. */
+function poolUnderWater(node, centre) {
+  const [x, y, z] = centre.map(Math.floor);
+  const low = `${x - PAD_HALF - 1} ${y} ${z - PAD_HALF - 1}`;
+  const high = `${x + PAD_HALF + 1} ${y + TANK_DEPTH} ${z + PAD_HALF + 1}`;
+  must(node, `server fill ${low} ${high} minecraft:glass hollow`);
+  try {
+    must(node, `server fill ${x - PAD_HALF} ${y} ${z - PAD_HALF} ${x + PAD_HALF} ${y + TANK_DEPTH - 1} `
+      + `${z + PAD_HALF} minecraft:water; wait 60t`);
+    const tints = poolFrom(node, centre, WATER_HEIGHTS);
+    photograph(node, "fog-water");
+    return tints;
+  } finally {
+    send(node, `?server fill ${low} ${high} minecraft:air`);
+  }
+}
+
+/** The red pool through blindness's fog, from each of its heights; the effect is taken away again. */
+function poolThroughBlindness(node, centre) {
+  must(node, "server effect give @p minecraft:blindness infinite 0 true; wait 40t");
+  try {
+    return poolFrom(node, centre, BLIND_HEIGHTS);
+  } finally {
+    send(node, "?server effect clear @p");
+  }
+}
+
+/** The red pool at noon from ten blocks and from near the render distance's edge, and that height. */
+function poolAtNoon(node, centre) {
+  must(node, `server time set ${NOON}; wait 40t`);
+  const far = Math.round(NOON_SHARE * renderDistance(node));
+  const tints = poolFrom(node, centre, [CAMERA_HEIGHT, far]);
+  photograph(node, "fog-noon-far");
+  return [...tints, far];
+}
+
+function checkGameFog(node, start) {
+  const centre = layPad(node, start);
+  const [wet, deep] = poolUnderWater(node, centre);
+  const [clear, dimmed, hidden] = poolThroughBlindness(node, centre);
+  const [near, edge, far] = poolAtNoon(node, centre);
+  const blindShare = dimmed / clear;
+  expect(wet >= LIT && deep <= WATER_KEEPS * wet,
+    `a red pool under water keeps at most ${WATER_KEEPS * 100}% of its tint seen through ${WATER_HEIGHTS[1]} blocks`
+      + " of it",
+    `from ${WATER_HEIGHTS[0]} blocks +${wet}, from ${WATER_HEIGHTS[1]} +${deep}`);
+  expect(clear >= LIT && blindShare >= BLIND_KEEPS[0] && blindShare <= BLIND_KEEPS[1] && Math.abs(hidden) < STILL,
+    "a red pool fades through blindness's fog once, and shows nothing past its end",
+    `from ${BLIND_HEIGHTS.join(", ")} blocks +${clear}, +${dimmed}, ${hidden}`);
+  expect(near >= NOON_LIT && edge <= NOON_KEEPS * near,
+    `a red pool at noon seen through the game's fog from ${far} blocks keeps at most half the tint it shows near`,
+    `near +${near}, from ${far} blocks +${edge}`);
+}
+
 export const CHECKS = [
   { name: "overlap", needs: ["drawing", "own-shading"], run: checkOverlap,
     about: "overlapping lights share the headroom the surface has left rather than clip to white" },
@@ -76,4 +158,6 @@ export const CHECKS = [
     about: "a lone light keeps its strength on a surface the night already lights, as on a dark room's floor" },
   { name: "surface", needs: ["drawing", "own-shading"], run: checkSurface,
     about: "light takes on a surface's own colour: less on lime wool, little on black, all of it on the white pad" },
+  { name: "game-fog", needs: ["drawing", "own-shading"], run: checkGameFog,
+    about: "the game's own fog thins a pool with the surface under it: water, blindness, the render distance's edge" },
 ];

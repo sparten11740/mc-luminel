@@ -72,6 +72,8 @@ public final class DepthLights implements Backend {
     private boolean standInsDrawn;
     /** Whether ships' blocks stop light where the version's shader reads them; the play tests hold it off. */
     private boolean shipShadowsOn = true;
+    /** Whether the lights are fogged as the game fogged the surfaces they light; the play tests hold it off. */
+    private boolean gameFogOn = true;
 
     /**
      * Draws the lights of {@code registry} through {@code gpu}; {@code nearShips} gives the ships near the camera each
@@ -189,8 +191,8 @@ public final class DepthLights implements Backend {
     /** Writes the frame's block and the quad's, and hands the GPU every block, the lights' as written already. */
     private void writeBlocks(Frame frame, int count) {
         blocks.writeFrame(frameBlock.clear(), frame.target().width, frame.target().height, count,
-            gpu.depthZeroToOne(), gpu.farDepth(), frame.shadows(), frame.modelView(), frame.cameraPos(),
-            faceShade(false), faceShade(true), tiled);
+            gpu.depthZeroToOne(), gpu.farDepth(), frame.shadows(), gameFogOn && !frame.shaderPack(), frame.modelView(),
+            frame.cameraPos(), faceShade(false), faceShade(true), tiled);
         tiled.writeQuad(quadBlock.clear());
         gpu.write(Block.FRAME, frameBlock.flip());
         gpu.write(Block.LIGHTS, lightsBlock.flip());
@@ -346,6 +348,11 @@ public final class DepthLights implements Backend {
     /** Lets ships' blocks stop light from the next frame, or holds ships' shadows off, as the play tests do. */
     public void shipShadows(boolean on) {
         shipShadowsOn = on;
+    }
+
+    /** Fogs the lights with the game's own fog from the next frame, or draws them unfogged, as the play tests do. */
+    public void gameFog(boolean on) {
+        gameFogOn = on;
     }
 
     /** The grids of the ships whose blocks may shadow the frame's lights, as kept. */

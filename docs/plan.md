@@ -693,6 +693,22 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   by whose light it is; a spot light recolours only in its cone; translucents and particles keep the game's colour;
   the engine's rule is copied, so a mod changing how light spreads would make the second grid drift; and under a shader
   pack, Veil's backend, a pose or aboard a ship nothing is changed, the game's light drawn as it was.
+- **The game's fog** (16 November 2026, every tree): the game fogs terrain and entities in their own shaders, so
+  light added to the finished picture stood out of it: at noon a red pool seen from 99% of the render distance kept
+  +34 of the +34 it shows near while the pad under it had gone the fog's pale blue, and through 12 blocks of water
+  +96 of +96. Dark fog hid it by accident, the fogged scene being read as a dark surface, though not by the fog's own
+  measure (blindness from 2 blocks: +90 where the fog lets 80% of +88 through). Each tree's shader now gives the
+  game's fog at a pixel as the game's own shaders work it out (`luminelFog`); the body takes it out of the scene's
+  copy, lights the unfogged surface, and writes what the lights change times the share the fog lets through, exactly
+  what the game would have shown had it lit the surface before fogging it; the stand-in shader, which writes the
+  finished colour, fogs its recolouring the same way. A pixel the fog hides to 99% is let go before any light is
+  shaded. Read after: water +63, +54, +42, +36 from 3, 6, 10 and 12 blocks (the fog's share of +96: 63, 54, 42, 36);
+  noon +17, +11, +4 from 95, 97 and 99% of the render distance (18, 11, 4); blindness +71, +47, +23 from 2, 3 and 4
+  blocks (70, 47, 23), on 1.21.11; 26.3 reads alike, and 1.21.1, whose fog eases in (smoothstep), water +69 and +31
+  from 3 and 12 blocks. A light-blue strip standing in, the pad beside it 106,160,217 in clear air, reads 83,127,171,
+  56,85,114 and 27,42,57 through blindness from 2, 3 and 4 blocks, the fog's 79, 53 and 26% of it, where unfogged it
+  read 91,145,198, 75,126,172 and 33,55,78. Under a shader pack nothing is fogged: the pack's fog is its own.
+  `--game-fog off` (`luminel:gamefog off`) draws the lights unfogged, the control of the `game-fog` check.
 - **Line lights** (16 November 2026, every tree, through the shared maths): a segment's strength falls from the
   nearest point of its stretch, as a point's does, so a segment of no length is a point, a strip's core is as bright
   however long the strip, and reach means what the API says; but how squarely a surface faces it is taken from the

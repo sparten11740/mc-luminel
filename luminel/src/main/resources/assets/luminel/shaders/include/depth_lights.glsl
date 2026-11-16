@@ -1,5 +1,5 @@
 // The depth renderer's light shader, the same on every version. Each tree's fragment shader imports lighting.glsl,
-// depth_lights_inputs.glsl, occlusion.glsl and game_light.glsl, defines luminelLightmapColour, declares
+// depth_lights_inputs.glsl, occlusion.glsl and game_light.glsl, defines luminelLightmapColour and luminelFog, declares
 // inverseProjection and fragColor, then imports this. MAX_LIGHTS is the room in the lights' block; LUMINEL_SHIP_SHADOWS
 // with MAX_SHIP_SHADOWS reads Sable's ships' shadows; STAND_IN, for a frame with a light standing in for its block's
 // game light, writes the finished colour unblended (see main).
@@ -20,11 +20,11 @@
 
 layout(std140) uniform LuminelFrame {
     // Rows, floats unless marked: 0 the screen's size in pixels, the light count (int), 1 for zero-to-one depth (int);
-    // 1 the depth where nothing was drawn (1, or 0 reversed), 1 when a light has shadows (int); 2-5 the columns of the
-    // matrix from view space to world relative to the camera; 6 the camera within its block, the dimension's
-    // down-facing shade; 7 the camera's block modulo the game light grid's edge, the up-facing shade; 8 the tiles'
-    // rectangle of view slopes; 9 the rectangle holding every listed light; 10 the tiles' columns and rows, the lights
-    // reaching round the camera and the texel the entries start at (ints).
+    // 1 the depth where nothing was drawn (1, or 0 reversed), 1 when a light has shadows, 1 when the game's fog lies
+    // over the scene (ints); 2-5 the columns of the matrix from view space to world relative to the camera; 6 the
+    // camera within its block, the dimension's down-facing shade; 7 the camera's block modulo the game light grid's
+    // edge, the up-facing shade; 8 the tiles' rectangle of view slopes; 9 the rectangle holding every listed light;
+    // 10 the tiles' columns and rows, the lights reaching round the camera and the texel the entries start at (ints).
     ivec4 Frame[FRAME_ROWS];
 };
 
@@ -70,11 +70,19 @@ float shipVisibility(LuminelVolumePlace at, vec3 lit, int entry) {
 }
 #endif
 
+// How far the game's fog hides a pixel for no light to be worked out there.
+const float LUMINEL_FOGGED = 0.99;
+
+// What a pixel showed before the game's fog, given the fog's colour and how far it hides the pixel (luminelFog).
+vec3 unfogged(vec3 shown, vec4 fog) {
+    return clamp((shown - fog.rgb * fog.a) / (1.0 - fog.a), 0.0, 1.0);
+}
+
 // A pixel as its lights are added to it one by one.
 struct Lit {
     vec3 position;
     vec3 normal;
-    // What the pixel showed before any light.
+    // What the pixel showed before any light, the game's fog taken out.
     vec3 scene;
     LuminelVolumePlace volumePlace;
     // The game's light on the surface from the grid for no light, the grid's weight there and the face's shade, read
@@ -353,12 +361,22 @@ void main() {
             discard;
         }
     }
+    mat4 viewToWorld = mat4(intBitsToFloat(Frame[2]), intBitsToFloat(Frame[3]), intBitsToFloat(Frame[4]),
+        intBitsToFloat(Frame[5]));
+    // The game fogged the surface with whatever light it showed, so the lights are worked out on the scene without
+    // its fog and fogged as the surface was; a pixel the fog hides takes none.
+    vec4 fog = vec4(0.0);
+    if (Frame[1].z != 0) {
+        fog = luminelFog(mat3(viewToWorld) * position);
+        if (fog.a >= LUMINEL_FOGGED) {
+            discard;
+        }
+    }
+    vec3 shown = texelFetch(SceneSampler, pixel, 0).rgb;
     Lit lit;
     lit.position = position;
     lit.normal = normalAt(pixel, position);
-    lit.scene = texelFetch(SceneSampler, pixel, 0).rgb;
-    mat4 viewToWorld = mat4(intBitsToFloat(Frame[2]), intBitsToFloat(Frame[3]), intBitsToFloat(Frame[4]),
-        intBitsToFloat(Frame[5]));
+    lit.scene = fog.a > 0.0 ? unfogged(shown, fog) : shown;
     lit.volumePlace = luminelVolumePlace(position, lit.normal, viewToWorld, intBitsToFloat(Frame[6].xyz));
     lit.hangsIn = -1.0;
     lit.surface = vec3(1.0);
@@ -416,10 +434,14 @@ void main() {
     }
 #endif
 
+    float clear = 1.0 - fog.a;
 #ifdef STAND_IN
-    // Unblended: the base with the lights screened in, as the blend would.
-    fragColor = vec4(lit.base + lit.light * (1.0 - lit.base), 1.0);
+    // Unblended: the base with the lights screened in, as the blend would, the change let through the fog.
+    vec3 lighted = lit.base + lit.light * (1.0 - lit.base);
+    fragColor = vec4(shown + (lighted - lit.scene) * clear, 1.0);
 #else
-    fragColor = vec4(lit.light, 1.0);
+    // Screened into what the fog left of the scene, the lights add what they add to it unfogged, let through the fog.
+    vec3 screened = lit.light * (1.0 - lit.scene) * clear / max(1.0 - shown, vec3(1e-4));
+    fragColor = vec4(fog.a > 0.0 ? min(lit.light, screened) : lit.light, 1.0);
 #endif
 }

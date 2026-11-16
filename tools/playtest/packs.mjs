@@ -66,7 +66,7 @@ function checkContract(node, start) {
 }
 
 /** How far the game draws, in blocks: its render distance in chunks, as Blockpilot reads the option. */
-function renderDistance(node) {
+export function renderDistance(node) {
   return Number(must(node, "option renderDistance").value) * CHUNK;
 }
 
