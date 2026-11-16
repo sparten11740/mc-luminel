@@ -73,6 +73,7 @@ val generateModMetadata = tasks.register<ProcessResources>("generateModMetadata"
         "loader_version_range" to prop("loader_version_range"),
         "neo_version" to prop("neo_version"),
         "minecraft_version_range" to prop("minecraft_version_range"),
+        "java_version" to prop("java_version"),
     )
     inputs.properties(properties)
     expand(properties)
