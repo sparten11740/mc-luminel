@@ -25,6 +25,7 @@ draws; `README.md` keeps the short form. Every Java example in the guide is held
 classes of Minecraft's and Create's they name, and `GuideExamplesTest` fails when one in the guide is not held there
 word for word, or no longer hands Luminel what its section says. So a change to the API that breaks an example breaks
 the build: change the example and its copy together, and the guide's prose with any change to what it teaches.
+`docs/migrating.md` maps Veil's light API and LambDynamicLights to Luminel's calls.
 
 ## Build and run
 

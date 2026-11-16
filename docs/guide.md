@@ -1,7 +1,8 @@
 # Luminel for mod authors
 
 How to light a mod with Luminel, one task per section. Luminel's build compiles and runs every example here. Imports
-are left out; `Entity`, `BlockPos`, `Level` and the like are the game's classes, and the mod id is `mymod`.
+are left out; `Entity`, `BlockPos`, `Level` and the like are the game's classes, and the mod id is `mymod`. For a mod
+on Veil's lights or LambDynamicLights, [migrating.md](migrating.md) maps their calls to Luminel's.
 
 ## 1. Depending on Luminel
 

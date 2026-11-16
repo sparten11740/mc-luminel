@@ -50,7 +50,7 @@ dependencies { compileOnly("dev.luminel:luminel-api:0.1.0-alpha.4") }
 
 Don't bundle or shade it: Luminel's jar carries the same classes. Declare Luminel an optional client dependency,
 limited to the minor version you built against while it is 0.x. The [guide](docs/guide.md) has the metadata and a
-section for each task.
+section for each task, and [docs/migrating.md](docs/migrating.md) helps mods leaving Veil's lights or LambDynamicLights.
 
 A lamp's light, set from its block entity's client tick:
 
