@@ -17,11 +17,8 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 
 /**
- * Starts the library on NeoForge, on clients only: a server has no lights to draw and loads none of this. It starts
- * the client with NeoForge's mod list and config folder, ticks it each client tick, registers the command, tells it of
- * chunks arriving in the client level and leaving it, and hands the rest to this version's {@link NeoForgeRendering},
- * which wires the game's render events to it. Block and light changes, which no NeoForge event hands the client, come
- * through the mixins.
+ * Starts the library on NeoForge, on clients only: it starts and ticks the client, registers the command and tells it
+ * of chunks; {@link NeoForgeRendering} wires the render events, and the mixins hand over block and light changes.
  */
 @Mod(value = Luminel.MOD_ID, dist = Dist.CLIENT)
 public final class NeoForgeEntrypoint {

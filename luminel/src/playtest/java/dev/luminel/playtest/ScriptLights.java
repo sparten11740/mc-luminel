@@ -8,10 +8,7 @@ import dev.luminel.api.PoseSource;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * The lights a play test has placed, each by a name its script chose, in a group of a test owner's own, placed through
- * the public API as any mod's are: the script adds, moves and removes them by name, and reads back what it placed.
- */
+/** The lights a play test places, each by a name its script chose, as a test owner through the public API. */
 final class ScriptLights {
     /** The mod id the play tests place their lights as, apart from the command's test lights and every mod's. */
     static final String OWNER = "luminel-test";

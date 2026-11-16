@@ -38,32 +38,29 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4fStack;
 
 /**
- * The library as it runs on a client: the registry behind the API, the backends it may draw with, and the settings the
- * command changes. The loader's entry point starts one as the client starts ({@link #start}), calls {@link #tick()}
- * each client tick and tells it of chunks arriving and leaving, and the loader's mixins tell it of blocks and light
- * changing ({@link StartedClient}); its version's render wiring calls {@link #beforeLevel} each frame before the level
- * is drawn and {@link #drawFrame} once the world the lights light is on the main target, after which mods that draw
- * over the light are told it is drawn. The API starts on the first tick, on the client's main thread, the only thread
- * that places lights from then on.
+ * The library on a client: the registry behind the API and the backends it draws with. The loader's entry point starts
+ * it ({@link #start}), ticks it and tells it of chunks; its mixins tell it of blocks and light through
+ * {@link StartedClient}. Each frame the render wiring calls {@link #beforeLevel} before the level is drawn, then
+ * {@link #drawFrame} once the world is on the main target. All on the client's main thread, where the API starts on
+ * the first tick.
  */
 public final class LuminelClient {
-    /** Blocks in a chunk, to turn the game's render distance into blocks. */
+    /** Blocks across a chunk. */
     private static final int CHUNK_BLOCKS = 16;
 
-    /** The backends this version draws with, each told when the player leaves a level. */
     private final List<Backend> backends;
     private final BackendSelector selector;
     private final LightRegistry registry;
     private final Iris iris;
-    /** Sable's ships, read each frame where Sable is installed, which the registry places lights aboard. */
+    /** Sable's ships, read each frame where Sable is installed. */
     private final Sable sable;
-    /** Our own renderer among the backends, which is told of the level's chunks, blocks and light. */
+    /** Our own renderer, told of the level's chunks, blocks and light. */
     private final DepthLights depthLights;
-    /** The lights drawn as lines in the world while {@code /luminel debug} has it on. */
+    /** The lights drawn as lines while {@code /luminel debug} is on. */
     private final DebugOverlay debug = new DebugOverlay();
     /** The lights {@code /luminel} has placed, kept here as a loader may register the command again. */
     private final TestLights testLights = new TestLights();
-    /** The lights the resource packs' light files give (docs/light-files.md), read with the game's resources. */
+    /** The lights resource packs' light files give (docs/light-files.md). */
     private final PackLights packLights;
     /** The backend that drew the last frame; none until one has. */
     private Backend active = Backend.NONE;
@@ -71,12 +68,9 @@ public final class LuminelClient {
     private int drawnLights;
     /** Whether a shader pack was in use when last noted. */
     private boolean shaderPackInUse;
-    /**
-     * Whether the shader pack in use, when last noted, declared Luminel's contract, drawing the lights itself; the
-     * shader-pack backend reads it rather than ask Iris again.
-     */
+    /** Whether the pack in use declares Luminel's contract; the shader-pack backend reads this, not Iris. */
     private boolean packDeclaresContract;
-    /** Whether solid blocks stop the lights of the groups that ask, as the player's settings or the command say. */
+    /** Whether solid blocks stop the lights that ask: the player's setting, or the command's. */
     private boolean shadows;
     /** The player's settings, read as the game started. */
     private final ClientConfig config;
@@ -84,24 +78,17 @@ public final class LuminelClient {
     private boolean started;
     /** The level the player is in as last seen by a tick or a frame, so that leaving it is seen at once. */
     private final LevelSeen<ClientLevel> level = new LevelSeen<>();
-    /** What is shown each frame's lights as they are handed to the backend, for the play tests; null while nothing. */
+    /** Watches each frame's lights for the play tests; null while none. */
     private FrameWatcher watcher;
 
-    /**
-     * Something shown each frame's lights as they are handed to the backend, with how far the frame falls between two
-     * ticks, as the play tests read the colour each frame draws a light with, eased between ticks.
-     */
+    /** Watches each frame's lights as handed to the backend, so the play tests can read their easing between ticks. */
     @FunctionalInterface
     public interface FrameWatcher {
         /** A frame's lights as handed to the backend, {@code partialTick} of the way from the last tick to the next. */
         void frame(float partialTick, List<? extends DrawnLight> lights);
     }
 
-    /**
-     * Starts the client half for a loader's entry point: {@code mods} is what its loader says of other mods, {@code
-     * configDir} the folder holding the player's settings. The loaders' mixins reach the client through {@link
-     * StartedClient}, and the play tests' commands are handed it where Blockpilot is loaded.
-     */
+    /** Starts the client for a loader's entry point; {@code configDir} holds the player's settings. */
     public static LuminelClient start(InstalledMods mods, Path configDir) {
         LuminelClient client = new LuminelClient(mods, ClientConfig.load(configDir));
         StartedClient.started(client);
@@ -109,10 +96,7 @@ public final class LuminelClient {
         return client;
     }
 
-    /**
-     * Makes the client with this version's backends, in its own order of preference, which the player's settings in
-     * {@code config} may change. It warns if another mod's jar carries a copy of the API ({@link ApiCopies}).
-     */
+    /** Makes the client with this version's backends, best first unless the player's settings put another first. */
     private LuminelClient(InstalledMods mods, ClientConfig config) {
         iris = Iris.of(mods);
         sable = Sable.of(mods);
@@ -137,12 +121,8 @@ public final class LuminelClient {
     }
 
     /**
-     * A client tick: starts the API on the first, handing it the registry and what was called before; takes every
-     * light away when the player has left the level they were in, and drops all that was kept of that level; runs the
-     * leases down, unless the game is paused.
-     * Paused, the level stands still, its block entities and entities untick, so lights renewed or set from their
-     * ticks would run out behind the pause screen; the registry's time stands still with them, and so do its fades
-     * and flashes.
+     * A client tick: starts the API on the first, leaves the level once the player has, and runs the leases down unless
+     * the game is paused, when entities stop ticking and lights they renew would run out behind the pause screen.
      */
     public void tick() {
         if (!started) {
@@ -157,17 +137,14 @@ public final class LuminelClient {
         }
     }
 
-    /** Leaves the level last seen if the player is no longer in it, as a tick or a frame notes first. */
+    /** Leaves the level last seen once the player is no longer in it. */
     private void noteLevel() {
         if (level.left(Minecraft.getInstance().level)) {
             leaveLevel();
         }
     }
 
-    /**
-     * Takes every light away and drops what was kept of the level left, its grids, stand-ins and ships, at once: no
-     * frame is drawn on the title screen to drop them.
-     */
+    /** Takes every light away and drops all kept of the level at once: no frame is drawn on the title screen. */
     private void leaveLevel() {
         packLights.leaveLevel();
         registry.leaveLevel();
@@ -176,10 +153,8 @@ public final class LuminelClient {
     }
 
     /**
-     * Hands a frame's lights, before the level is drawn, to a backend drawing inside a shader pack's own lighting
-     * ({@link dev.luminel.backend.Capabilities#insideShaderPack()}), as the pack reads them while it draws the level:
-     * notes whether a pack is in use, picks the backend, and has it draw if it is such a backend. Every other backend
-     * draws later in the frame, from {@link #drawFrame}.
+     * Before the level is drawn: notes the shader pack, picks the backend and has it draw if it draws inside the pack's
+     * lighting, which reads the lights as it draws the level; every other backend draws in {@link #drawFrame}.
      */
     public void beforeLevel(Frame frame) {
         noteLevel();
@@ -189,10 +164,7 @@ public final class LuminelClient {
         }
     }
 
-    /**
-     * Draws a frame's lights once the world they light is on the main target: picks the backend that draws them and has
-     * it draw, unless it draws inside a shader pack, which {@link #beforeLevel} handed this frame's lights already.
-     */
+    /** Once the world is on the main target: has the backend draw unless {@link #beforeLevel} did, then tells mods. */
     public void drawFrame(Frame frame) {
         noteLevel();
         if (!pickBackend().capabilities().insideShaderPack()) {
@@ -204,9 +176,8 @@ public final class LuminelClient {
     }
 
     /**
-     * Tells the mods that draw after the lights ({@code LuminelApi.afterLights}) that this frame's light is on the
-     * picture, the game's model-view matrix holding the level's view meanwhile, which the game has taken off again
-     * where the lights are drawn once the level is.
+     * Tells the mods drawing after the lights ({@code LuminelApi.afterLights}) that the light is drawn, the level's
+     * view on the model-view stack meanwhile, as the game has taken it off where the lights are drawn after the level.
      */
     private void announce(Frame frame) {
         Vec3 camera = frame.cameraPos();
@@ -223,16 +194,13 @@ public final class LuminelClient {
         }
     }
 
-    /** Has the game's shaders see its model-view matrix as changed, which before 1.21.11 they do only when told. */
+    /** Before 1.21.11 the game's shaders see a changed model-view matrix only when told. */
     private static void applyModelView() {
         //? if <1.21.11
         /*RenderSystem.applyModelViewMatrix();*/
     }
 
-    /**
-     * Picks this frame's backend, the one that drew before letting go of what it keeps drawn when another takes over,
-     * and tells the API what is drawn; the backend picked.
-     */
+    /** Picks this frame's backend, releasing the last one if another takes over, and publishes the status. */
     private Backend pickBackend() {
         Backend picked = selector.pick();
         if (picked != active) {
@@ -244,10 +212,8 @@ public final class LuminelClient {
     }
 
     /**
-     * Reads the ships near the camera, chooses the lights the active backend takes, of the kinds it draws, from where
-     * the frame is seen and what is in sight, tells it whether to draw shadows (it draws them, the player has them on
-     * and a light chosen asks for them) and whether a shader pack draws the world, and has it draw. While nothing
-     * draws, as by default under a shader pack, no ship is read and no light placed.
+     * Chooses the lights the active backend takes and has it draw them, with shadows only if it draws them, the player
+     * has them on and a chosen light asks. While nothing draws, no ship is read and no pack light placed.
      */
     private void drawWithActive(Frame frame) {
         Vec3 camera = frame.cameraPos();
@@ -269,7 +235,6 @@ public final class LuminelClient {
         registry.noteShown(active::showed);
     }
 
-    /** Whether any of the lights asks for shadows. */
     private static boolean anyShadowed(List<? extends DrawnLight> lights) {
         for (DrawnLight light : lights) {
             if (light.shadows()) {
@@ -279,7 +244,7 @@ public final class LuminelClient {
         return false;
     }
 
-    /** Notes a block's new state, as the client level changes it, for the blocks that stop light. */
+    /** Notes a block's new state as the client level changes it. */
     public void blockChanged(BlockPos pos, BlockState state) {
         depthLights.blockChanged(pos, state);
         packLights.blockChanged(pos, state);
@@ -302,10 +267,7 @@ public final class LuminelClient {
         packLights.chunkLeft(chunk);
     }
 
-    /**
-     * What the camera sees through the frustum the game culled the level by: the level's view without the view
-     * bobbing, as wide as the field of view or wider; all of it when the frame has none.
-     */
+    /** What the camera sees through the frustum the game culled the level by; everything when the frame has none. */
     private static Sight sightThrough(Frustum frustum) {
         if (frustum == null) {
             return Sight.EVERYTHING;
@@ -313,11 +275,7 @@ public final class LuminelClient {
         return (minX, minY, minZ, maxX, maxY, maxZ) -> frustum.isVisible(new AABB(minX, minY, minZ, maxX, maxY, maxZ));
     }
 
-    /**
-     * Notes whether a shader pack is in use this frame, once, before the level is drawn, telling the pick (which
-     * stands down under one unless the settings say otherwise) and logging the change: under a pack a backend drawing
-     * into the game's picture draws later in the frame, over the pack's finished picture.
-     */
+    /** Notes whether a shader pack is in use, once a frame before the level is drawn, for the pick and the log. */
     private void noteShaderPack() {
         boolean inUse = iris.shaderPackInUse();
         boolean declares = inUse && iris.packDeclaresContract();
@@ -329,10 +287,7 @@ public final class LuminelClient {
         }
     }
 
-    /**
-     * What happens to the lights with a shader pack in use or not, and declaring Luminel's contract or not, for the
-     * log.
-     */
+    /** What happens to the lights under a shader pack or none, for the log. */
     private String underShaderPack(boolean inUse, boolean declares) {
         if (!inUse) {
             return "the lights are drawn as usual";
@@ -353,10 +308,7 @@ public final class LuminelClient {
         return shaderPackInUse;
     }
 
-    /**
-     * Whether solid blocks stop the lights of the groups that ask, where the backend can draw shadows: the player's
-     * setting, which the command switches until the game restarts.
-     */
+    /** Whether solid blocks stop the lights that ask: the player's setting, until the command switches it. */
     public boolean shadows() {
         return shadows;
     }
@@ -381,10 +333,7 @@ public final class LuminelClient {
         return drawnLights;
     }
 
-    /**
-     * What picks each frame's backend, which the command holds to one backend for comparing them and the play tests
-     * for their negative controls.
-     */
+    /** What picks each frame's backend, which the command and the play tests may hold to one. */
     public BackendSelector selector() {
         return selector;
     }
@@ -393,10 +342,7 @@ public final class LuminelClient {
         return registry;
     }
 
-    /**
-     * Whether a light told to stand in for its block's game light does now: the backend drawing has lights stand in,
-     * and no shader pack draws the world, whose picture is not the game's light on a surface's own colour.
-     */
+    /** Whether lights stand in for their blocks' game light; a shader pack's picture holds no such light to replace. */
     private boolean standInsDrawn() {
         return active.capabilities().standIns() && !shaderPackInUse;
     }
@@ -437,10 +383,7 @@ public final class LuminelClient {
         return packLights.blocks();
     }
 
-    /**
-     * Tells the API what can be drawn now, when that has changed: the status as it was, each thing it says set anew,
-     * which makes nothing new while nothing changes.
-     */
+    /** Tells the API what can be drawn now, publishing only when that has changed. */
     private void publishStatus() {
         LightStatus was = registry.status();
         LightStatus now = was.backend(active.id()).drawing(active != Backend.NONE)
@@ -453,9 +396,8 @@ public final class LuminelClient {
     }
 
     /**
-     * How far the frame being drawn falls between two ticks, as the game's timer gives the render events: set as the
-     * frame begins, before any tick or renderer of it, so it holds for the whole frame, as a mod's renderer asks how
-     * strongly a light is shown.
+     * How far the frame falls between two ticks, set as the frame begins, so a mod's renderer asking a light's fade
+     * mid-frame gets the frame's own.
      */
     private static double partialTick() {
         //? if >=1.21.11 {

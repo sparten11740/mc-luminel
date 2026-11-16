@@ -10,11 +10,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Hands the client ({@link StartedClient}) what no NeoForge event does: each block the client level changes, with
- * its new state, for the grid of blocks that stop light. Every change the client makes to a block, from the server or
- * its own prediction, reaches the level's setBlocksDirty, the same on every version Luminel serves. It is not
- * required: should the method change, it finds nothing and does nothing, and the grid's safety net still reads every
- * section again in turn.
+ * Hands the client ({@link StartedClient}) each block the client level changes, which no NeoForge event does: every
+ * change, from the server or the client's own prediction, reaches setBlocksDirty. Not required: should the method
+ * change, the grid's safety net still reads every section again in turn.
  */
 @Mixin(ClientLevel.class)
 abstract class ClientLevelMixin {

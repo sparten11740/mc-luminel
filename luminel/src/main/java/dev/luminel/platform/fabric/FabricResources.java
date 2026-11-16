@@ -20,9 +20,8 @@ import net.minecraft.resources.Identifier;
 /*import net.minecraft.resources.ResourceLocation;*/
 
 /**
- * Fabric's wiring of the game's resources: the packs' light files read once the client has started and whenever the
- * game loads its resources from then on, and Luminel's built-in resource pack ({@link BuiltInPack}) offered to the
- * player, off until they turn it on.
+ * Fabric's wiring of the game's resources: the packs' light files read once the client has started and on every reload,
+ * and Luminel's built-in resource pack ({@link BuiltInPack}) offered to the player, off until they turn it on.
  */
 final class FabricResources {
     private FabricResources() {

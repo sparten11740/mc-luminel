@@ -14,10 +14,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * Smooth quartz as a lamp on Create's moving contraptions, lit as the guide tells mods to light theirs: a movement
- * behaviour of Create's, registered for the block, whose client tick sets a leased group following the contraption's
- * pose, the group kept in the tick's context. The play tests build a contraption with one and check its light moves
- * with it. Create is reached by reflection, its behaviour a proxy, as nothing here is compiled against it.
+ * Smooth quartz as a lamp on Create's contraptions, lit as the guide tells mods to: a movement behaviour whose client
+ * tick sets a leased group following the contraption's pose, kept in the tick's context. Create is reached by
+ * reflection, its behaviour a proxy.
  */
 final class ContraptionLamps implements InvocationHandler {
     private static final String BEHAVIOUR = "com.simibubi.create.api.behaviour.movement.MovementBehaviour";

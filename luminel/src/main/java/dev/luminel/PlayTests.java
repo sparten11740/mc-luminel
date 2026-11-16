@@ -3,14 +3,11 @@ package dev.luminel;
 import dev.luminel.compat.InstalledMods;
 
 /**
- * The play tests' way in: Blockpilot (github.com/sparten11740/mc-blockpilot), the client mod tools/playtest.mjs drives
- * the dev client with, takes commands of Luminel's own for placing lights and reading what is drawn. Those commands
- * are built in a source set of their own (src/playtest) that joins the dev client's run but never the library's jar,
- * so they are found by name, and only looked for when Blockpilot is loaded; an installed jar has none, and goes on
- * without them.
+ * Hands the client to the play tests' commands for Blockpilot, which tools/playtest.mjs drives the dev client with.
+ * They live in a source set the jar never holds (src/playtest), so they are found by name.
  */
 final class PlayTests {
-    /** Blockpilot's mod id, by which the loader says whether it is there. */
+    /** Blockpilot's mod id. */
     private static final String BLOCKPILOT = "blockpilot";
     /** The play tests' commands, in development runs only. */
     private static final String COMMANDS = "dev.luminel.playtest.PlayTestCommands";

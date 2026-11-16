@@ -13,25 +13,17 @@ import java.nio.file.Path;
 import java.util.Locale;
 
 /**
- * The player's settings for Luminel, the same on every loader: a small JSON file, config/luminel.json, written with
- * its defaults the first time the game starts and read once as it starts, so a change takes a restart. A setting that
- * is missing or cannot be read falls back to its default, and one the file holds that is no longer a setting (as
- * {@code surfaceColour}, the surface term an earlier version tried) is passed over, so an older or hand-edited file
- * still loads.
+ * The player's settings in config/luminel.json, written with its defaults on first start and read once as the game
+ * starts, so a change takes a restart. A setting missing or unreadable falls back to its default, and a key that is no
+ * setting is passed over, so an older or hand-edited file still loads.
  *
- * @param backend              which backend draws when more than one could: "auto" for this version's own order of
- *                             preference, a backend's id ("depth" for Luminel's own renderer, "veil" for Veil's
- *                             lights on Minecraft 1.21.1) to put that one first, another still drawing while the one
- *                             named cannot, or "none" to draw nothing, as {@code /luminel backend none} does
- * @param drawUnderShaderPacks whether the lights are drawn while an Iris shader pack draws the world: false by default,
- *                             as they can only go over the pack's finished picture, without its grading, bloom, fog
- *                             and shadows, so every backend stands down under a pack and mods keep their own
- *                             fallbacks; true draws them over the pack's picture all the same
- * @param shadows              whether solid blocks stop the lights of the groups that ask, where the backend drawing
- *                             can: true by default, as light through walls is wrong; false lets every light pass
- *                             walls to its reach, for a player who would rather spare the frame what shadows cost
- * @param maxLights            the most lights drawn at once: "auto" in the file, by default, for as many as the
- *                             backend takes ({@link #BACKENDS_CAP} here), or fewer, from 1, for a weaker machine
+ * @param backend              "auto" for this version's order of preference, a backend's id ("depth", "veil") to put
+ *                             it first, or "none" to draw nothing
+ * @param drawUnderShaderPacks whether lights are drawn over an Iris pack's finished picture, without its grading,
+ *                             bloom, fog and shadows; false by default, so mods keep their own fallbacks
+ * @param shadows              whether solid blocks stop the lights that ask; true by default
+ * @param maxLights            the most lights drawn at once, from 1; "auto" in the file ({@link #BACKENDS_CAP} here)
+ *                             for as many as the backend takes
  */
 public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean shadows, int maxLights) {
     /** The setting that leaves the pick to this version's own order of preference, or the cap to the backend. */
@@ -74,8 +66,7 @@ public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean
         return Math.min(backendCap, maxLights);
     }
 
-    /** Settings from the file's JSON, each falling back to its default on its own; anything else it holds is passed
-     * over. */
+    /** Settings from the file's JSON, each falling back to its default on its own. */
     static ClientConfig read(JsonObject json) {
         return new ClientConfig(backend(json.get(BACKEND)),
             truth(json.get(UNDER_SHADER_PACKS), UNDER_SHADER_PACKS, DEFAULTS.drawUnderShaderPacks()),

@@ -11,11 +11,9 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.network.chat.Component;
 
 /**
- * Starts the library on Fabric, as fabric.mod.json's client entry point: the mod is marked for clients only, so a
- * dedicated server never loads it. It starts the client with Fabric's mod list and config folder, ticks it each client
- * tick, registers the command, tells it of chunks arriving in the client level and leaving it, and hands the rest to
- * this version's {@link FabricRendering}, which wires the game's render events to it. Block and light changes and the
- * debug screen's line, which no Fabric event reaches, go through the mixins.
+ * Starts the library on Fabric as fabric.mod.json's client entry point, the mod marked client-only: it starts and ticks
+ * the client, registers the command and tells it of chunks; {@link FabricRendering} wires the render events, and the
+ * mixins hand over block and light changes and the debug screen's line.
  */
 public final class FabricEntrypoint implements ClientModInitializer {
     /** How the command answers a Fabric client command source. */

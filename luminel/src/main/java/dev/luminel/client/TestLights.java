@@ -8,11 +8,7 @@ import dev.luminel.api.LuminelApi;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * The lights the command has placed for testing, in a group of Luminel's own, placed through the public API as any
- * other mod's are, so that the command tries the API as consumers find it. The client keeps one, as a loader may
- * register the command again.
- */
+/** The lights the command places for testing, in a group of Luminel's own, through the public API as a mod would. */
 public final class TestLights {
     private final LightGroup group = LuminelApi.owner(Luminel.MOD_ID).group();
     private final List<LightHandle> placed = new ArrayList<>();

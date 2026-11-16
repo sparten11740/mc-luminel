@@ -33,18 +33,10 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The client command for trying the library out, placing its lights through the public API as any mod would:
- * {@code /luminel light <colour> [reach] [intensity]} places a light where the player looks, {@code segment <colour>
- * [length] [reach]} a segment light lying on the face looked at and facing out of it, {@code grid <count> [spacing]
- * [reach]} many lights round the player for timing, {@code clear} takes them away, {@code backend <id>} holds the
- * pick to one backend for comparing them ({@code auto} lets it go), {@code shaderpacks draw|skip} draws the lights
- * under a shader pack or leaves them out under one until the game restarts, whatever the settings say, {@code
- * shadows on|off} lets solid blocks stop the lights or not until then, and {@code status} says what the API reports
- * (which backend draws, how many lights at most, which kinds, whether a shader pack is in use, whether shadows are
- * drawn), how many lights there are and what the pass costs. For mod authors, {@code lights [owner]} lists the
- * lights nearest the camera and why each is drawn or not, {@code owners} each mod's lights, and {@code debug on|off}
- * draws the lights as lines in the world. It is the same on every loader: each hands it the client command dispatcher
- * of its own source type ({@code S}) and how to answer one.
+ * The client command {@code /luminel}, for trying the library out and debugging mods' lights: it places test lights
+ * through the public API as any mod would, holds the backend, shader-pack and shadow settings until the game restarts,
+ * and reports what is drawn and why. The same on every loader, each handing it its own command source type
+ * ({@code S}).
  */
 public final class LuminelCommand<S> {
     /** How far off the face looked at a light is placed, in blocks, so it is not inside the surface it lights. */
@@ -59,10 +51,10 @@ public final class LuminelCommand<S> {
     /** A test light's reach in blocks and intensity unless asked for otherwise. */
     private static final float DEFAULT_REACH = 8F;
     private static final float DEFAULT_INTENSITY = 1F;
-    /** The words that draw the lights under a shader pack, or leave them out under one. */
+    /** The words of {@code shaderpacks}. */
     private static final String DRAW = "draw";
     private static final String SKIP = "skip";
-    /** The words that turn shadows on and off. */
+    /** The words of {@code shadows} and {@code debug}. */
     private static final String ON = "on";
     private static final String OFF = "off";
 
@@ -197,8 +189,7 @@ public final class LuminelCommand<S> {
         return rgb;
     }
 
-    /** Where the player looks: {@code offFace} blocks off the face of the block under the crosshair, or ahead when
-     * there is none. */
+    /** Where the player looks: {@code offFace} blocks off the face under the crosshair, or ahead when there is none. */
     private static Vec3 lookedAt(double offFace) {
         Minecraft minecraft = Minecraft.getInstance();
         HitResult hit = minecraft.hitResult;
@@ -219,10 +210,7 @@ public final class LuminelCommand<S> {
             ? blockHit.getDirection() : null;
     }
 
-    /**
-     * The way a test segment runs, of unit length: level along a wall looked at, or across the player's view on a
-     * floor, a ceiling or nothing.
-     */
+    /** The unit way a test segment runs: level along a wall, or across the view on a floor, a ceiling or nothing. */
     private static Vec3 alongFace(Direction face) {
         if (face == null || face.getAxis() == Direction.Axis.Y) {
             double yaw = Math.toRadians(Minecraft.getInstance().player.getYRot());
@@ -247,10 +235,7 @@ public final class LuminelCommand<S> {
         return cleared;
     }
 
-    /**
-     * Holds the pick to the backend with that id, so that the same lights can be seen drawn by each in turn, or lets it
-     * go back to the order of preference with {@code auto}.
-     */
+    /** Holds the pick to the backend with that id, to compare them on one scene, or lets it go with {@code auto}. */
     private int backend(CommandContext<S> context) {
         String id = StringArgumentType.getString(context, "id");
         BackendSelector selector = client.selector();
@@ -272,10 +257,7 @@ public final class LuminelCommand<S> {
         return 1;
     }
 
-    /**
-     * Draws the lights under a shader pack, over its finished picture, or leaves them out under one, until the game
-     * restarts, so the same scene can be seen both ways under the same pack.
-     */
+    /** Draws the lights over a shader pack's picture or leaves them out under one, until the game restarts. */
     private int underShaderPacks(CommandContext<S> context, boolean draw) {
         client.selector().drawUnderShaderPacks(draw);
         feedback.success(context.getSource(), Component.literal(draw
@@ -284,10 +266,7 @@ public final class LuminelCommand<S> {
         return 1;
     }
 
-    /**
-     * Lets solid blocks stop the lights of the groups that ask, or not, until the game restarts, so the same scene can
-     * be seen both ways.
-     */
+    /** Lets solid blocks stop the lights that ask, or not, until the game restarts. */
     private int shadows(CommandContext<S> context, boolean on) {
         client.shadows(on);
         boolean drawn = client.activeBackend().capabilities().shadows();
@@ -327,7 +306,7 @@ public final class LuminelCommand<S> {
         return 1;
     }
 
-    /** Lists each mod's lights: placed, drawn, waiting for shadows, standing in, set aside and refused. */
+    /** Lists each mod's lights and what became of them. */
     private int owners(CommandContext<S> context) {
         DebugReport.owners(client).forEach(line -> feedback.success(context.getSource(), line));
         return 1;

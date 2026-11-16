@@ -9,9 +9,8 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4d;
 
 /**
- * The pose a mod gives for lights on one of Create's moving contraptions, in the contraption's own coordinates, as the
- * guide's example builds it: where the contraption's entity is drawn this frame, then the transform Create's own
- * renderer draws its blocks by. Create is reached by reflection, as nothing here is compiled against it.
+ * The pose a mod gives for lights on one of Create's contraptions, in its own coordinates, as the guide's example
+ * builds it; Create is reached by reflection, as nothing here is compiled against it.
  */
 final class ContraptionPose implements PoseSource {
     /** The class of every contraption's entity, and its calls: the renderer's transform, and a place in the world. */

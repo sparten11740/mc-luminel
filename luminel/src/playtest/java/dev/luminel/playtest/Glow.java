@@ -28,11 +28,10 @@ import java.util.OptionalDouble;
 *///?}
 
 /**
- * A mod's own glow, as the play tests draw one: a red translucent square lying flat on the pad, drawn as strongly as
- * the script's light it stands for is not shown, the way a mod cross-fades its fallback halo with Luminel's light. It
- * is drawn over the light, from {@code LuminelApi.afterLights}, as a mod should, or under it, just before the backend
- * draws, the mistake the moment is there to prevent. Each version's way of drawing a quad at once is here, as a mod
- * drawing from that moment needs one.
+ * A mod's own glow as the play tests draw one: a red translucent square on the pad, as strong as the script's light it
+ * stands for is not shown, as a mod cross-fades its fallback with Luminel's light. Drawn over the light from
+ * {@code LuminelApi.afterLights}, as a mod should, or under it before the backend draws, the mistake that moment
+ * prevents.
  */
 final class Glow {
     /** Half the square's side, in blocks. */

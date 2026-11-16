@@ -32,23 +32,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The commands Luminel gives Blockpilot for the play tests (tools/playtest.mjs), in its {@code luminel:} namespace:
- * {@code status} says which backend draws and how (the one that would draw were it not held, the lights placed and
- * drawn, what the pass costs, whether a shader pack is in use, how many of Sable's ships are near and the grids of
- * their blocks kept); {@code light add|move|remove|clear} places, moves and takes away a script's lights, each a point,
- * a segment or a spot by a name the script chooses, through the public API as the test owner {@value
- * ScriptLights#OWNER};
- * {@code lights} lists them; {@code grid} fills a square round the player with lights, past the backend's cap if asked;
- * {@code backend} holds the pick to one backend, "none" for a negative control, or lets it go; {@code shaderpacks}
- * draws the lights under a shader pack or leaves them out under one, as the player's setting does; {@code shadows}
- * lets solid blocks stop the lights or not, as the player's setting does too; {@code shipshadows} lets the blocks
- * of Sable's ships stop them or holds ships' shadows off, for the ship checks' negative controls; {@code smooth} eases
- * the script's lights between ticks or draws them as set; {@code pose} has them follow a Sable ship's pose in its
- * plot's coordinates, as a mod's own pose may; {@code contraption} lights lamps on Create's contraptions as the guide
- * has mods light theirs, and says where Create puts a place of a contraption in the world; and {@code watch} records,
- * frame by frame, the colour, intensity and fade a light is handed to the backend with and the blocks it stands in for.
- * Built only into development runs, and handed the client by {@code dev.luminel.PlayTests} while the mod loads, when
- * Blockpilot is there.
+ * The commands Luminel gives Blockpilot for the play tests (tools/playtest.mjs), in its {@code luminel:} namespace,
+ * each described by its help: they place a script's lights by name through the public API as the test owner
+ * {@value ScriptLights#OWNER}, hold the settings a check needs and report what is drawn. Built only into development
+ * runs, and handed the client by {@code dev.luminel.PlayTests} when Blockpilot is loaded.
  */
 public final class PlayTestCommands {
     /** The group Blockpilot's help lists the commands under. */
@@ -350,11 +337,7 @@ public final class PlayTestCommands {
         };
     }
 
-    /**
-     * The light a call places: a point at its {@code at}, a segment on to its {@code to}, or a spot at its {@code at}
-     * when it gives an aim or a cone or {@code before} was a spot, of the colour, reach, intensity, facing and cone it
-     * gives, the rest as {@code before} had them, or the API's defaults for a new light.
-     */
+    /** The light a call places, as it asks and the rest as {@code before} had it, or the API's defaults if new. */
     private static Light lightOf(CommandContext context, Args args, Light before) throws CommandException {
         Position at = context.resolve(args.position("at"));
         Position to = args.has("to") ? context.resolve(args.position("to")) : null;
@@ -372,10 +355,7 @@ public final class PlayTestCommands {
         }
     }
 
-    /**
-     * The light's shape before its colour and the rest: a segment when the call gives two ends, a spot when it gives an
-     * aim or a cone or {@code before} was a spot, in the cone it gives or {@code before} had, a point otherwise.
-     */
+    /** The light's shape: a segment given two ends, a spot given an aim, a cone or a spot before, else a point. */
     private static Light shapeOf(Position at, Position to, Args args, Light before) throws CommandException {
         if (to != null) {
             return SegmentLight.between(at.x(), at.y(), at.z(), to.x(), to.y(), to.z());
@@ -414,10 +394,7 @@ public final class PlayTestCommands {
         return rgb;
     }
 
-    /**
-     * The light facing the way a call asks, a spot's aim being its facing, or the way {@code before} faced, or as it
-     * was made: every way, or a new spot straight down.
-     */
+    /** The light facing as the call asks (a spot's aim is its facing), else as {@code before} faced, else as made. */
     private static Light facing(Light light, Args args, Light before) {
         String given = args.option("aim") == null ? args.option("facing") : args.option("aim");
         Position facing = given == null ? null : Position.parse(given);
@@ -594,8 +571,8 @@ public final class PlayTestCommands {
     }
 
     /**
-     * What luminel:glow answers: the glow is drawn over the light or under it, or no longer. A glow under the light
-     * is told of each frame as its lights are handed to the backend, in place of anything watching them.
+     * What luminel:glow answers: the glow over the light, under it, or off. A glow under the light takes the frame
+     * watcher's place, to be told of each frame before the backend draws.
      */
     private Result glow(CommandContext context, Args args) throws CommandException {
         String where = args.word("where");
@@ -620,7 +597,7 @@ public final class PlayTestCommands {
         return held == null ? AUTO : held;
     }
 
-    /** A light's name and what it is: its kind, ends, cone, colour, reach, intensity and facing. */
+    /** A light's name and what it is, as its row gives it. */
     private static Fields describe(String name, Light light) {
         Fields fields = new Fields().put("name", name);
         switch (light) {
