@@ -413,3 +413,23 @@ held, `end` and `cove` among them) and on 1.21.1 NeoForge with `--mods sable` (a
 the other nodes read +78 and +50; main's renderer, played beside it, fails it alike with the same numbers, so it is
 not the tiles'). The shots were not taken again after the rebase.
 Not played: any node on Vulkan, Sodium or a shader pack beside the tiles, 26.1.2, and 1.21.11 Fabric.
+
+## Lights eased between ticks, and the engine's fixes, 16 Nov 2026
+
+Groups now ease their lights' colour and intensity between ticks (`smooth`), a light's fade is read back (`shown`),
+changes a pose asks for wait for the frame's choice, a group's pose no longer keeps a forgotten group alive, a flash's
+ticks count from its first drawn frame, and a group takes its settings on any thread until its first light. The play
+tests, each node in a client of its own, with two other agents' dev clients running on the machine throughout:
+
+- 1.21.11 NeoForge, every check: all held, the rest skipped for want of a shader pack or Sable. `smooth`: a light set
+  from `ff0000` to `0000ff` was handed to the backend as `e0001f` at partial tick 0.12, `b80047` at 0.28, `8a0075` at
+  0.46, `5c00a3` at 0.64 and `2e00d1` at 0.82, then `0000ff` from the next tick, each frame's share of blue its partial
+  tick; with `luminel:smooth off`, `ff0000` in every frame from the change on; the pad red +100, blue +91, red again
+  +100. Played with the easing taken out, it failed with no frame part-way. `timer` 0.28 ms for one light and 0.975 ms
+  for 64, the GPU shared with the other clients, so no measure of cost.
+- 1.21.1 NeoForge, the smoke checks: all held (red +88, blue +75).
+- 26.3 NeoForge, the smoke checks and `smooth`: all held, six frames part-way from `f0000f` at 0.06 to `1a00e5` at
+  0.90, and `ff0000` throughout with smoothing off.
+
+Not played: Fabric, 26.1.2, 26.2, Sodium or a shader pack; the smoothing was read frame by frame as handed to the
+backend and on the settled picture, not judged by eye in motion.
