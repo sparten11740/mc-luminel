@@ -37,10 +37,10 @@ import net.minecraft.world.phys.Vec3;
  * [reach]} many lights round the player for timing, {@code clear} takes them away, {@code backend <id>} holds the
  * pick to one backend for comparing them ({@code auto} lets it go), {@code shaderpacks draw|skip} draws the lights
  * under a shader pack or leaves them out under one until the game restarts, whatever the settings say, {@code
- * shadows on|off} lets solid blocks stop the lights or not until then, and {@code status} says what the API reports (which backend draws, how
- * many lights at most, which kinds, whether a shader pack is in use, whether shadows are drawn), how many lights there
- * are and what the pass costs. For mod authors, {@code lights [owner]} lists the lights nearest the camera and why each
- * is drawn or not, {@code owners} each mod's lights, and {@code debug on|off} draws the lights as lines in the world.
+ * shadows on|off} lets solid blocks stop the lights or not until then, and {@code status} says what the API reports
+ * (which backend draws, how many lights at most, which kinds, whether a shader pack is in use, whether shadows are
+ * drawn), how many lights there are and what the pass costs. For mod authors, {@code lights [owner]} lists the
+ * lights nearest the camera and why each is drawn or not, {@code owners} each mod's lights, and {@code debug on|off} draws the lights as lines in the world.
  * It is the same on every loader: each hands it the client command dispatcher of its own source type ({@code S}) and
  * how to answer one.
  */
@@ -286,7 +286,7 @@ public final class LuminelCommand<S> {
      */
     private int shadows(CommandContext<S> context, boolean on) {
         client.shadows(on);
-        boolean drawn = client.activeBackend().drawsShadows();
+        boolean drawn = client.activeBackend().capabilities().shadows();
         feedback.success(context.getSource(), Component.literal(on
             ? "Shadows on" + (drawn ? "" : ", though the backend drawing cannot draw them")
             : "Shadows off: light passes walls to its reach"));
@@ -303,7 +303,7 @@ public final class LuminelCommand<S> {
             status.maxLights(), kinds, client.registry().count(), testLights.count(),
             client.iris().present() ? (status.shaderPack() ? "pack in use" : "no pack") : "absent",
             client.selector().drawsUnderShaderPacks() ? "drawn" : "skipped", shadowsName(status),
-            status.standIns() ? client.standInsSummary() : "not drawn by this backend");
+            status.standIns() ? client.depthLights().standInsSummary() : "not drawn by this backend");
         feedback.success(context.getSource(), Component.literal(message));
         String report = client.activeBackend().report();
         if (report != null) {

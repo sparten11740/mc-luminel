@@ -1,5 +1,6 @@
 package dev.luminel.render;
 
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -41,5 +42,13 @@ public final class LightRules {
             return Shapes.empty();
         }
         return state.getFaceOcclusionShape(way);
+    }
+
+    /**
+     * How the dimension shades a block's face facing up or down, as the game shades the level's blocks; 26.1 moved it
+     * from the level's shade by direction to its cardinal lighting.
+     */
+    public static float faceShade(ClientLevel level, boolean up) {
+        return up ? level.cardinalLighting().up() : level.cardinalLighting().down();
     }
 }

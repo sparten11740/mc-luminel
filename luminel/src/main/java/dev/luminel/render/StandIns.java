@@ -8,6 +8,7 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -295,6 +296,29 @@ public final class StandIns {
             count += cluster.lowered.size();
         }
         return count;
+    }
+
+    /**
+     * What the lights told to stand in do now, for the status: how many they are (each given by the blocks it lies
+     * in), how many blocks they stand in for between them by {@code drawn}, the stand-ins drawn with or null for
+     * none, how many of them are out of range and how many stand in for none, so that a mod's mistake shows.
+     */
+    public static String summary(StandIns drawn, List<long[]> lights) {
+        Set<Long> stoodInFor = new HashSet<>();
+        int outOfRange = 0;
+        int forNone = 0;
+        for (long[] lain : lights) {
+            if (drawn != null && drawn.standsInFor(lain) > 0) {
+                Arrays.stream(lain).filter(drawn.blockSet::contains).forEach(stoodInFor::add);
+            } else if (lain.length > 0 && (drawn == null || !drawn.inRange(lain))) {
+                outOfRange++;
+            } else {
+                forNone++;
+            }
+        }
+        return lights.size() + " lights for " + stoodInFor.size() + " blocks"
+            + (outOfRange == 0 ? "" : ", " + outOfRange + " out of range")
+            + (forNone == 0 ? "" : ", " + forNone + " of them for none");
     }
 
     /** How often the light without a cluster has been worked out, for the checks that it is not without cause. */

@@ -1,0 +1,385 @@
+package dev.luminel.render;
+
+import dev.luminel.api.Light;
+import dev.luminel.backend.Backend;
+import dev.luminel.backend.Capabilities;
+import dev.luminel.backend.Frame;
+import dev.luminel.lights.DrawnLight;
+import dev.luminel.lights.LightKind;
+import dev.luminel.lights.LightRegistry;
+import dev.luminel.lights.Ship;
+import dev.luminel.render.ShaderContract.Block;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Supplier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Our own backend, the same on every version: lights the world from its depth buffer alone, in one pass over the part
+ * of the screen the lights reach ({@link LightVolume}, {@link TiledLights}), each light taking on the surface's own
+ * colour by the game's light on it ({@link GameLightGrid}) and dimmed by its visibility volume where solid blocks hide
+ * it ({@link VisibilityVolumes}). It keeps what the pass reads, the grids of the level round the camera among it, and
+ * runs each frame's sequence; the GPU calls are the version's ({@link DepthGpu}). docs/plan.md section 5 says why it
+ * draws as it does.
+ */
+public final class DepthLights implements Backend {
+    /** The backend's id, as the status names it. */
+    public static final String ID = "depth";
+    /** How the overworld shades a block's face facing down and facing up, taken while no level is loaded. */
+    private static final float OVERWORLD_DOWN_SHADE = 0.5F;
+    private static final float OVERWORLD_UP_SHADE = 1F;
+
+    private final DepthGpu gpu;
+    /** The ships of Sable's near the camera this frame, nearest first. */
+    private final Supplier<List<Ship>> nearShips;
+    /** The blocks round the camera that stop light, and aboard ships, kept while lights with shadows are drawn. */
+    private final LevelOcclusion occlusion = new LevelOcclusion();
+    /** The ship that may shadow each of the frame's lights, named afresh each frame. */
+    private final ShipShadows shipShadows = new ShipShadows(occlusion.ships());
+    /** The game's own light round the camera, and that without the blocks lights stand in for. */
+    private final LevelGameLight gameLight = new LevelGameLight();
+    private final VisibilityVolumes volumes = new VisibilityVolumes();
+    /** The frame's lights laid out for the one quad. */
+    private final TiledLights tiled = new TiledLights();
+    /** The blocks as written each frame, in the byte order the GPU reads, and the tiles' texels. */
+    private final ByteBuffer frameBlock = block(Block.FRAME);
+    private final ByteBuffer lightsBlock = block(Block.LIGHTS);
+    private final ByteBuffer quadBlock = block(Block.QUAD);
+    private final ByteBuffer shadowsBlock = block(Block.SHADOWS);
+    private final ByteBuffer shipShadowsBlock = block(Block.SHIP_SHADOWS);
+    private final ByteBuffer tileTexels = ByteBuffer.allocateDirect(TiledLights.BYTES);
+    /** The registry whose lights are drawn, for the blocks they stand in for; told once as the client starts. */
+    private LightRegistry registry;
+    /** The volumes' texture, made at the size they ask; null until first drawn, as the other textures are. */
+    private DepthGpu.Texture volumeTexture;
+    private int volumeWidth;
+    private int volumeHeight;
+    private DepthGpu.Texture tileTexture;
+    /** The two grids' textures, and the grid last uploaded into each, so that a grid made anew is uploaded whole. */
+    private DepthGpu.Texture gameLightTexture;
+    private GameLightGrid uploadedGameLight;
+    private DepthGpu.Texture withoutTexture;
+    private GameLightGrid uploadedWithout;
+    /** The game's light without stand-in blocks this frame is drawn with, or null while no light stands in. */
+    private StandIns standIns;
+    /** Whether the frame last drawn could have lights stand in: it draws, and no shader pack draws the world. */
+    private boolean standInsDrawn;
+    /** Whether ships' blocks stop light where the version's shader reads them; the play tests hold it off. */
+    private boolean shipShadowsOn = true;
+
+    /** Draws through {@code gpu}; {@code nearShips} gives the ships near the camera each frame, nearest first. */
+    public DepthLights(DepthGpu gpu, Supplier<List<Ship>> nearShips) {
+        this.gpu = gpu;
+        this.nearShips = nearShips;
+    }
+
+    private static ByteBuffer block(Block block) {
+        return ByteBuffer.allocateDirect(block.bytes()).order(ByteOrder.nativeOrder());
+    }
+
+    /** Tells it the registry whose lights it is handed, which says what blocks they stand in for. */
+    public void placedIn(LightRegistry placed) {
+        registry = placed;
+    }
+
+    @Override
+    public String id() {
+        return ID;
+    }
+
+    @Override
+    public boolean available() {
+        return true;
+    }
+
+    @Override
+    public int maxLights() {
+        return LightBlocks.MAX_LIGHTS;
+    }
+
+    @Override
+    public Set<Class<? extends Light>> kinds() {
+        return LightKind.all();
+    }
+
+    @Override
+    public Capabilities capabilities() {
+        return Capabilities.PLAIN.andShadows().andShipShadows(gpu.shipShadows()).andStandIns().andOntoPicture();
+    }
+
+    /** A light with shadows waiting for its first visibility volume shows nothing yet. */
+    @Override
+    public boolean showed(DrawnLight light) {
+        return !volumes.waiting(light);
+    }
+
+    /**
+     * Keeps the grids for the frame, then writes the blocks and textures the pass reads and draws it: nothing for a
+     * frame without lights, or with none reaching anything in front of the camera.
+     */
+    @Override
+    public void draw(Frame frame, List<? extends DrawnLight> lights) {
+        ClientLevel level = Minecraft.getInstance().level;
+        Vec3 camera = frame.cameraPos();
+        OcclusionGrid grid = occlusion(frame, lights, level);
+        GameLightGrid lightGrid = gameLight.frame(!lights.isEmpty(), level, camera);
+        standInsDrawn = !frame.shaderPack();
+        standIns = gameLight.standIns(lightGrid != null && standInsDrawn, registry.standInBlocks(),
+            registry.standInVersion(), camera);
+        if (lights.isEmpty()) {
+            gpu.clock().forget();
+            return;
+        }
+        if (!gpu.ready(frame)) {
+            return;
+        }
+        List<? extends DrawnLight> taken = lights.subList(0, Math.min(lights.size(), LightBlocks.MAX_LIGHTS));
+        volumes.frame(grid, gpu.shipShadows() ? shipShadows : null, taken, camera);
+        int count = LightBlocks.writeLights(lightsBlock.clear(), shadowsBlock.clear(), volumes, frame.modelView(),
+            camera, taken, GameLight::texelOf, this::standInShare, tiled);
+        if (count == 0) {
+            gpu.clock().forget();
+            return;
+        }
+        writeBlocks(frame, count);
+        uploadVolumes();
+        uploadTiles();
+        uploadGameLight(lightGrid);
+        GameLightGrid without = standIns == null ? null : standIns.grid();
+        if (without != null) {
+            uploadWithout(without);
+        }
+        gpu.clock().begin();
+        gpu.copyScene(frame);
+        gpu.draw(frame, new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture,
+            without == null ? null : withoutTexture));
+        gpu.clock().end();
+    }
+
+    /**
+     * The blocks round the camera that stop light, for a frame with shadows, or null: kept and read each frame, with
+     * the grids of the ships that may shadow the frame's lights where the version draws ships' shadows.
+     */
+    private OcclusionGrid occlusion(Frame frame, List<? extends DrawnLight> lights, ClientLevel level) {
+        if (frame.shadows() && shipShadowsOn && gpu.shipShadows()) {
+            shipShadows.frame(nearShips.get(), lights, frame.cameraPos());
+        } else {
+            shipShadows.clear();
+        }
+        return occlusion.frame(frame.shadows(), shipShadows.ships(), level, frame.cameraPos());
+    }
+
+    /**
+     * How far a light of the frame stands in for the game light of its blocks, from 0 to 1: how far it has taken them
+     * over ({@link StandIns#takenOver}) times its fade, so their warm light gives way as it fades in and comes back
+     * as it fades out.
+     */
+    private float standInShare(DrawnLight light) {
+        long[] blocks = light.standInBlocks();
+        if (blocks.length == 0 || standIns == null || standIns.grid() == null) {
+            return 0F;
+        }
+        return standIns.takenOver(blocks) * light.fade();
+    }
+
+    /** Writes the frame's block and the quad's, and hands the GPU every block, the lights' as written already. */
+    private void writeBlocks(Frame frame, int count) {
+        LightBlocks.writeFrame(frameBlock.clear(), frame.target().width, frame.target().height, count,
+            gpu.depthZeroToOne(), gpu.farDepth(), frame.shadows(), frame.modelView(), frame.cameraPos(),
+            faceShade(false), faceShade(true), tiled);
+        tiled.writeQuad(quadBlock.clear());
+        gpu.write(Block.FRAME, frameBlock.flip());
+        gpu.write(Block.LIGHTS, lightsBlock.flip());
+        gpu.write(Block.QUAD, quadBlock.flip());
+        gpu.write(Block.SHADOWS, shadowsBlock.flip());
+        if (gpu.shipShadows()) {
+            volumes.writeShipEntries(shipShadowsBlock.clear());
+            gpu.write(Block.SHIP_SHADOWS, shipShadowsBlock.flip());
+        }
+    }
+
+    /** How the dimension shades a face facing up or down, which the shader takes out of what a surface shows. */
+    private static float faceShade(boolean up) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null) {
+            return up ? OVERWORLD_UP_SHADE : OVERWORLD_DOWN_SHADE;
+        }
+        return LightRules.faceShade(level, up);
+    }
+
+    /** Makes the volumes' texture at the size they ask, again as they grow, and uploads the volumes changed. */
+    private void uploadVolumes() {
+        if (volumeTexture == null || volumeWidth != volumes.textureWidth()
+            || volumeHeight != volumes.textureHeight()) {
+            close(volumeTexture);
+            volumeWidth = volumes.textureWidth();
+            volumeHeight = volumes.textureHeight();
+            volumeTexture = gpu.texture("Luminel visibility volumes", volumeWidth, volumeHeight, true);
+            volumes.uploadAllAgain();
+        }
+        volumes.upload(volumeTexture::write);
+    }
+
+    /** Writes the rows this frame's tiles and their lists take into the tiles' texture. */
+    private void uploadTiles() {
+        if (tileTexture == null) {
+            tileTexture = gpu.texture("Luminel light tiles", TiledLights.WIDTH, TiledLights.HEIGHT, false);
+        }
+        int rows = tiled.writeTexture(tileTexels.clear());
+        tileTexture.write(0, 0, TiledLights.WIDTH, rows, tileTexels.flip());
+    }
+
+    /** Uploads the sections of the game's light changed since the last frame, or all of a grid made anew. */
+    private void uploadGameLight(GameLightGrid grid) {
+        if (gameLightTexture == null) {
+            gameLightTexture = gridTexture("Luminel game light");
+        }
+        if (grid == null) {
+            return;
+        }
+        if (grid != uploadedGameLight) {
+            grid.uploadAllAgain();
+            uploadedGameLight = grid;
+        }
+        grid.upload(gameLightTexture::write);
+    }
+
+    /** Uploads the game's light without stand-in blocks likewise, into the second texture. */
+    private void uploadWithout(GameLightGrid grid) {
+        if (withoutTexture == null) {
+            withoutTexture = gridTexture("Luminel game light without stand-ins");
+        }
+        if (grid != uploadedWithout) {
+            grid.uploadAllAgain();
+            uploadedWithout = grid;
+        }
+        grid.upload(withoutTexture::write);
+    }
+
+    private DepthGpu.Texture gridTexture(String label) {
+        return gpu.texture(label, GameLightGrid.TEXTURE_WIDTH, GameLightGrid.TEXTURE_HEIGHT, false);
+    }
+
+    /** The pass's times on the GPU, once any are timed, and what the volumes and the grids cost the CPU. */
+    @Override
+    public String report() {
+        String pass = gpu.clock().report();
+        if (pass == null) {
+            return null;
+        }
+        return pass + "; " + volumes.report() + (uploadedGameLight == null ? "" : "; " + uploadedGameLight.report())
+            + (standIns == null ? "" : "; " + standIns.report());
+    }
+
+    /** Frees the textures, the grids and the volumes as another backend takes over; all are made again when drawn. */
+    @Override
+    public void release() {
+        close(volumeTexture);
+        close(tileTexture);
+        close(gameLightTexture);
+        close(withoutTexture);
+        volumeTexture = null;
+        tileTexture = null;
+        gameLightTexture = null;
+        withoutTexture = null;
+        uploadedGameLight = null;
+        uploadedWithout = null;
+        standIns = null;
+        standInsDrawn = false;
+        shipShadows.clear();
+        volumes.clear();
+        occlusion.leaveLevel();
+        gameLight.leaveLevel();
+        gpu.clock().forget();
+        gpu.release();
+    }
+
+    /** Drops the grids, the stand-ins and the volumes of the level the player has left. */
+    @Override
+    public void leaveLevel() {
+        occlusion.leaveLevel();
+        gameLight.leaveLevel();
+        shipShadows.clear();
+        volumes.clear();
+        uploadedGameLight = null;
+        uploadedWithout = null;
+        standIns = null;
+    }
+
+    private static void close(DepthGpu.Texture texture) {
+        if (texture != null) {
+            texture.close();
+        }
+    }
+
+    /** Notes a block's new state, as the client level changes it, for the blocks that stop light. */
+    public void blockChanged(BlockPos pos, BlockState state) {
+        occlusion.blockChanged(pos, state);
+    }
+
+    /** Notes a chunk arriving in the client level. */
+    public void chunkArrived(ChunkAccess chunk) {
+        occlusion.chunkArrived(chunk);
+        gameLight.chunkArrived(chunk);
+    }
+
+    /** Notes a chunk leaving the client level. */
+    public void chunkLeft(ChunkAccess chunk) {
+        occlusion.chunkLeft(chunk);
+        gameLight.chunkLeft(chunk);
+    }
+
+    /** Notes the game's light changing in a section of the client level, by its section coordinates. */
+    public void lightChanged(int sectionX, int sectionY, int sectionZ) {
+        gameLight.lightChanged(sectionX, sectionY, sectionZ);
+    }
+
+    /** Whether the blocks of Sable's ships stop light, where the version draws ships' shadows. */
+    public boolean shipShadows() {
+        return shipShadowsOn;
+    }
+
+    /** Lets ships' blocks stop light from the next frame, or holds ships' shadows off, as the play tests do. */
+    public void shipShadows(boolean on) {
+        shipShadowsOn = on;
+    }
+
+    /** The grids of the ships whose blocks may shadow the frame's lights, as kept. */
+    public ShipGrids shipGrids() {
+        return occlusion.ships();
+    }
+
+    /** The game's light without stand-in blocks as kept, drawn with or not, or null while there is none. */
+    public StandIns standInsKept() {
+        return gameLight.standIns();
+    }
+
+    /** How many of those blocks, each as {@code BlockCells} packs it, a light's game light is taken out for now. */
+    public int standsInFor(long[] blocks) {
+        StandIns drawn = standInsNow();
+        return drawn == null ? 0 : drawn.standsInFor(blocks);
+    }
+
+    /** Whether a light lying in those blocks is within range of standing in for them ({@link StandIns#inRange}). */
+    public boolean standsInRange(long[] blocks) {
+        StandIns drawn = standInsNow();
+        return drawn != null && drawn.inRange(blocks);
+    }
+
+    /** What the lights told to stand in do now, for the status ({@link StandIns#summary}). */
+    public String standInsSummary() {
+        return StandIns.summary(standInsNow(), registry.standInLights());
+    }
+
+    /** The stand-ins kept while the frame last drawn could have lights stand in, or null. */
+    private StandIns standInsNow() {
+        return standInsDrawn ? gameLight.standIns() : null;
+    }
+}

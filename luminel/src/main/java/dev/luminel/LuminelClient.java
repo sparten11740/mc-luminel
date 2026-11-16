@@ -17,17 +17,9 @@ import dev.luminel.lights.DrawnLight;
 import dev.luminel.lights.LightRegistry;
 import dev.luminel.lights.Sight;
 import dev.luminel.lights.Viewpoint;
-import dev.luminel.render.GameLightGrid;
+import dev.luminel.render.DepthLights;
 import dev.luminel.render.LevelBlockLights;
-import dev.luminel.render.LevelGameLight;
-import dev.luminel.render.LevelOcclusion;
-import dev.luminel.render.OcclusionGrid;
-import dev.luminel.render.ShipShadows;
-import dev.luminel.render.StandIns;
-import java.util.Arrays;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -58,12 +50,8 @@ public final class LuminelClient {
     private final Iris iris;
     /** Sable's ships, read each frame where Sable is installed, which the registry places lights aboard. */
     private final Sable sable;
-    /** The blocks round the camera that stop light, and aboard ships, kept while lights with shadows need them. */
-    private final LevelOcclusion occlusion = new LevelOcclusion();
-    /** The ships that may shadow each of the frame's lights, named afresh each frame. */
-    private final ShipShadows shipShadows = new ShipShadows(occlusion.ships());
-    /** The game's own light round the camera, kept while a backend that reads it draws lights. */
-    private final LevelGameLight gameLight = new LevelGameLight();
+    /** Our own renderer among the backends, which is told of the level's chunks, blocks and light. */
+    private final DepthLights depthLights;
     /** The lights drawn as lines in the world while {@code /luminel debug} has it on. */
     private final DebugOverlay debug = new DebugOverlay();
     /** The lights resource packs give blocks (docs/block-lights.md), read with the game's resources. */
@@ -79,11 +67,6 @@ public final class LuminelClient {
     private boolean packDeclaresContract;
     /** Whether solid blocks stop the lights of the groups that ask, as the player's settings or the command say. */
     private boolean shadows;
-    /**
-     * Whether the blocks of Sable's ships stop light too, where the backend draws ships' shadows: always, but while the
-     * play tests hold them off for their negative controls.
-     */
-    private boolean shipShadowsOn = true;
     /** Whether the API has been started, which the first tick does. */
     private boolean started;
     /** The level the player was in at the last tick, so that leaving it is seen. */
@@ -111,6 +94,9 @@ public final class LuminelClient {
         this.sable = sable;
         registry = new LightRegistry(sable, LuminelClient::partialTick);
         this.backends = List.copyOf(backends);
+        depthLights = backends.stream().filter(DepthLights.class::isInstance).map(DepthLights.class::cast)
+            .findFirst().orElseThrow();
+        depthLights.placedIn(registry);
         selector = new BackendSelector(backends, config.preferredBackend());
         selector.drawUnderShaderPacks(config.drawUnderShaderPacks());
         shadows = config.shadows();
@@ -154,22 +140,20 @@ public final class LuminelClient {
      */
     private void leaveLevel() {
         registry.leaveLevel();
-        occlusion.leaveLevel();
-        gameLight.leaveLevel();
-        shipShadows.clear();
         sable.leaveLevel();
         backends.forEach(Backend::leaveLevel);
     }
 
     /**
      * Hands a frame's lights, before the level is drawn, to a backend drawing inside a shader pack's own lighting
-     * ({@link Backend#drawsInsideShaderPack()}), as the pack reads them while it draws the level: notes whether a pack
-     * is in use, picks the backend, and has it draw if it is such a backend. Every other backend draws later in the
-     * frame, from {@link #drawFrame}. {@code partialTick} is how far the frame falls between two ticks.
+     * ({@link dev.luminel.backend.Capabilities#insideShaderPack()}), as the pack reads them while it draws the level:
+     * notes whether a pack is in use, picks the backend, and has it draw if it is such a backend. Every other backend
+     * draws later in the frame, from {@link #drawFrame}. {@code partialTick} is how far the frame falls between two
+     * ticks.
      */
     public void beforeLevel(Frame frame, float partialTick) {
         noteShaderPack();
-        if (pickBackend().drawsInsideShaderPack()) {
+        if (pickBackend().capabilities().insideShaderPack()) {
             drawWithActive(frame, partialTick);
         }
     }
@@ -179,10 +163,10 @@ public final class LuminelClient {
      * it draw, unless it draws inside a shader pack, which {@link #beforeLevel} handed this frame's lights already.
      */
     public void drawFrame(Frame frame, float partialTick) {
-        if (!pickBackend().drawsInsideShaderPack()) {
+        if (!pickBackend().capabilities().insideShaderPack()) {
             drawWithActive(frame, partialTick);
         }
-        if (active.drawsOntoPicture() && registry.announces()) {
+        if (active.capabilities().ontoPicture() && registry.announces()) {
             announce(frame, partialTick);
         }
     }
@@ -229,9 +213,8 @@ public final class LuminelClient {
     /**
      * Reads the ships near the camera, chooses the lights the active backend takes, of the kinds it draws, from where
      * the frame is seen and what is in sight, tells it whether to draw shadows (it draws them, the player has them on
-     * and a light chosen asks for them), hands it the blocks that stop light then unless it keeps its own, with the
-     * ships that may shadow the lights and their blocks where it draws ships' shadows, and draws. While nothing draws,
-     * as by default under a shader pack, no ship is read and no light placed.
+     * and a light chosen asks for them) and whether a shader pack draws the world, and has it draw. While nothing
+     * draws, as by default under a shader pack, no ship is read and no light placed.
      */
     private void drawWithActive(Frame frame, float partialTick) {
         Vec3 camera = frame.cameraPos();
@@ -247,20 +230,8 @@ public final class LuminelClient {
         if (watcher != null) {
             watcher.frame(partialTick, lights);
         }
-        boolean shadowed = shadows && active.drawsShadows() && anyShadowed(lights);
-        boolean gridded = shadowed && active.needsOcclusionGrid();
-        if (gridded && shipShadowsOn && active.drawsShipShadows()) {
-            shipShadows.frame(sable.near(), lights, camera);
-        } else {
-            shipShadows.clear();
-        }
-        OcclusionGrid grid = occlusion.frame(gridded, shipShadows.ships(), Minecraft.getInstance().level, camera);
-        boolean needsGameLight = active.needsGameLight() && !lights.isEmpty();
-        GameLightGrid lightGrid = gameLight.frame(needsGameLight, Minecraft.getInstance().level, camera);
-        StandIns standIns = gameLight.standIns(lightGrid != null && standInsDrawn(), registry.standInBlocks(),
-            registry.standInVersion(), camera);
-        active.draw(frame.withShadows(shadowed, grid, grid == null ? null : shipShadows)
-            .withGameLight(lightGrid, standIns), lights);
+        boolean shadowed = shadows && active.capabilities().shadows() && anyShadowed(lights);
+        active.draw(frame.drawnWith(shadowed, shaderPackInUse), lights);
         registry.noteShown(active::showed);
     }
 
@@ -276,26 +247,24 @@ public final class LuminelClient {
 
     /** Notes a block's new state, as the client level changes it, for the blocks that stop light. */
     public void blockChanged(BlockPos pos, BlockState state) {
-        occlusion.blockChanged(pos, state);
+        depthLights.blockChanged(pos, state);
         blockLights.blockChanged(pos, state);
     }
 
-    /** Notes a chunk arriving in the client level, for the blocks that stop light. */
+    /** Notes a chunk arriving in the client level. */
     public void chunkArrived(ChunkAccess chunk) {
-        occlusion.chunkArrived(chunk);
-        gameLight.chunkArrived(chunk);
+        depthLights.chunkArrived(chunk);
         blockLights.chunkArrived(chunk);
     }
 
     /** Notes the game's light changing in a section of the client level, by its section coordinates. */
     public void lightChanged(int sectionX, int sectionY, int sectionZ) {
-        gameLight.lightChanged(sectionX, sectionY, sectionZ);
+        depthLights.lightChanged(sectionX, sectionY, sectionZ);
     }
 
-    /** Notes a chunk leaving the client level, for the blocks that stop light. */
+    /** Notes a chunk leaving the client level. */
     public void chunkLeft(ChunkAccess chunk) {
-        occlusion.chunkLeft(chunk);
-        gameLight.chunkLeft(chunk);
+        depthLights.chunkLeft(chunk);
         blockLights.chunkLeft(chunk);
     }
 
@@ -364,19 +333,6 @@ public final class LuminelClient {
         shadows = on;
     }
 
-    /** Whether the blocks of Sable's ships stop light, where the backend draws ships' shadows. */
-    public boolean shipShadows() {
-        return shipShadowsOn;
-    }
-
-    /**
-     * Lets the blocks of Sable's ships stop light from the next frame, or holds ships' shadows off, as the play tests'
-     * negative controls do.
-     */
-    public void shipShadows(boolean on) {
-        shipShadowsOn = on;
-    }
-
     /** Shows each frame's lights from the next frame on to what watches them, or to nothing for null. */
     public void watchFrames(FrameWatcher watching) {
         watcher = watching;
@@ -409,51 +365,7 @@ public final class LuminelClient {
      * and no shader pack draws the world, whose picture is not the game's light on a surface's own colour.
      */
     private boolean standInsDrawn() {
-        return active.drawsStandIns() && !shaderPackInUse;
-    }
-
-    /**
-     * How many of those blocks, each as {@link dev.luminel.lights.BlockCells} packs it, a light's game light is
-     * taken out for now: those of them that give off light, while the backend drawing has lights stand in.
-     */
-    public int standsInFor(long[] blocks) {
-        StandIns standIns = standInsDrawn() ? gameLight.standIns() : null;
-        return standIns == null ? 0 : standIns.standsInFor(blocks);
-    }
-
-    /**
-     * Whether a light lying in those blocks, each as {@link dev.luminel.lights.BlockCells} packs it, is within range
-     * of standing in for them ({@link StandIns#inRange}): false too while the backend drawing has no light stand in or
-     * no grid of the game's light is kept round the camera, as none is once no light has been drawn for a while.
-     */
-    public boolean standsInRange(long[] blocks) {
-        StandIns standIns = standInsDrawn() ? gameLight.standIns() : null;
-        return standIns != null && standIns.inRange(blocks);
-    }
-
-    /**
-     * What the lights told to stand in for their blocks' game light do now, for the status: how many they are, how
-     * many blocks they stand in for between them, how many of them are out of range, too far from the camera for it,
-     * and how many stand in for none, as one lying in no block that gives off light, following a pose or aboard a ship
-     * does, so that a mod's mistake shows.
-     */
-    public String standInsSummary() {
-        Set<Long> blocks = new HashSet<>();
-        int outOfRange = 0;
-        int forNone = 0;
-        List<long[]> lights = registry.standInLights();
-        for (long[] lain : lights) {
-            if (standsInFor(lain) > 0) {
-                Arrays.stream(lain).filter(block -> standsInFor(new long[] {block}) > 0).forEach(blocks::add);
-            } else if (lain.length > 0 && !standsInRange(lain)) {
-                outOfRange++;
-            } else {
-                forNone++;
-            }
-        }
-        return lights.size() + " lights for " + blocks.size() + " blocks"
-            + (outOfRange == 0 ? "" : ", " + outOfRange + " out of range")
-            + (forNone == 0 ? "" : ", " + forNone + " of them for none");
+        return active.capabilities().standIns() && !shaderPackInUse;
     }
 
     public DebugOverlay debug() {
@@ -468,14 +380,9 @@ public final class LuminelClient {
         return sable;
     }
 
-    /** The blocks that stop light, round the camera and aboard ships, as kept for the level the player is in. */
-    public LevelOcclusion occlusion() {
-        return occlusion;
-    }
-
-    /** The game's own light round the camera, as kept for the level the player is in. */
-    public LevelGameLight gameLight() {
-        return gameLight;
+    /** Our own renderer, for the commands that ask what it keeps and hold its ships' shadows off. */
+    public DepthLights depthLights() {
+        return depthLights;
     }
 
     /** What reads the lights resource packs give blocks, which the loader's entry point has the game call. */
@@ -495,8 +402,8 @@ public final class LuminelClient {
     private void publishStatus() {
         LightStatus was = registry.status();
         LightStatus now = was.backend(active.id()).drawing(active != Backend.NONE).maxLights(active.maxLights())
-            .kinds(active.kinds()).shaderPack(shaderPackInUse).shadows(shadows && active.drawsShadows())
-            .standIns(standInsDrawn()).afterLights(active.drawsOntoPicture());
+            .kinds(active.kinds()).shaderPack(shaderPackInUse).shadows(shadows && active.capabilities().shadows())
+            .standIns(standInsDrawn()).afterLights(active.capabilities().ontoPicture());
         if (!now.equals(was)) {
             registry.publish(now);
         }

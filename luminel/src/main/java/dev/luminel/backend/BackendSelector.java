@@ -10,7 +10,7 @@ import java.util.stream.Stream;
  * one backend first. While a shader pack draws the world every backend stands down, unless the player's settings ask
  * for the lights under packs too: they could only go over the pack's finished picture, without its grading, bloom, fog
  * and shadows, so by default nothing is drawn under a pack and the API tells mods so, that they keep their own
- * fallbacks. A backend drawing inside the pack's own lighting ({@link Backend#drawsInsideShaderPack()}) is spared: a
+ * fallbacks. A backend drawing inside the pack's own lighting ({@link Capabilities#insideShaderPack()}) is spared: a
  * pack that lights its world with Luminel's lights itself draws them as it draws a torch. The pick can be held to one
  * backend by its id, as the command does for comparing backends and the play tests do: held to "none", a client that
  * could draw draws nothing, so a check that light is drawn can be seen to fail.
@@ -64,7 +64,7 @@ public final class BackendSelector {
 
     /** Whether a backend may draw this frame: it is available, and does not stand down under a shader pack. */
     private boolean draws(Backend candidate) {
-        return candidate.available() && (!standsDown() || candidate.drawsInsideShaderPack());
+        return candidate.available() && (!standsDown() || candidate.capabilities().insideShaderPack());
     }
 
     /**

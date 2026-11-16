@@ -54,8 +54,9 @@ public final class NeoForgeEntrypoint {
     public NeoForgeEntrypoint(IEventBus modBus) {
         ClientConfig config = ClientConfig.load(FMLPaths.CONFIGDIR.get());
         Iris iris = new Iris(ModList.get().isLoaded(Iris.MOD_ID));
-        client = new LuminelClient(Backends.make(NeoForgeEntrypoint::modVersion, iris), iris,
-            Sable.of(NeoForgeEntrypoint::modVersion), config);
+        Sable sable = Sable.of(NeoForgeEntrypoint::modVersion);
+        client = new LuminelClient(Backends.make(NeoForgeEntrypoint::modVersion, iris, sable::near), iris, sable,
+            config);
         NeoForgeRendering.wire(modBus, client);
         NeoForgeResources.wire(modBus, client.blockLightPacks());
         PlayTests.offer(client, ModList.get().isLoaded(PlayTests.BLOCKPILOT));

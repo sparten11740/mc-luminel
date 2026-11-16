@@ -68,8 +68,8 @@ public final class ShaderPackBackend implements Backend {
     }
 
     @Override
-    public boolean drawsInsideShaderPack() {
-        return true;
+    public Capabilities capabilities() {
+        return Capabilities.PLAIN.andInsideShaderPack();
     }
 
     @Override

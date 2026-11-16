@@ -22,6 +22,7 @@ import dev.luminel.backend.BackendSelector;
 import dev.luminel.client.Colours;
 import dev.luminel.client.LightGrid;
 import dev.luminel.compat.Sable;
+import dev.luminel.render.StandIns;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -261,6 +262,7 @@ public final class PlayTestCommands {
         LightStatus status = LuminelApi.status();
         String report = client.activeBackend().report();
         String pass = report == null ? "none" : report;
+        StandIns kept = client.depthLights().standInsKept();
         return Result.ok(new Fields()
             .put("backend", status.backend())
             .put("drawing", status.drawing())
@@ -278,13 +280,14 @@ public final class PlayTestCommands {
             .put("shadows", status.shadows())
             .put("stand_ins", status.standIns())
             .put("after_lights", status.afterLights())
-            .put("standing_in", client.standInsSummary())
-            .put("worked_out", client.gameLight().standIns() == null ? 0 : client.gameLight().standIns().workedOut())
+            .put("standing_in", client.depthLights().standInsSummary())
+            .put("worked_out", kept == null ? 0 : kept.workedOut())
             .put("sable", client.sable().on())
             .put("ships", client.sable().near().size())
-            .put("ship_grids", client.occlusion().ships().count())
-            .put("ship_blocks", client.occlusion().ships().blocksStoppingLight())
-            .put("ship_shadows", client.shipShadows() && client.activeBackend().drawsShipShadows())
+            .put("ship_grids", client.depthLights().shipGrids().count())
+            .put("ship_blocks", client.depthLights().shipGrids().blocksStoppingLight())
+            .put("ship_shadows", client.depthLights().shipShadows()
+                && client.activeBackend().capabilities().shipShadows())
             .put("block_lights", client.blockLights().report())
             .put("block_lights_read", client.blockLightPacks().timesRead()));
     }
@@ -428,7 +431,8 @@ public final class PlayTestCommands {
         Light light = lights.get(name);
         if (light != null && light.standsIn()) {
             long[] blocks = client.registry().standInBlocks(lights.handle(name));
-            fields.put("stands_in_for", client.standsInFor(blocks)).put("in_range", client.standsInRange(blocks));
+            fields.put("stands_in_for", client.depthLights().standsInFor(blocks))
+                .put("in_range", client.depthLights().standsInRange(blocks));
         }
         return fields;
     }
@@ -473,15 +477,15 @@ public final class PlayTestCommands {
         boolean on = args.word("setting").equals(ON);
         client.shadows(on);
         return Result.ok(new Fields().put("setting", on ? ON : OFF)
-            .put("shadows", on && client.activeBackend().drawsShadows()));
+            .put("shadows", on && client.activeBackend().capabilities().shadows()));
     }
 
     /** What luminel:shipshadows answers: the blocks of ships stop the lights, or ships' shadows are held off. */
     private Result shipShadows(CommandContext context, Args args) {
         boolean on = args.word("setting").equals(ON);
-        client.shipShadows(on);
+        client.depthLights().shipShadows(on);
         return Result.ok(new Fields().put("setting", on ? ON : OFF)
-            .put("ship_shadows", on && client.activeBackend().drawsShipShadows()));
+            .put("ship_shadows", on && client.activeBackend().capabilities().shipShadows()));
     }
 
     /** What luminel:smooth answers: the script's lights eased between ticks, or drawn as set. */

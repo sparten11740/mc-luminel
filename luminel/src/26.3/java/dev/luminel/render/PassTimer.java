@@ -15,7 +15,7 @@ import java.util.OptionalLong;
  * timestamps leaves the pass untimed, and the status says so. It times as src/1.21.11's does from 26.2, on 26.3's
  * classes.
  */
-public final class PassTimer {
+public final class PassTimer implements PassClock {
     /** How many frames' timings can be on the GPU at once; a frame finding them all taken goes untimed. */
     private static final int IN_FLIGHT = 8;
 
@@ -30,8 +30,9 @@ public final class PassTimer {
     private int open = -1;
     private boolean gaveUp;
 
-    /** Starts timing the pass about to be encoded. */
-    public void begin(CommandEncoder encoder) {
+    @Override
+    public void begin() {
+        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         if (gaveUp || timestamps == null && !makeTimestamps()) {
             return;
         }
@@ -42,17 +43,17 @@ public final class PassTimer {
         }
     }
 
-    /** Ends the pass's timing, if it was timed, and collects what earlier frames have finished. */
-    public void end(CommandEncoder encoder) {
+    @Override
+    public void end() {
         if (open >= 0) {
-            encoder.writeTimestamp(timestamps, open * 2 + 1);
+            RenderSystem.getDevice().createCommandEncoder().writeTimestamp(timestamps, open * 2 + 1);
             pending.addLast(open);
             open = -1;
         }
         collect();
     }
 
-    /** Forgets the times taken so far, while the pass is not drawn, so the report never shows a pass that stopped. */
+    @Override
     public void forget() {
         pending.clear();
         times.clear();
@@ -106,10 +107,7 @@ public final class PassTimer {
         times.untimed();
     }
 
-    /**
-     * The pass's average and worst time over the last frames; that it goes untimed, once the timer has given up; or
-     * null when nothing is timed yet.
-     */
+    @Override
     public String report() {
         return times.report();
     }

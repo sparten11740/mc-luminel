@@ -8,22 +8,16 @@ import com.mojang.blaze3d.systems.GpuDevice;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.textures.GpuSampler;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
-import dev.luminel.api.Light;
-import dev.luminel.backend.Backend;
 import dev.luminel.backend.Frame;
-import dev.luminel.lights.DrawnLight;
-import dev.luminel.lights.LightKind;
+import dev.luminel.render.ShaderContract.Block;
 import java.nio.ByteBuffer;
-import java.util.List;
-import java.util.Set;
+import java.util.EnumMap;
+import java.util.Map;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.MappableRingBuffer;
-//? if <26.1 {
-import net.minecraft.core.Direction;
-//?}
 //? if <26.2 {
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.textures.TextureFormat;
@@ -35,195 +29,167 @@ import java.util.Optional;
 *///?}
 
 /**
- * Our own backend on 1.21.11, 26.1 and 26.2: lights the opaque world from its depth buffer alone, in one pass after the
- * opaque terrain and entities are drawn, drawing the lights with one quad over only the part of the screen they can
- * reach ({@link LightVolume}), each pixel of it trying the lights that reach round the camera and those its tile lists
- * ({@link TiledLights}), so that a pixel rebuilds its position and normal once however many lights crowd it and a light
- * costs the pixels of the tiles it reaches rather than the whole screen. Each pixel's position comes back from its
- * depth and the game's own projection buffer, inverted in the shader so it carries the view bobbing the depth was drawn
- * with; a pixel beyond the reach of its lights is let go there, and the rest take their normal from the positions of
- * their neighbours and the lights in reach, blended into the main colour target, shaped by a copy of the scene taken
- * before the first and by the game's lightmap, which tells the colour of the game's own light
- * where each light hangs. Every light is drawn as the stretch between its ends, lit from the nearest point of it, so a
- * point light is a stretch of no length and a segment light is drawn whole. Nothing of the game's own terrain shaders
- * is touched, so it draws the same under Sodium. Depth alone cannot tell that a wall stands between a light and a
- * surface, so each light that asks for shadows is dimmed by its visibility volume, the share of it seen from each block
- * round it, which {@link VisibilityVolumes} works out on the CPU from the grid of blocks that stop light the client
- * keeps; this renderer holds them in one texture, uploading each volume as it is worked out, and the shader reads it
- * once a light a pixel.
+ * The GPU calls of our renderer ({@link DepthLights}) on the render pipeline API of 1.21.11, 26.1 and 26.2: the pass
+ * goes on after the opaque terrain and entities, its quad drawn through the game's own projection buffer, which
+ * carries the view bobbing the depth was drawn with, by the pipelines of {@link LightPipelines}. Nothing of the game's
+ * own terrain shaders is touched, so it draws the same under Sodium.
  */
-public final class DepthLightRenderer implements Backend {
+public final class DepthLightRenderer implements DepthGpu {
     /** The usage of the uniform blocks' buffers: a uniform buffer written by mapping it. */
     private static final int UNIFORM_USAGE = GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_MAP_WRITE;
     /** The vertices of the quad the lights are drawn with: two triangles. */
     private static final int QUAD_VERTICES = 6;
-    /**
-     * The usage of the scene copy and of the volumes' texture: a texture to sample that the colour target is copied
-     * into, or the volumes written into.
-     */
+    /** The usage of a texture to sample that is copied or written into. */
     private static final int SAMPLED_COPY_USAGE = GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING;
-    /** The depth the depth buffer is cleared to, where nothing was drawn: 26.2 draws depth reversed, near at 1. */
-    //? if <26.2 {
-    private static final float FAR_DEPTH = 1F;
-    //?} else
-    /*private static final float FAR_DEPTH = 0F;*/
-    /** How the overworld shades a block's face facing down and facing up, taken while no level is loaded. */
-    private static final float OVERWORLD_DOWN_SHADE = 0.5F;
-    private static final float OVERWORLD_UP_SHADE = 1F;
+    /** The blocks the shaders of these versions read: all but the ships' shadows'. */
+    private static final Block[] BLOCKS = {Block.FRAME, Block.LIGHTS, Block.QUAD, Block.SHADOWS};
 
     private final PassTimer timer = new PassTimer();
     /** The uniform blocks, each three deep so a frame never writes the buffer the one before still reads. */
-    private MappableRingBuffer frameUniforms;
-    private MappableRingBuffer lightUniforms;
-    private MappableRingBuffer quadUniforms;
+    private final Map<Block, MappableRingBuffer> uniforms = new EnumMap<>(Block.class);
     private GpuTexture sceneCopy;
     private GpuTextureView sceneCopyView;
-    /** Each light's entry for its visibility volume, three deep as the other blocks. */
-    private MappableRingBuffer shadowUniforms;
-    /** The lights' visibility volumes, worked out on the CPU, and the texture holding them, made at their size. */
-    private final VisibilityVolumes volumes = new VisibilityVolumes();
-    private GpuTexture volumeTexture;
-    private GpuTextureView volumeTextureView;
-    /** The frame's lights laid out for the one quad, and the texture its tiles list them in, written each frame. */
-    private final TiledLights tiled = new TiledLights();
-    private final ByteBuffer tileTexels = ByteBuffer.allocateDirect(TiledLights.BYTES);
-    private GpuTexture tileTexture;
-    private GpuTextureView tileTextureView;
-    /** The game's light round the camera, a byte a block, as {@link GameLightGrid} lays it out. */
-    private GpuTexture gameLightTexture;
-    private GpuTextureView gameLightTextureView;
-    /** The grid last uploaded, so that a grid made anew is uploaded whole; null before the first. */
-    private GameLightGrid uploadedGameLight;
-    /**
-     * The game's light without the blocks lights stand in for, a second texture as the first, the grid last uploaded
-     * into it, and the stand-ins the last frame was handed, for the report.
-     */
-    private GpuTexture withoutTexture;
-    private GpuTextureView withoutTextureView;
-    private GameLightGrid uploadedWithout;
-    private StandIns standIns;
 
-    @Override
-    public String id() {
-        return "depth";
-    }
+    /** An RGBA8 texture with its view, and how the pass samples it. */
+    private static final class Rgba8 implements Texture {
+        private final GpuTexture texture;
+        private final GpuTextureView view;
+        private final FilterMode filter;
 
-    @Override
-    public boolean available() {
-        return true;
-    }
-
-    @Override
-    public int maxLights() {
-        return LightBlocks.MAX_LIGHTS;
-    }
-
-    @Override
-    public Set<Class<? extends Light>> kinds() {
-        return LightKind.all();
-    }
-
-    @Override
-    public boolean drawsShadows() {
-        return true;
-    }
-
-    /** A light with shadows waiting for its first visibility volume shows nothing yet. */
-    @Override
-    public boolean showed(DrawnLight light) {
-        return !volumes.waiting(light);
-    }
-
-    @Override
-    public boolean needsGameLight() {
-        return true;
-    }
-
-    @Override
-    public boolean drawsOntoPicture() {
-        return true;
-    }
-
-    @Override
-    public boolean drawsStandIns() {
-        return true;
-    }
-
-    @Override
-    public void draw(Frame frame, List<? extends DrawnLight> lights) {
-        if (lights.isEmpty()) {
-            timer.forget();
-            return;
+        Rgba8(String label, int width, int height, boolean linear) {
+            GpuDevice device = RenderSystem.getDevice();
+            //? if <26.2 {
+            texture = device.createTexture(() -> label, SAMPLED_COPY_USAGE, TextureFormat.RGBA8, width, height, 1, 1);
+            //?} else {
+            /*texture = device.createTexture(() -> label, SAMPLED_COPY_USAGE, GpuFormat.RGBA8_UNORM, width, height,
+                1, 1);
+            *///?}
+            view = device.createTextureView(texture);
+            filter = linear ? FilterMode.LINEAR : FilterMode.NEAREST;
         }
-        RenderTarget target = frame.target();
-        GpuBufferSlice projection = RenderSystem.getProjectionMatrixBuffer();
-        if (target.getColorTextureView() == null || target.getDepthTextureView() == null || projection == null) {
-            return;
+
+        @Override
+        public void write(int x, int y, int width, int height, ByteBuffer texels) {
+            CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+            //? if <26.2 {
+            encoder.writeToTexture(texture, texels, NativeImage.Format.RGBA, 0, 0, x, y, width, height);
+            //?} else
+            /*encoder.writeToTexture(texture, texels, 0, 0, x, y, width, height);*/
         }
-        List<? extends DrawnLight> taken = lights.subList(0, Math.min(lights.size(), LightBlocks.MAX_LIGHTS));
-        GpuDevice device = RenderSystem.getDevice();
-        CommandEncoder encoder = device.createCommandEncoder();
-        if (frameUniforms == null) {
-            frameUniforms = new MappableRingBuffer(() -> "Luminel frame", UNIFORM_USAGE, LightBlocks.FRAME_BYTES);
-            lightUniforms = new MappableRingBuffer(() -> "Luminel lights", UNIFORM_USAGE, LightBlocks.LIGHTS_BYTES);
-            quadUniforms = new MappableRingBuffer(() -> "Luminel quad", UNIFORM_USAGE, LightBlocks.QUAD_BYTES);
-            shadowUniforms = new MappableRingBuffer(() -> "Luminel shadows", UNIFORM_USAGE,
-                VisibilityVolumes.BLOCK_BYTES);
+
+        @Override
+        public void close() {
+            view.close();
+            texture.close();
         }
-        volumes.frame(frame.occlusion(), taken, frame.cameraPos());
-        int count = writeLights(encoder, frame, taken);
-        if (count == 0) {
-            timer.forget();
-            return;
+
+        GpuSampler sampler() {
+            return RenderSystem.getSamplerCache().getClampToEdge(filter);
         }
-        writeFrame(encoder, frame, count);
-        uploadVolumes(device, encoder);
-        uploadTiles(device, encoder);
-        uploadGameLight(device, encoder, frame.gameLight());
-        GameLightGrid without = frame.standIns() != null ? frame.standIns().grid() : null;
-        boolean standIn = without != null;
-        if (standIn) {
-            uploadWithout(device, encoder, without);
-        }
-        standIns = frame.standIns();
-        timer.begin(encoder);
-        copyScene(device, encoder, target);
+    }
+
+    @Override
+    public boolean shipShadows() {
+        return false;
+    }
+
+    /** 26.2 draws depth reversed, near at 1. */
+    @Override
+    public float farDepth() {
         //? if <26.2 {
-        try (RenderPass pass = encoder.createRenderPass(() -> "Luminel depth lights", target.getColorTextureView(),
+        return 1F;
+        //?} else
+        /*return 0F;*/
+    }
+
+    /** OpenGL before 26.2 moves depth from -1..1; from 26.2 the device says, as Vulkan's holds it as it is. */
+    @Override
+    public boolean depthZeroToOne() {
+        //? if <26.2 {
+        return false;
+        //?} else
+        /*return RenderSystem.getDevice().getDeviceInfo().isZZeroToOne();*/
+    }
+
+    @Override
+    public boolean ready(Frame frame) {
+        RenderTarget target = frame.target();
+        return target.getColorTextureView() != null && target.getDepthTextureView() != null
+            && RenderSystem.getProjectionMatrixBuffer() != null;
+    }
+
+    @Override
+    public Texture texture(String label, int width, int height, boolean linear) {
+        return new Rgba8(label, width, height, linear);
+    }
+
+    @Override
+    public void write(Block block, ByteBuffer written) {
+        MappableRingBuffer ring = uniforms.computeIfAbsent(block, DepthLightRenderer::ring);
+        //? if <26.2 {
+        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+        try (GpuBuffer.MappedView view = encoder.mapBuffer(ring.currentBuffer(), false, true)) {
+        //?} else
+        /*try (GpuBufferSlice.MappedView view = ring.currentBuffer().map(false, true)) {*/
+            view.data().put(written);
+        }
+    }
+
+    private static MappableRingBuffer ring(Block block) {
+        return new MappableRingBuffer(() -> "Luminel " + block.shaderName(), UNIFORM_USAGE, block.bytes());
+    }
+
+    /** The copy is remade at the target's size and in its format. */
+    @Override
+    public void copyScene(Frame frame) {
+        GpuTexture colour = frame.target().getColorTexture();
+        GpuDevice device = RenderSystem.getDevice();
+        if (sceneCopy == null || sceneCopy.getWidth(0) != colour.getWidth(0)
+            || sceneCopy.getHeight(0) != colour.getHeight(0)) {
+            closeSceneCopy();
+            sceneCopy = device.createTexture(() -> "Luminel scene copy", SAMPLED_COPY_USAGE, colour.getFormat(),
+                colour.getWidth(0), colour.getHeight(0), 1, 1);
+            sceneCopyView = device.createTextureView(sceneCopy);
+        }
+        device.createCommandEncoder().copyTextureToTexture(colour, sceneCopy, 0, 0, 0, 0, 0, colour.getWidth(0),
+            colour.getHeight(0));
+    }
+
+    @Override
+    public void draw(Frame frame, Pass pass) {
+        RenderTarget target = frame.target();
+        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+        GpuSampler nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+        //? if <26.2 {
+        try (RenderPass drawn = encoder.createRenderPass(() -> "Luminel depth lights", target.getColorTextureView(),
             OptionalInt.empty())) {
         //?} else {
-        /*try (RenderPass pass = encoder.createRenderPass(() -> "Luminel depth lights", target.getColorTextureView(),
+        /*try (RenderPass drawn = encoder.createRenderPass(() -> "Luminel depth lights", target.getColorTextureView(),
             Optional.empty())) {
         *///?}
-            pass.setPipeline(standIn ? LightPipelines.standIn() : LightPipelines.lights());
-            pass.setUniform(LightPipelines.PROJECTION_UNIFORM, projection);
-            pass.setUniform(LightPipelines.FRAME_UNIFORM, frameUniforms.currentBuffer());
-            pass.setUniform(LightPipelines.LIGHTS_UNIFORM, lightUniforms.currentBuffer());
-            pass.setUniform(LightPipelines.QUAD_UNIFORM, quadUniforms.currentBuffer());
-            pass.setUniform(LightPipelines.SHADOWS_UNIFORM, shadowUniforms.currentBuffer());
-            pass.bindTexture(LightPipelines.VOLUME_SAMPLER, volumeTextureView,
-                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
-            pass.bindTexture(LightPipelines.DEPTH_SAMPLER, target.getDepthTextureView(),
-                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-            pass.bindTexture(LightPipelines.SCENE_SAMPLER, sceneCopyView,
-                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-            pass.bindTexture(LightPipelines.LIGHTMAP_SAMPLER, lightmap(),
-                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
-            pass.bindTexture(LightPipelines.GAME_LIGHT_SAMPLER, gameLightTextureView,
-                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-            if (standIn) {
-                pass.bindTexture(LightPipelines.GAME_LIGHT_WITHOUT_SAMPLER, withoutTextureView,
-                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+            drawn.setPipeline(pass.standIn() ? LightPipelines.standIn() : LightPipelines.lights());
+            drawn.setUniform(LightPipelines.PROJECTION_UNIFORM, RenderSystem.getProjectionMatrixBuffer());
+            for (Block block : BLOCKS) {
+                drawn.setUniform(block.shaderName(), uniforms.get(block).currentBuffer());
             }
-            pass.bindTexture(LightPipelines.TILE_SAMPLER, tileTextureView,
-                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-            drawQuad(pass);
+            drawn.bindTexture(ShaderContract.DEPTH_SAMPLER, target.getDepthTextureView(), nearest);
+            drawn.bindTexture(ShaderContract.SCENE_SAMPLER, sceneCopyView, nearest);
+            drawn.bindTexture(ShaderContract.LIGHTMAP_SAMPLER, lightmap(),
+                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+            bind(drawn, ShaderContract.VOLUME_SAMPLER, pass.volumes());
+            bind(drawn, ShaderContract.TILE_SAMPLER, pass.tiles());
+            bind(drawn, ShaderContract.GAME_LIGHT_SAMPLER, pass.gameLight());
+            if (pass.standIn()) {
+                bind(drawn, ShaderContract.GAME_LIGHT_WITHOUT_SAMPLER, pass.gameLightWithout());
+            }
+            drawQuad(drawn);
         }
-        timer.end(encoder);
-        frameUniforms.rotate();
-        lightUniforms.rotate();
-        quadUniforms.rotate();
-        shadowUniforms.rotate();
+        uniforms.values().forEach(MappableRingBuffer::rotate);
+    }
+
+    private static void bind(RenderPass drawn, String sampler, Texture texture) {
+        Rgba8 bound = (Rgba8) texture;
+        drawn.bindTexture(sampler, bound.view, bound.sampler());
     }
 
     /**
@@ -240,9 +206,8 @@ public final class DepthLightRenderer implements Backend {
     }
 
     /**
-     * The game's lightmap as the level was drawn with it this frame, a texel for each block and sky light level, which
-     * the shader reads to take the game's own light out of what a surface shows; 26.1 renamed its class and
-     * hands its view from the game renderer.
+     * The game's lightmap as the level was drawn with it this frame, a texel for each block and sky light level; 26.1
+     * renamed its class and hands its view from the game renderer.
      */
     private static GpuTextureView lightmap() {
         //? if <26.1 {
@@ -251,219 +216,16 @@ public final class DepthLightRenderer implements Backend {
         /*return Minecraft.getInstance().gameRenderer.levelLightmap();*/
     }
 
-    /** The pass's times on the GPU, once any are timed, and what the visibility volumes cost the CPU. */
     @Override
-    public String report() {
-        String pass = timer.report();
-        if (pass == null) {
-            return null;
-        }
-        return pass + "; " + volumes.report() + (uploadedGameLight == null ? "" : "; " + uploadedGameLight.report())
-            + (standIns == null ? "" : "; " + standIns.report());
+    public PassClock clock() {
+        return timer;
     }
 
     @Override
-    public void leaveLevel() {
-        volumes.clear();
-        uploadedGameLight = null;
-        uploadedWithout = null;
-        standIns = null;
-    }
-
-    /**
-     * Makes the volumes' texture at the size they ask, again as they grow, and uploads the volumes worked out or
-     * moved since the last frame.
-     */
-    private void uploadVolumes(GpuDevice device, CommandEncoder encoder) {
-        if (volumeTexture == null || volumeTexture.getWidth(0) != volumes.textureWidth()
-            || volumeTexture.getHeight(0) != volumes.textureHeight()) {
-            if (volumeTexture != null) {
-                volumeTextureView.close();
-                volumeTexture.close();
-            }
-            //? if <26.2 {
-            volumeTexture = device.createTexture(() -> "Luminel visibility volumes", SAMPLED_COPY_USAGE,
-                TextureFormat.RGBA8, volumes.textureWidth(), volumes.textureHeight(), 1, 1);
-            //?} else {
-            /*volumeTexture = device.createTexture(() -> "Luminel visibility volumes", SAMPLED_COPY_USAGE,
-                GpuFormat.RGBA8_UNORM, volumes.textureWidth(), volumes.textureHeight(), 1, 1);
-            *///?}
-            volumeTextureView = device.createTextureView(volumeTexture);
-            volumes.uploadAllAgain();
-        }
-        volumes.upload((x, y, width, height, texels) -> writeVolume(encoder, x, y, width, height, texels));
-    }
-
-    /**
-     * Makes the game light's texture the first time, and uploads the sections of the game's light changed since the
-     * last frame, or every section of a grid made anew.
-     */
-    private void uploadGameLight(GpuDevice device, CommandEncoder encoder, GameLightGrid grid) {
-        if (gameLightTexture == null) {
-            //? if <26.2 {
-            gameLightTexture = device.createTexture(() -> "Luminel game light", SAMPLED_COPY_USAGE,
-                TextureFormat.RGBA8, GameLightGrid.TEXTURE_WIDTH, GameLightGrid.TEXTURE_HEIGHT, 1, 1);
-            //?} else {
-            /*gameLightTexture = device.createTexture(() -> "Luminel game light", SAMPLED_COPY_USAGE,
-                GpuFormat.RGBA8_UNORM, GameLightGrid.TEXTURE_WIDTH, GameLightGrid.TEXTURE_HEIGHT, 1, 1);
-            *///?}
-            gameLightTextureView = device.createTextureView(gameLightTexture);
-            uploadedGameLight = null;
-        }
-        if (grid == null) {
-            return;
-        }
-        if (grid != uploadedGameLight) {
-            grid.uploadAllAgain();
-            uploadedGameLight = grid;
-        }
-        grid.upload((x, y, width, height, texels) -> writeGameLight(encoder, x, y, width, height, texels));
-    }
-
-    /** Writes one section's rectangle into the game light's texture. */
-    private void writeGameLight(CommandEncoder encoder, int x, int y, int width, int height, ByteBuffer texels) {
-        writeGameLight(encoder, gameLightTexture, x, y, width, height, texels);
-    }
-
-    /** Writes one section's rectangle into a texture laid out as the game light's. */
-    private static void writeGameLight(CommandEncoder encoder, GpuTexture texture, int x, int y, int width, int height,
-        ByteBuffer texels) {
-        //? if <26.2 {
-        encoder.writeToTexture(texture, texels, NativeImage.Format.RGBA, 0, 0, x, y, width, height);
-        //?} else
-        /*encoder.writeToTexture(texture, texels, 0, 0, x, y, width, height);*/
-    }
-
-    /**
-     * Makes the second texture the first time, and uploads the sections of the game's light without the blocks lights
-     * stand in for changed since the last frame, or every section of a grid made anew.
-     */
-    private void uploadWithout(GpuDevice device, CommandEncoder encoder, GameLightGrid grid) {
-        if (withoutTexture == null) {
-            //? if <26.2 {
-            withoutTexture = device.createTexture(() -> "Luminel game light without stand-ins", SAMPLED_COPY_USAGE,
-                TextureFormat.RGBA8, GameLightGrid.TEXTURE_WIDTH, GameLightGrid.TEXTURE_HEIGHT, 1, 1);
-            //?} else {
-            /*withoutTexture = device.createTexture(() -> "Luminel game light without stand-ins", SAMPLED_COPY_USAGE,
-                GpuFormat.RGBA8_UNORM, GameLightGrid.TEXTURE_WIDTH, GameLightGrid.TEXTURE_HEIGHT, 1, 1);
-            *///?}
-            withoutTextureView = device.createTextureView(withoutTexture);
-            uploadedWithout = null;
-        }
-        if (grid != uploadedWithout) {
-            grid.uploadAllAgain();
-            uploadedWithout = grid;
-        }
-        grid.upload((x, y, width, height, texels) ->
-            writeGameLight(encoder, withoutTexture, x, y, width, height, texels));
-    }
-
-    /**
-     * Writes the tiles' texture, made the first time at the size that holds every light listed in every tile: the
-     * rows this frame's tiles and their lists take.
-     */
-    private void uploadTiles(GpuDevice device, CommandEncoder encoder) {
-        if (tileTexture == null) {
-            //? if <26.2 {
-            tileTexture = device.createTexture(() -> "Luminel light tiles", SAMPLED_COPY_USAGE, TextureFormat.RGBA8,
-                TiledLights.WIDTH, TiledLights.HEIGHT, 1, 1);
-            //?} else {
-            /*tileTexture = device.createTexture(() -> "Luminel light tiles", SAMPLED_COPY_USAGE,
-                GpuFormat.RGBA8_UNORM, TiledLights.WIDTH, TiledLights.HEIGHT, 1, 1);
-            *///?}
-            tileTextureView = device.createTextureView(tileTexture);
-        }
-        int rows = tiled.writeTexture(tileTexels.clear());
-        tileTexels.flip();
-        //? if <26.2 {
-        encoder.writeToTexture(tileTexture, tileTexels, NativeImage.Format.RGBA, 0, 0, 0, 0, TiledLights.WIDTH, rows);
-        //?} else
-        /*encoder.writeToTexture(tileTexture, tileTexels, 0, 0, 0, 0, TiledLights.WIDTH, rows);*/
-    }
-
-    /** Writes one volume's rectangle into the volumes' texture. */
-    private void writeVolume(CommandEncoder encoder, int x, int y, int width, int height, ByteBuffer texels) {
-        //? if <26.2 {
-        encoder.writeToTexture(volumeTexture, texels, NativeImage.Format.RGBA, 0, 0, x, y, width, height);
-        //?} else
-        /*encoder.writeToTexture(volumeTexture, texels, 0, 0, x, y, width, height);*/
-    }
-
-    /** Fills this frame's uniform block, as {@link LightBlocks} lays it out. */
-    private void writeFrame(CommandEncoder encoder, Frame frame, int count) {
-        //? if <26.2 {
-        try (GpuBuffer.MappedView view = encoder.mapBuffer(frameUniforms.currentBuffer(), false, true)) {
-        //?} else
-        /*try (GpuBufferSlice.MappedView view = frameUniforms.currentBuffer().map(false, true)) {*/
-            LightBlocks.writeFrame(view.data(), frame.target().width, frame.target().height, count, depthZeroToOne(),
-                FAR_DEPTH, frame.shadows(), frame.modelView(), frame.cameraPos(), faceShade(false), faceShade(true),
-                tiled);
-        }
-    }
-
-    /**
-     * How the dimension shades a block's face facing up or down, as the game shades the level's blocks, which the
-     * shader takes out of what a surface shows with the game's light: 26.1 moved it from the level's shade by
-     * direction to its cardinal lighting.
-     */
-    private static float faceShade(boolean up) {
-        ClientLevel level = Minecraft.getInstance().level;
-        if (level == null) {
-            return up ? OVERWORLD_UP_SHADE : OVERWORLD_DOWN_SHADE;
-        }
-        //? if <26.1 {
-        return level.getShade(up ? Direction.UP : Direction.DOWN, true);
-        //?} else
-        /*return up ? level.cardinalLighting().up() : level.cardinalLighting().down();*/
-    }
-
-    /**
-     * Whether the device's depth buffer holds clip-space depth as it is, from 0 to 1, as Vulkan's does and OpenGL's
-     * with clip control on 26.2; OpenGL before 26.2 moves it from -1..1.
-     */
-    private static boolean depthZeroToOne() {
-        //? if <26.2 {
-        return false;
-        //?} else
-        /*return RenderSystem.getDevice().getDeviceInfo().isZZeroToOne();*/
-    }
-
-    /**
-     * Fills the lights' uniform block and their shadows', and the quad's, as {@link LightBlocks} and
-     * {@link TiledLights} lay them out, with the lights reaching anything in front of the camera; how many those are.
-     */
-    private int writeLights(CommandEncoder encoder, Frame frame, List<? extends DrawnLight> taken) {
-        //? if <26.2 {
-        try (GpuBuffer.MappedView lights = encoder.mapBuffer(lightUniforms.currentBuffer(), false, true);
-             GpuBuffer.MappedView quad = encoder.mapBuffer(quadUniforms.currentBuffer(), false, true);
-             GpuBuffer.MappedView shadows = encoder.mapBuffer(shadowUniforms.currentBuffer(), false, true)) {
-        //?} else {
-        /*try (GpuBufferSlice.MappedView lights = lightUniforms.currentBuffer().map(false, true);
-             GpuBufferSlice.MappedView quad = quadUniforms.currentBuffer().map(false, true);
-             GpuBufferSlice.MappedView shadows = shadowUniforms.currentBuffer().map(false, true)) {
-        *///?}
-            int count = LightBlocks.writeLights(lights.data(), shadows.data(), volumes, frame.modelView(),
-                frame.cameraPos(), taken, GameLight::texelOf, frame::standInShare, tiled);
-            tiled.writeQuad(quad.data());
-            return count;
-        }
-    }
-
-    /**
-     * Copies the colour target into the scene copy, remade at the target's size, since a pass cannot read what it
-     * writes: the light is shaped by the scene as it was before any light, by the headroom each surface had left, so
-     * the copy is taken once a frame lights are drawn, before the quad.
-     */
-    private void copyScene(GpuDevice device, CommandEncoder encoder, RenderTarget target) {
-        GpuTexture colour = target.getColorTexture();
-        if (sceneCopy == null || sceneCopy.getWidth(0) != colour.getWidth(0)
-            || sceneCopy.getHeight(0) != colour.getHeight(0)) {
-            closeSceneCopy();
-            sceneCopy = device.createTexture(() -> "Luminel scene copy", SAMPLED_COPY_USAGE, colour.getFormat(),
-                colour.getWidth(0), colour.getHeight(0), 1, 1);
-            sceneCopyView = device.createTextureView(sceneCopy);
-        }
-        encoder.copyTextureToTexture(colour, sceneCopy, 0, 0, 0, 0, 0, colour.getWidth(0), colour.getHeight(0));
+    public void release() {
+        closeSceneCopy();
+        uniforms.values().forEach(MappableRingBuffer::close);
+        uniforms.clear();
     }
 
     private void closeSceneCopy() {

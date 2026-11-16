@@ -2,6 +2,7 @@ package dev.luminel.render;
 
 import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.luminel.Luminel;
+import dev.luminel.render.ShaderContract.Block;
 import java.util.Set;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
@@ -29,22 +30,6 @@ public final class LightShaders {
      * their vertex numbers alone.
      */
     public static final VertexFormat FORMAT = VertexFormat.builder().build();
-    /** The main target's depth, read as a texture. */
-    public static final String DEPTH_SAMPLER = "DepthSampler";
-    /** A copy of the main target's colour as the level left it, before any light. */
-    public static final String SCENE_SAMPLER = "SceneSampler";
-    /**
-     * The game's lightmap, the colour of its own light at each block and sky light level, read
-     * to take the game's light out of what a surface shows ({@link GameLight}).
-     */
-    public static final String LIGHTMAP_SAMPLER = "LightmapSampler";
-    /** The game's own light round the camera, a byte a block ({@link GameLightGrid}). */
-    public static final String GAME_LIGHT_SAMPLER = "GameLightSampler";
-    /**
-     * The game's light round the camera without the blocks whose own light lights stand in for ({@link StandIns}), a
-     * second texture laid out as the first, read by the stand-in shader.
-     */
-    public static final String GAME_LIGHT_WITHOUT_SAMPLER = "GameLightWithoutSampler";
     /** The shader drawing the lights, screened into the main colour. */
     public static final ResourceLocation LIGHTS = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
         "depth_lights");
@@ -54,11 +39,6 @@ public final class LightShaders {
      */
     public static final ResourceLocation STAND_IN = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
         "depth_lights_stand_in");
-    /** The lights' visibility volumes, a texture made with linear filtering ({@link VisibilityVolumes}). */
-    public static final String VOLUME_SAMPLER = "VolumeSampler";
-    /** The texture the tiles list the lights in, a texel a tile and then a texel an entry ({@link TiledLights}). */
-    public static final String TILE_SAMPLER = "TileSampler";
-
     /**
      * The kinds of uniform Veil knows, which it passes over in a block when they come as an array: ints, floats, their
      * vectors and the square float matrices.
@@ -77,41 +57,11 @@ public final class LightShaders {
     }
 
     /**
-     * The uniform blocks the shaders read, each by the name the shaders give it, with the bytes {@link LightBlocks}
-     * and {@link VisibilityVolumes} write into it: the frame's, the lights', the quad's, the lights' shadows', each
-     * light's entry for its visibility volume, and their ships' shadows', an entry for each light a ship of Sable's may
-     * shadow.
+     * The binding point the renderer binds a block's buffer to: one of the topmost, out of the way of other mods'
+     * blocks, which are handed out from the bottom.
      */
-    public enum UniformBlock {
-        FRAME("LuminelFrame", LightBlocks.FRAME_BYTES),
-        LIGHTS("LuminelLights", LightBlocks.LIGHTS_BYTES),
-        QUAD("LuminelQuad", LightBlocks.QUAD_BYTES),
-        SHADOWS("LuminelShadows", VisibilityVolumes.BLOCK_BYTES),
-        SHIP_SHADOWS("LuminelShipShadows", VisibilityVolumes.SHIP_BLOCK_BYTES);
-
-        /** How many blocks there are, which take the topmost binding points. */
-        private static final int COUNT = values().length;
-
-        private final String shaderName;
-        private final int bytes;
-
-        UniformBlock(String shaderName, int bytes) {
-            this.shaderName = shaderName;
-            this.bytes = bytes;
-        }
-
-        /** The bytes written into the block, all of its room. */
-        public int bytes() {
-            return bytes;
-        }
-
-        /**
-         * The binding point the renderer binds the block's buffer to: one of the topmost, out of the way of other mods'
-         * blocks, which are handed out from the bottom.
-         */
-        public int binding() {
-            return bindingPoints - COUNT + ordinal();
-        }
+    public static int binding(Block block) {
+        return bindingPoints - Block.values().length + block.ordinal();
     }
 
     /**
@@ -143,7 +93,7 @@ public final class LightShaders {
             return false;
         }
         int program = shader.getId();
-        for (UniformBlock block : UniformBlock.values()) {
+        for (Block block : Block.values()) {
             if (!fits(program, block)) {
                 return false;
             }
@@ -158,12 +108,12 @@ public final class LightShaders {
      */
     public static boolean bindBlocks(ShaderInstance shader) {
         int program = shader.getId();
-        for (UniformBlock block : UniformBlock.values()) {
-            int index = GL31.glGetUniformBlockIndex(program, block.shaderName);
+        for (Block block : Block.values()) {
+            int index = GL31.glGetUniformBlockIndex(program, block.shaderName());
             if (index == GL31.GL_INVALID_INDEX) {
                 return false;
             }
-            GL31.glUniformBlockBinding(program, index, block.binding());
+            GL31.glUniformBlockBinding(program, index, binding(block));
         }
         return true;
     }
@@ -200,17 +150,17 @@ public final class LightShaders {
     }
 
     /** Whether a program has that uniform block and it fits in what is written, saying why not when it does not. */
-    private static boolean fits(int program, UniformBlock block) {
-        int index = GL31.glGetUniformBlockIndex(program, block.shaderName);
+    private static boolean fits(int program, Block block) {
+        int index = GL31.glGetUniformBlockIndex(program, block.shaderName());
         if (index == GL31.GL_INVALID_INDEX) {
             Luminel.LOGGER.error("The light shader has no uniform block {}; the lights are not drawn",
-                block.shaderName);
+                block.shaderName());
             return false;
         }
         int size = GL31.glGetActiveUniformBlocki(program, index, GL31.GL_UNIFORM_BLOCK_DATA_SIZE);
-        if (size > block.bytes) {
+        if (size > block.bytes()) {
             Luminel.LOGGER.error("The light shader's uniform block {} holds {} bytes where only {} are written; the"
-                + " lights are not drawn", block.shaderName, size, block.bytes);
+                + " lights are not drawn", block.shaderName(), size, block.bytes());
             return false;
         }
         return true;

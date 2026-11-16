@@ -48,8 +48,9 @@ public final class FabricEntrypoint implements ClientModInitializer {
         FabricLoader loader = FabricLoader.getInstance();
         ClientConfig config = ClientConfig.load(loader.getConfigDir());
         Iris iris = new Iris(loader.isModLoaded(Iris.MOD_ID));
-        LuminelClient client = new LuminelClient(Backends.make(FabricEntrypoint::modVersion, iris),
-            iris, Sable.of(FabricEntrypoint::modVersion), config);
+        Sable sable = Sable.of(FabricEntrypoint::modVersion);
+        LuminelClient client = new LuminelClient(Backends.make(FabricEntrypoint::modVersion, iris, sable::near), iris,
+            sable, config);
         FabricRendering.wire(client);
         FabricResources.wire(client.blockLightPacks());
         PlayTests.offer(client, loader.isModLoaded(PlayTests.BLOCKPILOT));

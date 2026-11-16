@@ -147,6 +147,11 @@ class BackendSelectorTest {
         }
 
         @Override
+        public Capabilities capabilities() {
+            return drawsInsideShaderPack ? Capabilities.PLAIN.andInsideShaderPack() : Capabilities.PLAIN;
+        }
+
+        @Override
         public int maxLights() {
             return 1;
         }

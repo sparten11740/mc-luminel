@@ -4,6 +4,7 @@ import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.shaders.UniformType;
 import dev.luminel.Luminel;
+import dev.luminel.render.ShaderContract.Block;
 import java.util.List;
 import net.minecraft.resources.Identifier;
 //? if <26.1 {
@@ -39,41 +40,8 @@ import java.util.Optional;
  * in a bind group layout and names the colour target's format.
  */
 public final class LightPipelines {
-    /**
-     * The uniform blocks the renderer fills each frame, as the shaders name them: the frame's, the lights' and the
-     * quad's.
-     */
-    public static final String FRAME_UNIFORM = "LuminelFrame";
-    public static final String LIGHTS_UNIFORM = "LuminelLights";
-    public static final String QUAD_UNIFORM = "LuminelQuad";
     /** The game's own projection of the level, as its shaders name it, which the quad is drawn through. */
     public static final String PROJECTION_UNIFORM = "Projection";
-    /** The main target's depth, read as a texture. */
-    public static final String DEPTH_SAMPLER = "DepthSampler";
-    /** A copy of the main target's colour as the level left it, before any light. */
-    public static final String SCENE_SAMPLER = "SceneSampler";
-    /**
-     * The game's lightmap, the colour of its own light at each block and sky light level, read to
-     * take the game's light out of what a surface shows ({@link GameLight}).
-     */
-    public static final String LIGHTMAP_SAMPLER = "LightmapSampler";
-    /** The game's own light round the camera, a byte a block ({@link GameLightGrid}). */
-    public static final String GAME_LIGHT_SAMPLER = "GameLightSampler";
-    /**
-     * The game's light round the camera without the blocks whose own light lights stand in for ({@link StandIns}), a
-     * second texture laid out as the first, read by the stand-in pipeline.
-     */
-    public static final String GAME_LIGHT_WITHOUT_SAMPLER = "GameLightWithoutSampler";
-    /** The define the stand-in pipeline's shader takes those blocks' light out of the picture by. */
-    private static final String STAND_IN_DEFINE = "STAND_IN";
-    /** Each light's entry for its visibility volume, a uniform block beside the lights'. */
-    public static final String SHADOWS_UNIFORM = "LuminelShadows";
-    /** The lights' visibility volumes, a texture read with linear filtering. */
-    public static final String VOLUME_SAMPLER = "VolumeSampler";
-    /** The texture the tiles list the lights in, a texel a tile and then a texel an entry, read as it is. */
-    public static final String TILE_SAMPLER = "TileSampler";
-    /** The define giving the shaders the room in the uniform blocks, as {@link LightBlocks#MAX_LIGHTS}. */
-    private static final String MAX_LIGHTS_DEFINE = "MAX_LIGHTS";
     /**
      * Light screened into the headroom the surface has left: out = 1 - (1 - scene) * (1 - light), so overlapping
      * lights brighten towards white, in any order, and never past it, where adding them blew the picture out.
@@ -120,39 +88,39 @@ public final class LightPipelines {
                 "pipeline/depth_lights" + (standIn ? "_stand_in" : "")))
             .withVertexShader(SHADER)
             .withFragmentShader(SHADER)
-            .withShaderDefine(MAX_LIGHTS_DEFINE, LightBlocks.MAX_LIGHTS);
+            .withShaderDefine(ShaderContract.MAX_LIGHTS_DEFINE, LightBlocks.MAX_LIGHTS);
         if (standIn) {
-            builder.withShaderDefine(STAND_IN_DEFINE);
+            builder.withShaderDefine(ShaderContract.STAND_IN_DEFINE);
         }
         //? if <26.2 {
         builder.withUniform(PROJECTION_UNIFORM, UniformType.UNIFORM_BUFFER)
-            .withUniform(FRAME_UNIFORM, UniformType.UNIFORM_BUFFER)
-            .withUniform(LIGHTS_UNIFORM, UniformType.UNIFORM_BUFFER)
-            .withUniform(QUAD_UNIFORM, UniformType.UNIFORM_BUFFER)
-            .withUniform(SHADOWS_UNIFORM, UniformType.UNIFORM_BUFFER)
-            .withSampler(DEPTH_SAMPLER)
-            .withSampler(SCENE_SAMPLER)
-            .withSampler(VOLUME_SAMPLER)
-            .withSampler(TILE_SAMPLER)
+            .withUniform(Block.FRAME.shaderName(), UniformType.UNIFORM_BUFFER)
+            .withUniform(Block.LIGHTS.shaderName(), UniformType.UNIFORM_BUFFER)
+            .withUniform(Block.QUAD.shaderName(), UniformType.UNIFORM_BUFFER)
+            .withUniform(Block.SHADOWS.shaderName(), UniformType.UNIFORM_BUFFER)
+            .withSampler(ShaderContract.DEPTH_SAMPLER)
+            .withSampler(ShaderContract.SCENE_SAMPLER)
+            .withSampler(ShaderContract.VOLUME_SAMPLER)
+            .withSampler(ShaderContract.TILE_SAMPLER)
             .withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES);
-        builder.withSampler(LIGHTMAP_SAMPLER).withSampler(GAME_LIGHT_SAMPLER);
+        builder.withSampler(ShaderContract.LIGHTMAP_SAMPLER).withSampler(ShaderContract.GAME_LIGHT_SAMPLER);
         if (standIn) {
-            builder.withSampler(GAME_LIGHT_WITHOUT_SAMPLER);
+            builder.withSampler(ShaderContract.GAME_LIGHT_WITHOUT_SAMPLER);
         }
         //?} else {
         /*BindGroupLayout.Builder bindings = BindGroupLayout.builder()
             .withUniform(PROJECTION_UNIFORM, UniformType.UNIFORM_BUFFER)
-            .withUniform(FRAME_UNIFORM, UniformType.UNIFORM_BUFFER)
-            .withUniform(LIGHTS_UNIFORM, UniformType.UNIFORM_BUFFER)
-            .withUniform(QUAD_UNIFORM, UniformType.UNIFORM_BUFFER)
-            .withUniform(SHADOWS_UNIFORM, UniformType.UNIFORM_BUFFER)
-            .withSampler(DEPTH_SAMPLER)
-            .withSampler(SCENE_SAMPLER)
-            .withSampler(VOLUME_SAMPLER)
-            .withSampler(TILE_SAMPLER);
-        bindings.withSampler(LIGHTMAP_SAMPLER).withSampler(GAME_LIGHT_SAMPLER);
+            .withUniform(Block.FRAME.shaderName(), UniformType.UNIFORM_BUFFER)
+            .withUniform(Block.LIGHTS.shaderName(), UniformType.UNIFORM_BUFFER)
+            .withUniform(Block.QUAD.shaderName(), UniformType.UNIFORM_BUFFER)
+            .withUniform(Block.SHADOWS.shaderName(), UniformType.UNIFORM_BUFFER)
+            .withSampler(ShaderContract.DEPTH_SAMPLER)
+            .withSampler(ShaderContract.SCENE_SAMPLER)
+            .withSampler(ShaderContract.VOLUME_SAMPLER)
+            .withSampler(ShaderContract.TILE_SAMPLER);
+        bindings.withSampler(ShaderContract.LIGHTMAP_SAMPLER).withSampler(ShaderContract.GAME_LIGHT_SAMPLER);
         if (standIn) {
-            bindings.withSampler(GAME_LIGHT_WITHOUT_SAMPLER);
+            bindings.withSampler(ShaderContract.GAME_LIGHT_WITHOUT_SAMPLER);
         }
         builder.withBindGroupLayout(bindings.build())
             .withPrimitiveTopology(PrimitiveTopology.TRIANGLES);

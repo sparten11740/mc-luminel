@@ -1,0 +1,60 @@
+package dev.luminel.render;
+
+/**
+ * The names the light shader and every version's renderer share: its uniform blocks, its samplers and its defines, as
+ * the shared shader body ({@code luminel:depth_lights.glsl}) and each tree's shader spell them.
+ */
+public final class ShaderContract {
+    /** The main target's depth, read as a texture. */
+    public static final String DEPTH_SAMPLER = "DepthSampler";
+    /** A copy of the main target's colour as the level left it, before any light. */
+    public static final String SCENE_SAMPLER = "SceneSampler";
+    /** The game's lightmap, the colour of its own light at each block and sky light level ({@link GameLight}). */
+    public static final String LIGHTMAP_SAMPLER = "LightmapSampler";
+    /** The game's own light round the camera, a byte a block ({@link GameLightGrid}). */
+    public static final String GAME_LIGHT_SAMPLER = "GameLightSampler";
+    /** The game's light without the blocks lights stand in for ({@link StandIns}), laid out as the grid's texture. */
+    public static final String GAME_LIGHT_WITHOUT_SAMPLER = "GameLightWithoutSampler";
+    /** The lights' visibility volumes, read with linear filtering ({@link VisibilityVolumes}). */
+    public static final String VOLUME_SAMPLER = "VolumeSampler";
+    /** The texture the tiles list the lights in, a texel a tile and then a texel an entry ({@link TiledLights}). */
+    public static final String TILE_SAMPLER = "TileSampler";
+    /** The define of the shader for a frame with a light standing in for its block's game light. */
+    public static final String STAND_IN_DEFINE = "STAND_IN";
+    /** The define giving the shader the room in the lights' block, {@link LightBlocks#MAX_LIGHTS}. */
+    public static final String MAX_LIGHTS_DEFINE = "MAX_LIGHTS";
+
+    private ShaderContract() {
+    }
+
+    /** A uniform block the renderer fills each frame, by the name the shader gives it, with the bytes written. */
+    public enum Block {
+        /** The frame's: the screen, the depth's range, the view and the tiles ({@link LightBlocks#writeFrame}). */
+        FRAME("LuminelFrame", LightBlocks.FRAME_BYTES),
+        /** The lights', four vec4s a light ({@link LightBlocks#writeLights}). */
+        LIGHTS("LuminelLights", LightBlocks.LIGHTS_BYTES),
+        /** The quad the lights are drawn with ({@link TiledLights#writeQuad}). */
+        QUAD("LuminelQuad", LightBlocks.QUAD_BYTES),
+        /** Each light's entry for its visibility volume ({@link VisibilityVolumes}). */
+        SHADOWS("LuminelShadows", VisibilityVolumes.BLOCK_BYTES),
+        /** An entry for each light a ship of Sable's may shadow, read only where a version's shader does. */
+        SHIP_SHADOWS("LuminelShipShadows", VisibilityVolumes.SHIP_BLOCK_BYTES);
+
+        private final String shaderName;
+        private final int bytes;
+
+        Block(String shaderName, int bytes) {
+            this.shaderName = shaderName;
+            this.bytes = bytes;
+        }
+
+        public String shaderName() {
+            return shaderName;
+        }
+
+        /** The block's room in bytes, all of which a full frame writes. */
+        public int bytes() {
+            return bytes;
+        }
+    }
+}

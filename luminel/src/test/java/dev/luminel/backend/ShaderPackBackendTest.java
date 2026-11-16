@@ -32,7 +32,7 @@ class ShaderPackBackendTest {
         assertTrue(backend.available());
         declares = false;
         assertFalse(backend.available());
-        assertTrue(backend.drawsInsideShaderPack());
+        assertTrue(backend.capabilities().insideShaderPack());
         assertEquals("shaderpack", backend.id());
         assertEquals(ShaderPackLights.MAX_LIGHTS, backend.maxLights());
     }

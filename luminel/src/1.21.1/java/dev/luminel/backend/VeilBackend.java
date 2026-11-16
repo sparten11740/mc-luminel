@@ -68,13 +68,8 @@ public final class VeilBackend implements Backend {
     }
 
     @Override
-    public boolean drawsShadows() {
-        return true;
-    }
-
-    @Override
-    public boolean needsOcclusionGrid() {
-        return false;
+    public Capabilities capabilities() {
+        return Capabilities.PLAIN.andShadows();
     }
 
     @Override

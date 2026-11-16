@@ -24,7 +24,7 @@ import org.lwjgl.opengl.GL33;
  * a frame every quarter of a second is timed. Timer queries run one at a time per context, so if another mod has one
  * open the timer gives up for good rather than break it.
  */
-public final class PassTimer {
+public final class PassTimer implements PassClock {
     /** How long after one timed frame the next may be timed, in nanoseconds: waiting for the GPU costs the frame. */
     private static final long TIMED_EVERY_NANOS = 250_000_000L;
 
@@ -42,7 +42,7 @@ public final class PassTimer {
      * first pass is timed. */
     private int wakeUp;
 
-    /** Starts timing the pass about to be drawn, when this frame is one to time. */
+    @Override
     public void begin() {
         if (gaveUp) {
             return;
@@ -63,7 +63,7 @@ public final class PassTimer {
         GL15.glBeginQuery(GL33.GL_TIME_ELAPSED, open);
     }
 
-    /** Ends the pass's timing, if it was timed, and reads what earlier frames' queries have finished. */
+    @Override
     public void end() {
         if (open != 0) {
             GL15.glEndQuery(GL33.GL_TIME_ELAPSED);
@@ -73,7 +73,7 @@ public final class PassTimer {
         collect();
     }
 
-    /** Forgets the times taken so far, while the pass is not drawn, so the report never shows a pass that stopped. */
+    @Override
     public void forget() {
         while (!pending.isEmpty()) {
             spare.addLast(pending.pollFirst());
@@ -81,10 +81,7 @@ public final class PassTimer {
         times.clear();
     }
 
-    /**
-     * The pass's average and worst time over the last frames timed; that it goes untimed, once the timer has given
-     * up; or null when nothing is timed yet.
-     */
+    @Override
     public String report() {
         return times.report();
     }

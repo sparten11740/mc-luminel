@@ -33,7 +33,7 @@ import org.lwjgl.opengl.GL11C;
  * From 26.2 a timestamp is written either side of the pass instead, into a pool with room for the frames still on the
  * GPU; a device without timestamps leaves the pass untimed.
  */
-public final class PassTimer {
+public final class PassTimer implements PassClock {
     private final PassTimes times = new PassTimes();
     private boolean gaveUp;
     //? if <26.2 {
@@ -66,8 +66,9 @@ public final class PassTimer {
     private int open = -1;
     *///?}
 
-    /** Starts timing the pass about to be encoded, when this frame is one to time. */
-    public void begin(CommandEncoder encoder) {
+    @Override
+    public void begin() {
+        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         if (gaveUp) {
             return;
         }
@@ -96,8 +97,9 @@ public final class PassTimer {
         *///?}
     }
 
-    /** Ends the pass's timing, if it was timed, and collects what earlier frames have finished. */
-    public void end(CommandEncoder encoder) {
+    @Override
+    public void end() {
+        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         //? if <26.2 {
         if (open != null) {
             encoder.timerQueryEnd(open);
@@ -114,7 +116,7 @@ public final class PassTimer {
         collect();
     }
 
-    /** Forgets the times taken so far, while the pass is not drawn, so the report never shows a pass that stopped. */
+    @Override
     public void forget() {
         //? if <26.2 {
         while (!pending.isEmpty()) {
@@ -200,10 +202,7 @@ public final class PassTimer {
         times.untimed();
     }
 
-    /**
-     * The pass's average and worst time over the last frames timed; that it goes untimed, once the timer has given
-     * up; or null when nothing is timed yet.
-     */
+    @Override
     public String report() {
         return times.report();
     }
