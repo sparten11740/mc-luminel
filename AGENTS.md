@@ -69,8 +69,9 @@ the example and its copy together, and the guide's prose with any change to what
 - `luminel-api/` builds the API alone, `dev.luminel.api` from the shared tree, as `dev.luminel:luminel-api` at the
   library's version, compiled for Java 17 against JOML; `./gradlew :luminel-api:publishToMavenLocal` puts it, with its
   sources and javadoc jars, in the local Maven repository for other mods to compile against. Its `checkApiDump`, part of
-  the build, fails when the API's public and protected signatures, read from its classes by the toolchain's javap,
-  differ from `luminel-api/api/luminel-api.api`, which `./gradlew :luminel-api:apiDump` writes afresh. Its
+  the build, fails when the API's public and protected signatures, read from its classes by the toolchain's javap
+  (a sealed class's permitted subclasses and deprecations among them), differ from `luminel-api/api/luminel-api.api`,
+  which `./gradlew :luminel-api:apiDump` writes afresh. Its
   `checkApiSources`, part of the build, refuses Minecraft, loader and Stonecutter names in the API's sources, and its
   unit tests (`luminel-api/src/test`, JUnit) check the lights and the status as values, the API before and as Luminel
   starts, its version against the library's, the Java examples of the README and the guide (`docs/guide.md`), held

@@ -210,10 +210,12 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   to the API raises the version, an alpha number while in alphas (the owner, 16 November 2026: the API changed all
   night under 0.1.0-alpha.0, so a range from it admitted jars without what a consumer called); apiDump refuses to
   write a changed API under the version the dump already names. 0.1.0-alpha.1 is the API as of that morning.
-  0.1.0-alpha.2 adds the moment after the lights (section 3).
+  0.1.0-alpha.2 adds the moment after the lights (section 3). 0.1.0-alpha.3 changes no API, only the dump's text,
+  which now records sealed classes and deprecations.
 - A compatibility gate (decided 15 November 2026): `luminel-api/api/luminel-api.api` holds the API's public and
-  protected signatures, read from the compiled classes by the toolchain's javap with constants' values, each class's
-  members sorted; `checkApiDump`, part of the build, fails when the API differs from it, and `apiDump` writes it
+  protected signatures, read from the compiled classes by the toolchain's javap with constants' values, a sealed
+  class with what it permits and deprecations marked (javap's verbose text alone says them), each class's members
+  sorted; `checkApiDump`, part of the build, fails when the API differs from it, and `apiDump` writes it
   afresh, committed with the change it records, so no change to the API goes unseen. Once a release is published, a
   check against the last published jar (japicmp) can join it.
 - The README's Java examples are what consumers copy, so each is held verbatim in luminel-api's tests

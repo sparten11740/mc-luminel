@@ -100,8 +100,9 @@ val checkApiSources = tasks.register("checkApiSources") {
 }
 
 // The API's compatibility gate. api/luminel-api.api holds the API's public and protected signatures as compiled, read
-// from its classes by the toolchain's javap, constants with their values (a mod compiles those into itself), each
-// class's members sorted, so that the text changes only as the API does. checkApiDump, part of the build, fails when
+// from its classes by the toolchain's javap, constants with their values (a mod compiles those into itself), a sealed
+// class with what it permits and deprecations marked, each class's members sorted, so that the text changes only as
+// the API does. checkApiDump, part of the build, fails when
 // the API differs from it, so that no change to the API goes unseen; `./gradlew :luminel-api:apiDump` writes it afresh,
 // deliberately, committed with the change to the API. The dump names its version; apiDump refuses a changed API under
 // the same version, so every API change raises it.
@@ -123,10 +124,42 @@ abstract class ApiSignatures : DefaultTask() {
         val files = classes.asFileTree.matching { include("dev/luminel/api/**/*.class") }.files.map { it.path }.sorted()
         val output = ByteArrayOutputStream()
         exec.exec {
-            commandLine(listOf(javap.get(), "-protected", "-constants") + files)
+            commandLine(listOf(javap.get(), "-v", "-protected", "-constants") + files)
             standardOutput = output
         }
-        return text(parse(output.toString(Charsets.UTF_8)))
+        val blocks = output.toString(Charsets.UTF_8).split(Regex("(?m)^Classfile ")).drop(1)
+        val public = blocks.map { classOf(it.lines()) }
+            .filter { (header, _) -> header.startsWith("public ") || header.startsWith("protected ") }
+        return text(public.associateTo(sortedMapOf()) { it })
+    }
+
+    /**
+     * One class's header and sorted members from its block of javap's verbose text, which alone says what a sealed
+     * class permits and what is deprecated: the header then reads as the source would, sealed and permitting its
+     * subclasses, and a deprecated class or member carries @Deprecated.
+     */
+    private fun classOf(lines: List<String>): Pair<String, List<String>> {
+        var header = lines.drop(1).first { it.isNotEmpty() && !it.startsWith(" ") }
+        val open = lines.indexOf("{")
+        val close = lines.indexOf("}")
+        val members = mutableListOf<String>()
+        for (line in if (open < 0) emptyList() else lines.subList(open + 1, close)) {
+            when {
+                line.length > 2 && line.startsWith("  ") && line[2] != ' ' -> members += line.trim()
+                line == "    Deprecated: true" -> members[members.lastIndex] = "@Deprecated " + members.last()
+            }
+        }
+        val attributes = lines.drop(close + 1)
+        val permits = attributes.dropWhile { it != "PermittedSubclasses:" }.drop(1).takeWhile { it.startsWith("  ") }
+            .map { it.trim().replace('/', '.') }
+        if (permits.isNotEmpty()) {
+            header = header.replaceFirst(Regex(" (class|interface) "), " sealed $1 ") + " permits " +
+                permits.joinToString(", ")
+        }
+        if ("Deprecated: true" in attributes) {
+            header = "@Deprecated $header"
+        }
+        return header to members.sorted()
     }
 
     /** The dump's signatures, without its version line. */
@@ -137,7 +170,7 @@ abstract class ApiSignatures : DefaultTask() {
     protected fun dumpVersion(text: String): String? =
         if (text.startsWith("version ")) text.substringBefore("\n").removePrefix("version ").trim() else null
 
-    /** Each class's header and members in javap's text or the dump's, the classes not public or protected left out. */
+    /** Each class's header and members in the dump's text. */
     protected fun parse(text: String): Map<String, List<String>> {
         val found = sortedMapOf<String, List<String>>()
         var header = ""
