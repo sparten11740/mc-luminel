@@ -441,7 +441,7 @@ public final class DepthLightRenderer implements Backend {
              GpuBufferSlice.MappedView shadows = shadowUniforms.currentBuffer().map(false, true)) {
         *///?}
             int count = LightBlocks.writeLights(lights.data(), shadows.data(), volumes, frame.modelView(),
-                frame.cameraPos(), taken, GameLight::texelOf, frame::standsIn, tiled);
+                frame.cameraPos(), taken, GameLight::texelOf, frame::standInShare, tiled);
             tiled.writeQuad(quad.data());
             return count;
         }

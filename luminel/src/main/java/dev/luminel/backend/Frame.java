@@ -52,11 +52,16 @@ public record Frame(Matrix4fc modelView, Vec3 cameraPos, RenderTarget target, Fr
     }
 
     /**
-     * Whether a light of the frame stands in for the game light of a block: it lies in one that gives off light and
-     * the game's light without such blocks is ready to draw with.
+     * How far a light of the frame stands in for the game light of its blocks, from 0, not at all, to 1, wholly: how
+     * far it has taken over that of the blocks it lies in that give off light since the game's light without them was
+     * ready to draw with ({@link StandIns#takenOver}), times its fade, so that their warm light gives way as the light
+     * fades in and comes back as it fades out.
      */
-    public boolean standsIn(DrawnLight light) {
-        return light.standInBlocks().length > 0 && standIns != null && standIns.grid() != null
-            && standIns.standsInFor(light.standInBlocks()) > 0;
+    public float standInShare(DrawnLight light) {
+        long[] blocks = light.standInBlocks();
+        if (blocks.length == 0 || standIns == null || standIns.grid() == null) {
+            return 0F;
+        }
+        return standIns.takenOver(blocks) * light.fade();
     }
 }

@@ -14,14 +14,17 @@ import org.junit.jupiter.api.Test;
 /**
  * The game's light without the blocks lights stand in for, as the client keeps it: only blocks that give off light are
  * stood in for, the nearest the camera first up to the most; the light is worked out once for each cluster of them and
- * not again while the blocks are the same, whatever the frames; a cluster far from another is worked out apart; and a
- * change of the game's light within a cluster's reach has it worked out again only once it has rested.
+ * not again while the blocks are the same, whatever the frames; a cluster far from another is worked out apart; a
+ * change of the game's light within a cluster's reach has it worked out again only once it has rested; and a light
+ * takes its blocks' game light over gradually from the frame the light without them is shown.
  */
 class StandInsKeptTest {
     private static final long LAMP = BlockCells.of(8, 8, 8);
     private static final long FAR_LAMP = BlockCells.of(40, 8, 8);
     private static final long STONE = BlockCells.of(10, 8, 8);
     private static final long FRAME_NANOS = 16_000_000L;
+    /** How close two shares of a light's take-over must be to count as the same. */
+    private static final float CLOSE = 1e-6F;
 
     /** The blocks of the tests' level that give off light, each with its level; all else is air. */
     private final Map<Long, Integer> lamps = new HashMap<>(Map.of(LAMP, 12, FAR_LAMP, 12));
@@ -132,6 +135,29 @@ class StandInsKeptTest {
         standIns.lightChanged(20, 20, 20);
         frames(2 * rest);
         assertEquals(2 + 3 + 1, standIns.workedOut(), "the last change of those, and none for light changing far off");
+    }
+
+    @Test
+    void aLightTakesItsBlocksOverOnceTheLightWithoutThemIsShown() {
+        long[] lampAndStone = {LAMP, STONE};
+        assertEquals(0F, standIns.takenOver(lampAndStone), "before anything is worked out");
+        candidates(LAMP);
+        frames(1);
+        assertEquals(0F, standIns.takenOver(lampAndStone), "shown from this frame");
+        frames(5);
+        assertEquals(5F * FRAME_NANOS / StandIns.TAKE_OVER_NANOS, standIns.takenOver(lampAndStone), CLOSE);
+        frames(10);
+        assertEquals(1F, standIns.takenOver(lampAndStone));
+        assertEquals(0F, standIns.takenOver(new long[] {STONE}), "a block that gives off no light");
+        long beside = BlockCells.of(9, 8, 8);
+        lamps.put(beside, 12);
+        candidates(LAMP, beside);
+        frames(1);
+        assertEquals(1F, standIns.takenOver(new long[] {LAMP}), "a lamp joining its cluster leaves it taken over");
+        assertEquals(0F, standIns.takenOver(new long[] {beside}), "the lamp joining it, shown from this frame");
+        candidates(beside);
+        frames(1);
+        assertEquals(0F, standIns.takenOver(new long[] {LAMP}), "a block no longer stood in for");
     }
 
     @Test

@@ -13,7 +13,8 @@
 //   [2] rgb its colour times its intensity and fade; w the game's own light where it hangs, its block light times
 //       LUMINEL_LIGHT_LEVELS plus its sky light (luminelGameLightTexel), LUMINEL_ABOARD_SHIP more for a light aboard
 //       one of Sable's ships, whose blocks the game lights with their plot's light (luminelAboardShip), and
-//       LUMINEL_STANDS_IN more for one standing in for its block's own game light (luminelStandsIn);
+//       LUMINEL_STANDS_IN more for each step of how far one stands in for its block's own game light
+//       (luminelStandInShare);
 //   [3] xyz the way it faces, of unit length (a spot light's aim), or zero for a light facing every way; w the cosine
 //       of a spot light's outer cone's half-angle, LUMINEL_OPEN_CONE for any other light.
 //
@@ -350,12 +351,19 @@ bool luminelAboardShip(vec4 colour) {
 }
 
 // What a light standing in for its block's own game light (Light.standingIn) adds to its colour's w, past a ship's
-// mark, and whether a light does: the shader of a tree that draws stand-ins takes that block's game light out of the
-// picture where such a light falls (luminelStandInBase in luminel:game_light.glsl).
+// mark, for each of LUMINEL_STAND_IN_STEPS of how far it stands in, which is how far it has taken over its blocks'
+// game light times its fade (render.LightBlocks); whether a light stands in at all, and how far, from 0 to 1: the
+// shader of a tree that draws stand-ins takes that block's game light out of the picture where such a light falls, as
+// far as it stands in (luminelStandInBase in luminel:game_light.glsl).
 const int LUMINEL_STANDS_IN = 2 * LUMINEL_ABOARD_SHIP;
+const float LUMINEL_STAND_IN_STEPS = 255.0;
 
 bool luminelStandsIn(vec4 colour) {
     return colour.w > float(LUMINEL_STANDS_IN) - 0.5;
+}
+
+float luminelStandInShare(vec4 colour) {
+    return float(int(colour.w + 0.5) / LUMINEL_STANDS_IN) / LUMINEL_STAND_IN_STEPS;
 }
 
 // What each light is multiplied by on a surface showing scene on screen before any light, so that light takes on the

@@ -98,7 +98,7 @@ class LightBlocksTest {
         List<Light> written = List.of(ahead, above, behind);
         int count = LightBlocks.writeLights(lights, shadows,
             (into, light) -> into.putInt(written.indexOf(light)).position(into.position() + ENTRY_REST), VIEW, CAMERA,
-            written, light -> OPEN_SKY, light -> false, new TiledLights());
+            written, light -> OPEN_SKY, light -> 0, new TiledLights());
         assertEquals(2, count);
         assertEquals(2 * VisibilityVolumes.ENTRY_BYTES, shadows.position(), "none for the light behind the camera");
         assertEquals(1, shadows.getInt(0), "the light round the camera first, as in the lights' block");
@@ -113,6 +113,18 @@ class LightBlocksTest {
         ByteBuffer block = lightsRoundTheCamera(List.of(point(1, 0, 0), point(0, 1, 0).aboard(ship)), light -> 37);
         assertEquals(37F, block.getFloat(44), "the lightmap texel where a light in the world hangs");
         assertEquals(37F + 256F, block.getFloat(LightBlocks.LIGHT_BYTES + 44), "256 more for one aboard a ship");
+    }
+
+    @Test
+    void aLightStandingInIsMarkedWithHowFarItStandsIn() {
+        List<Light> lights = List.of(point(1, 0, 0), point(0, 1, 0), point(0, 0, 1));
+        ByteBuffer block = buffer(LightBlocks.LIGHTS_BYTES);
+        LightBlocks.writeLights(block, buffer(VisibilityVolumes.BLOCK_BYTES),
+            (into, light) -> into.position(into.position() + VisibilityVolumes.ENTRY_BYTES), VIEW, CAMERA, lights,
+            light -> 37, light -> lights.indexOf(light) * 0.5, new TiledLights());
+        assertEquals(37F, block.getFloat(44), "not standing in");
+        assertEquals(37F + 512F * 128, block.getFloat(LightBlocks.LIGHT_BYTES + 44), "half way, 128 steps of 512");
+        assertEquals(37F + 512F * 255, block.getFloat(2 * LightBlocks.LIGHT_BYTES + 44), "wholly, all 255");
     }
 
     @Test
@@ -250,7 +262,7 @@ class LightBlocksTest {
         ToIntFunction<? super DrawnLight> gameLight) {
         return LightBlocks.writeLights(lights, buffer(VisibilityVolumes.BLOCK_BYTES),
             (into, light) -> into.position(into.position() + VisibilityVolumes.ENTRY_BYTES), VIEW, CAMERA, written,
-            gameLight, light -> false, tiled);
+            gameLight, light -> 0, tiled);
     }
 
     /** A block's buffer as the renderers hand one over: direct, in the platform's byte order. */

@@ -136,6 +136,14 @@ public final class GameLightGrid {
         return window.holds(sectionX, sectionY, sectionZ);
     }
 
+    /**
+     * Whether a section holds its light as last read, or lies outside the window, where there is nothing to read; not
+     * while it waits to be read again.
+     */
+    public boolean upToDate(int sectionX, int sectionY, int sectionZ) {
+        return !holds(sectionX, sectionY, sectionZ) || read[SectionWindow.slot(sectionX, sectionY, sectionZ)];
+    }
+
     /** Has a section read again, as the game's light in it has changed. */
     public void sectionChanged(int sectionX, int sectionY, int sectionZ) {
         if (holds(sectionX, sectionY, sectionZ)) {

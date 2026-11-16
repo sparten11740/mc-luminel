@@ -3,7 +3,7 @@ package dev.luminel.render;
 import dev.luminel.backend.DrawnLight;
 import java.nio.ByteBuffer;
 import java.util.List;
-import java.util.function.Predicate;
+import java.util.function.ToDoubleFunction;
 import java.util.function.ToIntFunction;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -49,10 +49,13 @@ public final class LightBlocks {
      */
     static final int ABOARD_SHIP = GameLight.LEVELS * GameLight.LEVELS;
     /**
-     * What a light standing in for its block's game light adds there too, past a ship's mark, as the shader's {@code
-     * LUMINEL_STANDS_IN}: the shader takes that block's game light out of the picture where such a light falls.
+     * What a light standing in for its block's game light adds there too, past a ship's mark, for each of the
+     * {@link #STAND_IN_STEPS} of how far it stands in, as the shader's {@code LUMINEL_STANDS_IN}: the shader takes that
+     * block's game light out of the picture where such a light falls, as far as it stands in.
      */
     static final int STANDS_IN = 2 * ABOARD_SHIP;
+    /** The steps a light's share of standing in for its block's game light is written in, as the shader's. */
+    static final int STAND_IN_STEPS = 255;
 
     /** Writes each light's entry in the shadows' block, as {@link VisibilityVolumes} does. */
     public interface ShadowEntries {
@@ -102,21 +105,22 @@ public final class LightBlocks {
      * The lights' block takes four vec4s a light in view space: one end with the reach, then the other end with the
      * cosine of a spot light's inner cone, then the colour times its intensity and fade with the game's own light where
      * it hangs, as {@code gameLight} gives its lightmap texel ({@link GameLight#texelOf}), {@link #ABOARD_SHIP} more
-     * for a light aboard one of Sable's ships and {@link #STANDS_IN} more for one {@code standsIn} says stands in for
-     * its block's game light, then its facing, zero for a light facing every way, with the cosine of
-     * a spot light's outer cone; both cosines {@link #OPEN_CONE_COSINE} for any other light. {@code modelView} takes
-     * positions relative to the camera, at {@code camera} in the world, into view space; each end is taken relative to
-     * the camera in doubles before it becomes a float, so a light far out keeps its place. The lights reaching round
-     * the camera, which every pixel tests, come first, then the others, which {@code tiled} lists tile by tile by the
-     * part of the screen each reaches (a spot light's held by its cone), each light's entry in the shadows' block,
-     * written by {@code entries}, in the same place as the light. A light wholly behind the camera lights nothing on
-     * screen, so it is left out of both blocks.
+     * for a light aboard one of Sable's ships and {@link #STANDS_IN} more for each {@link #STAND_IN_STEPS}th of its
+     * block's game light {@code standInShare} says it stands in for, then its facing, zero for a light facing every
+     * way, with the cosine of a spot light's outer cone; both cosines {@link #OPEN_CONE_COSINE} for any other light.
+     * {@code modelView} takes positions relative to the camera, at {@code camera} in the world, into view space; each
+     * end is taken relative to the camera in doubles before it becomes a float, so a light far out keeps its place. The
+     * lights reaching round the camera, which every pixel tests, come first, then the others, which {@code tiled} lists
+     * tile by tile by the part of the screen each reaches (a spot light's held by its cone), each light's entry in the
+     * shadows' block, written by {@code entries}, in the same place as the light. A light wholly behind the camera
+     * lights nothing on screen, so it is left out of both blocks.
      */
     public static int writeLights(ByteBuffer lightsInto, ByteBuffer shadowsInto, ShadowEntries entries,
         Matrix4fc modelView, Vec3 camera, List<? extends DrawnLight> lights,
-        ToIntFunction<? super DrawnLight> gameLight, Predicate<? super DrawnLight> standsIn, TiledLights tiled) {
+        ToIntFunction<? super DrawnLight> gameLight, ToDoubleFunction<? super DrawnLight> standInShare,
+        TiledLights tiled) {
         ToIntFunction<DrawnLight> marked = light -> gameLight.applyAsInt(light)
-            + (standsIn.test(light) ? STANDS_IN : 0);
+            + STANDS_IN * (int) Math.round(standInShare.applyAsDouble(light) * STAND_IN_STEPS);
         LightWriter writer = new LightWriter(lightsInto, shadowsInto, entries, modelView, camera, marked);
         tiled.clear();
         for (DrawnLight light : lights) {

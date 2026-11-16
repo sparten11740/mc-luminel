@@ -3,6 +3,7 @@ package dev.luminel.render;
 import dev.luminel.backend.BlockCells;
 import it.unimi.dsi.fastutil.longs.Long2ByteMap;
 import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
@@ -26,6 +27,10 @@ import java.util.function.LongSupplier;
  * and again when the game's light changes within its reach or a chunk arrives there, but then at most once every
  * {@link #REST_NANOS}, so that a redstone clock beside a lamp cannot have it worked out every tick. Nothing here runs
  * each frame but the look for work to do; a light changing colour changes nothing.
+ *
+ * <p>A light takes its blocks' game light over gradually, over {@link #TAKE_OVER_NANOS} from the frame the grid first
+ * shows the light without them, every section that light changed read again ({@link #takenOver}), so that a light
+ * whose blocks' light is worked out after it has faded in takes them over as smoothly as one that fades in over them.
  */
 public final class StandIns {
     /**
@@ -40,6 +45,11 @@ public final class StandIns {
      * round it, in nanoseconds: half a second, ten ticks.
      */
     static final long REST_NANOS = 500_000_000L;
+    /**
+     * How long a light takes to take its blocks' game light over once the grid shows the light without them, in
+     * nanoseconds: 150 milliseconds, the three ticks a light fades in over.
+     */
+    static final long TAKE_OVER_NANOS = 150_000_000L;
     /** How far apart two blocks may lie, counted along the axes, for their light to meet: twice a lamp's reach. */
     private static final int MEETING = 2 * LightWithout.REACH;
     /** How many frames the report averages the cost over. */
@@ -88,6 +98,21 @@ public final class StandIns {
                 && sectionZ <= mostSection[2];
         }
 
+        /**
+         * Adds the blocks of the cluster the light shown for it is without: all of them once its own is worked out,
+         * until then those that the clusters it replaced held.
+         */
+        void addCovered(LongOpenHashSet into) {
+            if (lowered != null) {
+                into.addAll(LongArrayList.wrap(blocks));
+                return;
+            }
+            LongOpenHashSet own = new LongOpenHashSet(blocks);
+            for (Cluster old : before) {
+                Arrays.stream(old.blocks).filter(own::contains).forEach(into::add);
+            }
+        }
+
         /** The light to show for the cluster: its own once worked out, until then that of those it replaced. */
         void addShown(Long2ByteMap into) {
             if (lowered != null) {
@@ -128,6 +153,15 @@ public final class StandIns {
     private int workedOut;
     private final long[] frameNanos = new long[TIMED_FRAMES];
     private long frames;
+    /**
+     * For each block stood in for whose light without it the grid shows, the frame it was first shown at, by the
+     * frames' clock; the blocks whose light without them is shown but waits for the sections it changed to be read
+     * again, and those sections; and the frame last drawn.
+     */
+    private final Long2LongOpenHashMap shownSince = new Long2LongOpenHashMap();
+    private final LongOpenHashSet awaiting = new LongOpenHashSet();
+    private final LongOpenHashSet unread = new LongOpenHashSet();
+    private long lastFrame;
 
     /**
      * A frame: looks at the blocks the placed lights lie in ({@code candidates}, each as {@link BlockCells} packs it)
@@ -152,6 +186,8 @@ public final class StandIns {
         grid.update((sectionX, sectionY, sectionZ, into) -> readWithout(level, sectionX, sectionY, sectionZ, into),
             LevelGameLight.READ_BUDGET_NANOS, clock);
         read |= grid.sectionsRead() == SectionWindow.SLOTS;
+        noteShown(now);
+        lastFrame = now;
         frameNanos[(int) (frames++ % TIMED_FRAMES)] = clock.getAsLong() - started;
     }
 
@@ -167,6 +203,19 @@ public final class StandIns {
             count += blockSet.contains(block) ? 1 : 0;
         }
         return count;
+    }
+
+    /**
+     * How far a light standing in for those blocks, each as {@link BlockCells} packs it, has taken their game light
+     * over, from 0 to 1: the share of {@link #TAKE_OVER_NANOS} gone since the grid first showed the light without the
+     * first of them to be shown, by the frames' clock; 0 while it shows none.
+     */
+    public float takenOver(long[] among) {
+        long since = Long.MAX_VALUE;
+        for (long block : among) {
+            since = Math.min(since, shownSince.getOrDefault(block, Long.MAX_VALUE));
+        }
+        return since == Long.MAX_VALUE ? 0F : (float) Math.min(1.0, (lastFrame - since) / (double) TAKE_OVER_NANOS);
     }
 
     /** Notes the game's light changing in a section: the clusters whose light reaches it are worked out again. */
@@ -339,6 +388,33 @@ public final class StandIns {
         }
         lowered = shown;
         loweredSections = sections;
+        unread.addAll(changed);
+        cover();
+    }
+
+    /**
+     * Notes which blocks stood in for the light shown is without: those newly so wait for the sections it changed to
+     * be read again, and those no longer so are taken over no more.
+     */
+    private void cover() {
+        LongOpenHashSet covered = new LongOpenHashSet();
+        clusters.forEach(cluster -> cluster.addCovered(covered));
+        shownSince.keySet().retainAll(covered);
+        awaiting.clear();
+        awaiting.addAll(covered);
+        awaiting.removeAll(shownSince.keySet());
+    }
+
+    /**
+     * Has the blocks waiting on sections to be read again counted shown from this frame, {@code now} by the frames'
+     * clock, once every one of those sections is and the grid has been read whole.
+     */
+    private void noteShown(long now) {
+        unread.removeIf(section -> grid.upToDate(BlockCells.x(section), BlockCells.y(section), BlockCells.z(section)));
+        if (read && unread.isEmpty() && !awaiting.isEmpty()) {
+            awaiting.forEach(block -> shownSince.put(block, now));
+            awaiting.clear();
+        }
     }
 
     /** Reads a section as the first grid's, its blocks dimmer without the blocks stood in for at their light then. */

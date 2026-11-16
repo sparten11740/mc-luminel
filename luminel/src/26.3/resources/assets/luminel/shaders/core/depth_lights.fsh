@@ -261,16 +261,16 @@ struct StandIn {
     int shaded;
 };
 
-// Adds how far a light of the lights' block reaches to the sum if it stands in for its block's game light: by its
-// distance alone, whatever stands between and however the surface faces it, as the game's own light is there all the
-// same.
+// Adds how far a light of the lights' block reaches to the sum, as far as it stands in for its block's game light
+// (luminelStandInShare): by its distance alone, whatever stands between and however the surface faces it, as the
+// game's own light is there all the same.
 void reachStandIn(int light, Lit lit, inout StandIn sum) {
     vec4 colour = Lights[light * 4 + 2];
     if (luminelStandsIn(colour)) {
         float strength = max(max(colour.r, colour.g), colour.b);
         float reached = min(1.0, LUMINEL_STAND_IN_REACHED
             * luminelFalloff(distanceSquaredTo(light, lit), Lights[light * 4].w))
-            * min(1.0, LUMINEL_STAND_IN_STRENGTH * strength);
+            * min(1.0, LUMINEL_STAND_IN_STRENGTH * strength) * luminelStandInShare(colour);
         sum.tint += colour.rgb / max(strength, 1e-4) * reached;
         sum.weight += reached;
         sum.unrecoloured *= 1.0 - reached;
@@ -302,14 +302,14 @@ float keptDelivery(StandIn sum, int at) {
     return at < 12 ? sum.kept2[at - 8] : sum.kept3[at - 12];
 }
 
-// Adds what a light of the lights' block delivers itself to the sum if it stands in: its facing, cone and shadow
-// counted.
+// Adds what a light of the lights' block delivers itself to the sum, as far as it stands in, if it stands in: its
+// facing, cone and shadow counted.
 void shadeStandIn(int light, Lit lit, inout StandIn sum) {
     vec4 colour = Lights[light * 4 + 2];
     if (luminelStandsIn(colour)) {
         float distanceSquared;
         float delivers = delivery(light, lit, distanceSquared);
-        sum.direct += colour.rgb * delivers;
+        sum.direct += colour.rgb * delivers * luminelStandInShare(colour);
         keepShaded(sum, delivers);
         sum.shaded += 1;
     }
