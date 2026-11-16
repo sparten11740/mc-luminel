@@ -42,9 +42,9 @@ import net.minecraft.world.phys.Vec3;
  * shadows on|off} lets solid blocks stop the lights or not until then, and {@code status} says what the API reports
  * (which backend draws, how many lights at most, which kinds, whether a shader pack is in use, whether shadows are
  * drawn), how many lights there are and what the pass costs. For mod authors, {@code lights [owner]} lists the
- * lights nearest the camera and why each is drawn or not, {@code owners} each mod's lights, and {@code debug on|off} draws the lights as lines in the world.
- * It is the same on every loader: each hands it the client command dispatcher of its own source type ({@code S}) and
- * how to answer one.
+ * lights nearest the camera and why each is drawn or not, {@code owners} each mod's lights, and {@code debug on|off}
+ * draws the lights as lines in the world. It is the same on every loader: each hands it the client command dispatcher
+ * of its own source type ({@code S}) and how to answer one.
  */
 public final class LuminelCommand<S> {
     /** How far off the face looked at a light is placed, in blocks, so it is not inside the surface it lights. */
