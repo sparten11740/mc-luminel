@@ -264,8 +264,10 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   protected signatures, read from the compiled classes by the toolchain's javap with constants' values, a sealed
   class with what it permits and deprecations marked (javap's verbose text alone says them), each class's members
   sorted; `checkApiDump`, part of the build, fails when the API differs from it, and `apiDump` writes it
-  afresh, committed with the change it records, so no change to the API goes unseen. Once a release is published, a
-  check against the last published jar (japicmp) can join it.
+  afresh, committed with the change it records, so no change to the API goes unseen. Both refuse signatures changed
+  from the dump at git's HEAD under the version it names (skipped without git), a missing dump, and a compile-time
+  constant, which javap prints with its value. Once a release is published, a check against the last published jar
+  (japicmp) can join it.
 - The README's Java examples are what consumers copy, so each is held verbatim in luminel-api's tests
   (`dev.luminel.examples`, outside the API's package), compiled against the API's public types alone and run: a lamp
   set from its block entity's client tick, and a glow following an entity by a pose interpolated by partial tick. So

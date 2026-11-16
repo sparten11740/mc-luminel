@@ -103,12 +103,12 @@ val checkApiSources = tasks.register("checkApiSources") {
 }
 
 // The API's compatibility gate. api/luminel-api.api holds the API's public and protected signatures as compiled, read
-// from its classes by the toolchain's javap, constants with their values (a mod compiles those into itself), a sealed
-// class with what it permits and deprecations marked, each class's members sorted, so that the text changes only as
-// the API does. checkApiDump, part of the build, fails when
-// the API differs from it, so that no change to the API goes unseen; `./gradlew :luminel-api:apiDump` writes it afresh,
-// deliberately, committed with the change to the API. The dump names its version; apiDump refuses a changed API under
-// the same version, so every API change raises it.
+// from its classes by the toolchain's javap, a sealed class with what it permits and deprecations marked, each class's
+// members sorted, so that the text changes only as the API does. checkApiDump, part of the build, fails when the API
+// differs from it, so that no change to the API goes unseen; `./gradlew :luminel-api:apiDump` writes it afresh,
+// deliberately, committed with the change to the API. The dump names its version, and both tasks refuse signatures
+// changed from the dump at git's HEAD under the version that dump names, so every API change raises it. Both refuse a
+// missing dump and a compile-time constant, whose value javap prints and a mod would compile into itself.
 abstract class ApiSignatures : DefaultTask() {
     /** The API's compiled classes. */
     @get:InputFiles
@@ -118,6 +118,14 @@ abstract class ApiSignatures : DefaultTask() {
     /** The javap of the toolchain the API compiles with, so that the text never changes with the JDK running Gradle. */
     @get:Input
     abstract val javap: Property<String>
+
+    /** The API's own directory, where git is asked for the dump at HEAD. */
+    @get:Internal
+    abstract val projectDirectory: DirectoryProperty
+
+    /** The mod's version, from luminel/gradle.properties, which the dump names. */
+    @get:Input
+    abstract val apiVersion: Property<String>
 
     @get:Inject
     abstract val exec: ExecOperations
@@ -165,6 +173,42 @@ abstract class ApiSignatures : DefaultTask() {
         return header to members.sorted()
     }
 
+    /** The dump's text; a missing dump is refused, as apiDump only ever updates it. */
+    protected fun read(file: File): String {
+        if (!file.exists()) {
+            throw GradleException("luminel-api/api/luminel-api.api is missing: restore it from git "
+                + "(`git checkout -- luminel-api/api/luminel-api.api`), then run apiDump if the API has changed.")
+        }
+        return file.readText()
+    }
+
+    /** The dump as committed at git's HEAD, or null without git, a repository or a dump committed. */
+    protected fun headDump(): String? {
+        val output = ByteArrayOutputStream()
+        val result = try {
+            exec.exec {
+                commandLine("git", "show", "HEAD:./api/luminel-api.api")
+                workingDir = projectDirectory.get().asFile
+                standardOutput = output
+                errorOutput = ByteArrayOutputStream()
+                isIgnoreExitValue = true
+            }
+        } catch (noGit: Exception) {
+            return null
+        }
+        return if (result.exitValue == 0) output.toString(Charsets.UTF_8) else null
+    }
+
+    /** Refuses a compile-time constant among the signatures, which javap prints with its value. */
+    protected fun refuseConstants(signatures: String) {
+        val constant = Regex("\\bstatic final [^=]* = ")
+        val found = signatures.lines().filter { constant.containsMatchIn(it) }.map { it.trim() }
+        if (found.isNotEmpty()) {
+            throw GradleException("The API holds no compile-time constant, which a mod would compile into itself "
+                + "(docs/plan.md section 4); set it through a call instead:\n  " + found.joinToString("\n  "))
+        }
+    }
+
     /** The dump's signatures, without its version line. */
     protected fun dumpSignatures(text: String): String =
         if (text.startsWith("version ")) text.substringAfter("\n") else text
@@ -195,46 +239,59 @@ abstract class ApiSignatures : DefaultTask() {
         }
 }
 
-/** Fails when the API's signatures differ from the dump, saying what was added and what is gone. */
+/**
+ * Fails when the API's signatures differ from the dump, saying what was added and what is gone, or hold a constant;
+ * and when they differ from the dump at git's HEAD while the dump names that dump's version or not the mod's own.
+ */
 abstract class CheckApiDump : ApiSignatures() {
-    @get:InputFile
+    @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val dump: RegularFileProperty
 
     @TaskAction
     fun check() {
         val now = signatures()
-        val was = dumpSignatures(dump.get().asFile.readText())
-        if (now == was) {
-            return
+        val text = read(dump.get().asFile)
+        val was = dumpSignatures(text)
+        if (now != was) {
+            val before = flat(parse(was))
+            val after = flat(parse(now))
+            val changes = (before - after).map { "- $it" } + (after - before).map { "+ $it" }
+            throw GradleException("The API differs from luminel-api/api/luminel-api.api:\n  "
+                + changes.joinToString("\n  ") + "\nIf the change is meant, as docs/plan.md section 4 allows, raise "
+                + "mod_version in luminel/gradle.properties, run `./gradlew :luminel-api:apiDump` and commit both.")
         }
-        val before = flat(parse(was))
-        val after = flat(parse(now))
-        val changes = (before - after).map { "- $it" } + (after - before).map { "+ $it" }
-        throw GradleException("The API differs from luminel-api/api/luminel-api.api:\n  "
-            + changes.joinToString("\n  ") + "\nIf the change is meant, as docs/plan.md section 4 allows, raise "
-            + "mod_version in luminel/gradle.properties, run `./gradlew :luminel-api:apiDump` and commit both.")
+        refuseConstants(now)
+        val head = headDump() ?: return
+        val named = dumpVersion(text)
+        if (dumpSignatures(head) != was && (named == dumpVersion(head) || named != apiVersion.get())) {
+            throw GradleException("The API has changed since the dump at HEAD, which names ${dumpVersion(head)}, but "
+                + "the dump names $named and mod_version is ${apiVersion.get()}: raise mod_version in "
+                + "luminel/gradle.properties (the alpha number, while in alphas) and run `./gradlew "
+                + ":luminel-api:apiDump`.")
+        }
     }
 
     private fun flat(signatures: Map<String, List<String>>): Set<String> =
         signatures.flatMap { (header, members) -> listOf(header) + members.map { "$header: $it" } }.toSet()
 }
 
-/** Writes the API's signatures under its version; refuses a changed API at an unchanged version. */
+/**
+ * Writes the API's signatures under its version; refuses a missing dump, a constant, and an API changed from the dump
+ * at git's HEAD (from the dump on disk, without git) under the version that dump names.
+ */
 abstract class WriteApiDump : ApiSignatures() {
     @get:OutputFile
     abstract val dump: RegularFileProperty
-
-    /** The mod's version, from luminel/gradle.properties. */
-    @get:Input
-    abstract val apiVersion: Property<String>
 
     @TaskAction
     fun write() {
         val now = signatures()
         val file = dump.get().asFile
-        val was = if (file.exists()) file.readText() else ""
-        if (dumpVersion(was) == apiVersion.get() && dumpSignatures(was) != now) {
+        val was = read(file)
+        refuseConstants(now)
+        val base = headDump() ?: was
+        if (dumpVersion(base) == apiVersion.get() && dumpSignatures(base) != now) {
             throw GradleException("The API has changed but the version is still ${apiVersion.get()}: raise "
                 + "mod_version in luminel/gradle.properties (the alpha number, while in alphas) and run apiDump again.")
         }
@@ -250,9 +307,11 @@ val apiJavap = javaToolchains.launcherFor(java.toolchain).map {
 
 val checkApiDump = tasks.register<CheckApiDump>("checkApiDump") {
     group = "verification"
-    description = "Fails when the API's signatures differ from api/luminel-api.api."
+    description = "Fails when the API's signatures differ from api/luminel-api.api or changed under its version."
     classes.from(sourceSets.main.get().output.classesDirs)
     javap = apiJavap
+    projectDirectory = layout.projectDirectory
+    apiVersion = project.version.toString()
     dump = apiDumpFile
 }
 
@@ -261,8 +320,9 @@ tasks.register<WriteApiDump>("apiDump") {
     description = "Writes the API's signatures to api/luminel-api.api, for a change to the API that is meant."
     classes.from(sourceSets.main.get().output.classesDirs)
     javap = apiJavap
-    dump = apiDumpFile
+    projectDirectory = layout.projectDirectory
     apiVersion = project.version.toString()
+    dump = apiDumpFile
 }
 
 tasks.named("check") {
