@@ -17,42 +17,39 @@ nothing under a shader pack. This is version 2 of the contract.
 
 2. Copy [luminel.glsl](luminel.glsl) (CC0, also in every Luminel jar under `assets/luminel/shaderpack/`) into the
    pack and include it in the programs that light surfaces: `#include "/lib/luminel.glsl"`. It declares the sampler
-   `luminelLights`, so the name in the properties line is fixed. It needs GLSL 3.30, though under Iris 1.8 it also
-   compiled in a `#version 120` program.
+   `luminelLights`, so the name in the properties line is fixed. It needs GLSL 3.30.
 
 3. Add Luminel's light to your block light, before it is multiplied by the surface's colour, in every program that
-   lights surfaces (translucent ones too, if they keep their own copy):
+   lights surfaces, translucent ones too:
 
    ```glsl
    blockLight += luminelLight(playerPos, worldNormal) * MY_BLOCKLIGHT_SCALE;
    ```
 
    `playerPos` is the surface's position relative to the camera in world axes, in blocks
-   (`(gbufferModelViewInverse * viewPos).xyz`). `worldNormal` is its unit normal in world axes
+   (`(gbufferModelViewInverse * viewPos).xyz`), and `worldNormal` its unit normal in world axes
    (`mat3(gbufferModelViewInverse) * viewNormal`).
 
 ## The include
 
-`luminelLight` returns the light that Luminel's lights give the surface, worked out with the same maths as Luminel's
-own renderer. The result is linear RGB with Rec. 709 (sRGB) primaries, where 1 is what a white light at full intensity
-gives a surface facing it, right at the light: the game's brightest block light, level 15. So scale it as you scale
-level-15 block light, and convert it if your pack works in another space. Overlapping lights add up, and tone mapping
-is up to the pack.
+`luminelLight` returns the light Luminel's lights give the surface, by the same maths as Luminel's own renderer:
+linear RGB with Rec. 709 (sRGB) primaries, where 1 is what a white light at full intensity gives a surface facing it,
+right at the light, as the game's brightest block light, level 15, does. Scale it as you scale level-15 block light,
+and convert it if your pack works in another space. Overlapping lights add up; tone mapping is up to the pack.
 
-`luminelPresent()` says whether Luminel is handing the pack its lights this frame, and `luminelLightCount()` how many
-there are. Each pixel tests at most 32 lights; define `LUMINEL_MOST_LIGHTS_A_PIXEL` lower before the include for a
-lighter profile.
+`luminelPresent()` says whether Luminel hands the pack lights this frame, and `luminelLightCount()` how many. Each
+pixel tests at most 32 lights; define `LUMINEL_MOST_LIGHTS_A_PIXEL` lower before the include for a lighter profile.
 
-Luminel checks the pack's custom textures through Iris. When `luminelLights` names `luminel:lights`, Luminel's
-`shaderpack` backend writes the texture before the level is drawn each frame, Luminel's own pass stays off, and mods
-are told light is being drawn. Every kind of light reaches the pack, spot lights with their cones, but no shadows.
+When the pack's `luminelLights` names `luminel:lights`, Luminel writes the texture before the level is drawn each
+frame, its own pass stays off, and mods are told light is drawn. Every kind of light reaches the pack, spot lights
+with their cones, but no shadows.
 
 ## The texture
 
-`luminel:lights` is RGBA8, 256 texels wide. Each texel holds a 32-bit word, `r | g << 8 | b << 16 | a << 24` with
-each channel read back as `round(channel * 255)`, and word `i` is texel `(i % 256, i / 256)`. Floats are the word's
-bits (`uintBitsToFloat`), counts are unsigned integers.
-Only the header sits at fixed places:
+The include reads it for you; this is for a pack that reads it itself. `luminel:lights` is RGBA8, 256 texels wide.
+Each texel holds a 32-bit word, `r | g << 8 | b << 16 | a << 24` with each channel read back as
+`round(channel * 255)`, and word `i` is texel `(i % 256, i / 256)`. Floats are the word's bits (`uintBitsToFloat`),
+counts unsigned integers. Only the header sits at fixed places:
 
 | Word | Contents |
 |---|---|
@@ -74,8 +71,7 @@ blocks.
 
 A tile is a count followed by up to 32 light indices, a byte each, four to a word, low byte first. To find a
 position's tile, transform `playerPos` by the header's view, divide `xy` by `max(-z, 1e-4)`, and place the result in
-the grid's rectangle, clamped to the edge. The lookup uses Luminel's view, so it doesn't depend on the pack's
-resolution, render scale or jitter.
+the grid's rectangle, clamped to the edge.
 
 ## Packs patched on the player's machine
 
@@ -91,14 +87,13 @@ The scales make a torch-coloured Luminel light look like a torch in that pack. O
 `SHADOW`, `CLOUD_SHADOWS`, `SHADOW_COLOR` and `SH_SKYLIGHT` off.
 
 The player installs Luminel, Iris and the jar, puts the pack's zip in `shaderpacks` and starts the game. A patched
-copy appears next to it, named after the zip plus " + Luminel", and the zip itself is never changed. Any other release
-gets no copy, and the log says so. Each patch is a small text file that checks the zip's SHA-256, adds Luminel's
-include with a short file of its own, and edits a few lines found by exact match. It carries none of the pack's code
-beyond those lines. Photon's licence allows changes for personal use and MakeUp is LGPL 3.0; the copy stays on the
-player's machine.
+copy appears next to it, named after the zip plus " + Luminel"; the zip is never changed, and any other release gets
+no copy, as the log says. Each patch is a small text file that checks the zip's SHA-256, adds Luminel's include and
+edits a few lines found by exact match, carrying none of the pack's code beyond them. Photon's licence allows changes
+for personal use and MakeUp is LGPL 3.0; the copy stays on the player's machine.
 
 ## Not yet
 
 Shadows and a compile-time `#define LUMINEL` are not part of the contract yet. A change that would break existing
-packs will use a new texture name; `luminel:lights` itself only ever grows. The version 2 include reads version 1
-textures too, while a version 1 include draws a spot light without its cone, lighting everything in front of it.
+packs will use a new texture name; `luminel:lights` only ever grows. The version 2 include reads version 1 textures
+too, while a version 1 include draws a spot light without its cone.

@@ -1192,10 +1192,12 @@ fixed at once from the one tree; a node is dropped only with a new minor version
   bloom and tone mapping, the light goes by a contract (the owner, 15 November 2026; docs/shader-packs.md): Luminel
   writes each frame's lights, before the level is drawn, into a texture it registers in the game's texture manager,
   `luminel:lights`, which Iris binds live for a pack that names it (RGBA8, a 32-bit word a texel: a header, the lights
-  relative to the camera, and per tile of the view the lights reaching it, at most 32), and a pack adds one properties
-  line, the include `luminel.glsl` (CC0 for now, its maths generated from `lighting.glsl`) and one call on its
-  block-light line. A pack declaring it is drawn by the backend `shaderpack`, which stands up under packs whatever the
-  setting, so the API says light is drawn. Phase 1, done: the contract, the test pack in `testpacks/luminel-test` and
+  relative to the camera, and per tile of the view the lights reaching it, at most 32, a tile found by Luminel's own
+  view whatever the pack's resolution, render scale or jitter), and a pack adds one properties line, the include
+  `luminel.glsl` (CC0 for now, its maths generated from `lighting.glsl`; GLSL 3.30, though under Iris 1.8 it also
+  compiled in a `#version 120` program) and one call on its block-light line. A pack declaring it is drawn by the
+  backend `shaderpack`, which stands up under packs whatever the setting, so the API says light is drawn.
+  Phase 1, done: the contract, the test pack in `testpacks/luminel-test` and
   its play tests. Phase 2, done: patches for Photon v1.4 and MakeUp Ultra Fast 9.6, applied on the player's machine
   as a patched copy the player picks in Iris's list, by Luminel for Shader Packs, a separate optional jar
   (`luminel-packs/`, docs/shader-packs.md). Spot lights (16 November 2026): version 2 of the contract adds a light's
