@@ -329,9 +329,16 @@ function changeSetting(node, manifest, file, contents) {
   writeFileSync(file, contents);
 }
 
-/** Copies a file, or a folder with all it holds, into a folder of the run, noting it in the manifest first. */
+/**
+ * Copies a file, or a folder with all it holds, into a folder of the run, noting it in the manifest first; refused
+ * where the run folder has one of that name already, the developer's own, which clearing the run would delete.
+ */
 function copyIn(node, manifest, file, folder) {
   const target = join(folder, basename(file));
+  if (existsSync(target)) {
+    throw new Error(`${relative(ROOT, target)} is there already, and the run would replace it and then delete it: `
+      + "move it out of the run folder first");
+  }
   manifest.copied.push(target);
   writeManifest(node, manifest);
   mkdirSync(folder, { recursive: true });
@@ -362,18 +369,18 @@ async function modFile(build) {
 }
 
 /**
- * Readies the patched copy of a pack for a run: the copy the game will write beside the pack, and its options file if
- * the setup gives it options, are noted in the manifest, so that clearing the run takes them out too; the copy's name,
- * which Iris's settings select.
+ * Readies the patched copy of a pack for a run: the copy the game will write beside the pack is noted in the manifest,
+ * so that clearing the run takes it out too, and its options file, if the setup gives it options, changed as a
+ * setting is; the copy's name, which Iris's settings select.
  */
 function patchedCopy(node, manifest, pack, patched) {
   const copy = `${basename(pack).replace(/\.zip$/i, "")}${PATCHED_COPY}`;
   const shaderpacks = join(runDir(node), "shaderpacks");
   const options = Object.entries(patched.options).map(([option, value]) => `${option}=${value}\n`).join("");
-  manifest.copied.push(join(shaderpacks, copy), ...(options ? [join(shaderpacks, `${copy}.txt`)] : []));
+  manifest.copied.push(join(shaderpacks, copy));
   writeManifest(node, manifest);
   if (options) {
-    writeFileSync(join(shaderpacks, `${copy}.txt`), options);
+    changeSetting(node, manifest, join(shaderpacks, `${copy}.txt`), options);
   }
   return copy;
 }
