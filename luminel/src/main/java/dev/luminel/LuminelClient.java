@@ -170,6 +170,8 @@ public final class LuminelClient {
      * frame is drawn on the title screen to drop them.
      */
     private void leaveLevel() {
+        blockLights.leaveLevel();
+        entityLights.leaveLevel();
         registry.leaveLevel();
         sable.leaveLevel();
         backends.forEach(Backend::leaveLevel);

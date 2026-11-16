@@ -49,6 +49,15 @@ public final class LevelEntityLights {
         this.packs = packs;
     }
 
+    /** Takes its lights away and forgets the level left, so a frame in the next level places them afresh. */
+    public void leaveLevel() {
+        if (lights != null) {
+            lights.clear();
+            lights = null;
+        }
+        level = null;
+    }
+
     /** A client tick: the entities are looked at again before the next frame. */
     public void tick() {
         ticked = true;

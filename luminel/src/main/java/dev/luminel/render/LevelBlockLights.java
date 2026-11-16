@@ -54,6 +54,15 @@ public final class LevelBlockLights implements BlockLightSections.Sections {
         sections.frame(this, camera.x, camera.y, camera.z, System::nanoTime);
     }
 
+    /** Takes its lights away and forgets the level left, so a frame in the next level places them afresh. */
+    public void leaveLevel() {
+        if (sections != null) {
+            sections.clear();
+            sections = null;
+        }
+        level = null;
+    }
+
     /** Notes a block's new state, as the client level changes it. */
     public void blockChanged(BlockPos pos, BlockState state) {
         if (sections != null) {
