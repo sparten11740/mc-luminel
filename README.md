@@ -22,10 +22,11 @@ Settings are in `config/luminel.json`, written the first time the game starts:
   paint over the pack's finished picture, untouched by its fog and bloom. Mods then show their own fallback. `true`
   draws over the pack anyway.
 
-`/luminel status` shows which backend is drawing and what it costs. `/luminel backend`, `/luminel shadows` and
-`/luminel shaderpacks` override the settings until you restart. To try it without another mod, `/luminel light red`
-puts a light where you look, `/luminel segment cyan` lays a strip on the face you look at, and `/luminel clear` removes
-them.
+`/luminel status` shows which backend is drawing and what it costs, and `/luminel lights`, `/luminel owners` and
+`/luminel debug on` show why a light does not ([guide](docs/guide.md#12-when-a-light-does-not-show)).
+`/luminel backend`, `/luminel shadows` and `/luminel shaderpacks` override the settings until you restart. To try it
+without another mod, `/luminel light red` puts a light where you look, `/luminel segment cyan` lays a strip on the face
+you look at, and `/luminel clear` removes them.
 
 ### Shader packs
 

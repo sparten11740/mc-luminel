@@ -384,3 +384,21 @@ A mod can have 4,096 lights placed at once. At most 256 are drawn per frame: tho
 The API follows semantic versioning. Within a major version nothing public is removed or changed, and `PoseSource`,
 the one interface you implement, never gains a method you must write. Before 1.0 a minor version may still change the
 API, hence the range in section 1. `LightEngine` is Luminel's side: never call or implement it.
+
+## 12. When a light does not show
+
+Three client commands show what Luminel made of your lights in the last frame:
+
+- `/luminel lights [modid]` lists the ten lights nearest the camera with their owner, group number, kind, place,
+  colour and reach, and whether they were drawn. A light that wasn't says why: nothing draws (no backend, or a shader
+  pack without Luminel support), a kind the backend doesn't draw, hidden by its pose, no ship holds its plot, beyond
+  the render distance plus its reach, ranked below the backend's cap (in view or not), waiting for a place, or waiting
+  for its first shadow.
+- `/luminel owners` counts each mod's lights: placed, drawn, waiting for shadows, standing in, and refused past the
+  4,096 cap. A refused light is never placed, so its handle comes back removed. Lights cleared by a lease running out
+  are counted too.
+- `/luminel debug on` draws each light near the camera as lines: its point or strip, its reach, its facing and a spot
+  light's cone. Green was drawn, yellow lost to the cap, aqua is waiting for its shadow, red was not drawn.
+  `/luminel debug off` stops it, and it is off whenever the game starts.
+
+The F3 screen has a line too: the backend, how many lights it drew of those placed, and what its pass costs.
