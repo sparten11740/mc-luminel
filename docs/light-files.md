@@ -144,8 +144,8 @@ ids that name no block in this game, another version's or an absent mod's, are o
 - At most 1,024 block lights are placed at once, the nearest sections' first, and mods' own lights are drawn first.
 - A solid block walled in by solid blocks on every side gets no light.
 - Lights stand in for the nearest 256 blocks' game light; farther ones show their colour over it, paler.
-- Entities are lit within 64 blocks of the camera, at most 128 at once, the nearest first, and looked for once a
-  tick among at most 2,048 entities.
+- Entities are lit within 64 blocks of the camera, at most 128 at once, the nearest first; at most 2,048 entities
+  in that range are looked at a tick.
 - Only the nearest four or so entity lights cast shadows; the others shine through walls.
 - Item frames, armour worn and items shown on display entities are not lit.
 - Under a shader pack nothing is drawn unless the pack supports Luminel or `drawUnderShaderPacks` is on.

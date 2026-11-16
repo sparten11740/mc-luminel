@@ -1453,9 +1453,12 @@ entities. The Java API is untouched.
   intensity, never place, so the choice was a pose or setting every light every frame; a pose costs one call and
   one matrix a group a frame, makes no garbage but the game's own `Vec3`, and is what the guide tells mods to do.
   The entities are looked at once a client tick, not a frame: what they hold changes by ticks.
-- **Bounds.** Entities within 64 blocks of the camera, the first 2,048 the level hands out, are looked at each tick;
-  the nearest 128 found lit are placed, as the owner `luminel-entities`, at low priority like block lights. Nothing
-  is looked at while no pack lists an item or entity or no backend draws.
+- **Bounds.** Entities within 64 blocks of the camera are looked at each tick, at most 2,048, found by the level's
+  own search of the box round the camera (`Level.getEntities` with a cap, into a list kept from tick to tick, so
+  nothing is made an entity), which walks only the sections of that box: taking the first 2,048 of all the level's
+  entities, as at first, left new ones near the camera unlit in a crowded level. The nearest 128 found lit are
+  placed, as the owner `luminel-entities`, at low priority like block lights. Nothing is looked at while no pack
+  lists an item or entity or no backend draws.
 - **Shadows: the nearest four.** A light that moves an eighth of a block has its visibility volume worked out again,
   within the millisecond a frame all volumes share. Measured (below): a volume of reach 14 among walls takes about
   0.9 ms, so four lights that never stop moving fill a third to half of the budget at 60 frames a second, and

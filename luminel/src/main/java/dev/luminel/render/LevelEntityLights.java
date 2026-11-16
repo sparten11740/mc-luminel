@@ -5,26 +5,37 @@ import dev.luminel.api.PoseSource;
 import dev.luminel.lightfiles.EntityLightRules;
 import dev.luminel.lightfiles.EntityLightRules.Given;
 import dev.luminel.lights.RecentCost;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+//? if >=1.21.11 {
+import net.minecraft.world.entity.boss.enderdragon.EnderDragonPart;
+//?} else
+/*import net.minecraft.world.entity.boss.EnderDragonPart;*/
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.level.entity.EntityTypeTest;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * The lights resource packs give items and entities ({@link MovingLights}) as the client keeps them for the level the
  * player is in: once a client tick, while the packs in use list any and a backend draws, the entities within {@link
- * #RANGE} blocks of the camera are looked at, at most {@link #MOST_LOOKED_AT} of them, and each that is listed, holds
- * a listed item in a hand or is one dropped is lit with one light, the farthest reaching of those. The light follows
- * its entity every frame. Without such a pack nothing is looked at or kept.
+ * #RANGE} blocks of the camera are found by the level's own search of the box round it, at most {@link
+ * #MOST_LOOKED_AT} of them, and each that is listed, holds a listed item in a hand or is one dropped is lit with one
+ * light, the farthest reaching of those. The light follows its entity every frame. Without such a pack nothing is
+ * looked at or kept.
  */
 public final class LevelEntityLights {
     /** How far from the camera, in blocks, an entity is lit. */
     public static final double RANGE = 64;
-    /** The most entities looked at a tick, in the order the level keeps them. */
+    /** The most entities looked at a tick, in the order the level's search finds them. */
     public static final int MOST_LOOKED_AT = 2048;
+    private static final EntityTypeTest<Entity, Entity> EVERY_ENTITY = EntityTypeTest.forClass(Entity.class);
     /** How far up an entity, as a share of its height, the light of what it holds lies: about its hands. */
     private static final double HELD_HEIGHT = 0.6;
     /** How far over a dropped item's feet its light lies, in blocks: clear of the ground it rests on. */
@@ -37,6 +48,11 @@ public final class LevelEntityLights {
     /** The entities lit, or null while nothing is kept. */
     private MovingLights<Entity> lights;
     private ClientLevel level;
+    /** The entities within reach of the camera as last found, kept to be filled again. */
+    private final List<Entity> found = new ArrayList<>();
+    /** Whether an entity lies within reach of {@link #camera}, as the search asks of each in the box. */
+    private final Predicate<Entity> withinRange = this::withinRange;
+    private Vec3 camera;
     /** Whether a client tick has passed since the entities were last looked at. */
     private boolean ticked;
     private int lookedAt;
@@ -109,19 +125,21 @@ public final class LevelEntityLights {
     }
 
     private void look(Vec3 camera) {
+        this.camera = camera;
         lights.begin();
-        lookedAt = 0;
-        for (Entity entity : level.entitiesForRendering()) {
-            if (lookedAt == MOST_LOOKED_AT) {
-                break;
-            }
-            lookedAt++;
-            double distance = entity.distanceToSqr(camera);
-            if (distance <= RANGE * RANGE) {
-                consider(entity, distance);
-            }
+        level.getEntities(EVERY_ENTITY, new AABB(camera.x - RANGE, camera.y - RANGE, camera.z - RANGE,
+            camera.x + RANGE, camera.y + RANGE, camera.z + RANGE), withinRange, found, MOST_LOOKED_AT);
+        lookedAt = found.size();
+        for (Entity entity : found) {
+            consider(entity, entity.distanceToSqr(camera));
         }
+        found.clear();
         lights.place();
+    }
+
+    /** Whether an entity lies within {@link #RANGE} of the camera; an ender dragon's parts are passed over. */
+    private boolean withinRange(Entity entity) {
+        return !(entity instanceof EnderDragonPart) && entity.distanceToSqr(camera) <= RANGE * RANGE;
     }
 
     /** Offers an entity with its light if it has one: its own or that of what it holds or is, the farther reaching. */
