@@ -5,13 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-import java.util.stream.Stream;
 import org.joml.Matrix4d;
 import org.joml.Vector3d;
 import org.junit.jupiter.api.Test;
@@ -22,25 +16,14 @@ import org.junit.jupiter.api.Test;
  * started, and the glow's pose puts the light where the entity is drawn between its ticks, hiding it once removed.
  */
 class ReadmeExamplesTest {
-    /** A Java example in the README: what lies between its opening fence and its closing one. */
-    private static final Pattern JAVA_EXAMPLE = Pattern.compile("```java\n(.*?)```", Pattern.DOTALL);
     /** How close two coordinates must be to count as the same, in blocks. */
     private static final double CLOSE = 1e-9;
 
     @Test
     void everyJavaExampleInTheReadmeIsHeldHereVerbatim() throws IOException {
-        String readme = Files.readString(Path.of(System.getProperty("luminel.readme")));
-        List<String> sources = sources(Path.of(System.getProperty("luminel.examples")));
-        Matcher examples = JAVA_EXAMPLE.matcher(readme);
-        List<String> found = new ArrayList<>();
-        while (examples.find()) {
-            found.add(examples.group(1));
-        }
-        assertFalse(found.isEmpty(), "the README has Java examples");
-        for (String example : found) {
-            assertTrue(sources.stream().anyMatch(source -> source.contains(example)),
-                "the README's example is not held verbatim in dev.luminel.examples:\n" + example);
-        }
+        List<String> examples = HeldExamples.in("luminel.readme");
+        assertFalse(examples.isEmpty(), "the README has Java examples");
+        assertEquals(List.of(), HeldExamples.notHeld(examples), "not held verbatim in dev.luminel.examples");
     }
 
     @Test
@@ -67,16 +50,5 @@ class ReadmeExamplesTest {
         entity.remove();
         assertFalse(glow.pose(0.5F, localToWorld.identity()));
         glow.removed();
-    }
-
-    /** The Java sources in a folder. */
-    private static List<String> sources(Path folder) throws IOException {
-        List<String> sources = new ArrayList<>();
-        try (Stream<Path> files = Files.list(folder)) {
-            for (Path file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
-                sources.add(Files.readString(file));
-            }
-        }
-        return sources;
     }
 }

@@ -139,7 +139,10 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   check against the last published jar (japicmp) can join it.
 - The README's Java examples are what consumers copy, so each is held verbatim in luminel-api's tests
   (`dev.luminel.examples`, outside the API's package), compiled against the API's public types alone and run: a lamp
-  set from its block entity's client tick, and a glow following an entity by a pose interpolated by partial tick.
+  set from its block entity's client tick, and a glow following an entity by a pose interpolated by partial tick. So
+  are the guide's (`docs/guide.md`, 16 November 2026), a task a section, which a panel found the documentation mod
+  authors lacked: each runs against an engine noting what it is handed, the few classes of Minecraft's it names stood
+  in for under the game's own names, so an example that compiles but no longer does what its section says fails too.
 - Maven: `publishToMavenLocal` now, the api jar with its sources and javadoc jars (both licences in each), so a mod's
   IDE shows the API's own words; the api jar attached to releases later; a public repository later still.
 

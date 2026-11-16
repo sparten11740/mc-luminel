@@ -54,10 +54,11 @@ the blocks round the camera is for.
   differ from `luminel-api/api/luminel-api.api`, which `./gradlew :luminel-api:apiDump` writes afresh. Its
   `checkApiSources`, part of the build, refuses Minecraft, loader and Stonecutter names in the API's sources, and its
   unit tests (`luminel-api/src/test`, JUnit) check the lights and the status as values, the API before and as Luminel
-  starts, its version against the library's, the README's Java examples (held verbatim in `src/test`'s
-  `dev.luminel.examples`, outside the API's package, so they compile against its public types alone, and run), and that
-  its compiled classes name nothing but Java, JOML and the API. They start the API, which starts once in a JVM, so each
-  test class runs in a JVM of its own.
+  starts, its version against the library's, the Java examples of the README and the guide (`docs/guide.md`), held
+  verbatim in `src/test`'s `dev.luminel.examples`, outside the API's package, so they compile against its public types
+  alone, beside stand-ins for the few classes of Minecraft's they name, and run (the guide's against an engine noting
+  what each hands it), and that its compiled classes name nothing but Java, JOML and the API. They start the API,
+  which starts once in a JVM, so each test class runs in a JVM of its own.
 - `luminel-packs/` builds Luminel for Shader Packs (`luminel_packs`), the optional jar beside Luminel that writes a
   patched copy of each shader pack it knows on the player's machine (docs/shader-packs.md), one jar per loader,
   `luminel-packs-<version>+neoforge.jar` and `+fabric.jar` in `build/libs`, at its own version
@@ -458,8 +459,8 @@ the blocks round the camera is for.
   Input is checked where it enters the API, and the audit holds every jar's API classes to `luminel-api`'s. Every change
   to the API's public or protected signatures, `LightEngine`'s among them, comes with `luminel-api/api/luminel-api.api`
   written afresh (`./gradlew :luminel-api:apiDump`) in the same commit, so the dump's diff shows each change to review.
-  A Java example in the README is changed together with its copy in `luminel-api/src/test/java/dev/luminel/examples`,
-  which the build compiles and holds the README to.
+  A Java example in the README or the guide is changed together with its copy in
+  `luminel-api/src/test/java/dev/luminel/examples`, which the build compiles and holds both documents to.
 - **Other mods.** Iris is never compiled against, and Blockpilot only by the play tests: Iris is reached by reflection
   behind a mod-list check (`compat/Iris`), its public API for whether a pack is in use and its own classes
   (`Iris.getCurrentPack`, `ShaderPack.getIrisCustomTextureDataMap`, unchanged from 1.8 to 1.11) for whether the pack

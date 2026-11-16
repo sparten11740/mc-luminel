@@ -8,6 +8,7 @@ import dev.luminel.api.Light;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import dev.luminel.api.RecordingEngine;
+import java.io.IOException;
 import java.util.List;
 import org.joml.Matrix4d;
 import org.joml.Vector3d;
@@ -16,10 +17,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * The guide's Java examples, which mods copy: each is a class of this package, outside the API's own, so it compiles
- * against the API's public types alone, and runs here against an engine that notes what it is handed, as Luminel's
- * would be once started. Each hands Luminel what the guide says it does, and each pose puts its lights where the guide
- * says, so an example that compiles but no longer does what its section teaches fails here.
+ * The guide's Java examples (docs/guide.md), which mods copy: each is held verbatim in this package, outside the API's
+ * own, so it compiles against the API's public types alone, and runs here against an engine that notes what it is
+ * handed, as Luminel's would be once started. Each hands Luminel what the guide says it does, and each pose puts its
+ * lights where the guide says, so an example that compiles but no longer does what its section teaches fails here.
  */
 class GuideExamplesTest {
     /** The engine the API is started with, once for this class, as the API starts once in a JVM. */
@@ -38,6 +39,13 @@ class GuideExamplesTest {
         Minecraft.getInstance().level = new Level();
         Minecraft.getInstance().player = null;
         ENGINE.handed.clear();
+    }
+
+    @Test
+    void everyJavaExampleInTheGuideIsHeldHereVerbatim() throws IOException {
+        List<String> examples = HeldExamples.in("luminel.guide");
+        assertFalse(examples.isEmpty(), "the guide has Java examples");
+        assertEquals(List.of(), HeldExamples.notHeld(examples), "not held verbatim in dev.luminel.examples");
     }
 
     @Test
