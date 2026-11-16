@@ -454,6 +454,24 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   not, four rounds: the strip in the room 1.55 to 3.11 ms (+1.56), under the sky 1.41 to 2.64 (+1.24), three lamps
   2.18 to 4.55 (+2.37), 16 lamps 4.05 to 7.04 (+2.99).
 
+  A later session looked for where that time goes and landed nothing (1.21.11 NeoForge, the strip in the room and the
+  three lamps alone, one session with no other client, medians of two rounds, the same scratch timer, its average
+  begun afresh for each reading). Each variant was a shader of its own, loaded in turn: a switch read from the
+  frame's block as the shader runs cost up to 0.9 ms itself (the lamps +2.95 with such branches against +2.03 to
+  +2.12 without) and hid what it compared. Not standing in the two scenes read 1.55 and 2.20 ms, standing in +1.72 to
+  +1.74 and +2.03 to +2.12. The texels read are not the cost: with each row of the nine blocks that runs along x read
+  as two texels a grid, four blocks a texel (12 texels for 18 on floors and on walls facing along z), they read +1.69
+  and +2.10, and with a block's place found by shifts and masks too +1.49 and +2.17 (a first version of both left
+  every pixel of the five scenes as it was, the lightmap held still), so packing both grids into one texture is not
+  expected to pay. By parts, over not standing in: the unblended pipeline with the stand-in path left out +0.22 and
+  +0.21; with how far the lights reach summed too +0.28 and +0.37; with both grids read and blended over the face,
+  nothing taken out, +1.06 and +1.37; with the game's light recoloured but no light shaded for what it replaces
+  +1.19 and +1.44; whole +1.74 and +2.12. So the read of both grids with its corners costs about 0.8 to 1.0 ms, and
+  shading the lights until they replace their blocks' share 0.55 to 0.7 though no light is shaded more often for it:
+  shading each light twice and keeping nothing read the same (+1.61 to +1.76 and +2.02 to +2.08), as did keeping each
+  delivery by comparing its place without a branch (within 0.1 ms). Not tried: the corners' maths itself, sharing the
+  first grid's read with a pixel not standing in, the strip under the sky, the 16 lamps and the other trees.
+
   The figures first given here (+0.35 to +0.58, +0.46 to +0.76, +0.88 to +1.23) were read 10 s after each change
   from the timer's average over its last 120 timed frames, a quarter of a second apart, so each still held 20 s of
   the frames before it. The picture is the earlier one's within 1 of 255 on every pixel of the four scenes, shot at
