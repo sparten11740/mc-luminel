@@ -15,13 +15,13 @@ import java.util.function.IntUnaryOperator;
 import org.junit.jupiter.api.Test;
 
 /**
- * What setting lights every client tick costs the client's main thread: as many lamps as one mod may place, each
- * setting its one light every tick through the API as the guide's lamp does, the light built afresh each time. The
- * bound is far above any reading, as the machine running the build is shared; it catches a set that has stopped
- * being a write a light, as one scanning the group or the owner's lights would.
+ * What setting lights every client tick costs the client's main thread: as many lamps as a frame looks at of one mod's
+ * lights, each setting its one light every tick through the API as the guide's lamp does, the light built afresh each
+ * time. The bound is far above any reading, as the machine running the build is shared; it catches a set that has
+ * stopped being a write a light, as one scanning the group or the owner's lights would.
  */
 class SetCostTest {
-    /** The lamps, each a group of its own: the most lights one mod may have placed at once. */
+    /** The lamps, each a group of its own: the most of one mod's lights a frame looks at. */
     private static final int LAMPS = LightRegistry.MOST_LIGHTS_PER_OWNER;
     /** Ticks set before the timing starts, for the JIT, and ticks timed. */
     private static final int WARM_UP_TICKS = 400;

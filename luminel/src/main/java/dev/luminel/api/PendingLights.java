@@ -20,8 +20,9 @@ import java.util.function.Consumer;
  */
 final class PendingLights implements LightEngine {
     /**
-     * The most lights, and the most groups' settings, kept before Luminel starts: far more than a mod places before a
-     * level is even open, and little enough to hold, a few hundred kilobytes, wherever Luminel never starts.
+     * The most lights, the most groups' settings and the most drawings after the lights, each, kept before Luminel
+     * starts: far more than a mod places before a level is even open, and little enough to hold, a few hundred
+     * kilobytes, wherever Luminel never starts.
      */
     static final int MOST_KEPT = 4096;
 
@@ -205,10 +206,10 @@ final class PendingLights implements LightEngine {
         }
         if (!letGoLogged) {
             letGoLogged = true;
-            LuminelApi.LOG.log(System.Logger.Level.WARNING, "Luminel keeps at most " + MOST_KEPT + " lights, and as"
-                + " many groups' settings, placed through its API before it starts, and lets go of any more. It starts"
-                + " on a client's first tick and never on a server, so a mod calling the API on a server places lights"
-                + " nothing draws.");
+            LuminelApi.LOG.log(System.Logger.Level.WARNING, "Luminel keeps at most " + MOST_KEPT + " lights, as many"
+                + " groups' settings and as many drawings after the lights, handed to its API before it starts, and"
+                + " lets go of any more. It starts on a client's first tick and never on a server, so a mod calling the"
+                + " API on a server places lights nothing draws.");
         }
         return false;
     }
