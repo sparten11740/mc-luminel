@@ -30,13 +30,10 @@ import java.util.Optional;
 *///?}
 
 /**
- * The render pipelines of the depth renderer: the same shaders ({@code assets/luminel/shaders/core/depth_lights.vsh}
- * and {@code .fsh}), drawing one quad over the part of the screen the lights reach, screened into the main colour
- * target without touching depth or alpha, or written unblended by the stand-in pipeline. On NeoForge the game compiles
- * them as it loads its shaders, so a broken shader fails loudly at start-up rather than on the first light; Fabric has
- * no such registration, so there they compile as the first light is drawn. 26.1 states a pipeline's colour target and
- * depth as states of their own, 26.2 gathers its uniforms and samplers in a bind group layout and names the colour
- * target's format, and 26.3 takes the game's projection as a layout of the game's own and its samplers as uniforms.
+ * The depth renderer's render pipelines, both drawing the shaders {@code core/depth_lights}: one quad screened into the
+ * main colour without touching depth or alpha, or written unblended by the stand-in pipeline. NeoForge compiles them
+ * as the game loads its shaders, so a broken shader fails at start-up; Fabric compiles them as the first light is
+ * drawn.
  */
 public final class LightPipelines {
     /** The game's own projection of the level, as its shaders name it, which the quad is drawn through. */
@@ -46,8 +43,8 @@ public final class LightPipelines {
     public static final GpuFormat TARGET_FORMAT = GpuFormat.RGBA8_UNORM;
     *///?}
     /**
-     * Light screened into the headroom the surface has left: out = 1 - (1 - scene) * (1 - light), so overlapping
-     * lights brighten towards white, in any order, and never past it, where adding them blew the picture out.
+     * Light screened into the headroom the surface has left, out = 1 - (1 - scene) * (1 - light), so overlapping lights
+     * brighten towards white, in any order, and never past it.
      */
     //? if <26.2 {
     private static final BlendFunction SCREENED = new BlendFunction(SourceFactor.ONE, DestFactor.ONE_MINUS_SRC_COLOR);
@@ -61,9 +58,8 @@ public final class LightPipelines {
     /** The pipeline drawing the lights, screened into the main colour. */
     private static final RenderPipeline LIGHTS = pipeline(false);
     /**
-     * The pipeline for a frame with a light standing in for its block's game light. It writes the finished colour
-     * unblended, the lights screened in the shader into the scene with that game light taken out, as no blend can
-     * darken what it is screened into.
+     * The pipeline for a frame with a light standing in for its block's game light: unblended, as its shader takes that
+     * game light out of the scene, which no blend can darken.
      */
     private static final RenderPipeline STAND_IN = pipeline(true);
 

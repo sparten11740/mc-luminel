@@ -12,10 +12,8 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.system.MemoryUtil;
 
 /**
- * The texture {@code luminel:lights} on 1.21.1 (docs/shader-packs.md), which predates the render pipeline API: an
- * OpenGL texture of its own, RGBA8 with one mip level, made and registered in the game's texture manager the first
- * time it is filled, which Iris looks it up in each time a shader pack naming it binds it, and written whole each
- * frame by hand, so that a pack's {@code texelFetch} reads each word as it was written.
+ * The texture {@code luminel:lights} (docs/shader-packs.md) as a plain OpenGL texture, RGBA8 with one mip level,
+ * registered in the game's texture manager, where Iris finds it, as it is first filled, then written whole each frame.
  */
 public final class RegisteredLightsTexture extends AbstractTexture implements LightsTexture {
     /** The texture's name in the game's texture manager, by which a pack's properties name it. */

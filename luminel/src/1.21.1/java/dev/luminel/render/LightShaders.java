@@ -11,38 +11,26 @@ import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL31;
 
 /**
- * The depth renderer's two core shaders on 1.21.1, {@code assets/luminel/shaders/core/depth_lights.json} and {@code
- * depth_lights_stand_in.json}, each the one vertex shader placing the lights' quad with a fragment shader importing
- * the light shader ({@code luminel:depth_lights.glsl}), the second defining {@code STAND_IN} first, since 1.21.1's
- * shaders take no defines from the game. Each loader's wiring registers them as the game loads its shaders,
- * so a broken shader fails loudly as the game starts, and hands each back here once loaded. Each shader's uniform
- * blocks are checked as it loads to fit in what {@link LightBlocks} writes, and the game's projection uniform
- * ({@code ProjMat}) for being there: a shader that disagrees is not used. The blocks are bound to the binding points
- * the renderer fills each time it draws ({@link #bindBlocks}), not once as it loads: linking a program again sets
- * every block back to binding 0, and Veil links every core shader of the game's again once it has loaded them, and
- * again each time its buffers go on or off. Each time it does it looks up every uniform the program has, a block's
- * among them, and warns of every one that is not an array of a kind it knows, so a shader's blocks are checked for
- * holding nothing else too ({@link #logWhatVeilWarnsOf}), which is logged for the play tests to fail on.
+ * The depth renderer's two core shaders on 1.21.1, {@code depth_lights} and {@code depth_lights_stand_in}, the second
+ * defining {@code STAND_IN} itself as 1.21.1's shaders take no defines from the game. Each loader's wiring registers
+ * them as the game loads its shaders; each is used only if its blocks fit what {@link LightBlocks} writes and it has
+ * the projection uniform {@code ProjMat}.
+ *
+ * <p>The blocks are bound each time the renderer draws ({@link #bindBlocks}), not once: linking a program again sets
+ * every block back to binding 0, and Veil links every core shader again after loading and as its buffers go on or
+ * off. Veil then warns of every block member that is not an array of a kind it knows, which
+ * {@link #logWhatVeilWarnsOf} logs for the play tests to fail on.
  */
 public final class LightShaders {
-    /**
-     * The vertex format the shaders are registered with: none, as the vertex shader places the quad's corners from
-     * their vertex numbers alone.
-     */
+    /** No vertex format: the vertex shader places the quad's corners from their vertex numbers alone. */
     public static final VertexFormat FORMAT = VertexFormat.builder().build();
     /** The shader drawing the lights, screened into the main colour. */
     public static final ResourceLocation LIGHTS = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
         "depth_lights");
-    /**
-     * The shader for a frame with a light standing in for its block's game light, which defines {@code STAND_IN} for
-     * the shader's body and is drawn unblended.
-     */
+    /** The shader for a frame with a light standing in for its block's game light, drawn unblended. */
     public static final ResourceLocation STAND_IN = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
         "depth_lights_stand_in");
-    /**
-     * The kinds of uniform Veil knows, which it passes over in a block when they come as an array: ints, floats, their
-     * vectors and the square float matrices.
-     */
+    /** The kinds of uniform Veil passes over in a block when they come as an array. */
     private static final Set<Integer> KINDS_VEIL_KNOWS = Set.of(GL11.GL_INT, GL20.GL_INT_VEC2, GL20.GL_INT_VEC3,
         GL20.GL_INT_VEC4, GL11.GL_FLOAT, GL20.GL_FLOAT_VEC2, GL20.GL_FLOAT_VEC3, GL20.GL_FLOAT_VEC4, GL20.GL_FLOAT_MAT2,
         GL20.GL_FLOAT_MAT3, GL20.GL_FLOAT_MAT4);
@@ -56,19 +44,12 @@ public final class LightShaders {
     private LightShaders() {
     }
 
-    /**
-     * The binding point the renderer binds a block's buffer to: one of the topmost, out of the way of other mods'
-     * blocks, which are handed out from the bottom.
-     */
+    /** A block's binding point: one of the topmost, clear of other mods' blocks, handed out from the bottom. */
     public static int binding(Block block) {
         return bindingPoints - Block.values().length + block.ordinal();
     }
 
-    /**
-     * Takes the lights' shader as the game has loaded it, unless one of its uniform blocks needs more than the renderer
-     * writes or it has no projection uniform, which is logged. A block Veil would warn of is logged too, but drawn
-     * with: it costs only lines in the log.
-     */
+    /** Takes the lights' shader as loaded, if it passes the check; what Veil would warn of is only logged. */
     public static void lightsLoaded(ShaderInstance shader) {
         lights = checked(shader) ? shader : null;
     }
@@ -102,10 +83,7 @@ public final class LightShaders {
         return true;
     }
 
-    /**
-     * Binds the shader's uniform blocks to the binding points the renderer fills, as it is about to draw, and answers
-     * whether all are there: the program may have been linked again since it loaded.
-     */
+    /** Binds the shader's blocks to the renderer's binding points before it draws; false if one is missing. */
     public static boolean bindBlocks(ShaderInstance shader) {
         int program = shader.getId();
         for (Block block : Block.values()) {
@@ -124,10 +102,8 @@ public final class LightShaders {
     }
 
     /**
-     * Logs every uniform in a block of the shader's, whichever block, that Veil would warn of each time it links the
-     * shader again: one that is not an array of two or more of a kind Veil knows. A lone value is one, and so is every
-     * member of every entry of an array of structs, which is why the 1.21.1 shaders' blocks hold rows of ints or floats
-     * alone. The play tests fail on the line ({@code quiet}).
+     * Logs every block member Veil would warn of at each link: anything but an array of two or more of a kind it knows,
+     * so a lone value or an array of structs, which is why the 1.21.1 blocks hold rows of ints or floats alone.
      */
     private static void logWhatVeilWarnsOf(ShaderInstance shader) {
         int program = shader.getId();

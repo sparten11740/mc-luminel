@@ -19,12 +19,10 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 *///?}
 
 /**
- * The library's wiring into Fabric's render events, as NeoForgeRendering's is into NeoForge's: {@link LevelFrame} is
- * handed the moments the lights may be drawn at, seen as the view, the camera and the frustum the game culls the level
- * by were kept as the level's render state was extracted: that moment itself; once the opaque terrain and the entities
- * are on the main target (before translucent terrain on 1.21.11, after the solid features from 26.1), so entities are
- * lit and water draws over a lit floor, on 26.3 once the game's one main render pass has closed; and once the whole
- * level is drawn, through {@code mixin.GameRendererMixin}, as Fabric has no event there.
+ * The wiring into Fabric's render events, handing {@link LevelFrame} its moments: as the level's render state is
+ * extracted, where the view, camera and frustum are kept; once the opaque terrain and entities are drawn, so entities
+ * are lit and water draws over a lit floor (on 26.3 once the main render pass has closed); and once the whole level is
+ * drawn, through {@code mixin.GameRendererMixin}.
  */
 public final class FabricRendering {
     /** The wiring the mixin reaches, once the client has started. */

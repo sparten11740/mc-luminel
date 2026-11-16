@@ -2,12 +2,10 @@
 
 #moj_import <luminel:lighting.glsl>
 
-// The depth renderer's vertex shader on 1.21.1: the one quad every light is drawn with, over the part of the screen
-// the lights reach, drawn from no vertices at all: its corners from the quad's block, as the CPU worked it out,
-// through the game's projection, so the view bobbing moves the quad with its lights. The projection's inverse goes on
-// to the light shader unchanged across the quad.
+// The depth renderer's vertex shader on 1.21.1: the one quad every light is drawn with, from no vertices, its corners
+// from the quad's block through the game's projection, so view bobbing moves it with the lights.
 
-// The game's projection of the level, view bobbing and screen effects included, as its shaders name it.
+// The game's projection of the level, view bobbing included, by the name the game sets it under.
 uniform mat4 ProjMat;
 
 layout(std140) uniform LuminelQuad {

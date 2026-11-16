@@ -31,61 +31,38 @@ import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
 
 /**
- * The calls into Veil and the lights Luminel keeps in its light renderer, made only once Veil is known to be there and
- * usable ({@link VeilBackend}); Veil's classes are touched nowhere else. Each frame's lights become Veil's, the lights
- * kept from the last frame changed rather than made again, and added or freed only as their number changes:
- * <ul>
- * <li>a light facing every way becomes Veil's point lights, its reach their radius, a segment light points at most
- * half its reach apart ({@link StretchPoints}), dimmed by their overlap;</li>
- * <li>a light facing one way becomes one of Veil's area lights, as long as its stretch and of no width, shining out of
- * its facing from a little behind it: Veil's point lights know no facing. Veil fades an area light by the angle from
- * straight out, to nothing straight behind it, rather than stopping it at its own plane, so what lies behind a strip's
- * wall at a slant still catches a little of it;</li>
- * <li>a spot light becomes one of Veil's spot lights where Veil has them, from 4.4 ({@link Spots}); before, one of
- * its area lights no wider than a point, turned to its aim, its angle the outer cone, which keeps full strength only
- * straight along the aim, as it has no inner cone.</li>
- * </ul>
- * Each takes the light's colour, its intensity times its fade grown to read as bright as ours half way to its reach
- * ({@link #brightness}), and Veil's occlusion where solid blocks are to stop it (shadows on and its group asking for
- * them). Veil's occlusion marches each pixel's ray through Veil's own grid of the blocks round the camera to the light,
- * and counts the block the light lies in, unlike our renderer, whose light's own block never hides it: a light Veil
- * would draw from inside a solid block would light nothing at all. So a point inside a solid block, as in a lamp, is
- * drawn without occlusion, passing walls as before; and an area light lies only as far behind its strip as stays out
- * of solid blocks ({@link ClearOfBlocks}), just short of the wall a strip lies on, so a strip on a wall keeps its
- * shadows, and lights its room alike with or without them.
- * Veil draws them from two buffers it adds to the world's drawing (each pixel's own colour and the way its surface
- * faces), which Luminel holds on from the first frame drawn until another backend takes over: Veil turns them on and
- * off itself as its lights come and go, and each switch recompiles the game's shaders, a hitch each time.
+ * The calls into Veil, made only once {@link VeilBackend} finds it usable; Veil's classes are touched nowhere else.
+ * Each frame's lights become Veil's, those kept from the last frame changed rather than made again: a light facing
+ * every way as point lights ({@link StretchPoints}), a light facing one way as an area light of no width, as Veil's
+ * point lights know no facing, and a spot light as Veil's own from 4.4 ({@link Spots}), before that as an area light
+ * no wider than a point.
+ *
+ * <p>Veil's occlusion counts the block the light lies in, where ours never does, so a point inside a solid block is
+ * drawn without it and an area light lies only as far behind its strip as {@link ClearOfBlocks} finds clear. Veil's
+ * buffers are held on from the first frame drawn until another backend takes over: Veil would switch them as its
+ * lights come and go, and each switch recompiles the game's shaders.
  */
 final class VeilLights {
     /** The name Luminel holds Veil's buffers on under. */
     private static final ResourceLocation BUFFERS = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID, "lights");
     /**
-     * How far from straight out of its facing an area light shines, in radians: all the way round to straight behind,
-     * where Veil has faded it out; along the surface a strip lies on, half way round, it lights at half strength, so a
-     * strip lying on a floor lights the floor round it.
+     * How far from straight out an area light shines, in radians: all the way round, Veil fading it by that angle, so a
+     * strip lying on a floor lights the floor round it at half strength.
      */
     private static final float FACING_ANGLE = (float) Math.PI;
     /**
-     * How far behind a facing light its area light lies at most, in blocks, as far as our renderer's shader lifts a
-     * facing light for the surface it lies on ({@code LUMINEL_FACING_LIFT}): a strip held off a floor or a wall has
-     * that surface straight below its own plane, where Veil's fade by the angle from straight out leaves nothing, a
-     * dark seam along the strip; moved back, the surface lies before the light. A strip lying on a solid block moves
-     * back only to just short of it ({@link ClearOfBlocks}), so its seam narrows to a hairline, where the strip's own
-     * model lies.
+     * How far behind a facing light its area light lies at most, in blocks, as {@code LUMINEL_FACING_LIFT} in our
+     * shader: the surface a strip lies on then lies before the light, where Veil would leave a dark seam along it.
      */
     private static final double AREA_BEHIND = 0.5;
     /**
-     * The nearest behind a facing light its area light may lie, in blocks, where a solid block stands within {@link
-     * #AREA_BEHIND} behind it: a thirty-second of a block before the light, for a strip lying on a block's face itself,
-     * whose plane lies on the block's edge. Drawn so near the surface it lies on, an area light lights that surface at
-     * half strength, as {@link #FACING_ANGLE} says.
+     * The nearest behind a facing light its area light may lie, in blocks: a thirty-second before it, for a strip lying
+     * on a block's face itself, whose plane is the block's edge.
      */
     private static final double AREA_NEAREST = -1.0 / 32;
     /**
-     * How far, as a share of its reach, a facing light's area light reaches farther and shines brighter for lying
-     * behind it, so that straight out of its facing it falls off from the light itself; farther, a short strip's area
-     * light would shine many times over on what lies beside it.
+     * The most, as a share of its reach, a facing light's area light reaches farther and shines brighter for lying
+     * behind it, so it falls off from the strip itself; more, a short strip would light its sides many times over.
      */
     private static final double MOST_BEHIND_OF_REACH = 0.4;
     /** How long a stretch has to be across its facing to have a way along, in blocks; shorter, it is a point. */
@@ -95,16 +72,16 @@ final class VeilLights {
     /** The least a spot light fades over inside its outer cone, in radians: Veil divides by it. */
     private static final float LEAST_FADE = 1e-3F;
     /**
-     * How far from a light, as a share of its reach, Veil's light is as bright as ours: half way, as the checks' lights
-     * hang over the pad. Veil's falls off as the cube of what is left of its reach, far faster than ours, so nearer it
-     * reads brighter (3.6 times at the light) and farther dimmer (half three quarters of the way).
+     * How far from a light, as a share of its reach, Veil's light is as bright as ours: half way, as far as the
+     * checks' pad lies under their lights. Veil's falls off as the cube of what is left of its reach, so nearer it
+     * reads brighter.
      */
     private static final double MATCHED_AT = 0.5;
     /** How much brighter a light is handed to Veil than its intensity for it to read as ours at {@link #MATCHED_AT}. */
     private static final double MATCHED = falloff(MATCHED_AT) / veilFalloff(MATCHED_AT);
     /**
-     * How much brighter again a light is handed to Veil, so that it reads on the moonlit white pad as ours does: Veil
-     * adds it times the surface's own colour (0.82 for white concrete), ours screens it into the surface.
+     * How much brighter again, for white concrete to read as under ours: Veil adds light times the surface's own
+     * colour, ours screens it in.
      */
     private static final double GAIN = 1.1;
     /**
@@ -116,18 +93,18 @@ final class VeilLights {
     private final LightRenderer renderer = VeilRenderSystem.renderer().getLightRenderer();
     private final List<LightRenderHandle<PointLightData>> points = new ArrayList<>();
     private final List<LightRenderHandle<AreaLightData>> areas = new ArrayList<>();
-    /** Where the point being placed goes, x, y and z: kept, as lights are placed every frame. */
+    /** Where the point being placed goes, x, y and z; reused every frame. */
     private final double[] at = new double[3];
-    /** An area light's own axes in the world, and its turn from them: kept, as lights are placed every frame. */
+    /** An area light's own axes in the world, and its turn from them; reused every frame. */
     private final Vector3f along = new Vector3f();
     private final Vector3f across = new Vector3f();
     private final Vector3f out = new Vector3f();
     private final Matrix3f turn = new Matrix3f();
-    /** The block asked whether it stops light: kept, as lights are placed every frame. */
+    /** The block asked whether it stops light; reused every frame. */
     private final BlockPos.MutableBlockPos block = new BlockPos.MutableBlockPos();
     /** The level's blocks, as {@link ClearOfBlocks} asks whether they stop light. */
     private final ClearOfBlocks.Blocks blocks = this::stopsLight;
-    /** Veil's own spot lights, or null before Veil 4.4, which lacks them. */
+    /** Veil's own spot lights, or null before Veil 4.4. */
     private final Spots spots;
     /** Whether Luminel holds Veil's buffers on. */
     private boolean buffersHeld;
@@ -140,10 +117,7 @@ final class VeilLights {
         spots = spotLights ? new Spots() : null;
     }
 
-    /**
-     * Has Veil draw this frame's lights, {@code main} the main render target, whose depth Veil copies, solid blocks
-     * stopping those that ask for it when {@code shadows}.
-     */
+    /** Has Veil draw this frame's lights against the depth of {@code main}, the main render target. */
     void draw(RenderTarget main, List<? extends DrawnLight> lights, boolean shadows) {
         if (!lights.isEmpty() && !buffersHeld) {
             VeilRenderSystem.renderer().enableBuffers(BUFFERS, DynamicBufferType.ALBEDO, DynamicBufferType.NORMAL);
@@ -187,10 +161,7 @@ final class VeilLights {
         }
     }
 
-    /**
-     * Takes every light out of Veil's renderer, as the player leaves a level: leaving a world, Veil frees its light
-     * renderer and every handle with it.
-     */
+    /** Takes every light out of Veil's renderer as the player leaves a level, when Veil frees its light renderer. */
     void dropLights() {
         trim(points, 0);
         trim(areas, 0);
@@ -199,10 +170,7 @@ final class VeilLights {
         }
     }
 
-    /**
-     * Places the points standing for a light facing every way, from the {@code first} kept, each dimmed by how much
-     * they overlap, solid blocks stopping them when {@code occluded}; answers where they end.
-     */
+    /** Places the points standing for a light facing every way from the {@code first} kept; answers where they end. */
     private int shinePoints(DrawnLight light, int first, boolean occluded) {
         int count = StretchPoints.count(light);
         float brightness = brightness(light) / overlap(light, count);
@@ -217,9 +185,8 @@ final class VeilLights {
     }
 
     /**
-     * How many times over the points standing for a stretch light light a surface facing the stretch's middle {@link
-     * #MATCHED_AT} of its reach away, against one point there: their reaches overlap, where our renderer lights a
-     * stretch by its nearest point alone.
+     * How many times over a stretch's points light a surface facing its middle {@link #MATCHED_AT} of its reach away,
+     * against one point: their reaches overlap, where ours lights a stretch by its nearest point alone.
      */
     private static float overlap(DrawnLight light, int count) {
         if (count == 1) {
@@ -236,10 +203,8 @@ final class VeilLights {
     }
 
     /**
-     * Places an area light for a light facing one way: its middle half way along the stretch and as far behind it as
-     * {@link ClearOfBlocks} finds clear, up to {@link #AREA_BEHIND}, and reaching that much farther ({@link
-     * #MOST_BEHIND_OF_REACH}), turned to the light ({@link #orient}), solid blocks stopping it when {@code occluded},
-     * unless the strip is set into a block, when it lies {@link #AREA_BEHIND} behind without occlusion.
+     * Places an area light for a light facing one way, as far behind it as {@link ClearOfBlocks} finds clear; a strip
+     * set into a block lies {@link #AREA_BEHIND} behind, without occlusion.
      */
     private void shineArea(AreaLightData area, DrawnLight light, boolean occluded) {
         double behind = ClearOfBlocks.behind(light, AREA_BEHIND, AREA_NEAREST, blocks);
@@ -253,30 +218,25 @@ final class VeilLights {
         area.setSize(length / 2, 0).setAngle(FACING_ANGLE).setDistance((float) radius)
             .setOcclusionEnabled(occluded && clear);
         shine(area, light, (float) (brightness(light) * Math.pow(radius / light.reach(), 3)));
-        // Last, as only the position marks the light changed for Veil 4.3, its orientation with it.
+        // Last: on Veil 4.3 only setting the position marks the light changed, its orientation included.
         area.getPositionMutable().set((light.x1() + light.x2()) / 2 - light.facingX() * behind,
             (light.y1() + light.y2()) / 2 - light.facingY() * behind,
             (light.z1() + light.z2()) / 2 - light.facingZ() * behind);
     }
 
-    /**
-     * Places an area light for a spot light, where Veil has no spot lights: no wider than a point, at the spot's place,
-     * turned to its aim ({@link #orient}), its angle the spot's outer cone, solid blocks stopping it when {@code
-     * occluded} unless it lies inside a solid block, whose block Veil's march would count.
-     */
+    /** Places an area light no wider than a point for a spot light before Veil 4.4, its angle the outer cone. */
     private void shineSpot(AreaLightData area, DrawnLight light, boolean occluded) {
         orient(area.getOrientationMutable(), light);
         area.setSize(0, 0).setAngle(light.coneOuter()).setDistance(light.reach())
             .setOcclusionEnabled(occluded && notInSolidBlock(light));
         shine(area, light, brightness(light));
-        // Last, as only the position marks the light changed for Veil 4.3, its orientation with it.
+        // Last, as in shineArea.
         area.getPositionMutable().set(light.x1(), light.y1(), light.z1());
     }
 
     /**
-     * Turns one of Veil's lights to a light's facing, its length along the light's stretch, or any way across the
-     * facing for a point; the stretch's length across the facing, in blocks. Veil turns a point in the world into the
-     * light's own frame with its orientation: its length along x, across it y, the way it shines z.
+     * Turns one of Veil's lights to a light's facing: its x along the stretch (any way across the facing for a point),
+     * its z the way it shines. Answers the stretch's length across the facing, in blocks.
      */
     private float orient(Quaternionf orientation, DrawnLight light) {
         out.set((float) light.facingX(), (float) light.facingY(), (float) light.facingZ());
@@ -297,12 +257,12 @@ final class VeilLights {
         return length;
     }
 
-    /** Whether a spot light lies in no solid block, which Veil's march would count, so that occlusion may stop it. */
+    /** Whether a spot light lies in no solid block, so Veil's occlusion may stop it. */
     private boolean notInSolidBlock(DrawnLight light) {
         return !stopsLight(light.x1(), light.y1(), light.z1());
     }
 
-    /** Whether the block at a place in the world stops light, as Veil's grid counts it, so Veil's march ends there. */
+    /** Whether the block at a place in the world stops light, as Veil's grid counts it. */
     private boolean stopsLight(double x, double y, double z) {
         ClientLevel level = Minecraft.getInstance().level;
         return level != null && Occluders.stopsLight(level.getBlockState(block.set(x, y, z)));
@@ -334,10 +294,7 @@ final class VeilLights {
         return value * value;
     }
 
-    /**
-     * The light data of the {@code index}th light kept, adding one to Veil's renderer when there are not so many, or in
-     * place of one whose renderer Veil has freed.
-     */
+    /** The {@code index}th light kept, added to Veil's renderer when missing or freed by Veil. */
     private <T extends LightData> T kept(List<LightRenderHandle<T>> kept, int index, Supplier<T> make) {
         if (index == kept.size()) {
             kept.add(renderer.addLight(make.get()));
@@ -355,12 +312,9 @@ final class VeilLights {
     }
 
     /**
-     * Gives Veil's light framebuffer the very depth format the main target's depth is stored in, unless it has it
-     * already (again after each resource reload, which sets it back). Veil copies the main depth across before it
-     * draws its lights, and a copy of depth between two formats fails: Veil asks for depth of no set size, which a
-     * driver may store otherwise than the main depth (the game asks for floating-point depth), and once any mod asks
-     * for a stencil, NeoForge gives the main depth one, a format of its own. Each failed copy is a GL error, and the
-     * lights are drawn against no depth at all.
+     * Gives Veil's light framebuffer the main depth's format, again after each resource reload resets it. Veil copies
+     * the main depth before drawing, and a copy between formats fails, leaving the lights without depth: Veil asks for
+     * depth of no set size, and NeoForge gives the main depth a stencil once any mod asks for one.
      */
     private void matchLightDepth(RenderTarget main) {
         if (main.getDepthTextureId() != checkedDepth) {
@@ -398,8 +352,8 @@ final class VeilLights {
     }
 
     /**
-     * Veil's own spot lights, from 4.4: at a spot light's place, turned to its aim, Veil's size its outer cone and
-     * Veil's angle the band it fades over to the inner. A class of its own, which Veil 4.3, lacking them, never loads.
+     * Veil's own spot lights, from 4.4: Veil's size is the outer cone, its angle the band faded over to the inner. A
+     * class of its own, so Veil 4.3, lacking them, never loads it.
      */
     private final class Spots {
         private final List<LightRenderHandle<SpotLightData>> lights = new ArrayList<>();

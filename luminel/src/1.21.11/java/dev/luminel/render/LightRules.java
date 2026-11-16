@@ -7,10 +7,8 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * How the game's light engine lets block light through blocks on this version, for working out the block light
- * without the blocks lights stand in for ({@link LightWithout}): what a block gives off, how many levels light loses
- * entering it, and whether the faces two neighbours turn to each other stop it, as a slab's or a stair's full face
- * does.
+ * How the game's light engine lets block light through blocks, for {@link LightWithout}: what a block gives off, how
+ * much it dims light, and whether the faces two neighbours turn to each other stop it.
  */
 public final class LightRules {
     private LightRules() {
@@ -47,10 +45,7 @@ public final class LightRules {
         return state.getFaceOcclusionShape(way);
     }
 
-    /**
-     * How the dimension shades a block's face facing up or down, as the game shades the level's blocks; 26.1 moved it
-     * from the level's shade by direction to its cardinal lighting.
-     */
+    /** How the dimension shades a block's face facing up or down; 26.1 moved it to the level's cardinal lighting. */
     public static float faceShade(ClientLevel level, boolean up) {
         //? if <26.1 {
         return level.getShade(up ? Direction.UP : Direction.DOWN, true);

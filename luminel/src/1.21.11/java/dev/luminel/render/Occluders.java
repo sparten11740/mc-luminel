@@ -3,9 +3,8 @@ package dev.luminel.render;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * Which blocks stop Luminel's light on this version, for the occlusion grid: a full cube the game draws opaque, such
- * as stone, concrete or planks, as Veil's shadows count them. Slabs, stairs, glass, leaves, doors and the like let the
- * light through for now, as they let some of the view through.
+ * Which blocks stop Luminel's light, for the occlusion grid: a full opaque cube, as Veil's shadows count them; slabs,
+ * glass, leaves, doors and the like let it through.
  */
 public final class Occluders {
     private Occluders() {

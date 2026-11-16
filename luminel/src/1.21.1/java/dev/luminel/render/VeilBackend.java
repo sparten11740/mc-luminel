@@ -14,25 +14,17 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 
 /**
- * Veil's lights as a backend, on Minecraft 1.21.1 where Veil exists: each frame's lights are handed to Veil's light
- * renderer, which draws them in its own deferred pass once the level is drawn, from each pixel's own colour and the way
- * its surface faces, which Veil's buffers keep. {@link VeilLights} says how each light becomes Veil's. Veil keeps its
- * lights from frame to frame, so this backend keeps them too, changing them each frame, and takes them all away when
- * another backend takes over or the player leaves a level, when Veil frees its light renderer. It draws shadows by
- * Veil's own occlusion, which marches each pixel's ray through a grid of the blocks round the camera that Veil keeps
- * itself, so the client keeps none for it.
+ * Veil's lights as a backend, on 1.21.1: each frame's lights are handed to Veil's light renderer ({@link VeilLights}),
+ * which draws them in its own deferred pass once the level is drawn, its shadows Veil's own occlusion, so the client
+ * keeps no grid for it.
  *
- * <p>It is available when {@link Veil} says Veil can draw (installed in a supported version, Iris absent), once the
- * player has first been in a world {@link #SETTLE_TICKS}: Skyliners, drawing Veil's lights on 1.21.1, crashed when
- * Veil's buffers went on while the player was still joining, and never once it waited this long. It stays available
- * from then on, through respawns and new worlds, as the buffers stay on. Should Veil throw (a version whose calls
- * changed under it), the backend gives up for good, logged once, and our own renderer draws. Veil's classes are touched
- * only in {@link VeilLights}, made once the backend first draws.
+ * <p>Available once {@link Veil} says Veil can draw and the player has first been in a world {@link #SETTLE_TICKS},
+ * and from then on. Should Veil throw, the backend gives up for good, logged once, and our own renderer draws.
  */
 public final class VeilBackend implements Backend {
     /**
-     * How long the player has to have been in a world, in ticks, before Veil first draws: Skyliners' wait, after which
-     * joining with lights lit never crashed.
+     * How long the player must have been in a world before Veil first draws, in ticks: Skyliners crashed when Veil's
+     * buffers went on while the player was still joining, never after this wait.
      */
     static final int SETTLE_TICKS = 200;
 

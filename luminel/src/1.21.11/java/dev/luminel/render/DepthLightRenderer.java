@@ -35,13 +35,10 @@ import net.minecraft.client.renderer.MappableRingBuffer;
 //?}
 
 /**
- * The GPU calls of our renderer ({@link DepthLights}) on the game's GPU API, from 1.21.11 on: the quad is drawn
- * through the game's own projection buffer, which carries the view bobbing the depth was drawn with, by the pipelines
- * of {@link LightPipelines}. Up to 26.2 the pass goes on after the opaque terrain and entities. On 26.3, whose API
- * moved to {@code com.mojang.renderpearl} (a rename Stonecutter makes, luminel/stonecutter.gradle.kts), the game's
- * main pass is one render pass from the opaque terrain to the translucent, which no other may open inside of and
- * whose depth cannot be read while it draws, so there the lights go on after it. Nothing of the game's own terrain
- * shaders is touched, so it draws the same under Sodium.
+ * The GPU calls of our renderer ({@link DepthLights}) on the game's GPU API from 1.21.11, by the pipelines of
+ * {@link LightPipelines}; the quad goes through the game's own projection buffer, which carries the view bobbing the
+ * depth was drawn with. 26.3's API moved to {@code com.mojang.renderpearl}, a rename luminel/stonecutter.gradle.kts
+ * makes.
  */
 public final class DepthLightRenderer implements DepthGpu {
     /** The vertices of the quad the lights are drawn with: two triangles. */
@@ -123,7 +120,7 @@ public final class DepthLightRenderer implements DepthGpu {
         /*return 0F;*/
     }
 
-    /** OpenGL before 26.2 moves depth from -1..1; from 26.2 the device says, as Vulkan's holds it as it is. */
+    /** OpenGL's depth runs -1..1 before 26.2; from 26.2 the device says, as Vulkan's runs zero to one. */
     @Override
     public boolean depthZeroToOne() {
         //? if <26.2 {
@@ -132,10 +129,7 @@ public final class DepthLightRenderer implements DepthGpu {
         /*return RenderSystem.getDevice().getDeviceInfo().isZZeroToOne();*/
     }
 
-    /**
-     * The target must hold colour and depth, and from 26.2 its colour in the format the pipelines name, since the
-     * game refuses a pipeline whose format differs from its target's.
-     */
+    /** From 26.2 the target's colour must be in the pipelines' format, as the game refuses a pipeline that differs. */
     @Override
     public boolean ready(Frame frame) {
         RenderTarget target = frame.target();
@@ -274,10 +268,7 @@ public final class DepthLightRenderer implements DepthGpu {
         /*drawn.setUniform(name, view, sampler);*/
     }
 
-    /**
-     * Draws the quad, six vertices the vertex shader places from their numbers alone. Before 26.2 such a draw goes
-     * through an index buffer, the game's own of indices counting up; from 26.2 it needs none.
-     */
+    /** Draws the quad's six vertices, placed by the shader; before 26.2 through the game's sequential index buffer. */
     private static void drawQuad(RenderPass pass) {
         //? if <26.2 {
         RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(VertexFormat.Mode.TRIANGLES);
@@ -287,10 +278,7 @@ public final class DepthLightRenderer implements DepthGpu {
         /*pass.draw(QUAD_VERTICES, 1, 0, 0);*/
     }
 
-    /**
-     * The game's lightmap as the level was drawn with it this frame, a texel for each block and sky light level; 26.1
-     * renamed its class and hands its view from the game renderer.
-     */
+    /** The game's lightmap this frame, a texel per block and sky light level; 26.1 moved it to the game renderer. */
     private static GpuTextureView lightmap() {
         //? if <26.1 {
         return Minecraft.getInstance().gameRenderer.lightTexture().getTextureView();

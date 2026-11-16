@@ -8,25 +8,21 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4fc;
 
 /**
- * Hands the client the frame of the level its lights are drawn in, on the game's main render target, at the moments
- * both loaders' wiring hands over, and decides at which of them the lights are drawn. Each moment is seen through that
- * view matrix from that camera position, the lights within the frustum the game culled the level by ranked first.
+ * Hands the client the frame of the level on the main render target at the moments the loaders' wiring hands over,
+ * and decides at which the lights are drawn.
  */
 public final class LevelFrame {
     private LevelFrame() {
     }
 
-    /**
-     * Before the terrain is drawn: hands the frame to a backend drawing inside a shader pack, which the pack reads
-     * while it draws the level.
-     */
+    /** Before the terrain is drawn: hands the frame to a backend drawing inside a shader pack. */
     public static void beforeLevel(LuminelClient client, Matrix4fc modelView, Vec3 cameraPos, Frustum cullFrustum) {
         client.beforeLevel(frame(modelView, cameraPos, cullFrustum));
     }
 
     /**
-     * Once the opaque world, entities and block entities included, is on the main target: draws the lights, unless a
-     * shader pack is in use, whose own passes would paint over them, and the debug overlay's lines.
+     * Once the opaque world, block entities included, is drawn: draws the debug overlay's lines, and the lights unless
+     * a shader pack, whose passes would paint over them, is in use.
      */
     public static void atOpaque(LuminelClient client, Matrix4fc modelView, Vec3 cameraPos, Frustum cullFrustum) {
         if (!client.shaderPackInUse()) {

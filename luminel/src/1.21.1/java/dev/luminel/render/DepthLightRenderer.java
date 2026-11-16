@@ -18,13 +18,11 @@ import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GL31;
 
 /**
- * The GPU calls of our renderer ({@link DepthLights}) on 1.21.1, which predates the render pipeline API, so the pass
- * is plain OpenGL: a core shader of the game's ({@link LightShaders}), the uniform blocks in GL uniform buffers bound
- * by hand (1.21.1's uniforms know no blocks), and a framebuffer of its own holding only the main target's colour
- * texture, so that the main depth texture is read while drawing into a framebuffer it is not attached to (reading the
- * depth of the framebuffer being drawn into is undefined, and macOS's driver holds to that). The quad goes through the
- * game's projection of the level, view bobbing included. It alone draws the shadows of Sable's ships, which exist on
- * this version alone.
+ * The GPU calls of our renderer ({@link DepthLights}) on 1.21.1, in plain OpenGL as it predates the render pipeline
+ * API: a core shader ({@link LightShaders}), the uniform blocks in GL buffers bound by hand, and a framebuffer holding
+ * only the main colour, so the main depth can be read while drawing: reading the depth of the framebuffer drawn into
+ * is undefined, and macOS's driver holds to that. It alone draws the shadows of Sable's ships, which exist on this
+ * version alone.
  */
 public final class DepthLightRenderer implements DepthGpu {
     /** The vertices of the quad the lights are drawn with: two triangles. */
@@ -108,10 +106,7 @@ public final class DepthLightRenderer implements DepthGpu {
         return made;
     }
 
-    /**
-     * The buffer is given the block's full size again each frame, so the driver hands over fresh storage rather than
-     * wait for the last frame to finish reading, and filled only as far as written.
-     */
+    /** The buffer is given its full size again each frame, so the driver need not wait for the last frame's read. */
     @Override
     public void write(Block block, ByteBuffer written) {
         if (uniforms[block.ordinal()] == 0) {
@@ -141,10 +136,7 @@ public final class DepthLightRenderer implements DepthGpu {
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, bound);
     }
 
-    /**
-     * Draws with the stand-in shader where the frame has a light standing in and that shader loaded, else with the
-     * lights'; the program may have been linked again since it loaded, so its blocks are bound each time.
-     */
+    /** The blocks are bound each time, as the program may have been linked again since it loaded. */
     @Override
     public void draw(Frame frame, Pass pass) {
         boolean standIn = pass.standIn() && LightShaders.standIn() != null;
@@ -177,10 +169,8 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     /**
-     * The GL texture of the game's lightmap, a texel for each block and sky light level. The game keeps the texture to
-     * itself and hands it to its shaders as their third texture, so it is turned on there as the game does before
-     * drawing the level, which also binds it with the filtering the game gives it, and read back; the shaders' third
-     * texture is then put back as it was.
+     * The GL texture of the game's lightmap, which the game hands only to its shaders, as their third texture: turned
+     * on there as the game does, with its filtering, read back, and the third texture put back as it was.
      */
     private static int lightmapTexture() {
         int before = RenderSystem.getShaderTexture(LIGHTMAP_SHADER_TEXTURE);
@@ -191,10 +181,8 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     /**
-     * Has the light framebuffer hold the main target's colour texture, and answers whether it is complete with it,
-     * checked whenever the texture's id changes. The texture is attached again every frame: a resize deletes the
-     * target's texture and makes a new one, which the driver may hand the same id, and a framebuffer not bound as a
-     * texture is deleted goes on holding the deleted one, so the lights would be drawn where nothing shows them.
+     * Attaches the main colour texture to the light framebuffer every frame, as a resize may give a new texture the old
+     * id while the framebuffer still holds the deleted one; answers whether it is complete, checked as the id changes.
      */
     private boolean attach(RenderTarget target) {
         if (lightTarget == 0) {
@@ -224,10 +212,8 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     /**
-     * Draws the quad, six vertices the vertex shader places from their numbers alone, without depth and without
-     * touching alpha, the state set back to the game's defaults afterwards. The lights are screened into one another
-     * in the shader, and the quad blended ONE, ONE_MINUS_SRC_COLOR screens them into what the scene left; a frame with
-     * a light standing in is drawn unblended, its shader writing the finished colour.
+     * Draws the quad without touching depth or alpha, screened into the scene (ONE, ONE_MINUS_SRC_COLOR), or unblended
+     * where its shader writes the finished colour of a stand-in frame; the state is set back to the game's defaults.
      */
     private void drawQuad(ShaderInstance shader, boolean standIn) {
         RenderSystem.disableDepthTest();

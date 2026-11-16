@@ -1286,8 +1286,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   +0.16, +0.82, +4.28 ms a frame, Veil +1.51, +3.52, +4.84 ms, on an M1 Max): our renderer stays first on 1.21.1
   (`"backend": "auto"`), Veil the player's opt-in (`"veil"`). The same light looked far dimmer under Veil (cubic
   falloff, times the surface's colour), until matched to ours half way to its reach (below); Veil also costs more,
-  cannot draw beside Iris and waits ten seconds after joining. Its strengths, colour following the surface and true
-  normals, are for our renderer to learn. Its shadows (15 November 2026) are
+  cannot draw beside Iris and waits ten seconds after joining (Skyliners crashed when Veil's buffers went on while the
+  player was still joining, never after that wait). Its strengths, colour following the surface and true normals, are
+  for our renderer to learn. Its shadows (15 November 2026) are
   Veil's own occlusion (`setOcclusionEnabled`, from 4.3): a ray marched per pixel through a grid of the blocks round the
   camera, 64 a side, that Veil keeps itself, so the client keeps none for it (`Backend.needsOcclusionGrid`); a light
   takes it when its group asks for shadows and the player has them on, the same two settings as our renderer's. Veil's

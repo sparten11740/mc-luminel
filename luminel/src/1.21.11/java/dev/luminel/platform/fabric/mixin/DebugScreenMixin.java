@@ -13,9 +13,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Adds Luminel's line to the debug screen beside the system's, which the debug screen shows by default, as Fabric
- * registers no entries of its own there. It is not required: should the entry change, it finds nothing and does
- * nothing.
+ * Adds Luminel's line to the debug screen beside the system's, shown by default, as Fabric registers no entries of its
+ * own there. It is not required: should the entry change, it does nothing.
  */
 @Mixin(DebugEntrySystemSpecs.class)
 abstract class DebugScreenMixin {

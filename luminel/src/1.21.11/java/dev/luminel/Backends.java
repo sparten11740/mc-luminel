@@ -9,9 +9,8 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 
 /**
- * The backends this version of the game draws with, which the client starts with: a shader pack declaring Luminel's
- * contract first, which draws the lights inside its own lighting whenever it is in use, then our own renderer, the
- * depth renderer on the game's GPU API, drawing from 1.21.11 on. Veil's lights exist only on Minecraft 1.21.1.
+ * The backends this version draws with: a shader pack declaring Luminel's contract, then our renderer on the game's
+ * GPU API.
  */
 public final class Backends {
     private Backends() {
@@ -19,8 +18,7 @@ public final class Backends {
 
     /**
      * This version's backends, best first: {@code packDeclares} says whether the shader pack in use declares the
-     * contract, and {@code ours} is our renderer; {@code mods}, what the loader says of other mods, is asked only where
-     * another mod's lights can draw, on 1.21.1.
+     * contract; {@code mods} goes unused, as only 1.21.1 has another mod's lights.
      */
     public static List<Backend> make(InstalledMods mods, BooleanSupplier packDeclares, DepthLights ours) {
         return List.of(new ShaderPackBackend(packDeclares, new RegisteredLightsTexture()), ours);

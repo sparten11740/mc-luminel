@@ -11,18 +11,13 @@ import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GL33;
 
 /**
- * Times the light pass on the GPU with OpenGL's timer queries ({@code GL_TIME_ELAPSED}, core since 3.3, so macOS's 4.1
- * has them), since frame rate alone hides what one pass costs: each timed frame's query is read once the GPU has
- * finished it, never waited for, and its time goes to the shared {@link PassTimes} the status command reads.
- * <p>
- * A query wraps the pass on a frame every quarter of a second, and that frame first waits until the GPU has done
- * everything sent before the pass, then has it clear a texture of one pixel, as 1.21.11's timer does. A timer query
- * begun while the GPU is still busy with the frame's earlier passes does not bracket the pass on macOS's OpenGL, run on
- * tile based GPUs through Metal: it reads about a tenth of a millisecond short, below zero for a pass shorter than that
- * (one light's quad); begun on a GPU that has just gone idle, it reads the GPU waking up as well, which the cleared
- * pixel takes on instead. Waiting for the GPU costs the timed frame whatever the GPU still had to do, which is why only
- * a frame every quarter of a second is timed. Timer queries run one at a time per context, so if another mod has one
- * open the timer gives up for good rather than break it.
+ * Times the light pass on the GPU with OpenGL's timer queries, each read once the GPU has finished it, never waited
+ * for, into the {@link PassTimes} the status reads.
+ *
+ * <p>Only a frame every quarter of a second is timed, as that frame first waits for the GPU to finish everything sent
+ * before the pass and then has it clear one pixel: on macOS's OpenGL a query begun on a busy GPU does not bracket the
+ * pass, and one begun on an idle GPU counts its waking. Timer queries run one at a time per context, so if another mod
+ * has one open the timer gives up for good.
  */
 public final class PassTimer implements PassClock {
     /** How long after one timed frame the next may be timed, in nanoseconds: waiting for the GPU costs the frame. */
@@ -38,8 +33,7 @@ public final class PassTimer implements PassClock {
     private boolean gaveUp;
     /** When the next frame may be timed, by {@link System#nanoTime()}. */
     private long nextTimed;
-    /** The framebuffer holding a texture of one pixel the GPU clears to wake up before the timed pass; 0 until the
-     * first pass is timed. */
+    /** The one-pixel framebuffer the GPU clears to wake up before the timed pass; 0 until first timed. */
     private int wakeUp;
 
     @Override
@@ -98,10 +92,8 @@ public final class PassTimer implements PassClock {
     }
 
     /**
-     * Readies the GPU for the timed pass: waits until it has done everything sent before it, so none of the frame's
-     * earlier passes still runs as the pass is timed, and then wakes it with a pixel to clear, so the pass is not
-     * charged for its waking. The clear takes whatever clear colour the game last set, and the framebuffer bound before
-     * is bound again.
+     * Waits for the GPU to finish the frame's earlier passes, then wakes it with a pixel to clear, so the timed pass is
+     * charged for neither; the clear colour is left as the game set it and the bound framebuffer restored.
      */
     private void settle() {
         GL11.glFinish();

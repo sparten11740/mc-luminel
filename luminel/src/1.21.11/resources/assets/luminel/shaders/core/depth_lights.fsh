@@ -2,9 +2,8 @@
 //? if >=26.3
 /*#extension GL_ARB_separate_shader_objects : require*/
 
-// The depth renderer's light shader from 1.21.11 on: what these versions give the shared body
-// (luminel:depth_lights.glsl). The pipeline defines MAX_LIGHTS and, for a frame with a light standing in, STAND_IN.
-// 26.3 imports with #include, a rename Stonecutter makes, and numbers what passes between the shaders.
+// What 1.21.11 and later give the light shader's shared body (luminel:depth_lights.glsl). The pipeline defines
+// MAX_LIGHTS and, for a frame with a light standing in, STAND_IN; on 26.3 Stonecutter renames the imports to #include.
 
 #moj_import <luminel:lighting.glsl>
 #moj_import <luminel:depth_lights_inputs.glsl>

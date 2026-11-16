@@ -17,11 +17,8 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
 /**
- * The library's wiring into NeoForge's render events on 1.21.1: the light shaders are registered as the game loads its
- * shaders, and {@link LevelFrame} is handed the moments the lights may be drawn at, from the stage events fired there,
- * with the event's view (the renderer takes the projection from the game) and the frustum the game culled the level
- * by: once the sky is drawn, before the terrain; once the opaque world, entities and block entities included, is on
- * the main target; and once the whole level is.
+ * The wiring into NeoForge's render events on 1.21.1: registers the light shaders as the game loads its shaders and
+ * hands {@link LevelFrame} the stages the lights may be drawn at.
  */
 public final class NeoForgeRendering {
     private final LuminelClient client;
@@ -38,10 +35,7 @@ public final class NeoForgeRendering {
         NeoForge.EVENT_BUS.addListener(rendering::addDebugLine);
     }
 
-    /**
-     * Adds Luminel's line to the debug screen's game information, before the help on its charts: the backend, the
-     * lights drawn of those placed, the pass's time.
-     */
+    /** Adds Luminel's line to the debug screen's game information, before the help on its charts. */
     private void addDebugLine(CustomizeGuiOverlayEvent.DebugText event) {
         List<String> left = event.getLeft();
         int help = left.lastIndexOf("");
@@ -61,7 +55,7 @@ public final class NeoForgeRendering {
         }
     }
 
-    /** Hands over the stages the lights may be drawn at: after the sky, after block entities, after the level. */
+    /** Hands over the stages: after the sky, before the terrain; after block entities; after the level. */
     private void handOver(RenderLevelStageEvent event) {
         RenderLevelStageEvent.Stage stage = event.getStage();
         Vec3 camera = event.getCamera().getPosition();

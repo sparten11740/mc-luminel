@@ -8,10 +8,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Hands Fabric's render wiring ({@link FabricRendering}) the one moment Fabric's events do not: the game renderer's
- * call to the level renderer returning, once the whole level is drawn, where the lights go under a shader pack. It
- * points at each version's call by its full signature and is not required: should the call change, it finds nothing
- * and does nothing.
+ * Hands {@link FabricRendering} the moment the whole level is drawn, where the lights go under a shader pack, as no
+ * Fabric event marks it. It is not required: should the call change, it does nothing.
  */
 @Mixin(GameRenderer.class)
 abstract class GameRendererMixin {

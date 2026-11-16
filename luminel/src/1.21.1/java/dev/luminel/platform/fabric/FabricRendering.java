@@ -12,13 +12,10 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 /**
- * The library's wiring into Fabric's render events on 1.21.1, as NeoForgeRendering's is into NeoForge's: the light
- * shaders are registered as the game loads its core shaders, the view and the camera are kept as the level starts to
- * draw (the renderer takes the projection from the game) and the frustum the game culls the level by once it is set
- * up, and {@link LevelFrame} is handed the moments the lights may be drawn at: there, before the terrain is drawn; once
- * the opaque world, entities and block entities included, is on the main target, just before the debug renderer and
- * the translucent terrain; and once the whole level is drawn, through {@code mixin.GameRendererMixin}, as Fabric has
- * no event there.
+ * The wiring into Fabric's render events on 1.21.1: registers the light shaders as the game loads its core shaders and
+ * hands {@link LevelFrame} its moments: once the frustum is set up, before the terrain; just before the debug
+ * renderer, once the opaque world and block entities are drawn; and once the whole level is drawn, through
+ * {@code mixin.GameRendererMixin}.
  */
 public final class FabricRendering {
     /** The wiring the mixin reaches, once the client has started. */

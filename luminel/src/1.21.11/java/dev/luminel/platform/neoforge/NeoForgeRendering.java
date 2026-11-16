@@ -25,12 +25,10 @@ import org.joml.Matrix4fc;
 *///?}
 
 /**
- * The library's wiring into NeoForge's render events: its pipelines are registered as the game gathers them, and
- * {@link LevelFrame} is handed the moments the lights may be drawn at: as the level's render state is extracted, where
- * the frustum the game culls the level by is kept; once the opaque terrain and the entities are on the main target
- * (AfterEntities on 1.21.11, AfterOpaqueFeatures from 26.1), so entities are lit and translucent terrain draws over a
- * lit floor, on 26.3 once the whole level is, as every earlier stage lies inside the game's one main render pass; and
- * once the whole level is drawn (AfterLevel).
+ * The wiring into NeoForge's render events: registers the pipelines as the game gathers them and hands
+ * {@link LevelFrame} its moments: as the level's render state is extracted; once the opaque terrain and entities are
+ * drawn, so entities are lit and translucent terrain draws over a lit floor (on 26.3 after the level, as every earlier
+ * stage lies inside the main render pass); and once the whole level is drawn.
  */
 public final class NeoForgeRendering {
     /** Luminel's entry on the debug screen, shown there unless the player turns it off. */
@@ -68,17 +66,14 @@ public final class NeoForgeRendering {
         LightPipelines.all().forEach(event::registerPipeline);
     }
 
-    /** Adds Luminel's line to the debug screen: the backend, the lights drawn of those placed, the pass's time. */
+    /** Adds Luminel's line to the debug screen. */
     private void registerDebugEntry(RegisterDebugEntriesEvent event) {
         event.register(DEBUG_ENTRY, (displayer, level, clientChunk, serverChunk) ->
             displayer.addToGroup(DEBUG_ENTRY, DebugReport.debugScreenLine(client)));
         event.includeInProfile(DEBUG_ENTRY, DebugScreenProfile.DEFAULT, DebugScreenEntryStatus.IN_OVERLAY);
     }
 
-    /**
-     * Keeps the frustum the level is culled by, and hands the client the frame before the level is drawn, for a backend
-     * drawing inside a shader pack: the view is the camera's rotation, as the game draws the level through it.
-     */
+    /** Keeps the frustum and hands over the moment before the level is drawn, seen through the camera's rotation. */
     private void keepFrustum(ExtractLevelRenderStateEvent event) {
         CameraRenderState camera = event.getRenderState().cameraRenderState;
         //? if <26.3 {

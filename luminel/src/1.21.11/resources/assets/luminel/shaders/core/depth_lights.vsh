@@ -4,12 +4,11 @@
 
 #moj_import <luminel:lighting.glsl>
 
-// The one quad every light is drawn with, over the part of the screen the lights reach: its corners from the quad's
-// block, as the CPU worked it out, through the game's own projection, so the view bobbing moves the quad with its
-// lights. The projection's inverse goes on to the light shader unchanged across the quad.
+// The one quad every light is drawn with: its corners from the quad's block through the game's projection, so view
+// bobbing moves it with the lights.
 
-// The game's own projection of the level, view bobbing and screen effects included, as its shaders name it. No import
-// stands inside a `//? if` block here: the game expands an import even in a comment.
+// The game's projection of the level, view bobbing included, as its shaders name it. No import may stand inside a
+// `//? if` block here: the game expands an import even in a comment.
 layout(std140) uniform Projection {
     mat4 ProjMat;
 };
