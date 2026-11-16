@@ -15,12 +15,12 @@ repositories {
 }
 
 dependencies {
-    compileOnly("dev.luminel:luminel-api:0.1.0-alpha.2")
+    compileOnly("dev.luminel:luminel-api:0.1.0-alpha.4")
 }
 ```
 
 Don't bundle or shade it: Luminel's jar carries the same classes. To see the light in your dev client, put Luminel's
-jar for that version and loader (`luminel-0.1.0-alpha.2+1.21.11-neoforge.jar`, say) in the run's `mods` folder.
+jar for that version and loader (`luminel-0.1.0-alpha.4+1.21.11-neoforge.jar`, say) in the run's `mods` folder.
 
 Declare Luminel optional, on the client only:
 
@@ -29,13 +29,13 @@ Declare Luminel optional, on the client only:
 [[dependencies.mymod]]
 modId = "luminel"
 type = "optional"
-versionRange = "[0.1.0-alpha.2,0.2-alpha)"
+versionRange = "[0.1.0-alpha.4,0.2-alpha)"
 ordering = "NONE"
 side = "CLIENT"
 ```
 
 ```json
-"suggests": { "luminel": ">=0.1.0-alpha.2 <0.2.0-" }, "breaks": { "luminel": ">=0.2.0-" }
+"suggests": { "luminel": ">=0.1.0-alpha.4 <0.2.0-" }, "breaks": { "luminel": ">=0.2.0-" }
 ```
 
 Until 1.0 a minor version may change the API, so the range stops at the next minor's first alpha, which Maven and

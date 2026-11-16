@@ -43,7 +43,7 @@ If you make a shader pack, [docs/shader-packs.md](docs/shader-packs.md) explains
 Compile against the API jar. It holds no Minecraft or loader classes, so one jar works for every version and loader:
 
 ```kotlin
-dependencies { compileOnly("dev.luminel:luminel-api:0.1.0-alpha.2") }
+dependencies { compileOnly("dev.luminel:luminel-api:0.1.0-alpha.4") }
 ```
 
 Don't bundle or shade it, since Luminel's own jar carries the same classes. Declare Luminel as an optional client

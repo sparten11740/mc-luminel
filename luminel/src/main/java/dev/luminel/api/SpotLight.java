@@ -17,11 +17,11 @@ package dev.luminel.api;
  */
 public final class SpotLight extends Light {
     /** A new spot light's inner cone, in degrees from its aim: within it, it shines at full strength. */
-    public static final float DEFAULT_INNER_ANGLE = 20F;
+    public static final float DEFAULT_INNER_ANGLE = atRunTime(20F);
     /** A new spot light's outer cone, in degrees from its aim: beyond it, it lights nothing. */
-    public static final float DEFAULT_OUTER_ANGLE = 30F;
+    public static final float DEFAULT_OUTER_ANGLE = atRunTime(30F);
     /** The widest a cone may be, in degrees from its aim: a right angle, lighting all that lies before the light. */
-    public static final float MAX_ANGLE = 90F;
+    public static final float MAX_ANGLE = atRunTime(90F);
     /** A new spot light's shine: as every new light's, aimed straight down, as a lamp under a ceiling hangs. */
     private static final Shine AIMED_DOWN = Shine.DEFAULT.facing(0, -1, 0);
 

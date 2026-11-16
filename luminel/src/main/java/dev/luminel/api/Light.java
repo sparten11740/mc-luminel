@@ -28,14 +28,14 @@ package dev.luminel.api;
  * Veil's lights, shades in its own way.
  */
 public abstract sealed class Light permits PointLight, SegmentLight, SpotLight {
-    /** The farthest a light reaches, in blocks; a longer reach is cut to it. */
-    public static final float MAX_REACH = 32F;
+    /** The farthest a light reaches, in blocks; a longer reach is cut to it. It may rise in a later version. */
+    public static final float MAX_REACH = atRunTime(32F);
     /** A new light's colour, white, as 0xRRGGBB. */
-    public static final int DEFAULT_COLOUR = 0xFFFFFF;
+    public static final int DEFAULT_COLOUR = atRunTime(0xFFFFFF);
     /** A new light's intensity, full. */
-    public static final float DEFAULT_INTENSITY = 1F;
+    public static final float DEFAULT_INTENSITY = atRunTime(1F);
     /** A new light's reach, in blocks. */
-    public static final float DEFAULT_REACH = 8F;
+    public static final float DEFAULT_REACH = atRunTime(8F);
     /** The dimmest and the brightest block light levels the game has. */
     private static final int DIMMEST_LEVEL = 1;
     private static final int BRIGHTEST_LEVEL = 15;
@@ -129,6 +129,19 @@ public abstract sealed class Light permits PointLight, SegmentLight, SpotLight {
 
     Shine shine() {
         return shine;
+    }
+
+    /**
+     * The value given, through a call so that a field set from it is no compile-time constant: a mod reading the field
+     * reads it from the Luminel installed, not from the one it was compiled against.
+     */
+    static float atRunTime(float value) {
+        return value;
+    }
+
+    /** The same, for an int. */
+    static int atRunTime(int value) {
+        return value;
     }
 
     /** A coordinate as given, refused unless it is a finite number of blocks. */

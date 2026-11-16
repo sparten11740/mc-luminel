@@ -208,6 +208,10 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   at least that version, so a mod built against a later API than the oldest it supports asks before calling what came
   later; it answers from two private numbers in `LuminelApi` (never a public constant, which mods would compile into
   themselves), which luminel-api's tests hold to `mod_version`, so a new minor version changes them too.
+- No compile-time constants (16 November 2026): a `static final` field set to a literal is compiled into every mod
+  that reads it, so the API's limits and defaults (`Light.MAX_REACH`, the `DEFAULT_*` values, `SpotLight.MAX_ANGLE`
+  and the default cone) are set through a call (`Light.atRunTime`), and a mod reads those of the Luminel installed: the
+  reach may rise to 64 under a mod compiled at 32. Mods compiled against an earlier alpha keep the values they inlined.
 - Consumers declare it optional, NeoForge `type="optional"` with a `versionRange`, Fabric `suggests` with `breaks`
   past the range, and pin the range (decided 16 November 2026): during 0.x, when a minor version may change the API,
   to the minor they compiled against, `[0.1.0-alpha,0.2-alpha)`, and `suggests` `>=0.1.0- <0.2.0-` with `breaks`

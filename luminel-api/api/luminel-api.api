@@ -1,4 +1,4 @@
-version 0.1.0-alpha.3
+version 0.1.0-alpha.4
 public abstract sealed class dev.luminel.api.Light permits dev.luminel.api.PointLight, dev.luminel.api.SegmentLight, dev.luminel.api.SpotLight {
   public abstract dev.luminel.api.Light colour(int);
   public abstract dev.luminel.api.Light facing(double, double, double);
@@ -13,10 +13,10 @@ public abstract sealed class dev.luminel.api.Light permits dev.luminel.api.Point
   public float intensity();
   public float reach();
   public int colour();
-  public static final float DEFAULT_INTENSITY = 1.0f;
-  public static final float DEFAULT_REACH = 8.0f;
-  public static final float MAX_REACH = 32.0f;
-  public static final int DEFAULT_COLOUR = 16777215;
+  public static final float DEFAULT_INTENSITY;
+  public static final float DEFAULT_REACH;
+  public static final float MAX_REACH;
+  public static final int DEFAULT_COLOUR;
   public static float reachOfLevel(int);
 }
 
@@ -171,9 +171,9 @@ public final class dev.luminel.api.SpotLight extends dev.luminel.api.Light {
   public int hashCode();
   public java.lang.String toString();
   public static dev.luminel.api.SpotLight at(double, double, double);
-  public static final float DEFAULT_INNER_ANGLE = 20.0f;
-  public static final float DEFAULT_OUTER_ANGLE = 30.0f;
-  public static final float MAX_ANGLE = 90.0f;
+  public static final float DEFAULT_INNER_ANGLE;
+  public static final float DEFAULT_OUTER_ANGLE;
+  public static final float MAX_ANGLE;
 }
 
 public interface dev.luminel.api.LightEngine {
