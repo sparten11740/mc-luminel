@@ -75,18 +75,28 @@ vec4 luminelCornerLight(float own, float beside, float besideToo, float across) 
     return vec4(luminelLightmapColour(mean) * shade, shade);
 }
 
+// The face a place lies before, as luminelGameLightOnFace takes it: face, the block of air holding the place; across
+// and down, the steps over the face, taken to face along worldNormal's longest axis; along, where on it the place lies.
+void luminelFaceAt(vec3 place, vec3 worldNormal, out ivec3 face, out ivec3 across, out ivec3 down, out vec2 along) {
+    vec3 extent = abs(worldNormal);
+    across = extent.x >= extent.y && extent.x >= extent.z ? ivec3(0, 1, 0) : ivec3(1, 0, 0);
+    down = extent.z >= extent.x && extent.z >= extent.y ? ivec3(0, 1, 0) : ivec3(0, 0, 1);
+    face = ivec3(floor(place));
+    along = vec2(fract(dot(place, vec3(across))), fract(dot(place, vec3(down))));
+}
+
 // The game's light on a block's face at a place, as the game's smooth lighting lights it: place is in blocks from the
 // world's origin modulo the grid's edge (kept positive), half a block off the surface along worldNormal, so in the
-// block of air before the face, which is taken to face along worldNormal's longest axis. Each corner of the face
-// takes its light from the nine blocks of that layer of air round the place (luminelCornerLight), and the face blends
-// its corners by where on it the place lies, as the game's shaders blend a face's corners. x y z the light darkened
-// for the corners' solid neighbours, w how much it was darkened.
+// block of air before the face (luminelFaceAt). Each corner of the face takes its light from the nine blocks of that
+// layer of air round the place (luminelCornerLight), and the face blends its corners by where on it the place lies,
+// as the game's shaders blend a face's corners. x y z the light darkened for the corners' solid neighbours, w how much
+// it was darkened.
 vec4 luminelGameLightOnFace(vec3 place, vec3 worldNormal) {
-    vec3 extent = abs(worldNormal);
-    ivec3 across = extent.x >= extent.y && extent.x >= extent.z ? ivec3(0, 1, 0) : ivec3(1, 0, 0);
-    ivec3 down = extent.z >= extent.x && extent.z >= extent.y ? ivec3(0, 1, 0) : ivec3(0, 0, 1);
-    ivec3 face = ivec3(floor(place));
-    vec2 along = vec2(fract(dot(place, vec3(across))), fract(dot(place, vec3(down))));
+    ivec3 face;
+    ivec3 across;
+    ivec3 down;
+    vec2 along;
+    luminelFaceAt(place, worldNormal, face, across, down, along);
     float own = luminelGameLightByte(face);
     float before = luminelGameLightByte(face - across);
     float after = luminelGameLightByte(face + across);
@@ -228,11 +238,11 @@ LuminelGameLights luminelStandInLight(vec3 viewPosition, vec3 worldNormal, vec3 
         return LuminelGameLights(vec4(vec3(0.0), shade), vec3(1.0), vec3(1.0));
     }
     vec3 place = gridPlace + cameraInGrid + float(LUMINEL_GAME_LIGHT_WINDOW * 4);
-    vec3 extent = abs(worldNormal);
-    ivec3 across = extent.x >= extent.y && extent.x >= extent.z ? ivec3(0, 1, 0) : ivec3(1, 0, 0);
-    ivec3 down = extent.z >= extent.x && extent.z >= extent.y ? ivec3(0, 1, 0) : ivec3(0, 0, 1);
-    ivec3 face = ivec3(floor(place));
-    vec2 along = vec2(fract(dot(place, vec3(across))), fract(dot(place, vec3(down))));
+    ivec3 face;
+    ivec3 across;
+    ivec3 down;
+    vec2 along;
+    luminelFaceAt(place, worldNormal, face, across, down, along);
     vec2 own = luminelGameLightBytes(face);
     vec2 before = luminelGameLightBytes(face - across);
     vec2 after = luminelGameLightBytes(face + across);
