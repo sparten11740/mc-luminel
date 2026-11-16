@@ -159,9 +159,9 @@ vec4 luminelGameLightAt(vec3 viewPosition, vec3 worldNormal, vec3 gridPlace, vec
 // How far a stand-in light recolours its block's game light: this times its falloff, held to 1, so wholly out to three
 // quarters of its reach with 8, fading to the game's own colour at the reach.
 const float LUMINEL_STAND_IN_REACHED = 8.0;
-// How strong a stand-in light must be, in its brightest channel, to recolour wholly: a quarter with 4, so a fading
-// light lets the colour go smoothly.
-const float LUMINEL_STAND_IN_STRENGTH = 4.0;
+// How strong a stand-in light must be, in its brightest channel, to recolour wholly: a 64th with 64, so a dim light
+// turns all of its blocks' game light to its hue, and only one going black, which has no hue, lets it go.
+const float LUMINEL_STAND_IN_STRENGTH = 64.0;
 // The least a channel of the stand-in blocks' game light counts against its brightest when its warm hue is taken out:
 // the lightmap's block light is weak in blue, and a channel cannot be grown from nothing.
 const float LUMINEL_STAND_IN_LEAST_HUE = 0.3;

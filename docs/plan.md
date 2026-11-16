@@ -587,6 +587,13 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   by its cone's share too, so the recolouring ends at neither edge at a step: pink at every distance
   (`stand-in-facing`). Such a light's pixels behind it are now shaded, which was not timed.
 
+  A dim stand-in light recolours all of its blocks' game light (17 November 2026, every tree). How far a light
+  recoloured that light was held to four times its strength (colour times intensity and fade, in its brightest
+  channel), from before its share carried its fade, so a light under a quarter of full strength, a strip whose pieces
+  are mostly dark, say, left the rest warm wherever it gave less itself than its blocks' game light: a wall it only
+  grazes read half cyan, half warm. The hold is now a 64th (`LUMINEL_STAND_IN_STRENGTH`), there only as a light gone
+  black has no hue; the fade still goes by the share. The brightness stays the game light's (`stand-in-graze`).
+
   A glowing block's own faces keep its own glow (16 November 2026, every tree). The game lights such a block's faces
   by its own light in the air before them, so its stand-in light took that share out and recoloured it, so did every
   other stand-in light in reach, their hues mixed, and those its faces turned towards lit them besides: under the

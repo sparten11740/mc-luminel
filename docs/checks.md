@@ -954,3 +954,39 @@ read 91,145,198. Every other check of light played beside it held on the three n
 Not played: the end, lava, powder snow, darkness (its fog pulses, so two readings do not compare), a
 biome's thick fog, rain; 26.1.2 and 26.2, Fabric, Sodium. The cost was not measured cleanly: with other clients
 running the timer read 0.5 to 0.8 ms for one light and for 64 alike, fogged or not.
+
+## A wall a dim stand-in strip grazes, 17 Nov 2026
+
+A cyan strip (24A89C, reach 9) along the edge of a white concrete wall and a plank ceiling in the closed room, a
+tenth of a block from both, facing down and out of the edge, standing in for light blocks of level 9 in its cells:
+the wall 0.6, 1.3 and 2 blocks under its line, with its red over green, each above the wall's reading in the dark
+(15 15 15), where the colour's own is 0.21 (`stand-in-graze`). On 26.3 NeoForge, by the game's light alone 91 81 57,
+98 87 61 and 87 78 55, by the strip's intensity:
+
+| intensity | 1 | 0.5 | 0.3 | 0.2 | 0.1 | 0.05 |
+|---|---|---|---|---|---|---|
+| before, 1.3 under: colour, red over green | 35 106 100, 0.22 | 34 103 97, 0.22 | 45 99 90, 0.36 | 61 95 82, 0.57 | 79 92 72, 0.83 | 90 91 68, 0.99 |
+
+Before, at 0.2, the three heights read 53 90 79 (0.52), 60 95 81 (0.57) and 55 84 71 (0.58): as bright as the game's
+light, about half of it left warm, the same down the wall. Now, at 0.2 and at full:
+
+| | 0.6 under | 1.3 under | 2 under |
+|---|---|---|---|
+| 26.3 NeoForge, 0.2 | 30 94 88 (0.21) | 33 100 94 (0.21) | 30 88 84 (0.21) |
+| 26.3 NeoForge, full | 35 116 110 (0.21) | 35 106 100 (0.21) | 31 92 87 (0.21) |
+| 1.21.11 NeoForge, 0.2 | 32 96 91 (0.21) | 34 102 97 (0.21) | 31 91 87 (0.21) |
+| 1.21.11 NeoForge, full | 36 117 111 (0.21) | 36 108 102 (0.22) | 32 94 89 (0.21) |
+| 1.21.1 NeoForge with Sable, 0.2 | 31 92 87 (0.21) | 33 97 92 (0.21) | 30 86 82 (0.21) |
+| 1.21.1 NeoForge with Sable, full | 35 116 109 (0.21) | 35 103 97 (0.22) | 31 89 84 (0.21) |
+
+The screenshot at 0.2 showed the wall and the floor a grey green before and the strip's cyan now, no brighter.
+
+`loads in-world lights stand-in stand-in-warm stand-in-fade stand-in-facing stand-in-graze own-glow housing corner
+cove dim-room block-lights quiet` held on 1.21.11 NeoForge, 26.3 NeoForge and 1.21.1 NeoForge with Sable 2.0.6 and
+its Veil 4.3.2, the log quiet, their readings as before: `stand-in-fade` red 107 107 154 154 178 a tick apart,
+`stand-in-facing` pink 0.5 within 3. With all three clients playing at once, `own-glow` on 1.21.1 read the pad
+beside the sea lantern before the light without its block was worked out (-16); played alone it held (+71, +91).
+
+Not played: Fabric, 26.1.2 and 26.2; Sodium or a shader pack; a light dimmer than a 64th of full strength, which
+lets the game light's own hue back; cost, which the change does not touch. `stand-in-graze` was seen to fail before
+on 26.3 only. Other agents' clients ran beside these.

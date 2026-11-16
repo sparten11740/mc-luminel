@@ -1,9 +1,9 @@
 // The checks of lights standing in for their blocks' game light: in their own colour, warm white, fading, facing
-// away from a wall, in a dim room and over a glowing block's own faces.
+// away from a wall, dim along a wall they graze, in a dim room and over a glowing block's own faces.
 import { must, send } from "../blockpilot.mjs";
 import {
   buildRoom, change, FACE_CAMERA_HIGH, faceTheWall, FADE_BETWEEN, FADE_GONE_BY, FADE_SAMPLES, fillBlocks, layPad,
-  layPatch, LIT, onFace, onPad, over, photograph, pos, read, readPoints, ROOM_CAMERA_HEIGHT, SPOT, STILL,
+  layPatch, LIT, onFace, onPad, over, photograph, pos, read, readPoints, ROOM_CAMERA_HEIGHT, ROOM_HALF, SPOT, STILL,
   STRIP_BLOCK_LIGHT, SURFACE, tint, wallBlocks, WALL_EAST,
 } from "./pad.mjs";
 import { expect } from "./run.mjs";
@@ -33,6 +33,19 @@ const BEHIND_SMOOTH = 8;
 const BEHIND_PINK = 0.3;
 // The askew camera, west and north of the wall's middle, in blocks.
 const BEHIND_ASKEW = [1.5, 3.5];
+// A cyan strip along the edge of the room's south wall, laid white, and a plank ceiling so high over the floor, so
+// far from both, in blocks, facing down and out of the edge: its colour, its cells' light level and reach, and the
+// intensity it is dimmed to, as a strip whose pieces are mostly dark.
+const GRAZE_COLOUR = "24a89c";
+const GRAZE_LEVEL = 9;
+const GRAZE_DIM = 0.2;
+const GRAZE_CEILING = 3;
+const GRAZE_OFF = 0.1;
+// How far under its line the wall is read, in blocks; how far its red over green, each above its reading in the
+// dark, may lie from the colour's own; and the least share of the game light's brightest channel it must keep.
+const GRAZE_UNDER = [0.6, 1.3, 2];
+const GRAZE_HUE = 0.08;
+const GRAZE_KEPT = 0.9;
 // The dim room's red strip, facing down: its height over the floor, half length and reach, in blocks.
 const DIM_ROOM_STRIP_HIGH = 2;
 const DIM_ROOM_STRIP_HALF = 2;
@@ -216,6 +229,64 @@ function checkStandInFacing(node, start) {
   }
 }
 
+/** Red over green: of the grazing strip's colour, or of a spot of the wall above its reading in the dark. */
+function redOverGreen(spot, dark) {
+  const [red, green] = spot ? [spot.r - dark.r, spot.g - dark.g]
+    : [parseInt(GRAZE_COLOUR.slice(0, 2), 16), parseInt(GRAZE_COLOUR.slice(2, 4), 16)];
+  return red / Math.max(green, 1);
+}
+
+/** Whether the wall under the grazing strip reads its hue at every spot, as bright as by the game's light alone. */
+function grazeHeld(dark, alone, under, spots) {
+  const brightest = ({ r, g, b }) => Math.max(r, g, b);
+  return Object.keys(spots).every((name) => Math.abs(redOverGreen(under[name], dark[name]) - redOverGreen())
+    <= GRAZE_HUE && brightest(under[name]) >= GRAZE_KEPT * brightest(alone[name]));
+}
+
+/** What the wall under the grazing strip read at each spot: its colour and its red over green. */
+function grazeSeen(dark, under, spots) {
+  return Object.keys(spots).map((name) => `${["r", "g", "b"].map((channel) => Math.round(under[name][channel]))
+    .join(" ")} (${redOverGreen(under[name], dark[name]).toFixed(2)})`).join(", ");
+}
+
+function checkStandInGraze(node, start) {
+  const centre = buildRoom(node, start);
+  const [x, y, z] = centre.map(Math.floor);
+  const [face, high] = [z + ROOM_HALF + 1, y + GRAZE_CEILING];
+  const wall = `${x - ROOM_HALF} ${y} ${face} ${x + ROOM_HALF} ${high - 1} ${face}`;
+  const ceiling = `${x - ROOM_HALF} ${high} ${face - 3} ${x + ROOM_HALF} ${high} ${face - 1}`;
+  const cells = `${x - ROOM_HALF} ${high - 1} ${face - 1} ${x + ROOM_HALF} ${high - 1} ${face - 1}`;
+  const line = [high - GRAZE_OFF, face - GRAZE_OFF];
+  const strip = (step, intensity) => `luminel:light ${step} strip ${pos([x - ROOM_HALF, ...line])} `
+    + `${pos([x + ROOM_HALF + 1, ...line])} colour=${GRAZE_COLOUR} reach=${GRAZE_LEVEL} intensity=${intensity} `
+    + "facing=0,-1,-1 standin=on";
+  const spots = Object.fromEntries(GRAZE_UNDER.map((under, at) =>
+    [`h${at}`, [centre[0], line[0] - under, face - SURFACE]]));
+  try {
+    fillBlocks(node, wall, "white_concrete");
+    fillBlocks(node, ceiling, "oak_planks");
+    must(node, `camera at ${pos([centre[0], y + GRAZE_CEILING / 2, face - ROOM_HALF - 2])} `
+      + `look ${pos([centre[0], y + GRAZE_CEILING / 2, face])}`);
+    const dark = readPoints(node, "", spots, SPOT / 2);
+    fillBlocks(node, cells, `light[level=${GRAZE_LEVEL}]`);
+    const alone = readPoints(node, `wait ${STAND_IN_SETTLE}`, spots, SPOT / 2);
+    const dim = readPoints(node, `${strip("add", GRAZE_DIM)}; wait ${STAND_IN_SETTLE}; wait ${STAND_IN_SETTLE}`,
+      spots, SPOT / 2);
+    photograph(node, "stand-in-graze");
+    const full = readPoints(node, `${strip("move", 1)}; wait ${STAND_IN_SETTLE}`, spots, SPOT / 2);
+    expect(grazeHeld(dark, alone, dim, spots) && grazeHeld(dark, alone, full, spots),
+      "the wall a dim strip standing in for its blocks grazes reads the strip's hue, as bright as the game's light",
+      `red over green ${redOverGreen().toFixed(2)} in its colour; under its line by ${GRAZE_UNDER.join(", ")} blocks, `
+        + `by the game's light alone ${grazeSeen(dark, alone, spots)}; dimmed to ${GRAZE_DIM}, `
+        + `${grazeSeen(dark, dim, spots)}; at full, ${grazeSeen(dark, full, spots)}`);
+  } finally {
+    send(node, "?luminel:light remove strip");
+    send(node, `?server fill ${cells} minecraft:air`);
+    send(node, `?server fill ${ceiling} minecraft:air`);
+    send(node, `?server fill ${wall} minecraft:gray_concrete`);
+  }
+}
+
 /** The spots at every other texel of the block under a point of its top face, by name. */
 function texelSpots(at) {
   const [x, y, z] = [Math.floor(at[0]), at[1] + SURFACE, Math.floor(at[2])];
@@ -333,6 +404,8 @@ export const CHECKS = [
     about: "a removed stand-in light gives its blocks' warm game light back as it fades, not at once" },
   { name: "stand-in-facing", needs: ["drawing", "stand-ins"], run: checkStandInFacing,
     about: "the wall behind a facing light standing in for its blocks reads the light's colour smoothly, no streaks" },
+  { name: "stand-in-graze", needs: ["drawing", "stand-ins"], run: checkStandInGraze,
+    about: "the wall a dim strip standing in for its blocks only grazes reads the strip's hue, none of it left warm" },
   { name: "dim-room", needs: ["drawing", "own-shading"], run: checkDimRoom,
     about: "a dim room's blackstone keeps its texture under a strip, and reads no brighter the dimmer the room" },
   { name: "own-glow", needs: ["drawing", "stand-ins"], run: checkOwnGlow,
