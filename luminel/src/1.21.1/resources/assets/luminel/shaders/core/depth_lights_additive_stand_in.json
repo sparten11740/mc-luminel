@@ -1,0 +1,19 @@
+{
+    "vertex": "luminel:depth_lights",
+    "fragment": "luminel:depth_lights_additive_stand_in",
+    "samplers": [
+        { "name": "DepthSampler" },
+        { "name": "SceneSampler" },
+        { "name": "LightmapSampler" },
+        { "name": "GameLightSampler" },
+        { "name": "GameLightWithoutSampler" },
+        { "name": "VolumeSampler" },
+        { "name": "TileSampler" }
+    ],
+    "uniforms": [
+        {
+            "name": "ProjMat", "type": "matrix4x4", "count": 16,
+            "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ]
+        }
+    ]
+}

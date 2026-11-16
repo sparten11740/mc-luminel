@@ -99,6 +99,13 @@ public final class DepthLightRenderer implements Backend {
      */
     private int gameLightTexture;
     private GameLightGrid uploadedGameLight;
+    /**
+     * The game's light without the blocks lights stand in for, a second texture as the first, the grid last uploaded
+     * into it, and the stand-ins the last frame was handed, for the report.
+     */
+    private int withoutTexture;
+    private GameLightGrid uploadedWithout;
+    private StandIns standIns;
     /** The vertex array the quad is drawn with, holding no vertices; 0 until first drawn. */
     private int noVertices;
     /** The framebuffer drawn into, holding only the main colour texture; 0 until first drawn. */
@@ -156,6 +163,12 @@ public final class DepthLightRenderer implements Backend {
         return shaping.current().readsGameLight();
     }
 
+    /** The default shaping has lights stand in, as it alone reads the game's light. */
+    @Override
+    public boolean drawsStandIns() {
+        return shaping.current().readsGameLight();
+    }
+
     @Override
     public void draw(Frame frame, List<? extends DrawnLight> lights) {
         if (lights.isEmpty()) {
@@ -163,7 +176,10 @@ public final class DepthLightRenderer implements Backend {
             return;
         }
         Shaping mode = shaping.current();
-        ShaderInstance shader = LightShaders.of(mode);
+        GameLightGrid without = mode.readsGameLight() && frame.standIns() != null ? frame.standIns().grid() : null;
+        boolean standIn = without != null && LightShaders.standIn() != null;
+        standIns = frame.standIns();
+        ShaderInstance shader = standIn ? LightShaders.standIn() : LightShaders.of(mode);
         RenderTarget target = frame.target();
         if (shader == null || !target.useDepth || !attach(target) || !LightShaders.bindBlocks(shader)) {
             return;
@@ -180,6 +196,9 @@ public final class DepthLightRenderer implements Backend {
         if (mode.readsGameLight()) {
             uploadGameLight(frame.gameLight());
         }
+        if (standIn) {
+            uploadWithout(without);
+        }
         int bound = GlStateManager.getBoundFramebuffer();
         timer.begin();
         copyScene(target);
@@ -191,6 +210,9 @@ public final class DepthLightRenderer implements Backend {
             shader.setSampler(LightShaders.LIGHTMAP_SAMPLER, lightmapTexture());
             shader.setSampler(LightShaders.GAME_LIGHT_SAMPLER, gameLightTexture);
         }
+        if (standIn) {
+            shader.setSampler(LightShaders.GAME_LIGHT_WITHOUT_SAMPLER, withoutTexture);
+        }
         shader.PROJECTION_MATRIX.set(RenderSystem.getProjectionMatrix());
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, lightTarget);
         GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, UniformBlock.FRAME.binding(), frameBuffer);
@@ -199,7 +221,7 @@ public final class DepthLightRenderer implements Backend {
         GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, UniformBlock.SHADOWS.binding(), shadowsBuffer);
         GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, UniformBlock.SHIP_SHADOWS.binding(), shipShadowsBuffer);
         GlStateManager._glBindBuffer(GL31.GL_UNIFORM_BUFFER, 0);
-        drawQuad(shader, mode);
+        drawQuad(shader, mode, standIn);
         timer.end();
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, bound);
     }
@@ -229,7 +251,8 @@ public final class DepthLightRenderer implements Backend {
         if (pass == null) {
             return null;
         }
-        return pass + "; " + volumes.report() + (uploadedGameLight == null ? "" : "; " + uploadedGameLight.report());
+        return pass + "; " + volumes.report() + (uploadedGameLight == null ? "" : "; " + uploadedGameLight.report())
+            + (standIns == null ? "" : "; " + standIns.report());
     }
 
     /**
@@ -331,18 +354,11 @@ public final class DepthLightRenderer implements Backend {
     }
 
     /**
-     * Makes the game light's texture the first time, RGBA8 read texel by texel, and uploads the sections of the game's
-     * light changed since the last frame, or every section of a grid made anew, the rows packed one after another.
+     * Makes the game light's texture the first time, and uploads the sections of the game's light changed since the
+     * last frame, or every section of a grid made anew.
      */
     private void uploadGameLight(GameLightGrid grid) {
-        if (gameLightTexture == 0) {
-            gameLightTexture = TextureUtil.generateTextureId();
-            GlStateManager._bindTexture(gameLightTexture);
-            GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
-            GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
-            GlStateManager._texImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, GameLightGrid.TEXTURE_WIDTH,
-                GameLightGrid.TEXTURE_HEIGHT, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, null);
-        }
+        gameLightTexture = gridTexture(gameLightTexture);
         if (grid == null) {
             return;
         }
@@ -350,7 +366,39 @@ public final class DepthLightRenderer implements Backend {
             grid.uploadAllAgain();
             uploadedGameLight = grid;
         }
-        GlStateManager._bindTexture(gameLightTexture);
+        writeGrid(gameLightTexture, grid);
+    }
+
+    /**
+     * Makes the second texture the first time, and uploads the sections of the game's light without the blocks lights
+     * stand in for changed since the last frame, or every section of a grid made anew.
+     */
+    private void uploadWithout(GameLightGrid grid) {
+        withoutTexture = gridTexture(withoutTexture);
+        if (grid != uploadedWithout) {
+            grid.uploadAllAgain();
+            uploadedWithout = grid;
+        }
+        writeGrid(withoutTexture, grid);
+    }
+
+    /** A texture for a grid of the game's light, RGBA8 read texel by texel: the one given, or made if there is none. */
+    private static int gridTexture(int texture) {
+        if (texture != 0) {
+            return texture;
+        }
+        int made = TextureUtil.generateTextureId();
+        GlStateManager._bindTexture(made);
+        GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+        GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+        GlStateManager._texImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, GameLightGrid.TEXTURE_WIDTH,
+            GameLightGrid.TEXTURE_HEIGHT, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, null);
+        return made;
+    }
+
+    /** Uploads a grid's changed sections into its texture, the rows packed one after another. */
+    private static void writeGrid(int texture, GameLightGrid grid) {
+        GlStateManager._bindTexture(texture);
         GlStateManager._pixelStore(GL11.GL_UNPACK_ROW_LENGTH, 0);
         GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_ROWS, 0);
         GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_PIXELS, 0);
@@ -431,16 +479,22 @@ public final class DepthLightRenderer implements Backend {
      * depth and without touching alpha, the state set back to the game's defaults afterwards. In the additive mode
      * the lights are screened into one another in the shader, and the quad blended ONE, ONE_MINUS_SRC_COLOR screens
      * them into what the scene left, so every light takes its share of the headroom up to white, in any order; the
-     * scene and hue modes add their light, as they do on the other trees.
+     * scene and hue modes add their light, as they do on the other trees. A frame with a light standing in for its
+     * block's game light is drawn unblended, its shader writing the finished colour, as no blend can darken what it is
+     * screened into.
      */
-    private void drawQuad(ShaderInstance shader, Shaping mode) {
+    private void drawQuad(ShaderInstance shader, Shaping mode, boolean standIn) {
         RenderSystem.disableDepthTest();
         RenderSystem.depthMask(false);
         RenderSystem.colorMask(true, true, true, false);
-        RenderSystem.enableBlend();
         GlStateManager.DestFactor destination = mode == Shaping.ADDITIVE
             ? GlStateManager.DestFactor.ONE_MINUS_SRC_COLOR : GlStateManager.DestFactor.ONE;
-        RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE, destination);
+        if (standIn) {
+            RenderSystem.disableBlend();
+        } else {
+            RenderSystem.enableBlend();
+            RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE, destination);
+        }
         shader.apply();
         if (noVertices == 0) {
             noVertices = GlStateManager._glGenVertexArrays();

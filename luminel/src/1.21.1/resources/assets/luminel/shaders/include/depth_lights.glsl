@@ -18,10 +18,11 @@
 // the ship's blocks; a frame none of whose lights has shadows reads no light's entry.
 
 // Veil, which Sable carries, reads every core shader of the game's, writes it out again and links it, and looks up each
-// uniform the program then has, a uniform block's among them. Three things here are as they are for it. No function is
+// uniform the program then has, a uniform block's among them. Four things here are as they are for it. No function is
 // declared without its body, which Veil's writer fails on, so luminelVolumeTexel is defined before the import that
 // calls it, as are the game light's readers (luminelGameLightGridTexel, luminelLightmapColour). No while loop is used,
-// whose body Veil writes out without its semicolons. And every uniform block holds nothing but arrays, of two or more
+// whose body Veil writes out without its semicolons, and no function without a value returns early, a bare return
+// failing Veil's writer too (addStandIn). And every uniform block holds nothing but arrays, of two or more
 // ints, floats, their vectors or float matrices: any other member Veil warns of, each entry of an array of structs by
 // name, every time the program is linked. So the frame's block, the shadows' and the ships' shadows' are read as rows
 // of four ints, in the bytes LightBlocks and VisibilityVolumes write, their floats taken from the ints' bits.
@@ -66,6 +67,19 @@ vec3 luminelLightmapColour(vec2 levels) {
 }
 #endif
 #define LUMINEL_GAME_LIGHT_READERS_DEFINED
+
+// STAND_IN is defined by the fragment shader drawn for a frame with a light standing in for its block's own game
+// light (Light.standingIn; core/depth_lights_additive_stand_in.fsh), which reads a second grid of the game's light,
+// that without such blocks, and is drawn unblended, writing the finished colour (see main). Its reader has its body
+// here, before the import that calls it, as Veil asks.
+#ifdef STAND_IN
+#define LUMINEL_STAND_IN
+uniform sampler2D GameLightWithoutSampler;
+
+vec4 luminelGameLightWithoutTexel(ivec2 texel) {
+    return texelFetch(GameLightWithoutSampler, texel, 0);
+}
+#endif
 
 #moj_import <luminel:game_light.glsl>
 #moj_import <luminel:depth_lights_room.glsl>
@@ -157,6 +171,9 @@ struct Lit {
     // the same light, so it is worked out again only as that changes.
     float hangsIn;
     vec3 surface;
+    // What the lights are screened into: the scene, or, under lights standing in for their blocks' game light, the
+    // scene with that light taken out as far as those lights cover the pixel.
+    vec3 base;
     // The light added so far.
     vec3 light;
 };
@@ -225,11 +242,71 @@ void addLight(int light, inout Lit lit) {
     // the surface showed, then screened into what the lights before it left, as the blend screens them all into the
     // scene. No light grows past 1 in a channel, so nothing passes white.
     vec3 onSurface = luminelOnSurface(one, lit.surface, lit.position, Lights[light * 4], Lights[light * 4 + 1]);
-    lit.light += luminelHeadroomBoost(onSurface, lit.scene, LUMINEL_HEADROOM_BOOST) * (1.0 - lit.light);
+    lit.light += luminelHeadroomBoost(onSurface, lit.base, LUMINEL_HEADROOM_BOOST) * (1.0 - lit.light);
 #else
     lit.light += one;
 #endif
 }
+
+#ifdef STAND_IN
+// What the lights standing in for their blocks' game light do at a pixel, summed over them: what they deliver there
+// themselves, the colour to recolour the game's light to, each light's hue by how far it reaches the pixel, with
+// those weights' sum, and the share of the game's light no light recolours.
+struct StandIn {
+    vec3 direct;
+    vec3 tint;
+    float weight;
+    float unrecoloured;
+};
+
+// Adds a light of the lights' block to the sum if it stands in for its block's game light. It recolours by its
+// distance alone, whatever stands between and however the surface faces it, as the game's own light is there all the
+// same; what it delivers itself counts its facing, cone and shadow.
+void addStandIn(int light, Lit lit, inout StandIn sum) {
+    vec4 colour = Lights[light * 4 + 2];
+    if (luminelStandsIn(colour)) {
+        vec4 first = Lights[light * 4];
+        vec4 second = Lights[light * 4 + 1];
+        vec3 toLight = luminelNearestOnStretch(lit.position, first.xyz, second.xyz) - lit.position;
+        float strength = max(max(colour.r, colour.g), colour.b);
+        float reached = min(1.0, LUMINEL_STAND_IN_REACHED * luminelFalloff(dot(toLight, toLight), first.w))
+            * min(1.0, LUMINEL_STAND_IN_STRENGTH * strength);
+        sum.tint += colour.rgb / max(strength, 1e-4) * reached;
+        sum.weight += reached;
+        sum.unrecoloured *= 1.0 - reached;
+        vec3 one = luminelShadeInCone(lit.position, lit.normal, first, second, colour, Lights[light * 4 + 3]);
+        if (Frame[1].y != 0) {
+            one *= luminelVolumeVisibility(lit.volumePlace, one, shadowOf(light))
+                * shipVisibility(lit.volumePlace, one, Shadows[light * SHADOW_ROWS + 2].w);
+        }
+        sum.direct += one;
+    }
+}
+
+// The scene at a pixel as the lights are screened into it, the game's light of the blocks lights stand in for changed
+// for those lights (luminelStandInBase): nearby and entry are the first lights to try, as main found them, and
+// viewToWorld is the frame's. A pixel no stand-in light reaches reads nothing more and keeps the scene.
+vec3 standInBase(Lit lit, int nearby, int roundCamera, int entry, int lastEntry, mat4 viewToWorld) {
+    StandIn sum = StandIn(vec3(0.0), vec3(0.0), 0.0, 1.0);
+    for (; nearby < roundCamera; nearby++) {
+        addStandIn(nearby, lit, sum);
+    }
+    for (; entry < lastEntry; entry++) {
+        addStandIn(listedLight(entry), lit, sum);
+    }
+    if (sum.weight <= 0.0) {
+        return lit.scene;
+    }
+    vec3 worldNormal = mat3(viewToWorld) * lit.normal;
+    vec3 gridPlace = luminelGridPlace(lit.position + lit.normal * LUMINEL_GAME_LIGHT_LIFT, viewToWorld,
+        intBitsToFloat(Frame[6].xyz));
+    LuminelGameLights gameLight = luminelStandInLight(lit.position, worldNormal, gridPlace,
+        intBitsToFloat(Frame[7].xyz));
+    float faceShade = luminelFaceShade(worldNormal, intBitsToFloat(Frame[6].w), intBitsToFloat(Frame[7].w));
+    return luminelStandInBase(lit.scene, gameLight, faceShade, sum.direct, sum.tint / sum.weight,
+        1.0 - sum.unrecoloured);
+}
+#endif
 
 void main() {
     ivec2 pixel = ivec2(gl_FragCoord.xy);
@@ -276,6 +353,10 @@ void main() {
     lit.hangsIn = -1.0;
     lit.surface = vec3(1.0);
     lit.light = vec3(0.0);
+    lit.base = lit.scene;
+#ifdef STAND_IN
+    lit.base = standInBase(lit, nearby, roundCamera, entry, listed.y, viewToWorld);
+#endif
     for (; nearby < roundCamera; nearby++) {
         addLight(nearby, lit);
     }
@@ -289,5 +370,10 @@ void main() {
     lit.light *= luminelHue(lit.scene);
 #endif
 
+#ifdef STAND_IN
+    // Unblended: the base with the lights screened into it, as the blend screens them into the scene.
+    fragColor = vec4(lit.base + lit.light * (1.0 - lit.base), 1.0);
+#else
     fragColor = vec4(lit.light, 1.0);
+#endif
 }

@@ -43,6 +43,17 @@ public final class LightShaders {
     public static final String LIGHTMAP_SAMPLER = "LightmapSampler";
     /** The game's own light round the camera, a byte a block ({@link GameLightGrid}), read by the default shaping. */
     public static final String GAME_LIGHT_SAMPLER = "GameLightSampler";
+    /**
+     * The game's light round the camera without the blocks whose own light lights stand in for ({@link StandIns}), a
+     * second texture laid out as the first, read by the stand-in shader.
+     */
+    public static final String GAME_LIGHT_WITHOUT_SAMPLER = "GameLightWithoutSampler";
+    /**
+     * The default shaping's shader for a frame with a light standing in for its block's game light, which defines
+     * {@code STAND_IN} for the shader's body and is drawn unblended.
+     */
+    public static final ResourceLocation STAND_IN = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
+        "depth_lights_additive_stand_in");
     /** The lights' visibility volumes, a texture made with linear filtering ({@link VisibilityVolumes}). */
     public static final String VOLUME_SAMPLER = "VolumeSampler";
     /** The texture the tiles list the lights in, a texel a tile and then a texel an entry ({@link TiledLights}). */
@@ -58,6 +69,8 @@ public final class LightShaders {
 
     /** Each mode's shader as last loaded; a mode is missing until its shader has loaded and passed the check. */
     private static final Map<Shaping, ShaderInstance> LOADED = new EnumMap<>(Shaping.class);
+    /** The stand-in shader as last loaded, or null until it has loaded and passed the check. */
+    private static ShaderInstance standIn;
     /** How many uniform buffer binding points the device has, found as the first shader loads; -1 until then. */
     private static int bindingPoints = -1;
 
@@ -119,21 +132,38 @@ public final class LightShaders {
      */
     public static void loaded(Shaping shaping, ShaderInstance shader) {
         LOADED.remove(shaping);
+        if (checked(shader)) {
+            LOADED.put(shaping, shader);
+        }
+    }
+
+    /** Takes the stand-in shader as the game has loaded it, checked as every mode's is. */
+    public static void standInLoaded(ShaderInstance shader) {
+        standIn = checked(shader) ? shader : null;
+    }
+
+    /** The stand-in shader, or null while it has not loaded. */
+    public static ShaderInstance standIn() {
+        return standIn;
+    }
+
+    /** Whether a shader as loaded can be drawn with: its blocks fit what is written and it has the projection. */
+    private static boolean checked(ShaderInstance shader) {
         if (bindingPoints < 0) {
             bindingPoints = GL11.glGetInteger(GL31.GL_MAX_UNIFORM_BUFFER_BINDINGS);
         }
         if (shader.PROJECTION_MATRIX == null) {
             Luminel.LOGGER.error("The light shader has no projection uniform ProjMat; the lights are not drawn");
-            return;
+            return false;
         }
         int program = shader.getId();
         for (UniformBlock block : UniformBlock.values()) {
             if (!fits(program, block)) {
-                return;
+                return false;
             }
         }
         logWhatVeilWarnsOf(shader);
-        LOADED.put(shaping, shader);
+        return true;
     }
 
     /**

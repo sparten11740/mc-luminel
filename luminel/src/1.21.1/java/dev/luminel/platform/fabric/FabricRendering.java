@@ -63,6 +63,7 @@ public final class FabricRendering {
             Shaping shaping = shader.getKey();
             context.register(shader.getValue(), LightShaders.FORMAT, loaded -> LightShaders.loaded(shaping, loaded));
         }
+        context.register(LightShaders.STAND_IN, LightShaders.FORMAT, LightShaders::standInLoaded);
     }
 
     private void keepView(WorldRenderContext context) {

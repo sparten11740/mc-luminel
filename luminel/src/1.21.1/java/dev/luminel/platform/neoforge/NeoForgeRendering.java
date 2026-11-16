@@ -42,6 +42,7 @@ public final class NeoForgeRendering {
             Shaping shaping = shader.getKey();
             event.registerShader(load(event, shader.getValue()), loaded -> LightShaders.loaded(shaping, loaded));
         }
+        event.registerShader(load(event, LightShaders.STAND_IN), LightShaders::standInLoaded);
     }
 
     private static ShaderInstance load(RegisterShadersEvent event, ResourceLocation location) {
