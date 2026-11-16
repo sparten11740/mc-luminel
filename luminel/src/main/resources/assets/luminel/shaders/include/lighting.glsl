@@ -54,6 +54,9 @@ const int LUMINEL_QUAD_VERTICES = 6;
 // Where each of those vertices falls on the light's rectangle, from its least corner (0, 0) to its most (1, 1).
 const vec2 LUMINEL_QUAD_CORNERS[LUMINEL_QUAD_VERTICES] = vec2[](vec2(0.0, 0.0), vec2(1.0, 0.0), vec2(1.0, 1.0),
     vec2(0.0, 0.0), vec2(1.0, 1.0), vec2(0.0, 1.0));
+// The quad's depth in normalised device coordinates, between the clip planes whether depth runs from -1 or 0 to 1;
+// the quad's depth is neither tested nor written.
+const float LUMINEL_QUAD_DEPTH = 0.5;
 
 // The view-space position of a point on screen: screenUv its place, from (0, 0) at the bottom left of the projection's
 // clip space to (1, 1) at the top right; depth as the depth buffer holds it, from 0 to 1; inverseProjection the inverse
@@ -195,16 +198,18 @@ float luminelConeShare(vec3 position, vec4 first, vec4 second, vec4 facing) {
 // the lights reach, from the quad's two vec4s as packed above and the projection the scene was drawn with: that
 // corner of the rectangle set up at its depth in view space and projected, so that the view bobbing and screen effects
 // the projection carries move the quad with the lights; the screen's own corner, for a quad covering it all; or one
-// point, leaving no quad at all, for one not to be drawn.
+// point, leaving no quad at all, for one not to be drawn. Its depth is LUMINEL_QUAD_DEPTH's, as a long segment can set
+// the rectangle past the far plane.
 vec4 luminelQuadCorner(int vertex, vec4 slopes, vec4 placing, mat4 projection) {
     vec2 corner = LUMINEL_QUAD_CORNERS[vertex];
     if (placing.z < 0.5) {
         return vec4(0.0, 0.0, 0.0, 1.0);
     }
     if (placing.y > 0.5) {
-        return vec4(corner * 2.0 - 1.0, 0.0, 1.0);
+        return vec4(corner * 2.0 - 1.0, LUMINEL_QUAD_DEPTH, 1.0);
     }
-    return projection * vec4(mix(slopes.xy, slopes.zw, corner) * placing.x, -placing.x, 1.0);
+    vec4 projected = projection * vec4(mix(slopes.xy, slopes.zw, corner) * placing.x, -placing.x, 1.0);
+    return vec4(projected.xy, LUMINEL_QUAD_DEPTH * projected.w, projected.w);
 }
 
 // Texels a row of the tiles' texture, which holds a texel for each tile, row after row of the grid, and then the

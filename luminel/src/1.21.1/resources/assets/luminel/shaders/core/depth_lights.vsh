@@ -19,9 +19,5 @@ flat out mat4 inverseProjection;
 
 void main() {
     gl_Position = luminelQuadCorner(gl_VertexID, Quad[0], Quad[1], ProjMat);
-    // Set on the plane between the clip planes, where it lands on the same pixels: 1.21.1's far plane lies only four
-    // times the view distance out, which a long segment running away from the camera can reach past, and depth is
-    // neither tested nor read from the quad.
-    gl_Position.z = 0.0;
     inverseProjection = inverse(ProjMat);
 }
