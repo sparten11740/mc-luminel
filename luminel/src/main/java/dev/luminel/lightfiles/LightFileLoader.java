@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Predicate;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.packs.resources.ReloadableResourceManager;
 import net.minecraft.server.packs.resources.Resource;
@@ -32,14 +33,19 @@ public final class LightFileLoader implements ResourceManagerReloadListener {
     /** The listener's name among the game's, under Luminel's namespace, where the loader asks for one. */
     public static final String NAME = "light_files";
 
-    /** The mod installed that lights the same items and entities in the game's own light, by id, or null. */
+    /** The mods that light held items and entities in the game's own light, by id, which light files warn of. */
+    private static final List<String> DYNAMIC_LIGHTS_MODS = List.of("lambdynlights", "sodiumdynamiclights",
+        "ryoamiclights");
+
+    /** The first of those mods installed, by id, or null. */
     private final String dynamicLightsMod;
     private BlockLightRules blockRules = BlockLightRules.NONE;
     private EntityLightRules entityRules = EntityLightRules.NONE;
     private int timesRead;
 
-    public LightFileLoader(String dynamicLightsMod) {
-        this.dynamicLightsMod = dynamicLightsMod;
+    /** Reads light files, warning of the first of the mods lighting entities too that {@code loaded} says is. */
+    public LightFileLoader(Predicate<String> loaded) {
+        dynamicLightsMod = DYNAMIC_LIGHTS_MODS.stream().filter(loaded).findFirst().orElse(null);
     }
 
     /**

@@ -7,13 +7,13 @@ import dev.luminel.api.LuminelApi;
 import dev.luminel.backend.Backend;
 import dev.luminel.backend.BackendSelector;
 import dev.luminel.backend.Frame;
-import dev.luminel.lightfiles.LightFileLoader;
 import dev.luminel.client.ClientConfig;
 import dev.luminel.client.TestLights;
 import dev.luminel.compat.ApiCopies;
 import dev.luminel.compat.InstalledMods;
 import dev.luminel.compat.Iris;
 import dev.luminel.compat.Sable;
+import dev.luminel.lightfiles.LightFileLoader;
 import dev.luminel.lights.DrawnLight;
 import dev.luminel.lights.LightRegistry;
 import dev.luminel.lights.Sight;
@@ -23,6 +23,7 @@ import dev.luminel.render.DepthLightRenderer;
 import dev.luminel.render.DepthLights;
 import dev.luminel.render.LevelBlockLights;
 import dev.luminel.render.LevelEntityLights;
+import dev.luminel.render.PackLights;
 import java.nio.file.Path;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -47,9 +48,6 @@ import org.joml.Matrix4fStack;
 public final class LuminelClient {
     /** Blocks in a chunk, to turn the game's render distance into blocks. */
     private static final int CHUNK_BLOCKS = 16;
-    /** The mods that light held items and entities in the game's own light, by id, which light files warn of. */
-    private static final List<String> DYNAMIC_LIGHTS_MODS = List.of("lambdynlights", "sodiumdynamiclights",
-        "ryoamiclights");
 
     /** The backends this version draws with, each told when the player leaves a level. */
     private final List<Backend> backends;
@@ -64,11 +62,8 @@ public final class LuminelClient {
     private final DebugOverlay debug = new DebugOverlay();
     /** The lights {@code /luminel} has placed, kept here as a loader may register the command again. */
     private final TestLights testLights = new TestLights();
-    /** The resource packs' light files (docs/light-files.md), read with the game's resources. */
-    private final LightFileLoader lightFiles;
-    private final LevelBlockLights blockLights;
-    /** The lights resource packs give items and entities, each following its entity. */
-    private final LevelEntityLights entityLights;
+    /** The lights the resource packs' light files give (docs/light-files.md), read with the game's resources. */
+    private final PackLights packLights;
     /** The backend that drew the last frame; none until one has. */
     private Backend active = Backend.NONE;
     /** How many lights the last frame handed its backend, fading ones among them. */
@@ -120,9 +115,7 @@ public final class LuminelClient {
     private LuminelClient(InstalledMods mods, ClientConfig config) {
         iris = Iris.of(mods);
         sable = Sable.of(mods);
-        lightFiles = new LightFileLoader(DYNAMIC_LIGHTS_MODS.stream().filter(mods::loaded).findFirst().orElse(null));
-        blockLights = new LevelBlockLights(lightFiles::blockRules);
-        entityLights = new LevelEntityLights(lightFiles::entityRules);
+        packLights = new PackLights(mods::loaded);
         registry = new LightRegistry(sable, LuminelClient::partialTick);
         depthLights = new DepthLights(new DepthLightRenderer(), registry, sable::near);
         backends = Backends.make(mods, () -> packDeclaresContract, depthLights);
@@ -163,7 +156,7 @@ public final class LuminelClient {
         level = now;
         if (!Minecraft.getInstance().isPaused()) {
             registry.tick();
-            entityLights.tick();
+            packLights.tick();
         }
     }
 
@@ -172,8 +165,7 @@ public final class LuminelClient {
      * frame is drawn on the title screen to drop them.
      */
     private void leaveLevel() {
-        blockLights.leaveLevel();
-        entityLights.leaveLevel();
+        packLights.leaveLevel();
         registry.leaveLevel();
         sable.leaveLevel();
         backends.forEach(Backend::leaveLevel);
@@ -257,8 +249,7 @@ public final class LuminelClient {
         if (active != Backend.NONE) {
             sable.frame(Minecraft.getInstance().level, camera.x, camera.y, camera.z);
         }
-        blockLights.frame(active != Backend.NONE, Minecraft.getInstance().level, camera);
-        entityLights.frame(active != Backend.NONE, Minecraft.getInstance().level, camera);
+        packLights.frame(active != Backend.NONE, Minecraft.getInstance().level, camera);
         double viewDistance = Minecraft.getInstance().options.getEffectiveRenderDistance() * CHUNK_BLOCKS;
         Viewpoint view = new Viewpoint(camera.x, camera.y, camera.z, partialTick, viewDistance,
             sightThrough(frame.cullFrustum()));
@@ -285,13 +276,13 @@ public final class LuminelClient {
     /** Notes a block's new state, as the client level changes it, for the blocks that stop light. */
     public void blockChanged(BlockPos pos, BlockState state) {
         depthLights.blockChanged(pos, state);
-        blockLights.blockChanged(pos, state);
+        packLights.blockChanged(pos, state);
     }
 
     /** Notes a chunk arriving in the client level. */
     public void chunkArrived(ChunkAccess chunk) {
         depthLights.chunkArrived(chunk);
-        blockLights.chunkArrived(chunk);
+        packLights.chunkArrived(chunk);
     }
 
     /** Notes the game's light changing in a section of the client level, by its section coordinates. */
@@ -302,7 +293,7 @@ public final class LuminelClient {
     /** Notes a chunk leaving the client level. */
     public void chunkLeft(ChunkAccess chunk) {
         depthLights.chunkLeft(chunk);
-        blockLights.chunkLeft(chunk);
+        packLights.chunkLeft(chunk);
     }
 
     /**
@@ -427,17 +418,17 @@ public final class LuminelClient {
 
     /** What reads the resource packs' light files, which the loader's entry point has the game call. */
     public LightFileLoader lightFiles() {
-        return lightFiles;
+        return packLights.files();
     }
 
     /** The lights resource packs give items and entities, as kept for the level the player is in. */
     public LevelEntityLights entityLights() {
-        return entityLights;
+        return packLights.entities();
     }
 
     /** The lights resource packs give blocks, as kept for the level the player is in. */
     public LevelBlockLights blockLights() {
-        return blockLights;
+        return packLights.blocks();
     }
 
     /**

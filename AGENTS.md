@@ -504,13 +504,15 @@ the build: change the example and its copy together, and the guide's prose with 
   its entity; `BuiltInPack` names the resource pack the jar carries in `resources/resourcepacks`;
   `render/BlockLightSections` finds the listed blocks in the sections of the window round the camera and places
   their lights as the owner `luminel-blocks`, a group a section at low priority, blocks side by side along x that
-  share a point light lit as one segment, at most 1,024 lights, the nearest sections' first, within 0.3 ms a frame, and `render/LevelBlockLights` keeps it for the level the player is in while packs
-  list any block and a backend draws, reading the level's sections and told of chunks and block changes;
+  share a point light lit as one segment, at most 1,024 lights, the nearest sections' first, within 0.3 ms a frame,
+  and `render/LevelBlockLights` keeps it for the level the player is in while packs list any block and a backend
+  draws, reading the level's sections and told of chunks and block changes;
   `render/MovingLights` places the lights of the things that move as the owner `luminel-entities`, a light a thing in
   a group of its own following the thing's pose, at low priority, the nearest 128, the nearest four with shadows, and
   `render/LevelEntityLights` keeps it for the level while packs list any item or entity and a backend draws: once a
   client tick it looks at the entities within 64 blocks of the camera, at most 2,048, and offers each that is listed,
-  holds a listed item in a hand or is one dropped, with its one light, the farther reaching;
+  holds a listed item in a hand or is one dropped, with its one light, the farther reaching; `render/PackLights`
+  holds the loader and both, which the client tells of ticks, frames, chunks, blocks and leaving a level;
   `client/ClientConfig` the player's settings in `config/luminel.json` (`backend`: `auto` or a backend's id;
   `drawUnderShaderPacks`, false by default; `shadows`, true by default; `maxLights`, `auto` by default, the backend's
   own cap, or fewer lights drawn at once; a key it does not know passed over);
