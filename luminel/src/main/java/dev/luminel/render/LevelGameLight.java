@@ -35,20 +35,13 @@ public final class LevelGameLight implements GameLightGrid.Sections {
     /** A layer of a section, in blocks: 16 by 16. */
     private static final int LAYER = GameLightGrid.SECTION_BLOCKS * GameLightGrid.SECTION_BLOCKS;
 
-    /** The grid, or null while no frame has drawn lights lately. */
-    private GameLightGrid grid;
-    /** The level the grid is read from, as last drawn. */
+    /** The grid, kept while frames draw lights and for a while after. */
+    private final KeptWhileNeeded<GameLightGrid> grid = new KeptWhileNeeded<>();
+    /** The level the grid is read from, as last drawn, and as the stand-ins read it. */
     private ClientLevel level;
-    /** When a frame last drew lights, by {@link System#nanoTime()}. */
-    private long lastNeeded;
-    /**
-     * The game's light without the blocks lights stand in for, or null while no light has stood in lately, and when
-     * one last did.
-     */
-    private StandIns standIns;
-    private long lastStoodIn;
-    /** The level as the stand-ins read it, made with them. */
     private LevelBlocks blocks;
+    /** The game's light without the blocks lights stand in for, kept while lights stand in and for a while after. */
+    private final KeptWhileNeeded<StandIns> standIns = new KeptWhileNeeded<>();
 
     /**
      * The grid for a frame seen from {@code camera} in {@code level}, moved and read for it: made if {@code needed}
@@ -57,22 +50,22 @@ public final class LevelGameLight implements GameLightGrid.Sections {
      */
     public GameLightGrid frame(boolean needed, ClientLevel level, Vec3 camera) {
         long now = System.nanoTime();
-        if (needed) {
-            lastNeeded = now;
-        }
-        if (level != this.level || !needed && now - lastNeeded > LevelOcclusion.KEPT_NANOS) {
-            grid = null;
-            standIns = null;
+        if (level != this.level) {
+            leaveLevel();
             this.level = level;
+            blocks = level == null ? null : new LevelBlocks(this, level);
         }
-        if (needed && grid == null && level != null) {
-            grid = new GameLightGrid();
+        if (needed && level != null) {
+            grid.need(now, GameLightGrid::new);
         }
-        if (grid != null) {
-            grid.follow(camera.x, camera.y, camera.z);
-            grid.update(this, READ_BUDGET_NANOS, System::nanoTime);
+        GameLightGrid kept = grid.at(now);
+        if (kept == null) {
+            standIns.drop();
+        } else {
+            kept.follow(camera.x, camera.y, camera.z);
+            kept.update(this, READ_BUDGET_NANOS, System::nanoTime);
         }
-        return needed ? grid : null;
+        return needed ? kept : null;
     }
 
     /**
@@ -83,66 +76,60 @@ public final class LevelGameLight implements GameLightGrid.Sections {
      */
     public StandIns standIns(boolean drawn, Collection<Long> candidates, int version, Vec3 camera) {
         long now = System.nanoTime();
-        boolean needed = drawn && grid != null && !candidates.isEmpty();
+        boolean needed = drawn && grid.get() != null && !candidates.isEmpty();
         if (needed) {
-            lastStoodIn = now;
+            standIns.need(now, StandIns::new);
         }
-        if (grid == null || !needed && now - lastStoodIn > LevelOcclusion.KEPT_NANOS) {
-            standIns = null;
+        StandIns kept = standIns.at(now);
+        if (kept != null) {
+            kept.frame(candidates, version, blocks, camera.x, camera.y, camera.z, now, System::nanoTime);
         }
-        if (needed && standIns == null) {
-            standIns = new StandIns();
-            blocks = new LevelBlocks(this, level);
-        }
-        if (standIns != null) {
-            standIns.frame(candidates, version, blocks, camera.x, camera.y, camera.z, now, System::nanoTime);
-        }
-        return needed ? standIns : null;
+        return needed ? kept : null;
     }
 
     /** Drops the grid, the stand-ins and the level, as the player leaves it. */
     public void leaveLevel() {
-        grid = null;
-        standIns = null;
+        grid.drop();
+        standIns.drop();
         blocks = null;
         level = null;
     }
 
     /** The stand-ins as last kept, for the status and the play tests, or null while there are none. */
     public StandIns standIns() {
-        return standIns;
+        return standIns.get();
     }
 
     /** Has a section read again, as the game's light in it has changed. */
     public void lightChanged(int sectionX, int sectionY, int sectionZ) {
-        if (grid != null) {
-            grid.sectionChanged(sectionX, sectionY, sectionZ);
+        if (grid.get() != null) {
+            grid.get().sectionChanged(sectionX, sectionY, sectionZ);
         }
-        if (standIns != null) {
-            standIns.lightChanged(sectionX, sectionY, sectionZ);
+        if (standIns.get() != null) {
+            standIns.get().lightChanged(sectionX, sectionY, sectionZ);
         }
     }
 
     /** Has a chunk's sections read again, as it arrives in the client level. */
     public void chunkArrived(ChunkAccess chunk) {
-        if (grid != null) {
-            grid.chunkArrived(SectionPos.blockToSectionCoord(chunk.getPos().getMinBlockX()),
+        if (grid.get() != null) {
+            grid.get().chunkArrived(SectionPos.blockToSectionCoord(chunk.getPos().getMinBlockX()),
                 SectionPos.blockToSectionCoord(chunk.getPos().getMinBlockZ()));
         }
-        if (standIns != null) {
-            standIns.chunkArrived(SectionPos.blockToSectionCoord(chunk.getPos().getMinBlockX()),
+        if (standIns.get() != null) {
+            standIns.get().chunkArrived(SectionPos.blockToSectionCoord(chunk.getPos().getMinBlockX()),
                 SectionPos.blockToSectionCoord(chunk.getPos().getMinBlockZ()));
         }
     }
 
     /** Clears a chunk's sections, as it leaves the client level. */
     public void chunkLeft(ChunkAccess chunk) {
-        if (grid != null) {
-            grid.chunkLeft(SectionPos.blockToSectionCoord(chunk.getPos().getMinBlockX()),
+        if (grid.get() != null) {
+            grid.get().chunkLeft(SectionPos.blockToSectionCoord(chunk.getPos().getMinBlockX()),
                 SectionPos.blockToSectionCoord(chunk.getPos().getMinBlockZ()));
         }
-        if (standIns != null) {
-            standIns.chunkLeft(SectionPos.blockToSectionCoord(chunk.getPos().getMinBlockX()),
+        if (standIns.get() != null) {
+            standIns.get().chunkLeft(SectionPos.blockToSectionCoord(chunk.getPos().getMinBlockX()),
                 SectionPos.blockToSectionCoord(chunk.getPos().getMinBlockZ()));
         }
     }

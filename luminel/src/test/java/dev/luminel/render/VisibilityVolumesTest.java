@@ -161,7 +161,7 @@ class VisibilityVolumesTest {
         OcclusionGrid grid = grid();
         volumes.frame(grid, List.of(gone), CAMERA);
         assertEquals(SHOWN, says(entry(volumes, gone)));
-        now += VisibilityVolumes.KEPT_NANOS;
+        now += KeptWhileNeeded.NANOS;
         volumes.frame(grid, List.of(), CAMERA);
         assertEquals(SHOWN, says(entry(volumes, gone)), "kept for a while");
         now++;

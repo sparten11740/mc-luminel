@@ -509,7 +509,8 @@ the build: change the example and its copy together, and the guide's prose with 
   camera first, the others listed tile by tile of the view, 32 by 18 tiles, in a texture a pixel looks its tile up
   in), `render/SectionWindow` the window of 8 by 8 by 8 sections round
   the camera both grids keep, reused round like a torus and read nearest first within a budget a frame, then one
-  section again a frame as a safety net, `render/OcclusionGrid` the blocks that stop light round the camera, one bit a
+  section again a frame as a safety net, `render/KeptWhileNeeded` what keeps a grid half a minute after the last frame
+  that needed it, `render/OcclusionGrid` the blocks that stop light round the camera, one bit a
   block in that window, read within half a millisecond a frame, each slot noting when it last changed, `render/ShipGrid`
   the same for one of Sable's ships, at its blocks' places in its plot, over the box of its blocks grown a block (at
   most 512 sections, 256 KB), the slots of both laid out alike by `render/SectionSlots` and read by a volume through

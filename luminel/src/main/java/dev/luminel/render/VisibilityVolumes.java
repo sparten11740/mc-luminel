@@ -20,7 +20,7 @@ import org.joml.Matrix4dc;
 /**
  * The visibility volumes of the lights with shadows ({@link VisibilityVolume}), as a renderer keeps them in one texture
  * for its light shader: each worked out on the CPU from the grid of blocks that stop light, kept while its light is
- * drawn and for a while after (the volumes of the {@link #MOST_UNSEEN} lights last drawn, for {@link #KEPT_NANOS}, so
+ * drawn and for a while after (the volumes of the {@link #MOST_UNSEEN} lights last drawn, for half a minute, so
  * that a light trading places with others at the backend's cap, or seen again as the camera turns back, shows the
  * volume it had rather than waiting for a new one), and worked out again only when the light moves more than {@link
  * #MOVE_TOLERANCE}, changes its reach or facing, or a block in its box changes, within {@link #BUDGET_NANOS} a frame
@@ -84,12 +84,6 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     static final long BUDGET_NANOS = 1_000_000L;
     /** How far a light may move, in blocks, before its volume is worked out again. */
     static final double MOVE_TOLERANCE = 1.0 / 8;
-    /**
-     * How long a volume is kept after its light was last drawn, in nanoseconds: half a minute, long enough for a
-     * light that left the frame's choice to come back to it, after which a light taken away for good gives its
-     * memory up.
-     */
-    static final long KEPT_NANOS = 30_000_000_000L;
     /**
      * The most volumes kept for lights not drawn this frame, the longest unseen forgotten first: as many again as a
      * frame draws at most, which bounds what the lights passing through the frame's choice hold in the texture.
@@ -506,8 +500,8 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     }
 
     /**
-     * Forgets the volumes of lights not drawn for {@link #KEPT_NANOS}, and of those unseen the longest beyond
-     * {@link #MOST_UNSEEN}, giving their places back.
+     * Forgets the volumes of lights not drawn for half a minute ({@link KeptWhileNeeded#NANOS}), and of those unseen
+     * the longest beyond {@link #MOST_UNSEEN}, giving their places back.
      */
     private void forgetUnseen() {
         unseen.clear();
@@ -517,7 +511,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
             if (h.lastSeen == frame) {
                 continue;
             }
-            if (frameStart - h.lastSeenNanos > KEPT_NANOS) {
+            if (frameStart - h.lastSeenNanos > KeptWhileNeeded.NANOS) {
                 release(h.world);
                 release(h.ship);
                 all.remove();

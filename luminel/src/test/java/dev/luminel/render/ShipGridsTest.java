@@ -68,7 +68,7 @@ class ShipGridsTest {
         Ship ship = ship(UUID.randomUUID(), 0, 40, 12, 20);
         frame(ship);
         ShipGrid grid = grids.of(ship.id());
-        now += ShipGrids.KEPT_NANOS;
+        now += KeptWhileNeeded.NANOS;
         frame();
         assertSame(grid, grids.of(ship.id()), "kept, and still read in turn");
         now += 1;

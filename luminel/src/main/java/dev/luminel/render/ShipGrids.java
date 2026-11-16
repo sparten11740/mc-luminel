@@ -22,19 +22,11 @@ import java.util.function.LongSupplier;
 public final class ShipGrids {
     /** The most bytes all ships' grids together hold: 2 MB, eight of the largest. */
     public static final long MOST_BYTES = 2L << 20;
-    /** How long a ship's grid is kept after the last frame whose lights needed it, in nanoseconds: half a minute. */
-    static final long KEPT_NANOS = 30_000_000_000L;
 
-    /** Each ship's grid, by its id, with when a frame last needed it. */
-    private final Map<UUID, Kept> kept = new LinkedHashMap<>();
+    /** Each ship's grid, by its id. */
+    private final Map<UUID, KeptWhileNeeded<ShipGrid>> kept = new LinkedHashMap<>();
     /** The ships too large for a grid, logged once each. */
     private final Set<UUID> refused = new HashSet<>();
-
-    /** A ship's grid as kept, and when a frame's lights last needed it, by the clock. */
-    private static final class Kept {
-        ShipGrid grid;
-        long lastNeeded;
-    }
 
     /**
      * Keeps the grids of the ships a frame's lights need, made where there is none or the ship's blocks have outgrown
@@ -46,50 +38,45 @@ public final class ShipGrids {
         for (Ship ship : needed) {
             keep(ship, now);
         }
-        Iterator<Kept> grids = kept.values().iterator();
+        Iterator<KeptWhileNeeded<ShipGrid>> grids = kept.values().iterator();
         while (grids.hasNext()) {
-            Kept grid = grids.next();
-            if (now - grid.lastNeeded > KEPT_NANOS) {
+            ShipGrid grid = grids.next().at(now);
+            if (grid == null) {
                 grids.remove();
             } else {
-                grid.grid.update(sections, Math.max(deadline - clock.getAsLong(), 0), clock);
+                grid.update(sections, Math.max(deadline - clock.getAsLong(), 0), clock);
             }
         }
     }
 
     /** Notes that a frame needs a ship's grid, making it if there is none or the ship has outgrown it. */
     private void keep(Ship ship, long now) {
-        Kept grid = kept.get(ship.id());
-        if (grid != null && grid.grid.covers(ship.minX(), ship.minY(), ship.minZ(), ship.maxX(), ship.maxY(),
+        KeptWhileNeeded<ShipGrid> grid = kept.computeIfAbsent(ship.id(), id -> new KeptWhileNeeded<>());
+        if (grid.get() != null && !grid.get().covers(ship.minX(), ship.minY(), ship.minZ(), ship.maxX(), ship.maxY(),
             ship.maxZ())) {
-            grid.lastNeeded = now;
-            return;
+            grid.drop();
         }
-        kept.remove(ship.id());
-        ShipGrid made = fits(ship) ? ShipGrid.over(ship.minX(), ship.minY(), ship.minZ(), ship.maxX(), ship.maxY(),
-            ship.maxZ()) : null;
-        if (made == null) {
+        if (grid.need(now, () -> made(ship)) == null) {
+            kept.remove(ship.id());
             refuse(ship);
-            return;
         }
-        Kept fresh = new Kept();
-        fresh.grid = made;
-        fresh.lastNeeded = now;
-        kept.put(ship.id(), fresh);
     }
 
-    /** Whether a grid for the ship fits beside those kept, within {@link #MOST_BYTES} in all. */
-    private boolean fits(Ship ship) {
+    /** A grid for the ship, or null where it would not fit beside those kept, within {@link #MOST_BYTES} in all. */
+    private ShipGrid made(Ship ship) {
         long sections = ShipGrid.sectionsOver(ship.minX(), ship.minY(), ship.minZ(), ship.maxX(), ship.maxY(),
             ship.maxZ());
-        return (sections + sectionsKept()) * OcclusionGrid.SLOT_BYTES <= MOST_BYTES;
+        if ((sections + sectionsKept()) * OcclusionGrid.SLOT_BYTES > MOST_BYTES) {
+            return null;
+        }
+        return ShipGrid.over(ship.minX(), ship.minY(), ship.minZ(), ship.maxX(), ship.maxY(), ship.maxZ());
     }
 
     /** How many sections the grids kept hold together. */
     private long sectionsKept() {
         long sections = 0;
-        for (Kept grid : kept.values()) {
-            sections += grid.grid.sections();
+        for (KeptWhileNeeded<ShipGrid> grid : kept.values()) {
+            sections += grid.get() == null ? 0 : grid.get().sections();
         }
         return sections;
     }
@@ -105,8 +92,8 @@ public final class ShipGrids {
 
     /** The grid kept for a ship, by its id, or null when it has none. */
     public ShipGrid of(UUID ship) {
-        Kept grid = kept.get(ship);
-        return grid == null ? null : grid.grid;
+        KeptWhileNeeded<ShipGrid> grid = kept.get(ship);
+        return grid == null ? null : grid.get();
     }
 
     /** How many ships' grids are kept. */
@@ -117,23 +104,23 @@ public final class ShipGrids {
     /** How many blocks that stop light the grids kept hold together, as read so far. */
     public int blocksStoppingLight() {
         int blocks = 0;
-        for (Kept grid : kept.values()) {
-            blocks += grid.grid.blocksStoppingLight();
+        for (KeptWhileNeeded<ShipGrid> grid : kept.values()) {
+            blocks += grid.get().blocksStoppingLight();
         }
         return blocks;
     }
 
     /** Notes a block's new state in every grid that holds it, by its block coordinates in the level. */
     public void blockChanged(int x, int y, int z, boolean stopsLight) {
-        for (Kept grid : kept.values()) {
-            grid.grid.set(x, y, z, stopsLight);
+        for (KeptWhileNeeded<ShipGrid> grid : kept.values()) {
+            grid.get().set(x, y, z, stopsLight);
         }
     }
 
     /** Has a chunk's sections read again in every grid that holds them, as it arrives in the level or leaves it. */
     public void chunkChanged(int chunkX, int chunkZ) {
-        for (Kept grid : kept.values()) {
-            grid.grid.chunkChanged(chunkX, chunkZ);
+        for (KeptWhileNeeded<ShipGrid> grid : kept.values()) {
+            grid.get().chunkChanged(chunkX, chunkZ);
         }
     }
 

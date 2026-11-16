@@ -26,11 +26,6 @@ import net.minecraft.world.phys.Vec3;
 public final class LevelOcclusion implements OcclusionGrid.Sections {
     /** The time a frame may spend reading sections into the grid, in nanoseconds: half a millisecond. */
     private static final long READ_BUDGET_NANOS = 500_000L;
-    /**
-     * How long the grid is kept after the last frame whose lights needed it, in nanoseconds: half a minute; the grid of
-     * the game's light ({@link LevelGameLight}) is kept as long.
-     */
-    static final long KEPT_NANOS = 30_000_000_000L;
     /** A section's bits all set, for a section of nothing but blocks that stop light. */
     private static final long ALL_STOP = -1L;
     /** A section's edge in blocks, less one: a block's coordinates within its section are its number's bits. */
@@ -38,14 +33,12 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
     /** How far a block's number is shifted to give its z and its y within its section: 16 blocks a row. */
     private static final int Z_SHIFT = 4;
     private static final int Y_SHIFT = 8;
-    /** The grid, or null while no light has needed one lately. */
-    private OcclusionGrid grid;
+    /** The grid, kept while lights need it and for a while after. */
+    private final KeptWhileNeeded<OcclusionGrid> grid = new KeptWhileNeeded<>();
     /** The grids of the ships whose blocks may shadow the frame's lights. */
     private final ShipGrids ships = new ShipGrids();
     /** The level the grid is read from, as last drawn. */
     private ClientLevel level;
-    /** When a frame's lights last needed the grid, by {@link System#nanoTime()}. */
-    private long lastNeeded;
 
     /**
      * The grid for a frame seen from {@code camera} in {@code level}, moved and read for it: made if {@code needed}
@@ -56,32 +49,27 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
      */
     public OcclusionGrid frame(boolean needed, Collection<Ship> shadowing, ClientLevel level, Vec3 camera) {
         long now = System.nanoTime();
-        if (needed) {
-            lastNeeded = now;
-        }
         if (level != this.level) {
-            ships.clear();
-        }
-        if (level != this.level || !needed && now - lastNeeded > KEPT_NANOS) {
-            grid = null;
+            leaveLevel();
             this.level = level;
         }
-        if (needed && grid == null && level != null) {
-            grid = new OcclusionGrid();
+        if (needed && level != null) {
+            grid.need(now, OcclusionGrid::new);
         }
-        if (grid != null) {
-            grid.follow(camera.x, camera.y, camera.z);
-            grid.update(this, READ_BUDGET_NANOS, System::nanoTime);
+        OcclusionGrid kept = grid.at(now);
+        if (kept != null) {
+            kept.follow(camera.x, camera.y, camera.z);
+            kept.update(this, READ_BUDGET_NANOS, System::nanoTime);
         }
         if (level != null) {
             ships.frame(needed ? shadowing : List.of(), this, now + READ_BUDGET_NANOS, System::nanoTime);
         }
-        return needed ? grid : null;
+        return needed ? kept : null;
     }
 
     /** Drops the grid, the ships' grids and the level, as the player leaves it. */
     public void leaveLevel() {
-        grid = null;
+        grid.drop();
         ships.clear();
         level = null;
     }
@@ -96,28 +84,29 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
      * which a block aboard reaches at its place in its ship's plot.
      */
     public void blockChanged(BlockPos pos, BlockState state) {
-        if (grid == null && ships.count() == 0) {
+        OcclusionGrid kept = grid.get();
+        if (kept == null && ships.count() == 0) {
             return;
         }
         boolean stopsLight = Occluders.stopsLight(state);
-        if (grid != null) {
-            grid.set(pos.getX(), pos.getY(), pos.getZ(), stopsLight);
+        if (kept != null) {
+            kept.set(pos.getX(), pos.getY(), pos.getZ(), stopsLight);
         }
         ships.blockChanged(pos.getX(), pos.getY(), pos.getZ(), stopsLight);
     }
 
     /** Has a chunk's sections read again, as it arrives in the client level, a ship's plot chunks among them. */
     public void chunkArrived(ChunkAccess chunk) {
-        if (grid != null) {
-            grid.chunkArrived(chunkX(chunk), chunkZ(chunk));
+        if (grid.get() != null) {
+            grid.get().chunkArrived(chunkX(chunk), chunkZ(chunk));
         }
         ships.chunkChanged(chunkX(chunk), chunkZ(chunk));
     }
 
     /** Clears a chunk's sections, as it leaves the client level; a ship's grid reads them again instead. */
     public void chunkLeft(ChunkAccess chunk) {
-        if (grid != null) {
-            grid.chunkLeft(chunkX(chunk), chunkZ(chunk));
+        if (grid.get() != null) {
+            grid.get().chunkLeft(chunkX(chunk), chunkZ(chunk));
         }
         ships.chunkChanged(chunkX(chunk), chunkZ(chunk));
     }
