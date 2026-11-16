@@ -99,7 +99,7 @@ public final class LuminelClient {
         this.shaping = shaping;
         this.iris = iris;
         this.sable = sable;
-        registry = new LightRegistry(sable);
+        registry = new LightRegistry(sable, LuminelClient::partialTick);
         selector = new BackendSelector(backends, config.preferredBackend());
         selector.drawUnderShaderPacks(config.drawUnderShaderPacks());
         shadows = config.shadows();
@@ -412,5 +412,17 @@ public final class LuminelClient {
         if (!now.equals(was)) {
             registry.publish(now);
         }
+    }
+
+    /**
+     * How far the frame being drawn falls between two ticks, as the game's timer gives the render events: set as the
+     * frame begins, before any tick or renderer of it, so it holds for the whole frame, as a mod's renderer asks how
+     * strongly a light is shown.
+     */
+    private static double partialTick() {
+        //? if >=1.21.11 {
+        return Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        //?} else
+        /*return Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);*/
     }
 }

@@ -36,12 +36,13 @@ public interface LightEngine {
     void remove(LightHandle handle);
 
     /**
-     * The fade the light of the handle was drawn at in the last frame, from 0 to 1: 0 where it was not drawn, the
-     * backend not showing it, or it is removed.
+     * The fade the light of the handle is drawn at in the frame being drawn, from 0 to 1, known while the mods'
+     * renderers run, before the frame's lights are chosen: 0 where it is not drawn, the backend not showing it, or it
+     * is removed.
      */
     float shown(LightHandle handle);
 
-    /** The fade the group's light at that position, in the order placed, was drawn at in the last frame, or 0. */
+    /** The fade the group's light at that position, in the order placed, is drawn at in the frame being drawn, or 0. */
     float shown(LightGroup group, int position);
 
     /** Whether the light of the handle is gone: removed, cleared, its lease run out or its level left. */

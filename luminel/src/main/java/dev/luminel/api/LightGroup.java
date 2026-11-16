@@ -121,7 +121,7 @@ public final class LightGroup {
 
     /**
      * Whether the group's light at that position, counted from 0 in the order its lights were placed as
-     * {@link #set(Collection)} counts them, was drawn in the last frame, exactly {@code shown(position) > 0}, as
+     * {@link #set(Collection)} counts them, is drawn in this frame, exactly {@code shown(position) > 0}, as
      * {@link LightHandle#drawn()} says of a handle's: so a mod giving its lights at once, with no handles, keeps a
      * fallback for each light that is not. A position the group has no light at is not drawn. It answers by position,
      * the lights' identity, so a mod asks of the lights it cares about and nothing is counted or made.
@@ -131,9 +131,9 @@ public final class LightGroup {
     }
 
     /**
-     * How strongly the group's light at that position, counted as {@link #drawn(int)} counts, was drawn in the last
-     * frame, from 0 to 1, by its fade alone, as {@link LightHandle#shown()} says of a handle's: 0 wherever it was not
-     * drawn, or the group has no light there. A mod cross-fades its fallback for that light by it.
+     * How strongly the group's light at that position, counted as {@link #drawn(int)} counts, is drawn in this frame,
+     * from 0 to 1, by its fade alone, as {@link LightHandle#shown()} says of a handle's, asked from a renderer as well:
+     * 0 wherever it is not drawn, or the group has no light there. A mod cross-fades its fallback for that light by it.
      */
     public float shown(int position) {
         return LuminelApi.engine().shown(this, position);

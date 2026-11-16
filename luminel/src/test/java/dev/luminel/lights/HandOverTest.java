@@ -27,7 +27,7 @@ class HandOverTest {
         strip.set(SegmentLight.between(3, 0, 0, 4, 0, 0));
         LightHandle gone = panel.add(SegmentLight.between(5, 0, 0, 6, 0, 0));
         gone.remove();
-        LightRegistry registry = new LightRegistry(Ships.NONE);
+        LightRegistry registry = new LightRegistry(Ships.NONE, TestEngine::timer);
         LuminelApi.start(registry);
         List<? extends DrawnLight> drawn = TestEngine.frame(registry, 8, 0F);
         assertEquals(1, drawn.size());

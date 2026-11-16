@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.function.DoubleSupplier;
 import java.util.function.Predicate;
 
 /**
@@ -52,6 +53,11 @@ public final class LightRegistry implements LightEngine {
     private final Map<LightOwner, Tally> tallies = new HashMap<>();
     private final Selection selection;
     private final Ships ships;
+    /**
+     * How far the frame being drawn falls between two ticks, as the game's timer says at any moment of the frame: read
+     * as a mod asks how strongly a light is shown, from its renderer, before the frame's lights are chosen.
+     */
+    private final DoubleSupplier partialTick;
     /** The blocks the placed lights stand in for, and the lights left standing in for nothing until they rest. */
     private final StandInPlaces standIns = new StandInPlaces();
     private final Set<PlacedLight> restless = new LinkedHashSet<>();
@@ -68,10 +74,15 @@ public final class LightRegistry implements LightEngine {
     private long ticks;
     private double lastFrame = -1;
 
-    /** A registry placing lights given in a ship's plot aboard the ship of {@code ships} that holds them. */
-    public LightRegistry(Ships ships) {
+    /**
+     * A registry placing lights given in a ship's plot aboard the ship of {@code ships} that holds them, and telling
+     * mods how strongly a light is shown in the frame being drawn by the game's timer, {@code partialTick}: how far
+     * that frame falls between two ticks.
+     */
+    public LightRegistry(Ships ships, DoubleSupplier partialTick) {
         selection = new Selection(ships);
         this.ships = ships;
+        this.partialTick = partialTick;
     }
 
     /** An owner's lights placed, and whether its reaching the cap has been logged, which is done once. */
@@ -174,14 +185,28 @@ public final class LightRegistry implements LightEngine {
     @Override
     public float shown(LightHandle handle) {
         PlacedLight placed = byHandle.get(handle);
-        return placed == null ? 0F : placed.shownLastFrame();
+        return placed == null ? 0F : placed.shownThisFrame(fadeStepToNow());
     }
 
     @Override
     public float shown(LightGroup group, int position) {
         Group kept = groups.get(group);
         boolean held = kept != null && position >= 0 && position < kept.lights.size();
-        return held ? kept.lights.get(position).shownLastFrame() : 0F;
+        return held ? kept.lights.get(position).shownThisFrame(fadeStepToNow()) : 0F;
+    }
+
+    /**
+     * The share of a whole fade the frame being drawn takes the lights on by from the last frame, worked out from the
+     * game's timer as {@link #frame} will work it out, so that a light's fade in this frame is known while the mods
+     * draw their own fallbacks, before the frame's lights are chosen; none once they are, and none before any frame.
+     */
+    private float fadeStepToNow() {
+        return lastFrame < 0 ? 0F : ticksSinceLastFrame(ticks + partialTick.getAsDouble()) / Selection.FADE_TICKS;
+    }
+
+    /** The ticks from the last frame to a frame at {@code now}, in ticks; never fewer than none. */
+    private float ticksSinceLastFrame(double now) {
+        return (float) Math.max(now - lastFrame, 0);
     }
 
     @Override
@@ -363,7 +388,7 @@ public final class LightRegistry implements LightEngine {
      */
     public List<? extends DrawnLight> frame(Viewpoint view, int maxLights, Set<Class<? extends Light>> kinds) {
         double now = ticks + view.partialTick();
-        float elapsed = lastFrame < 0 ? 0F : (float) Math.max(now - lastFrame, 0);
+        float elapsed = lastFrame < 0 ? 0F : ticksSinceLastFrame(now);
         double previous = lastFrame;
         lastFrame = now;
         expireFlashes(now, previous);

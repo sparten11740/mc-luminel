@@ -15,12 +15,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Whether a light was drawn in the last frame, and how strongly, which a mod keeping a fallback for each light asks:
- * not before a frame has shown it, not past the cap, not while the backend holds it back (as one waiting for its first
- * shadow volume), not where no backend draws, not once removed though it fades out; a group's lights given at once
- * answer by position. How strongly is the fade it was drawn at, a flash's whole at once (though a flash, with no handle
- * or position, is asked by nothing), and drawn is exactly drawn at all, so a light taking its place with no time
- * passed, at no fade yet, is not drawn.
+ * Whether a light is drawn in the frame being drawn, and how strongly, which a mod keeping a fallback for each light
+ * asks: not before a frame has shown it, not past the cap, not while the backend holds it back (as one waiting for its
+ * first shadow volume), not where no backend draws, not once removed though it fades out; a group's lights given at
+ * once answer by position. How strongly is the fade it is drawn at, a flash's whole at once (though a flash, with no
+ * handle or position, is asked by nothing), and drawn is exactly drawn at all, so a light taking its place with no time
+ * passed, at no fade yet, is not drawn. A mod's renderer asks before the frame's lights are chosen, so the fade is
+ * worked out from the last frame's and the game's timer, by the engine's clock, as the frame then draws it.
  */
 class DrawnTest {
     /** A backend showing every light it is handed. */
@@ -30,6 +31,8 @@ class DrawnTest {
 
     private LightRegistry registry;
     private LightGroup lamps;
+    /** Whether the lamps' pose shows them, for the tests that hide them so. */
+    private boolean poseShows = true;
 
     /** A fresh registry, a frame drawn first, so that a tick passes before the frame each test draws next. */
     @BeforeEach
@@ -118,7 +121,7 @@ class DrawnTest {
         lamps.set(List.of(PointLight.at(2, 0, 0)));
         PlacedLight flash = TestEngine.tickAndFrame(registry, 8).stream().map(PlacedLight.class::cast)
             .filter(light -> light.flashTicks > 0).findFirst().orElseThrow();
-        assertEquals(1F, flash.shownLastFrame(), CLOSE);
+        assertEquals(1F, flash.shownThisFrame(0F), CLOSE);
         assertEquals(1F / 3, lamps.shown(0), CLOSE, "the group's light fades in");
         assertEquals(0F, lamps.shown(1), "the flash holds no position");
     }
@@ -139,6 +142,36 @@ class DrawnTest {
         assertEquals(1F / 3, lamps.shown(1), CLOSE);
         assertEquals(0F, lamps.shown(2), "no light there");
         assertEquals(0F, lamps.shown(-1), "no light there");
+    }
+
+    @Test
+    void aLightFadingInShowsTheFadeTheFrameDrawsItAtBeforeTheFrameChoosesIt() {
+        LightHandle lamp = lamps.add(PointLight.at(1, 0, 0));
+        drawFrame(8, SHOWS_ALL);
+        registry.tick();
+        TestEngine.timerAt(0.5F);
+        float asked = lamp.shown();
+        DrawnLight drawn = TestEngine.frame(registry, 8, 0.5F).get(0);
+        assertEquals(5F / 6, asked, CLOSE, "a tick and a half on from a third, as a renderer asks during the frame");
+        assertEquals(drawn.fade(), asked, CLOSE, "the fade the frame then draws it at");
+        assertEquals(drawn.fade(), lamp.shown(), CLOSE, "and still once drawn");
+    }
+
+    @Test
+    void aLightFadingOutShowsTheFadeTheFrameDrawsItAtBeforeTheFrameChoosesIt() {
+        lamps.follow((partialTick, localToWorld) -> poseShows);
+        LightHandle lamp = lamps.add(PointLight.at(1, 0, 0));
+        for (int tick = 0; tick < 4; tick++) {
+            drawFrame(8, SHOWS_ALL);
+        }
+        poseShows = false;
+        drawFrame(8, SHOWS_ALL);
+        registry.tick();
+        TestEngine.timerAt(0.5F);
+        float asked = lamp.shown();
+        DrawnLight drawn = TestEngine.frame(registry, 8, 0.5F).get(0);
+        assertEquals(1F / 6, asked, CLOSE, "a tick and a half on from whole, hidden, as a renderer asks");
+        assertEquals(drawn.fade(), asked, CLOSE, "the fade the frame then draws it at, so its fallback never dips");
     }
 
     /** A tick, then a frame for a backend taking {@code maxLights} and showing the lights {@code shows} says. */

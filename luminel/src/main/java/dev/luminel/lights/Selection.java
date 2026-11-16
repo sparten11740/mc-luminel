@@ -132,12 +132,17 @@ final class Selection {
         Iterator<PlacedLight> lights = drawn.iterator();
         while (lights.hasNext()) {
             PlacedLight light = lights.next();
-            light.fade = Math.min(Math.max(light.fade + (light.chosen ? step : -step), 0F), 1F);
+            light.fade = faded(light.fade, light.chosen, step);
             if (!light.chosen && light.fade <= 0F) {
                 light.drawn = false;
                 lights.remove();
             }
         }
+    }
+
+    /** A fade taken a step in, or out, from 0 to 1 and no further. */
+    static float faded(float fade, boolean in, float step) {
+        return Math.min(Math.max(fade + (in ? step : -step), 0F), 1F);
     }
 
     /**

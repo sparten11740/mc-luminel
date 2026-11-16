@@ -16,15 +16,18 @@ import java.util.Set;
 /**
  * The engine the tests start the API with: the API starts once a JVM, so this hands every call to the registry of the
  * test running, which each test makes afresh. It also draws frames from the camera at the origin, seeing everything
- * unless a test says what it sees, for a backend that shows every light it is handed.
+ * unless a test says what it sees, for a backend that shows every light it is handed, and keeps the game's timer the
+ * registry reads, which each frame sets to its partial tick and a test may move on before a frame.
  */
 final class TestEngine implements LightEngine {
     /** How far the tests' game draws the world, in blocks. */
     static final double VIEW_DISTANCE = 64;
     private static final TestEngine ENGINE = new TestEngine();
     private static boolean started;
+    /** How far the frame being drawn falls between two ticks, as the game's timer would say. */
+    private static float timerReading;
 
-    private LightRegistry registry = new LightRegistry(Ships.NONE);
+    private LightRegistry registry = new LightRegistry(Ships.NONE, TestEngine::timer);
 
     /** A fresh registry behind the API, with no ships, which is started with this engine if it is not yet. */
     static LightRegistry freshRegistry() {
@@ -37,8 +40,19 @@ final class TestEngine implements LightEngine {
             started = true;
             LuminelApi.start(ENGINE);
         }
-        ENGINE.registry = new LightRegistry(ships);
+        ENGINE.registry = new LightRegistry(ships, TestEngine::timer);
+        timerReading = 0F;
         return ENGINE.registry;
+    }
+
+    /** The game's timer the registries read: how far the frame being drawn falls between two ticks. */
+    static double timer() {
+        return timerReading;
+    }
+
+    /** Moves the game's timer to a frame that far between two ticks, as it moves before the frame is drawn. */
+    static void timerAt(float partialTick) {
+        timerReading = partialTick;
     }
 
     /** The frame's lights for a backend taking {@code maxLights}, seen from the origin at that partial tick. */
@@ -48,12 +62,14 @@ final class TestEngine implements LightEngine {
 
     /** The frame's lights, seen from the origin at that partial tick with that sight. */
     static List<? extends DrawnLight> frame(LightRegistry registry, int maxLights, float partialTick, Sight sight) {
+        timerAt(partialTick);
         return shownAll(registry, registry.frame(new Viewpoint(0, 0, 0, partialTick, VIEW_DISTANCE, sight), maxLights,
             LightKind.all()));
     }
 
     /** The frame's lights for a backend drawing only the kinds given, seen from the origin, seeing everything. */
     static List<? extends DrawnLight> frame(LightRegistry registry, int maxLights, Set<Class<? extends Light>> kinds) {
+        timerAt(0F);
         return shownAll(registry, registry.frame(new Viewpoint(0, 0, 0, 0F, VIEW_DISTANCE, Sight.EVERYTHING),
             maxLights, kinds));
     }

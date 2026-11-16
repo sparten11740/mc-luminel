@@ -240,11 +240,14 @@ final class PlacedLight implements DrawnLight {
     }
 
     /**
-     * The fade it was drawn at in the last frame, holding one of the backend's places and shown by it, for the API's
-     * {@code shown}; 0 when it was not.
+     * The fade it is drawn at in the frame being drawn, for the API's {@code shown}, asked while the mods draw their
+     * own fallbacks, before the frame's lights are chosen: the fade it was drawn at in the last frame taken on by
+     * {@code step}, the share of a whole fade the time since makes, in if it was chosen then and out if not, as the
+     * frame's choice takes it unless that choice changes; 0 when it did not hold one of the backend's places in the
+     * last frame, shown by it. Once the frame's lights are chosen the step is none, and this is the fade drawn.
      */
-    float shownLastFrame() {
-        return drawn && shown ? fade : 0F;
+    float shownThisFrame(float step) {
+        return drawn && shown ? Selection.faded(fade, chosen, step) : 0F;
     }
 
     /**
