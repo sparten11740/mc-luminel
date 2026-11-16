@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.luminel.api.LitFrame;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
+import dev.luminel.api.PoseSource;
 import dev.luminel.api.RecordingEngine;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -133,6 +134,39 @@ class GuideExamplesTest {
         Minecraft.getInstance().player = null;
         assertFalse(flashlight.pose(0.5F, localToWorld.identity()));
         flashlight.off();
+    }
+
+    @Test
+    void theContraptionLampFollowsItsContraptionFromCreatesClientTick() {
+        MovementContext context = new MovementContext();
+        context.world = Minecraft.getInstance().level;
+        context.localPos = new BlockPos(3, 0, 0);
+        context.contraption = new Contraption();
+        context.contraption.entity = new AbstractContraptionEntity();
+        context.contraption.entity.moveTo(10, 64, -20);
+        context.contraption.entity.moveTo(12, 64, -20);
+        context.contraption.entity.turned = 90;
+        ContraptionLamp.tick(context);
+        ContraptionLamp.tick(context);
+        PoseSource lamp = (PoseSource) context.temporaryData;
+        assertEquals(List.of("follow " + lamp + ", lease 20", "set 1 lights", "set 1 lights"), ENGINE.handed);
+        assertEquals(List.of(PointLight.at(3.5, 0.5, 0.5).colour(0xFFAA33).reach(14)), ENGINE.lastSet);
+        Matrix4d localToWorld = new Matrix4d();
+        assertTrue(lamp.pose(0.5F, localToWorld));
+        Vector3d lit = localToWorld.transformPosition(new Vector3d(3.5, 0.5, 0.5));
+        assertEquals(11.5, lit.x, 1e-5, "x of " + lit);
+        assertEquals(64.5, lit.y, 1e-5, "y of " + lit);
+        assertEquals(-22.5, lit.z, 1e-5, "z of " + lit);
+        context.contraption.entity.remove();
+        assertFalse(lamp.pose(0.5F, localToWorld.identity()));
+    }
+
+    @Test
+    void aContraptionLampTickedByTheServerOrInACopyOfTheWorldLightsNothing() {
+        MovementContext context = new MovementContext();
+        context.world = new Level();
+        ContraptionLamp.tick(context);
+        assertEquals(List.of(), ENGINE.handed);
     }
 
     @Test

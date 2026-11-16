@@ -109,6 +109,21 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   plot grid is asked of Sable for each light each frame, posed or not (`isInPlotGrid`), a reflective call timed at 50
   to 80 ns in a bare JVM (13 to 21 µs a frame for 256 lights; not timed in game), kept rather than a test of the grid's
   extent written into Luminel, which Sable's container sets.
+  Create's contraptions take a pose the mod builds (decided 16 November 2026), and nothing of Luminel's. Create
+  6.0 (1.21.1, read at 6.0.10 and its source) keeps a contraption's blocks out of the client level: its entity holds
+  them by their place in the contraption, the block entities are made anew in a level of the contraption's own
+  (`VirtualRenderWorld`) and are drawn, by their renderer or a Flywheel visual, but never ticked, and the real block
+  entity is removed at assembly. So a lamp lit from its block entity's tick goes dark, and nothing reaches Luminel
+  that it could place: a place in a contraption is a small number like any place near the world's origin, where a
+  ship's plot is told by its coordinates, and the API names no level or entity to tell it by. What Create does offer
+  is `MovementBehaviour`, registered for a block, whose `tick` runs on the client too with the contraption and the
+  block's place in it; a mod that supports Create compiles against that anyway, and from there the pose is four
+  lines: the entity's place between ticks, then `applyLocalTransforms`, the transform Create's renderer draws by, for
+  every kind of contraption. The guide's section 5 has it as a compiled example, and the `contraption` play test
+  lights a lamp that way through a proxy of Create's interface, on a bearing: +102 where the arm's end is, 0 where
+  it was. Not done: shadows of a contraption's blocks (they are in no level Luminel reads), and block lights from
+  resource packs on contraptions, which Luminel could place itself, reading each contraption's blocks and transform
+  by reflection as it reads Sable's ships; left until asked for.
 - **Whether a light was drawn** (decided 15 November 2026, after a consumer's test): `handle.drawn()` and
   `group.drawn(position)` say whether a light is drawn, false past the cap, while a backend holds it back (a light with
   shadows waiting for its first visibility volume, `Backend.showed`), where nothing draws and before Luminel starts, so

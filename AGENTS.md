@@ -22,9 +22,9 @@ the blocks round the camera is for.
 `docs/guide.md` is the guide for mods using Luminel, a task a section, from the dependency lines to what each backend
 draws; `README.md` keeps the short form. Every Java example in the guide is held verbatim in
 `luminel-api/src/test/java/dev/luminel/examples` and compiled against the API alone, beside stand-ins for the few
-classes of Minecraft's they name, and `GuideExamplesTest` fails when one in the guide is not held there word for word,
-or no longer hands Luminel what its section says. So a change to the API that breaks an example breaks the build: change
-the example and its copy together, and the guide's prose with any change to what it teaches.
+classes of Minecraft's and Create's they name, and `GuideExamplesTest` fails when one in the guide is not held there
+word for word, or no longer hands Luminel what its section says. So a change to the API that breaks an example breaks
+the build: change the example and its copy together, and the guide's prose with any change to what it teaches.
 
 ## Build and run
 

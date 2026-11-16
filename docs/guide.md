@@ -262,8 +262,59 @@ Sable's ships (1.21.1) need no pose. A light given at a block's position in the 
 has it, is drawn where the ship shows that block, and the ship's blocks cast shadows. So the lamp from section 2 works
 on a ship unchanged.
 
-Copies of the world are the trap. A moving Create contraption or a Ponder scene ticks copies of your block entities in
+Copies of the world are the trap. A moving Create contraption or a Ponder scene keeps copies of your block entities in
 a level of its own, at positions that aren't where the copy is drawn. Only place lights in the client's own level.
+
+So on a Create contraption the lamp from section 2 goes dark: its block entity is removed as the contraption is
+assembled, and Create never ticks the copy. Create does tick a block's `MovementBehaviour` there, on the client too,
+and hands it the contraption. Register one for your lamp (`MovementBehaviour.REGISTRY`) and call this from its `tick`:
+
+```java
+/** A lamp's light on a moving Create contraption, kept in the context Create hands the lamp's MovementBehaviour. */
+final class ContraptionLamp implements PoseSource {
+    private final AbstractContraptionEntity contraption;
+    private final LightGroup light = LuminelApi.owner("mymod").group().lease(20);
+
+    private ContraptionLamp(AbstractContraptionEntity contraption) {
+        this.contraption = contraption;
+        light.follow(this);
+    }
+
+    /** From MovementBehaviour.tick: a light in the middle of the block, in the contraption's coordinates. */
+    static void tick(MovementContext context) {
+        if (!LuminelCheck.lightsIn(context.world)) {
+            return;
+        }
+        if (!(context.temporaryData instanceof ContraptionLamp)) {
+            context.temporaryData = new ContraptionLamp(context.contraption.entity);
+        }
+        BlockPos pos = context.localPos;
+        ((ContraptionLamp) context.temporaryData).light.set(List.of(PointLight.at(pos.getX() + 0.5,
+            pos.getY() + 0.5, pos.getZ() + 0.5).colour(0xFFAA33).reach(Light.reachOfLevel(14))));
+    }
+
+    /** Where Create draws the contraption this frame: where its entity is, then its renderer's own transform. */
+    @Override
+    public boolean pose(float partialTick, Matrix4d localToWorld) {
+        PoseStack local = new PoseStack();
+        contraption.applyLocalTransforms(local, partialTick);
+        localToWorld.translation(lerp(partialTick, contraption.xo, contraption.getX()),
+                lerp(partialTick, contraption.yo, contraption.getY()),
+                lerp(partialTick, contraption.zo, contraption.getZ()))
+            .mul(new Matrix4d(local.last().pose()));
+        return !contraption.isRemoved();
+    }
+
+    private static double lerp(float partialTick, double from, double to) {
+        return from + (to - from) * partialTick;
+    }
+}
+```
+
+This compiles against Create, so keep it in a class only loaded when Create is installed. The light turns with
+bearings and rides pistons, gantries and trains alike, as the pose is the one Create draws by. The contraption's own
+blocks cast no shadows, since they aren't in the level; the world's blocks do. Lights listed for blocks in resource
+packs don't follow contraptions.
 
 ## 6. Flashes
 
