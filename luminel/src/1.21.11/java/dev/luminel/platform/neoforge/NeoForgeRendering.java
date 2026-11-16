@@ -1,9 +1,9 @@
 package dev.luminel.platform.neoforge;
 
+import dev.luminel.LevelFrame;
 import dev.luminel.Luminel;
 import dev.luminel.LuminelClient;
 import dev.luminel.client.DebugReport;
-import dev.luminel.render.LevelFrame;
 import dev.luminel.render.LightPipelines;
 import net.minecraft.client.gui.components.debug.DebugScreenEntryStatus;
 import net.minecraft.client.gui.components.debug.DebugScreenProfile;

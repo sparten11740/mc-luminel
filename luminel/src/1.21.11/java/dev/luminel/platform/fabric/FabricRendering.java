@@ -1,7 +1,7 @@
 package dev.luminel.platform.fabric;
 
+import dev.luminel.LevelFrame;
 import dev.luminel.LuminelClient;
-import dev.luminel.render.LevelFrame;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;

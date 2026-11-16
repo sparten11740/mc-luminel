@@ -1,4 +1,4 @@
-package dev.luminel.client;
+package dev.luminel.render;
 
 import dev.luminel.lights.DrawnLight;
 import dev.luminel.lights.Inspection;
@@ -9,7 +9,7 @@ import dev.luminel.lights.LightState;
  * The debug overlay {@code /luminel debug on} shows until turned off or the game restarts: each placed light near the
  * camera drawn in the world as lines, its point or stretch, its reach (a circle round a point, a box round a stretch),
  * its facing and a spot light's cone, coloured by how it stood in the last frame. Each version draws the lines with
- * what the game offers ({@code render.DebugLines}); nothing is asked of the registry while it is off.
+ * what the game offers ({@code DebugLines}); nothing is asked of the registry while it is off.
  */
 public final class DebugOverlay {
     /** How far from the camera lights are drawn, in blocks, and how many at most, the nearest. */

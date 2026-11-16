@@ -2,6 +2,7 @@ package dev.luminel.render;
 
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.platform.TextureUtil;
+import dev.luminel.compat.Iris;
 import java.nio.ByteBuffer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.AbstractTexture;
@@ -19,7 +20,7 @@ import org.lwjgl.system.MemoryUtil;
 public final class RegisteredLightsTexture extends AbstractTexture implements LightsTexture {
     /** The texture's name in the game's texture manager, by which a pack's properties name it. */
     private static final ResourceLocation NAME =
-        ResourceLocation.fromNamespaceAndPath(ShaderPackLights.TEXTURE_NAMESPACE, ShaderPackLights.TEXTURE_PATH);
+        ResourceLocation.fromNamespaceAndPath(Iris.TEXTURE_NAMESPACE, Iris.TEXTURE_PATH);
     /** How rows are packed in what is written: tightly, four bytes a texel, which leaves them aligned to four. */
     private static final int ROW_ALIGNMENT = 4;
 

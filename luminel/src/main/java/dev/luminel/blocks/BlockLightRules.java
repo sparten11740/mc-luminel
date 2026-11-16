@@ -1,6 +1,5 @@
 package dev.luminel.blocks;
 
-import dev.luminel.render.LightRules;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -80,7 +79,7 @@ public final class BlockLightRules {
         if (rules == null) {
             return null;
         }
-        int emission = LightRules.emission(state);
+        int emission = state.getLightEmission();
         return rules.stream().map(rule -> rule.forState(name -> property(state, name), emission))
             .filter(light -> light != null).findFirst().orElse(null);
     }

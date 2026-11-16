@@ -49,7 +49,13 @@ Run these and treat any failure as a finding:
   - other mods are never compiled against, Blockpilot's API only by the play tests' source set and Veil only by the
     one class of the 1.21.1 tree that calls it:
     `git grep -nlE '^import (foundry\.veil|net\.irisshaders|dev\.blockpilot)' -- luminel/src ':!luminel/src/playtest'
-    ':!luminel/src/1.21.1/java/dev/luminel/backend/VeilLights.java'`.
+    ':!luminel/src/1.21.1/java/dev/luminel/render/VeilLights.java'`;
+  - dependencies point one way (AGENTS.md, Rules): no package outside the tests imports one above it, nor the client
+    at the root of `dev.luminel` (`Luminel` aside), with `P='luminel/src/*/java/dev/luminel'`,
+    `T=':!luminel/src/test'` and `R='(client|platform)\.|[A-Z]'`:
+    `git grep -nE "^import dev\.luminel\.((backend|compat|blocks|render)\.|$R)" -- "$P/lights/*" "$T"`,
+    `git grep -nE "^import dev\.luminel\.(render\.|$R)" -- "$P/backend/*" "$P/compat/*" "$P/blocks/*" "$T"` and
+    `git grep -nE "^import dev\.luminel\.($R)" -- "$P/render/*" "$T"`, each `| grep -v '\.Luminel;'`.
 - **Width:** no comment line passes 120 columns, and code lines stay within it too:
   `git diff HEAD --name-only --diff-filter=d | grep -E '\.(java|kts|mjs)$' |
   xargs awk 'length > 120 {print FILENAME": "FNR}'` (add untracked files to the list).

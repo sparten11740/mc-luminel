@@ -2,7 +2,7 @@ package dev.luminel.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import dev.luminel.LuminelClient;
+import dev.luminel.lights.LightRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -17,14 +17,14 @@ public final class DebugLines {
     }
 
     /** Draws the overlay's lines for this frame while it is on, seen from the camera at {@code camera}. */
-    public static void draw(LuminelClient client, Vec3 camera) {
-        if (!client.debug().on()) {
+    public static void draw(DebugOverlay overlay, LightRegistry registry, Vec3 camera) {
+        if (!overlay.on()) {
             return;
         }
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
         VertexConsumer consumer = buffers.getBuffer(RenderType.lines());
         PoseStack.Pose pose = new PoseStack().last();
-        client.debug().draw(client.registry(),
+        overlay.draw(registry,
             (x1, y1, z1, x2, y2, z2, argb) -> line(consumer, pose, camera, x1, y1, z1, x2, y2, z2, argb));
         buffers.endBatch(RenderType.lines());
     }

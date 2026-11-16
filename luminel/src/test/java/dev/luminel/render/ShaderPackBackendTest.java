@@ -1,13 +1,12 @@
-package dev.luminel.backend;
+package dev.luminel.render;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.luminel.backend.Frame;
 import dev.luminel.lights.DrawnLight;
 import dev.luminel.lights.LightKind;
-import dev.luminel.render.LightsTexture;
-import dev.luminel.render.ShaderPackLights;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;

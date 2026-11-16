@@ -80,7 +80,7 @@ public final class FabricRendering {
         if (!client.shaderPackInUse()) {
             drawLights();
         }
-        DebugLines.draw(client, cameraPos);
+        DebugLines.draw(client.debug(), client.registry(), cameraPos);
     }
 
     private void drawLights() {

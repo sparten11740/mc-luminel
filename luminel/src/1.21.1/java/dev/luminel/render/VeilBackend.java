@@ -1,11 +1,13 @@
-package dev.luminel.backend;
+package dev.luminel.render;
 
 import dev.luminel.Luminel;
 import dev.luminel.api.Light;
+import dev.luminel.backend.Backend;
+import dev.luminel.backend.Capabilities;
+import dev.luminel.backend.Frame;
 import dev.luminel.compat.Veil;
 import dev.luminel.lights.DrawnLight;
 import dev.luminel.lights.LightKind;
-import dev.luminel.render.LightBlocks;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.client.Minecraft;

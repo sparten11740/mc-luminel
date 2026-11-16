@@ -1,10 +1,11 @@
-package dev.luminel.backend;
+package dev.luminel.render;
 
 import dev.luminel.api.Light;
+import dev.luminel.backend.Backend;
+import dev.luminel.backend.Capabilities;
+import dev.luminel.backend.Frame;
 import dev.luminel.lights.DrawnLight;
 import dev.luminel.lights.LightKind;
-import dev.luminel.render.LightsTexture;
-import dev.luminel.render.ShaderPackLights;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.List;

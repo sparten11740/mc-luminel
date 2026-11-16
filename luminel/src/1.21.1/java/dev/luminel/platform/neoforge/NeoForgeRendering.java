@@ -76,7 +76,7 @@ public final class NeoForgeRendering {
             if (!client.shaderPackInUse()) {
                 client.drawFrame(frame(event));
             }
-            DebugLines.draw(client, event.getCamera().getPosition());
+            DebugLines.draw(client.debug(), client.registry(), event.getCamera().getPosition());
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_LEVEL && client.shaderPackInUse()) {
             client.drawFrame(frame(event));
         }

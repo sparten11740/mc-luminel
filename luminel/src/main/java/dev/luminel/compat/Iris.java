@@ -1,7 +1,6 @@
 package dev.luminel.compat;
 
 import dev.luminel.Luminel;
-import dev.luminel.render.ShaderPackLights;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.Map;
@@ -22,6 +21,12 @@ import java.util.Optional;
 public final class Iris {
     /** Iris's mod id, by which the loader says whether it is there. */
     public static final String MOD_ID = "iris";
+    /** The namespace of Luminel's texture in the game's texture manager, as a pack names it: luminel:lights. */
+    public static final String TEXTURE_NAMESPACE = "luminel";
+    /** The texture's path in its namespace. */
+    public static final String TEXTURE_PATH = "lights";
+    /** The name a pack gives the texture in its properties, which the include declares as its sampler. */
+    private static final String SAMPLER = "luminelLights";
     /** Iris's public API, stable across its versions: {@code IrisApi.getInstance().isShaderPackInUse()}. */
     private static final String API_CLASS = "net.irisshaders.iris.api.v0.IrisApi";
     /** Iris's own class holding the pack in use, the pack's class, and the class of a texture named by resource. */
@@ -137,9 +142,9 @@ public final class Iris {
 
     /** Whether a pack's custom textures name Luminel's texture under the sampler the contract gives it. */
     private boolean namesLightsTexture(Object pack) throws ReflectiveOperationException {
-        Object texture = ((Map<?, ?>) customTextures.invoke(pack)).get(ShaderPackLights.SAMPLER);
+        Object texture = ((Map<?, ?>) customTextures.invoke(pack)).get(SAMPLER);
         return resourceClass.isInstance(texture)
-            && ShaderPackLights.TEXTURE_NAMESPACE.equals(textureNamespace.invoke(texture))
-            && ShaderPackLights.TEXTURE_PATH.equals(texturePath.invoke(texture));
+            && TEXTURE_NAMESPACE.equals(textureNamespace.invoke(texture))
+            && TEXTURE_PATH.equals(texturePath.invoke(texture));
     }
 }

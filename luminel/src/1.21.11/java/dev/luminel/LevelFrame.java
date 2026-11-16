@@ -1,8 +1,8 @@
-package dev.luminel.render;
+package dev.luminel;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import dev.luminel.LuminelClient;
 import dev.luminel.backend.Frame;
+import dev.luminel.render.DebugLines;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.world.phys.Vec3;
@@ -32,7 +32,7 @@ public final class LevelFrame {
      */
     public static void beforeLevel(LuminelClient client, Matrix4fc modelView, Vec3 cameraPos, Frustum cullFrustum) {
         client.beforeLevel(frame(modelView, cameraPos, cullFrustum));
-        DebugLines.draw(client);
+        DebugLines.draw(client.debug(), client.registry());
     }
 
     private static Frame frame(Matrix4fc modelView, Vec3 cameraPos, Frustum cullFrustum) {

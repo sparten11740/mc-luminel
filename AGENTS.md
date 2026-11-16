@@ -448,14 +448,12 @@ versions are supported, how the API's version moves and how to report a problem.
   whether shadows are drawn and whether a shader pack draws the world), the `BackendSelector` that picks one each
   frame (in the version's order of preference, the player's
   setting putting one first, or held to one by the command; under a shader pack only a backend drawing inside it,
-  unless the player's setting draws the lights over it), `ShaderPackBackend` (`shaderpack`, available while the pack
-  in use declares the contract: it draws nothing itself, but writes each frame's lights, before the level is drawn,
-  into the texture the pack reads), `StretchPoints` (a stretch as points, for a backend that draws only round lights),
-  `ClearOfBlocks` (how far behind a strip a backend whose shadows count the light's own block may draw it from) and
-  the none backend (`Backend.NONE`); `compat/Iris` the reflective shader-pack check, reported in the status and the
-  log, and whether the pack in use declares the contract (its properties name `luminel:lights`, read from Iris's own
-  classes), `compat/Veil` whether Veil's lights can draw (Veil 4.3 up to 5 installed, Iris not installed at all) and
-  whether Veil has spot lights of its own (4.4 on),
+  unless the player's setting draws the lights over it), `StretchPoints` (a stretch as points, for a backend that
+  draws only round lights), `ClearOfBlocks` (how far behind a strip a backend whose shadows count the light's own block
+  may draw it from) and the none backend (`Backend.NONE`); every other backend is in `render/`; `compat/Iris` the
+  reflective shader-pack check, reported in the status and the log, and whether the pack in use declares the contract
+  (its properties name `luminel:lights`, read from Iris's own classes), `compat/Veil` whether Veil's lights can draw
+  (Veil 4.3 up to 5 installed, Iris not installed at all) and whether Veil has spot lights of its own (4.4 on),
   `compat/Sable` Sable's ships, read by reflection through the companion API Sable carries (`sablecompanion` 1.x from
   1.6, the exact box of a ship's blocks from Sable's own classes where they can be reached): each frame those within
   80 blocks of the camera, at most 8, nearest first, each a `lights/Ship` with the box of its blocks in its plot and
@@ -541,12 +539,15 @@ versions are supported, how the API's version moves and how to report a problem.
   shown until its ship volume is ready, and its entry in a fifth block, at most 128 a frame, the nearest lights',
   holding a matrix composed each frame in doubles from the ship's pose that takes a place from the camera's block to the
   ship volume's cells; `render/PassTimes` the pass's GPU times the status reports, and for the shader-pack contract
+  `render/ShaderPackBackend` (`shaderpack`, available while the pack in use declares the contract: it draws nothing
+  itself, but writes each frame's lights, before the level is drawn, into the texture the pack reads),
   `render/ShaderPackLights`, what the texture holds (RGBA8, a word a texel: header, lights, tiles), `render/LightTiles`
   the tiles of the view each listing the lights reaching it, and `render/LightsTexture`, the texture as each tree holds
-  it; `client/` the `/luminel` command, the same for every loader's command source, its test lights and their grid
-  (`LightGrid`), `DebugReport` what `/luminel lights [owner]` and `/luminel owners` answer and the debug screen's line,
-  and `DebugOverlay` the lines `/luminel debug on` draws for the nearest 64 lights within 48 blocks (point or stretch,
-  reach as a circle or box, facing, a spot's cone, coloured by state) through the version's `render/DebugLines`;
+  it; `render/DebugOverlay` the lines `/luminel debug on` draws for the nearest 64 lights within 48 blocks (point or
+  stretch, reach as a circle or box, facing, a spot's cone, coloured by state) through the version's
+  `render/DebugLines`; `client/` the `/luminel` command, the same for every loader's command source, its test lights
+  and their grid (`LightGrid`), and `DebugReport` what `/luminel lights [owner]` and `/luminel owners` answer and the
+  debug screen's line;
   `LuminelClient` what starts on a client, made by `LuminelClient.start` from what the loader says of other mods and
   its config folder, with Iris, Sable, the version's backends and the player's settings, handed to the play tests'
   commands by name where Blockpilot is loaded (`PlayTests`) and kept in `StartedClient` for the loaders' mixins: it
@@ -572,7 +573,7 @@ versions are supported, how the API's version moves and how to report a problem.
   `src/main/templates/luminel.neoforge.mixins.json`, named in its mods.toml, and Fabric's
   `src/main/templates/luminel.fabric.mixins.json`, the same on every tree. Nothing outside `platform/` names a loader.
 - `luminel/src/<tree>/java/dev/luminel`: what only a range of versions has, kept thin, the same classes in each tree:
-  `backend/Backends` the backends the client starts with, the shader-pack backend first, `render/Occluders` which
+  `Backends` the backends the client starts with, the shader-pack backend first, `render/Occluders` which
   blocks stop light (a full opaque cube; 1.21.1 asks the block's place), `render/LightRules` how the light engine lets
   block light through blocks (what a block gives off, how much it dims, which faces stop it; 26.1 renamed the
   dimming),
@@ -593,7 +594,7 @@ versions are supported, how the API's version moves and how to report a problem.
   headers take `//? if`): `render/DepthLightRenderer` is `DepthGpu` on the game's GPU API, `render/LightPipelines`
   its two pipelines (the lights screened into the main colour, and `STAND_IN`, written unblended),
   `render/QueryPassTimer` and `render/TimestampPassTimer` the pass's clock before and from 26.2, and
-  `render/LevelFrame` the frame both loaders' wiring hands on. The pass goes on after the opaque terrain and
+  `LevelFrame` the frame both loaders' wiring hands on. The pass goes on after the opaque terrain and
   entities up to 26.2; on 26.3, whose main pass is one render pass that no other may open inside of, once it has
   closed (NeoForge `AfterLevel`, Fabric `END_MAIN`). The quad goes through the game's own projection buffer, view
   bobbing included; depth is reversed from 26.2 and zero-to-one where the device says. Fabric's wiring takes the
@@ -621,9 +622,9 @@ versions are supported, how the API's version moves and how to report a problem.
   as much, turns the rest to their hue (`luminelStandInBase`, `luminelStandInColour`) and writes the finished colour
   unblended; each light stands in as far as its colour's w says (`luminelStandInShare`). The body is written for
   Veil, which reads every core shader of 1.21.1's, writes it out again and links it (see Rules). 1.21.1 has Veil too:
-  `backend/VeilBackend` is the
+  `render/VeilBackend` is the
   backend handing each frame's lights to Veil's light renderer, available once `compat/Veil` allows and the player has
-  first been in a world ten seconds, and `backend/VeilLights` the calls into Veil (a light facing every way as point
+  first been in a world ten seconds, and `render/VeilLights` the calls into Veil (a light facing every way as point
   lights, a segment as points half its reach apart, dimmed by their overlap; a spot light as Veil's own spot light from
   4.4, in a class of its own, `VeilLights.Spots`, which 4.3 never loads, and before as an area light no wider than a
   point, its angle the outer cone; a facing light as an area light; each one of Veil's lights, the light's reach its
@@ -690,7 +691,7 @@ versions are supported, how the API's version moves and how to report a problem.
   `src/playtest`, which never reaches the jar, while Blockpilot itself only joins the dev client's runtime classpath.
   Veil is compiled against on the 1.21.1 nodes alone (`compileOnly`, Veil 4.4.0, from Veil's Maven;
   `luminel/veil.gradle.kts`; its spot lights asked for only where `compat/Veil` finds 4.4 on, every other call one
-  4.3.0, the first it draws with, has too), touched only in that tree's `backend/VeilLights`, made only once
+  4.3.0, the first it draws with, has too), touched only in that tree's `render/VeilLights`, made only once
   `compat/Veil` has found it installed, and never bundled (the audit refuses its classes in any jar). Sable is never
   compiled against: its ships are read by reflection behind a mod-list check (`compat/Sable`), through its companion
   API's public names and, where they can be reached, Sable's own for the exact box of a ship's blocks; the blocks of a
@@ -726,6 +727,11 @@ versions are supported, how the API's version moves and how to report a problem.
   past it), a section read again only as a block changes in one that holds listed blocks, a chunk arrives, or in
   turn, one a frame; at most 256 lights are kept of a section and 1,024 placed. Nothing
   scans anything every tick without a bound. A performance claim is measured in game, never assumed.
+- **Dependencies point one way.** `api` <- `lights` <- `backend`, `compat` and `blocks` <- `render` <- the client
+  (`LuminelClient` and the classes beside it at the root of `dev.luminel`, with `client/`, which use each other) <-
+  `platform/`, and a version tree's classes keep the order of their packages; `Luminel`, the id and the log, every
+  package uses. So `backend/` holds what every backend implements and the helpers they share, the backends sit in
+  `render/`, and what a lower package needs from a higher one it is handed (a supplier, a predicate).
 - **Versions.** New rendering code goes in the version tree; the shared tree uses nothing that changed names between
   Minecraft versions where a stable name exists (JOML, Brigadier, `Vec3`, `RenderTarget`).
 

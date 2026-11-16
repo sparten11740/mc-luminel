@@ -1,6 +1,6 @@
 package dev.luminel.render;
 
-import dev.luminel.LuminelClient;
+import dev.luminel.lights.LightRegistry;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.world.phys.Vec3;
 
@@ -13,9 +13,9 @@ public final class DebugLines {
     }
 
     /** Hands the game the overlay's lines for this frame while it is on; called where the frame's gizmos gather. */
-    public static void draw(LuminelClient client) {
-        if (client.debug().on()) {
-            client.debug().draw(client.registry(), DebugLines::line);
+    public static void draw(DebugOverlay overlay, LightRegistry registry) {
+        if (overlay.on()) {
+            overlay.draw(registry, DebugLines::line);
         }
     }
 
