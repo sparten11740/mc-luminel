@@ -35,7 +35,7 @@ final class IrisReload {
         Properties properties = new Properties();
         try (Reader in = Files.newBufferedReader(settings, StandardCharsets.ISO_8859_1)) {
             properties.load(in);
-        } catch (IOException e) {
+        } catch (IOException | IllegalArgumentException e) {
             return false;
         }
         return packs.contains(properties.getProperty(SELECTED, ""));

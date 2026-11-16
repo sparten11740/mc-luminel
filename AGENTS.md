@@ -85,10 +85,11 @@ the example and its copy together, and the guide's prose with any change to what
   oldest API Luminel runs on (FML 4, Fabric Loader 0.16.14), and the build copies Luminel's own `luminel.glsl` into
   the jar. Its unit tests (`luminel-packs/src/test`, JUnit) check the patch files' reading and edits, the copies
   (written beside the zip, the zip untouched, an up-to-date copy kept, a changed patch or include rewriting it,
-  another release, a missing anchor, a crafted zip and a folder in the way each refused with a line in the log) and
-  the shipped patches, which they also apply to the pinned releases' zips once
-  `node tools/renderers.mjs --fetch photon makeup` has put them in `build/renderers` (skipped otherwise, and failed
-  under `-Pluminel.packs.fetched`, which CI passes once it has fetched them, so a pin moved without a patch fails).
+  another release, a missing anchor, a crafted zip, a folder in the way and a copy that cannot be read each refused
+  with a line in the log, the other packs still copied) and the shipped patches, which they also apply to the pinned
+  releases' zips once `node tools/renderers.mjs --fetch photon makeup` has put them in `build/renderers` (skipped
+  otherwise, and failed under `-Pluminel.packs.fetched`, which CI passes once it has fetched them, so a pin moved
+  without a patch fails).
 - `node tools/audit.mjs` audits the jars in `build/libs`: one for every node, each with only its own loader's metadata
   and classes, that metadata pinning its node's Minecraft versions (and Fabric's marking the library client-only),
   nothing of Blockpilot's or Veil's, and the API's classes as `luminel-api`'s jar has them: the same classes with the

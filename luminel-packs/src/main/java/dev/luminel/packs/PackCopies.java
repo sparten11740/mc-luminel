@@ -3,6 +3,7 @@ package dev.luminel.packs;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -57,11 +58,18 @@ public final class PackCopies {
         this.log = log;
     }
 
-    /** Brings the copy of every pack in a shaderpacks folder up to date; the names of the copies written now. */
+    /**
+     * Brings the copy of every pack in a shaderpacks folder up to date, each apart, so that one that cannot be read
+     * leaves the others to be written and the game to start; the names of the copies written now.
+     */
     public List<String> update(Path shaderpacks) {
         List<String> written = new ArrayList<>();
         for (Path zip : zipsIn(shaderpacks)) {
-            updateFrom(zip).ifPresent(written::add);
+            try {
+                updateFrom(zip).ifPresent(written::add);
+            } catch (UncheckedIOException e) {
+                log.accept("Could not bring " + zip.getFileName() + "'s copy up to date: " + e.getMessage());
+            }
         }
         return written;
     }
@@ -74,7 +82,7 @@ public final class PackCopies {
         try (Stream<Path> files = Files.list(folder)) {
             return files.filter(Files::isRegularFile)
                 .filter(file -> file.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(ZIP)).sorted().toList();
-        } catch (IOException e) {
+        } catch (IOException | UncheckedIOException e) {
             log.accept("Could not read " + folder + ": " + e.getMessage());
             return List.of();
         }

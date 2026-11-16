@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.FileTime;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -28,8 +29,8 @@ import org.junit.jupiter.api.io.TempDir;
  * The copies a shaderpacks folder gets: one beside each zip that is exactly a release a patch is for, named for it,
  * holding the pack's files with the patch's edits made, the patch's own files, Luminel's include and a note; the zip
  * never touched; a copy up to date left as it is and one made with another patch or include written again; and a zip
- * that names the pack but is another release, an anchor missing, or a folder of the copy's name not ours, each left
- * alone with a line in the log and nothing half-written.
+ * that names the pack but is another release, an anchor missing, a folder of the copy's name not ours, or a copy
+ * that cannot be read, each left alone with a line in the log and nothing half-written.
  */
 class PackCopiesTest {
     /** Luminel's include, as far as these tests need it. */
@@ -191,6 +192,20 @@ class PackCopiesTest {
         assertEquals(List.of(), copies(thePatch(), INCLUDE).update(shaderpacks));
         assertFalse(Files.exists(shaderpacks.resolveSibling("escaped.txt")));
         assertEquals(List.of("TestPack-1.0.zip"), folder());
+    }
+
+    @Test
+    void leavesAZipWhoseCopyCannotBeReadSayingSoAndWritesTheOthers() throws IOException {
+        Path other = shaderpacks.resolve("Other-1.0.zip");
+        writeZip(other, PACK);
+        Files.writeString(other, "another release", StandardOpenOption.APPEND);
+        PackPatch otherPatch = patchFor(other, "    light *= albedo;", "    light += luminelLight();");
+        Files.createDirectories(theCopy());
+        Files.write(theCopy().resolve(PackCopies.NOTE), new byte[] {(byte) 0xFF, (byte) 0xFE, '\n'});
+        assertEquals(List.of("Other-1.0 + Luminel"),
+            new PackCopies(List.of(thePatch(), otherPatch), INCLUDE, log::add).update(shaderpacks));
+        assertTrue(log.stream().anyMatch(line -> line.startsWith("Could not bring TestPack-1.0.zip's copy up to date")),
+            log::toString);
     }
 
     @Test
