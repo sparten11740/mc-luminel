@@ -76,27 +76,19 @@ loom {
     }
 }
 
-// The version tree's mixin config, where its render wiring needs one (src/<tree>/templates/luminel.mixins.json):
-// Fabric's events do not hand over everything NeoForge's do. fabric.mod.json names it only where the tree has it.
-val mixinConfig = "${modMetadata.getValue("mod_id")}.mixins.json"
-val treeTemplates = treeDir.resolve("src/${prop("version_sources")}/templates")
-val mixins = if (treeTemplates.resolve(mixinConfig).exists()) "\"$mixinConfig\"" else ""
-
 val generateModMetadata = tasks.register<ProcessResources>("generateModMetadata") {
     val properties = modMetadata + mapOf(
         "fabric_loader_min_version" to prop("fabric_loader_min_version"),
         "fabric_api_version" to prop("fabric_api_version").substringBefore('+'),
         "minecraft_version_range" to prop("minecraft_version_range"),
         "java_version" to prop("java_version"),
-        "mixins" to mixins,
     )
     inputs.properties(properties)
     expand(properties)
+    // The metadata, and the mixin config of Fabric's half, which the metadata names: block and light changes, the
+    // debug screen's line and the moment the level is drawn reach no Fabric event.
     from(treeDir.resolve("src/main/templates")) {
-        include("fabric.mod.json")
-    }
-    from(treeTemplates) {
-        include(mixinConfig)
+        include("fabric.mod.json", "${modMetadata.getValue("mod_id")}.fabric.mixins.json")
     }
     into(layout.buildDirectory.dir("generated/sources/modMetadata"))
 }

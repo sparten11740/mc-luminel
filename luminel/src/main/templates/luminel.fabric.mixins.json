@@ -6,7 +6,7 @@
   "client": [
     "ClientChunkCacheMixin",
     "ClientLevelMixin",
-    "DebugEntrySystemSpecsMixin",
+    "DebugScreenMixin",
     "GameRendererMixin"
   ],
   "injectors": {

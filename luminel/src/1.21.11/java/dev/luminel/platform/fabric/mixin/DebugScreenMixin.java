@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * nothing.
  */
 @Mixin(DebugEntrySystemSpecs.class)
-abstract class DebugEntrySystemSpecsMixin {
+abstract class DebugScreenMixin {
     /** The group Luminel's line is shown in, apart from the system's lines. */
     private static final Identifier GROUP = Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "lights");
 

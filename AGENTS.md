@@ -116,11 +116,12 @@ versions are supported, how the API's version moves and how to report a problem.
   otherwise, and failed under `-Pluminel.packs.fetched`, which CI passes once it has fetched them, so a pin moved
   without a patch fails).
 - `node tools/audit.mjs` audits the jars in `build/libs`: one for every node, each with only its own loader's metadata
-  and classes, that metadata pinning its node's Minecraft versions (and Fabric's marking the library client-only),
-  nothing of Blockpilot's or Veil's, and the API's classes as `luminel-api`'s jar has them: the same classes with the
-  same access, supertypes and public and protected members (their bytes differ, as each node compiles them for its own
-  Java); and Luminel for Shader Packs' two jars, each with only its own loader's metadata and half, pinning the
-  Minecraft versions its properties name, none of Luminel's classes and no shader but Luminel's include.
+  and classes, that metadata pinning its node's Minecraft versions (and Fabric's marking the library client-only) and
+  naming a mixin config the jar holds, with every mixin it lists, nothing of Blockpilot's or Veil's, and the API's
+  classes as `luminel-api`'s jar has them: the same classes with the same access, supertypes and public and protected
+  members (their bytes differ, as each node compiles them for its own Java); and Luminel for Shader Packs' two jars,
+  each with only its own loader's metadata and half, pinning the Minecraft versions its properties name, none of
+  Luminel's classes and no shader but Luminel's include.
 - `node tools/include.mjs [--check]` writes the shader-pack include, `luminel.glsl` (docs/shader-packs.md), from the
   renderer's lighting maths: `lighting.glsl` marks the parts packs share (`// <shared with luminel.glsl>`), and it
   copies them into the jar's include (`assets/luminel/shaderpack/luminel.glsl`) and its copies in `docs/` and the test
@@ -412,7 +413,7 @@ versions are supported, how the API's version moves and how to report a problem.
   `luminel/build.<loader>.gradle.kts`: each loader's build, sharing `common.gradle.kts` (identity, Java, licences,
   leaving the other loader's half out) and `version-sources.gradle.kts` (the version tree).
   `luminel/versions/<node>/gradle.properties`: each node's numbers and its version tree
-  (`version_sources`). `luminel/src/main/templates`: each loader's metadata.
+  (`version_sources`). `luminel/src/main/templates`: each loader's metadata and mixin config.
 - `luminel/src/main/java/dev/luminel`: the code the same on every version. `api/` is what consumers call, as
   docs/plan.md section 3 says: `LuminelApi` gives owners, owners groups, groups handles; `PointLight`, `SegmentLight`
   and `SpotLight` are the lights; `PoseSource` is the one interface consumers implement;
@@ -568,8 +569,8 @@ versions are supported, how the API's version moves and how to report a problem.
   block the client level changes (`ClientLevel.setBlocksDirty`, the same on every version), and
   `mixin/ClientChunkCacheMixin`, every section whose light the game's light engine has changed
   (`ClientChunkCache.onLightUpdate`), which no loader's event does; NeoForge's mixin config is
-  `src/main/templates/luminel.neoforge.mixins.json`, named in its mods.toml, and Fabric's each tree's own. Nothing
-  outside `platform/` names a loader.
+  `src/main/templates/luminel.neoforge.mixins.json`, named in its mods.toml, and Fabric's
+  `src/main/templates/luminel.fabric.mixins.json`, the same on every tree. Nothing outside `platform/` names a loader.
 - `luminel/src/<tree>/java/dev/luminel`: what only a range of versions has, kept thin, the same classes in each tree:
   `backend/Backends` the backends the client starts with, the shader-pack backend first, `render/Occluders` which
   blocks stop light (a full opaque cube; 1.21.1 asks the block's place), `render/LightRules` how the light engine lets
@@ -584,8 +585,8 @@ versions are supported, how the API's version moves and how to report a problem.
   `ExtractLevelRenderStateEvent`, Fabric's `END_EXTRACTION`), and on 1.21.1 once the sky is drawn (NeoForge's
   `AFTER_SKY`) or the frustum is set up (Fabric's `AFTER_SETUP`), and puts Luminel's line on the debug screen on
   NeoForge (an entry in the default profile from 1.21.11, `RegisterDebugEntriesEvent`;
-  `CustomizeGuiOverlayEvent.DebugText` on 1.21.1); on Fabric a mixin does (`mixin/DebugEntrySystemSpecsMixin` beside
-  the system's lines from 1.21.11, `mixin/DebugScreenOverlayMixin` in the game information on 1.21.1).
+  `CustomizeGuiOverlayEvent.DebugText` on 1.21.1); on Fabric `mixin/DebugScreenMixin` does (beside the system's lines
+  from 1.21.11, in the game information on 1.21.1).
   There are two trees. `src/1.21.11` serves every version from 1.21.11 on, each version's calls in `//? if` blocks and
   26.3's move of the
   GPU API to `com.mojang.renderpearl` made as renames (`luminel/stonecutter.gradle.kts`, which also has the shaders'
@@ -596,8 +597,7 @@ versions are supported, how the API's version moves and how to report a problem.
   entities up to 26.2; on 26.3, whose main pass is one render pass that no other may open inside of, once it has
   closed (NeoForge `AfterLevel`, Fabric `END_MAIN`). The quad goes through the game's own projection buffer, view
   bobbing included; depth is reversed from 26.2 and zero-to-one where the device says. Fabric's wiring takes the
-  after-level moment, where the lights go under a shader pack, from `platform/fabric/mixin/GameRendererMixin`, named
-  in fabric.mod.json only where the tree has a mixin config (`src/<tree>/templates/luminel.mixins.json`).
+  after-level moment, where the lights go under a shader pack, from `platform/fabric/mixin/GameRendererMixin`.
   `src/1.21.1` predates that API: its `render/DepthLightRenderer` is `DepthGpu` in plain OpenGL, with two core
   shaders from `render/LightShaders` (registered as the game loads its shaders, their blocks checked against what is
   written), the uniform blocks in GL buffers bound by hand each time it draws, a framebuffer of its own holding only

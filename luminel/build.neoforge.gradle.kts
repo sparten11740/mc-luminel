@@ -76,8 +76,8 @@ val generateModMetadata = tasks.register<ProcessResources>("generateModMetadata"
     )
     inputs.properties(properties)
     expand(properties)
-    // The metadata, and the mixin config of NeoForge's half, which the metadata names: the client level's block
-    // changes reach no NeoForge event.
+    // The metadata, and the mixin config of NeoForge's half, which the metadata names: the client level's block and
+    // light changes reach no NeoForge event.
     from(treeDir.resolve("src/main/templates")) {
         include("META-INF/neoforge.mods.toml", "$modId.neoforge.mixins.json")
     }

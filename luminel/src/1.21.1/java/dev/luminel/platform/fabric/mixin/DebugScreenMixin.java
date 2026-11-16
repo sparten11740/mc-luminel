@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * should the method change, it finds nothing and does nothing.
  */
 @Mixin(DebugScreenOverlay.class)
-abstract class DebugScreenOverlayMixin {
+abstract class DebugScreenMixin {
     @Inject(method = "getGameInformation", require = 0, at = @At("RETURN"))
     private void luminel$addLine(CallbackInfoReturnable<List<String>> callback) {
         String line = StartedClient.debugScreenLine();

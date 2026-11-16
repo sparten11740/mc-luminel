@@ -2,7 +2,8 @@
 // Audits the jars a build made, before anyone plays them: every node has its jar, and each jar holds only what its own
 // loader and game version should load. It carries its loader's metadata and no other's, that metadata pins the node's
 // Minecraft versions and marks the library client-only where the loader has such a mark (Fabric's environment), and it
-// holds none of the other loader's classes and nothing of Blockpilot's or Veil's. It carries the API's classes as
+// holds none of the other loader's classes and nothing of Blockpilot's or Veil's. The metadata names a mixin config the
+// jar holds, which lists every class in its package, each there. It carries the API's classes as
 // luminel-api's jar has them, which mods compile against: the same classes, each with the same access, supertypes and
 // public and protected members, so a mod built against the one links against every node. Their bytes differ, as each
 // node compiles them for its own Java.
@@ -25,18 +26,20 @@ import { apiJar, jarOf, loaderOf, nodeProperties, nodes, PACKS_LOADERS, packsJar
 const LIBS = join(ROOT, "build", "libs");
 
 // Each loader's metadata file, how it names the Minecraft versions the jar accepts, whether it marks the library
-// client-only where the metadata can (NeoForge marks it on the entry point's @Mod instead, which the boots prove), and
-// the other loader's half of dev/luminel/platform, which its jar must not hold.
+// client-only where the metadata can (NeoForge marks it on the entry point's @Mod instead, which the boots prove), the
+// mixin configs it names, and the other loader's half of dev/luminel/platform, which its jar must not hold.
 const METADATA = {
   fabric: {
     file: "fabric.mod.json",
     pins: (text, range) => JSON.parse(text).depends?.minecraft === range,
     clientOnly: (text) => JSON.parse(text).environment === "client",
+    mixinConfigs: (text) => (JSON.parse(text).mixins ?? []).map((entry) => entry.config ?? entry),
     foreign: ["neoforge"],
   },
   neoforge: {
     file: "META-INF/neoforge.mods.toml",
     pins: (text, range) => minecraftRange(text) === range,
+    mixinConfigs: (text) => [...text.matchAll(/^config\s*=\s*"([^"]*)"/gm)].map((match) => match[1]),
     foreign: ["fabric"],
   },
 };
@@ -93,6 +96,42 @@ function auditMetadata(jar, name, paths, own, range) {
   }
 }
 
+/**
+ * Checks the mixins the metadata names, without which no block or light change reaches the grids: a config at least,
+ * each in the jar, every mixin it lists a class in it, and every class in its package listed.
+ */
+function auditMixins(jar, name, paths, configs) {
+  if (configs.length === 0) {
+    fault(name, "names no mixin config");
+  }
+  for (const config of configs.filter((config) => !paths.includes(config))) {
+    fault(name, `lacks its mixin config ${config}`);
+  }
+  for (const config of configs.filter((config) => paths.includes(config))) {
+    auditMixinConfig(name, paths, config, entryText(jar, config));
+  }
+}
+
+/** Checks one mixin config against the jar's classes: each it lists there, and each in its package listed. */
+function auditMixinConfig(name, paths, config, text) {
+  let read;
+  try {
+    read = JSON.parse(text);
+  } catch (error) {
+    fault(name, `${config} is not JSON: ${error.message}`);
+    return;
+  }
+  if (typeof read.package !== "string") {
+    fault(name, `${config} names no package`);
+    return;
+  }
+  const root = `${read.package.replaceAll(".", "/")}/`;
+  const listed = [...(read.mixins ?? []), ...(read.client ?? [])].map((mixin) => `${root}${mixin}.class`);
+  listed.filter((path) => !paths.includes(path)).forEach((path) => fault(name, `${config} names ${path}, not in it`));
+  paths.filter((path) => path.startsWith(root) && path.endsWith(".class") && !path.includes("$")
+    && !listed.includes(path)).forEach((path) => fault(name, `${config} does not list ${path}`));
+}
+
 /** Audits one node's jar against its node's loader and Minecraft versions, and its API classes against the API's. */
 function audit(node, api) {
   const jar = jarOf(node);
@@ -105,6 +144,9 @@ function audit(node, api) {
   const paths = entries(jar);
   const own = METADATA[loader];
   auditMetadata(jar, name, paths, own, nodeProperties(node).minecraft_version_range);
+  if (paths.includes(own.file)) {
+    auditMixins(jar, name, paths, own.mixinConfigs(entryText(jar, own.file)));
+  }
   const othersMetadata = Object.entries(METADATA).filter(([other]) => other !== loader).map(([, meta]) => meta.file);
   const strays = paths.filter((path) => othersMetadata.includes(path)
     || own.foreign.some((half) => path.startsWith(`dev/luminel/platform/${half}/`))
