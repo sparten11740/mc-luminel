@@ -653,6 +653,56 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   gave, and the strip room and the lights round the camera, 5 and 8 to 9.5 ms, are where the pass is dearest still:
   every light reaches every pixel there, and what is left to spare is in each light's own maths. 26.3 and 1.21.1 draw
   the same way and pass the play tests; their passes were not timed again.
+
+  Each light's own maths (16 November, the second round; 1.21.11 NeoForge, a real 1920 by 1080 frame, a scratch build
+  switching the light shader between variants from a file as before, each view read under every variant in turn, three
+  to six rounds, the median given; one or two other clients ran throughout and the load ran from 3 to 96, so one
+  hour's readings stand at half or twice another's and only variants read in the same rounds compare). By then each
+  light also shaded a stretch from both its ends, took on the surface's colour and grew near its source. With every
+  light's maths cut out but its vec4s still read, the strip room took 1.4 to 1.6 ms of 4.8 to 5.7 and 32 lights round
+  the camera 1.9 to 2.6 of 8.6 to 8.8: seven tenths of both passes was the lights' maths, and of 256 lights seen from
+  above 2.7 ms of 3.8. No one step holds it. Cut short stage by stage, roughly and across two sessions, in the room
+  and round the camera: a light's nearest point, falloff and facing with a plain cosine 0.9 and 1.8 ms; the stretch's
+  cosine from both ends with its lift, and the cone's share, 1.6 and 2.2 more; the surface term, the growing and the
+  screening 1.0 and 1.5; the near-source gain 0.2 and 0.8. Two more inverse square roots, two more divisions or an
+  `exp` a light, added to the short loop, each read within half a millisecond either way, so no single costly call was
+  there to swap for a cheaper one: the loop costs by how much it does. What was tried, each pair read in the same
+  rounds, the room and then round the camera: a light the pixel takes nothing from let go before its shadow, surface
+  and screening, with the nearest point found once a light, where the near-source gain found it again, and the gain's
+  brightest channel and cap worked out once a surface (4.88 against 5.17 ms and 7.77 against 8.77); on top of those
+  the stretch's cosine from the two ways' heights, lengths squared and dot product, two square roots where it
+  normalised three vectors, and the falloff over one denominator (4.69 against 5.40 and 7.28 against 8.09); the same
+  without letting such a light go (5.25 against 4.69 and 7.72 against 7.28, so that counts). Those landed together.
+  Not kept, as nothing held past the scatter: the cone's share asked only of a light with a cone (the room 3.95
+  against 4.46, but 4.66 against 4.73 with shadows on, and round the camera 5.47 against 5.33); the surface term
+  worked out before the loop rather than at the first light (4.78 against 4.46 and 5.33 against 5.33); and no
+  near-source gain read beyond three and a half blocks (5.10 against 4.88 and 7.70 against 7.85). Not tried: the
+  lights' reciprocals and segment directions packed by the CPU, which need a fifth vec4 a light, a new layout for
+  shader packs too, and gave 0 to 5% in the first round.
+
+  What landed against the shader before it, in one session, alternating, six rounds with shadows off and five with
+  them on, one other client running, the load 3 to 5, in ms:
+
+  | | strip room | 32 round the camera | 256 from above | 64 from above | 16 from above |
+  |---|---|---|---|---|---|
+  | before, shadows off | 1.89 | 8.10 | 3.17 | 0.72 | 0.21 |
+  | after, shadows off | 1.59 | 7.29 | 2.92 | 0.63 | 0.20 |
+  | before, shadows on | 5.22 | 5.90 | 2.76 | 0.77 | 0.38 |
+  | after, shadows on | 4.34 | 5.14 | 2.32 | 0.67 | 0.34 |
+
+  So 5 to 17% off every view, the room 16 and 17%. (The room with shadows off read 4.4 to 5.7 ms an hour before, under
+  a heavier load, and round the camera read more with shadows off than on: the sessions' hours differ, the pairs do
+  not.) The budgets by that session: 16 lights 0.20 and 0.34 ms (0.3: met with shadows off, not with them on); 64
+  lights 0.63 and 0.67 ms (1: met); 256 lights 2.92 and 2.32 ms (3: met, narrowly with shadows off). The strip room and
+  the lights round the camera, 1.6 to 4.3 and 5.1 to 7.3 ms, stay the dearest. The picture, each scene shot under both
+  shaders in turn in one session at 1920 by 1080: the strip room with shadows on and off, a strip and a lamp at a
+  wall, a cow, a villager and an armour stand between three lights, two spot lights, two strips lying on grey
+  concrete, 64 lights from above, 256 from 20 blocks up and 32 round the camera all within 1 of 255, a few dozen
+  pixels of two million differing at all. A strip standing in for light blocks, the sky over 100 lights seen from low
+  and one quarter of a pillar's shot differed by as much between two shots under the same shader as between the two
+  shaders (3, 10 and 102 of 255: the game's block light flickers and the sky moves), so they show nothing either way.
+  26.3 and 1.21.1 take the same maths from the shared include and pass the play tests, 1.21.1 beside Sable with
+  Veil reading its shaders; their passes were not timed.
 - **Occlusion** (15 November 2026; drawn on the 1.21.11 tree, so on 1.21.11, 26.1.2 and 26.2, on 26.3 and on 1.21.1,
   under Veil's lights too, so on every node): solid blocks stop light, for every group unless it says otherwise (section
   3). The client keeps a grid of the blocks round the camera that stop light, a full opaque cube each (`canOcclude` and
