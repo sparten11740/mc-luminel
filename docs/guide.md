@@ -427,9 +427,9 @@ Three client commands, and a line on the F3 screen, show what Luminel made of yo
 ## 13. A lamp without a block entity
 
 A block that only needs one fixed colour needs no Java: a file in your mod's assets,
-`assets/mymod/luminel/block_lights/<name>.json`, gives it a light that stands in for its game light, as
-[block-lights.md](block-lights.md) shows. Keep the API for lights that change, move or belong to something other than
-a block.
+`assets/mymod/luminel/lights/<name>.json`, gives it a light that stands in for its game light, as
+[light-files.md](light-files.md) shows. The same file lights an item while it is held or dropped, and an entity. Keep
+the API for lights that change or belong to something else.
 
 ## 14. Testing without the game
 

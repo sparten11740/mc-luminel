@@ -19,6 +19,11 @@ public final class TestBlockLights {
         return LightFile.read(new StringReader(json), (line, problem) -> PROBLEMS.add(line + ": " + problem));
     }
 
+    /** A file's section listing only that key, with its lights as written. */
+    static LightFile section(String section, String id, String lights) {
+        return read("{\"format_version\": 1, \"" + section + "\": {\"" + id + "\": " + lights + "}}");
+    }
+
     /** A file listing only that block, with its lights as written. */
     static LightFile block(String id, String lights) {
         return read("{\"format_version\": 1, \"luminel:block_lights\": {\"" + id + "\": " + lights + "}}");

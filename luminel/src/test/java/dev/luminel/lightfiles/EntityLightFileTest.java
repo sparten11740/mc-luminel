@@ -1,0 +1,149 @@
+package dev.luminel.lightfiles;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.luminel.api.PointLight;
+import java.io.StringReader;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The lights a pack's file gives items and entities, as read: an item's reach from its block's light level unless
+ * written, an entity's always written, conditions on the entity, mistakes told of with their line; and
+ * LambDynamicLights' files, read as far as Luminel has the same thing.
+ */
+class EntityLightFileTest {
+    private static final int ON_FIRE = EntityLightRule.bit("on_fire");
+    private static final int IN_WATER = EntityLightRule.bit("in_water");
+    private static final EntityLightRule WARM = new EntityLightRule(0, 0, 0xFFC88A, 1F, 0F, null);
+
+    @Test
+    void anItemsLightReachesAsFarAsItsBlocksLightLevelUnlessTheFileSays() {
+        EntityLightRule torch = item("{\"light_color\": \"#FFB866\"}");
+        PointLight light = (PointLight) torch.light(14);
+        assertEquals(14F, light.reach());
+        assertEquals(0xFFB866, light.colour());
+        assertNull(torch.light(0));
+        assertEquals(8F, item("{\"light_color\": \"#FFB866\", \"reach\": 8, \"intensity\": 0.5}").light(0).reach());
+    }
+
+    @Test
+    void aLightHoldsOnlyWhileItsConditionsAreAsWritten() {
+        EntityLightRule dry = item("{\"when\": {\"in_water\": false}, \"light_color\": \"#FFB866\"}");
+        assertTrue(dry.holds(0));
+        assertTrue(dry.holds(ON_FIRE));
+        assertFalse(dry.holds(IN_WATER));
+        EntityLightRule burning = entity("*", "{\"when\": {\"on_fire\": true}, \"light_color\": \"#FF9838\","
+            + " \"reach\": 12}");
+        assertTrue(burning.holds(ON_FIRE | IN_WATER));
+        assertFalse(burning.holds(IN_WATER));
+    }
+
+    @Test
+    void anEntitysLightNeedsAReachAndMayLieOffItsFeet() {
+        assertNull(TestBlockLights.section(LightFile.ENTITIES_KEY, "minecraft:blaze", "{\"light_color\": \"#FFA238\"}")
+            .entities.get("minecraft:blaze"));
+        assertTrue(TestBlockLights.PROBLEMS.get(0).contains("needs a \"reach\""), TestBlockLights.PROBLEMS.toString());
+        EntityLightRule ghast = entity("minecraft:ghast", "{\"light_color\": \"#FFFFFF\", \"reach\": 6,"
+            + " \"at\": [0, 2, 0]}");
+        assertEquals(2.0, ghast.at()[1]);
+    }
+
+    @Test
+    void aMistakeIsToldOfWithItsLineAndCostsOnlyItsLight() {
+        LightFile file = TestBlockLights.read("""
+            {
+              "format_version": 1,
+              "luminel:item_lights": {
+                "torch": { "when": { "raining": true }, "light_color": "#FFB866" },
+                "#mymod:lamps": { "light_color": "#FFB866", "at": [0, 1, 0] },
+                "*": { "light_color": "#FFB866" }
+              },
+              "luminel:entity_lights": {
+                "*": { "light_color": "#FF9838", "reach": 12 }
+              },
+              "luminel:particle_lights": {}
+            }
+            """);
+        assertEquals(List.of("#mymod:lamps"), List.copyOf(file.items.keySet()));
+        assertEquals(List.of("*"), List.copyOf(file.entities.keySet()));
+        assertEquals(4, TestBlockLights.PROBLEMS.size(), TestBlockLights.PROBLEMS.toString());
+        assertTrue(TestBlockLights.PROBLEMS.get(0).startsWith("11: \"luminel:particle_lights\" is not known"));
+        assertTrue(TestBlockLights.PROBLEMS.get(1).startsWith("4: minecraft:torch: \"when\"")
+            || TestBlockLights.PROBLEMS.get(1).startsWith("4: torch: \"when\""), TestBlockLights.PROBLEMS.toString());
+        assertTrue(TestBlockLights.PROBLEMS.get(2).startsWith("5: \"at\" is not known"));
+        assertTrue(TestBlockLights.PROBLEMS.get(3).startsWith("6: \"*\" is no item id"));
+    }
+
+    @Test
+    void aFileWithNoSectionIsToldOfAndOneSayingHowLambDynamicLightsFilesAreLitIsKept() {
+        LightFile empty = TestBlockLights.read("{\"format_version\": 1}");
+        assertTrue(TestBlockLights.PROBLEMS.get(0).contains("lists no lights"));
+        assertNull(empty.dynamicLights);
+        LightFile reads = TestBlockLights.read("{\"format_version\": 1, \"luminel:dynamiclights\":"
+            + " {\"light_color\": \"#FFC88A\"}}");
+        assertTrue(TestBlockLights.PROBLEMS.isEmpty(), TestBlockLights.PROBLEMS.toString());
+        assertEquals(0xFFC88A, reads.dynamicLights.colour());
+    }
+
+    @Test
+    void lambDynamicLightsItemFilesGiveIdsAndTagsALightOfTheirLuminance() {
+        Map<String, List<EntityLightRule>> items = new LinkedHashMap<>();
+        assertTrue(dynamic("{\"match\": {\"items\": [\"minecraft:blaze_rod\", \"#mymod:glowing\"]},"
+            + " \"luminance\": 10}", true, items));
+        assertTrue(dynamic("{\"match\": {\"items\": \"mymod:torch\"}, \"luminance\": {\"type\": \"block_self\"},"
+            + " \"water_sensitive\": true}", true, items));
+        assertEquals(List.of("minecraft:blaze_rod", "#mymod:glowing", "mymod:torch"), List.copyOf(items.keySet()));
+        EntityLightRule rod = items.get("minecraft:blaze_rod").get(0);
+        assertEquals(10F, rod.light(0).reach());
+        assertEquals(0xFFC88A, rod.light(0).colour());
+        EntityLightRule torch = items.get("mymod:torch").get(0);
+        assertEquals(14F, torch.light(14).reach());
+        assertFalse(torch.holds(IN_WATER));
+    }
+
+    @Test
+    void lambDynamicLightsEntityFilesAreReadWhereALevelIsWrittenAndPassedOverOtherwise() {
+        Map<String, List<EntityLightRule>> entities = new LinkedHashMap<>();
+        assertTrue(dynamic("{\"match\": {\"type\": \"minecraft:blaze\"}, \"luminance\": {\"type\":"
+            + " \"lambdynlights:wet_sensitive\", \"dry\": 10, \"wet\": 4}}", false, entities));
+        assertTrue(dynamic("{\"match\": {\"type\": \"minecraft:fireball\"}, \"luminance\": {\"type\":"
+            + " \"lambdynlights:water_sensitive\", \"out_of_water\": 14}}", false, entities));
+        assertEquals(10F, entities.get("minecraft:blaze").get(0).light(0).reach());
+        assertFalse(entities.get("minecraft:fireball").get(0).holds(IN_WATER));
+        assertFalse(dynamic("{\"match\": {\"type\": \"minecraft:creeper\"}, \"luminance\": {\"type\":"
+            + " \"lambdynlights:creeper\"}}", false, entities));
+        assertFalse(dynamic("{\"match\": {\"type\": \"minecraft:zombie\", \"flags\": {\"is_on_fire\": true}},"
+            + " \"luminance\": 12}", false, entities));
+        assertFalse(dynamic("{\"match\": {\"items\": \"a:b\", \"components\": {}}, \"luminance\": 12}", true,
+            entities));
+        assertFalse(dynamic("not json", true, entities));
+        assertEquals(2, entities.size());
+    }
+
+    @Test
+    void whatAFileListedAlreadyKeepsItsLight() {
+        Map<String, List<EntityLightRule>> items = new LinkedHashMap<>();
+        items.put("minecraft:torch", List.of(item("{\"light_color\": \"#FF0000\"}")));
+        dynamic("{\"match\": {\"items\": \"minecraft:torch\"}, \"luminance\": 14}", true, items);
+        assertEquals(0xFF0000, items.get("minecraft:torch").get(0).colour());
+    }
+
+    private static boolean dynamic(String json, boolean items, Map<String, List<EntityLightRule>> into) {
+        return DynamicLightsFile.read(new StringReader(json), items, WARM, into);
+    }
+
+    private static EntityLightRule item(String written) {
+        return TestBlockLights.section(LightFile.ITEMS_KEY, "minecraft:torch", written).items.get("minecraft:torch")
+            .get(0);
+    }
+
+    private static EntityLightRule entity(String id, String written) {
+        return TestBlockLights.section(LightFile.ENTITIES_KEY, id, written).entities.get(id).get(0);
+    }
+}

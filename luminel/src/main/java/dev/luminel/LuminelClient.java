@@ -20,6 +20,7 @@ import dev.luminel.lights.Viewpoint;
 import dev.luminel.render.DebugOverlay;
 import dev.luminel.render.DepthLights;
 import dev.luminel.render.LevelBlockLights;
+import dev.luminel.render.LevelEntityLights;
 import java.nio.file.Path;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -44,6 +45,9 @@ import org.joml.Matrix4fStack;
 public final class LuminelClient {
     /** Blocks in a chunk, to turn the game's render distance into blocks. */
     private static final int CHUNK_BLOCKS = 16;
+    /** The mods that light held items and entities in the game's own light, by id, which light files warn of. */
+    private static final List<String> DYNAMIC_LIGHTS_MODS = List.of("lambdynlights", "sodiumdynamiclights",
+        "ryoamiclights");
 
     /** The backends this version draws with, each told when the player leaves a level. */
     private final List<Backend> backends;
@@ -56,9 +60,11 @@ public final class LuminelClient {
     private final DepthLights depthLights;
     /** The lights drawn as lines in the world while {@code /luminel debug} has it on. */
     private final DebugOverlay debug = new DebugOverlay();
-    /** The lights resource packs give blocks (docs/block-lights.md), read with the game's resources. */
-    private final LightFileLoader lightFiles = new LightFileLoader();
-    private final LevelBlockLights blockLights = new LevelBlockLights(lightFiles::rules);
+    /** The resource packs' light files (docs/light-files.md), read with the game's resources. */
+    private final LightFileLoader lightFiles;
+    private final LevelBlockLights blockLights;
+    /** The lights resource packs give items and entities, each following its entity. */
+    private final LevelEntityLights entityLights;
     /** The backend that drew the last frame; none until one has. */
     private Backend active = Backend.NONE;
     /** How many lights the last frame handed its backend, fading ones among them. */
@@ -110,6 +116,9 @@ public final class LuminelClient {
     private LuminelClient(InstalledMods mods, ClientConfig config) {
         iris = Iris.of(mods);
         sable = Sable.of(mods);
+        lightFiles = new LightFileLoader(DYNAMIC_LIGHTS_MODS.stream().filter(mods::loaded).findFirst().orElse(null));
+        blockLights = new LevelBlockLights(lightFiles::rules);
+        entityLights = new LevelEntityLights(lightFiles::entityRules);
         registry = new LightRegistry(sable, LuminelClient::partialTick);
         backends = Backends.make(mods, () -> packDeclaresContract, sable::near);
         depthLights = backends.stream().filter(DepthLights.class::isInstance).map(DepthLights.class::cast)
@@ -152,6 +161,7 @@ public final class LuminelClient {
         level = now;
         if (!Minecraft.getInstance().isPaused()) {
             registry.tick();
+            entityLights.tick();
         }
     }
 
@@ -244,6 +254,7 @@ public final class LuminelClient {
             sable.frame(Minecraft.getInstance().level, camera.x, camera.y, camera.z);
         }
         blockLights.frame(active != Backend.NONE, Minecraft.getInstance().level, camera);
+        entityLights.frame(active != Backend.NONE, Minecraft.getInstance().level, camera);
         double viewDistance = Minecraft.getInstance().options.getEffectiveRenderDistance() * CHUNK_BLOCKS;
         Viewpoint view = new Viewpoint(camera.x, camera.y, camera.z, partialTick, viewDistance,
             sightThrough(frame.cullFrustum()));
@@ -406,9 +417,14 @@ public final class LuminelClient {
         return depthLights;
     }
 
-    /** What reads the lights resource packs give blocks, which the loader's entry point has the game call. */
+    /** What reads the resource packs' light files, which the loader's entry point has the game call. */
     public LightFileLoader lightFiles() {
         return lightFiles;
+    }
+
+    /** The lights resource packs give items and entities, as kept for the level the player is in. */
+    public LevelEntityLights entityLights() {
+        return entityLights;
     }
 
     /** The lights resource packs give blocks, as kept for the level the player is in. */

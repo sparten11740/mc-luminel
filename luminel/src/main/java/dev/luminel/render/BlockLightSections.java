@@ -19,7 +19,7 @@ import java.util.Locale;
 import java.util.function.LongSupplier;
 
 /**
- * The blocks round the camera that resource packs give a light (docs/block-lights.md), and their lights as placed: the
+ * The blocks round the camera that resource packs give a light (docs/light-files.md), and their lights as placed: the
  * sections of the window the client's grids keep ({@link SectionWindow}) are read within a time budget each frame, each
  * keeping the blocks found in it, and the lights of the nearest sections' blocks are placed through the API as the
  * owner {@value #OWNER}, a group a section, at low priority, so that a mod's own lights are drawn before them. Blocks

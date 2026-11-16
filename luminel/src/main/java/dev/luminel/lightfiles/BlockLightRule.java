@@ -8,7 +8,7 @@ import java.util.Set;
 import java.util.function.UnaryOperator;
 
 /**
- * One light of a pack's file, for the states of a block it holds for (docs/block-lights.md): the property values it
+ * One light of a pack's file, for the states of a block it holds for (docs/light-files.md): the property values it
  * asks for, its colour, intensity and reach (0 for the reach of the state's own light level), where in the block it
  * lies, written for a block facing north, its other end if it is a segment, the way it faces if any, the property it
  * turns with if any, and whether it stands in for the block's game light.

@@ -30,8 +30,9 @@ Settings are in `config/luminel.json`:
 ### Coloured vanilla lights
 
 Luminel's jar carries a resource pack, "Luminel: coloured vanilla lights", that gives torches, lanterns, froglights
-and vanilla's other glowing blocks light in their own colour. Turn it on under Options, Resource Packs. Any pack can
-do the same for any block: [docs/block-lights.md](docs/block-lights.md).
+and vanilla's other glowing blocks light in their own colour, and lights the world round a torch in your hand, a
+blaze, a glow squid or a dropped lantern. Turn it on under Options, Resource Packs. Any pack can do the same for any
+block, item or entity: [docs/light-files.md](docs/light-files.md).
 
 ### Shader packs
 

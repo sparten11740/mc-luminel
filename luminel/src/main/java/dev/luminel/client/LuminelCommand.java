@@ -312,6 +312,8 @@ public final class LuminelCommand<S> {
             feedback.success(context.getSource(), Component.literal(report));
         }
         feedback.success(context.getSource(), Component.literal("Block lights: " + client.blockLights().report()));
+        feedback.success(context.getSource(), Component.literal("Item and entity lights: "
+            + client.entityLights().report()));
         return 1;
     }
 

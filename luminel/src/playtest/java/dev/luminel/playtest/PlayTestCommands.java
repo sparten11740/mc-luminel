@@ -135,7 +135,10 @@ public final class PlayTestCommands {
                 + " shadows, and luminel:shipshadows has not held them off")
             .field("block_lights", "the lights resource packs give blocks: the blocks and tags listed, and while any"
                 + " is, the blocks found round the camera, the lights placed for them and what a frame spends on it")
-            .field("block_lights_read", "how often the packs' block lights have been read, once each time the game"
+            .field("entity_lights", "the lights resource packs give items and entities: the items, entities and tags"
+                + " listed, and while any is, the entities looked at, those found lit, the lights placed and what a"
+                + " frame spends on it")
+            .field("block_lights_read", "how often the packs' light files have been read, once each time the game"
                 + " loads its resources"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("light", commands::light)
             .group(HELP_GROUP)
@@ -216,6 +219,13 @@ public final class PlayTestCommands {
             .field("ship_shadows", "whether ships' shadows are drawn now, as the status will say from the next frame:"
                 + " false where the backend drawing draws none")
             .example("luminel:shipshadows off"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("entityshadows", commands::entityShadows)
+            .group(HELP_GROUP)
+            .arg("most", ArgType.INT)
+            .help("has that many of the nearest lights of items and entities cast shadows from the next tick, for"
+                + " measuring what they cost; below 0 for as many as Luminel has cast them")
+            .field("most", "how many, as asked")
+            .example("luminel:entityshadows 16"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("packs", commands::packs)
             .group(HELP_GROUP)
             .form(form -> form.keyword("op", ON, OFF).arg("pack", ArgType.WORD))
@@ -311,6 +321,7 @@ public final class PlayTestCommands {
             .put("ship_shadows", client.depthLights().shipShadows()
                 && client.activeBackend().capabilities().shipShadows())
             .put("block_lights", client.blockLights().report())
+            .put("entity_lights", client.entityLights().report())
             .put("block_lights_read", client.lightFiles().timesRead()));
     }
 
@@ -508,6 +519,13 @@ public final class PlayTestCommands {
         client.depthLights().shipShadows(on);
         return Result.ok(new Fields().put("setting", on ? ON : OFF)
             .put("ship_shadows", on && client.activeBackend().capabilities().shipShadows()));
+    }
+
+    /** What luminel:entityshadows answers: how many of the nearest lights of items and entities cast shadows. */
+    private Result entityShadows(CommandContext context, Args args) {
+        int most = args.integer("most", -1);
+        client.entityLights().mostShadowed(most);
+        return Result.ok(new Fields().put("most", most));
     }
 
     /** What luminel:smooth answers: the script's lights eased between ticks, or drawn as set. */

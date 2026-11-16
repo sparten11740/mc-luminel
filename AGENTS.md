@@ -9,8 +9,9 @@ passes paint over anything put in sooner), without its grading, bloom, fog and s
 in `config/luminel.json` draws them there all the same. A pack that declares Luminel's contract (docs/shader-packs.md)
 lights its world with the lights itself, inside its own lighting: the backend `shaderpack` hands it each frame's
 lights as the texture `luminel:lights`, and the API says light is drawn.
-Resource packs and mods' assets give blocks lights without code (docs/block-lights.md): Luminel lists none itself
-and carries a resource pack for vanilla's glowing blocks, off until the player turns it on.
+Resource packs and mods' assets give blocks, items and entities lights without code (docs/light-files.md): Luminel
+lists none itself and carries a resource pack for vanilla's glowing blocks, held and dropped items and glowing mobs,
+off until the player turns it on.
 `README.md` is for the library's users, players and mod developers; how to build, run and test it is here.
 
 Our renderer lights the opaque world from the depth buffer alone, judged in game by screenshots and frame cost. It
@@ -80,7 +81,11 @@ the build: change the example and its copy together, and the guide's prose with 
   turned with its block's facing, each mistake with its line at the cost of its light alone) and the lights placed
   for the blocks found (blocks side by side one segment between them, taken away as a block goes, a chunk leaves or a
   section passes out of the window, the nearest
-  sections' kept past the most placed, read and placed within a frame's budget). The build with its
+  sections' kept past the most placed, read and placed within a frame's budget), and their item and entity lights: a
+  file read (an item's reach by its block's light level, an entity's written, conditions, each mistake with its line,
+  LambDynamicLights' files as far as Luminel reads them) and the lights placed for the things found lit (each where
+  its pose puts it, changed and taken away as offered, the nearest kept past the most lit, only the nearest casting
+  shadows). The build with its
   tests, the audit and the boots are the automated checks, and the renderer is judged in game.
 - `luminel-api/` builds the API alone, `dev.luminel.api` from the shared tree, as `dev.luminel:luminel-api` at the
   library's version, compiled for Java 17 against JOML; `./gradlew :luminel-api:publishToMavenLocal` puts it, with its
@@ -301,6 +306,16 @@ the build: change the example and its copy together, and the guide's prose with 
   the resources loaded again (`luminel:packs reload`) reads blue; a mistake in that file is logged with the pack and
   line 6; and with both packs off no light is placed and the pad is within 5 of where it began. `--shots` keeps a
   night scene of fourteen of vanilla's glowing blocks with the pack off and on.
+- `entity-lights`, a play test too: the player standing on the pad's centre with a soul torch in hand has no light
+  placed while no pack lists it; with the built-in pack on one light is placed and the pad 1.2 blocks east reads its
+  blue over its red at least 30 higher; with a pack the check writes, listing a stick blue and an armour stand red,
+  both of reach 5, the stick in either hand raises that spot's blueness by at least 40 and leaves one 5.5 blocks
+  east within 5; put away, its light goes; an armour stand summoned on the centre raises the spot's redness by at
+  least 40, and moved seven blocks east (`tp`) lights the spot beside it there and leaves the first within 5; a
+  stick dropped on the centre raises the spot's blueness by at least 40; and with the packs off no light is placed
+  and the pad is within 5 of where it began. `--shots` keeps a night scene, the pack off and on: the player with a
+  torch, a blaze, a magma cube, a burning zombie, an allay, a glow squid in a pool and three dropped items; and the
+  same with the pack on as the player sees it, torch in hand.
 - `ship-light`, a play test with Sable (`--mods sable`; skipped where `luminel:status` says `sable=false`): a deck of
   white concrete five blocks square, laid on the pad four blocks west of its centre, is assembled into a ship
   (`sable assemble area`), which rests on the pad; a red light at the place in the ship's plot 1.5 blocks over the
@@ -405,7 +420,10 @@ the build: change the example and its copy together, and the guide's prose with 
   (`LuminelClient.watchFrames`); and `luminel:packs on|off <pack>`, turning the resource packs whose id holds that
   on or off as the resource pack screen does, and `luminel:packs reload`, loading the game's resources again as F3+T
   does. The status also says `block_lights` (the blocks and tags packs list, the blocks found round the camera, the
-  lights placed for them and what a frame spent on it) and `block_lights_read`, how often the packs were read. They
+  lights placed for them and what a frame spent on it), `entity_lights` (the items, entities and tags listed, the
+  entities looked at, those found lit, the lights placed and what a frame spent on it) and `block_lights_read`, how
+  often the packs were read; `luminel:entityshadows <n>` has that many of the nearest item and entity lights cast
+  shadows, for measuring what they cost. They
   place their lights as the test owner `luminel-test`, through the public API.
 
 ## Layout
@@ -470,15 +488,24 @@ the build: change the example and its copy together, and the guide's prose with 
   `render/GameLight` reads the game's light, which the surfaces it lights are taken to lie in. `compat/InstalledMods`
   says what the loader says of other mods, and `compat/ApiCopies` warns as Luminel starts when another mod's jar
   carries a copy of the API (its class loader finding it twice, or the API loaded from a jar not Luminel's);
-  `lightfiles/` the lights resource packs give blocks (docs/block-lights.md, docs/plan.md 8): `LightFile` a pack's
-  file as read, through `LinedJson` so each mistake has its line, into `BlockLightRule`s; `LightFileLoader` reads
-  every `assets/<namespace>/luminel/block_lights/*.json` each time the game loads its resources; `BlockLightRules`
+  `lightfiles/` the lights resource packs give blocks, items and entities (docs/light-files.md, docs/plan.md 8 and
+  9): `LightFile` a pack's file as read, through `LinedJson` so each mistake has its line and `Written` for the
+  values every kind of light shares, into `BlockLightRule`s and `EntityLightRule`s; `LightFileLoader` reads every
+  `assets/<namespace>/luminel/lights/*.json` (and `luminel/block_lights/`, where they lay before) each time the game
+  loads its resources, and LambDynamicLights' `dynamiclights/item` and `entity` files through `DynamicLightsFile`
+  where a light file says to, warning where such a mod is installed too; `BlockLightRules`
   answers each block state's `StateLight`, worked out once a state (a block's own entry before a tag's, files by
-  priority); `BuiltInPack` names the resource pack the jar carries in `resources/resourcepacks`;
+  priority), and `EntityLightRules` the lights each item and entity type may give, with the conditions each asks of
+  its entity; `BuiltInPack` names the resource pack the jar carries in `resources/resourcepacks`;
   `render/BlockLightSections` finds the listed blocks in the sections of the window round the camera and places
   their lights as the owner `luminel-blocks`, a group a section at low priority, blocks side by side along x that
   share a point light lit as one segment, at most 1,024 lights, the nearest sections' first, within 0.3 ms a frame, and `render/LevelBlockLights` keeps it for the level the player is in while packs
   list any block and a backend draws, reading the level's sections and told of chunks and block changes;
+  `render/MovingLights` places the lights of the things that move as the owner `luminel-entities`, a light a thing in
+  a group of its own following the thing's pose, at low priority, the nearest 128, the nearest four with shadows, and
+  `render/LevelEntityLights` keeps it for the level while packs list any item or entity and a backend draws: once a
+  client tick it looks at the entities within 64 blocks of the camera, at most 2,048, and offers each that is listed,
+  holds a listed item in a hand or is one dropped, with its one light, the farther reaching;
   `client/ClientConfig` the player's settings in `config/luminel.json` (`backend`: `auto` or a backend's id;
   `drawUnderShaderPacks`, false by default; `shadows`, true by default; `maxLights`, `auto` by default, the backend's
   own cap, or fewer lights drawn at once; a key it does not know passed over);
@@ -734,7 +761,10 @@ the build: change the example and its copy together, and the guide's prose with 
   may shadow. The packs' block lights cost nothing while no pack lists a block or no backend draws; otherwise sections
   are read and lights placed within 0.3 ms a frame (a section being read, or sixteen lights being placed, may run
   past it), a section read again only as a block changes in one that holds listed blocks, a chunk arrives, or in
-  turn, one a frame; at most 256 lights are kept of a section and 1,024 placed. Nothing
+  turn, one a frame; at most 256 lights are kept of a section and 1,024 placed. The packs' item and entity lights
+  cost nothing while no pack lists any or no backend draws; otherwise the entities within 64 blocks are looked at once
+  a tick, at most 2,048, 128 are lit, each following its entity by a pose a frame, and only the nearest four cast
+  shadows, as each that moves has its volume worked out again. Nothing
   scans anything every tick without a bound. A performance claim is measured in game, never assumed.
 - **Dependencies point one way.** `api` <- `lights` <- `backend`, `compat` and `lightfiles` <- `render` <- the client
   (`LuminelClient` and the classes beside it at the root of `dev.luminel`, with `client/`, which use each other) <-

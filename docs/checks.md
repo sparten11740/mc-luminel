@@ -842,3 +842,32 @@ within 2 (`stand-in` blueness 82, 84 and 74, `housing` +0 and +85, `mounted` +87
 
 Not played: Fabric, 26.1.2 and 26.2; Sodium or a shader pack; the cost, not timed, other agents' clients running
 beside; glow lichen, whose face should land in the block it grows on and so still be recoloured.
+
+## Item and entity lights, 16 Nov 2026
+
+`entity-lights` (docs/plan.md 9), with `loads in-world lights block-lights own-glow quiet`, all held. The pad 1.2
+blocks east of the thing lit, at midnight; the lights are the check's own pack's, a stick blue and an armour stand
+red, both of reach 5, but for the first column, the built-in pack's soul torch, its blue over its red without the
+pack and with it:
+
+| Node | soul torch held | stick held, either hand | armour stand, then moved 7 east | stick dropped |
+|---|---|---|---|---|
+| 1.21.11 NeoForge | 47, 122 | +81 | +97, then +114 there and 0 where it was | +67 |
+| 26.3 NeoForge | 50, 124 | +80 | +97, +114 and 0 | +66 |
+| 1.21.1 NeoForge | 37, 116 | +84 | +96, +112 and 0 | +69 |
+| 1.21.11 Fabric | 47, 122 | +81 | +97, +114 and 0 | +67 |
+
+The spot 5.5 blocks east, past the reach, read 0 throughout; with the item put away or the packs off no light was
+placed and the pad read as before. Under `--backend none` on 1.21.11 NeoForge every reading was 0 and the check failed.
+
+The scene (`--shots`), on the three NeoForge nodes: the player with a torch, a blaze, a magma cube, a burning zombie,
+an allay, a glow squid in a pool one block deep and a dropped glowstone, torch and soul torch. Pack off, the pad is
+the night's dark blue and only the mobs' own textures glow. Pack on, nine lights are placed and each has its pool:
+warm round the player, the blaze, the zombie and the two warm items, red under the magma cube, pale blue under the
+allay and the soul torch, turquoise on the pool's floor and walls round the squid; the mobs and the player are lit
+by each other's light too. From the player's own eyes the pad before them is lit and the hand is not drawn (`hud=off`),
+so whether the first-person hand takes the light was not seen; it is drawn after the lights and should not.
+
+Cost and shadows are in docs/plan.md 9. Not played: 26.1.2 and 26.2, the other Fabric nodes, Sodium, a shader pack,
+Sable, LambDynamicLights beside it, a wall between a lit entity and the floor, a projectile in flight, a sprinting
+player frame by frame.

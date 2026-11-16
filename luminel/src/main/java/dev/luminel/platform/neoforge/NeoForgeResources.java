@@ -19,20 +19,20 @@ import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 import net.neoforged.neoforge.event.AddPackFindersEvent;
 
 /**
- * NeoForge's wiring of the game's resources: the packs' block lights read whenever the game loads its resources, and
+ * NeoForge's wiring of the game's resources: the packs' light files read whenever the game loads its resources, and
  * Luminel's built-in resource pack ({@link BuiltInPack}) offered to the player, off until they turn it on.
  */
 final class NeoForgeResources {
     private NeoForgeResources() {
     }
 
-    static void wire(IEventBus modBus, LightFileLoader blockLights) {
+    static void wire(IEventBus modBus, LightFileLoader lightFiles) {
         modBus.addListener(NeoForgeResources::offerPack);
         //? if >=1.21.11 {
         modBus.addListener((AddClientReloadListenersEvent event) -> event.addListener(
-            Identifier.fromNamespaceAndPath(Luminel.MOD_ID, LightFileLoader.NAME), blockLights));
+            Identifier.fromNamespaceAndPath(Luminel.MOD_ID, LightFileLoader.NAME), lightFiles));
         //?} else
-        /*modBus.addListener((RegisterClientReloadListenersEvent event) -> event.registerReloadListener(blockLights));*/
+        /*modBus.addListener((RegisterClientReloadListenersEvent event) -> event.registerReloadListener(lightFiles));*/
     }
 
     private static void offerPack(AddPackFindersEvent event) {

@@ -1590,7 +1590,7 @@ function checkStandIn(node, start) {
   }
 }
 
-// The block-lights checks (docs/block-lights.md): Luminel's built-in resource pack, by any part of its id, and the
+// The block-lights checks (docs/light-files.md): Luminel's built-in resource pack, by any part of its id, and the
 // pack the check writes into the run folder, whose file outranks the built-in one's; the block the checks read, a soul
 // lantern on the pad's centre, and how far east of it the pad is read; how blue the built-in pack's light must leave
 // that spot, its blue over its red, 0-255 (cyan raises green with blue, so the tint over both says little); and how
@@ -1683,7 +1683,7 @@ function photographGlowingBlocks(node, centre) {
   }
 }
 
-// A resource pack gives a block a light (docs/block-lights.md): a soul lantern on the pad leaves it as the game lights
+// A resource pack gives a block a light (docs/light-files.md): a soul lantern on the pad leaves it as the game lights
 // it while no pack lists it; with Luminel's built-in pack on, the pad beside it turns blue; a pack of the check's own
 // outranking it turns it red, and blue once its file is changed and the game's resources are loaded again, a mistake
 // in the file then logged with its line; and with both packs off the pad is as it was and no light is placed.
@@ -1733,6 +1733,174 @@ function checkBlockLights(node, start) {
   } finally {
     send(node, `?luminel:packs off ${VANILLA_PACK}; ?luminel:packs off ${TEST_PACK}`);
     send(node, `?server setblock ${x} ${y} ${z} minecraft:air`);
+    rmSync(join(runDir(node), "resourcepacks", TEST_PACK), { recursive: true, force: true });
+  }
+}
+
+// The entity-lights check (docs/light-files.md): what its pack lists, an item lit blue and an entity lit red, both of
+// a reach that leaves the far spot dark; how far east of the thing lit the pad is read; how far east of the pad's
+// centre the armour stand is moved; and the tag the check's entities carry.
+const LISTED_ITEM = "stick";
+const LISTED_ENTITY = "armor_stand";
+const MOVING_REACH = 5;
+const MOVING_SPOT_EAST = 1.2;
+const ENTITY_MOVE = 7;
+const TEST_TAG = "luminel_test";
+
+/** Writes the check's resource pack into a node's run folder, giving the listed item and entity a light each. */
+function writeMovingPack(node) {
+  const folder = join(runDir(node), "resourcepacks", TEST_PACK);
+  const lights = join(folder, "assets", "luminel_test", "luminel", "lights");
+  mkdirSync(lights, { recursive: true });
+  writeFileSync(join(folder, "pack.mcmeta"), JSON.stringify({ pack: { description: "Luminel's play tests",
+    pack_format: 34, supported_formats: [34, 999], min_format: 34, max_format: 999 } }));
+  writeFileSync(join(lights, "moving.json"), JSON.stringify({ format_version: 1, priority: 10,
+    "luminel:item_lights": { [`minecraft:${LISTED_ITEM}`]: { light_color: "#2040FF", reach: MOVING_REACH } },
+    "luminel:entity_lights": { [`minecraft:${LISTED_ENTITY}`]: { light_color: "#FF2020", reach: MOVING_REACH } },
+  }, null, 2));
+}
+
+/** Waits until luminel:status says so many lights are placed for items and entities; whether it does. */
+function movingLightsPlaced(node, count) {
+  for (let tries = 0; tries < RELOAD_TRIES; tries++) {
+    const report = must(node, "wait 5t; luminel:status").entity_lights;
+    if (Number(/(\d+) lights placed/.exec(report)?.[1] ?? 0) === count) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** What the player holds in a hand, as a step: an item of the game's, or nothing. */
+function holds(hand, item) {
+  return `server item replace entity @p weapon.${hand} with minecraft:${item}`;
+}
+
+// The scene the screenshots show, round the pad's centre: where the player stands with a torch, the mobs (hostile ones
+// need a difficulty above peaceful), the pool the glow squid floats in, one block deep over a floor of the pad's
+// concrete, the dropped items, and the camera.
+const NIGHT_MOBS = [
+  { mob: "blaze", at: [-5, 1, -3], nbt: "NoAI:1b" },
+  { mob: "magma_cube", at: [5, 0, -4], nbt: "NoAI:1b,Size:1" },
+  { mob: "zombie", at: [5, 0, 2], nbt: "NoAI:1b,HasVisualFire:1b" },
+  { mob: "allay", at: [0, 2, -5], nbt: "NoAI:1b,NoGravity:1b" },
+  { mob: "glow_squid", at: [-4.5, -0.9, 2.5], nbt: "NoAI:1b,NoGravity:1b" },
+];
+const NIGHT_POOL = [[-6, -1, 1], [-4, -1, 3]];
+const NIGHT_DROPPED = [["torch", [1.5, 0.2, 3]], ["soul_torch", [2.5, 0.2, 4]], ["glowstone", [-1.5, 0.2, 4]]];
+const NIGHT_CAMERA = [0, 5, 11];
+
+/** The step that summons something at a place from the pad's centre, tagged so that the check can take it away. */
+function summon(centre, entity, at, nbt) {
+  const [x, y, z] = at.map((off, axis) => Number((centre[axis] + off).toFixed(2)));
+  return `server summon minecraft:${entity} ${x} ${y} ${z} {${nbt ? `${nbt},` : ""}Tags:["${TEST_TAG}"]}`;
+}
+
+/** A dropped item that stays where it is, as an item entity's data. */
+function droppedItem(item) {
+  return `Item:{id:"minecraft:${item}",count:1},PickupDelay:32767,Age:-32768,NoGravity:1b`;
+}
+
+/**
+ * Keeps three screenshots, when the run keeps them, of a night scene on the pad: the player with a torch, a blaze, a
+ * magma cube, a burning zombie, an allay, a glow squid in a pool and dropped torches, as the game lights them, with
+ * the built-in pack on, and then as the player sees it, torch in hand.
+ */
+function photographNightScene(node, centre) {
+  if (!RUN.shots) {
+    return;
+  }
+  const [x, y, z] = centre.map(Math.floor);
+  const pool = NIGHT_POOL.map(([east, up, south]) => `${x + east} ${y + up} ${z + south}`).join(" ");
+  const floor = NIGHT_POOL.map(([east, up, south]) => `${x + east} ${y + up - 1} ${z + south}`).join(" ");
+  try {
+    must(node, `server difficulty easy; server fill ${floor} minecraft:white_concrete; `
+      + `server fill ${pool} minecraft:water`);
+    NIGHT_MOBS.forEach(({ mob, at, nbt }) => must(node, summon(centre, mob, at, nbt)));
+    NIGHT_DROPPED.forEach(([item, at]) => must(node, summon(centre, "item", at, droppedItem(item))));
+    must(node, `server tp @p ${pos(centre).replaceAll(",", " ")} 180 0; ${holds("mainhand", "torch")}; `
+      + `camera at ${pos(NIGHT_CAMERA.map((off, axis) => centre[axis] + off))} look ${pos(over(centre, 1))}; `
+      + `wait ${STAND_IN_SETTLE}`);
+    photograph(node, "entity-lights-off");
+    must(node, `luminel:packs on ${VANILLA_PACK}`);
+    movingLightsPlaced(node, NIGHT_MOBS.length + NIGHT_DROPPED.length + 1);
+    must(node, `wait ${STAND_IN_SETTLE}`);
+    console.log(`    ${must(node, "luminel:status").entity_lights}`);
+    photograph(node, "entity-lights-on");
+    must(node, `camera reset; wait ${SETTLE}`);
+    photograph(node, "entity-lights-held");
+  } finally {
+    send(node, `?luminel:packs off ${VANILLA_PACK}; ?server kill @e[tag=${TEST_TAG}]; ?${holds("mainhand", "air")}`);
+    send(node, `?server kill @e[type=item,distance=..64]; ?server difficulty peaceful; `
+      + `?server fill ${pool} minecraft:white_concrete`);
+  }
+}
+
+// Resource packs give items and entities lights that follow them (docs/light-files.md): the player holding a soul torch
+// on the pad leaves it as the game lights it while no pack lists the torch, and turns it blue with Luminel's built-in
+// pack on; with a pack of the check's own, a listed item held in either hand lights the pad round the player blue, a
+// listed entity lights it red, there and where it is moved to, a listed item dropped lights it blue, and with the packs
+// off no light is placed and the pad is as it was.
+function checkEntityLights(node, start) {
+  if (!drawsHere(node, "entity-lights")) {
+    return;
+  }
+  const centre = layPad(node, start);
+  const spots = { beside: onPad(centre, MOVING_SPOT_EAST, 0),
+    moved: onPad(centre, ENTITY_MOVE - LISTED_SPOT_EAST, 0) };
+  const [x, y, z] = pos(centre).split(",");
+  const home = start.join(" ");
+  try {
+    send(node, `?luminel:packs off ${VANILLA_PACK}; ?luminel:packs off ${TEST_PACK}`);
+    const off = read(node, `server tp @p ${x} ${y} ${z} 0 0; ${holds("mainhand", "soul_torch")}; wait ${SETTLE}`,
+      spots);
+    expect(movingLightsPlaced(node, 0), "with no pack listing items, no light is placed for a held one",
+      must(node, "luminel:status").entity_lights);
+    must(node, `luminel:packs on ${VANILLA_PACK}`);
+    expect(movingLightsPlaced(node, 1), "the built-in pack on, the soul torch the player holds is given a light",
+      must(node, "luminel:status").entity_lights);
+    const torch = read(node, "", spots);
+    expect(blueOverRed(torch.beside) - blueOverRed(off.beside) >= BLUER,
+      "the built-in pack on, a held soul torch turns the pad round the player blue",
+      `blue over red ${blueOverRed(off.beside)} without the pack, ${blueOverRed(torch.beside)} with it`);
+    must(node, `luminel:packs off ${VANILLA_PACK}; ${holds("mainhand", LISTED_ITEM)}`);
+    writeMovingPack(node);
+    loadingResources(node, `luminel:packs on ${TEST_PACK}`);
+    expect(movingLightsPlaced(node, 1), "a pack listing an item, the one the player holds is given a light",
+      must(node, "luminel:status").entity_lights);
+    const held = read(node, "", spots);
+    expect(change(off, held, "beside", "b") >= LIT && Math.abs(change(off, held, "moved", "b")) <= STILL,
+      "a listed item in the player's hand lights the pad round them in its colour, and not past its reach",
+      `blueness ${change(off, held, "beside", "b")} beside, ${change(off, held, "moved", "b")} far off`);
+    const other = read(node, `${holds("mainhand", "air")}; ${holds("offhand", LISTED_ITEM)}`, spots);
+    expect(change(off, other, "beside", "b") >= LIT, "held in the other hand, it lights the pad as well",
+      `blueness ${change(off, other, "beside", "b")}`);
+    must(node, `${holds("offhand", "air")}; server tp @p ${home} 0 0`);
+    expect(movingLightsPlaced(node, 0), "the item put away, its light is taken away",
+      must(node, "luminel:status").entity_lights);
+    const stand = read(node, summon(centre, LISTED_ENTITY, [0, 0, 0], "NoGravity:1b,Invisible:1b"), spots);
+    expect(change(off, stand, "beside", "r") >= LIT && Math.abs(change(off, stand, "moved", "r")) <= STILL,
+      "a listed entity lights the pad round it in its colour",
+      `redness ${change(off, stand, "beside", "r")} beside, ${change(off, stand, "moved", "r")} far off`);
+    const moved = read(node, `server tp @e[tag=${TEST_TAG}] ${Number(x) + ENTITY_MOVE} ${y} ${z}`, spots);
+    expect(change(off, moved, "moved", "r") >= LIT && Math.abs(change(off, moved, "beside", "r")) <= STILL,
+      "moved, its light goes with it", `redness ${change(off, moved, "moved", "r")} where it is now, `
+      + `${change(off, moved, "beside", "r")} where it was`);
+    must(node, `server kill @e[tag=${TEST_TAG}]`);
+    const dropped = read(node, summon(centre, "item", [0, 0.2, 0], droppedItem(LISTED_ITEM)), spots);
+    expect(change(off, dropped, "beside", "b") >= LIT, "a listed item dropped on the pad lights it in its colour",
+      `blueness ${change(off, dropped, "beside", "b")}`);
+    must(node, `luminel:packs off ${TEST_PACK}`);
+    expect(movingLightsPlaced(node, 0), "with the packs off again, no light is placed",
+      must(node, "luminel:status").entity_lights);
+    const back = read(node, "", spots);
+    expect(Math.abs(change(off, back, "beside", "b")) <= STILL, "with the packs off again, the pad is as it was",
+      `blueness ${change(off, back, "beside", "b")}`);
+    must(node, `server kill @e[tag=${TEST_TAG}]`);
+    photographNightScene(node, centre);
+  } finally {
+    send(node, `?luminel:packs off ${VANILLA_PACK}; ?luminel:packs off ${TEST_PACK}`);
+    send(node, `?server kill @e[tag=${TEST_TAG}]; ?${holds("mainhand", "air")}; ?${holds("offhand", "air")}`);
     rmSync(join(runDir(node), "resourcepacks", TEST_PACK), { recursive: true, force: true });
   }
 }
@@ -2405,6 +2573,10 @@ const CHECKS = {
   "block-lights": {
     run: checkBlockLights, smoke: false,
     about: "a resource pack gives a block a light in its colour, read again as the game loads its resources",
+  },
+  "entity-lights": {
+    run: checkEntityLights, smoke: false,
+    about: "a resource pack gives a held item, an entity and a dropped item lights in its colours, which follow them",
   },
   "ship-light": {
     run: checkShipLight, smoke: false,

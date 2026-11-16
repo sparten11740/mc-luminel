@@ -20,7 +20,7 @@ import net.minecraft.resources.Identifier;
 /*import net.minecraft.resources.ResourceLocation;*/
 
 /**
- * Fabric's wiring of the game's resources: the packs' block lights read once the client has started and whenever the
+ * Fabric's wiring of the game's resources: the packs' light files read once the client has started and whenever the
  * game loads its resources from then on, and Luminel's built-in resource pack ({@link BuiltInPack}) offered to the
  * player, off until they turn it on.
  */
@@ -28,8 +28,8 @@ final class FabricResources {
     private FabricResources() {
     }
 
-    static void wire(LightFileLoader blockLights) {
-        ClientLifecycleEvents.CLIENT_STARTED.register(minecraft -> blockLights.start());
+    static void wire(LightFileLoader lightFiles) {
+        ClientLifecycleEvents.CLIENT_STARTED.register(minecraft -> lightFiles.start());
         ModContainer luminel = FabricLoader.getInstance().getModContainer(Luminel.MOD_ID).orElseThrow();
         Component title = Component.literal(BuiltInPack.TITLE);
         //? if >=1.21.11 {

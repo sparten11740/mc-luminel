@@ -14,8 +14,8 @@ What Luminel adds:
 What it doesn't do is write light into the game's own lighting. LambDynamicLights raises the block light the game
 draws chunks and entities with, so its light is the game's white block light, and every shader pack shows it like a
 torch's. Luminel draws over the game's picture instead, so under a shader pack nothing shows unless the pack supports
-Luminel or the player turns on `drawUnderShaderPacks`. Neither changes light levels or mob spawning. Luminel also
-lights no held items or entities by itself: there are no item or entity files, only [block lights](block-lights.md).
+Luminel or the player turns on `drawUnderShaderPacks`. Neither changes light levels or mob spawning. Held items and
+entities are lit from [light files](light-files.md), which a pack must list them in: Luminel lists nothing itself.
 
 ## From Veil's light renderer
 
@@ -43,20 +43,24 @@ Luminel draws with its own renderer unless the player sets `"backend": "veil"`, 
 
 LambDynamicLights lights the blocks round an entity that holds or is a light source. Files in
 `assets/<namespace>/dynamiclights/item/` and `entity/` give what their `match` names a `luminance` from 0 to 15, and
-Java adds more through its `DynamicLightsInitializer`. Luminel has no such files: your mod places these lights in
-code, from a client tick.
+Java adds more through its `DynamicLightsInitializer`. Luminel's [light files](light-files.md) do the same with a
+colour, in `assets/<namespace>/luminel/lights/`, and code is needed only for what a file cannot say.
 
 | LambDynamicLights | Luminel |
 |---|---|
-| `"luminance": 12` | `reach(Light.reachOfLevel(12))`, with a `colour(...)` |
-| an item file: light round an entity holding the item | a `PointLight` set each tick while the item is held, in a group following the entity's pose |
-| an entity file, or an `EntityLuminance` | the same for the entity itself |
-| `water_sensitive`, `lambdynlights:wet_sensitive` | your own check in the tick; `set(List.of())` switches the light off |
+| an item file: light round an entity holding the item, or the item dropped | the same file: `"luminel:item_lights": { "mymod:torch": { "light_color": "#FFB866" } }` |
+| an entity file | the same file: `"luminel:entity_lights": { "mymod:wisp": { "light_color": "#8FD8FF", "reach": 8 } }` |
+| `"luminance": 12` | `"reach": 12`; an item that is a glowing block needs none |
+| `"luminance": { "type": "block_self" }` | leave `reach` out |
+| `"water_sensitive": true`, `lambdynlights:water_sensitive` | `"when": { "in_water": false }` |
+| your existing `dynamiclights` files, unchanged | read as they are, in one colour, once a light file says `"luminel:dynamiclights"` |
+| a `match` on components, an `EntityLuminance` in code | a `PointLight` set from a client tick, in a group following the entity's pose |
 | a `DynamicLightBehavior` | a light of the shape you need; `LineLightBehavior` is a `SegmentLight` |
 | `hasChanged()` | nothing: `set` the light each tick, changed or not |
 | `isRemoved()`, or `DynamicLightBehaviorManager.remove(...)` | `group.clear()`, or let the lease run out |
 | the `lambdynlights:initializer` entrypoint | none: make your owner and groups once the loader says `luminel` is loaded |
 
-A light has a colour now, so give a torch-like light a warm one, such as `0xFFAA55`, rather than white. To keep
-LambDynamicLights for clients where Luminel draws nothing, have your `EntityLuminance` return 0 while
-`LuminelApi.drawing()` is true, behind your check that Luminel is installed, so the two don't add up.
+A light has a colour now, so give a torch-like light a warm one, such as `#FFAA55`, rather than white. With both mods
+installed, both light what both list, white under colour, and Luminel warns in the log. To keep LambDynamicLights for
+clients where Luminel draws nothing, have your `EntityLuminance` return 0 while `LuminelApi.drawing()` is true, behind
+your check that Luminel is installed, so the two don't add up.

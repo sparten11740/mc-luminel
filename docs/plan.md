@@ -1358,13 +1358,14 @@ get lights from data too. The Java API is untouched; a hook for mods to list blo
   each loader offers as a built-in pack, off until turned on: torches, lanterns, glowstone, sea lanterns, lit redstone
   lamps and copper bulbs, candles, froglights, end rods, fire, campfires, furnaces, amethyst, beacons, portals and a
   few more. Lava is left out: it fills caves, and only the nearest of it would be lit.
-- **The format** (`docs/block-lights.md`, format 1) is Bedrock's shape, a map from block id to `light_color` and
+- **The format** (`docs/light-files.md`, format 1) is Bedrock's shape, a map from block id to `light_color` and
   `light_type`, so its entries paste in, with what a block needs beyond a colour: tags, `when` on block-state
   properties, `reach` (the state's own light level unless written, so unlit states need no condition), `intensity`,
   where in the block the light is (`at`), a second end for a rod (`to`), a `facing`, `rotate_by` a facing or axis
   property, and `stand_in`, on by default: the light stands in for the block's game light, so the block's warm light
   turns the pack's colour. One light a state. A block's own entry beats a tag's; between files the higher `priority`
-  wins, then the file id; `[]` takes a light away. Files are `assets/<namespace>/luminel/block_lights/*.json`, read
+  wins, then the file id; `[]` takes a light away. Files are `assets/<namespace>/luminel/block_lights/*.json`
+  (`luminel/lights/` since 9, the old folder still read), read
   with the game's resources, so F3+T reads them again. A mistake is logged with file and line and costs its own light
   only; unknown keys are logged and passed over, so a later format can add keys; ids naming no block here are only
   counted, as a pack serving several versions or optional mods must list them.
@@ -1385,8 +1386,9 @@ get lights from data too. The Java API is untouched; a hook for mods to list blo
   backend draws, so under a shader pack that draws no lights there are none.
 - **Bounds.** 0.3 ms a frame for reading and placing together (a section being read, or sixteen lights being placed,
   may run past it); 256 lights kept of a section, so 512 slots hold at most 131,072 entries of 12 bytes and a record.
-- **Not done.** Blocks aboard Sable's ships; items, entities and particles; a Java hook; a block lit only by a tag
-  the server sends later than the level (tags are read as a state is first met, and forgotten with the level).
+- **Not done.** Blocks aboard Sable's ships; particles (items and entities came with 9); a Java hook; a block lit
+  only by a tag the server sends later than the level (tags are read as a state is first met, and forgotten with the
+  level).
 - **Cost, measured** on 1.21.11 NeoForge, a flat world at midnight, a square field of lanterns side by side on the
   ground seen whole from 45 blocks up, frame rate unlimited, the built-in pack off and on, two rounds each, with other
   agents' clients running on the same GPU throughout, so the frame times are rough. Without the pack nothing changes:
@@ -1405,3 +1407,81 @@ get lights from data too. The Java API is untouched; a hook for mods to list blo
   traced; frames after it stayed under 0.06 ms. Whether the game's pack screen shows the built-in pack as made for
   another version was not looked at: one `pack.mcmeta` serves 1.21.1 to 26.3 by naming both the old and the new range
   of formats, and no log complained.
+
+## 9. Item and entity lights from resource packs (16 November 2026)
+
+Light that moves is what players install LambDynamicLights for: a torch in the hand, a blaze, a glow squid, a burning
+zombie, a dropped lantern. It raises the game's own block light round them, white, and shows under any shader pack.
+Luminel had block lights from data (8) but nothing that moves without a mod's code. Now the same files list items and
+entities. The Java API is untouched.
+
+- **One family of files.** `assets/<namespace>/luminel/lights/*.json` (`docs/light-files.md`, still format 1) holds
+  any of `luminel:block_lights`, `luminel:item_lights` and `luminel:entity_lights`, with the conventions of 8: ids and
+  `#tags`, one light or a list, `[]` for none, `priority` between files, mistakes logged with pack, file and line,
+  read with the game's resources. `luminel/block_lights/`, where files lay for the few hours they listed only
+  blocks, is still read. The code moved from `blocks/` to `lightfiles/` with it.
+- **An item's light** shows while a living entity holds it in either hand and while it lies dropped. Its `reach` is
+  the light level of the item's block unless written, as LambDynamicLights does it, so a pack's glowing block needs
+  only a colour. **An entity's light** needs a `reach`; `"*"` is every entity without an entry, for burning ones.
+  `when` holds conditions on the entity or holder, `on_fire`, `in_water` and `glowing`: enough for a torch that goes
+  out under water and a zombie on fire, each one call on the entity, and a later format can add names. An entity
+  gets one light, the farther reaching of its own and what it holds, as LambDynamicLights takes the higher
+  luminance: two lights a mob would double the cost for a brighter pool nobody asked for. Not done: `at` for held
+  items (the light sits at 0.6 of the holder's height, not in the hand, which would need the body's turn each
+  frame), item frames, armour, display entities, projectiles' thrown items, a luminance that changes (a creeper
+  swelling, a magma cube's squish).
+- **LambDynamicLights' files are read, when a light file says so.** `"luminel:dynamiclights": { "light_color": ... }`
+  has every `dynamiclights/item/*.json` and `entity/*.json` of the packs in use read and lit in that colour, behind
+  every light file's own entries. For: mods and packs already ship these files, so their torches and mobs light up
+  the day a player turns Luminel's pack on, with no work by their authors. Against: the files hold no colour, so all
+  of it is one warm white; their `match` is the game's item and entity predicates and their luminances are code, of
+  which Luminel reads the plain part (ids, a tag, a number, `block_self`, the two water-sensitive kinds) and passes
+  the rest over, counted in the log; and reading them unasked would break "nothing by default", a mod's file
+  lighting things for a player who never chose it. So it is a pack's choice, and the built-in pack makes it.
+- **Following the entity.** Each lit entity has a group of its own that follows a pose, the entity's position at the
+  frame's partial tick, with the light at the group's origin. The engine's smoothing eases only colour and
+  intensity, never place, so the choice was a pose or setting every light every frame; a pose costs one call and
+  one matrix a group a frame, makes no garbage but the game's own `Vec3`, and is what the guide tells mods to do.
+  The entities are looked at once a client tick, not a frame: what they hold changes by ticks.
+- **Bounds.** Entities within 64 blocks of the camera, the first 2,048 the level hands out, are looked at each tick;
+  the nearest 128 found lit are placed, as the owner `luminel-entities`, at low priority like block lights. Nothing
+  is looked at while no pack lists an item or entity or no backend draws.
+- **Shadows: the nearest four.** A light that moves an eighth of a block has its visibility volume worked out again,
+  within the millisecond a frame all volumes share. Measured (below): a volume of reach 14 among walls takes about
+  0.9 ms, so four lights that never stop moving fill a third to half of the budget at 60 frames a second, and
+  sixteen fill all of it, every frame, which leaves every other light's shadows waiting behind them. Lights that
+  mostly stand, as mobs do, cost far less: 128 wandering chickens of reach 8, all with shadows, 0.05 ms. So the
+  nearest four cast shadows, where a wall between the player and a torch is seen, and the rest shine through walls,
+  as LambDynamicLights' light does not but Luminel's unshadowed lights do. A light keeps its shadows until it falls
+  two places past the fourth, and one that gains or loses them is placed anew in another group, so the two
+  cross-fade over three ticks: a light given shadows in place is hidden until its first volume is ready, a blink.
+  Shadows off for all was the alternative; a torch carried through a doorway lighting the next room is the first
+  thing a player would see.
+- **With LambDynamicLights installed too** both light what both list: its white in the game's light, Luminel's
+  colour over it, brighter and paler than either. Luminel cannot stand in for that light: a stand-in takes out the
+  share of block light the game's light engine holds, and LambDynamicLights adds its light as chunks are meshed,
+  outside the engine. Turning its entity lights off from outside means writing its settings. So Luminel warns once
+  a load, naming the mod (`lambdynlights`, `sodiumdynamiclights`, `ryoamiclights`), and the page says to turn one
+  off. Nothing is lit until the player turns a pack on, so they meet this by their own choice.
+- **The built-in pack** gains `lights/items_and_entities.json`: the torches (out under water), lanterns, glowstone,
+  sea lantern, shroomlight, froglights, end rod, campfires, beacon, conduit, crying obsidian, magma block, glow
+  lichen, sea pickle, amethyst cluster, lava bucket, fire charge, blaze rod and powder, glowstone dust, glow
+  berries, glow ink sac, prismarine crystals, spectral arrow, nether star and end crystal as items; blaze, glow
+  squid, magma cube, allay, spectral arrow, the fireballs, wither skull, firework rocket, end crystal and every
+  burning entity; and LambDynamicLights' files in warm white. Still off by default.
+- **Cost, measured** on 1.21.11 NeoForge, a flat world at midnight seen from 38 blocks up, chickens given a light of
+  reach 8 by a pack, in a square three blocks apart; other agents' clients ran on the same GPU throughout, so frame
+  times are rough. Nothing lit, the pack off or on: 0.9 ms a frame both, the look 0.000 ms. 16, 64 and 128 standing,
+  no shadows: the pass 0.29, 0.70 and 1.19 ms by its timer, the frame 1.3, 3.0 and 3.2 ms; wandering the same (0.41,
+  0.64, 1.19). The look took 0.001 to 0.003 ms a frame on average and 0.07 at most with 128 lit. Among walls three
+  high every five blocks, wandering, all 128 with shadows: volumes 0.05 ms a frame, 0.37 at most. Bats of reach 14
+  under a glass roof among those walls, held to 60 frames a second, about 100 staying near: no shadows, volumes
+  nothing and the pass 4.5 ms; four with shadows, volumes 0.34 to 0.51 ms a frame and 1.05 at most; sixteen, 1.01 ms
+  every frame, the budget. 4,096 armour stands on one spot, which the game itself drew at 1.4 seconds a frame: the
+  look 0.25 ms, which is why it stops at 2,048.
+- **Played** (`entity-lights`, with the smoke checks, `block-lights`, `own-glow` and `quiet`) on 1.21.11, 26.3 and
+  1.21.1 NeoForge and 1.21.11 Fabric; the readings are in docs/checks.md. Under `--backend none` every reading is 0
+  and the check fails. Not played: 26.1.2 and 26.2, the other Fabric nodes, Sodium, a shader pack, Sable; with
+  LambDynamicLights installed (its files' shapes are in the unit tests, from its source, and the warning was not seen
+  in a game); a wall between a lit entity and the floor; a projectile in flight; whether a light keeps up with a
+  sprinting player frame by frame, which rests on the pose reading the entity's own interpolated position.
