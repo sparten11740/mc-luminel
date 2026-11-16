@@ -32,8 +32,8 @@ the example and its copy together, and the guide's prose with any change to what
   `luminel-<version>+<minecraft>-<loader>.jar`. Every node's build runs the registry's unit tests (`luminel/src/test`,
   JUnit, in one JVM sharing one start of the API, those tagged `startsApi`, which start it themselves, a JVM a class,
   as the API starts once in a JVM; `luminel/unit-tests.gradle.kts`): handles and clearing, a group's lights set at
-  once, a group's settings, flashes, the blocks lights stand in for (those a light lies in or touches, counted as
-  lights come, move and go,
+  once (and what 4,096 lamps setting theirs each tick cost, under a loose bound), a group's settings, flashes, the
+  blocks lights stand in for (those a light lies in or touches, counted as lights come, move and go,
   the count of changes still while only colours change or frames are drawn, a light moved twice in a second standing in
   for none until it rests, one taken away while drawn keeping its blocks until its fade ends), the game's light without
   such blocks (a torch beside a lamp keeping every level it gives, light round a wall, worked in steps the same) and as

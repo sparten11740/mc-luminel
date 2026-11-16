@@ -68,7 +68,11 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   can be opened, so the integrated server's thread is always refused. Calls before Luminel starts are buffered, at most
   4096 lights and as many groups' settings (`PendingLights.MOST_KEPT`), past which calls are let go and the log says so
   once; on a server, where Luminel never starts, they are never drawn, and the bound keeps what a mod calling there
-  every tick leaves small. Changes between two passes are drawn together; `set` is a map write.
+  every tick leaves small. Changes between two passes are drawn together. A `set` is a write at each position, with no
+  scan of the group or the owner: 4,096 lamps, each a group setting its one light every tick, built afresh as the
+  guide's lamp builds it, took 0.23 to 0.32 ms a tick in the calls alone (the median of 200 ticks, `SetCostTest`, on an
+  M1 Max with a load average over 100 from other builds, 16 November 2026), 60 to 80 ns a lamp, the same light or a
+  recoloured one alike.
 - **Status**: `LuminelApi.status()` gives the backend's id, whether light is drawn, the cap, the kinds drawn,
   whether a shader pack is on (under one nothing is drawn unless the player asks, section 5) and whether solid blocks
   stop light (`shadows()`: false where the backend cannot, or the player turned shadows off); `LuminelApi.drawing()`
