@@ -67,6 +67,8 @@ public final class LuminelClient {
     private boolean packDeclaresContract;
     /** Whether solid blocks stop the lights of the groups that ask, as the player's settings or the command say. */
     private boolean shadows;
+    /** The player's settings, read as the game started. */
+    private final ClientConfig config;
     /** Whether the API has been started, which the first tick does. */
     private boolean started;
     /** The level the player was in at the last tick, so that leaving it is seen. */
@@ -100,9 +102,12 @@ public final class LuminelClient {
         selector = new BackendSelector(backends, config.preferredBackend());
         selector.drawUnderShaderPacks(config.drawUnderShaderPacks());
         shadows = config.shadows();
+        this.config = config;
         Luminel.LOGGER.info("Luminel started; backends {}, best first; Iris {}; lights under shader packs {}; shadows"
-            + " {}; {}", selector.ids(), iris.present() ? "present" : "absent",
-            config.drawUnderShaderPacks() ? "drawn" : "not drawn", shadows ? "on" : "off", sable.describe());
+            + " {}; at most {} lights drawn; {}", selector.ids(), iris.present() ? "present" : "absent",
+            config.drawUnderShaderPacks() ? "drawn" : "not drawn", shadows ? "on" : "off",
+            config.maxLights() == ClientConfig.BACKENDS_CAP ? "as many as the backend takes" : config.maxLights(),
+            sable.describe());
         if (config.preferredBackend() != null && !selector.ids().contains(config.preferredBackend())) {
             Luminel.LOGGER.warn("No backend called {} on this version, as config/luminel.json asks; Luminel picks as"
                 + " if it said {}", config.preferredBackend(), ClientConfig.AUTO);
@@ -225,7 +230,7 @@ public final class LuminelClient {
         double viewDistance = Minecraft.getInstance().options.getEffectiveRenderDistance() * CHUNK_BLOCKS;
         Viewpoint view = new Viewpoint(camera.x, camera.y, camera.z, partialTick, viewDistance,
             sightThrough(frame.cullFrustum()));
-        List<? extends DrawnLight> lights = registry.frame(view, active.maxLights(), active.kinds());
+        List<? extends DrawnLight> lights = registry.frame(view, config.maxLights(active.maxLights()), active.kinds());
         drawnLights = lights.size();
         if (watcher != null) {
             watcher.frame(partialTick, lights);
@@ -401,7 +406,8 @@ public final class LuminelClient {
      */
     private void publishStatus() {
         LightStatus was = registry.status();
-        LightStatus now = was.backend(active.id()).drawing(active != Backend.NONE).maxLights(active.maxLights())
+        LightStatus now = was.backend(active.id()).drawing(active != Backend.NONE)
+            .maxLights(config.maxLights(active.maxLights()))
             .kinds(active.kinds()).shaderPack(shaderPackInUse).shadows(shadows && active.capabilities().shadows())
             .standIns(standInsDrawn()).afterLights(active.capabilities().ontoPicture());
         if (!now.equals(was)) {

@@ -296,11 +296,13 @@ public final class LuminelCommand<S> {
     private int status(CommandContext<S> context) {
         LightStatus status = LuminelApi.status();
         String kinds = status.kinds().stream().map(Class::getSimpleName).sorted().collect(Collectors.joining(", "));
-        String message = String.format(Locale.ROOT, "Backend %s%s, %s, at most %d lights (%s); %d placed"
+        int backendCap = client.activeBackend().maxLights();
+        String message = String.format(Locale.ROOT, "Backend %s%s, %s, at most %d lights%s (%s); %d placed"
             + " (%d by this command), chosen in %s; Iris %s, lights under shader packs %s, shadows %s, standing in %s",
             status.backend(),
             client.selector().held() == null ? "" : " (held)", status.drawing() ? "drawing" : "not drawing",
-            status.maxLights(), kinds, client.registry().count(), testLights.count(), client.registry().choiceCost(),
+            status.maxLights(), status.maxLights() < backendCap ? " by maxLights, of " + backendCap : "", kinds,
+            client.registry().count(), testLights.count(), client.registry().choiceCost(),
             client.iris().present() ? (status.shaderPack() ? "pack in use" : "no pack") : "absent",
             client.selector().drawsUnderShaderPacks() ? "drawn" : "skipped", shadowsName(status),
             status.standIns() ? client.depthLights().standInsSummary() : "not drawn by this backend");

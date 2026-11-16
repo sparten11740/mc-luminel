@@ -356,10 +356,10 @@ the build: change the example and its copy together, and the guide's prose with 
   the contract the pad under the red light from ten blocks and from the fog check's far height.
   `docs/checks.md` records the renderers and packs played on each node, with what the screenshots showed.
 - Luminel's commands for Blockpilot, `help luminel:` in game: `luminel:status` (`backend`, `drawing`, `kinds`, the kinds
-  of light it draws, `available`, the backend that would draw were the pick not held, `held`, `max`, `lights` placed by
-  every owner, `test` placed by the script, `drawn` handed to the backend last frame, `choose_ms` and
-  `choose_most_ms`, what choosing each frame's lights cost the processor on average and at most over 240 frames,
-  `pass`, the backend's report of
+  of light it draws, `available`, the backend that would draw were the pick not held, `held`, `max`, the most drawn at
+  once, the backend's cap or the player's `maxLights` where lower, `lights` placed by every owner, `test` placed by
+  the script, `drawn` handed to the backend last frame, `choose_ms` and `choose_most_ms`, what choosing each frame's
+  lights cost the processor on average and at most over 240 frames, `pass`, the backend's report of
   its cost, `iris`, `shader_pack`, `under_packs`, `draw` or `skip`, `shadows`, whether solid blocks stop light,
   `stand_ins`, whether lights told to stand in for their blocks' game light do, `after_lights`, whether mods are
   told once each frame's light is on the picture, `standing_in`, how many such lights
@@ -466,7 +466,8 @@ the build: change the example and its copy together, and the guide's prose with 
   share a point light lit as one segment, at most 1,024 lights, the nearest sections' first, within 0.3 ms a frame, and `render/LevelBlockLights` keeps it for the level the player is in while packs
   list any block and a backend draws, reading the level's sections and told of chunks and block changes;
   `client/ClientConfig` the player's settings in `config/luminel.json` (`backend`: `auto` or a backend's id;
-  `drawUnderShaderPacks`, false by default; `shadows`, true by default; a key it does not know passed over);
+  `drawUnderShaderPacks`, false by default; `shadows`, true by default; `maxLights`, `auto` by default, the backend's
+  own cap, or fewer lights drawn at once; a key it does not know passed over);
   `render/LightBlocks`
   the uniform blocks every version's renderer writes alike for the shared shader include, `render/GameLightGrid` the
   game's own light round the camera, its block light and sky light a byte a block in the same window of sections as

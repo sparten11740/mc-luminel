@@ -104,7 +104,7 @@ public final class PlayTestCommands {
             .field("kinds", "the kinds of light drawn, as the API tells mods: PointLight, SegmentLight, SpotLight")
             .field("available", "the backend that would draw were the pick not held; none where nothing can draw")
             .field("held", "the backend the pick is held to by luminel:backend, or auto")
-            .field("max", "the most lights the backend drawing takes")
+            .field("max", "the most lights drawn at once: the backend's cap, or the player's maxLights where lower")
             .field("lights", "the lights placed by every owner")
             .field("test", "the lights placed by luminel:light and luminel:grid")
             .field("drawn", "the lights the last frame handed its backend, fading ones among them")

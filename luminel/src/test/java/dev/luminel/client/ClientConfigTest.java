@@ -15,9 +15,9 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * The player's settings in config/luminel.json: written with their defaults where there is no file, the backend
  * named put first, and "auto", a missing setting or one that cannot be read leaving the pick to the version's order;
- * the lights left out under shader packs unless the file says true; shadows on unless it says false; and a file from
- * an earlier version, still holding the surface term it tried or without the shader-pack or shadows setting, loading
- * as if it did not.
+ * the lights left out under shader packs unless the file says true; shadows on unless it says false; as many lights
+ * drawn as the backend takes unless the file gives fewer; and a file from an earlier version, still holding the
+ * surface term it tried or without a setting added since, loading as if it did not.
  */
 class ClientConfigTest {
     @TempDir
@@ -31,13 +31,14 @@ class ClientConfigTest {
         assertTrue(written.contains("\"backend\": \"auto\""));
         assertTrue(written.contains("\"drawUnderShaderPacks\": false"));
         assertTrue(written.contains("\"shadows\": true"));
+        assertTrue(written.contains("\"maxLights\": \"auto\""));
         assertFalse(written.contains("surfaceColour"), "the surface term is no longer a setting");
     }
 
     @Test
     void aFileStillHoldingTheSurfaceTermLoadsAsIfItDidNot() throws IOException {
         Files.writeString(folder.resolve("luminel.json"), "{\"backend\": \"veil\", \"surfaceColour\": true}");
-        assertEquals(new ClientConfig("veil", false, true), ClientConfig.load(folder));
+        assertEquals(new ClientConfig("veil", false, true, ClientConfig.BACKENDS_CAP), ClientConfig.load(folder));
         Files.writeString(folder.resolve("luminel.json"), "{\"backend\": \"auto\", \"surfaceColour\": false}");
         assertEquals(ClientConfig.DEFAULTS, ClientConfig.load(folder));
     }
@@ -77,6 +78,22 @@ class ClientConfigTest {
     void aFileThatIsNoJsonLoadsTheDefaults() throws IOException {
         Files.writeString(folder.resolve("luminel.json"), "backend = veil");
         assertEquals(ClientConfig.DEFAULTS, ClientConfig.load(folder));
+    }
+
+    @Test
+    void asManyLightsAreDrawnAsTheBackendTakesUnlessTheFileGivesFewer() {
+        assertEquals(64, read("{\"maxLights\": 64}").maxLights(256));
+        assertEquals(16, read("{\"maxLights\": 64}").maxLights(16), "never more than the backend takes");
+        assertEquals(256, read("{\"maxLights\": \"Auto\"}").maxLights(256));
+        assertEquals(256, read("{\"backend\": \"auto\"}").maxLights(256));
+        assertEquals(1, read("{\"maxLights\": 1}").maxLights(256));
+    }
+
+    @Test
+    void aMaxLightsThatIsNoWholeNumberFromOneDrawsAsManyAsTheBackendTakes() {
+        for (String given : new String[] {"0", "-5", "12.5", "\"lots\"", "true", "[64]", "null"}) {
+            assertEquals(256, read("{\"maxLights\": " + given + "}").maxLights(256), given);
+        }
     }
 
     private static ClientConfig read(String json) {

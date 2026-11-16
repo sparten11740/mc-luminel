@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
 import dev.luminel.Luminel;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -29,18 +30,23 @@ import java.util.Locale;
  * @param shadows              whether solid blocks stop the lights of the groups that ask, where the backend drawing
  *                             can: true by default, as light through walls is wrong; false lets every light pass
  *                             walls to its reach, for a player who would rather spare the frame what shadows cost
+ * @param maxLights            the most lights drawn at once: "auto" in the file, by default, for as many as the
+ *                             backend takes ({@link #BACKENDS_CAP} here), or fewer, from 1, for a weaker machine
  */
-public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean shadows) {
-    /** The setting that leaves the pick to this version's own order of preference. */
+public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean shadows, int maxLights) {
+    /** The setting that leaves the pick to this version's own order of preference, or the cap to the backend. */
     public static final String AUTO = "auto";
+    /** The most lights drawn at once when the file says "auto": as many as the backend takes. */
+    public static final int BACKENDS_CAP = Integer.MAX_VALUE;
     /** The settings when the file says nothing. */
-    public static final ClientConfig DEFAULTS = new ClientConfig(AUTO, false, true);
+    public static final ClientConfig DEFAULTS = new ClientConfig(AUTO, false, true, BACKENDS_CAP);
     /** The file's name in the game's config folder. */
     private static final String FILE = Luminel.MOD_ID + ".json";
     /** The settings' names in the file. */
     private static final String BACKEND = "backend";
     private static final String UNDER_SHADER_PACKS = "drawUnderShaderPacks";
     private static final String SHADOWS = "shadows";
+    private static final String MAX_LIGHTS = "maxLights";
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     /** Reads the settings from the config folder given, writing the file with its defaults where there is none. */
@@ -63,12 +69,32 @@ public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean
         return AUTO.equals(backend) ? null : backend;
     }
 
+    /** The most lights a backend taking {@code backendCap} is handed: its own cap, or this setting where lower. */
+    public int maxLights(int backendCap) {
+        return Math.min(backendCap, maxLights);
+    }
+
     /** Settings from the file's JSON, each falling back to its default on its own; anything else it holds is passed
      * over. */
     static ClientConfig read(JsonObject json) {
         return new ClientConfig(backend(json.get(BACKEND)),
             truth(json.get(UNDER_SHADER_PACKS), UNDER_SHADER_PACKS, DEFAULTS.drawUnderShaderPacks()),
-            truth(json.get(SHADOWS), SHADOWS, DEFAULTS.shadows()));
+            truth(json.get(SHADOWS), SHADOWS, DEFAULTS.shadows()), maxLights(json.get(MAX_LIGHTS)));
+    }
+
+    /** The most lights drawn as the file gives it: "auto", or a whole number from 1; else its default, "auto". */
+    private static int maxLights(JsonElement value) {
+        if (value == null || value.isJsonPrimitive() && AUTO.equalsIgnoreCase(value.getAsString().trim())) {
+            return BACKENDS_CAP;
+        }
+        if (value.isJsonPrimitive() && value.getAsJsonPrimitive().isNumber()) {
+            double most = value.getAsDouble();
+            if (most >= 1 && most == Math.rint(most)) {
+                return (int) Math.min(most, BACKENDS_CAP);
+            }
+        }
+        Luminel.LOGGER.warn("Luminel could not read {} in {}, so takes its default, {}", MAX_LIGHTS, FILE, AUTO);
+        return BACKENDS_CAP;
     }
 
     /** The backend setting as the file gives it, or its default when missing or not a string. */
@@ -101,6 +127,8 @@ public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean
         json.addProperty(BACKEND, config.backend());
         json.addProperty(UNDER_SHADER_PACKS, config.drawUnderShaderPacks());
         json.addProperty(SHADOWS, config.shadows());
+        json.add(MAX_LIGHTS, config.maxLights() == BACKENDS_CAP ? new JsonPrimitive(AUTO)
+            : new JsonPrimitive(config.maxLights()));
         return json;
     }
 }

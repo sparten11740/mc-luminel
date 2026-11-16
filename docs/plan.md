@@ -209,6 +209,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   farthest kept. Past 65,536 (`MOST_KEPT_PER_OWNER`) a light is refused as before, its handle removed and the log
   naming the mod once, so a mod that never removes its lights cannot fill the memory or slow each choice. The lights
   resource packs give blocks stay at 1,024, their own nearest first, so the registry never sets theirs aside.
+- **Player's cap** (16 November 2026): `"maxLights"` in `config/luminel.json`, `"auto"` by default for the backend's
+  own cap, draws fewer at once on a weaker machine; the status's `maxLights()` is the lower of the two.
 - **Debugging tools** (16 November 2026): a mod author whose light does not show is told why in game, by client
   commands in the shipped jar rather than the play tests' alone. `/luminel lights [owner]` lists the ten lights nearest
   the last frame's camera with the one reason each was not drawn, the first of `Selection`'s own checks it failed
