@@ -8,6 +8,8 @@ import dev.luminel.api.LightGroup;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
+import java.lang.management.ManagementFactory;
+import java.lang.management.ThreadMXBean;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -16,8 +18,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * What setting lights every tick costs the main thread: as many lamps as a frame looks at of one mod, each setting its
- * light every tick as the guide's lamp does. The bound is far above any reading, as the build machine is shared; it
- * catches a set that has stopped being one write a light.
+ * light every tick as the guide's lamp does, timed in the thread's CPU time so a loaded machine does not fail it. The
+ * bound is far above any reading; it catches a set that has stopped being one write a light.
  */
 class SetCostTest {
     /** The lamps, each a group of its own: the most of one mod's lights a frame looks at. */
@@ -28,6 +30,7 @@ class SetCostTest {
     /** The most the median tick's sets may take, in milliseconds: over ten times what a laptop reads. */
     private static final double MOST_MILLIS = 5;
     private static final double NANOS_A_MILLI = 1e6;
+    private static final ThreadMXBean THREADS = ManagementFactory.getThreadMXBean();
 
     @Test
     void everyLampSettingTheSameLightEachTickTakesLittleOfATick() {
@@ -53,9 +56,9 @@ class SetCostTest {
         }
         long[] nanos = new long[TIMED_TICKS];
         for (int tick = 0; tick < TIMED_TICKS; tick++) {
-            long start = System.nanoTime();
+            long start = THREADS.getCurrentThreadCpuTime();
             setEvery(lamps, colourAt.applyAsInt(tick));
-            nanos[tick] = System.nanoTime() - start;
+            nanos[tick] = THREADS.getCurrentThreadCpuTime() - start;
             registry.tick();
         }
         Arrays.sort(nanos);
