@@ -995,3 +995,35 @@ end rods for the light blocks (26.3).
 Not played: Fabric, 26.1.2 and 26.2; Sodium or a shader pack; a light dimmer than a 64th of full strength, which
 lets the game light's own hue back; cost, which the change does not touch. `stand-in-graze` was seen to fail before
 on 26.3 only. Other agents' clients ran beside these.
+
+## Lights of many colours, 17 Nov 2026
+
+`colours` (docs/plan.md 5): the hall of white concrete under six strips, each surface read a block from its own strip,
+alone and under all six, before and after on NeoForge:
+
+| | alone | all six before | all six now |
+|---|---|---|---|
+| north wall, magenta | 122 17 123 | 172 71 175 | 171 38 174 |
+| south wall, cyan | 16 123 123 | 105 153 175 | 72 138 175 |
+| east wall, blue | 25 39 119 | 183 123 220 | 158 77 220 |
+| west wall, green | 32 119 33 | 185 172 198 | 186 144 195 |
+| floor, orange | 125 74 21 | 160 121 165 | 163 93 146 |
+| ceiling, violet | 63 10 115 | 147 82 132 | 147 59 106 |
+
+Those are 1.21.11's; 26.3 and 1.21.1 read within 3 of them. Saturation kept of the strip's own, on average and at the
+least: 0.45 and 0.18 before on all three, 0.66 and 0.36 now (0.65 and 0.35 on 26.3). The whole picture's mean
+saturation went from 0.43 to 0.60 (0.42 to 0.59 on 1.21.1). Drawn by the stand-in shader the surfaces read within 1.
+`overlap`: 232 216 205 before, 232 200 184 now (233 218 201 and 233 202 179 on 1.21.1).
+
+The west wall stays the palest: the ends of four other strips each give it half of what its own does. Where two
+strips of opposite colours balance, a pale band crosses the wall, narrower than the wide pastel it replaces.
+
+`colours overlap lights strength surface room segment spot walls mounted end cove housing corner grey-wall stand-in
+stand-in-warm stand-in-fade stand-in-facing dim-room own-glow quiet` held on 1.21.11, 26.3 and 1.21.1 NeoForge, the
+lone lights' readings as before. On 26.3 `dim-room` failed once at Moody (the blackstone's contrast 0.30 at level 4,
+the bar 0.31) and held played again, as it did before the change (0.34): its texels are 1 to 3 of 255 there.
+With Sable 2.0.6 and its Veil 4.3.2 on 1.21.1, the smoke checks, `colours`, `overlap`, `stand-in` and `quiet` held,
+the readings the same.
+
+Not played: Fabric, 26.1.2 and 26.2, Sodium or a shader pack. The pass's time with 64 lights
+(`timer`, 1.21.11, other clients on the GPU) read 0.29 and 0.38 ms before and 0.30 and 0.50 ms after, taken in turn.

@@ -164,8 +164,8 @@ the build: change the example and its copy together, and the guide's prose with 
   every check held or was skipped, 1 when one failed and 2 when the game could not be reached. One dev client at a time
   on a machine: the GPU is shared.
 - `tools/playtest.mjs` is the harness: the options, the client's start and quit, the world, and each check's start.
-  `tools/playtest/` holds the checks by topic (`start`, `packs`, `lights`, `shading`, `ranking`, `walls`, `strips`,
-  `stand-ins`, `light-files`, `ships`, `diagnostics`), each module listing its checks in play order with their
+  `tools/playtest/` holds the checks by topic (`start`, `packs`, `lights`, `shading`, `colours`, `ranking`, `walls`,
+  `strips`, `stand-ins`, `light-files`, `ships`, `diagnostics`), each module listing its checks in play order with their
   constants beside them; `pad.mjs` is the pad, wall and room they share, `run.mjs` the run's options and outcomes. A
   check is `{name, about, run, smoke, needs}`: `about` is its one description, which `--list` prints, and `needs` names
   what it requires (`drawing`, `own-shading`, `shadows`, `stand-ins`, `spot-lights`, `after-lights`, `sable`,
@@ -194,6 +194,11 @@ the build: change the example and its copy together, and the guide's prose with 
   spot under +89 with Veil 4.4's own spot lights and +77 with 4.3's area lights, 0 beside and aimed sideways.
 - `sight` fails where a backend is not handed the frustum the game culled by; `overlap` (every channel at most 250)
   where a renderer still adds.
+- `colours`: a closed hall of white concrete, 11 by 9 and 4 high, with a strip of reach 8 on each wall, the floor and
+  the ceiling, each a colour of its own. Read a block from its own strip, the surfaces keep 0.65 of that strip's
+  saturation on average with all six lit and the west wall, the least, 0.36; screened into one another alone they kept
+  0.45 and 0.18. Then the floor's strip stands in for a light block of level 1, so the stand-in shader draws the hall,
+  and every surface reads within 5 of that.
 - `glow`: +89 and +89 on 1.21.11, crossing 89 83 83 89; drawn under the light instead (`luminel:glow under`), as a
   mod's renderer would without the moment, it flashed to 108, which the check prints and does not judge.
 - `fog` and `bloom` play with the test pack (`--renderer iris:luminel-test`) and the patched packs
@@ -558,7 +563,9 @@ the build: change the example and its copy together, and the guide's prose with 
   camera and those its tile lists, takes its normal from its neighbours, multiplies each light by the surface's own
   colour (the scene's copy divided by the game's light on the surface, `luminelSurface`, grown near the light's
   source, `luminelOnSurface`), grows it by the headroom the surface had filled (`LUMINEL_HEADROOM_BOOST`), dims it by
-  its visibility volume read half a block off the surface, and screens the lights into one another. With `STAND_IN`
+  its visibility volume read half a block off the surface, and screens the lights into one another, keeping that
+  brightness but taking the colour from the lights' sum, each times its own brightest channel (`luminelMixed`). With
+  `STAND_IN`
   it reads the second grid, takes the stood-in blocks' share of the pixel out as far as the stand-in lights deliver
   as much, turns the rest to their hue (`luminelStandInBase`, `luminelStandInColour`) and writes the finished colour
   unblended; each light stands in as far as its colour's w says (`luminelStandInShare`), and a face of a block a

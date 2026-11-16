@@ -24,6 +24,7 @@ import { parseArgs } from "node:util";
 import { answers, GameGone, launcher, must, REPLY_SECONDS, send } from "./blockpilot.mjs";
 import { checkedIn, nodeProperties, nodes, ROOT, treeProperties } from "./nodes.mjs";
 import { clearRenderer, described, otherModsOn, prepareRenderer, rendererLeft, setupOn } from "./renderers.mjs";
+import * as colours from "./playtest/colours.mjs";
 import * as diagnostics from "./playtest/diagnostics.mjs";
 import * as lightFiles from "./playtest/light-files.mjs";
 import * as lights from "./playtest/lights.mjs";
@@ -43,8 +44,8 @@ import * as walls from "./playtest/walls.mjs";
  * Every check in the order they play: each `{name, about, run, smoke, needs}`, run with the node, where the player
  * starts and luminel:status as it starts. A smoke check plays on every node; needs are named in {@link NEEDS}.
  */
-const CHECKS = [start, packs, lights, shading, ranking, walls, strips, standIns, lightFiles, ships, diagnostics]
-  .flatMap((topic) => topic.CHECKS);
+const CHECKS = [start, packs, lights, shading, colours, ranking, walls, strips, standIns, lightFiles, ships,
+  diagnostics].flatMap((topic) => topic.CHECKS);
 
 /** A need judged from luminel:status, skipping the check with why and what was seen where it is not met. */
 function need(met, why, seen = () => "") {

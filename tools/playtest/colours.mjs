@@ -1,0 +1,146 @@
+// The check of how lights of many colours mix: a closed hall with a strip of its own colour on every surface.
+import { must, send } from "../blockpilot.mjs";
+import { fillBlocks, over, photograph, pos, SETTLE, SPOT, STILL, SURFACE } from "./pad.mjs";
+import { expect } from "./run.mjs";
+
+// The hall: how far east and south of the player's start its centre lies, clear of the closed room, how far its floor
+// stretches from its centre east and south, and how high it is inside, in blocks; white concrete all round.
+const HALL_AWAY = [24, 24];
+const HALL_HALF = [5, 4];
+const HALL_HEIGHT = 4;
+// Its six strips, each lying on a surface of its own and facing out of it: their colours, reach and distance off the
+// surface; how far short of the corners the walls' strips end and how high they run; and half the length of the
+// floor's and the ceiling's, along the middle. In blocks.
+const HALL_COLOURS = { north: "ff00ff", south: "00ffff", east: "2040ff", west: "30ff30", floor: "ff8000",
+  ceiling: "8000ff" };
+const HALL_REACH = 8;
+const HALL_OFF = 1 / 16;
+const HALL_SHORT = 1;
+const HALL_STRIP_HIGH = 3.5;
+const HALL_MIDDLE_HALF = 2.5;
+// How far from its strip each surface is read, in blocks, from a camera this high over the floor's middle, given this
+// long to turn (several frames even at few a second).
+const HALL_SPOT_OFF = 1;
+const HALL_EYE = 2;
+const TURN = "10t";
+// The least of its own strip's saturation the six surfaces must keep on average with all six lit, and each of them
+// (screened into one another alone: 0.45, the west wall 0.18), and the least a channel must stay below 255.
+const COLOUR_KEPT = 0.58;
+const COLOUR_KEPT_EACH = 0.28;
+const HEADROOM = 5;
+// The game light level of the block the floor's strip stands in for so that the stand-in shader draws the hall, and
+// how long that light may take to be worked out.
+const STAND_IN_LEVEL = 1;
+const STAND_IN_SETTLE = "80t";
+
+/** Builds the hall, unless an earlier check has; the centre of its floor. */
+function buildHall(node, start) {
+  const [x, y, z] = start.map(Math.floor);
+  const [cx, cz] = [x + HALL_AWAY[0], z + HALL_AWAY[1]];
+  const [east, south] = HALL_HALF.map((half) => half + 1);
+  send(node, `?server fill ${cx - east} ${y - 1} ${cz - south} ${cx + east} ${y + HALL_HEIGHT} ${cz + south} `
+    + "minecraft:white_concrete hollow");
+  const laid = must(node, `block ${cx},${y + HALL_HEIGHT},${cz}`).id;
+  if (laid !== "white_concrete") {
+    throw new Error(`the hall's ceiling is ${laid}, not white concrete`);
+  }
+  return [cx + 0.5, y, cz + 0.5];
+}
+
+/** A strip along the wall so far east (or south) of the hall's centre: its ends, its facing and where it is read. */
+function wallStrip([x, y, z], out, eastern) {
+  const run = (eastern ? HALL_HALF[1] : HALL_HALF[0]) + 0.5 - HALL_SHORT;
+  const inward = -Math.sign(out);
+  const at = (along, height, from) => (eastern ? [x + from, y + height, z + along] : [x + along, y + height, z + from]);
+  const off = out + inward * HALL_OFF;
+  return { from: at(-run, HALL_STRIP_HIGH, off), to: at(run, HALL_STRIP_HIGH, off),
+    facing: eastern ? [inward, 0, 0] : [0, 0, inward],
+    spot: at(0, HALL_STRIP_HIGH - HALL_SPOT_OFF, out + inward * SURFACE) };
+}
+
+/** A strip along the middle of the hall's floor (up 1) or ceiling (up -1): its ends, facing and where it is read. */
+function middleStrip([x, y, z], up) {
+  const height = up > 0 ? y : y + HALL_HEIGHT;
+  const end = (east) => [x + east, height + up * HALL_OFF, z];
+  return { from: end(-HALL_MIDDLE_HALF), to: end(HALL_MIDDLE_HALF), facing: [0, up, 0],
+    spot: [x, height + up * SURFACE, z + HALL_SPOT_OFF] };
+}
+
+/** The hall's six strips by the surface each lies on, with the step that places each as luminel:light takes it. */
+function hallStrips(centre) {
+  const [east, south] = HALL_HALF.map((half) => half + 0.5);
+  const strips = { north: wallStrip(centre, -south, false), south: wallStrip(centre, south, false),
+    east: wallStrip(centre, east, true), west: wallStrip(centre, -east, true), floor: middleStrip(centre, 1),
+    ceiling: middleStrip(centre, -1) };
+  for (const [name, strip] of Object.entries(strips)) {
+    strip.add = `luminel:light add ${name} ${pos(strip.from)} ${pos(strip.to)} colour=${HALL_COLOURS[name]} `
+      + `reach=${HALL_REACH} facing=${strip.facing.join(",")}`;
+  }
+  return strips;
+}
+
+/** A colour's saturation, from 0 for a grey to 1 for a pure colour. */
+function saturation({ r, g, b }) {
+  const most = Math.max(r, g, b);
+  return most > 0 ? (most - Math.min(r, g, b)) / most : 0;
+}
+
+/** Runs the steps and reads each strip's own surface from the hall's middle, by the strip's name. */
+function readHall(node, steps, centre, strips) {
+  const eye = pos(over(centre, HALL_EYE));
+  must(node, `${steps}; wait ${SETTLE}`);
+  return Object.fromEntries(Object.entries(strips).map(([name, { spot }]) =>
+    [name, must(node, `camera at ${eye} look ${pos(spot)}; wait ${TURN}; pixels spot=@${pos(spot)} r=${SPOT}`).spot]));
+}
+
+/**
+ * The hall with all six lit, drawn by the stand-in shader: the floor's strip stands in for a block of the faintest
+ * game light, which changes next to nothing itself. Not played where no light stands in.
+ */
+function hallStandingIn(node, centre, strips, all) {
+  if (!must(node, "luminel:status").stand_ins) {
+    return;
+  }
+  const cell = centre.map(Math.floor).join(" ");
+  try {
+    fillBlocks(node, `${cell} ${cell}`, `light[level=${STAND_IN_LEVEL}]`);
+    const standing = readHall(node, `${strips.floor.add.replace(" add ", " move ")} standin=on; `
+      + `wait ${STAND_IN_SETTLE}`, centre, strips);
+    const apart = Object.keys(strips).map((name) => Math.round(Math.max(...["r", "g", "b"].map((channel) =>
+      Math.abs(standing[name][channel] - all[name][channel])))));
+    expect(Math.max(...apart) <= STILL, "drawn by the shader of stand-ins, every surface reads as it did",
+      `${must(node, "luminel:status").standing_in}; at most ${apart.join(", ")} apart`);
+  } finally {
+    send(node, `?server fill ${cell} ${cell} minecraft:air`);
+  }
+}
+
+function checkColours(node, start) {
+  const centre = buildHall(node, start);
+  const strips = hallStrips(centre);
+  const names = Object.keys(strips);
+  const alone = Object.fromEntries(names.map((name) =>
+    [name, readHall(node, `luminel:light clear; ${strips[name].add}`, centre, strips)[name]]));
+  const all = readHall(node, `luminel:light clear; ${names.map((name) => strips[name].add).join("; ")}`, centre,
+    strips);
+  const corner = [centre[0] - HALL_HALF[0], centre[1] + HALL_EYE, centre[2] + HALL_HALF[1]];
+  must(node, `camera at ${pos(corner)} look ${pos([centre[0] + 2, centre[1] + 2, centre[2] - HALL_HALF[1]])}; `
+    + `wait ${SETTLE}`);
+  photograph(node, "colours");
+  const kept = names.map((name) => saturation(all[name]) / saturation(alone[name]));
+  const mean = kept.reduce((sum, share) => sum + share, 0) / kept.length;
+  const brightest = Math.max(...names.flatMap((name) => [all[name].r, all[name].g, all[name].b]));
+  const colour = (region) => [region.r, region.g, region.b].map(Math.round).join(" ");
+  expect(mean >= COLOUR_KEPT && Math.min(...kept) >= COLOUR_KEPT_EACH && brightest <= 255 - HEADROOM,
+    `six strips of six colours leave the surfaces ${COLOUR_KEPT} of the saturation each one's own strip gives it on `
+      + `average, none under ${COLOUR_KEPT_EACH}, every channel short of white`,
+    `${mean.toFixed(2)} on average; ${names.map((name, at) => `${name} ${colour(alone[name])} alone `
+      + `(${saturation(alone[name]).toFixed(2)}), ${colour(all[name])} (${saturation(all[name]).toFixed(2)}, `
+      + `${kept[at].toFixed(2)} of it)`).join("; ")}`);
+  hallStandingIn(node, centre, strips, all);
+}
+
+export const CHECKS = [
+  { name: "colours", needs: ["drawing", "own-shading"], run: checkColours,
+    about: "six strips of six colours in a closed hall leave its surfaces most of their own strips' saturation" },
+];

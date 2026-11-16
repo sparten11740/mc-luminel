@@ -98,7 +98,9 @@ struct Lit {
     vec2 nearSource;
     // What the lights are screened into: the scene, less stand-in blocks' game light as far as their lights cover it.
     vec3 base;
+    // The lights so far, screened, and their shares of the colour (luminelMixShare).
     vec3 light;
+    vec3 shares;
 };
 
 // Reads the game's light on a pixel's surface from the grid, once a pixel; each light takes its own from it
@@ -190,7 +192,9 @@ void screenIn(vec4 colour, vec3 one, float distanceSquared, inout Lit lit) {
     }
     // No light grows past 1 in a channel, so screened together nothing passes white.
     vec3 onSurface = luminelOnSurface(one, lit.surface, lit.nearSource, distanceSquared);
-    lit.light += luminelHeadroomBoost(onSurface, lit.base, LUMINEL_HEADROOM_BOOST) * (1.0 - lit.light);
+    vec3 grown = luminelHeadroomBoost(onSurface, lit.base, LUMINEL_HEADROOM_BOOST);
+    lit.light += grown * (1.0 - lit.light);
+    lit.shares += luminelMixShare(grown);
 }
 
 // Adds a light's delivery to a pixel, letting go one that delivers nothing there.
@@ -382,6 +386,7 @@ void main() {
     lit.surface = vec3(1.0);
     lit.nearSource = vec2(0.0, 1.0);
     lit.light = vec3(0.0);
+    lit.shares = vec3(0.0);
     lit.base = lit.scene;
 #ifdef STAND_IN
     // Reach is summed first; a pixel any light standing in reaches reads both grids and shades them, each once unless
@@ -434,14 +439,15 @@ void main() {
     }
 #endif
 
+    vec3 mixed = luminelMixed(lit.light, lit.shares);
     float clear = 1.0 - fog.a;
 #ifdef STAND_IN
     // Unblended: the base with the lights screened in, as the blend would, the change let through the fog.
-    vec3 lighted = lit.base + lit.light * (1.0 - lit.base);
+    vec3 lighted = lit.base + mixed * (1.0 - lit.base);
     fragColor = vec4(shown + (lighted - lit.scene) * clear, 1.0);
 #else
     // Screened into what the fog left of the scene, the lights add what they add to it unfogged, let through the fog.
-    vec3 screened = lit.light * (1.0 - lit.scene) * clear / max(1.0 - shown, vec3(1e-4));
-    fragColor = vec4(fog.a > 0.0 ? min(lit.light, screened) : lit.light, 1.0);
+    vec3 screened = mixed * (1.0 - lit.scene) * clear / max(1.0 - shown, vec3(1e-4));
+    fragColor = vec4(fog.a > 0.0 ? min(mixed, screened) : mixed, 1.0);
 #endif
 }

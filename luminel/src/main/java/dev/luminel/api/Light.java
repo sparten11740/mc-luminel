@@ -16,10 +16,12 @@ package dev.luminel.api;
  * follows a pose; once no ship holds that place the light fades out where it was last drawn.
  *
  * <p>Luminel's own renderer adds overlapping lights into the headroom left up to white, the same in any order, so many
- * lights brighten a surface towards white without clipping. A light takes on the colour of what it falls on where the
- * game's light shows it: weak on a dark surface, though nearly as strong as on white within about a block of its
- * source, and in a dark room only each surface's darkness, so textures stay and the light keeps its colour. Other
- * backends, such as Veil's lights, shade in their own way.
+ * lights brighten a surface without clipping. Where lights of several colours meet, the surface shows mostly the
+ * strongest's colour, so a room lit in many colours stays colourful, not pale; lights of equal strength mix as light
+ * does. A light takes on the colour of what it falls on where the game's light shows it: weak on a dark surface,
+ * though nearly as strong as on white within about a block of its source, and in a dark room only each surface's
+ * darkness, so textures stay and the light keeps its colour. Other backends, such as Veil's lights, shade in their
+ * own way.
  */
 public abstract sealed class Light permits PointLight, SegmentLight, SpotLight {
     /** The farthest a light reaches, in blocks; a longer reach is cut to it. It may rise in a later version. */

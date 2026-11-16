@@ -483,6 +483,29 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   No RGBA16F light buffer until every tree has a float colour format. The spike's falloff was too steep;
   it now falls by the distance as a share of the reach, tuned by screenshots, so a light keeps 45% of its strength
   halfway to its reach and a longer reach lights its middle more strongly.
+- **Lights of many colours** (17 November 2026, at the owner's request, every tree): screened into one another, six
+  coloured strips left a closed room pastel. A consumer measured each wall at 0.55 to 0.84 of full saturation under
+  its own strip and 0.28 to 0.39 under all six; the hall of the `colours` check reads the same way. Most of that is
+  the mixing, not the screening: a weak far light counts in the sum by its display value, where in linear light it
+  would count by about its square. So a pixel's lights are still screened into one another and the result keeps the
+  brightest channel that gives, but takes its colour from the sum of each light times its own brightest channel
+  (`luminelMixShare`, `luminelMixed` in `lighting.glsl`), the strongest light's mostly. One light and white lights
+  come out as before to the bit, lights of one colour keep their hue where screening paled them (`overlap`: 232 216
+  205 before, 232 200 184 now), lights of equal strength still mix as light does, and the brightest channel is what
+  screening left. The stand-in shader shares the code.
+
+  In the hall on 1.21.11 NeoForge the surfaces kept 0.45 of their own strips' saturation on average before and 0.66
+  now, the west wall, where four other strips each give half its own, 0.18 and 0.36; the whole picture's mean
+  saturation went from 0.43 to 0.60, its share paler than 0.3 from 29% to 10%. The other weights were simulated from
+  each strip's readings alone (an earlier layout, floor and ceiling strips 9 long; screening simulated so matched the
+  game within a level), as the mean kept: 0.45 screened; 0.54 with the plain sum's hue; 0.55 with each channel's
+  squares summed and rooted; 0.71 as chosen; 0.85 with each light times its brightest channel squared. The squared
+  weight was played in that layout too (picture 0.67 against 0.59): it colours more, but the band where two lights of opposite
+  colours balance, which must pass through white, narrows to a pale line across the wall, where the plain weight
+  leaves a soft band. A weight by nearness as well (one over the distance squared) left the walls beside a strip's
+  end paler and was dropped. Cost: a multiply and an add a light, one division a pixel. Timed on 1.21.11 with other
+  clients on the GPU, 64 lights from 48 blocks up read 0.29 and 0.38 ms before and 0.30 and 0.50 ms after, turn
+  about: nothing the noise lets through. Not timed alone, nor on the other trees.
 - **A glow already in the picture** (16 November 2026, after a consumer's cross-fade flashed): the surface's colour is
   read off the picture as it stands when the pass runs, so a mod's own fallback glow drawn into the picture sooner
   reads as a brighter surface in the light's own colour, and the light over it comes out stronger, most by the

@@ -250,6 +250,21 @@ vec3 luminelHeadroomBoost(vec3 light, vec3 scene, float boost) {
     return clamp(light * (1.0 + boost * scene), 0.0, 1.0);
 }
 
+// One light's share of the colour of a pixel several lights reach (luminelMixed): its light times its own brightest
+// channel, its energy in linear light, so the strongest light there sets the colour.
+vec3 luminelMixShare(vec3 light) {
+    return light * max(max(light.r, light.g), light.b);
+}
+
+// The light several lights give a pixel together: as bright in its brightest channel as screened into one another, in
+// the colour of their shares' sum, so lights of many colours brighten a surface before they whiten it. One light
+// and white lights come out as screened, and lights of one colour keep it.
+vec3 luminelMixed(vec3 screened, vec3 shares) {
+    float most = max(max(shares.r, shares.g), shares.b);
+    float brightest = max(max(screened.r, screened.g), screened.b);
+    return most > 0.0 ? shares * (brightest / most) : screened;
+}
+
 // The game's light levels, 0 to 15, which are also the texels of its lightmap along each axis.
 const int LUMINEL_LIGHT_LEVELS = 16;
 // What a light aboard one of Sable's ships adds to its colour's w, past every lightmap texel's number.
