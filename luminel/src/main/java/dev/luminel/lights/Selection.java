@@ -59,12 +59,16 @@ final class Selection {
     /**
      * Chooses the frame's lights from the groups', each placed by its group's pose or aboard its ship first, for a
      * backend taking {@code maxLights} of the {@code kinds} given, fading them by the ticks gone since the last frame;
-     * the lights to draw, each at its fade.
+     * the lights to draw, each at its fade. A backend taking none, as none takes none, has no light placed or pose
+     * asked, and every light drawn given up at once.
      */
     List<PlacedLight> choose(Collection<Group> groups, Viewpoint view, int maxLights,
         Set<Class<? extends Light>> kinds, float elapsedTicks) {
         drawn.forEach(light -> light.chosen = false);
-        gather(groups, view, kinds);
+        candidates.clear();
+        if (maxLights > 0) {
+            gather(groups, view, kinds);
+        }
         candidates.sort(RANK);
         candidates.subList(0, Math.min(maxLights, candidates.size())).forEach(light -> light.chosen = true);
         float step = elapsedTicks / FADE_TICKS;
@@ -96,7 +100,6 @@ final class Selection {
      * anything drawn.
      */
     private void gather(Collection<Group> groups, Viewpoint view, Set<Class<? extends Light>> kinds) {
-        candidates.clear();
         for (Group group : groups) {
             if (group.place(view.partialTick(), ships)) {
                 group.lights.forEach(light -> consider(light, view, kinds));

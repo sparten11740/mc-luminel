@@ -225,11 +225,14 @@ public final class LuminelClient {
      * Reads the ships near the camera, chooses the lights the active backend takes, of the kinds it draws, from where
      * the frame is seen and what is in sight, tells it whether to draw shadows (it draws them, the player has them on
      * and a light chosen asks for them), hands it the blocks that stop light then unless it keeps its own, with the
-     * ships that may shadow the lights and their blocks where it draws ships' shadows, and draws.
+     * ships that may shadow the lights and their blocks where it draws ships' shadows, and draws. While nothing draws,
+     * as by default under a shader pack, no ship is read and no light placed.
      */
     private void drawWithActive(Frame frame, float partialTick) {
         Vec3 camera = frame.cameraPos();
-        sable.frame(Minecraft.getInstance().level, camera.x, camera.y, camera.z);
+        if (active != Backend.NONE) {
+            sable.frame(Minecraft.getInstance().level, camera.x, camera.y, camera.z);
+        }
         double viewDistance = Minecraft.getInstance().options.getEffectiveRenderDistance() * CHUNK_BLOCKS;
         Viewpoint view = new Viewpoint(camera.x, camera.y, camera.z, partialTick, viewDistance,
             sightThrough(frame.cullFrustum()));

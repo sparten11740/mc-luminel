@@ -16,8 +16,8 @@ import org.junit.jupiter.api.Test;
 /**
  * Groups that follow a pose: their lights are given in a moving thing's own coordinates and placed by its pose each
  * frame, asked at the frame's partial tick, facings turned with it; a pose that hides its group fades its lights out,
- * as one that throws does without stopping the frame, and a group no longer following one is back in world
- * coordinates.
+ * as one that throws does without stopping the frame, a group no longer following one is back in world coordinates,
+ * and no pose is asked while nothing draws.
  */
 class PosesTest {
     /** How close two coordinates must be to count as the same, in blocks. */
@@ -50,6 +50,16 @@ class PosesTest {
         assertEquals(SHIP_X + 1, drawn.x1(), CLOSE);
         assertEquals(66, drawn.y1(), CLOSE);
         assertEquals(SHIP_X + 5, drawn.x2(), CLOSE);
+    }
+
+    @Test
+    void noPoseIsAskedWhileNothingDraws() {
+        ship.follow(this::farOut);
+        ship.add(SegmentLight.between(1, 2, 3, 5, 2, 3));
+        TestEngine.frame(registry, 0, 0F);
+        assertEquals(List.of(), asked, "a backend taking no light, as none takes none");
+        TestEngine.frame(registry, 8, 0.5F);
+        assertEquals(List.of(0.5F), asked);
     }
 
     @Test
