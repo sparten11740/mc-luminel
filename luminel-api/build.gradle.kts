@@ -100,7 +100,8 @@ val checkApiSources = tasks.register("checkApiSources") {
 // from its classes by the toolchain's javap, constants with their values (a mod compiles those into itself), each
 // class's members sorted, so that the text changes only as the API does. checkApiDump, part of the build, fails when
 // the API differs from it, so that no change to the API goes unseen; `./gradlew :luminel-api:apiDump` writes it afresh,
-// deliberately, committed with the change to the API.
+// deliberately, committed with the change to the API. The dump names its version; apiDump refuses a changed API under
+// the same version, so every API change raises it.
 abstract class ApiSignatures : DefaultTask() {
     /** The API's compiled classes. */
     @get:InputFiles
@@ -124,6 +125,14 @@ abstract class ApiSignatures : DefaultTask() {
         }
         return text(parse(output.toString(Charsets.UTF_8)))
     }
+
+    /** The dump's signatures, without its version line. */
+    protected fun dumpSignatures(text: String): String =
+        if (text.startsWith("version ")) text.substringAfter("\n") else text
+
+    /** The version the dump names, or null if it names none. */
+    protected fun dumpVersion(text: String): String? =
+        if (text.startsWith("version ")) text.substringBefore("\n").removePrefix("version ").trim() else null
 
     /** Each class's header and members in javap's text or the dump's, the classes not public or protected left out. */
     protected fun parse(text: String): Map<String, List<String>> {
@@ -156,7 +165,7 @@ abstract class CheckApiDump : ApiSignatures() {
     @TaskAction
     fun check() {
         val now = signatures()
-        val was = dump.get().asFile.readText()
+        val was = dumpSignatures(dump.get().asFile.readText())
         if (now == was) {
             return
         }
@@ -164,22 +173,33 @@ abstract class CheckApiDump : ApiSignatures() {
         val after = flat(parse(now))
         val changes = (before - after).map { "- $it" } + (after - before).map { "+ $it" }
         throw GradleException("The API differs from luminel-api/api/luminel-api.api:\n  "
-            + changes.joinToString("\n  ") + "\nIf the change is meant, as docs/plan.md section 4 allows, run "
-            + "`./gradlew :luminel-api:apiDump` and commit the dump with it.")
+            + changes.joinToString("\n  ") + "\nIf the change is meant, as docs/plan.md section 4 allows, raise "
+            + "mod_version in luminel/gradle.properties, run `./gradlew :luminel-api:apiDump` and commit both.")
     }
 
     private fun flat(signatures: Map<String, List<String>>): Set<String> =
         signatures.flatMap { (header, members) -> listOf(header) + members.map { "$header: $it" } }.toSet()
 }
 
-/** Writes the API's signatures to the dump. */
+/** Writes the API's signatures under its version; refuses a changed API at an unchanged version. */
 abstract class WriteApiDump : ApiSignatures() {
     @get:OutputFile
     abstract val dump: RegularFileProperty
 
+    /** The mod's version, from luminel/gradle.properties. */
+    @get:Input
+    abstract val apiVersion: Property<String>
+
     @TaskAction
     fun write() {
-        dump.get().asFile.writeText(signatures())
+        val now = signatures()
+        val file = dump.get().asFile
+        val was = if (file.exists()) file.readText() else ""
+        if (dumpVersion(was) == apiVersion.get() && dumpSignatures(was) != now) {
+            throw GradleException("The API has changed but the version is still ${apiVersion.get()}: raise "
+                + "mod_version in luminel/gradle.properties (the alpha number, while in alphas) and run apiDump again.")
+        }
+        file.writeText("version " + apiVersion.get() + "\n" + now)
     }
 }
 
@@ -203,6 +223,7 @@ tasks.register<WriteApiDump>("apiDump") {
     classes.from(sourceSets.main.get().output.classesDirs)
     javap = apiJavap
     dump = apiDumpFile
+    apiVersion = project.version.toString()
 }
 
 tasks.named("check") {

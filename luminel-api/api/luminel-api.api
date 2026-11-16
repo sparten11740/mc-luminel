@@ -1,3 +1,4 @@
+version 0.1.0-alpha.1
 public abstract class dev.luminel.api.Light {
   public abstract dev.luminel.api.Light colour(int);
   public abstract dev.luminel.api.Light facing(double, double, double);

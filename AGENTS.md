@@ -556,7 +556,10 @@ the example and its copy together, and the guide's prose with any change to what
   replacement and stays at least a minor version; a real break goes into `dev.luminel.api.v2`, with v1 kept as a shim.
   Input is checked where it enters the API, and the audit holds every jar's API classes to `luminel-api`'s. Every change
   to the API's public or protected signatures, `LightEngine`'s among them, comes with `luminel-api/api/luminel-api.api`
-  written afresh (`./gradlew :luminel-api:apiDump`) in the same commit, so the dump's diff shows each change to review.
+  written afresh (`./gradlew :luminel-api:apiDump`) in the same commit, so the dump's diff shows each change to review,
+  and with `mod_version` raised in luminel/gradle.properties (and luminel-packs'), the alpha number while in alphas:
+  the dump names the version it was written at, and apiDump refuses a changed API under the same version, so a mod
+  requiring the version it compiled against never runs on a jar from before the change.
   A Java example in the README or the guide is changed together with its copy in
   `luminel-api/src/test/java/dev/luminel/examples`, which the build compiles and holds both documents to.
 - **Other mods.** Iris is never compiled against, and Blockpilot only by the play tests: Iris is reached by reflection

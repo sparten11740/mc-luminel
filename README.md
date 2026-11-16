@@ -53,7 +53,7 @@ classes and whichever copy loads first serves every mod (Luminel warns in the lo
 second copy), and declare Luminel optional:
 
 ```kotlin
-dependencies { compileOnly("dev.luminel:luminel-api:0.1.0-alpha.0") }
+dependencies { compileOnly("dev.luminel:luminel-api:0.1.0-alpha.1") }
 ```
 
 ```toml
@@ -61,13 +61,13 @@ dependencies { compileOnly("dev.luminel:luminel-api:0.1.0-alpha.0") }
 [[dependencies.mymod]]
 modId = "luminel"
 type = "optional"
-versionRange = "[0.1.0-alpha,0.2-alpha)"
+versionRange = "[0.1.0-alpha.1,0.2-alpha)"
 ordering = "NONE"
 side = "CLIENT"
 ```
 
 ```json
-"suggests": { "luminel": ">=0.1.0- <0.2.0-" }, "breaks": { "luminel": ">=0.2.0-" }
+"suggests": { "luminel": ">=0.1.0-alpha.1 <0.2.0-" }, "breaks": { "luminel": ">=0.2.0-" }
 ```
 
 While Luminel is 0.x a minor version may still change the API, so pin the range to the minor you compiled against, as

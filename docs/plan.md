@@ -189,7 +189,10 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   `[1.0.0-alpha,2-alpha)` and `>=1.0.0- <2.0.0-`. Each bound sits below its version's first alpha, as Maven and
   Fabric both put a version's alphas before it: `[0.1.0-alpha,0.2)` would take 0.2's alphas, whose API may differ
   (checked against Maven's `VersionRange`). The ranges documented until then ran to 1, which let a 0.x minor change
-  the API under a mod that had declared it.
+  the API under a mod that had declared it. The lower bound is the version the mod compiled against, and every change
+  to the API raises the version, an alpha number while in alphas (the owner, 16 November 2026: the API changed all
+  night under 0.1.0-alpha.0, so a range from it admitted jars without what a consumer called); apiDump refuses to
+  write a changed API under the version the dump already names. 0.1.0-alpha.1 is the API as of that morning.
 - A compatibility gate (decided 15 November 2026): `luminel-api/api/luminel-api.api` holds the API's public and
   protected signatures, read from the compiled classes by the toolchain's javap with constants' values, each class's
   members sorted; `checkApiDump`, part of the build, fails when the API differs from it, and `apiDump` writes it

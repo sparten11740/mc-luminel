@@ -34,13 +34,13 @@ repositories {
 }
 
 dependencies {
-    compileOnly("dev.luminel:luminel-api:0.1.0-alpha.0")
+    compileOnly("dev.luminel:luminel-api:0.1.0-alpha.1")
 }
 ```
 
 Never bundle or shade it. Luminel's own jar carries the same classes, and whichever copy loads first serves every mod;
 Luminel warns in the log, naming the jars, when it finds a second. To see the light in your dev client, put Luminel's
-jar for that Minecraft version and loader (`luminel-0.1.0-alpha.0+1.21.11-neoforge.jar`, say) in the run's `mods`
+jar for that Minecraft version and loader (`luminel-0.1.0-alpha.1+1.21.11-neoforge.jar`, say) in the run's `mods`
 folder.
 
 Declare Luminel optional, on the client only:
@@ -50,13 +50,13 @@ Declare Luminel optional, on the client only:
 [[dependencies.mymod]]
 modId = "luminel"
 type = "optional"
-versionRange = "[0.1.0-alpha,0.2-alpha)"
+versionRange = "[0.1.0-alpha.1,0.2-alpha)"
 ordering = "NONE"
 side = "CLIENT"
 ```
 
 ```json
-"suggests": { "luminel": ">=0.1.0- <0.2.0-" }, "breaks": { "luminel": ">=0.2.0-" }
+"suggests": { "luminel": ">=0.1.0-alpha.1 <0.2.0-" }, "breaks": { "luminel": ">=0.2.0-" }
 ```
 
 While Luminel is 0.x, a minor version may still change the API, so pin your range to the minor you compiled against:
@@ -64,8 +64,9 @@ While Luminel is 0.x, a minor version may still change the API, so pin your rang
 within a major version, and the range is the major: `[1.0.0-alpha,2-alpha)` and `>=1.0.0- <2.0.0-`. Each bound is
 written below its version's first alpha, as Maven and Fabric both put a version's alphas before it: `[0.1.0-alpha,0.2)`
 would take 0.2's alphas, whose API may differ. Within the range, a Luminel older than the API you compiled against
-lacks what came after it, so raise the lower bound to that version, or keep it low and ask
-`LuminelApi.atLeast(major, minor)` before calling what is newer.
+lacks what came after it, so the lower bound is the version you compiled against (`0.1.0-alpha.1` above): every change
+to the API comes with a new version, an alpha number while Luminel is in alphas, so that bound never admits a jar
+from before a change you use. Or keep it low and ask `LuminelApi.atLeast(major, minor)` before calling what is newer.
 
 Luminel's classes exist only where it is installed. Ask the loader first (NeoForge's
 `ModList.get().isLoaded("luminel")`, Fabric's `FabricLoader.getInstance().isModLoaded("luminel")`), keep every call to
