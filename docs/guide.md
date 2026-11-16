@@ -20,7 +20,9 @@ dependencies {
 ```
 
 Don't bundle or shade it: Luminel's jar carries the same classes. To see the light in your dev client, put Luminel's
-jar for that version and loader (`luminel-0.1.0-alpha.4+1.21.11-neoforge.jar`, say) in the run's `mods` folder.
+jar for that version and loader (`luminel-0.1.0-alpha.4+1.21.11-neoforge.jar`, say) in the run's `mods` folder. Until
+Luminel is published, build it from Luminel's sources: `./gradlew :luminel:1.21.11-neoforge:build` puts it in
+`build/libs`.
 
 Declare Luminel optional, on the client only:
 
@@ -249,6 +251,12 @@ looks narrower.
 Anything that moves between ticks works like the flashlight: give its lights in its own coordinates and have the
 group follow a pose. For an entity, the pose translates to its position between `xo` and `getX()` by the partial tick
 and returns `!entity.isRemoved()`. Luminel asks every frame, even when the entity's renderer is culled.
+
+Projectiles and particles come in numbers and don't live long. Keep them in one group with `shadows(false)`: a light
+with shadows waits for its shadow before it is drawn, and has it worked out again as it moves. Each one `add`s its
+light as it spawns, moves it each tick with `handle.set(...)` and calls `remove()` as it goes. Positions aren't eased
+between ticks, so the light steps with its projectile, by blocks for an arrow; give one that must glide a group of
+its own with a pose, as above.
 
 Sable's ships (1.21.1) need no pose. A light given at a block's position in the ship's plot, as a block entity aboard
 has it, is drawn where the ship shows that block, and the ship's blocks cast shadows. So the lamp from section 2 works
