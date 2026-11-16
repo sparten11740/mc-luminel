@@ -19,11 +19,14 @@ import org.joml.Matrix4dc;
 /**
  * The visibility volumes of the lights with shadows ({@link VisibilityVolume}), as a renderer keeps them in one texture
  * for its light shader: each worked out on the CPU from the grid of blocks that stop light, kept while its light is
- * drawn, and worked out again only when the light moves more than {@link #MOVE_TOLERANCE}, changes its reach or
- * facing, or a block in its box changes, within {@link #BUDGET_NANOS} a frame, volumes missing first, then the nearest
- * the camera; a volume too large for one frame's budget is worked on over several. Meanwhile a light shows the volume
- * it had, or nothing at all while it has had none, so that it never shines through a wall for the frames before its
- * volume is ready. A light is known by its object, which the registry keeps the same from frame to frame.
+ * drawn and for a while after (the volumes of the {@link #MOST_UNSEEN} lights last drawn, for {@link #KEPT_NANOS}, so
+ * that a light trading places with others at the backend's cap, or seen again as the camera turns back, shows the
+ * volume it had rather than waiting for a new one), and worked out again only when the light moves more than {@link
+ * #MOVE_TOLERANCE}, changes its reach or facing, or a block in its box changes, within {@link #BUDGET_NANOS} a frame,
+ * volumes missing first, then the nearest the camera; a volume too large for one frame's budget is worked on over
+ * several. Meanwhile a light shows the volume it had, or nothing at all while it has had none, so that it never shines
+ * through a wall for the frames before its volume is ready. A light is known by its object, which the registry keeps
+ * the same from frame to frame.
  *
  * <p>For a renderer drawing ships' shadows, a light that one of Sable's ships may shadow ({@link ShipShadows}) has a
  * second volume, its ship volume: worked out alike in the ship's frame, from the ship's grid ({@link ShipGrid}) round
@@ -79,8 +82,17 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     static final long BUDGET_NANOS = 1_000_000L;
     /** How far a light may move, in blocks, before its volume is worked out again. */
     static final double MOVE_TOLERANCE = 1.0 / 8;
-    /** How many frames a volume is kept after its light was last drawn. */
-    static final long KEPT_FRAMES = 120;
+    /**
+     * How long a volume is kept after its light was last drawn, in nanoseconds: half a minute, long enough for a
+     * light that left the frame's choice to come back to it, after which a light taken away for good gives its
+     * memory up.
+     */
+    static final long KEPT_NANOS = 30_000_000_000L;
+    /**
+     * The most volumes kept for lights not drawn this frame, the longest unseen forgotten first: as many again as a
+     * frame draws at most, which bounds what the lights passing through the frame's choice hold in the texture.
+     */
+    static final int MOST_UNSEEN = LightBlocks.MAX_LIGHTS;
     /**
      * How far from the camera shadows reach, in blocks, where the shader has faded them out: a light reaching no
      * nearer needs no volume.
@@ -107,6 +119,8 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     private final List<Kept> due = new ArrayList<>();
     /** The lights given a ship entry this frame, in the entries' order. */
     private final List<Held> shipEntries = new ArrayList<>();
+    /** The volumes kept of lights not drawn this frame, gathered each frame. */
+    private final List<Held> unseen = new ArrayList<>();
     private final long[] frameNanos = new long[TIMED_FRAMES];
     /** A ship entry's matrix on its way to the block. */
     private final Matrix4d toCells = new Matrix4d();
@@ -118,6 +132,8 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     private int cameraY;
     private int cameraZ;
     private long frame;
+    /** When the frame being brought up to date began, by the clock. */
+    private long frameStart;
     private long made;
 
     /** Volumes kept within the budget by the system's clock. */
@@ -203,7 +219,9 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         int shipEntry = -1;
         /** Whether the light reaches no nearer the camera than shadows reach. */
         boolean far;
+        /** The frame the light was last drawn in, and when that was by the clock. */
         long lastSeen;
+        long lastSeenNanos;
         double distance;
     }
 
@@ -224,6 +242,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     public void frame(OcclusionGrid grid, ShipShadows ships, List<? extends DrawnLight> lights, Vec3 camera) {
         frame++;
         long start = clock.getAsLong();
+        frameStart = start;
         if (grid != this.grid) {
             forgetAll();
             this.grid = grid;
@@ -262,6 +281,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         Held h = held.computeIfAbsent(light, unused -> new Held());
         h.light = light;
         h.lastSeen = frame;
+        h.lastSeenNanos = frameStart;
         h.distance = distanceFrom(light, camera);
         h.far = h.distance - light.reach() > SHADOWS_REACH;
         h.world.grid = grid;
@@ -354,15 +374,16 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     }
 
     /**
-     * A place for a rectangle in the texture, packing every volume shown again from the top when there is no room, and
-     * growing the texture when that leaves none; -1 when the largest texture has no room for it.
+     * A place for a rectangle in the texture, packing every volume shown again from the top when there is no room,
+     * growing the texture when that leaves none, and at its largest forgetting the volumes of lights not drawn this
+     * frame; -1 when the largest texture has no room for it beside those of the lights drawn.
      */
     private int placeFor(int width, int height) {
         int place = atlas.place(width, height);
         while (place < 0) {
             repack();
             place = atlas.place(width, height);
-            if (place >= 0 || !atlas.grow()) {
+            if (place >= 0 || !atlas.grow() && !forgetEveryUnseen()) {
                 break;
             }
             repack();
@@ -402,17 +423,54 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         }
     }
 
-    /** Forgets the volumes of lights not drawn for {@link #KEPT_FRAMES}, giving their places back. */
+    /**
+     * Forgets the volumes of lights not drawn for {@link #KEPT_NANOS}, and of those unseen the longest beyond
+     * {@link #MOST_UNSEEN}, giving their places back.
+     */
     private void forgetUnseen() {
+        unseen.clear();
         Iterator<Held> all = held.values().iterator();
         while (all.hasNext()) {
             Held h = all.next();
-            if (frame - h.lastSeen > KEPT_FRAMES) {
+            if (h.lastSeen == frame) {
+                continue;
+            }
+            if (frameStart - h.lastSeenNanos > KEPT_NANOS) {
                 release(h.world);
                 release(h.ship);
                 all.remove();
+            } else {
+                unseen.add(h);
             }
         }
+        if (unseen.size() > MOST_UNSEEN) {
+            unseen.sort(Comparator.comparingLong((Held h) -> h.lastSeen));
+            forget(unseen.subList(0, unseen.size() - MOST_UNSEEN));
+        }
+    }
+
+    /** Forgets those volumes, giving their places back. */
+    private void forget(List<Held> gone) {
+        for (Held h : gone) {
+            release(h.world);
+            release(h.ship);
+            held.remove(h.light);
+        }
+    }
+
+    /**
+     * Forgets every volume of a light not drawn this frame, when the texture has no room left for one that is;
+     * whether there was any to forget.
+     */
+    private boolean forgetEveryUnseen() {
+        unseen.clear();
+        for (Held h : held.values()) {
+            if (h.lastSeen != frame) {
+                unseen.add(h);
+            }
+        }
+        forget(unseen);
+        return !unseen.isEmpty();
     }
 
     private void forgetAll() {

@@ -16,8 +16,9 @@ import org.junit.jupiter.api.Test;
  * The lights' visibility volumes as a renderer keeps them: each light's entry says where its volume lies and how large
  * it is, a light without shadows or beyond their reach has none, one whose volume is not ready waits unshown, work
  * stops at the frame's budget and goes on in the next, a volume is worked out again only when its light moves past the
- * tolerance or a block in its box changes, each is handed over to upload once it is done, and a light no longer drawn
- * is forgotten.
+ * tolerance or a block in its box changes, not as the grid reads the same blocks again, each is handed over to upload
+ * once it is done, a light drawn again shows the volume it had, and a light no longer drawn is forgotten in time, or
+ * sooner once more are kept than the most.
  */
 class VisibilityVolumesTest {
     /** The camera, in the middle of a block, so the camera's block is (100, 64, -200). */
@@ -119,6 +120,10 @@ class VisibilityVolumesTest {
         volumes.frame(grid, List.of(light), CAMERA);
         volumes.upload(counting);
         assertEquals(2, uploads.size(), "a block changing out of its box changes nothing");
+        grid.set(110, 70, -199, true);
+        volumes.frame(grid, List.of(light), CAMERA);
+        volumes.upload(counting);
+        assertEquals(2, uploads.size(), "nor does one in a section its box touches, past the box");
         grid.set(103, 70, -199, true);
         volumes.frame(grid, List.of(light), CAMERA);
         volumes.upload(counting);
@@ -126,19 +131,73 @@ class VisibilityVolumesTest {
     }
 
     @Test
-    void aLightNoLongerDrawnIsForgottenAndItsPlaceGivenBack() {
+    void aVolumeIsKeptAsTheGridReadsItsBlocksAgainAndFindsThemAsTheyWere() {
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now);
+        DrawnLight light = new TestLight(100.5, 70.5, -199.5, 8, true);
+        OcclusionGrid.Sections floor = (x, y, z, bits) -> bits[0] = y == 4 ? 1L : 0L;
+        OcclusionGrid grid = new OcclusionGrid();
+        grid.follow(CAMERA.x, CAMERA.y, CAMERA.z);
+        grid.update(floor, Long.MAX_VALUE / 2, () -> now);
+        List<Integer> uploads = new ArrayList<>();
+        VisibilityVolumes.Upload counting = (x, y, width, height, texels) -> uploads.add(width * height);
+        volumes.frame(grid, List.of(light), CAMERA);
+        volumes.upload(counting);
+        grid.follow(CAMERA.x + 400, CAMERA.y, CAMERA.z);
+        grid.follow(CAMERA.x, CAMERA.y, CAMERA.z);
+        grid.update(floor, Long.MAX_VALUE / 2, () -> now);
+        volumes.frame(grid, List.of(light), CAMERA);
+        volumes.upload(counting);
+        assertEquals(1, uploads.size(), "the camera went away and came back to the same blocks");
+    }
+
+    @Test
+    void aLightNoLongerDrawnIsForgottenInTimeAndItsPlaceGivenBack() {
         VisibilityVolumes volumes = new VisibilityVolumes(() -> now);
         DrawnLight gone = new TestLight(100.5, 64.5, -199.5, 8, true);
         OcclusionGrid grid = grid();
         volumes.frame(grid, List.of(gone), CAMERA);
         assertEquals(SHOWN, says(entry(volumes, gone)));
-        for (long frame = 0; frame <= VisibilityVolumes.KEPT_FRAMES; frame++) {
-            volumes.frame(grid, List.of(), CAMERA);
-        }
+        now += VisibilityVolumes.KEPT_NANOS;
+        volumes.frame(grid, List.of(), CAMERA);
+        assertEquals(SHOWN, says(entry(volumes, gone)), "kept for a while");
+        now++;
+        volumes.frame(grid, List.of(), CAMERA);
         assertEquals(NONE, says(entry(volumes, gone)), "forgotten");
         DrawnLight next = new TestLight(110.5, 64.5, -199.5, 8, true);
         volumes.frame(grid, List.of(next), CAMERA);
         assertEquals(0, entry(volumes, next).getInt(2 * VEC4 + 8), "the forgotten light's place taken again");
+    }
+
+    @Test
+    void aLightDrawnAgainShowsTheVolumeItHad() {
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now);
+        DrawnLight back = new TestLight(100.5, 64.5, -199.5, 8, true);
+        OcclusionGrid grid = grid();
+        List<Integer> uploads = new ArrayList<>();
+        volumes.frame(grid, List.of(back), CAMERA);
+        volumes.upload((x, y, width, height, texels) -> uploads.add(width * height));
+        for (int frame = 0; frame < 1000; frame++) {
+            volumes.frame(grid, List.of(), CAMERA);
+        }
+        volumes.frame(grid, List.of(back), CAMERA);
+        volumes.upload((x, y, width, height, texels) -> uploads.add(width * height));
+        assertEquals(SHOWN, says(entry(volumes, back)));
+        assertEquals(1, uploads.size(), "not worked out again, however many frames went by");
+    }
+
+    @Test
+    void theLongestUnseenAreForgottenBeyondTheMostKept() {
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now);
+        OcclusionGrid grid = grid();
+        List<DrawnLight> lights = new ArrayList<>();
+        for (int i = 0; i <= VisibilityVolumes.MOST_UNSEEN; i++) {
+            DrawnLight light = new TestLight(100.5, 64.5, -199.5, 1, true);
+            lights.add(light);
+            volumes.frame(grid, List.of(light), CAMERA);
+        }
+        volumes.frame(grid, List.of(), CAMERA);
+        assertEquals(NONE, says(entry(volumes, lights.get(0))), "the first drawn, unseen the longest, forgotten");
+        assertEquals(SHOWN, says(entry(volumes, lights.get(1))), "the others kept");
     }
 
     /** A light's entry in the shadows' block. */

@@ -206,17 +206,58 @@ final class VisibilityVolume {
             && Math.abs(light.z2() - ends[5]) <= tolerance;
     }
 
-    /** Whether a section the box touches has changed in the grid since the work began. */
+    /**
+     * Whether a block of the box stops light in the grid now that did not when the work began, or the other way
+     * round; asked of a volume worked out, not one being worked on. The box is read again only when a section it
+     * touches has changed since, and a box whose blocks are found as they were counts from now: a section read again as
+     * the camera comes back to it, or changed outside the box, leaves the volume as good as it was.
+     */
     boolean stale(Occupancy grid) {
-        if (grid.changes() == gridMark) {
+        if (grid.changes() == gridMark || !anySectionChanged(grid)) {
             return false;
         }
+        if (blocksChanged(grid)) {
+            return true;
+        }
+        gridMark = grid.changes();
+        return false;
+    }
+
+    /** Whether a section the box touches has changed in the grid since the work began. */
+    private boolean anySectionChanged(Occupancy grid) {
         int shift = Integer.numberOfTrailingZeros(OcclusionGrid.SECTION_BLOCKS);
         for (int sectionY = leastY >> shift; sectionY <= leastY + sizeY - 1 >> shift; sectionY++) {
             for (int sectionZ = leastZ >> shift; sectionZ <= leastZ + sizeZ - 1 >> shift; sectionZ++) {
                 if (staleRow(grid, sectionY, sectionZ, shift)) {
                     return true;
                 }
+            }
+        }
+        return false;
+    }
+
+    /** Whether any cell's block stops light in the grid otherwise than the cell's flag says. */
+    private boolean blocksChanged(Occupancy grid) {
+        for (int row = 0; row < sizeY * sizeZ; row++) {
+            if (rowChanged(grid, row / sizeY, row % sizeY)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean rowChanged(Occupancy grid, int z, int y) {
+        int cell = (z * sizeY + y) * sizeX;
+        int bits = 0;
+        int rowStart = Integer.MIN_VALUE;
+        for (int x = 0; x < sizeX; x++, cell++) {
+            int worldX = leastX + x;
+            if ((worldX & -ROW) != rowStart) {
+                rowStart = worldX & -ROW;
+                bits = grid.stopsLightRow(worldX, leastY + y, leastZ + z);
+            }
+            if ((bits >> (worldX & ROW - 1) & SOLID) != (flags[cell] & SOLID)) {
+                return true;
             }
         }
         return false;
