@@ -16,8 +16,8 @@ import java.util.Map;
  * The lights of the things that move near the camera, entities and what they hold (docs/light-files.md), as placed:
  * each client tick the things found lit are offered with their lights, and the nearest {@link #MOST_LIT} are placed
  * through the API as the owner {@value #OWNER}, a light a thing, each in a group of its own that follows the thing's
- * pose, so that it moves with it every frame, at low priority, so that a mod's own lights are drawn before them. The
- * nearest {@link #MOST_SHADOWED} cast shadows. A thing no longer offered loses its light.
+ * pose, so that it moves with it every frame, at low priority, so that among the lights in view a mod's own rank
+ * above them. The nearest {@link #MOST_SHADOWED} cast shadows. A thing no longer offered loses its light.
  *
  * @param <K> what is lit, known by its object
  */

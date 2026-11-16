@@ -22,7 +22,8 @@ import java.util.function.LongSupplier;
  * The blocks round the camera that resource packs give a light (docs/light-files.md), and their lights as placed: the
  * sections of the window the client's grids keep ({@link SectionWindow}) are read within a time budget each frame, each
  * keeping the blocks found in it, and the lights of the nearest sections' blocks are placed through the API as the
- * owner {@value #OWNER}, a group a section, at low priority, so that a mod's own lights are drawn before them. Blocks
+ * owner {@value #OWNER}, a group a section, at low priority, so that among the lights in view a mod's own rank
+ * above them. Blocks
  * side by side along x that share a point light are lit as one segment, so a floor of lamps costs a light a row. At
  * most {@link #MOST_PLACED} are placed, the nearest sections' first, and chosen again as the camera moves; a section's
  * are taken away as it leaves the window or its chunk the level. Nothing is read or placed but within

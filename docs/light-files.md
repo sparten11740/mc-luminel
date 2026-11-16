@@ -1,11 +1,11 @@
 # Light files
 
 A resource pack, or a mod's own assets, can give blocks, items and entities coloured lights without a line of Java.
-Luminel lights the listed blocks near the camera, each light standing in for its block's own game light, so a soul
-lantern's pool turns cyan instead of the game's warm white, while the block itself looks as the game draws it. And it
-lights the entities near the camera that are listed, hold a listed item in either hand, or are a listed item lying on
-the ground, each light following its entity: a torch in the player's hand, a blaze, a glow squid, a zombie on fire.
-Light levels, mob spawning and what other mods read stay as they are.
+Luminel lights the listed blocks near the camera, and with its own renderer each light stands in for its block's own
+game light, so a soul lantern's pool turns cyan instead of the game's warm white, while the block itself looks as
+the game draws it. And it lights the entities near the camera that are listed, hold a listed item in either hand, or
+are a listed item lying on the ground, each light following its entity: a torch in the player's hand, a blaze, a
+glow squid, a zombie on fire. Light levels, mob spawning and what other mods read stay as they are.
 
 Luminel lists nothing itself. Its jar carries a resource pack, "Luminel: coloured vanilla lights", for vanilla's
 torches, lanterns, froglights and the rest, held or placed, and its glowing and burning mobs, off until you turn it on
@@ -45,8 +45,9 @@ Put any number of files in `assets/<namespace>/luminel/lights/<name>.json`. A fi
 }
 ```
 
-Each key is an id, or a tag with `#` before it. Its value is one light, or a list of lights: the first that holds is
-taken, and an empty list gives no light.
+Each key is an id, or a tag with `#` before it; without a namespace it is the game's own (`torch` is
+`minecraft:torch`). Its value is one light, or a list of lights: the first that holds is taken, and an empty list
+gives no light.
 
 ## Blocks
 
@@ -55,12 +56,12 @@ taken, and an empty list gives no light.
 | `light_color` | `"#RRGGBB"`, or `[red, green, blue]` from 0 to 255. Required. | |
 | `when` | Block-state properties the state must have, each one value or a list of values. | every state |
 | `reach` | How far the light reaches, in blocks, up to 32. | the state's light level |
-| `intensity` | From 0 to 1. | 1 |
+| `intensity` | Above 0, up to 1. | 1 |
 | `at` | Where the light is within the block, `[x, y, z]` from the block's lowest corner. | `[0.5, 0.5, 0.5]` |
 | `to` | A second end: the light is then a segment from `at` to `to`, as for a rod or a tube. | a point |
 | `facing` | A direction `[x, y, z]`; the light lights only what is in front of it. | every direction |
 | `rotate_by` | A property such as `facing` or `axis`. `at`, `to` and `facing` are written for the block facing north (or lying along z) and turn with it. | not turned |
-| `stand_in` | Whether the light takes the place of the block's own game light. | `true` |
+| `stand_in` | Whether the light takes the place of the block's own game light. Only Luminel's own renderer does this; elsewhere the colour shows over the game's light. | `true` |
 | `light_type` | `point_light` or `static_light`, accepted and read alike. | |
 
 A state that gives off no light and has no `reach` gets no light, so an unlit redstone lamp or candle needs no
@@ -80,7 +81,7 @@ burning. An entity gets one light: its own or that of what it holds, whichever r
 | --- | --- | --- |
 | `light_color` | As for blocks. Required. | |
 | `reach` | How far the light reaches, in blocks, up to 32. | an item: the light level of its block; an entity: required |
-| `intensity` | From 0 to 1. | 1 |
+| `intensity` | Above 0, up to 1. | 1 |
 | `when` | Conditions on the entity, or on the one holding the item, each `true` or `false`: `on_fire`, `in_water` (its eyes under water) and `glowing` (it has the glowing outline). | always |
 | `at` | Entities only: where the light is, `[x, y, z]` in blocks from the middle of the entity's feet. It doesn't turn with the entity. | half way up |
 
@@ -141,8 +142,10 @@ ids that name no block in this game, another version's or an absent mod's, are o
 - Blocks are found within about 48 to 64 blocks of the camera, in loaded chunks.
 - Blocks side by side along x that share a point light are lit as one strip, so a floor of sea lanterns costs a
   light a row, not a light a block.
-- At most 1,024 block lights are placed at once, the nearest sections' first, and mods' own lights are drawn first.
-- A solid block walled in by solid blocks on every side gets no light.
+- At most 1,024 block lights are placed at once, the nearest sections' first. Among the lights in view they rank
+  below mods' own, so where more are in view than the renderer draws, mods' lights win.
+- A solid block walled in by solid blocks on all six sides gets no light, if all seven lie in the same 16-block
+  section of the world.
 - Lights stand in for the nearest 256 blocks' game light; farther ones show their colour over it, paler.
 - Entities are lit within 64 blocks of the camera, at most 128 at once, the nearest first; at most 2,048 entities
   in that range are looked at a tick.
