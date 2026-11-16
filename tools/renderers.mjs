@@ -336,16 +336,21 @@ function changeSetting(node, manifest, file, contents) {
   writeFileSync(file, contents);
 }
 
-/**
- * Copies a file, or a folder with all it holds, into a folder of the run, noting it in the manifest first; refused
- * where the run folder has one of that name already, the developer's own, which clearing the run would delete.
- */
-function copyIn(node, manifest, file, folder) {
-  const target = join(folder, basename(file));
+/** Refuses a file the run would put in place where the run folder has one already, the developer's own. */
+function refuseOwn(target) {
   if (existsSync(target)) {
     throw new Error(`${relative(ROOT, target)} is there already, and the run would replace it and then delete it: `
       + "move it out of the run folder first");
   }
+}
+
+/**
+ * Copies a file, or a folder with all it holds, into a folder of the run, noting it in the manifest first; refused
+ * where the run folder has one of that name already, which clearing the run would delete.
+ */
+function copyIn(node, manifest, file, folder) {
+  const target = join(folder, basename(file));
+  refuseOwn(target);
   manifest.copied.push(target);
   writeManifest(node, manifest);
   mkdirSync(folder, { recursive: true });
@@ -384,6 +389,7 @@ function patchedCopy(node, manifest, pack, patched) {
   const copy = `${basename(pack).replace(/\.zip$/i, "")}${PATCHED_COPY}`;
   const shaderpacks = join(runDir(node), "shaderpacks");
   const options = Object.entries(patched.options).map(([option, value]) => `${option}=${value}\n`).join("");
+  refuseOwn(join(shaderpacks, copy));
   manifest.copied.push(join(shaderpacks, copy));
   writeManifest(node, manifest);
   if (options) {
@@ -424,8 +430,9 @@ export function clearRenderer(node) {
  * Puts a setup, or none (null), and other mods by their names into a node's run folder for its next run, once
  * whatever an earlier run left is cleared: the mods into mods/, the shader pack into shaderpacks/ with Iris's settings
  * switching it on, and on NeoForge, under a setup, the validation layer off. Each file is checked against Modrinth
- * first. What the run brings, its mods and pack, with the jars the run folder's mods/ held already (Veil's, say),
- * which play beside them.
+ * first; refused where mods/ holds a jar of a mod the run brings, or one it carries, as the two would clash. What the
+ * run brings, its mods and pack, with the jars the run folder's mods/ held already (Veil's, say), which play beside
+ * them.
  */
 export async function prepareRenderer(node, setup, others = []) {
   const chosen = setup ? setupOn(setup, node) : { mods: [], pack: null };
@@ -435,6 +442,11 @@ export async function prepareRenderer(node, setup, others = []) {
   }
   clearRenderer(node);
   const beside = jarsIn(node);
+  const brought = others.flatMap((name) => [name, ...OTHER_MODS[name].carries ?? []]);
+  const clashing = beside.filter((jar) => brought.some((name) => new RegExp(`^${name}[-_]`, "i").test(jar)));
+  if (clashing.length) {
+    throw new Error(`run/mods holds ${clashing.join(", ")} already, beside what the run brings: move it out first`);
+  }
   const mods = [...chosen.mods, ...withOthers.mods];
   const files = await Promise.all(mods.map(modFile));
   const manifest = { setup, mods: others, copied: [], settings: [] };

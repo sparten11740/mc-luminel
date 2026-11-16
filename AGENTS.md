@@ -362,10 +362,11 @@ the build: change the example and its copy together, and the guide's prose with 
   on macOS (`SHADOW`, `CLOUD_SHADOWS`, `SHADOW_COLOR` and `SH_SKYLIGHT` off: its sky-light compute pass needs compute
   shaders, and its deferred lighting more samplers than macOS allows, unless shadows are off); the copy and its
   options file are taken out with the rest. `--mods <mod,...>` brings other mods the same way, beside any renderer or
-  none: `sable`, Sable 2.0.6 on 1.21.1 NeoForge, which carries its own Veil 4.3.2, so that node's `run/mods` must hold
-  no Veil of its own then; `create`, Create 6.0.10 on 1.21.1 NeoForge, for the `contraption` check; `veil`, Veil 4.4.2
-  alone on 1.21.1, whose own spot lights draw Luminel's, never beside `sable`. A client kept running (`--keep`) is
-  played on again only by a run bringing just what it was started with.
+  none: `sable`, Sable 2.0.6 on 1.21.1 NeoForge, which carries its own Veil 4.3.2; `create`, Create 6.0.10 on 1.21.1
+  NeoForge, for the `contraption` check; `veil`, Veil 4.4.2 alone on 1.21.1, whose own spot lights draw Luminel's,
+  never beside `sable`. A run refuses a jar already in `run/mods` of a mod it brings or one that mod carries (a Veil of
+  the node's own beside `sable` or `veil`). A client kept running (`--keep`) is played on again only by a run bringing
+  just what it was started with.
   `tools/renderers.mjs` pins each build on Modrinth by version id and SHA-1 per node (`--list` shows them, `--check`
   asks Modrinth about every pin), downloads it once into `build/renderers`, checks it against Modrinth before every use
   (its SHA-1 must name the pinned version and its SHA-512 match), and copies it into the node's run folder for the run:
