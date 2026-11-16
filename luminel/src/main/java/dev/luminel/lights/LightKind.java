@@ -11,9 +11,8 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Every kind of light the API has, and how each becomes the stretch between two ends that backends draw, with the cone
- * it shines in: a point light's ends are its position twice, a segment light's are its own, and a spot light's are its
- * position twice, its cone round its facing, which is its aim. A new kind of light adds its entry here.
+ * Every kind of light the API has, and how each becomes the stretch between two ends that backends draw, with a spot
+ * light's cone round its aim. A new kind of light adds its entry here.
  */
 public enum LightKind {
     POINT(PointLight.class) {

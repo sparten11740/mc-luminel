@@ -15,15 +15,12 @@ import org.joml.Matrix4d;
 import org.joml.Matrix4dc;
 
 /**
- * What the registry keeps of a group of the API: its owner, its lights and flashes, how they rank, the pose they
- * follow, the lease that keeps them, with how many ticks of it are left, whether solid blocks stop them, and whether
- * their colour and intensity are eased between ticks.
+ * What the registry keeps of a group of the API: its owner, lights and flashes, priority, pose, lease, shadows and
+ * smoothing.
  *
- * <p>The registry keeps each group's record by the API's group, weakly, so that a group the mod lets go is let go
- * here too; so the record holds nothing that may hold the API's group while the group has no light. A pose may: one
- * following a block entity holds the block entity, which holds its group. The record holds the pose strongly only
- * while the group has lights, which keep it alive anyway until they are cleared or their lease runs out, and weakly
- * while it has none, the API's group holding it for as long as the mod keeps the group.
+ * <p>The registry keys records weakly by the API's group, so a record must not hold that group while it has no light.
+ * A pose may (one following a block entity holds the block entity, which holds its group), so the pose is held
+ * strongly only while the group has lights, and weakly otherwise.
  */
 final class Group {
     final LightOwner owner;
@@ -33,10 +30,7 @@ final class Group {
     final List<PlacedLight> lights = new ArrayList<>();
     /** The group's flashes still lit, apart from its lights, as they hold no position among them. */
     final List<PlacedLight> flashes = new ArrayList<>();
-    /**
-     * Its lights and flashes in play, not set aside ({@link InPlay}), in no order: those each frame places and looks
-     * at, the group walked while it has any.
-     */
+    /** Its lights and flashes in play, not set aside ({@link InPlay}), in no order. */
     final List<PlacedLight> playing = new ArrayList<>();
     LightPriority priority;
     /** The pose the lights follow while the group has lights, or null when they are in world coordinates. */
@@ -64,11 +58,7 @@ final class Group {
         take(GroupSettings.defaults());
     }
 
-    /**
-     * Places the group's lights in play for this frame, by its pose if it follows one, else each where it was put or
-     * aboard the ship of {@code ships} whose plot it is given in, a light given in a ship's plot lying aboard it either
-     * way; whether the group is shown.
-     */
+    /** Places the group's lights in play for this frame, by its pose or each on its own; whether the group is shown. */
     boolean place(float partialTick, Ships ships) {
         if (askPose(partialTick)) {
             placeEach(playing, ships, partialTick);
@@ -99,9 +89,8 @@ final class Group {
     }
 
     /**
-     * Asks the pose where the group is this frame and whether it is shown. The pose is another mod's code, run in the
-     * middle of drawing the frame, so one that throws hides its group, as a pose saying false does, and every other
-     * group still draws; the first failure is logged with the owner's mod id, and the pose is asked again each frame.
+     * Asks the pose where the group is this frame and whether it is shown. A pose is another mod's code, so one that
+     * throws hides only its group, is logged once, and is asked again each frame.
      */
     private boolean poseShows(float partialTick) {
         try {
@@ -196,9 +185,8 @@ final class Group {
     }
 
     /**
-     * Times the group's flashes by the frame's time {@code now} and the last frame's, {@code previous}, in ticks: one
-     * not yet timed starts its time once it has been drawn ({@link PlacedLight#startFlashTime}), and one whose time is
-     * up is taken away, to fade out where it was drawn, and handed to {@code gone}.
+     * Starts the time of flashes not yet timed ({@link PlacedLight#startFlashTime}) and takes away those whose time is
+     * up by {@code now}, in ticks, handing each to {@code gone}.
      */
     void expireFlashes(double now, double previous, Consumer<PlacedLight> gone) {
         Iterator<PlacedLight> lit = flashes.iterator();

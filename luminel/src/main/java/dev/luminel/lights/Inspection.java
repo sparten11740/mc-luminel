@@ -31,9 +31,8 @@ public final class Inspection {
     }
 
     /**
-     * One owner's lights: placed now, drawn and waiting for their first shadow volume in the last frame, standing in
-     * for their blocks' game light, set aside past its cap now, and refused past the most it may keep or cleared by a
-     * lease running out since the start.
+     * One owner's lights: placed, drawn, waiting for their first shadow volume, standing in and set aside now, and
+     * since the start refused past its cap or cleared by a lease.
      */
     public record OwnerRow(String owner, int placed, int drawn, int waiting, int standingIn, int setAside,
         int refused, int leasedOut) {

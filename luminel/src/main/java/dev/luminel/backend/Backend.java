@@ -6,11 +6,9 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * One way of drawing the lights: our own renderer, another mod's lights (Veil's), a shader pack's own lighting, or
- * none. Each frame the active
- * backend is handed the lights chosen for it, at most {@link #maxLights()}, each at the fade it is drawn at; the
- * lights are handed whole each frame, so a backend coming or going between frames loses nothing, and one that keeps
- * anything between frames lets go of it when told to {@link #release()}.
+ * One way of drawing the lights: our own renderer, Veil's lights, a shader pack's own lighting, or none. Each frame
+ * the active backend is handed every light chosen for it, so a backend coming or going between frames loses nothing;
+ * one keeping anything between frames lets it go on {@link #release()}.
  */
 public interface Backend {
     /** The backend that draws nothing, active when no other backend can draw on this client. */
@@ -37,9 +35,8 @@ public interface Backend {
     void draw(Frame frame, List<? extends DrawnLight> lights);
 
     /**
-     * Whether it showed a light it was handed in the frame it last drew, for the API's {@code drawn}: false for one it
-     * held back, as a renderer holds back a light with shadows until its first visibility volume is ready, lest it
-     * shine through walls meanwhile. Every light handed is shown unless a backend says otherwise.
+     * Whether it showed a light in the frame it last drew, for the API's {@code drawn}: false for one held back, as a
+     * light with shadows before its first visibility volume, lest it shine through walls.
      */
     default boolean showed(DrawnLight light) {
         return true;
@@ -55,9 +52,8 @@ public interface Backend {
     }
 
     /**
-     * Lets go of whatever the backend keeps between frames, as another backend takes over: lights another mod draws
-     * are taken out of that mod's renderer, which would draw them on otherwise, and textures and grids are freed. A
-     * backend that keeps nothing does nothing.
+     * Lets go of whatever it keeps between frames as another backend takes over: lights handed to another mod's
+     * renderer, which would draw them on otherwise, and its textures and grids.
      */
     default void release() {
     }

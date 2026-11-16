@@ -22,9 +22,8 @@ import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 
 /**
  * Reads the light files of the resource packs in use, every {@code assets/<namespace>/luminel/lights/*.json}
- * (docs/light-files.md), each time the game loads its resources (as it starts, and on F3+T), logging each mistake
- * once with its file and line; and LambDynamicLights' files where one of them says to. The loader's entry point has
- * the game call it.
+ * (docs/light-files.md), and LambDynamicLights' files where one says to, each time the game loads its resources,
+ * logging each mistake with its file and line.
  */
 public final class LightFileLoader implements ResourceManagerReloadListener {
     /** Where in a pack's namespace the files lie. */
@@ -48,10 +47,7 @@ public final class LightFileLoader implements ResourceManagerReloadListener {
         dynamicLightsMod = DYNAMIC_LIGHTS_MODS.stream().filter(loaded).findFirst().orElse(null);
     }
 
-    /**
-     * Reads the packs in use now, and from now on whenever the game loads its resources: for a loader that lets the
-     * game's resource manager be told of a listener once the client has started.
-     */
+    /** Reads the packs in use now and whenever the game loads its resources, for a loader registering it late. */
     public void start() {
         ResourceManager manager = Minecraft.getInstance().getResourceManager();
         if (manager instanceof ReloadableResourceManager reloaded) {
@@ -106,10 +102,7 @@ public final class LightFileLoader implements ResourceManagerReloadListener {
         return found;
     }
 
-    /**
-     * The lights of items and entities of those files, with LambDynamicLights' files' where the first of them to say
-     * how those are lit says so.
-     */
+    /** The lights of items and entities of those files, with LambDynamicLights' files' where one says to read them. */
     private static EntityLightRules entityRules(ResourceManager manager, List<LightFile> files) {
         Map<Kind, Map<String, List<EntityLightRule>>> dynamicLights = new EnumMap<>(Kind.class);
         EntityLightRule lit = files.stream().map(file -> file.dynamicLights).filter(Objects::nonNull).findFirst()

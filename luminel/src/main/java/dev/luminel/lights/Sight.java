@@ -1,10 +1,8 @@
 package dev.luminel.lights;
 
 /**
- * What the camera can see this frame, as the registry ranks the lights: a light none of whose reach is in sight comes
- * after every light some of whose reach is, so that when more lights are placed than a backend takes, its places go to
- * the lights that light the picture. Lights out of sight are not dropped while the backend has room for them, so
- * turning to face one never shows it fading in.
+ * What the camera can see this frame: lights none of whose reach is in sight rank after the rest, so a backend's places
+ * go to lights in the picture, but are not dropped while it has room, so turning to face one never shows it fading in.
  */
 @FunctionalInterface
 public interface Sight {

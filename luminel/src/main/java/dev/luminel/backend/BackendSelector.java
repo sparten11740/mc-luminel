@@ -5,15 +5,11 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /**
- * Picks the backend that draws this frame: the first of the candidates, in order of preference, that is available, or
- * {@link Backend#NONE} when none is. The order is the version's own, best first, unless the player's settings put
- * one backend first. While a shader pack draws the world every backend stands down, unless the player's settings ask
- * for the lights under packs too: they could only go over the pack's finished picture, without its grading, bloom, fog
- * and shadows, so by default nothing is drawn under a pack and the API tells mods so, that they keep their own
- * fallbacks. A backend drawing inside the pack's own lighting ({@link Capabilities#insideShaderPack()}) is spared: a
- * pack that lights its world with Luminel's lights itself draws them as it draws a torch. The pick can be held to one
- * backend by its id, as the command does for comparing backends and the play tests do: held to "none", a client that
- * could draw draws nothing, so a check that light is drawn can be seen to fail.
+ * Picks the backend that draws this frame: the first available candidate, in the version's order or with the player's
+ * choice first, else {@link Backend#NONE}. Under a shader pack every backend stands down unless the player asks for
+ * the lights over it, as they could only go over its finished picture; one drawing inside the pack
+ * ({@link Capabilities#insideShaderPack()}) is spared. The pick can be held to one id, "none" among them, so a check
+ * that light is drawn can be seen to fail.
  */
 public final class BackendSelector {
     /** The backends to choose from, best first. */
@@ -31,9 +27,8 @@ public final class BackendSelector {
     }
 
     /**
-     * Chooses from the candidates in the order given, but with the one whose id is {@code preferred} first, as the
-     * player's settings may ask; "none" holds the pick to none, as {@link #hold} does, and null, or an id no candidate
-     * has, keeps the order given.
+     * Chooses with the candidate whose id is {@code preferred} first; "none" holds the pick to none, and null or an id
+     * no candidate has keeps the order given.
      */
     public BackendSelector(List<Backend> candidates, String preferred) {
         this(candidates.stream().sorted(Comparator.comparing(candidate -> !candidate.id().equals(preferred))).toList());
@@ -67,10 +62,7 @@ public final class BackendSelector {
         return candidate.available() && (!standsDown() || candidate.capabilities().insideShaderPack());
     }
 
-    /**
-     * Holds the pick to the backend with that id, which draws only while it is available, nothing drawing meanwhile;
-     * "none", like any id no candidate has, draws nothing. Null lets the pick go back to the order of preference.
-     */
+    /** Holds the pick to the backend with that id, nothing drawing while it is unavailable; null lets go. */
     public void hold(String id) {
         held = id;
     }
@@ -85,10 +77,7 @@ public final class BackendSelector {
         shaderPack = inUse;
     }
 
-    /**
-     * Whether the lights are drawn under a shader pack, over its finished picture: false, the default, stands every
-     * backend down while one draws the world.
-     */
+    /** Whether the lights are drawn over a shader pack's finished picture; false, the default, stands backends down. */
     public void drawUnderShaderPacks(boolean draw) {
         underShaderPacks = draw;
     }
@@ -98,10 +87,7 @@ public final class BackendSelector {
         return underShaderPacks;
     }
 
-    /**
-     * Whether the backends drawing into the game's picture stand down this frame: a shader pack draws the world, and
-     * no light is drawn over one.
-     */
+    /** Whether the backends drawing into the game's picture stand down this frame under a shader pack. */
     private boolean standsDown() {
         return shaderPack && !underShaderPacks;
     }

@@ -10,10 +10,8 @@ import java.util.Set;
 
 /**
  * One of LambDynamicLights' files, {@code assets/<namespace>/dynamiclights/item/*.json} or {@code entity/*.json}, read
- * as far as Luminel has the same thing (docs/light-files.md): a {@code match} naming only ids or a tag, a {@code
- * luminance} that is a number, the item's own block's, or one of LambDynamicLights' two that change in water, and
- * {@code water_sensitive}. Anything else, a predicate on components or a luminance worked out in LambDynamicLights'
- * code, has the file passed over.
+ * as far as Luminel has the same thing (docs/light-files.md); anything more, as a predicate on components, has the file
+ * passed over.
  */
 final class DynamicLightsFile {
     private static final Set<String> KEYS = Set.of("match", "luminance", "water_sensitive", "silence_error");

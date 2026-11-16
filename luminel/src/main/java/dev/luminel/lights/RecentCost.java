@@ -2,10 +2,7 @@ package dev.luminel.lights;
 
 import java.util.Locale;
 
-/**
- * What some work done each frame cost of late, for the status: the average and the longest of the last frames, in
- * milliseconds, kept round a ring of the frames' times.
- */
+/** What some work done each frame cost of late, for the status: the average and longest of the last frames. */
 public final class RecentCost {
     /** How many frames the average is taken over unless a user asks for another number. */
     private static final int FRAMES = 240;

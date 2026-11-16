@@ -8,23 +8,17 @@ import org.joml.Vector3d;
 
 /**
  * A light placed through the API, as the registry keeps it and a backend draws it: the light as last set, its ends in
- * its group's own coordinates and the cone it shines in, those ends and its facing in the world this frame (placed by
- * its group's pose, or aboard the ship whose plot it is given in), the ship it lies aboard, given in that ship's plot
- * whether a pose places it or not, the colour and intensity drawn this frame, and how it stands in the frame's choice,
- * its distance and rank and the fade it is drawn at. It goes on being drawn where it was last placed while it fades
- * out, removed or hidden.
+ * its group's coordinates and in the world this frame, the ship it lies aboard, and how it stands in the frame's
+ * choice. It goes on being drawn where it was last placed while it fades out.
  *
- * <p>In a smooth group its colour and intensity are eased between ticks: each client tick the colour and intensity
- * last set become the latest keyframe, and each frame draws them {@code partialTick} of the way from the keyframe
- * before, so at most a tick behind. Its ends, cone, facing and reach are drawn as last set from the next frame, never
- * eased: a light given another place is never swept across to it. In a group not smooth all of it is drawn as last set
- * from the next frame.
+ * <p>In a smooth group its colour and intensity ease between the last two ticks' keyframes, so at most a tick behind;
+ * its ends, cone, facing and reach are never eased, so a light moved is never swept across. Out of a smooth group all
+ * of it is drawn as last set from the next frame.
  */
 final class PlacedLight implements DrawnLight {
     /**
-     * The longest a flash waits for its first frame drawn while the backend holds it back, in ticks, as one waiting for
-     * its first shadow volume, after which its time starts all the same: a second, far longer than such a wait takes,
-     * so that a backend never showing it cannot keep it placed for good.
+     * The longest a flash held back by the backend waits before its time starts all the same, in ticks, so a backend
+     * never showing it cannot keep it placed for good.
      */
     static final double MOST_FLASH_WAIT_TICKS = 20;
 
@@ -34,14 +28,11 @@ final class PlacedLight implements DrawnLight {
     /** How far up a 0xRRGGBB colour its top channel, red, lies. */
     private static final int TOP_CHANNEL_SHIFT = 16;
 
-    /** The handle it is known by, or null when its group's {@code set} placed it, known by its position alone. */
+    /** The handle it is known by, or null when its group's {@code set} placed it. */
     final LightHandle handle;
     final Group group;
     private Light light;
-    /**
-     * The colour and intensity of the keyframe before and of the latest, eased between each frame: the light's as last
-     * set at the client tick before last and at the last, or, out of a smooth group, both as last set.
-     */
+    /** The keyframe before and the latest, eased between each frame; out of a smooth group, both as last set. */
     private int fromColour;
     private float fromIntensity;
     private int toColour;
@@ -51,37 +42,30 @@ final class PlacedLight implements DrawnLight {
     private float intensity;
     /** The two ends in the group's own coordinates (the world's, unless it follows a pose): x, y, z, then x, y, z. */
     private final double[] local = new double[6];
-    /** The cone it shines in round its facing, as its kind gives it: the inner and outer angles, in radians. */
+    /** The cone round its facing: inner and outer angles, in radians. */
     private float coneInner;
     private float coneOuter;
     /** The two ends and the facing in the world, as last placed; the ends in the same order. */
     private final double[] world = new double[6];
     private final Vector3d facing = new Vector3d();
-    /** An end on its way through the pose, kept so that placing a light each frame makes nothing new. */
+    /** Scratch for an end on its way through the pose, so placing allocates nothing. */
     private final Vector3d end = new Vector3d();
     /** The light as given, in the level's own blocks, for what reads the level round it ({@link #inLevel}). */
     private MovedLight asGiven;
     /**
-     * Whether its place as given lies in the plot grid, at a block of a ship's plot: placed aboard the ship holding it
-     * unless its group follows a pose, and counted as aboard that ship either way, so that a pose given in the plot's
-     * coordinates still has its lights aboard. Asked again only as it is given another place, as the plot grid stays.
+     * Whether its place as given lies in a ship's plot, where it counts as aboard that ship even when a pose places
+     * it; asked again only as it moves.
      */
     private boolean inPlotGrid;
     private boolean plotGridAsked;
     /**
-     * The ship whose plot holds its place as given: in a group without a pose the ship it was last placed aboard, kept
-     * while it fades out once no ship holds it; in a group following one, the ship holding it this frame, if any.
+     * The ship whose plot holds its place as given: without a pose, the one it was last aboard, kept while it fades
+     * out; with one, this frame's, if any.
      */
     private Ship ship;
-    /**
-     * Whether it is placed this frame: false while it lies in the plot grid, in a group without a pose, and no ship
-     * holds its place, so that it is not chosen and fades out where it was last drawn.
-     */
+    /** Whether it is placed this frame: false while, without a pose, no ship holds its place, so it fades out. */
     boolean placed;
-    /**
-     * Whether it is set aside, among the farthest of an owner past {@link LightRegistry#MOST_LIGHTS_PER_OWNER}: kept,
-     * but neither placed nor looked at by the frame's choice ({@link InPlay}).
-     */
+    /** Whether it is set aside past {@link LightRegistry#MOST_LIGHTS_PER_OWNER}: kept, but not placed or chosen. */
     boolean setAside;
     /** Its place among its owner's lights placed, or -1 once taken away, and among its group's in play, or -1. */
     int ownerAt = -1;
@@ -104,9 +88,8 @@ final class PlacedLight implements DrawnLight {
     int gathered;
 
     /**
-     * The blocks whose game light it is to stand in for, by where it lies ({@link StandInPlaces#blocksOf}), and those
-     * it stands in for now: the same, or none while it is restless, its blocks changed twice within
-     * {@link StandInPlaces#SETTLE_TICKS}.
+     * The blocks it is to stand in for ({@link StandInPlaces#blocksOf}), and those it stands in for now: the same, or
+     * none while restless.
      */
     private long[] standsFor = BlockCells.NONE;
     private long[] standingFor = BlockCells.NONE;
@@ -133,8 +116,8 @@ final class PlacedLight implements DrawnLight {
     }
 
     /**
-     * Takes a new value, a map write: drawn from the next frame on, but for its colour and intensity in a smooth group,
-     * which wait for the next client tick's keyframe ({@link #keyframe}); whether they are on their way so.
+     * Takes a new value, drawn from the next frame; in a smooth group its colour and intensity wait for the next
+     * {@link #keyframe}. Whether they are on their way.
      */
     boolean set(Light light) {
         take(light);
@@ -156,10 +139,7 @@ final class PlacedLight implements DrawnLight {
         coneOuter = kind.coneOuter(given);
     }
 
-    /**
-     * A client tick, in a smooth group: the latest keyframe becomes the one before, and the colour and intensity last
-     * set the latest, eased to over the tick to come.
-     */
+    /** A client tick in a smooth group: the latest keyframe becomes the one before, the light as set the latest. */
     void keyframe() {
         fromColour = toColour;
         fromIntensity = toIntensity;
@@ -209,10 +189,8 @@ final class PlacedLight implements DrawnLight {
     }
 
     /**
-     * Has the light stand in for the blocks it lies in, as given in the level's own blocks, or for none: counted in
-     * {@code places} from now on, unless they are the blocks it was to stand in for already. Its blocks changing a
-     * second time within {@link StandInPlaces#SETTLE_TICKS} of {@code tick}, the client tick now, leave it standing
-     * in for nothing until {@link #settle} finds it rested; whether it is left so.
+     * Has the light stand in for the blocks it lies in, or for none. Its blocks changing again within
+     * {@link StandInPlaces#SETTLE_TICKS} leave it standing in for nothing until {@link #settle}; whether it is left so.
      */
     boolean standIn(boolean stands, long tick, StandInPlaces places) {
         boolean stood = standsFor.length > 0;
@@ -245,11 +223,9 @@ final class PlacedLight implements DrawnLight {
     }
 
     /**
-     * Starts a flash's time, by the frame's time {@code now} and the last frame's, {@code previous}, in ticks: from
-     * the last frame, once the flash has been through one without the backend holding it back, as a backend holds back
-     * a light waiting for its first shadow volume, so that a short flash is drawn its whole time; held back for {@link
-     * #MOST_FLASH_WAIT_TICKS}, its time starts all the same. A flash left out of a frame, past the cap or out of sight,
-     * is not held back: its time runs as it would were it drawn.
+     * Starts a flash's time from the last frame, {@code previous}, once a frame has not held it back, so a short flash
+     * is drawn its whole time. A flash left out by the cap or sight is not held back; one held back past
+     * {@link #MOST_FLASH_WAIT_TICKS} starts all the same.
      */
     void startFlashTime(double now, double previous) {
         if (firstFrame < 0) {
@@ -260,21 +236,16 @@ final class PlacedLight implements DrawnLight {
     }
 
     /**
-     * The fade it is drawn at in the frame being drawn, for the API's {@code shown}, asked while the mods draw their
-     * own fallbacks, before the frame's lights are chosen: the fade it was drawn at in the last frame taken on by
-     * {@code step}, the share of a whole fade the time since makes, in if it was chosen then and out if not, as the
-     * frame's choice takes it unless that choice changes; 0 when it did not hold one of the backend's places in the
-     * last frame, shown by it. Once the frame's lights are chosen the step is none, and this is the fade drawn.
+     * Its fade this frame, for the API's {@code shown}, asked before the frame's lights are chosen: last frame's fade
+     * taken on by {@code step} as the choice would take it; 0 unless the backend showed it last frame.
      */
     float shownThisFrame(float step) {
         return drawn && shown ? Selection.faded(fade, chosen, step) : 0F;
     }
 
     /**
-     * Places the light in the world for this frame, {@code partialTick} of the way from the last tick to the next,
-     * easing its colour and intensity by it: by its group's pose when it follows one; otherwise where it was put, or,
-     * given in the plot grid, where the ship whose plot holds it shows that place this frame, and not at all while no
-     * ship does. Given in a ship's plot, it lies aboard that ship whichever places it ({@link #ship()}).
+     * Places the light in the world for this frame, easing its colour and intensity by {@code partialTick}: by its
+     * group's pose, else where given or, in a ship's plot, where that ship shows it, and nowhere while no ship does.
      */
     void place(Matrix4dc localToWorld, Ships ships, float partialTick) {
         ease(partialTick);
@@ -318,10 +289,7 @@ final class PlacedLight implements DrawnLight {
         distanceSquared = distanceSquaredTo(view.x(), view.y(), view.z());
     }
 
-    /**
-     * Its square distance from the camera where a group without a pose places it: where it is given, or, given in a
-     * ship's plot, aboard the ship holding it, which is placed for this.
-     */
+    /** Its square distance from the camera without a pose: where given, or aboard the ship holding it, placing it. */
     double distanceSquaredUnposed(Viewpoint view, Ships ships) {
         if (!plotGridAsked || inPlotGrid) {
             place(null, ships, view.partialTick());

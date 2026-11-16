@@ -3,11 +3,9 @@ package dev.luminel.backend;
 import dev.luminel.lights.DrawnLight;
 
 /**
- * Where a backend that draws only round lights puts the points standing in for a light's stretch, as Veil's backend
- * does for a segment light facing every way: evenly from one end to the other, ends included, at most half the light's
- * reach apart, so that their reaches overlap and the stretch reads as one light rather than a string of beads; but
- * never more than {@link #MOST_POINTS} for one light, a long stretch of short reach then spacing them wider. A point
- * light's stretch is one point.
+ * Where a backend drawing only round lights puts the points standing in for a light's stretch: evenly from end to end,
+ * close enough that the stretch reads as one light rather than a string of beads, but never more than
+ * {@link #MOST_POINTS}.
  */
 public final class StretchPoints {
     /** The most points one light becomes, however long its stretch and short its reach. */

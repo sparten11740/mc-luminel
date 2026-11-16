@@ -23,33 +23,29 @@ import java.util.function.DoubleSupplier;
 import java.util.function.Predicate;
 
 /**
- * Every light placed through the API, behind it as its engine: the owners' groups, each with its lights, priority,
- * pose, lease and shadows, and each light added one by one by its handle. Each client tick it runs the leases down;
- * each frame it takes away the flashes whose time is up, places the lights by their groups' poses, or aboard the
- * ships whose plots they are given in ({@link Ships}), and chooses those a backend draws ({@link Selection}). Leaving
- * a level takes every light away. The poses, other mods' code, run while the frame's lights are chosen, and a pose may
- * change the lights (one finding its thing gone clears its group): such a change is kept and made, in the order made,
- * once the choice is done, so that the choice never loops over lights that change under it. A group's settings are
- * kept as long as the mod keeps the group; its lights keep it alive while they are placed, so a lease still runs out
- * on lights whose mod has forgotten them. A frame looks at no more than {@link #MOST_LIGHTS_PER_OWNER} of one owner's
- * lights, its nearest the camera, setting the rest aside ({@link InPlay}); an owner has at most
- * {@link #MOST_KEPT_PER_OWNER} placed at once: past that its lights are not placed, their handles removed, and the log
- * says so once.
+ * The engine behind the API: every owner's groups and their lights, each light placed by its handle. Each tick it runs
+ * the leases down; each frame it expires flashes, places lights by their groups' poses or aboard ships ({@link Ships})
+ * and chooses those drawn ({@link Selection}). Leaving a level takes every light away.
+ *
+ * <p>Poses are other mods' code and may change the lights while the frame's lights are chosen; such changes wait and
+ * are made in order once the choice is done, so the choice never loops over lights changing under it.
  */
 public final class LightRegistry implements LightEngine {
     /**
-     * The most of one owner's lights a frame looks at: sixteen times the 256 a backend draws at most, more than any
-     * mod's lights in view need. Past it the owner's lights farthest from the camera are set aside, kept but not
-     * drawn, and come back as the camera nears them.
+     * The most of one owner's lights a frame looks at, sixteen times the 256 a backend draws at most; beyond it the
+     * farthest are set aside ({@link InPlay}), kept but not drawn until the camera nears them.
      */
     public static final int MOST_LIGHTS_PER_OWNER = 4096;
     /**
-     * The most lights one owner may have placed at once, set aside or not: a mod that reaches it has most likely lost
-     * track of lights it no longer removes, and is kept from filling the memory and slowing each choice of its lights.
+     * The most lights one owner may keep placed; a mod reaching it has most likely lost track of its lights, so further
+     * lights are refused, their handles removed, and the log says so once.
      */
     public static final int MOST_KEPT_PER_OWNER = 16 * MOST_LIGHTS_PER_OWNER;
 
-    /** Each group of the API given a light or a setting, kept while the mod keeps the group. */
+    /**
+     * Each group given a light or a setting, kept while the mod keeps the group; {@link #lit} keeps a lit group's
+     * record, so a lease still runs out on lights a mod has forgotten.
+     */
     private final Map<LightGroup, Group> groups = new WeakHashMap<>();
     /** The groups with lights placed, in the order they were first lit, and those of them with flashes or a lease. */
     private final Set<Group> lit = new LinkedHashSet<>();
@@ -65,34 +61,25 @@ public final class LightRegistry implements LightEngine {
     /** {@link #forget}, made once, for the lights taken away a group at a time. */
     private final Consumer<PlacedLight> forgetting = this::forget;
     private final Ships ships;
-    /**
-     * How far the frame being drawn falls between two ticks, as the game's timer says at any moment of the frame: read
-     * as a mod asks how strongly a light is shown, from its renderer, before the frame's lights are chosen.
-     */
+    /** How far the frame being drawn falls between two ticks, by the game's timer, for a mod asking what is shown. */
     private final DoubleSupplier partialTick;
-    /**
-     * The lights of smooth groups set to another colour or intensity, keyframed each tick until their keyframes are
-     * both the light as set, so that a tick touches only the lights changing.
-     */
+    /** Lights of smooth groups on their way to a new colour or intensity, so a tick keyframes only these. */
     private final List<PlacedLight> easing = new ArrayList<>();
     /** The blocks the placed lights stand in for, and the lights left standing in for nothing until they rest. */
     private final StandInPlaces standIns = new StandInPlaces();
     private final Set<PlacedLight> restless = new LinkedHashSet<>();
     /**
-     * The lights taken away while drawn that still stand in for their blocks as they fade out, letting them go once
-     * their fade ends, so that the blocks' warm game light comes back as the light's colour fades rather than at once.
+     * Lights taken away while drawn that keep standing in for their blocks until their fade ends, so the blocks' game
+     * light returns as the colour fades rather than at once.
      */
     private final Set<PlacedLight> fadingOut = new LinkedHashSet<>();
     /** What Luminel can do at the moment, read on any thread. */
     private volatile LightStatus status = LightStatus.none();
-    /** What choosing each frame's lights costs of late, the owners' lights in play among it. */
+    /** What choosing each frame's lights costs of late. */
     private final RecentCost choiceCost = new RecentCost();
     /** What mods draw once a frame's light is on the picture. */
     private final AfterLights afterLights = new AfterLights();
-    /**
-     * Whether the frame's lights are being chosen, while the groups' poses run: a change asked for meanwhile waits in
-     * {@link #afterChoice} until the choice is done.
-     */
+    /** Whether the frame's lights are being chosen; a change asked for meanwhile waits in {@link #afterChoice}. */
     private boolean choosing;
     /** The changes asked for while the frame's lights were chosen, in the order asked, made once they are. */
     private final List<Runnable> afterChoice = new ArrayList<>();
@@ -104,11 +91,7 @@ public final class LightRegistry implements LightEngine {
     private int lastMaxLights;
     private Set<Class<? extends Light>> lastKinds = Set.of();
 
-    /**
-     * A registry placing lights given in a ship's plot aboard the ship of {@code ships} that holds them, and telling
-     * mods how strongly a light is shown in the frame being drawn by the game's timer, {@code partialTick}: how far
-     * that frame falls between two ticks.
-     */
+    /** A registry placing lights given in a ship's plot aboard that ship, and reading the frame's partial tick. */
     public LightRegistry(Ships ships, DoubleSupplier partialTick) {
         selection = new Selection(ships);
         this.ships = ships;
@@ -116,11 +99,9 @@ public final class LightRegistry implements LightEngine {
     }
 
     /**
-     * An owner's lights placed, in no order; whether its reaching {@link #MOST_KEPT_PER_OWNER} has been logged, done
-     * once, and for the reports the lights refused past it and cleared by a lease running out since the start, and the
-     * groups made; and its last choice of the lights in play ({@link InPlay}): whether it set any aside or one has been
-     * since, the square distance from the camera of the farthest it kept, the client tick it was made at, the number
-     * of lights it chose from and the camera's place then.
+     * An owner's lights placed, in no order, with counts for the reports, and its last choice of lights in play
+     * ({@link InPlay}): whether it set any aside, the square distance of the farthest it kept, and the tick, light
+     * count and camera place it was made at.
      */
     static final class Tally {
         final List<PlacedLight> placed = new ArrayList<>();
@@ -162,9 +143,8 @@ public final class LightRegistry implements LightEngine {
     }
 
     /**
-     * Gives each of the group's lights, in the order placed, the light at its position, a map write that keeps its
-     * place and fade; places those beyond the group's lights, as the owner's cap allows, and takes away the group's
-     * lights beyond those given. The group's lease starts over, as setting its lights says it is alive.
+     * Gives the group's lights the lights given, in order, each keeping its place and fade; places any extra, as the
+     * owner's cap allows, and takes away those beyond. The group's lease starts over.
      */
     @Override
     public void set(LightGroup group, List<? extends Light> given) {
@@ -249,15 +229,14 @@ public final class LightRegistry implements LightEngine {
     }
 
     /**
-     * The share of a whole fade the frame being drawn takes the lights on by from the last frame, worked out from the
-     * game's timer as {@link #frame} will work it out, so that a light's fade in this frame is known while the mods
-     * draw their own fallbacks, before the frame's lights are chosen; none once they are, and none before any frame.
+     * The share of a whole fade from the last frame to now, by the game's timer as {@link #frame} will read it, so a
+     * light's fade this frame is known to mods drawing fallbacks before the frame's lights are chosen.
      */
     private float fadeStepToNow() {
         return lastFrame < 0 ? 0F : ticksSinceLastFrame(ticks + partialTick.getAsDouble()) / Selection.FADE_TICKS;
     }
 
-    /** The ticks from the last frame to a frame at {@code now}, in ticks; never fewer than none. */
+    /** The ticks from the last frame to {@code now}, never negative. */
     private float ticksSinceLastFrame(double now) {
         return (float) Math.max(now - lastFrame, 0);
     }
@@ -353,10 +332,7 @@ public final class LightRegistry implements LightEngine {
         return count;
     }
 
-    /**
-     * A client tick: takes the colours and intensities last set as the latest keyframes of the lights easing, eased to
-     * over the tick to come, and runs every lease down, clearing the groups whose lease runs out.
-     */
+    /** A client tick: keyframes the easing lights and runs the leases down, clearing groups whose lease runs out. */
     public void tick() {
         ticks++;
         keyframeEasing();
@@ -385,10 +361,7 @@ public final class LightRegistry implements LightEngine {
         easing.subList(kept, easing.size()).clear();
     }
 
-    /**
-     * Has a light stand in for the blocks it lies in, if it is told to and lies in the level's own blocks: not one in
-     * a group that follows a pose, nor one given in the plot of a ship. Its place the same as before, nothing changes.
-     */
+    /** Has a light stand in for its blocks if told to, unless its group follows a pose or it lies in a ship's plot. */
     private void standIn(PlacedLight placed) {
         boolean stands = placed.light().standsIn() && !placed.group.followsPose()
             && !ships.inPlotGrid(placed.middleX(), placed.middleZ());
@@ -399,11 +372,7 @@ public final class LightRegistry implements LightEngine {
         }
     }
 
-    /**
-     * Has a light taken away stand in for nothing: once its fade ends, if it is drawn and stands in for blocks now, so
-     * that their game light comes back as its colour fades; at once otherwise. Its blocks kept meanwhile change nothing
-     * the backend works out, and letting them go then works out what letting them go now would have.
-     */
+    /** Has a light taken away stand in for nothing: once its fade ends if it is drawn standing in, else at once. */
     private void standForNothing(PlacedLight placed) {
         restless.remove(placed);
         if (placed.drawn && placed.standInBlocks().length > 0) {
@@ -413,7 +382,7 @@ public final class LightRegistry implements LightEngine {
         }
     }
 
-    /** Has the lights taken away that stood in for their blocks as they faded out let them go once no longer drawn. */
+    /** Has the lights in {@link #fadingOut} let go of their blocks once no longer drawn. */
     private void letFadedGo() {
         Iterator<PlacedLight> lights = fadingOut.iterator();
         while (lights.hasNext()) {
@@ -430,15 +399,12 @@ public final class LightRegistry implements LightEngine {
         return standIns.blocks();
     }
 
-    /** How often the set of blocks the placed lights stand in for has changed: the same count, the same blocks. */
+    /** How often the set of stand-in blocks has changed: the same count, the same blocks. */
     public int standInVersion() {
         return standIns.version();
     }
 
-    /**
-     * The blocks each placed light told to stand in stands in for now, a light an entry, in no order: none for one
-     * left standing in for nothing, in a group that follows a pose, aboard a ship or restless.
-     */
+    /** The blocks each light told to stand in stands in for now, an entry a light, in no order, empty where none. */
     public List<long[]> standInLights() {
         List<long[]> lights = new ArrayList<>();
         for (Group group : lit) {
@@ -496,11 +462,9 @@ public final class LightRegistry implements LightEngine {
     }
 
     /**
-     * The frame's lights for a backend taking {@code maxLights} of the {@code kinds} given, seen from {@code view}:
-     * each owner past its cap with its lights in play chosen again when due ({@link InPlay}), then each light in play
-     * placed by its group's pose, chosen, ranked and faded as {@link Selection} says; the lights taken away whose fade
-     * has ended then let go of the blocks they stood in for. The changes the poses asked for meanwhile are made once
-     * the lights are chosen, so they are drawn from the next frame, as any change is.
+     * The frame's lights for a backend taking {@code maxLights} of {@code kinds}, seen from {@code view}, chosen as
+     * {@link InPlay} and {@link Selection} say. Changes the poses ask for meanwhile are made once the choice is done,
+     * so they show from the next frame.
      */
     public List<? extends DrawnLight> frame(Viewpoint view, int maxLights, Set<Class<? extends Light>> kinds) {
         long started = System.nanoTime();
@@ -544,8 +508,8 @@ public final class LightRegistry implements LightEngine {
     }
 
     /**
-     * Notes which of the frame's lights the backend showed once it has drawn them, as {@code showed} says of each, for
-     * the API's {@code shown}: a backend may hold a light back, as one waiting for its first shadow volume.
+     * Notes which of the frame's lights the backend showed, for the API's {@code shown}: a backend may hold one back,
+     * as one waiting for its first shadow volume.
      */
     public void noteShown(Predicate<DrawnLight> showed) {
         selection.noteShown(showed);
@@ -561,10 +525,8 @@ public final class LightRegistry implements LightEngine {
     }
 
     /**
-     * Places a light in a group, known by its handle or, placed by the group's {@code set} or a flash of that many
-     * ticks, by none; a group that had no lights is lit and starts its lease over. The light comes into play, or is
-     * set aside past its owner's cap, as {@link InPlay#placed} says. The light placed, or null when its owner
-     * has as many as it may keep.
+     * Places a light in a group, by its handle or, for a group's {@code set} or a flash, by none; a group that had no
+     * lights is lit and its lease starts over. Null when the owner already keeps {@link #MOST_KEPT_PER_OWNER}.
      */
     private PlacedLight place(Group group, LightHandle handle, Light light, int flashTicks) {
         Tally tally = tally(group.owner);
@@ -613,9 +575,8 @@ public final class LightRegistry implements LightEngine {
     }
 
     /**
-     * Takes away the flashes whose time is up by the frame's time {@code now}, in ticks, each fading out where it was
-     * drawn, and leaves unlit the groups they emptied; the flashes not yet timed start their time from the last frame,
-     * at {@code previous}, once drawn.
+     * Takes away the flashes whose time is up by {@code now}, in ticks, and leaves unlit the groups they emptied; a
+     * flash drawn but not yet timed starts its time at {@code previous}, the last frame.
      */
     private void expireFlashes(double now, double previous) {
         Iterator<Group> groups = flashing.iterator();

@@ -7,19 +7,16 @@ import org.joml.Matrix4fc;
 
 /**
  * What a backend needs of the frame being drawn, handed to it once the opaque world is on the main render target, or
- * before the level is drawn to a backend drawing inside a shader pack. The level's projection is not here: a backend
- * reads it from the game where it draws (its projection buffer, or RenderSystem's matrix on 1.21.1), since that alone
- * carries the view bobbing the depth was drawn with and the loaders' events do not all hand it over.
+ * before the level is drawn to a backend drawing inside a shader pack. The projection is not here: a backend reads it
+ * from the game where it draws, as that alone carries the view bobbing the depth was drawn with.
  *
- * @param modelView   the view matrix, taking world positions relative to the camera into view space
- * @param cameraPos   where the camera is, in world coordinates
+ * @param modelView   the view matrix, from world positions relative to the camera into view space
  * @param target      the main render target, holding the opaque world's colour and depth
- * @param cullFrustum the frustum the game culled the level by this frame, by which the lights in sight are ranked
- *                    first, or null while the wiring has kept none yet, when every light counts as in sight
- * @param shadows     whether solid blocks stop the lights that ask for it this frame: the player has shadows on, the
- *                    backend draws them and a light of the frame asks for them
- * @param shaderPack  whether a shader pack draws the world this frame, whose picture is not the game's light on a
- *                    surface's own colour
+ * @param cullFrustum the frustum the game culled the level by, for ranking lights in sight first; null while the
+ *                    wiring has none, every light then counting as in sight
+ * @param shadows     whether solid blocks stop the lights that ask for it this frame
+ * @param shaderPack  whether a shader pack draws the world, so the picture is not the game's light on a surface's own
+ *                    colour
  */
 public record Frame(Matrix4fc modelView, Vec3 cameraPos, RenderTarget target, Frustum cullFrustum, boolean shadows,
     boolean shaderPack) {

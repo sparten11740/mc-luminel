@@ -11,29 +11,23 @@ import java.util.Set;
 
 /**
  * The lights each frame looks at: every light placed, but of an owner past {@link LightRegistry#MOST_LIGHTS_PER_OWNER}
- * only its nearest the camera, the rest set aside, kept but neither placed nor looked at by the frame's choice, so that
- * a frame's work stays bounded however many lights a mod places, and those drawn are the ones round the player
- * whatever order they came in. The choice is made again once the camera has moved {@link #CHOSEN_AGAIN_BLOCKS} or the
- * owner's count of lights has changed, at most every {@link #CHOSEN_AGAIN_TICKS}, every {@link #CHOSEN_ANYWAY_TICKS}
- * for lights that move, and at once when the owner falls back within its cap. A light placed past the cap between two
- * choices comes into play if it lies nearer the camera, where it is given, than the farthest the last choice kept.
+ * only its nearest the camera, the rest set aside, so a frame's work stays bounded however many lights a mod places.
+ * The choice is made again as the camera moves or the owner's count changes, at most every
+ * {@link #CHOSEN_AGAIN_TICKS} and at least every {@link #CHOSEN_ANYWAY_TICKS}.
  */
 final class InPlay {
-    /** The least time between two choices of an owner's lights in play, in client ticks: half a second. */
+    /** The least time between two choices of an owner's lights in play, in client ticks. */
     static final int CHOSEN_AGAIN_TICKS = 10;
     /** How far the camera moves, in blocks, before an owner's lights in play are chosen again. */
     static final double CHOSEN_AGAIN_BLOCKS = 4;
-    /** The longest time between two choices, in client ticks, so that lights that move are seen to: two seconds. */
+    /** The longest time between two choices, in client ticks, so lights that move are seen to. */
     static final int CHOSEN_ANYWAY_TICKS = 40;
 
     /** The lit groups with a light in play, which each frame walks, in the order they came into play. */
     private final Set<Group> groups = new LinkedHashSet<>();
     /** The groups following a pose whose lights a choice has placed, so that each pose is asked once. */
     private final Set<Group> posed = Collections.newSetFromMap(new IdentityHashMap<>());
-    /**
-     * An owner's lights' square distances from the camera as they are chosen from, whether each was set aside, read as
-     * it is measured so that only the lights changing are touched again, and room to work.
-     */
+    /** Scratch for a choice: each light's square distance, whether it was set aside, and room for quickselect. */
     private double[] distances = new double[0];
     private boolean[] wereAside = new boolean[0];
     private double[] work = new double[0];
@@ -44,9 +38,8 @@ final class InPlay {
     }
 
     /**
-     * Notes a light just placed by the owner whose tally is given: in play while the owner is within its cap, or
-     * before any frame; else if it lies no farther from the last frame's camera, {@code view}, than the farthest light
-     * the owner's last choice kept; set aside otherwise, or when its distance is not a number.
+     * Notes a light just placed: in play while its owner is within its cap or before any frame, else only if it lies
+     * no farther from the last camera, {@code view}, than the farthest light the owner's last choice kept.
      */
     void placed(LightRegistry.Tally tally, PlacedLight light, Viewpoint view) {
         light.ownerAt = tally.placed.size();
@@ -60,7 +53,7 @@ final class InPlay {
         }
     }
 
-    /** Forgets a light taken away from its group, by the owner whose tally is given. */
+    /** Forgets a light taken away from its group. */
     void forget(LightRegistry.Tally tally, PlacedLight light) {
         PlacedLight last = tally.placed.remove(tally.placed.size() - 1);
         if (last != light) {
@@ -73,11 +66,7 @@ final class InPlay {
         }
     }
 
-    /**
-     * Chooses again, where due by {@code tick}, the lights in play of each owner past its cap or with lights set aside:
-     * each of its lights measured from the camera of the frame seen from {@code view} where that frame places it, its
-     * pose asked or its ship's place read, and the {@link LightRegistry#MOST_LIGHTS_PER_OWNER} nearest kept in play.
-     */
+    /** Chooses again, where due, the lights in play of each owner past its cap or with lights set aside. */
     void chooseAgain(Map<LightOwner, LightRegistry.Tally> tallies, Viewpoint view, Ships ships, long tick) {
         for (LightRegistry.Tally tally : tallies.values()) {
             if (due(tally, view, tick)) {
@@ -91,10 +80,7 @@ final class InPlay {
         }
     }
 
-    /**
-     * Whether an owner's lights in play are to be chosen again in a frame seen from {@code view} at {@code tick}: at
-     * once for an owner back within its cap with lights still set aside, which all come back.
-     */
+    /** Whether an owner's lights in play are due a choice; at once for one back within its cap with lights aside. */
     private static boolean due(LightRegistry.Tally tally, Viewpoint view, long tick) {
         int lights = tally.placed.size();
         if (lights <= LightRegistry.MOST_LIGHTS_PER_OWNER) {
@@ -149,11 +135,7 @@ final class InPlay {
         tally.someSetAside = count > most;
     }
 
-    /**
-     * A light's square distance from the camera where the frame places it: in a group following a pose, placed by it,
-     * the pose asked once a choice; any other light where it is given, or, given in a ship's plot, aboard the ship. A
-     * light a pose puts nowhere, its distance not a number, is the farthest.
-     */
+    /** A light's square distance from the camera where the frame places it; one a pose puts nowhere is the farthest. */
     private double measure(PlacedLight light, Viewpoint view, Ships ships) {
         double distanceSquared = light.group.followsPose() ? posedDistanceSquared(light, view, ships)
             : light.distanceSquaredUnposed(view, ships);
@@ -178,7 +160,7 @@ final class InPlay {
         }
     }
 
-    /** Adds a light to its group's lights in play, the group walked by each frame from its first. */
+    /** Adds a light to its group's lights in play. */
     private void play(PlacedLight light) {
         Group group = light.group;
         light.playingAt = group.playing.size();
@@ -188,7 +170,7 @@ final class InPlay {
         }
     }
 
-    /** Takes a light out of its group's lights in play, the group no longer walked once it has none. */
+    /** Takes a light out of its group's lights in play. */
     private void stopPlaying(PlacedLight light) {
         List<PlacedLight> playing = light.group.playing;
         PlacedLight last = playing.remove(playing.size() - 1);
@@ -202,10 +184,7 @@ final class InPlay {
         }
     }
 
-    /**
-     * The {@code k}th smallest of the first {@code count} values, counted from 0, found by quickselect, which reorders
-     * them, in time growing with their number rather than with sorting them.
-     */
+    /** The {@code k}th smallest of the first {@code count} values, from 0, by quickselect, which reorders them. */
     static double kthSmallest(double[] work, int count, int k) {
         int low = 0;
         int high = count - 1;
@@ -220,10 +199,7 @@ final class InPlay {
         return work[k];
     }
 
-    /**
-     * Hoare's partition of the values from {@code low} to {@code high} round the median of the first, middle and last:
-     * a place before {@code high} with none above the pivot up to it and none below it after.
-     */
+    /** Hoare's partition from {@code low} to {@code high} round the median of the first, middle and last. */
     private static int partition(double[] work, int low, int high) {
         double pivot = medianOfThree(work[low], work[(low + high) >>> 1], work[high]);
         int below = low - 1;

@@ -1,9 +1,7 @@
 package dev.luminel.lights;
 
 /**
- * Where a frame is seen from, as the registry chooses its lights: the camera's position in world blocks, how far
- * between two ticks the frame falls, how far the game draws the world, in blocks, beyond which no light matters, and
- * what the camera can see, by which the lights in sight are ranked first.
+ * Where a frame is seen from, as the registry chooses its lights.
  *
  * @param x            the camera's position in world blocks
  * @param y            the camera's position in world blocks

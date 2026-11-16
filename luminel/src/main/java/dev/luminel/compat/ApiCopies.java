@@ -11,12 +11,9 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Copies of Luminel's API classes in other mods' jars. A mod should compile against {@code luminel-api} and never ship
- * it; one that bundles it, or shades it without moving its package, puts a second {@code dev.luminel.api} beside
- * Luminel's own, and whichever copy the game loads first serves every mod, perhaps an older one lacking what Luminel
- * and the other mods call. Luminel looks once as it starts and warns, naming every place the API lies, so the player
- * knows which mod to report: when its class loader finds the API in more than one place (Fabric's sees every mod's
- * jar), or when the API it runs with came from somewhere other than its own jar.
+ * Copies of Luminel's API classes in other mods' jars. A mod that bundles {@code luminel-api}, or shades it without
+ * moving its package, puts a second {@code dev.luminel.api} beside Luminel's, and whichever loads first serves every
+ * mod. Luminel looks once as it starts and warns, naming every place the API lies, so the player knows whom to report.
  */
 public final class ApiCopies {
     /** The API's entry class as a resource, which every copy of the API holds. */
@@ -45,10 +42,9 @@ public final class ApiCopies {
     }
 
     /**
-     * The places to warn of, each jar or folder once: every place the API was {@code found} and the places of Luminel's
-     * {@code own} class and of the API class {@code loaded}, when the API was found in more than one place or was not
-     * loaded from Luminel's own; none when the API is Luminel's alone. Places found are compared only with one another
-     * and the own and loaded ones only with each other, as a class loader may spell one jar two ways.
+     * The places to warn of, each once: every place the API was {@code found}, plus Luminel's {@code own} and the
+     * {@code loaded} API's where they differ; none when the API is Luminel's alone. Found places are compared only with
+     * one another, and own only with loaded, as a class loader may spell one jar two ways.
      */
     static List<String> places(List<URL> found, URL own, URL loaded) {
         Set<String> foundPlaces = new LinkedHashSet<>();

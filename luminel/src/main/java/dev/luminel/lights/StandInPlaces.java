@@ -7,30 +7,21 @@ import java.util.Map;
 import java.util.TreeSet;
 
 /**
- * The blocks the placed lights stand in for ({@link dev.luminel.api.Light#standingIn}): for each light the blocks that
- * hold its point or that its stretch passes through, a block it only touches included but for one a stretch merely ends
- * against, worked out as the light is placed or moved and never by the frame's choice, so that the cap, what is in
- * sight and the fades change nothing here; and all the lights' blocks together, with a count of how often that set has
- * changed, by which what is worked out from it (the game's light without those blocks) knows to be worked out again. A
- * light given another colour, intensity or reach, or the same place again, changes nothing.
+ * The blocks the placed lights stand in for ({@link dev.luminel.api.Light#standingIn}): those each light lies in or
+ * touches, worked out as it is placed or moved and never by the frame's choice, so the cap, sight and fades change
+ * nothing here; and all of them together, with a count of how often that set changed, so the game's light without
+ * them is worked out again only then.
  */
 final class StandInPlaces {
-    /**
-     * How near a block a light must come to touch it, in blocks: a light on a block's face, or within a sixty-fourth
-     * of it, stands in for the blocks on both sides, so a machine's light on its front face counts for the machine.
-     */
+    /** How near a block a light must come to touch it, in blocks, so a light on a machine's face counts for it. */
     static final double TOUCH = 1.0 / 64;
-    /**
-     * How far in from each end of a stretch its blocks are found, in blocks: twice {@link #TOUCH}, so that a strip
-     * ending on a block's face, as one across whole blocks does, does not stand in for the block past its end.
-     */
+    /** How far in from each end blocks are found, in blocks, so a strip ending on a face skips the block past it. */
     static final double END_INSET = 2 * TOUCH;
     /** The longest stretch whose blocks are counted, in blocks, from its first end: a longer one's rest is passed. */
     static final int MOST_STRETCH = 256;
     /**
-     * How long a light whose blocks changed must rest before blocks changed again count, in client ticks: a second.
-     * A light whose blocks change twice within it stands in for nothing until it has rested that long, so a light
-     * carried along cannot have the game's light worked out again every tick.
+     * How long a light whose blocks changed must rest, in client ticks: one whose blocks change twice within it stands
+     * in for nothing until it has rested, so a light carried along cannot have the game's light worked out every tick.
      */
     static final int SETTLE_TICKS = 20;
 
@@ -39,9 +30,8 @@ final class StandInPlaces {
     private int version;
 
     /**
-     * The blocks a stretch between two ends lies in or touches, {@link #END_INSET} in from each end, the ends given as
-     * x, y, z and x, y, z in level blocks: each as {@link BlockCells} packs it, in ascending order, so that two
-     * stretches in the same blocks give equal arrays.
+     * The blocks a stretch lies in or touches, its ends given as x, y, z twice in level blocks: packed by
+     * {@link BlockCells}, ascending, so stretches in the same blocks give equal arrays.
      */
     static long[] blocksOf(double[] given) {
         double[] ends = inset(given);

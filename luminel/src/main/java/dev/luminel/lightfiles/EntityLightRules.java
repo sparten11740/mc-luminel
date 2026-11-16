@@ -16,11 +16,9 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 
 /**
- * The lights the resource packs in use give items and entities (docs/light-files.md): an item or an entity type takes
- * the entry of its id, else that of the first tag written that holds it, else for an entity the entry for every
- * entity, from the first file that has that entry; only where no light file has one are LambDynamicLights' files
- * asked, likewise. Each item and type is worked out once and kept, until the level changes, as tags come with the
- * level.
+ * The lights the resource packs in use give items and entities (docs/light-files.md), LambDynamicLights' files asked
+ * only where no light file has an entry. Each item and type is worked out once and kept until the level changes, as
+ * tags come with the level.
  */
 public final class EntityLightRules {
     /** The lights of no pack. */

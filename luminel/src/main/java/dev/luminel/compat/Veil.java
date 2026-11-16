@@ -1,12 +1,9 @@
 package dev.luminel.compat;
 
 /**
- * Whether Veil's lights can draw Luminel's on this client, as the loader's mod list tells it: Veil installed, in a
- * version whose light renderer Luminel was built against, and Iris not installed at all. Veil leaves out the mixins
- * that add its buffers (each pixel's own colour and the way its surface faces) whenever the mod id {@code iris} is
- * loaded, shader pack or not, and its lights would then be drawn from nothing; so with Iris installed Luminel's own
- * renderer draws. Only Minecraft 1.21.1 has a backend that asks; the answer and its reason go to the log and the
- * status.
+ * Whether Veil's lights can draw Luminel's on this client: Veil installed in a version Luminel was built against, and
+ * Iris not installed at all, as Veil leaves out the buffers its lights read whenever Iris is loaded, shader pack or
+ * not.
  *
  * @param version    Veil's version as its metadata gives it, or null when Veil is not loaded
  * @param irisLoaded whether Iris is loaded

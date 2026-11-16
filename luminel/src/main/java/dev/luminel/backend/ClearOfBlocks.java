@@ -3,28 +3,22 @@ package dev.luminel.backend;
 import dev.luminel.lights.DrawnLight;
 
 /**
- * Where a backend whose shadows count the block a light lies in, as Veil's do, may draw a facing light from, so that
- * its own block hides nothing, as our renderer's never does. Such a backend draws a facing light from a little behind
- * it, so that the surface a strip lies on is lit round it; but a march that ends in a block that stops light finds
- * every pixel hidden, and behind a strip on a wall lies the wall. So the light is drawn from as far behind as lies
- * clear of such blocks: the whole way in the open, just before the wall where one stands behind it, and from nowhere
- * at all, which a backend takes as no shadows, when it is set into a block itself.
+ * How far behind a facing light a backend whose shadows count the light's own block, as Veil's do, may draw it from.
+ * Such a backend draws a strip from a little behind so the surface it lies on is lit, but a march ending in a solid
+ * block finds every pixel hidden; so the light is drawn from as far behind as lies clear: the whole way in the open,
+ * just short of a wall behind it, and from nowhere (no shadows) when set into a block.
  */
 public final class ClearOfBlocks {
     /**
-     * How far in from each end a strip's ends are tested, in blocks, at most half its length: a strip run into a room's
-     * corner ends on the face of the wall it meets, whose block a test at the end itself would find, as our renderer's
-     * own takes a light within a quarter block of a solid face to shine from beyond it.
+     * How far in from each end a strip's ends are tested, in blocks, at most half its length, so a strip run into a
+     * corner does not find the wall it ends on.
      */
     static final double END_INSET = 0.25;
-    /**
-     * How many times the span between a place that is clear and one that is not is halved, to find where a wall
-     * behind a strip begins: eight finds it to within a five-hundredth of a block over the half block searched.
-     */
+    /** How many times the span between clear and not is halved to find where a wall behind a strip begins. */
     static final int SEARCH_STEPS = 8;
     /**
-     * How far short of the wall behind it a strip is drawn from, in blocks: near enough that the surface it lies on,
-     * just behind its plane, shows no dark seam along it, and far enough that a march's rounding stays out of the wall.
+     * How far short of the wall behind it a strip is drawn from, in blocks: near enough that its surface shows no dark
+     * seam, far enough that a march's rounding stays out of the wall.
      */
     static final double WALL_MARGIN = 1.0 / 128;
 
@@ -37,11 +31,9 @@ public final class ClearOfBlocks {
     }
 
     /**
-     * How far behind a facing light it may be drawn from, in blocks along its facing, so that its ends, each {@link
-     * #END_INSET} in, and its middle lie in blocks that let light through: {@code furthest} where that is clear, or
-     * else {@link #WALL_MARGIN} short of the wall found between it and {@code nearest}; NaN when even {@code nearest},
-     * the least it may be, is not clear. It asks of three places at most {@link #SEARCH_STEPS} and two times each, so
-     * thirty blocks a light at most and three in the open.
+     * How far behind a facing light it may be drawn from, in blocks, with its inset ends and middle clear:
+     * {@code furthest} where clear, else {@link #WALL_MARGIN} short of the wall found between it and {@code nearest};
+     * NaN when even {@code nearest} is not clear.
      */
     public static double behind(DrawnLight light, double furthest, double nearest, Blocks blocks) {
         if (clear(light, furthest, blocks)) {

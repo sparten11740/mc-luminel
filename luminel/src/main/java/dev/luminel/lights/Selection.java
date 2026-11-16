@@ -10,21 +10,15 @@ import java.util.Set;
 import java.util.function.Predicate;
 
 /**
- * Each frame's choice of the lights a backend draws, when more are placed than it can take. Lights farther from the
- * camera than the game draws the world, plus their reach, are left out; the rest are ranked those in sight first
- * (lights none of whose reach is in view, beside or behind the camera, take only the places left over, see {@link
- * Sight}), then by their group's priority, then by how much each adds to the picture: how bright it is, its colour's
- * luminance times its intensity, so a dim colour at full intensity ranks below white, times its reach squared over its
- * square distance, by the light as set rather than as eased between ticks, so the ranking moves only as a mod sets its
- * lights and not frame by frame as they ease, those drawn last frame favoured so that two lights near the cap do not
- * trade places frame after frame. The best are chosen, as many as the backend takes ({@link Ranking}), and the lights
- * an owner past its cap has set aside are not looked at ({@link InPlay}). A light of a kind the backend does not draw
- * (a spot light, for a backend drawing no cones) is never chosen, and one drawn when the backend changes is
- * dropped at once rather than faded out, so a mod reading the status draws its own fallback for it alone. A light given
- * in a ship's plot that no ship holds this frame is not placed, and so not chosen. Lights fade in and out over {@link
- * #FADE_TICKS}: one no longer chosen, hidden or removed fades out in its place, and a newly chosen one takes a place
- * only once one is free, so the backend never draws more than it takes and no light pops in or out; only a flash, lit
- * for a moment on purpose, takes its place at full strength at once.
+ * Each frame's choice of the lights a backend draws. Lights beyond the view distance plus their reach are left out;
+ * the rest are ranked those in {@link Sight} first, then by group priority, then by what each adds to the picture
+ * (luminance times intensity times reach squared over square distance, by the light as set rather than as eased),
+ * those drawn last frame favoured so lights near the cap do not trade places. A light of a kind the backend does not
+ * draw is never chosen, and is dropped at once when the backend changes, so a mod reading the status draws its
+ * fallback for it.
+ *
+ * <p>Lights fade in and out over {@link #FADE_TICKS}, and a newly chosen one takes a place only once one is free, so
+ * the backend never draws more than it takes and no light pops in or out; only a flash starts at full strength.
  */
 final class Selection {
     /** Ticks a light takes to fade fully in or out. */
@@ -57,10 +51,9 @@ final class Selection {
     }
 
     /**
-     * Chooses the frame's lights from the groups', each placed by its group's pose or aboard its ship first, for a
-     * backend taking {@code maxLights} of the {@code kinds} given, fading them by the ticks gone since the last frame;
-     * the lights to draw, each at its fade. A backend taking none, as none takes none, has no light placed or pose
-     * asked, and every light drawn given up at once.
+     * Chooses the frame's lights for a backend taking {@code maxLights} of {@code kinds}, fading them by the ticks
+     * since the last frame. For a backend taking none no light is placed or pose asked, and every light drawn is
+     * dropped.
      */
     List<PlacedLight> choose(Collection<Group> groups, Viewpoint view, int maxLights,
         Set<Class<? extends Light>> kinds, float elapsedTicks) {
@@ -101,10 +94,7 @@ final class Selection {
         candidates.clear();
     }
 
-    /**
-     * Places every group's lights in play and gathers those shown, placed, of the kinds the backend draws and in reach
-     * of anything drawn.
-     */
+    /** Places every group's lights in play and gathers those the backend may draw. */
     private void gather(Collection<Group> groups, Viewpoint view, Set<Class<? extends Light>> kinds) {
         for (Group group : groups) {
             if (group.place(view.partialTick(), ships)) {
@@ -119,10 +109,7 @@ final class Selection {
         }
     }
 
-    /**
-     * Measures a light and gathers it, with what it adds to the picture and whether it may be in sight, unless it is
-     * not placed this frame, of a kind the backend does not draw, or out of reach, as is one a pose puts nowhere.
-     */
+    /** Measures a light and gathers it unless it is unplaced, of a kind the backend does not draw, or out of reach. */
     private void consider(PlacedLight light, Viewpoint view, Set<Class<? extends Light>> kinds) {
         Light set = light.light();
         if (!light.placed || !kinds.contains(set.getClass())) {
@@ -149,8 +136,8 @@ final class Selection {
     }
 
     /**
-     * Fades the lights drawn a step in when chosen and out when not; those faded out give up their places, and so at
-     * once do those of a kind the backend does not draw, which it would draw as another kind while they faded.
+     * Fades the lights drawn a step in when chosen and out when not; those faded out give up their places, and at once
+     * those of a kind the backend no longer draws, which it would draw as another kind while they faded.
      */
     private void fade(float step, Set<Class<? extends Light>> kinds) {
         Iterator<PlacedLight> lights = drawn.iterator();
@@ -169,10 +156,7 @@ final class Selection {
         return Math.min(Math.max(fade + (in ? step : -step), 0F), 1F);
     }
 
-    /**
-     * Gives free places to the chosen lights not drawn yet, {@code best} first, each starting its fade in, or, a
-     * flash, at full strength at once.
-     */
+    /** Gives free places to the chosen lights not drawn yet, best first, each fading in, a flash at full strength. */
     private void admit(List<PlacedLight> best, int maxLights, float step) {
         for (int at = 0; at < best.size() && drawn.size() < maxLights; at++) {
             PlacedLight light = best.get(at);

@@ -20,21 +20,14 @@ import org.joml.Vector3d;
 import org.joml.Vector3dc;
 
 /**
- * The ships of Sable (github.com/ryanhcode/sable), asked of Sable by reflection so the library compiles without it and
- * runs without it. Sable keeps each ship's blocks in a plot of its own, far out in the client level (x and z from
- * 20,480,000 on), and draws them wherever the ship is; a light a mod places at a block of a ship's plot is drawn where
- * the ship shows that block ({@link Ships}). Each frame the ships near the camera are listed as well, nearest first,
- * each with the box of its blocks in its plot and where it is drawn, for the status and for their shadows.
+ * The ships of Sable (github.com/ryanhcode/sable), read by reflection so Luminel compiles and runs without it. Sable
+ * keeps each ship's blocks in a plot far out in the client level and draws them wherever the ship is; each frame the
+ * ships near the camera are listed, nearest first, for the status and their shadows.
  *
- * <p>It is asked through Sable's companion API, which Sable carries (mod id {@value #COMPANION_ID}), in the 1.x line
- * from 1.6, whose public names it keeps: {@code SableCompanion.INSTANCE} and its {@code getAllIntersecting},
- * {@code getContaining} and {@code isInPlotGrid}, and a ship's {@code renderPose}, {@code boundingBox} and
- * {@code getUniqueId}. The exact box of a ship's blocks is Sable's
- * own ({@code SubLevel.getPlot().getBoundingBox()}), read where it can be reached; otherwise the ship's box in the
- * world is turned back into its plot, a box that grows as the ship turns. A ship is placed by the pose Sable's renderer
- * draws it by, which puts a plot block at {@code position + R(orientation)(block - rotationPoint)} and leaves out the
- * pose's scale. Should any of it fail, Sable is off from then on, logged once: no ship is listed, and lights in a
- * plot are no longer drawn aboard.
+ * <p>It reads through the companion API Sable carries ({@value #COMPANION_ID} 1.x from 1.6), whose public names hold.
+ * The exact box of a ship's blocks comes from Sable's own classes where they can be reached, else from its world box
+ * turned back into the plot, which grows as the ship turns. Should any call fail, Sable is off from then on, logged
+ * once: no ship is listed, and lights in a plot are no longer drawn aboard.
  */
 public final class Sable implements Ships {
     /** Sable's mod id, and its companion's, by which the loader says whether they are there. */
@@ -49,10 +42,7 @@ public final class Sable implements Ships {
     public static final int MOST_NEAR = 8;
     /** How far a block's coordinate is shifted to give its chunk's: 16 blocks a chunk. */
     private static final int CHUNK_SHIFT = 4;
-    /**
-     * How far, in blocks, a corner of a ship's world box turned back into its plot may lie past a whole block and
-     * still count as on it, for the rounding of the turn.
-     */
+    /** How far past a whole block a corner turned back into the plot may lie and still count on it, in blocks. */
     private static final double ON_BLOCK = 1e-6;
     /** The corners of a box, as each of Sable's boxes names them. */
     private static final String[] CORNERS = {"minX", "minY", "minZ", "maxX", "maxY", "maxZ"};
@@ -111,11 +101,7 @@ public final class Sable implements Ships {
         return ModVersions.between(companionVersion, COMPANION_MAJOR, COMPANION_FIRST_MINOR, COMPANION_MAJOR + 1);
     }
 
-    /**
-     * Reads the ships for a frame drawn in {@code level} from the camera at {@code x}, {@code y}, {@code z} in world
-     * blocks: forgets the last frame's, and lists those within {@link #NEAR_BLOCKS} of the camera, the
-     * {@link #MOST_NEAR} nearest, nearest first.
-     */
+    /** Reads the ships for a frame drawn in {@code level}, listing those near the camera at {@code x, y, z}. */
     public void frame(Level level, double x, double y, double z) {
         near.clear();
         seen.clear();
@@ -238,8 +224,8 @@ public final class Sable implements Ships {
     }
 
     /**
-     * Writes into {@code into}, and gives, the transform from a ship's plot blocks to the world's by its pose, as
-     * Sable's renderer places them: a block goes to {@code position + R(orientation)(block - rotationPoint)}.
+     * Writes into {@code into}, and gives, the transform from a ship's plot to the world as Sable's renderer draws it,
+     * the pose's scale left out: a block goes to {@code position + R(orientation)(block - rotationPoint)}.
      */
     static Matrix4d plotToWorld(Vector3dc position, Quaterniondc orientation, Vector3dc rotationPoint, Matrix4d into) {
         return into.translation(position).rotate(orientation)
@@ -247,9 +233,8 @@ public final class Sable implements Ships {
     }
 
     /**
-     * The blocks of a ship's plot a world box covers, turned back into the plot by its transform: the least block's
-     * x, y and z and the most's, inclusive, of the box round the world box's corners there. The box is given as its
-     * least corner's x, y and z, then its most's, which Sable puts at the far faces of the ship's blocks.
+     * The blocks of a ship's plot a world box covers, inclusive, the box turned back into the plot; both as least
+     * corner's x, y, z then most's. Sable puts the world box at the far faces of the ship's blocks.
      */
     static int[] plotBox(Matrix4dc plotToWorld, double[] worldBox) {
         Matrix4d worldToPlot = new Matrix4d(plotToWorld).invertAffine();

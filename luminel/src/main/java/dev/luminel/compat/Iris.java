@@ -7,17 +7,13 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Whether Iris is drawing the world with a shader pack, and whether that pack lights its world with Luminel's lights
- * itself, asked of Iris by reflection so the library compiles without Iris and runs without it. Under a pack every
- * backend drawing into the game's picture stands down unless the player's settings draw the lights there, over the
- * pack's picture; a pack declaring Luminel's contract (docs/shader-packs.md) draws them itself. The answers are
- * reported by the status command and logged when they change.
+ * Whether Iris draws the world with a shader pack, and whether that pack declares Luminel's contract
+ * (docs/shader-packs.md) and so lights its world with Luminel's lights itself; read by reflection so Luminel compiles
+ * and runs without Iris.
  *
- * <p>Whether a pack declares the contract is read from the custom textures Iris gathered from its shaders.properties,
- * with the pack's options applied: Iris's public API has no such question, so it is asked of Iris's own classes
- * ({@code Iris.getCurrentPack()}, {@code ShaderPack.getIrisCustomTextureDataMap()}), which have kept these names from
- * Iris 1.8 to 1.11. Should they change, no pack is taken to declare it, and the lights are drawn as for any pack. A
- * question that fails is logged once and not asked again.
+ * <p>Iris's public API cannot tell the contract, so it is read from the pack's custom textures through Iris's own
+ * classes, whose names held from 1.8 to 1.11; should they change, no pack is taken to declare it. A question that
+ * fails is logged once and not asked again.
  */
 public final class Iris {
     /** Iris's mod id, by which the loader says whether it is there. */
@@ -43,9 +39,8 @@ public final class Iris {
     /** The API's question, or null when it could not be reached or has failed. */
     private Method shaderPackInUse;
     /**
-     * Iris's own questions: the pack in use, its custom textures by the names its properties give them, and a
-     * texture's namespace and path, asked of a texture of {@link #resourceClass}, which is null when they could not be
-     * reached or one has failed.
+     * Iris's own questions: the pack in use, its custom textures by name, and a texture's namespace and path, asked of
+     * a {@link #resourceClass}, which is null once any could not be reached or failed.
      */
     private final Method currentPack;
     private final Method customTextures;
@@ -88,9 +83,8 @@ public final class Iris {
     }
 
     /**
-     * Finds Iris's own questions about the pack in use, into {@code found}: the pack, its custom textures, and a
-     * texture's namespace and path; the class of a texture named by its resource, or null, {@code found} emptied, when
-     * any is missing.
+     * Finds Iris's own questions into {@code found}, giving the class of a texture named by resource; null, with
+     * {@code found} emptied, when any is missing.
      */
     private static Class<?> findInternals(Method[] found) {
         try {

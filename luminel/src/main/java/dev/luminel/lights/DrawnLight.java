@@ -1,12 +1,9 @@
 package dev.luminel.lights;
 
 /**
- * One light as a backend draws it this frame: the stretch it shines from in world coordinates, a group's pose already
- * applied (a point light's two ends are the same point, and a spot light's too), its colour, intensity, reach and
- * facing, the cone round its facing a spot light shines in, the fade it is drawn at, from 0 to 1, and whether solid
- * blocks stop it. A backend multiplies the intensity by the fade, so that
- * lights come and go over a few ticks instead of popping in and out. A light is handed over as the same object every
- * frame while it is placed, so a backend may keep what it works out for a light, such as its shadows, by that object.
+ * One light as a backend draws it this frame: the stretch it shines from in world coordinates, any pose applied, with
+ * its colour, intensity, reach, facing, cone, fade and shadows; a backend multiplies the intensity by the fade. It is
+ * the same object every frame while placed, so a backend may key what it works out for it, such as shadows, by it.
  */
 public interface DrawnLight {
     /** The half-angle of the cone a light without one shines in, in radians: open all the way round. */
@@ -73,27 +70,21 @@ public interface DrawnLight {
     boolean shadows();
 
     /**
-     * The blocks whose own game light it stands in for now, each as {@link BlockCells} packs it: those it lies in, for
-     * a light told to stand in ({@link dev.luminel.api.Light#standingIn}), which a backend then filters for the ones
-     * that give off light; none for any other light. The same array while the blocks are the same.
+     * The blocks whose game light it stands in for now ({@link dev.luminel.api.Light#standingIn}), packed by
+     * {@link BlockCells}; a backend keeps those giving off light. The same array while the blocks are the same.
      */
     default long[] standInBlocks() {
         return BlockCells.NONE;
     }
 
-    /**
-     * The ship it lies aboard, given at a block of the ship's plot: drawn where the ship shows that block, as the ship
-     * was last seen, or, in a group following a pose given in the plot's coordinates, where the pose puts it while the
-     * ship holds that block; null for a light in the world or in a pose's coordinates of its own.
-     */
+    /** The ship it lies aboard, given in that ship's plot whether a pose places it or not; null otherwise. */
     default Ship ship() {
         return null;
     }
 
     /**
-     * The light where the level keeps the blocks round it: itself, but for a light aboard a ship ({@link #ship}), the
-     * same light at its place in the ship's plot, its ends and facing as given, where the level holds the ship's blocks
-     * and the game's light on them. The same object every frame.
+     * The light where the level keeps the blocks round it: itself, or for one aboard a ship the same light at its place
+     * in the ship's plot, where its blocks and their game light are. The same object every frame.
      */
     default DrawnLight inLevel() {
         return this;
