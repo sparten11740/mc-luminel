@@ -37,6 +37,8 @@ public final class DepthLights implements Backend {
     private static final float OVERWORLD_UP_SHADE = 1F;
 
     private final DepthGpu gpu;
+    /** The registry whose lights are drawn, for the blocks they stand in for. */
+    private final LightRegistry registry;
     /** The ships of Sable's near the camera this frame, nearest first. */
     private final Supplier<List<Ship>> nearShips;
     /** The blocks round the camera that stop light, and aboard ships, kept while lights with shadows are drawn. */
@@ -55,8 +57,6 @@ public final class DepthLights implements Backend {
     private final ByteBuffer shadowsBlock = block(Block.SHADOWS);
     private final ByteBuffer shipShadowsBlock = block(Block.SHIP_SHADOWS);
     private final ByteBuffer tileTexels = ByteBuffer.allocateDirect(TiledLights.BYTES);
-    /** The registry whose lights are drawn, for the blocks they stand in for; told once as the client starts. */
-    private LightRegistry registry;
     /** The volumes' texture, made at the size they ask; null until first drawn, as the other textures are. */
     private DepthGpu.Texture volumeTexture;
     private int volumeWidth;
@@ -74,19 +74,18 @@ public final class DepthLights implements Backend {
     /** Whether ships' blocks stop light where the version's shader reads them; the play tests hold it off. */
     private boolean shipShadowsOn = true;
 
-    /** Draws through {@code gpu}; {@code nearShips} gives the ships near the camera each frame, nearest first. */
-    public DepthLights(DepthGpu gpu, Supplier<List<Ship>> nearShips) {
+    /**
+     * Draws the lights of {@code registry} through {@code gpu}; {@code nearShips} gives the ships near the camera each
+     * frame, nearest first.
+     */
+    public DepthLights(DepthGpu gpu, LightRegistry registry, Supplier<List<Ship>> nearShips) {
         this.gpu = gpu;
+        this.registry = registry;
         this.nearShips = nearShips;
     }
 
     private static ByteBuffer block(Block block) {
         return ByteBuffer.allocateDirect(block.bytes()).order(ByteOrder.nativeOrder());
-    }
-
-    /** Tells it the registry whose lights it is handed, which says what blocks they stand in for. */
-    public void placedIn(LightRegistry placed) {
-        registry = placed;
     }
 
     @Override

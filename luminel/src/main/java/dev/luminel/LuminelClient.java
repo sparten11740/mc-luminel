@@ -18,6 +18,7 @@ import dev.luminel.lights.LightRegistry;
 import dev.luminel.lights.Sight;
 import dev.luminel.lights.Viewpoint;
 import dev.luminel.render.DebugOverlay;
+import dev.luminel.render.DepthLightRenderer;
 import dev.luminel.render.DepthLights;
 import dev.luminel.render.LevelBlockLights;
 import dev.luminel.render.LevelEntityLights;
@@ -120,10 +121,8 @@ public final class LuminelClient {
         blockLights = new LevelBlockLights(lightFiles::rules);
         entityLights = new LevelEntityLights(lightFiles::entityRules);
         registry = new LightRegistry(sable, LuminelClient::partialTick);
-        backends = Backends.make(mods, () -> packDeclaresContract, sable::near);
-        depthLights = backends.stream().filter(DepthLights.class::isInstance).map(DepthLights.class::cast)
-            .findFirst().orElseThrow();
-        depthLights.placedIn(registry);
+        depthLights = new DepthLights(new DepthLightRenderer(), registry, sable::near);
+        backends = Backends.make(mods, () -> packDeclaresContract, depthLights);
         selector = new BackendSelector(backends, config.preferredBackend());
         selector.drawUnderShaderPacks(config.drawUnderShaderPacks());
         shadows = config.shadows();
