@@ -180,14 +180,22 @@ final class VeilLights {
 
     /** Takes every light out of Veil's renderer and lets Veil's buffers go. */
     void release() {
+        dropLights();
+        if (buffersHeld) {
+            VeilRenderSystem.renderer().disableBuffers(BUFFERS);
+            buffersHeld = false;
+        }
+    }
+
+    /**
+     * Takes every light out of Veil's renderer, as the player leaves a level: leaving a world, Veil frees its light
+     * renderer and every handle with it.
+     */
+    void dropLights() {
         trim(points, 0);
         trim(areas, 0);
         if (spots != null) {
             trim(spots.lights, 0);
-        }
-        if (buffersHeld) {
-            VeilRenderSystem.renderer().disableBuffers(BUFFERS);
-            buffersHeld = false;
         }
     }
 
@@ -326,10 +334,15 @@ final class VeilLights {
         return value * value;
     }
 
-    /** The light data of the {@code index}th light kept, adding one to Veil's renderer when there are not so many. */
+    /**
+     * The light data of the {@code index}th light kept, adding one to Veil's renderer when there are not so many, or in
+     * place of one whose renderer Veil has freed.
+     */
     private <T extends LightData> T kept(List<LightRenderHandle<T>> kept, int index, Supplier<T> make) {
         if (index == kept.size()) {
             kept.add(renderer.addLight(make.get()));
+        } else if (!kept.get(index).isValid()) {
+            kept.set(index, renderer.addLight(make.get()));
         }
         return kept.get(index).getLightData();
     }

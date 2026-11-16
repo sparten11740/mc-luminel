@@ -18,8 +18,9 @@ import net.minecraft.client.player.LocalPlayer;
  * renderer, which draws them in its own deferred pass once the level is drawn, from each pixel's own colour and the way
  * its surface faces, which Veil's buffers keep. {@link VeilLights} says how each light becomes Veil's. Veil keeps its
  * lights from frame to frame, so this backend keeps them too, changing them each frame, and takes them all away when
- * another backend takes over. It draws shadows by Veil's own occlusion, which marches each pixel's ray through a grid
- * of the blocks round the camera that Veil keeps itself, so the client keeps none for it.
+ * another backend takes over or the player leaves a level, when Veil frees its light renderer. It draws shadows by
+ * Veil's own occlusion, which marches each pixel's ray through a grid of the blocks round the camera that Veil keeps
+ * itself, so the client keeps none for it.
  *
  * <p>It is available when {@link Veil} says Veil can draw (installed in a supported version, Iris absent), once the
  * player has first been in a world {@link #SETTLE_TICKS}: Skyliners, drawing Veil's lights on 1.21.1, crashed when
@@ -89,6 +90,18 @@ public final class VeilBackend implements Backend {
     @Override
     public String report() {
         return lights == null ? veil.describe() : veil.describe() + ": " + lights.report();
+    }
+
+    @Override
+    public void leaveLevel() {
+        if (lights == null) {
+            return;
+        }
+        try {
+            lights.dropLights();
+        } catch (RuntimeException | LinkageError e) {
+            giveUp(e);
+        }
     }
 
     @Override
