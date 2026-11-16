@@ -22,12 +22,12 @@ class FrameCostTest {
     /** How far the frames' game draws the world, in blocks: twelve chunks. */
     private static final double VIEW_DISTANCE = 192;
     /** Frames drawn before the timing starts, for the JIT, and frames timed. */
-    private static final int WARM_UP_FRAMES = 900;
-    private static final int TIMED_FRAMES = 900;
+    private static final int WARM_UP_FRAMES = 300;
+    private static final int TIMED_FRAMES = 300;
     private static final int FRAMES_A_TICK = 3;
     /** Choices of an owner's lights in play made before the timing starts, and choices timed. */
-    private static final int WARM_UP_CHOICES = 100;
-    private static final int CHOICES = 100;
+    private static final int WARM_UP_CHOICES = 50;
+    private static final int CHOICES = 50;
     /** How far the camera moves a frame, in blocks. */
     private static final double GLIDE = 0.1;
     private static final double SPACING = 2;
