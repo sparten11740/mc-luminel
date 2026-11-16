@@ -1,0 +1,52 @@
+package dev.luminel.lights;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.PriorityQueue;
+
+/**
+ * The frame's ranking of the lights that may be drawn: those in sight first, then higher priority, then the larger
+ * contribution, then the one gathered first; and the best few of many, found by keeping the best so far in a heap
+ * rather than ranking them all.
+ */
+final class Ranking {
+    /** The best lights so far, the worst of them on top, to be pushed out by a better one. */
+    private final PriorityQueue<PlacedLight> kept = new PriorityQueue<>((a, b) -> compare(b, a));
+    private final List<PlacedLight> best = new ArrayList<>();
+
+    /** The best {@code most} of the lights given, best first; the same list each call, filled afresh. */
+    List<PlacedLight> best(List<PlacedLight> lights, int most) {
+        kept.clear();
+        best.clear();
+        if (most <= 0) {
+            return best;
+        }
+        for (int at = 0; at < lights.size(); at++) {
+            PlacedLight light = lights.get(at);
+            if (kept.size() < most) {
+                kept.add(light);
+            } else if (compare(light, kept.peek()) < 0) {
+                kept.poll();
+                kept.add(light);
+            }
+        }
+        while (!kept.isEmpty()) {
+            best.add(kept.poll());
+        }
+        Collections.reverse(best);
+        return best;
+    }
+
+    /** Below 0 when {@code a} ranks above {@code b}, above 0 when below; 0 only for the same light. */
+    static int compare(PlacedLight a, PlacedLight b) {
+        if (a.inSight != b.inSight) {
+            return a.inSight ? -1 : 1;
+        }
+        if (a.group.priority != b.group.priority) {
+            return b.group.priority.compareTo(a.group.priority);
+        }
+        int byContribution = Double.compare(b.contribution, a.contribution);
+        return byContribution != 0 ? byContribution : Integer.compare(a.gathered, b.gathered);
+    }
+}

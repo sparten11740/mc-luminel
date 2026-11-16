@@ -71,10 +71,16 @@ final class Group {
         shown = pose == null || poseShows(partialTick);
         if (shown) {
             Matrix4dc byPose = pose == null ? null : localToWorld;
-            lights.forEach(light -> light.place(byPose, ships, partialTick));
-            flashes.forEach(flash -> flash.place(byPose, ships, partialTick));
+            placeEach(lights, byPose, ships, partialTick);
+            placeEach(flashes, byPose, ships, partialTick);
         }
         return shown;
+    }
+
+    private static void placeEach(List<PlacedLight> placing, Matrix4dc byPose, Ships ships, float partialTick) {
+        for (int at = 0; at < placing.size(); at++) {
+            placing.get(at).place(byPose, ships, partialTick);
+        }
     }
 
     /**

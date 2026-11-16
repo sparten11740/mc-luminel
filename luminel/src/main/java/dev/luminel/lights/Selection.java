@@ -17,8 +17,9 @@ import java.util.function.Predicate;
  * luminance times its intensity, so a dim colour at full intensity ranks below white, times its reach squared over its
  * square distance, by the light as set rather than as eased between ticks, so the ranking moves only as a mod sets its
  * lights and not frame by frame as they ease, those drawn last frame favoured so that two lights near the cap do not
- * trade places frame after frame. The best are chosen, as many as the backend takes. A light of a kind the backend does
- * not draw (a spot light, for a backend drawing no cones) is never chosen, and one drawn when the backend changes is
+ * trade places frame after frame. The best are chosen, as many as the backend takes ({@link Ranking}). A light of a
+ * kind the backend does not draw (a spot light, for a backend drawing no cones) is never chosen, and one drawn when
+ * the backend changes is
  * dropped at once rather than faded out, so a mod reading the status draws its own fallback for it alone. A light given
  * in a ship's plot that no ship holds this frame is not placed, and so not chosen. Lights fade in and out over {@link
  * #FADE_TICKS}: one no longer chosen, hidden or removed fades out in its place, and a newly chosen one takes a place
@@ -39,14 +40,13 @@ final class Selection {
     /** A channel's brightest value in a 0xRRGGBB colour, and the bits of one channel. */
     private static final double CHANNEL_MAX = 255;
     private static final int CHANNEL_BITS = 0xFF;
-    /** The ranking: the lights in sight first, then higher priority, then the larger contribution. */
-    private static final Comparator<PlacedLight> RANK =
-        Comparator.comparing((PlacedLight light) -> light.inSight).reversed()
-            .thenComparing(Comparator.comparing((PlacedLight light) -> light.group.priority).reversed())
-            .thenComparing(Comparator.comparingDouble((PlacedLight light) -> light.contribution).reversed());
+    /** The lights drawn, the most faded in first, as the faintest give up their places first. */
+    private static final Comparator<PlacedLight> MOST_FADED_IN =
+        Comparator.comparingDouble((PlacedLight light) -> light.fade).reversed();
 
-    /** The lights that may be drawn this frame, best first once ranked. */
+    /** The lights that may be drawn this frame, in the order gathered. */
     private final List<PlacedLight> candidates = new ArrayList<>();
+    private final Ranking ranking = new Ranking();
     /** The lights holding the backend's places, still placed or fading out. */
     private final List<PlacedLight> drawn = new ArrayList<>();
     /** The ships whose plots lights may be given in, which place them aboard. */
@@ -64,23 +64,29 @@ final class Selection {
      */
     List<PlacedLight> choose(Collection<Group> groups, Viewpoint view, int maxLights,
         Set<Class<? extends Light>> kinds, float elapsedTicks) {
-        drawn.forEach(light -> light.chosen = false);
+        for (int at = 0; at < drawn.size(); at++) {
+            drawn.get(at).chosen = false;
+        }
         candidates.clear();
         if (maxLights > 0) {
             gather(groups, view, kinds);
         }
-        candidates.sort(RANK);
-        candidates.subList(0, Math.min(maxLights, candidates.size())).forEach(light -> light.chosen = true);
+        List<PlacedLight> best = ranking.best(candidates, maxLights);
+        for (int at = 0; at < best.size(); at++) {
+            best.get(at).chosen = true;
+        }
         float step = elapsedTicks / FADE_TICKS;
         fade(step, kinds);
-        admit(maxLights, step);
+        admit(best, maxLights, step);
         trim(maxLights);
         return drawn;
     }
 
     /** Notes which of the lights handed to the backend in the frame it last drew it showed. */
     void noteShown(Predicate<DrawnLight> showed) {
-        drawn.forEach(light -> light.shown = showed.test(light));
+        for (int at = 0; at < drawn.size(); at++) {
+            drawn.get(at).shown = showed.test(drawn.get(at));
+        }
     }
 
     /** The lights holding the backend's places, still placed or fading out. */
@@ -102,9 +108,15 @@ final class Selection {
     private void gather(Collection<Group> groups, Viewpoint view, Set<Class<? extends Light>> kinds) {
         for (Group group : groups) {
             if (group.place(view.partialTick(), ships)) {
-                group.lights.forEach(light -> consider(light, view, kinds));
-                group.flashes.forEach(flash -> consider(flash, view, kinds));
+                considerEach(group.lights, view, kinds);
+                considerEach(group.flashes, view, kinds);
             }
+        }
+    }
+
+    private void considerEach(List<PlacedLight> lights, Viewpoint view, Set<Class<? extends Light>> kinds) {
+        for (int at = 0; at < lights.size(); at++) {
+            consider(lights.get(at), view, kinds);
         }
     }
 
@@ -127,6 +139,7 @@ final class Selection {
         double favour = light.drawn ? DRAWN_FAVOUR : 1;
         light.contribution = luminance(set.colour()) * set.intensity() * set.reach() * set.reach()
             / Math.max(light.distanceSquared, NEAREST_SQUARED) * favour;
+        light.gathered = candidates.size();
         candidates.add(light);
     }
 
@@ -158,14 +171,12 @@ final class Selection {
     }
 
     /**
-     * Gives free places to the chosen lights not drawn yet, best first, each starting its fade in, or, a flash, at
-     * full strength at once.
+     * Gives free places to the chosen lights not drawn yet, {@code best} first, each starting its fade in, or, a
+     * flash, at full strength at once.
      */
-    private void admit(int maxLights, float step) {
-        for (PlacedLight light : candidates) {
-            if (!light.chosen || drawn.size() >= maxLights) {
-                return;
-            }
+    private void admit(List<PlacedLight> best, int maxLights, float step) {
+        for (int at = 0; at < best.size() && drawn.size() < maxLights; at++) {
+            PlacedLight light = best.get(at);
             if (!light.drawn) {
                 light.drawn = true;
                 light.fade = light.flashTicks > 0 ? 1F : Math.min(step, 1F);
@@ -179,9 +190,11 @@ final class Selection {
         if (drawn.size() <= maxLights) {
             return;
         }
-        drawn.sort(Comparator.comparingDouble((PlacedLight light) -> light.fade).reversed());
+        drawn.sort(MOST_FADED_IN);
         List<PlacedLight> beyond = drawn.subList(maxLights, drawn.size());
-        beyond.forEach(light -> light.drawn = false);
+        for (int at = 0; at < beyond.size(); at++) {
+            beyond.get(at).drawn = false;
+        }
         beyond.clear();
     }
 }

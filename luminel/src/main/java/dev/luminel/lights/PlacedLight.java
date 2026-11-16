@@ -89,6 +89,8 @@ final class PlacedLight implements DrawnLight {
     double contribution;
     /** Whether any of its reach may be in sight this frame. */
     boolean inSight;
+    /** Its place among the frame's candidates as they were gathered, which breaks a tie in their ranking. */
+    int gathered;
 
     /**
      * The blocks whose game light it is to stand in for, by where it lies ({@link StandInPlaces#blocksOf}), and those

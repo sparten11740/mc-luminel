@@ -6,7 +6,10 @@ import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightPriority;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Random;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,7 +20,8 @@ import org.junit.jupiter.api.Test;
  * before their sight is asked, lights in sight win over any out of it, which keep their places while the backend has
  * room, a higher priority wins over any contribution, then the lights adding most to the picture (the colour's
  * luminance times intensity times reach squared over square distance, so a dim colour at full intensity ranks below
- * white) win, and a light already drawn keeps its place against one only a little better.
+ * white) win, and a light already drawn keeps its place against one only a little better. The best few, found without
+ * ranking them all, are those a full sort ranks first, in its order, ties going to the light gathered first.
  */
 class RankingTest {
     /** Sight of everything ahead of the camera, which looks along positive x from the origin. */
@@ -117,6 +121,42 @@ class RankingTest {
         owner.group().add(PointLight.at(-3, 0, 0).colour(0x0000FF));
         owner.group().add(PointLight.at(3, 0, 0).colour(0xFFFFFF).intensity(0.25F));
         assertEquals(Set.of(3.0), xs(TestEngine.frame(blue, 1, 0F)), "white at a quarter wins over blue, 0.07");
+    }
+
+    @Test
+    void theBestFoundWithoutRankingAllAreThoseAFullSortRanksFirst() {
+        Comparator<PlacedLight> fullRanking = Comparator.comparing((PlacedLight light) -> light.inSight).reversed()
+            .thenComparing(Comparator.comparing((PlacedLight light) -> light.group.priority).reversed())
+            .thenComparing(Comparator.comparingDouble((PlacedLight light) -> light.contribution).reversed());
+        Ranking ranking = new Ranking();
+        Random random = new Random(11);
+        for (int round = 0; round < 300; round++) {
+            List<PlacedLight> candidates = randomCandidates(random, random.nextInt(600), round % 3 == 0);
+            List<PlacedLight> sorted = new ArrayList<>(candidates);
+            sorted.sort(fullRanking);
+            int most = random.nextInt(300);
+            assertEquals(sorted.subList(0, Math.min(most, sorted.size())), ranking.best(candidates, most));
+        }
+    }
+
+    /** Lights as the frame gathers them, in sight or not, of any priority, adding few values or many, so ties come. */
+    private List<PlacedLight> randomCandidates(Random random, int count, boolean fewValues) {
+        List<Group> groups = new ArrayList<>();
+        for (LightPriority priority : LightPriority.values()) {
+            Group group = new Group(owner, groups.size() + 1);
+            group.priority = priority;
+            groups.add(group);
+        }
+        List<PlacedLight> candidates = new ArrayList<>();
+        for (int at = 0; at < count; at++) {
+            PlacedLight light = new PlacedLight(null, groups.get(random.nextInt(groups.size())), PointLight.at(0, 0, 0),
+                0);
+            light.inSight = random.nextBoolean();
+            light.contribution = fewValues ? random.nextInt(4) : random.nextDouble();
+            light.gathered = at;
+            candidates.add(light);
+        }
+        return candidates;
     }
 
     private static Set<Double> xs(List<? extends DrawnLight> drawn) {
