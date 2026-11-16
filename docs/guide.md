@@ -363,9 +363,9 @@ final class MuzzleFlash {
 ```
 
 - A flash does not fade in: it is drawn at full strength at once (with shadows, once its shadow is worked out, as
-  section 8 says of every new light), stays that many ticks (twenty a second), counted from the frame after the call,
-  then fades out over three. A spell's impact might be
-  `flash(PointLight.at(x, y, z).colour(0x9B5CFF).reach(16), 10)`.
+  section 8 says of every new light), stays that many ticks (twenty a second), counted from the first frame that draws
+  it, so a short flash waiting for its shadow still shows its whole time, then fades out over three. A spell's impact
+  might be `flash(PointLight.at(x, y, z).colour(0x9B5CFF).reach(16), 10)`.
 - It belongs to its group: it moves with the group's pose and takes its priority and shadows, and clearing the group,
   its lease running out or leaving the level takes it sooner. It has no place among the group's lights, so `set`
   leaves it alone. It counts against the 4,096 lights a mod may have placed.

@@ -116,16 +116,17 @@ final class Group {
     }
 
     /**
-     * Times the group's flashes by the frame's time {@code now}, in ticks: one seen for the first time starts its time
-     * then, and one whose time is up is taken away, to fade out where it was drawn; how many were taken away.
+     * Times the group's flashes by the frame's time {@code now} and the last frame's, {@code previous}, in ticks: one
+     * not yet timed starts its time once it has been drawn ({@link PlacedLight#startFlashTime}), and one whose time is
+     * up is taken away, to fade out where it was drawn; how many were taken away.
      */
-    int expireFlashes(double now) {
+    int expireFlashes(double now, double previous) {
         int gone = 0;
         Iterator<PlacedLight> lit = flashes.iterator();
         while (lit.hasNext()) {
             PlacedLight flash = lit.next();
             if (flash.goesAt < 0) {
-                flash.goesAt = now + flash.flashTicks;
+                flash.startFlashTime(now, previous);
             } else if (now >= flash.goesAt) {
                 lit.remove();
                 gone++;

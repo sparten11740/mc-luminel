@@ -126,7 +126,7 @@ public final class LightRegistry implements LightEngine {
         }
     }
 
-    /** Places a flash in the group, among its flashes, timed from the first frame that sees it. */
+    /** Places a flash in the group, among its flashes, timed from the first frame that draws it. */
     @Override
     public void flash(LightGroup group, Light light, int ticks) {
         if (choosing) {
@@ -286,8 +286,9 @@ public final class LightRegistry implements LightEngine {
     public List<? extends DrawnLight> frame(Viewpoint view, int maxLights, Set<Class<? extends Light>> kinds) {
         double now = ticks + view.partialTick();
         float elapsed = lastFrame < 0 ? 0F : (float) Math.max(now - lastFrame, 0);
+        double previous = lastFrame;
         lastFrame = now;
-        expireFlashes(now);
+        expireFlashes(now, previous);
         List<PlacedLight> chosen;
         choosing = true;
         try {
@@ -364,13 +365,14 @@ public final class LightRegistry implements LightEngine {
 
     /**
      * Takes away the flashes whose time is up by the frame's time {@code now}, in ticks, each fading out where it was
-     * drawn, and leaves unlit the groups they emptied.
+     * drawn, and leaves unlit the groups they emptied; the flashes not yet timed start their time from the last frame,
+     * at {@code previous}, once drawn.
      */
-    private void expireFlashes(double now) {
+    private void expireFlashes(double now, double previous) {
         Iterator<Group> groups = lit.iterator();
         while (groups.hasNext()) {
             Group group = groups.next();
-            tallies.get(group.owner).lights -= group.expireFlashes(now);
+            tallies.get(group.owner).lights -= group.expireFlashes(now, previous);
             if (group.empty()) {
                 groups.remove();
                 group.letPoseGo();

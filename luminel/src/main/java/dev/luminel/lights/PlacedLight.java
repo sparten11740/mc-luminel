@@ -15,6 +15,13 @@ import org.joml.Vector3d;
  * removed or hidden.
  */
 final class PlacedLight implements DrawnLight {
+    /**
+     * The longest a flash waits for its first frame drawn while the backend holds it back, in ticks, as one waiting for
+     * its first shadow volume, after which its time starts all the same: a second, far longer than such a wait takes,
+     * so that a backend never showing it cannot keep it placed for good.
+     */
+    static final double MOST_FLASH_WAIT_TICKS = 20;
+
     /** The handle it is known by, or null when its group's {@code set} placed it, known by its position alone. */
     final LightHandle handle;
     final Group group;
@@ -55,8 +62,10 @@ final class PlacedLight implements DrawnLight {
 
     /** For a flash, the ticks it stays lit; 0 for a light that stays until taken away. */
     final int flashTicks;
-    /** For a flash, the frame time in ticks it goes at, known from the first frame that sees it; below 0 until then. */
+    /** For a flash, the frame time in ticks it goes at, known once it has been drawn; below 0 until then. */
     double goesAt = -1;
+    /** For a flash, the frame time in ticks of the first frame that saw it; below 0 until then. */
+    private double firstFrame = -1;
 
     /** A light placed by its handle, or by none when a group's set placed it; a flash of that many ticks, or 0. */
     PlacedLight(LightHandle handle, Group group, Light light, int flashTicks) {
@@ -78,6 +87,21 @@ final class PlacedLight implements DrawnLight {
 
     Light light() {
         return light;
+    }
+
+    /**
+     * Starts a flash's time, by the frame's time {@code now} and the last frame's, {@code previous}, in ticks: from
+     * the last frame, once the flash has been through one without the backend holding it back, as a backend holds back
+     * a light waiting for its first shadow volume, so that a short flash is drawn its whole time; held back for {@link
+     * #MOST_FLASH_WAIT_TICKS}, its time starts all the same. A flash left out of a frame, past the cap or out of sight,
+     * is not held back: its time runs as it would were it drawn.
+     */
+    void startFlashTime(double now, double previous) {
+        if (firstFrame < 0) {
+            firstFrame = now;
+        } else if (!(drawn && !shown) || previous - firstFrame >= MOST_FLASH_WAIT_TICKS) {
+            goesAt = previous + flashTicks;
+        }
     }
 
     /** Whether it was drawn in the last frame: holding one of the backend's places, and shown by it. */

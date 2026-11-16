@@ -14,8 +14,9 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Flashes, lights lit for a moment with no handle: drawn at full strength from the first frame, they stay their ticks
- * from that frame, then fade out over three and go; they hold no position among the group's lights, move with its
- * pose, and go with it when it is cleared; one of no ticks is refused.
+ * from the first frame drawing them, even when the backend held them back first, then fade out over three and go;
+ * they hold no position among the group's lights, move with its pose, and go with it when it is cleared; one of no
+ * ticks is refused.
  */
 class FlashTest {
     /** How close two fades must be to count as the same. */
@@ -54,6 +55,34 @@ class FlashTest {
     }
 
     @Test
+    void aFlashHeldBackForItsShadowStaysItsTicksFromTheFirstFrameDrawingIt() {
+        sparks.flash(PointLight.at(1, 0, 0), 2);
+        for (int tick = 0; tick < 4; tick++) {
+            heldBackFrame();
+            registry.tick();
+        }
+        assertEquals(1, registry.count(), "held back longer than its ticks, it waits");
+        TestEngine.frame(registry, 8, 0F);
+        registry.tick();
+        assertEquals(1F, TestEngine.frame(registry, 8, 0.9F).get(0).fade(), CLOSE, "1.9 ticks after it was drawn");
+        assertEquals(1, registry.count());
+        registry.tick();
+        TestEngine.frame(registry, 8, 0F);
+        assertEquals(0, registry.count(), "its two ticks up");
+    }
+
+    @Test
+    void aFlashHeldBackForASecondStartsItsTimeAllTheSame() {
+        sparks.flash(PointLight.at(1, 0, 0), 2);
+        for (int tick = 0; tick < PlacedLight.MOST_FLASH_WAIT_TICKS + 3; tick++) {
+            heldBackFrame();
+            registry.tick();
+        }
+        heldBackFrame();
+        assertEquals(0, registry.count());
+    }
+
+    @Test
     void aFlashHoldsNoPositionAmongTheGroupsLights() {
         sparks.set(List.of(PointLight.at(1, 0, 0), PointLight.at(2, 0, 0)));
         sparks.flash(PointLight.at(3, 0, 0), 10);
@@ -80,6 +109,12 @@ class FlashTest {
     void aFlashOfNoTicksIsRefused() {
         assertThrows(IllegalArgumentException.class, () -> sparks.flash(PointLight.at(1, 0, 0), 0));
         assertThrows(NullPointerException.class, () -> sparks.flash(null, 2));
+    }
+
+    /** A frame at the start of the tick whose backend holds every light back, as one waiting for shadow volumes. */
+    private void heldBackFrame() {
+        registry.frame(new Viewpoint(0, 0, 0, 0F, TestEngine.VIEW_DISTANCE, Sight.EVERYTHING), 8, LightKind.all());
+        registry.noteShown(light -> false);
     }
 
     /** A pose ten blocks east of the world's origin. */

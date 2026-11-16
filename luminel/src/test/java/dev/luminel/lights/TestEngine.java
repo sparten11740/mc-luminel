@@ -16,7 +16,7 @@ import java.util.Set;
 /**
  * The engine the tests start the API with: the API starts once a JVM, so this hands every call to the registry of the
  * test running, which each test makes afresh. It also draws frames from the camera at the origin, seeing everything
- * unless a test says what it sees.
+ * unless a test says what it sees, for a backend that shows every light it is handed.
  */
 final class TestEngine implements LightEngine {
     /** How far the tests' game draws the world, in blocks. */
@@ -48,12 +48,20 @@ final class TestEngine implements LightEngine {
 
     /** The frame's lights, seen from the origin at that partial tick with that sight. */
     static List<? extends DrawnLight> frame(LightRegistry registry, int maxLights, float partialTick, Sight sight) {
-        return registry.frame(new Viewpoint(0, 0, 0, partialTick, VIEW_DISTANCE, sight), maxLights, LightKind.all());
+        return shownAll(registry, registry.frame(new Viewpoint(0, 0, 0, partialTick, VIEW_DISTANCE, sight), maxLights,
+            LightKind.all()));
     }
 
     /** The frame's lights for a backend drawing only the kinds given, seen from the origin, seeing everything. */
     static List<? extends DrawnLight> frame(LightRegistry registry, int maxLights, Set<Class<? extends Light>> kinds) {
-        return registry.frame(new Viewpoint(0, 0, 0, 0F, VIEW_DISTANCE, Sight.EVERYTHING), maxLights, kinds);
+        return shownAll(registry, registry.frame(new Viewpoint(0, 0, 0, 0F, VIEW_DISTANCE, Sight.EVERYTHING),
+            maxLights, kinds));
+    }
+
+    /** The frame's lights, once the backend has drawn them, showing every one. */
+    private static List<? extends DrawnLight> shownAll(LightRegistry registry, List<? extends DrawnLight> drawn) {
+        registry.noteShown(light -> true);
+        return drawn;
     }
 
     /** A client tick, then a frame at its start. */

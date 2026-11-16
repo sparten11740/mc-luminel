@@ -99,7 +99,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   a mod asks of the lights it cares about and nothing need be counted each frame.
 - **Flashes** (decided 15 November 2026): `group.flash(light, ticks)` lights a light for a moment with no handle, for
   muzzle flashes, sparks and spells' impacts: drawn at full strength at once (the one light that does not fade in),
-  it stays its ticks from the first frame that sees it, then fades out over three as a removed light does. It belongs
+  it stays its ticks from the first frame that draws it, then fades out over three as a removed light does (counted
+  from the first frame that saw it until 16 November 2026, when a short flash with shadows was found to run out while
+  its backend held it back for its first shadow; a flash waits so at most a second). It belongs
   to its group (pose, priority, shadows, clearing, lease) but holds no position among its lights, so `set` leaves it
   be; before Luminel starts it is let go. Flicker and pulse on a light can come later, worked out in `Selection`.
 - **Each owner's lights are capped** (decided 15 November 2026): `Selection` walks every placed light each frame,
