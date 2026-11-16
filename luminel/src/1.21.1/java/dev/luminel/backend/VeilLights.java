@@ -13,6 +13,7 @@ import foundry.veil.api.client.render.framebuffer.VeilFramebuffers;
 import foundry.veil.api.client.render.light.data.AreaLightData;
 import foundry.veil.api.client.render.light.data.LightData;
 import foundry.veil.api.client.render.light.data.PointLightData;
+import foundry.veil.api.client.render.light.data.SpotLightData;
 import foundry.veil.api.client.render.light.renderer.LightRenderHandle;
 import foundry.veil.api.client.render.light.renderer.LightRenderer;
 import java.util.ArrayList;
@@ -23,6 +24,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix3f;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
 
@@ -37,11 +39,9 @@ import org.lwjgl.opengl.GL11;
  * its facing from a little behind it: Veil's point lights know no facing. Veil fades an area light by the angle from
  * straight out, to nothing straight behind it, rather than stopping it at its own plane, so what lies behind a strip's
  * wall at a slant still catches a little of it;</li>
- * <li>a spot light becomes one of Veil's area lights no wider than a point, at its place, its face turned to its aim
- * and its angle the spot's outer cone, the nearest Veil comes to a spot light (its point lights shine every way, and
- * its directional light is the sun's). Veil fades an area light smoothly from straight out to nothing at its angle,
- * so the light falls to nothing at the outer cone as ours does, but is at full strength only straight along the aim,
- * where ours keeps it so out to the inner cone, which Veil has no way to take: a spot looks narrower under Veil.</li>
+ * <li>a spot light becomes one of Veil's spot lights where Veil has them, from 4.4 ({@link Spots}); before, one of
+ * its area lights no wider than a point, turned to its aim, its angle the outer cone, which keeps full strength only
+ * straight along the aim, as it has no inner cone.</li>
  * </ul>
  * Each takes the light's colour, and its intensity times its fade as its brightness, and Veil's occlusion where solid
  * blocks are to stop it (shadows on and its group asking for them). Veil's occlusion marches each pixel's ray through
@@ -83,6 +83,8 @@ final class VeilLights {
     private static final float SHORTEST_STRETCH = 1e-4F;
     /** How nearly straight up a facing may be for "up" still to give an area light a way along it, as a cosine. */
     private static final float NEARLY_UP = 0.9F;
+    /** The least a spot light fades over inside its outer cone, in radians: Veil divides by it. */
+    private static final float LEAST_FADE = 1e-3F;
 
     private final LightRenderer renderer = VeilRenderSystem.renderer().getLightRenderer();
     private final List<LightRenderHandle<PointLightData>> points = new ArrayList<>();
@@ -98,11 +100,18 @@ final class VeilLights {
     private final BlockPos.MutableBlockPos block = new BlockPos.MutableBlockPos();
     /** The level's blocks, as {@link ClearOfBlocks} asks whether they stop light. */
     private final ClearOfBlocks.Blocks blocks = this::stopsLight;
+    /** Veil's own spot lights, or null before Veil 4.4, which lacks them. */
+    private final Spots spots;
     /** Whether Luminel holds Veil's buffers on. */
     private boolean buffersHeld;
     /** The main depth texture last asked for its format, and that format as Veil names it, null if Veil has none. */
     private int checkedDepth = -1;
     private FramebufferAttachmentDefinition.Format mainDepth;
+
+    /** The calls into Veil, spot lights drawn as Veil's own where it has them ({@code spotLights}). */
+    VeilLights(boolean spotLights) {
+        spots = spotLights ? new Spots() : null;
+    }
 
     /**
      * Has Veil draw this frame's lights, {@code main} the main render target, whose depth Veil copies, solid blocks
@@ -116,9 +125,12 @@ final class VeilLights {
         matchLightDepth(main);
         int point = 0;
         int area = 0;
+        int spot = 0;
         for (DrawnLight light : lights) {
             boolean occluded = shadows && light.shadows();
-            if (light.hasCone()) {
+            if (light.hasCone() && spots != null) {
+                spots.shine(spot++, light, occluded);
+            } else if (light.hasCone()) {
                 shineSpot(kept(areas, area++, AreaLightData::new), light, occluded);
             } else if (light.hasFacing()) {
                 shineArea(kept(areas, area++, AreaLightData::new), light, occluded);
@@ -128,17 +140,24 @@ final class VeilLights {
         }
         trim(points, point);
         trim(areas, area);
+        if (spots != null) {
+            trim(spots.lights, spot);
+        }
     }
 
     /** How many of Veil's lights stand for Luminel's, for the status command. */
     String report() {
-        return points.size() + " point lights and " + areas.size() + " area lights in Veil's renderer";
+        String spotLights = spots == null ? "" : ", " + spots.lights.size() + " spot lights";
+        return points.size() + " point lights, " + areas.size() + " area lights" + spotLights + " in Veil's renderer";
     }
 
     /** Takes every light out of Veil's renderer and lets Veil's buffers go. */
     void release() {
         trim(points, 0);
         trim(areas, 0);
+        if (spots != null) {
+            trim(spots.lights, 0);
+        }
         if (buffersHeld) {
             VeilRenderSystem.renderer().disableBuffers(BUFFERS);
             buffersHeld = false;
@@ -173,7 +192,7 @@ final class VeilLights {
         if (!clear) {
             behind = AREA_BEHIND;
         }
-        float length = orient(area, light);
+        float length = orient(area.getOrientationMutable(), light);
         area.setSize(length / 2, 0).setAngle(FACING_ANGLE).setDistance(light.reach())
             .setOcclusionEnabled(occluded && clear);
         shine(area, light);
@@ -184,25 +203,25 @@ final class VeilLights {
     }
 
     /**
-     * Places an area light for a spot light: no wider than a point, at the spot's place, turned to its aim ({@link
-     * #orient}), its angle the spot's outer cone, solid blocks stopping it when {@code occluded}, unless it lies inside
-     * a solid block, whose block Veil's march would count, when it shines without occlusion, as a point does there.
+     * Places an area light for a spot light, where Veil has no spot lights: no wider than a point, at the spot's place,
+     * turned to its aim ({@link #orient}), its angle the spot's outer cone, solid blocks stopping it when {@code
+     * occluded} unless it lies inside a solid block, whose block Veil's march would count.
      */
     private void shineSpot(AreaLightData area, DrawnLight light, boolean occluded) {
-        orient(area, light);
+        orient(area.getOrientationMutable(), light);
         area.setSize(0, 0).setAngle(light.coneOuter()).setDistance(light.reach())
-            .setOcclusionEnabled(occluded && !stopsLight(light.x1(), light.y1(), light.z1()));
+            .setOcclusionEnabled(occluded && notInSolidBlock(light));
         shine(area, light);
         // Last, as only the position marks the light changed for Veil 4.3, its orientation with it.
         area.getPositionMutable().set(light.x1(), light.y1(), light.z1());
     }
 
     /**
-     * Turns an area light's face to a light's facing, its length along the light's stretch, or any way across the
+     * Turns one of Veil's lights to a light's facing, its length along the light's stretch, or any way across the
      * facing for a point; the stretch's length across the facing, in blocks. Veil turns a point in the world into the
      * light's own frame with its orientation: its length along x, across it y, the way it shines z.
      */
-    private float orient(AreaLightData area, DrawnLight light) {
+    private float orient(Quaternionf orientation, DrawnLight light) {
         out.set((float) light.facingX(), (float) light.facingY(), (float) light.facingZ());
         along.set((float) (light.x2() - light.x1()), (float) (light.y2() - light.y1()),
             (float) (light.z2() - light.z1()));
@@ -217,8 +236,13 @@ final class VeilLights {
             along.div(length);
         }
         out.cross(along, across);
-        area.getOrientationMutable().setFromNormalized(turn.set(along, across, out)).conjugate();
+        orientation.setFromNormalized(turn.set(along, across, out)).conjugate();
         return length;
+    }
+
+    /** Whether a spot light lies in no solid block, which Veil's march would count, so that occlusion may stop it. */
+    private boolean notInSolidBlock(DrawnLight light) {
+        return !stopsLight(light.x1(), light.y1(), light.z1());
     }
 
     /** Whether the block at a place in the world stops light, as Veil's grid counts it, so Veil's march ends there. */
@@ -289,5 +313,23 @@ final class VeilLights {
             }
         }
         return null;
+    }
+
+    /**
+     * Veil's own spot lights, from 4.4: at a spot light's place, turned to its aim, Veil's size its outer cone and
+     * Veil's angle the band it fades over to the inner. A class of its own, which Veil 4.3, lacking them, never loads.
+     */
+    private final class Spots {
+        private final List<LightRenderHandle<SpotLightData>> lights = new ArrayList<>();
+
+        /** Places the {@code index}th spot light kept for a light, solid blocks stopping it when {@code occluded}. */
+        void shine(int index, DrawnLight light, boolean occluded) {
+            SpotLightData spot = kept(lights, index, SpotLightData::new);
+            orient(spot.getOrientationMutable(), light);
+            spot.setSize(light.coneOuter()).setAngle(Math.max(light.coneOuter() - light.coneInner(), LEAST_FADE))
+                .setDistance(light.reach()).setOcclusionEnabled(occluded && notInSolidBlock(light));
+            VeilLights.shine(spot, light);
+            spot.getPositionMutable().set(light.x1(), light.y1(), light.z1());
+        }
     }
 }

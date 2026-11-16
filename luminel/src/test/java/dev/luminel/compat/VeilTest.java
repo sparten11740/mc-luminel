@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 /**
  * Whether Veil's lights can draw Luminel's: only with Veil installed from 4.3 up to, not including, 5, the versions
  * whose light renderer the backend was built against, and never with Iris installed, shader pack or not, as Veil then
- * adds no buffers to light from.
+ * adds no buffers to light from; and whether Veil's own spot lights draw Luminel's, from 4.4.
  */
 class VeilTest {
     @Test
@@ -32,6 +32,15 @@ class VeilTest {
     @Test
     void installedInASupportedVersionWithoutIrisVeilIsUsable() {
         assertTrue(Veil.of(mods(Map.of(Veil.MOD_ID, "4.5.2"))).usable());
+    }
+
+    @Test
+    void spotLightsAreVeilsOwnFromFourFour() {
+        assertFalse(Veil.of(mods(Map.of(Veil.MOD_ID, "4.3.2+mc1.21.1"))).hasSpotLights());
+        assertTrue(Veil.of(mods(Map.of(Veil.MOD_ID, "4.4.0"))).hasSpotLights());
+        assertTrue(Veil.of(mods(Map.of(Veil.MOD_ID, "4.5.2"))).describe().contains("spot lights as cones"));
+        assertFalse(Veil.of(mods(Map.of(Veil.MOD_ID, "5.0.0"))).hasSpotLights());
+        assertFalse(Veil.of(mods(Map.of())).hasSpotLights());
     }
 
     @Test

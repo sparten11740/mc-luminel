@@ -166,7 +166,8 @@ the example and its copy together, and the guide's prose with any change to what
   spot under it by at least 20; as a spot aimed straight down in a cone of 10 and 20 degrees it tints the spot under
   it by at least 40 and leaves the one beside it, within its reach but outside its cone, within 5; aimed sideways it
   leaves the spot under it within 5 too; skipped where the backend drawing draws lights but no spot lights, as the
-  status's `kinds` say, so it fails under `--backend none` and without the cone),
+  status's `kinds` say, so it fails under `--backend none` and without the cone; under `--backend veil` it fails on
+  brightness alone, +23 under the spot with Veil 4.4's own spot lights, +19 with 4.3's area lights),
   `cap` (a grid of 44 more lights than the backend takes, round the player, beside a red light over the pad: the
   backend is handed its cap, the red light still tints its spot, and once cleared none are handed), `sight` (as many
   lights hung over the camera, out of its sight as it looks down at the pad, each ranking above a red light over the
@@ -380,7 +381,8 @@ the example and its copy together, and the guide's prose with any change to what
   `ClearOfBlocks` (how far behind a strip a backend whose shadows count the light's own block may draw it from) and
   the none backend (`Backend.NONE`); `compat/Iris` the reflective shader-pack check, reported in the status and the
   log, and whether the pack in use declares the contract (its properties name `luminel:lights`, read from Iris's own
-  classes), `compat/Veil` whether Veil's lights can draw (Veil 4.3 up to 5 installed, Iris not installed at all),
+  classes), `compat/Veil` whether Veil's lights can draw (Veil 4.3 up to 5 installed, Iris not installed at all) and
+  whether Veil has spot lights of its own (4.4 on),
   `compat/Sable` Sable's ships, read by reflection through the companion API Sable carries (`sablecompanion` 1.x from
   1.6, the exact box of a ship's blocks from Sable's own classes where they can be reached): each frame those within
   80 blocks of the camera, at most 8, nearest first, each a `backend/Ship` with the box of its blocks in its plot and
@@ -554,7 +556,8 @@ the example and its copy together, and the guide's prose with any change to what
   shader, writes it out again and links it (see Rules, Other mods). 1.21.1 has Veil too: `backend/VeilBackend` is the
   backend handing each frame's lights to Veil's light renderer, available once `compat/Veil` allows and the player has
   first been in a world ten seconds, and `backend/VeilLights` the calls into Veil (a light facing every way as point
-  lights, a segment as points half its reach apart; a spot light as an area light no wider than a point, its angle the
+  lights, a segment as points half its reach apart; a spot light as Veil's own spot light from 4.4, in a class of its
+  own, `VeilLights.Spots`, which 4.3 never loads, and before as an area light no wider than a point, its angle the
   outer cone; a facing light as an area light), Veil's buffers held on from the first light drawn until another backend
   takes over. Its shadows are Veil's own occlusion (`setOcclusionEnabled`, a ray marched per pixel through Veil's own
   grid of the blocks round the camera, 64 a side), for the lights with shadows while the player has them on, so the
@@ -609,13 +612,14 @@ the example and its copy together, and the guide's prose with any change to what
   (`Iris.getCurrentPack`, `ShaderPack.getIrisCustomTextureDataMap`, unchanged from 1.8 to 1.11) for whether the pack
   declares the contract, which a pack reads through the texture alone, and Blockpilot's API is compiled against only by
   `src/playtest`, which never reaches the jar, while Blockpilot itself only joins the dev client's runtime classpath.
-  Veil is compiled against on the 1.21.1 nodes alone (`compileOnly`, Veil 4.3.0, the first it draws with, from Veil's
-  Maven; `luminel/veil.gradle.kts`), touched only in that tree's `backend/VeilLights`, made only once `compat/Veil` has
-  found it installed, and never bundled (the audit refuses its classes in any jar). Sable is never compiled against:
-  its ships are read by reflection behind a mod-list check (`compat/Sable`), through its companion API's public names
-  and, where they can be reached, Sable's own for the exact box of a ship's blocks; the blocks of a ship that cast its
-  shadows are read from the client level at their places in the plot, as any other block. Nothing of the game's or
-  Sodium's terrain shaders is patched. A mixin only hands over what a loader's events do not; it lives in
+  Veil is compiled against on the 1.21.1 nodes alone (`compileOnly`, Veil 4.4.0, from Veil's Maven;
+  `luminel/veil.gradle.kts`; its spot lights asked for only where `compat/Veil` finds 4.4 on, every other call one
+  4.3.0, the first it draws with, has too), touched only in that tree's `backend/VeilLights`, made only once
+  `compat/Veil` has found it installed, and never bundled (the audit refuses its classes in any jar). Sable is never
+  compiled against: its ships are read by reflection behind a mod-list check (`compat/Sable`), through its companion
+  API's public names and, where they can be reached, Sable's own for the exact box of a ship's blocks; the blocks of a
+  ship that cast its shadows are read from the client level at their places in the plot, as any other block. Nothing of
+  the game's or Sodium's terrain shaders is patched. A mixin only hands over what a loader's events do not; it lives in
   `platform/<loader>/mixin`, and its config is not required.
 - **Veil and the 1.21.1 shaders.** Veil, which Sable carries, parses every core shader, ours among them, writes it out
   again and links it, then looks up every uniform the program has. So the 1.21.1 shaders, with what they import from

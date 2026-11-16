@@ -14,12 +14,11 @@ package dev.luminel.compat;
 public record Veil(String version, boolean irisLoaded) {
     /** Veil's mod id, by which the loader says whether it is there. */
     public static final String MOD_ID = "veil";
-    /**
-     * The first Veil version whose lights Luminel draws with: the 4.3 line, which Sable carries, has every call the
-     * backend makes, and the backend is compiled against 4.3.0 so that it makes no call a newer one added.
-     */
+    /** The first Veil version whose lights Luminel draws with: the 4.3 line, which Sable carries. */
     static final int FIRST_MAJOR = 4;
     static final int FIRST_MINOR = 3;
+    /** The first minor version of Veil 4 with spot lights of its own, which then draw Luminel's. */
+    static final int SPOT_LIGHTS_MINOR = 4;
     /** The first major version Luminel does not draw with: Veil 5 changes the light data's return types. */
     static final int LAST_MAJOR_EXCLUDED = 5;
 
@@ -33,7 +32,12 @@ public record Veil(String version, boolean irisLoaded) {
         return version != null && supported(version) && !irisLoaded;
     }
 
-    /** Why Veil's lights can or cannot draw, for the log and the status. */
+    /** Whether Veil has spot lights of its own (4.4 on), which draw Luminel's as cones, not as area lights. */
+    public boolean hasSpotLights() {
+        return ModVersions.between(version, FIRST_MAJOR, SPOT_LIGHTS_MINOR, LAST_MAJOR_EXCLUDED);
+    }
+
+    /** Why Veil's lights can or cannot draw, and how they draw spot lights, for the log and the status. */
     public String describe() {
         if (version == null) {
             return "Veil absent";
@@ -45,7 +49,7 @@ public record Veil(String version, boolean irisLoaded) {
         if (irisLoaded) {
             return "Veil " + version + " off, as Iris is installed and Veil then adds no buffers to light from";
         }
-        return "Veil " + version;
+        return "Veil " + version + (hasSpotLights() ? ", spot lights as cones" : ", spot lights as area lights");
     }
 
     /** Whether Luminel draws with that version of Veil: from 4.3 up to, not including, 5. */

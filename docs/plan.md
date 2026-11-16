@@ -40,10 +40,10 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   (`facing` is the same step), so every light has one direction, which every backend already turns with a pose and
   draws; its reach is capped at 32 as the others' are, the panel's 64 left out while a spot's visibility volume is a
   point's, whose cost grows with the cube of the reach. A backend draws the kinds it says it draws (`Backend.kinds`, the
-  status's kinds), approximately where it must (Veil draws a segment as points half its reach apart and a spot as an
-  area light no wider than a point), and is handed only those: the shader-pack backend draws no spot lights, as the
-  contract's texture carries no cone, so under such a pack a mod keeps its own fallback for its spots. Area lights not
-  before a backend draws them well.
+  status's kinds), approximately where it must (Veil draws a segment as points half its reach apart, and before 4.4 a
+  spot as an area light no wider than a point), and is handed only those: the shader-pack backend draws no spot
+  lights, as the contract's texture carries no cone, so under such a pack a mod keeps its own fallback for its spots.
+  Area lights not before a backend draws them well.
 - **Fields**: position in world blocks as doubles (Sable plots lie 2e7 blocks out); colour `0xRRGGBB` as it looks on
   a block; intensity 0 to 1, apart from colour so dimming keeps the hue; reach in blocks, a hard cutoff, clamped to
   32; an optional facing normal, so a strip on a wall does not light the room behind it. Light levels are not the
@@ -1146,13 +1146,23 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   but no conditional, so a conditional inside a sum is written out as another expression, which compiles: the face's
   shade, `squared.y * (y < 0 ? down : up)`, shaded every wall as if it faced up, so light on walls kept 60% of its
   strength under Veil (`cove` +47 against +30, `end` +61 where it reads +102); a conditional now stands alone.
-  Spot lights (15 November 2026): Veil 4.3 has no spot light, so a spot becomes an area light no wider than a point at
-  its place, its face turned to its aim and its angle the spot's outer cone. Veil fades it smoothly from straight out to
-  nothing at that angle, so it lights nothing past the outer cone, as ours does, but keeps full strength only straight
-  along the aim, having no inner cone: a spot looks narrower under Veil. It takes Veil's occlusion unless it lies inside
-  a solid block, as a point does. Seen with Veil 4.5.2: a red spot three blocks over the pad tints the spot under it +19
-  and the one beside it 0, and aimed sideways the spot under it 0; the `spot` check fails under `--backend veil` on
-  brightness alone, as `walls` and `mounted` do (a point light of the same reach tints the spot beside it only +4).
+  Spot lights: Veil 4.4 added its own (`SpotLightData`, FoundryMC/Veil pull request 175), which take a spot light whole:
+  our outer cone is Veil's size and the band from it to the inner cone Veil's angle (at least a thousandth of a radian,
+  as Veil's shader divides by it), full strength within the inner cone and a smooth fade to nothing at the outer, by the
+  angle where ours goes by its cosine. Since 16 November 2026 a spot light is one of them wherever `compat/Veil` finds
+  4.4 on (`hasSpotLights`), made in a class of its own (`VeilLights.Spots`) that 4.3 never loads. The node compiles
+  against 4.4.0: every other call compiles to the same bytes as against 4.3.0, and Veil's light classes and shaders are
+  unchanged from 4.4.0 to 4.5.2. Veil 4.3, which Sable 2.0.6 carries, has no spot light, so there a spot is still an
+  area light no wider than a point at its place, its angle the outer cone, which keeps full strength only straight along
+  the aim, as it has no inner cone: a spot looks narrower. Either takes Veil's occlusion unless it lies inside a solid
+  block, as a point does, and the status's pass says which Veil draws (`Veil 4.4.2, spot lights as cones`). Seen on
+  1.21.1 NeoForge, a red spot light of reach 6 hung three blocks over the pad, read 0.05, 0.6, 1.1, 1.6, 2.1 and 2.6
+  blocks from the spot under it in a cone of 30 and 40 degrees: Veil 4.4.2 +23, +22, +18, +14, +5, 0, our renderer +92,
+  +86, +76, +62, +26, 0, the same pool a quarter as bright; Veil 4.3.2 +23, +17, +9, +3, +1, 0. In the `spot` check's
+  cone of 10 and 20 degrees, 0.05 to 1.3 blocks out, Veil 4.4.2 reads +23, +23, +20, +10, +1, 0 against ours +92, +90,
+  +84, +49, +7, 0. The `spot` check fails under `--backend veil` on brightness alone, as `walls` and `mounted` do: +23
+  under the spot, 0 beside it and 0 aimed sideways with Veil 4.4.2, +19, 0 and 0 with 4.3.2 (a point light tints the
+  spot beside it +4 under both).
 
 ## 6. Testing
 

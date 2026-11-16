@@ -304,6 +304,23 @@ the same warnings as on NeoForge (its own shaders failing OpenGL's validation of
 vanilla-shader processor skipping Luminel's three core shaders, which it does not draw with; Luminel's shaders pass
 through it without those since 94e3c5d).
 
+### Veil 4.4's spot lights, 1.21.1
+
+Veil 4.4.2 alone (`--mods veil`: Modrinth versions lqnq1zbg for NeoForge and 2u2pRGbA for Fabric, pinned in
+`tools/renderers.mjs`) and Veil 4.3.2 inside Sable 2.0.6 (`--mods sable`), each under `--backend veil`. The log says how
+each draws spot lights: `Veil 4.4.2, spot lights as cones`, `Veil 4.3.2, spot lights as area lights`.
+
+`spot` under 4.4.2, NeoForge and Fabric alike: a point beside +4; the spot under +23, beside 0; aimed sideways, under 0.
+Under 4.3.2: +4; +19, 0; 0. It fails on brightness alone, as before. A red spot of reach 6 three blocks up in a cone of
+30 and 40 degrees, read 0.05, 0.6, 1.1, 1.6, 2.1 and 2.6 blocks out: 4.4.2 +23, +22, +18, +14, +5, 0; our renderer +92,
++86, +76, +62, +26, 0; 4.3.2 +23, +17, +9, +3, +1, 0. Seen: under 4.4.2 the same soft disc as our renderer's, a quarter
+as bright; under 4.3.2 a smaller one, bright only in its middle.
+
+With Sable and our renderer, nothing changed: `lights` +88 and +75, `spot` +91, 0, 0, `walls` west +71, east +33, 0 with
+the wall, `mounted` +87 and +79, `quiet` held. Under `--backend veil` with 4.3.2 the readings are those from before:
+`walls` west +26, east +10, 0 with the wall, +10 with shadows off; `mounted` +11 and +38 (+39 before); `lights` +22 and
++21, failing on brightness; `quiet` held.
+
 ### Cost at a real 1080p window, 1.21.11 NeoForge
 
 How: the dev client's window set to 960 by 540 points, which this Mac's Retina screen draws at 1920 by 1080 pixels:

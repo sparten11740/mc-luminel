@@ -238,7 +238,8 @@ final class Flashlight implements PoseSource {
 The pose reads the player every frame because the game makes a new one on respawn, and returning false hides the
 beam. `HIGH` priority keeps the player's light when there are too many. Shader packs that draw the lights
 themselves have no spot lights yet, so check `LuminelApi.status().draws(SpotLight.class)` and keep your own beam
-there.
+there. Veil draws the full cone from 4.4; Veil 4.3, which Sable carries, is bright only along the aim, so the beam
+looks narrower.
 
 ## 5. Lights that move
 

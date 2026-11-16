@@ -80,7 +80,7 @@ public final class VeilBackend implements Backend {
     public void draw(Frame frame, List<? extends DrawnLight> lights) {
         try {
             if (this.lights == null) {
-                this.lights = new VeilLights();
+                this.lights = new VeilLights(veil.hasSpotLights());
             }
             this.lights.draw(frame.target(), lights, frame.shadows());
         } catch (RuntimeException | LinkageError e) {
