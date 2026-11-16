@@ -400,7 +400,8 @@ the build: change the example and its copy together, and the guide's prose with 
 ## Layout
 
 - `settings.gradle.kts`: the nodes and `luminel-api`; `build.gradle.kts` pins the plugin versions.
-  `luminel/stonecutter.gradle.kts`: the active node and the loader constants (`//? if fabric`, `//? if neoforge`).
+  `luminel/stonecutter.gradle.kts`: the active node, the loader constants (`//? if fabric`, `//? if neoforge`) and
+  the renames 26.3 made in the GPU API.
   `luminel/build.<loader>.gradle.kts`: each loader's build, sharing `common.gradle.kts` (identity, Java, licences,
   leaving the other loader's half out) and `version-sources.gradle.kts` (the version tree).
   `luminel/versions/<node>/gradle.properties`: each node's numbers and its version tree
@@ -431,10 +432,13 @@ the build: change the example and its copy together, and the guide's prose with 
   placed lights stand in for (`Light.standingIn`): those each light lies in or touches, but not one a stretch ends
   against, worked out as it is placed or moved and never by the frame's choice, a light in a group following a pose,
   in a ship's plot or a flash standing in for none, one whose blocks change twice in a second for none until it has
-  rested a second, and all of them together with a count of how often that set changed. `backend/` the `Backend`
-  interface, the `Frame` and the
-  `DrawnLight`s (each a stretch between two ends, with its fade and a spot light's cone round its facing) a backend is
-  handed each frame, the `BackendSelector` that picks one each frame (in the version's order of preference, the player's
+  rested a second, and all of them together with a count of how often that set changed; `DrawnLight` (a stretch
+  between two ends, with its fade and a spot light's cone round its facing), `Ship` and `BlockCells` are what the
+  engine hands on, and `lights/` imports nothing else of Luminel's but the API. `backend/` the `Backend` interface
+  with its `Capabilities` (shadows, ships' shadows, stand-ins, laying light on the game's picture, drawing inside a
+  shader pack), the `Frame` a backend is handed each frame with its lights (the view, the target, the frustum,
+  whether shadows are drawn and whether a shader pack draws the world), the `BackendSelector` that picks one each
+  frame (in the version's order of preference, the player's
   setting putting one first, or held to one by the command; under a shader pack only a backend drawing inside it,
   unless the player's setting draws the lights over it), `ShaderPackBackend` (`shaderpack`, available while the pack
   in use declares the contract: it draws nothing itself, but writes each frame's lights, before the level is drawn,
@@ -469,8 +473,13 @@ the build: change the example and its copy together, and the guide's prose with 
   `client/ClientConfig` the player's settings in `config/luminel.json` (`backend`: `auto` or a backend's id;
   `drawUnderShaderPacks`, false by default; `shadows`, true by default; `maxLights`, `auto` by default, the backend's
   own cap, or fewer lights drawn at once; a key it does not know passed over);
-  `render/LightBlocks`
-  the uniform blocks every version's renderer writes alike for the shared shader include, `render/GameLightGrid` the
+  `render/DepthLights` our renderer, the backend `depth`, the same on every version: it keeps what the pass reads
+  (the grids below, the volumes, the tiles, their textures), is told of chunks, blocks and light, runs each frame's
+  sequence and frees it all when another backend takes over, through `render/DepthGpu`, the GPU calls each tree's
+  `DepthLightRenderer` makes for it (an RGBA8 texture made and written, a uniform block written, the scene copied,
+  the pass drawn, and `PassClock`, which times it); `render/ShaderContract` names the uniform blocks, samplers and
+  defines the shader and the trees share; `render/LightBlocks`
+  the uniform blocks as written for the shader, `render/GameLightGrid` the
   game's own light round the camera, its block light and sky light a byte a block in the same window of sections as
   the occlusion grid, each section a rectangle of an RGBA8 texture uploaded as its bytes change, from which the shader
   takes the game's light out of each lit surface's colour, and `render/LevelGameLight`, which keeps it for the level
@@ -507,10 +516,9 @@ the build: change the example and its copy together, and the guide's prose with 
   ship's transform from the world back into its plot, and `render/LevelOcclusion`, which keeps them for the level the
   player is in (the camera's grid made as the first light with shadows is drawn, kept half a minute after the last, the
   ships' grids read in what is left of the same half millisecond, both told of chunks and block changes, a ship's
-  arriving through the same events and mixin at its plot position, read through the version's `render/Occluders`) and
-  hands the camera's grid to a backend drawing shadows in the `Frame` unless it keeps its own record of the blocks, as
-  Veil's backend does (`Backend.needsOcclusionGrid`), and to a backend drawing ships' shadows
-  (`Backend.drawsShipShadows`, 1.21.1's renderer) the ships' grids and `ShipShadows` too; `render/VisibilityVolume` one
+  arriving through the same events and mixin at its plot position, read through the version's `render/Occluders`), for
+  `DepthLights`, which names the ships only where the tree's shader reads their shadows (1.21.1's);
+  `render/VisibilityVolume` one
   light's visibility volume, the share of the light seen from the middle of each block within its reach, a ray marched
   block by block from each to the light (its own block never hiding it, a light within a quarter block of a solid face
   shining from beyond it; a ray missing the box round the volume's solid blocks clear unmarched), with the clear box
@@ -533,14 +541,14 @@ the build: change the example and its copy together, and the guide's prose with 
   and `DebugOverlay` the lines `/luminel debug on` draws for the nearest 64 lights within 48 blocks (point or stretch,
   reach as a circle or box, facing, a spot's cone, coloured by state) through the version's `render/DebugLines`;
   `LuminelClient` what starts on a client: it starts the API on the first client tick, ticks the leases
-  unless the game is paused, takes every light away when the player leaves a level and drops what it kept of it (the
-  grids, stand-ins, ships and each backend's volumes, `Backend.leaveLevel`), publishes the status and draws each
+  unless the game is paused, takes every light away when the player leaves a level and has each backend drop what it
+  kept of it (`Backend.leaveLevel`), forwards chunks, blocks and light changes to our renderer and the block lights,
+  notes once a frame whether a shader pack is in use, publishes the status and has the active backend draw each
   frame: before the level is drawn for a backend drawing inside a shader pack (`beforeLevel`), and once the world the
-  lights light is drawn for every other (`drawFrame`), telling the backend in the `Frame` whether to draw shadows (it
-  draws them, the player has them on and a light drawn asks for them) and handing it the grids then, the camera's and
-  the ships', and the grid of the game's light to a backend that reads it (`Backend.needsGameLight`); after a
-  backend that lays the light on the picture itself (`Backend.drawsOntoPicture`, our renderer) it tells the mods that
-  draw after the lights, the game's model-view matrix holding the level's view meanwhile.
+  lights light is drawn for every other (`drawFrame`), telling it in the `Frame` whether to draw shadows (it draws
+  them, the player has them on and a light drawn asks for them); after a backend that lays the light on the picture
+  itself it tells the mods that draw after the lights, the game's model-view matrix holding the level's view
+  meanwhile.
   `resources/assets/luminel/shaderpack/luminel.glsl` is the contract's include, which packs copy, written by
   `tools/include.mjs`. `platform/neoforge/` and `platform/fabric/` hold each loader's entry point, which starts the
   client, ticks it, registers the command and tells it of chunks arriving in the client level and leaving it, each
@@ -567,78 +575,43 @@ the build: change the example and its copy together, and the guide's prose with 
   `AFTER_SKY`) or the frustum is set up (Fabric's `AFTER_SETUP`), and puts Luminel's line on the debug screen on
   NeoForge (an entry in the default profile from 1.21.11, `RegisterDebugEntriesEvent`;
   `CustomizeGuiOverlayEvent.DebugText` on 1.21.1); on Fabric a mixin does (`mixin/DebugEntrySystemSpecsMixin` beside
-  the system's lines from 1.21.11, `mixin/DebugScreenOverlayMixin` in the game information on 1.21.1). `src/1.21.11`
-  serves 1.21.11, 26.1.2 and 26.2: `render/DepthLightRenderer` is our backend on the render pipeline API,
-  `render/LightPipelines` its pipelines and `render/LevelFrame` the frame both loaders' wiring hands it, each
-  version's calls in `//? if` blocks (26.2's bind group layouts, timestamps, Vulkan's zero-to-one depth and reversed
-  depth among them); the renderer draws after the opaque terrain and entities, its lights with one quad over the part
-  of the screen they reach, each pixel trying the lights round the camera and those its tile lists (the `TileSampler`
-  texture, written each frame),
-  projecting it through the game's own projection buffer and inverting it in the shader, its default shaping growing
-  each light by the share of each channel the surface showed before any light (`LUMINEL_HEADROOM_BOOST` in the shared
-  `lighting.glsl`, read from a copy of the scene taken each frame lights are drawn), so that screened light keeps more
-  of its strength on a mid-grey surface, and multiplying it first by the surface's own colour, grown within about a
-  block of the light's source by as much as the surface's brightness lets it, never past what white shows
-  (`luminelOnSurface`), the scene copy divided by the game's own light on the surface as the game lit it
-  (`luminelSurface` in `lighting.glsl`): the grid of the
-  game's light round the camera (`GameLightSampler`) read in the layer of air before each pixel's face, its corners
-  blended and darkened as the game's smooth lighting does, through the game's lightmap (`LightTexture`'s view on
-  1.21.11, the game renderer's `levelLightmap()` from 26.1, read with linear filtering), and the face's shade for its
-  facing, by `#moj_import <luminel:game_light.glsl>`, gated off where the game's light is too dim for a colour to show;
-  each light with shadows is dimmed by its visibility volume, read half a block off the lit surface with linear
-  filtering between the eight blocks round that place, counting only those that let light through, from the volumes'
-  texture (`VolumeSampler`) and the light's entry in a uniform block of its own (`LuminelShadows`), uploaded as each
-  volume is worked out, by the maths every version's shader shares (`#moj_import <luminel:occlusion.glsl>`: the clear
-  box skipping the read, a light waiting for its first volume not shown, shadows fading out from 40 to 48 blocks from
-  the camera); and Fabric's wiring takes the after-level moment, where the lights go under a shader pack, from
-  `platform/fabric/mixin/GameRendererMixin`, named in fabric.mod.json only where the tree has a mixin config
-  (`src/<tree>/templates/luminel.mixins.json`). `src/1.21.11/resources` holds the vertex and fragment shaders, which
-  import the lighting maths every version's shader shares (`#moj_import <luminel:lighting.glsl>`, in
-  `src/main/resources/assets/luminel/shaders/include`). A frame with a light standing in for its block's game light
-  is drawn, on every tree, by a variant of the default shaping's shader (the define `STAND_IN`: a pipeline of its own
-  from 1.21.11 on, the core shader `depth_lights_additive_stand_in` on 1.21.1) that reads the second grid, the game's
-  light without such blocks, in a texture laid out as the first, takes those blocks' share of each pixel out as far as
-  the stand-in lights themselves deliver as much, turns the rest of it to their hue (`luminelStandInBase` in
-  `game_light.glsl`), a light of the game's own warm white drawn, and the rest left, in the hue that share has at the
-  pixel (`luminelStandInColour`), and writes the finished colour unblended, as the screen blend cannot lower what it
-  screens into; frames without one are drawn as before. A pixel sums how far the lights standing in reach first,
-  unshaded; one any of them reaches reads the nine blocks of both grids once (`luminelStandInLight`) and shades those
-  lights only until what they deliver replaces the blocks' share wholly (`luminelStandInEnough`), keeping what the
-  first four deliver for adding them to it, so no light is shaded twice. Each light stands in as far as its colour's
-  w says (`luminelStandInShare`): how far it has taken its blocks over, times its fade.
-  `src/26.3` serves 26.3, whose GPU API
-  moved to `com.mojang.renderpearl`: the same renderer, drawn once the game's one main render pass has closed (NeoForge
-  `AfterLevel`, Fabric `END_MAIN`, and its mixin's after-level moment under a shader pack), from the frame
-  `render/LevelFrame` reads off the game's render state; its lights are drawn with the one quad through the game's
-  projection
-  buffer, view bobbing included, which its shader inverts, reading depth reversed (the far plane at 0) and Vulkan's
-  zero-to-one depth from the frame's block, importing the shared maths with `#include`; its default shaping grows each
-  light by the share of the headroom the surface had filled and takes on the surface's own colour by the grid of the
-  game's light and its lightmap (`levelLightmap()`), as 1.21.11's does, and each light with shadows is dimmed by its
-  visibility volume, as 1.21.11's are: the volumes' texture (`VolumeSampler`, linear filtering) and the `LuminelShadows`
-  block in its bind group layout beside the other blocks, written in the command stream as they are, read by `#include
-  <luminel:occlusion.glsl>`. `src/1.21.1` predates the render pipeline API: its `render/DepthLightRenderer` draws the
-  same pass in plain OpenGL, its lights with one quad over the part of the screen they reach, from no vertices, the
-  tiles in a GL texture of its own, projected through the game's projection (`RenderSystem`'s, view bobbing included) as
-  `ProjMat`, which its vertex shader inverts, the default shaping's quad blended ONE, ONE_MINUS_SRC_COLOR, each light
-  grown first as on the
-  other trees (by the shared `LUMINEL_HEADROOM_BOOST`, from a copy of the scene taken each frame lights are drawn) and
-  taking on the surface's own colour by the grid of the game's light, in a GL texture of its own (RGBA8, written with
-  `glTexSubImage2D`), and the game's lightmap, whose GL texture the game hands its shaders as their third, read as
-  1.21.1's terrain reads it, with a core shader for each shaping from `render/LightShaders` (registered as the game
-  loads its shaders), the uniform blocks in GL buffers bound by hand each time it draws, and a framebuffer of its own
-  holding only the main colour; each light with shadows is dimmed by its visibility volume as on 1.21.11, the volumes in
-  a GL texture of its own (RGBA8, linear filtering, written with `glTexSubImage2D`), each light's entry in a fourth
-  uniform buffer (`LuminelShadows`), the frame's block carrying `ViewToWorld` and `CameraFraction`, and the light shader
-  importing the shared maths (`#moj_import <luminel:occlusion.glsl>`); it alone draws the shadows of Sable's ships,
-  which exist on this version alone, each light's ship entry in a fifth uniform buffer (`LuminelShipShadows`), named in
-  the spare fourth int of its entry in the fourth, and multiplied in by `luminelShipVisibility`, which the other trees'
-  shaders import and leave unused; its wiring draws after block entities (NeoForge's `AFTER_BLOCK_ENTITIES`, Fabric's
-  `BEFORE_DEBUG_RENDER`) and, under a shader pack, after the level (NeoForge's `AFTER_LEVEL`, Fabric's own
-  `GameRendererMixin`). `src/1.21.1/resources` holds its shaders: the vertex shader placing the quad, each shaping's
-  fragment shader defining its mode and importing the shader's body (`luminel:depth_lights.glsl`), and the room in the
-  uniform blocks both import (`luminel:depth_lights_room.glsl`). They are written for Veil, which reads every core
-  shader, writes it out again and links it (see Rules, Other mods). 1.21.1 has Veil too: `backend/VeilBackend` is the
+  the system's lines from 1.21.11, `mixin/DebugScreenOverlayMixin` in the game information on 1.21.1).
+  There are two trees. `src/1.21.11` serves every version from 1.21.11 on, each version's calls in `//? if` blocks and
+  26.3's move of the
+  GPU API to `com.mojang.renderpearl` made as renames (`luminel/stonecutter.gradle.kts`, which also has the shaders'
+  headers take `//? if`): `render/DepthLightRenderer` is `DepthGpu` on the game's GPU API, `render/LightPipelines`
+  its two pipelines (the lights screened into the main colour, and `STAND_IN`, written unblended),
+  `render/QueryPassTimer` and `render/TimestampPassTimer` the pass's clock before and from 26.2, and
+  `render/LevelFrame` the frame both loaders' wiring hands on. The pass goes on after the opaque terrain and
+  entities up to 26.2; on 26.3, whose main pass is one render pass that no other may open inside of, once it has
+  closed (NeoForge `AfterLevel`, Fabric `END_MAIN`). The quad goes through the game's own projection buffer, view
+  bobbing included; depth is reversed from 26.2 and zero-to-one where the device says. Fabric's wiring takes the
+  after-level moment, where the lights go under a shader pack, from `platform/fabric/mixin/GameRendererMixin`, named
+  in fabric.mod.json only where the tree has a mixin config (`src/<tree>/templates/luminel.mixins.json`).
+  `src/1.21.1` predates that API: its `render/DepthLightRenderer` is `DepthGpu` in plain OpenGL, with two core
+  shaders from `render/LightShaders` (registered as the game loads its shaders, their blocks checked against what is
+  written), the uniform blocks in GL buffers bound by hand each time it draws, a framebuffer of its own holding only
+  the main colour, so the depth it reads is not attached to what it draws into, the game's lightmap taken from the
+  shaders' third texture, and the quad blended ONE, ONE_MINUS_SRC_COLOR; it alone draws the shadows of Sable's ships
+  (`LuminelShipShadows`, a fifth block). Its wiring draws after block entities (NeoForge's `AFTER_BLOCK_ENTITIES`,
+  Fabric's `BEFORE_DEBUG_RENDER`) and, under a shader pack, after the level (NeoForge's `AFTER_LEVEL`, Fabric's own
+  `GameRendererMixin`).
+  The light shader is one body for every tree, in `src/main/resources/assets/luminel/shaders/include`:
+  `depth_lights.glsl`, with `depth_lights_inputs.glsl` (the samplers and their texel readers), `lighting.glsl` (the
+  maths packs share too), `occlusion.glsl` (the visibility volumes) and `game_light.glsl` (the game's light on a
+  surface, and stand-ins). A tree's fragment shader is its header: the version line, the imports in order, how its
+  game reads the lightmap, its in and out (`src/1.21.11/resources`; on 1.21.1 `include/depth_lights_header.glsl`,
+  imported by `core/depth_lights.fsh` and `core/depth_lights_stand_in.fsh`, with `depth_lights_room.glsl` for the
+  blocks' room and `LUMINEL_SHIP_SHADOWS`). The body lights each pixel from its depth: it tries the lights round the
+  camera and those its tile lists, takes its normal from its neighbours, multiplies each light by the surface's own
+  colour (the scene's copy divided by the game's light on the surface, `luminelSurface`, grown near the light's
+  source, `luminelOnSurface`), grows it by the headroom the surface had filled (`LUMINEL_HEADROOM_BOOST`), dims it by
+  its visibility volume read half a block off the surface, and screens the lights into one another. With `STAND_IN`
+  it reads the second grid, takes the stood-in blocks' share of the pixel out as far as the stand-in lights deliver
+  as much, turns the rest to their hue (`luminelStandInBase`, `luminelStandInColour`) and writes the finished colour
+  unblended; each light stands in as far as its colour's w says (`luminelStandInShare`). The body is written for
+  Veil, which reads every core shader of 1.21.1's, writes it out again and links it (see Rules). 1.21.1 has Veil too:
+  `backend/VeilBackend` is the
   backend handing each frame's lights to Veil's light renderer, available once `compat/Veil` allows and the player has
   first been in a world ten seconds, and `backend/VeilLights` the calls into Veil (a light facing every way as point
   lights, a segment as points half its reach apart, dimmed by their overlap; a spot light as Veil's own spot light from
@@ -713,15 +686,15 @@ the build: change the example and its copy together, and the guide's prose with 
   `platform/<loader>/mixin`, and its config is not required.
 - **Veil and the 1.21.1 shaders.** Veil, which Sable carries, parses every core shader, ours among them, writes it out
   again and links it, then looks up every uniform the program has. So the 1.21.1 shaders, with what they import from
-  the shared tree, declare no function without its body (Veil's writer throws on one; `luminel:occlusion.glsl` leaves
-  its declaration out for a shader defining `LUMINEL_VOLUME_TEXEL_DEFINED`), use no while loop (written out without
-  its semicolons) and no increment as a statement of its own (`at++;` is written out without its semicolon, so
-  `at += 1;`), and keep every uniform block to arrays of two or more ints, floats, their vectors or float matrices:
+  the shared tree, the light shader's body among it, declare no function without its body (Veil's writer throws on
+  one, so the shared includes declare none: the readers they call are defined before them), use no while loop
+  (written out without its semicolons) and no increment as a statement of its own (`at++;` is written out without
+  its semicolon, so `at += 1;`), and keep every uniform block to arrays of two or more ints, floats, their vectors or
+  float matrices:
   a lone member, or an array of structs, is warned of member by member at every link. A block is declared as rows
-  (`ivec4 Frame[7]`, `ivec4 Shadows[MAX_LIGHTS * 3]`, `ivec4 ShipShadows[MAX_SHIP_SHADOWS * 6]`) in the bytes the
-  shared code writes, floats read with
-  `intBitsToFloat`. `LightShaders` logs any member of any block that breaks this as a shader loads, and the `quiet`
-  check fails on that line and on Veil's.
+  (`ivec4 Frame[11]`, `ivec4 Shadows[MAX_LIGHTS * 3]`, `ivec4 ShipShadows[MAX_SHIP_SHADOWS * 6]`) in the bytes the
+  shared code writes, floats read with `intBitsToFloat`, on every tree, as the body is one. `LightShaders` logs any
+  member of any block that breaks this as a shader loads, and the `quiet` check fails on that line and on Veil's.
 - **Cost.** The pass runs once a frame, only when lights are placed, over at most `LightBlocks.MAX_LIGHTS`; a pixel
   rebuilds its position and normal once and tries only the lights round the camera and those of its tile; the scene is
   copied once a frame lights are drawn. The game's light without the blocks lights stand in for exists only while a

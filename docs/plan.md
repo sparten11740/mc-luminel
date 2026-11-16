@@ -277,13 +277,20 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
 
 ## 5. Rendering
 
-- **One renderer, three version trees**: `src/1.21.1` (plain GL: a `ShaderInstance`, the depth texture's GL id, raw
-  GL uniform buffers, drawn into a framebuffer of our own holding only the main colour, never sampling depth from the
-  framebuffer being drawn); `src/1.21.11` for 1.21.11, 26.1.2 and 26.2 (`RenderPipeline`, `RenderPass`,
-  `MappableRingBuffer`, the pipeline builder's changes behind Stonecutter conditions; 26.2's Vulkan path, its
-  zero-to-one depth range and its reversed depth, cleared to 0, told to the shader, never assumed); `src/26.3` (the GPU
-  API under `com.mojang.renderpearl`, one open main pass). One GLSL core shared by all,
-  `assets/luminel/shaders/include/lighting.glsl`.
+- **One renderer, written once** (16 November 2026): `render/DepthLights` in the shared tree keeps the renderer's
+  state and runs each frame's sequence, and the light shader's body is one shared include
+  (`assets/luminel/shaders/include/depth_lights.glsl`, in the form Veil accepts). A version tree holds only the GPU
+  calls behind `render/DepthGpu` (an RGBA8 texture made and written, a uniform block written, the scene copied, the
+  pass drawn and timed) and a shader header of about twenty lines. Before, each of three trees held the whole
+  renderer and the whole shader, every feature was written three times (cones, surface colour, stand-ins), and the
+  copies drifted: 26.3's lacked `showed()` and its timer stopped collecting. Two trees: `src/1.21.1` (plain GL: a
+  `ShaderInstance`, the depth texture's GL id, raw GL uniform buffers, drawn into a framebuffer of our own holding
+  only the main colour, never sampling depth from the framebuffer being drawn); `src/1.21.11` for every version from
+  1.21.11 on (`RenderPipeline`, `RenderPass`, `MappableRingBuffer`, the pipeline builder's changes behind Stonecutter
+  conditions; 26.2's Vulkan path, its zero-to-one depth range and its reversed depth, cleared to 0, told to the
+  shader, never assumed; 26.3's GPU API under `com.mojang.renderpearl`, renames Stonecutter makes, and its one open
+  main pass). A fallback tree for 26.3 was weighed against folding it in with `//? if >=26.3`: the fold left no file
+  behind, where the fallback would have kept eight and a rule in the build for which tree wins.
 - **Where**: after opaque features, so entities are lit and water draws over a lit floor (NeoForge 1.21.1
   `AFTER_BLOCK_ENTITIES`, 1.21.11 `AfterEntities`, 26.1 and 26.2 `AfterOpaqueFeatures`, 26.3 `AfterLevel`; Fabric
   `BEFORE_DEBUG_RENDER`, `BEFORE_TRANSLUCENT`, `AFTER_SOLID_FEATURES`, `END_MAIN`). Translucents, particles, clouds
@@ -477,7 +484,7 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   hue to the lights' hue (weighted by distance falloff alone, whole to three quarters of the reach) at the brightness
   it had, so the lamp's game light round corners, on faces turned away and in the light's shadow is its colour too,
   and no pixel is darker than the game drew it in its brightest channel. The screen blend cannot lower what it
-  screens into, so a frame with a stand-in is drawn unblended by a variant of the default shaping's shader that
+  screens into, so a frame with a stand-in is drawn unblended by a variant of the light shader that
   writes the finished colour from the scene's copy; other frames are drawn as before, and lights not standing in come
   out within 1 of 255 in a stand-in frame. Three variants were shot side by side on 1.21.11 NeoForge, sheets kept
   outside the repository: replacing alone left the game's warm light wherever the light itself was weaker (a strip
