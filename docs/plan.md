@@ -16,9 +16,7 @@ decisions come from a panel of three agents (API and ecosystem; rendering and pe
 ## 2. Nodes
 
 Minecraft 1.21.1, 1.21.11, 26.1.2, 26.2 and 26.3, each on Fabric and NeoForge: ten nodes, built by Stonecutter.
-Older versions (1.20.1) and Forge after 1.20.1 come when asked. Only the latest release is supported, every node
-fixed at once from the one tree; a node is dropped only with a new minor version, the release before saying so
-(docs/support.md, 16 November 2026).
+Older versions (1.20.1) and Forge after 1.20.1 come when asked.
 
 ## 3. The API (`dev.luminel.api`)
 

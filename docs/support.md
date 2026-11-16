@@ -3,12 +3,8 @@
 ## Minecraft versions and loaders
 
 Luminel is built for Minecraft 1.21.1, 1.21.11, 26.1.2, 26.2 and 26.3, each on NeoForge and Fabric. All ten come
-from one set of sources, so each release covers them all and a fix reaches every version at once. Only the latest
-release is supported; older ones get no fixes of their own.
-
-New Minecraft versions are added as NeoForge and Fabric reach them. A version is dropped only with a new minor
-version of Luminel, and the release before it says so. Forge and versions older than 1.21.1 are not supported; open
-an issue if you need them.
+from one set of sources, so each release covers them all and a fix reaches every version at once. Forge and versions
+older than 1.21.1 are not supported; open an issue if you need them.
 
 ## The API's version
 
