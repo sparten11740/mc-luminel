@@ -9,6 +9,7 @@ import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import dev.luminel.Luminel;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -58,6 +59,13 @@ public final class LightPipelines {
     /** The texture the tiles list the lights in, a texel a tile and then a texel an entry, read as it is. */
     public static final String TILE_SAMPLER = "TileSampler";
     /** The colour format of the main target, which the pipelines draw into and the renderer checks before drawing. */
+    /**
+     * The game's light round the camera without the blocks whose own light lights stand in for, read by the stand-in
+     * pipeline.
+     */
+    public static final String GAME_LIGHT_WITHOUT_SAMPLER = "GameLightWithoutSampler";
+    /** The define the stand-in pipeline's shader takes those blocks' light out of the picture by. */
+    private static final String STAND_IN_DEFINE = "STAND_IN";
     public static final GpuFormat TARGET_FORMAT = GpuFormat.RGBA8_UNORM;
     /** The define the shaders pick their mode by. */
     private static final String SHAPING_DEFINE = "SHAPING";
@@ -90,7 +98,21 @@ public final class LightPipelines {
         .withUniform(GAME_LIGHT_SAMPLER, UniformType.COMBINED_IMAGE_SAMPLER)
         .build();
 
+    /**
+     * What the stand-in pipeline binds besides: the game's light round the camera without the blocks whose own light
+     * lights stand in for ({@link StandIns}), a second texture laid out as the first.
+     */
+    private static final BindGroupLayout STAND_IN_LAYOUT = BindGroupLayout.builder()
+        .withUniform(GAME_LIGHT_WITHOUT_SAMPLER, UniformType.COMBINED_IMAGE_SAMPLER)
+        .build();
+
     private static final Map<Shaping, RenderPipeline> PIPELINES = build();
+    /**
+     * The default shaping's pipeline for a frame with a light standing in for its block's game light. It writes the
+     * finished colour unblended, the lights screened in the shader into the scene with that game light taken out, as
+     * no blend can darken what it is screened into.
+     */
+    private static final RenderPipeline STAND_IN = pipeline(Shaping.ADDITIVE, true);
 
     private LightPipelines() {
     }
@@ -102,19 +124,26 @@ public final class LightPipelines {
 
     /** Every pipeline, for NeoForge to register with the game. */
     public static List<RenderPipeline> all() {
-        return List.copyOf(PIPELINES.values());
+        List<RenderPipeline> all = new ArrayList<>(PIPELINES.values());
+        all.add(STAND_IN);
+        return List.copyOf(all);
+    }
+
+    /** The pipeline for a frame with a light standing in for its block's game light, in the default shaping. */
+    public static RenderPipeline standIn() {
+        return STAND_IN;
     }
 
     private static Map<Shaping, RenderPipeline> build() {
         Map<Shaping, RenderPipeline> pipelines = new EnumMap<>(Shaping.class);
         for (Shaping shaping : Shaping.values()) {
-            pipelines.put(shaping, pipeline(shaping));
+            pipelines.put(shaping, pipeline(shaping, false));
         }
         return pipelines;
     }
 
-    private static RenderPipeline pipeline(Shaping shaping) {
-        String name = shaping.name().toLowerCase();
+    private static RenderPipeline pipeline(Shaping shaping, boolean standIn) {
+        String name = shaping.name().toLowerCase() + (standIn ? "_stand_in" : "");
         BlendFunction blend = shaping == Shaping.ADDITIVE ? SCREENED : BlendFunction.ADDITIVE;
         RenderPipeline.Builder builder = RenderPipeline.builder()
             .withLocation(Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "pipeline/depth_lights_" + name))
@@ -127,8 +156,12 @@ public final class LightPipelines {
         if (shaping.readsGameLight()) {
             builder.withBindGroupLayout(GAME_LIGHT_LAYOUT);
         }
+        if (standIn) {
+            builder.withShaderDefine(STAND_IN_DEFINE).withBindGroupLayout(STAND_IN_LAYOUT);
+        }
+        Optional<BlendFunction> blended = standIn ? Optional.empty() : Optional.of(blend);
         return builder
-            .withColorTargetState(new ColorTargetState(Optional.of(blend), TARGET_FORMAT, ColorTargetState.WRITE_COLOR))
+            .withColorTargetState(new ColorTargetState(blended, TARGET_FORMAT, ColorTargetState.WRITE_COLOR))
             .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
             .build();
     }

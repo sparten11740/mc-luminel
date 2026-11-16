@@ -92,6 +92,14 @@ public final class DepthLightRenderer implements Backend {
     private GpuTextureView gameLightTextureView;
     /** The grid last uploaded, so that a grid made anew is uploaded whole; null before the first. */
     private GameLightGrid uploadedGameLight;
+    /**
+     * The game's light without the blocks lights stand in for, a second texture as the first, the grid last uploaded
+     * into it, and the stand-ins the last frame was handed, for the report.
+     */
+    private GpuTexture withoutTexture;
+    private GpuTextureView withoutTextureView;
+    private GameLightGrid uploadedWithout;
+    private StandIns standIns;
     /** Whether a main target of another colour format has been logged, which is done once. */
     private boolean warnedFormat;
 
@@ -129,6 +137,12 @@ public final class DepthLightRenderer implements Backend {
         return shaping.current().readsGameLight();
     }
 
+    /** The default shaping has lights stand in, as it alone reads the game's light. */
+    @Override
+    public boolean drawsStandIns() {
+        return shaping.current().readsGameLight();
+    }
+
     @Override
     public void draw(Frame frame, List<? extends DrawnLight> lights) {
         if (lights.isEmpty()) {
@@ -162,12 +176,19 @@ public final class DepthLightRenderer implements Backend {
         if (mode.readsGameLight()) {
             uploadGameLight(device, encoder, frame.gameLight());
         }
+        GameLightGrid without = mode.readsGameLight() && frame.standIns() != null ? frame.standIns().grid() : null;
+        boolean standIn = without != null;
+        if (standIn) {
+            uploadWithout(device, encoder, without);
+        }
+        standIns = frame.standIns();
         timer.begin(encoder);
         copyScene(device, encoder, target);
         GpuSampler nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
         try (RenderPass pass = encoder.createRenderPass(() -> "Luminel depth lights", target.getColorTextureView(),
             Optional.empty())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(LightPipelines.of(mode)));
+            pass.setPipeline(RenderSystem.getCompiledPipeline(standIn ? LightPipelines.standIn()
+                : LightPipelines.of(mode)));
             pass.setUniform(LightPipelines.PROJECTION_UNIFORM, projection);
             pass.setUniform(LightPipelines.FRAME_UNIFORM, frameUniform);
             pass.setUniform(LightPipelines.LIGHTS_UNIFORM, lightUniform);
@@ -181,6 +202,9 @@ public final class DepthLightRenderer implements Backend {
                 pass.setUniform(LightPipelines.LIGHTMAP_SAMPLER, Minecraft.getInstance().gameRenderer.levelLightmap(),
                     RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
                 pass.setUniform(LightPipelines.GAME_LIGHT_SAMPLER, gameLightTextureView, nearest);
+            }
+            if (standIn) {
+                pass.setUniform(LightPipelines.GAME_LIGHT_WITHOUT_SAMPLER, withoutTextureView, nearest);
             }
             pass.setUniform(LightPipelines.TILE_SAMPLER, tileTextureView, nearest);
             pass.draw(QUAD_VERTICES, 1, 0, 0);
@@ -198,7 +222,8 @@ public final class DepthLightRenderer implements Backend {
         if (pass == null) {
             return null;
         }
-        return pass + "; " + volumes.report() + (uploadedGameLight == null ? "" : "; " + uploadedGameLight.report());
+        return pass + "; " + volumes.report() + (uploadedGameLight == null ? "" : "; " + uploadedGameLight.report())
+            + (standIns == null ? "" : "; " + standIns.report());
     }
 
     /**
@@ -219,6 +244,25 @@ public final class DepthLightRenderer implements Backend {
             uploadedGameLight = grid;
         }
         grid.upload((x, y, width, height, texels) -> encoder.writeToTexture(gameLightTexture, texels, 0, 0, x, y,
+            width, height));
+    }
+
+    /**
+     * Makes the second texture the first time, and uploads the sections of the game's light without the blocks lights
+     * stand in for changed since the last frame, or every section of a grid made anew.
+     */
+    private void uploadWithout(GpuDevice device, CommandEncoder encoder, GameLightGrid grid) {
+        if (withoutTexture == null) {
+            withoutTexture = device.createTexture(() -> "Luminel game light without stand-ins", SAMPLED_COPY_USAGE,
+                GpuFormat.RGBA8_UNORM, GameLightGrid.TEXTURE_WIDTH, GameLightGrid.TEXTURE_HEIGHT, 1, 1);
+            withoutTextureView = device.createTextureView(withoutTexture);
+            uploadedWithout = null;
+        }
+        if (grid != uploadedWithout) {
+            grid.uploadAllAgain();
+            uploadedWithout = grid;
+        }
+        grid.upload((x, y, width, height, texels) -> encoder.writeToTexture(withoutTexture, texels, 0, 0, x, y,
             width, height));
     }
 
