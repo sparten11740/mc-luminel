@@ -31,6 +31,7 @@ public final class dev.luminel.api.LightEngine$GroupSettings {
 }
 
 public final class dev.luminel.api.LightGroup {
+  @Deprecated public void set(java.util.Collection<? extends dev.luminel.api.Light>);
   public boolean drawn(int);
   public dev.luminel.api.LightGroup follow(dev.luminel.api.PoseSource);
   public dev.luminel.api.LightGroup lease(int);
@@ -44,7 +45,7 @@ public final class dev.luminel.api.LightGroup {
   public void clear();
   public void flash(dev.luminel.api.Light, int);
   public void renew();
-  public void set(java.util.Collection<? extends dev.luminel.api.Light>);
+  public void set(java.util.List<? extends dev.luminel.api.Light>);
 }
 
 public final class dev.luminel.api.LightHandle {

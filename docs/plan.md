@@ -23,14 +23,15 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
 - **Entry point**: `LuminelApi`. `LuminelApi.owner("mymod")` gives a `LightOwner`; `owner.group()` a `LightGroup`;
   `group.add(light)` a `LightHandle` with `set(light)`, `light()`, `remove()` and `removed()`. `owner.clear()` and
   `group.clear()` take lights away together. Leaving a level clears every light; its handles go dead.
-- **A group's lights at once**: `group.set(Collection<? extends Light>)` makes the group's lights exactly those given,
-  matched by position with the group's lights in the order they were placed: a light moved, recoloured or dimmed keeps
-  its place and fade, only positions added fade in and those dropped fade out, and an empty list clears the group.
-  Setting a group's lights says it is alive, so it starts the group's lease over (decided after a consumer's test the
-  same night). It returns nothing (decided 15 November 2026): the positions are the identity, so a mod keeps no handles,
-  a group cleared by its lease or by leaving a level takes the lights again as new at the next call, and a call makes no
-  list of handles each tick. A consumer's own bookkeeping of handles, added, re-added and removed by index, becomes
-  `group.set(lights);`.
+- **A group's lights at once**: `group.set(List<? extends Light>)` makes the group's lights exactly those given, matched
+  by position with the group's lights in the order they were placed (a `List` since 16 November 2026, as a `HashSet`
+  need not keep its order from one call to the next; `set(Collection)` stays, deprecated, a minor version): a light
+  moved, recoloured or dimmed keeps its place and fade, only positions added fade in and those dropped fade out, and an
+  empty list clears the group. Setting a group's lights says it is alive, so it starts the group's lease over (decided
+  after a consumer's test the same night). It returns nothing (decided 15 November 2026): the positions are the
+  identity, so a mod keeps no handles, a group cleared by its lease or by leaving a level takes the lights again as new
+  at the next call, and a call makes no list of handles each tick. A consumer's own bookkeeping of handles, added,
+  re-added and removed by index, becomes `group.set(lights);`.
 - **Light kinds**: `PointLight`, `SegmentLight` (two ends, reach measured from the nearest point on the segment, so a
   straight run of 40 strips is one light) and `SpotLight` (15 November 2026, the panel's largest gap: flashlights,
   weapon lights, headlights and searchlights), one point shining in a cone round its aim,

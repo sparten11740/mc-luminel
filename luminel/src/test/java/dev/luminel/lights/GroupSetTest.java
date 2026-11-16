@@ -13,6 +13,7 @@ import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import dev.luminel.backend.DrawnLight;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -23,7 +24,8 @@ import org.junit.jupiter.api.Test;
  * A group's lights given all at once: they become exactly those given, matched by position, so a light recoloured or
  * dimmed keeps its place and its fade, only the positions added fade in and those dropped fade out; a handle at a
  * position kept stays live with the new light, one past the end is removed; an empty list clears the group, and a
- * group cleared by its lease takes the lights again as new. A handle gives back the light it draws.
+ * group cleared by its lease takes the lights again as new; a collection given to the deprecated set is matched in the
+ * order it gives. A handle gives back the light it draws.
  */
 class GroupSetTest {
     /** How close two fades must be to count as the same. */
@@ -115,6 +117,17 @@ class GroupSetTest {
         assertThrows(NullPointerException.class, () -> strip.set(Arrays.asList(PointLight.at(2, 0, 0), null)));
         assertThrows(NullPointerException.class, () -> strip.set(null));
         assertEquals(Map.of(1.0, 0F), fadesByX(TestEngine.frame(registry, 8, 0F)));
+    }
+
+    @Test
+    @SuppressWarnings("removal")
+    void aCollectionGivenToTheDeprecatedSetIsMatchedInTheOrderItGives() {
+        strip.set(new LinkedHashSet<>(List.of(PointLight.at(3, 0, 0), PointLight.at(1, 0, 0))));
+        settle();
+        strip.set(List.of(PointLight.at(3, 0, 0)));
+        Map<Double, Float> fades = fadesByX(TestEngine.tickAndFrame(registry, 8));
+        assertEquals(1F, fades.get(3.0), "the collection's first light kept its place");
+        assertTrue(fades.get(1.0) < 1F, "its second fades out");
     }
 
     @Test

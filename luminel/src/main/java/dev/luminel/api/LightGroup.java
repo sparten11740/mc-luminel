@@ -9,7 +9,7 @@ import java.util.Objects;
 /**
  * Lights a mod keeps together: added, ranked, moved and taken away as one. A group's lights are placed one by one,
  * each with a handle to change it by ({@link #add}), or all at once, the group's lights becoming exactly those given
- * ({@link #set(Collection)}), so that a mod need keep nothing but the group, and a light may be lit for a moment
+ * ({@link #set(List)}), so that a mod need keep nothing but the group, and a light may be lit for a moment
  * ({@link #flash}). A group has a priority for when there are
  * more lights than can be drawn ({@link #priority}), may move with a moving thing, its lights then given in that
  * thing's own coordinates ({@link #follow}), may be leased, so that its lights go when whatever keeps them alive
@@ -45,7 +45,7 @@ public final class LightGroup {
 
     /**
      * Places a light in the group and gives its handle, which changes or removes it. The light takes the group's next
-     * position, the same positions {@link #set(Collection)} gives its lights by, so a group is given its lights one
+     * position, the same positions {@link #set(List)} gives its lights by, so a group is given its lights one
      * way, by handles or by {@code set}, not both: a {@code set} would take the places of the lights added. A mod has
      * at most a generous number of lights placed at once, 4096 today, far more than any frame draws: past it a light is
      * not placed, its handle comes back removed, nothing is thrown and the log says so once for the mod; lights taken
@@ -60,29 +60,44 @@ public final class LightGroup {
     }
 
     /**
-     * Makes the group's lights exactly these, in the order the collection gives them (so give a list): each takes the
-     * place of the group's light at the same position, counted in the order the group's lights were placed, by {@link
+     * Makes the group's lights exactly these, in the order given: each takes the place of the group's light at the same
+     * position, counted in the order the group's lights were placed, by {@link
      * #add} or by this alike, as {@link LightHandle#set} would, so a group is given its lights this way or by handles,
      * not both. A light moved, recoloured or dimmed so keeps its place without fading out and in, drawn changed from
      * the next frame, its colour and intensity eased over the tick while the group is smooth ({@link #smooth}); a
      * position the group lacked is added and fades in, and the group's lights past the last position given are removed
-     * and fade out, so an empty collection clears the group. A handle of a light at a position kept stays live, its
+     * and fade out, so an empty list clears the group. A handle of a light at a position kept stays live, its
      * light the new one. Setting a group's lights says it is alive, so it starts the group's lease over, as {@link
      * #renew()} would.
      *
      * <p>It is a map write, cheap enough to give the whole list every tick: a light the same as before costs nothing
      * on screen, so there is no need to compare lights first. It gives nothing back, as there is nothing to keep: the
      * positions are the lights' identity, and a group cleared meanwhile, by its lease running out or the level being
-     * left, takes the lights again as new ones at the next call. A collection holding null is refused, changing
-     * nothing.
+     * left, takes the lights again as new ones at the next call. A list holding null is refused, changing nothing.
      */
+    public void set(List<? extends Light> lights) {
+        setInOrder(lights);
+    }
+
+    /**
+     * Makes the group's lights exactly these, in the order the collection gives them, as {@link #set(List)} does.
+     *
+     * @deprecated The lights are matched by position, which a collection without an order, such as a {@code HashSet},
+     *     need not keep from one call to the next: give a list, {@link #set(List)}.
+     */
+    @Deprecated(since = "0.1.0-alpha.4", forRemoval = true)
     public void set(Collection<? extends Light> lights) {
+        setInOrder(lights);
+    }
+
+    /** Makes the group's lights exactly these, in the order the collection gives them, refusing a null among them. */
+    private void setInOrder(Collection<? extends Light> lights) {
         Objects.requireNonNull(lights, "lights");
-        List<Light> given = new ArrayList<>(lights.size());
+        List<Light> inOrder = new ArrayList<>(lights.size());
         for (Light light : lights) {
-            given.add(Objects.requireNonNull(light, "a light of those given"));
+            inOrder.add(Objects.requireNonNull(light, "a light of those given"));
         }
-        placing().set(this, given);
+        placing().set(this, inOrder);
     }
 
     /**
@@ -92,7 +107,7 @@ public final class LightGroup {
      * flash waiting for its shadow still shows its whole time, then fades out by itself over three ticks, as a removed
      * light does. It belongs to the group, moving with its pose and
      * taking its priority and shadows, and clearing the group, its lease running out or the level being left takes it
-     * away sooner; it holds no position among the group's lights, so {@link #set(Collection)} leaves it be, and it
+     * away sooner; it holds no position among the group's lights, so {@link #set(List)} leaves it be, and it
      * counts against the mod's lights placed at once. Before Luminel starts, when nothing could draw it, it is let go.
      * A flash of fewer than one tick is refused.
      */
@@ -106,7 +121,7 @@ public final class LightGroup {
 
     /**
      * Whether the group's light at that position, counted from 0 in the order its lights were placed as
-     * {@link #set(Collection)} counts them, is drawn in this frame, exactly {@code shown(position) > 0}, as
+     * {@link #set(List)} counts them, is drawn in this frame, exactly {@code shown(position) > 0}, as
      * {@link LightHandle#drawn()} says of a handle's: so a mod giving its lights at once, with no handles, keeps a
      * fallback for each light that is not. A position the group has no light at is not drawn. It answers by position,
      * the lights' identity, so a mod asks of the lights it cares about and nothing is counted or made.
@@ -153,7 +168,7 @@ public final class LightGroup {
     }
 
     /**
-     * Leases the group for that many client ticks, at least one: unless {@link #renew()} or {@link #set(Collection)} is
+     * Leases the group for that many client ticks, at least one: unless {@link #renew()} or {@link #set(List)} is
      * called within them, every light of the group is taken away, and the lease starts over for whatever is added next.
      * Set and renew a group from the client tick of what holds its lights, a block entity's or an entity's, and never
      * from its renderer: the client tick runs whether the thing is on screen or not, so the group keeps its lights as
@@ -182,7 +197,7 @@ public final class LightGroup {
     /**
      * Sets whether the group's lights change smoothly from frame to frame though they are set twenty times a second, as
      * a mod sets them from a client tick. Every group starts smooth, as it will throughout a major version: the light
-     * last set in a client tick at each position, by {@link #set(Collection)} or its handle's {@link LightHandle#set},
+     * last set in a client tick at each position, by {@link #set(List)} or its handle's {@link LightHandle#set},
      * is the tick's keyframe, and each frame draws its colour and intensity eased from the keyframe before, by how far
      * the frame falls between the ticks, so at most a tick behind, and a light dimmed, brightened or recoloured a step
      * a tick breathes or glides rather than steps. Its place, facing, cone and reach are never eased, drawn as set from
