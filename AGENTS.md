@@ -193,6 +193,12 @@ the example and its copy together, and the guide's prose with any change to what
   whose bloom `tools/renderers.mjs` says never carries a pool past its edge (Photon's is faint, MakeUp's takes only
   what is nearly white). Both fail with the lights drawn over the pack's picture instead (`--backend depth`), which
   neither fog nor bloom touches.
+- `debug`, a play test too: with more lights than the backend takes in sight under the camera and a nearly black light
+  half a block under the camera itself, adding least of all, `/luminel lights luminel-test` lists that light first,
+  not drawn and ranked below the backend's cap, `/luminel owners` counts the script's lights placed and as many drawn as
+  the cap, and `/luminel debug on` and `off` answer. It reads the client commands' answers from the client's log
+  (`[CHAT]` lines), as Blockpilot's message log hears only what the server sends. With `--shots` it keeps the overlay
+  over that grid and over a red point, a green strip facing up and a yellow spot aimed down.
 - `room`, a play test too: a red light and a blue, side by side in a closed room of grey concrete with a white floor,
   shut off from the sky, each tint the floor under it in its own colour, and a spot between them past both reaches
   not at all.

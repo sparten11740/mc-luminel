@@ -1204,7 +1204,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   ship's plot lighting the ship's deck where it is, and where it has been moved to (`ship-light`), seen to fail
   without the placement of lights aboard, a light in a closed cabin aboard leaving the pad outside dark, turned or not
   (`ship-cabin`), and a ship's table shadowing the pad under a light over it, its shadow going with the table
-  (`ship-roof`), both seen to fail with ships' shadows held off (`--ship-shadows off`).
+  (`ship-roof`), both seen to fail with ships' shadows held off (`--ship-shadows off`); and the debugging commands
+  naming a light below the backend's cap as such, read from the client's log (`debug`).
 - **Renderers and shader packs**: Sodium on every node; Iris with Complementary Reimagined per Iris line; BSL,
   Photon, Sildur's Vibrant and MakeUp on one node; downloads pinned and checked against Modrinth's hashes, never in
   git (`tools/renderers.mjs`, `tools/playtest.mjs --renderer`), recorded in `docs/checks.md`. NeoForge's development

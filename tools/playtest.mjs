@@ -158,6 +158,14 @@ const CAP_REACH = 4;
 const SIGHT_ABOVE = 4;
 const SIGHT_SPACING = 0.5;
 const SIGHT_REACH = 3.5;
+// The debug check's light, nearly black so that it adds least of all, so far under the camera that it is the light
+// nearest it, and its reach in blocks; and the owner the script's lights are placed as.
+const DIM = "010101";
+const DIM_BELOW = 0.5;
+const DIM_REACH = 0.5;
+const SCRIPT_OWNER = "luminel-test";
+// What the game's log puts before each chat line.
+const CHAT = "[CHAT] ";
 // The room check's closed room: how far south of where the player starts its centre lies, in blocks, clear of the pad
 // and of the cap check's grid; how far its white floor stretches each way from its centre, and how high it is inside.
 const ROOM_SOUTH = 24;
@@ -1004,6 +1012,64 @@ function checkCap(node, start) {
     "more lights than the cap draw the cap, the best among them, and clearing them gives every place up",
     `${full.test} placed, ${full.drawn} drawn of at most ${max}, the best's spot +${rise}; `
       + `${cleared.drawn} drawn once cleared`);
+}
+
+/**
+ * Runs a client command through Blockpilot and gives the chat lines it answered with, as the client's log has them:
+ * Blockpilot's own message log hears only what the server sends.
+ */
+function chat(node, command) {
+  const before = logLines(node).join("\n").length;
+  must(node, `cmd ${command}; wait 5t`);
+  return logLines(node).join("\n").slice(before).split("\n").filter((line) => line.includes(CHAT))
+    .map((line) => line.slice(line.indexOf(CHAT) + CHAT.length));
+}
+
+/**
+ * Keeps a screenshot of the debug overlay over a light of each kind, when the run keeps them: a red point, a green
+ * segment facing up and a yellow spot aimed down, seen from over the pad's south edge.
+ */
+function photographOverlay(node, centre) {
+  if (!RUN.shots) {
+    return;
+  }
+  must(node, `luminel:light clear; ${addLight("point", onPad(over(centre, LIGHT_HEIGHT), -4), "red")}; `
+    + `luminel:light add strip ${pos(onPad(over(centre, 1), 0, -2))} ${pos(onPad(over(centre, 1), 5, -2))} `
+    + `colour=00ff80 reach=2 facing=0,1,0; luminel:light add spot ${pos(onPad(over(centre, 3), 4, 3))} `
+    + `colour=ffcc00 reach=5 aim=0,-1,0 cone=15,30; `
+    + `camera at ${pos(onPad(over(centre, CAMERA_HEIGHT), 0, PAD_HALF - 2))} look ${pos(centre)}; wait ${SETTLE}`);
+  photograph(node, "debug-overlay");
+}
+
+// The debugging commands say why a light is not drawn (docs/guide.md): with more lights than the backend takes in
+// sight under the camera, and a nearly black light at the camera itself adding least of them all, /luminel lights
+// lists that light first, not drawn and ranked below the backend's cap, /luminel owners counts the script's lights
+// placed and as many drawn as the cap, and /luminel debug turns the overlay on and off.
+function checkDebug(node, start) {
+  if (!drawsHere(node, "debug")) {
+    return;
+  }
+  const centre = layPad(node, start);
+  const { max } = must(node, "luminel:status");
+  const [onPad, back] = [centre, start].map((at) => pos(at).replaceAll(",", " "));
+  must(node, `server tp @p ${onPad}; wait 5t; luminel:grid ${max + CAP_EXTRA} ${CAP_SPACING} ${CAP_REACH}; `
+    + `server tp @p ${back}; luminel:light add dim ${pos(over(centre, CAMERA_HEIGHT - DIM_BELOW))} colour=${DIM} `
+    + `reach=${DIM_REACH}; wait ${SETTLE}`);
+  const nearest = chat(node, `luminel lights ${SCRIPT_OWNER}`).find((line) => line.startsWith(`${SCRIPT_OWNER} #`));
+  const owner = chat(node, "luminel owners").find((line) => line.startsWith(`${SCRIPT_OWNER}:`));
+  const on = chat(node, "luminel debug on");
+  photograph(node, "debug-capped");
+  photographOverlay(node, centre);
+  const off = chat(node, "luminel debug off");
+  const placed = max + CAP_EXTRA + 1;
+  const capped = new RegExp(`not drawn, (out of sight, )?ranked below the backend's cap of ${max}$`);
+  expect(Boolean(nearest?.includes(DIM) && capped.test(nearest)),
+    "/luminel lights lists the light nearest the camera first and says it is ranked below the backend's cap",
+    nearest ?? "no light listed");
+  expect(Boolean(owner?.startsWith(`${SCRIPT_OWNER}: ${placed} placed, ${max} drawn,`)),
+    "/luminel owners counts the script's lights placed and drawn", owner ?? "no owner listed");
+  expect(Boolean(on[0]?.startsWith("Debug overlay on") && off[0]?.startsWith("Debug overlay off")),
+    "/luminel debug turns the overlay on and off", `${on[0]}; ${off[0]}`);
 }
 
 // The lights in sight take the backend's places before lights out of view (docs/plan.md 3): with more lights than the
@@ -2007,6 +2073,10 @@ const CHECKS = {
   sight: {
     run: checkSight, smoke: false,
     about: "a light in sight is drawn before more lights than the cap out of sight",
+  },
+  debug: {
+    run: checkDebug, smoke: false,
+    about: "the debugging commands name a light past the backend's cap, count an owner's lights, toggle the overlay",
   },
   room: { run: checkRoom, smoke: false, about: "a red and a blue light in a closed room tint the floor, each its own" },
   walls: { run: checkWalls, smoke: false, about: "a wall keeps a light off the pad behind it, unless shadows are off" },
