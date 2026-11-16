@@ -106,6 +106,9 @@ surrounding code does not share.
 ### Quality and hygiene
 - Every class has javadoc, and so does every member whose purpose is not obvious: plain English with British spelling,
   saying what the thing is and why. No comments narrating the next line.
+- Comments are concise: one line where it suffices, rarely more than two sentences. A comment that restates the code,
+  tells its history or carries rationale that belongs in docs/plan.md or the commit message is a finding; suggest the
+  trimmed text.
 - Methods nest loops and ifs at most two deep; no multi-statement lambdas inside calls; a tunable number is a named
   constant with its meaning and unit.
 - No unused imports, fields, methods or files; no debug output, commented-out code (beyond Stonecutter's), TODOs

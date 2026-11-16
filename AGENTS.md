@@ -608,7 +608,9 @@ the example and its copy together, and the guide's prose with any change to what
 
 - Java 21, four-space indents, lines at most 120 columns.
 - Every class has javadoc, and so does every member whose purpose is not obvious: plain English with British spelling
-  saying what the thing is in the game and why. No comments narrating the next line.
+  saying what the thing is in the game and why, as briefly as that allows: one line where it suffices, rarely more
+  than two sentences. No restating the code, no history, no rationale that belongs in docs/plan.md or the commit
+  message. No comments narrating the next line.
 - Names say what things are (`PointLight`, `Shaping.HUE`, `shorterStep`). A tunable number is a named constant with its
   meaning and unit.
 - Methods nest loops and ifs at most two deep; no multi-statement lambdas inside calls.
