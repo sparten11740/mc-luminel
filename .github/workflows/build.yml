@@ -36,11 +36,13 @@ jobs:
         with:
           node-version: 24
       # The releases Luminel for Shader Packs' patches are for, from Modrinth, each checked by its hashes, so that its
-      # unit tests write a patched copy from each.
+      # unit tests write a patched copy from each, and fail where a pinned release has no patch.
       - name: Fetch the packs the patches are for
         run: node tools/renderers.mjs --fetch photon makeup
       - name: Build every node
-        run: ./gradlew build -Porg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64
+        run: >-
+          ./gradlew build -Pluminel.packs.fetched
+          -Porg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64
       - name: Audit the jars
         run: node tools/audit.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

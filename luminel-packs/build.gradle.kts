@@ -68,10 +68,11 @@ tasks.processResources {
 tasks.test {
     useJUnitPlatform()
     // Where tools/renderers.mjs keeps the shader packs it has downloaded, whose real releases the shipped patches are
-    // tried on when they are there.
+    // tried on when they are there; under -Pluminel.packs.fetched, which CI passes after fetching them, they must be.
     val renderers = rootProject.layout.buildDirectory.dir("renderers").get().asFile
     inputs.files(fileTree(renderers) { include("*/*.zip") }).withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty("luminel.packs.renderers", renderers.path)
+    systemProperty("luminel.packs.fetched", providers.gradleProperty("luminel.packs.fetched").isPresent)
 }
 
 // The jar there would hold only the shared code; each loader's jar holds it instead.

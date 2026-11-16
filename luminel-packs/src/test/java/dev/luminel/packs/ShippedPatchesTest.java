@@ -24,7 +24,8 @@ import org.junit.jupiter.api.io.TempDir;
  * The patches this jar ships: each reads, adds files only under shaders/luminel/, names Luminel's texture in the pack's
  * properties and includes Luminel's include, keeps the pack's own text to anchors of a few lines, and, where the
  * pinned release's zip is in tools/renderers.mjs's cache (build/renderers), writes its copy from it, every anchor
- * found once and the zip left as it was.
+ * found once and the zip left as it was. Once the releases were fetched (luminel.packs.fetched, as CI says), each
+ * must be there.
  */
 class ShippedPatchesTest {
     /** The most lines of the pack's own text an anchor may hold: enough to be found once, no more. */
@@ -68,6 +69,10 @@ class ShippedPatchesTest {
                 continue;
             }
             writesItsCopy(patch, release.get());
+        }
+        if (Boolean.getBoolean("luminel.packs.fetched")) {
+            assertTrue(missing.isEmpty(), "fetched, yet not in build/renderers: " + missing + " (a pin moved in"
+                + " tools/renderers.mjs needs a patch for its release)");
         }
         assumeTrue(missing.isEmpty(), "not in build/renderers, so not tried: " + missing
             + " (node tools/renderers.mjs --fetch <pack> fetches them)");

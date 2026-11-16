@@ -87,8 +87,8 @@ the example and its copy together, and the guide's prose with any change to what
   (written beside the zip, the zip untouched, an up-to-date copy kept, a changed patch or include rewriting it,
   another release, a missing anchor, a crafted zip and a folder in the way each refused with a line in the log) and
   the shipped patches, which they also apply to the pinned releases' zips once
-  `node tools/renderers.mjs --fetch photon makeup` has put them in `build/renderers` (skipped otherwise; CI fetches
-  them first).
+  `node tools/renderers.mjs --fetch photon makeup` has put them in `build/renderers` (skipped otherwise, and failed
+  under `-Pluminel.packs.fetched`, which CI passes once it has fetched them, so a pin moved without a patch fails).
 - `node tools/audit.mjs` audits the jars in `build/libs`: one for every node, each with only its own loader's metadata
   and classes, that metadata pinning its node's Minecraft versions (and Fabric's marking the library client-only),
   nothing of Blockpilot's or Veil's, and the API's classes as `luminel-api`'s jar has them: the same classes with the
