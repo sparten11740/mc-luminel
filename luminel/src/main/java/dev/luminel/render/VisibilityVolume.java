@@ -206,6 +206,11 @@ final class VisibilityVolume {
             && Math.abs(light.z2() - ends[5]) <= tolerance;
     }
 
+    /** Whether the grid has changed anywhere since the volume was last found as it is, so that it may be stale. */
+    boolean mayBeStale(Occupancy grid) {
+        return grid.changes() != gridMark;
+    }
+
     /**
      * Whether a block of the box stops light in the grid now that did not when the work began, or the other way
      * round; asked of a volume worked out, not one being worked on. The box is read again only when a section it

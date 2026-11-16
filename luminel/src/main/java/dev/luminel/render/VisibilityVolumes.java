@@ -22,11 +22,12 @@ import org.joml.Matrix4dc;
  * drawn and for a while after (the volumes of the {@link #MOST_UNSEEN} lights last drawn, for {@link #KEPT_NANOS}, so
  * that a light trading places with others at the backend's cap, or seen again as the camera turns back, shows the
  * volume it had rather than waiting for a new one), and worked out again only when the light moves more than {@link
- * #MOVE_TOLERANCE}, changes its reach or facing, or a block in its box changes, within {@link #BUDGET_NANOS} a frame,
- * volumes missing first, then the nearest the camera; a volume too large for one frame's budget is worked on over
- * several. Meanwhile a light shows the volume it had, or nothing at all while it has had none, so that it never shines
- * through a wall for the frames before its volume is ready. A light is known by its object, which the registry keeps
- * the same from frame to frame.
+ * #MOVE_TOLERANCE}, changes its reach or facing, or a block in its box changes, within {@link #BUDGET_NANOS} a frame
+ * (the look for a changed block included), volumes missing first, then the nearest the camera; a volume too large for
+ * one frame's budget is worked on over several. Meanwhile a light shows the volume it had, or nothing at all while it
+ * has had none, so that it never shines through a wall for the frames before its volume is ready. One the texture has
+ * no room for leaves its light without shadows until it finds a place, tried each frame. A light is known by its
+ * object, which the registry keeps the same from frame to frame.
  *
  * <p>For a renderer drawing ships' shadows, a light that one of Sable's ships may shadow ({@link ShipShadows}) has a
  * second volume, its ship volume: worked out alike in the ship's frame, from the ship's grid ({@link ShipGrid}) round
@@ -186,7 +187,9 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         /** The grid the volume at work, or else the one shown, was read from. */
         Occupancy readFrom;
         Shown shown;
-        /** Whether it has none: too large to work out, or no room in the texture. */
+        /** The volume worked out that found no room in the texture, placed once there is; null for none. */
+        Shown homeless;
+        /** Whether it has none to show: too large to work out, or no room in the texture. */
         boolean unshadowed;
         /** Whether the shown volume waits to be uploaded. */
         boolean upload;
@@ -196,10 +199,27 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
             this.inShip = inShip;
         }
 
-        /** Whether it is due to be worked on: under way, never worked out, moved, or its grid changed in its box. */
+        /**
+         * Whether it is due to be looked at in the frame's budget: out of date, waiting for a place, or one whose grid
+         * has changed since, where a block in its box may have.
+         */
         boolean due() {
-            return volume.working() || !volume.fits(light, MOVE_TOLERANCE) || readFrom != grid
-                || shown != null && volume.stale(grid);
+            return outOfDate() || homeless != null || shown != null && volume.mayBeStale(grid);
+        }
+
+        /** Whether it is to be worked on whatever its blocks: under way, never worked out, moved, or another grid's. */
+        boolean outOfDate() {
+            return volume.working() || !volume.fits(light, MOVE_TOLERANCE) || readFrom != grid;
+        }
+
+        /** Whether a block in the box of the volume it has, shown or waiting for a place, has changed in its grid. */
+        boolean stale() {
+            return (shown != null || homeless != null) && volume.stale(grid);
+        }
+
+        /** The volume it has, shown or waiting for a place, or null. */
+        Shown kept() {
+            return shown != null ? shown : homeless;
         }
     }
 
@@ -303,6 +323,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
             release(h.ship);
             h.ship.volume.stop();
             h.ship.readFrom = null;
+            h.ship.homeless = null;
             h.ship.unshadowed = false;
             h.shipId = shipGrid == null ? null : ship.id();
         }
@@ -319,14 +340,22 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     }
 
     /**
-     * Works on a volume until it is done or the deadline has passed, beginning afresh unless work is under way, and
-     * once done finds it a place in the texture, keeping the place while the size holds, and shows it.
+     * Works on a volume due until it is done or the deadline has passed, beginning afresh unless work is under way, and
+     * once done finds it a place in the texture, keeping the place while the size holds, and shows it; one whose blocks
+     * are found as they were is kept, given a place now if it waits for one and there is room.
      */
     private void work(Kept k, long deadline) {
+        if (!k.outOfDate() && !k.stale()) {
+            if (k.homeless != null) {
+                rehouse(k);
+            }
+            return;
+        }
         if (!k.volume.working()) {
             k.readFrom = k.grid;
             if (!k.volume.fit(k.light)) {
                 release(k);
+                k.homeless = null;
                 k.unshadowed = true;
                 return;
             }
@@ -337,15 +366,29 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         }
         made++;
         VisibilityVolume v = k.volume;
-        int place = k.shown == null ? -1 : k.shown.place();
-        if (k.shown == null || k.shown.width() != v.width() || k.shown.height() != v.height()) {
-            release(k);
-            place = placeFor(v.width(), v.height());
+        Shown worked = new Shown(-1, v.width(), v.height(), v.leastX, v.leastY, v.leastZ, v.sizeX, v.sizeY, v.sizeZ,
+            v.columns, packed(v.clearLeast), packed(v.clearMost));
+        if (k.shown != null && k.shown.width() == v.width() && k.shown.height() == v.height()) {
+            show(k, worked.at(k.shown.place()));
+            return;
         }
-        k.unshadowed = place < 0;
-        k.shown = place < 0 ? null : new Shown(place, v.width(), v.height(), v.leastX, v.leastY, v.leastZ, v.sizeX,
-            v.sizeY, v.sizeZ, v.columns, packed(v.clearLeast), packed(v.clearMost));
+        release(k);
+        house(k, worked);
+    }
+
+    /** Shows a volume at its place in the texture, to be uploaded. */
+    private static void show(Kept k, Shown placed) {
+        k.shown = placed;
+        k.homeless = null;
+        k.unshadowed = false;
         k.upload = true;
+    }
+
+    /** Leaves a volume without a place, its light drawn without shadows until it finds one. */
+    private static void leaveHomeless(Kept k, Shown worked) {
+        k.shown = null;
+        k.homeless = worked;
+        k.unshadowed = true;
     }
 
     /**
@@ -374,45 +417,84 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     }
 
     /**
-     * A place for a rectangle in the texture, packing every volume shown again from the top when there is no room,
-     * growing the texture when that leaves none, and at its largest forgetting the volumes of lights not drawn this
-     * frame; -1 when the largest texture has no room for it beside those of the lights drawn.
+     * Finds a volume worked out a place in the texture: beside those shown if there is room, else packing every volume
+     * shown or waiting for a place again from the top, growing the texture while a light drawn this frame is left
+     * without one, and at its largest forgetting the volumes of lights not drawn this frame. One still without a place
+     * is tried again each frame its light is drawn, and at every packing.
      */
-    private int placeFor(int width, int height) {
-        int place = atlas.place(width, height);
-        while (place < 0) {
-            repack();
-            place = atlas.place(width, height);
-            if (place >= 0 || !atlas.grow() && !forgetEveryUnseen()) {
-                break;
-            }
-            repack();
-            place = atlas.place(width, height);
+    private void house(Kept k, Shown worked) {
+        int place = atlas.place(worked.width(), worked.height());
+        if (place >= 0) {
+            show(k, worked.at(place));
+            return;
         }
-        return place;
+        leaveHomeless(k, worked);
+        repack();
+        while (anyDrawnHomeless() && (atlas.grow() || forgetEveryUnseen())) {
+            repack();
+        }
     }
 
-    /** Places every volume shown again, tallest first, each to be uploaded again. */
+    /**
+     * Tries a volume waiting for a place again: as one newly worked out while the texture can grow or holds volumes
+     * of lights not drawn this frame to forget, else only where there is room beside those shown, so that a full
+     * texture is not packed again every frame.
+     */
+    private void rehouse(Kept k) {
+        if (atlas.canGrow() || anyUnseen()) {
+            house(k, k.homeless);
+            return;
+        }
+        int place = atlas.place(k.homeless.width(), k.homeless.height());
+        if (place >= 0) {
+            show(k, k.homeless.at(place));
+        }
+    }
+
+    /** Whether a volume is kept of a light not drawn this frame. */
+    private boolean anyUnseen() {
+        for (Held h : held.values()) {
+            if (h.lastSeen != frame) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Places every volume shown or waiting for a place again, tallest first, each to be uploaded again. */
     private void repack() {
         atlas.clear();
         List<Kept> placed = new ArrayList<>();
         for (Held h : held.values()) {
-            addShown(placed, h.world);
-            addShown(placed, h.ship);
+            addKept(placed, h.world);
+            addKept(placed, h.ship);
         }
-        placed.sort(Comparator.comparingInt((Kept k) -> k.shown.height()).reversed());
+        placed.sort(Comparator.comparingInt((Kept k) -> k.kept().height()).reversed());
         for (Kept k : placed) {
-            int place = atlas.place(k.shown.width(), k.shown.height());
-            k.unshadowed = place < 0;
-            k.shown = place < 0 ? null : k.shown.at(place);
-            k.upload = true;
+            Shown v = k.kept();
+            int place = atlas.place(v.width(), v.height());
+            if (place >= 0) {
+                show(k, v.at(place));
+            } else {
+                leaveHomeless(k, v);
+            }
         }
     }
 
-    private static void addShown(List<Kept> into, Kept k) {
-        if (k.shown != null) {
+    private static void addKept(List<Kept> into, Kept k) {
+        if (k.kept() != null) {
             into.add(k);
         }
+    }
+
+    /** Whether a light drawn this frame has a volume waiting for a place. */
+    private boolean anyDrawnHomeless() {
+        for (Held h : held.values()) {
+            if (h.lastSeen == frame && (h.world.homeless != null || h.ship.homeless != null)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Gives a volume's place in the texture back, showing nothing for it until it is placed again. */

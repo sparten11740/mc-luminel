@@ -18,7 +18,8 @@ import org.junit.jupiter.api.Test;
  * stops at the frame's budget and goes on in the next, a volume is worked out again only when its light moves past the
  * tolerance or a block in its box changes, not as the grid reads the same blocks again, each is handed over to upload
  * once it is done, a light drawn again shows the volume it had, a light no longer drawn is forgotten in time, or
- * sooner once more are kept than the most, and every volume is forgotten as the player leaves the level.
+ * sooner once more are kept than the most, a volume the texture had no room for is shown once it has, and every volume
+ * is forgotten as the player leaves the level.
  */
 class VisibilityVolumesTest {
     /** The camera, in the middle of a block, so the camera's block is (100, 64, -200). */
@@ -34,6 +35,9 @@ class VisibilityVolumesTest {
     private static final String SHOWN = "shown";
     /** A vec4 of the entry, in bytes. */
     private static final int VEC4 = 16;
+    /** The reach whose volume is the largest worked out, 65 cells across, and how many of those fill the texture. */
+    private static final float LARGEST_REACH = 32;
+    private static final int FILLING_THE_TEXTURE = 49;
     /** A clock reading the tests move by hand, in nanoseconds. */
     private long now;
 
@@ -198,6 +202,23 @@ class VisibilityVolumesTest {
         volumes.frame(grid, List.of(), CAMERA);
         assertEquals(NONE, says(entry(volumes, lights.get(0))), "the first drawn, unseen the longest, forgotten");
         assertEquals(SHOWN, says(entry(volumes, lights.get(1))), "the others kept");
+    }
+
+    @Test
+    void aVolumeLeftWithoutRoomIsShownOnceThereIsRoom() {
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now);
+        OcclusionGrid grid = grid();
+        List<DrawnLight> lights = new ArrayList<>();
+        for (int i = 0; i < FILLING_THE_TEXTURE + 1; i++) {
+            lights.add(new TestLight(100.5 + i % 7, 64.5, -199.5 + i / 7, LARGEST_REACH, true));
+        }
+        volumes.frame(grid, lights, CAMERA);
+        List<DrawnLight> unshown = lights.stream().filter(light -> says(entry(volumes, light)).equals(NONE)).toList();
+        assertEquals(1, unshown.size(), "the largest texture holds all but one, which shines without shadows");
+        List<DrawnLight> drawn = new ArrayList<>(lights);
+        drawn.remove(unshown.get(0) == lights.get(0) ? 1 : 0);
+        volumes.frame(grid, drawn, CAMERA);
+        assertEquals(SHOWN, says(entry(volumes, unshown.get(0))), "shown once a light no longer drawn leaves room");
     }
 
     @Test

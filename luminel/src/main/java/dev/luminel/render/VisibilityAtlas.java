@@ -99,6 +99,11 @@ final class VisibilityAtlas {
         top = 0;
     }
 
+    /** Whether the texture can grow larger still. */
+    boolean canGrow() {
+        return height < MOST_EDGE || width < MOST_EDGE;
+    }
+
     /** Makes the texture larger, twice as tall or else twice as wide, forgetting every place; false at its largest. */
     boolean grow() {
         if (height < MOST_EDGE) {

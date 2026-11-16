@@ -904,13 +904,14 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   moves an eighth of a block, changes its reach or facing, or a block in its box changes (a section its box touches
   having changed, the box's blocks are read again and compared with those the volume was worked out from, so a section
   read again as the camera comes back, or changed outside the box, costs no volume), within a millisecond a frame,
-  lights without a volume first, then the nearest; a volume too large for one frame is worked on over several, as the
-  walk can stop at any block. A light no longer drawn keeps its volume for half a minute, the 256 last drawn at most,
+  that look included, lights without a volume first, then the nearest; a volume too large for one frame is worked on
+  over several, as the walk can stop at any block. A light no longer drawn keeps its volume for half a minute, the 256 last drawn at most,
   so one trading places at the backend's cap, or seen again, shows the volume it had. A light with shadows is not
   drawn until its first volume is ready, so it never shines through a wall meanwhile; one beyond 48 blocks needs none.
   The volumes go into one RGBA8 texture
   (`render.VisibilityAtlas`: rectangles on shelves, 1024 by 1024 at first, growing to 4096 by 4096; the trees' GPU APIs
-  make no 3D textures), a volume's slices along z side by side, each texel holding a block and the one above it, each
+  make no 3D textures; a volume finding no room, even once packed again, leaves its light without shadows and is tried
+  again each frame), a volume's slices along z side by side, each texel holding a block and the one above it, each
   as its share where it lets light through and whether it does. The shader reads a light's volume half a block off the
   lit surface, in the middle of the air before a block's face, with one linear-filtered read for the eight blocks round
   that place, the share over those that let light through, so a wall beside a lit floor does not darken it and the dark
