@@ -141,7 +141,9 @@ the example and its copy together, and the guide's prose with any change to what
   drawing, and the red light raises its spot by at least 40. `contract`, a smoke check too, plays only under a pack
   declaring the contract (skipped otherwise): the backend `shaderpack` draws, and a red light raises its spot by at
   least 40 and moves a spot five blocks off by less than 5. Every other check starts with `luminel:shaderpacks draw`,
-  so under a pack that does not declare the contract it reads the lights over the pack's picture. `quiet`, a smoke
+  so under a pack that does not declare the contract it reads the lights over the pack's picture; under one that does,
+  the checks of how Luminel's own renderer shapes light (`segment`, `overlap`, `strength`, `surface`, `end`, `cove`,
+  `grey-wall`) are skipped, as the pack shades the lights in its own lighting, fog and bloom. `quiet`, a smoke
   check too, played last: the log holds no line of Veil's against a shader of Luminel's (one it could not write out
   again, compile or find a uniform of) nor Luminel's own of a uniform block Veil would warn of; `--mods sable` brings
   Veil, so a change to the 1.21.1 shaders is played with it.

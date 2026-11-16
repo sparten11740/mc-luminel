@@ -445,6 +445,25 @@ function drawsHere(node, check) {
   return true;
 }
 
+/**
+ * Whether Luminel's own renderer shades the light on this node: not where a shader pack declaring Luminel's contract
+ * draws the lights itself, in its own lighting, fog and bloom (backend shaderpack). The checks of how the renderer
+ * shapes light (a segment's ends, overlapping lights' headroom, strength on a lit surface, the surface's colour, a
+ * strip's end wall and cove, a strip on a grey wall) judge Luminel's maths, which the pack does not share, so they are
+ * skipped there, saying so; the checks of what any backend must do still play.
+ */
+function ownShadingHere(node, check) {
+  if (!drawsHere(node, check)) {
+    return false;
+  }
+  const status = must(node, "luminel:status");
+  if (status.backend === INSIDE_PACK) {
+    skip(check, "the shader pack shades the lights itself", `backend ${status.backend}`);
+    return false;
+  }
+  return true;
+}
+
 // --- Checks ----------------------------------------------------------------------------------------------------------
 
 /** The lines of the node's client's log so far, none where there is no log. */
@@ -779,7 +798,7 @@ function watchChange(node, at, to, delay) {
 // under both its ends and its middle, though a point at its middle with its reach would light neither end, and not the
 // pad past its end or beside it.
 function checkSegment(node, start) {
-  if (!drawsHere(node, "segment")) {
+  if (!ownShadingHere(node, "segment")) {
     return;
   }
   const centre = layPad(node, start);
@@ -831,7 +850,7 @@ function checkSpot(node, start) {
 // lights hung together over the pad light the spot under them more than one alone, yet leave every channel short of
 // 255, where adding them would clip the spot to flat white.
 function checkOverlap(node, start) {
-  if (!drawsHere(node, "overlap")) {
+  if (!ownShadingHere(node, "overlap")) {
     return;
   }
   const centre = layPad(node, start);
@@ -854,7 +873,7 @@ function checkOverlap(node, start) {
 // leaves near black, so that screening takes almost nothing there, and too dark for the floor's colour to be known, so
 // that the light keeps its own colour.
 function checkStrength(node, start) {
-  if (!drawsHere(node, "strength")) {
+  if (!ownShadingHere(node, "strength")) {
     return;
   }
   const centre = layPad(node, start);
@@ -881,7 +900,7 @@ function checkStrength(node, start) {
 // keeping its own colour on every surface the lime's redness rises at least as much as the pad's, and the black
 // concrete's red as much.
 function checkSurface(node, start) {
-  if (!drawsHere(node, "surface")) {
+  if (!ownShadingHere(node, "surface")) {
     return;
   }
   const centre = layPad(node, start);
@@ -1178,7 +1197,7 @@ function addStrip(name, from, to, reach, more = "") {
 // the pad, facing up, run west to end at the wall's face, tints the wall over its end, where light taken from its
 // nearest point, the end itself, would only graze the wall and leave it dark however long the strip.
 function checkEnd(node, start) {
-  if (!drawsHere(node, "end")) {
+  if (!ownShadingHere(node, "end")) {
     return;
   }
   const centre = layPad(node, start);
@@ -1203,7 +1222,7 @@ function checkEnd(node, start) {
 // strip lying on the pad before the wall, facing up, reddens the wall a little over the pad more than half a block
 // higher, where a light taken from half a block over the strip would light the wall brightest half a block up.
 function checkCove(node, start) {
-  if (!drawsHere(node, "cove")) {
+  if (!ownShadingHere(node, "cove")) {
     return;
   }
   const centre = layPad(node, start);
@@ -1231,7 +1250,7 @@ function checkCove(node, start) {
 // light only multiplied by the wall's own colour, which the strip's own game light lets the renderer know, left it a
 // dim smear.
 function checkGreyWall(node, start) {
-  if (!drawsHere(node, "grey-wall")) {
+  if (!ownShadingHere(node, "grey-wall")) {
     return;
   }
   const centre = layPad(node, start);
