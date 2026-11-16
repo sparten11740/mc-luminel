@@ -1,5 +1,5 @@
-// Luminel's lights in a shader pack: the include of Luminel's shader-pack contract, version 2, as docs/shader-packs.md
-// in Luminel's repository describes it (github.com/sparten11740/mc-luminel).
+// Luminel's lights in a shader pack: the include of Luminel's shader-pack contract, version 2, as Luminel's page
+// "Luminel in shader packs" (shader-packs.md, in its docs) describes it.
 //
 // Licence: CC0 1.0 Universal (creativecommons.org/publicdomain/zero/1.0). To the extent possible under law, Luminel's
 // authors waive all copyright and related or neighbouring rights to this file, so that any shader pack may copy it
