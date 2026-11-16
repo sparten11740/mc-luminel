@@ -16,7 +16,7 @@ Install it alongside a mod that uses it. It works with Sodium and Embeddium.
 Settings are in `config/luminel.json`, written the first time the game starts:
 
 - `backend`: `auto` draws with Luminel's own renderer. On 1.21.1 with Veil 4.3 or later (but not 5) and no Iris,
-  `veil` hands the lights to Veil instead. Spot lights get their full cone from Veil 4.4.
+  `veil` hands the lights to Veil instead. Spot lights get their full cone from Veil 4.4. `none` draws nothing.
 - `shadows`: when `true` (the default), solid blocks stop light. `false` lets it through walls and costs less.
 - `drawUnderShaderPacks`: `false` (the default) draws nothing under an Iris shader pack, because Luminel could only
   paint over the pack's finished picture, untouched by its fog and bloom. Mods then show their own fallback. `true`

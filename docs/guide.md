@@ -360,11 +360,11 @@ final class NeonLamp {
 *A pink light along a row of end rods. Left: over the rods' warm game light it comes out pale. Right: standing in for
 that light, it keeps its colour.*
 
-The light stands in for the light-emitting blocks it lies in or touches. Only the picture changes: light levels and
-mob spawning stay as the block sets them. Give it the reach of the block's light level. Recolouring is free, but a
-light that moves to other blocks more than once a second stands in for nothing until it settles. It works under
-Luminel's own renderer without a shader pack (`LuminelApi.status().standIns()`), and not for posed groups, lights
-aboard ships or flashes.
+The light stands in for the light-emitting blocks it lies in or touches, though not the block just past a strip's end.
+Only the picture changes: light levels and mob spawning stay as the block sets them. Give it the reach of the block's
+light level. Recolouring is free, but a light that moves to other blocks more than once a second stands in for nothing
+until it settles. It works under Luminel's own renderer without a shader pack (`LuminelApi.status().standIns()`), and
+not for posed groups, lights aboard ships or flashes.
 
 ## 10. Shader packs
 
