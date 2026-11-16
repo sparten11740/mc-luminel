@@ -35,7 +35,8 @@ the example and its copy together, and the guide's prose with any change to what
   the count of changes still while only colours change or frames are drawn, a light moved twice in a second standing in
   for none until it rests), the game's light without such blocks (a torch beside a lamp keeping every level it gives,
   light round a wall, worked in steps the same) and as the client keeps it (only blocks giving off light, the nearest
-  256, each cluster worked out once and again only once it has rested), whether each light was drawn and at what fade,
+  256, each cluster worked out once and again only once it has rested), whether each light is drawn and at what fade
+  (the frame's own, worked out by the game's timer before the frame's lights are chosen, as a mod's renderer asks),
   leases, ranking, each owner's cap, the cap with fades,
   each kind as backends are handed it (a spot light a point facing its aim with its cone, handed only to a backend
   drawing cones), poses (one that throws hiding only its own group), lights given in a ship's plot (drawn where the ship

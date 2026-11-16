@@ -186,9 +186,10 @@ A contraption's pose is its own transform the same way. A Sable ship needs none 
   dropped fade; it renews the group's lease. `group.add(light)` places one light and gives its handle, to `set`,
   `remove` and read back (`handle.light()`) on its own. Both place lights in the same list of positions, so give a
   group its lights one way or the other.
-- `handle.shown()`, or `group.shown(position)` for lights given at once, says how strongly a light was drawn in the
-  last frame, by its fade, from 0 to 1: 0 past the cap, while it waits for its first shadow, or where nothing draws, so
-  a mod cross-fades its own fallback for just the lights missing. `handle.drawn()` is the short form, `shown() > 0`.
+- `handle.shown()`, or `group.shown(position)` for lights given at once, says how strongly a light is drawn in this
+  frame, by its fade, from 0 to 1, asked from a renderer as well: 0 past the cap, while it waits for its first shadow,
+  or where nothing draws, so a mod cross-fades its own fallback for just the lights missing. `handle.drawn()` is the
+  short form, `shown() > 0`.
 - `group.flash(light, ticks)` lights a light for a moment, with no handle to keep: drawn at full strength at once,
   it fades out by itself after that many ticks, for a muzzle flash, a spark or a spell's impact.
 - `group.follow(pose)` moves a group's lights with a ship or contraption, the lights given in its own coordinates;

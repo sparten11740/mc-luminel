@@ -99,15 +99,24 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   to 80 ns in a bare JVM (13 to 21 µs a frame for 256 lights; not timed in game), kept rather than a test of the grid's
   extent written into Luminel, which Sable's container sets.
 - **Whether a light was drawn** (decided 15 November 2026, after a consumer's test): `handle.drawn()` and
-  `group.drawn(position)` say whether a light was drawn in the last frame, false past the cap, while a backend holds
-  it back (a light with shadows waiting for its first visibility volume, `Backend.showed`), where nothing draws and
-  before Luminel starts, so a mod keeps its fallback for each light missing rather than for all or none. The group
-  answers by position, as `set` matches, since lights given at once have no handles; no count or share is offered, as
-  a mod asks of the lights it cares about and nothing need be counted each frame. `handle.shown()` and
-  `group.shown(position)` (decided 16 November 2026, by a panel on API stability, mod authors and engine cost) give
-  the fade the light was drawn at, from 0 to 1, and 0 wherever it was not drawn, so a mod cross-fades its fallback,
-  drawing it at `1 - shown`, rather than switching it as the light comes and goes. `drawn()` is exactly `shown() > 0`,
-  so a light taking its place on a frame with no time passed, at no fade yet, is not yet drawn.
+  `group.drawn(position)` say whether a light is drawn, false past the cap, while a backend holds it back (a light with
+  shadows waiting for its first visibility volume, `Backend.showed`), where nothing draws and before Luminel starts, so
+  a mod keeps its fallback for each light missing rather than for all or none. The group answers by position, as `set`
+  matches, since lights given at once have no handles; no count or share is offered, as a mod asks of the lights it
+  cares about and nothing need be counted each frame. `handle.shown()` and `group.shown(position)` (decided 16 November
+  2026, by a panel on API stability, mod authors and engine cost) give the fade the light is drawn at, from 0 to 1, and
+  0 wherever it is not drawn, so a mod cross-fades its fallback, drawing it at `1 - shown`, rather than switching it as
+  the light comes and goes. `drawn()` is exactly `shown() > 0`, so a light taking its place on a frame with no time
+  passed, at no fade yet, is not yet drawn. Both speak of the frame being drawn, not the last (16 November 2026): a
+  mod's renderer asks before Luminel's pass chooses that frame's lights and fades them, so the last frame's fade left a
+  fallback a frame behind, a lamp's halo dipping by a frame's share of the fade each frame its light faded out. A fade
+  moves by the time since the last frame, in or out as the light was chosen or not, so the registry works it out ahead
+  by the game's timer, set as the frame begins (`getGameTimeDeltaPartialTick(false)`, as the render events give it).
+  Advancing the fades as the frame begins would need a moment before every mod's renderer, which 1.21.11 on does not
+  give (the first Luminel hears of a frame comes once the block entities' render states are extracted), and choosing the
+  lights then would draw every change made from a renderer a frame late. What it cannot know is a change of the choice
+  itself: on the frame a light takes a place, or leaves the lights chosen, `shown` says what it would be had nothing
+  changed, a frame's share of the fade off, and right from the next.
 - **Flashes** (decided 15 November 2026): `group.flash(light, ticks)` lights a light for a moment with no handle, for
   muzzle flashes, sparks and spells' impacts: drawn at full strength at once (the one light that does not fade in),
   it stays its ticks from the first frame that draws it, then fades out over three as a removed light does (counted

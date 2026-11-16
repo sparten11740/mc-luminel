@@ -395,12 +395,12 @@ has. Two questions cover every case:
 - `LuminelApi.drawing()`: whether light is drawn at all. False where no backend can draw, under a shader pack that does
   not draw Luminel's lights itself (unless the player has asked for the lights over it), and before Luminel starts.
   Cheap enough to ask every frame.
-- `handle.shown()`, or `group.shown(position)` for lights given with `set`: how strongly this light was drawn in the
-  last frame, by its fade, from 0 to 1. It reads 0 whenever `drawing()` is false, and also past the cap (more lights
-  placed than the backend draws), while a light with shadows waits for its first shadow (section 8), and for a kind the
-  backend does not draw (spot lights under a shader pack, section 10); it rises to 1 as the light fades in over three
-  ticks and falls as it fades out. `handle.drawn()` and `group.drawn(position)` are the short form, exactly
-  `shown() > 0`.
+- `handle.shown()`, or `group.shown(position)` for lights given with `set`: how strongly this light is drawn in this
+  frame, by its fade, from 0 to 1, the fade Luminel draws it at later in the frame when your renderer asks. It reads 0
+  whenever `drawing()` is false, and also past the cap (more lights placed than the backend draws), while a light with
+  shadows waits for its first shadow (section 8), and for a kind the backend does not draw (spot lights under a shader
+  pack, section 10); it rises to 1 as the light fades in over three ticks and falls as it fades out. `handle.drawn()`
+  and `group.drawn(position)` are the short form, exactly `shown() > 0`.
 
 So the lamp of section 2 cross-fades its halo with Luminel's light:
 
