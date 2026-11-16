@@ -1,8 +1,7 @@
 # Luminel for mod authors
 
 How to light a mod with Luminel, one task per section. Luminel's build compiles and runs every example here. Imports
-are left out; `Entity`, `BlockPos`, `Level` and the like are the game's classes, and the mod id is `mymod`. For a mod
-on Veil's lights or LambDynamicLights, [migrating.md](migrating.md) maps their calls to Luminel's.
+are left out; `Entity`, `BlockPos`, `Level` and the like are the game's classes, and the mod id is `mymod`.
 
 ## 1. Depending on Luminel
 
@@ -38,8 +37,8 @@ side = "CLIENT"
 "suggests": { "luminel": ">=0.1.0-alpha.4 <0.2.0-" }, "breaks": { "luminel": ">=0.2.0-" }
 ```
 
-While Luminel is 0.x a minor version may change the API, so the range ends before the next minor
-([support.md](support.md) has the rules). The lower bound is the version you compiled against, unless you check
+While Luminel is 0.x a minor version may change the API, so the range ends before the next minor; from 1.0 nothing
+public changes within a major. The lower bound is the version you compiled against, unless you check
 `LuminelApi.atLeast(major, minor)` before calling anything newer.
 
 Luminel's classes only exist when it is installed, so ask the loader first (`ModList.get().isLoaded("luminel")` or

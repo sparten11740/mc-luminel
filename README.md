@@ -8,7 +8,6 @@ own glow.
 *A magenta and a cyan light in a closed room at night. Each pillar casts a shadow from both.*
 
 Luminel runs on the client only, on Minecraft 1.21.1, 1.21.11, 26.1.2, 26.2 and 26.3, with NeoForge or Fabric.
-[docs/support.md](docs/support.md) says for how long, and how to report a problem.
 
 ## For players
 
@@ -51,7 +50,7 @@ dependencies { compileOnly("dev.luminel:luminel-api:0.1.0-alpha.4") }
 
 Don't bundle or shade it: Luminel's jar carries the same classes. Declare Luminel an optional client dependency,
 limited to the minor version you built against while it is 0.x. The [guide](docs/guide.md) has the metadata and a
-section for each task, and [docs/migrating.md](docs/migrating.md) helps mods leaving Veil's lights or LambDynamicLights.
+section for each task.
 
 A lamp's light, set from its block entity's client tick:
 
