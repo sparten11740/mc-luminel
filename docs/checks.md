@@ -549,19 +549,23 @@ session, as the first's last two rounds read every variant slower, those not sta
 | three lamps in a closed room | 2.36 | 5.21 (+2.86) | 4.42 (+2.07) |
 | 16 lamps filling the screen | 4.22 | 8.10 (+3.87) | 7.07 (+2.84) |
 
-Rounds agreed within 0.25 ms of their medians but for the noted session. The figures docs/plan.md gave before (+0.35 to
-+1.23) came from the shipped timer's average over its last 120 timed frames, a quarter of a second apart, read 10 s
-after each change, so each held 20 s of the frames before it; read so, consecutive variants came out within a few
-microseconds of one another whatever they drew. Along the way, in sessions alike (the first two with other
-sessions' clients running): reading both grids once and summing how far each light reaches before shading any, the
-lights still shaded twice, cut the closed room's strip from +1.41 to +0.92 but not the 16 lamps (+4.13 to +4.66);
-shading only until enough cut the 16 lamps to +3.13; keeping what the first four shaded deliver as whole colours,
-+3.32 and +3.48 against +3.45 and +3.87 before; keeping 16 shares in an array, +5.64; 16 shares four to a vector,
-+2.84. Timed with the GPU kept busy (the frame rate unlimited, or the quad drawn eight times a frame) the variants
-could not be told apart, the repeated unblended quads seemingly drawn once. Shadows off cut the closed room's strip by
-about 0.5 ms standing in or not, so shading is not what is left: a pixel the stand-in lights reach reads the
-nine blocks of both grids and eight lightmap colours, where in the game's dim night light a pixel not standing in
-reads one block. The +0.2 ms aimed at is not met.
+Rounds agreed within 0.25 ms of their medians but for the noted session. Rebased on the cheaper maths each light since
+has (d39bb70), a light kept from the sum finding its distance to the stretch again, a third session (the shipped timer
+timing a frame every 50 ms, each reading 160 or 200 ticks after its change, so its window held that state alone) read,
+standing in against not, four rounds: the room's strip 1.55 to 3.11 ms (+1.56), the strip under the sky 1.41 to 2.64
+(+1.24), three lamps 2.18 to 4.55 (+2.37), 16 lamps 4.05 to 7.04 (+2.99), no other client running. The figures
+docs/plan.md gave before (+0.35 to +1.23) came from the shipped timer's average over its last 120 timed frames, a
+quarter of a second apart, read 10 s after each change, so each held 20 s of the frames before it; read so, consecutive
+variants came out within a few microseconds of one another whatever they drew. Along the way, in sessions alike (the
+first two with other sessions' clients running): reading both grids once and summing how far each light reaches before
+shading any, the lights still shaded twice, cut the closed room's strip from +1.41 to +0.92 but not the 16 lamps (+4.13
+to +4.66); shading only until enough cut the 16 lamps to +3.13; keeping what the first four shaded deliver as whole
+colours, +3.32 and +3.48 against +3.45 and +3.87 before; keeping 16 shares in an array, +5.64; 16 shares four to a
+vector, +2.84. Timed with the GPU kept busy (the frame rate unlimited, or the quad drawn eight times a frame) the
+variants could not be told apart, the repeated unblended quads seemingly drawn once. Shadows off cut the closed room's
+strip by about 0.5 ms standing in or not, so shading is not what is left: a pixel the stand-in lights reach reads the
+nine blocks of both grids and eight lightmap colours, where in the game's dim night light a pixel not standing in reads
+one block. The +0.2 ms aimed at is not met.
 
 The picture: each scene shot 1280 wide standing in under both shaders, the lightmap's block light flicker held still by
 the scratch build (it moved every pixel lit by a block by up to 11 of 255 between shots), and the rain stopped, differs
@@ -584,5 +588,10 @@ Each node in a client of its own, no other client running but the noted:
 - 26.3 NeoForge, the same checks: all held; `stand-in` +84, red 106; `stand-in-fade` 106, 136, 154, 177 against 178,
   and 107, 125, 152, 179 against 176 on a second run.
 
+Played again once rebased on d39bb70's light maths, the same checks on the same nodes (1.21.1 with and without Sable):
+all held, the log quiet with Veil; `stand-in-fade` on 1.21.11 106, 119, 155, 176 against 176, on 1.21.1 105, 126,
+148, 170 against 170 with Sable, on 26.3 106, 119, 154, 174 against 178.
+
 Not played: Fabric, 26.1.2, 26.2, Sodium or a shader pack; a light taking its blocks over as it fades in was checked by
-the unit tests (`StandInsKeptTest`) and not in game; the cost was measured on 1.21.11 alone.
+the unit tests (`StandInsKeptTest`) and not in game; the cost was measured on 1.21.11 alone; the out-of-range count of
+the status was unit-tested, not read in game.

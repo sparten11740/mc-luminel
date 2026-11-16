@@ -449,6 +449,11 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   | three lamps in a closed room | 2.36 | 5.21 (+2.86) | 4.42 (+2.07) |
   | 16 lamps filling the screen | 4.22 | 8.10 (+3.87) | 7.07 (+2.84) |
 
+  Once rebased on each light's cheaper maths (`luminelShadeMeasured`, the near-source gain worked out once a
+  surface), a light kept from the sum finding its distance again, the same sessions' way gave, standing in against
+  not, four rounds: the strip in the room 1.55 to 3.11 ms (+1.56), under the sky 1.41 to 2.64 (+1.24), three lamps
+  2.18 to 4.55 (+2.37), 16 lamps 4.05 to 7.04 (+2.99).
+
   The figures first given here (+0.35 to +0.58, +0.46 to +0.76, +0.88 to +1.23) were read 10 s after each change
   from the timer's average over its last 120 timed frames, a quarter of a second apart, so each still held 20 s of
   the frames before it. The picture is the earlier one's within 1 of 255 on every pixel of the four scenes, shot at
