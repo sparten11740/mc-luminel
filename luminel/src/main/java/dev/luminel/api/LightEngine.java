@@ -1,7 +1,10 @@
 package dev.luminel.api;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Luminel's side of the API: what owners, groups and handles hand their calls to. Luminel's light registry implements
@@ -55,27 +58,108 @@ public interface LightEngine {
     /** Takes every light of the owner's groups away. */
     void clear(LightOwner owner);
 
-    /** Sets how the group's lights rank when there are more than can be drawn. */
-    void priority(LightGroup group, LightPriority priority);
-
-    /** Has the group's lights move with the pose given each frame, or stay where they are put when it is null. */
-    void follow(LightGroup group, PoseSource pose);
-
-    /** Clears the group's lights unless it is renewed within that many client ticks, again and again. */
-    void lease(LightGroup group, int ticks);
-
     /** Starts the group's lease over; nothing happens if it has none. */
     void renew(LightGroup group);
 
-    /** Sets whether solid blocks stop the group's lights. */
-    void shadows(LightGroup group, boolean on);
-
-    /** Sets whether the group's lights' colour and intensity are eased between client ticks. */
-    void smooth(LightGroup group, boolean on);
+    /** Gives the group the settings given, leaving those it does not give as they are. */
+    void settings(LightGroup group, GroupSettings given);
 
     /** What Luminel can do at the moment; asked from any thread, so it is kept where every thread sees it. */
     LightStatus status();
 
     /** Has that called each frame once Luminel's own renderer has laid the frame's light on the picture. */
     void afterLights(Consumer<LitFrame> drawing);
+
+    /**
+     * A group's settings as given to it, null (a lease of 0 ticks) where one was not given, as the engine holds the
+     * defaults; a value, so that the group, the calls kept before Luminel starts and the engine share it unchanged.
+     */
+    final class GroupSettings {
+        /** No settings given; the only settings that give none. */
+        static final GroupSettings NONE = new GroupSettings(null, false, null, 0, null, null);
+
+        private final LightPriority priority;
+        private final boolean givesPose;
+        private final PoseSource pose;
+        private final int leaseTicks;
+        private final Boolean shadows;
+        private final Boolean smooth;
+
+        private GroupSettings(LightPriority priority, boolean givesPose, PoseSource pose, int leaseTicks,
+            Boolean shadows, Boolean smooth) {
+            this.priority = priority;
+            this.givesPose = givesPose;
+            this.pose = pose;
+            this.leaseTicks = leaseTicks;
+            this.shadows = shadows;
+            this.smooth = smooth;
+        }
+
+        /** How the group's lights rank when there are more than can be drawn. */
+        public LightPriority priority() {
+            return priority;
+        }
+
+        /** Whether a pose was given; {@link #pose()} is then the pose, or null for world coordinates. */
+        public boolean givesPose() {
+            return givesPose;
+        }
+
+        public PoseSource pose() {
+            return pose;
+        }
+
+        /** The ticks the group keeps its lights unless renewed. */
+        public int leaseTicks() {
+            return leaseTicks;
+        }
+
+        /** Whether solid blocks stop the group's lights. */
+        public Boolean shadows() {
+            return shadows;
+        }
+
+        /** Whether the group's lights' colour and intensity are eased between client ticks. */
+        public Boolean smooth() {
+            return smooth;
+        }
+
+        GroupSettings priority(LightPriority given) {
+            return new GroupSettings(given, givesPose, pose, leaseTicks, shadows, smooth);
+        }
+
+        GroupSettings follow(PoseSource given) {
+            return new GroupSettings(priority, true, given, leaseTicks, shadows, smooth);
+        }
+
+        GroupSettings lease(int ticks) {
+            return new GroupSettings(priority, givesPose, pose, ticks, shadows, smooth);
+        }
+
+        GroupSettings shadows(boolean on) {
+            return new GroupSettings(priority, givesPose, pose, leaseTicks, on, smooth);
+        }
+
+        GroupSettings smooth(boolean on) {
+            return new GroupSettings(priority, givesPose, pose, leaseTicks, shadows, on);
+        }
+
+        /** These settings, with those of {@code earlier} that these do not give. */
+        GroupSettings over(GroupSettings earlier) {
+            if (earlier == NONE) {
+                return this;
+            }
+            return new GroupSettings(priority != null ? priority : earlier.priority, givesPose || earlier.givesPose,
+                givesPose ? pose : earlier.pose, leaseTicks > 0 ? leaseTicks : earlier.leaseTicks,
+                shadows != null ? shadows : earlier.shadows, smooth != null ? smooth : earlier.smooth);
+        }
+
+        @Override
+        public String toString() {
+            return Stream.of(priority == null ? null : "priority " + priority, givesPose ? "follow " + pose : null,
+                    leaseTicks > 0 ? "lease " + leaseTicks : null, shadows == null ? null : "shadows " + shadows,
+                    smooth == null ? null : "smooth " + smooth)
+                .filter(Objects::nonNull).collect(Collectors.joining(", "));
+        }
+    }
 }

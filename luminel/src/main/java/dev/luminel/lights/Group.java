@@ -1,6 +1,7 @@
 package dev.luminel.lights;
 
 import dev.luminel.Luminel;
+import dev.luminel.api.LightEngine.GroupSettings;
 import dev.luminel.api.LightGroup;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightPriority;
@@ -43,8 +44,8 @@ final class Group {
     /** Whether the pose has thrown and been logged, which is done once for the group. */
     private boolean poseFailureLogged;
     /** The lease's length in ticks, or 0 for none, and the ticks left before it runs out. */
-    int leaseTicks;
-    int ticksLeft;
+    private int leaseTicks;
+    private int ticksLeft;
     /**
      * Whether solid blocks stop the group's lights, where the backend draws shadows: on until the group says otherwise,
      * as {@link LightGroup#shadows} promises every mod; the one place that default is held.
@@ -94,8 +95,28 @@ final class Group {
         }
     }
 
+    /** Takes the settings given, keeping those they do not give. */
+    void take(GroupSettings settings) {
+        if (settings.priority() != null) {
+            priority = settings.priority();
+        }
+        if (settings.givesPose()) {
+            follow(settings.pose());
+        }
+        if (settings.leaseTicks() > 0) {
+            leaseTicks = settings.leaseTicks();
+            renew();
+        }
+        if (settings.shadows() != null) {
+            shadows = settings.shadows();
+        }
+        if (settings.smooth() != null) {
+            smooth(settings.smooth());
+        }
+    }
+
     /** Has the group's lights follow the pose given, or stay in world coordinates for null. */
-    void follow(PoseSource followed) {
+    private void follow(PoseSource followed) {
         given = followed == null ? null : new WeakReference<>(followed);
         pose = empty() ? null : followed;
     }
@@ -116,7 +137,7 @@ final class Group {
     }
 
     /** Sets whether the lights are eased between ticks; no longer, each is drawn as last set from the next frame. */
-    void smooth(boolean on) {
+    private void smooth(boolean on) {
         smooth = on;
         if (!on) {
             lights.forEach(PlacedLight::snap);

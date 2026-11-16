@@ -1,5 +1,6 @@
 package dev.luminel.api;
 
+import dev.luminel.api.LightEngine.GroupSettings;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -23,34 +24,18 @@ import java.util.Objects;
  */
 public final class LightGroup {
     private final LightOwner owner;
+    /** The lock the group's settings are given under until its first light, as they may be given on any thread. */
+    private final Object lock = new Object();
     /**
-     * The pose the group follows, or null: held here so that it lives as long as the group. Luminel holds a pose only
-     * weakly while its group has no light, as the pose may hold the group (through the block entity it follows), and
-     * Luminel lets a group go once the mod has.
+     * Every setting given: handed to Luminel with the first light, then kept so that the pose lives as long as the
+     * group, as Luminel holds it only weakly while the group is unlit.
      */
-    private PoseSource pose;
-    /**
-     * The group's other settings given before its first light, kept here until that light is placed and handed to
-     * Luminel with it, so that a group may be given its settings on any thread until then, as it may be made; and the
-     * lock its settings are given under.
-     */
-    private final EarlySettings early = new EarlySettings();
+    private GroupSettings given = GroupSettings.NONE;
+    /** Whether the settings went to Luminel with the group's first light; every setting goes straight there after. */
+    private boolean handedOver;
 
     LightGroup(LightOwner owner) {
         this.owner = owner;
-    }
-
-    /**
-     * The settings given before the group's first light: null, or a lease of 0 ticks, where none was given, left to
-     * Luminel's defaults.
-     */
-    private static final class EarlySettings {
-        /** Whether they went to Luminel with the group's first light; every setting goes straight there after it. */
-        private boolean handedOver;
-        private LightPriority priority;
-        private int leaseTicks;
-        private Boolean shadows;
-        private Boolean smooth;
     }
 
     /** The owner whose group this is. */
@@ -153,10 +138,7 @@ public final class LightGroup {
     /** Sets how the group's lights rank when there are more than can be drawn; groups start {@code NORMAL}. */
     public LightGroup priority(LightPriority priority) {
         Objects.requireNonNull(priority, "priority");
-        if (!keptUntilFirstLight(() -> early.priority = priority)) {
-            LuminelApi.engine().priority(this, priority);
-        }
-        return this;
+        return give(GroupSettings.NONE.priority(priority));
     }
 
     /**
@@ -167,11 +149,7 @@ public final class LightGroup {
      * of a ship's plot, the pose in the plot's coordinates, still lies aboard that ship, whose blocks shadow it.
      */
     public LightGroup follow(PoseSource pose) {
-        if (!keptUntilFirstLight(() -> this.pose = pose)) {
-            LuminelApi.engine().follow(this, pose);
-            this.pose = pose;
-        }
-        return this;
+        return give(GroupSettings.NONE.follow(pose));
     }
 
     /**
@@ -187,10 +165,7 @@ public final class LightGroup {
         if (ticks < 1) {
             throw new IllegalArgumentException("A lease is at least one tick, not " + ticks);
         }
-        if (!keptUntilFirstLight(() -> early.leaseTicks = ticks)) {
-            LuminelApi.engine().lease(this, ticks);
-        }
-        return this;
+        return give(GroupSettings.NONE.lease(ticks));
     }
 
     /**
@@ -201,10 +176,7 @@ public final class LightGroup {
      * shadows are not drawn ({@link LightStatus#shadows()}), the lights are drawn without them.
      */
     public LightGroup shadows(boolean on) {
-        if (!keptUntilFirstLight(() -> early.shadows = on)) {
-            LuminelApi.engine().shadows(this, on);
-        }
-        return this;
+        return give(GroupSettings.NONE.shadows(on));
     }
 
     /**
@@ -220,10 +192,7 @@ public final class LightGroup {
      * hard edges. A light that moves between ticks follows a pose ({@link #follow}) rather than being set each frame.
      */
     public LightGroup smooth(boolean on) {
-        if (!keptUntilFirstLight(() -> early.smooth = on)) {
-            LuminelApi.engine().smooth(this, on);
-        }
-        return this;
+        return give(GroupSettings.NONE.smooth(on));
     }
 
     /**
@@ -238,23 +207,27 @@ public final class LightGroup {
     }
 
     /**
-     * Keeps a setting here, as {@code keeping} writes it, while the group has yet to have its first light, on any
-     * thread; whether it was kept, or is Luminel's to take, the group having had a light.
+     * Gives the group a setting: kept here until its first light, on any thread, and handed to Luminel with it;
+     * straight to Luminel after, on the client's main thread.
      */
-    private boolean keptUntilFirstLight(Runnable keeping) {
-        synchronized (early) {
-            if (early.handedOver) {
-                return false;
+    private LightGroup give(GroupSettings setting) {
+        synchronized (lock) {
+            if (!handedOver) {
+                given = setting.over(given);
+                return this;
             }
-            keeping.run();
-            return true;
         }
+        LuminelApi.engine().settings(this, setting);
+        synchronized (lock) {
+            given = setting.over(given);
+        }
+        return this;
     }
 
     /** Whether the group has yet to have its first light placed, so that Luminel knows nothing of it yet. */
     private boolean beforeFirstLight() {
-        synchronized (early) {
-            return !early.handedOver;
+        synchronized (lock) {
+            return !handedOver;
         }
     }
 
@@ -264,32 +237,15 @@ public final class LightGroup {
      */
     private LightEngine placing() {
         LightEngine engine = LuminelApi.engine();
-        synchronized (early) {
-            if (!early.handedOver) {
-                early.handedOver = true;
-                handOverSettings(engine);
+        synchronized (lock) {
+            if (!handedOver) {
+                handedOver = true;
+                if (given != GroupSettings.NONE) {
+                    engine.settings(this, given);
+                }
             }
         }
         return engine;
-    }
-
-    /** Hands the engine the settings given before the group's first light, those given and no others. */
-    private void handOverSettings(LightEngine engine) {
-        if (early.priority != null) {
-            engine.priority(this, early.priority);
-        }
-        if (pose != null) {
-            engine.follow(this, pose);
-        }
-        if (early.leaseTicks > 0) {
-            engine.lease(this, early.leaseTicks);
-        }
-        if (early.shadows != null) {
-            engine.shadows(this, early.shadows);
-        }
-        if (early.smooth != null) {
-            engine.smooth(this, early.smooth);
-        }
     }
 
     @Override

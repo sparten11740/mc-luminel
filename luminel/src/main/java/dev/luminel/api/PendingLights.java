@@ -1,5 +1,6 @@
 package dev.luminel.api;
 
+import dev.luminel.api.LightEngine.GroupSettings;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -9,10 +10,10 @@ import java.util.function.Consumer;
 /**
  * What the API is called with before Luminel starts, handed to Luminel's engine as it does, so that a mod whose own
  * start-up runs before Luminel's places its lights all the same. It keeps what the calls leave, not the calls: the
- * lights still placed, each with its group, and each group's priority, pose, lease, shadows and smoothing, so a light
- * set many times is held once and a removed one not at all. Before Luminel starts the client's main thread is not
- * known, so calls may come from any thread, and each holds this object's lock; a call on its way as Luminel starts
- * goes to the engine.
+ * lights still placed, each with its group, and each group's settings, the last given of each, so a light set many
+ * times is held once and a removed one not at all. Before Luminel starts the client's main thread is not known, so
+ * calls may come from any thread, and each holds this object's lock; a call on its way as Luminel starts goes to the
+ * engine.
  *
  * <p>What it keeps is bounded ({@link #MOST_KEPT}), as Luminel never starts on a server, whose mods may still call
  * the API every tick: past the bound a call is let go, its light not placed, and the log says so once.
@@ -28,8 +29,8 @@ final class PendingLights implements LightEngine {
 
     /** The lights placed and not taken away, by handle, in the order they were added. */
     private final Map<LightHandle, Placed> lights = new LinkedHashMap<>();
-    /** The settings of each group given any, in the order they were first given. */
-    private final Map<LightGroup, Settings> groups = new LinkedHashMap<>();
+    /** The settings of each group given any, the last given of each, in the order the groups were first given any. */
+    private final Map<LightGroup, GroupSettings> groups = new LinkedHashMap<>();
     /** What mods would have called after the lights, in the order handed over. */
     private final List<Consumer<LitFrame>> afterLights = new ArrayList<>();
     /** The engine everything was handed to, once Luminel has started. */
@@ -41,41 +42,15 @@ final class PendingLights implements LightEngine {
     private record Placed(LightGroup group, Light light) {
     }
 
-    /**
-     * A group's settings as they were last given; a lease of 0 ticks is none, and shadows or smoothing never given are
-     * null, left to the engine, which holds the defaults.
-     */
-    private static final class Settings {
-        private LightPriority priority = LightPriority.NORMAL;
-        private PoseSource pose;
-        private int leaseTicks;
-        private Boolean shadows;
-        private Boolean smooth;
-    }
-
     /** Hands everything kept to the engine Luminel started, groups' settings first, then the lights in order. */
     synchronized void handOver(LightEngine engine) {
-        groups.forEach((group, settings) -> handOverSettings(engine, group, settings));
+        groups.forEach(engine::settings);
         lights.forEach((handle, placed) -> engine.add(placed.group(), handle, placed.light()));
         afterLights.forEach(engine::afterLights);
         lights.clear();
         groups.clear();
         afterLights.clear();
         handedTo = engine;
-    }
-
-    private static void handOverSettings(LightEngine engine, LightGroup group, Settings settings) {
-        engine.priority(group, settings.priority);
-        engine.follow(group, settings.pose);
-        if (settings.shadows != null) {
-            engine.shadows(group, settings.shadows);
-        }
-        if (settings.smooth != null) {
-            engine.smooth(group, settings.smooth);
-        }
-        if (settings.leaseTicks > 0) {
-            engine.lease(group, settings.leaseTicks);
-        }
     }
 
     @Override
@@ -179,38 +154,15 @@ final class PendingLights implements LightEngine {
         }
     }
 
+    /** Keeps the settings given over those kept for the group; a group past the bound keeps none. */
     @Override
-    public synchronized void priority(LightGroup group, LightPriority priority) {
-        if (!forwarded(engine -> engine.priority(group, priority))) {
-            settings(group).priority = priority;
+    public synchronized void settings(LightGroup group, GroupSettings given) {
+        if (forwarded(engine -> engine.settings(group, given))) {
+            return;
         }
-    }
-
-    @Override
-    public synchronized void follow(LightGroup group, PoseSource pose) {
-        if (!forwarded(engine -> engine.follow(group, pose))) {
-            settings(group).pose = pose;
-        }
-    }
-
-    @Override
-    public synchronized void lease(LightGroup group, int ticks) {
-        if (!forwarded(engine -> engine.lease(group, ticks))) {
-            settings(group).leaseTicks = ticks;
-        }
-    }
-
-    @Override
-    public synchronized void shadows(LightGroup group, boolean on) {
-        if (!forwarded(engine -> engine.shadows(group, on))) {
-            settings(group).shadows = on;
-        }
-    }
-
-    @Override
-    public synchronized void smooth(LightGroup group, boolean on) {
-        if (!forwarded(engine -> engine.smooth(group, on))) {
-            settings(group).smooth = on;
+        GroupSettings kept = groups.get(group);
+        if (kept != null || room(groups.size())) {
+            groups.put(group, kept == null ? given : given.over(kept));
         }
     }
 
@@ -224,18 +176,6 @@ final class PendingLights implements LightEngine {
     @Override
     public LightStatus status() {
         return LightStatus.none();
-    }
-
-    /** The settings kept for a group, or, past the bound, settings for it that are let go. */
-    private Settings settings(LightGroup group) {
-        Settings settings = groups.get(group);
-        if (settings == null) {
-            settings = new Settings();
-            if (room(groups.size())) {
-                groups.put(group, settings);
-            }
-        }
-        return settings;
     }
 
     /** Kept until Luminel starts, within the bound, or handed straight to the engine once it has. */

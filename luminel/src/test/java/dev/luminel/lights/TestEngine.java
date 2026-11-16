@@ -2,14 +2,13 @@ package dev.luminel.lights;
 
 import dev.luminel.api.Light;
 import dev.luminel.api.LightEngine;
+import dev.luminel.api.LightEngine.GroupSettings;
 import dev.luminel.api.LightGroup;
 import dev.luminel.api.LightHandle;
 import dev.luminel.api.LightOwner;
-import dev.luminel.api.LightPriority;
 import dev.luminel.api.LightStatus;
 import dev.luminel.api.LitFrame;
 import dev.luminel.api.LuminelApi;
-import dev.luminel.api.PoseSource;
 import dev.luminel.backend.DrawnLight;
 import java.util.List;
 import java.util.Set;
@@ -144,33 +143,13 @@ final class TestEngine implements LightEngine {
     }
 
     @Override
-    public void priority(LightGroup group, LightPriority priority) {
-        registry.priority(group, priority);
-    }
-
-    @Override
-    public void follow(LightGroup group, PoseSource pose) {
-        registry.follow(group, pose);
-    }
-
-    @Override
-    public void lease(LightGroup group, int ticks) {
-        registry.lease(group, ticks);
-    }
-
-    @Override
     public void renew(LightGroup group) {
         registry.renew(group);
     }
 
     @Override
-    public void shadows(LightGroup group, boolean on) {
-        registry.shadows(group, on);
-    }
-
-    @Override
-    public void smooth(LightGroup group, boolean on) {
-        registry.smooth(group, on);
+    public void settings(LightGroup group, GroupSettings given) {
+        registry.settings(group, given);
     }
 
     @Override

@@ -40,8 +40,8 @@ class SettingsBeforeFirstLightTest {
             .follow(STILL).lease(20).shadows(false).smooth(false));
         assertEquals(List.of(), ENGINE.handed, "nothing handed before the first light");
         lamp.set(List.of(PointLight.at(1, 2, 3)));
-        assertEquals(List.of("priority HIGH", "follow " + STILL, "lease 20", "shadows false", "smooth false",
-            "set 1 lights"), ENGINE.handed);
+        assertEquals(List.of("priority HIGH, follow " + STILL + ", lease 20, shadows false, smooth false",
+            "set 1 lights"), ENGINE.handed, "handed over as one");
         lamp.set(List.of(PointLight.at(1, 2, 3)));
         assertEquals("set 1 lights", ENGINE.handed.get(ENGINE.handed.size() - 1), "handed over once");
     }

@@ -57,11 +57,14 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   with that light (decided 16 November 2026), so a field holding `owner.group().lease(20)` in an object made off the
   main thread, as the integrated server makes its copy of a block entity, no longer throws, and clearing or renewing a
   group before its first light does nothing on any thread; from its first light on, its settings are the main thread's,
-  as its lights are. Luminel learns the main thread on the client's first tick, before any level can be opened, so the
-  integrated server's thread is always refused. Calls before Luminel starts are buffered, at most 4096 lights and as
-  many groups' settings (`PendingLights.MOST_KEPT`), past which calls are let go and the log says so once; on a server,
-  where Luminel never starts, they are never drawn, and the bound keeps what a mod calling there every tick leaves
-  small. Changes between two passes are drawn together; `set` is a map write.
+  as its lights are. A group's settings travel as one value, giving only what the mod gave (`LightEngine.GroupSettings`,
+  Luminel's side, 16 November 2026): the group keeps it until its first light, `PendingLights` the last given of each
+  before Luminel starts, and the registry's `Group` takes it in one call and holds the defaults, so a new setting
+  touches the value, `Group` and its setter. Luminel learns the main thread on the client's first tick, before any level
+  can be opened, so the integrated server's thread is always refused. Calls before Luminel starts are buffered, at most
+  4096 lights and as many groups' settings (`PendingLights.MOST_KEPT`), past which calls are let go and the log says so
+  once; on a server, where Luminel never starts, they are never drawn, and the bound keeps what a mod calling there
+  every tick leaves small. Changes between two passes are drawn together; `set` is a map write.
 - **Status**: `LuminelApi.status()` gives the backend's id, whether light is drawn, the cap, the kinds drawn,
   whether a shader pack is on (under one nothing is drawn unless the player asks, section 5) and whether solid blocks
   stop light (`shadows()`: false where the backend cannot, or the player turned shadows off); `LuminelApi.drawing()`

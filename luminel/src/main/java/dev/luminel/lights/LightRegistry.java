@@ -3,13 +3,12 @@ package dev.luminel.lights;
 import dev.luminel.Luminel;
 import dev.luminel.api.Light;
 import dev.luminel.api.LightEngine;
+import dev.luminel.api.LightEngine.GroupSettings;
 import dev.luminel.api.LightGroup;
 import dev.luminel.api.LightHandle;
 import dev.luminel.api.LightOwner;
-import dev.luminel.api.LightPriority;
 import dev.luminel.api.LightStatus;
 import dev.luminel.api.LitFrame;
-import dev.luminel.api.PoseSource;
 import dev.luminel.backend.BlockCells;
 import dev.luminel.backend.DrawnLight;
 import java.util.ArrayList;
@@ -255,37 +254,6 @@ public final class LightRegistry implements LightEngine {
     }
 
     @Override
-    public void priority(LightGroup group, LightPriority priority) {
-        if (choosing) {
-            afterChoice.add(() -> priority(group, priority));
-            return;
-        }
-        group(group).priority = priority;
-    }
-
-    @Override
-    public void follow(LightGroup group, PoseSource pose) {
-        if (choosing) {
-            afterChoice.add(() -> follow(group, pose));
-            return;
-        }
-        Group kept = group(group);
-        kept.follow(pose);
-        kept.lights.forEach(this::standIn);
-    }
-
-    @Override
-    public void lease(LightGroup group, int ticks) {
-        if (choosing) {
-            afterChoice.add(() -> lease(group, ticks));
-            return;
-        }
-        Group kept = group(group);
-        kept.leaseTicks = ticks;
-        kept.renew();
-    }
-
-    @Override
     public void renew(LightGroup group) {
         if (choosing) {
             afterChoice.add(() -> renew(group));
@@ -295,21 +263,16 @@ public final class LightRegistry implements LightEngine {
     }
 
     @Override
-    public void shadows(LightGroup group, boolean on) {
+    public void settings(LightGroup group, GroupSettings given) {
         if (choosing) {
-            afterChoice.add(() -> shadows(group, on));
+            afterChoice.add(() -> settings(group, given));
             return;
         }
-        group(group).shadows = on;
-    }
-
-    @Override
-    public void smooth(LightGroup group, boolean on) {
-        if (choosing) {
-            afterChoice.add(() -> smooth(group, on));
-            return;
+        Group kept = group(group);
+        kept.take(given);
+        if (given.givesPose()) {
+            kept.lights.forEach(this::standIn);
         }
-        group(group).smooth(on);
     }
 
     @Override

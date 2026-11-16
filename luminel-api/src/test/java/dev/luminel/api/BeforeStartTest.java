@@ -20,7 +20,7 @@ import org.junit.jupiter.api.TestMethodOrder;
  * The API before and as Luminel starts, in order, as a game goes through it: before, nothing is drawn, malformed mod
  * ids are refused and calls from any thread are kept, a group's lights given all at once by position, and a flash let
  * go, as nothing could draw it; as Luminel starts, what the calls left is handed over, the settings of groups given a
- * light first, shadows among them where a group gave them (the engine holds the default), removed lights left out;
+ * light first, the last given of each and only those given (the engine holds the defaults), removed lights left out;
  * after, lights are placed on the client's main thread only, and groups given settings there once they have had a
  * light, while owners and groups are made, given settings before their first light and the status read on any, and
  * Luminel starts only once.
@@ -66,6 +66,7 @@ class BeforeStartTest {
         LuminelApi.afterLights(frame -> { });
         kept = panel.add(PointLight.at(4, 5, 6));
         kept.set(PointLight.at(7, 8, 9));
+        panel.lease(30).smooth(false);
         removed.remove();
         assertTrue(removed.removed());
         assertFalse(kept.removed());
@@ -89,7 +90,7 @@ class BeforeStartTest {
     @Order(5)
     void asLuminelStartsWhatWasCalledIsHandedOverSettingsFirst() {
         LuminelApi.start(ENGINE);
-        assertEquals(List.of("priority HIGH", "follow null", "shadows false", "lease 20",
+        assertEquals(List.of("priority HIGH, lease 30, shadows false, smooth false",
             "add PointLight[7.0 8.0 9.0, #FFFFFF, intensity 1.0, reach 8.0]",
             "add PointLight[13.0 0.0 0.0, #FFFFFF, intensity 1.0, reach 8.0]",
             "add PointLight[14.0 0.0 0.0, #FFFFFF, intensity 1.0, reach 8.0]", "after lights"), HANDED);

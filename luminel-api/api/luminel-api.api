@@ -20,6 +20,16 @@ public abstract sealed class dev.luminel.api.Light permits dev.luminel.api.Point
   public static float reachOfLevel(int);
 }
 
+public final class dev.luminel.api.LightEngine$GroupSettings {
+  public boolean givesPose();
+  public dev.luminel.api.LightPriority priority();
+  public dev.luminel.api.PoseSource pose();
+  public int leaseTicks();
+  public java.lang.Boolean shadows();
+  public java.lang.Boolean smooth();
+  public java.lang.String toString();
+}
+
 public final class dev.luminel.api.LightGroup {
   public boolean drawn(int);
   public dev.luminel.api.LightGroup follow(dev.luminel.api.PoseSource);
@@ -187,15 +197,11 @@ public interface dev.luminel.api.LightEngine {
   public abstract void clear(dev.luminel.api.LightGroup);
   public abstract void clear(dev.luminel.api.LightOwner);
   public abstract void flash(dev.luminel.api.LightGroup, dev.luminel.api.Light, int);
-  public abstract void follow(dev.luminel.api.LightGroup, dev.luminel.api.PoseSource);
-  public abstract void lease(dev.luminel.api.LightGroup, int);
-  public abstract void priority(dev.luminel.api.LightGroup, dev.luminel.api.LightPriority);
   public abstract void remove(dev.luminel.api.LightHandle);
   public abstract void renew(dev.luminel.api.LightGroup);
   public abstract void set(dev.luminel.api.LightGroup, java.util.List<? extends dev.luminel.api.Light>);
   public abstract void set(dev.luminel.api.LightHandle, dev.luminel.api.Light);
-  public abstract void shadows(dev.luminel.api.LightGroup, boolean);
-  public abstract void smooth(dev.luminel.api.LightGroup, boolean);
+  public abstract void settings(dev.luminel.api.LightGroup, dev.luminel.api.LightEngine$GroupSettings);
 }
 
 public interface dev.luminel.api.PoseSource {

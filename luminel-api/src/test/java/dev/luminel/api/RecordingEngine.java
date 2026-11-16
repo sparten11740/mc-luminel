@@ -77,33 +77,14 @@ public final class RecordingEngine implements LightEngine {
     }
 
     @Override
-    public void priority(LightGroup group, LightPriority priority) {
-        handed.add("priority " + priority);
-    }
-
-    @Override
-    public void follow(LightGroup group, PoseSource pose) {
-        handed.add("follow " + pose);
-    }
-
-    @Override
-    public void lease(LightGroup group, int ticks) {
-        handed.add("lease " + ticks);
-    }
-
-    @Override
     public void renew(LightGroup group) {
         handed.add("renew");
     }
 
+    /** Notes the settings as they read, as {@code lease 20}. */
     @Override
-    public void shadows(LightGroup group, boolean on) {
-        handed.add("shadows " + on);
-    }
-
-    @Override
-    public void smooth(LightGroup group, boolean on) {
-        handed.add("smooth " + on);
+    public void settings(LightGroup group, GroupSettings given) {
+        handed.add(given.toString());
     }
 
     @Override

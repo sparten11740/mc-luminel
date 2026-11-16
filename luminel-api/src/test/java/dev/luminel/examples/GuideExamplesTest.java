@@ -122,9 +122,7 @@ class GuideExamplesTest {
         Minecraft.getInstance().player = player;
         Flashlight flashlight = new Flashlight();
         flashlight.tick();
-        assertEquals("priority HIGH", ENGINE.handed.get(0));
-        assertTrue(ENGINE.handed.get(1).startsWith("follow "));
-        assertEquals(List.of("lease 10", "set 1 lights"), ENGINE.handed.subList(2, 4));
+        assertEquals(List.of("priority HIGH, follow " + flashlight + ", lease 10", "set 1 lights"), ENGINE.handed);
         Matrix4d localToWorld = new Matrix4d();
         assertTrue(flashlight.pose(0.5F, localToWorld));
         assertClose(new Vector3d(11, 64.0 + player.getEyeHeight(), -18),
