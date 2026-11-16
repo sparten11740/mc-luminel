@@ -110,14 +110,23 @@ class EntityLightFileTest {
     }
 
     @Test
-    void lambDynamicLightsEntityFilesAreReadWhereALevelIsWrittenAndPassedOverOtherwise() {
+    void lambDynamicLightsEntityFilesAreReadWhereLevelsAreWrittenInWaterAndOutAndPassedOverOtherwise() {
         Map<String, List<EntityLightRule>> entities = new LinkedHashMap<>();
         assertTrue(dynamic("{\"match\": {\"type\": \"minecraft:blaze\"}, \"luminance\": {\"type\":"
             + " \"lambdynlights:wet_sensitive\", \"dry\": 10, \"wet\": 4}}", Kind.ENTITY, entities));
         assertTrue(dynamic("{\"match\": {\"type\": \"minecraft:fireball\"}, \"luminance\": {\"type\":"
             + " \"lambdynlights:water_sensitive\", \"out_of_water\": 14}}", Kind.ENTITY, entities));
-        assertEquals(10F, entities.get("minecraft:blaze").get(0).light(0).reach());
+        assertTrue(dynamic("{\"match\": {\"type\": \"minecraft:squid\"}, \"luminance\": {\"type\":"
+            + " \"lambdynlights:water_sensitive\", \"in_water\": 6}}", Kind.ENTITY, entities));
+        List<EntityLightRule> blaze = entities.get("minecraft:blaze");
+        assertEquals(10F, blaze.get(0).light(0).reach());
+        assertFalse(blaze.get(0).holds(IN_WATER));
+        assertEquals(4F, blaze.get(1).light(0).reach());
+        assertTrue(blaze.get(1).holds(IN_WATER));
+        assertEquals(1, entities.get("minecraft:fireball").size());
         assertFalse(entities.get("minecraft:fireball").get(0).holds(IN_WATER));
+        assertTrue(entities.get("minecraft:squid").get(0).holds(IN_WATER));
+        assertFalse(entities.get("minecraft:squid").get(0).holds(0));
         assertFalse(dynamic("{\"match\": {\"type\": \"minecraft:creeper\"}, \"luminance\": {\"type\":"
             + " \"lambdynlights:creeper\"}}", Kind.ENTITY, entities));
         assertFalse(dynamic("{\"match\": {\"type\": \"minecraft:zombie\", \"flags\": {\"is_on_fire\": true}},"
@@ -125,7 +134,7 @@ class EntityLightFileTest {
         assertFalse(dynamic("{\"match\": {\"items\": \"a:b\", \"components\": {}}, \"luminance\": 12}", Kind.ITEM,
             entities));
         assertFalse(dynamic("not json", Kind.ITEM, entities));
-        assertEquals(2, entities.size());
+        assertEquals(3, entities.size());
     }
 
     @Test

@@ -103,8 +103,9 @@ Mods and packs that support LambDynamicLights list their glowing items and entit
 Everything they list that no light file lists is then lit in that colour (an `intensity` may follow), at the reach of
 its `luminance`. The built-in pack says this. Luminel reads what it has an equal for: a `match` of item ids, entity
 types or a tag and nothing else, a `luminance` that is a number or `block_self`, `water_sensitive`, and
-LambDynamicLights' own `water_sensitive` and `wet_sensitive` luminances. A file asking for more, a component
-predicate or a luminance worked out in LambDynamicLights' code, is passed over and counted in the log.
+LambDynamicLights' own `water_sensitive` and `wet_sensitive` luminances, with both their levels (`wet` counts only
+under water, not in rain). A file asking for more, a component predicate or a luminance worked out in
+LambDynamicLights' code, is passed over and counted in the log.
 
 With LambDynamicLights itself installed, both mods light the same torch: LambDynamicLights in the game's white light,
 Luminel in colour over it, which reads brighter and paler than either. Luminel can't take LambDynamicLights' light
