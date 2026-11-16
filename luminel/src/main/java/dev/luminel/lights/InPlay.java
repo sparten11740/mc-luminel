@@ -14,9 +14,9 @@ import java.util.Set;
  * only its nearest the camera, the rest set aside, kept but neither placed nor looked at by the frame's choice, so that
  * a frame's work stays bounded however many lights a mod places, and those drawn are the ones round the player
  * whatever order they came in. The choice is made again once the camera has moved {@link #CHOSEN_AGAIN_BLOCKS} or the
- * owner's count of lights has changed, at most every {@link #CHOSEN_AGAIN_TICKS}, and every
- * {@link #CHOSEN_ANYWAY_TICKS} for lights that move. A light placed between two choices comes into play if it lies
- * nearer the camera, where it is given, than the farthest the last choice kept.
+ * owner's count of lights has changed, at most every {@link #CHOSEN_AGAIN_TICKS}, every {@link #CHOSEN_ANYWAY_TICKS}
+ * for lights that move, and at once when the owner falls back within its cap. A light placed past the cap between two
+ * choices comes into play if it lies nearer the camera, where it is given, than the farthest the last choice kept.
  */
 final class InPlay {
     /** The least time between two choices of an owner's lights in play, in client ticks: half a second. */
@@ -44,14 +44,14 @@ final class InPlay {
     }
 
     /**
-     * Notes a light just placed by the owner whose tally is given: in play while the owner is within its cap and has
-     * none set aside, or before any frame; else if it lies nearer the last frame's camera, {@code view}, than the
-     * farthest light the owner's last choice kept; set aside otherwise.
+     * Notes a light just placed by the owner whose tally is given: in play while the owner is within its cap, or
+     * before any frame; else if it lies nearer the last frame's camera, {@code view}, than the farthest light the
+     * owner's last choice kept; set aside otherwise.
      */
     void placed(LightRegistry.Tally tally, PlacedLight light, Viewpoint view) {
         light.ownerAt = tally.placed.size();
         tally.placed.add(light);
-        boolean within = tally.placed.size() <= LightRegistry.MOST_LIGHTS_PER_OWNER && !tally.someSetAside;
+        boolean within = tally.placed.size() <= LightRegistry.MOST_LIGHTS_PER_OWNER;
         light.setAside = !within && view != null
             && light.distanceSquaredTo(view.x(), view.y(), view.z()) > tally.farthestSquared;
         tally.someSetAside |= light.setAside;
@@ -91,11 +91,17 @@ final class InPlay {
         }
     }
 
-    /** Whether an owner's lights in play are to be chosen again in a frame seen from {@code view} at {@code tick}. */
+    /**
+     * Whether an owner's lights in play are to be chosen again in a frame seen from {@code view} at {@code tick}: at
+     * once for an owner back within its cap with lights still set aside, which all come back.
+     */
     private static boolean due(LightRegistry.Tally tally, Viewpoint view, long tick) {
         int lights = tally.placed.size();
+        if (lights <= LightRegistry.MOST_LIGHTS_PER_OWNER) {
+            return tally.someSetAside;
+        }
         long since = tick - tally.chosenAt;
-        if (lights <= LightRegistry.MOST_LIGHTS_PER_OWNER && !tally.someSetAside || since < CHOSEN_AGAIN_TICKS) {
+        if (since < CHOSEN_AGAIN_TICKS) {
             return false;
         }
         double dx = view.x() - tally.chosenX;

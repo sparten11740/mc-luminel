@@ -17,6 +17,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Random;
+import java.util.stream.IntStream;
 import org.joml.Matrix4d;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,9 +26,10 @@ import org.junit.jupiter.api.Test;
  * The caps on one owner's lights. Past the most a frame looks at, the owner's lights farthest from the camera are set
  * aside, whatever order they came in: kept, their handles live, but not drawn; a light placed later comes into play if
  * it lies nearer than the farthest kept, and as the camera moves the nearest come back. A group whose lights are all
- * set aside has its pose asked only as they are chosen again. Past the most it may keep, a light is not placed, its
- * handle coming back removed and nothing thrown, while other owners place theirs as before; lights taken away, one by
- * one, by a group's set or by clearing, give the owner its room back. The lights resource packs give blocks place
+ * set aside has its pose asked only as they are chosen again, and an owner falling back within the cap has every light
+ * in play at once. Past the most it may keep, a light is not placed, its handle coming back removed and nothing thrown,
+ * while other owners place theirs as before; lights taken away, one by one, by a group's set or by clearing, give the
+ * owner its room back. The lights resource packs give blocks place
  * fewer than a frame looks at, so they are only ever set aside by their own choice of the nearest.
  */
 class OwnerCapTest {
@@ -88,6 +90,20 @@ class OwnerCapTest {
         }
         assertTrue(eastEdge.drawn(), "the camera moved to the square's east edge");
         assertFalse(handles.get(0).drawn(), "the far corner set aside instead");
+    }
+
+    @Test
+    void anOwnerBackWithinWhatAFrameLooksAtHasEveryLightInPlayAtOnce() {
+        LightGroup strip = owner.group();
+        strip.set(square());
+        settleAt(0);
+        int kept = LightRegistry.MOST_LIGHTS_PER_OWNER - 1;
+        strip.set(square().subList(0, kept));
+        LightHandle far = owner.group().add(PointLight.at(SIDE, 0, SIDE));
+        registry.tick();
+        frameFrom(0);
+        assertTrue(far.drawn(), "placed within the cap, so in play");
+        assertTrue(IntStream.range(0, kept).allMatch(strip::drawn), "those set aside back without waiting");
     }
 
     @Test
