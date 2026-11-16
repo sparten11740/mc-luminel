@@ -1637,7 +1637,7 @@ function testPackFolder(node) {
 
 /** Writes the check's resource pack into its folder, giving the listed block a light as written. */
 function writeTestPack(folder, light) {
-  const lights = join(folder, "assets", "luminel_test", "luminel", "block_lights");
+  const lights = join(folder, "assets", "luminel_test", "luminel", "lights");
   mkdirSync(lights, { recursive: true });
   writeFileSync(join(folder, "pack.mcmeta"), JSON.stringify({ pack: { description: TEST_PACK_DESCRIPTION,
     pack_format: 34, supported_formats: [34, 999], min_format: 34, max_format: 999 } }));

@@ -31,7 +31,7 @@ public final class TestBlockLights {
 
     /** The light a block written so gives a state of those properties giving off that light level, or null. */
     public static StateLight light(String written, Map<String, String> properties, int emission) {
-        return block("minecraft:lamp", written).lights.get("minecraft:lamp").stream()
+        return block("minecraft:lamp", written).blocks.get("minecraft:lamp").stream()
             .map(rule -> rule.forState(properties::get, emission)).filter(light -> light != null).findFirst()
             .orElse(null);
     }

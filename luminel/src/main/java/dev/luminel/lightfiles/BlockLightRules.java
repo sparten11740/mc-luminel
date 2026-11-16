@@ -30,7 +30,7 @@ public final class BlockLightRules {
 
     /** The lights of those files, the first asked first. */
     BlockLightRules(List<LightFile> files) {
-        files.forEach(file -> file.lights.forEach(byKey::putIfAbsent));
+        files.forEach(file -> file.blocks.forEach(byKey::putIfAbsent));
         tags = byKey.keySet().stream().filter(key -> key.startsWith(LightFile.TAG)).toList();
     }
 
@@ -65,7 +65,7 @@ public final class BlockLightRules {
     }
 
     /** Forgets the states worked out, as the level and its tags change. */
-    public void forgetStates() {
+    public void forgetResolved() {
         states.clear();
     }
 

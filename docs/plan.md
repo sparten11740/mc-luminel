@@ -1376,8 +1376,7 @@ get lights from data too. The Java API is untouched; a hook for mods to list blo
   where in the block the light is (`at`), a second end for a rod (`to`), a `facing`, `rotate_by` a facing or axis
   property, and `stand_in`, on by default: the light stands in for the block's game light, so the block's warm light
   turns the pack's colour. One light a state. A block's own entry beats a tag's; between files the higher `priority`
-  wins, then the file id; `[]` takes a light away. Files are `assets/<namespace>/luminel/block_lights/*.json`
-  (`luminel/lights/` since 9, the old folder still read), read
+  wins, then the file id; `[]` takes a light away. Files are `assets/<namespace>/luminel/lights/*.json`, read
   with the game's resources, so F3+T reads them again. A mistake is logged with file and line and costs its own light
   only; unknown keys are logged and passed over, so a later format can add keys; ids naming no block here are only
   counted, as a pack serving several versions or optional mods must list them.
@@ -1430,8 +1429,7 @@ entities. The Java API is untouched.
 - **One family of files.** `assets/<namespace>/luminel/lights/*.json` (`docs/light-files.md`, still format 1) holds
   any of `luminel:block_lights`, `luminel:item_lights` and `luminel:entity_lights`, with the conventions of 8: ids and
   `#tags`, one light or a list, `[]` for none, `priority` between files, mistakes logged with pack, file and line,
-  read with the game's resources. `luminel/block_lights/`, where files lay for the few hours they listed only
-  blocks, is still read. The code moved from `blocks/` to `lightfiles/` with it.
+  read with the game's resources. The code moved from `blocks/` to `lightfiles/` with it.
 - **An item's light** shows while a living entity holds it in either hand and while it lies dropped. Its `reach` is
   the light level of the item's block unless written, as LambDynamicLights does it, so a pack's glowing block needs
   only a colour. **An entity's light** needs a `reach`; `"*"` is every entity without an entry, for burning ones.

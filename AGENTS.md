@@ -496,9 +496,9 @@ the build: change the example and its copy together, and the guide's prose with 
   `lightfiles/` the lights resource packs give blocks, items and entities (docs/light-files.md, docs/plan.md 8 and
   9): `LightFile` a pack's file as read, through `LinedJson` so each mistake has its line and `Written` for the
   values every kind of light shares, into `BlockLightRule`s and `EntityLightRule`s; `LightFileLoader` reads every
-  `assets/<namespace>/luminel/lights/*.json` (and `luminel/block_lights/`, where they lay before) each time the game
-  loads its resources, and LambDynamicLights' `dynamiclights/item` and `entity` files through `DynamicLightsFile`
-  where a light file says to, warning where such a mod is installed too; `BlockLightRules`
+  `assets/<namespace>/luminel/lights/*.json` each time the game loads its resources, and LambDynamicLights'
+  `dynamiclights/item` and `entity` files through `DynamicLightsFile` where a light file says to, warning where such
+  a mod is installed too; `BlockLightRules`
   answers each block state's `StateLight`, worked out once a state (a block's own entry before a tag's, files by
   priority), and `EntityLightRules` the lights each item and entity type may give, with the conditions each asks of
   its entity; `BuiltInPack` names the resource pack the jar carries in `resources/resourcepacks`;

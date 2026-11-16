@@ -24,15 +24,15 @@ import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
  * the game call it.
  */
 public final class LightFileLoader implements ResourceManagerReloadListener {
-    /** Where in a pack's namespace the files lie, and where they lay while they listed only blocks. */
-    static final List<String> FOLDERS = List.of("luminel/lights", "luminel/block_lights");
+    /** Where in a pack's namespace the files lie. */
+    static final String FOLDER = "luminel/lights";
     private static final String SUFFIX = ".json";
     /** The listener's name among the game's, under Luminel's namespace, where the loader asks for one. */
     public static final String NAME = "light_files";
 
     /** The mod installed that lights the same items and entities in the game's own light, by id, or null. */
     private final String dynamicLightsMod;
-    private BlockLightRules rules = BlockLightRules.NONE;
+    private BlockLightRules blockRules = BlockLightRules.NONE;
     private EntityLightRules entityRules = EntityLightRules.NONE;
     private int timesRead;
 
@@ -53,8 +53,8 @@ public final class LightFileLoader implements ResourceManagerReloadListener {
     }
 
     /** The block lights as last read; another object once they are read again. */
-    public BlockLightRules rules() {
-        return rules;
+    public BlockLightRules blockRules() {
+        return blockRules;
     }
 
     /** The lights of items and entities as last read; another object once they are read again. */
@@ -71,17 +71,17 @@ public final class LightFileLoader implements ResourceManagerReloadListener {
     public void onResourceManagerReload(ResourceManager manager) {
         timesRead++;
         List<LightFile> files = new ArrayList<>();
-        listed(manager, FOLDERS).forEach((id, resource) -> read(id, resource, files));
+        listed(manager, FOLDER).forEach((id, resource) -> read(id, resource, files));
         files.sort(Comparator.comparingInt((LightFile file) -> file.priority).reversed());
-        rules = files.isEmpty() ? BlockLightRules.NONE : new BlockLightRules(files);
+        blockRules = files.isEmpty() ? BlockLightRules.NONE : new BlockLightRules(files);
         entityRules = files.isEmpty() ? EntityLightRules.NONE : entityRules(manager, files);
         if (files.isEmpty()) {
             return;
         }
-        Set<String> unknown = rules.unknown();
+        Set<String> unknown = blockRules.unknown();
         Luminel.LOGGER.info("Light files: {} of the resource packs in use list {} blocks and tags ({} name no block of"
-            + " this game), {} items and tags and {} entities and tags", files.size(), rules.listed(), unknown.size(),
-            entityRules.itemsListed(), entityRules.entitiesListed());
+            + " this game), {} items and tags and {} entities and tags", files.size(), blockRules.listed(),
+            unknown.size(), entityRules.itemsListed(), entityRules.entitiesListed());
         Luminel.LOGGER.debug("Block lights naming no block of this game: {}", unknown);
         if (dynamicLightsMod != null && !entityRules.none()) {
             Luminel.LOGGER.warn("Light files: {} is installed and lights held items and entities too, in the game's"
@@ -90,13 +90,11 @@ public final class LightFileLoader implements ResourceManagerReloadListener {
         }
     }
 
-    /** The files of those folders in every namespace, by id in the order of their ids. */
-    private static TreeMap<String, Resource> listed(ResourceManager manager, List<String> folders) {
+    /** The files of that folder in every namespace, by id in the order of their ids. */
+    private static TreeMap<String, Resource> listed(ResourceManager manager, String folder) {
         TreeMap<String, Resource> found = new TreeMap<>();
-        for (String folder : folders) {
-            manager.listResources(folder, id -> id.getPath().endsWith(SUFFIX))
-                .forEach((id, resource) -> found.put(id.toString(), resource));
-        }
+        manager.listResources(folder, id -> id.getPath().endsWith(SUFFIX))
+            .forEach((id, resource) -> found.put(id.toString(), resource));
         return found;
     }
 
@@ -123,7 +121,7 @@ public final class LightFileLoader implements ResourceManagerReloadListener {
     private static int readDynamicLights(ResourceManager manager, String folder, boolean items, EntityLightRule lit,
         Map<String, List<EntityLightRule>> into) {
         int passedOver = 0;
-        for (Map.Entry<String, Resource> file : listed(manager, List.of(folder)).entrySet()) {
+        for (Map.Entry<String, Resource> file : listed(manager, folder).entrySet()) {
             if (!readDynamicLights(file.getValue(), items, lit, into)) {
                 passedOver++;
                 Luminel.LOGGER.debug("Light files: {} of the pack {} is passed over", file.getKey(),

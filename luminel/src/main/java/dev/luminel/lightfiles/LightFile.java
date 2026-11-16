@@ -24,12 +24,12 @@ public final class LightFile {
     public static final int FORMAT = 1;
     static final String FORMAT_KEY = "format_version";
     static final String PRIORITY_KEY = "priority";
-    static final String LIGHTS_KEY = "luminel:block_lights";
+    static final String BLOCKS_KEY = "luminel:block_lights";
     static final String ITEMS_KEY = "luminel:item_lights";
     static final String ENTITIES_KEY = "luminel:entity_lights";
     /** The key that has LambDynamicLights' files read too, lit as it says. */
     static final String DYNAMIC_LIGHTS_KEY = "luminel:dynamiclights";
-    private static final List<String> SECTION_KEYS = List.of(LIGHTS_KEY, ITEMS_KEY, ENTITIES_KEY, DYNAMIC_LIGHTS_KEY);
+    private static final List<String> SECTION_KEYS = List.of(BLOCKS_KEY, ITEMS_KEY, ENTITIES_KEY, DYNAMIC_LIGHTS_KEY);
     /** What marks a key as a tag, and the key for every entity. */
     static final String TAG = "#";
     static final String EVERY = "*";
@@ -53,7 +53,7 @@ public final class LightFile {
     /** Files of a higher priority are asked first; 0 unless the file says. */
     final int priority;
     /** The lights by the block id or tag ("#" before it) they are for, namespaced, in the order written. */
-    final Map<String, List<BlockLightRule>> lights;
+    final Map<String, List<BlockLightRule>> blocks;
     /** The lights of items and of entities likewise, an entity's key also {@link #EVERY}. */
     final Map<String, List<EntityLightRule>> items;
     final Map<String, List<EntityLightRule>> entities;
@@ -62,7 +62,7 @@ public final class LightFile {
 
     private LightFile(int priority, Map<String, Node> top, Problems problems) {
         this.priority = priority;
-        lights = section(top, LIGHTS_KEY, ID, "block", LightFile::rule, problems);
+        blocks = section(top, BLOCKS_KEY, ID, "block", LightFile::rule, problems);
         items = section(top, ITEMS_KEY, ID, "item",
             (written, told) -> EntityLightRule.read(written, told, EntityLightRule.Kind.ITEM), problems);
         entities = section(top, ENTITIES_KEY, ENTITY_ID, "entity",

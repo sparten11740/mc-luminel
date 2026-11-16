@@ -46,8 +46,7 @@ Put any number of files in `assets/<namespace>/luminel/lights/<name>.json`. A fi
 ```
 
 Each key is an id, or a tag with `#` before it. Its value is one light, or a list of lights: the first that holds is
-taken, and an empty list gives no light. (Files in `luminel/block_lights/`, where they lay while they listed only
-blocks, are still read.)
+taken, and an empty list gives no light.
 
 ## Blocks
 

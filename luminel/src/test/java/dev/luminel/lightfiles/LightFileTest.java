@@ -92,9 +92,9 @@ class LightFileTest {
         LightFile file = TestBlockLights.read("{\"format_version\": 1, \"priority\": 3, \"luminel:block_lights\":"
             + " {\"torch\": {\"light_color\": \"#FFFFFF\"}, \"#candles\": {\"light_color\": \"#FFFFFF\"},"
             + " \"mymod:lamp\": []}}");
-        assertEquals(List.of("minecraft:torch", "#minecraft:candles", "mymod:lamp"), List.copyOf(file.lights.keySet()));
+        assertEquals(List.of("minecraft:torch", "#minecraft:candles", "mymod:lamp"), List.copyOf(file.blocks.keySet()));
         assertEquals(3, file.priority);
-        assertTrue(file.lights.get("mymod:lamp").isEmpty());
+        assertTrue(file.blocks.get("mymod:lamp").isEmpty());
     }
 
     @Test
@@ -115,8 +115,8 @@ class LightFileTest {
               }
             }
             """);
-        assertEquals(List.of("minecraft:torch", "minecraft:glowstone"), List.copyOf(file.lights.keySet()));
-        assertEquals(1, file.lights.get("minecraft:glowstone").size());
+        assertEquals(List.of("minecraft:torch", "minecraft:glowstone"), List.copyOf(file.blocks.keySet()));
+        assertEquals(1, file.blocks.get("minecraft:glowstone").size());
         assertEquals(4, TestBlockLights.PROBLEMS.size());
         assertTrue(TestBlockLights.PROBLEMS.get(0).startsWith("4: \"glow\" is not known"));
         assertTrue(TestBlockLights.PROBLEMS.get(1).startsWith("6: minecraft:lantern: \"light_color\""));

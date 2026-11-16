@@ -1,8 +1,8 @@
 package dev.luminel.lightfiles;
 
 /**
- * The resource pack Luminel's jar carries and each loader offers the player, off until they turn it on: block lights
- * for vanilla's glowing blocks, in {@code resourcepacks/coloured_vanilla_lights}.
+ * The resource pack Luminel's jar carries and each loader offers the player, off until they turn it on: lights for
+ * vanilla's glowing blocks, items and mobs, in {@code resourcepacks/coloured_vanilla_lights}.
  */
 public final class BuiltInPack {
     /** The pack's folder name in the jar's {@link #FOLDER}, and its id's path. */

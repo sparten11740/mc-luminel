@@ -41,7 +41,7 @@ public final class LevelBlockLights implements BlockLightSections.Sections {
             sections = null;
         }
         if (level != this.level) {
-            read.forgetStates();
+            read.forgetResolved();
         }
         rules = read;
         this.level = level;

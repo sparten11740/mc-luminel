@@ -121,7 +121,7 @@ public final class LuminelClient {
         iris = Iris.of(mods);
         sable = Sable.of(mods);
         lightFiles = new LightFileLoader(DYNAMIC_LIGHTS_MODS.stream().filter(mods::loaded).findFirst().orElse(null));
-        blockLights = new LevelBlockLights(lightFiles::rules);
+        blockLights = new LevelBlockLights(lightFiles::blockRules);
         entityLights = new LevelEntityLights(lightFiles::entityRules);
         registry = new LightRegistry(sable, LuminelClient::partialTick);
         depthLights = new DepthLights(new DepthLightRenderer(), registry, sable::near);
