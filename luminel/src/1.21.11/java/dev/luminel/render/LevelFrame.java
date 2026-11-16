@@ -23,7 +23,7 @@ public final class LevelFrame {
      * within the frustum the game culled the level by ranked first.
      */
     public static void draw(LuminelClient client, Matrix4fc modelView, Vec3 cameraPos, Frustum cullFrustum) {
-        client.drawFrame(frame(modelView, cameraPos, cullFrustum), partialTick());
+        client.drawFrame(frame(modelView, cameraPos, cullFrustum));
     }
 
     /**
@@ -31,7 +31,7 @@ public final class LevelFrame {
      * drawing inside a shader pack, which the pack reads while it draws the level.
      */
     public static void beforeLevel(LuminelClient client, Matrix4fc modelView, Vec3 cameraPos, Frustum cullFrustum) {
-        client.beforeLevel(frame(modelView, cameraPos, cullFrustum), partialTick());
+        client.beforeLevel(frame(modelView, cameraPos, cullFrustum));
         DebugLines.draw(client);
     }
 
@@ -42,10 +42,5 @@ public final class LevelFrame {
         //?} else
         /*RenderTarget target = minecraft.gameRenderer.mainRenderTarget();*/
         return new Frame(modelView, cameraPos, target, cullFrustum);
-    }
-
-    /** How far this frame falls between two ticks. */
-    private static float partialTick() {
-        return Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
     }
 }

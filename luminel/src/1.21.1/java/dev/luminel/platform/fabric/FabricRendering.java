@@ -64,7 +64,6 @@ public final class FabricRendering {
     private void keepView(WorldRenderContext context) {
         modelView.set(context.positionMatrix());
         cameraPos = context.camera().getPosition();
-        client.noteShaderPack();
     }
 
     /**
@@ -73,7 +72,7 @@ public final class FabricRendering {
      */
     private void keepFrustum(WorldRenderContext context) {
         cullFrustum = context.frustum();
-        client.beforeLevel(frame(), partialTick());
+        client.beforeLevel(frame());
     }
 
     /** Draws the lights after block entities without a shader pack, and the debug overlay's lines. */
@@ -85,15 +84,11 @@ public final class FabricRendering {
     }
 
     private void drawLights() {
-        client.drawFrame(frame(), partialTick());
+        client.drawFrame(frame());
     }
 
     /** The frame as kept this frame: the view, the camera and the frustum the game culled the level by. */
     private Frame frame() {
         return new Frame(modelView, cameraPos, Minecraft.getInstance().getMainRenderTarget(), cullFrustum);
-    }
-
-    private static float partialTick() {
-        return Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
     }
 }

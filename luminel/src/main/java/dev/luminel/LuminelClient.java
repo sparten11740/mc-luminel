@@ -153,13 +153,12 @@ public final class LuminelClient {
      * Hands a frame's lights, before the level is drawn, to a backend drawing inside a shader pack's own lighting
      * ({@link dev.luminel.backend.Capabilities#insideShaderPack()}), as the pack reads them while it draws the level:
      * notes whether a pack is in use, picks the backend, and has it draw if it is such a backend. Every other backend
-     * draws later in the frame, from {@link #drawFrame}. {@code partialTick} is how far the frame falls between two
-     * ticks.
+     * draws later in the frame, from {@link #drawFrame}.
      */
-    public void beforeLevel(Frame frame, float partialTick) {
+    public void beforeLevel(Frame frame) {
         noteShaderPack();
         if (pickBackend().capabilities().insideShaderPack()) {
-            drawWithActive(frame, partialTick);
+            drawWithActive(frame);
         }
     }
 
@@ -167,12 +166,12 @@ public final class LuminelClient {
      * Draws a frame's lights once the world they light is on the main target: picks the backend that draws them and has
      * it draw, unless it draws inside a shader pack, which {@link #beforeLevel} handed this frame's lights already.
      */
-    public void drawFrame(Frame frame, float partialTick) {
+    public void drawFrame(Frame frame) {
         if (!pickBackend().capabilities().insideShaderPack()) {
-            drawWithActive(frame, partialTick);
+            drawWithActive(frame);
         }
         if (active.capabilities().ontoPicture() && registry.announces()) {
-            announce(frame, partialTick);
+            announce(frame);
         }
     }
 
@@ -181,8 +180,9 @@ public final class LuminelClient {
      * picture, the game's model-view matrix holding the level's view meanwhile, which the game has taken off again
      * where the lights are drawn once the level is.
      */
-    private void announce(Frame frame, float partialTick) {
+    private void announce(Frame frame) {
         Vec3 camera = frame.cameraPos();
+        float partialTick = (float) partialTick();
         Matrix4fStack modelView = RenderSystem.getModelViewStack();
         modelView.pushMatrix();
         modelView.set(frame.modelView());
@@ -221,8 +221,9 @@ public final class LuminelClient {
      * and a light chosen asks for them) and whether a shader pack draws the world, and has it draw. While nothing
      * draws, as by default under a shader pack, no ship is read and no light placed.
      */
-    private void drawWithActive(Frame frame, float partialTick) {
+    private void drawWithActive(Frame frame) {
         Vec3 camera = frame.cameraPos();
+        float partialTick = (float) partialTick();
         if (active != Backend.NONE) {
             sable.frame(Minecraft.getInstance().level, camera.x, camera.y, camera.z);
         }
@@ -285,11 +286,11 @@ public final class LuminelClient {
     }
 
     /**
-     * Notes whether a shader pack is in use this frame, telling the pick (which stands down under one unless the
-     * settings say otherwise) and logging the change, and answers it: under a pack a backend drawing into the game's
-     * picture draws later in the frame, over the pack's finished picture.
+     * Notes whether a shader pack is in use this frame, once, before the level is drawn, telling the pick (which
+     * stands down under one unless the settings say otherwise) and logging the change: under a pack a backend drawing
+     * into the game's picture draws later in the frame, over the pack's finished picture.
      */
-    public boolean noteShaderPack() {
+    private void noteShaderPack() {
         boolean inUse = iris.shaderPackInUse();
         boolean declares = inUse && iris.packDeclaresContract();
         selector.shaderPack(inUse);
@@ -298,7 +299,6 @@ public final class LuminelClient {
             packDeclaresContract = declares;
             Luminel.LOGGER.info("Iris shader pack {}; {}", inUse ? "in use" : "off", underShaderPack(inUse, declares));
         }
-        return inUse;
     }
 
     /**

@@ -65,21 +65,20 @@ public final class NeoForgeRendering {
 
     /**
      * Draws at the two stages lights may go: after block entities without a shader pack, after the level with one, and
-     * the debug overlay's lines after block entities. Whether a pack is in use is asked at each, so that neither stage
-     * misses the change. Once the sky is drawn, before the terrain, a backend drawing inside a shader pack is handed
-     * the frame, as the pack reads the lights while it draws the level.
+     * the debug overlay's lines after block entities. Once the sky is drawn, before the terrain, a backend drawing
+     * inside a shader pack is handed the frame, as the pack reads the lights while it draws the level.
      */
     private void drawAtStage(RenderLevelStageEvent event) {
         RenderLevelStageEvent.Stage stage = event.getStage();
         if (stage == RenderLevelStageEvent.Stage.AFTER_SKY) {
-            client.beforeLevel(frame(event), partialTick(event));
+            client.beforeLevel(frame(event));
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
-            if (!client.noteShaderPack()) {
-                client.drawFrame(frame(event), partialTick(event));
+            if (!client.shaderPackInUse()) {
+                client.drawFrame(frame(event));
             }
             DebugLines.draw(client, event.getCamera().getPosition());
-        } else if (stage == RenderLevelStageEvent.Stage.AFTER_LEVEL && client.noteShaderPack()) {
-            client.drawFrame(frame(event), partialTick(event));
+        } else if (stage == RenderLevelStageEvent.Stage.AFTER_LEVEL && client.shaderPackInUse()) {
+            client.drawFrame(frame(event));
         }
     }
 
@@ -87,9 +86,5 @@ public final class NeoForgeRendering {
     private static Frame frame(RenderLevelStageEvent event) {
         return new Frame(event.getModelViewMatrix(), event.getCamera().getPosition(),
             Minecraft.getInstance().getMainRenderTarget(), event.getFrustum());
-    }
-
-    private static float partialTick(RenderLevelStageEvent event) {
-        return event.getPartialTick().getGameTimeDeltaPartialTick(false);
     }
 }
