@@ -2,7 +2,6 @@ package dev.luminel;
 
 import dev.luminel.backend.Backend;
 import dev.luminel.compat.InstalledMods;
-import dev.luminel.compat.Iris;
 import dev.luminel.compat.Veil;
 import dev.luminel.lights.Ship;
 import dev.luminel.render.DepthLightRenderer;
@@ -11,6 +10,7 @@ import dev.luminel.render.RegisteredLightsTexture;
 import dev.luminel.render.ShaderPackBackend;
 import dev.luminel.render.VeilBackend;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 /**
@@ -26,13 +26,13 @@ public final class Backends {
     }
 
     /**
-     * This version's backends, best first, asking {@code iris} whether the
-     * shader pack in use declares the contract and {@code mods}, what the loader says of other mods, whether Veil is
-     * there.
-     * {@code nearShips} gives our renderer the ships of Sable's near the camera each frame.
+     * This version's backends, best first: {@code mods}, what the loader says of other mods, says whether Veil is
+     * there, {@code packDeclares} whether the shader pack in use declares the contract, and {@code nearShips} gives our
+     * renderer the ships of Sable's near the camera each frame.
      */
-    public static List<Backend> make(InstalledMods mods, Iris iris, Supplier<List<Ship>> nearShips) {
-        return List.of(new ShaderPackBackend(iris::packDeclaresContract, new RegisteredLightsTexture()),
+    public static List<Backend> make(InstalledMods mods, BooleanSupplier packDeclares,
+        Supplier<List<Ship>> nearShips) {
+        return List.of(new ShaderPackBackend(packDeclares, new RegisteredLightsTexture()),
             new DepthLights(new DepthLightRenderer(), nearShips), new VeilBackend(Veil.of(mods)));
     }
 }

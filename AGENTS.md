@@ -554,12 +554,12 @@ versions are supported, how the API's version moves and how to report a problem.
   starts the API on the first client tick, ticks the leases
   unless the game is paused, takes every light away when the player leaves a level and has each backend drop what it
   kept of it (`Backend.leaveLevel`), forwards chunks, blocks and light changes to our renderer and the block lights,
-  notes once a frame whether a shader pack is in use, publishes the status and has the active backend draw each
-  frame: before the level is drawn for a backend drawing inside a shader pack (`beforeLevel`), and once the world the
-  lights light is drawn for every other (`drawFrame`), telling it in the `Frame` whether to draw shadows (it draws
-  them, the player has them on and a light drawn asks for them); after a backend that lays the light on the picture
-  itself it tells the mods that draw after the lights, the game's model-view matrix holding the level's view
-  meanwhile.
+  notes once a frame whether a shader pack is in use and declares the contract, which the shader-pack backend reads,
+  publishes the status and has the active backend draw each frame: before the level is drawn for a backend drawing
+  inside a shader pack (`beforeLevel`), and once the world the lights light is drawn for every other (`drawFrame`),
+  telling it in the `Frame` whether to draw shadows (it draws them, the player has them on and a light drawn asks for
+  them); after a backend that lays the light on the picture itself it tells the mods that draw after the lights, the
+  game's model-view matrix holding the level's view meanwhile.
   `resources/assets/luminel/shaderpack/luminel.glsl` is the contract's include, which packs copy, written by
   `tools/include.mjs`. `platform/neoforge/` and `platform/fabric/` hold each loader's entry point, which starts the
   client with its loader's mod list and config folder, ticks it, registers the command and tells it of chunks

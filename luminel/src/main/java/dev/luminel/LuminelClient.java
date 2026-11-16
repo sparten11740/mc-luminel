@@ -65,7 +65,10 @@ public final class LuminelClient {
     private int drawnLights;
     /** Whether a shader pack was in use when last noted. */
     private boolean shaderPackInUse;
-    /** Whether the shader pack in use, when last noted, declared Luminel's contract, drawing the lights itself. */
+    /**
+     * Whether the shader pack in use, when last noted, declared Luminel's contract, drawing the lights itself; the
+     * shader-pack backend reads it rather than ask Iris again.
+     */
     private boolean packDeclaresContract;
     /** Whether solid blocks stop the lights of the groups that ask, as the player's settings or the command say. */
     private boolean shadows;
@@ -108,7 +111,7 @@ public final class LuminelClient {
         iris = Iris.of(mods);
         sable = Sable.of(mods);
         registry = new LightRegistry(sable, LuminelClient::partialTick);
-        backends = Backends.make(mods, iris, sable::near);
+        backends = Backends.make(mods, () -> packDeclaresContract, sable::near);
         depthLights = backends.stream().filter(DepthLights.class::isInstance).map(DepthLights.class::cast)
             .findFirst().orElseThrow();
         depthLights.placedIn(registry);

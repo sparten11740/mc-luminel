@@ -122,10 +122,10 @@ public final class Iris {
     /**
      * Whether the shader pack drawing the world declares Luminel's contract: its properties name Luminel's texture
      * ({@code customTexture.luminelLights = luminel:lights}), so it lights its world with Luminel's lights itself.
-     * False without Iris, without a pack, and when Iris's classes could not be read.
+     * Asked only while {@link #shaderPackInUse()}; false without Iris and when Iris's classes could not be read.
      */
     public boolean packDeclaresContract() {
-        if (resourceClass == null || !shaderPackInUse()) {
+        if (resourceClass == null) {
             return false;
         }
         try {
