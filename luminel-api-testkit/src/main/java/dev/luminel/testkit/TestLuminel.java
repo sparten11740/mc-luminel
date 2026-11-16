@@ -187,9 +187,9 @@ public final class TestLuminel {
 
     /** The group's settings as Luminel holds them: those handed over, and Luminel's defaults for the rest. */
     public Settings settings(LightGroup group) {
-        KeptGroup kept = groups.get(group);
-        return kept == null ? new Settings(LightPriority.NORMAL, null, 0, true, true)
-            : new Settings(kept.priority, kept.pose, kept.leaseTicks, kept.shadows, kept.smooth);
+        KeptGroup kept = Objects.requireNonNullElseGet(groups.get(Objects.requireNonNull(group, "group")),
+            () -> new KeptGroup(group.owner()));
+        return new Settings(kept.priority, kept.pose, kept.leaseTicks, kept.shadows, kept.smooth);
     }
 
     /**
@@ -308,6 +308,12 @@ public final class TestLuminel {
         public void clear(LightOwner owner) {
             calls.add("clear owner");
             groups.values().stream().filter(kept -> kept.owner == owner).forEach(TestLuminel.this::clear);
+        }
+
+        @Override
+        public boolean hasLights(LightGroup group) {
+            KeptGroup kept = groups.get(group);
+            return kept != null && !kept.lights.isEmpty();
         }
 
         @Override

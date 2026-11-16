@@ -155,6 +155,11 @@ final class TestEngine implements LightEngine {
     }
 
     @Override
+    public boolean hasLights(LightGroup group) {
+        return registry.hasLights(group);
+    }
+
+    @Override
     public void renew(LightGroup group) {
         registry.renew(group);
     }

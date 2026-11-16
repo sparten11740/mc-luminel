@@ -34,7 +34,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   re-added and removed by index, becomes `group.set(lights);`. A group is given its lights one way, by `add` or by
   `set`: a group given both, `set` then taking the places of the lights added, is logged once for its mod (16 November
   2026), told by the API's group itself, as the calls kept before Luminel starts hand a set's lights over as added
-  ones; a flash counts as neither, and clearing the group, by `clear()` or an empty `set`, starts it afresh.
+  ones; a flash counts as neither, and a group left without lights, by `clear()`, an empty `set`, its owner's clear,
+  its lease or the level being left (the group asks the engine, `LightEngine.hasLights`), starts afresh.
 - **Light kinds**: `PointLight`, `SegmentLight` (two ends, reach measured from the nearest point on the segment, so a
   straight run of 40 strips is one light) and `SpotLight` (15 November 2026, the panel's largest gap: flashlights,
   weapon lights, headlights and searchlights), one point shining in a cone round its aim,
@@ -259,7 +260,11 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   night under 0.1.0-alpha.0, so a range from it admitted jars without what a consumer called); apiDump refuses to
   write a changed API under the version the dump already names. 0.1.0-alpha.1 is the API as of that morning.
   0.1.0-alpha.2 adds the moment after the lights (section 3). 0.1.0-alpha.3 changes no API, only the dump's text,
-  which now records sealed classes and deprecations.
+  which now records sealed classes and deprecations. 0.1.0-alpha.4 reads the limits and defaults at run time, hands a
+  group's settings over as one value and sets a group's lights from a list. 0.1.0-alpha.5 changes only Luminel's own
+  side, `LightEngine`: `hasLights`, so that a group emptied by its owner, its lease or the level is not logged as given
+  lights both ways, and `GroupSettings.defaults()`, the one place a group's defaults are held, which the engine and
+  the test kit both start from.
 - A compatibility gate (decided 15 November 2026): `luminel-api/api/luminel-api.api` holds the API's public and
   protected signatures, read from the compiled classes by the toolchain's javap with constants' values, a sealed
   class with what it permits and deprecations marked (javap's verbose text alone says them), each class's members

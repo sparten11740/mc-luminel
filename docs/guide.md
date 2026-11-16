@@ -15,7 +15,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("dev.luminel:luminel-api:0.1.0-alpha.4")
+    compileOnly("dev.luminel:luminel-api:0.1.0-alpha.5")
 }
 ```
 
@@ -29,13 +29,13 @@ Declare Luminel optional, on the client only:
 [[dependencies.mymod]]
 modId = "luminel"
 type = "optional"
-versionRange = "[0.1.0-alpha.4,0.2-alpha)"
+versionRange = "[0.1.0-alpha.5,0.2-alpha)"
 ordering = "NONE"
 side = "CLIENT"
 ```
 
 ```json
-"suggests": { "luminel": ">=0.1.0-alpha.4 <0.2.0-" }, "breaks": { "luminel": ">=0.2.0-" }
+"suggests": { "luminel": ">=0.1.0-alpha.5 <0.2.0-" }, "breaks": { "luminel": ">=0.2.0-" }
 ```
 
 While Luminel is 0.x a minor version may change the API, so the range ends before the next minor; from 1.0 nothing

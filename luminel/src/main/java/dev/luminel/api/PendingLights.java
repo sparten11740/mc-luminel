@@ -152,6 +152,15 @@ final class PendingLights implements LightEngine {
         }
     }
 
+    @Override
+    public synchronized boolean hasLights(LightGroup group) {
+        if (handedTo != null) {
+            LuminelApi.checkThread();
+            return handedTo.hasLights(group);
+        }
+        return lights.values().stream().anyMatch(placed -> placed.group() == group);
+    }
+
     /** Keeps the settings given over those kept for the group; a group past the bound keeps none. */
     @Override
     public synchronized void settings(LightGroup group, GroupSettings given) {

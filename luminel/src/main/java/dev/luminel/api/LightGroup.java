@@ -33,7 +33,7 @@ public final class LightGroup {
     private GroupSettings given = GroupSettings.NONE;
     /** Whether the settings went to Luminel with the group's first light; every setting goes straight there after. */
     private boolean handedOver;
-    /** Whether the group has been given lights by add, and by a set of some, since last cleared. */
+    /** Whether the group has been given lights by add, and by a set of some, since it last had none. */
     private boolean added;
     private boolean setSome;
 
@@ -259,7 +259,7 @@ public final class LightGroup {
     /**
      * The engine a call placing lights the way given goes to, once its thread is checked: the group's settings given
      * before are handed to it first, with the first such call, and a group given lights both by add and by set since
-     * it was last cleared is logged once for its owner.
+     * it last had none, cleared by any means or emptied, is logged once for its owner.
      */
     private LightEngine placing(Way way) {
         LightEngine engine = LuminelApi.engine();
@@ -271,7 +271,8 @@ public final class LightGroup {
                     engine.settings(this, given);
                 }
             }
-            if (way == Way.CLEAR) {
+            boolean otherWay = way == Way.ADD ? setSome : way == Way.SET && added;
+            if (way == Way.CLEAR || otherWay && !engine.hasLights(this)) {
                 added = false;
                 setSome = false;
             }

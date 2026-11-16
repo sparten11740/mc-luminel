@@ -58,6 +58,12 @@ public interface LightEngine {
     /** Takes every light of the owner's groups away. */
     void clear(LightOwner owner);
 
+    /**
+     * Whether the group has lights placed, by add or by set, its flashes aside: none once they are all removed, it is
+     * cleared, its owner is, its lease runs out or its level is left.
+     */
+    boolean hasLights(LightGroup group);
+
     /** Starts the group's lease over; nothing happens if it has none. */
     void renew(LightGroup group);
 
@@ -71,12 +77,15 @@ public interface LightEngine {
     void afterLights(Consumer<LitFrame> drawing);
 
     /**
-     * A group's settings as given to it, null (a lease of 0 ticks) where one was not given, as the engine holds the
-     * defaults; a value, so that the group, the calls kept before Luminel starts and the engine share it unchanged.
+     * A group's settings as given to it, null (a lease of 0 ticks) where one was not given, the engine holding a group
+     * to {@link #defaults()} until given others; a value, so that the group, the calls kept before Luminel starts and
+     * the engine share it unchanged.
      */
     final class GroupSettings {
         /** No settings given; the only settings that give none. */
         static final GroupSettings NONE = new GroupSettings(null, false, null, 0, null, null);
+        private static final GroupSettings DEFAULTS = new GroupSettings(LightPriority.NORMAL, true, null, 0, true,
+            true);
 
         private final LightPriority priority;
         private final boolean givesPose;
@@ -95,6 +104,14 @@ public interface LightEngine {
             this.smooth = smooth;
         }
 
+        /**
+         * The settings every group starts with, as {@link LightGroup} promises them: normal priority, world
+         * coordinates, no lease, shadows on and smooth; the one place they are held.
+         */
+        public static GroupSettings defaults() {
+            return DEFAULTS;
+        }
+
         /** How the group's lights rank when there are more than can be drawn. */
         public LightPriority priority() {
             return priority;
@@ -105,6 +122,7 @@ public interface LightEngine {
             return givesPose;
         }
 
+        /** The pose given, null for world coordinates; meaningful only where {@link #givesPose()} says one is. */
         public PoseSource pose() {
             return pose;
         }

@@ -1,4 +1,4 @@
-version 0.1.0-alpha.4
+version 0.1.0-alpha.5
 public abstract sealed class dev.luminel.api.Light permits dev.luminel.api.PointLight, dev.luminel.api.SegmentLight, dev.luminel.api.SpotLight {
   public abstract dev.luminel.api.Light colour(int);
   public abstract dev.luminel.api.Light facing(double, double, double);
@@ -28,6 +28,7 @@ public final class dev.luminel.api.LightEngine$GroupSettings {
   public java.lang.Boolean shadows();
   public java.lang.Boolean smooth();
   public java.lang.String toString();
+  public static dev.luminel.api.LightEngine$GroupSettings defaults();
 }
 
 public final class dev.luminel.api.LightGroup {
@@ -188,6 +189,7 @@ public final class dev.luminel.api.SpotLight extends dev.luminel.api.Light {
 }
 
 public interface dev.luminel.api.LightEngine {
+  public abstract boolean hasLights(dev.luminel.api.LightGroup);
   public abstract boolean removed(dev.luminel.api.LightHandle);
   public abstract dev.luminel.api.Light light(dev.luminel.api.LightHandle);
   public abstract dev.luminel.api.LightStatus status();

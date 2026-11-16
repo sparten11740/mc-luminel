@@ -18,16 +18,18 @@ final class KeptGroup {
     /** The group's lights in the order placed, which is their position for its set and shown. */
     final List<Placed> lights = new ArrayList<>();
     final List<Placed> flashes = new ArrayList<>();
-    LightPriority priority = LightPriority.NORMAL;
+    LightPriority priority;
     PoseSource pose;
     /** The lease's length in ticks, or 0 for none. */
     int leaseTicks;
     private int ticksLeft;
-    boolean shadows = true;
-    boolean smooth = true;
+    boolean shadows;
+    boolean smooth;
 
+    /** A group as Luminel starts it, with the settings every group starts with. */
     KeptGroup(LightOwner owner) {
         this.owner = owner;
+        take(GroupSettings.defaults());
     }
 
     /** A light of a group, or a flash, with the fade a test shows it at. */

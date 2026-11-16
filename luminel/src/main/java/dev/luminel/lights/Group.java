@@ -38,7 +38,7 @@ final class Group {
      * at, the group walked while it has any.
      */
     final List<PlacedLight> playing = new ArrayList<>();
-    LightPriority priority = LightPriority.NORMAL;
+    LightPriority priority;
     /** The pose the lights follow while the group has lights, or null when they are in world coordinates. */
     private PoseSource pose;
     /** The pose given, held weakly, for the group to follow again once it has lights; null for none. */
@@ -52,20 +52,16 @@ final class Group {
     /** The lease's length in ticks, or 0 for none, and the ticks left before it runs out. */
     private int leaseTicks;
     private int ticksLeft;
-    /**
-     * Whether solid blocks stop the group's lights, where the backend draws shadows: on until the group says otherwise,
-     * as {@link LightGroup#shadows} promises every mod; the one place that default is held.
-     */
-    boolean shadows = true;
-    /**
-     * Whether the group's lights' colour and intensity are eased between ticks: on until the group says otherwise, as
-     * {@link LightGroup#smooth} promises every mod; the one place that default is held.
-     */
-    boolean smooth = true;
+    /** Whether solid blocks stop the group's lights, where the backend draws shadows ({@link LightGroup#shadows}). */
+    boolean shadows;
+    /** Whether the group's lights' colour and intensity are eased between ticks ({@link LightGroup#smooth}). */
+    boolean smooth;
 
+    /** A group's record with the settings every group starts with, {@link GroupSettings#defaults()}. */
     Group(LightOwner owner, int number) {
         this.owner = owner;
         this.number = number;
+        take(GroupSettings.defaults());
     }
 
     /**

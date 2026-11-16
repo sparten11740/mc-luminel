@@ -289,6 +289,12 @@ public final class LightRegistry implements LightEngine {
     }
 
     @Override
+    public boolean hasLights(LightGroup group) {
+        Group kept = groups.get(group);
+        return kept != null && !kept.lights.isEmpty();
+    }
+
+    @Override
     public void renew(LightGroup group) {
         if (choosing) {
             afterChoice.add(() -> renew(group));

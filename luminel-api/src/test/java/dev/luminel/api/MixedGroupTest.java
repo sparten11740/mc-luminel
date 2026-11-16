@@ -17,8 +17,9 @@ import org.junit.jupiter.api.Test;
 
 /**
  * A group given lights both one by one and all at once, which a set makes take the places of the lights added: the
- * log says so once for the mod, naming it, whichever way came first; a group kept to one way, a flash, or a group
- * cleared, by clear or an empty set, and then given lights the other way, says nothing.
+ * log says so once for the mod, naming it, whichever way came first; a group kept to one way, a flash, or a group left
+ * without lights, by clear, an empty set, its owner's clear, its lease running out or the level being left, and then
+ * given lights the other way, says nothing.
  */
 @Tag("startsApi")
 class MixedGroupTest {
@@ -42,9 +43,11 @@ class MixedGroupTest {
         }
     };
 
+    private static TestLuminel luminel;
+
     @BeforeAll
     static void startLuminel() {
-        TestLuminel.start();
+        luminel = TestLuminel.start();
     }
 
     @BeforeEach
@@ -92,6 +95,24 @@ class MixedGroupTest {
         strip.flash(PointLight.at(1, 0, 0), 2);
         strip.clear();
         strip.add(PointLight.at(2, 0, 0));
+        assertEquals(List.of(), logged);
+    }
+
+    @Test
+    void aGroupEmptiedByItsOwnerItsLeaseOrLeavingTheLevelSaysNothing() {
+        LightOwner owner = LuminelApi.owner("emptied-mod");
+        LightGroup byOwner = owner.group();
+        byOwner.add(PointLight.at(0, 0, 0));
+        owner.clear();
+        byOwner.set(List.of(PointLight.at(0, 0, 0)));
+        LightGroup leased = owner.group().lease(2);
+        leased.set(List.of(PointLight.at(1, 0, 0)));
+        luminel.tick(2);
+        leased.add(PointLight.at(1, 0, 0));
+        LightGroup left = owner.group();
+        left.add(PointLight.at(2, 0, 0));
+        luminel.reset();
+        left.set(List.of(PointLight.at(2, 0, 0)));
         assertEquals(List.of(), logged);
     }
 }
