@@ -60,7 +60,7 @@ final class PlacedLight implements DrawnLight {
     /** An end on its way through the pose, kept so that placing a light each frame makes nothing new. */
     private final Vector3d end = new Vector3d();
     /** The light as given, in the level's own blocks, for what reads the level round it ({@link #inLevel}). */
-    private final DrawnLight asGiven = new AsGiven();
+    private MovedLight asGiven;
     /**
      * Whether its place as given lies in the plot grid, at a block of a ship's plot: placed aboard the ship holding it
      * unless its group follows a pose, and counted as aboard that ship either way, so that a pose given in the plot's
@@ -397,107 +397,12 @@ final class PlacedLight implements DrawnLight {
 
     @Override
     public DrawnLight inLevel() {
-        return ship() == null ? this : asGiven;
-    }
-
-    /**
-     * The light as it was given, its ends and facing in the plot of the ship it lies aboard, where the level keeps the
-     * ship's blocks and the game's light on them; all else, its cone among it, as the light drawn.
-     */
-    private final class AsGiven implements DrawnLight {
-        @Override
-        public double x1() {
-            return local[0];
-        }
-
-        @Override
-        public double y1() {
-            return local[1];
-        }
-
-        @Override
-        public double z1() {
-            return local[2];
-        }
-
-        @Override
-        public double x2() {
-            return local[3];
-        }
-
-        @Override
-        public double y2() {
-            return local[4];
-        }
-
-        @Override
-        public double z2() {
-            return local[5];
-        }
-
-        @Override
-        public int colour() {
-            return colour;
-        }
-
-        @Override
-        public float intensity() {
-            return intensity;
-        }
-
-        @Override
-        public float reach() {
-            return light.reach();
-        }
-
-        @Override
-        public boolean hasFacing() {
-            return light.hasFacing();
-        }
-
-        @Override
-        public double facingX() {
-            return light.facingX();
-        }
-
-        @Override
-        public double facingY() {
-            return light.facingY();
-        }
-
-        @Override
-        public double facingZ() {
-            return light.facingZ();
-        }
-
-        @Override
-        public float coneInner() {
-            return coneInner;
-        }
-
-        @Override
-        public float coneOuter() {
-            return coneOuter;
-        }
-
-        @Override
-        public float fade() {
-            return fade;
-        }
-
-        @Override
-        public boolean shadows() {
-            return group.shadows;
-        }
-
-        @Override
-        public Ship ship() {
-            return PlacedLight.this.ship();
-        }
-
-        @Override
-        public DrawnLight inLevel() {
+        if (ship() == null) {
             return this;
         }
+        if (asGiven == null) {
+            asGiven = new MovedLight();
+        }
+        return asGiven.to(this, local, light.facingX(), light.facingY(), light.facingZ());
     }
 }
