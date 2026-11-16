@@ -8,7 +8,6 @@ import dev.luminel.client.LuminelCommand;
 import dev.luminel.compat.Iris;
 import dev.luminel.compat.PlayTests;
 import dev.luminel.compat.Sable;
-import dev.luminel.render.ShapingSetting;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
@@ -48,9 +47,8 @@ public final class FabricEntrypoint implements ClientModInitializer {
     public void onInitializeClient() {
         FabricLoader loader = FabricLoader.getInstance();
         ClientConfig config = ClientConfig.load(loader.getConfigDir());
-        ShapingSetting shaping = new ShapingSetting();
         Iris iris = new Iris(loader.isModLoaded(Iris.MOD_ID));
-        LuminelClient client = new LuminelClient(Backends.make(shaping, FabricEntrypoint::modVersion, iris), shaping,
+        LuminelClient client = new LuminelClient(Backends.make(FabricEntrypoint::modVersion, iris),
             iris, Sable.of(FabricEntrypoint::modVersion), config);
         FabricRendering.wire(client);
         PlayTests.offer(client, loader.isModLoaded(PlayTests.BLOCKPILOT));

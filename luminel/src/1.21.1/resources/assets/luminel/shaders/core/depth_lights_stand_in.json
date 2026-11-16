@@ -1,9 +1,12 @@
 {
     "vertex": "luminel:depth_lights",
-    "fragment": "luminel:depth_lights_hue",
+    "fragment": "luminel:depth_lights_stand_in",
     "samplers": [
         { "name": "DepthSampler" },
         { "name": "SceneSampler" },
+        { "name": "LightmapSampler" },
+        { "name": "GameLightSampler" },
+        { "name": "GameLightWithoutSampler" },
         { "name": "VolumeSampler" },
         { "name": "TileSampler" }
     ],

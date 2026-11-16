@@ -1,6 +1,6 @@
 // Luminel's lighting maths, the same on every Minecraft version: each version's light shader imports it with
 // #moj_import <luminel:lighting.glsl> (#include on 26.3, whose shaders go through shaderc) and keeps only what
-// differs between versions (its uniform blocks, how it reads the depth buffer, its shaping). Everything here works in
+// differs between versions (its uniform blocks, how it reads the depth buffer). Everything here works in
 // view space, in blocks, and reads no uniform or sampler of its own, so the shader that imports it decides how its
 // inputs arrive. The parts between the markers <shared with luminel.glsl> are the shader-pack include's too
 // (assets/luminel/shaderpack/luminel.glsl): tools/include.mjs copies them there, and a unit test fails while the two
@@ -43,8 +43,6 @@ const float LUMINEL_FACING_LIFT = 0.5;
 // lies on is lit, the top of the strip's own housing over it is not.
 const float LUMINEL_LIFT_BEHIND = 1.0 / 32.0;
 // </shared with luminel.glsl>
-// Below this brightness a pixel's hue is too noisy to trust, so luminelHue fades it towards white.
-const float LUMINEL_HUE_FLOOR = 0.08;
 // The vertices of the quad over the part of the screen a light reaches: two triangles.
 const int LUMINEL_QUAD_VERTICES = 6;
 // Where each of those vertices falls on the light's rectangle, from its least corner (0, 0) to its most (1, 1).
@@ -284,15 +282,8 @@ vec3 luminelShadeInConeMeasured(vec3 position, vec3 normal, vec4 first, vec4 sec
         * luminelConeShare(position, first, second, facing);
 }
 
-// The hue of a colour on screen with its brightness taken out, for shaping light by what a surface shows: a dark red
-// carpet gives full red, and a near-black surface, whose hue cannot be trusted, gives white.
-vec3 luminelHue(vec3 scene) {
-    float brightest = max(max(scene.r, scene.g), scene.b);
-    return mix(vec3(1.0), scene / max(brightest, 1e-4), smoothstep(0.0, LUMINEL_HUE_FLOOR, brightest));
-}
-
-// How much each light grows for each share of a channel the surface already showed before any light, for the default
-// shaping (luminelHeadroomBoost), on every tree: 0 screens light as it is, which left a lone light on the moonlit white
+// How much each light grows for each share of a channel the surface already showed before any light
+// (luminelHeadroomBoost), on every tree: 0 screens light as it is, which left a lone light on the moonlit white
 // floor about 80% of the red and 50 to 56% of the blue that adding gave; 1 gives scene + light * (1 - scene^2), 96 to
 // 97% and 77 to 81%, with noon pools twice as strong as screened and still unclipped. Above 1 a light near its source
 // passes 1 and is held there flat: 1.25 clipped the noon floor under a grid of 64 lights on 26.3.

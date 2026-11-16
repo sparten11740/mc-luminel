@@ -413,7 +413,7 @@ the example and its copy together, and the guide's prose with any change to what
   `compat/PlayTests` hands the client to the play tests' commands by name when Blockpilot is loaded;
   `client/ClientConfig` the player's settings in `config/luminel.json` (`backend`: `auto` or a backend's id;
   `drawUnderShaderPacks`, false by default; `shadows`, true by default; a key it does not know passed over);
-  `render/Shaping` the three ways our renderer shapes light and `ShapingSetting` the one in use, `render/LightBlocks`
+  `render/LightBlocks`
   the uniform blocks every version's renderer writes alike for the shared shader include, `render/GameLightGrid` the
   game's own light round the camera, its block light and sky light a byte a block in the same window of sections as
   the occlusion grid, each section a rectangle of an RGBA8 texture uploaded as its bytes change, from which the shader
@@ -681,7 +681,7 @@ the example and its copy together, and the guide's prose with any change to what
   saying what the thing is in the game and why, as briefly as that allows: one line where it suffices, rarely more
   than two sentences. No restating the code, no history, no rationale that belongs in docs/plan.md or the commit
   message. No comments narrating the next line.
-- Names say what things are (`PointLight`, `Shaping.HUE`, `shorterStep`). A tunable number is a named constant with its
+- Names say what things are (`PointLight`, `LightKind`, `shorterStep`). A tunable number is a named constant with its
   meaning and unit.
 - Methods nest loops and ifs at most two deep; no multi-statement lambdas inside calls.
 

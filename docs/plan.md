@@ -268,8 +268,10 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   (and on NeoForge over clouds and weather too). Matrices: the game's own projection buffer (with view bobbing)
   inverted in the shader from 1.21.11 on; on 1.21.1 the game's projection (`RenderSystem`'s, with view bobbing)
   inverted in the shader too, and the events' view.
-- **Shading**: additive by default (the only shaping that keeps the light's own colour on coloured surfaces, but for
-  some of a strongly coloured one's, below); scene and hue kept for comparison. The default screens each light into
+- **Shading**: additive (the light's own colour, but for some of a strongly coloured surface's, below). The scene and
+  hue shapings, which multiplied the light by the scene's colour or hue and were kept for comparison behind
+  `/luminel shaping`, went on 16 November 2026: no play test played them, and surface colour, stand-ins and the gain
+  near a source had been built for additive alone. The renderer screens each light into
   the headroom the surface has left,
   `out=1-(1-scene)*(1-light)`, in any order and never past white, where plain adding blew overlapping lights out (the
   panel, 15 November; fixed in the renderer, not an API field, and stated in `Light`'s javadoc): on every tree the
@@ -672,8 +674,7 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   either. It is let go if none of those lights reaches it (an exact reach test, tighter than a view-depth range for one
   more multiply) before it rebuilds the normal, so its position and normal, the dear part, are rebuilt once however
   many lights crowd it. The quad is drawn through the game's sequential index buffer from 1.21.11 to 26.1, without one
-  on 1.21.1 and from 26.2, and blended into the main target; its two vec4s have a block of their own. SCENE shaping
-  multiplies by a copy of the scene, as HUE does.
+  on 1.21.1 and from 26.2, and blended into the main target; its two vec4s have a block of their own.
   The CPU leaves out lights beyond the view distance and their reach, ranks the lights within the frustum the
   game culled the level by before those outside it (out of sight they keep their places while the cap has room, so
   turning to face one never shows it fading in), then by priority and contribution, caps at 256 (a 16 KB uniform block,

@@ -2,9 +2,6 @@ package dev.luminel.render;
 
 import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.luminel.Luminel;
-import java.util.Collections;
-import java.util.EnumMap;
-import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
@@ -13,10 +10,10 @@ import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL31;
 
 /**
- * The depth renderer's core shaders on 1.21.1, one for each shaping mode: {@code
- * assets/luminel/shaders/core/depth_lights_<mode>.json}, each the one vertex shader placing the lights' quad with a
- * fragment shader defining its mode and importing the light shader ({@code luminel:depth_lights.glsl}), since
- * 1.21.1's shaders take no defines from the game. Each loader's wiring registers them as the game loads its shaders,
+ * The depth renderer's two core shaders on 1.21.1, {@code assets/luminel/shaders/core/depth_lights.json} and {@code
+ * depth_lights_stand_in.json}, each the one vertex shader placing the lights' quad with a fragment shader importing
+ * the light shader ({@code luminel:depth_lights.glsl}), the second defining {@code STAND_IN} first, since 1.21.1's
+ * shaders take no defines from the game. Each loader's wiring registers them as the game loads its shaders,
  * so a broken shader fails loudly as the game starts, and hands each back here once loaded. Each shader's uniform
  * blocks are checked as it loads to fit in what {@link LightBlocks} writes, and the game's projection uniform
  * ({@code ProjMat}) for being there: a shader that disagrees is not used. The blocks are bound to the binding points
@@ -34,26 +31,29 @@ public final class LightShaders {
     public static final VertexFormat FORMAT = VertexFormat.builder().build();
     /** The main target's depth, read as a texture. */
     public static final String DEPTH_SAMPLER = "DepthSampler";
-    /** A copy of the main target's colour as the level left it, before any light, read by every mode. */
+    /** A copy of the main target's colour as the level left it, before any light. */
     public static final String SCENE_SAMPLER = "SceneSampler";
     /**
-     * The game's lightmap, the colour of its own light at each block and sky light level, read by the default shaping
+     * The game's lightmap, the colour of its own light at each block and sky light level, read
      * to take the game's light out of what a surface shows ({@link GameLight}).
      */
     public static final String LIGHTMAP_SAMPLER = "LightmapSampler";
-    /** The game's own light round the camera, a byte a block ({@link GameLightGrid}), read by the default shaping. */
+    /** The game's own light round the camera, a byte a block ({@link GameLightGrid}). */
     public static final String GAME_LIGHT_SAMPLER = "GameLightSampler";
     /**
      * The game's light round the camera without the blocks whose own light lights stand in for ({@link StandIns}), a
      * second texture laid out as the first, read by the stand-in shader.
      */
     public static final String GAME_LIGHT_WITHOUT_SAMPLER = "GameLightWithoutSampler";
+    /** The shader drawing the lights, screened into the main colour. */
+    public static final ResourceLocation LIGHTS = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
+        "depth_lights");
     /**
-     * The default shaping's shader for a frame with a light standing in for its block's game light, which defines
-     * {@code STAND_IN} for the shader's body and is drawn unblended.
+     * The shader for a frame with a light standing in for its block's game light, which defines {@code STAND_IN} for
+     * the shader's body and is drawn unblended.
      */
     public static final ResourceLocation STAND_IN = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
-        "depth_lights_additive_stand_in");
+        "depth_lights_stand_in");
     /** The lights' visibility volumes, a texture made with linear filtering ({@link VisibilityVolumes}). */
     public static final String VOLUME_SAMPLER = "VolumeSampler";
     /** The texture the tiles list the lights in, a texel a tile and then a texel an entry ({@link TiledLights}). */
@@ -67,9 +67,8 @@ public final class LightShaders {
         GL20.GL_INT_VEC4, GL11.GL_FLOAT, GL20.GL_FLOAT_VEC2, GL20.GL_FLOAT_VEC3, GL20.GL_FLOAT_VEC4, GL20.GL_FLOAT_MAT2,
         GL20.GL_FLOAT_MAT3, GL20.GL_FLOAT_MAT4);
 
-    /** Each mode's shader as last loaded; a mode is missing until its shader has loaded and passed the check. */
-    private static final Map<Shaping, ShaderInstance> LOADED = new EnumMap<>(Shaping.class);
-    /** The stand-in shader as last loaded, or null until it has loaded and passed the check. */
+    /** Each shader as last loaded, or null until it has loaded and passed the check. */
+    private static ShaderInstance lights;
     private static ShaderInstance standIn;
     /** How many uniform buffer binding points the device has, found as the first shader loads; -1 until then. */
     private static int bindingPoints = -1;
@@ -115,29 +114,16 @@ public final class LightShaders {
         }
     }
 
-    /** Each mode's shader by its location, for the loaders' wiring to register. */
-    public static Map<Shaping, ResourceLocation> locations() {
-        Map<Shaping, ResourceLocation> locations = new EnumMap<>(Shaping.class);
-        for (Shaping shaping : Shaping.values()) {
-            locations.put(shaping, ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
-                "depth_lights_" + shaping.name().toLowerCase()));
-        }
-        return Collections.unmodifiableMap(locations);
-    }
-
     /**
-     * Takes a mode's shader as the game has loaded it, unless one of its uniform blocks needs more than the renderer
+     * Takes the lights' shader as the game has loaded it, unless one of its uniform blocks needs more than the renderer
      * writes or it has no projection uniform, which is logged. A block Veil would warn of is logged too, but drawn
      * with: it costs only lines in the log.
      */
-    public static void loaded(Shaping shaping, ShaderInstance shader) {
-        LOADED.remove(shaping);
-        if (checked(shader)) {
-            LOADED.put(shaping, shader);
-        }
+    public static void lightsLoaded(ShaderInstance shader) {
+        lights = checked(shader) ? shader : null;
     }
 
-    /** Takes the stand-in shader as the game has loaded it, checked as every mode's is. */
+    /** Takes the stand-in shader as the game has loaded it, checked as the lights' is. */
     public static void standInLoaded(ShaderInstance shader) {
         standIn = checked(shader) ? shader : null;
     }
@@ -182,9 +168,9 @@ public final class LightShaders {
         return true;
     }
 
-    /** That mode's shader, or null while it has not loaded. */
-    public static ShaderInstance of(Shaping shaping) {
-        return LOADED.get(shaping);
+    /** The lights' shader, or null while it has not loaded. */
+    public static ShaderInstance lights() {
+        return lights;
     }
 
     /**

@@ -82,7 +82,7 @@ surrounding code does not share.
   in shared code.
 
 ### Open/closed
-- Adding a backend, a light kind, a node or a shaping extends a list, an enum or a file, and edits no chain of
+- Adding a backend, a light kind or a node extends a list, an enum or a file, and edits no chain of
   `if`/`switch` over kinds. Such a chain, or a growing set of boolean flag parameters, is a finding.
 - Loader and version differences sit behind the platform package or a version-tree class. `//? if` in shared code
   only adapts a name or an import, never branches logic; an `if (fabric)` in shared code is a finding.
@@ -92,7 +92,7 @@ surrounding code does not share.
   indirection that does not pay for itself. Prefer deleting code to adding it.
 
 ### Consistency
-- Names say what things are (light, backend, frame, shaping), and the same thing has the same name everywhere: Java,
+- Names say what things are (light, backend, frame, stretch), and the same thing has the same name everywhere: Java,
   the command, the tools, docs.
 - New code follows the patterns already here: how builds wire a source set, how a tool reads the nodes, how a
   version tree's class stands beside its sibling. A second way of doing what the codebase already does one way is a

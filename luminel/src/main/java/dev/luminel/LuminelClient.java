@@ -20,7 +20,6 @@ import dev.luminel.render.GameLightGrid;
 import dev.luminel.render.LevelGameLight;
 import dev.luminel.render.LevelOcclusion;
 import dev.luminel.render.OcclusionGrid;
-import dev.luminel.render.ShapingSetting;
 import dev.luminel.render.ShipShadows;
 import dev.luminel.render.StandIns;
 import java.util.Arrays;
@@ -52,7 +51,6 @@ public final class LuminelClient {
 
     private final BackendSelector selector;
     private final LightRegistry registry;
-    private final ShapingSetting shaping;
     private final Iris iris;
     /** Sable's ships, read each frame where Sable is installed, which the registry places lights aboard. */
     private final Sable sable;
@@ -98,11 +96,10 @@ public final class LuminelClient {
 
     /**
      * Starts the client half: {@code backends} are those this version draws with, in its own order of preference,
-     * which the player's settings in {@code config} may change; {@code shaping} is the setting our renderer reads. It
+     * which the player's settings in {@code config} may change. It
      * warns if another mod's jar carries a copy of the API ({@link ApiCopies}).
      */
-    public LuminelClient(List<Backend> backends, ShapingSetting shaping, Iris iris, Sable sable, ClientConfig config) {
-        this.shaping = shaping;
+    public LuminelClient(List<Backend> backends, Iris iris, Sable sable, ClientConfig config) {
         this.iris = iris;
         this.sable = sable;
         registry = new LightRegistry(sable, LuminelClient::partialTick);
@@ -428,10 +425,6 @@ public final class LuminelClient {
         return lights.size() + " lights for " + blocks.size() + " blocks"
             + (outOfRange == 0 ? "" : ", " + outOfRange + " out of range")
             + (forNone == 0 ? "" : ", " + forNone + " of them for none");
-    }
-
-    public ShapingSetting shaping() {
-        return shaping;
     }
 
     public DebugOverlay debug() {

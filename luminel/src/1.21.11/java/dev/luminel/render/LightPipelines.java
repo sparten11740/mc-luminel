@@ -4,10 +4,7 @@ import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.shaders.UniformType;
 import dev.luminel.Luminel;
-import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.List;
-import java.util.Map;
 import net.minecraft.resources.Identifier;
 //? if <26.1 {
 import com.mojang.blaze3d.platform.DepthTestFunction;
@@ -29,13 +26,12 @@ import java.util.Optional;
 *///?}
 
 /**
- * The render pipelines of the depth renderer, one for each shaping mode: the same shaders
- * ({@code assets/luminel/shaders/core/depth_lights.vsh} and {@code .fsh}) compiled with that mode's define, drawing
- * one quad over the part of the screen the lights reach, blended into the main colour target without touching
- * depth: the default shaping screened into it, the others added. Each reads a copy of the scene, which every mode
- * shapes its light by: the default grows each light by the share of the headroom the surface had filled and takes on
- * the surface's own colour, reading the game's lightmap and the grid of the game's light round the camera as well to
- * find it, the others multiply by the scene's colour or hue. Each reads the lights' visibility volumes too, a texture
+ * The render pipelines of the depth renderer: the same shaders
+ * ({@code assets/luminel/shaders/core/depth_lights.vsh} and {@code .fsh}), drawing one quad over the part of the
+ * screen the lights reach, screened into the main colour target without touching depth, or written unblended by the
+ * stand-in pipeline. Each reads a copy of the scene, the game's lightmap and the grid of the game's light round the
+ * camera, to grow each light by the share of the headroom the surface had filled and have it take on the surface's
+ * own colour. Each reads the lights' visibility volumes too, a texture
  * with linear filtering and an entry for each light in a uniform block of its own, for the shadows of the lights that
  * ask for them. On NeoForge the game compiles them as it loads its shaders, so a broken shader fails loudly at start-up
  * rather than on the first light; Fabric has no such registration, so there they compile as the first light is drawn.
@@ -54,14 +50,14 @@ public final class LightPipelines {
     public static final String PROJECTION_UNIFORM = "Projection";
     /** The main target's depth, read as a texture. */
     public static final String DEPTH_SAMPLER = "DepthSampler";
-    /** A copy of the main target's colour as the level left it, before any light, read by every mode. */
+    /** A copy of the main target's colour as the level left it, before any light. */
     public static final String SCENE_SAMPLER = "SceneSampler";
     /**
-     * The game's lightmap, the colour of its own light at each block and sky light level, read by the default shaping
-     * to take the game's light out of what a surface shows ({@link GameLight}).
+     * The game's lightmap, the colour of its own light at each block and sky light level, read to
+     * take the game's light out of what a surface shows ({@link GameLight}).
      */
     public static final String LIGHTMAP_SAMPLER = "LightmapSampler";
-    /** The game's own light round the camera, a byte a block ({@link GameLightGrid}), read by the default shaping. */
+    /** The game's own light round the camera, a byte a block ({@link GameLightGrid}). */
     public static final String GAME_LIGHT_SAMPLER = "GameLightSampler";
     /**
      * The game's light round the camera without the blocks whose own light lights stand in for ({@link StandIns}), a
@@ -76,8 +72,6 @@ public final class LightPipelines {
     public static final String VOLUME_SAMPLER = "VolumeSampler";
     /** The texture the tiles list the lights in, a texel a tile and then a texel an entry, read as it is. */
     public static final String TILE_SAMPLER = "TileSampler";
-    /** The define the shader picks its mode by. */
-    private static final String SHAPING_DEFINE = "SHAPING";
     /** The define giving the shaders the room in the uniform blocks, as {@link LightBlocks#MAX_LIGHTS}. */
     private static final String MAX_LIGHTS_DEFINE = "MAX_LIGHTS";
     /**
@@ -93,50 +87,39 @@ public final class LightPipelines {
     /** The shaders, the vertex and the fragment shader under the same name. */
     private static final Identifier SHADER = Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "core/depth_lights");
 
-    private static final Map<Shaping, RenderPipeline> PIPELINES = build();
+    /** The pipeline drawing the lights, screened into the main colour. */
+    private static final RenderPipeline LIGHTS = pipeline(false);
     /**
-     * The default shaping's pipeline for a frame with a light standing in for its block's game light. It writes the
+     * The pipeline for a frame with a light standing in for its block's game light. It writes the
      * finished colour unblended, the lights screened in the shader into the scene with that game light taken out, as
      * no blend can darken what it is screened into.
      */
-    private static final RenderPipeline STAND_IN = pipeline(Shaping.ADDITIVE, true);
+    private static final RenderPipeline STAND_IN = pipeline(true);
 
     private LightPipelines() {
     }
 
-    /** The pipeline drawing lights in that mode. */
-    public static RenderPipeline of(Shaping shaping) {
-        return PIPELINES.get(shaping);
+    /** The pipeline drawing the lights of a frame without stand-ins. */
+    public static RenderPipeline lights() {
+        return LIGHTS;
     }
 
     /** Every pipeline, for NeoForge to register with the game. */
     public static List<RenderPipeline> all() {
-        List<RenderPipeline> all = new ArrayList<>(PIPELINES.values());
-        all.add(STAND_IN);
-        return List.copyOf(all);
+        return List.of(LIGHTS, STAND_IN);
     }
 
-    /** The pipeline for a frame with a light standing in for its block's game light, in the default shaping. */
+    /** The pipeline for a frame with a light standing in for its block's game light. */
     public static RenderPipeline standIn() {
         return STAND_IN;
     }
 
-    private static Map<Shaping, RenderPipeline> build() {
-        Map<Shaping, RenderPipeline> pipelines = new EnumMap<>(Shaping.class);
-        for (Shaping shaping : Shaping.values()) {
-            pipelines.put(shaping, pipeline(shaping, false));
-        }
-        return pipelines;
-    }
-
-    private static RenderPipeline pipeline(Shaping shaping, boolean standIn) {
-        String name = shaping.name().toLowerCase() + (standIn ? "_stand_in" : "");
-        BlendFunction blend = shaping == Shaping.ADDITIVE ? SCREENED : BlendFunction.ADDITIVE;
+    private static RenderPipeline pipeline(boolean standIn) {
         RenderPipeline.Builder builder = RenderPipeline.builder()
-            .withLocation(Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "pipeline/depth_lights_" + name))
+            .withLocation(Identifier.fromNamespaceAndPath(Luminel.MOD_ID,
+                "pipeline/depth_lights" + (standIn ? "_stand_in" : "")))
             .withVertexShader(SHADER)
             .withFragmentShader(SHADER)
-            .withShaderDefine(SHAPING_DEFINE, shaping.define())
             .withShaderDefine(MAX_LIGHTS_DEFINE, LightBlocks.MAX_LIGHTS);
         if (standIn) {
             builder.withShaderDefine(STAND_IN_DEFINE);
@@ -152,9 +135,7 @@ public final class LightPipelines {
             .withSampler(VOLUME_SAMPLER)
             .withSampler(TILE_SAMPLER)
             .withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES);
-        if (shaping.readsGameLight()) {
-            builder.withSampler(LIGHTMAP_SAMPLER).withSampler(GAME_LIGHT_SAMPLER);
-        }
+        builder.withSampler(LIGHTMAP_SAMPLER).withSampler(GAME_LIGHT_SAMPLER);
         if (standIn) {
             builder.withSampler(GAME_LIGHT_WITHOUT_SAMPLER);
         }
@@ -169,9 +150,7 @@ public final class LightPipelines {
             .withSampler(SCENE_SAMPLER)
             .withSampler(VOLUME_SAMPLER)
             .withSampler(TILE_SAMPLER);
-        if (shaping.readsGameLight()) {
-            bindings.withSampler(LIGHTMAP_SAMPLER).withSampler(GAME_LIGHT_SAMPLER);
-        }
+        bindings.withSampler(LIGHTMAP_SAMPLER).withSampler(GAME_LIGHT_SAMPLER);
         if (standIn) {
             bindings.withSampler(GAME_LIGHT_WITHOUT_SAMPLER);
         }
@@ -182,19 +161,19 @@ public final class LightPipelines {
         if (standIn) {
             builder.withoutBlend();
         } else {
-            builder.withBlend(blend);
+            builder.withBlend(SCREENED);
         }
         builder.withDepthWrite(false)
             .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
             .withColorWrite(true, false);
         //?}
         //? if >=26.1 && <26.2 {
-        /*builder.withColorTargetState(new ColorTargetState(standIn ? Optional.empty() : Optional.of(blend),
+        /*builder.withColorTargetState(new ColorTargetState(standIn ? Optional.empty() : Optional.of(SCREENED),
             ColorTargetState.WRITE_COLOR));
         *///?}
         //? if >=26.2 {
         /*builder.withColorTargetState(
-            new ColorTargetState(standIn ? Optional.empty() : Optional.of(blend), GpuFormat.RGBA8_UNORM,
+            new ColorTargetState(standIn ? Optional.empty() : Optional.of(SCREENED), GpuFormat.RGBA8_UNORM,
                 ColorTargetState.WRITE_COLOR));
         *///?}
         return builder.build();

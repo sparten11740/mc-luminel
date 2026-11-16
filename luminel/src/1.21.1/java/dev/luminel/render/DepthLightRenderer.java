@@ -34,7 +34,7 @@ import org.lwjgl.opengl.GL31;
  * light costs the pixels of the tiles it reaches rather than the whole screen. Each pixel's position comes back from
  * its depth and the game's projection of the level (view bobbing included, as the depth was drawn with it), inverted in
  * the shader; a pixel beyond the reach of its lights is let go there, and the rest take their normal from the
- * positions of their neighbours and the lights in reach. In the default additive shaping the light is screen-blended:
+ * positions of their neighbours and the lights in reach. The light is screen-blended:
  * each light, first taking on some of a coloured surface's own colour (found with the game's lightmap, which tells the
  * colour of the game's own light where the light hangs) and grown by the share of the headroom the surface had filled
  * (read from a copy of the scene taken before the quad), takes its share of the headroom up to white that the
@@ -64,7 +64,6 @@ public final class DepthLightRenderer implements Backend {
     /** Which of the textures the game hands its shaders is the lightmap: the third, its shaders' Sampler2. */
     private static final int LIGHTMAP_SHADER_TEXTURE = 2;
 
-    private final ShapingSetting shaping;
     private final PassTimer timer = new PassTimer();
     /** The five blocks as written each frame, in the byte order the GPU reads. */
     private final ByteBuffer frameBlock = ByteBuffer.allocateDirect(LightBlocks.FRAME_BYTES)
@@ -113,14 +112,10 @@ public final class DepthLightRenderer implements Backend {
     /** The id of the colour texture the framebuffer last held, and whether it is complete with it. */
     private int attachedColour = -1;
     private boolean attachedComplete;
-    /** The copy of the main colour every mode reads, made at the main target's size; 0 until first drawn. */
+    /** The copy of the main colour the shader reads, made at the main target's size; 0 until first drawn. */
     private int sceneCopy;
     private int sceneWidth;
     private int sceneHeight;
-
-    public DepthLightRenderer(ShapingSetting shaping) {
-        this.shaping = shaping;
-    }
 
     @Override
     public String id() {
@@ -160,7 +155,7 @@ public final class DepthLightRenderer implements Backend {
 
     @Override
     public boolean needsGameLight() {
-        return shaping.current().readsGameLight();
+        return true;
     }
 
     @Override
@@ -168,10 +163,9 @@ public final class DepthLightRenderer implements Backend {
         return true;
     }
 
-    /** The default shaping has lights stand in, as it alone reads the game's light. */
     @Override
     public boolean drawsStandIns() {
-        return shaping.current().readsGameLight();
+        return true;
     }
 
     @Override
@@ -180,11 +174,10 @@ public final class DepthLightRenderer implements Backend {
             timer.forget();
             return;
         }
-        Shaping mode = shaping.current();
-        GameLightGrid without = mode.readsGameLight() && frame.standIns() != null ? frame.standIns().grid() : null;
+        GameLightGrid without = frame.standIns() != null ? frame.standIns().grid() : null;
         boolean standIn = without != null && LightShaders.standIn() != null;
         standIns = frame.standIns();
-        ShaderInstance shader = standIn ? LightShaders.standIn() : LightShaders.of(mode);
+        ShaderInstance shader = standIn ? LightShaders.standIn() : LightShaders.lights();
         RenderTarget target = frame.target();
         if (shader == null || !target.useDepth || !attach(target) || !LightShaders.bindBlocks(shader)) {
             return;
@@ -198,9 +191,7 @@ public final class DepthLightRenderer implements Backend {
         }
         uploadVolumes();
         uploadTiles();
-        if (mode.readsGameLight()) {
-            uploadGameLight(frame.gameLight());
-        }
+        uploadGameLight(frame.gameLight());
         if (standIn) {
             uploadWithout(without);
         }
@@ -211,10 +202,8 @@ public final class DepthLightRenderer implements Backend {
         shader.setSampler(LightShaders.DEPTH_SAMPLER, target.getDepthTextureId());
         shader.setSampler(LightShaders.VOLUME_SAMPLER, volumeTexture);
         shader.setSampler(LightShaders.TILE_SAMPLER, tileTexture);
-        if (mode.readsGameLight()) {
-            shader.setSampler(LightShaders.LIGHTMAP_SAMPLER, lightmapTexture());
-            shader.setSampler(LightShaders.GAME_LIGHT_SAMPLER, gameLightTexture);
-        }
+        shader.setSampler(LightShaders.LIGHTMAP_SAMPLER, lightmapTexture());
+        shader.setSampler(LightShaders.GAME_LIGHT_SAMPLER, gameLightTexture);
         if (standIn) {
             shader.setSampler(LightShaders.GAME_LIGHT_WITHOUT_SAMPLER, withoutTexture);
         }
@@ -226,13 +215,13 @@ public final class DepthLightRenderer implements Backend {
         GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, UniformBlock.SHADOWS.binding(), shadowsBuffer);
         GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, UniformBlock.SHIP_SHADOWS.binding(), shipShadowsBuffer);
         GlStateManager._glBindBuffer(GL31.GL_UNIFORM_BUFFER, 0);
-        drawQuad(shader, mode, standIn);
+        drawQuad(shader, standIn);
         timer.end();
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, bound);
     }
 
     /**
-     * The GL texture of the game's lightmap, a texel for each block and sky light level, which the default shaping
+     * The GL texture of the game's lightmap, a texel for each block and sky light level, which the shader
      * reads to take the game's own light out of what a surface shows. The game keeps the texture to itself and hands
      * it to its shaders as their third texture, so it is turned on there as the game does before drawing the level,
      * which also binds it with the filtering the game gives it, through the game's own record of what GL has bound,
@@ -456,8 +445,8 @@ public final class DepthLightRenderer implements Backend {
 
     /**
      * Copies the main colour into the scene copy, remade at the target's size, since a pass cannot read what it writes:
-     * every mode shapes its light by the scene as it was before any light, the default by the headroom each surface had
-     * left, so the copy is taken once a frame lights are drawn, before the quad.
+     * the light is shaped by the scene as it was before any light, by the headroom each surface had left, so the copy
+     * is taken once a frame lights are drawn, before the quad.
      */
     private void copyScene(RenderTarget target) {
         if (sceneCopy == 0 || sceneWidth != target.width || sceneHeight != target.height) {
@@ -481,24 +470,22 @@ public final class DepthLightRenderer implements Backend {
 
     /**
      * Draws the quad, six vertices the vertex shader places from their numbers alone; blended into the colour without
-     * depth and without touching alpha, the state set back to the game's defaults afterwards. In the additive mode
-     * the lights are screened into one another in the shader, and the quad blended ONE, ONE_MINUS_SRC_COLOR screens
-     * them into what the scene left, so every light takes its share of the headroom up to white, in any order; the
-     * scene and hue modes add their light, as they do on the other trees. A frame with a light standing in for its
-     * block's game light is drawn unblended, its shader writing the finished colour, as no blend can darken what it is
-     * screened into.
+     * depth and without touching alpha, the state set back to the game's defaults afterwards. The lights are screened
+     * into one another in the shader, and the quad blended ONE, ONE_MINUS_SRC_COLOR screens them into what the scene
+     * left, so every light takes its share of the headroom up to white, in any order. A frame with a light standing
+     * in for its block's game light is drawn unblended, its shader writing the finished colour, as no blend can
+     * darken what it is screened into.
      */
-    private void drawQuad(ShaderInstance shader, Shaping mode, boolean standIn) {
+    private void drawQuad(ShaderInstance shader, boolean standIn) {
         RenderSystem.disableDepthTest();
         RenderSystem.depthMask(false);
         RenderSystem.colorMask(true, true, true, false);
-        GlStateManager.DestFactor destination = mode == Shaping.ADDITIVE
-            ? GlStateManager.DestFactor.ONE_MINUS_SRC_COLOR : GlStateManager.DestFactor.ONE;
         if (standIn) {
             RenderSystem.disableBlend();
         } else {
             RenderSystem.enableBlend();
-            RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE, destination);
+            RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE,
+                GlStateManager.DestFactor.ONE_MINUS_SRC_COLOR);
         }
         shader.apply();
         if (noVertices == 0) {

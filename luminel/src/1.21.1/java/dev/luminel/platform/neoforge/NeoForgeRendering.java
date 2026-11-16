@@ -5,11 +5,9 @@ import dev.luminel.backend.Frame;
 import dev.luminel.client.DebugReport;
 import dev.luminel.render.DebugLines;
 import dev.luminel.render.LightShaders;
-import dev.luminel.render.Shaping;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.List;
-import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
@@ -53,10 +51,7 @@ public final class NeoForgeRendering {
     }
 
     private static void registerShaders(RegisterShadersEvent event) {
-        for (Map.Entry<Shaping, ResourceLocation> shader : LightShaders.locations().entrySet()) {
-            Shaping shaping = shader.getKey();
-            event.registerShader(load(event, shader.getValue()), loaded -> LightShaders.loaded(shaping, loaded));
-        }
+        event.registerShader(load(event, LightShaders.LIGHTS), LightShaders::lightsLoaded);
         event.registerShader(load(event, LightShaders.STAND_IN), LightShaders::standInLoaded);
     }
 

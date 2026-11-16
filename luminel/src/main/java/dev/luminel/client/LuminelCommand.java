@@ -18,8 +18,6 @@ import dev.luminel.api.PointLight;
 import dev.luminel.api.SegmentLight;
 import dev.luminel.backend.BackendSelector;
 import dev.luminel.lights.Inspection;
-import dev.luminel.render.Shaping;
-import java.util.Arrays;
 import java.util.Locale;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -36,11 +34,10 @@ import net.minecraft.world.phys.Vec3;
  * The client command for trying the library out, placing its lights through the public API as any mod would:
  * {@code /luminel light <colour> [reach] [intensity]} places a light where the player looks, {@code segment <colour>
  * [length] [reach]} a segment light lying on the face looked at and facing out of it, {@code grid <count> [spacing]
- * [reach]} many lights round the player for timing, {@code clear} takes them away, {@code shaping <mode>}
- * switches how the light is shaped until the game restarts, {@code backend <id>} holds the pick to one backend for
- * comparing them ({@code auto} lets it go), {@code shaderpacks draw|skip} draws the lights under a shader pack or
- * leaves them out under one until the game restarts, whatever the settings say, {@code shadows on|off} lets solid
- * blocks stop the lights or not until then, and {@code status} says what the API reports (which backend draws, how
+ * [reach]} many lights round the player for timing, {@code clear} takes them away, {@code backend <id>} holds the
+ * pick to one backend for comparing them ({@code auto} lets it go), {@code shaderpacks draw|skip} draws the lights
+ * under a shader pack or leaves them out under one until the game restarts, whatever the settings say, {@code
+ * shadows on|off} lets solid blocks stop the lights or not until then, and {@code status} says what the API reports (which backend draws, how
  * many lights at most, which kinds, whether a shader pack is in use, whether shadows are drawn), how many lights there
  * are and what the pass costs. For mod authors, {@code lights [owner]} lists the lights nearest the camera and why each
  * is drawn or not, {@code owners} each mod's lights, and {@code debug on|off} draws the lights as lines in the world.
@@ -92,8 +89,6 @@ public final class LuminelCommand<S> {
     private LiteralArgumentBuilder<S> tree() {
         SuggestionProvider<S> colours =
             (context, builder) -> SharedSuggestionProvider.suggest(Colours.names(), builder);
-        SuggestionProvider<S> shapings = (context, builder) -> SharedSuggestionProvider.suggest(
-            Arrays.stream(Shaping.values()).map(shaping -> shaping.name().toLowerCase()), builder);
         SuggestionProvider<S> backends = (context, builder) -> SharedSuggestionProvider.suggest(
             Stream.concat(Stream.of(ClientConfig.AUTO), client.selector().ids().stream()), builder);
         SuggestionProvider<S> owners = (context, builder) -> SharedSuggestionProvider.suggest(
@@ -127,9 +122,6 @@ public final class LuminelCommand<S> {
                             .executes(context -> grid(context, FloatArgumentType.getFloat(context, "spacing"),
                                 FloatArgumentType.getFloat(context, "reach")))))))
             .then(literal("clear").executes(this::clear))
-            .then(literal("shaping")
-                .then(argument("mode", StringArgumentType.word()).suggests(shapings)
-                    .executes(this::shaping)))
             .then(literal("backend")
                 .then(argument("id", StringArgumentType.word()).suggests(backends)
                     .executes(this::backend)))
@@ -251,19 +243,6 @@ public final class LuminelCommand<S> {
         return cleared;
     }
 
-    private int shaping(CommandContext<S> context) {
-        String name = StringArgumentType.getString(context, "mode");
-        Shaping shaping = Shaping.byName(name);
-        if (shaping == null) {
-            feedback.failure(context.getSource(), Component.literal("No shaping called " + name
-                + ": additive, scene or hue"));
-            return 0;
-        }
-        client.shaping().set(shaping);
-        feedback.success(context.getSource(), Component.literal("Shaping " + shaping.name().toLowerCase()));
-        return 1;
-    }
-
     /**
      * Holds the pick to the backend with that id, so that the same lights can be seen drawn by each in turn, or lets it
      * go back to the order of preference with {@code auto}.
@@ -318,11 +297,10 @@ public final class LuminelCommand<S> {
         LightStatus status = LuminelApi.status();
         String kinds = status.kinds().stream().map(Class::getSimpleName).sorted().collect(Collectors.joining(", "));
         String message = String.format(Locale.ROOT, "Backend %s%s, %s, at most %d lights (%s); %d placed"
-            + " (%d by this command), shaping %s, Iris %s, lights under shader packs %s, shadows %s, standing in %s",
+            + " (%d by this command), Iris %s, lights under shader packs %s, shadows %s, standing in %s",
             status.backend(),
             client.selector().held() == null ? "" : " (held)", status.drawing() ? "drawing" : "not drawing",
             status.maxLights(), kinds, client.registry().count(), testLights.count(),
-            client.shaping().current().name().toLowerCase(),
             client.iris().present() ? (status.shaderPack() ? "pack in use" : "no pack") : "absent",
             client.selector().drawsUnderShaderPacks() ? "drawn" : "skipped", shadowsName(status),
             status.standIns() ? client.standInsSummary() : "not drawn by this backend");

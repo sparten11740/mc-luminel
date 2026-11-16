@@ -8,7 +8,6 @@ import dev.luminel.client.LuminelCommand;
 import dev.luminel.compat.Iris;
 import dev.luminel.compat.PlayTests;
 import dev.luminel.compat.Sable;
-import dev.luminel.render.ShapingSetting;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
@@ -54,9 +53,8 @@ public final class NeoForgeEntrypoint {
 
     public NeoForgeEntrypoint(IEventBus modBus) {
         ClientConfig config = ClientConfig.load(FMLPaths.CONFIGDIR.get());
-        ShapingSetting shaping = new ShapingSetting();
         Iris iris = new Iris(ModList.get().isLoaded(Iris.MOD_ID));
-        client = new LuminelClient(Backends.make(shaping, NeoForgeEntrypoint::modVersion, iris), shaping, iris,
+        client = new LuminelClient(Backends.make(NeoForgeEntrypoint::modVersion, iris), iris,
             Sable.of(NeoForgeEntrypoint::modVersion), config);
         NeoForgeRendering.wire(modBus, client);
         PlayTests.offer(client, ModList.get().isLoaded(PlayTests.BLOCKPILOT));

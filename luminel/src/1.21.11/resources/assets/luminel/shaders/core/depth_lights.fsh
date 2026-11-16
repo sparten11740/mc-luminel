@@ -22,14 +22,13 @@ vec4 luminelGameLightWithoutTexel(ivec2 texel) {
 // lights' block, and those its tile lists (luminel:lighting.glsl, render.TiledLights). A pixel none of them reaches
 // (within its reach, and its cone for a spot light) is let go before anything more is done, and the rest take their
 // normal from their neighbours' positions, once however many lights crowd them, and their lights, from the first in
-// reach on, by the shared maths of luminel:lighting.glsl. SHAPING and MAX_LIGHTS are defined by the pipeline: 0 screens
-// the light's colour into the headroom the surface has left, each light first taking on the surface's own colour, found
-// by taking out of the scene the game's own light on the surface, from the grid of it round the camera through the
-// game's lightmap (luminel:game_light.glsl), and grown by the share the surface had filled, the lights into one another
-// here as the pipeline's blend screens them into the scene; 1 adds it multiplied by the scene's colour, 2 in the scene
-// colour's hue. Every mode reads a copy of the scene taken before the pass. A light with shadows is first dimmed by the
-// share of it its visibility volume says reaches the pixel past the blocks between, by the shared maths of
-// luminel:occlusion.glsl; a frame none of whose lights has shadows reads no light's entry.
+// reach on, by the shared maths of luminel:lighting.glsl. MAX_LIGHTS is defined by the pipeline. Each
+// light takes on the surface's own colour, found by taking out of the scene, read from a copy taken before the pass,
+// the game's own light on the surface, from the grid of it round the camera through the game's lightmap
+// (luminel:game_light.glsl), is grown by the share the surface had filled and screened into the headroom the surface
+// has left, the lights into one another here as the pipeline's blend screens them into the scene. A light with shadows
+// is first dimmed by the share of it its visibility volume says reaches the pixel past the blocks between, by the
+// shared maths of luminel:occlusion.glsl; a frame none of whose lights has shadows reads no light's entry.
 
 layout(std140) uniform LuminelFrame {
     vec2 ScreenSize;
@@ -71,7 +70,6 @@ layout(std140) uniform LuminelShadows {
 
 uniform sampler2D DepthSampler;
 uniform sampler2D SceneSampler;
-#if SHAPING == 0
 // The game's lightmap, the colour of its own light at each block and sky light level.
 uniform sampler2D LightmapSampler;
 // The game's own light round the camera, a byte a block (render.GameLightGrid).
@@ -85,15 +83,6 @@ vec4 luminelGameLightGridTexel(ivec2 texel) {
 vec3 luminelLightmapColour(vec2 levels) {
     return texture(LightmapSampler, (levels + 0.5) / float(LUMINEL_LIGHT_LEVELS)).rgb;
 }
-#else
-vec4 luminelGameLightGridTexel(ivec2 texel) {
-    return vec4(0.0);
-}
-
-vec3 luminelLightmapColour(vec2 levels) {
-    return vec3(1.0);
-}
-#endif
 // The tiles' texture, a texel a tile and then a texel an entry, read as it is (render.TiledLights).
 uniform sampler2D TileSampler;
 // The lights' visibility volumes, two slices of cells a texel, read with linear filtering (render.VisibilityVolumes).
@@ -151,7 +140,6 @@ struct Lit {
     vec3 light;
 };
 
-#if SHAPING == 0
 // Reads the game's own light on a pixel's surface from the grid round the camera, once for the pixel: what each of
 // its lights then takes its own from (luminelGameLightUnder), by where it hangs and whether it lies aboard a ship.
 void readGameLight(inout Lit lit) {
@@ -164,7 +152,6 @@ void readGameLight(inout Lit lit) {
     lit.near = luminelGameLightNear(lit.position);
     lit.faceShade = luminelFaceShade(worldNormal, faceShades.x, faceShades.y);
 }
-#endif
 
 // Whether a light of the lights' block can add anything, or standing in recolour anything, at a view-space position.
 bool reaches(int light, vec3 position) {
@@ -210,7 +197,6 @@ float distanceSquaredTo(int light, Lit lit) {
 // Adds to a pixel what a light gives it on the pixel's surface: colour the light's colour vec4, and one what it
 // delivers there at distanceSquared from its stretch (delivered).
 void screenIn(vec4 colour, vec3 one, float distanceSquared, inout Lit lit) {
-#if SHAPING == 0
     if (colour.w != lit.hangsIn) {
         lit.hangsIn = colour.w;
         vec3 hanging = texelFetch(LightmapSampler, luminelGameLightTexel(colour), 0).rgb;
@@ -224,9 +210,6 @@ void screenIn(vec4 colour, vec3 one, float distanceSquared, inout Lit lit) {
     // scene.
     vec3 onSurface = luminelOnSurface(one, lit.surface, lit.nearSource, distanceSquared);
     lit.light += luminelHeadroomBoost(onSurface, lit.base, LUMINEL_HEADROOM_BOOST) * (1.0 - lit.light);
-#else
-    lit.light += one;
-#endif
 }
 
 // Adds to a pixel what a light of the lights' block delivers there, one at distanceSquared from its stretch
@@ -438,9 +421,7 @@ void main() {
         addLight(light, one, distanceSquared, lit);
     }
 #else
-#if SHAPING == 0
     readGameLight(lit);
-#endif
     float distanceSquared;
     for (; nearby < roundCamera; nearby++) {
         vec3 one = delivered(nearby, lit, distanceSquared);
@@ -451,12 +432,6 @@ void main() {
         vec3 one = delivered(light, lit, distanceSquared);
         addLight(light, one, distanceSquared, lit);
     }
-#endif
-
-#if SHAPING == 1
-    lit.light *= lit.scene;
-#elif SHAPING == 2
-    lit.light *= luminelHue(lit.scene);
 #endif
 
 #ifdef STAND_IN

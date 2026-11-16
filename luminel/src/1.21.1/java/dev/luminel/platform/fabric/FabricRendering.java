@@ -4,15 +4,12 @@ import dev.luminel.LuminelClient;
 import dev.luminel.backend.Frame;
 import dev.luminel.render.DebugLines;
 import dev.luminel.render.LightShaders;
-import dev.luminel.render.Shaping;
 import java.io.IOException;
-import java.util.Map;
 import net.fabricmc.fabric.api.client.rendering.v1.CoreShaderRegistrationCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.culling.Frustum;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
@@ -60,10 +57,7 @@ public final class FabricRendering {
 
     private static void registerShaders(CoreShaderRegistrationCallback.RegistrationContext context)
         throws IOException {
-        for (Map.Entry<Shaping, ResourceLocation> shader : LightShaders.locations().entrySet()) {
-            Shaping shaping = shader.getKey();
-            context.register(shader.getValue(), LightShaders.FORMAT, loaded -> LightShaders.loaded(shaping, loaded));
-        }
+        context.register(LightShaders.LIGHTS, LightShaders.FORMAT, LightShaders::lightsLoaded);
         context.register(LightShaders.STAND_IN, LightShaders.FORMAT, LightShaders::standInLoaded);
     }
 

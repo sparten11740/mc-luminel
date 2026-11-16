@@ -43,7 +43,7 @@ import java.util.Optional;
  * depth and the game's own projection buffer, inverted in the shader so it carries the view bobbing the depth was drawn
  * with; a pixel beyond the reach of its lights is let go there, and the rest take their normal from the positions of
  * their neighbours and the lights in reach, blended into the main colour target, shaped by a copy of the scene taken
- * before the first and, in the default shaping, by the game's lightmap, which tells the colour of the game's own light
+ * before the first and by the game's lightmap, which tells the colour of the game's own light
  * where each light hangs. Every light is drawn as the stretch between its ends, lit from the nearest point of it, so a
  * point light is a stretch of no length and a segment light is drawn whole. Nothing of the game's own terrain shaders
  * is touched, so it draws the same under Sodium. Depth alone cannot tell that a wall stands between a light and a
@@ -71,7 +71,6 @@ public final class DepthLightRenderer implements Backend {
     private static final float OVERWORLD_DOWN_SHADE = 0.5F;
     private static final float OVERWORLD_UP_SHADE = 1F;
 
-    private final ShapingSetting shaping;
     private final PassTimer timer = new PassTimer();
     /** The uniform blocks, each three deep so a frame never writes the buffer the one before still reads. */
     private MappableRingBuffer frameUniforms;
@@ -103,10 +102,6 @@ public final class DepthLightRenderer implements Backend {
     private GpuTextureView withoutTextureView;
     private GameLightGrid uploadedWithout;
     private StandIns standIns;
-
-    public DepthLightRenderer(ShapingSetting shaping) {
-        this.shaping = shaping;
-    }
 
     @Override
     public String id() {
@@ -141,7 +136,7 @@ public final class DepthLightRenderer implements Backend {
 
     @Override
     public boolean needsGameLight() {
-        return shaping.current().readsGameLight();
+        return true;
     }
 
     @Override
@@ -149,10 +144,9 @@ public final class DepthLightRenderer implements Backend {
         return true;
     }
 
-    /** The default shaping has lights stand in, as it alone reads the game's light. */
     @Override
     public boolean drawsStandIns() {
-        return shaping.current().readsGameLight();
+        return true;
     }
 
     @Override
@@ -185,11 +179,8 @@ public final class DepthLightRenderer implements Backend {
         writeFrame(encoder, frame, count);
         uploadVolumes(device, encoder);
         uploadTiles(device, encoder);
-        Shaping mode = shaping.current();
-        if (mode.readsGameLight()) {
-            uploadGameLight(device, encoder, frame.gameLight());
-        }
-        GameLightGrid without = mode.readsGameLight() && frame.standIns() != null ? frame.standIns().grid() : null;
+        uploadGameLight(device, encoder, frame.gameLight());
+        GameLightGrid without = frame.standIns() != null ? frame.standIns().grid() : null;
         boolean standIn = without != null;
         if (standIn) {
             uploadWithout(device, encoder, without);
@@ -204,7 +195,7 @@ public final class DepthLightRenderer implements Backend {
         /*try (RenderPass pass = encoder.createRenderPass(() -> "Luminel depth lights", target.getColorTextureView(),
             Optional.empty())) {
         *///?}
-            pass.setPipeline(standIn ? LightPipelines.standIn() : LightPipelines.of(mode));
+            pass.setPipeline(standIn ? LightPipelines.standIn() : LightPipelines.lights());
             pass.setUniform(LightPipelines.PROJECTION_UNIFORM, projection);
             pass.setUniform(LightPipelines.FRAME_UNIFORM, frameUniforms.currentBuffer());
             pass.setUniform(LightPipelines.LIGHTS_UNIFORM, lightUniforms.currentBuffer());
@@ -216,12 +207,10 @@ public final class DepthLightRenderer implements Backend {
                 RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             pass.bindTexture(LightPipelines.SCENE_SAMPLER, sceneCopyView,
                 RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-            if (mode.readsGameLight()) {
-                pass.bindTexture(LightPipelines.LIGHTMAP_SAMPLER, lightmap(),
-                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
-                pass.bindTexture(LightPipelines.GAME_LIGHT_SAMPLER, gameLightTextureView,
-                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-            }
+            pass.bindTexture(LightPipelines.LIGHTMAP_SAMPLER, lightmap(),
+                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+            pass.bindTexture(LightPipelines.GAME_LIGHT_SAMPLER, gameLightTextureView,
+                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             if (standIn) {
                 pass.bindTexture(LightPipelines.GAME_LIGHT_WITHOUT_SAMPLER, withoutTextureView,
                     RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
@@ -252,7 +241,7 @@ public final class DepthLightRenderer implements Backend {
 
     /**
      * The game's lightmap as the level was drawn with it this frame, a texel for each block and sky light level, which
-     * the default shaping reads to take the game's own light out of what a surface shows; 26.1 renamed its class and
+     * the shader reads to take the game's own light out of what a surface shows; 26.1 renamed its class and
      * hands its view from the game renderer.
      */
     private static GpuTextureView lightmap() {
@@ -454,8 +443,8 @@ public final class DepthLightRenderer implements Backend {
 
     /**
      * Copies the colour target into the scene copy, remade at the target's size, since a pass cannot read what it
-     * writes: every mode shapes its light by the scene as it was before any light, the default by the headroom each
-     * surface had left, so the copy is taken once a frame lights are drawn, before the quad.
+     * writes: the light is shaped by the scene as it was before any light, by the headroom each surface had left, so
+     * the copy is taken once a frame lights are drawn, before the quad.
      */
     private void copyScene(GpuDevice device, CommandEncoder encoder, RenderTarget target) {
         GpuTexture colour = target.getColorTexture();

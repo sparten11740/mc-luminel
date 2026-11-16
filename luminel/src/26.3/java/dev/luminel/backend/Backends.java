@@ -4,7 +4,6 @@ import dev.luminel.compat.InstalledMods;
 import dev.luminel.compat.Iris;
 import dev.luminel.render.DepthLightRenderer;
 import dev.luminel.render.RegisteredLightsTexture;
-import dev.luminel.render.ShapingSetting;
 import java.util.List;
 
 /**
@@ -17,12 +16,12 @@ public final class Backends {
     }
 
     /**
-     * This version's backends, best first, shaping light as {@code shaping} says and asking {@code iris} whether the
+     * This version's backends, best first, asking {@code iris} whether the
      * shader pack in use declares the contract; {@code mods}, what the loader says of other mods, is asked only where
      * another mod's lights can draw, on 1.21.1.
      */
-    public static List<Backend> make(ShapingSetting shaping, InstalledMods mods, Iris iris) {
+    public static List<Backend> make(InstalledMods mods, Iris iris) {
         return List.of(new ShaderPackBackend(iris::packDeclaresContract, new RegisteredLightsTexture()),
-            new DepthLightRenderer(shaping));
+            new DepthLightRenderer());
     }
 }

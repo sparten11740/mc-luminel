@@ -36,7 +36,7 @@ import org.lwjgl.system.MemoryStack;
  * its depth and the game's own projection buffer, inverted in the shader so it carries the view bobbing the depth was
  * drawn with; a pixel beyond the reach of its lights is let go there, and the rest take their normal from the
  * positions of their neighbours and the lights in reach, blended into the main colour target, shaped by a copy of
- * the scene taken before the first and, in the default shaping, by the game's lightmap, which tells the colour of the
+ * the scene taken before the first and by the game's lightmap, which tells the colour of the
  * game's own light where each light hangs. Every light is drawn as the stretch between its ends, lit from the nearest
  * point of it. The game's main pass is one render pass from the opaque terrain to the translucent, which nothing may
  * open another pass inside of, and the depth cannot be read while that pass draws into it; so the lights go on after
@@ -62,7 +62,6 @@ public final class DepthLightRenderer implements Backend {
     private static final float OVERWORLD_DOWN_SHADE = 0.5F;
     private static final float OVERWORLD_UP_SHADE = 1F;
 
-    private final ShapingSetting shaping;
     private final PassTimer timer = new PassTimer();
     /** The lights, the quad and the lights' shadows' entries as written each frame, kept to spare an allocation. */
     private final ByteBuffer lightData =
@@ -103,10 +102,6 @@ public final class DepthLightRenderer implements Backend {
     /** Whether a main target of another colour format has been logged, which is done once. */
     private boolean warnedFormat;
 
-    public DepthLightRenderer(ShapingSetting shaping) {
-        this.shaping = shaping;
-    }
-
     @Override
     public String id() {
         return "depth";
@@ -134,7 +129,7 @@ public final class DepthLightRenderer implements Backend {
 
     @Override
     public boolean needsGameLight() {
-        return shaping.current().readsGameLight();
+        return true;
     }
 
     @Override
@@ -142,10 +137,9 @@ public final class DepthLightRenderer implements Backend {
         return true;
     }
 
-    /** The default shaping has lights stand in, as it alone reads the game's light. */
     @Override
     public boolean drawsStandIns() {
-        return shaping.current().readsGameLight();
+        return true;
     }
 
     @Override
@@ -177,11 +171,8 @@ public final class DepthLightRenderer implements Backend {
         writeFrame(encoder, frame, count);
         uploadVolumes(device, encoder);
         uploadTiles(device, encoder);
-        Shaping mode = shaping.current();
-        if (mode.readsGameLight()) {
-            uploadGameLight(device, encoder, frame.gameLight());
-        }
-        GameLightGrid without = mode.readsGameLight() && frame.standIns() != null ? frame.standIns().grid() : null;
+        uploadGameLight(device, encoder, frame.gameLight());
+        GameLightGrid without = frame.standIns() != null ? frame.standIns().grid() : null;
         boolean standIn = without != null;
         if (standIn) {
             uploadWithout(device, encoder, without);
@@ -193,7 +184,7 @@ public final class DepthLightRenderer implements Backend {
         try (RenderPass pass = encoder.createRenderPass(() -> "Luminel depth lights", target.getColorTextureView(),
             Optional.empty())) {
             pass.setPipeline(RenderSystem.getCompiledPipeline(standIn ? LightPipelines.standIn()
-                : LightPipelines.of(mode)));
+                : LightPipelines.lights()));
             pass.setUniform(LightPipelines.PROJECTION_UNIFORM, projection);
             pass.setUniform(LightPipelines.FRAME_UNIFORM, frameUniform);
             pass.setUniform(LightPipelines.LIGHTS_UNIFORM, lightUniform);
@@ -203,11 +194,9 @@ public final class DepthLightRenderer implements Backend {
                 RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
             pass.setUniform(LightPipelines.DEPTH_SAMPLER, target.getDepthTextureView(), nearest);
             pass.setUniform(LightPipelines.SCENE_SAMPLER, sceneCopyView, nearest);
-            if (mode.readsGameLight()) {
-                pass.setUniform(LightPipelines.LIGHTMAP_SAMPLER, Minecraft.getInstance().gameRenderer.levelLightmap(),
-                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
-                pass.setUniform(LightPipelines.GAME_LIGHT_SAMPLER, gameLightTextureView, nearest);
-            }
+            pass.setUniform(LightPipelines.LIGHTMAP_SAMPLER, Minecraft.getInstance().gameRenderer.levelLightmap(),
+                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+            pass.setUniform(LightPipelines.GAME_LIGHT_SAMPLER, gameLightTextureView, nearest);
             if (standIn) {
                 pass.setUniform(LightPipelines.GAME_LIGHT_WITHOUT_SAMPLER, withoutTextureView, nearest);
             }
@@ -374,8 +363,8 @@ public final class DepthLightRenderer implements Backend {
 
     /**
      * Copies the colour target into the scene copy, remade at the target's size, since a pass cannot read what it
-     * writes: every mode shapes its light by the scene as it was before any light, the default by the headroom each
-     * surface had left, so the copy is taken once a frame lights are drawn, before the quad.
+     * writes: the light is shaped by the scene as it was before any light, by the headroom each surface had left, so
+     * the copy is taken once a frame lights are drawn, before the quad.
      */
     private void copyScene(GpuDevice device, CommandEncoder encoder, RenderTarget target) {
         GpuTexture colour = target.getColorTexture();
