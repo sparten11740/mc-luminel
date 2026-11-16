@@ -18,7 +18,8 @@ import org.junit.jupiter.api.Test;
 /**
  * Each kind of light as backends are handed it: a point and a segment as their stretches, shining all round, and a spot
  * light as a point at its place facing its aim, with its cone in radians, turned with its group's pose; and only the
- * kinds a backend draws handed to it, so a backend drawing no cones is never handed a spot light.
+ * kinds a backend draws handed to it, so a backend drawing no cones is never handed a spot light, not even one drawn
+ * before it took over.
  */
 class LightKindsTest {
     /** How close two numbers must be to count as the same. */
@@ -84,6 +85,18 @@ class LightKindsTest {
         assertEquals(2, stretches.size());
         assertTrue(stretches.stream().noneMatch(DrawnLight::hasCone));
         assertEquals(3, TestEngine.frame(registry, 8, LightKind.all()).size(), "a backend drawing cones takes it");
+    }
+
+    @Test
+    void aSpotLightDrawnIsDroppedAtOnceForABackendDrawingNoCones() {
+        group.add(PointLight.at(1, 0, 0));
+        group.add(SpotLight.at(5, 0, 0));
+        for (int tick = 0; tick < Selection.FADE_TICKS; tick++) {
+            TestEngine.tickAndFrame(registry, 8);
+        }
+        List<? extends DrawnLight> stretches = TestEngine.frame(registry, 8, LightKind.stretches());
+        assertEquals(1, stretches.size(), "the spot light not faded out as a point shining all round");
+        assertFalse(stretches.get(0).hasCone());
     }
 
     /** A pose turning the group a quarter about the vertical, so that +x goes to -z. */

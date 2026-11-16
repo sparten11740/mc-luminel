@@ -18,11 +18,12 @@ import java.util.function.Predicate;
  * square distance, by the light as set rather than as eased between ticks, so the ranking moves only as a mod sets its
  * lights and not frame by frame as they ease, those drawn last frame favoured so that two lights near the cap do not
  * trade places frame after frame. The best are chosen, as many as the backend takes. A light of a kind the backend does
- * not draw (a spot light, for a backend drawing no cones) is never chosen, so a mod reading the status draws its own
- * fallback for it alone. A light given in a ship's plot that no ship holds this frame is not placed, and so not chosen.
- * Lights fade in and out over {@link #FADE_TICKS}: one no longer chosen, hidden or removed fades out in its place, and
- * a newly chosen one takes a place only once one is free, so the backend never draws more than it takes and no light
- * pops in or out; only a flash, lit for a moment on purpose, takes its place at full strength at once.
+ * not draw (a spot light, for a backend drawing no cones) is never chosen, and one drawn when the backend changes is
+ * dropped at once rather than faded out, so a mod reading the status draws its own fallback for it alone. A light given
+ * in a ship's plot that no ship holds this frame is not placed, and so not chosen. Lights fade in and out over {@link
+ * #FADE_TICKS}: one no longer chosen, hidden or removed fades out in its place, and a newly chosen one takes a place
+ * only once one is free, so the backend never draws more than it takes and no light pops in or out; only a flash, lit
+ * for a moment on purpose, takes its place at full strength at once.
  */
 final class Selection {
     /** Ticks a light takes to fade fully in or out. */
@@ -67,7 +68,7 @@ final class Selection {
         candidates.sort(RANK);
         candidates.subList(0, Math.min(maxLights, candidates.size())).forEach(light -> light.chosen = true);
         float step = elapsedTicks / FADE_TICKS;
-        fade(step);
+        fade(step, kinds);
         admit(maxLights, step);
         trim(maxLights);
         return drawn;
@@ -131,13 +132,16 @@ final class Selection {
             + BLUE_LUMINANCE * (rgb & CHANNEL_BITS)) / CHANNEL_MAX;
     }
 
-    /** Fades the lights drawn a step in when chosen and out when not; those faded out give up their places. */
-    private void fade(float step) {
+    /**
+     * Fades the lights drawn a step in when chosen and out when not; those faded out give up their places, and so at
+     * once do those of a kind the backend does not draw, which it would draw as another kind while they faded.
+     */
+    private void fade(float step, Set<Class<? extends Light>> kinds) {
         Iterator<PlacedLight> lights = drawn.iterator();
         while (lights.hasNext()) {
             PlacedLight light = lights.next();
             light.fade = faded(light.fade, light.chosen, step);
-            if (!light.chosen && light.fade <= 0F) {
+            if (!light.chosen && light.fade <= 0F || !kinds.contains(light.light().getClass())) {
                 light.drawn = false;
                 lights.remove();
             }
