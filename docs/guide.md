@@ -242,9 +242,8 @@ final class Flashlight implements PoseSource {
 
 The pose reads the player every frame because the game makes a new one on respawn, and returning false hides the
 beam. `HIGH` priority keeps the player's light when there are too many. Shader packs that draw the lights
-themselves have no spot lights yet, so check `LuminelApi.status().draws(SpotLight.class)` and keep your own beam
-there. Veil draws the full cone from 4.4; Veil 4.3, which Sable carries, is bright only along the aim, so the beam
-looks narrower.
+themselves draw the cone too, and so does Veil from 4.4; Veil 4.3, which Sable carries, is bright only along the aim,
+so the beam looks narrower.
 
 ## 5. Lights that move
 
@@ -420,7 +419,7 @@ not for posed groups, lights aboard ships or flashes.
 ## 10. Shader packs
 
 A pack that supports Luminel lights its world with Luminel's lights itself, inside its own fog and bloom. `drawing()`
-is true and the backend is `shaderpack`, with point and segment lights but no spots, shadows or stand-ins. Under any
+is true and the backend is `shaderpack`, with every kind of light but no shadows or stand-ins. Under any
 other pack Luminel draws nothing unless the player sets `"drawUnderShaderPacks": true`, so `drawing()` is false and
 your fallback shows. The contract for pack authors is in [shader-packs.md](shader-packs.md).
 
