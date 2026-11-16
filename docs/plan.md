@@ -31,7 +31,10 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   after a consumer's test the same night). It returns nothing (decided 15 November 2026): the positions are the
   identity, so a mod keeps no handles, a group cleared by its lease or by leaving a level takes the lights again as new
   at the next call, and a call makes no list of handles each tick. A consumer's own bookkeeping of handles, added,
-  re-added and removed by index, becomes `group.set(lights);`.
+  re-added and removed by index, becomes `group.set(lights);`. A group is given its lights one way, by `add` or by
+  `set`: a group given both, `set` then taking the places of the lights added, is logged once for its mod (16 November
+  2026), told by the API's group itself, as the calls kept before Luminel starts hand a set's lights over as added
+  ones; a flash counts as neither, and clearing the group, by `clear()` or an empty `set`, starts it afresh.
 - **Light kinds**: `PointLight`, `SegmentLight` (two ends, reach measured from the nearest point on the segment, so a
   straight run of 40 strips is one light) and `SpotLight` (15 November 2026, the panel's largest gap: flashlights,
   weapon lights, headlights and searchlights), one point shining in a cone round its aim,

@@ -77,7 +77,8 @@ the example and its copy together, and the guide's prose with any change to what
   which `./gradlew :luminel-api:apiDump` writes afresh. Its
   `checkApiSources`, part of the build, refuses Minecraft, loader and Stonecutter names in the API's sources, and its
   unit tests (`luminel-api/src/test`, JUnit) check the lights and the status as values, the API before and as Luminel
-  starts, its version against the library's, the Java examples of the README and the guide (`docs/guide.md`), held
+  starts, a group given lights both by `add` and by `set` logged once for its mod, its version against the library's,
+  the Java examples of the README and the guide (`docs/guide.md`), held
   verbatim in `src/test`'s `dev.luminel.examples`, outside the API's package, so they compile against its public types
   alone, beside stand-ins for the few classes of Minecraft's they name, and run (the guide's against an engine noting
   what each hands it), and that its compiled classes name nothing but Java, JOML and the API. Those that start the

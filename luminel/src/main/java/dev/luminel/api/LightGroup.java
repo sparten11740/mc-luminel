@@ -33,9 +33,17 @@ public final class LightGroup {
     private GroupSettings given = GroupSettings.NONE;
     /** Whether the settings went to Luminel with the group's first light; every setting goes straight there after. */
     private boolean handedOver;
+    /** Whether the group has been given lights by add, and by a set of some, since last cleared. */
+    private boolean added;
+    private boolean setSome;
 
     LightGroup(LightOwner owner) {
         this.owner = owner;
+    }
+
+    /** A way a call places the group's lights: one by one, all at once, clearing them all, or a flash. */
+    private enum Way {
+        ADD, SET, CLEAR, FLASH
     }
 
     /** The owner whose group this is. */
@@ -45,15 +53,15 @@ public final class LightGroup {
 
     /**
      * Places a light in the group and gives its handle, which changes or removes it. The light takes the group's next
-     * position, the same positions {@link #set(List)} gives its lights by, so a group is given its lights one
-     * way, by handles or by {@code set}, not both: a {@code set} would take the places of the lights added. A mod has
-     * at most a generous number of lights placed at once, 4096 today, far more than any frame draws: past it a light is
-     * not placed, its handle comes back removed, nothing is thrown and the log says so once for the mod; lights taken
-     * away make room.
+     * position, the same positions {@link #set(List)} gives its lights by, so a group is given its lights one way, by
+     * handles or by {@code set}, not both: a {@code set} would take the places of the lights added, as the log says
+     * once for the mod. A mod has at most a generous number of lights placed at once, 4096 today, far more than any
+     * frame draws: past it a light is not placed, its handle comes back removed, nothing is thrown and the log says so
+     * once for the mod; lights taken away make room.
      */
     public LightHandle add(Light light) {
         Objects.requireNonNull(light, "light");
-        LightEngine engine = placing();
+        LightEngine engine = placing(Way.ADD);
         LightHandle handle = new LightHandle();
         engine.add(this, handle, light);
         return handle;
@@ -61,14 +69,13 @@ public final class LightGroup {
 
     /**
      * Makes the group's lights exactly these, in the order given: each takes the place of the group's light at the same
-     * position, counted in the order the group's lights were placed, by {@link
-     * #add} or by this alike, as {@link LightHandle#set} would, so a group is given its lights this way or by handles,
-     * not both. A light moved, recoloured or dimmed so keeps its place without fading out and in, drawn changed from
-     * the next frame, its colour and intensity eased over the tick while the group is smooth ({@link #smooth}); a
-     * position the group lacked is added and fades in, and the group's lights past the last position given are removed
-     * and fade out, so an empty list clears the group. A handle of a light at a position kept stays live, its
-     * light the new one. Setting a group's lights says it is alive, so it starts the group's lease over, as {@link
-     * #renew()} would.
+     * position, counted in the order the group's lights were placed, by {@link #add} or by this alike, as {@link
+     * LightHandle#set} would, so a group is given its lights this way or by handles, not both, as the log says once for
+     * the mod. A light moved, recoloured or dimmed so keeps its place without fading out and in, drawn changed from the
+     * next frame, its colour and intensity eased over the tick while the group is smooth ({@link #smooth}); a position
+     * the group lacked is added and fades in, and the group's lights past the last position given are removed and fade
+     * out, so an empty list clears the group. A handle of a light at a position kept stays live, its light the new one.
+     * Setting a group's lights says it is alive, so it starts the group's lease over, as {@link #renew()} would.
      *
      * <p>It is a map write, cheap enough to give the whole list every tick: a light the same as before costs nothing
      * on screen, so there is no need to compare lights first. It gives nothing back, as there is nothing to keep: the
@@ -97,7 +104,7 @@ public final class LightGroup {
         for (Light light : lights) {
             inOrder.add(Objects.requireNonNull(light, "a light of those given"));
         }
-        placing().set(this, inOrder);
+        placing(inOrder.isEmpty() ? Way.CLEAR : Way.SET).set(this, inOrder);
     }
 
     /**
@@ -116,7 +123,7 @@ public final class LightGroup {
         if (ticks < 1) {
             throw new IllegalArgumentException("A flash lasts at least one tick, not " + ticks);
         }
-        placing().flash(this, light, ticks);
+        placing(Way.FLASH).flash(this, light, ticks);
     }
 
     /**
@@ -147,7 +154,7 @@ public final class LightGroup {
         if (beforeFirstLight()) {
             return;
         }
-        LuminelApi.engine().clear(this);
+        placing(Way.CLEAR).clear(this);
     }
 
     /** Sets how the group's lights rank when there are more than can be drawn; groups start {@code NORMAL}. */
@@ -247,11 +254,13 @@ public final class LightGroup {
     }
 
     /**
-     * The engine a call placing lights goes to, once its thread is checked: the group's settings given before are
-     * handed to it first, with the first such call.
+     * The engine a call placing lights the way given goes to, once its thread is checked: the group's settings given
+     * before are handed to it first, with the first such call, and a group given lights both by add and by set since
+     * it was last cleared is logged once for its owner.
      */
-    private LightEngine placing() {
+    private LightEngine placing(Way way) {
         LightEngine engine = LuminelApi.engine();
+        boolean mixed;
         synchronized (lock) {
             if (!handedOver) {
                 handedOver = true;
@@ -259,6 +268,16 @@ public final class LightGroup {
                     engine.settings(this, given);
                 }
             }
+            if (way == Way.CLEAR) {
+                added = false;
+                setSome = false;
+            }
+            added |= way == Way.ADD;
+            setSome |= way == Way.SET;
+            mixed = added && setSome;
+        }
+        if (mixed) {
+            owner.logMixingOnce();
         }
         return engine;
     }

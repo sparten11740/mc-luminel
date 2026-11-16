@@ -179,7 +179,8 @@ final class LuminelStrip {
   brightest are kept.
 - `group.smooth(false)` turns off the easing, for a chase or a strobe.
 - `group.add(light)` returns a handle for a single light. The handle stops working once its light is gone (cleared,
-  lease expired, level left), so check `removed()` and add the light again. Use `add` or `set` in a group, not both.
+  lease expired, level left), so check `removed()` and add the light again. Use `add` or `set` in a group, not both:
+  `set` takes the places of lights added, and the log warns once, naming your mod.
 
 ## 4. Spot lights
 

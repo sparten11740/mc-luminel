@@ -29,6 +29,8 @@ public final class LuminelApi {
      */
     private static final int MAJOR = 0;
     private static final int MINOR = 1;
+    /** The API's log, through Java's own logging, as the API names nothing but Java, JOML and itself. */
+    static final System.Logger LOG = System.getLogger("luminel");
     /** What a mod id is made of, as the loaders allow it. */
     private static final Pattern MOD_ID = Pattern.compile("[a-z][a-z0-9_-]{1,63}");
 

@@ -24,8 +24,6 @@ final class PendingLights implements LightEngine {
      * level is even open, and little enough to hold, a few hundred kilobytes, wherever Luminel never starts.
      */
     static final int MOST_KEPT = 4096;
-    /** The API's log, through Java's own logging, as the API names nothing but Java, JOML and itself. */
-    private static final System.Logger LOG = System.getLogger("luminel");
 
     /** The lights placed and not taken away, by handle, in the order they were added. */
     private final Map<LightHandle, Placed> lights = new LinkedHashMap<>();
@@ -198,10 +196,10 @@ final class PendingLights implements LightEngine {
         }
         if (!letGoLogged) {
             letGoLogged = true;
-            LOG.log(System.Logger.Level.WARNING, "Luminel keeps at most " + MOST_KEPT + " lights, and as many groups'"
-                + " settings, placed through its API before it starts, and lets go of any more. It starts on a client's"
-                + " first tick and never on a server, so a mod calling the API on a server places lights nothing"
-                + " draws.");
+            LuminelApi.LOG.log(System.Logger.Level.WARNING, "Luminel keeps at most " + MOST_KEPT + " lights, and as"
+                + " many groups' settings, placed through its API before it starts, and lets go of any more. It starts"
+                + " on a client's first tick and never on a server, so a mod calling the API on a server places lights"
+                + " nothing draws.");
         }
         return false;
     }
