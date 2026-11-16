@@ -16,7 +16,6 @@ import dev.luminel.lights.DrawnLight;
 import dev.luminel.lights.LightRegistry;
 import dev.luminel.lights.Sight;
 import dev.luminel.lights.Viewpoint;
-import dev.luminel.render.FrustumSight;
 import dev.luminel.render.GameLightGrid;
 import dev.luminel.render.LevelGameLight;
 import dev.luminel.render.LevelOcclusion;
@@ -33,6 +32,7 @@ import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4fStack;
 
@@ -295,7 +295,10 @@ public final class LuminelClient {
      * bobbing, as wide as the field of view or wider; all of it when the frame has none.
      */
     private static Sight sightThrough(Frustum frustum) {
-        return frustum == null ? Sight.EVERYTHING : new FrustumSight(frustum);
+        if (frustum == null) {
+            return Sight.EVERYTHING;
+        }
+        return (minX, minY, minZ, maxX, maxY, maxZ) -> frustum.isVisible(new AABB(minX, minY, minZ, maxX, maxY, maxZ));
     }
 
     /**

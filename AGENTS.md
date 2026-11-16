@@ -376,10 +376,9 @@ the example and its copy together, and the guide's prose with any change to what
   side, behind every call, and `PendingLights` keeps the calls made before Luminel starts. `lights/` is the engine
   behind it: `LightRegistry` holds the owners' groups with their lights, priorities, poses and leases, each light a
   `PlacedLight` by its handle, and `Selection` chooses each frame's lights (culled by distance, ranked those in `Sight`
-  first, by the frustum the game culled the level by, asked of the lights in reach alone through the frustum's own
-  test of a box's corners, `render/FrustumSight`, then by priority then contribution, capped at the backend's
-  maximum, faded in and out over three ticks, only of the kinds the backend draws, a drawn light of another kind
-  dropped at once); `LightKind` turns each kind of light into the stretch backends draw, with a spot light's cone;
+  first, by the frustum the game culled the level by, asked of the lights in reach alone, then by priority then
+  contribution, capped at the backend's maximum, faded in and out over three ticks, only of the kinds the backend
+  draws, a drawn light of another kind dropped at once); `LightKind` turns each kind of light into the stretch backends draw, with a spot light's cone;
   `Inspection` what the registry and the last frame's choice say of each light (`LightState`: drawn, or the one
   reason not, in `Selection`'s order) and each owner, read between frames from what they keep (the last frame's
   viewpoint, cap and kinds, each owner's lights refused past its cap and cleared by a lease, its groups numbered as
