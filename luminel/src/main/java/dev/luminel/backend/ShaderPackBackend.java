@@ -58,13 +58,10 @@ public final class ShaderPackBackend implements Backend {
         return ShaderPackLights.MAX_LIGHTS;
     }
 
-    /**
-     * Points and segments: the texture's lights carry no cone (docs/shader-packs.md), so a pack could draw a spot light
-     * only shining every way, and a mod keeps its own fallback for spot lights instead.
-     */
+    /** Every kind, spot lights with their cones in the texture. */
     @Override
     public Set<Class<? extends Light>> kinds() {
-        return LightKind.stretches();
+        return LightKind.all();
     }
 
     @Override

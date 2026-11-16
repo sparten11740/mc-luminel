@@ -4,7 +4,7 @@
 // view space, in blocks, and reads no uniform or sampler of its own, so the shader that imports it decides how its
 // inputs arrive. The parts between the markers <shared with luminel.glsl> are the shader-pack include's too
 // (assets/luminel/shaderpack/luminel.glsl): tools/include.mjs copies them there, and a unit test fails while the two
-// differ, so a light drawn by a pack keeps the falloff, nearest point and facing it has here.
+// differ, so a light drawn by a pack keeps the falloff, nearest point, facing and cone it has here.
 //
 // A light is packed as four vec4s, the same in every version's uniform block, so that luminelShade can read it whole:
 //   [0] xyz one end of the stretch it shines from, w its reach in blocks, measured from the nearest point of it;
@@ -42,6 +42,12 @@ const float LUMINEL_FACING_LIFT = 0.5;
 // How far behind a surface's plane a facing light can lie and still be lifted off it, in blocks: the floor a strip
 // lies on is lit, the top of the strip's own housing over it is not.
 const float LUMINEL_LIFT_BEHIND = 1.0 / 32.0;
+// The cosine of the half-angle a light without a cone is written with for both its cones, a cone open all the way
+// round: every light but a spot light, which luminelConeShare then lets through everywhere.
+const float LUMINEL_OPEN_CONE = -1.0;
+// The least a spot light's cone fades over, as a cosine from its outer cone to its inner: a cone given a hard edge, its
+// two angles the same, fades over this sliver rather than dividing by nothing.
+const float LUMINEL_CONE_LEAST_FADE = 1e-4;
 // </shared with luminel.glsl>
 // The vertices of the quad over the part of the screen a light reaches: two triangles.
 const int LUMINEL_QUAD_VERTICES = 6;
@@ -170,6 +176,19 @@ vec3 luminelShade(vec3 position, vec3 normal, vec4 first, vec4 second, vec4 colo
     float distanceSquared;
     return luminelShadeMeasured(position, normal, first, second, colour, facing, distanceSquared);
 }
+
+// How much of a light its cone lets through to a position, by the angle between the light's facing (a spot light's
+// aim) and the way from the light to the position: all of it within the inner cone, fading smoothly to none at the
+// outer, and all of it for a light without a cone. A spot light shines from its first end; the cosines of its cones'
+// half-angles are the w of second and of facing.
+float luminelConeShare(vec3 position, vec4 first, vec4 second, vec4 facing) {
+    if (facing.w <= LUMINEL_OPEN_CONE) {
+        return 1.0;
+    }
+    vec3 away = position - first.xyz;
+    float along = dot(away, facing.xyz) * inversesqrt(max(dot(away, away), 1e-8));
+    return smoothstep(facing.w, max(second.w, facing.w + LUMINEL_CONE_LEAST_FADE), along);
+}
 // </shared with luminel.glsl>
 
 // The clip-space position of vertex `vertex` (0 to LUMINEL_QUAD_VERTICES - 1) of the quad over the part of the screen
@@ -233,26 +252,6 @@ int luminelListedLight(vec4 texel) {
 bool luminelReaches(vec3 position, vec4 first, vec4 second, vec4 facing) {
     vec3 toLight = luminelNearestOnStretch(position, first.xyz, second.xyz) - position;
     return dot(toLight, toLight) < first.w * first.w && luminelFacingShare(toLight, facing.xyz) > 0.0;
-}
-
-// The cosine of the half-angle a light without a cone is written with for both its cones, a cone open all the way
-// round: every light but a spot light, which luminelConeShare then lets through everywhere.
-const float LUMINEL_OPEN_CONE = -1.0;
-// The least a spot light's cone fades over, as a cosine from its outer cone to its inner: a cone given a hard edge, its
-// two angles the same, fades over this sliver rather than dividing by nothing.
-const float LUMINEL_CONE_LEAST_FADE = 1e-4;
-
-// How much of a light its cone lets through to a position, by the angle between the light's facing (a spot light's
-// aim) and the way from the light to the position: all of it within the inner cone, fading smoothly to none at the
-// outer, and all of it for a light without a cone. A spot light shines from its first end; the cosines of its cones'
-// half-angles are the w of its second and fourth vec4s, as packed above.
-float luminelConeShare(vec3 position, vec4 first, vec4 second, vec4 facing) {
-    if (facing.w <= LUMINEL_OPEN_CONE) {
-        return 1.0;
-    }
-    vec3 away = position - first.xyz;
-    float along = dot(away, facing.xyz) * inversesqrt(max(dot(away, away), 1e-8));
-    return smoothstep(facing.w, max(second.w, facing.w + LUMINEL_CONE_LEAST_FADE), along);
 }
 
 // Whether a light can add anything at a position, as luminelReaches says, and within its cone: a pixel outside the

@@ -29,13 +29,13 @@ public final class ShaderPackLights {
     /** The header's first word: the bytes L, M, N, L, red to alpha. */
     public static final int MAGIC = 0x4C4E4D4C;
     /** The contract's version, which says what the texture holds; the layout only grows within one texture name. */
-    public static final int CONTRACT = 1;
+    public static final int CONTRACT = 2;
     /** Texels a row of the texture. */
     public static final int WIDTH = 256;
     /** Words the header takes, some kept for later versions. */
     public static final int HEADER_WORDS = 32;
-    /** Words a light takes: each end, its reach, intensity, colour, fade and facing, and one kept for later. */
-    public static final int LIGHT_WORDS = 16;
+    /** Words a light takes: each end, its reach, intensity, colour, fade and facing, and its two cones. */
+    public static final int LIGHT_WORDS = 17;
     /** The most lights the texture holds, as many as Luminel's own pass draws; a light's number fits a byte. */
     public static final int MAX_LIGHTS = LightBlocks.MAX_LIGHTS;
     /** The tile grid's columns. */
@@ -98,6 +98,10 @@ public final class ShaderPackLights {
     public static final int LIGHT_FADE = 11;
     /** A light's first word of the way it faces, zero when it faces every way. */
     public static final int LIGHT_FACING = 12;
+    /** A light's word holding the cosine of a spot light's outer cone's half-angle, -1 for any other light. */
+    public static final int LIGHT_OUTER_CONE = 15;
+    /** A light's word holding the cosine of a spot light's inner cone's half-angle, -1 for any other light. */
+    public static final int LIGHT_INNER_CONE = 16;
 
     /** Below this an sRGB channel is on the straight part of its curve, which it leaves divided by its slope there. */
     private static final float SRGB_LINEAR_BELOW = 0.04045F;
@@ -111,6 +115,7 @@ public final class ShaderPackLights {
     private final LightVolume volume = new LightVolume();
     private final Vector3f first = new Vector3f();
     private final Vector3f second = new Vector3f();
+    private final Vector3f aim = new Vector3f();
     /** The lights written this frame, those reaching anything in front of the camera, in their order. */
     private final List<DrawnLight> written = new ArrayList<>(MAX_LIGHTS);
 
@@ -142,14 +147,14 @@ public final class ShaderPackLights {
 
     /**
      * Keeps the lights reaching anything in front of the camera, at most {@link #MAX_LIGHTS}, and hands the tiles the
-     * part of the view each reaches.
+     * part of the view each reaches, a spot light's held by its cone.
      */
     private void measure(Matrix4fc modelView, Vec3 camera, List<? extends DrawnLight> lights) {
         written.clear();
         tiles.clear();
         for (DrawnLight light : lights) {
-            LightBlocks.viewEnds(light, modelView, camera, first, second);
-            if (written.size() < MAX_LIGHTS && volume.measure(first, second, light.reach())) {
+            if (written.size() < MAX_LIGHTS
+                && LightBlocks.measure(volume, light, modelView, camera, first, second, aim)) {
                 written.add(light);
                 tiles.add(volume);
             }
@@ -170,7 +175,7 @@ public final class ShaderPackLights {
         words.put(AT_FRAME, frame);
     }
 
-    /** One light's words from {@code at}: its ends relative to the camera, its reach, intensity, colour and so on. */
+    /** One light's words from {@code at}: its ends relative to the camera, its reach, intensity, colour and cones. */
     private static void writeLight(Words words, int at, DrawnLight light, Vec3 camera) {
         words.putFloats(at + LIGHT_FIRST, (float) (light.x1() - camera.x), (float) (light.y1() - camera.y),
             (float) (light.z1() - camera.z));
@@ -181,6 +186,8 @@ public final class ShaderPackLights {
         words.putFloats(at + LIGHT_COLOUR, linear(light.red()), linear(light.green()), linear(light.blue()));
         words.putFloat(at + LIGHT_FADE, light.fade());
         words.putFloats(at + LIGHT_FACING, (float) light.facingX(), (float) light.facingY(), (float) light.facingZ());
+        words.putFloat(at + LIGHT_OUTER_CONE, LightBlocks.coneCosine(light, light.coneOuter()));
+        words.putFloat(at + LIGHT_INNER_CONE, LightBlocks.coneCosine(light, light.coneInner()));
     }
 
     /** Every tile's words: its count, then its lights' numbers, a byte each, four to a word. */

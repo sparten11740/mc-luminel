@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.luminel.lights.DrawnLight;
+import dev.luminel.lights.LightKind;
 import dev.luminel.render.LightsTexture;
 import dev.luminel.render.ShaderPackLights;
 import java.nio.ByteBuffer;
@@ -17,9 +18,9 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The backend by which a shader pack declaring Luminel's contract draws the lights itself: available while the pack
- * declares it, drawing inside the pack, it writes each frame's lights into the texture with the magic and a frame
- * number one more each frame, and taken over by another backend it leaves the texture without the magic, so that the
- * pack draws none of the lights twice; a texture it never wrote it leaves alone.
+ * declares it, drawing every kind of light inside the pack, it writes each frame's lights into the texture with the
+ * magic and a frame number one more each frame, and taken over by another backend it leaves the texture without the
+ * magic, so that the pack draws none of the lights twice; a texture it never wrote it leaves alone.
  */
 class ShaderPackBackendTest {
     private static final Vec3 CAMERA = new Vec3(10.5, 64, -3.5);
@@ -35,6 +36,7 @@ class ShaderPackBackendTest {
         assertTrue(backend.capabilities().insideShaderPack());
         assertEquals("shaderpack", backend.id());
         assertEquals(ShaderPackLights.MAX_LIGHTS, backend.maxLights());
+        assertEquals(LightKind.all(), backend.kinds(), "spot lights too, with their cones");
     }
 
     @Test

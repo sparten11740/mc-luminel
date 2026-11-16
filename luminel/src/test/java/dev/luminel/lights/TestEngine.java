@@ -9,6 +9,8 @@ import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightStatus;
 import dev.luminel.api.LitFrame;
 import dev.luminel.api.LuminelApi;
+import dev.luminel.api.PointLight;
+import dev.luminel.api.SegmentLight;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -22,6 +24,8 @@ import java.util.function.Consumer;
 final class TestEngine implements LightEngine {
     /** How far the tests' game draws the world, in blocks. */
     static final double VIEW_DISTANCE = 64;
+    /** The kinds a backend drawing no cones takes: points and segments. */
+    static final Set<Class<? extends Light>> STRETCHES = Set.of(PointLight.class, SegmentLight.class);
     private static final TestEngine ENGINE = new TestEngine();
     private static boolean started;
     /** How far the frame being drawn falls between two ticks, as the game's timer would say. */

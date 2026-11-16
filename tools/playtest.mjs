@@ -130,6 +130,10 @@ const SPOT_REACH = 6;
 const SPOT_CONE = [10, 20];
 const SPOT_BESIDE = 2.5;
 const BESIDE_LIT = 20;
+// Under a pack drawing the lights whose bloom carries a pool past its edge, the most of what the point light gives the
+// spot beside that the spot light may leave there: its pool's bloom, where the light drawn without its cone gives it
+// all.
+const SPOT_BLOOM_SHARE = 0.25;
 // The overlap check: how many lights of one colour hang together over the pad's centre, enough that adding them would
 // clip every channel to 255; and the least a channel may read below 255 under them, 0-255.
 const STACKED = 3;
@@ -890,9 +894,9 @@ function checkSegment(node, start) {
 
 // A spot light shines in its cone and nowhere else (docs/plan.md 3): hung over the pad, a red point light tints the
 // spot under it and one beside it, within its reach; turned into a spot aimed straight down, it tints the spot under
-// it and leaves the one beside it, outside its cone, as it was; aimed sideways, it leaves the spot under it as it was
-// too. Skipped where the backend drawing draws lights but not spot lights (luminel:status's kinds), as a shader pack
-// declaring the contract does.
+// it and leaves the one beside it, outside its cone, as it was, but for its pool's bloom under a pack drawing the
+// lights whose bloom carries that far; aimed sideways, it leaves the spot under it as it was too. Skipped where the
+// backend drawing draws lights but not spot lights (luminel:status's kinds).
 function checkSpot(node, start) {
   if (!drawsHere(node, "spot")) {
     return;
@@ -913,10 +917,13 @@ function checkSpot(node, start) {
   send(node, "?luminel:light remove lamp");
   const [pointBeside, under, beside, turned] = [change(before, point, "beside", "r"),
     change(before, down, "under", "r"), change(before, down, "beside", "r"), change(before, sideways, "under", "r")];
-  expect(pointBeside >= BESIDE_LIT && under >= LIT && Math.abs(beside) < STILL && Math.abs(turned) < STILL,
+  const blooms = status.backend === INSIDE_PACK && setupOn(RUN.setup, node).pack?.blooms !== false;
+  const besideBelow = blooms ? pointBeside * SPOT_BLOOM_SHARE : STILL;
+  expect(pointBeside >= BESIDE_LIT && under >= LIT && Math.abs(beside) < besideBelow && Math.abs(turned) < STILL,
     "a spot light aimed down tints the pad under it and not beside it, where a point light tints both, and aimed "
       + "sideways leaves the pad under it as it was",
-    `a point beside +${pointBeside}; the spot under +${under}, beside ${beside}; aimed sideways, under ${turned}`);
+    `a point beside +${pointBeside}; the spot under +${under}, beside ${beside}`
+      + `${blooms ? ` (its pool's bloom, below ${Math.round(besideBelow)})` : ""}; aimed sideways, under ${turned}`);
 }
 
 // Overlapping lights share the headroom a surface has left rather than add past white (docs/plan.md 5): three warm

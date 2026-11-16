@@ -139,11 +139,20 @@ public final class LightBlocks {
         return tiled.lights();
     }
 
-    /** A light's two ends in view space, each taken relative to the camera in doubles first. */
-    static void viewEnds(DrawnLight light, Matrix4fc modelView, Vec3 camera, Vector3f first,
-        Vector3f second) {
+    /**
+     * Measures a light's part of the screen into {@code volume}, a spot light's by its cone; false when it lights
+     * nothing on screen. Its ends go into {@code first} and {@code second} in view space, each taken relative to the
+     * camera in doubles first, and a spot light's aim into {@code aim}.
+     */
+    static boolean measure(LightVolume volume, DrawnLight light, Matrix4fc modelView, Vec3 camera, Vector3f first,
+        Vector3f second, Vector3f aim) {
         modelView.transformPosition(first.set(light.x1() - camera.x, light.y1() - camera.y, light.z1() - camera.z));
         modelView.transformPosition(second.set(light.x2() - camera.x, light.y2() - camera.y, light.z2() - camera.z));
+        if (!light.hasCone()) {
+            return volume.measure(first, second, light.reach());
+        }
+        modelView.transformDirection(aim.set(light.facingX(), light.facingY(), light.facingZ()));
+        return volume.measureCone(first, aim, light.reach(), light.coneOuter());
     }
 
     /**
@@ -162,7 +171,7 @@ public final class LightBlocks {
     }
 
     /** The cosine of the half-angle of one of a light's cones, or {@link #OPEN_CONE_COSINE} for a light without. */
-    private static float coneCosine(DrawnLight light, float angle) {
+    static float coneCosine(DrawnLight light, float angle) {
         return light.hasCone() ? (float) Math.cos(angle) : OPEN_CONE_COSINE;
     }
 
@@ -196,17 +205,9 @@ public final class LightBlocks {
             this.gameLight = gameLight;
         }
 
-        /**
-         * Measures a light's volume, which {@link #volume} then holds, a spot light's by its cone; false when it lights
-         * nothing on screen.
-         */
+        /** Measures a light's volume, which {@link #volume} then holds; false when it lights nothing on screen. */
         boolean measure(DrawnLight light) {
-            viewEnds(light, modelView, camera, first, second);
-            if (!light.hasCone()) {
-                return volume.measure(first, second, light.reach());
-            }
-            modelView.transformDirection(aim.set(light.facingX(), light.facingY(), light.facingZ()));
-            return volume.measureCone(first, aim, light.reach(), light.coneOuter());
+            return LightBlocks.measure(volume, light, modelView, camera, first, second, aim);
         }
 
         /** Writes the light just measured and its entry in the shadows' block. */

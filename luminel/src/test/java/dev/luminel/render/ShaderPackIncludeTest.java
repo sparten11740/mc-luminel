@@ -66,6 +66,7 @@ class ShaderPackIncludeTest {
         Map<String, Integer> written = Map.ofEntries(
             Map.entry("LUMINEL_MAGIC", ShaderPackLights.MAGIC),
             Map.entry("LUMINEL_CONTRACT", ShaderPackLights.CONTRACT),
+            Map.entry("LUMINEL_OLDEST_CONTRACT", 1),
             Map.entry("LUMINEL_WIDTH", ShaderPackLights.WIDTH),
             Map.entry("LUMINEL_AT_CONTRACT", ShaderPackLights.AT_CONTRACT),
             Map.entry("LUMINEL_AT_COUNT", ShaderPackLights.AT_COUNT),
@@ -85,6 +86,8 @@ class ShaderPackIncludeTest {
             Map.entry("LUMINEL_LIGHT_COLOUR", ShaderPackLights.LIGHT_COLOUR),
             Map.entry("LUMINEL_LIGHT_FADE", ShaderPackLights.LIGHT_FADE),
             Map.entry("LUMINEL_LIGHT_FACING", ShaderPackLights.LIGHT_FACING),
+            Map.entry("LUMINEL_LIGHT_OUTER_CONE", ShaderPackLights.LIGHT_OUTER_CONE),
+            Map.entry("LUMINEL_LIGHT_INNER_CONE", ShaderPackLights.LIGHT_INNER_CONE),
             Map.entry("LUMINEL_NUMBERS_A_WORD", ShaderPackLights.TILE_LIGHTS / (ShaderPackLights.TILE_WORDS - 1)));
         assertEquals(written.keySet(), declared.keySet(), "the include declares each place the packing writes");
         written.forEach((name, value) -> assertEquals(Integer.toUnsignedLong(value), declared.get(name), name));

@@ -763,3 +763,25 @@ end at both places, the slime of the arm lit beside it, the pad beneath dark.
 Not played: a contraption while it moves, read frame by frame; pistons, gantries, minecarts and trains, whose
 transform is the same call; Create with Veil's backend, Sodium or a shader pack; Create beside Sable; a mod's own
 lamp compiled against Create.
+
+## Spot lights in the shader-pack contract, 16 Nov 2026
+
+`spot contract fog bloom` under each pack declaring the contract, version 2 of which hands a spot light's cones to the
+pack (docs/shader-packs.md), other agents' clients running; Photon and MakeUp as patched by Luminel for Shader Packs.
+Under the spot: its redness; beside: the pad 2.5 blocks off, outside its cone, against what the point gives there.
+
+| Node | Pack | Under the spot | Beside, spot and point | `contract` | Fog, near and far | Bloom |
+|---|---|---|---|---|---|---|
+| 1.21.11-neoforge | test pack | +187 | 18, +109 | +187 | +187, +0 | +18 |
+| 1.21.11-neoforge | Photon v1.4 | +135 | 0, +85 | +135 | +135, +52 | skipped |
+| 1.21.11-neoforge | MakeUp 9.6 | +127 | 0, +104 | +127 | +127, +16 | skipped |
+| 1.21.1-neoforge | test pack | +184 | 17, +108 | +184 | +184, +0 | +17 |
+
+Beside the spot under the test pack is its pool's bloom, which the check allows below a quarter of the point's. With
+the test pack's include reading no cone `spot` failed: beside +109, aimed sideways +186. The shots show a small round
+pool under each pack, the test pack's ringed by its bloom, Photon's and MakeUp's ending at its edge. Photon's fog
+check fails at a render distance of 16 chunks (+76 kept from 253 blocks; its point light has no cone), and holds at
+12. With our renderer, `lights spot` held on 26.3 NeoForge (spot +91, beside 0) and `lights spot quiet` on 1.21.1 NeoForge
+with Sable's Veil (+91, beside 0, the log quiet).
+
+Not played: Fabric, 26.x under a pack, the include's cost in a pack's frame, a pack still holding version 1's include.

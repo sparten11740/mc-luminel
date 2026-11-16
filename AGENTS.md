@@ -68,8 +68,9 @@ the build: change the example and its copy together, and the guide's prose with 
   (`ClearOfBlocks`: half a block behind in the open or run into a corner, just short of a wall behind it, just before a
   face it lies on, nowhere when set into a block), and the pass's times, written with a full stop whatever the system's
   language, and the shader-pack contract: the texture's packing read back as the include reads it (the header, the
-  lights to the bit, the caps of 256 lights and 32 a tile, every light reaching a position found in its tile), the
-  backend that writes it, and the include against the renderer's maths and the packing's layout, and the packs' block
+  lights to the bit, a spot light's cones, the caps of 256 lights and 32 a tile, every light reaching a position, a
+  spot light's within its cone, found in its tile), the backend that writes it, and the include against the renderer's
+  maths and the packing's layout, and the packs' block
   lights: a file read (an entry as Bedrock writes one, reach by light level, the states a light holds for, a light
   turned with its block's facing, each mistake with its line at the cost of its light alone) and the lights placed
   for the blocks found (blocks side by side one segment between them, taken away as a block goes, a chunk leaves or a
@@ -178,7 +179,9 @@ the build: change the example and its copy together, and the guide's prose with 
   `spot` (a red light of reach 6 hung three blocks over the pad: as a point it tints the pad 2.5 blocks east of the
   spot under it by at least 20; as a spot aimed straight down in a cone of 10 and 20 degrees it tints the spot under
   it by at least 40 and leaves the one beside it, within its reach but outside its cone, within 5; aimed sideways it
-  leaves the spot under it within 5 too; skipped where the backend drawing draws lights but no spot lights, as the
+  leaves the spot under it within 5 too; under a pack drawing the lights whose bloom carries a pool past its edge
+  (the test pack's) the spot beside may keep a quarter of what the point gave it, the pool's bloom (+18 of +109, and
+  +109 drawn without the cone); skipped where the backend drawing draws lights but no spot lights, as the
   status's `kinds` say, so it fails under `--backend none` and without the cone; under `--backend veil` it fails on
   brightness alone, +23 under the spot with Veil 4.4's own spot lights, +19 with 4.3's area lights),
   `cap` (a grid of 44 more lights than the backend takes, round the player, beside a red light over the pad: the

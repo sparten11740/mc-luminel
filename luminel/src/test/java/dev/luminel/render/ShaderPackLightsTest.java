@@ -1,6 +1,7 @@
 package dev.luminel.render;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.luminel.lights.DrawnLight;
@@ -18,9 +19,9 @@ import org.junit.jupiter.api.Test;
 /**
  * The texture a shader pack reads Luminel's lights from (docs/shader-packs.md), read back here as the pack's include
  * reads it: a word a texel from its four bytes, floats to the bit, the header where the spec puts it, the lights
- * relative to the camera with their colour made linear, at most 256 of them in their order, and per tile of the view
- * the lights reaching it, at most 32 in their order, so that every light reaching a position in front of the camera is
- * found in the tile the position falls in.
+ * relative to the camera with their colour made linear and a spot light's cones as cosines, at most 256 of them in
+ * their order, and per tile of the view the lights reaching it, at most 32 in their order, so that every light reaching
+ * a position in front of the camera, a spot light within its cone, is found in the tile the position falls in.
  */
 class ShaderPackLightsTest {
     /** A camera far out, as a Sable plot lies, where a float alone could not place a light to the block. */
@@ -35,9 +36,9 @@ class ShaderPackLightsTest {
 
     @Test
     void theLayoutFitsTheTextureTheSpecDescribes() {
-        assertEquals(9312, ShaderPackLights.WORDS);
-        assertEquals(37, ShaderPackLights.HEIGHT);
-        assertEquals(256 * 37 * 4, ShaderPackLights.BYTES);
+        assertEquals(9568, ShaderPackLights.WORDS);
+        assertEquals(38, ShaderPackLights.HEIGHT);
+        assertEquals(256 * 38 * 4, ShaderPackLights.BYTES);
         assertEquals(9, ShaderPackLights.TILE_WORDS);
         assertTrue(ShaderPackLights.MAX_LIGHTS <= 256, "a light's number fits the byte a tile lists it in");
     }
@@ -50,10 +51,10 @@ class ShaderPackLightsTest {
         assertEquals('N', pack.bytes.get(2));
         assertEquals('L', pack.bytes.get(3));
         assertEquals(ShaderPackLights.MAGIC, pack.word(0));
-        assertEquals(1, pack.word(1));
+        assertEquals(2, pack.word(1));
         assertEquals(1, pack.word(2));
         assertEquals(32, pack.word(3));
-        assertEquals(16, pack.word(4));
+        assertEquals(17, pack.word(4));
         assertEquals(ShaderPackLights.TILES_AT, pack.word(5));
         assertEquals(9, pack.word(6));
         assertEquals(32, pack.word(7));
@@ -76,7 +77,8 @@ class ShaderPackLightsTest {
     @Test
     void aLightFarOutIsWrittenRelativeToTheCameraToTheBit() {
         Light segment = new Light(CAMERA.x + 2.125, CAMERA.y + 1, CAMERA.z - 3, CAMERA.x + 2.125, CAMERA.y + 1,
-            CAMERA.z - 7.5, 0xFF8000, 0.75F, 6F, new Vector3f(0, 0, 1), 0.5F);
+            CAMERA.z - 7.5, 0xFF8000, 0.75F, 6F, new Vector3f(0, 0, 1), 0.5F, DrawnLight.OPEN_CONE,
+            DrawnLight.OPEN_CONE);
         Pack pack = write(List.of(segment), 0);
         int at = ShaderPackLights.LIGHTS_AT;
         assertBits((float) (segment.x1() - CAMERA.x), pack.floatAt(at));
@@ -90,7 +92,19 @@ class ShaderPackLightsTest {
         assertBits(0F, pack.floatAt(at + 10));
         assertBits(0.5F, pack.floatAt(at + 11));
         assertBits(1F, pack.floatAt(at + 14));
-        assertEquals(0, pack.word(at + 15), "the light's last word is kept");
+        assertBits(-1F, pack.floatAt(at + 15));
+        assertBits(-1F, pack.floatAt(at + 16));
+    }
+
+    @Test
+    void aSpotLightsConesAreWrittenAsTheCosinesOfTheirHalfAngles() {
+        float inner = (float) Math.toRadians(10);
+        float outer = (float) Math.toRadians(20);
+        Pack pack = write(List.of(spot(0, 0, -6, new Vector3f(0, -1, 0), inner, outer)), 0);
+        int at = ShaderPackLights.LIGHTS_AT;
+        assertBits(-1F, pack.floatAt(at + 13));
+        assertBits((float) Math.cos(outer), pack.floatAt(at + 15));
+        assertBits((float) Math.cos(inner), pack.floatAt(at + 16));
     }
 
     @Test
@@ -128,7 +142,7 @@ class ShaderPackLightsTest {
         }
         Pack pack = write(lights, 0);
         assertEquals(256, pack.word(2));
-        assertEquals(0.255F, pack.floatAt(ShaderPackLights.LIGHTS_AT + 255 * 16 + 2), 1e-6F, "the 256th light last");
+        assertEquals(0.255F, pack.floatAt(pack.lightAt(255) + 2), 1e-6F, "the 256th light last");
     }
 
     @Test
@@ -160,6 +174,23 @@ class ShaderPackLightsTest {
     }
 
     @Test
+    void aSpotLightIsListedOnlyInTheTilesItsConeReaches() {
+        Matrix4f toWorld = VIEW.invert(new Matrix4f());
+        Vector3f at = toWorld.transformDirection(new Vector3f(0, 0, -10));
+        Vector3f right = toWorld.transformDirection(new Vector3f(1, 0, 0));
+        Vector3f farLeft = toWorld.transformDirection(new Vector3f(-12, 0, -10));
+        Light spot = spot(at.x, at.y, at.z, right, (float) Math.toRadians(10), (float) Math.toRadians(20));
+        Pack asSpot = write(List.of(spot, point(farLeft.x, farLeft.y, farLeft.z, 2F)), 0);
+        Pack asPoint = write(List.of(point(at.x, at.y, at.z, 6F), point(farLeft.x, farLeft.y, farLeft.z, 2F)), 0);
+        int behindItsAim = asSpot.tileOf(toWorld.transformDirection(new Vector3f(-3, 0, -10)));
+        int alongItsAim = asSpot.tileOf(toWorld.transformDirection(new Vector3f(4, 0, -10)));
+        assertTrue(asPoint.tileLights(asPoint.tileOf(toWorld.transformDirection(new Vector3f(-3, 0, -10))))
+            .contains(0), "a point of that reach lights behind the spot's aim");
+        assertFalse(asSpot.tileLights(behindItsAim).contains(0), "the spot light is not listed behind its aim");
+        assertTrue(asSpot.tileLights(alongItsAim).contains(0));
+    }
+
+    @Test
     void everyLightReachingAPositionInFrontIsListedInItsTile() {
         Random random = new Random(7);
         List<Light> lights = new ArrayList<>();
@@ -174,22 +205,66 @@ class ShaderPackLightsTest {
         }
     }
 
+    @Test
+    void everyPositionWithinASpotLightsConeIsListedInItsTile() {
+        Random random = new Random(11);
+        List<Light> lights = new ArrayList<>();
+        for (int i = 0; i < 40; i++) {
+            Vector3f aim = new Vector3f((float) random.nextGaussian(), (float) random.nextGaussian(),
+                (float) random.nextGaussian()).normalize();
+            float outer = (float) Math.toRadians(5 + random.nextFloat() * 85);
+            lights.add(spot(random.nextGaussian() * 12, random.nextGaussian() * 6, random.nextGaussian() * 12, aim,
+                outer / 2, outer, 1F + random.nextFloat() * 8F));
+        }
+        Pack pack = write(lights, 0);
+        for (int light = 0; light < pack.word(2); light++) {
+            assertFoundInCone(pack, light, random);
+        }
+    }
+
     /**
      * Tries positions within a light's reach of its point, each in front of the camera: the tile each falls in, looked
      * up as the include does, lists the light, unless the tile is full.
      */
     private static void assertFoundRound(Pack pack, int light, Random random) {
-        int at = ShaderPackLights.LIGHTS_AT + light * 16;
+        int at = pack.lightAt(light);
         Vector3f centre = new Vector3f(pack.floatAt(at), pack.floatAt(at + 1), pack.floatAt(at + 2));
         float reach = pack.floatAt(at + 3);
         for (int tried = 0; tried < TRIES; tried++) {
             Vector3f position = new Vector3f((float) random.nextGaussian(), (float) random.nextGaussian(),
                 (float) random.nextGaussian()).normalize(reach * random.nextFloat() * 0.999F).add(centre);
-            int tile = pack.tileOf(position);
-            if (pack.inFront(position) && pack.tileCount(tile) < ShaderPackLights.TILE_LIGHTS) {
-                assertTrue(pack.tileLights(tile).contains(light), "light " + light + " reaches " + position
-                    + " in tile " + tile + ", which lists " + pack.tileLights(tile));
-            }
+            assertListed(pack, light, position);
+        }
+    }
+
+    /**
+     * Tries positions within a spot light's reach and outer cone, read from its words as the include reads them, each
+     * in front of the camera: the tile each falls in lists the light, unless the tile is full.
+     */
+    private static void assertFoundInCone(Pack pack, int light, Random random) {
+        int at = pack.lightAt(light);
+        Vector3f apex = new Vector3f(pack.floatAt(at), pack.floatAt(at + 1), pack.floatAt(at + 2));
+        Vector3f aim = new Vector3f(pack.floatAt(at + 12), pack.floatAt(at + 13), pack.floatAt(at + 14));
+        float outer = (float) Math.acos(pack.floatAt(at + 15));
+        Vector3f side = Math.abs(aim.x) < 0.9F ? new Vector3f(1, 0, 0) : new Vector3f(0, 1, 0);
+        Vector3f across = side.cross(aim).normalize();
+        Vector3f other = aim.cross(across, new Vector3f());
+        for (int tried = 0; tried < TRIES; tried++) {
+            float off = outer * random.nextFloat() * 0.999F;
+            float round = (float) (random.nextFloat() * 2 * Math.PI);
+            Vector3f way = new Vector3f(aim).mul((float) Math.cos(off))
+                .fma((float) (Math.sin(off) * Math.cos(round)), across)
+                .fma((float) (Math.sin(off) * Math.sin(round)), other);
+            assertListed(pack, light, way.mul(pack.floatAt(at + 3) * random.nextFloat() * 0.999F).add(apex));
+        }
+    }
+
+    /** The tile a position in front of the camera falls in lists that light, unless the tile is full. */
+    private static void assertListed(Pack pack, int light, Vector3f position) {
+        int tile = pack.tileOf(position);
+        if (pack.inFront(position) && pack.tileCount(tile) < ShaderPackLights.TILE_LIGHTS) {
+            assertTrue(pack.tileLights(tile).contains(light), "light " + light + " reaches " + position
+                + " in tile " + tile + ", which lists " + pack.tileLights(tile));
         }
     }
 
@@ -215,7 +290,17 @@ class ShaderPackLightsTest {
 
     private static Light point(double x, double y, double z, float reach) {
         return new Light(CAMERA.x + x, CAMERA.y + y, CAMERA.z + z, CAMERA.x + x, CAMERA.y + y, CAMERA.z + z,
-            0xFFFFFF, 1F, reach, new Vector3f(), 1F);
+            0xFFFFFF, 1F, reach, new Vector3f(), 1F, DrawnLight.OPEN_CONE, DrawnLight.OPEN_CONE);
+    }
+
+    /** A white spot light that far from the camera, aimed that way, its cones in radians, reaching six blocks. */
+    private static Light spot(double x, double y, double z, Vector3f aim, float inner, float outer) {
+        return spot(x, y, z, aim, inner, outer, 6F);
+    }
+
+    private static Light spot(double x, double y, double z, Vector3f aim, float inner, float outer, float reach) {
+        return new Light(CAMERA.x + x, CAMERA.y + y, CAMERA.z + z, CAMERA.x + x, CAMERA.y + y, CAMERA.z + z,
+            0xFFFFFF, 1F, reach, aim, 1F, inner, outer);
     }
 
     /** The texture read as a pack's include reads it. */
@@ -229,6 +314,11 @@ class ShaderPackLightsTest {
 
         float floatAt(int index) {
             return Float.intBitsToFloat(word(index));
+        }
+
+        /** The first word of a light, by its number, where the header says the lights start and how long each is. */
+        int lightAt(int light) {
+            return word(3) + light * word(4);
         }
 
         /** A camera-relative position in view space, by the header's view. */
@@ -275,9 +365,10 @@ class ShaderPackLightsTest {
         }
     }
 
-    /** A light as a backend is handed it, its facing zero when it faces every way. */
+    /** A light as a backend is handed it, its facing zero when it faces every way, its cones open but a spot's. */
     private record Light(double x1, double y1, double z1, double x2, double y2, double z2, int colour,
-        float intensity, float reach, Vector3f facing, float fade) implements DrawnLight {
+        float intensity, float reach, Vector3f facing, float fade, float coneInner, float coneOuter)
+        implements DrawnLight {
         @Override
         public boolean hasFacing() {
             return facing.lengthSquared() > 0;

@@ -81,7 +81,7 @@ class LightKindsTest {
         group.add(PointLight.at(1, 0, 0));
         group.add(SegmentLight.between(2, 0, 0, 4, 0, 0));
         group.add(SpotLight.at(5, 0, 0));
-        List<? extends DrawnLight> stretches = TestEngine.frame(registry, 8, LightKind.stretches());
+        List<? extends DrawnLight> stretches = TestEngine.frame(registry, 8, TestEngine.STRETCHES);
         assertEquals(2, stretches.size());
         assertTrue(stretches.stream().noneMatch(DrawnLight::hasCone));
         assertEquals(3, TestEngine.frame(registry, 8, LightKind.all()).size(), "a backend drawing cones takes it");
@@ -94,7 +94,7 @@ class LightKindsTest {
         for (int tick = 0; tick < Selection.FADE_TICKS; tick++) {
             TestEngine.tickAndFrame(registry, 8);
         }
-        List<? extends DrawnLight> stretches = TestEngine.frame(registry, 8, LightKind.stretches());
+        List<? extends DrawnLight> stretches = TestEngine.frame(registry, 8, TestEngine.STRETCHES);
         assertEquals(1, stretches.size(), "the spot light not faded out as a point shining all round");
         assertFalse(stretches.get(0).hasCone());
     }

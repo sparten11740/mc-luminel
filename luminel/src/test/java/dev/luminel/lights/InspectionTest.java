@@ -63,7 +63,7 @@ class InspectionTest {
     @Test
     void aSpotLightUnderABackendDrawingNoConesIsAKindNotDrawn() {
         owner.group().add(SpotLight.at(1, 0, 0));
-        TestEngine.frame(registry, 8, LightKind.stretches());
+        TestEngine.frame(registry, 8, TestEngine.STRETCHES);
         assertEquals(LightState.KIND_NOT_DRAWN, only().state());
     }
 

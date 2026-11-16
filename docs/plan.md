@@ -45,8 +45,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   draws; its reach is capped at 32 as the others' are, the panel's 64 left out while a spot's visibility volume is a
   point's, whose cost grows with the cube of the reach. A backend draws the kinds it says it draws (`Backend.kinds`, the
   status's kinds), approximately where it must (Veil draws a segment as points half its reach apart, and before 4.4 a
-  spot as an area light no wider than a point), and is handed only those: the shader-pack backend draws no spot
-  lights, as the contract's texture carries no cone, so under such a pack a mod keeps its own fallback for its spots.
+  spot as an area light no wider than a point), and is handed only those; the shader-pack backend draws spots too,
+  their cones in the contract's texture from its version 2.
   Area lights not before a backend draws them well.
 - **Fields**: position in world blocks as doubles (Sable plots lie 2e7 blocks out); colour `0xRRGGBB` as it looks on
   a block; intensity 0 to 1, apart from colour so dimming keeps the hue; reach in blocks, a hard cutoff, clamped to
@@ -645,8 +645,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   noise between rounds.
 - **Spot lights** (15 November 2026, every tree): a spot is drawn as a facing point light whose share fades by the angle
   between its aim and the way from it to the surface, `smoothstep` in the cosine from the outer cone to the inner
-  (`luminelConeShare` in `lighting.glsl`, outside the part the shader-pack include shares, so the contract is
-  unchanged), its shadows a facing point's. The cosines of a light's two cones go in the w of its second end and of its
+  (`luminelConeShare` in `lighting.glsl`, shared with the shader-pack include since the contract's version 2), its
+  shadows a facing point's. The cosines of a light's two cones go in the w of its second end and of its
   facing in the lights' block, spare until then, -1 for every other light, so the shared maths reads every light as
   before and the block keeps its 16 KB. A pixel outside every cone of its quad is let go before its normal is rebuilt,
   and a spot's quad is held by its cone where that is smaller than its reach (`LightVolume.measureCone`): the smallest
@@ -1156,7 +1156,14 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   setting, so the API says light is drawn. Phase 1, done: the contract, the test pack in `testpacks/luminel-test` and
   its play tests. Phase 2, done: patches for Photon v1.4 and MakeUp Ultra Fast 9.6, applied on the player's machine
   as a patched copy the player picks in Iris's list, by Luminel for Shader Packs, a separate optional jar
-  (`luminel-packs/`, docs/shader-packs.md).
+  (`luminel-packs/`, docs/shader-packs.md). Spot lights (16 November 2026): version 2 of the contract adds a light's
+  two cone cosines, the outer in its spare word 15 and the inner in a new word 16, -1 for any other light, so a light
+  takes 17 words and the texture 38 rows; `luminelConeShare` joined the maths the include shares, which reads the
+  cones only from lights that long, so it still reads a version 1 texture, while a version 1 include draws a spot as
+  a light facing its aim. A spot is listed in the tiles its cone reaches (`LightVolume.measureCone`), as the
+  renderer's quads hold it. `spot` played on 1.21.11 NeoForge under the test pack, Photon and MakeUp, and on 1.21.1
+  under the test pack: +187, +135, +127 and +184 under the spot; beside it 18, 0, 0 and 17, the test pack's bloom of
+  the pool, where the point gave +109, +85, +104 and +108; with the test pack's include reading no cone, beside +109.
 - **Veil**: on 1.21.1, with Veil 4.3 up to 5 installed and Iris not installed at all (Veil adds no buffers whenever the
   mod id iris is loaded, pack or not), Veil's light renderer is a backend too: point lights, a segment as points half
   its reach apart, a facing light as an area light half a block behind it, or nearer where a solid block stands behind

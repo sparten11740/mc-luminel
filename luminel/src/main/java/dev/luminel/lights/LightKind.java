@@ -53,8 +53,6 @@ public enum LightKind {
         Arrays.stream(values()).collect(Collectors.toUnmodifiableMap(kind -> kind.type, Function.identity()));
     /** The classes of every kind. */
     private static final Set<Class<? extends Light>> ALL = Set.copyOf(BY_CLASS.keySet());
-    /** The classes of the kinds that shine all round their stretch, with no cone. */
-    private static final Set<Class<? extends Light>> STRETCHES = Set.of(PointLight.class, SegmentLight.class);
 
     private final Class<? extends Light> type;
 
@@ -83,14 +81,6 @@ public enum LightKind {
     /** The classes of every kind, for backends that draw every kind, spot lights' cones among them. */
     public static Set<Class<? extends Light>> all() {
         return ALL;
-    }
-
-    /**
-     * The classes of the kinds drawn as a stretch alone, points and segments, for backends that draw no cone: a spot
-     * light, which such a backend could only draw shining every way, is not handed to it.
-     */
-    public static Set<Class<? extends Light>> stretches() {
-        return STRETCHES;
     }
 
     private static void write(double[] ends, double x1, double y1, double z1, double x2, double y2, double z2) {
