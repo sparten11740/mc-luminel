@@ -18,8 +18,24 @@ val startsApiTest = tasks.register<Test>("startsApiTest") {
     enabled = startsApi.isNotEmpty()
 }
 
+// Whether the command line gives this project's test task --tests: it then runs only what that names, startsApi classes
+// among them, each class in a JVM of its own.
+val testsNamed = gradle.startParameter.taskRequests.any { request ->
+    var task = ""
+    request.args.any { arg ->
+        if (!arg.startsWith("-")) {
+            task = arg
+        }
+        arg.substringBefore('=') == "--tests" && (task == "test" || task == "$path:test")
+    }
+}
+
 tasks.named<Test>("test") {
     useJUnitPlatform()
-    filter { startsApi.forEach { excludeTestsMatching(it) } }
-    dependsOn(startsApiTest)
+    if (testsNamed) {
+        forkEvery = 1
+    } else {
+        filter { startsApi.forEach { excludeTestsMatching(it) } }
+        dependsOn(startsApiTest)
+    }
 }
