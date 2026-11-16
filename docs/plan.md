@@ -199,9 +199,10 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   game's light on the surface too dim to show colours (its brightest channel from 0.2 to 0.35; a closed room at night
   reads 0.1, moonlight 0.49), so a lamp in a dark room lights its walls as strongly and saturated as ever, whatever they
   are made of; and a pixel too dark for its hue to be more than 8-bit rounding (0.04 to 0.08) gives only its
-  brightness. Beyond the grid's 48 blocks, fading in from 40, and for a quad whose first light is aboard one of
-  Sable's ships, whose blocks the game lights by their plot's light, a surface is taken to lie in the light the quad's
-  first light hangs in (`render.GameLight`), as the whole term did before: it multiplied a light only by a strongly
+  brightness. Beyond the grid's 48 blocks, fading in from 40, and for a light aboard one of Sable's ships,
+  whose blocks the game lights by their plot's light, a surface is taken to lie in the light that light hangs in
+  (`render.GameLight`; the grid is read once a pixel, and each light takes its own from that), as the whole term did
+  before: it multiplied a light only by a strongly
   coloured surface's hue (`mix(1, hue^1.5, gate)`, gated on saturation from 0.25 to 0.5), which kept grass green but
   painted black wool, a black cow and dark grass in the light's full strength and washed every texture under it flat.
   The panel's per-pixel proposal was prototyped on 1.21.11 NeoForge and shot against that term, both in turn in one
@@ -344,16 +345,19 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   the light. The CPU never holds the projection the depth was drawn with (no loader hands it over, and on 1.21.11 it
   lives only in the game's buffer), which is why the rectangle is worked out without it. A
   light reaching round the camera, or near the plane through the eye, covers the whole screen; one wholly behind the
-  camera is not drawn. Lights crowding the same part of the screen share one quad (`render.LightQuads`): those round
-  the camera share one over the whole screen (one quad each cost 9.8 ms for 32 of them, three times the old loop),
-  and a light joins a quad when the grown quad's pixels, weighed by one more reach test each, cost no more than the
-  two apart, at most 16 a quad, so a pixel's position and normal, the dear part, are rebuilt once a quad rather than
-  once a light. All quads go in one instanced draw (through the game's sequential index buffer from 1.21.11 to 26.1,
-  without one on 1.21.1 and from 26.2), added into the main target; the fragment shader lets a pixel go that none of
-  its quad's lights reaches (an exact reach test, tighter than a view-depth range for one more multiply) before it
-  rebuilds the normal. Two vec4s a light more, in an 8 KB block of their own beside the lights' 16 KB. SCENE shaping
-  multiplies by a copy of the scene, as HUE does, since light added quad by quad cannot take the scene's colour from the
-  blend. The CPU leaves out lights beyond the view distance and their reach, ranks the lights within the frustum the
+  camera is not drawn. Every light is drawn with one quad (`render.TiledLights`, since 16 November; before, lights
+  crowding the same part of the screen shared a quad, at most 16 a quad, and the quads overlapped): over the whole
+  screen when a light reaches round the camera, else over the rectangle holding every light's. A pixel of it tries the
+  lights round the camera, the first in the lights' block, and those its tile lists: the view is cut into 32 by 18
+  tiles, rectangles of view slopes laid over the lights' rectangles, each listing the lights whose rectangle meets it
+  in a texture (RGBA8, 256 texels a row, a texel a tile and then a texel an entry, written each frame: a few KB for a
+  few hundred lights). The pixel finds its tile from its own view-space position, so the tiles need no projection
+  either. It is let go if none of those lights reaches it (an exact reach test, tighter than a view-depth range for one
+  more multiply) before it rebuilds the normal, so its position and normal, the dear part, are rebuilt once however
+  many lights crowd it. The quad is drawn through the game's sequential index buffer from 1.21.11 to 26.1, without one
+  on 1.21.1 and from 26.2, and blended into the main target; its two vec4s have a block of their own. SCENE shaping
+  multiplies by a copy of the scene, as HUE does.
+  The CPU leaves out lights beyond the view distance and their reach, ranks the lights within the frustum the
   game culled the level by before those outside it (out of sight they keep their places while the cap has room, so
   turning to face one never shows it fading in), then by priority and contribution, caps at 256 (a 16 KB uniform block,
   which every target guarantees) and fades. Budgets at 1080p, by the GPU timer: 16 lights within 0.3 ms, 64 within 1 ms,
@@ -400,6 +404,96 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   did, or a little more, as every pixel is lit by all of them. The pictures match the loop's, on 26.3 and 1.21.1 too:
   one light alone to the bit (within 1 of 255 on 1.21.1), overlapping lights in separate quads within 2 of 255 where
   each quad's light is rounded to the target's 8 bits before the next is added.
+
+  Where the pass's time goes, and the one quad with its tiles (16 November; 1.21.11 NeoForge, a real 1920 by 1080
+  frame, shadows off unless said, by the pass's timer). Three to ten other sessions' clients shared the GPU all night,
+  which more than doubled some readings from one hour to the next, so nothing here compares two sessions: a scratch
+  build, not committed, switched the light shader between variants from a file while the client ran, the timer
+  forgotten at each switch, and each view was read under every variant in turn, three or four rounds, the median
+  given. The views: the grids of reach-8 lights seen from 48 blocks up, 32 lights round the camera, and the strip room
+  (16 segments of reach 8 along a closed room's walls, the camera inside). The shader cut short after each stage, each
+  row less the one before, in ms:
+
+  | stage | strip room | 32 round the camera | 64 from above | 256 from above |
+  |---|---|---|---|---|
+  | the quads drawn and blended, nothing read | 0.12 | 0.09 | 0.04 | 0.15 |
+  | the pixel's depth and position | 0.47 | 0.20 | 0.22 | 0.67 |
+  | the reach tests up to the first light in reach | 0.11 | 0.09 | 0.21 | 0.62 |
+  | the normal, from four neighbours | 0.50 | 0.21 | 0.23 | 0.74 |
+  | the scene's copy read and the surface term | 0.22 | 0.17 | 0.09 | 0.31 |
+  | each light's falloff, facing and N·L | 1.64 | 3.52 | 0.25 | 0.69 |
+  | each light grown and screened | 0.20 | 0.49 | 0.08 | 0.02 |
+  | each light's entry in the shadows' block, read though shadows are off | 0.62 | 1.00 | 0.14 | 0.42 |
+  | the whole pass | 3.88 | 5.76 | 1.24 | 3.61 |
+
+  With shadows on the entries and volumes cost 0.9 ms in the strip room and with 32 lights round the camera, against the
+  same shader reading neither. The scene's copy, which the timer does not see, cost 0.05 ms (0.03 to 0.16) by the clock
+  round it between two `glFinish`, less the same round a copy of one pixel. So seen from above, where few lights reach a
+  pixel, seven tenths of the pass was what a pixel does once for each quad over it (position, reach tests, normal,
+  surface term), several quads overlapping; with lights all round, where every light reaches every pixel, it is the
+  lights' own maths, which no culling spares.
+
+  What was tried, each against the pass as it was in the same rounds: growing each light by a factor worked out once
+  a pixel, nothing (3.79 against 3.71, 5.96 against 5.76); positions from one ray a pixel instead of a matrix a
+  neighbour, nothing (within 0.1 ms); the lights' reciprocals packed by the CPU, 0 to 5%, and the spot lights' cosines
+  have those floats now; reading no light's entry in the shadows' block in a frame without shadows, 12 to 15% less in
+  the room and round the camera (3.25 against 3.79, 5.08 against 5.96), kept; asking whether shadows can show before a
+  light's entry is read, with shadows on, no steady gain (the room 4.6 against 3.6, 256 from above 2.4 against 2.9),
+  dropped. Each light's maths swapped for a few multiplies, its four vec4s still read, took 32 lights round the camera
+  from 4.4 to 2.6 ms: the uniform block's reads are not what costs. The one quad with its tiles, against the quads:
+
+  | | 16 from above | 64 from above | 256 from above | strip room | 32 round the camera |
+  |---|---|---|---|---|---|
+  | quads, shadows off | 0.36 | 1.11 | 3.57 | 1.26 | 5.33 |
+  | one quad and tiles, shadows off | 0.25 | 0.67 | 2.36 | 1.24 | 4.43 |
+  | quads, shadows on | | | 1.61 | 1.32 | 5.69 |
+  | one quad and tiles, shadows on | | | 1.18 | 1.44 | 5.64 |
+
+  (The room's readings fell to a third within the hour as other sessions' clients closed, in both variants alike. A
+  first cut of the tiles, which looked every light up through one loop, read 256 from above with shadows on 2.62 against
+  3.63, the room 4.18 against 3.68 and the lights round the camera 6.80 against 5.74; the two loops that landed, the
+  lights round the camera apart from the tile's, took that loss back.) So the tiles take 30 to 40% off the views from
+  above, where the budgets are measured; in the room and with lights round the camera they spare only the shadows'
+  entries when shadows are off, and with shadows on leave both as they were. Not built: per-tile depth bounds from a
+  min/max pass over the depth, as the lights of these views hang at their surfaces' depth and an exact reach test is all
+  a light out of reach costs a pixel; and lighting at half resolution, which cannot keep the picture: the default
+  shaping multiplies each light by the surface term and the headroom, which follow the block textures pixel by pixel,
+  before it screens the lights into one another, so a half-resolution buffer of the lights is exact for one light only:
+  two lights of 0.6 and 0.1 on a surface whose term is 1.5, estimated from their sum and their screened sum, come out 4
+  of 255 off. From the stages above it would spare about half of the strip room's pass at most, before what placing the
+  samples costs, the position and normal still being rebuilt for every pixel.
+
+  The picture, on 1.21.11 NeoForge at 1920 by 1080, main's renderer against the tiles' in two sessions, each shot
+  twice to tell what moves by itself (clouds, and the player's own model until it stood out of view): the strip room
+  with shadows on and off, a wall with a strip and a lamp at it, a cow, a villager and an armour stand between a blue,
+  a red and a green light, a pillar's shadow and 32 lights round the camera within 1 of 255 on every pixel; 64 lights
+  from 48 blocks up and 256 from 20 within 2, as overlapping lights in separate quads were each rounded to 8 bits
+  before the next was added and are now added in the shader. No seam shows along a tile's edge. Each light now takes
+  the game's light where it hangs itself, not its quad's first light's, which these scenes, lit alike throughout, do
+  not show.
+
+  After, in one session of the build that landed (16 November, six or seven other clients running, the load 12 to
+  23), four rounds each, shadows on and off: 16 lights from above 0.24 and 0.28 ms (budget 0.3, met), 64 lights 0.41
+  and 0.81 ms (budget 1, met), 256 lights 3.06 and 2.64 ms (budget 3: at it, 2.8 to 3.1 with shadows on, not met in
+  three rounds of four), the strip room 3.36 and 2.88 ms, 32 lights round the camera 6.2 and 4.85 ms. Main's renderer
+  an hour before, shadows on, under a heavier load: 0.37, 1.13, 2.51, 4.32 and 5.68 ms.
+
+  Then each light came to be multiplied by the surface's own colour pixel by pixel (above), which the tiles were
+  rebased onto: the grid of the game's light is read once a pixel, and each light takes its own light from that by
+  where it hangs (`luminelGameLightUnder`), where a quad's lights took its first light's. Main's renderer and the
+  tiles' were then timed in turn, a client session each, twice, three rounds a view; one to seven other clients ran,
+  the load 7 to 220, so not clean either. Shadows off, main's two sessions then the tiles' two, in ms: 16 lights from
+  above 0.53 and 0.54 against 0.45 and 0.42; 64 lights 1.45 and 1.45 against 1.05 and 0.91; 256 lights 4.79 and 4.58
+  against 3.36 and 3.77; the strip room 5.54 and 5.51 against 5.07 and 4.54; 32 lights round the camera 9.14 and 9.05
+  against 8.48 and 7.87. So the tiles take 18, 32 and 24% off the views from above and a tenth off the two with lights
+  all round, which is the shadows' entries left unread. With shadows on the sessions scatter more than the two
+  renderers differ (64 lights read 0.45 and 1.38 under main's, 1.02 and 0.40 under the tiles'; the room 5.48 and 5.57
+  against 5.72 and 5.13; round the camera 9.22 and 8.74 against 9.31 and 9.56), and nothing is claimed of them. The
+  budgets, by the tiles' two sessions with shadows on and off: 16 lights 0.27 to 0.45 ms, not met (0.3); 64 lights 0.40
+  to 1.05 ms, at its edge (1); 256 lights 2.2 to 4.0 ms, not met (3). The per-pixel surface colour took what the tiles
+  gave, and the strip room and the lights round the camera, 5 and 8 to 9.5 ms, are where the pass is dearest still:
+  every light reaches every pixel there, and what is left to spare is in each light's own maths. 26.3 and 1.21.1 draw
+  the same way and pass the play tests; their passes were not timed again.
 - **Occlusion** (15 November 2026; drawn on the 1.21.11 tree, so on 1.21.11, 26.1.2 and 26.2, on 26.3 and on 1.21.1,
   under Veil's lights too, so on every node): solid blocks stop light, for every group unless it says otherwise (section
   3). The client keeps a grid of the blocks round the camera that stop light, a full opaque cube each (`canOcclude` and
@@ -426,10 +520,14 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   Each volume comes with its clear box, the largest box round the light whose blocks all see the whole of it or lie
   beyond its reach (for a strip in a closed room, the room). Volumes are kept by light (`render.VisibilityVolumes`, by
   the `DrawnLight` object, which stays the same while a light is placed) and worked out again only when the light
-  moves an eighth of a block, changes its reach or facing, or a section its box touches changes, within a millisecond a
-  frame, lights without a volume first, then the nearest; a volume too large for one frame is worked on over several,
-  as the walk can stop at any block. A light with shadows is not drawn until its first volume is ready, so it never
-  shines through a wall meanwhile; one beyond 48 blocks needs none. The volumes go into one RGBA8 texture
+  moves an eighth of a block, changes its reach or facing, or a block in its box changes (a section its box touches
+  having changed, the box's blocks are read again and compared with those the volume was worked out from, so a section
+  read again as the camera comes back, or changed outside the box, costs no volume), within a millisecond a frame,
+  lights without a volume first, then the nearest; a volume too large for one frame is worked on over several, as the
+  walk can stop at any block. A light no longer drawn keeps its volume for half a minute, the 256 last drawn at most,
+  so one trading places at the backend's cap, or seen again, shows the volume it had. A light with shadows is not
+  drawn until its first volume is ready, so it never shines through a wall meanwhile; one beyond 48 blocks needs none.
+  The volumes go into one RGBA8 texture
   (`render.VisibilityAtlas`: rectangles on shelves, 1024 by 1024 at first, growing to 4096 by 4096; the trees' GPU APIs
   make no 3D textures), a volume's slices along z side by side, each texel holding a block and the one above it, each
   as its share where it lets light through and whether it does. The shader reads a light's volume half a block off the
@@ -484,6 +582,29 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   worked on over about 17 frames; in game, a frame with nothing moving 0.01 ms, one light moving every frame 0.25 ms,
   16 moving 1.0 ms (held to the millisecond, each worked out again every few frames), the strip room's 16 strips placed
   at once ready within a few frames.
+
+  Past the cap (16 November, 1.21.11 NeoForge): 384 lights of reach 8 with shadows, four blocks apart on a superflat
+  world, 128 more than are drawn, the player flown 80 blocks over them and back, twice, in some ten seconds. While a
+  volume was forgotten 120 frames after its light was last drawn, and worked out again whenever a section its box
+  touches had changed, 814 volumes were worked out on the way, the frame's millisecond spent on most frames of every leg
+  (0.5 to 0.7 ms a frame on average). Kept for the lights that left the frame's choice, 700; with the box's blocks
+  compared before a volume counts as changed, since the grid reads a section again each time the camera comes back
+  within 64 blocks of it, 376, and 0.1 to 0.24 ms a frame on average. What is left is the first volume of each of the
+  lights not yet seen within 48 blocks, about 140 by where they stand, and lights met from the side the grid's window
+  reaches least far on, 48 to 63 blocks, whose first volume is worked out before the last section of its box is read and
+  again once it is. Ranking the lights that hold a volume higher was not done: the choice is made in `lights/`, which
+  knows nothing of a renderer's volumes, a light drawn last frame already counts half as much again, and a light that
+  comes back now finds its volume kept.
+
+  The CPU's share of a frame (16 November, a flight recording of 40 seconds, 1.21.11 NeoForge, Sable absent): 256
+  lights by four owners round the camera, 64 still, 64 segments in four groups turning by their poses, 64 points
+  moved by their handles every frame and 64 set anew by their group every frame with another colour and intensity, all
+  with shadows. Of the render thread's samples in Java, half lay in Luminel, and seven tenths of those in working
+  volumes out for the 128 lights that move, within the frame's millisecond (0.78 ms a frame by the status); the
+  registry's choice of the frame's lights took one sample in thirty-two and writing the blocks three. Luminel's own
+  code made no object the recorder sampled but an array a volume makes as it finds its clear box (4 MB of the render
+  thread's 9 GB in those 40 seconds); the lights the test's owners made each frame, as a mod animating them must, came
+  to 19 MB. Nothing there was worth changing.
 
   Cost, by the pass's timer at the dev client's window (about 1708 pixels wide, 1.27 times fewer pixels than 1080p),
   the frame rate unlimited, both client slots held and no other client running, two rounds each, in ms (the strip room

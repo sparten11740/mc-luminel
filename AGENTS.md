@@ -48,7 +48,7 @@ the example and its copy together, and the guide's prose with any change to what
   last changed), the lights' visibility volumes (a wall's shadow, a pillar's as wide as it hides, a lamp's own block and
   a strip on a wall hiding nothing, a light near a solid face shining from beyond it, the clear box, every share the
   same whether rays missing the box of solid blocks are marched or not), how they are kept (entries, the frame's budget,
-  worked out again only as a light moves or a block in its box changes, forgotten once no longer drawn) and where they
+  worked out again only as a light moves or a block in its box changes, kept a while once not drawn) and where they
   lie in their texture (shelves, reuse, growth), where a backend whose shadows count a light's own block draws a strip
   from (`ClearOfBlocks`: half a block behind in the open or run into a corner, just short of a wall behind it, just
   before a face it lies on, nowhere when set into a block), and the pass's times, written with a full stop whatever the
@@ -314,7 +314,9 @@ the example and its copy together, and the guide's prose with any change to what
   lightmap, which the shader takes surfaces beyond the grid, and those lit by a light aboard a ship, to lie in,
   `render/LightVolume` the part of the screen a light reaches, worked out as view-space slopes without the projection,
   a spot light's held by its cone where that is smaller than its reach,
-  `render/LightQuads` the quads crowding lights share, `render/SectionWindow` the window of 8 by 8 by 8 sections round
+  `render/TiledLights` the frame's lights laid out for the one quad they are drawn with (those reaching round the
+  camera first, the others listed tile by tile of the view, 32 by 18 tiles, in a texture a pixel looks its tile up
+  in), `render/SectionWindow` the window of 8 by 8 by 8 sections round
   the camera both grids keep, reused round like a torus and read nearest first within a budget a frame, then one
   section again a frame as a safety net, `render/OcclusionGrid` the blocks that stop light round the camera, one bit a
   block in that window, read within half a millisecond a frame, each slot noting when it last changed, `render/ShipGrid`
@@ -376,8 +378,9 @@ the example and its copy together, and the guide's prose with any change to what
   `render/DepthLightRenderer` is our backend on the render pipeline API, `render/LightPipelines` its pipelines and
   `render/LevelFrame` the frame both loaders' wiring hands it, each version's calls in `//? if` blocks (26.2's bind
   group layouts, timestamps, Vulkan's zero-to-one depth and reversed depth among them); the renderer draws after the
-  opaque terrain and entities, its lights as quads over the part of the screen they reach in one instanced draw,
-  projecting them through the game's own projection buffer and inverting it in the shader, its default shaping growing
+  opaque terrain and entities, its lights with one quad over the part of the screen they reach, each pixel trying the
+  lights round the camera and those its tile lists (the `TileSampler` texture, written each frame),
+  projecting it through the game's own projection buffer and inverting it in the shader, its default shaping growing
   each light by the share of each channel the surface showed before any light (`LUMINEL_HEADROOM_BOOST` in the shared
   `lighting.glsl`, read from a copy of the scene taken each frame lights are drawn), so that screened light keeps more
   of its strength on a mid-grey surface, and multiplying it first by the surface's own colour, the scene copy divided
@@ -398,7 +401,8 @@ the example and its copy together, and the guide's prose with any change to what
   `src/main/resources/assets/luminel/shaders/include`). `src/26.3` serves 26.3, whose GPU API moved to
   `com.mojang.renderpearl`: the same renderer, drawn once the game's one main render pass has closed (NeoForge
   `AfterLevel`, Fabric `END_MAIN`, and its mixin's after-level moment under a shader pack), from the frame
-  `render/LevelFrame` reads off the game's render state; its lights are drawn as quads through the game's own projection
+  `render/LevelFrame` reads off the game's render state; its lights are drawn with the one quad through the game's
+  projection
   buffer, view bobbing included, which its shader inverts, reading depth reversed (the far plane at 0) and Vulkan's
   zero-to-one depth from the frame's block, importing the shared maths with `#include`; its default shaping grows each
   light by the share of the headroom the surface had filled and takes on the surface's own colour by the grid of the
@@ -406,9 +410,10 @@ the example and its copy together, and the guide's prose with any change to what
   visibility volume, as 1.21.11's are: the volumes' texture (`VolumeSampler`, linear filtering) and the `LuminelShadows`
   block in its bind group layout beside the other blocks, written in the command stream as they are, read by `#include
   <luminel:occlusion.glsl>`. `src/1.21.1` predates the render pipeline API: its `render/DepthLightRenderer` draws the
-  same pass in plain OpenGL, its lights as quads over the part of the screen they reach in one instanced draw from no
-  vertices, projected through the game's projection (`RenderSystem`'s, view bobbing included) as `ProjMat`, which its
-  vertex shader inverts, the default shaping's quads blended ONE, ONE_MINUS_SRC_COLOR, each light grown first as on the
+  same pass in plain OpenGL, its lights with one quad over the part of the screen they reach, from no vertices, the
+  tiles in a GL texture of its own, projected through the game's projection (`RenderSystem`'s, view bobbing included) as
+  `ProjMat`, which its vertex shader inverts, the default shaping's quad blended ONE, ONE_MINUS_SRC_COLOR, each light
+  grown first as on the
   other trees (by the shared `LUMINEL_HEADROOM_BOOST`, from a copy of the scene taken each frame lights are drawn) and
   taking on the surface's own colour by the grid of the game's light, in a GL texture of its own (RGBA8, written with
   `glTexSubImage2D`), and the game's lightmap, whose GL texture the game hands its shaders as their third, read as
@@ -422,7 +427,7 @@ the example and its copy together, and the guide's prose with any change to what
   the spare fourth int of its entry in the fourth, and multiplied in by `luminelShipVisibility`, which the other trees'
   shaders import and leave unused; its wiring draws after block entities (NeoForge's `AFTER_BLOCK_ENTITIES`, Fabric's
   `BEFORE_DEBUG_RENDER`) and, under a shader pack, after the level (NeoForge's `AFTER_LEVEL`, Fabric's own
-  `GameRendererMixin`). `src/1.21.1/resources` holds its shaders: the vertex shader placing the quads, each shaping's
+  `GameRendererMixin`). `src/1.21.1/resources` holds its shaders: the vertex shader placing the quad, each shaping's
   fragment shader defining its mode and importing the shader's body (`luminel:depth_lights.glsl`), and the room in the
   uniform blocks both import (`luminel:depth_lights_room.glsl`). They are written for Veil, which reads every core
   shader, writes it out again and links it (see Rules, Other mods). 1.21.1 has Veil too: `backend/VeilBackend` is the
@@ -493,8 +498,9 @@ the example and its copy together, and the guide's prose with any change to what
   shared code writes, floats read with
   `intBitsToFloat`. `LightShaders` logs any member of any block that breaks this as a shader loads, and the `quiet`
   check fails on that line and on Veil's.
-- **Cost.** The pass runs once a frame, only when lights are placed, over at most `LightBlocks.MAX_LIGHTS`; a light
-  costs only the pixels of its quad; the scene is copied once a frame lights are drawn. The grid of blocks that stop
+- **Cost.** The pass runs once a frame, only when lights are placed, over at most `LightBlocks.MAX_LIGHTS`; a pixel
+  rebuilds its position and normal once and tries only the lights round the camera and those of its tile; the scene is
+  copied once a frame lights are drawn. The grid of blocks that stop
   light exists only while lights with shadows are drawn (and half a minute after) and is read within half a millisecond
   a frame, the grids of the ships that may shadow them within what is left of it (at least a section of each that
   waits); the lights' visibility volumes, and their ship volumes, are worked out on the CPU within a millisecond a

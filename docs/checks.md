@@ -376,3 +376,40 @@ removed; then `node tools/playtest.mjs --node <node> --shots <folder>` with `lig
 - The play tests held on all three nodes, reading alike to the bit on the new checks: `end` +109, `cove` +82 at 0.15
   blocks against +53 at 0.6; `segment` 95/126/95 (94/125/94 on 1.21.1), where it read 124/126/124 with the light
   under its ends taken from its nearest point; every other check as before, `quiet` with nothing in the log.
+
+## One quad and its tiles, 16 Nov 2026
+
+The lights are drawn with one quad now, each pixel trying the lights round the camera and those its tile lists
+(docs/plan.md 5, which has the profile, what was tried against it and the times). What was looked at, on 1.21.11
+NeoForge at a real 1920 by 1080 frame (the window set as the section above says), main's renderer in one session and
+the tiles' in the next, each scene shot twice a session as four quarters of the frame at their own size, the player
+stood out of view, and the two compared pixel by pixel:
+
+| scene | most any channel differs by, of 255 | seen |
+|---|---|---|
+| the strip room, 16 segments along its walls, shadows on | 1 | the same picture; no seam |
+| the same, shadows off | 1 | the same |
+| a strip on a wall and a lamp at its foot | 1 | the same; the wall's edge clean |
+| a cow, a villager and an armour stand before a wall, three lights round them | 1 | the same; no halo at their edges |
+| a pillar's shadow, a second light beyond it | 1 | the same |
+| 32 lights round the camera | 1, on four pixels | the same |
+| 64 lights from 48 blocks up | 2 | the same; overlapping lights were rounded to 8 bits quad by quad before |
+| 256 lights from 20 blocks up, seen at a slant | 2 | the same; no seam along a tile's edge |
+
+Two shots of one session differed only where clouds had moved. The column of pixels along the frame's left edge is
+dark in both renderers where light falls on it, most likely as a pixel there takes its own position for the neighbour
+past the edge; it was so before and is left as it was.
+
+The play tests, every check, each in a client of its own: 1.21.11 NeoForge (all held; `timer` 0.08 ms for one light
+and 0.41 for 64), 26.3 NeoForge and 26.2 Fabric, both on OpenGL (all held; `timer` skipped, as the pass goes untimed
+there), 1.21.1 Fabric (all held; `timer` 0.12 and 0.71 ms) and 1.21.1 NeoForge with `--mods sable`, so beside Veil
+(all held, the three ship checks and `quiet` among them: Veil writes the tiles' shader out again and links it without
+a line in the log; `timer` 0.07 and 0.72 ms). The rest were skipped for want of a shader pack or of Sable.
+
+The shots above were taken before each light came to be multiplied by the surface's own colour pixel by pixel and
+before line lights; the tiles were rebased onto both, the grid of the game's light read once a pixel and each light
+taking its own from it, and the play tests played again on 1.21.11 NeoForge, 26.3 NeoForge and 1.21.1 Fabric (all
+held, `end` and `cove` among them) and on 1.21.1 NeoForge with `--mods sable` (all held but `cove`, +47 and +30 where
+the other nodes read +78 and +50; main's renderer, played beside it, fails it alike with the same numbers, so it is
+not the tiles'). The shots were not taken again after the rebase.
+Not played: any node on Vulkan, Sodium or a shader pack beside the tiles, 26.1.2, and 1.21.11 Fabric.
