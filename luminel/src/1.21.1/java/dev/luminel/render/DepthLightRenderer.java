@@ -260,9 +260,26 @@ public final class DepthLightRenderer implements DepthGpu {
         return timer;
     }
 
+    /** Frees the framebuffer too, which would otherwise keep the main colour texture alive past a resize. */
     @Override
     public void release() {
         releaseSceneCopy();
+        for (int at = 0; at < uniforms.length; at++) {
+            if (uniforms[at] != 0) {
+                GlStateManager._glDeleteBuffers(uniforms[at]);
+                uniforms[at] = 0;
+            }
+        }
+        if (noVertices != 0) {
+            GlStateManager._glDeleteVertexArrays(noVertices);
+            noVertices = 0;
+        }
+        if (lightTarget != 0) {
+            GlStateManager._glDeleteFramebuffers(lightTarget);
+            lightTarget = 0;
+        }
+        attachedColour = -1;
+        attachedComplete = false;
     }
 
     private void releaseSceneCopy() {
