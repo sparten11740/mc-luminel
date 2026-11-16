@@ -1011,12 +1011,15 @@ function wallBlocks(centre) {
   return `${x + WALL_EAST} ${y} ${z - WALL_HALF} ${x + WALL_EAST} ${y + WALL_HIGH - 1} ${z + WALL_HALF}`;
 }
 
-/** Fills the blocks between two corners, x y z x y z, with a block, and checks the first corner took it. */
+/**
+ * Fills the blocks between two corners, x y z x y z, with a block, which may name its state (light[level=12]), and
+ * checks the first corner took it.
+ */
 function fillBlocks(node, corners, block) {
   send(node, `?server fill ${corners} minecraft:${block}`);
   const [x, y, z] = corners.split(" ");
   const laid = must(node, `block ${x},${y},${z}`).id;
-  if (laid !== block) {
+  if (laid !== block.split("[")[0]) {
     throw new Error(`the block at ${x},${y},${z} is ${laid}, not ${block}`);
   }
 }
@@ -1109,6 +1112,17 @@ const COVE_BRIGHTER = 5;
 const FACE_CAMERA_OFF = 4;
 const FACE_CAMERA_HIGH = 1.5;
 const FACE_SPOT = 0.1;
+// A strip lying on the wall's western face itself, facing out of it, as an LED strip at full glow lies: how high over
+// the pad it runs, how far north and south of the pad's centre, its reach and the game's own light its blocks give
+// off, as a strip block's does (light blocks of that level in the cells it lies in); how far over the strip the spot
+// read on the wall lies, in blocks; and the least the strip must raise the redness of a grey concrete wall there,
+// where light multiplied by the wall's own colour alone, known as the strip's own game light shows it, raised it by 43.
+const GREY_STRIP_HIGH = 1.5;
+const GREY_STRIP_HALF = 2;
+const GREY_STRIP_REACH = 12;
+const STRIP_BLOCK_LIGHT = 12;
+const GREY_SPOT_OVER = 0.35;
+const GREY_LIT = 90;
 
 /** A point of the wall's western face so high over the pad, just off the face, at the pad's centre north to south. */
 function onFace(centre, high) {
@@ -1116,12 +1130,12 @@ function onFace(centre, high) {
 }
 
 /**
- * Stands the wall on the pad, of white concrete, which takes a light whole, so that what is read is how far the light
- * reaches the wall and not how dark the wall is, and turns the camera to its western face from the pad, looking at its
- * middle.
+ * Stands the wall on the pad, of white concrete unless another block is named, as white takes a light whole, so that
+ * what is read is how far the light reaches the wall and not how dark the wall is, and turns the camera to its western
+ * face from the pad, looking at its middle.
  */
-function faceTheWall(node, centre) {
-  fillBlocks(node, wallBlocks(centre), "white_concrete");
+function faceTheWall(node, centre, block = "white_concrete") {
+  fillBlocks(node, wallBlocks(centre), block);
   const camera = [Math.floor(centre[0]) + WALL_EAST - FACE_CAMERA_OFF, centre[1] + FACE_CAMERA_HIGH, centre[2]];
   must(node, `camera at ${pos(camera)} look ${pos(onFace(centre, FACE_CAMERA_HIGH / 2))}; wait ${SETTLE}`);
 }
@@ -1178,6 +1192,38 @@ function checkCove(node, start) {
       "a strip lying along a wall's foot lights the wall brightest by the strip",
       `the wall ${COVE_LOW} blocks over the pad +${low}, ${COVE_HIGH} blocks over it +${high}`);
   } finally {
+    send(node, `?server fill ${wallBlocks(centre)} minecraft:air`);
+  }
+}
+
+// A strip on a grey wall lights the wall by it in its colour, as near its source a light shows on a surface nearly as
+// on white (docs/plan.md 5): a red strip lying on the face of a grey concrete wall, facing out of it, its cells giving
+// off the game's own light a strip block does, raises the wall's redness just over the strip by at least 90, where
+// light only multiplied by the wall's own colour, which the strip's own game light lets the renderer know, left it a
+// dim smear.
+function checkGreyWall(node, start) {
+  if (!drawsHere(node, "grey-wall")) {
+    return;
+  }
+  const centre = layPad(node, start);
+  const face = Math.floor(centre[0]) + WALL_EAST;
+  const [y, z] = [centre[1] + GREY_STRIP_HIGH, centre[2]];
+  const cells = `${face - 1} ${Math.floor(y)} ${Math.floor(z) - GREY_STRIP_HALF} ${face - 1} ${Math.floor(y)} `
+    + `${Math.floor(z) + GREY_STRIP_HALF - 1}`;
+  const spots = { over: onFace(centre, GREY_STRIP_HIGH + GREY_SPOT_OVER) };
+  const strip = `luminel:light add grey ${pos([face - STRIP_OFF_PAD, y, z - GREY_STRIP_HALF])} `
+    + `${pos([face - STRIP_OFF_PAD, y, z + GREY_STRIP_HALF])} colour=red reach=${GREY_STRIP_REACH} facing=-1,0,0`;
+  try {
+    faceTheWall(node, centre, "gray_concrete");
+    fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
+    const before = readPoints(node, "", spots, FACE_SPOT);
+    const lit = readPoints(node, strip, spots, FACE_SPOT);
+    photograph(node, "grey-wall");
+    const rise = change(before, lit, "over", "r");
+    expect(rise >= GREY_LIT, "a strip on a grey concrete wall lights the wall by it in its colour",
+      `the wall ${GREY_SPOT_OVER} blocks over the strip ${Math.round(before.over.r)} +${rise}`);
+  } finally {
+    send(node, `?server fill ${cells} minecraft:air`);
     send(node, `?server fill ${wallBlocks(centre)} minecraft:air`);
   }
 }
@@ -1509,6 +1555,10 @@ const CHECKS = {
   },
   end: { run: checkEnd, smoke: false, about: "a strip lying on the pad lights the wall it ends at" },
   cove: { run: checkCove, smoke: false, about: "a strip along a wall's foot lights the wall brightest by the strip" },
+  "grey-wall": {
+    run: checkGreyWall, smoke: false,
+    about: "a strip on a grey wall, its blocks giving off the game's light, lights the wall by it in its colour",
+  },
   "ship-light": {
     run: checkShipLight, smoke: false,
     about: "a light at a block of a Sable ship's plot lights the ship's deck where it is, and moves with it",
