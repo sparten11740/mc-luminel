@@ -107,7 +107,8 @@ the example and its copy together, and the guide's prose with any change to what
   either's client half. Servers are kept in `build/boot/`.
 - `./gradlew :luminel:<node>:runClient` starts a dev client of that node, its world and logs in
   `luminel/versions/<node>/run`; `-Pluminel.blockpilot=1.3.1` adds Blockpilot (github.com/sparten11740/mc-blockpilot),
-  the client mod that drives the game for screenshots and checks, whose launcher is then
+  the client mod that drives the game for screenshots and checks, at the release `blockpilot_release` in
+  `luminel/gradle.properties` pins for the play tests, whose launcher is then
   `luminel/versions/<node>/run/blockpilot/blockpilot` (`cmd luminel light red 8` runs the command as the player). The
   active node, the one the sources are checked in for, is `1.21.11-neoforge`; switch it with the "Set active project
   to ..." tasks and switch back before committing. To see Veil's lights on a 1.21.1 node, put Veil's jar from Modrinth

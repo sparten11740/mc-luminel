@@ -38,11 +38,12 @@ import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { answers, GameGone, launcher, must, REPLY_SECONDS, send } from "./blockpilot.mjs";
-import { checkedIn, CLIENT_STARTED, nodeProperties, nodes, ROOT, runDir } from "./nodes.mjs";
+import { checkedIn, CLIENT_STARTED, nodeProperties, nodes, ROOT, runDir, treeProperties } from "./nodes.mjs";
 import { clearRenderer, described, otherModsOn, prepareRenderer, rendererLeft, setupOn } from "./renderers.mjs";
 
-// The Blockpilot release the dev clients run, from its GitHub releases (see luminel/blockpilot.gradle.kts).
-const BLOCKPILOT_VERSION = "1.3.1";
+// The Blockpilot release the dev clients run, from its GitHub releases (see luminel/blockpilot.gradle.kts), as
+// luminel/gradle.properties pins it for the play tests' commands too.
+const BLOCKPILOT_VERSION = treeProperties().blockpilot_release;
 // The test world the checks play in, made afresh for each run.
 const WORLD = "luminel-test";
 // How long a client may take to start, and a world to be made or left, in seconds.
