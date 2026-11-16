@@ -2,8 +2,8 @@ package dev.luminel.examples;
 
 /**
  * A stand-in for Minecraft's entity, with the members the examples read, named as the game names them: where it was
- * last tick ({@code xo}, {@code yo}, {@code zo}), where it is now, how high its eyes are, which way it looks this frame
- * and whether it has been removed.
+ * last tick ({@code xo}, {@code yo}, {@code zo}), where it is now, how high its eyes are and which way it looks this
+ * frame.
  */
 class Entity {
     /** How high a standing player's eyes are over its feet, in blocks, as the game has it. */
@@ -18,7 +18,6 @@ class Entity {
     /** Which way it looks, in degrees as the game counts them: its turn about the vertical, and how far down. */
     private float yRot;
     private float xRot;
-    private boolean removed;
 
     public final double getX() {
         return x;
@@ -46,10 +45,6 @@ class Entity {
         return xRot;
     }
 
-    public final boolean isRemoved() {
-        return removed;
-    }
-
     /** A tick's move: where it was becomes its last place, and it moves to the place given. */
     void moveTo(double toX, double toY, double toZ) {
         xo = x;
@@ -64,9 +59,5 @@ class Entity {
     void turnTo(float turn, float down) {
         yRot = turn;
         xRot = down;
-    }
-
-    void remove() {
-        removed = true;
     }
 }

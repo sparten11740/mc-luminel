@@ -1,14 +1,11 @@
 package dev.luminel.examples;
 
-/**
- * A lamp's block entity, as far as its light goes: the guide shows the members a mod adds to its own, which the game
- * makes with its type, position and state.
- */
+/** The parts of a lamp's block entity that deal with its light; the game makes it with its type, position and state. */
 class LampBlockEntity extends BlockEntity {
-    /** The lamp's light: made at its first client tick where Luminel is in use, so never on a server. */
+    /** Made at the first client tick, and only where Luminel is in use. */
     private LuminelLamp light;
 
-    /** Each tick of the client's lamp, from the block's client ticker, seen or not. */
+    /** From the block's client ticker. */
     void clientTick() {
         if (!LuminelCheck.lightsIn(getLevel())) {
             return;
@@ -19,7 +16,6 @@ class LampBlockEntity extends BlockEntity {
         light.tick(getBlockPos());
     }
 
-    /** As the lamp is broken or its chunk unloads: its light goes with it. */
     @Override
     public void setRemoved() {
         super.setRemoved();
@@ -28,10 +24,7 @@ class LampBlockEntity extends BlockEntity {
         }
     }
 
-    /**
-     * How strongly the lamp's renderer draws its own halo this frame, from 0 to 1: whole wherever Luminel's light is
-     * missing, and fading out as that light fades in, so that neither pops.
-     */
+    /** How strongly the lamp's renderer draws its own halo: whole where Luminel's light is missing. */
     float haloStrength() {
         return light == null ? 1F : 1F - light.shown();
     }

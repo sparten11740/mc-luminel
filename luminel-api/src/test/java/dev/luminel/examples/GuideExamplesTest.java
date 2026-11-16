@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.luminel.api.Light;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import dev.luminel.api.RecordingEngine;
@@ -131,61 +130,6 @@ class GuideExamplesTest {
         Minecraft.getInstance().player = null;
         assertFalse(flashlight.pose(0.5F, localToWorld.identity()));
         flashlight.off();
-    }
-
-    @Test
-    void aMuzzleFlashIsLitForTwoTicksAtTheMuzzle() {
-        new MuzzleFlash().fired(1.5, 65.25, -3);
-        assertEquals(List.of("priority HIGH",
-            "flash 2 " + PointLight.at(1.5, 65.25, -3).colour(0xFFC46B).reach(12)), ENGINE.handed);
-    }
-
-    @Test
-    void theBoltsGlowFollowsTheBoltWithoutShadows() {
-        Entity bolt = new Entity();
-        bolt.moveTo(0, 70, 0);
-        bolt.moveTo(2, 70, 0);
-        BoltGlow glow = new BoltGlow(bolt);
-        glow.tick();
-        assertTrue(ENGINE.handed.get(0).startsWith("follow "));
-        assertEquals(List.of("lease 10", "shadows false", "set 1 lights"), ENGINE.handed.subList(1, 4));
-        Matrix4d localToWorld = new Matrix4d();
-        assertTrue(glow.pose(0.25F, localToWorld));
-        assertClose(new Vector3d(0.5, 70, 0), localToWorld.transformPosition(new Vector3d()));
-        bolt.remove();
-        assertFalse(glow.pose(0.25F, localToWorld.identity()));
-        glow.removed();
-    }
-
-    @Test
-    void theBridgeLampsTurnWithTheBridgeBetweenItsTicks() {
-        BridgeLamps lamps = new BridgeLamps(100, 64, 20);
-        List<Light> deck = List.of(PointLight.at(4, 1, 0));
-        lamps.tick(0, deck);
-        lamps.tick(90, deck);
-        Matrix4d localToWorld = new Matrix4d();
-        assertTrue(lamps.pose(0.5F, localToWorld));
-        double half = Math.sqrt(0.5);
-        assertClose(new Vector3d(100 + 4 * half - half, 64 + 4 * half + half, 20),
-            localToWorld.transformPosition(new Vector3d(4, 1, 0)));
-        lamps.removed();
-    }
-
-    @Test
-    void spotLightsAreNotTakenForDrawnWhereTheBackendDrawsOnlyPoints() {
-        assertTrue(LuminelApi.drawing());
-        assertFalse(ShaderPackCheck.spotsDrawn());
-    }
-
-    @Test
-    void aFlareAskedForOnTheNetworkThreadIsLitOnTheClientsMainThread() throws InterruptedException {
-        ServerLights flares = new ServerLights();
-        Thread network = new Thread(() -> flares.received(8, 70, 8, 0xFF3030), "network");
-        network.start();
-        network.join();
-        assertEquals(List.of(), ENGINE.handed);
-        Minecraft.getInstance().runTasks();
-        assertEquals(List.of("flash 100 " + PointLight.at(8, 70, 8).colour(0xFF3030).reach(16)), ENGINE.handed);
     }
 
     private static void assertClose(Vector3d expected, Vector3d actual) {

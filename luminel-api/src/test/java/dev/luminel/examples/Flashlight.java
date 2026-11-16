@@ -9,9 +9,9 @@ import dev.luminel.api.SpotLight;
 import java.util.List;
 import org.joml.Matrix4d;
 
-/** The player's flashlight: a spot light at their eyes, turned with their view each frame. */
+/** The player's flashlight: a spot light at their eyes, turned with their view every frame. */
 final class Flashlight implements PoseSource {
-    /** The beam in the view's own coordinates: at the eyes, aimed along +z, which the pose turns the way they look. */
+    /** The beam in the view's own coordinates: at the eyes, aimed along +z. */
     private static final List<Light> BEAM = List.of(SpotLight.at(0, 0, 0).aim(0, 0, 1).cone(12, 25)
         .colour(0xFFF4E0).reach(24));
 
@@ -31,7 +31,7 @@ final class Flashlight implements PoseSource {
         beam.clear();
     }
 
-    /** The player's eyes and view this frame, partialTick of the way from their place last tick to their place now. */
+    /** The player's eyes and view this frame, between last tick and this one. */
     @Override
     public boolean pose(float partialTick, Matrix4d localToWorld) {
         Entity player = Minecraft.getInstance().player;
