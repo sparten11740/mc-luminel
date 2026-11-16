@@ -15,12 +15,14 @@ import dev.luminel.api.SegmentLight;
 import dev.luminel.api.SpotLight;
 import dev.luminel.testkit.KeptGroup.Placed;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
 /**
@@ -31,7 +33,8 @@ import java.util.function.Consumer;
  *
  * <p>The API starts once in a JVM, so {@code start()} starts it the first time and resets the kit every time after:
  * call it before each test, and every test class in the JVM shares the one kit. The thread that first calls it is the
- * client's main thread from then on, so tests that place lights run on that thread, not in parallel.
+ * client's main thread from then on, so tests that place lights run on that thread, not in parallel; what is drawn
+ * after the lights may be handed over on any thread, as in the game.
  */
 public final class TestLuminel {
     /** What the status says until a test says otherwise: Luminel's own renderer drawing. */
@@ -46,9 +49,10 @@ public final class TestLuminel {
     private final Map<LightGroup, KeptGroup> groups = new LinkedHashMap<>();
     /** Every light placed with a handle and not yet removed, by its handle. */
     private final Map<LightHandle, Placed> byHandle = new HashMap<>();
-    /** What mods handed {@link LuminelApi#afterLights}. */
-    private final List<Consumer<LitFrame>> afterLights = new ArrayList<>();
-    private final List<String> calls = new ArrayList<>();
+    /** What mods handed {@link LuminelApi#afterLights}, on any thread. */
+    private final List<Consumer<LitFrame>> afterLights = new CopyOnWriteArrayList<>();
+    /** The calls noted, written on any thread, as afterLights may be called on any. */
+    private final List<String> calls = Collections.synchronizedList(new ArrayList<>());
     /** Read on any thread, as the API's status is. */
     private volatile LightStatus status = OWN_RENDERER;
     /** The fade of every light not shown at one of its own. */
@@ -158,7 +162,7 @@ public final class TestLuminel {
     public void callAfterLights(LitFrame frame) {
         Objects.requireNonNull(frame, "frame");
         if (status.afterLights()) {
-            List.copyOf(afterLights).forEach(drawing -> drawing.accept(frame));
+            afterLights.forEach(drawing -> drawing.accept(frame));
         }
     }
 
@@ -199,7 +203,9 @@ public final class TestLuminel {
      * and {@code after lights}.
      */
     public List<String> calls() {
-        return List.copyOf(calls);
+        synchronized (calls) {
+            return List.copyOf(calls);
+        }
     }
 
     /**

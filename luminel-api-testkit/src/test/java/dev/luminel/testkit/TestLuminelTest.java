@@ -20,6 +20,7 @@ import dev.luminel.api.SegmentLight;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.joml.Matrix4f;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,11 +28,14 @@ import org.junit.jupiter.api.Test;
 /**
  * The kit as a mod's test meets it: started before each test, the same kit reset, it holds lights by owner, group and
  * position with their handles and settings, runs leases and flashes down by the tick, shows lights as told and only
- * where the status draws them, and calls what was handed to afterLights only while the status says so.
+ * where the status draws them, and calls what was handed to afterLights, on any thread, only while the status says so.
  */
 class TestLuminelTest {
     private static final PointLight RED = PointLight.at(1, 2, 3).colour(0xFF0000);
     private static final PointLight BLUE = PointLight.at(4, 5, 6).colour(0x0000FF);
+    /** Threads handing drawings over at once, and the drawings each hands over. */
+    private static final int HANDING_THREADS = 4;
+    private static final int DRAWINGS_A_THREAD = 500;
 
     private final LightOwner mymod = LuminelApi.owner("mymod");
     private TestLuminel luminel;
@@ -138,6 +142,26 @@ class TestLuminelTest {
         assertEquals(0F, group.shown(0));
         assertThrows(IllegalArgumentException.class, () -> luminel.shown(group, 2, 1F));
         assertThrows(IllegalArgumentException.class, () -> luminel.shown(1.5F));
+    }
+
+    @Test
+    void whatIsDrawnAfterTheLightsMayBeHandedOverOnAnyThread() throws InterruptedException {
+        AtomicInteger called = new AtomicInteger();
+        List<Thread> threads = new ArrayList<>();
+        for (int thread = 0; thread < HANDING_THREADS; thread++) {
+            threads.add(new Thread(() -> {
+                for (int drawing = 0; drawing < DRAWINGS_A_THREAD; drawing++) {
+                    LuminelApi.afterLights(frame -> called.incrementAndGet());
+                }
+            }));
+        }
+        threads.forEach(Thread::start);
+        for (Thread thread : threads) {
+            thread.join();
+        }
+        luminel.callAfterLights(new LitFrame(new Matrix4f(), 0, 0, 0, 0F));
+        assertEquals(HANDING_THREADS * DRAWINGS_A_THREAD, called.get());
+        assertEquals(HANDING_THREADS * DRAWINGS_A_THREAD, luminel.calls().size());
     }
 
     @Test
