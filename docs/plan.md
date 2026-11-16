@@ -290,7 +290,12 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   whole until told otherwise, and 0 for a light whose kind the status does not draw. A reset does what leaving a level
   does, groups' settings and what was handed to `afterLights` kept, as the API hands both over only once. luminel-api's
   own tests and the guide's examples run against it in place of the recording engine they had. It is not the API, so
-  the dump does not hold it; like the API it goes only to the local Maven repository for now.
+  the dump does not hold it; like the API it goes only to the local Maven repository for now. The kit cannot reach
+  the registry, so its set and lease follow the registry's in code of its own, its defaults are the API's
+  (`GroupSettings.defaults()`), and every node's `KitContractTest` plays one script against both through the API,
+  comparing lights, flashes, handles and settings after each step and tick (16 November 2026, after an independent
+  review found them drifting). It draws no frames, so a flash's ticks run from its placing, it keeps every light
+  placed, and a drawing after the lights that throws is dropped as in Luminel but its failure thrown to the test.
 - Maven: `publishToMavenLocal` now, the api jar with its sources and javadoc jars (both licences in each), so a mod's
   IDE shows the API's own words; the api jar attached to releases later; a public repository later still.
 

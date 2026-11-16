@@ -459,6 +459,11 @@ public final class LightRegistry implements LightEngine {
         return lit;
     }
 
+    /** The registry's record of a group of the API, or null where it was given neither a light nor a setting. */
+    Group recordOf(LightGroup group) {
+        return groups.get(group);
+    }
+
     /** The lights holding the backend's places, placed or fading out, for the reports. */
     List<PlacedLight> drawnLights() {
         return selection.drawn();

@@ -1,0 +1,257 @@
+package dev.luminel.lights;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import dev.luminel.api.Light;
+import dev.luminel.api.LightEngine;
+import dev.luminel.api.LightEngine.GroupSettings;
+import dev.luminel.api.LightGroup;
+import dev.luminel.api.LightHandle;
+import dev.luminel.api.LightOwner;
+import dev.luminel.api.LightPriority;
+import dev.luminel.api.LightStatus;
+import dev.luminel.api.LitFrame;
+import dev.luminel.api.LuminelApi;
+import dev.luminel.api.PointLight;
+import dev.luminel.api.PoseSource;
+import dev.luminel.testkit.KitEngines;
+import dev.luminel.testkit.TestLuminel;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.stream.IntStream;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The test kit keeps lights as the registry it stands in for does: one script, played through the API against both at
+ * once, a frame drawn after each step and each tick, leaves every group the same lights, flashes and settings, every
+ * handle removed or not and drawing the same light, and both saying alike whether a group has lights.
+ */
+@Tag("startsApi")
+class KitContractTest {
+    private static final Both BOTH = new Both();
+    /** How far the frames' game draws the world, in blocks, and the lights its backend takes. */
+    private static final double VIEW_DISTANCE = 64;
+    private static final int MAX_LIGHTS = 256;
+    /** The leases the script gives, first and later, and its flash's length, in client ticks. */
+    private static final int LEASE_TICKS = 3;
+    private static final int LATER_LEASE_TICKS = 5;
+    private static final int FLASH_TICKS = 2;
+
+    private final LightOwner owner = LuminelApi.owner("contract-mod");
+    /** The script's groups and the handles it was given, compared after each step. */
+    private final List<LightGroup> groups = new ArrayList<>();
+    private final List<LightHandle> handles = new ArrayList<>();
+    private LightRegistry registry;
+    private TestLuminel kit;
+
+    @BeforeAll
+    static void startTheApiWithBoth() {
+        LuminelApi.start(BOTH);
+    }
+
+    @BeforeEach
+    void freshEngines() {
+        registry = new LightRegistry(Ships.NONE, () -> 0);
+        kit = KitEngines.apart();
+        BOTH.registry = registry;
+        BOTH.kit = KitEngines.engineOf(kit);
+    }
+
+    @Test
+    void oneScriptLeavesBothTheSameLightsHandlesAndSettings() {
+        LightGroup lamps = compared(owner.group().lease(LEASE_TICKS).priority(LightPriority.HIGH).shadows(false));
+        LightGroup strip = compared(owner.group());
+        LightGroup sparks = compared(owner.group().smooth(false));
+        compared(owner.group().priority(LightPriority.LOW));
+        handles.add(lamps.add(light(1)));
+        handles.add(lamps.add(light(2)));
+        handles.add(lamps.add(light(3)));
+        strip.set(lights(10, 4));
+        sparks.flash(light(20), FLASH_TICKS);
+        frameAndCompare("placed");
+        handles.get(1).set(light(4));
+        handles.get(0).remove();
+        strip.set(lights(10, 2));
+        strip.set(lights(30, 5));
+        frameAndCompare("changed");
+        tickAndCompare(FLASH_TICKS, "the flash run out");
+        lamps.renew();
+        tickAndCompare(LEASE_TICKS, "the lease run out after a renewal");
+        handles.add(lamps.add(light(5)));
+        handles.add(lamps.add(light(6)));
+        lamps.set(List.of(light(7)));
+        frameAndCompare("set over handles");
+        PoseSource still = (partialTick, localToWorld) -> true;
+        strip.follow(still);
+        sparks.shadows(true).smooth(true);
+        lamps.lease(LATER_LEASE_TICKS);
+        frameAndCompare("settings given");
+        owner.clear();
+        frameAndCompare("owner cleared");
+        strip.set(lights(40, 3));
+        handles.add(sparks.add(light(8)));
+        frameAndCompare("lit again");
+        registry.leaveLevel();
+        kit.reset();
+        frameAndCompare("level left");
+        strip.set(lights(50, 2));
+        handles.add(lamps.add(light(9)));
+        tickAndCompare(LATER_LEASE_TICKS, "lit after leaving, the later lease run out");
+    }
+
+    /** A group the script plays, compared after each step. */
+    private LightGroup compared(LightGroup group) {
+        groups.add(group);
+        return group;
+    }
+
+    /** A frame drawn, every light shown, then both compared. */
+    private void frameAndCompare(String when) {
+        registry.frame(new Viewpoint(0, 0, 0, 0F, VIEW_DISTANCE, Sight.EVERYTHING), MAX_LIGHTS, LightKind.all());
+        registry.noteShown(light -> true);
+        for (int at = 0; at < groups.size(); at++) {
+            LightGroup group = groups.get(at);
+            Group record = registry.recordOf(group);
+            String which = when + ", group " + at;
+            assertEquals(kit.lights(group), record == null ? List.of() : lightsOf(record.lights), which);
+            assertEquals(kit.flashes(group), record == null ? List.of() : lightsOf(record.flashes), which);
+            assertEquals(kit.settings(group), settingsOf(record == null ? new Group(owner, 0) : record), which);
+        }
+        for (LightHandle handle : handles) {
+            assertEquals(BOTH.kit.removed(handle), registry.removed(handle), when);
+            assertEquals(BOTH.kit.light(handle), registry.light(handle), when);
+        }
+    }
+
+    /** That many client ticks of both, each followed by a frame and compared. */
+    private void tickAndCompare(int ticks, String when) {
+        for (int tick = 1; tick <= ticks; tick++) {
+            registry.tick();
+            kit.tick();
+            frameAndCompare(when + ", tick " + tick);
+        }
+    }
+
+    private static List<Light> lightsOf(List<PlacedLight> placed) {
+        return placed.stream().map(PlacedLight::light).toList();
+    }
+
+    private static TestLuminel.Settings settingsOf(Group record) {
+        return new TestLuminel.Settings(record.priority, record.givenPose(), record.leaseTicks(), record.shadows,
+            record.smooth);
+    }
+
+    private static Light light(int x) {
+        return PointLight.at(x, 0, 0);
+    }
+
+    /** That many lights in a row along x from {@code x}. */
+    private static List<Light> lights(int x, int count) {
+        return IntStream.range(x, x + count).mapToObj(KitContractTest::light).toList();
+    }
+
+    /**
+     * The engine the API is started with here: every call goes to the registry and to the kit alike, answered as the
+     * registry answers, but whether a group has lights, which both must say alike.
+     */
+    private static final class Both implements LightEngine {
+        LightRegistry registry;
+        LightEngine kit;
+
+        @Override
+        public void add(LightGroup group, LightHandle handle, Light light) {
+            registry.add(group, handle, light);
+            kit.add(group, handle, light);
+        }
+
+        @Override
+        public void set(LightHandle handle, Light light) {
+            registry.set(handle, light);
+            kit.set(handle, light);
+        }
+
+        @Override
+        public void set(LightGroup group, List<? extends Light> lights) {
+            registry.set(group, lights);
+            kit.set(group, lights);
+        }
+
+        @Override
+        public void flash(LightGroup group, Light light, int ticks) {
+            registry.flash(group, light, ticks);
+            kit.flash(group, light, ticks);
+        }
+
+        @Override
+        public Light light(LightHandle handle) {
+            return registry.light(handle);
+        }
+
+        @Override
+        public void remove(LightHandle handle) {
+            registry.remove(handle);
+            kit.remove(handle);
+        }
+
+        @Override
+        public float shown(LightHandle handle) {
+            return registry.shown(handle);
+        }
+
+        @Override
+        public float shown(LightGroup group, int position) {
+            return registry.shown(group, position);
+        }
+
+        @Override
+        public boolean removed(LightHandle handle) {
+            return registry.removed(handle);
+        }
+
+        @Override
+        public void clear(LightGroup group) {
+            registry.clear(group);
+            kit.clear(group);
+        }
+
+        @Override
+        public void clear(LightOwner owner) {
+            registry.clear(owner);
+            kit.clear(owner);
+        }
+
+        @Override
+        public boolean hasLights(LightGroup group) {
+            boolean has = registry.hasLights(group);
+            assertEquals(has, kit.hasLights(group), "whether the group has lights");
+            return has;
+        }
+
+        @Override
+        public void renew(LightGroup group) {
+            registry.renew(group);
+            kit.renew(group);
+        }
+
+        @Override
+        public void settings(LightGroup group, GroupSettings given) {
+            registry.settings(group, given);
+            kit.settings(group, given);
+        }
+
+        @Override
+        public LightStatus status() {
+            return registry.status();
+        }
+
+        @Override
+        public void afterLights(Consumer<LitFrame> drawing) {
+            registry.afterLights(drawing);
+            kit.afterLights(drawing);
+        }
+    }
+}

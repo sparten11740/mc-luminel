@@ -147,6 +147,11 @@ final class Group {
         return given != null;
     }
 
+    /** The pose given while the mod still holds it, or null for world coordinates. */
+    PoseSource givenPose() {
+        return given == null ? null : given.get();
+    }
+
     /** Holds the pose given strongly, as the group is lit, so that it follows it while it has lights. */
     void holdPose() {
         pose = given == null ? null : given.get();
@@ -173,6 +178,11 @@ final class Group {
     /** Whether the group has a lease, which clears it unless renewed in time. */
     boolean leased() {
         return leaseTicks > 0;
+    }
+
+    /** The lease's length in ticks, or 0 for none. */
+    int leaseTicks() {
+        return leaseTicks;
     }
 
     /** Runs the lease down a tick; whether it ran out with lights still placed. */

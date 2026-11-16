@@ -26,6 +26,11 @@ dependencies {
     "testImplementation"(platform("org.junit:junit-bom:5.11.4"))
     "testImplementation"("org.junit.jupiter:junit-jupiter")
     "testRuntimeOnly"("org.junit.platform:junit-platform-launcher")
+    // The test kit, which a test holds to the registry it stands in for, on the node's own API and the game's JOML.
+    "testImplementation"(project(":luminel-api-testkit")) {
+        exclude(group = "dev.luminel", module = "luminel-api")
+        exclude(group = "org.joml")
+    }
 }
 
 extra["testSources"] = parent!!.projectDir.resolve("src/test/java")

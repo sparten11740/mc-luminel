@@ -28,7 +28,8 @@ import org.junit.jupiter.api.Test;
 /**
  * The kit as a mod's test meets it: started before each test, the same kit reset, it holds lights by owner, group and
  * position with their handles and settings, runs leases and flashes down by the tick, shows lights as told and only
- * where the status draws them, and calls what was handed to afterLights, on any thread, only while the status says so.
+ * where the status draws them, and calls what was handed to afterLights, on any thread, only while the status says so,
+ * one that throws not again.
  */
 class TestLuminelTest {
     private static final PointLight RED = PointLight.at(1, 2, 3).colour(0xFF0000);
@@ -140,8 +141,24 @@ class TestLuminelTest {
         assertFalse(handle.drawn());
         luminel.status(LightStatus.none());
         assertEquals(0F, group.shown(0));
+        luminel.status(LightStatus.none().drawing(true).kinds(Set.of(PointLight.class)));
+        assertEquals(0F, group.shown(0), "a backend drawing no light at once");
         assertThrows(IllegalArgumentException.class, () -> luminel.shown(group, 2, 1F));
         assertThrows(IllegalArgumentException.class, () -> luminel.shown(1.5F));
+    }
+
+    @Test
+    void oneDrawingAfterTheLightsThatThrowsIsNotCalledAgainAndItsFailureComesOnceTheOthersAreCalled() {
+        List<String> called = new ArrayList<>();
+        LuminelApi.afterLights(frame -> {
+            called.add("throws");
+            throw new IllegalStateException("a mod's mistake");
+        });
+        LuminelApi.afterLights(frame -> called.add("draws"));
+        LitFrame frame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
+        assertThrows(IllegalStateException.class, () -> luminel.callAfterLights(frame));
+        luminel.callAfterLights(frame);
+        assertEquals(List.of("throws", "draws", "draws"), called);
     }
 
     @Test

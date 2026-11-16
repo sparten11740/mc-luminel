@@ -105,8 +105,11 @@ the build: change the example and its copy together, and the guide's prose with 
 - `luminel-api-testkit/` builds the test kit for mods, `dev.luminel:luminel-api-testkit` at the library's version,
   Java 17, on the API alone and no test framework: `TestLuminel`, which a mod's unit test starts the API with in
   Luminel's place (docs/guide.md 14, docs/plan.md 4), and which luminel-api's tests and the guide's examples run
-  against too. Its tests (`luminel-api-testkit/src/test`) share one JVM, as a mod's do; `./gradlew
-  :luminel-api-testkit:publishToMavenLocal` puts it beside the API. It is not the API: the dump does not hold it.
+  against too. Its tests (`luminel-api-testkit/src/test`) share one JVM, as a mod's do, and every node's
+  `KitContractTest` plays one script through the API against the kit and the registry at once, holding the lights,
+  handles and settings it keeps to Luminel's (reaching the kit through `src/test`'s `dev.luminel.testkit.KitEngines`);
+  `./gradlew :luminel-api-testkit:publishToMavenLocal` puts it beside the API. It is not the API: the dump does not
+  hold it.
 - `luminel-packs/` builds Luminel for Shader Packs (`luminel_packs`), the optional jar beside Luminel that writes a
   patched copy of each shader pack it knows on the player's machine (docs/shader-packs.md), one jar per loader,
   `luminel-packs-<version>+neoforge.jar` and `+fabric.jar` in `build/libs`, at its own version

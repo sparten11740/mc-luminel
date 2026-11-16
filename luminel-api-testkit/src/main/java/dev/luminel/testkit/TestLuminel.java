@@ -35,6 +35,11 @@ import java.util.function.Consumer;
  * call it before each test, and every test class in the JVM shares the one kit. The thread that first calls it is the
  * client's main thread from then on, so tests that place lights run on that thread, not in parallel; what is drawn
  * after the lights may be handed over on any thread, as in the game.
+ *
+ * <p>It draws no frames, so it differs from Luminel in three ways: a flash's ticks run from its placing, where Luminel
+ * counts them from the first frame that draws it, as soon as a frame does unless it waits for its shadow; it keeps
+ * every light placed, where Luminel keeps 65,536 of a mod's and looks at its nearest 4,096; and a light is shown as the
+ * test says. How it keeps lights, handles, leases and settings is held to Luminel's own by a test in Luminel's build.
  */
 public final class TestLuminel {
     /** What the status says until a test says otherwise: Luminel's own renderer drawing. */
@@ -59,6 +64,16 @@ public final class TestLuminel {
     private float shownByDefault = 1F;
 
     private TestLuminel() {
+    }
+
+    /** A kit apart from the API, for Luminel's own test holding the kit to its registry; a mod's tests start theirs. */
+    static TestLuminel apart() {
+        return new TestLuminel();
+    }
+
+    /** The kit's side of the API, which the API hands its calls to once started with it. */
+    LightEngine engine() {
+        return engine;
     }
 
     /**
@@ -102,7 +117,7 @@ public final class TestLuminel {
     /**
      * Shows every light at that fade, from 0 to 1, but those shown at one of their own: what a handle's or a group's
      * {@code shown()} gives, and {@code drawn()} by it. Every light is shown whole until told otherwise, and at 0
-     * whatever it is told while the status draws nothing or not the light's kind.
+     * whatever it is told while the status draws nothing, no light at once or not the light's kind.
      */
     public TestLuminel shown(float fade) {
         shownByDefault = checked(fade);
@@ -157,13 +172,36 @@ public final class TestLuminel {
 
     /**
      * Calls what mods handed {@link LuminelApi#afterLights} with that frame, as Luminel does each frame once its light
-     * is on the picture, and only while the status says so ({@link LightStatus#afterLights()}).
+     * is on the picture, and only while the status says so ({@link LightStatus#afterLights()}). One that throws is not
+     * called again and stops no other, as in Luminel, which logs it; the kit throws the first failure once the others
+     * have been called, so that the test sees it.
      */
     public void callAfterLights(LitFrame frame) {
         Objects.requireNonNull(frame, "frame");
-        if (status.afterLights()) {
-            afterLights.forEach(drawing -> drawing.accept(frame));
+        if (!status.afterLights()) {
+            return;
         }
+        Throwable first = null;
+        for (Consumer<LitFrame> drawing : afterLights) {
+            try {
+                drawing.accept(frame);
+            } catch (RuntimeException | LinkageError failure) {
+                afterLights.remove(drawing);
+                first = first == null ? failure : suppressing(first, failure);
+            }
+        }
+        if (first instanceof RuntimeException runtime) {
+            throw runtime;
+        }
+        if (first != null) {
+            throw (LinkageError) first;
+        }
+    }
+
+    /** The first failure, with a later one noted as suppressed by it. */
+    private static Throwable suppressing(Throwable first, Throwable later) {
+        first.addSuppressed(later);
+        return first;
     }
 
     /** The owner's groups that have lights or flashes now, in the order the kit was first handed each. */
@@ -226,9 +264,13 @@ public final class TestLuminel {
         kept.flashes.clear();
     }
 
-    /** The fade a placed light is shown at: none where it is removed or the status does not draw its kind. */
+    /**
+     * The fade a placed light is shown at: none where it is removed, or the status draws no light at all or not its
+     * kind.
+     */
     private float fade(Placed placed) {
-        if (placed == null || !status.drawing() || !status.draws(placed.light.getClass())) {
+        LightStatus now = status;
+        if (placed == null || !now.drawing() || now.maxLights() == 0 || !now.draws(placed.light.getClass())) {
             return 0F;
         }
         return placed.fade != null ? placed.fade : shownByDefault;
