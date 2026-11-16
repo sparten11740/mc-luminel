@@ -303,13 +303,13 @@ function midnight(node) {
 }
 
 /**
- * Puts everything back as every check starts: no test lights, the backend picked as the run asks, the lights drawn
- * under a shader pack where the run has one (the packs check alone plays the setting's default), shadows on and ships'
- * shadows as the run asks, the script's lights smooth, the camera the player's own and the player on the spot they
- * joined the world on, at midnight.
+ * Puts everything back as every check starts: no test lights, glow or debug overlay, the backend picked as the run
+ * asks, the lights drawn under a shader pack where the run has one (the packs check alone plays the setting's
+ * default), shadows on and ships' shadows as the run asks, the script's lights smooth, the camera the player's own and
+ * the player on the spot they joined the world on, at midnight.
  */
 function backToStart(node, [x, y, z], backend) {
-  send(node, "?luminel:light clear; ?camera reset");
+  send(node, "?luminel:light clear; ?luminel:glow off; ?cmd luminel debug off; ?camera reset");
   midnight(node);
   must(node, `luminel:backend ${backend}; luminel:shaderpacks draw; luminel:shadows on; `
     + `luminel:shipshadows ${RUN.shipShadows}; luminel:smooth on; server tp @p ${x} ${y} ${z} 0 0; wait 5t`);
@@ -503,6 +503,16 @@ function ownShadingHere(node, check) {
 function logLines(node) {
   const log = join(runDir(node), "logs", "latest.log");
   return existsSync(log) ? readFileSync(log, "utf8").split("\n") : [];
+}
+
+/** How far the client's log runs now, for {@link loggedSince} to read only what is logged after. */
+function logMark(node) {
+  return logLines(node).join("\n").length;
+}
+
+/** The lines the client has logged since the mark was taken. */
+function loggedSince(node, mark) {
+  return logLines(node).join("\n").slice(mark).split("\n");
 }
 
 // The game starts with Luminel in it: its client half logs that it started, and the play tests' commands answer.
@@ -1027,9 +1037,9 @@ function checkCap(node, start) {
  * Blockpilot's own message log hears only what the server sends.
  */
 function chat(node, command) {
-  const before = logLines(node).join("\n").length;
+  const mark = logMark(node);
   must(node, `cmd ${command}; wait 5t`);
-  return logLines(node).join("\n").slice(before).split("\n").filter((line) => line.includes(CHAT))
+  return loggedSince(node, mark).filter((line) => line.includes(CHAT))
     .map((line) => line.slice(line.indexOf(CHAT) + CHAT.length));
 }
 
@@ -1607,12 +1617,28 @@ function blueOverRed(region) {
   return Math.round(region.b - region.r);
 }
 
-/** Writes the check's resource pack into a node's run folder, giving the listed block a light as written. */
-function writeTestPack(node, light) {
+// The description the checks' resource pack carries, by which a pack of its name in the run folder is known as theirs.
+const TEST_PACK_DESCRIPTION = "Luminel's play tests";
+
+/**
+ * The folder of the checks' resource pack in a node's run folder, which they write and delete; refused where a pack of
+ * that name is there already and not theirs.
+ */
+function testPackFolder(node) {
   const folder = join(runDir(node), "resourcepacks", TEST_PACK);
+  const meta = join(folder, "pack.mcmeta");
+  if (existsSync(folder) && !(existsSync(meta) && readFileSync(meta, "utf8").includes(TEST_PACK_DESCRIPTION))) {
+    throw new Error(`${folder} is not the checks' own pack, and they would replace it and then delete it: move it `
+      + "out of the run folder first");
+  }
+  return folder;
+}
+
+/** Writes the check's resource pack into its folder, giving the listed block a light as written. */
+function writeTestPack(folder, light) {
   const lights = join(folder, "assets", "luminel_test", "luminel", "block_lights");
   mkdirSync(lights, { recursive: true });
-  writeFileSync(join(folder, "pack.mcmeta"), JSON.stringify({ pack: { description: "Luminel's play tests",
+  writeFileSync(join(folder, "pack.mcmeta"), JSON.stringify({ pack: { description: TEST_PACK_DESCRIPTION,
     pack_format: 34, supported_formats: [34, 999], min_format: 34, max_format: 999 } }));
   writeFileSync(join(lights, "test.json"), `{\n  "format_version": 1,\n  "priority": 10,\n`
     + `  "luminel:block_lights": {\n    "minecraft:${LISTED_BLOCK}": ${light}\n  }\n}\n`);
@@ -1695,6 +1721,7 @@ function checkBlockLights(node, start) {
   const [x, y, z] = centre.map(Math.floor);
   const spots = { beside: onPad(centre, LISTED_SPOT_EAST, 0) };
   const placed = (count) => (report) => blockLightsPlaced(report) === count;
+  const pack = testPackFolder(node);
   try {
     send(node, `?luminel:packs off ${VANILLA_PACK}; ?luminel:packs off ${TEST_PACK}`);
     must(node, `server setblock ${x} ${y} ${z} minecraft:${LISTED_BLOCK}`);
@@ -1708,19 +1735,21 @@ function checkBlockLights(node, start) {
     expect(blueOverRed(on.beside) - blueOverRed(off.beside) >= BLUER,
       "the built-in pack on, a soul lantern turns the pad beside it blue",
       `blue over red ${blueOverRed(off.beside)} without the pack, ${blueOverRed(on.beside)} with it`);
-    writeTestPack(node, `{ "light_color": "#FF2020" }`);
+    writeTestPack(pack, `{ "light_color": "#FF2020" }`);
     loadingResources(node, `luminel:packs on ${TEST_PACK}`);
     const red = read(node, `wait ${STAND_IN_SETTLE}`, spots);
     expect(change(off, red, "beside", "r") >= BESIDE_LIT, "a pack outranking the built-in one turns the pad red",
       `redness ${change(off, red, "beside", "r")} over the game's light alone`);
-    writeTestPack(node, `{ "light_color": "#2040FF" }`);
+    writeTestPack(pack, `{ "light_color": "#2040FF" }`);
     loadingResources(node, "luminel:packs reload");
     const blue = read(node, `wait ${STAND_IN_SETTLE}`, spots);
     expect(blueOverRed(blue.beside) - blueOverRed(off.beside) >= BLUER,
       "its file changed and the resources loaded again, blue", `blue over red ${blueOverRed(blue.beside)}`);
-    writeTestPack(node, `{\n      "light_color": "no colour"\n    }`);
+    writeTestPack(pack, `{\n      "light_color": "no colour"\n    }`);
+    const mark = logMark(node);
     loadingResources(node, "luminel:packs reload");
-    const told = logLines(node).some((line) => line.includes(`${TEST_PACK}, line 6:`) && line.includes("light_color"));
+    const told = loggedSince(node, mark)
+      .some((line) => line.includes(`${TEST_PACK}, line 6:`) && line.includes("light_color"));
     expect(told, "a mistake in a pack's file is logged with the file and its line");
     send(node, `?luminel:packs off ${VANILLA_PACK}; ?luminel:packs off ${TEST_PACK}`);
     expect(blockLightsSay(node, placed(0)), "with the packs off again, no light is placed",
@@ -1733,7 +1762,7 @@ function checkBlockLights(node, start) {
   } finally {
     send(node, `?luminel:packs off ${VANILLA_PACK}; ?luminel:packs off ${TEST_PACK}`);
     send(node, `?server setblock ${x} ${y} ${z} minecraft:air`);
-    rmSync(join(runDir(node), "resourcepacks", TEST_PACK), { recursive: true, force: true });
+    rmSync(pack, { recursive: true, force: true });
   }
 }
 
@@ -1747,12 +1776,11 @@ const MOVING_SPOT_EAST = 1.2;
 const ENTITY_MOVE = 7;
 const TEST_TAG = "luminel_test";
 
-/** Writes the check's resource pack into a node's run folder, giving the listed item and entity a light each. */
-function writeMovingPack(node) {
-  const folder = join(runDir(node), "resourcepacks", TEST_PACK);
+/** Writes the check's resource pack into its folder, giving the listed item and entity a light each. */
+function writeMovingPack(folder) {
   const lights = join(folder, "assets", "luminel_test", "luminel", "lights");
   mkdirSync(lights, { recursive: true });
-  writeFileSync(join(folder, "pack.mcmeta"), JSON.stringify({ pack: { description: "Luminel's play tests",
+  writeFileSync(join(folder, "pack.mcmeta"), JSON.stringify({ pack: { description: TEST_PACK_DESCRIPTION,
     pack_format: 34, supported_formats: [34, 999], min_format: 34, max_format: 999 } }));
   writeFileSync(join(lights, "moving.json"), JSON.stringify({ format_version: 1, priority: 10,
     "luminel:item_lights": { [`minecraft:${LISTED_ITEM}`]: { light_color: "#2040FF", reach: MOVING_REACH } },
@@ -1847,9 +1875,10 @@ function checkEntityLights(node, start) {
   }
   const centre = layPad(node, start);
   const spots = { beside: onPad(centre, MOVING_SPOT_EAST, 0),
-    moved: onPad(centre, ENTITY_MOVE - LISTED_SPOT_EAST, 0) };
+    moved: onPad(centre, ENTITY_MOVE - MOVING_SPOT_EAST, 0) };
   const [x, y, z] = pos(centre).split(",");
   const home = start.join(" ");
+  const pack = testPackFolder(node);
   try {
     send(node, `?luminel:packs off ${VANILLA_PACK}; ?luminel:packs off ${TEST_PACK}`);
     const off = read(node, `server tp @p ${x} ${y} ${z} 0 0; ${holds("mainhand", "soul_torch")}; wait ${SETTLE}`,
@@ -1864,7 +1893,7 @@ function checkEntityLights(node, start) {
       "the built-in pack on, a held soul torch turns the pad round the player blue",
       `blue over red ${blueOverRed(off.beside)} without the pack, ${blueOverRed(torch.beside)} with it`);
     must(node, `luminel:packs off ${VANILLA_PACK}; ${holds("mainhand", LISTED_ITEM)}`);
-    writeMovingPack(node);
+    writeMovingPack(pack);
     loadingResources(node, `luminel:packs on ${TEST_PACK}`);
     expect(movingLightsPlaced(node, 1), "a pack listing an item, the one the player holds is given a light",
       must(node, "luminel:status").entity_lights);
@@ -1901,7 +1930,7 @@ function checkEntityLights(node, start) {
   } finally {
     send(node, `?luminel:packs off ${VANILLA_PACK}; ?luminel:packs off ${TEST_PACK}`);
     send(node, `?server kill @e[tag=${TEST_TAG}]; ?${holds("mainhand", "air")}; ?${holds("offhand", "air")}`);
-    rmSync(join(runDir(node), "resourcepacks", TEST_PACK), { recursive: true, force: true });
+    rmSync(pack, { recursive: true, force: true });
   }
 }
 
@@ -1928,6 +1957,9 @@ function checkStandInWarm(node, start) {
     const standing = read(node, `luminel:light add strip ${ends} colour=${WARM_WHITE} `
       + `reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 standin=on; wait ${STAND_IN_SETTLE}`, spots);
     photograph(node, "stand-in-warm");
+    const placed = must(node, "luminel:lights").rows.find((row) => row.name === "strip");
+    expect(placed.stands_in_for === 2 * STAND_IN_HALF + 1, "the warm-white strip stands in for each of its blocks",
+      `${placed.stands_in_for} blocks; ${must(node, "luminel:status").standing_in}`);
     expect(warmth(standing) >= warmth(alone) && standing.beside.r >= alone.beside.r - STILL,
       "standing in for its blocks' game light, a warm-white strip leaves the pad beside it as warm as that light did",
       `${colour(alone)} by the game's light alone, red ${warmth(alone)} over blue; ${colour(standing)} standing in, `
