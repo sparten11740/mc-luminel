@@ -36,12 +36,8 @@ const float LUMINEL_DISTANCE_FALLOFF = 1.0;
 // How far behind a facing light a surface fades out, in blocks: the wall a strip lies on is lit, the room behind the
 // wall is not.
 const float LUMINEL_BEHIND_FADE = 0.5;
-// How far off a surface turned the same way as a facing light the light seems to shine from, in blocks, straight out
-// from the surface: a strip lying on a floor lights the floor round it, as an LED strip does, where light from the
-// floor's own plane would only graze it. A surface turned square to the light takes its light from the stretch itself,
-// so a wall above a strip on the floor is brightest by the strip, as cove light is; a surface between takes it from
-// part of the way out, still over the strip, so both surfaces beside a strip in a corner, facing out of it, are
-// brightest at the strip too. Distance, reach and the fade behind the light are still measured from the strip itself.
+// How far a facing light shines from off a surface turned its way, in blocks along the surface's normal, scaled by how
+// far it turns that way: a floor strip lights its floor, yet a wall or a corner beside it is brightest at the strip.
 const float LUMINEL_FACING_LIFT = 0.5;
 // </shared with luminel.glsl>
 // Below this brightness a pixel's hue is too noisy to trust, so luminelHue fades it towards white.
@@ -150,8 +146,8 @@ float luminelStretchLambert(vec3 normal, vec3 toStart, vec3 along, float lengthS
 // The colour one light adds to a surface at a position with that normal, from the light's four vec4s (one end with its
 // reach, the other end, its colour times its intensity and fade, the way it faces), all in one space: view space in
 // Luminel's renderer, world axes relative to the camera in a shader pack. Its falloff from the nearest point of its
-// stretch, how squarely the surface faces the stretch (luminelStretchLambert, a facing light's lifted off the surface
-// by LUMINEL_FACING_LIFT as far as the surface turns the light's way), and how much of it its facing lets through.
+// stretch, how squarely the surface faces the stretch (luminelStretchLambert, lifted by LUMINEL_FACING_LIFT), and how
+// much of it its facing lets through.
 // distanceSquared is given the distance from the position to that nearest point, squared, for a shader that goes on
 // by it (luminelOnSurface), so the nearest point is found once a light.
 vec3 luminelShadeMeasured(vec3 position, vec3 normal, vec4 first, vec4 second, vec4 colour, vec4 facing,

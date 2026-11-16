@@ -1244,11 +1244,8 @@ function checkCove(node, start) {
   }
 }
 
-// A strip lying flush in the edge where two surfaces meet, facing diagonally out of the corner as an LED strip there
-// does (the two surfaces' outward normals, added): how far from each surface it lies, how far it runs each way from
-// its middle, its reach and its intensity, low enough that neither surface reaches 255 by the strip; how far from the
-// edge the three spots on each surface lie, in blocks, and the radius of each, small enough that the nearest keeps to
-// its own surface; and how much more, at least, the strip raises each spot's redness than the next one out.
+// A corner strip, facing out of the corner: its offset from each surface, half length, reach and intensity (no surface
+// at 255); the three spots' distances from the edge and radius, in blocks; the least redness step from spot to spot.
 const CORNER_OFF = 1 / 32;
 const CORNER_HALF = 2;
 const CORNER_REACH = 4;
@@ -1256,24 +1253,18 @@ const CORNER_INTENSITY = 0.4;
 const CORNER_SPOTS = [0.1, 0.3, 0.9];
 const CORNER_SPOT = 0.05;
 const CORNER_BRIGHTER = 5;
-// How far the ceiling over the wall's top, and the wall met at the wall's northern end, reach west of the wall's face,
-// in blocks, and how far from the edge, along each surface, the camera looks at it from.
+// How far the ceiling and end wall reach west of the wall's face, and the camera's distance from the edge, in blocks.
 const CORNER_WIDE = 3;
 const CORNER_CAMERA_OFF = 2.5;
 
-/**
- * The three spots on a surface beside a corner strip, by how far from the edge they lie: edge a point of the edge and
- * along the way from it over the surface, of unit length; out, the surface's outward normal, lifts each just off it.
- */
+/** The three spots on a surface beside a corner strip: from edge along the surface, lifted off it along out. */
 function cornerSpots(edge, along, out) {
   return CORNER_SPOTS.map((off) => edge.map((at, axis) => at + along[axis] * off + out[axis] * SURFACE));
 }
 
 /**
- * Lights a corner with a red strip along its edge and says how the two surfaces beside it are lit: edge the middle of
- * the edge, run the way the strip runs and first and second the ways from the edge over each surface, all of unit
- * length, so each surface's outward normal is the other's way. Each surface must be lit by the edge and fall off from
- * it, spot by spot, where light taken from before the strip along its facing is brightest a quarter of a block out.
+ * Lights a corner with a red strip along its edge (run) and checks both surfaces (first and second, the unit ways from
+ * the edge over each) are brightest at the edge and fall off spot by spot.
  */
 function lightCorner(node, scene, edge, run, first, second) {
   const facing = first.map((at, axis) => (at + second[axis]) * Math.SQRT1_2);
@@ -1297,10 +1288,8 @@ function lightCorner(node, scene, edge, run, first, second) {
     .join(", ")).join("; "));
 }
 
-// A strip flush in a corner lights both surfaces beside it brightest at the strip (docs/plan.md 5): a red strip along
-// the edge where a ceiling meets a wall, facing diagonally down out of the corner, reddens the wall under it and the
-// ceiling beside it most by the edge and less spot by spot away from it, with no dark gap at the edge and no band of
-// light floating off it; and so do one along the wall's foot and one standing in the corner of two walls.
+// A strip in a corner lights both surfaces brightest at the strip: at a ceiling edge, a wall's foot and between two
+// walls (docs/plan.md 5).
 function checkCorner(node, start) {
   if (!ownShadingHere(node, "corner")) {
     return;
@@ -1432,14 +1421,10 @@ function checkStandIn(node, start) {
   }
 }
 
-// The warm white an LED-strip mod hands a strip standing in for its blocks' game light, about the colour the game's
-// own block light shows on white beside a lamp in the dark.
+// Warm white, about the game's own block light on white.
 const WARM_WHITE = "ffe2b0";
 
-// A warm-white strip standing in for its blocks' game light reads no cooler than that light did (docs/plan.md 5): the
-// strip of the stand-in check in warm white, standing in under the night sky, leaves the pad beside it with its red
-// over its blue by at least as much as the game's light alone showed and no darker, where the strip's own light
-// screened over the moonlit pad, the game's warm light taken out, read cooler, the moon's blue showing through.
+// A warm-white strip standing in reads no cooler or darker beside it than its blocks' game light alone (plan 5).
 function checkStandInWarm(node, start) {
   if (!drawsHere(node, "stand-in-warm")) {
     return;

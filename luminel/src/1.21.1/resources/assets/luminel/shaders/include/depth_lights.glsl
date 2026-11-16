@@ -293,10 +293,8 @@ const int STAND_IN_KEPT = 16;
 
 // What the lights standing in for their blocks' game light do at a pixel, summed over them: the colour to recolour the
 // game's light to, each light's hue by how far it reaches the pixel, with those weights' sum, and the share of the
-// game's light no light recolours; how far those hues are the game's own block light's (luminelLikeGameLight),
-// weighted alike, and the hue that light shows in at the pixel (luminelStandInGameHue), unknown until the grids are
-// read; what they deliver there themselves, shaded only until that is enough to replace the blocks' light wholly; and
-// how much of its colour each of the first of them shaded delivers, kept, with how many were shaded.
+// game's light no light recolours; how far those hues are the game's block light's, and that light's hue at the pixel;
+// what they deliver, shaded until it replaces the blocks' light; and what each of the first shaded delivers, kept.
 struct StandIn {
     vec3 tint;
     float weight;
@@ -368,8 +366,7 @@ void shadeStandIn(int light, Lit lit, inout StandIn sum) {
 }
 
 // The light a light of the lights' block delivers to a pixel and its distance squared, as delivered gives them: for
-// one standing in, in the colour it shows in there (luminelStandInColour), and for one that was shaded for the sum,
-// as the sum kept it, at counting those standing in so far.
+// one standing in, in its colour there (luminelStandInColour), as the sum kept it if shaded for it.
 vec3 deliveredOnce(int light, Lit lit, StandIn sum, inout int at, out float distanceSquared) {
     vec4 colour = Lights[light * 4 + 2];
     if (!luminelStandsIn(colour)) {
