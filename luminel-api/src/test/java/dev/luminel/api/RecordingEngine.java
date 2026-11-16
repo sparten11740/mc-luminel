@@ -39,13 +39,13 @@ public final class RecordingEngine implements LightEngine {
     }
 
     @Override
-    public boolean drawn(LightHandle handle) {
-        return false;
+    public float shown(LightHandle handle) {
+        return 0F;
     }
 
     @Override
-    public boolean drawn(LightGroup group, int position) {
-        return false;
+    public float shown(LightGroup group, int position) {
+        return 0F;
     }
 
     @Override

@@ -66,6 +66,7 @@ class BeforeStartTest {
         assertTrue(removed.removed());
         assertFalse(kept.removed());
         assertFalse(kept.drawn(), "nothing is drawn before Luminel starts");
+        assertEquals(0F, kept.shown(), "nothing is drawn before Luminel starts");
     }
 
     @Test
@@ -77,6 +78,7 @@ class BeforeStartTest {
         assertEquals(PointLight.at(7, 8, 9), kept.light());
         assertNull(removed.light());
         assertFalse(strip.drawn(0));
+        assertEquals(0F, strip.shown(0));
     }
 
     @Test

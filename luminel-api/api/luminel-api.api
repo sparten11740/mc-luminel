@@ -25,6 +25,7 @@ public final class dev.luminel.api.LightGroup {
   public dev.luminel.api.LightGroup shadows(boolean);
   public dev.luminel.api.LightHandle add(dev.luminel.api.Light);
   public dev.luminel.api.LightOwner owner();
+  public float shown(int);
   public java.lang.String toString();
   public void clear();
   public void flash(dev.luminel.api.Light, int);
@@ -36,6 +37,7 @@ public final class dev.luminel.api.LightHandle {
   public boolean drawn();
   public boolean removed();
   public dev.luminel.api.Light light();
+  public float shown();
   public void remove();
   public void set(dev.luminel.api.Light);
 }
@@ -151,11 +153,11 @@ public final class dev.luminel.api.SpotLight extends dev.luminel.api.Light {
 }
 
 public interface dev.luminel.api.LightEngine {
-  public abstract boolean drawn(dev.luminel.api.LightGroup, int);
-  public abstract boolean drawn(dev.luminel.api.LightHandle);
   public abstract boolean removed(dev.luminel.api.LightHandle);
   public abstract dev.luminel.api.Light light(dev.luminel.api.LightHandle);
   public abstract dev.luminel.api.LightStatus status();
+  public abstract float shown(dev.luminel.api.LightGroup, int);
+  public abstract float shown(dev.luminel.api.LightHandle);
   public abstract void add(dev.luminel.api.LightGroup, dev.luminel.api.LightHandle, dev.luminel.api.Light);
   public abstract void clear(dev.luminel.api.LightGroup);
   public abstract void clear(dev.luminel.api.LightOwner);

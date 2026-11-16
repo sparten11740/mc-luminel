@@ -104,9 +104,12 @@ final class PlacedLight implements DrawnLight {
         }
     }
 
-    /** Whether it was drawn in the last frame: holding one of the backend's places, and shown by it. */
-    boolean drawnLastFrame() {
-        return drawn && shown;
+    /**
+     * The fade it was drawn at in the last frame, holding one of the backend's places and shown by it, for the API's
+     * {@code shown}; 0 when it was not.
+     */
+    float shownLastFrame() {
+        return drawn && shown ? fade : 0F;
     }
 
     /**

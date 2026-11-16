@@ -160,16 +160,16 @@ public final class LightRegistry implements LightEngine {
     }
 
     @Override
-    public boolean drawn(LightHandle handle) {
+    public float shown(LightHandle handle) {
         PlacedLight placed = byHandle.get(handle);
-        return placed != null && placed.drawnLastFrame();
+        return placed == null ? 0F : placed.shownLastFrame();
     }
 
     @Override
-    public boolean drawn(LightGroup group, int position) {
+    public float shown(LightGroup group, int position) {
         Group kept = groups.get(group);
-        return kept != null && position >= 0 && position < kept.lights.size()
-            && kept.lights.get(position).drawnLastFrame();
+        boolean held = kept != null && position >= 0 && position < kept.lights.size();
+        return held ? kept.lights.get(position).shownLastFrame() : 0F;
     }
 
     @Override
@@ -312,7 +312,7 @@ public final class LightRegistry implements LightEngine {
 
     /**
      * Notes which of the frame's lights the backend showed once it has drawn them, as {@code showed} says of each, for
-     * the API's {@code drawn}: a backend may hold a light back, as one waiting for its first shadow volume.
+     * the API's {@code shown}: a backend may hold a light back, as one waiting for its first shadow volume.
      */
     public void noteShown(Predicate<DrawnLight> showed) {
         selection.noteShown(showed);

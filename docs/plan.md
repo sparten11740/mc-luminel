@@ -96,7 +96,11 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   it back (a light with shadows waiting for its first visibility volume, `Backend.showed`), where nothing draws and
   before Luminel starts, so a mod keeps its fallback for each light missing rather than for all or none. The group
   answers by position, as `set` matches, since lights given at once have no handles; no count or share is offered, as
-  a mod asks of the lights it cares about and nothing need be counted each frame.
+  a mod asks of the lights it cares about and nothing need be counted each frame. `handle.shown()` and
+  `group.shown(position)` (decided 16 November 2026, by a panel on API stability, mod authors and engine cost) give
+  the fade the light was drawn at, from 0 to 1, and 0 wherever it was not drawn, so a mod cross-fades its fallback,
+  drawing it at `1 - shown`, rather than switching it as the light comes and goes. `drawn()` is exactly `shown() > 0`,
+  so a light taking its place on a frame with no time passed, at no fade yet, is not yet drawn.
 - **Flashes** (decided 15 November 2026): `group.flash(light, ticks)` lights a light for a moment with no handle, for
   muzzle flashes, sparks and spells' impacts: drawn at full strength at once (the one light that does not fade in),
   it stays its ticks from the first frame that draws it, then fades out over three as a removed light does (counted
