@@ -108,6 +108,19 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   its backend held it back for its first shadow; a flash waits so at most a second). It belongs
   to its group (pose, priority, shadows, clearing, lease) but holds no position among its lights, so `set` leaves it
   be; before Luminel starts it is let go. Flicker and pulse on a light can come later, worked out in `Selection`.
+- **Smoothing between ticks** (decided 16 November 2026, by a panel on API stability, mod authors and engine cost):
+  `group.smooth(boolean)`, on for every group, its default held by the registry's `Group` alone and no public
+  constant, as with shadows. Mods animate their lights from a client tick, twenty times a second, never from a
+  renderer, whose culling by the block's own box lets a lease lapse while the light it casts is on screen; frames come
+  faster, so a light dimmed or recoloured a step a tick stepped on screen. Smooth, the colour and intensity last set in
+  a client tick, by the group's `set` or a handle's, are that tick's keyframe, taken as the registry ticks at the end
+  of the client tick, after the level's block entities and entities have ticked, and each frame draws them eased from
+  the keyframe before by its partial tick, at most a tick behind. Ends, facing, cone and reach are never eased but
+  drawn as set from the next frame, so a list given in another order never sweeps a light across a room and shadows'
+  visibility volumes, keyed on place and reach, are refitted no more often than before; lights added or dropped fade as
+  ever, a flash is drawn whole at once, and the cap ranks lights as set, not as eased, so the ranking moves only as a
+  mod sets its lights. `smooth(false)` draws each light as set from the next frame, for a chase or a strobe that wants
+  hard edges. The rule for mods is one: set and renew from the client tick.
 - **Each owner's lights are capped** (decided 15 November 2026): `Selection` walks every placed light each frame,
   so one mod that adds lights and never removes them would slow every frame for every mod. An owner has at most 4096
   lights placed at once (`LightRegistry.MOST_LIGHTS_PER_OWNER`, sixteen times what a backend draws); past that a light

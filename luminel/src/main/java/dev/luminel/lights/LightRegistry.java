@@ -246,6 +246,15 @@ public final class LightRegistry implements LightEngine {
     }
 
     @Override
+    public void smooth(LightGroup group, boolean on) {
+        if (choosing) {
+            afterChoice.add(() -> smooth(group, on));
+            return;
+        }
+        group(group).smooth(on);
+    }
+
+    @Override
     public LightStatus status() {
         return status;
     }
@@ -260,13 +269,18 @@ public final class LightRegistry implements LightEngine {
         return lit.stream().mapToInt(group -> group.lights.size() + group.flashes.size()).sum();
     }
 
-    /** A client tick: runs every lease down, clearing the groups whose lease runs out. */
+    /**
+     * A client tick: runs every lease down, clearing the groups whose lease runs out, and takes the colours and
+     * intensities last set as the smooth groups' latest keyframes, eased to over the tick to come.
+     */
     public void tick() {
         ticks++;
         List<Group> runOut = new ArrayList<>();
         for (Group group : lit) {
             if (group.leaseRunsOut()) {
                 runOut.add(group);
+            } else {
+                group.keyframe();
             }
         }
         runOut.forEach(this::clear);

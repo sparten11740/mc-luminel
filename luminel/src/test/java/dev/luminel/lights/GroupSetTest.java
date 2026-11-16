@@ -54,10 +54,10 @@ class GroupSetTest {
         strip.set(List.of(PointLight.at(1, 0, 0).colour(0xFF0000), PointLight.at(2, 0, 0)));
         settle();
         strip.set(List.of(PointLight.at(1, 0, 0).colour(0x00FF00).intensity(0.5F), PointLight.at(2, 0, 0)));
-        List<? extends DrawnLight> drawn = TestEngine.tickAndFrame(registry, 8);
-        assertEquals(Map.of(1.0, 1F, 2.0, 1F), fadesByX(drawn));
-        DrawnLight recoloured = drawn.stream().filter(light -> light.x1() == 1).findFirst().orElseThrow();
-        assertEquals(0x00FF00, recoloured.colour());
+        assertEquals(Map.of(1.0, 1F, 2.0, 1F), fadesByX(TestEngine.tickAndFrame(registry, 8)));
+        DrawnLight recoloured = TestEngine.frame(registry, 8, 1F).stream().filter(light -> light.x1() == 1)
+            .findFirst().orElseThrow();
+        assertEquals(0x00FF00, recoloured.colour(), "eased in over the tick");
         assertEquals(0.5F, recoloured.intensity());
     }
 

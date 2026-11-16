@@ -72,6 +72,18 @@ public final class LuminelClient {
     private boolean started;
     /** The level the player was in at the last tick, so that leaving it is seen. */
     private ClientLevel level;
+    /** What is shown each frame's lights as they are handed to the backend, for the play tests; null while nothing. */
+    private FrameWatcher watcher;
+
+    /**
+     * Something shown each frame's lights as they are handed to the backend, with how far the frame falls between two
+     * ticks, as the play tests read the colour each frame draws a light with, eased between ticks.
+     */
+    @FunctionalInterface
+    public interface FrameWatcher {
+        /** A frame's lights as handed to the backend, {@code partialTick} of the way from the last tick to the next. */
+        void frame(float partialTick, List<? extends DrawnLight> lights);
+    }
 
     /**
      * Starts the client half: {@code backends} are those this version draws with, in its own order of preference,
@@ -170,6 +182,9 @@ public final class LuminelClient {
             sightThrough(frame.cullFrustum()));
         List<? extends DrawnLight> lights = registry.frame(view, active.maxLights(), active.kinds());
         drawnLights = lights.size();
+        if (watcher != null) {
+            watcher.frame(partialTick, lights);
+        }
         boolean shadowed = shadows && active.drawsShadows() && anyShadowed(lights);
         boolean gridded = shadowed && active.needsOcclusionGrid();
         if (gridded && shipShadowsOn && active.drawsShipShadows()) {
@@ -292,6 +307,11 @@ public final class LuminelClient {
      */
     public void shipShadows(boolean on) {
         shipShadowsOn = on;
+    }
+
+    /** Shows each frame's lights from the next frame on to what watches them, or to nothing for null. */
+    public void watchFrames(FrameWatcher watching) {
+        watcher = watching;
     }
 
     /** The backend that drew the last frame. */

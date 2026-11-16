@@ -57,6 +57,11 @@ final class ScriptLights {
         return count;
     }
 
+    /** Eases the colour and intensity of the lights between ticks, as groups do unless told not to, or not. */
+    void smooth(boolean on) {
+        group().smooth(on);
+    }
+
     /** The lights still placed, by name, in the order first placed. */
     Map<String, Light> lights() {
         placed.values().removeIf(LightHandle::removed);

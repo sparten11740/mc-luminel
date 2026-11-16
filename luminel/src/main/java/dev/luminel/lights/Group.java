@@ -14,7 +14,8 @@ import org.joml.Matrix4dc;
 
 /**
  * What the registry keeps of a group of the API: its owner, its lights and flashes, how they rank, the pose they
- * follow, the lease that keeps them, with how many ticks of it are left, and whether solid blocks stop them.
+ * follow, the lease that keeps them, with how many ticks of it are left, whether solid blocks stop them, and whether
+ * their colour and intensity are eased between ticks.
  *
  * <p>The registry keeps each group's record by the API's group, weakly, so that a group the mod lets go is let go
  * here too; so the record holds nothing that may hold the API's group while the group has no light. A pose may: one
@@ -47,6 +48,11 @@ final class Group {
      * as {@link LightGroup#shadows} promises every mod; the one place that default is held.
      */
     boolean shadows = true;
+    /**
+     * Whether the group's lights' colour and intensity are eased between ticks: on until the group says otherwise, as
+     * {@link LightGroup#smooth} promises every mod; the one place that default is held.
+     */
+    boolean smooth = true;
 
     Group(LightOwner owner) {
         this.owner = owner;
@@ -60,8 +66,8 @@ final class Group {
         shown = pose == null || poseShows(partialTick);
         if (shown) {
             Matrix4dc byPose = pose == null ? null : localToWorld;
-            lights.forEach(light -> light.place(byPose, ships));
-            flashes.forEach(flash -> flash.place(byPose, ships));
+            lights.forEach(light -> light.place(byPose, ships, partialTick));
+            flashes.forEach(flash -> flash.place(byPose, ships, partialTick));
         }
         return shown;
     }
@@ -98,6 +104,21 @@ final class Group {
     /** Lets the pose go but for the weak hold, as the group is left without lights, so the record holds no key. */
     void letPoseGo() {
         pose = null;
+    }
+
+    /** Sets whether the lights are eased between ticks; no longer, each is drawn as last set from the next frame. */
+    void smooth(boolean on) {
+        smooth = on;
+        if (!on) {
+            lights.forEach(PlacedLight::snap);
+        }
+    }
+
+    /** A client tick: the lights' colours and intensities last set become their latest keyframes, if smooth. */
+    void keyframe() {
+        if (smooth) {
+            lights.forEach(PlacedLight::keyframe);
+        }
     }
 
     /** Starts the lease over, if there is one. */

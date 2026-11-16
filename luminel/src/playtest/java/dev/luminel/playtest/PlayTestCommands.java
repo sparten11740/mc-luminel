@@ -39,9 +39,10 @@ import net.minecraft.world.phys.Vec3;
  * {@code lights} lists them; {@code grid} fills a square round the player with lights, past the backend's cap if asked;
  * {@code backend} holds the pick to one backend, "none" for a negative control, or lets it go; {@code shaderpacks}
  * draws the lights under a shader pack or leaves them out under one, as the player's setting does; {@code shadows}
- * lets solid blocks stop the lights or not, as the player's setting does too; and {@code shipshadows} lets the blocks
- * of Sable's ships stop them or holds ships' shadows off, for the ship checks' negative controls. Built only into
- * development runs, and
+ * lets solid blocks stop the lights or not, as the player's setting does too; {@code shipshadows} lets the blocks
+ * of Sable's ships stop them or holds ships' shadows off, for the ship checks' negative controls; {@code smooth} eases
+ * the script's lights between ticks or draws them as set; and {@code watch} records, frame by frame, the colour and
+ * intensity a light is handed to the backend with. Built only into development runs, and
  * handed the client by {@code compat.PlayTests} while the mod loads, when Blockpilot is there.
  */
 public final class PlayTestCommands {
@@ -62,6 +63,8 @@ public final class PlayTestCommands {
 
     private final LuminelClient client;
     private final ScriptLights lights = new ScriptLights();
+    /** The frames recorded since luminel:watch started, or null while nothing is watched. */
+    private WatchedFrames watched;
 
     private PlayTestCommands(LuminelClient client) {
         this.client = client;
@@ -174,6 +177,22 @@ public final class PlayTestCommands {
             .field("ship_shadows", "whether ships' shadows are drawn now, as the status will say from the next frame:"
                 + " false where the backend drawing draws none")
             .example("luminel:shipshadows off"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("smooth", commands::smooth)
+            .group(HELP_GROUP)
+            .keyword("setting", ON, OFF)
+            .help("eases the colour and intensity of the script's lights between ticks, as every group does unless"
+                + " told not to, or draws each as set from the next frame")
+            .field("setting", "on or off, as asked")
+            .example("luminel:smooth off"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("watch", commands::watch)
+            .group(HELP_GROUP)
+            .form(form -> form.keyword("op", "start").arg("at", ArgType.POSITION))
+            .form(form -> form.keyword("op", "stop"))
+            .help("from the next frame records, frame by frame, the colour, intensity and fade the light whose first"
+                + " end lies at <at> is handed to the backend with, and the client tick and partial tick the frame"
+                + " falls at; stop ends it and answers a row a frame, as its light was eased between ticks")
+            .field("frames", "the frames recorded, at most ten seconds of them")
+            .example("luminel:watch start 10.5,-58.5,3.5"));
     }
 
     /** What luminel:status answers. */
@@ -371,6 +390,27 @@ public final class PlayTestCommands {
         client.shipShadows(on);
         return Result.ok(new Fields().put("setting", on ? ON : OFF)
             .put("ship_shadows", on && client.activeBackend().drawsShipShadows()));
+    }
+
+    /** What luminel:smooth answers: the script's lights eased between ticks, or drawn as set. */
+    private Result smooth(CommandContext context, Args args) {
+        boolean on = args.word("setting").equals(ON);
+        lights.smooth(on);
+        return Result.ok(new Fields().put("setting", on ? ON : OFF));
+    }
+
+    /** What luminel:watch answers: watching starts at a light's place, or stops with a row for each frame seen. */
+    private Result watch(CommandContext context, Args args) throws CommandException {
+        if (args.word("op").equals("start")) {
+            Position at = context.resolve(args.position("at"));
+            watched = new WatchedFrames(at.x(), at.y(), at.z());
+            client.watchFrames(watched);
+            return Result.ok(new Fields().put("frames", 0));
+        }
+        client.watchFrames(null);
+        List<Row> rows = watched == null ? List.of() : watched.rows();
+        watched = null;
+        return Result.ok(new Fields().put("frames", rows.size())).withRows(rows);
     }
 
     /** Whether the lights are drawn under a shader pack: draw or skip. */

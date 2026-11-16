@@ -10,9 +10,15 @@ import org.joml.Vector3d;
 /**
  * A light placed through the API, as the registry keeps it and a backend draws it: the light as last set, its ends in
  * its group's own coordinates and the cone it shines in, those ends and its facing in the world this frame (placed by
- * its group's pose, or aboard the ship whose plot it is given in), and how it stands in the frame's choice, its
- * distance and rank and the fade it is drawn at. It goes on being drawn where it was last placed while it fades out,
- * removed or hidden.
+ * its group's pose, or aboard the ship whose plot it is given in), the colour and intensity drawn this frame, and how
+ * it stands in the frame's choice, its distance and rank and the fade it is drawn at. It goes on being drawn where it
+ * was last placed while it fades out, removed or hidden.
+ *
+ * <p>In a smooth group its colour and intensity are eased between ticks: each client tick the colour and intensity
+ * last set become the latest keyframe, and each frame draws them {@code partialTick} of the way from the keyframe
+ * before, so at most a tick behind. Its ends, cone, facing and reach are drawn as last set from the next frame, never
+ * eased: a light given another place is never swept across to it. In a group not smooth all of it is drawn as last set
+ * from the next frame.
  */
 final class PlacedLight implements DrawnLight {
     /**
@@ -22,10 +28,27 @@ final class PlacedLight implements DrawnLight {
      */
     static final double MOST_FLASH_WAIT_TICKS = 20;
 
+    /** The bits of one channel of a 0xRRGGBB colour, and how far apart each channel's bits lie. */
+    private static final int CHANNEL_BITS = 0xFF;
+    private static final int CHANNEL_WIDTH = 8;
+    /** How far up a 0xRRGGBB colour its top channel, red, lies. */
+    private static final int TOP_CHANNEL_SHIFT = 16;
+
     /** The handle it is known by, or null when its group's {@code set} placed it, known by its position alone. */
     final LightHandle handle;
     final Group group;
     private Light light;
+    /**
+     * The colour and intensity of the keyframe before and of the latest, eased between each frame: the light's as last
+     * set at the client tick before last and at the last, or, out of a smooth group, both as last set.
+     */
+    private int fromColour;
+    private float fromIntensity;
+    private int toColour;
+    private float toIntensity;
+    /** The colour and intensity drawn this frame, eased from the keyframe before to the latest. */
+    private int colour;
+    private float intensity;
     /** The two ends in the group's own coordinates (the world's, unless it follows a pose): x, y, z, then x, y, z. */
     private final double[] local = new double[6];
     /** The cone it shines in round its facing, as its kind gives it: the inner and outer angles, in radians. */
@@ -72,17 +95,62 @@ final class PlacedLight implements DrawnLight {
         this.handle = handle;
         this.group = group;
         this.flashTicks = flashTicks;
-        set(light);
+        take(light);
+        snap();
         transform(null);
     }
 
-    /** Takes a new value: a map write, drawn from the next frame on. */
+    /**
+     * Takes a new value, a map write: drawn from the next frame on, but for its colour and intensity in a smooth group,
+     * which wait for the next client tick's keyframe ({@link #keyframe}).
+     */
     void set(Light light) {
-        this.light = light;
-        LightKind kind = LightKind.of(light);
-        kind.ends(light, local);
-        coneInner = kind.coneInner(light);
-        coneOuter = kind.coneOuter(light);
+        take(light);
+        if (!group.smooth) {
+            snap();
+        }
+    }
+
+    /** Takes the light as last set, with its ends and cone. */
+    private void take(Light given) {
+        light = given;
+        LightKind kind = LightKind.of(given);
+        kind.ends(given, local);
+        coneInner = kind.coneInner(given);
+        coneOuter = kind.coneOuter(given);
+    }
+
+    /**
+     * A client tick, in a smooth group: the latest keyframe becomes the one before, and the colour and intensity last
+     * set the latest, eased to over the tick to come.
+     */
+    void keyframe() {
+        fromColour = toColour;
+        fromIntensity = toIntensity;
+        toColour = light.colour();
+        toIntensity = light.intensity();
+    }
+
+    /** Draws the colour and intensity as last set from now on, with nothing to ease from, as out of a smooth group. */
+    void snap() {
+        fromColour = toColour = colour = light.colour();
+        fromIntensity = toIntensity = intensity = light.intensity();
+    }
+
+    /** Eases the colour and intensity drawn this frame {@code progress} of the way from the keyframe before, 0 to 1. */
+    private void ease(float progress) {
+        intensity = fromIntensity + (toIntensity - fromIntensity) * progress;
+        if (fromColour == toColour) {
+            colour = toColour;
+            return;
+        }
+        int mixed = 0;
+        for (int shift = 0; shift <= TOP_CHANNEL_SHIFT; shift += CHANNEL_WIDTH) {
+            int from = fromColour >> shift & CHANNEL_BITS;
+            int to = toColour >> shift & CHANNEL_BITS;
+            mixed |= Math.round(from + (to - from) * progress) << shift;
+        }
+        colour = mixed;
     }
 
     Light light() {
@@ -113,11 +181,13 @@ final class PlacedLight implements DrawnLight {
     }
 
     /**
-     * Places the light in the world for this frame: by its group's pose when it follows one; otherwise where it was
-     * put, or, given in the plot grid, where the ship whose plot holds it shows that place this frame, and not at all
-     * while no ship does.
+     * Places the light in the world for this frame, {@code partialTick} of the way from the last tick to the next,
+     * easing its colour and intensity by it: by its group's pose when it follows one; otherwise where it was put, or,
+     * given in the plot grid, where the ship whose plot holds it shows that place this frame, and not at all while no
+     * ship does.
      */
-    void place(Matrix4dc localToWorld, Ships ships) {
+    void place(Matrix4dc localToWorld, Ships ships, float partialTick) {
+        ease(partialTick);
         placed = true;
         inPlotGrid = false;
         if (localToWorld != null) {
@@ -214,12 +284,12 @@ final class PlacedLight implements DrawnLight {
 
     @Override
     public int colour() {
-        return light.colour();
+        return colour;
     }
 
     @Override
     public float intensity() {
-        return light.intensity();
+        return intensity;
     }
 
     @Override
@@ -314,12 +384,12 @@ final class PlacedLight implements DrawnLight {
 
         @Override
         public int colour() {
-            return light.colour();
+            return colour;
         }
 
         @Override
         public float intensity() {
-            return light.intensity();
+            return intensity;
         }
 
         @Override

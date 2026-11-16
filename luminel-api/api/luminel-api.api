@@ -23,6 +23,7 @@ public final class dev.luminel.api.LightGroup {
   public dev.luminel.api.LightGroup lease(int);
   public dev.luminel.api.LightGroup priority(dev.luminel.api.LightPriority);
   public dev.luminel.api.LightGroup shadows(boolean);
+  public dev.luminel.api.LightGroup smooth(boolean);
   public dev.luminel.api.LightHandle add(dev.luminel.api.Light);
   public dev.luminel.api.LightOwner owner();
   public float shown(int);
@@ -170,6 +171,7 @@ public interface dev.luminel.api.LightEngine {
   public abstract void set(dev.luminel.api.LightGroup, java.util.List<? extends dev.luminel.api.Light>);
   public abstract void set(dev.luminel.api.LightHandle, dev.luminel.api.Light);
   public abstract void shadows(dev.luminel.api.LightGroup, boolean);
+  public abstract void smooth(dev.luminel.api.LightGroup, boolean);
 }
 
 public interface dev.luminel.api.PoseSource {

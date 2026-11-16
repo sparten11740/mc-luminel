@@ -94,6 +94,11 @@ public final class RecordingEngine implements LightEngine {
     }
 
     @Override
+    public void smooth(LightGroup group, boolean on) {
+        handed.add("smooth " + on);
+    }
+
+    @Override
     public LightStatus status() {
         return LightStatus.none().backend("recording").drawing(true).maxLights(1).kinds(Set.of(PointLight.class));
     }

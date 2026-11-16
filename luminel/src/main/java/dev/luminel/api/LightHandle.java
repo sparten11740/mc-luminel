@@ -13,7 +13,11 @@ public final class LightHandle {
     LightHandle() {
     }
 
-    /** Replaces the light: a moved, recoloured or dimmed light is set this way. A removed handle does nothing. */
+    /**
+     * Replaces the light: a moved, recoloured or dimmed light is set this way, drawn changed from the next frame, its
+     * colour and intensity eased over the tick while its group is smooth ({@link LightGroup#smooth}). A removed handle
+     * does nothing.
+     */
     public void set(Light light) {
         Objects.requireNonNull(light, "light");
         LuminelApi.engine().set(this, light);

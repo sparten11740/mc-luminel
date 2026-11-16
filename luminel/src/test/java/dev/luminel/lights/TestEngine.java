@@ -151,6 +151,11 @@ final class TestEngine implements LightEngine {
     }
 
     @Override
+    public void smooth(LightGroup group, boolean on) {
+        registry.smooth(group, on);
+    }
+
+    @Override
     public LightStatus status() {
         return registry.status();
     }

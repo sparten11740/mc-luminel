@@ -140,7 +140,11 @@ the example and its copy together, and the guide's prose with any change to what
   Veil, so a change to the 1.21.1 shaders is played with it.
 - The play tests: `moves` (a light moved from three blocks west of the centre to three east tints the spot under it
   there, the western one back as it was), `fades` (sampled a tick apart once removed, the spot shows part of its tint on
-  the way and none by the sixth tick), `segment` (a segment six blocks long tints the pad under both ends and its
+  the way and none by the sixth tick), `smooth` (a red light over the pad set blue is handed to the backend red until
+  the tick's keyframe, then each frame part-way by its partial tick, at least one frame strictly between, then blue;
+  set back red with `luminel:smooth off`, every frame from the change on is handed red; the pad turns red, blue and red
+  again; read frame by frame through `luminel:watch`, as Blockpilot's `pixels` reads only the last frame before a
+  tick), `segment` (a segment six blocks long tints the pad under both ends and its
   middle, which a point at its middle with its reach could not, and not three blocks past its end or four beside it),
   `spot` (a red light of reach 6 hung three blocks over the pad: as a point it tints the pad 2.5 blocks east of the
   spot under it by at least 20; as a spot aimed straight down in a cone of 10 and 20 degrees it tints the spot under
@@ -261,7 +265,11 @@ the example and its copy together, and the guide's prose with any change to what
   auto|none|<id>`, holding the pick from the next frame; and `luminel:shaderpacks draw|skip`, drawing the lights under a
   shader pack or standing every backend down under one, as the player's setting does; and `luminel:shadows on|off`, as
   the player's setting `shadows` does; and `luminel:shipshadows on|off`, letting the blocks of Sable's ships stop light
-  or holding ships' shadows off. They place their lights as the test owner `luminel-test`, through the public API.
+  or holding ships' shadows off; `luminel:smooth on|off`, easing the script's lights between ticks or drawing each as
+  set; and `luminel:watch start <x,y,z>` and `luminel:watch stop`, the second answering a row for each frame between
+  them with the colour, intensity and fade the light at that place was handed to the backend with, and the client tick
+  and partial tick of the frame (`LuminelClient.watchFrames`). They place their lights as the test owner
+  `luminel-test`, through the public API.
 
 ## Layout
 
@@ -440,10 +448,11 @@ the example and its copy together, and the guide's prose with any change to what
   client keeps no grid for it; Veil's march counts the block the light lies in, so a point inside a solid block is drawn
   without it, and an area light lies only as far behind its strip as `ClearOfBlocks` finds clear of solid blocks, with
   or without shadows, so they change nothing else.
-- `luminel/src/playtest/java/dev/luminel/playtest`: the play tests' commands for Blockpilot, `PlayTestCommands`, and
-  `ScriptLights`, the lights a script places by name as the test owner `luminel-test`, through the public API. A source
-  set of its own (`luminel/playtest.gradle.kts`) that every build compiles against Blockpilot's API and the dev client
-  runs as part of the mod, but the jar never holds. `tools/playtest.mjs` drives them (see Testing in the dev client).
+- `luminel/src/playtest/java/dev/luminel/playtest`: the play tests' commands for Blockpilot, `PlayTestCommands`,
+  `ScriptLights`, the lights a script places by name as the test owner `luminel-test`, through the public API, and
+  `WatchedFrames`, the frames `luminel:watch` records. A source set of its own (`luminel/playtest.gradle.kts`) that
+  every build compiles against Blockpilot's API and the dev client runs as part of the mod, but the jar never holds.
+  `tools/playtest.mjs` drives them (see Testing in the dev client).
 
 - `luminel-packs/src/main/java/dev/luminel/packs`: Luminel for Shader Packs. `LuminelPacks` is what starts on a
   client: with Luminel and Iris both installed it brings every copy in the game's `shaderpacks` up to date and says

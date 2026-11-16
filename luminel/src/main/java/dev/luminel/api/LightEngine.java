@@ -68,6 +68,9 @@ public interface LightEngine {
     /** Sets whether solid blocks stop the group's lights. */
     void shadows(LightGroup group, boolean on);
 
+    /** Sets whether the group's lights' colour and intensity are eased between client ticks. */
+    void smooth(LightGroup group, boolean on);
+
     /** What Luminel can do at the moment; asked from any thread, so it is kept where every thread sees it. */
     LightStatus status();
 }

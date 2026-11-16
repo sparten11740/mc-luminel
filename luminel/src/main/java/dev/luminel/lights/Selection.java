@@ -13,16 +13,17 @@ import java.util.function.Predicate;
 /**
  * Each frame's choice of the lights a backend draws, when more are placed than it can take. Lights farther from the
  * camera than the game draws the world, plus their reach, are left out; the rest are ranked those in sight first
- * (lights none of whose reach is in view, beside or behind the camera, take only the places left over, see
- * {@link Sight}), then by their group's priority, then by how much each adds to the picture: how bright it is, its
- * colour's luminance times its intensity, so a dim colour at full intensity ranks below white, times its reach squared
- * over its square distance, those drawn last frame favoured so that two lights near the cap do not trade places frame
- * after frame. The best are chosen, as many as the backend takes. A light of a kind the backend does not
- * draw (a spot light, for a backend drawing no cones) is never chosen, so a mod reading the status draws its own
- * fallback for it alone. A light given in a ship's plot that no ship holds this frame is not placed, and so not
- * chosen. Lights fade in and out over {@link #FADE_TICKS}: one no longer chosen, hidden or removed fades out in its
- * place, and a newly chosen one takes a place only once one is free, so the backend never draws more than it takes and
- * no light pops in or out; only a flash, lit for a moment on purpose, takes its place at full strength at once.
+ * (lights none of whose reach is in view, beside or behind the camera, take only the places left over, see {@link
+ * Sight}), then by their group's priority, then by how much each adds to the picture: how bright it is, its colour's
+ * luminance times its intensity, so a dim colour at full intensity ranks below white, times its reach squared over its
+ * square distance, by the light as set rather than as eased between ticks, so the ranking moves only as a mod sets its
+ * lights and not frame by frame as they ease, those drawn last frame favoured so that two lights near the cap do not
+ * trade places frame after frame. The best are chosen, as many as the backend takes. A light of a kind the backend does
+ * not draw (a spot light, for a backend drawing no cones) is never chosen, so a mod reading the status draws its own
+ * fallback for it alone. A light given in a ship's plot that no ship holds this frame is not placed, and so not chosen.
+ * Lights fade in and out over {@link #FADE_TICKS}: one no longer chosen, hidden or removed fades out in its place, and
+ * a newly chosen one takes a place only once one is free, so the backend never draws more than it takes and no light
+ * pops in or out; only a flash, lit for a moment on purpose, takes its place at full strength at once.
  */
 final class Selection {
     /** Ticks a light takes to fade fully in or out. */
@@ -104,7 +105,8 @@ final class Selection {
      * the backend does not draw, or out of reach.
      */
     private void consider(PlacedLight light, Viewpoint view, Set<Class<? extends Light>> kinds) {
-        if (!light.placed || !kinds.contains(light.light().getClass())) {
+        Light set = light.light();
+        if (!light.placed || !kinds.contains(set.getClass())) {
             return;
         }
         light.measure(view);
@@ -114,7 +116,7 @@ final class Selection {
             return;
         }
         double favour = light.drawn ? DRAWN_FAVOUR : 1;
-        light.contribution = luminance(light.colour()) * light.intensity() * light.reach() * light.reach()
+        light.contribution = luminance(set.colour()) * set.intensity() * set.reach() * set.reach()
             / Math.max(light.distanceSquared, NEAREST_SQUARED) * favour;
         candidates.add(light);
     }

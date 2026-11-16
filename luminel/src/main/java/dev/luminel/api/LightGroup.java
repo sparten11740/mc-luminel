@@ -13,7 +13,8 @@ import java.util.Objects;
  * more lights than can be drawn ({@link #priority}), may move with a moving thing, its lights then given in that
  * thing's own coordinates ({@link #follow}), may be leased, so that its lights go when whatever keeps them alive
  * stops renewing them ({@link #lease}), and casts shadows unless told not to, solid blocks stopping its lights
- * ({@link #shadows}). Clearing a group leaves it in use, with its priority, pose, lease and shadows.
+ * ({@link #shadows}), and changes its lights smoothly between ticks unless told not to ({@link #smooth}). Clearing a
+ * group leaves it in use, with its priority, pose, lease, shadows and smoothing.
  */
 public final class LightGroup {
     private final LightOwner owner;
@@ -48,12 +49,13 @@ public final class LightGroup {
 
     /**
      * Makes the group's lights exactly these, in the order the collection gives them (so give a list): each takes the
-     * place of the group's light at the same position, counted in the order the group's lights were placed, by
-     * {@link #add} or by this alike, as {@link LightHandle#set} would. A light moved, recoloured or dimmed so keeps its
-     * place, drawn changed from the next frame without fading out and in; a position the group lacked is added and
-     * fades in, and the group's lights past the last position given are removed and fade out, so an empty collection
-     * clears the group. A handle of a light at a position kept stays live, its light the new one. Setting a group's
-     * lights says it is alive, so it starts the group's lease over, as {@link #renew()} would.
+     * place of the group's light at the same position, counted in the order the group's lights were placed, by {@link
+     * #add} or by this alike, as {@link LightHandle#set} would. A light moved, recoloured or dimmed so keeps its place
+     * without fading out and in, drawn changed from the next frame, its colour and intensity eased over the tick while
+     * the group is smooth ({@link #smooth}); a position the group lacked is added and fades in, and the group's lights
+     * past the last position given are removed and fade out, so an empty collection clears the group. A handle of a
+     * light at a position kept stays live, its light the new one. Setting a group's lights says it is alive, so it
+     * starts the group's lease over, as {@link #renew()} would.
      *
      * <p>It is a map write, cheap enough to give the whole list every tick: a light the same as before costs nothing
      * on screen, so there is no need to compare lights first. It gives nothing back, as there is nothing to keep: the
@@ -158,6 +160,23 @@ public final class LightGroup {
      */
     public LightGroup shadows(boolean on) {
         LuminelApi.engine().shadows(this, on);
+        return this;
+    }
+
+    /**
+     * Sets whether the group's lights change smoothly from frame to frame though they are set twenty times a second, as
+     * a mod sets them from a client tick. Every group starts smooth, as it will throughout a major version: the light
+     * last set in a client tick at each position, by {@link #set(Collection)} or its handle's {@link LightHandle#set},
+     * is the tick's keyframe, and each frame draws its colour and intensity eased from the keyframe before, by how far
+     * the frame falls between the ticks, so at most a tick behind, and a light dimmed, brightened or recoloured a step
+     * a tick breathes or glides rather than steps. Its place, facing, cone and reach are never eased, drawn as set from
+     * the next frame, so a list given in another order never sweeps a light across the room; lights added still fade
+     * in, those taken away fade out, a flash is drawn whole at once, and the lights are ranked at the cap as set, not
+     * as eased. Not smooth, each light is drawn exactly as set from the next frame, for a chase or a strobe that wants
+     * hard edges. A light that moves between ticks follows a pose ({@link #follow}) rather than being set each frame.
+     */
+    public LightGroup smooth(boolean on) {
+        LuminelApi.engine().smooth(this, on);
         return this;
     }
 

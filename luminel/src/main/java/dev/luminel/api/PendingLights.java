@@ -8,10 +8,10 @@ import java.util.function.Consumer;
 /**
  * What the API is called with before Luminel starts, handed to Luminel's engine as it does, so that a mod whose own
  * start-up runs before Luminel's places its lights all the same. It keeps what the calls leave, not the calls: the
- * lights still placed, each with its group, and each group's priority, pose, lease and shadows, so a light set many
- * times is held once and a removed one not at all. Before Luminel starts the client's main thread is not known, so
- * calls may come from any thread, and each holds this object's lock; a call on its way as Luminel starts goes to the
- * engine.
+ * lights still placed, each with its group, and each group's priority, pose, lease, shadows and smoothing, so a light
+ * set many times is held once and a removed one not at all. Before Luminel starts the client's main thread is not
+ * known, so calls may come from any thread, and each holds this object's lock; a call on its way as Luminel starts
+ * goes to the engine.
  *
  * <p>What it keeps is bounded ({@link #MOST_KEPT}), as Luminel never starts on a server, whose mods may still call
  * the API every tick: past the bound a call is let go, its light not placed, and the log says so once.
@@ -39,14 +39,15 @@ final class PendingLights implements LightEngine {
     }
 
     /**
-     * A group's settings as they were last given; a lease of 0 ticks is none, and shadows never given are null, left
-     * to the engine, which holds the default.
+     * A group's settings as they were last given; a lease of 0 ticks is none, and shadows or smoothing never given are
+     * null, left to the engine, which holds the defaults.
      */
     private static final class Settings {
         private LightPriority priority = LightPriority.NORMAL;
         private PoseSource pose;
         private int leaseTicks;
         private Boolean shadows;
+        private Boolean smooth;
     }
 
     /** Hands everything kept to the engine Luminel started, groups' settings first, then the lights in order. */
@@ -63,6 +64,9 @@ final class PendingLights implements LightEngine {
         engine.follow(group, settings.pose);
         if (settings.shadows != null) {
             engine.shadows(group, settings.shadows);
+        }
+        if (settings.smooth != null) {
+            engine.smooth(group, settings.smooth);
         }
         if (settings.leaseTicks > 0) {
             engine.lease(group, settings.leaseTicks);
@@ -195,6 +199,13 @@ final class PendingLights implements LightEngine {
     public synchronized void shadows(LightGroup group, boolean on) {
         if (!forwarded(engine -> engine.shadows(group, on))) {
             settings(group).shadows = on;
+        }
+    }
+
+    @Override
+    public synchronized void smooth(LightGroup group, boolean on) {
+        if (!forwarded(engine -> engine.smooth(group, on))) {
+            settings(group).smooth = on;
         }
     }
 
