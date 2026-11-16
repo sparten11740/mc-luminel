@@ -18,11 +18,8 @@ final class ContraptionLamp implements PoseSource {
         light.follow(this);
     }
 
-    /** From MovementBehaviour.tick: a light in the middle of the block, in the contraption's coordinates. */
+    /** From MovementBehaviour.tick, behind the check: a light mid-block, in the contraption's coordinates. */
     static void tick(MovementContext context) {
-        if (!LuminelCheck.lightsIn(context.world)) {
-            return;
-        }
         if (!(context.temporaryData instanceof ContraptionLamp)) {
             context.temporaryData = new ContraptionLamp(context.contraption.entity);
         }

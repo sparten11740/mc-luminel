@@ -163,10 +163,12 @@ class GuideExamplesTest {
     }
 
     @Test
-    void aContraptionLampTickedByTheServerOrInACopyOfTheWorldLightsNothing() {
+    void aContraptionLampBehindTheCheckLightsNothingOnTheServerOrInACopyOfTheWorld() {
         MovementContext context = new MovementContext();
         context.world = new Level();
-        ContraptionLamp.tick(context);
+        if (LuminelCheck.lightsIn(context.world)) {
+            ContraptionLamp.tick(context);
+        }
         assertEquals(List.of(), luminel.calls());
     }
 

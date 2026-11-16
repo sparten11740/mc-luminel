@@ -249,8 +249,9 @@ On Sable's ships (1.21.1) the lamp from section 2 works aboard unchanged, shadow
 
 Create's contraptions and Ponder scenes keep copies of your block entities in a level of their own, so place lights
 only in the client's own level. On a moving contraption your block entity is gone, but Create ticks the block's
-`MovementBehaviour`, on the client too: register one for your lamp (`MovementBehaviour.REGISTRY`) and call this from
-its `tick`:
+`MovementBehaviour`, on the server and the client: register one for your lamp (`MovementBehaviour.REGISTRY`) and,
+in its `tick`, call `if (LuminelCheck.lightsIn(context.world)) ContraptionLamp.tick(context);`. The check stays
+outside the class, which implements Luminel's `PoseSource` and so cannot load where Luminel is missing:
 
 ```java
 /** A lamp's light on a moving Create contraption, kept in the context Create hands the lamp's MovementBehaviour. */
@@ -263,11 +264,8 @@ final class ContraptionLamp implements PoseSource {
         light.follow(this);
     }
 
-    /** From MovementBehaviour.tick: a light in the middle of the block, in the contraption's coordinates. */
+    /** From MovementBehaviour.tick, behind the check: a light mid-block, in the contraption's coordinates. */
     static void tick(MovementContext context) {
-        if (!LuminelCheck.lightsIn(context.world)) {
-            return;
-        }
         if (!(context.temporaryData instanceof ContraptionLamp)) {
             context.temporaryData = new ContraptionLamp(context.contraption.entity);
         }
