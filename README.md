@@ -21,6 +21,8 @@ Settings are in `config/luminel.json`, written the first time the game starts:
 - `drawUnderShaderPacks`: `false` (the default) draws nothing under an Iris shader pack, because Luminel could only
   paint over the pack's finished picture, untouched by its fog and bloom. Mods then show their own fallback. `true`
   draws over the pack anyway.
+- `maxLights`: `auto` (the default) draws as many lights at once as the backend can, 256 with Luminel's renderer. A
+  smaller number draws fewer, for a slower machine.
 
 `/luminel status` shows which backend is drawing and what it costs, and `/luminel lights`, `/luminel owners` and
 `/luminel debug on` show why a light does not ([guide](docs/guide.md#12-when-a-light-does-not-show)).

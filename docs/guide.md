@@ -430,8 +430,10 @@ Luminel has started, a call from another thread throws `IllegalStateException`, 
 `Minecraft.getInstance().execute(...)`. Leaving a level removes every light, and the next `set` places them
 again. Leases and fades pause while a single-player game is paused.
 
-A mod can have 4,096 lights placed at once. At most 256 are drawn per frame: those in view first, then by priority
-(`group.priority(...)`), then by how much light they add. Lights fade over three ticks, so nothing pops at the cap.
+Each frame looks at a mod's 4,096 lights nearest the camera; the rest wait, kept but not drawn, and come back as
+the player nears them. Past 65,536 a mod's new lights are refused. At most 256 are drawn per frame, fewer if the player
+sets `maxLights`: those in view first, then by priority (`group.priority(...)`), then by how much light they add.
+Lights fade over three ticks, so nothing pops at the cap.
 
 `LuminelApi.status()` says which backend draws, which kinds of light and whether with shadows:
 
@@ -452,12 +454,12 @@ Three client commands show what Luminel made of your lights in the last frame:
 
 - `/luminel lights [modid]` lists the ten lights nearest the camera with their owner, group number, kind, place,
   colour and reach, and whether they were drawn. A light that wasn't says why: nothing draws (no backend, or a shader
-  pack without Luminel support), a kind the backend doesn't draw, hidden by its pose, no ship holds its plot, beyond
-  the render distance plus its reach, ranked below the backend's cap (in view or not), waiting for a place, or waiting
-  for its first shadow.
-- `/luminel owners` counts each mod's lights: placed, drawn, waiting for shadows, standing in, and refused past the
-  4,096 cap. A refused light is never placed, so its handle comes back removed. Lights cleared by a lease running out
-  are counted too.
+  pack without Luminel support), set aside among the mod's farthest past 4,096, a kind the backend doesn't draw,
+  hidden by its pose, no ship holds its plot, beyond the render distance plus its reach, ranked below the backend's
+  cap (in view or not), waiting for a place, or waiting for its first shadow.
+- `/luminel owners` counts each mod's lights: placed, drawn, waiting for shadows, standing in, set aside past the
+  4,096 nearest, and refused past 65,536. A refused light is never placed, so its handle comes back removed. Lights
+  cleared by a lease running out are counted too.
 - `/luminel debug on` draws each light near the camera as lines: its point or strip, its reach, its facing and a spot
   light's cone. Green was drawn, yellow lost to the cap, aqua is waiting for its shadow, red was not drawn.
   `/luminel debug off` stops it, and it is off whenever the game starts.
