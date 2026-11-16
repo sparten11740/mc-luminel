@@ -377,6 +377,21 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   No RGBA16F light buffer until every tree has a float colour format. The spike's falloff was too steep;
   it now falls by the distance as a share of the reach, tuned by screenshots, so a light keeps 45% of its strength
   halfway to its reach and a longer reach lights its middle more strongly.
+- **A glow already in the picture** (16 November 2026, after a consumer's cross-fade flashed): the surface's colour is
+  read off the picture as it stands when the pass runs, so a mod's own fallback glow drawn into the picture sooner
+  reads as a brighter surface in the light's own colour, and the light over it comes out stronger, most by the
+  near-source gain, which grows with the surface's brightness. A halo fading out under a light fading in so passes
+  what the light alone gives: on grey concrete by a red strip, 130, 132, 149, 180, then 149 with the halo gone (every
+  tree alike, docs/checks.md). The pass cannot tell such a glow from a surface: a quarter of that halo raised the
+  pixel's red from 49 to 70, no more than a lighter block shows in the same game light, so no bound on what a surface
+  can reflect catches it, yet it already took the light from 149 to 232; and its hue is the light's, as a red carpet's
+  is. Reading the surface from before the glow is drawn needs a moment between the opaque world and the glow that is
+  not there: on 1.21.11 entities and block entities are drawn in one go, their translucent layers with them, and on
+  26.3 the pass follows the whole main pass. So the order is the consumer's to keep (docs/guide.md 7): a fallback glow
+  is drawn after the pass, over the lit picture, where it only blends. A block entity renderer's translucent layer is
+  not: on 1.21.11 it is drawn with the features before the pass and on 26.3 inside the main pass; on 1.21.1 it waits
+  in the buffer past `AFTER_BLOCK_ENTITIES` only while no other batch follows it, so one glowing block entity alone
+  in view escapes and the first of two does not (read from the game's source, not played).
 - **Standing in for a block's game light** (16 November 2026, every tree; section 3): the game draws a surface as its
   own colour times the lightmap's colour for its block and sky light, and the block light is the most any source
   gives, a level less a block, so a lamp's share cannot be subtracted. The CPU works out the block light without the

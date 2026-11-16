@@ -419,6 +419,23 @@ Its renderer draws the halo at `haloStrength()`, its alpha or brightness times i
 the world (no light is made there), wherever nothing draws, and for this lamp alone when it is left out, fading as
 Luminel's light takes its place. A strip asks run by run with `shown(run)`.
 
+Draw that halo after Luminel's pass, not before. Luminel reads each surface's colour off the picture as it stands when
+its pass runs, so a glow already there reads as a brighter surface in the light's own colour, and the light fading in
+over it shows stronger than it will once the glow has gone: a flash as the two cross. Drawn over the lit picture, the
+glow only blends with it. A block entity renderer's or an entity's translucent layer does not do: on 1.21.11 and 26.3
+it is drawn before the pass, and on 1.21.1 whenever another batch follows it. Draw the halo from a render event
+instead, after Luminel's handler, which is registered at NeoForge's default priority and Fabric's default phase:
+
+| | NeoForge | Fabric |
+|---|---|---|
+| 1.21.1 | `AFTER_BLOCK_ENTITIES` | `BEFORE_DEBUG_RENDER` |
+| 1.21.11 | `AfterEntities` | `BEFORE_TRANSLUCENT` |
+| 26.1, 26.2 | `AfterOpaqueFeatures` | `AFTER_SOLID_FEATURES` |
+| 26.3 | `AfterLevel` | `END_MAIN` |
+
+Any later moment of the level does as well, and the last one (NeoForge's `AfterLevel`, `AFTER_LEVEL` on 1.21.1) at a
+lower priority is after the pass on every version, and under a shader pack the player has the lights drawn over too.
+
 ## 8. Shadows
 
 Every group casts shadows unless told otherwise: a full opaque block between a light and a surface keeps the light off

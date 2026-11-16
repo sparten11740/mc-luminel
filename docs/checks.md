@@ -595,3 +595,29 @@ all held, the log quiet with Veil; `stand-in-fade` on 1.21.11 106, 119, 155, 176
 Not played: Fabric, 26.1.2, 26.2, Sodium or a shader pack; a light taking its blocks over as it fades in was checked by
 the unit tests (`StandInsKeptTest`) and not in game; the cost was measured on 1.21.11 alone; the out-of-range count of
 the status was unit-tested, not read in game.
+
+## A glow already in the picture, 16 Nov 2026
+
+A consumer's halo, cross-faded with its light by `shown`, flashed as the light came back past the cap on 1.21.11 and
+26.3. Played by hand through Blockpilot on 1.21.11, 26.3 and 1.21.1 NeoForge, each in a client of its own, no other
+running: at midnight, grey concrete, light blocks of level 12 in five cells in a row, a red strip of reach 12 along
+them facing up and standing in, and beside it a red text display lying flat on the floor at full brightness, its
+background 40% opaque, which every tree draws before the pass. The floor 0.3 blocks from the strip, under the display,
+its red of 255, with the display's opacity at a share of that 40% and the strip's intensity:
+
+| 1.21.11 | display whole | 0.75 | 0.5 | 0.25 | none |
+|---|---|---|---|---|---|
+| no light | 130 | 110 | 89 | 70 | 49 |
+| intensity 0.25 | 145 | 132 | 117 | 104 | 71 |
+| 0.5 | 167 | 159 | 149 | 141 | 94 |
+| 0.75 | 196 | 191 | 185 | 180 | 117 |
+| 1 | 247 | 242 | 237 | 232 | 149 |
+
+So a cross-fade's steps read 130, 132, 149, 180 and then 149, the fourth past both ends, and a quarter of the display,
+which adds 21 by itself, adds 83 under the whole light. 26.3 read the same within 2 throughout (131, 132, 150, 180,
+150), and so did 1.21.1 (129, 129, 148, 181, 149): where a glow lies under the pass no tree differs. Not standing in,
+the light alone reads 179 and reaches 255 under a display only 17% opaque. docs/plan.md 5 says why the pass cannot
+tell the glow from a surface, and docs/guide.md 7 where a mod draws it instead.
+
+Not played: a glow drawn after the pass, which no script can place; 26.1.2 and 26.2; Fabric; a real fade, the steps
+above being held still.
