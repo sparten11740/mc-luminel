@@ -5,12 +5,13 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * An engine for the API's tests to start it with: it notes each call it is handed, in order, gives back no light and
- * says it draws. The API starts once in a JVM, so a test class starts one of these at most once.
+ * An engine for the API's tests, and the examples', to start it with: it notes each call it is handed, in order, gives
+ * back no light and says it draws points. The API starts once in a JVM, so a test class starts one of these at most
+ * once.
  */
-final class RecordingEngine implements LightEngine {
+public final class RecordingEngine implements LightEngine {
     /** What the engine was handed, call by call. */
-    final List<String> handed = new ArrayList<>();
+    public final List<String> handed = new ArrayList<>();
 
     @Override
     public void add(LightGroup group, LightHandle handle, Light light) {
