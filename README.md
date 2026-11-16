@@ -28,6 +28,13 @@ Settings are in `config/luminel.json`, written the first time the game starts:
 without another mod, `/luminel light red` puts a light where you look, `/luminel segment cyan` lays a strip on the face
 you look at, and `/luminel clear` removes them.
 
+### Coloured vanilla lights
+
+Luminel's jar carries a resource pack, "Luminel: coloured vanilla lights", that gives torches, soul lanterns,
+froglights, end rods and vanilla's other glowing blocks light in their own colour. It is off by default: turn it on
+under Options, Resource Packs. Any resource pack can do the same for any block, a mod's included;
+[docs/block-lights.md](docs/block-lights.md) has the file format.
+
 ### Shader packs
 
 A pack that supports Luminel draws the lights itself, inside its own lighting, whatever the setting above says. For

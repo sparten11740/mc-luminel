@@ -413,3 +413,22 @@ Three client commands show what Luminel made of your lights in the last frame:
   `/luminel debug off` stops it, and it is off whenever the game starts.
 
 The F3 screen has a line too: the backend, how many lights it drew of those placed, and what its pass costs.
+
+## 13. A lamp without a block entity
+
+A block that only needs one fixed colour needs no Java at all. Put a file in your mod's assets, say
+`assets/mymod/luminel/block_lights/lamps.json`:
+
+```json
+{
+  "format_version": 1,
+  "luminel:block_lights": {
+    "mymod:neon_lamp": { "light_color": "#FF3B6B" }
+  }
+}
+```
+
+Luminel finds the block near the camera and gives it a light in the middle of the block, reaching as far as the
+block's own light level and standing in for its game light, as in section 9. Block states, offsets, rods and what a
+resource pack can override are in [block-lights.md](block-lights.md). Keep the API for lights that change colour at
+run time, move, or belong to something that is not a block.
