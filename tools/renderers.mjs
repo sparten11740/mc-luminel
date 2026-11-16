@@ -87,7 +87,14 @@ const MODS = {
 // renderers' are, and the other mods it carries inside it, which a run may not bring beside it. Sable 2.0.6 carries
 // the companion API Luminel reads its ships through, and its own Veil (4.3.2), so a run with it must have no other
 // Veil in run/mods, where two would clash. Veil 4.4.2 is the last of 4.4, the first with spot lights of its own.
+// Create 6.0.10 carries Flywheel, Ponder and Registrate, and is what the contraption check builds with.
 const OTHER_MODS = {
+  create: {
+    name: "Create",
+    builds: {
+      "1.21.1-neoforge": ["UjX6dr61", "6.0.10", "0e97e49837bed766e6f28a4c95b04885d6acc353"],
+    },
+  },
   sable: {
     name: "Sable",
     carries: ["veil"],

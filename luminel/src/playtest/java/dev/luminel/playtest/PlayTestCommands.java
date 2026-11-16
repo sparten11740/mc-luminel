@@ -43,9 +43,11 @@ import net.minecraft.world.phys.Vec3;
  * lets solid blocks stop the lights or not, as the player's setting does too; {@code shipshadows} lets the blocks
  * of Sable's ships stop them or holds ships' shadows off, for the ship checks' negative controls; {@code smooth} eases
  * the script's lights between ticks or draws them as set; {@code pose} has them follow a Sable ship's pose in its
- * plot's coordinates, as a mod's own pose may; and {@code watch} records, frame by frame, the colour, intensity and
- * fade a light is handed to the backend with and the blocks it stands in for. Built only into development runs, and
- * handed the client by {@code compat.PlayTests} while the mod loads, when Blockpilot is there.
+ * plot's coordinates, as a mod's own pose may; {@code contraption} lights lamps on Create's contraptions as the guide
+ * has mods light theirs, and says where Create puts a place of a contraption in the world; and {@code watch} records,
+ * frame by frame, the colour, intensity and fade a light is handed to the backend with and the blocks it stands in for.
+ * Built only into development runs, and handed the client by {@code compat.PlayTests} while the mod loads, when
+ * Blockpilot is there.
  */
 public final class PlayTestCommands {
     /** The group Blockpilot's help lists the commands under. */
@@ -70,11 +72,16 @@ public final class PlayTestCommands {
     /** The words that have the script's lights follow a ship's pose, or none. */
     private static final String SHIP = "ship";
     private static final String NONE = "none";
+    /** The words that light the lamps on Create's contraptions, or ask where a place of one is in the world. */
+    private static final String LAMPS = "lamps";
+    private static final String WORLD = "world";
 
     private final LuminelClient client;
     private final ScriptLights lights = new ScriptLights();
     /** The glow luminel:glow draws, as a mod draws its own. */
     private final Glow glow = new Glow(lights);
+    /** The lamps on Create's contraptions, once a script has first asked for them. */
+    private ContraptionLamps contraptionLamps;
     /** The frames recorded since luminel:watch started, or null while nothing is watched. */
     private WatchedFrames watched;
 
@@ -233,6 +240,17 @@ public final class PlayTestCommands {
                 + " puts them back in the world's coordinates")
             .field("pose", "ship or none, as asked")
             .example("luminel:pose ship 20481034.5,130.5,20481034.5"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("contraption", commands::contraption)
+            .group(HELP_GROUP)
+            .form(form -> form.keyword("op", LAMPS).keyword("setting", ON, OFF))
+            .form(form -> form.keyword("op", WORLD).arg("at", ArgType.POSITION).arg("local", ArgType.POSITION))
+            .help("makes smooth quartz a lamp on Create's contraptions assembled from then on, lit as the guide has"
+                + " mods light theirs (a red light 1.5 blocks over the block, following the contraption's pose) or"
+                + " put out; or says where Create puts a place given in the coordinates of the contraption nearest"
+                + " <at> in the world now, for a check to read the picture there")
+            .field("lamps", "on or off, as asked")
+            .field("world", "the place in the world, x, y and z in blocks")
+            .example("luminel:contraption world 8.5,-58,-15.5 3.5,1,0.5"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("watch", commands::watch)
             .group(HELP_GROUP)
             .form(form -> form.keyword("op", "start").arg("at", ArgType.POSITION))
@@ -504,6 +522,37 @@ public final class PlayTestCommands {
         Position at = context.resolve(args.position("at"));
         lights.follow(new ShipPose(client.sable(), at.x(), at.z()));
         return Result.ok(new Fields().put("pose", SHIP));
+    }
+
+    /** What luminel:contraption answers: the lamps on Create's contraptions lit or put out, or a place of one. */
+    private Result contraption(CommandContext context, Args args) throws CommandException {
+        try {
+            return args.word("op").equals(LAMPS) ? contraptionLamps(args.word("setting").equals(ON))
+                : contraptionPlace(context.resolve(args.position("at")), args.position("local"));
+        } catch (ReflectiveOperationException | LinkageError e) {
+            throw new CommandException("Create's contraptions could not be reached: " + e);
+        }
+    }
+
+    /** Lights the lamps on Create's contraptions or puts them out, registering them with Create the first time. */
+    private Result contraptionLamps(boolean on) throws ReflectiveOperationException {
+        if (contraptionLamps == null) {
+            contraptionLamps = ContraptionLamps.register();
+        }
+        contraptionLamps.lit(on);
+        return Result.ok(new Fields().put("lamps", on ? ON : OFF));
+    }
+
+    /** Where Create puts a place, given in the coordinates of the contraption nearest a place, in the world. */
+    private static Result contraptionPlace(Position at, Position local)
+            throws ReflectiveOperationException, CommandException {
+        ContraptionPose pose = ContraptionPose.nearest(Minecraft.getInstance().level,
+            new Vec3(at.x(), at.y(), at.z()));
+        if (pose == null) {
+            throw new CommandException("no Create contraption near " + at);
+        }
+        Vec3 world = pose.inWorld(new Vec3(local.x(), local.y(), local.z()));
+        return Result.ok(new Fields().put("world", List.of(world.x, world.y, world.z)));
     }
 
     /** What luminel:watch answers: watching starts at a light's place, or stops with a row for each frame seen. */

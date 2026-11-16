@@ -752,3 +752,14 @@ the glow from the moment never passes it. Under the pack on 1.21.1 the control's
 
 Not played: 26.1.2 NeoForge and 26.2 Fabric; Sodium alone; Veil or a pack declaring the contract, where the status says the moment
 is not announced and the check skips; a mod's real halo by a strip; a listener that throws, held by a unit test.
+
+## A lamp on a Create contraption, 16 Nov 2026
+
+`contraption` on 1.21.1 NeoForge with Create 6.0.10 (`--mods create`), our renderer, other agents' clients running:
+the lamp at the end of the arm read +102 where the arm rested and +102 where it rested after turning on, 4.6 blocks
+off, the place it left 0. Under `--backend none` it failed, +0 and +0. The two shots show the red pool on the arm's
+end at both places, the slime of the arm lit beside it, the pad beneath dark.
+
+Not played: a contraption while it moves, read frame by frame; pistons, gantries, minecarts and trains, whose
+transform is the same call; Create with Veil's backend, Sodium or a shader pack; Create beside Sable; a mod's own
+lamp compiled against Create.

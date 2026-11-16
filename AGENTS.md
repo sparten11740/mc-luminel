@@ -302,6 +302,12 @@ the example and its copy together, and the guide's prose with any change to what
   camera looking under the table; once the table is moved four blocks west, the light still, the pad under the light
   rises by at least 40. Both ship checks fail under `--ship-shadows off` (the pad outside the cabin +17, under the
   table +146), and `ship-roof` with a ship volume not worked out again as the ship moves (+17 once the table has gone).
+- `contraption`, a play test with Create (`--mods create`; skipped without it): a creative motor under a mechanical
+  bearing turns an arm of slime blocks with smooth quartz at its end, which `luminel:contraption lamps` has made a
+  lamp, lit as the guide has mods light theirs (from Create's movement behaviour for the block, ticked on the client,
+  a leased group following a pose built from the contraption's transform; a red light 1.5 blocks over the block). The
+  motor taken away, the arm rests: its end, found by `luminel:contraption world`, rises by at least 40 once the lamps
+  are lit, and once the arm has turned on, its end there by at least 40 and the place it left by less than 5.
 - `timer`, a play test too: with a grid of reach-8 lights round the player seen from 48 blocks over them, as
   docs/plan.md 5 measures the cost, the pass's average time in `luminel:status` reads one light above -0.05 ms and 64
   lights at least 0.2 ms more; skipped where the pass goes untimed. One light's quad takes about 0.05 ms, within the
@@ -323,8 +329,9 @@ the example and its copy together, and the guide's prose with any change to what
   shaders, and its deferred lighting more samplers than macOS allows, unless shadows are off); the copy and its
   options file are taken out with the rest. `--mods <mod,...>` brings other mods the same way, beside any renderer or
   none: `sable`, Sable 2.0.6 on 1.21.1 NeoForge, which carries its own Veil 4.3.2, so that node's `run/mods` must hold
-  no Veil of its own then; `veil`, Veil 4.4.2 alone on 1.21.1, whose own spot lights draw Luminel's, never beside
-  `sable`. A client kept running (`--keep`) is played on again only by a run bringing just what it was started with.
+  no Veil of its own then; `create`, Create 6.0.10 on 1.21.1 NeoForge, for the `contraption` check; `veil`, Veil 4.4.2
+  alone on 1.21.1, whose own spot lights draw Luminel's, never beside `sable`. A client kept running (`--keep`) is
+  played on again only by a run bringing just what it was started with.
   `tools/renderers.mjs` pins each build on Modrinth by version id and SHA-1 per node (`--list` shows them, `--check`
   asks Modrinth about every pin), downloads it once into `build/renderers`, checks it against Modrinth before every use
   (its SHA-1 must name the pinned version and its SHA-512 match), and copies it into the node's run folder for the run:
@@ -364,7 +371,10 @@ the example and its copy together, and the guide's prose with any change to what
   the player's setting `shadows` does; and `luminel:shipshadows on|off`, letting the blocks of Sable's ships stop light
   or holding ships' shadows off; `luminel:smooth on|off`, easing the script's lights between ticks or drawing each as
   set; `luminel:pose ship <x,y,z>|none`, having the script's lights follow, from the next frame, the pose of the Sable
-  ship whose plot holds that place, in its plot's coordinates, as a mod's own pose may, or no pose (`ShipPose`); and
+  ship whose plot holds that place, in its plot's coordinates, as a mod's own pose may, or no pose (`ShipPose`);
+  `luminel:contraption lamps on|off`, making smooth quartz a lamp on Create's contraptions assembled from then on, lit
+  or put out, and `luminel:contraption world <x,y,z> <local x,y,z>`, where Create puts a place given in the
+  coordinates of the contraption nearest the first; and
   `luminel:glow over|under <x,y,z> [light=<name>]` and `luminel:glow off`, drawing a red translucent square there
   as a mod draws its own glow, over Luminel's light from the announced moment or under it, just before the backend
   draws, giving way to the script's light named; and
@@ -622,7 +632,9 @@ the example and its copy together, and the guide's prose with any change to what
   or without shadows, so they change nothing else.
 - `luminel/src/playtest/java/dev/luminel/playtest`: the play tests' commands for Blockpilot, `PlayTestCommands`,
   `ScriptLights`, the lights a script places by name as the test owner `luminel-test`, through the public API,
-  `ShipPose`, the pose `luminel:pose ship` gives them, `Glow`, the glow `luminel:glow` draws at once in each
+  `ShipPose`, the pose `luminel:pose ship` gives them, `ContraptionLamps` and `ContraptionPose`, the lamp
+  `luminel:contraption` registers with Create and the pose it follows, both by reflection, `Glow`, the glow
+  `luminel:glow` draws at once in each
   version's own way (a buffer source up to 26.1, a staged vertex buffer from 26.2, a render pass of its own on 26.3),
   and `WatchedFrames`, the frames `luminel:watch` records. A
   source set of its own (`luminel/playtest.gradle.kts`) that every build compiles against Blockpilot's API and the dev

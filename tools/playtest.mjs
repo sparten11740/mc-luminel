@@ -26,7 +26,8 @@
 // the contract, fog and bloom checks read under the test pack (iris:luminel-test), its fog and bloom seen to act on the
 // lights, and under the packs Luminel for Shader Packs patches (iris:photon+luminel, iris:makeup+luminel), whose bloom
 // they leave be. --mods brings other mods tools/renderers.mjs pins into the run the same way, beside any renderer:
-// sable, whose ships the ship checks build (skipped without it), or veil, Veil 4.4 alone, whose spot lights --backend
+// sable, whose ships the ship checks build (skipped without it), create, whose contraption the contraption check
+// builds (skipped without it), or veil, Veil 4.4 alone, whose spot lights --backend
 // veil draws with. --ship-shadows off holds the shadows of Sable's ships off for the whole run, as luminel:shipshadows
 // does: under it the checks of a ship's shadow must fail.
 // --shots keeps a screenshot of each lit scene in a folder, named for the node and setup: the pad under a red light and
@@ -1970,6 +1971,89 @@ function checkShipLight(node, start) {
   }
 }
 
+// --- Create's contraptions -------------------------------------------------------------------------------------------
+
+// The contraption the check builds at the pad's centre: a creative motor on the pad under a mechanical bearing facing
+// up, which turns an arm of slime blocks, a block of smooth quartz at its end so many blocks from the axis. The motor
+// turns at so many rpm (0.3 degrees a tick each) for so many ticks a turn, about a quarter turn, and the bearing never
+// places its blocks back (its third mode), so the arm rests where the motor is taken away.
+const ARM = 3;
+const ARM_HEIGHT = 2;
+const MOTOR_RPM = 8;
+const TURN_WAIT = "40t";
+const NEVER_PLACE = 2;
+// How far apart the arm's end must come to rest from one turn to the next for the check to tell the places apart.
+const ARM_MOVED = 1.5;
+
+/** Whether the run brings Create, whose contraption the check builds; where not, the check is skipped, saying so. */
+function createHere(check) {
+  if (!RUN.mods.includes("create")) {
+    skip(check, "no Create here, whose contraption it builds (--mods create brings it)");
+    return false;
+  }
+  return true;
+}
+
+/** Builds the bearing and its arm, east of it, over the block of the pad's centre, without the motor. */
+function buildArm(node, [x, y, z]) {
+  const high = y + ARM_HEIGHT;
+  must(node, `server setblock ${x} ${y + 1} ${z} create:mechanical_bearing[facing=up]{ScrollValue:${NEVER_PLACE}}; `
+    + `server fill ${x} ${high} ${z} ${x + ARM - 1} ${high} ${z} minecraft:slime_block; `
+    + `server setblock ${x + ARM} ${high} ${z} minecraft:smooth_quartz`);
+}
+
+/**
+ * Turns the arm on: sets the motor under the bearing, lets it turn and takes it away again, so the arm rests. Where
+ * Create says the middle of the top of the arm's end is in the world then.
+ */
+function turnArm(node, [x, y, z]) {
+  must(node, `server setblock ${x} ${y} ${z} create:creative_motor[facing=up]{ScrollValue:${MOTOR_RPM}}; `
+    + `wait ${TURN_WAIT}; server setblock ${x} ${y} ${z} minecraft:air; wait ${SETTLE}`);
+  const top = must(node, `luminel:contraption world ${x},${y + ARM_HEIGHT},${z} ${ARM + 0.5},1,0.5`).world;
+  return over(top, SURFACE);
+}
+
+/** How far apart two places are, in blocks. */
+function apart(one, other) {
+  return Math.hypot(...one.map((coordinate, at) => coordinate - other[at]));
+}
+
+// A lamp on a Create contraption, lit as the guide has mods light theirs (docs/guide.md 5: from its movement
+// behaviour's client tick, a leased group following the contraption's pose), lights the contraption where it is: the
+// smooth quartz at the end of an arm on a bearing, made such a lamp with a red light over it, reads as it was while
+// the lamps are out and red once lit; once the arm has turned on, its end reads red there, and the place it left not
+// at all. Skipped without Create.
+function checkContraption(node, start) {
+  if (!drawsHere(node, "contraption") || !createHere("contraption")) {
+    return;
+  }
+  const centre = layPad(node, start);
+  const block = centre.map(Math.floor);
+  const [x, y, z] = block;
+  try {
+    must(node, "luminel:contraption lamps off");
+    buildArm(node, block);
+    const first = turnArm(node, block);
+    const before = readPoints(node, "", { first }, SPOT);
+    const lit = readPoints(node, "luminel:contraption lamps on", { first }, SPOT);
+    photograph(node, "contraption");
+    const second = turnArm(node, block);
+    const moved = readPoints(node, "", { first, second }, SPOT);
+    photograph(node, "contraption-turned");
+    const dark = readPoints(node, "luminel:contraption lamps off", { first, second }, SPOT);
+    const [firstLit, secondLit, firstLeft] = [change(before, lit, "first", "r"), change(dark, moved, "second", "r"),
+      change(dark, moved, "first", "r")];
+    expect(apart(first, second) >= ARM_MOVED && firstLit >= LIT && secondLit >= LIT && Math.abs(firstLeft) < STILL,
+      "a lamp on a Create contraption, lit by a pose of the contraption's, lights it where it is and moves with it",
+      `arm's end +${firstLit}; arm turned on, its end ${apart(first, second).toFixed(1)} blocks off: `
+        + `+${secondLit} there, where it was ${firstLeft}`);
+  } finally {
+    send(node, `?luminel:contraption lamps off; ?server setblock ${x} ${y} ${z} minecraft:air; `
+      + `?server setblock ${x} ${y + 1} ${z} minecraft:air; ?wait 5t; ?server fill ${x - ARM} ${y} ${z - ARM} `
+      + `${x + ARM} ${y + ARM_HEIGHT} ${z + ARM} minecraft:air`);
+  }
+}
+
 // --- Ships' shadows --------------------------------------------------------------------------------------------------
 
 // The ship the cabin check builds: a deck of grey concrete five blocks square on the pad, the deck's middle of white
@@ -2275,6 +2359,10 @@ const CHECKS = {
   "ship-roof": {
     run: checkShipRoof, smoke: false,
     about: "a Sable ship's table shadows the pad under a light over it, and its shadow goes with the table",
+  },
+  contraption: {
+    run: checkContraption, smoke: false,
+    about: "a lamp on a Create contraption, lit by a pose of the contraption's, lights it where it is and moves along",
   },
   timer: { run: checkTimer, smoke: false, about: "the pass's timer reads above zero, and more for more lights" },
   quiet: { run: checkQuiet, smoke: true, about: "the log holds nothing against Luminel's shaders" },
