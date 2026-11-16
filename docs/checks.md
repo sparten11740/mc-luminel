@@ -323,22 +323,24 @@ the wall, `mounted` +87 and +79, `quiet` held. Under `--backend veil` with 4.3.2
 
 ### Veil as bright as ours, 1.21.1 NeoForge
 
-Each light drawn as two of Veil's (docs/plan.md 5), played with `--backend veil lights segment spot walls mounted
-quiet`, and the same checks without `--backend`, where our renderer draws:
+Each light one of Veil's, as bright as ours half way to its reach (docs/plan.md 5): the owner chose that over two of
+Veil's lights a light, which matched our falloff closely at 1.7 times Veil's cost. Played with `--backend veil lights
+segment spot walls mounted quiet`; our renderer's readings, from the same checks without `--backend`, beside them:
 
 | | Veil 4.4.2 (`--mods veil`) | Veil 4.3.2 (`--mods sable`) | ours |
 |---|---|---|---|
-| `lights` | +88, +85 | +88, +85 | +88, +75 |
-| `segment` | 97, 120, 97 | 97, 120, 97 | 91, 120, 91 |
-| `spot` | beside +26; under +91, 0; 0 | +26; +78, 0; 0 | +24; +91, 0; 0 |
-| `walls` | +84, +44; +84, 0; +44 | +84, +44; +84, 0; +44 | +71, +33; +71, 0; +33 |
-| `mounted` | +61, +97 | +49, +97 | +87, +79 |
+| `lights` | +86, +83 | +86, +83 | +88, +75 |
+| `segment` | 129, 147, 129 | 129, 147, 129 | 91, 120, 91 |
+| `spot` | beside +14; under +89, 0; 0 (fails) | +14; +77, 0; 0 (fails) | +24; +91, 0; 0 |
+| `walls` | +103, +38; +103, 0; +38 | +103, +38; +103, 0; +38 | +71, +33; +71, 0; +33 |
+| `mounted` | +43, +148 | +43, +148 | +87, +79 |
 | `quiet` | held | held | held |
 
-Every check held; under 4.3.2 the first `lights` on a fresh client read +0, before Veil's ten seconds were up, and +88
-played again. Seen side by side with ours: the pad under the red light and the spot's pool the same to the eye. In
-`mounted` the strip's glow on the pad is wider and softer at the wall's foot, and the top of the lamp glows pink, as
-Veil lights a surface turned away from a point at 0.4/1.4; with shadows off the pad beyond the wall reads brighter.
+`spot` fails on its control alone: a point light 2.5 blocks beside, 0.65 of the way to its reach, reads +14 where 20
+is asked, as one of Veil's lights runs dimmer past half its reach. Under 4.4.2 the first `lights` on a fresh world
+read +0, before Veil's ten seconds were up, and +86 played again. Seen beside ours: the pool under the red light as
+bright in the middle and a little tighter; in `mounted` the lamp glows brighter round its foot and its top pink, as
+Veil lights a surface turned away from a point at 0.4/1.4, and the strip's glow at the wall's foot is fainter.
 
 ### Cost at a real 1080p window, 1.21.11 NeoForge
 

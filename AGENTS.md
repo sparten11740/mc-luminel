@@ -186,8 +186,9 @@ the build: change the example and its copy together, and the guide's prose with 
   leaves the spot under it within 5 too; under a pack drawing the lights whose bloom carries a pool past its edge
   (the test pack's) the spot beside may keep a quarter of what the point gave it, the pool's bloom (+18 of +109, and
   +109 drawn without the cone); skipped where the backend drawing draws lights but no spot lights, as the
-  status's `kinds` say, so it fails under `--backend none` and without the cone; under `--backend veil` +91 under
-  the spot with Veil 4.4's own spot lights, as ours, and +78 with 4.3's area lights),
+  status's `kinds` say, so it fails under `--backend none` and without the cone; under `--backend veil` it fails on
+  its control alone, the point beside +14 (ours +24), as Veil's light runs dimmer past half its reach, the spot under
+  +89 with Veil 4.4's own spot lights and +77 with 4.3's area lights, 0 beside and aimed sideways),
   `cap` (a grid of 44 more lights than the backend takes, round the player, beside a red light over the pad: the
   backend is handed its cap, the red light still tints its spot, and once cleared none are handed), `sight` (as many
   lights hung over the camera, out of its sight as it looks down at the pad, each ranking above a red light over the
@@ -236,8 +237,8 @@ the build: change the example and its copy together, and the guide's prose with 
 - `mounted`, a play test too: a strip lying on that wall's face itself, facing out, tints the pad at the wall's foot,
   and a light set inside a lamp block of white concrete on the pad tints the pad beside the lamp, each by at least 40,
   where shadows that counted the light's own block, as Veil's own march does, leave both dark. Skipped likewise. Under
-  `--backend veil` both play with Veil's occlusion: `walls` reads west +84 and east +44 without the wall and east 0
-  with it (ours +71, +33, 0), `mounted` +61 under the strip and +97 beside the lamp (ours +87, +79), where Veil's
+  `--backend veil` both play with Veil's occlusion: `walls` reads west +103 and east +38 without the wall and east 0
+  with it (ours +71, +33, 0), `mounted` +43 under the strip and +148 beside the lamp (ours +87, +79), where Veil's
   occlusion as it comes read +0 and +0.
 - `end` and `cove`, play tests too, with that wall standing, of white concrete, which takes a light whole, and the
   camera four blocks west of it looking at its face: a red strip lying on the pad, facing up, run four blocks west to
@@ -642,14 +643,14 @@ the build: change the example and its copy together, and the guide's prose with 
   first been in a world ten seconds, and `backend/VeilLights` the calls into Veil (a light facing every way as point
   lights, a segment as points half its reach apart, dimmed by their overlap; a spot light as Veil's own spot light from
   4.4, in a class of its own, `VeilLights.Spots`, which 4.3 never loads, and before as an area light no wider than a
-  point, its angle the outer cone; a facing light as an area light; each as two of Veil's lights at one place,
-  `VeilLights.Lobe`, one reaching past the light's reach and one shorter and negative, which sum to our falloff, so a
-  light reads on the white pad as our renderer's), Veil's buffers held on from the first light drawn until another
-  backend takes over. Its shadows are Veil's own occlusion (`setOcclusionEnabled`, a ray marched per pixel through
-  Veil's own grid of the blocks round the camera, 64 a side), for the lights with shadows while the player has them
-  on, so the client keeps no grid for it; Veil's march counts the block the light lies in, so a point inside a solid
-  block is drawn without it, and an area light lies only as far behind its strip as `ClearOfBlocks` finds clear of
-  solid blocks, with or without shadows, so they change nothing else.
+  point, its angle the outer cone; a facing light as an area light; each one of Veil's lights, the light's reach its
+  radius, as bright as ours half way to the reach, brighter nearer and dimmer farther), Veil's buffers held on from
+  the first light drawn until another backend takes over. Its shadows are Veil's own occlusion
+  (`setOcclusionEnabled`, a ray marched per pixel through Veil's own grid of the blocks round the camera, 64 a side),
+  for the lights with shadows while the player has them on, so the client keeps no grid for it; Veil's march counts
+  the block the light lies in, so a point inside a solid block is drawn without it, and an area light lies only as
+  far behind its strip as `ClearOfBlocks` finds clear of solid blocks, with or without shadows, so they change nothing
+  else.
 - `luminel/src/playtest/java/dev/luminel/playtest`: the play tests' commands for Blockpilot, `PlayTestCommands`,
   `ScriptLights`, the lights a script places by name as the test owner `luminel-test`, through the public API,
   `ShipPose`, the pose `luminel:pose ship` gives them, `ContraptionLamps` and `ContraptionPose`, the lamp

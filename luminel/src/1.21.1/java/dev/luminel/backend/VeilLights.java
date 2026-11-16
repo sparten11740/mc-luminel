@@ -34,8 +34,8 @@ import org.lwjgl.opengl.GL11;
  * usable ({@link VeilBackend}); Veil's classes are touched nowhere else. Each frame's lights become Veil's, the lights
  * kept from the last frame changed rather than made again, and added or freed only as their number changes:
  * <ul>
- * <li>a light facing every way becomes Veil's point lights, a segment light points at most half its reach apart
- * ({@link StretchPoints});</li>
+ * <li>a light facing every way becomes Veil's point lights, its reach their radius, a segment light points at most
+ * half its reach apart ({@link StretchPoints}), dimmed by their overlap;</li>
  * <li>a light facing one way becomes one of Veil's area lights, as long as its stretch and of no width, shining out of
  * its facing from a little behind it: Veil's point lights know no facing. Veil fades an area light by the angle from
  * straight out, to nothing straight behind it, rather than stopping it at its own plane, so what lies behind a strip's
@@ -44,13 +44,13 @@ import org.lwjgl.opengl.GL11;
  * its area lights no wider than a point, turned to its aim, its angle the outer cone, which keeps full strength only
  * straight along the aim, as it has no inner cone.</li>
  * </ul>
- * Each is drawn as two of Veil's lights at one place ({@link Lobe}), which fall off as ours does and read as bright on
- * white concrete, with Veil's occlusion where solid blocks are to stop it (shadows on and its group asking for them).
- * Veil's occlusion marches each pixel's ray through Veil's own grid of the blocks round the camera to the light, and
- * counts the block the light lies in, unlike our renderer, whose light's own block never hides it: a light Veil would
- * draw from inside a solid block would light nothing at all. So a point inside a solid block, as in a lamp, is drawn
- * without occlusion, passing walls as before; and an area light lies only as far behind its strip as stays out of
- * solid blocks ({@link ClearOfBlocks}), just short of the wall a strip lies on, so a strip on a wall keeps its
+ * Each takes the light's colour, its intensity times its fade grown to read as bright as ours half way to its reach
+ * ({@link #brightness}), and Veil's occlusion where solid blocks are to stop it (shadows on and its group asking for
+ * them). Veil's occlusion marches each pixel's ray through Veil's own grid of the blocks round the camera to the light,
+ * and counts the block the light lies in, unlike our renderer, whose light's own block never hides it: a light Veil
+ * would draw from inside a solid block would light nothing at all. So a point inside a solid block, as in a lamp, is
+ * drawn without occlusion, passing walls as before; and an area light lies only as far behind its strip as stays out
+ * of solid blocks ({@link ClearOfBlocks}), just short of the wall a strip lies on, so a strip on a wall keeps its
  * shadows, and lights its room alike with or without them.
  * Veil draws them from two buffers it adds to the world's drawing (each pixel's own colour and the way its surface
  * faces), which Luminel holds on from the first frame drawn until another backend takes over: Veil turns them on and
@@ -82,9 +82,9 @@ final class VeilLights {
      */
     private static final double AREA_NEAREST = -1.0 / 32;
     /**
-     * How far, as a share of its reach, a facing light's area lights reach farther and shine brighter for lying behind
-     * it, so that straight out of its facing they fall off from the light itself; farther, the lobes' sum would turn
-     * negative by the area light.
+     * How far, as a share of its reach, a facing light's area light reaches farther and shines brighter for lying
+     * behind it, so that straight out of its facing it falls off from the light itself; farther, a short strip's area
+     * light would shine many times over on what lies beside it.
      */
     private static final double MOST_BEHIND_OF_REACH = 0.4;
     /** How long a stretch has to be across its facing to have a way along, in blocks; shorter, it is a point. */
@@ -94,17 +94,18 @@ final class VeilLights {
     /** The least a spot light fades over inside its outer cone, in radians: Veil divides by it. */
     private static final float LEAST_FADE = 1e-3F;
     /**
-     * How much brighter than its intensity a light is handed to Veil, so that it reads on the moonlit white pad as ours
-     * does: Veil adds it times the surface's own colour (0.82 for white concrete), ours screens it into the surface.
+     * How far from a light, as a share of its reach, Veil's light is as bright as ours: half way, as the checks' lights
+     * hang over the pad. Veil's falls off as the cube of what is left of its reach, far faster than ours, so nearer it
+     * reads brighter (3.6 times at the light) and farther dimmer (half three quarters of the way).
      */
-    private static final float GAIN = 1.1F;
-    /** The two of Veil's lights each light is drawn as. */
-    private static final Lobe[] LOBES = Lobe.values();
+    private static final double MATCHED_AT = 0.5;
+    /** How much brighter a light is handed to Veil than its intensity for it to read as ours at {@link #MATCHED_AT}. */
+    private static final double MATCHED = falloff(MATCHED_AT) / veilFalloff(MATCHED_AT);
     /**
-     * How far from a stretch light, as a share of its reach, its points together light a surface as brightly as the
-     * light does ({@link #overlap}): the segment check's pad, a block under a light reaching 2.5.
+     * How much brighter again a light is handed to Veil, so that it reads on the moonlit white pad as ours does: Veil
+     * adds it times the surface's own colour (0.82 for white concrete), ours screens it into the surface.
      */
-    private static final double NOMINAL_DISTANCE = 0.4;
+    private static final double GAIN = 1.1;
     /**
      * The light Veil gives a surface turned away from a point light, as a share of what one facing it takes
      * ({@code MINECRAFT_AMBIENT_LIGHT} in Veil's shaders): Veil lights it by the cosine plus this, over one plus this.
@@ -154,11 +155,11 @@ final class VeilLights {
         for (DrawnLight light : lights) {
             boolean occluded = shadows && light.shadows();
             if (light.hasCone() && spots != null) {
-                spot = spots.shine(spot, light, occluded);
+                spots.shine(spot++, light, occluded);
             } else if (light.hasCone()) {
-                area = shineSpot(area, light, occluded);
+                shineSpot(kept(areas, area++, AreaLightData::new), light, occluded);
             } else if (light.hasFacing()) {
-                area = shineArea(area, light, occluded);
+                shineArea(kept(areas, area++, AreaLightData::new), light, occluded);
             } else {
                 point = shinePoints(light, point, occluded);
             }
@@ -196,24 +197,20 @@ final class VeilLights {
     private int shinePoints(DrawnLight light, int first, boolean occluded) {
         int count = StretchPoints.count(light);
         float brightness = brightness(light) / overlap(light, count);
-        int next = first;
         for (int index = 0; index < count; index++) {
             StretchPoints.place(light, index, count, at);
-            boolean pointOccluded = occluded && !stopsLight(at[0], at[1], at[2]);
-            for (Lobe lobe : LOBES) {
-                PointLightData point = kept(points, next++, PointLightData::new);
-                point.setPosition(at[0], at[1], at[2]).setRadius(lobe.reach * light.reach())
-                    .setOcclusionEnabled(pointOccluded);
-                shine(point, light, lobe.share * brightness);
-            }
+            PointLightData point = kept(points, first + index, PointLightData::new);
+            point.setPosition(at[0], at[1], at[2]).setRadius(light.reach())
+                .setOcclusionEnabled(occluded && !stopsLight(at[0], at[1], at[2]));
+            shine(point, light, brightness);
         }
-        return next;
+        return first + count;
     }
 
     /**
-     * How many times over the points standing for a stretch light, each as bright as the light, light a surface facing
-     * the middle of the stretch {@link #NOMINAL_DISTANCE} of its reach away, against one point there: their reaches
-     * overlap, where our renderer lights a stretch by its nearest point alone.
+     * How many times over the points standing for a stretch light light a surface facing the stretch's middle {@link
+     * #MATCHED_AT} of its reach away, against one point there: their reaches overlap, where our renderer lights a
+     * stretch by its nearest point alone.
      */
     private static float overlap(DrawnLight light, int count) {
         if (count == 1) {
@@ -223,70 +220,48 @@ final class VeilLights {
             + square(light.z2() - light.z1())) / (count - 1) / light.reach();
         double sum = 0;
         for (int index = 0; index < count; index++) {
-            double distance = Math.hypot(NOMINAL_DISTANCE, (index - (count - 1) / 2.0) * spacing);
-            sum += falloff(distance) * (NOMINAL_DISTANCE / distance + VEIL_AMBIENT) / (1 + VEIL_AMBIENT);
+            double distance = Math.hypot(MATCHED_AT, (index - (count - 1) / 2.0) * spacing);
+            sum += veilFalloff(distance) * (MATCHED_AT / distance + VEIL_AMBIENT) / (1 + VEIL_AMBIENT);
         }
-        return (float) (sum / falloff(NOMINAL_DISTANCE));
-    }
-
-    /** Our renderer's falloff ({@code luminelFalloff}), at a distance as a share of the reach. */
-    private static double falloff(double distance) {
-        double share = square(distance);
-        return share < 1 ? square(1 - share) / (1 + share) : 0;
-    }
-
-    private static double square(double value) {
-        return value * value;
+        return (float) (sum / veilFalloff(MATCHED_AT));
     }
 
     /**
-     * Places the area lights for a light facing one way, from the {@code first} kept: their middle half way along the
-     * stretch and as far behind it as {@link ClearOfBlocks} finds clear, up to {@link #AREA_BEHIND}, and reaching that
-     * much farther ({@link #MOST_BEHIND_OF_REACH}), turned to the light ({@link #orient}), solid blocks stopping them
-     * when {@code occluded}, unless the strip is set into a block, when they lie {@link #AREA_BEHIND} behind without
-     * occlusion; answers where they end.
+     * Places an area light for a light facing one way: its middle half way along the stretch and as far behind it as
+     * {@link ClearOfBlocks} finds clear, up to {@link #AREA_BEHIND}, and reaching that much farther ({@link
+     * #MOST_BEHIND_OF_REACH}), turned to the light ({@link #orient}), solid blocks stopping it when {@code occluded},
+     * unless the strip is set into a block, when it lies {@link #AREA_BEHIND} behind without occlusion.
      */
-    private int shineArea(int first, DrawnLight light, boolean occluded) {
+    private void shineArea(AreaLightData area, DrawnLight light, boolean occluded) {
         double behind = ClearOfBlocks.behind(light, AREA_BEHIND, AREA_NEAREST, blocks);
         boolean clear = !Double.isNaN(behind);
         if (!clear) {
             behind = AREA_BEHIND;
         }
         double most = MOST_BEHIND_OF_REACH * light.reach();
-        double farther = Math.clamp(behind, -most, most);
-        for (Lobe lobe : LOBES) {
-            AreaLightData area = kept(areas, first + lobe.ordinal(), AreaLightData::new);
-            float length = orient(area.getOrientationMutable(), light);
-            double reach = lobe.reach * light.reach();
-            double radius = reach + farther;
-            area.setSize(length / 2, 0).setAngle(FACING_ANGLE).setDistance((float) radius)
-                .setOcclusionEnabled(occluded && clear);
-            shine(area, light, (float) (lobe.share * brightness(light) * Math.pow(radius / reach, 3)));
-            // Last, as only the position marks the light changed for Veil 4.3, its orientation with it.
-            area.getPositionMutable().set((light.x1() + light.x2()) / 2 - light.facingX() * behind,
-                (light.y1() + light.y2()) / 2 - light.facingY() * behind,
-                (light.z1() + light.z2()) / 2 - light.facingZ() * behind);
-        }
-        return first + LOBES.length;
+        double radius = light.reach() + Math.clamp(behind, -most, most);
+        float length = orient(area.getOrientationMutable(), light);
+        area.setSize(length / 2, 0).setAngle(FACING_ANGLE).setDistance((float) radius)
+            .setOcclusionEnabled(occluded && clear);
+        shine(area, light, (float) (brightness(light) * Math.pow(radius / light.reach(), 3)));
+        // Last, as only the position marks the light changed for Veil 4.3, its orientation with it.
+        area.getPositionMutable().set((light.x1() + light.x2()) / 2 - light.facingX() * behind,
+            (light.y1() + light.y2()) / 2 - light.facingY() * behind,
+            (light.z1() + light.z2()) / 2 - light.facingZ() * behind);
     }
 
     /**
-     * Places the area lights for a spot light, where Veil has no spot lights, from the {@code first} kept: no wider
-     * than a point, at the spot's place, turned to its aim ({@link #orient}), their angle the spot's outer cone, solid
-     * blocks stopping them when {@code occluded} unless they lie inside a solid block, whose block Veil's march would
-     * count; answers where they end.
+     * Places an area light for a spot light, where Veil has no spot lights: no wider than a point, at the spot's place,
+     * turned to its aim ({@link #orient}), its angle the spot's outer cone, solid blocks stopping it when {@code
+     * occluded} unless it lies inside a solid block, whose block Veil's march would count.
      */
-    private int shineSpot(int first, DrawnLight light, boolean occluded) {
-        for (Lobe lobe : LOBES) {
-            AreaLightData area = kept(areas, first + lobe.ordinal(), AreaLightData::new);
-            orient(area.getOrientationMutable(), light);
-            area.setSize(0, 0).setAngle(light.coneOuter()).setDistance(lobe.reach * light.reach())
-                .setOcclusionEnabled(occluded && notInSolidBlock(light));
-            shine(area, light, lobe.share * brightness(light));
-            // Last, as only the position marks the light changed for Veil 4.3, its orientation with it.
-            area.getPositionMutable().set(light.x1(), light.y1(), light.z1());
-        }
-        return first + LOBES.length;
+    private void shineSpot(AreaLightData area, DrawnLight light, boolean occluded) {
+        orient(area.getOrientationMutable(), light);
+        area.setSize(0, 0).setAngle(light.coneOuter()).setDistance(light.reach())
+            .setOcclusionEnabled(occluded && notInSolidBlock(light));
+        shine(area, light, brightness(light));
+        // Last, as only the position marks the light changed for Veil 4.3, its orientation with it.
+        area.getPositionMutable().set(light.x1(), light.y1(), light.z1());
     }
 
     /**
@@ -330,9 +305,24 @@ final class VeilLights {
         data.setBrightness(brightness);
     }
 
-    /** How bright a light is handed to Veil, before its lobes share it: its intensity and fade, times {@link #GAIN}. */
+    /** How bright a light is handed to Veil: its intensity and fade, times {@link #MATCHED} and {@link #GAIN}. */
     private static float brightness(DrawnLight light) {
-        return light.intensity() * light.fade() * GAIN;
+        return (float) (light.intensity() * light.fade() * MATCHED * GAIN);
+    }
+
+    /** Our renderer's falloff ({@code luminelFalloff}), at a distance as a share of the reach. */
+    private static double falloff(double distance) {
+        double share = square(distance);
+        return share < 1 ? square(1 - share) / (1 + share) : 0;
+    }
+
+    /** Veil's falloff ({@code attenuate_no_cusp}), at a distance as a share of the radius. */
+    private static double veilFalloff(double distance) {
+        return distance < 1 ? Math.pow(1 - distance, 3) : 0;
+    }
+
+    private static double square(double value) {
+        return value * value;
     }
 
     /** The light data of the {@code index}th light kept, adding one to Veil's renderer when there are not so many. */
@@ -400,41 +390,14 @@ final class VeilLights {
     private final class Spots {
         private final List<LightRenderHandle<SpotLightData>> lights = new ArrayList<>();
 
-        /**
-         * Places the spot lights for a light from the {@code first} kept, solid blocks stopping them when {@code
-         * occluded}; answers where they end.
-         */
-        int shine(int first, DrawnLight light, boolean occluded) {
-            for (Lobe lobe : LOBES) {
-                SpotLightData spot = kept(lights, first + lobe.ordinal(), SpotLightData::new);
-                orient(spot.getOrientationMutable(), light);
-                spot.setSize(light.coneOuter()).setAngle(Math.max(light.coneOuter() - light.coneInner(), LEAST_FADE))
-                    .setDistance(lobe.reach * light.reach()).setOcclusionEnabled(occluded && notInSolidBlock(light));
-                VeilLights.shine(spot, light, lobe.share * brightness(light));
-                spot.getPositionMutable().set(light.x1(), light.y1(), light.z1());
-            }
-            return first + LOBES.length;
-        }
-    }
-
-    /**
-     * The two of Veil's lights at one place each light, or each point of a segment's, is drawn as: Veil's light falls
-     * off as the cube of what is left of its radius, far faster near the light than ours ({@code luminelFalloff}), but
-     * one reaching a little past the light's reach and a shorter one drawn negative sum to ours within a two-hundredth
-     * of the light's strength, and next to nothing past its reach.
-     */
-    private enum Lobe {
-        FAR(1.1F, 3.66F),
-        NEAR(0.8F, -2.65F);
-
-        /** Its radius, as a share of the light's reach. */
-        private final float reach;
-        /** Its brightness, as a share of the light's. */
-        private final float share;
-
-        Lobe(float reach, float share) {
-            this.reach = reach;
-            this.share = share;
+        /** Places the {@code index}th spot light kept for a light, solid blocks stopping it when {@code occluded}. */
+        void shine(int index, DrawnLight light, boolean occluded) {
+            SpotLightData spot = kept(lights, index, SpotLightData::new);
+            orient(spot.getOrientationMutable(), light);
+            spot.setSize(light.coneOuter()).setAngle(Math.max(light.coneOuter() - light.coneInner(), LEAST_FADE))
+                .setDistance(light.reach()).setOcclusionEnabled(occluded && notInSolidBlock(light));
+            VeilLights.shine(spot, light, brightness(light));
+            spot.getPositionMutable().set(light.x1(), light.y1(), light.z1());
         }
     }
 }

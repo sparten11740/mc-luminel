@@ -1191,9 +1191,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   it (below). Decided 15 November 2026 from the same scenes drawn by both, with their cost (16, 64, 256 lights: ours
   +0.16, +0.82, +4.28 ms a frame, Veil +1.51, +3.52, +4.84 ms, on an M1 Max): our renderer stays first on 1.21.1
   (`"backend": "auto"`), Veil the player's opt-in (`"veil"`). The same light looked far dimmer under Veil (cubic
-  falloff, times the surface's colour), until it was matched to ours (below); Veil also costs more, cannot draw beside
-  Iris and waits ten seconds after joining. Its strengths,
-  colour following the surface and true normals, are for our renderer to learn. Its shadows (15 November 2026) are
+  falloff, times the surface's colour), until matched to ours half way to its reach (below); Veil also costs more,
+  cannot draw beside Iris and waits ten seconds after joining. Its strengths, colour following the surface and true
+  normals, are for our renderer to learn. Its shadows (15 November 2026) are
   Veil's own occlusion (`setOcclusionEnabled`, from 4.3): a ray marched per pixel through a grid of the blocks round the
   camera, 64 a side, that Veil keeps itself, so the client keeps none for it (`Backend.needsOcclusionGrid`); a light
   takes it when its group asks for shadows and the player has them on, the same two settings as our renderer's. Veil's
@@ -1236,21 +1236,25 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   cone of 10 and 20 degrees, 0.05 to 1.3 blocks out, Veil 4.4.2 reads +23, +23, +20, +10, +1, 0 against ours +92, +90,
   +84, +49, +7, 0; `spot`, `walls` and `mounted` failed under `--backend veil` on brightness alone.
   Brightness, since 16 November 2026: Veil's light falls off as (1 - d/R)^3, ours as (1 - s)^2 / (1 + s), and Veil adds
-  it times the surface's colour where ours screens it in. Each light is now two of Veil's at one place
-  (`VeilLights.Lobe`): one of radius 1.1 times the reach at 3.66 times the brightness and one of 0.8 at -2.65 times,
-  which sum to our falloff within 0.006 of the light's strength, all times 1.1 for white concrete's colour. A segment's
-  points are dimmed by how much they overlap 0.4 of the reach beside its middle; an area light drawn from behind its
-  strip reaches that much farther (at most 0.4 of the reach) and is brighter by the cube of the ratio, so straight out
-  of its facing it falls off from the strip. Read on 1.21.1 NeoForge, ours in brackets: a red point of reach 3, 1.5
-  blocks up, 0.05 to 2.6 blocks out, +88 +73 +47 +21 +6 +1 (+88 +72 +44 +20 +5 0); the spot above +91 +87 +79 +66 +29
-  +1 under 4.4.2 (+91 +86 +76 +61 +27 +1), +87 +69 +39 +15 +3 0 under 4.3.2; a strip of reach 3 a block up facing down
-  +141 +122 +88 +53 +25 +7 (+141 +109 +63 +29 +9 +1), wider as Veil sees the pad from half a block behind the strip; a
-  strip lying on the pad, 0.35 to 1.6 blocks out, +60 +56 +43 +26 (+148 +116 +57 +25), as Veil lights along an area
-  light's own plane at half strength where ours lifts the light off its surface. Veil's shading still differs: a
-  surface turned away from a point keeps 0.4/1.4 of its light (the top of `mounted`'s lamp glows), and an area light
-  shines half way round behind its plane. The checks under `--backend veil` hold with both Veils (docs/checks.md). The
-  cost: by the frame time with 4.3.2, shadows off and other sessions' clients running, 16, 64 and 256 lights from 48
-  blocks up cost +2.4, +7.2 and +16.7 ms over no backend, against +2.0, +4.3 and +9.9 drawn as one of Veil's each.
+  it times the surface's colour where ours screens it in. Each light stays one of Veil's, the light's reach its radius,
+  handed 3.6 times its intensity, which reads as ours half way to the reach, and 1.1 times that again for white
+  concrete's colour; a segment's points are dimmed by how much they overlap half the reach beside its middle; an area
+  light drawn from behind its strip reaches that much farther (at most 0.4 of the reach) and is brighter by the cube of
+  the ratio, so straight out of its facing it falls off from the strip. Two of Veil's lights at one place, one of them
+  negative, matched our falloff to within 0.006 of the light's strength at 1.7 times Veil's cost (64 lights +7.2 ms
+  against +4.3); the owner chose the cost. So one light reads brighter than ours nearer than half its reach (1.3 times
+  at 0.4 of it, 1.8 at a quarter, 3.6 at the light) and dimmer farther (0.77 at 0.6, 0.56 at 0.7, 0.36 at 0.8), and
+  never past it. Read on 1.21.1 NeoForge, ours in brackets: a red point of reach 3, 1.5 blocks up, 0.05 to 2.6 blocks
+  out, +85 +65 +34 +11 +2 0 (+88 +72 +44 +20 +5 0); one of reach 6, 3 up, out to 3.6, +89 +83 +70 +53 +37 +23 +13 +6
+  (+91 +86 +76 +62 +48 +34 +22 +12); the spot above +89 +83 +71 +55 +22 +1 under 4.4.2 (+91 +86 +76 +61 +27 +1), +86
+  +66 +36 +13 +2 0 under 4.3.2; the segment check's segment 129, 147, 129 (91, 120, 91); a strip of reach 3 a block up
+  facing down +164 +157 +99 +45 +15 +3 (+141 +109 +63 +29 +9 +1); a strip lying on the pad, 0.35 to 2.1 blocks out,
+  +150 +121 +61 +25 +7 (+148 +116 +57 +25 +9). Veil's shading still differs: a surface turned away from a point keeps
+  0.4/1.4 of its light (the top of `mounted`'s lamp glows), and an area light shines half way round behind its plane
+  (a strip a block up facing up lights the pad under it +81 a little aside, ours 0). The `spot` check fails under
+  `--backend veil` on its control alone, the point 2.5 blocks beside +14 (ours +24); the other checks hold with both
+  Veils (docs/checks.md). The cost is Veil's own as before: by the frame time with 4.3.2, shadows off and other
+  sessions' clients running, 16, 64 and 256 lights from 48 blocks up +1.8, +3.6 and +8.1 ms over no backend.
 
 ## 6. Testing
 
