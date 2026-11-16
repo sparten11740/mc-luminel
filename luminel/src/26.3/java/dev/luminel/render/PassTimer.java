@@ -42,14 +42,13 @@ public final class PassTimer {
         }
     }
 
-    /** Ends the pass's timing and collects what earlier frames have finished. */
+    /** Ends the pass's timing, if it was timed, and collects what earlier frames have finished. */
     public void end(CommandEncoder encoder) {
-        if (open < 0) {
-            return;
+        if (open >= 0) {
+            encoder.writeTimestamp(timestamps, open * 2 + 1);
+            pending.addLast(open);
+            open = -1;
         }
-        encoder.writeTimestamp(timestamps, open * 2 + 1);
-        pending.addLast(open);
-        open = -1;
         collect();
     }
 
