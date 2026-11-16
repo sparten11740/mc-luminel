@@ -106,6 +106,10 @@ public interface Backend {
         return null;
     }
 
+    /** Forgets what it keeps of the level the player has left, as our renderer's shadow volumes and grids. */
+    default void leaveLevel() {
+    }
+
     /**
      * Takes away whatever the backend keeps drawn between frames, as another backend takes over: a backend whose
      * lights another mod draws takes them out of that mod's renderer, which would draw them on otherwise. A backend

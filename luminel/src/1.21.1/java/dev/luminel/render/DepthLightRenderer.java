@@ -249,6 +249,14 @@ public final class DepthLightRenderer implements Backend {
             + (standIns == null ? "" : "; " + standIns.report());
     }
 
+    @Override
+    public void leaveLevel() {
+        volumes.clear();
+        uploadedGameLight = null;
+        uploadedWithout = null;
+        standIns = null;
+    }
+
     /**
      * Has the light framebuffer hold the main target's colour texture, and answers whether it is complete with it,
      * checked whenever the texture's id changes. The texture is attached again every frame: a resize deletes the

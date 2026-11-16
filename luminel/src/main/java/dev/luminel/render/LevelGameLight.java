@@ -100,6 +100,14 @@ public final class LevelGameLight implements GameLightGrid.Sections {
         return needed ? standIns : null;
     }
 
+    /** Drops the grid, the stand-ins and the level, as the player leaves it. */
+    public void leaveLevel() {
+        grid = null;
+        standIns = null;
+        blocks = null;
+        level = null;
+    }
+
     /** The stand-ins as last kept, for the status and the play tests, or null while there are none. */
     public StandIns standIns() {
         return standIns;

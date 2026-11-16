@@ -476,7 +476,8 @@ the example and its copy together, and the guide's prose with any change to what
   and `DebugOverlay` the lines `/luminel debug on` draws for the nearest 64 lights within 48 blocks (point or stretch,
   reach as a circle or box, facing, a spot's cone, coloured by state) through the version's `render/DebugLines`;
   `LuminelClient` what starts on a client: it starts the API on the first client tick, ticks the leases
-  unless the game is paused, takes every light away when the player leaves a level, publishes the status and draws each
+  unless the game is paused, takes every light away when the player leaves a level and drops what it kept of it (the
+  grids, stand-ins, ships and each backend's volumes, `Backend.leaveLevel`), publishes the status and draws each
   frame: before the level is drawn for a backend drawing inside a shader pack (`beforeLevel`), and once the world the
   lights light is drawn for every other (`drawFrame`), telling the backend in the `Frame` whether to draw shadows (it
   draws them, the player has them on and a light drawn asks for them) and handing it the grids then, the camera's and

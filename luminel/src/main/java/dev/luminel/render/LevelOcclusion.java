@@ -79,6 +79,13 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
         return needed ? grid : null;
     }
 
+    /** Drops the grid, the ships' grids and the level, as the player leaves it. */
+    public void leaveLevel() {
+        grid = null;
+        ships.clear();
+        level = null;
+    }
+
     /** The grids of the ships whose blocks may shadow the frame's lights, as kept. */
     public ShipGrids ships() {
         return ships;

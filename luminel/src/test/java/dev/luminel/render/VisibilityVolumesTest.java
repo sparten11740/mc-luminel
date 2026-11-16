@@ -17,8 +17,8 @@ import org.junit.jupiter.api.Test;
  * it is, a light without shadows or beyond their reach has none, one whose volume is not ready waits unshown, work
  * stops at the frame's budget and goes on in the next, a volume is worked out again only when its light moves past the
  * tolerance or a block in its box changes, not as the grid reads the same blocks again, each is handed over to upload
- * once it is done, a light drawn again shows the volume it had, and a light no longer drawn is forgotten in time, or
- * sooner once more are kept than the most.
+ * once it is done, a light drawn again shows the volume it had, a light no longer drawn is forgotten in time, or
+ * sooner once more are kept than the most, and every volume is forgotten as the player leaves the level.
  */
 class VisibilityVolumesTest {
     /** The camera, in the middle of a block, so the camera's block is (100, 64, -200). */
@@ -198,6 +198,17 @@ class VisibilityVolumesTest {
         volumes.frame(grid, List.of(), CAMERA);
         assertEquals(NONE, says(entry(volumes, lights.get(0))), "the first drawn, unseen the longest, forgotten");
         assertEquals(SHOWN, says(entry(volumes, lights.get(1))), "the others kept");
+    }
+
+    @Test
+    void leavingTheLevelForgetsEveryVolume() {
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now);
+        DrawnLight light = new TestLight(100.5, 64.5, -199.5, 8, true);
+        OcclusionGrid grid = grid();
+        volumes.frame(grid, List.of(light), CAMERA);
+        volumes.clear();
+        assertEquals(NONE, says(entry(volumes, light)), "forgotten with the grid it was read from");
+        assertTrue(volumes.report().contains(", 0 held"), volumes.report());
     }
 
     /** A light's entry in the shadows' block. */

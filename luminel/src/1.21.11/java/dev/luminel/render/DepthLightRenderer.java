@@ -262,6 +262,14 @@ public final class DepthLightRenderer implements Backend {
             + (standIns == null ? "" : "; " + standIns.report());
     }
 
+    @Override
+    public void leaveLevel() {
+        volumes.clear();
+        uploadedGameLight = null;
+        uploadedWithout = null;
+        standIns = null;
+    }
+
     /**
      * Makes the volumes' texture at the size they ask, again as they grow, and uploads the volumes worked out or
      * moved since the last frame.

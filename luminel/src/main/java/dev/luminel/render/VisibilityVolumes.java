@@ -478,6 +478,14 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         atlas.clear();
     }
 
+    /** Forgets every volume and the grids they were read from, as the player leaves the level. */
+    public void clear() {
+        forgetAll();
+        grid = null;
+        ships = null;
+        shipEntries.clear();
+    }
+
     /** The distance from the camera to the nearest point of a light's stretch, in blocks. */
     static double distanceFrom(DrawnLight light, Vec3 camera) {
         double alongX = light.x2() - light.x1();

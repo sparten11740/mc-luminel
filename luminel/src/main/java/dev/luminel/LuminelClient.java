@@ -49,6 +49,8 @@ public final class LuminelClient {
     /** Blocks in a chunk, to turn the game's render distance into blocks. */
     private static final int CHUNK_BLOCKS = 16;
 
+    /** The backends this version draws with, each told when the player leaves a level. */
+    private final List<Backend> backends;
     private final BackendSelector selector;
     private final LightRegistry registry;
     private final Iris iris;
@@ -103,6 +105,7 @@ public final class LuminelClient {
         this.iris = iris;
         this.sable = sable;
         registry = new LightRegistry(sable, LuminelClient::partialTick);
+        this.backends = List.copyOf(backends);
         selector = new BackendSelector(backends, config.preferredBackend());
         selector.drawUnderShaderPacks(config.drawUnderShaderPacks());
         shadows = config.shadows();
@@ -118,7 +121,8 @@ public final class LuminelClient {
 
     /**
      * A client tick: starts the API on the first, handing it the registry and what was called before; takes every
-     * light away when the player has left the level they were in; runs the leases down, unless the game is paused.
+     * light away when the player has left the level they were in, and drops all that was kept of that level; runs the
+     * leases down, unless the game is paused.
      * Paused, the level stands still, its block entities and entities untick, so lights renewed or set from their
      * ticks would run out behind the pause screen; the registry's time stands still with them, and so do its fades
      * and flashes.
@@ -131,12 +135,25 @@ public final class LuminelClient {
         }
         ClientLevel now = Minecraft.getInstance().level;
         if (now != level && level != null) {
-            registry.leaveLevel();
+            leaveLevel();
         }
         level = now;
         if (!Minecraft.getInstance().isPaused()) {
             registry.tick();
         }
+    }
+
+    /**
+     * Takes every light away and drops what was kept of the level left, its grids, stand-ins and ships, at once: no
+     * frame is drawn on the title screen to drop them.
+     */
+    private void leaveLevel() {
+        registry.leaveLevel();
+        occlusion.leaveLevel();
+        gameLight.leaveLevel();
+        shipShadows.clear();
+        sable.leaveLevel();
+        backends.forEach(Backend::leaveLevel);
     }
 
     /**

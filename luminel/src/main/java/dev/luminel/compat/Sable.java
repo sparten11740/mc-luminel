@@ -134,6 +134,13 @@ public final class Sable implements Ships {
         }
     }
 
+    /** Forgets the level and its ships, as the player leaves it; none is found until a frame is drawn in the next. */
+    public void leaveLevel() {
+        near.clear();
+        seen.clear();
+        level = null;
+    }
+
     /** The ships within {@link #NEAR_BLOCKS} of the camera this frame, nearest first, at most {@link #MOST_NEAR}. */
     public List<Ship> near() {
         return nearView;
@@ -141,7 +148,7 @@ public final class Sable implements Ships {
 
     @Override
     public boolean inPlotGrid(double x, double z) {
-        if (!on || calls == null) {
+        if (!on || calls == null || level == null) {
             return false;
         }
         try {
@@ -154,7 +161,7 @@ public final class Sable implements Ships {
 
     @Override
     public Ship holding(double x, double z) {
-        if (!on || calls == null) {
+        if (!on || calls == null || level == null) {
             return null;
         }
         try {

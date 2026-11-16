@@ -226,6 +226,14 @@ public final class DepthLightRenderer implements Backend {
             + (standIns == null ? "" : "; " + standIns.report());
     }
 
+    @Override
+    public void leaveLevel() {
+        volumes.clear();
+        uploadedGameLight = null;
+        uploadedWithout = null;
+        standIns = null;
+    }
+
     /**
      * Makes the game light's texture the first time, and uploads the sections of the game's light changed since the
      * last frame, or every section of a grid made anew.
