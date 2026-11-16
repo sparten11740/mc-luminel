@@ -179,9 +179,11 @@ void addLight(int light, inout Lit lit) {
             luminelAboardShip(colour));
         lit.surface = luminelSurface(lit.scene, gameLight.rgb, gameLight.a);
     }
-    // Taking on the surface's colour and grown by what it showed, then screened into what the lights before it left,
-    // as the blend screens them all into the scene.
-    lit.light += luminelHeadroomBoost(one * lit.surface, lit.scene, LUMINEL_HEADROOM_BOOST) * (1.0 - lit.light);
+    // Taking on the surface's colour, near its source as far as the surface's brightness lets it, and grown by what
+    // the surface showed, then screened into what the lights before it left, as the blend screens them all into the
+    // scene.
+    vec3 onSurface = luminelOnSurface(one, lit.surface, lit.position, Lights[light * 4], Lights[light * 4 + 1]);
+    lit.light += luminelHeadroomBoost(onSurface, lit.scene, LUMINEL_HEADROOM_BOOST) * (1.0 - lit.light);
 #else
     lit.light += one;
 #endif

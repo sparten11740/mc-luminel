@@ -289,6 +289,16 @@ const float LUMINEL_SURFACE_SEEN = 0.08;
 // The least the game's light is taken to give in a channel, one step of an 8-bit lightmap, so that a channel the
 // lightmap leaves at 0 never divides by 0.
 const float LUMINEL_SURFACE_LEAST_LIGHT = 1.0 / 255.0;
+// How much more of a light a surface shows right by the light's source than its own colour lets it, for all of white
+// the surface's own colour reaches (luminelOnSurface): 6 lets grey concrete (0.29 of white) show a red strip lying on
+// it 2.7 times as strongly at the strip, nearly as a white wall does, and black wool (0.1) 1.6 times, so it stays
+// dark. A real light's strength climbs steeply as its source nears, where a light's falloff here stays flat within a
+// block or two of it, so a dark surface by a light never showed the light's colour strongly.
+const float LUMINEL_NEAR_SOURCE_GAIN = 6.0;
+// How far from the nearest point of a light's stretch that gain reaches, in blocks: it falls with the square of the
+// distance as a share of this, to 37% a block from the light and 2% two blocks from it, so a light hung over a floor
+// at the height of a lamp gains next to nothing there.
+const float LUMINEL_NEAR_SOURCE_REACH = 1.0;
 
 // The texel of the game's lightmap that gives the colour of the game's own light where a light hangs, from the light's
 // colour vec4 as packed above: across, the block light there, and up, the sky light, as the game's own shaders read the
@@ -321,4 +331,18 @@ vec3 luminelSurface(vec3 scene, vec3 gameLight, float shading) {
     vec3 own = scene / max(gameLight * shading, vec3(LUMINEL_SURFACE_LEAST_LIGHT));
     float brightest = max(max(own.r, own.g), own.b);
     return mix(vec3(1.0), mix(vec3(brightest), own, seen) / max(brightest, LUMINEL_SURFACE_WHITE), lit);
+}
+
+// The colour one light shows on a surface at a position: light as luminelShade gives it, multiplied by what
+// luminelSurface gives for the surface, and grown near the light's source, its two ends first and second as packed
+// above. Within about a block of the stretch it shines from, the surface shows more of the light than its own colour
+// lets it, by LUMINEL_NEAR_SOURCE_GAIN times the share of white the surface reaches, never more than a white surface
+// shows: so an LED strip on grey concrete, deepslate or dark oak lights the wall by it in its colour, while black wool
+// stays dark, a white surface shows the light as it did, and so does any surface where luminelSurface leaves the light
+// its own colour. The surface's hue is kept, as the whole surface colour grows alike.
+vec3 luminelOnSurface(vec3 light, vec3 surface, vec3 position, vec4 first, vec4 second) {
+    vec3 away = (luminelNearestOnStretch(position, first.xyz, second.xyz) - position) / LUMINEL_NEAR_SOURCE_REACH;
+    float brightest = max(max(surface.r, surface.g), surface.b);
+    float gain = 1.0 + LUMINEL_NEAR_SOURCE_GAIN * brightest * exp(-dot(away, away));
+    return light * surface * min(gain, 1.0 / max(brightest, 1e-4));
 }
