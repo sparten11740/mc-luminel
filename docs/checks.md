@@ -621,3 +621,50 @@ tell the glow from a surface, and docs/guide.md 7 where a mod draws it instead.
 
 Not played: a glow drawn after the pass, which no script can place; 26.1.2 and 26.2; Fabric; a real fade, the steps
 above being held still.
+
+## Warm white standing in, and strips in corners, 16 Nov 2026
+
+Played on 1.21.11, 26.3 and 1.21.1 NeoForge, and 1.21.1 again with Sable 2.0.6 and its Veil 4.3.2 (`--mods sable`),
+each in a client of its own, one at a time: `stand-in stand-in-warm stand-in-fade surface grey-wall cove end corner
+quiet`, all held on each, the log quiet with Veil. Another agent's clients may have run beside them; no cost was
+measured.
+
+The strip of `stand-in` (reach 12, facing up, on light blocks of level 12, white concrete at midnight), the pad one,
+two and three blocks beside it, read through a scratch check since removed. On 1.21.11, before the fix and after:
+
+| 1.21.11 NeoForge | one block | two | three |
+|---|---|---|---|
+| the night alone | 57 59 104 | | |
+| the game's light alone | 176 162 160 | 164 147 145 | 153 134 137 |
+| warm white (FFE2B0) alone, its blocks gone | 158 151 168 | 109 106 137 | 88 88 124 |
+| warm white standing in, before | 182 173 183 | 161 155 174 | 150 144 168 |
+| warm white standing in, now | 182 168 158 | 162 146 144 | 150 133 136 |
+| light blue (60C8FF) standing in, before; now | 106 161 215; 106 161 216 | 99 145 200; 99 145 201 | 94 135 192; 94 136 193 |
+| red (FF0000) standing in, before; now | 182 59 104; 180 59 104 | 161 59 104; 160 59 104 | 150 59 104; 149 59 104 |
+| not standing in, before; now: warm white | 231 219 205; 231 219 205 | 195 179 171; 195 179 171 | 173 155 153; 173 155 153 |
+| light blue | 198 214 227; 197 213 226 | 177 177 184; 176 176 183 | 161 154 161; 160 153 161 |
+
+The game's light alone moved by up to 3 between readings as the lightmap flickers (174 to 178 red a block off), and
+so does anything over it. Now, on the other trees: 26.3 the game's light 176 164 163, 164 151 153, 152 140 146, warm
+white standing in 183 171 161, 162 151 151, 151 140 145, light blue 106 161 217, red 182 59 107; 1.21.1 the game's
+light 171 165 162, 159 151 149, 147 138 139, warm white 177 170 160, 156 149 146, 144 136 137, light blue 105 156 205,
+red 177 62 97, and the same within 2 with Sable. `stand-in-warm`, red over blue beside the strip, standing in against
+the game's light alone: +24 against +15 on 1.21.11 (-2 against +16 before the fix, failing), +22 against +12 on 26.3,
++18 against +9 on 1.21.1 and +17 against +9 with Sable. Three blocks off the warm-white strip reads 1 or 2 less warm
+than the game's light on each tree, and its red 3 or 4 under it, as it did before.
+
+`corner`, the redness of white concrete 0.1, 0.3 and 0.9 blocks from the edge on each surface beside a red strip
+flush in it, facing diagonally out: before the fix, on 1.21.11, +70, +84, +31 at a ceiling's edge and +69, +83, +31
+in a corner of two walls, both failing; now +83, +70, +30 at a wall's foot, a ceiling's edge and a corner of two
+walls, within 1 on every surface and tree. `cove` reads +78 and +50 as before, `end` +102 to +103, `grey-wall` +107
+to +110.
+
+The shots (the three corners, `cove`, `end`, `grey-wall`, `stand-in`, `stand-in-warm`, each node): before, a corner
+strip showed two red bands a quarter of a block either side of a dimmer edge; now one glow, brightest along the edge
+and fading away over both surfaces, alike on the three trees. The warm-white strip's pool was lavender, the strip's
+core white; now it is cream by the strip and fades into the night's blue, the core a pale yellow. The light-blue
+pool, `cove`, `end` and `grey-wall` look as they did.
+
+Not played: Fabric, 26.1.2 and 26.2; Sodium or a shader pack; a closed room, where the game's light shows its own
+hue and the change should do nothing; warm white beside a torch or over coloured blocks; several stand-in lights of
+different hues on one pixel; the pass's cost, which gains a few operations for each stand-in light of a pixel.
