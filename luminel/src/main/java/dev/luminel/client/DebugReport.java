@@ -38,23 +38,25 @@ public final class DebugReport {
         }
         for (Inspection.OwnerRow row : Inspection.owners(client.registry())) {
             if (row.refused() > 0 && (owner == null || owner.equals(row.owner()))) {
-                lines.add(Component.literal(row.owner() + ": " + row.refused() + " lights refused past its cap of "
-                    + LightRegistry.MOST_LIGHTS_PER_OWNER).withStyle(ChatFormatting.RED));
+                lines.add(Component.literal(row.owner() + ": " + row.refused() + " lights refused past the "
+                    + LightRegistry.MOST_KEPT_PER_OWNER + " one mod may keep").withStyle(ChatFormatting.RED));
             }
         }
         return lines;
     }
 
-    /** Each owner with lights: placed, drawn, waiting for shadows, standing in, refused and leased out. */
+    /** Each owner with lights: placed, drawn, waiting for shadows, standing in, set aside, refused and leased out. */
     public static List<Component> owners(LuminelClient client) {
         List<Component> lines = new ArrayList<>();
         List<Inspection.OwnerRow> rows = Inspection.owners(client.registry());
-        lines.add(Component.literal(rows.isEmpty() ? "No owner has lights placed" : "Owners, at most "
-            + LightRegistry.MOST_LIGHTS_PER_OWNER + " lights each:"));
+        lines.add(Component.literal(rows.isEmpty() ? "No owner has lights placed" : String.format(Locale.ROOT,
+            "Owners, each with its nearest %d lights in play and at most %d kept:", LightRegistry.MOST_LIGHTS_PER_OWNER,
+            LightRegistry.MOST_KEPT_PER_OWNER)));
         for (Inspection.OwnerRow row : rows) {
             lines.add(Component.literal(String.format(Locale.ROOT, "%s: %d placed, %d drawn, %d waiting for shadows,"
-                + " %d standing in, %d refused past the cap%s", row.owner(), row.placed(), row.drawn(), row.waiting(),
-                row.standingIn(), row.refused(), row.leasedOut() == 0 ? "" : ", " + row.leasedOut() + " leased out")));
+                + " %d standing in, %d set aside, %d refused%s", row.owner(), row.placed(), row.drawn(), row.waiting(),
+                row.standingIn(), row.setAside(), row.refused(),
+                row.leasedOut() == 0 ? "" : ", " + row.leasedOut() + " leased out")));
         }
         return lines;
     }
@@ -115,6 +117,7 @@ public final class DebugReport {
         LightStatus status = client.registry().status();
         return switch (state) {
             case PAST_CAP, OUT_OF_SIGHT_PAST_CAP, WAITING_FOR_PLACE -> " of " + status.maxLights();
+            case SET_ASIDE -> " of " + LightRegistry.MOST_LIGHTS_PER_OWNER;
             case KIND_NOT_DRAWN -> " (" + status.backend() + ")";
             case NOTHING_DRAWS -> nothingDraws(client, status);
             default -> "";

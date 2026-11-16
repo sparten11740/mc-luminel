@@ -17,9 +17,9 @@ import java.util.function.Predicate;
  * luminance times its intensity, so a dim colour at full intensity ranks below white, times its reach squared over its
  * square distance, by the light as set rather than as eased between ticks, so the ranking moves only as a mod sets its
  * lights and not frame by frame as they ease, those drawn last frame favoured so that two lights near the cap do not
- * trade places frame after frame. The best are chosen, as many as the backend takes ({@link Ranking}). A light of a
- * kind the backend does not draw (a spot light, for a backend drawing no cones) is never chosen, and one drawn when
- * the backend changes is
+ * trade places frame after frame. The best are chosen, as many as the backend takes ({@link Ranking}), and the lights
+ * an owner past its cap has set aside are not looked at ({@link InPlay}). A light of a kind the backend does not draw
+ * (a spot light, for a backend drawing no cones) is never chosen, and one drawn when the backend changes is
  * dropped at once rather than faded out, so a mod reading the status draws its own fallback for it alone. A light given
  * in a ship's plot that no ship holds this frame is not placed, and so not chosen. Lights fade in and out over {@link
  * #FADE_TICKS}: one no longer chosen, hidden or removed fades out in its place, and a newly chosen one takes a place
@@ -102,14 +102,13 @@ final class Selection {
     }
 
     /**
-     * Places every group's lights and gathers those shown, placed, of the kinds the backend draws and in reach of
-     * anything drawn.
+     * Places every group's lights in play and gathers those shown, placed, of the kinds the backend draws and in reach
+     * of anything drawn.
      */
     private void gather(Collection<Group> groups, Viewpoint view, Set<Class<? extends Light>> kinds) {
         for (Group group : groups) {
             if (group.place(view.partialTick(), ships)) {
-                considerEach(group.lights, view, kinds);
-                considerEach(group.flashes, view, kinds);
+                considerEach(group.playing, view, kinds);
             }
         }
     }

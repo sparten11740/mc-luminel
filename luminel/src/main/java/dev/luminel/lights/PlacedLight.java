@@ -64,9 +64,10 @@ final class PlacedLight implements DrawnLight {
     /**
      * Whether its place as given lies in the plot grid, at a block of a ship's plot: placed aboard the ship holding it
      * unless its group follows a pose, and counted as aboard that ship either way, so that a pose given in the plot's
-     * coordinates still has its lights aboard.
+     * coordinates still has its lights aboard. Asked again only as it is given another place, as the plot grid stays.
      */
     private boolean inPlotGrid;
+    private boolean plotGridAsked;
     /**
      * The ship whose plot holds its place as given: in a group without a pose the ship it was last placed aboard, kept
      * while it fades out once no ship holds it; in a group following one, the ship holding it this frame, if any.
@@ -77,6 +78,16 @@ final class PlacedLight implements DrawnLight {
      * holds its place, so that it is not chosen and fades out where it was last drawn.
      */
     boolean placed;
+    /**
+     * Whether it is set aside, among the farthest of an owner past {@link LightRegistry#MOST_LIGHTS_PER_OWNER}: kept,
+     * but neither placed nor looked at by the frame's choice ({@link InPlay}).
+     */
+    boolean setAside;
+    /** Its place among its owner's lights placed, or -1 once taken away, and among its group's in play, or -1. */
+    int ownerAt = -1;
+    int playingAt = -1;
+    /** Whether it is among the registry's lights on their way to the colour or intensity last set. */
+    boolean easing;
     /** Whether it holds one of the backend's places, drawn at its fade. */
     boolean drawn;
     /** Whether the backend showed it in the frame it last drew, rather than holding it back. */
@@ -123,20 +134,24 @@ final class PlacedLight implements DrawnLight {
 
     /**
      * Takes a new value, a map write: drawn from the next frame on, but for its colour and intensity in a smooth group,
-     * which wait for the next client tick's keyframe ({@link #keyframe}).
+     * which wait for the next client tick's keyframe ({@link #keyframe}); whether they are on their way so.
      */
-    void set(Light light) {
+    boolean set(Light light) {
         take(light);
         if (!group.smooth) {
             snap();
         }
+        return !steady();
     }
 
     /** Takes the light as last set, with its ends and cone. */
     private void take(Light given) {
         light = given;
         LightKind kind = LightKind.of(given);
+        double wasX = middleX();
+        double wasZ = middleZ();
         kind.ends(given, local);
+        plotGridAsked &= wasX == middleX() && wasZ == middleZ();
         coneInner = kind.coneInner(given);
         coneOuter = kind.coneOuter(given);
     }
@@ -150,6 +165,12 @@ final class PlacedLight implements DrawnLight {
         fromIntensity = toIntensity;
         toColour = light.colour();
         toIntensity = light.intensity();
+    }
+
+    /** Whether its keyframes are both the colour and intensity as last set, so that a keyframe would change nothing. */
+    boolean steady() {
+        return fromColour == toColour && toColour == light.colour() && fromIntensity == toIntensity
+            && toIntensity == light.intensity();
     }
 
     /** Draws the colour and intensity as last set from now on, with nothing to ease from, as out of a smooth group. */
@@ -258,7 +279,10 @@ final class PlacedLight implements DrawnLight {
     void place(Matrix4dc localToWorld, Ships ships, float partialTick) {
         ease(partialTick);
         boolean posed = localToWorld != null;
-        inPlotGrid = ships.inPlotGrid(middleX(), middleZ());
+        if (!plotGridAsked) {
+            inPlotGrid = ships.inPlotGrid(middleX(), middleZ());
+            plotGridAsked = true;
+        }
         Ship holding = inPlotGrid ? ships.holding(middleX(), middleZ()) : null;
         placed = posed || !inPlotGrid || holding != null;
         if (posed || holding != null) {
@@ -292,6 +316,19 @@ final class PlacedLight implements DrawnLight {
     /** Measures the light from the camera: its square distance from the nearest point of its stretch. */
     void measure(Viewpoint view) {
         distanceSquared = distanceSquaredTo(view.x(), view.y(), view.z());
+    }
+
+    /**
+     * Its square distance from the camera where a group without a pose places it: where it is given, or, given in a
+     * ship's plot, aboard the ship holding it, which is placed for this.
+     */
+    double distanceSquaredUnposed(Viewpoint view, Ships ships) {
+        if (!plotGridAsked || inPlotGrid) {
+            place(null, ships, view.partialTick());
+            return distanceSquaredTo(view.x(), view.y(), view.z());
+        }
+        return DrawnLight.distanceSquared(local[0], local[1], local[2], local[3], local[4], local[5], view.x(),
+            view.y(), view.z());
     }
 
     /** Notes whether the box round the light's reach may be in sight from the camera. */

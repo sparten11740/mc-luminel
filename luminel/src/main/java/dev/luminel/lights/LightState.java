@@ -10,6 +10,7 @@ public enum LightState {
     WAITING_FOR_SHADOWS(Look.WAITING, "waiting for its first shadow volume"),
     TAKEN_AWAY(Look.NOT_DRAWN, "taken away"),
     NOTHING_DRAWS(Look.NOT_DRAWN, "nothing draws"),
+    SET_ASIDE(Look.CAPPED, "set aside among its owner's farthest, past its cap"),
     KIND_NOT_DRAWN(Look.NOT_DRAWN, "a kind the backend does not draw"),
     HIDDEN_BY_POSE(Look.NOT_DRAWN, "hidden by its pose"),
     NO_SHIP(Look.NOT_DRAWN, "no ship holds its plot"),

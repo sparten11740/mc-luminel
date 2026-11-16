@@ -32,10 +32,11 @@ public final class Inspection {
 
     /**
      * One owner's lights: placed now, drawn and waiting for their first shadow volume in the last frame, standing in
-     * for their blocks' game light, and refused past its cap or cleared by a lease running out since the start.
+     * for their blocks' game light, set aside past its cap now, and refused past the most it may keep or cleared by a
+     * lease running out since the start.
      */
-    public record OwnerRow(String owner, int placed, int drawn, int waiting, int standingIn, int refused,
-        int leasedOut) {
+    public record OwnerRow(String owner, int placed, int drawn, int waiting, int standingIn, int setAside,
+        int refused, int leasedOut) {
     }
 
     /** The nearest of the lights asked for, and how many there are in all. */
@@ -79,7 +80,7 @@ public final class Inspection {
         List<OwnerRow> rows = new ArrayList<>();
         for (Map.Entry<LightOwner, LightRegistry.Tally> entry : registry.tallies().entrySet()) {
             LightRegistry.Tally tally = entry.getValue();
-            if (tally.lights > 0 || tally.refused > 0 || tally.leasedOut > 0) {
+            if (!tally.placed.isEmpty() || tally.refused > 0 || tally.leasedOut > 0) {
                 rows.add(owner(registry, entry.getKey(), tally));
             }
         }
@@ -97,12 +98,13 @@ public final class Inspection {
             }
         }
         int standingIn = 0;
-        for (Group group : registry.litGroups()) {
-            if (group.owner == owner) {
-                standingIn += (int) group.lights.stream().filter(light -> light.standInBlocks().length > 0).count();
-            }
+        int setAside = 0;
+        for (PlacedLight light : tally.placed) {
+            standingIn += light.standInBlocks().length > 0 ? 1 : 0;
+            setAside += light.setAside ? 1 : 0;
         }
-        return new OwnerRow(owner.modId(), tally.lights, drawn, waiting, standingIn, tally.refused, tally.leasedOut);
+        return new OwnerRow(owner.modId(), tally.placed.size(), drawn, waiting, standingIn, setAside, tally.refused,
+            tally.leasedOut);
     }
 
     private static Near near(PlacedLight light, boolean placed, Viewpoint view) {
@@ -126,6 +128,9 @@ public final class Inspection {
         Viewpoint view = registry.lastView();
         if (view == null || registry.lastMaxLights() == 0) {
             return LightState.NOTHING_DRAWS;
+        }
+        if (light.setAside) {
+            return LightState.SET_ASIDE;
         }
         if (!registry.lastKinds().contains(light.light().getClass())) {
             return LightState.KIND_NOT_DRAWN;

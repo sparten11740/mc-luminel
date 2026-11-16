@@ -55,9 +55,10 @@ public final class LightGroup {
      * Places a light in the group and gives its handle, which changes or removes it. The light takes the group's next
      * position, the same positions {@link #set(List)} gives its lights by, so a group is given its lights one way, by
      * handles or by {@code set}, not both: a {@code set} would take the places of the lights added, as the log says
-     * once for the mod. A mod has at most a generous number of lights placed at once, 4096 today, far more than any
-     * frame draws: past it a light is not placed, its handle comes back removed, nothing is thrown and the log says so
-     * once for the mod; lights taken away make room.
+     * once for the mod. Past a generous number of a mod's lights, 4096 today, far more than any frame draws, those
+     * farthest from the camera wait set aside, kept but not drawn until the camera nears them. Past 65,536 a light is
+     * not placed, its handle comes back removed, nothing is thrown and the log says so once for the mod; lights taken
+     * away make room.
      */
     public LightHandle add(Light light) {
         Objects.requireNonNull(light, "light");

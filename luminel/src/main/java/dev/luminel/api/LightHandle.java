@@ -36,9 +36,10 @@ public final class LightHandle {
     /**
      * Whether the light is drawn in this frame, exactly {@code shown() > 0}, so that a mod keeping a fallback of its
      * own for each light, a lamp's own glow, draws it while this is false: false while the light waits past the cap for
-     * a place, while it waits for its first shadow volume, while the backend drawing does not draw its kind
-     * ({@link LightStatus#draws}), whenever nothing on this client draws light ({@link LuminelApi#drawing()}), before
-     * Luminel starts and once the handle is removed; true while it fades in or out.
+     * a place or is set aside among its mod's farthest, while it waits for its first shadow volume, while the backend
+     * drawing does not draw its kind ({@link LightStatus#draws}), whenever nothing on this client draws light
+     * ({@link LuminelApi#drawing()}), before Luminel starts and once the handle is removed; true while it fades in or
+     * out.
      */
     public boolean drawn() {
         return shown() > 0;

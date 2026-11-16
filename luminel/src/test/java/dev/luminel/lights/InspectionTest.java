@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
  * What the debugging commands say of each light and owner: drawn or fading in, and otherwise the one reason it was not
  * drawn (past the backend's cap, in sight or not, waiting for its first shadow volume, a kind the backend does not
  * draw, beyond reach, nothing drawing, taken away and fading out), nearest the camera first; and each owner's lights
- * placed, drawn, waiting, refused past its cap and leased out, its groups numbered in the order made.
+ * placed, drawn, waiting, set aside past its cap and leased out, its groups numbered in the order made.
  */
 class InspectionTest {
     private LightRegistry registry;
@@ -107,9 +107,9 @@ class InspectionTest {
     }
 
     @Test
-    void anOwnerCountsItsLightsPlacedDrawnRefusedAndLeasedOutAndNumbersItsGroups() {
+    void anOwnerCountsItsLightsPlacedDrawnSetAsideAndLeasedOutAndNumbersItsGroups() {
         LightGroup leased = owner.group().lease(2);
-        leased.add(PointLight.at(1, 0, 0));
+        leased.add(PointLight.at(LightRegistry.MOST_LIGHTS_PER_OWNER + 10, 0, 0));
         LightGroup many = owner.group();
         List<Light> lights = new ArrayList<>();
         for (int light = 0; light < LightRegistry.MOST_LIGHTS_PER_OWNER + 3; light++) {
@@ -118,9 +118,10 @@ class InspectionTest {
         many.set(lights);
         settle(4);
         Inspection.OwnerRow row = Inspection.owners(registry).get(0);
-        assertEquals(LightRegistry.MOST_LIGHTS_PER_OWNER - 1, row.placed());
+        assertEquals(LightRegistry.MOST_LIGHTS_PER_OWNER + 3, row.placed());
         assertEquals(4, row.drawn());
-        assertEquals(4, row.refused());
+        assertEquals(3, row.setAside());
+        assertEquals(0, row.refused());
         assertEquals(1, row.leasedOut());
         assertEquals(2, Inspection.lights(registry, null, 1).rows().get(0).group());
     }

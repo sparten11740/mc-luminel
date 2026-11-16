@@ -319,7 +319,7 @@ public final class LuminelCommand<S> {
         return 1;
     }
 
-    /** Lists each mod's lights: placed, drawn, waiting for shadows, standing in, refused past the cap. */
+    /** Lists each mod's lights: placed, drawn, waiting for shadows, standing in, set aside and refused. */
     private int owners(CommandContext<S> context) {
         DebugReport.owners(client).forEach(line -> feedback.success(context.getSource(), line));
         return 1;

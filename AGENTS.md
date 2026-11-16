@@ -43,9 +43,13 @@ the build: change the example and its copy together, and the guide's prose with 
   it has rested, a light taking its blocks over gradually from the frame the light without them is shown), whether each
   light is drawn and at what fade (the frame's own, worked out by the game's timer before the frame's lights are
   chosen, as a mod's renderer asks), the moment after the lights as mods are told of it (in the order handed over,
-  one that throws dropped), leases, ranking, each owner's cap, the cap with fades, what the debugging commands say of
+  one that throws dropped), leases, ranking (the best found without ranking them all, as a full sort ranks them),
+  each owner's cap (past 4,096 its farthest set aside whatever order they came in, a light placed later in play if
+  nearer than the farthest kept, the nearest back as the camera moves; past 65,536 refused), the cap with fades, what
+  a frame and a tick cost with 1,024 to 16,384 lights placed and a choice of the nearest with up to 65,536 (printed,
+  under a loose bound), what the debugging commands say of
   each light (drawn or fading in, else the one reason it was not, nearest the camera first) and each owner (placed,
-  drawn, waiting, refused past its cap, leased out),
+  drawn, waiting, set aside, refused past the most kept, leased out),
   each kind as backends are handed it (a spot light a point facing its aim with its cone, handed only to a backend
   drawing cones), poses (one that throws hiding only its own group), lights given in a ship's plot (drawn where the ship
   shows them, turned with it, faded out once no ship holds them, placed by a group's pose yet aboard the ship whose
@@ -353,7 +357,8 @@ the build: change the example and its copy together, and the guide's prose with 
   `docs/checks.md` records the renderers and packs played on each node, with what the screenshots showed.
 - Luminel's commands for Blockpilot, `help luminel:` in game: `luminel:status` (`backend`, `drawing`, `kinds`, the kinds
   of light it draws, `available`, the backend that would draw were the pick not held, `held`, `max`, `lights` placed by
-  every owner, `test` placed by the script, `drawn` handed to the backend last frame, `pass`, the backend's report of
+  every owner, `test` placed by the script, `drawn` handed to the backend last frame,
+  `pass`, the backend's report of
   its cost, `iris`, `shader_pack`, `under_packs`, `draw` or `skip`, `shadows`, whether solid blocks stop light,
   `stand_ins`, whether lights told to stand in for their blocks' game light do, `after_lights`, whether mods are
   told once each frame's light is on the picture, `standing_in`, how many such lights
@@ -405,13 +410,21 @@ the build: change the example and its copy together, and the guide's prose with 
   own glow over them; `LightEngine` is Luminel's
   side, behind every call, and `PendingLights` keeps the calls made before Luminel starts. `lights/` is the engine
   behind it: `LightRegistry` holds the owners' groups with their lights, priorities, poses and leases, each light a
-  `PlacedLight` by its handle, and `Selection` chooses each frame's lights (culled by distance, ranked those in `Sight`
+  `PlacedLight` by its handle, `InPlay` the lights each frame looks at (each owner's list of its lights, each group's
+  lights in play, and past `LightRegistry.MOST_LIGHTS_PER_OWNER` an owner's nearest the camera, chosen again by
+  quickselect once the camera has moved four blocks or its count changed, at most every half second and at least
+  every two, the rest set aside, neither placed nor looked at), and `Selection` chooses each frame's lights (culled by
+  distance, ranked those in `Sight`
   first, by the frustum the game culled the level by, asked of the lights in reach alone, then by priority then
-  contribution, capped at the backend's maximum, faded in and out over three ticks, only of the kinds the backend
-  draws, a drawn light of another kind dropped at once); `LightKind` turns each kind of light into the stretch backends draw, with a spot light's cone;
+  contribution, the backend's maximum taken from a heap by `Ranking`, faded in and out over three ticks, only of the
+  kinds the backend draws, a drawn light of another kind dropped at once); a tick keyframes only the lights easing and
+  runs down only the groups leased; `MovedLight` a light
+  read at another place, as a light aboard a ship at its place in the plot; `LightKind` turns each kind of light into
+  the stretch backends draw, with a spot light's cone;
   `Inspection` what the registry and the last frame's choice say of each light (`LightState`: drawn, or the one
   reason not, in `Selection`'s order) and each owner, read between frames from what they keep (the last frame's
-  viewpoint, cap and kinds, each owner's lights refused past its cap and cleared by a lease, its groups numbered as
+  viewpoint, cap and kinds, each owner's lights set aside past its cap, refused past the most it may keep and cleared
+  by a lease, its groups numbered as
   made); `AfterLights` what mods have called once a frame's light is on the picture; `StandInPlaces` the blocks the
   placed lights stand in for (`Light.standingIn`): those each light lies in or touches, but not one a stretch ends
   against, worked out as it is placed or moved and never by the frame's choice, a light in a group following a pose,

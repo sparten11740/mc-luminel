@@ -199,10 +199,16 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   status and `luminel:lights` say how many blocks the lights stand in for, how many lights are out of range (none of
   their blocks in the grid of the game's light round the camera, in a loaded chunk and among the nearest 256 stood in
   for) and how many stand in for none, which only a light lying in or touching no block that gives off light does.
-- **Each owner's lights are capped** (decided 15 November 2026): `Selection` walks every placed light each frame,
-  so one mod that adds lights and never removes them would slow every frame for every mod. An owner has at most 4096
-  lights placed at once (`LightRegistry.MOST_LIGHTS_PER_OWNER`, sixteen times what a backend draws); past that a light
-  is not placed, its handle comes back removed, nothing is thrown into the game, and the log names the mod once.
+- **Each owner's lights are capped** (decided 15 November 2026, the farthest set aside from 16 November): a frame
+  looks at no more than 4,096 of one owner's lights (`LightRegistry.MOST_LIGHTS_PER_OWNER`, sixteen times what a
+  backend draws). Refused in order of arrival, as at first, a big build's lamps were lit by the order its chunks
+  ticked in, near ones left dark and the log blaming the mod; now the owner's nearest the camera are in play and the
+  rest set aside, their handles live but neither placed nor looked at (`lights.InPlay`), chosen again by quickselect
+  over the owner's own list once the camera has moved four blocks or its count changed, at most every half second and
+  at least every two, for lights that move; a light placed between choices comes into play if nearer than the
+  farthest kept. Past 65,536 (`MOST_KEPT_PER_OWNER`) a light is refused as before, its handle removed and the log
+  naming the mod once, so a mod that never removes its lights cannot fill the memory or slow each choice. The lights
+  resource packs give blocks stay at 1,024, their own nearest first, so the registry never sets theirs aside.
 - **Debugging tools** (16 November 2026): a mod author whose light does not show is told why in game, by client
   commands in the shipped jar rather than the play tests' alone. `/luminel lights [owner]` lists the ten lights nearest
   the last frame's camera with the one reason each was not drawn, the first of `Selection`'s own checks it failed
@@ -1314,7 +1320,8 @@ get lights from data too. The Java API is untouched; a hook for mods to list blo
   group a section, each light by its handle, so a change in a section touches only the lights that changed. The groups
   rank low, so a mod's lights are drawn first. At most 1,024 are placed, the nearest sections' first (a section's
   nearest where it gets only some), chosen again when the blocks found change, or the camera has moved four blocks
-  while more are found than placed; the registry's own cap of 4,096, refused in order of arrival, is never reached.
+  while more are found than placed; the registry's own cap of 4,096, past which it sets the farthest aside, is never
+  reached.
   1,024 is four times what a backend draws, so those in sight are placed however the camera turns, and each frame's
   ranking stays a quarter of what the cap would let it be. Nothing is kept or read while no pack lists a block or no
   backend draws, so under a shader pack that draws no lights there are none.

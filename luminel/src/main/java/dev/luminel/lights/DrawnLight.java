@@ -101,18 +101,24 @@ public interface DrawnLight {
 
     /** The square distance from a place, in world blocks, to the nearest point of its stretch. */
     default double distanceSquaredTo(double x, double y, double z) {
-        double alongX = x2() - x1();
-        double alongY = y2() - y1();
-        double alongZ = z2() - z1();
+        return distanceSquared(x1(), y1(), z1(), x2(), y2(), z2(), x, y, z);
+    }
+
+    /** The square distance from a place to the nearest point of the stretch between two ends. */
+    static double distanceSquared(double x1, double y1, double z1, double x2, double y2, double z2, double x,
+        double y, double z) {
+        double alongX = x2 - x1;
+        double alongY = y2 - y1;
+        double alongZ = z2 - z1;
         double lengthSquared = alongX * alongX + alongY * alongY + alongZ * alongZ;
         double t = 0;
         if (lengthSquared > 0) {
-            double dot = (x - x1()) * alongX + (y - y1()) * alongY + (z - z1()) * alongZ;
+            double dot = (x - x1) * alongX + (y - y1) * alongY + (z - z1) * alongZ;
             t = Math.min(Math.max(dot / lengthSquared, 0), 1);
         }
-        double dx = x1() + alongX * t - x;
-        double dy = y1() + alongY * t - y;
-        double dz = z1() + alongZ * t - z;
+        double dx = x1 + alongX * t - x;
+        double dy = y1 + alongY * t - y;
+        double dz = z1 + alongZ * t - z;
         return dx * dx + dy * dy + dz * dz;
     }
 

@@ -10,6 +10,7 @@ import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.function.Consumer;
 import org.joml.Matrix4d;
 import org.joml.Matrix4dc;
 
@@ -32,6 +33,11 @@ final class Group {
     final List<PlacedLight> lights = new ArrayList<>();
     /** The group's flashes still lit, apart from its lights, as they hold no position among them. */
     final List<PlacedLight> flashes = new ArrayList<>();
+    /**
+     * Its lights and flashes in play, not set aside ({@link InPlay}), in no order: those each frame places and looks
+     * at, the group walked while it has any.
+     */
+    final List<PlacedLight> playing = new ArrayList<>();
     LightPriority priority = LightPriority.NORMAL;
     /** The pose the lights follow while the group has lights, or null when they are in world coordinates. */
     private PoseSource pose;
@@ -63,21 +69,34 @@ final class Group {
     }
 
     /**
-     * Places the group's lights for this frame, by its pose if it follows one, else each where it was put or aboard
-     * the ship of {@code ships} whose plot it is given in, a light given in a ship's plot lying aboard it either way;
-     * whether the group is shown.
+     * Places the group's lights in play for this frame, by its pose if it follows one, else each where it was put or
+     * aboard the ship of {@code ships} whose plot it is given in, a light given in a ship's plot lying aboard it either
+     * way; whether the group is shown.
      */
     boolean place(float partialTick, Ships ships) {
-        shown = pose == null || poseShows(partialTick);
-        if (shown) {
-            Matrix4dc byPose = pose == null ? null : localToWorld;
-            placeEach(lights, byPose, ships, partialTick);
-            placeEach(flashes, byPose, ships, partialTick);
+        if (askPose(partialTick)) {
+            placeEach(playing, ships, partialTick);
         }
         return shown;
     }
 
-    private static void placeEach(List<PlacedLight> placing, Matrix4dc byPose, Ships ships, float partialTick) {
+    /** Places all the group's lights for this frame, those set aside too, as {@link #place} does; whether shown. */
+    boolean placeAll(float partialTick, Ships ships) {
+        if (askPose(partialTick)) {
+            placeEach(lights, ships, partialTick);
+            placeEach(flashes, ships, partialTick);
+        }
+        return shown;
+    }
+
+    /** Asks the pose, if the group follows one, where the group is this frame; whether it is shown. */
+    private boolean askPose(float partialTick) {
+        shown = pose == null || poseShows(partialTick);
+        return shown;
+    }
+
+    private void placeEach(List<PlacedLight> placing, Ships ships, float partialTick) {
+        Matrix4dc byPose = pose == null ? null : localToWorld;
         for (int at = 0; at < placing.size(); at++) {
             placing.get(at).place(byPose, ships, partialTick);
         }
@@ -150,16 +169,14 @@ final class Group {
         }
     }
 
-    /** A client tick: the lights' colours and intensities last set become their latest keyframes, if smooth. */
-    void keyframe() {
-        if (smooth) {
-            lights.forEach(PlacedLight::keyframe);
-        }
-    }
-
     /** Starts the lease over, if there is one. */
     void renew() {
         ticksLeft = leaseTicks;
+    }
+
+    /** Whether the group has a lease, which clears it unless renewed in time. */
+    boolean leased() {
+        return leaseTicks > 0;
     }
 
     /** Runs the lease down a tick; whether it ran out with lights still placed. */
@@ -175,10 +192,9 @@ final class Group {
     /**
      * Times the group's flashes by the frame's time {@code now} and the last frame's, {@code previous}, in ticks: one
      * not yet timed starts its time once it has been drawn ({@link PlacedLight#startFlashTime}), and one whose time is
-     * up is taken away, to fade out where it was drawn; how many were taken away.
+     * up is taken away, to fade out where it was drawn, and handed to {@code gone}.
      */
-    int expireFlashes(double now, double previous) {
-        int gone = 0;
+    void expireFlashes(double now, double previous, Consumer<PlacedLight> gone) {
         Iterator<PlacedLight> lit = flashes.iterator();
         while (lit.hasNext()) {
             PlacedLight flash = lit.next();
@@ -186,9 +202,8 @@ final class Group {
                 flash.startFlashTime(now, previous);
             } else if (now >= flash.goesAt) {
                 lit.remove();
-                gone++;
+                gone.accept(flash);
             }
         }
-        return gone;
     }
 }
