@@ -1012,6 +1012,19 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   thread's 9 GB in those 40 seconds); the lights the test's owners made each frame, as a mod animating them must, came
   to 19 MB. Nothing there was worth changing.
 
+  Choosing the lights with many placed (16 November, 1.21.11's unit test `FrameCostTest`, the thread's own processor
+  time, other agents' builds and clients running, so rough): lamps two blocks apart round the camera, each a group of
+  its own, three frames a tick, the camera gliding over them. Before, each frame walked, placed and sorted every light
+  and each tick walked every group: 1,024 lamps 0.23 ms a frame, 4,096 1.05 ms, 16,384 shared by four owners 8.6 ms a
+  frame and 0.69 ms a tick; one owner's 16,384 stopped at 4,096 placed. Now a frame walks only the lights in play and
+  takes the backend's 256 from a heap, and a tick touches only the lights easing and the groups leased: 0.13, 0.26
+  and 1.2 ms a frame, a tick under 0.01 ms; one owner's 16,384 0.33 ms, 4,096 of them in play, its nearest chosen
+  again in about 0.6 ms (4 to 5 ms at 65,536, the most it may keep), at most every half second while the camera moves
+  and every two seconds while it stands. In game (1.21.11 NeoForge, `luminel:grid` lights two blocks apart of reach 8
+  in one group, `choose_ms` over 240 frames): 1,024 0.12 ms a frame, 4,096 0.43 ms, 16,384 0.41 ms standing (1.1 ms
+  at most) and 0.39 to 0.42 ms sprint-flying over them (2.1 ms at most). The game was not timed before, as the status
+  had no timer then.
+
   Cost, by the pass's timer at the dev client's window (about 1708 pixels wide, 1.27 times fewer pixels than 1080p),
   the frame rate unlimited, both client slots held and no other client running, two rounds each, in ms (the strip room
   is a closed room about 9 by 9 by 4 with 16 segment lights of reach 8 along its walls at the ceiling's edge, facing
