@@ -15,7 +15,8 @@ import org.junit.jupiter.api.Test;
 /**
  * The block light without a lamp, worked out as the game's light engine would on the lamp's removal: a lamp alone
  * leaves the dark, a torch beside it keeps every level the torch gives, and a wall between the lamp and a block the
- * torch lights leaves that block as it was. The tests' level is open air but for its walls, lit as the engine lights
+ * torch lights leaves that block as it was; the same in steps, or after another cluster, whose box is cleared in
+ * steps of their own. The tests' level is open air but for its walls, lit as the engine lights
  * it: each block the most any source gives it, a level less a block along the shortest way round the walls.
  */
 class LightWithoutTest {
@@ -75,7 +76,8 @@ class LightWithoutTest {
         sources.put(LAMP, LAMP_LEVEL);
         sources.put(BlockCells.of(10, 0, 0), TORCH_LEVEL);
         Long2ByteMap atOnce = LightWithout.lowered(level, new long[] {LAMP});
-        LightWithout stepped = new LightWithout(level, new long[] {LAMP});
+        LightWithout stepped = new LightWithout();
+        stepped.start(level, new long[] {LAMP});
         long[] clock = {0};
         int calls = 0;
         while (!stepped.work(() -> clock[0]++, clock[0] + 2)) {
@@ -84,6 +86,51 @@ class LightWithoutTest {
         assertTrue(calls > 10, "the work was spread over many calls: " + calls);
         assertEquals(atOnce, stepped.lowered());
         assertTrue(stepped.reached() > atOnce.size(), "the lamp's light reached blocks the torch lights brighter");
+    }
+
+    @Test
+    void workedOutAfterAnotherClusterItComesOutTheSame() {
+        long far = BlockCells.of(40, 3, 0);
+        sources.put(LAMP, LAMP_LEVEL);
+        sources.put(far, TORCH_LEVEL);
+        sources.put(BlockCells.of(10, 0, 0), TORCH_LEVEL);
+        Long2ByteMap fresh = LightWithout.lowered(level, new long[] {LAMP});
+        LightWithout reused = new LightWithout();
+        reused.start(level, new long[] {LAMP, far});
+        reused.work(() -> 0L, 1L);
+        Long2ByteMap larger = reused.lowered();
+        reused.start(level, new long[] {LAMP});
+        reused.work(() -> 0L, 1L);
+        assertEquals(fresh, reused.lowered(), "the arrays a larger box left cleared before the next");
+        assertTrue(larger.containsKey(BlockCells.of(40, 3, 0)), "the first cluster's map kept as it was");
+    }
+
+    @Test
+    void aLargeBoxIsClearedInStepsBeforeAnyBlockIsRead() {
+        int[] reads = {0};
+        LightWithout.Blocks counted = new LightWithout.Blocks() {
+            @Override
+            public int stored(int x, int y, int z) {
+                reads[0]++;
+                return 0;
+            }
+
+            @Override
+            public int traits(int x, int y, int z) {
+                reads[0]++;
+                return level.traits(x, y, z);
+            }
+
+            @Override
+            public boolean passes(int x, int y, int z, int way) {
+                return true;
+            }
+        };
+        sources.put(LAMP, LAMP_LEVEL);
+        LightWithout light = new LightWithout();
+        light.start(counted, new long[] {LAMP, BlockCells.of(120, 0, 0)});
+        assertFalse(light.work(() -> 1L, 0L), "no time left");
+        assertEquals(0, reads[0], "a box of 151 by 31 by 31 blocks is still being cleared after a look's steps");
     }
 
     @Test

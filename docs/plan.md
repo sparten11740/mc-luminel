@@ -475,7 +475,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   on a function without a value returning early, so the shader has none. Kept by `render.StandIns` for the level:
   of the registry's blocks those in the grid that give off light, the nearest 256 to the camera (the cap; a strip
   round a nine by nine room is 32, a run of 80 fits three times), gathered into clusters whose light may meet (within
-  30 blocks along the axes), each worked out apart over arrays in steps of at most a millisecond a frame, the last
+  30 blocks along the axes), each worked out apart over arrays kept from one cluster to the next and grown only for
+  a larger box, in steps of at most a millisecond a frame (clearing the arrays and listing the blocks dimmed among
+  them, so the frame that finishes one stays within it too), the last
   finished light shown meanwhile, which is safe as the shader only takes out and recolours what the two grids differ
   by where stand-in lights fall. A cluster is worked out when its blocks change, and when the game's light changes in
   a section within 15 blocks of it or a chunk arrives there, but then at most twice a second, so a redstone clock

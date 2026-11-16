@@ -4,6 +4,7 @@ import dev.luminel.lights.BlockCells;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2ByteMap;
 import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.Arrays;
 import java.util.function.LongSupplier;
 
@@ -17,9 +18,10 @@ import java.util.function.LongSupplier;
  * and lit again from the kept blocks round them and from the other sources among them. A torch beside a left-out lamp
  * so keeps every level the torch gives.
  *
- * <p>One of these works the light out for one cluster of left-out blocks, those near enough for their light to meet,
- * in arrays over the box their light can reach, and in steps: {@link #work} goes on from where it stopped until its
- * time is up, so that a long run of lamps is spread over frames rather than holding one up.
+ * <p>One of these works the light out for one cluster of left-out blocks at a time, those near enough for their light
+ * to meet, in arrays over the box their light can reach, kept for the next cluster and grown only for a larger box,
+ * and in steps, clearing the arrays among them: {@link #work} goes on from where it stopped until its time is up, so
+ * that a long run of lamps is spread over frames rather than holding one up.
  */
 public final class LightWithout {
     /** The game's brightest block light. */
@@ -30,6 +32,8 @@ public final class LightWithout {
     private static final int[][] WAYS = {{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}};
     /** How many steps are worked between looks at the clock. */
     private static final int STEPS_A_LOOK = 64;
+    /** How many places of the arrays a step clears. */
+    private static final int CLEARED_A_STEP = 1024;
     /** A block's traits as {@link Blocks#traits} packs them: its dimming, what it gives off, whether it has a shape. */
     private static final int LEVEL_MASK = 0xF;
     private static final int EMISSION_SHIFT = 4;
@@ -53,23 +57,27 @@ public final class LightWithout {
     }
 
     /** What is being worked on, each in turn. */
-    private enum Stage { FLOOD, SORT, RELIGHT, SPREAD, DONE }
+    private enum Stage { CLEAR, SEED, FLOOD, SORT, RELIGHT, SPREAD, LOWER, DONE }
 
-    private final Blocks blocks;
+    private Blocks blocks;
+    private long[] sources = BlockCells.NONE;
     /** The box's least corner in level blocks and its size. */
-    private final int leastX;
-    private final int leastY;
-    private final int leastZ;
-    private final int sizeX;
-    private final int sizeY;
-    private final int sizeZ;
-    /** By a block's place in the box: its traits once read (0 before), and the light the left-out blocks give it. */
-    private final short[] traits;
-    private final byte[] fromSources;
+    private int leastX;
+    private int leastY;
+    private int leastZ;
+    private int sizeX;
+    private int sizeY;
+    private int sizeZ;
+    /**
+     * By a block's place in the box, the first {@code sizeX * sizeY * sizeZ} of each: its traits once read (0 before),
+     * and the light the left-out blocks give it.
+     */
+    private short[] traits = new short[0];
+    private byte[] fromSources = new byte[0];
     /** By place: the light the engine holds, for the blocks cleared, and their light without the left-out blocks. */
-    private final byte[] stored;
-    private final byte[] without;
-    private final boolean[] leftOut;
+    private byte[] stored = new byte[0];
+    private byte[] without = new byte[0];
+    private boolean[] leftOut = new boolean[0];
     /** The places waiting to spread their light, by level, and how far the flood has come through them. */
     private final IntArrayList[] waiting = new IntArrayList[BRIGHTEST + 1];
     private int level = BRIGHTEST;
@@ -77,12 +85,26 @@ public final class LightWithout {
     /** The places the left-out blocks' light reached, and those of them cleared. */
     private final IntArrayList reached = new IntArrayList();
     private final IntArrayList cleared = new IntArrayList();
-    private Stage stage = Stage.FLOOD;
+    /** Once done, the blocks dimmer without the left-out blocks, and the sections holding any. */
+    private Long2ByteOpenHashMap lowered = new Long2ByteOpenHashMap();
+    private LongOpenHashSet loweredSections = new LongOpenHashSet();
+    private Stage stage = Stage.DONE;
     private int steps;
 
-    /** The light without the blocks given, each as {@link BlockCells} packs it, not yet worked on. */
-    public LightWithout(Blocks blocks, long[] sources) {
-        this.blocks = blocks;
+    /** One to work clusters out with, one after another. */
+    public LightWithout() {
+        for (int at = 0; at <= BRIGHTEST; at++) {
+            waiting[at] = new IntArrayList();
+        }
+    }
+
+    /**
+     * Sets out to work the light out without the blocks given, each as {@link BlockCells} packs it, in place of what
+     * was worked on before; nothing is read or cleared until {@link #work}.
+     */
+    public void start(Blocks from, long[] leftOutBlocks) {
+        blocks = from;
+        sources = leftOutBlocks;
         int[] least = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE};
         int[] most = {Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
         for (long source : sources) {
@@ -99,21 +121,16 @@ public final class LightWithout {
         sizeX = none ? 0 : most[0] - least[0] + 1;
         sizeY = none ? 0 : most[1] - least[1] + 1;
         sizeZ = none ? 0 : most[2] - least[2] + 1;
-        int size = sizeX * sizeY * sizeZ;
-        traits = new short[size];
-        fromSources = new byte[size];
-        stored = new byte[size];
-        without = new byte[size];
-        leftOut = new boolean[size];
-        Arrays.fill(without, KEPT);
-        for (int at = 0; at <= BRIGHTEST; at++) {
-            waiting[at] = new IntArrayList();
+        level = BRIGHTEST;
+        cursor = 0;
+        for (IntArrayList places : waiting) {
+            places.clear();
         }
-        for (long source : sources) {
-            int place = place(BlockCells.x(source), BlockCells.y(source), BlockCells.z(source));
-            leftOut[place] = true;
-            raise(fromSources, place, traitsAt(place) >> EMISSION_SHIFT & LEVEL_MASK);
-        }
+        reached.clear();
+        cleared.clear();
+        lowered = new Long2ByteOpenHashMap();
+        loweredSections = new LongOpenHashSet();
+        stage = Stage.CLEAR;
     }
 
     /**
@@ -132,7 +149,8 @@ public final class LightWithout {
 
     /** The block light without the blocks given, worked out at once: see {@link #lowered()}. */
     public static Long2ByteMap lowered(Blocks blocks, long[] sources) {
-        LightWithout light = new LightWithout(blocks, sources);
+        LightWithout light = new LightWithout();
+        light.start(blocks, sources);
         light.work(() -> 0L, 1L);
         return light.lowered();
     }
@@ -155,27 +173,78 @@ public final class LightWithout {
 
     /**
      * Once done, the blocks dimmer without the left-out blocks than the engine holds them, each as {@link BlockCells}
-     * packs it, with their light then.
+     * packs it, with their light then; a map of its own, which the next work leaves as it is.
      */
     public Long2ByteMap lowered() {
-        Long2ByteOpenHashMap lowered = new Long2ByteOpenHashMap();
-        for (int at = 0; at < cleared.size(); at++) {
-            int place = cleared.getInt(at);
-            if (without[place] < stored[place]) {
-                lowered.put(BlockCells.of(x(place), y(place), z(place)), without[place]);
-            }
-        }
         return lowered;
+    }
+
+    /** Once done, the sections holding a block of {@link #lowered()}, each as {@link BlockCells} packs it. */
+    public LongOpenHashSet loweredSections() {
+        return loweredSections;
     }
 
     /** One step of the stage in hand, or on to the next stage. */
     private void step() {
         switch (stage) {
+            case CLEAR -> clearNext();
+            case SEED -> seed();
             case FLOOD -> spreadNext(fromSources, Stage.SORT);
             case SORT -> sortNext();
             case RELIGHT -> relightNext();
-            case SPREAD -> spreadNext(without, Stage.DONE);
+            case SPREAD -> spreadNext(without, Stage.LOWER);
+            case LOWER -> lowerNext();
             default -> { }
+        }
+    }
+
+    /** Clears the next run of the box's places, growing the arrays first for a box larger than they hold. */
+    private void clearNext() {
+        int size = sizeX * sizeY * sizeZ;
+        if (traits.length < size) {
+            traits = new short[size];
+            fromSources = new byte[size];
+            stored = new byte[size];
+            without = new byte[size];
+            leftOut = new boolean[size];
+        }
+        int end = Math.min(cursor + CLEARED_A_STEP, size);
+        Arrays.fill(traits, cursor, end, (short) 0);
+        Arrays.fill(fromSources, cursor, end, (byte) 0);
+        Arrays.fill(stored, cursor, end, (byte) 0);
+        Arrays.fill(without, cursor, end, KEPT);
+        Arrays.fill(leftOut, cursor, end, false);
+        cursor = end;
+        if (cursor >= size) {
+            cursor = 0;
+            stage = Stage.SEED;
+        }
+    }
+
+    /** Marks the left-out blocks and the light each gives, to flood from. */
+    private void seed() {
+        for (long source : sources) {
+            int place = place(BlockCells.x(source), BlockCells.y(source), BlockCells.z(source));
+            leftOut[place] = true;
+            raise(fromSources, place, traitsAt(place) >> EMISSION_SHIFT & LEVEL_MASK);
+        }
+        stage = Stage.FLOOD;
+    }
+
+    /** Notes the next cleared place if it came out dimmer without the left-out blocks, with its section. */
+    private void lowerNext() {
+        if (cursor >= cleared.size()) {
+            cursor = 0;
+            stage = Stage.DONE;
+            return;
+        }
+        int place = cleared.getInt(cursor++);
+        if (without[place] < stored[place]) {
+            int x = x(place);
+            int y = y(place);
+            int z = z(place);
+            lowered.put(BlockCells.of(x, y, z), without[place]);
+            loweredSections.add(BlockCells.of(x >> 4, y >> 4, z >> 4));
         }
     }
 

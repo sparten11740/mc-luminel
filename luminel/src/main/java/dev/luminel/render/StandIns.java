@@ -2,15 +2,16 @@ package dev.luminel.render;
 
 import dev.luminel.lights.BlockCells;
 import it.unimi.dsi.fastutil.longs.Long2ByteMap;
-import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.function.LongSupplier;
 
 /**
@@ -68,8 +69,9 @@ public final class StandIns {
         /** The least and the most section its blocks' light reaches, on each axis. */
         final int[] leastSection = new int[3];
         final int[] mostSection = new int[3];
-        /** The blocks dimmer without the cluster, with their light then; null until first worked out. */
+        /** The blocks dimmer without the cluster, with their light then, and their sections; null until worked out. */
         Long2ByteMap lowered;
+        LongOpenHashSet loweredSections;
         /** The clusters it took the place of, whose light is shown until its own is worked out. */
         List<Cluster> before = List.of();
         /** Whether the light is to be worked out again, and when it last was, by the frames' clock. */
@@ -113,12 +115,14 @@ public final class StandIns {
             }
         }
 
-        /** The light to show for the cluster: its own once worked out, until then that of those it replaced. */
-        void addShown(Long2ByteMap into) {
+        /**
+         * The clusters whose light to show for it: itself once worked out, until then those it replaced; each once.
+         */
+        void addShown(Set<Cluster> into) {
             if (lowered != null) {
-                into.putAll(lowered);
+                into.add(this);
             } else {
-                before.forEach(cluster -> into.putAll(cluster.lowered));
+                into.addAll(before);
             }
         }
     }
@@ -143,12 +147,15 @@ public final class StandIns {
      */
     private final LongOpenHashSet inRange = new LongOpenHashSet();
     private List<Cluster> clusters = List.of();
-    /** The blocks dimmer without the blocks stood in for, as shown now, and the sections holding any. */
-    private Long2ByteOpenHashMap lowered = new Long2ByteOpenHashMap();
+    /**
+     * The clusters whose light is shown now, each with the blocks dimmer without it, and the sections holding any of
+     * those blocks.
+     */
+    private List<Cluster> shown = List.of();
     private LongOpenHashSet loweredSections = new LongOpenHashSet();
-    /** The cluster being worked out, with its light so far, or null. */
+    /** The cluster being worked out, or null, with the light worked out for it so far. */
     private Cluster working;
-    private LightWithout light;
+    private final LightWithout light = new LightWithout();
     private long workedNanos;
     private int workedFrames;
     /** What the last cluster worked out cost, for the report, and how many have been. */
@@ -277,8 +284,17 @@ public final class StandIns {
         }
         return String.format(Locale.ROOT, "stand-ins for %d blocks in %d clusters, %d blocks dimmer, worked out %d"
             + " times, last %.3f ms over %d frames for %d blocks reached; %.3f ms avg, %.3f ms worst a frame",
-            blocks.length, clusters.size(), lowered.size(), workedOut, lastNanos / NANOS_PER_MILLI, lastFrames,
+            blocks.length, clusters.size(), loweredCount(), workedOut, lastNanos / NANOS_PER_MILLI, lastFrames,
             lastReached, timed == 0 ? 0 : sum / (double) timed / NANOS_PER_MILLI, worst / NANOS_PER_MILLI);
+    }
+
+    /** How many blocks the light shown is dimmer at, for the report. */
+    private int loweredCount() {
+        int count = 0;
+        for (Cluster cluster : shown) {
+            count += cluster.lowered.size();
+        }
+        return count;
     }
 
     /** How often the light without a cluster has been worked out, for the checks that it is not without cause. */
@@ -339,7 +355,6 @@ public final class StandIns {
         clusters = gathered;
         if (working != null && !gathered.contains(working)) {
             working = null;
-            light = null;
         }
         show();
     }
@@ -358,36 +373,37 @@ public final class StandIns {
     }
 
     /**
-     * Works on the light without a cluster: the one in hand, or the next to be worked out, a new one at once and one
-     * whose light changed once it has rested {@link #REST_NANOS}; done, its light is shown.
+     * Works on the light without a cluster for at most {@link #WORK_NANOS}: the one in hand, or the next to be worked
+     * out, a new one at once and one whose light changed once it has rested {@link #REST_NANOS}; done, its light is
+     * shown.
      */
     private void work(Level level, long now, LongSupplier clock) {
+        long started = clock.getAsLong();
         if (working == null) {
             working = next(now);
             if (working == null) {
                 return;
             }
             working.stale = false;
-            light = new LightWithout(level, working.blocks);
+            light.start(level, working.blocks);
             workedNanos = 0;
             workedFrames = 0;
         }
-        long started = clock.getAsLong();
-        boolean done = light.work(clock, started + WORK_NANOS);
-        workedNanos += clock.getAsLong() - started;
-        workedFrames++;
-        if (done) {
-            working.lowered = light.lowered();
-            working.before = List.of();
-            working.finishedAt = now;
-            lastNanos = workedNanos;
-            lastFrames = workedFrames;
-            lastReached = light.reached();
-            workedOut++;
-            working = null;
-            light = null;
-            show();
+        if (!light.work(clock, started + WORK_NANOS)) {
+            workedNanos += clock.getAsLong() - started;
+            workedFrames++;
+            return;
         }
+        working.lowered = light.lowered();
+        working.loweredSections = light.loweredSections();
+        working.before = List.of();
+        working.finishedAt = now;
+        working = null;
+        workedOut++;
+        lastReached = light.reached();
+        show();
+        lastNanos = workedNanos + clock.getAsLong() - started;
+        lastFrames = workedFrames + 1;
     }
 
     /** The next cluster to work out, or null when none is due. */
@@ -400,20 +416,21 @@ public final class StandIns {
         return null;
     }
 
-    /** Shows the clusters' light as it stands, and has the sections it differs in, or did, read again. */
+    /**
+     * Shows the clusters' light as it stands, and has the sections it differs in, or did, read again: as many sets
+     * gone through as clusters shown, none of their blocks.
+     */
     private void show() {
-        Long2ByteOpenHashMap shown = new Long2ByteOpenHashMap();
-        clusters.forEach(cluster -> cluster.addShown(shown));
+        Set<Cluster> showing = new LinkedHashSet<>();
+        clusters.forEach(cluster -> cluster.addShown(showing));
         LongOpenHashSet sections = new LongOpenHashSet();
-        for (long block : shown.keySet()) {
-            sections.add(sectionKey(BlockCells.x(block) >> 4, BlockCells.y(block) >> 4, BlockCells.z(block) >> 4));
-        }
+        showing.forEach(cluster -> sections.addAll(cluster.loweredSections));
         LongOpenHashSet changed = new LongOpenHashSet(loweredSections);
         changed.addAll(sections);
         for (long section : changed) {
             grid.sectionChanged(BlockCells.x(section), BlockCells.y(section), BlockCells.z(section));
         }
-        lowered = shown;
+        shown = List.copyOf(showing);
         loweredSections = sections;
         unread.addAll(changed);
         cover();
@@ -444,17 +461,31 @@ public final class StandIns {
         }
     }
 
-    /** Reads a section as the first grid's, its blocks dimmer without the blocks stood in for at their light then. */
+    /**
+     * Reads a section as the first grid's, its blocks dimmer without the blocks stood in for at their light then: the
+     * dimmest any cluster shown gives, should two shown hold the same block.
+     */
     private void readWithout(Level level, int sectionX, int sectionY, int sectionZ, byte[] into) {
         level.read(sectionX, sectionY, sectionZ, into);
-        if (!loweredSections.contains(sectionKey(sectionX, sectionY, sectionZ))) {
+        long key = sectionKey(sectionX, sectionY, sectionZ);
+        if (!loweredSections.contains(key)) {
             return;
         }
+        for (Cluster cluster : shown) {
+            if (cluster.loweredSections.contains(key)) {
+                lower(cluster.lowered, sectionX, sectionY, sectionZ, into);
+            }
+        }
+    }
+
+    /** Lowers a section's block light, read as the first grid's, to that of the blocks a cluster's light dims. */
+    private static void lower(Long2ByteMap lowered, int sectionX, int sectionY, int sectionZ, byte[] into) {
         for (int block = 0; block < GameLightGrid.SECTION_BYTES; block++) {
             long at = BlockCells.of((sectionX << 4) + (block & 15), (sectionY << 4) + (block >> 8),
                 (sectionZ << 4) + (block >> 4 & 15));
-            if (lowered.containsKey(at)) {
-                into[block] = GameLightGrid.packed(lowered.get(at), into[block] & 15);
+            int dimmer = lowered.getOrDefault(at, (byte) LightWithout.BRIGHTEST);
+            if (dimmer < (into[block] >> 4 & 15)) {
+                into[block] = GameLightGrid.packed(dimmer, into[block] & 15);
             }
         }
     }

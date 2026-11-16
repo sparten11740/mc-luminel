@@ -427,8 +427,9 @@ the example and its copy together, and the guide's prose with any change to what
   off light, the nearest 256 to the camera, gathered into clusters whose light may meet (`render/Clusters`), the light
   without each worked out by `render/LightWithout` as the light engine would on their removal (flooded from them by
   the engine's rule, each block the engine holds brighter kept, the rest lit again from those round them), in steps of
-  at most a millisecond a frame over arrays, the last finished light shown meanwhile, again when its blocks change, and
-  when the game's light changes within 15 blocks of them or a chunk arrives there but then at most twice a second,
+  at most a millisecond a frame over arrays kept from one cluster to the next, the last finished light shown
+  meanwhile, again when its blocks change, and when the game's light changes within 15 blocks of them or a chunk
+  arrives there but then at most twice a second,
   and how far a light has taken its blocks over (`takenOver`: over 150 ms from the frame the grid first shows the light
   without them, the sections it changed read again), which `Frame.standInShare` times the light's fade;
   `lights/BlockCells` packs the blocks the registry and it hand each other;
