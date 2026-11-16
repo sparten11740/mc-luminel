@@ -14,10 +14,7 @@ final class VisibilityAtlas {
     static final int FIRST_EDGE = 1024;
     /** The longest edge the texture grows to, in texels: 4096 by 4096 RGBA8 texels is 64 MB. */
     static final int MOST_EDGE = 4096;
-    /**
-     * A rectangle goes on a shelf no more than this many times as tall as itself, so short ones do not waste tall
-     * shelves.
-     */
+    /** A rectangle goes on a shelf at most this many times its height, so short ones do not waste tall shelves. */
     private static final int MOST_SHELF_RATIO = 2;
 
     private int width = FIRST_EDGE;

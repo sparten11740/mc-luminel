@@ -14,14 +14,10 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The occlusion grid ({@link OcclusionGrid}) as the client keeps it for the level the player is in: made as a frame's
- * lights first need shadows, moved with the camera and read from the level within a budget each frame, told of
- * chunks arriving and leaving and of blocks changing, and dropped once no light has needed it for half a minute, or
- * as the level changes. Kept that long, lights that come and go, such as a leased strip the player turns
- * away from and back to, find it read already rather than letting light through walls while it is read again. Beside
- * it the grids of the ships that may shadow the frame's lights ({@link ShipGrids}, {@link ShipShadows}) are kept alike,
- * read in what is left of the same budget, a ship's plot sections read from the level as any other. Which blocks stop
- * light is the version's own question ({@link Occluders}).
+ * The occlusion grid ({@link OcclusionGrid}) and the ships' grids ({@link ShipGrids}) as the client keeps them for the
+ * level the player is in: made as a frame's lights first need shadows, read within a budget a frame, told of chunks
+ * and block changes, and kept while needed ({@link KeptWhileNeeded}), so lights that come and go find them read rather
+ * than shine through walls meanwhile. Which blocks stop light is the version's own question ({@link Occluders}).
  */
 public final class LevelOcclusion implements OcclusionGrid.Sections {
     /** The time a frame may spend reading sections into the grid, in nanoseconds: half a millisecond. */
@@ -36,11 +32,9 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
     private ClientLevel level;
 
     /**
-     * The grid for a frame seen from {@code camera} in {@code level}, moved and read for it: made if {@code needed}
-     * and there is none, kept for a while after, and dropped as the level changes; null when the frame's lights need
-     * no shadows, though a grid kept is still moved and read so it is ready when they do. The grids of the ships that
-     * may shadow the frame's lights ({@code shadowing}) are kept and read too while shadows are needed
-     * ({@link ShipGrids}).
+     * The grid round {@code camera} for this frame, made if {@code needed}, moved and read; null when the frame needs
+     * no shadows, though a grid kept is still read so it is ready when it does. The {@code shadowing} ships' grids are
+     * kept and read too while shadows are needed.
      */
     public OcclusionGrid frame(boolean needed, Collection<Ship> shadowing, ClientLevel level, Vec3 camera) {
         long now = System.nanoTime();
@@ -116,10 +110,8 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
     }
 
     /**
-     * Reads a section of the level into the grid's bits: none for a section of air, or one whose palette holds no
-     * block that stops light, all for one whose palette holds nothing else, and otherwise block by block, in the
-     * grid's order of bits. (The section's own walk over its states, getAll, hands each different state over once,
-     * not each block.)
+     * Reads a section of the level into the grid's bits: none where its palette holds no block that stops light, all
+     * where it holds nothing else, and otherwise block by block.
      */
     @Override
     public void read(int sectionX, int sectionY, int sectionZ, long[] bits) {

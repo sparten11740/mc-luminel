@@ -13,12 +13,10 @@ import java.util.Set;
 import java.util.function.BooleanSupplier;
 
 /**
- * The backend by which a shader pack lights its world with Luminel's lights itself, inside its own lighting, before its
- * fog, bloom and tone mapping (docs/shader-packs.md): available while the pack in use declares the contract, it draws
- * nothing into the game's picture but writes each frame's lights into the texture {@code luminel:lights}, before the
- * level is drawn, for the pack to read as it lights each surface. It stays up under a shader pack whatever the
- * player's setting for drawing over packs, and once another backend takes over it leaves the texture without its
- * magic, so that the pack draws none of the lights twice.
+ * The backend by which a shader pack declaring the contract lights its world with Luminel's lights itself, inside its
+ * own lighting (docs/shader-packs.md): it draws nothing, but writes each frame's lights into {@code luminel:lights}
+ * before the level is drawn. Once another backend takes over it leaves the texture without its magic, so the pack draws
+ * no light twice.
  */
 public final class ShaderPackBackend implements Backend {
     /** The backend's id, as the status names it. */
@@ -35,10 +33,7 @@ public final class ShaderPackBackend implements Backend {
     /** How many lights the last frame wrote into the texture, for the status. */
     private int written;
 
-    /**
-     * Writes into {@code texture} while {@code packDeclares} says the shader pack in use declares the contract (names
-     * the texture in its properties).
-     */
+    /** Writes into {@code texture} while {@code packDeclares} says the pack in use names it in its properties. */
     public ShaderPackBackend(BooleanSupplier packDeclares, LightsTexture texture) {
         this.packDeclares = packDeclares;
         this.texture = texture;

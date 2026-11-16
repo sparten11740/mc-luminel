@@ -18,45 +18,12 @@ import org.joml.Matrix4d;
 import org.joml.Matrix4dc;
 
 /**
- * The visibility volumes of the lights with shadows ({@link VisibilityVolume}), as a renderer keeps them in one texture
- * for its light shader: each worked out on the CPU from the grid of blocks that stop light, kept while its light is
- * drawn and for a while after (the volumes of the {@link #MOST_UNSEEN} lights last drawn, for half a minute, so
- * that a light trading places with others at the backend's cap, or seen again as the camera turns back, shows the
- * volume it had rather than waiting for a new one), and worked out again only when the light moves more than {@link
- * #MOVE_TOLERANCE}, changes its reach or facing, or a block in its box changes, within {@link #BUDGET_NANOS} a frame
- * (the look for a changed block included), volumes missing first, then the nearest the camera; a volume too large for
- * one frame's budget is worked on over several. Meanwhile a light shows the volume it had, or nothing at all while it
- * has had none, so that it never shines through a wall for the frames before its volume is ready. One the texture has
- * no room for leaves its light without shadows until it finds a place, tried each frame. A light is known by its
- * object, which the registry keeps the same from frame to frame.
- *
- * <p>For a renderer drawing ships' shadows, a light that one of Sable's ships may shadow ({@link ShipShadows}) has a
- * second volume, its ship volume: worked out alike in the ship's frame, from the ship's grid ({@link ShipGrid}) round
- * the light's place in the ship's plot, which the shader multiplies in. A light aboard the ship stands still in that
- * frame, so its ship volume is worked out once; a light in the world near a ship moves in it as the ship moves, so its
- * ship volume is worked out again, the one it had moving with the hull meanwhile, as the shader places it by the ship's
- * pose each frame. A light aboard is not shown until its ship volume is ready; a light in the world is shown without
- * the ship's shadow until then. Both kinds share the texture and the budget: volumes missing first, then the ship
- * volumes of lights in the world, then the nearest.
- *
- * <p>For each light the renderer writes an entry into a uniform block of its own beside the lights', which the shader
- * reads as a {@code LuminelShadow} (luminel:occlusion.glsl), two vec4s and an ivec4: first the least and then the most
- * corner of its clear box, the blocks round the light that all see the whole of it, as places in blocks from the
- * corner of the camera's block, the first's fourth float 1 while the light waits for its first volume
- * (and a box holding no place), so that a pixel whose place lies within that box needs nothing more, and a light
- * without shadows (it asks for none, reaches no nearer the camera than shadows do, or is too large to work out or to
- * find room for) has a box holding every place; then where the volume's box lies from the camera's block, ten bits an
- * axis less {@link #ORIGIN_BIAS}; its size in cells, a byte an axis, with how many slices each row of its rectangle
- * holds in the top byte; its rectangle's place in the texture, x and y in sixteen bits each; and its ship entry's
- * number counted from 1, or 0 for none.
- *
- * <p>The ship entries go into a fifth block ({@link #writeShipEntries}), at most {@link #MOST_SHIP_ENTRIES} a frame,
- * the nearest lights' first, which the shader reads as a {@code LuminelShipShadow}, five vec4s and an ivec4: three
- * rows of the matrix taking a place, in blocks from the corner of the camera's block, to the ship volume's cells,
- * counted from the middle of its least, composed each frame by the ship's pose in doubles so that no float holds a
- * coordinate of the plot; the least and the most corner of its clear box in those cells, the first's fourth float 1
- * while a light aboard waits for its first ship volume; then its size and slices a row, as a world entry has them, and
- * its rectangle's place.
+ * The visibility volumes of the lights with shadows ({@link VisibilityVolume}), kept in one texture for the light
+ * shader: worked out on the CPU within {@link #BUDGET_NANOS} a frame, again only as a light moves or a block in its box
+ * changes, and kept a while after its light stops being drawn. A light waiting for its first volume is not shown, so
+ * it never shines through a wall; a light one of Sable's ships may shadow gets a second volume in the ship's frame
+ * ({@link ShipShadows}), which a light aboard waits for too. A light is known by its object, which the registry keeps
+ * the same from frame to frame.
  */
 public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     /** A light's entry in the shadows' uniform block: two vec4s and an ivec4. */
@@ -70,29 +37,22 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     /** The ships' shadows' uniform block, room for {@link #MOST_SHIP_ENTRIES}: 12 KB. */
     public static final int SHIP_BLOCK_BYTES = SHIP_ENTRY_BYTES * MOST_SHIP_ENTRIES;
     /**
-     * How little of a share the filter may give a cell before the cell counts as left out of the eight round a place,
-     * for the clear box, as luminel:occlusion.glsl reads it: a place a float's rounding past a cell's middle, as one
-     * read half a block off a block's face is, gives the cell beyond nothing an 8-bit filter keeps.
+     * How far past a clear cell's middle, in cells, a place still counts as within the clear box: an 8-bit filter gives
+     * the cell beyond nothing there, so a float's rounding past a middle leaves the place clear.
      */
     static final float NO_SHARE = 1F / 256;
     /** A clear box's corner far enough out to hold every place, or none. */
     static final float EVERYWHERE = 1e30F;
     /**
-     * The time a frame may spend working volumes out, in nanoseconds: a millisecond. The first volume due always gets
-     * on by a few hundred cells, however little is left.
+     * The time a frame may spend on volumes, looking for changed blocks included, in nanoseconds: a millisecond. The
+     * first volume due always gets on by a few hundred cells.
      */
     static final long BUDGET_NANOS = 1_000_000L;
     /** How far a light may move, in blocks, before its volume is worked out again. */
     static final double MOVE_TOLERANCE = 1.0 / 8;
-    /**
-     * The most volumes kept for lights not drawn this frame, the longest unseen forgotten first: as many again as a
-     * frame draws at most, which bounds what the lights passing through the frame's choice hold in the texture.
-     */
+    /** The most volumes kept for lights not drawn this frame, the longest unseen forgotten first. */
     static final int MOST_UNSEEN = LightBlocks.MAX_LIGHTS;
-    /**
-     * How far from the camera shadows reach, in blocks, where the shader has faded them out: a light reaching no
-     * nearer needs no volume.
-     */
+    /** Where the shader has faded shadows out, in blocks from the camera: a light reaching no nearer needs none. */
     static final double SHADOWS_REACH = 48;
     /** What a box's place from the camera's block is shifted by to fit ten bits an axis. */
     static final int ORIGIN_BIAS = 512;
@@ -147,9 +107,8 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     }
 
     /**
-     * A volume as the shader is shown it: its rectangle's place in the texture, as {@code x | y << 16}, and size; its
-     * box's least cell in the blocks of its grid, its size in cells and its slices a row; and its clear box's least
-     * and most cells, packed a byte an axis.
+     * A volume as the shader sees it: its rectangle's place ({@code x | y << 16}) and size, its box's least block, size
+     * in cells and slices a row, and its clear box's corners packed a byte an axis.
      */
     private record Shown(int place, int width, int height, int leastX, int leastY, int leastZ, int sizeX, int sizeY,
         int sizeZ, int columns, int clearLeast, int clearMost) {
@@ -239,19 +198,15 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         double distance;
     }
 
-    /**
-     * Brings the volumes of a frame's lights up to date, from the grid the frame hands over, without ships' shadows,
-     * as {@link #frame(OcclusionGrid, ShipShadows, List, Vec3)} does with none.
-     */
+    /** Brings the volumes of a frame's lights up to date, without ships' shadows. */
     public void frame(OcclusionGrid grid, List<? extends DrawnLight> lights, Vec3 camera) {
         frame(grid, null, lights, camera);
     }
 
     /**
-     * Brings the volumes of a frame's lights up to date, from the grid the frame hands over and, for the lights a ship
-     * may shadow, that ship's grid ({@code ships}, null for no ships' shadows): works on those due within the budget,
-     * forgets those whose lights have not been drawn lately, or all of them as the grid changes for another, or goes,
-     * as shadows stop; and numbers the ship entries.
+     * Brings the volumes of a frame's lights up to date from {@code grid} and, for lights a ship may shadow, its ship's
+     * grid ({@code ships}, null for none): works on those due within the budget, forgets those not drawn lately, or
+     * every one as the grid is replaced or goes, and numbers the ship entries.
      */
     public void frame(OcclusionGrid grid, ShipShadows ships, List<? extends DrawnLight> lights, Vec3 camera) {
         frame++;
@@ -273,7 +228,10 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         cost.add(clock.getAsLong() - start);
     }
 
-    /** Works on the volumes due, within the budget from {@code start}, and forgets those of lights not drawn lately. */
+    /**
+     * Works on the volumes due within the budget from {@code start}, those missing first, then the ship volumes of
+     * lights in the world, then the nearest; and forgets those of lights not drawn lately.
+     */
     private void workOn(List<? extends DrawnLight> lights, Vec3 camera, long start) {
         due.clear();
         for (DrawnLight light : lights) {
@@ -334,9 +292,8 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     }
 
     /**
-     * Works on a volume due until it is done or the deadline has passed, beginning afresh unless work is under way, and
-     * once done finds it a place in the texture, keeping the place while the size holds, and shows it; one whose blocks
-     * are found as they were is kept, given a place now if it waits for one and there is room.
+     * Works on a volume due until done or {@code deadline}, then shows it, keeping its place in the texture while its
+     * size holds; one whose blocks are found as they were is kept, placed now if it waits for a place.
      */
     private void work(Kept k, long deadline) {
         if (!k.outOfDate() && !k.stale()) {
@@ -411,10 +368,9 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     }
 
     /**
-     * Finds a volume worked out a place in the texture: beside those shown if there is room, else packing every volume
-     * shown or waiting for a place again from the top, growing the texture while a light drawn this frame is left
-     * without one, and at its largest forgetting the volumes of lights not drawn this frame. One still without a place
-     * is tried again each frame its light is drawn, and at every packing.
+     * Finds a volume a place in the texture: beside those shown, else by packing them all again, then, while a light
+     * drawn this frame is left without one, growing the texture and at its largest forgetting the volumes of lights not
+     * drawn. One still without a place is tried again each frame its light is drawn.
      */
     private void house(Kept k, Shown worked) {
         int place = atlas.place(worked.width(), worked.height());
@@ -430,9 +386,8 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     }
 
     /**
-     * Tries a volume waiting for a place again: as one newly worked out while the texture can grow or holds volumes
-     * of lights not drawn this frame to forget, else only where there is room beside those shown, so that a full
-     * texture is not packed again every frame.
+     * Tries a volume waiting for a place again: in full while the texture can grow or holds unseen volumes to forget,
+     * else only beside those shown, so a full texture is not packed again every frame.
      */
     private void rehouse(Kept k) {
         if (atlas.canGrow() || anyUnseen()) {
@@ -582,8 +537,12 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     }
 
     /**
-     * Writes a light's entry in the shadows' block, from the buffer's position on, for the frame last brought up to
-     * date: as the class says.
+     * Writes a light's {@code LuminelShadow} (luminel:occlusion.glsl) for the frame last brought up to date. Two vec4s,
+     * the least and most corner of its clear box in blocks from the camera's block, the least's w 1 while the light
+     * waits for its first volume; a light drawn without shadows has a box holding every place, one waiting a box
+     * holding none. Then an ivec4: the volume's place from the camera's block, ten bits an axis less
+     * {@link #ORIGIN_BIAS}; its size in cells, a byte an axis, slices a row in the top byte; its rectangle's place,
+     * {@code x | y << 16}; and its ship entry's number from 1, 0 for none.
      */
     @Override
     public void write(ByteBuffer into, DrawnLight light) {
@@ -616,9 +575,8 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     }
 
     /**
-     * Writes a corner of the clear box as a place from the camera's block: the volume's least cell from that block,
-     * plus the corner's cell, a byte an axis, plus {@code within} of a block, where the cell's middle lies give or take
-     * what the filter leaves out.
+     * Writes a corner of the clear box as a place from the camera's block: the volume's offset from it plus the
+     * corner's cell, packed a byte an axis, plus {@code within} of a block.
      */
     private static void putCorner(ByteBuffer into, int offX, int offY, int offZ, int cell, float within) {
         into.putFloat(offX + (cell & BYTE_MASK) + within).putFloat(offY + (cell >> BYTE_BITS & BYTE_MASK) + within)
@@ -636,8 +594,8 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     }
 
     /**
-     * Writes the ship entries numbered for the frame last brought up to date, from the buffer's position on, as the
-     * class says; how many it wrote.
+     * Writes the ship entries numbered for the frame last brought up to date, the nearest lights' first, from the
+     * buffer's position on; how many it wrote.
      */
     public int writeShipEntries(ByteBuffer into) {
         for (Held h : shipEntries) {
@@ -647,9 +605,11 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     }
 
     /**
-     * Writes a light's ship entry: the rows of the matrix taking a place from the camera's block to its ship volume's
-     * cells by its ship's pose this frame, its clear box in those cells and its size and place; for a light aboard
-     * waiting for its first ship volume, a clear box holding no place and a 1 saying it waits.
+     * Writes a light's {@code LuminelShipShadow} (luminel:occlusion.glsl). Three vec4s, the rows of the matrix taking a
+     * place from the camera's block to its ship volume's cells ({@link #placeToCells}); two vec4s, the least and most
+     * corner of its clear box in those cells, the least's w 1 while a light aboard waits for its first ship volume (a
+     * box then holding none); then an ivec4 of the volume's size and rectangle's place, packed as in its
+     * {@code LuminelShadow}, and two zeros.
      */
     private void writeShipEntry(ByteBuffer into, Held h) {
         Shown v = h.ship.shown;
@@ -683,10 +643,8 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
 
     /**
      * Writes into {@code into}, and gives, the transform taking a place, in blocks from the corner of the camera's
-     * block, to a ship volume's cells, counted from the middle of its least cell: into the world by the camera's
-     * block, back into the ship's plot by its transform from the world, and from the volume's least cell. Composed in
-     * doubles, the plot's coordinates of 20 million blocks cancel out, leaving numbers a float holds to well under a
-     * thousandth of a cell.
+     * block, to a ship volume's cells, counted from the middle of its least. Composed in doubles, the plot's
+     * coordinates 20 million blocks out cancel, leaving numbers a float holds to under a thousandth of a cell.
      */
     static Matrix4d placeToCells(Matrix4dc worldToPlot, int cameraX, int cameraY, int cameraZ, int leastX, int leastY,
         int leastZ, Matrix4d into) {
@@ -732,11 +690,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         }
     }
 
-    /**
-     * What the volumes cost the CPU, for the renderer's report: the average and worst time a frame over the last
-     * {@link #TIMED_FRAMES} frames, how many volumes have been worked out, how many lights' are held and how many of
-     * them hold a ship volume shown.
-     */
+    /** What the volumes cost the CPU a frame, and how many are made, held and in ships, for the renderer's report. */
     public String report() {
         int inShips = 0;
         for (Held h : held.values()) {

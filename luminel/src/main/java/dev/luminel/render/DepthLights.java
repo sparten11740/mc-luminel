@@ -23,11 +23,9 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Our own backend, the same on every version: lights the world from its depth buffer alone, in one pass over the part
- * of the screen the lights reach ({@link LightVolume}, {@link TiledLights}), each light taking on the surface's own
- * colour by the game's light on it ({@link GameLightGrid}) and dimmed by its visibility volume where solid blocks hide
- * it ({@link VisibilityVolumes}). It keeps what the pass reads, the grids of the level round the camera among it, and
- * runs each frame's sequence; the GPU calls are the version's ({@link DepthGpu}). docs/plan.md section 5 says why it
- * draws as it does.
+ * of the screen the lights reach ({@link TiledLights}), each light taking on the surface's own colour by the game's
+ * light on it ({@link GameLightGrid}) and dimmed where solid blocks hide it ({@link VisibilityVolumes}). The GPU calls
+ * are the version's ({@link DepthGpu}); docs/plan.md section 5 says why it draws as it does.
  */
 public final class DepthLights implements Backend {
     /** The backend's id, as the status names it. */
@@ -177,9 +175,8 @@ public final class DepthLights implements Backend {
     }
 
     /**
-     * How far a light of the frame stands in for the game light of its blocks, from 0 to 1: how far it has taken them
-     * over ({@link StandIns#takenOver}) times its fade, so their warm light gives way as it fades in and comes back
-     * as it fades out.
+     * How far a light stands in for its blocks' game light, from 0 to 1: how far it has taken them over
+     * ({@link StandIns#takenOver}) times its fade, so their light comes back as it fades out.
      */
     private float standInShare(DrawnLight light) {
         long[] blocks = light.standInBlocks();

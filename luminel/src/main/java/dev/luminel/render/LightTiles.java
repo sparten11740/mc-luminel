@@ -3,15 +3,11 @@ package dev.luminel.render;
 import java.util.Arrays;
 
 /**
- * The tiles of the view a shader pack looks its lights up by (docs/shader-packs.md), so that a pack lighting every
- * surface as it draws it tests a handful of lights a pixel rather than every light, and our own renderer's one quad
- * likewise ({@link TiledLights}). The tiles are a grid of rectangles
- * of view slopes, x and y over the distance in front of the camera in view space, which a perspective projection maps
- * to rectangles on screen; the grid is laid over the part of the view the lights reach, no farther than
- * {@link #MOST_SLOPE} either way. Each tile lists the lights whose volume ({@link LightVolume}) overlaps it, in the
- * order they come, at most {@link #capacity()} of them: every light reaching round the camera, and the others by their
- * rectangles. A position past the grid's edge is looked up in the edge tile, and a light's rectangle past the edge is
- * listed there too, so the lookup always finds every light that can reach a position, the tile's cap aside.
+ * The tiles of the view a shader pack (docs/shader-packs.md) and our own renderer's one quad ({@link TiledLights}) look
+ * lights up by, so a pixel tests a handful rather than every light: a grid of rectangles of view slopes laid over the
+ * part of the view the lights reach, no farther than {@link #MOST_SLOPE}, each listing up to {@link #capacity()} of
+ * the lights whose volume ({@link LightVolume}) meets it, in the order they come. A position or rectangle past the
+ * grid's edge falls in the edge tile, so the lookup finds every light that can reach a position, the tile's cap aside.
  */
 final class LightTiles {
     /** How far the grid reaches either way at most, in view slopes: past the widest field of view the game draws. */
@@ -39,10 +35,7 @@ final class LightTiles {
     private float mostX;
     private float mostY;
 
-    /**
-     * A grid of that many columns and rows, each tile listing at most {@code capacity} lights, of at most
-     * {@code mostLights} lights a frame.
-     */
+    /** Each tile lists at most {@code capacity} lights, of at most {@code mostLights} a frame. */
     LightTiles(int columns, int rows, int capacity, int mostLights) {
         this.columns = columns;
         this.rows = rows;

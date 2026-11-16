@@ -3,15 +3,11 @@ package dev.luminel.render;
 import java.nio.ByteBuffer;
 
 /**
- * A frame's lights laid out for a renderer that draws them all with one quad, each pixel looking up the lights that can
- * reach it: the lights reaching round the camera, which every pixel tests, come first in the lights' block, and the
- * others are listed tile by tile ({@link LightTiles}) in a texture, so that a pixel rebuilds its position and its
- * normal once however many lights crowd it and tests only the lights whose part of the screen meets its tile. Drawn one
- * quad to a crowd of lights instead, a pixel under several quads rebuilt them once for each, which was most of what a
- * grid of lights seen from above cost. The texture is RGBA8, {@link #WIDTH} texels a row, read row after row: a texel
- * for each tile first, holding where its list starts among the entries (red the low byte, green the high) and how many
- * lights it lists (blue the low byte, alpha the high), then the entries, a texel each, red the light's place in the
- * lights' block. One is kept from frame to frame, so that a frame makes nothing new.
+ * A frame's lights laid out for a renderer that draws them all with one quad: the lights reaching round the camera,
+ * which every pixel tests, come first in the lights' block, and the others are listed tile by tile ({@link LightTiles})
+ * in a texture, so a pixel tests only its tile's lights. The texture is RGBA8, {@link #WIDTH} texels a row: a texel a
+ * tile (red and green where its list starts among the entries, blue and alpha its length, low byte first), then the
+ * entries, red the light's place in the lights' block.
  */
 public final class TiledLights {
     /** Texels a row of the texture. */
@@ -79,10 +75,9 @@ public final class TiledLights {
     }
 
     /**
-     * Writes the quad's block, two vec4s as {@code luminel:lighting.glsl} packs them: over the whole screen when a
-     * light reaches round the camera, else over the rectangle holding every listed light's, set up as far off as the
-     * farthest of them reaches, which keeps it round all of them when the view bobbing moves the eye, as
-     * {@link LightVolume} says.
+     * Writes the quad's block, two vec4s as {@code luminel:lighting.glsl} packs them: the whole screen when a light
+     * reaches round the camera, else the rectangle holding every listed light's, set up as far off as the farthest
+     * reaches ({@link LightVolume}).
      */
     public void writeQuad(ByteBuffer into) {
         boolean whole = roundCamera > 0;
@@ -92,10 +87,9 @@ public final class TiledLights {
     }
 
     /**
-     * Writes what the light shader looks a pixel's tile up by, three rows of four after the frame's own: the grid's
-     * rectangle of view slopes (least x, least y, most x, most y); the rectangle holding every listed light's, outside
-     * which a pixel looks nothing up, its least above its most when no light is listed; and, as ints, the grid's
-     * columns and rows, how many lights reach round the camera, and the texel the entries start at.
+     * Writes the frame block's three rows of four for the tiles: the grid's rectangle of view slopes (least x, least y,
+     * most x, most y); the rectangle holding every listed light's, least above most when none is listed; and, as ints,
+     * the grid's columns and rows, the lights reaching round the camera, and the texel the entries start at.
      */
     public void writeFrame(ByteBuffer into) {
         into.putFloat(tiles.leastX()).putFloat(tiles.leastY()).putFloat(tiles.mostX()).putFloat(tiles.mostY());

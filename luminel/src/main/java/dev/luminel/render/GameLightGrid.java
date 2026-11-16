@@ -7,23 +7,15 @@ import java.util.Locale;
 import java.util.function.LongSupplier;
 
 /**
- * The game's own light round the camera, a byte a block, from which our renderer's shader finds the colour of the
- * game's light on each lit pixel's surface, and so the surface's own colour under it: the window of 8 by 8 by 8
- * sections round the camera ({@link SectionWindow}), 128 blocks a side, as the occlusion grid's. A block's byte is its
- * block light times 16 plus its sky light, as the game packs the two to read its lightmap, and 0 for a block giving
- * neither, which the shader leaves out as the game's smooth lighting leaves out a dark neighbour, so a solid block
- * beside a lit floor does not darken it. Each section's 4096 bytes, in the order the game numbers a section's blocks
- * ({@code (y * 16 + z) * 16 + x}), fill a slot of one buffer of 2 MB and go to the GPU as a rectangle of 64 by 16
- * texels of four bytes each ({@link #textureX}, {@link #textureY}): a row a layer along y, each row its 16 rows along
- * z of 16 blocks along x. So the texture holds the window as the buffer does, without the 3D textures the trees' GPU
- * APIs do not make.
+ * The game's own light round the camera, a byte a block, in the window of sections round the camera
+ * ({@link SectionWindow}), from which our renderer's shader finds the game's light on each lit surface, and so the
+ * surface's own colour. A block's byte is its block light times 16 plus its sky light, as the game packs them to read
+ * its lightmap, and 0 for a block giving neither, which the shader leaves out as smooth lighting leaves out a dark
+ * neighbour; a section not read yet holds no light, which the shader takes as dark.
  *
- * <p>The slots are reused round the window like a torus, the sections coming in as the camera moves cleared until they
- * are read, nearest the camera first within a time budget each frame; a section not read yet holds no light, which the
- * shader takes as dark. A section whose light the game changes, or whose chunk arrives, is read again, one whose chunk
- * goes is cleared, and the window reads one section again each frame, in turn, as a safety net. Each slot whose bytes
- * change is uploaded once read, at most 64 a frame, and a section coming in once read whatever it reads, so crossing
- * into another section uploads only what the frames after read.
+ * <p>Each section's 4096 bytes, in the game's order ({@code (y * 16 + z) * 16 + x}), go to the GPU as a rectangle of 64
+ * by 16 RGBA8 texels ({@link #textureX}, {@link #textureY}), a row a layer along y, as the trees' GPU APIs make no 3D
+ * textures; a slot is uploaded once read whenever its bytes have changed.
  */
 public final class GameLightGrid extends SectionSlots {
     /** A section's bytes, one a block. */
@@ -40,10 +32,7 @@ public final class GameLightGrid extends SectionSlots {
     public static final int WINDOW_BLOCKS = SectionWindow.SECTIONS * SECTION_BLOCKS;
     /** The game's light levels a block, 0 to 15, which the block light is multiplied by in a block's byte. */
     private static final int LEVELS = 16;
-    /**
-     * The most sections uploaded in one frame: 64, 256 KB, so a grid made anew, all of whose slots wait to be uploaded
-     * cleared, is sent over eight frames rather than holding one frame up by milliseconds.
-     */
+    /** The most sections uploaded a frame, 256 KB, so a new grid goes over eight frames rather than holding one up. */
     private static final int UPLOADS_A_FRAME = 64;
     /** The changes counted ({@link #changes}) when each slot was last uploaded, or -1 to upload it once read. */
     private final long[] sentAt = new long[SectionWindow.SLOTS];
@@ -101,11 +90,7 @@ public final class GameLightGrid extends SectionSlots {
             + (sectionY & (SectionWindow.SECTIONS - 1))) * SECTION_TEXELS_HIGH;
     }
 
-    /**
-     * Moves the window to keep the camera at that place, in world blocks, in its section four from the window's least
-     * corner: the sections coming in take the slots of those going out, cleared until they are read and uploaded only
-     * then.
-     */
+    /** Moves the window with the camera, at that place in world blocks, clearing each slot coming in until read. */
     public void follow(double x, double y, double z) {
         window.follow(x, y, z, slot -> clear(slot, false));
     }
@@ -142,10 +127,7 @@ public final class GameLightGrid extends SectionSlots {
         window.forColumn(chunkX, chunkZ, slot -> clear(slot, true));
     }
 
-    /**
-     * Reads sections from the level, nearest the camera first, while {@code clock} (in nanoseconds) says the budget
-     * is not spent, at least one when any waits; once none waits, reads one again, in turn, as a safety net.
-     */
+    /** Reads sections from the level, nearest the camera first, within {@code budgetNanos} by {@code clock}. */
     public void update(Sections sections, long budgetNanos, LongSupplier clock) {
         long started = System.nanoTime();
         readSections((sectionX, sectionY, sectionZ) -> readSection(sections, sectionX, sectionY, sectionZ),
@@ -154,9 +136,8 @@ public final class GameLightGrid extends SectionSlots {
     }
 
     /**
-     * Hands over the sections read and changed since they were last uploaded as their rectangles of the texture, at
-     * most {@link #UPLOADS_A_FRAME} a frame, the rest waiting for the frames after, what it took added to what the
-     * frame's read cost, for the report.
+     * Hands over the sections read and changed since last uploaded as their rectangles of the texture, at most
+     * {@link #UPLOADS_A_FRAME} a frame.
      */
     public void upload(Upload upload) {
         long started = System.nanoTime();
@@ -171,10 +152,7 @@ public final class GameLightGrid extends SectionSlots {
         cost.addToLast(System.nanoTime() - started);
     }
 
-    /**
-     * What the grid costs the CPU, for the renderer's report: the average and worst time a frame spent reading and
-     * uploading over the last frames, and how many of the window's sections are read.
-     */
+    /** What reading and uploading cost the CPU a frame, and the sections read, for the renderer's report. */
     public String report() {
         return String.format(Locale.ROOT, "game light %.3f ms avg, %.3f ms worst a frame, %d of %d sections read",
             cost.averageMillis(), cost.mostMillis(), sectionsRead(), SectionWindow.SLOTS);

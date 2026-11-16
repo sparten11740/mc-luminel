@@ -9,19 +9,11 @@ import java.util.Arrays;
 import java.util.function.LongSupplier;
 
 /**
- * The game's block light as it would be without some of the blocks that give it off, worked out over a copy as the
- * game's own light engine works it out when a lamp is broken, the world's light left as it is: for the lights that
- * stand in for their blocks' game light, which our renderer then takes out of the picture where those lights fall.
- * The game's block light at a block is the most any source gives it, a level less for each block on the way, so a
- * source's share cannot be subtracted. Instead the light the left-out blocks give is flooded from them by the engine's
- * rule; a block the engine holds brighter than that is lit by something else and keeps its level; the rest are cleared
- * and lit again from the kept blocks round them and from the other sources among them. A torch beside a left-out lamp
- * so keeps every level the torch gives.
- *
- * <p>One of these works the light out for one cluster of left-out blocks at a time, those near enough for their light
- * to meet, in arrays over the box their light can reach, kept for the next cluster and grown only for a larger box,
- * and in steps, clearing the arrays among them: {@link #work} goes on from where it stopped until its time is up, so
- * that a long run of lamps is spread over frames rather than holding one up.
+ * The game's block light as it would be without some of the blocks that give it off, worked out as the light engine
+ * would on their removal. A block's light is the brightest any source gives it, so a share cannot be subtracted: the
+ * left-out blocks' light is flooded out, blocks the engine holds brighter keep their level, and the rest are cleared
+ * and lit again from their neighbours. It works one cluster at a time, in steps ({@link #work}), over arrays kept for
+ * the next.
  */
 public final class LightWithout {
     /** The game's brightest block light. */
@@ -134,9 +126,8 @@ public final class LightWithout {
     }
 
     /**
-     * A block's traits packed for {@link Blocks#traits}: how many levels light loses entering it (1 for air, more for
-     * water, 15 for a block that stops it), what it gives off, 0 to 15, and whether it has a shape the engine asks
-     * when light passes its faces.
+     * A block's traits packed for {@link Blocks#traits}: the levels light loses entering it (1 for air, 15 for a block
+     * that stops it), what it gives off, 0 to 15, and whether the engine asks its shape as light passes its faces.
      */
     public static int traits(int dims, int emission, boolean shaped) {
         return Math.clamp(dims, 1, BRIGHTEST) | emission << EMISSION_SHIFT | (shaped ? SHAPED : 0);

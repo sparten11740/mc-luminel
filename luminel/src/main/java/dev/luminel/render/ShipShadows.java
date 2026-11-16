@@ -16,12 +16,10 @@ import org.joml.Matrix4dc;
 import org.joml.Vector3d;
 
 /**
- * Which of Sable's ships may shadow each of a frame's lights with shadows: a light aboard a ship ({@link
- * DrawnLight#ship}) that ship, and any other light the nearest of the ships near the camera whose box in the world
- * meets the box round its reach; one ship a light, and none for a light reaching no nearer the camera than shadows
- * do. The client keeps the grid of each ship named ({@link ShipGrids}), and a renderer drawing ships' shadows works
- * out each light's ship volume from it ({@link VisibilityVolumes}), at the light's place in the ship's frame
- * ({@link #worldToPlot}).
+ * Which of Sable's ships may shadow each of a frame's lights with shadows, one a light: the ship the light lies aboard
+ * ({@link DrawnLight#ship}), else the nearest ship near the camera whose box in the world meets the box round its
+ * reach; none past shadows' reach. The client keeps each named ship's grid ({@link ShipGrids}), from which a renderer
+ * works out the light's ship volume ({@link VisibilityVolumes}).
  */
 public final class ShipShadows {
     /** The ships' grids the client keeps, which a light's ship volume is read from. */
@@ -84,17 +82,14 @@ public final class ShipShadows {
     }
 
     /**
-     * A ship's transform from the world's blocks back to its plot's this frame: its pose's inverse, in doubles, which
-     * keep a plot block 20 million blocks out to a few billionths of a block.
+     * A ship's transform from the world back to its plot this frame: its pose's inverse, in doubles, as the plot lies
+     * 20 million blocks out.
      */
     public Matrix4dc worldToPlot(Ship ship) {
         return worldToPlot.computeIfAbsent(ship, unused -> new Matrix4d(ship.plotToWorld()).invertAffine());
     }
 
-    /**
-     * The ship that may shadow a light: none for a light reaching no nearer the camera than shadows; the one it lies
-     * aboard; or the nearest ship near the camera whose box in the world meets the box round its reach.
-     */
+    /** The ship that may shadow a light, or null. */
     private Ship shipFor(DrawnLight light, List<Ship> near, Vec3 camera) {
         if (VisibilityVolumes.distanceFrom(light, camera) - light.reach() > VisibilityVolumes.SHADOWS_REACH) {
             return null;

@@ -12,12 +12,9 @@ import java.util.UUID;
 import java.util.function.LongSupplier;
 
 /**
- * The grids of the ships whose blocks may shadow a frame's lights ({@link ShipGrid}), as the client keeps them: one is
- * made for a ship as the frame's lights first need it, kept while they do and half a minute after, read each frame
- * within the budget left once the grid round the camera is read, told of block changes and chunks arriving and
- * leaving, and made again should the ship's blocks outgrow it. A ship whose grid would take more than
- * {@link ShipGrid#MOST_SECTIONS} sections, or more than all grids together may hold, {@link #MOST_BYTES}, casts no
- * shadow, logged once for each ship.
+ * The grids of the ships whose blocks may shadow a frame's lights ({@link ShipGrid}), each kept while frames need it
+ * ({@link KeptWhileNeeded}), read in the budget the grid round the camera leaves, and made again should the ship's
+ * blocks outgrow it. A ship too large for a grid, or for {@link #MOST_BYTES} in all, casts no shadow, logged once.
  */
 public final class ShipGrids {
     /** The most bytes all ships' grids together hold: 2 MB, eight of the largest. */
@@ -29,9 +26,8 @@ public final class ShipGrids {
     private final Set<UUID> refused = new HashSet<>();
 
     /**
-     * Keeps the grids of the ships a frame's lights need, made where there is none or the ship's blocks have outgrown
-     * it, and reads every grid kept from {@code sections} until {@code clock} (in nanoseconds) passes
-     * {@code deadline}, at least a section of each that waits; drops those no frame has needed for half a minute.
+     * Keeps the grids of the ships a frame's lights need, and reads every grid kept until {@code deadline} by
+     * {@code clock}, at least a section of each that waits; drops those unneeded for {@link KeptWhileNeeded#NANOS}.
      */
     public void frame(Collection<Ship> needed, OcclusionGrid.Sections sections, long deadline, LongSupplier clock) {
         long now = clock.getAsLong();

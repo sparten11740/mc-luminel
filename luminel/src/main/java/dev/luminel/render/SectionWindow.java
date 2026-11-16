@@ -5,14 +5,13 @@ import java.util.function.IntConsumer;
 import java.util.stream.IntStream;
 
 /**
- * The window of sections round the camera that the client's grids of the level keep, the blocks that stop light
- * ({@link OcclusionGrid}), the game's own light ({@link GameLightGrid}) and the blocks packs give a light
- * ({@link BlockLightSections}): 8 by 8 by 8 sections, 128 blocks a side, from four sections before the camera's to
- * three after it on each axis, so the camera is never nearer than 48 blocks to its edge. Each section is held in a
- * slot of its grid, {@code ((sy & 7) * 8 + (sz & 7)) * 8 + (sx & 7)} by its section coordinates, so the slots are
- * reused round the window like a torus: as the camera passes into another section only the sections coming in take
- * the slots of those going out, which their grid clears until they are read. Its grids read their sections nearest
- * the camera first.
+ * The window of 8 by 8 by 8 sections round the camera, 128 blocks a side, that the client's grids of the level keep
+ * ({@link OcclusionGrid}, {@link GameLightGrid}, {@link BlockLightSections}): four sections before the camera's and
+ * three after on each axis, so the camera is never nearer than 48 blocks to its edge. A section's slot is
+ * {@code ((sy & 7) * 8 + (sz & 7)) * 8 + (sx & 7)}, so the slots are reused round the window like a torus: as the
+ * camera crosses into another section only the sections coming in take the slots of those going out, cleared until
+ * read. Grids read the sections nearest the camera first, within a time budget a frame, and once all are read one
+ * again a frame, in turn, as a safety net ({@link SectionSlots#readSections}).
  */
 final class SectionWindow implements SectionSlots.Layout {
     /** The window's edge, in sections. */
@@ -37,10 +36,7 @@ final class SectionWindow implements SectionSlots.Layout {
             + (sectionX & (SECTIONS - 1));
     }
 
-    /**
-     * Moves the window to keep the camera at that place, in world blocks, in its section four from the window's least
-     * corner: the sections coming in take the slots of those going out, which {@code entered} clears.
-     */
+    /** Moves the window with the camera, at that place in world blocks, handing {@code entered} each slot coming in. */
     void follow(double x, double y, double z, IntConsumer entered) {
         int newX = sectionOf(x) - SECTIONS_BEFORE;
         int newY = sectionOf(y) - SECTIONS_BEFORE;

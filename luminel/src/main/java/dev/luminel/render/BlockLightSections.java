@@ -19,27 +19,23 @@ import java.util.Locale;
 import java.util.function.LongSupplier;
 
 /**
- * The blocks round the camera that resource packs give a light (docs/light-files.md), and their lights as placed: the
- * sections of the window the client's grids keep ({@link SectionWindow}) are read within a time budget each frame, each
- * keeping the blocks found in it, and the lights of the nearest sections' blocks are placed through the API as the
- * owner {@value #OWNER}, a group a section, at low priority, so that among the lights in view a mod's own rank
- * above them. Blocks
- * side by side along x that share a point light are lit as one segment, so a floor of lamps costs a light a row. At
- * most {@link #MOST_PLACED} are placed, the nearest sections' first, and chosen again as the camera moves; a section's
- * are taken away as it leaves the window or its chunk the level. Nothing is read or placed but within
- * {@link #WORK_NANOS} a frame, past which a section being read or sixteen lights being placed may run.
+ * The blocks round the camera that resource packs give a light (docs/light-files.md), and their lights as placed. It
+ * keeps its own slots over the {@link SectionWindow}, each holding the blocks found in its section, and places the
+ * nearest sections' lights through the API as {@value #OWNER}, a group a section at low priority, so a mod's own
+ * lights rank above them. Blocks side by side along x sharing a point light are one segment, so a floor of lamps costs
+ * a light a row.
  */
 public final class BlockLightSections extends SectionSlots {
     /** The mod id the lights are placed by. */
     public static final String OWNER = "luminel-blocks";
-    /**
-     * The most lights placed at once: four times the 256 a backend draws at most, so that those in sight are placed
-     * however the camera turns, and few enough for each frame's ranking of them to cost little.
-     */
+    /** The most lights placed at once, the nearest sections' first: four times what a backend draws. */
     public static final int MOST_PLACED = 1024;
     /** The most lights kept of one section, in the order read, which bounds what the window holds. */
     public static final int MOST_IN_SECTION = 256;
-    /** The time a frame may spend reading sections and placing lights, in nanoseconds: 0.3 ms. */
+    /**
+     * The time a frame may spend reading sections and placing lights, in nanoseconds; a section being read or sixteen
+     * lights being placed may run past it.
+     */
     static final long WORK_NANOS = 300_000L;
     /** How far the camera moves, in blocks, before the lights placed are chosen again, while there are too many. */
     static final double CHOSEN_AGAIN_AFTER = 4;

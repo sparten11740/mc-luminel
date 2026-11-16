@@ -7,44 +7,21 @@ import java.util.function.LongSupplier;
 
 /**
  * How much of one light reaches each block round it past the blocks that stop light, for its shadows: a box of cells,
- * one a block, over the light's reach, each holding the share of the light seen from the cell's middle, which the light
- * shader samples just off each lit surface, filtered between cells, instead of marching a ray from every pixel to the
- * light each frame.
+ * one a block, over the light's reach, each holding the share of the light seen from its middle, which the light shader
+ * reads just off each lit surface instead of marching a ray from every pixel each frame.
  *
- * <p>Each cell's share is found by marching a ray from its middle to the light's nearest point, block by block
- * (Amanatides and Woo): none at the first block that stops light, all of it at the first of the light's own cells. A
- * segment hidden at its nearest point tries two more rays, to the points of its stretch as far either way along it as
- * the cell is from it, and keeps the share of the three that are clear, for a soft edge behind posts. Spreading the
- * share outward from the light instead, each cell from its neighbours nearer the light, cost about as much at a reach
- * of 8 but blurred a pillar's shadow away within a few blocks, or, taking the nearest neighbour alone, let the rays
- * drift past it.
+ * <p>A cell's share comes from a ray marched block by block (Amanatides and Woo) from its middle to the light's nearest
+ * point: none at the first block that stops light, all at the first of the light's own cells; a segment hidden there
+ * tries two more points along it, for a soft edge behind posts. The light's own block never hides it, so a light set in
+ * a lamp shines all round. The work can stop at any cell and go on in a later frame ({@link #advance}).
  *
- * <p>The light shines from the cells its stretch passes through, lifted half a block before a facing light's facing, as
- * the shader lights a surface turned the light's way from there ({@code LUMINEL_FACING_LIFT}). Its own block never
- * hides it: a light inside a solid block, as in a lamp, shines from that block to all round it; but one within a
- * quarter of a block of a solid block's face shines from the cell beyond that face instead, so that the end of a strip
- * run into the corner of a room does not pass its light through the wall to the next room.
- *
- * <p>The work goes cell by cell and can stop at any cell and go on in a later frame ({@link #advance}), so a light of
- * long reach is worked out over several frames rather than holding one up. Cells whose blocks stop light, and cells
- * beyond the reach, which the shader never reads for any light the light adds, are left dark without a ray; a ray that
- * misses the box round every cell whose block stops light is clear without being marched, as most are round a ship's
- * hull lying in a corner of the box. A light whose stretch lies wholly within that box, as one between a floor and a
- * wall does, has every ray end inside it, so its rays are all marched without the test.
- *
- * <p>Once done, the cells become RGBA8 texels, the box's slices along z laid out in rows within a rectangle of a
- * texture, each texel holding two neighbouring slices, its own and the next, so that one filtered read gives the shader
- * the eight cells round a place: red the cell's share where it lets light through and 0 where it stops it, green 1
- * where it lets light through and 0 where it stops it, and blue and alpha the same for the cell above it in z (the
- * last slice's own again). Filtered between cells, red over green is the share at a place counting only the cells
- * that let light through, so a wall beside a lit floor does not darken it and the dark side of a wall takes nothing
- * from the wall's own cells. A lamp's own block counts as letting its light through.
+ * <p>Each RGBA8 texel holds two neighbouring slices along z, so one filtered read gives the shader the eight cells
+ * round a place: red a cell's share where it lets light through and 0 where it stops it, green 1 where it lets light
+ * through, and blue and alpha the same for the cell above (the last slice's own again). Red over green is then the
+ * share among the cells that let light through; a lamp's own block counts as letting its light through.
  */
 final class VisibilityVolume {
-    /**
-     * How far before a facing light's stretch it shines from, in blocks: as far as the shader's LUMINEL_FACING_LIFT
-     * lifts it for a surface turned the light's way.
-     */
+    /** How far before a facing light's stretch it shines from, in blocks: the shader's LUMINEL_FACING_LIFT. */
     static final double FACING_LIFT = 0.5;
     /**
      * How deep inside a solid block a light must lie, in blocks, to shine from that block itself, as from a lamp; one
@@ -58,9 +35,8 @@ final class VisibilityVolume {
     /** The bytes of a cell's texel. */
     static final int TEXEL_BYTES = 4;
     /**
-     * How far beyond a light's reach, in blocks, cells still have their share worked out: the shader samples half a
-     * block off a lit surface within the reach, between the cells round that place, whose middles lie at most another
-     * 0.87 blocks off; cells further out are never read for any light it adds, and are left dark.
+     * How far beyond a light's reach, in blocks, cells still get a share: the shader reads half a block off a surface
+     * within the reach, between cells whose middles lie up to 0.87 blocks further; cells beyond are left dark.
      */
     private static final double LIFT_MARGIN = 1.5;
     /** How many cells are marched between looks at the clock. */
@@ -77,8 +53,8 @@ final class VisibilityVolume {
     /** A row of the grid along x, in blocks, as {@link Occupancy#stopsLightRow} gives it. */
     private static final int ROW = SectionSlots.SECTION_BLOCKS;
     /**
-     * How far the box round the cells whose blocks stop light is grown each way for the box test, in cells: more than
-     * a march's rounding, so that a ray the march would take through a corner of a solid cell never counts as missing.
+     * How far the box round the solid cells is grown each way for the box test, in cells: more than a march's rounding,
+     * so a ray the march takes through a solid cell's corner never counts as missing.
      */
     private static final double SOLIDS_MARGIN = 1e-3;
 
@@ -99,9 +75,8 @@ final class VisibilityVolume {
     /** The grid's count of changes when the work began, to tell whether a block in its box has changed since. */
     long gridMark;
     /**
-     * The clear box once worked out: the cells, from its least to its most on each axis and counted from the box's
-     * least corner, of a box round the light whose every cell sees all of it or lies beyond its reach, so that the
-     * shader need not read the texture for a place whose cells round it all lie within.
+     * The clear box once worked out, its least and most cell from the box's least corner: round the light, every cell
+     * seeing all of it or lying beyond its reach, so the shader reads nothing for a place within.
      */
     final int[] clearLeast = new int[3];
     final int[] clearMost = new int[3];
@@ -124,20 +99,14 @@ final class VisibilityVolume {
     /** A cell the light shines from, where the clear box starts, and whether one has been found. */
     private int firstSource;
     private boolean anySource;
-    /**
-     * The box round every cell whose block stops light, its least and most cell on each axis, and whether there is
-     * any such cell: a ray missing it is clear.
-     */
+    /** The box round the solid cells, its least and most cell, and whether there is one: a ray missing it is clear. */
     private final int[] solidsLeast = new int[3];
     private final int[] solidsMost = new int[3];
     private boolean anySolid;
     /** The part of a ray within the box round the solid cells, from 0 at its start to 1 at its end, as found. */
     private double within;
     private double until;
-    /**
-     * Whether a ray missing the box round the solid cells is taken as clear without being marched: always, but for the
-     * tests, which compare the shares worked out without it.
-     */
+    /** Whether a ray missing the box round the solid cells is clear unmarched: false only in tests comparing shares. */
     boolean boxTest = true;
     /** Whether this light's rays are put to the box test: not when its stretch lies wholly within the box. */
     private boolean raysTested;
@@ -162,9 +131,8 @@ final class VisibilityVolume {
     }
 
     /**
-     * Notes the light it is for and sets the box: the blocks within its reach of its stretch, a whole number of blocks
-     * round the blocks its ends are in; false when it is too large to work out, which leaves the light without
-     * shadows.
+     * Notes the light it is for and sets the box over the blocks within its reach of its stretch; false when it is too
+     * large to work out, which leaves the light without shadows.
      */
     boolean fit(DrawnLight light) {
         ends[0] = light.x1();
@@ -192,10 +160,8 @@ final class VisibilityVolume {
     }
 
     /**
-     * Whether the light still has the reach, and its ends lie within {@code tolerance} blocks and each of its facing's
-     * parts within as much, as when it was last fitted: a facing so near moves the place a facing light shines from,
-     * {@link #FACING_LIFT} before it, by no more than half as much, as a light in the world turns in a turning ship's
-     * frame.
+     * Whether the light still has the reach it was last fitted to, and its ends and each part of its facing lie within
+     * {@code tolerance} of what they were; a facing so near moves where a facing light shines from by half as much.
      */
     boolean fits(DrawnLight light, double tolerance) {
         return light.reach() == reach && Math.abs(light.facingX() - facing[0]) <= tolerance
@@ -212,10 +178,9 @@ final class VisibilityVolume {
     }
 
     /**
-     * Whether a block of the box stops light in the grid now that did not when the work began, or the other way
-     * round; asked of a volume worked out, not one being worked on. The box is read again only when a section it
-     * touches has changed since, and a box whose blocks are found as they were counts from now: a section read again as
-     * the camera comes back to it, or changed outside the box, leaves the volume as good as it was.
+     * Whether a block of the box has changed in the grid since the work began, asked of a volume worked out. The box is
+     * read only once a section it touches has changed, and one found as it was counts from now, so a section read
+     * again, or changed outside the box, costs no volume.
      */
     boolean stale(Occupancy grid) {
         if (grid.changes() == gridMark || !anySectionChanged(grid)) {
@@ -464,12 +429,7 @@ final class VisibilityVolume {
         solidsMost[2] = Math.max(solidsMost[2], z);
     }
 
-    /**
-     * Finds the cells the light shines from, walking its lifted stretch block by block: each it passes that lets
-     * light through, and for each it passes inside a solid block the cell beyond the nearest face when the stretch
-     * lies within a quarter block of it there and that cell lets light through, or else the solid block itself, as a
-     * lamp.
-     */
+    /** Finds the cells the light shines from, walking its lifted stretch block by block. */
     private void findSources() {
         int x = (int) Math.floor(fromX);
         int y = (int) Math.floor(fromY);
@@ -506,8 +466,9 @@ final class VisibilityVolume {
     }
 
     /**
-     * Has the light shine from a cell its stretch passes through, {@code t} the way along the stretch, from 0 to 1, of
-     * the middle of the part within it, or from the cell its own block's rules give instead.
+     * Has the light shine from a cell its stretch passes through, {@code t} the way along the stretch to the middle of
+     * the part within it: that cell if it lets light through, else the cell beyond the nearest face if the stretch lies
+     * within {@link #LAMP_DEPTH} of it and that cell lets light through, else the solid block itself, as a lamp.
      */
     private void shineFrom(int x, int y, int z, double t) {
         int cellX = clamp(x, sizeX);

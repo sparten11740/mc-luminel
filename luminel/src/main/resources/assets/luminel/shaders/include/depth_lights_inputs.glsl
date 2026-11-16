@@ -1,17 +1,17 @@
-// What the depth renderer's light shader reads on every version, imported after luminel:lighting.glsl and before
-// luminel:occlusion.glsl and luminel:game_light.glsl, whose readers it defines: the samplers, as render.ShaderContract
-// names them, and each texture's texel. The lightmap's reader, luminelLightmapColour, is each version's own.
+// The samplers the depth renderer's light shader reads on every version (render.ShaderContract), and the texel readers
+// occlusion.glsl and game_light.glsl use; imported between lighting.glsl and them. luminelLightmapColour is each
+// version's own.
 
-// The main target's depth, and a copy of its colour as the level left it, before any light.
+// The main target's depth, and a copy of its colour before any light.
 uniform sampler2D DepthSampler;
 uniform sampler2D SceneSampler;
-// The tiles' texture, a texel a tile and then a texel an entry, read as it is (render.TiledLights).
+// A texel a tile, then a texel an entry (render.TiledLights).
 uniform sampler2D TileSampler;
-// The lights' visibility volumes, two slices of cells a texel, read with linear filtering (render.VisibilityVolumes).
+// The lights' visibility volumes, two slices of cells a texel, filtered linearly (render.VisibilityVolumes).
 uniform sampler2D VolumeSampler;
-// The game's lightmap, the colour of its own light at each block and sky light level.
+// The colour of the game's light at each block and sky light level.
 uniform sampler2D LightmapSampler;
-// The game's own light round the camera, a byte a block (render.GameLightGrid).
+// The game's light round the camera, a byte a block (render.GameLightGrid).
 uniform sampler2D GameLightSampler;
 
 // The volumes' texture at a place in texels, filtered between the four texels round it.

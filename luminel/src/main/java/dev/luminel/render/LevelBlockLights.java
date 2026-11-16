@@ -12,10 +12,8 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The lights resource packs give blocks ({@link BlockLightSections}) as the client keeps them for the level the player
- * is in: kept while the packs in use list any block and a backend draws, read from the level's sections, told of
- * chunks arriving and leaving and of blocks changing, and started afresh as the level changes or the packs are read
- * again. Without such a pack nothing is read or kept.
+ * The lights resource packs give blocks ({@link BlockLightSections}) kept for the level the player is in: only while a
+ * pack in use lists a block and a backend draws, started afresh as the level changes or the packs are read again.
  */
 public final class LevelBlockLights implements BlockLightSections.Sections {
     /** The six blocks beside a block, as steps along x, y and z. */
@@ -91,8 +89,8 @@ public final class LevelBlockLights implements BlockLightSections.Sections {
     }
 
     /**
-     * Reads a section's blocks that packs give a light: none where its palette holds no such state. A solid block shut
-     * in by solid blocks on every side within its section, as inside a wall of glowstone, is given none.
+     * Reads a section's blocks that packs give a light, skipping a section whose palette holds none. A solid block shut
+     * in by solid blocks within its section, as inside a wall of glowstone, is given none.
      */
     @Override
     public void read(int sectionX, int sectionY, int sectionZ, BlockLightSections.Found into) {

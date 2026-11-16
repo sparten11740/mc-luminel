@@ -13,19 +13,13 @@ import net.minecraft.world.level.lighting.LayerLightEventListener;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The game's light round the camera ({@link GameLightGrid}) as the client keeps it for the level the player is in:
- * made as our renderer first draws a frame's lights, moved with the camera and read from the level's light engine
- * within a budget each frame, told of chunks arriving and leaving and of the game's light changing in a section, and
- * dropped once no frame has drawn lights for half a minute, as the occlusion grid is, or as the level changes. Kept
- * that long, lights that come and go find it read already rather than taking the game's light where they hang while it
- * is read again.
+ * The game's light round the camera ({@link GameLightGrid}) kept for the level the player is in, with the stand-ins
+ * read from it: made as our renderer first draws lights, read from the light engine within {@link #READ_BUDGET_NANOS}
+ * a frame, and dropped half a minute after the last frame with lights or as the level changes, so lights that come and
+ * go find it read already. Its window is the {@link SectionWindow}.
  */
 public final class LevelGameLight implements GameLightGrid.Sections {
-    /**
-     * The time a frame may spend reading sections into the grid, in nanoseconds: a quarter of a millisecond, at least
-     * a section, which reads in some tens of microseconds, so the window round a camera arriving is read within some
-     * tens of frames.
-     */
+    /** The time a frame may spend reading sections into the grid, in nanoseconds; at least a section is read. */
     static final long READ_BUDGET_NANOS = 250_000L;
     /** A layer of a section, in blocks: 16 by 16. */
     private static final int LAYER = SectionSlots.SECTION_BLOCKS * SectionSlots.SECTION_BLOCKS;
@@ -39,9 +33,8 @@ public final class LevelGameLight implements GameLightGrid.Sections {
     private final KeptWhileNeeded<StandIns> standIns = new KeptWhileNeeded<>();
 
     /**
-     * The grid for a frame seen from {@code camera} in {@code level}, moved and read for it: made if {@code needed}
-     * and there is none, kept for a while after, and dropped as the level changes; null when the frame needs none,
-     * though a grid kept is still moved and read so it is ready when one does.
+     * The grid for a frame, moved and read: made if {@code needed}, kept a while after and dropped as the level
+     * changes; null when the frame needs none, though a grid kept is still read so it is ready when one does.
      */
     public GameLightGrid frame(boolean needed, ClientLevel level, Vec3 camera) {
         long now = System.nanoTime();
@@ -64,10 +57,9 @@ public final class LevelGameLight implements GameLightGrid.Sections {
     }
 
     /**
-     * The game's light without the blocks lights stand in for, for a frame {@link #frame} gave a grid: kept and worked
-     * on while {@code drawn}, the backend drawing stand-ins, and a placed light lies in a block ({@code candidates},
-     * the registry's, with its count of their changes), and for a while after, as the grid is; null when the frame
-     * has none to draw with.
+     * The game's light without the blocks lights stand in for, for a frame {@link #frame} gave a grid: kept while the
+     * backend draws stand-ins ({@code drawn}) and a placed light lies in a block ({@code candidates}, with the
+     * registry's count of their changes), and a while after; null when the frame has none to draw with.
      */
     public StandIns standIns(boolean drawn, Collection<Long> candidates, int version, Vec3 camera) {
         long now = System.nanoTime();
@@ -126,9 +118,8 @@ public final class LevelGameLight implements GameLightGrid.Sections {
     }
 
     /**
-     * Reads a section's light from the level's light engine: its block light and sky light as the engine stores them,
-     * a nibble a block, where it stores them; block light it stores nowhere is none, and sky light it stores nowhere is
-     * the same down every column of the section, which the engine says for each column at the section's foot.
+     * Reads a section's block and sky light from the light engine's stored nibbles; where it stores none, block light
+     * is 0 and sky light is each column's at the section's foot.
      */
     @Override
     public void read(int sectionX, int sectionY, int sectionZ, byte[] into) {
@@ -166,10 +157,7 @@ public final class LevelGameLight implements GameLightGrid.Sections {
         }
     }
 
-    /**
-     * The level's blocks and light as the stand-ins read them ({@link StandIns.Level}), by the version's rules for
-     * how the light engine lets light through blocks ({@link LightRules}).
-     */
+    /** The level as the stand-ins read it, by the version's {@link LightRules}. */
     private static final class LevelBlocks implements StandIns.Level {
         private final LevelGameLight light;
         private final ClientLevel level;

@@ -8,17 +8,16 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Gathers blocks into clusters: two blocks no farther apart than a distance, counted along the axes, are in the same
- * cluster, and so are blocks joined through others. For the blocks lights stand in for ({@link StandIns}), whose light
- * is worked out together where it may meet and apart where it cannot.
+ * Gathers blocks into clusters: blocks no farther apart than a distance along the axes, directly or through others,
+ * share one. For {@link StandIns}, which works out light together only where it may meet.
  */
 final class Clusters {
     private Clusters() {
     }
 
     /**
-     * The clusters of the blocks given, each as {@link BlockCells} packs it and in ascending order: each cluster's
-     * blocks in ascending order, the clusters in the order of their least block.
+     * The clusters of the blocks given, in ascending order as {@link BlockCells} packs them: each cluster's blocks
+     * ascending, the clusters in the order of their least block.
      */
     static List<long[]> of(long[] blocks, int near) {
         int[] leader = new int[blocks.length];

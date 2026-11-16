@@ -348,7 +348,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   white light leaves black wool dark and shows bricks' mortar and grass's blades through it, and a red light barely
   shows on lime. The game's light comes from the grid of it round the camera (`render.GameLightGrid`: block and sky
   light a byte a block in the occlusion grid's window, `render.SectionWindow`, read from the light engine's stored
-  nibbles within a quarter of a millisecond a frame, told of chunks and, by a mixin at `ClientChunkCache.onLightUpdate`,
+  nibbles within a quarter of a millisecond a frame (a section takes some tens of microseconds, so the window round a
+  camera arriving fills within some tens of frames), told of chunks and, by a mixin at `ClientChunkCache.onLightUpdate`,
   of each section whose light the engine changes; each section a 64 by 16 rectangle of an RGBA8 texture of 512 by 1024,
   uploaded as its bytes change, at most 64 a frame), read in the layer of air before each pixel's face as the game's
   smooth lighting reads it (`game_light.glsl`: each corner the mean of its four blocks' levels, a block giving none

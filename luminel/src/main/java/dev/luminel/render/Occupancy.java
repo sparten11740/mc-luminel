@@ -6,12 +6,10 @@ import java.nio.LongBuffer;
 import java.util.Arrays;
 
 /**
- * Which blocks stop light, one bit a block, as a visibility volume reads them ({@link VisibilityVolume}): the blocks
- * round the camera ({@link OcclusionGrid}), or a ship's blocks in its plot ({@link ShipGrid}). Each section's bits fill
- * a slot of {@link #SLOT_BYTES}, a block's bit its number within its section ({@link #inSection}), the lowest bit of
- * each byte first, so a row of 16 blocks along x is two bytes. A slot waiting to be read again keeps its bits until it
- * is, and its changes are counted, so that a volume can tell whether a block in its box has changed since it was
- * worked out.
+ * Which blocks stop light, one bit a block, as a visibility volume reads them ({@link VisibilityVolume}): round the
+ * camera ({@link OcclusionGrid}) or in a ship's plot ({@link ShipGrid}). A section's bits fill a slot of
+ * {@link #SLOT_BYTES}, a block's bit its number within its section ({@link #inSection}), the lowest bit of each byte
+ * first, so a row of 16 blocks along x is two bytes. A slot waiting to be read again keeps its bits until it is.
  */
 abstract class Occupancy extends SectionSlots {
     /** A section's slot, in bytes: a bit a block. */

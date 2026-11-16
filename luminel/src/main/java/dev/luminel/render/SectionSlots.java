@@ -6,11 +6,9 @@ import java.util.function.LongSupplier;
 
 /**
  * Sections of the level a grid keeps, in the window round the camera ({@link SectionWindow}) or a ship's box
- * ({@link ShipGrid}), each in a slot of the same number of bytes in one buffer, where its {@link Layout} places it
- * (none for the block lights, which keep what they read beside). Each slot holds its section as read or waits to be
- * read, and notes when its bytes last changed by a count of changes. Sections are read in the layout's order within a
- * time budget each frame, at least one when any waits, and once none waits one more is read again each frame, in
- * turn, as a safety net for any change the grid was not told of.
+ * ({@link ShipGrid}), each in a slot of the same number of bytes in one buffer where its {@link Layout} puts it (none
+ * for {@link BlockLightSections}, which keeps its own). Each slot holds its section as read or waits to be read, and
+ * notes when its bytes last changed by a count of changes.
  */
 abstract class SectionSlots {
     /** How far a section's coordinate is shifted from a block's: 16 blocks a section. */
@@ -53,9 +51,9 @@ abstract class SectionSlots {
     private final boolean[] read;
     /** When each slot last changed, by {@link #changes}: 0 for one unchanged since the grid was made. */
     private final long[] changedAt;
-    /** How many times a slot has changed since the grid was made, counting up, so a later change has a higher count. */
+    /** How many times any slot has changed since the grid was made. */
     private long changes;
-    /** How many slots wait to be read: all of them until they are. */
+    /** How many slots wait to be read. */
     private int waiting;
     /** Where the safety net reads next, in the layout's order. */
     private int checked;
@@ -105,8 +103,8 @@ abstract class SectionSlots {
     }
 
     /**
-     * Reads sections from the level, in the layout's order, while {@code clock} (in nanoseconds) says the budget is
-     * not spent, at least one when any waits; once none waits, reads one again, in turn, as a safety net.
+     * Reads waiting sections in the layout's order until {@code budgetNanos} by {@code clock} is spent, at least one;
+     * once none waits, reads one again, in turn, as a safety net for changes the grid was not told of.
      */
     final void readSections(Reader reader, long budgetNanos, LongSupplier clock) {
         int count = layout.sectionsInOrder();

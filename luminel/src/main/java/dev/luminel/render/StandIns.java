@@ -17,40 +17,22 @@ import java.util.Set;
 import java.util.function.LongSupplier;
 
 /**
- * The game's light without the blocks lights stand in for ({@link dev.luminel.api.Light#standingIn}), as the client
- * keeps it for the level the player is in while our renderer draws: a second grid of the game's light round the camera
- * ({@link GameLightGrid}), the first's but for the blocks that come out dimmer without those blocks' own light
- * ({@link LightWithout}), from which the shader finds those blocks' share of what each pixel shows.
- *
- * <p>Of the blocks the placed lights lie in, as the registry gives them, those that give off light and lie in the grid
- * are stood in for, the nearest {@link #MOST_BLOCKS} to the camera. They are gathered into clusters, those near enough
- * for their light to meet, and the light without each cluster is worked out apart, in steps of at most
- * {@link #WORK_NANOS} a frame, the last finished light shown meanwhile: that is safe, as the shader only takes out and
- * recolours what the two grids differ by, where stand-in lights fall. A cluster is worked out when its blocks change,
- * and again when the game's light changes within its reach or a chunk arrives there, but then at most once every
- * {@link #REST_NANOS}, so that a redstone clock beside a lamp cannot have it worked out every tick. Nothing here runs
- * each frame but the look for work to do; a light changing colour changes nothing.
- *
- * <p>A light takes its blocks' game light over gradually, over {@link #TAKE_OVER_NANOS} from the frame the grid first
- * shows the light without them, every section that light changed read again ({@link #takenOver}), so that a light
- * whose blocks' light is worked out after it has faded in takes them over as smoothly as one that fades in over them.
+ * The game's light without the blocks lights stand in for ({@link dev.luminel.api.Light#standingIn}): a second
+ * {@link GameLightGrid}, dimmer where those blocks' light is gone ({@link LightWithout}), from which the shader finds
+ * their share of each pixel. The nearest {@link #MOST_BLOCKS} giving off light are gathered into clusters whose light
+ * may meet, each worked out apart within {@link #WORK_NANOS} a frame, again only as its blocks or the game's light
+ * round it change (the latter at most once every {@link #REST_NANOS}), the last finished light shown meanwhile.
  */
 public final class StandIns {
-    /**
-     * The most blocks stood in for at once, the nearest the camera first: 256, as many as the lights a frame draws,
-     * which holds a strip round a room of nine blocks by nine (36) or a run of 80 several times over.
-     */
+    /** The most blocks stood in for at once, the nearest the camera first. */
     public static final int MOST_BLOCKS = 256;
-    /** The time a frame may spend working the light without a cluster out, in nanoseconds: a millisecond. */
+    /** The time a frame may spend working out a cluster's light, in nanoseconds. */
     static final long WORK_NANOS = 1_000_000L;
-    /**
-     * The least time between a cluster's light being worked out and worked out again as the game's light changes
-     * round it, in nanoseconds: half a second, ten ticks.
-     */
+    /** The least time between working a cluster out again as the game's light round it changes, in nanoseconds. */
     static final long REST_NANOS = 500_000_000L;
     /**
-     * How long a light takes to take its blocks' game light over once the grid shows the light without them, in
-     * nanoseconds: 150 milliseconds, the three ticks a light fades in over.
+     * How long a light takes to take its blocks' game light over, in nanoseconds: the three ticks it fades in, counted
+     * from the frame the grid shows the light without them, so a light whose blocks are worked out late is as smooth.
      */
     static final long TAKE_OVER_NANOS = 150_000_000L;
     /** How far apart two blocks may lie, counted along the axes, for their light to meet: twice a lamp's reach. */
@@ -103,8 +85,8 @@ public final class StandIns {
         }
 
         /**
-         * Adds the blocks of the cluster the light shown for it is without: all of them once its own is worked out,
-         * until then those that the clusters it replaced held.
+         * Adds the blocks the light shown for it is without: all once its own is worked out, until then those the
+         * clusters it replaced held.
          */
         void addCovered(LongOpenHashSet into) {
             if (lowered != null) {
@@ -117,9 +99,7 @@ public final class StandIns {
             }
         }
 
-        /**
-         * The clusters whose light to show for it: itself once worked out, until then those it replaced; each once.
-         */
+        /** Adds the clusters whose light to show for it: itself once worked out, until then those it replaced. */
         void addShown(Set<Cluster> into) {
             if (lowered != null) {
                 into.add(this);
@@ -129,7 +109,7 @@ public final class StandIns {
         }
     }
 
-    /** The second grid, which holds the first's light but for the blocks dimmer without the blocks stood in for. */
+    /** The second grid: the first's light, less that of the blocks stood in for. */
     private final GameLightGrid grid = new GameLightGrid();
     /** Whether the grid has been read whole once, before which it is not handed to a frame. */
     private boolean read;
@@ -143,16 +123,10 @@ public final class StandIns {
     /** The blocks stood in for, in ascending order, and as a set. */
     private long[] blocks = BlockCells.NONE;
     private final LongOpenHashSet blockSet = new LongOpenHashSet();
-    /**
-     * The blocks the lights lie in that could be stood in for from where the camera is, as last looked at: those in
-     * the grid round it in a loaded chunk, of those that give off light only the nearest {@link #MOST_BLOCKS}.
-     */
+    /** The blocks the lights lie in that could be stood in for from where the camera is, as last looked at. */
     private final LongOpenHashSet inRange = new LongOpenHashSet();
     private List<Cluster> clusters = List.of();
-    /**
-     * The clusters whose light is shown now, each with the blocks dimmer without it, and the sections holding any of
-     * those blocks.
-     */
+    /** The clusters whose light is shown now, and the sections holding any block they dim. */
     private List<Cluster> shown = List.of();
     private LongOpenHashSet loweredSections = new LongOpenHashSet();
     /** The cluster being worked out, or null, with the light worked out for it so far. */
@@ -167,9 +141,8 @@ public final class StandIns {
     private int workedOut;
     private final RecentCost cost = new RecentCost();
     /**
-     * For each block stood in for whose light without it the grid shows, the frame it was first shown at, by the
-     * frames' clock; the blocks whose light without them is shown but waits for the sections it changed to be read
-     * again, and those sections; and the frame last drawn.
+     * The frame the grid first showed each block's light without it, by the frames' clock; the blocks waiting for the
+     * sections their light changed to be read again, and those sections; and the frame last drawn.
      */
     private final Long2LongOpenHashMap shownSince = new Long2LongOpenHashMap();
     private final LongOpenHashSet awaiting = new LongOpenHashSet();
@@ -177,10 +150,9 @@ public final class StandIns {
     private long lastFrame;
 
     /**
-     * A frame: looks at the blocks the placed lights lie in ({@code candidates}, each as {@link BlockCells} packs it)
-     * if {@code candidatesVersion} says they changed, the camera has passed into another section or the game's light
-     * changed where one lies, and works on the light without them for at most {@link #WORK_NANOS}; then moves and
-     * reads the second grid. {@code now} and {@code clock} are in nanoseconds.
+     * A frame: looks again at the blocks the placed lights lie in ({@code candidates}, as {@link BlockCells} packs
+     * them) if they, the camera's section or the game's light where one lies changed, works on the light without them,
+     * then moves and reads the second grid. {@code now} and {@code clock} are in nanoseconds.
      */
     public void frame(Collection<Long> candidates, int candidatesVersion, Level level, double cameraX, double cameraY,
         double cameraZ, long now, LongSupplier clock) {
@@ -220,9 +192,8 @@ public final class StandIns {
     }
 
     /**
-     * How far a light standing in for those blocks, each as {@link BlockCells} packs it, has taken their game light
-     * over, from 0 to 1: the share of {@link #TAKE_OVER_NANOS} gone since the grid first showed the light without the
-     * first of them to be shown, by the frames' clock; 0 while it shows none.
+     * How far a light standing in for those blocks has taken their game light over, from 0 to 1: the share of
+     * {@link #TAKE_OVER_NANOS} since the grid first showed the light without any of them; 0 while it shows none.
      */
     public float takenOver(long[] among) {
         long since = Long.MAX_VALUE;
@@ -233,10 +204,8 @@ public final class StandIns {
     }
 
     /**
-     * Whether any of those blocks, each as {@link BlockCells} packs it, could be stood in for from where the camera
-     * is: it lies in the grid round the camera, in a loaded chunk, and, giving off light, among the nearest
-     * {@link #MOST_BLOCKS}. A light lying in none of them is out of range, which says nothing of whether its blocks
-     * give off light.
+     * Whether any of those blocks could be stood in for from where the camera is: in the grid, in a loaded chunk, and
+     * among the nearest {@link #MOST_BLOCKS} if it gives off light; whether it does matters only for that cap.
      */
     public boolean inRange(long[] among) {
         for (long block : among) {
@@ -272,10 +241,7 @@ public final class StandIns {
         grid.chunkLeft(chunkX, chunkZ);
     }
 
-    /**
-     * What standing in costs and holds, for the renderer's report: the blocks stood in for and their clusters, the
-     * blocks dimmer without them, what the last cluster worked out took, and the time a frame spent on all of it.
-     */
+    /** What standing in holds and costs, for the renderer's report. */
     public String report() {
         return String.format(Locale.ROOT, "stand-ins for %d blocks in %d clusters, %d blocks dimmer, worked out %d"
             + " times, last %.3f ms over %d frames for %d blocks reached; %.3f ms avg, %.3f ms worst a frame",
@@ -293,9 +259,9 @@ public final class StandIns {
     }
 
     /**
-     * What the lights told to stand in do now, for the status: how many they are (each given by the blocks it lies
-     * in), how many blocks they stand in for between them by {@code drawn}, the stand-ins drawn with or null for
-     * none, how many of them are out of range and how many stand in for none, so that a mod's mistake shows.
+     * What the lights told to stand in ({@code lights}, each by the blocks it lies in) do now, for the status: the
+     * blocks they stand in for by {@code drawn} (null for none), how many are out of range and how many stand in for
+     * none, so a mod's mistake shows.
      */
     public static String summary(StandIns drawn, List<long[]> lights) {
         Set<Long> stoodInFor = new HashSet<>();
@@ -320,11 +286,7 @@ public final class StandIns {
         return workedOut;
     }
 
-    /**
-     * Looks at the blocks the lights lie in: those in the grid, loaded and giving off light are stood in for, the
-     * nearest the camera first up to {@link #MOST_BLOCKS}; if they are not the blocks stood in for already, they are
-     * gathered into clusters anew. Those in range are noted too.
-     */
+    /** Looks at the blocks the lights lie in again, noting those in range, and gathers clusters anew if they change. */
     private void look(Collection<Long> candidates, Level level, double cameraX, double cameraY, double cameraZ) {
         candidateSections.clear();
         inRange.clear();
@@ -359,10 +321,7 @@ public final class StandIns {
         }
     }
 
-    /**
-     * Gathers the blocks stood in for into clusters. A cluster of the same blocks as before is kept, with its light;
-     * a new one shows, until its own light is worked out, the light of those before it that held any of its blocks.
-     */
+    /** Gathers the blocks stood in for into clusters, keeping a cluster of the same blocks as before with its light. */
     private void gather() {
         List<Cluster> before = clusters;
         List<Cluster> gathered = new ArrayList<>();
@@ -393,11 +352,7 @@ public final class StandIns {
         return cluster;
     }
 
-    /**
-     * Works on the light without a cluster for at most {@link #WORK_NANOS}: the one in hand, or the next to be worked
-     * out, a new one at once and one whose light changed once it has rested {@link #REST_NANOS}; done, its light is
-     * shown.
-     */
+    /** Works on the light without a cluster for at most {@link #WORK_NANOS}, showing it once done. */
     private void work(Level level, long now, LongSupplier clock) {
         long started = clock.getAsLong();
         if (working == null) {
@@ -427,7 +382,7 @@ public final class StandIns {
         lastFrames = workedFrames + 1;
     }
 
-    /** The next cluster to work out, or null when none is due. */
+    /** The next cluster due: a new one at once, a changed one once it has rested {@link #REST_NANOS}; or null. */
     private Cluster next(long now) {
         for (Cluster cluster : clusters) {
             if (cluster.stale && (cluster.lowered == null || now - cluster.finishedAt >= REST_NANOS)) {
@@ -437,10 +392,7 @@ public final class StandIns {
         return null;
     }
 
-    /**
-     * Shows the clusters' light as it stands, and has the sections it differs in, or did, read again: as many sets
-     * gone through as clusters shown, none of their blocks.
-     */
+    /** Shows the clusters' light as it stands, and has the sections it differs in, or did, read again. */
     private void show() {
         Set<Cluster> showing = new LinkedHashSet<>();
         clusters.forEach(cluster -> cluster.addShown(showing));
@@ -458,8 +410,8 @@ public final class StandIns {
     }
 
     /**
-     * Notes which blocks stood in for the light shown is without: those newly so wait for the sections it changed to
-     * be read again, and those no longer so are taken over no more.
+     * Notes which blocks the light shown is without: those newly so wait for their sections to be read again, and
+     * those no longer so are taken over no more.
      */
     private void cover() {
         LongOpenHashSet covered = new LongOpenHashSet();
@@ -470,10 +422,7 @@ public final class StandIns {
         awaiting.removeAll(shownSince.keySet());
     }
 
-    /**
-     * Has the blocks waiting on sections to be read again counted shown from this frame, {@code now} by the frames'
-     * clock, once every one of those sections is and the grid has been read whole.
-     */
+    /** Counts the waiting blocks shown from this frame once their sections are read again and the grid read whole. */
     private void noteShown(long now) {
         unread.removeIf(section -> grid.upToDate(BlockCells.x(section), BlockCells.y(section), BlockCells.z(section)));
         if (read && unread.isEmpty() && !awaiting.isEmpty()) {
@@ -482,10 +431,7 @@ public final class StandIns {
         }
     }
 
-    /**
-     * Reads a section as the first grid's, its blocks dimmer without the blocks stood in for at their light then: the
-     * dimmest any cluster shown gives, should two shown hold the same block.
-     */
+    /** Reads a section as the first grid's, lowered where a cluster shown dims it (the dimmest, should two). */
     private void readWithout(Level level, int sectionX, int sectionY, int sectionZ, byte[] into) {
         level.read(sectionX, sectionY, sectionZ, into);
         long key = sectionKey(sectionX, sectionY, sectionZ);

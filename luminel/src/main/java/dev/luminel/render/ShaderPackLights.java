@@ -10,14 +10,10 @@ import org.joml.Matrix4fc;
 import org.joml.Vector3f;
 
 /**
- * What the texture {@code luminel:lights} holds, by which a shader pack that declares Luminel's contract lights its
- * world with Luminel's lights itself, inside its own lighting (docs/shader-packs.md): the same bytes on every version,
- * which each version's tree only puts into a texture the game's texture manager holds. The texture is RGBA8, each texel
- * one 32-bit word, its bytes red to alpha from the least significant, so that every float keeps its bits exactly; the
- * words run along each row, {@link #WIDTH} to a row. A header comes first, then the lights, camera-relative in world
- * axes, then the tiles of the view ({@link LightTiles}), each listing the lights that reach it. Words are written in
- * little-endian order whatever the buffer's own, as the texture takes its bytes in memory order. One is kept from frame
- * to frame, so that what it works with is made once.
+ * What the texture {@code luminel:lights} holds for a shader pack that declares Luminel's contract
+ * (docs/shader-packs.md), the same bytes on every version. It is RGBA8, a texel a 32-bit word written little-endian
+ * (red the least significant byte) so floats keep their bits, {@link #WIDTH} words a row: the header, then the lights,
+ * camera-relative in world axes, then the tiles ({@link LightTiles}).
  */
 public final class ShaderPackLights {
     /** The header's first word: the bytes L, M, N, L, red to alpha. */
@@ -114,12 +110,9 @@ public final class ShaderPackLights {
     private final List<DrawnLight> written = new ArrayList<>(MAX_LIGHTS);
 
     /**
-     * Writes the whole texture from the buffer's position on: the header, the lights with anything within reach in
-     * front of the camera (at most {@link #MAX_LIGHTS}, in the order given, which is their rank) and the tiles
-     * listing them; how many lights it wrote. {@code modelView} takes positions relative to the camera, at
-     * {@code camera} in the world, into view space; each light's ends are taken relative to the camera in doubles
-     * before they become floats, so a light far out keeps its place. {@code frame} goes into the header as the
-     * frame's number.
+     * Writes the whole texture from the buffer's position: the header, the lights with anything within reach in front
+     * of the camera (at most {@link #MAX_LIGHTS}, in rank order) and the tiles; how many lights it wrote. Ends are
+     * taken relative to {@code camera} in doubles first, so a light far out keeps its place.
      */
     public int write(ByteBuffer into, Matrix4fc modelView, Vec3 camera, List<? extends DrawnLight> lights, int frame) {
         Words words = new Words(into);

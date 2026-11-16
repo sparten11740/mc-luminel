@@ -14,10 +14,9 @@ import java.util.Map;
 
 /**
  * The lights of the things that move near the camera, entities and what they hold (docs/light-files.md), as placed:
- * each client tick the things found lit are offered with their lights, and the nearest {@link #MOST_LIT} are placed
- * through the API as the owner {@value #OWNER}, a light a thing, each in a group of its own that follows the thing's
- * pose, so that it moves with it every frame, at low priority, so that among the lights in view a mod's own rank
- * above them. The nearest {@link #MOST_SHADOWED} cast shadows. A thing no longer offered loses its light.
+ * each tick the things found lit are offered, and the nearest {@link #MOST_LIT} are placed as {@value #OWNER} at low
+ * priority, so a mod's own lights rank above them, each in a group of its own following the thing's pose. The nearest
+ * {@link #MOST_SHADOWED} cast shadows; a thing no longer offered loses its light.
  *
  * @param <K> what is lit, known by its object
  */
@@ -27,8 +26,8 @@ public final class MovingLights<K> {
     /** The most lights placed at once: half of what a backend draws at most. */
     public static final int MOST_LIT = 128;
     /**
-     * The most of them that cast shadows, the nearest: each one that moves has its visibility volume worked out again
-     * within the millisecond a frame all volumes share (docs/plan.md 9).
+     * The most of them that cast shadows, the nearest, as each one moving has its visibility volume worked out again
+     * (docs/plan.md 9).
      */
     public static final int MOST_SHADOWED = 4;
     /** How many places past {@link #MOST_SHADOWED} a light casting shadows may fall before it casts none. */
@@ -114,9 +113,9 @@ public final class MovingLights<K> {
     }
 
     /**
-     * Lights a thing, the one so many places from the nearest, or changes its light. One that gains or loses its
-     * shadows is placed anew in another group, the old light fading out as the new fades in, as a light given shadows
-     * is not shown until its volume is worked out.
+     * Lights a thing, {@code nearest} places from the nearest, or changes its light. One gaining or losing shadows is
+     * placed anew in another group, the old light fading out as the new fades in, as a light given shadows is not
+     * shown until its volume is worked out.
      */
     private void light(K thing, Light light, int offsetAt, int nearest) {
         Lit one = lit.get(thing);

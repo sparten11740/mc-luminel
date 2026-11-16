@@ -23,12 +23,10 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The lights resource packs give items and entities ({@link MovingLights}) as the client keeps them for the level the
- * player is in: once a client tick, while the packs in use list any and a backend draws, the entities within {@link
- * #RANGE} blocks of the camera are found by the level's own search of the box round it, at most {@link
- * #MOST_LOOKED_AT} of them, and each that is listed, holds a listed item in a hand or is one dropped is lit with one
- * light, the farthest reaching of those. The light follows its entity every frame. Without such a pack nothing is
- * looked at or kept.
+ * The lights resource packs give items and entities ({@link MovingLights}) kept for the level the player is in: once a
+ * tick, while a pack in use lists any and a backend draws, up to {@link #MOST_LOOKED_AT} entities within
+ * {@link #RANGE} of the camera are looked at, and each that is listed, holds a listed item or is one dropped gets one
+ * light, the farthest reaching, which follows it every frame.
  */
 public final class LevelEntityLights {
     /** How far from the camera, in blocks, an entity is lit. */

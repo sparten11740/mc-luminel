@@ -3,13 +3,9 @@ package dev.luminel.render;
 import java.util.function.LongSupplier;
 
 /**
- * The blocks of one of Sable's ships that stop light, one bit a block, at their places in the ship's plot, for the
- * shadows its hull casts: a box of sections over the box of the ship's blocks grown a block each way, each section's
- * bits in a slot laid out as the grid round the camera lays its own ({@link Occupancy}), the slots one after another,
- * x fastest, then z, then y. It is kept as that grid is ({@link OcclusionGrid}): read from the level within a budget
- * each frame, in the slots' order, a block changing flips its bit, a chunk arriving has its sections read again, and
- * once every section is read one more is read again each frame, in turn, as a safety net; each slot notes when it last
- * changed. A ship whose box would take more than {@link #MOST_SECTIONS} sections has none.
+ * The blocks of one of Sable's ships that stop light, one bit a block ({@link Occupancy}), at their places in its plot,
+ * for the shadows its hull casts: the sections over the box of its blocks grown a block each way, their slots one after
+ * another, x fastest, then z, then y, and read in that order ({@link SectionSlots#readSections}).
  */
 public final class ShipGrid extends Occupancy {
     /** The most sections a ship's grid takes, 256 KB of slots: as many as a cube of 128 blocks a side takes. */
@@ -99,10 +95,7 @@ public final class ShipGrid extends Occupancy {
         }
     }
 
-    /**
-     * Reads sections from the level, in the grid's order, while {@code clock} (in nanoseconds) says the budget is not
-     * spent, at least one when any waits; once none waits, reads one again, in turn, as a safety net.
-     */
+    /** Reads sections from the level, in slot order, within {@code budgetNanos} by {@code clock}. */
     public void update(OcclusionGrid.Sections sections, long budgetNanos, LongSupplier clock) {
         readSections((sectionX, sectionY, sectionZ) -> readSection(sections, sectionX, sectionY, sectionZ),
             budgetNanos, clock);

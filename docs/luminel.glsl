@@ -1,5 +1,5 @@
-// Luminel's lights in a shader pack: the include of Luminel's shader-pack contract, version 2, as Luminel's page
-// "Luminel in shader packs" (shader-packs.md, in its docs) describes it.
+// Luminel's lights in a shader pack: the include of Luminel's shader-pack contract, version 2, described in Luminel's
+// docs/shader-packs.md.
 //
 // Licence: CC0 1.0 Universal (creativecommons.org/publicdomain/zero/1.0). To the extent possible under law, Luminel's
 // authors waive all copyright and related or neighbouring rights to this file, so that any shader pack may copy it
@@ -8,31 +8,31 @@
 //
 // A pack names Luminel's texture in its shaders.properties,
 //     customTexture.luminelLights = luminel:lights
-// includes this file in the programs that light surfaces, and adds Luminel's light to its block light before it
-// multiplies by the surface's colour:
+// includes this file where it lights surfaces, and adds Luminel's light to its block light before multiplying by the
+// surface's colour:
 //     blockLight += luminelLight(playerPos, worldNormal) * MY_BLOCKLIGHT_SCALE;
-// where playerPos is the surface's position relative to the camera in world axes, in blocks, and worldNormal its unit
-// normal in world axes. The light is linear RGB with Rec. 709 primaries; 1 is what a white light of intensity 1 gives a
-// surface facing it at the light itself, the strength of the game's brightest block light, so a pack scales it by what
-// it scales its own block light by at level 15. Without Luminel, Iris binds its missing texture and the light is 0.
+// playerPos is the surface's position relative to the camera in world axes and blocks, worldNormal its unit normal in
+// world axes. The light is linear RGB, Rec. 709 primaries; 1 is what a white light of intensity 1 gives a surface
+// facing it at the light, the game's brightest block light, so scale it as the pack's block light at level 15.
+// Without Luminel it is 0; luminelPresent() says whether Luminel hands the pack its lights this frame. The texture
+// holds at most 256 lights, and a tile lists at most 32.
 //
-// It needs GLSL 3.30 or newer (texelFetch, uintBitsToFloat, unsigned integers). The parts between the markers are
-// Luminel's own lighting maths, copied from its renderer (assets/luminel/shaders/include/lighting.glsl) by
-// tools/include.mjs, so that a light looks the same drawn by a pack as by Luminel: change them there, not here.
+// Needs GLSL 3.30 or newer. The marked parts are Luminel's own lighting maths, copied from its renderer
+// (assets/luminel/shaders/include/lighting.glsl) by tools/include.mjs: change them there, not here.
 
 uniform sampler2D luminelLights;
 
-// The header's first word, the bytes L, M, N, L, red to alpha; the contract's version this file is written for; and
+// The header's first word, the bytes L, M, N, L from red to alpha; the contract version this file is written for; and
 // the oldest it reads, as the layout only grows (version 1's lights have no cones).
 const uint LUMINEL_MAGIC = 0x4C4E4D4Cu;
 const uint LUMINEL_CONTRACT = 2u;
 const uint LUMINEL_OLDEST_CONTRACT = 1u;
 // Texels a row of the texture, each holding one word.
 const int LUMINEL_WIDTH = 256;
-// Where the header keeps each thing, by word: the version, the light count, where the lights start and the words a
-// light takes, where the tiles start, the words a tile takes and the most lights a tile lists, the grid's columns and
-// rows, its rectangle of view slopes (least x, least y, most x, most y), and the view (three columns of a rotation,
-// then a translation) taking a position relative to the camera into view space.
+// The header's words: the version, the light count, where the lights start and a light's words, where the tiles start,
+// a tile's words and the most lights it lists, the grid's columns and rows, its rectangle of view slopes (least x,
+// least y, most x, most y), and the view taking a camera-relative position into view space (a rotation's three
+// columns, then a translation).
 const int LUMINEL_AT_CONTRACT = 1;
 const int LUMINEL_AT_COUNT = 2;
 const int LUMINEL_AT_LIGHTS = 3;
@@ -44,9 +44,9 @@ const int LUMINEL_AT_COLUMNS = 8;
 const int LUMINEL_AT_ROWS = 9;
 const int LUMINEL_AT_GRID = 10;
 const int LUMINEL_AT_VIEW = 14;
-// Where a light keeps each thing, by word from its first: one end, its reach, the other end, its intensity, its colour
-// (linear), its fade, the way it faces (zero for a light facing every way), and the cosines of a spot light's outer and
-// inner cones' half-angles (LUMINEL_OPEN_CONE for any other light).
+// A light's words from its first: one end, its reach, the other end, its intensity, its linear colour, its fade, its
+// facing (zero facing every way), and the cosines of a spot light's outer and inner half-angles (else
+// LUMINEL_OPEN_CONE).
 const int LUMINEL_LIGHT_FIRST = 0;
 const int LUMINEL_LIGHT_REACH = 3;
 const int LUMINEL_LIGHT_SECOND = 4;
@@ -58,80 +58,66 @@ const int LUMINEL_LIGHT_OUTER_CONE = 15;
 const int LUMINEL_LIGHT_INNER_CONE = 16;
 // Lights' numbers a tile packs into each of its words, a byte each.
 const int LUMINEL_NUMBERS_A_WORD = 4;
-// The most lights luminelLight tests for one pixel, the least ranked of a tile left out beyond it; a pack may define it
-// lower before including this file, for its lighter profiles. A tile lists at most 32.
+// The most lights luminelLight tests a pixel, a tile's least ranked left out beyond it; a pack may define it lower
+// before including this file, for its lighter profiles. A tile lists at most 32.
 #ifndef LUMINEL_MOST_LIGHTS_A_PIXEL
 #define LUMINEL_MOST_LIGHTS_A_PIXEL 32
 #endif
-// How far in front of the camera a position's slopes are taken at least, in blocks, so that a position at the camera
-// or behind it falls in an edge tile rather than dividing by nothing.
+// The least distance in front of the camera a position's slopes are taken at, in blocks, so one at or behind the
+// camera falls in an edge tile rather than dividing by nothing.
 const float LUMINEL_NEAREST = 1e-4;
 
 // <shared with luminel.glsl>
-// How tightly light gathers about its source beyond the smooth window to its reach, against the square of the distance
-// as a share of the reach: 0 leaves only the window; 1 leaves light at 45% of its strength halfway to its reach and 12%
-// three quarters of the way. A longer reach spreads the same shape farther, so it lights its middle more strongly too.
+// How tightly light gathers about its source within its reach, against the distance squared as a share of the reach
+// squared: 0 leaves only the smooth window; 1 leaves 45% of the strength halfway to the reach.
 const float LUMINEL_DISTANCE_FALLOFF = 1.0;
-// How far behind a facing light a surface fades out, in blocks: the wall a strip lies on is lit, the room behind the
-// wall is not.
+// How far behind a facing light a surface fades out, in blocks: the wall a strip lies on is lit, the room behind not.
 const float LUMINEL_BEHIND_FADE = 0.5;
-// How far a facing light shines from off a surface turned its way, in blocks along the surface's normal, scaled by how
-// far it turns that way: a floor strip lights its floor, yet a wall or a corner beside it is brightest at the strip.
+// How far a facing light shines from off a surface turned its way, in blocks along the normal, so a wall or corner
+// beside a floor strip is brightest at the strip.
 const float LUMINEL_FACING_LIFT = 0.5;
-// How far behind a surface's plane a facing light can lie and still be lifted off it, in blocks: the floor a strip
-// lies on is lit, the top of the strip's own housing over it is not.
+// How far behind a surface's plane a facing light may lie and still be lifted off it, in blocks: the floor a strip
+// lies on is lit, the top of the strip's own housing is not.
 const float LUMINEL_LIFT_BEHIND = 1.0 / 32.0;
-// The cosine of the half-angle a light without a cone is written with for both its cones, a cone open all the way
-// round: every light but a spot light, which luminelConeShare then lets through everywhere.
+// The cone cosine written for a light without a cone: open all the way round.
 const float LUMINEL_OPEN_CONE = -1.0;
-// The least a spot light's cone fades over, as a cosine from its outer cone to its inner: a cone given a hard edge, its
-// two angles the same, fades over this sliver rather than dividing by nothing.
+// The least a spot light's cone fades over, as a cosine, so a hard-edged cone never divides by nothing.
 const float LUMINEL_CONE_LEAST_FADE = 1e-4;
 // </shared with luminel.glsl>
 
 // <shared with luminel.glsl>
-// How far along a stretch its point nearest a position lies, from 0 at its start to 1 at its end: toStart the way from
-// the position to the start, along the way from the start to the end and lengthSquared that way's length squared; 0
-// when the two ends are the same point.
+// How far along a stretch its point nearest a position lies, from 0 at its start to 1 at its end; 0 for a point.
+// toStart runs from the position to the start, along from the start to the end.
 float luminelAlongStretch(vec3 toStart, vec3 along, float lengthSquared) {
     return lengthSquared > 0.0 ? clamp(-dot(toStart, along) / lengthSquared, 0.0, 1.0) : 0.0;
 }
 
-// The point of the stretch from start to end nearest a position: start when the two are the same point.
+// The point of the stretch from start to end nearest a position.
 vec3 luminelNearestOnStretch(vec3 position, vec3 start, vec3 end) {
     vec3 along = end - start;
     return start + along * luminelAlongStretch(start - position, along, dot(along, along));
 }
 
-// How much of a light reaches a position by the way it faces, toLight the way from the position to the light's
-// nearest point: all of it before the light and level with it, fading out over LUMINEL_BEHIND_FADE behind it, and all
-// of it for a light facing every way (a zero facing).
+// How much of a light its facing lets reach a position, toLight the way to its nearest point: all before it and level
+// with it, fading out over LUMINEL_BEHIND_FADE behind it; all for a zero facing.
 float luminelFacingShare(vec3 toLight, vec3 facing) {
     return clamp(1.0 - dot(toLight, facing) / LUMINEL_BEHIND_FADE, 0.0, 1.0);
 }
 
-// How much of a light's strength is left at a distance (squared, in blocks) from its nearest point: 1 at the light,
-// falling smoothly to 0 at its reach and nothing beyond. With share the distance squared as a share of the reach
-// squared, it is (1 - share)^2 / (1 + LUMINEL_DISTANCE_FALLOFF * share), written over one denominator: every light a
-// pixel tries works this out, so it divides once.
+// How much of a light's strength is left at a distance squared from its nearest point, 1 at the light to 0 at its
+// reach: (1 - s)^2 / (1 + LUMINEL_DISTANCE_FALLOFF * s), s the distance squared over the reach squared, written over
+// one denominator so it divides once.
 float luminelFalloff(float distanceSquared, float reach) {
     float reachSquared = reach * reach;
     float left = max(reachSquared - distanceSquared, 0.0);
     return left * left / (reachSquared * (reachSquared + LUMINEL_DISTANCE_FALLOFF * distanceSquared));
 }
 
-// How squarely a surface with that normal faces a stretch of light, from 0 to 1, by the ways from the surface to the
-// stretch's two ends: the cosine between the normal and the bisector of those two ways. A uniform line of diffuse light
-// lights a surface most when the surface turns to that bisector, and by the cosine as it turns away (the closed form of
-// its irradiance, Picott's), so a wall square to a strip at its end is lit by the strip running away from it, where the
-// strip's nearest point, the end, would only graze the wall. What lies behind the surface is cut off first, as the
-// surface cannot see it. Both ends the same, it is the cosine towards that point, as for a point light.
-//
-// toStart is the way from the surface to the stretch's start, along the way from there to its end and lengthSquared
-// that way's length squared. Every light a pixel tries works this out, so it is kept to what the two ways' heights
-// over the surface, their lengths squared and their dot product give, without either way's unit vector: with s and e
-// the ways (the lower cut off where it meets the surface), their heights h, and p the product of their lengths, the
-// cosine squared is (hs^2 e.e + he^2 s.s + 2 hs he p) / (2 p (p + s.e)), two square roots and two divisions a light.
+// How squarely a surface faces a stretch of light, 0 to 1: the cosine between the normal and the bisector of the ways
+// to the stretch's two ends (Picott's closed form for a uniform line of diffuse light), the part behind the surface
+// cut off first, so a wall square to a strip's end is lit by the strip running away from it. For a point, the cosine.
+// Without unit vectors: with s and e the ways (the lower cut at the surface), h their heights and p the product of
+// their lengths, the cosine squared is (hs^2 e.e + he^2 s.s + 2 hs he p) / (2 p (p + s.e)).
 float luminelStretchLambert(vec3 normal, vec3 toStart, vec3 along, float lengthSquared) {
     float startHeight = dot(normal, toStart);
     float endHeight = startHeight + dot(normal, along);
@@ -144,7 +130,7 @@ float luminelStretchLambert(vec3 normal, vec3 toStart, vec3 along, float lengthS
     float higher = max(startHeight, endHeight);
     float lowerSquared = startLower ? startSquared : endSquared;
     float higherSquared = startLower ? endSquared : startSquared;
-    // How far towards the higher end the lower is cut off, and that way's length squared and dot product once it is.
+    // The lower way cut where it meets the surface: how far towards the higher, its length squared and dot product.
     float cut = lower < 0.0 ? lower / min(lower - higher, -1e-8) : 0.0;
     float cutSquared = max(lowerSquared
         + cut * (2.0 * (across - lowerSquared) + cut * (lowerSquared - 2.0 * across + higherSquared)), 0.0);
@@ -156,13 +142,10 @@ float luminelStretchLambert(vec3 normal, vec3 toStart, vec3 along, float lengthS
     return higher > 0.0 ? sqrt(min(squared, 1.0)) : 0.0;
 }
 
-// The colour one light adds to a surface at a position with that normal, from the light's four vec4s (one end with its
-// reach, the other end, its colour times its intensity and fade, the way it faces), all in one space: view space in
-// Luminel's renderer, world axes relative to the camera in a shader pack. Its falloff from the nearest point of its
-// stretch, how squarely the surface faces the stretch (luminelStretchLambert, lifted by LUMINEL_FACING_LIFT), and how
-// much of it its facing lets through.
-// distanceSquared is given the distance from the position to that nearest point, squared, for a shader that goes on
-// by it (luminelOnSurface), so the nearest point is found once a light.
+// The colour one light adds to a surface at a position with that normal, from the light's four vec4s, all in one space
+// (view space in Luminel's renderer, world axes relative to the camera in a pack): its falloff from its stretch's
+// nearest point, times how squarely the surface faces the stretch and how much its facing lets through.
+// distanceSquared is given the squared distance to that nearest point, so it is found once a light.
 vec3 luminelShadeMeasured(vec3 position, vec3 normal, vec4 first, vec4 second, vec4 colour, vec4 facing,
     out float distanceSquared) {
     vec3 toStart = first.xyz - position;
@@ -177,16 +160,15 @@ vec3 luminelShadeMeasured(vec3 position, vec3 normal, vec4 first, vec4 second, v
         * (lambert * luminelFalloff(distanceSquared, first.w) * luminelFacingShare(toLight, facing.xyz));
 }
 
-// The colour one light adds to a surface, as luminelShadeMeasured gives it, for a shader that needs no distance.
+// luminelShadeMeasured for a shader that needs no distance.
 vec3 luminelShade(vec3 position, vec3 normal, vec4 first, vec4 second, vec4 colour, vec4 facing) {
     float distanceSquared;
     return luminelShadeMeasured(position, normal, first, second, colour, facing, distanceSquared);
 }
 
-// How much of a light its cone lets through to a position, by the angle between the light's facing (a spot light's
-// aim) and the way from the light to the position: all of it within the inner cone, fading smoothly to none at the
-// outer, and all of it for a light without a cone. A spot light shines from its first end; the cosines of its cones'
-// half-angles are the w of second and of facing.
+// How much of a light its cone lets through to a position: all within the inner cone, fading smoothly to none at the
+// outer, all for a light without a cone. A spot light shines from its first end; the cosines of its cones' half-angles
+// are second.w (inner) and facing.w (outer).
 float luminelConeShare(vec3 position, vec4 first, vec4 second, vec4 facing) {
     if (facing.w <= LUMINEL_OPEN_CONE) {
         return 1.0;
@@ -209,7 +191,7 @@ int luminelInt(int index) {
     return int(luminelWord(index));
 }
 
-// One word as a float, to the bit as Luminel worked it out.
+// One word as a float, to the bit.
 float luminelFloat(int index) {
     return uintBitsToFloat(luminelWord(index));
 }
@@ -230,8 +212,8 @@ int luminelLightCount() {
     return luminelPresent() ? luminelInt(LUMINEL_AT_COUNT) : 0;
 }
 
-// The tile a position relative to the camera falls in: its slopes in Luminel's view, x and y over the distance in
-// front of the camera, placed in the grid's rectangle and held to the grid, the tiles numbered row after row.
+// The tile a camera-relative position falls in: its slopes in Luminel's view placed in the grid's rectangle and held
+// to the grid, the tiles numbered row after row.
 int luminelTile(vec3 playerPos) {
     mat3 rotation = mat3(luminelVec3(LUMINEL_AT_VIEW), luminelVec3(LUMINEL_AT_VIEW + 3),
         luminelVec3(LUMINEL_AT_VIEW + 6));
@@ -244,9 +226,9 @@ int luminelTile(vec3 playerPos) {
     return place.y * int(grid.x) + place.x;
 }
 
-// The light one of Luminel's lights, its words starting at word at, gives a surface at a position relative to the
-// camera facing that way, both in world axes: nothing beyond its reach or outside its cone, read no further than it
-// needs. hasCones says the texture's lights carry their cones, as they do from version 2.
+// The light one of Luminel's lights, its words from `at`, gives a surface at a camera-relative position facing that
+// way, in world axes: nothing beyond its reach or outside its cone, read no further than needed. hasCones says the
+// lights carry their cones, as from version 2.
 vec3 luminelLightAt(int at, bool hasCones, vec3 playerPos, vec3 worldNormal) {
     vec4 first = vec4(luminelVec3(at + LUMINEL_LIGHT_FIRST), luminelFloat(at + LUMINEL_LIGHT_REACH));
     vec4 second = vec4(luminelVec3(at + LUMINEL_LIGHT_SECOND), LUMINEL_OPEN_CONE);
