@@ -179,7 +179,7 @@ public final class LuminelCommand<S> {
         testLights.add(face == null ? segment : segment.facing(face.getStepX(), face.getStepY(), face.getStepZ()));
         feedback.success(context.getSource(), Component.literal(String.format(Locale.ROOT,
             "Segment %s, %.1f long, reach %.1f%s", word, length, reach,
-            face == null ? "" : ", facing " + face.name().toLowerCase())));
+            face == null ? "" : ", facing " + face.name().toLowerCase(Locale.ROOT))));
         return 1;
     }
 

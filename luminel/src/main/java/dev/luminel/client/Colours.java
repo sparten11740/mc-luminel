@@ -1,6 +1,7 @@
 package dev.luminel.client;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /** The colours the command takes by name, and hex colours as {@code rrggbb}, as test lights are asked for. */
@@ -28,7 +29,7 @@ public final class Colours {
 
     /** The colour of that name or hex, or -1 when it is neither. */
     public static int parse(String word) {
-        Integer named = NAMED.get(word.toLowerCase());
+        Integer named = NAMED.get(word.toLowerCase(Locale.ROOT));
         if (named != null) {
             return named;
         }
