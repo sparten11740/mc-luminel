@@ -29,11 +29,17 @@ abstract class GameRendererMixin {
         + "Lcom/mojang/blaze3d/buffers/GpuBufferSlice;Lorg/joml/Vector4f;Z"
         + "Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;)V";
     *///?}
-    //? if >=26.2 {
+    //? if >=26.2 && <26.3 {
     /*private static final String RENDER_LEVEL = "Lnet/minecraft/client/renderer/LevelRenderer;render("
         + "Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;Lnet/minecraft/client/DeltaTracker;Z"
         + "Lnet/minecraft/client/renderer/state/level/CameraRenderState;Lorg/joml/Matrix4fc;"
         + "Lcom/mojang/blaze3d/buffers/GpuBufferSlice;Lorg/joml/Vector4f;Z)V";
+    *///?}
+    //? if >=26.3 {
+    /*private static final String RENDER_LEVEL = "Lnet/minecraft/client/renderer/LevelRenderer;render("
+        + "Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;Z"
+        + "Lnet/minecraft/client/renderer/state/level/CameraRenderState;"
+        + "Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;Lorg/joml/Vector4f;ZZ)V";
     *///?}
 
     @Inject(method = "renderLevel", require = 0,

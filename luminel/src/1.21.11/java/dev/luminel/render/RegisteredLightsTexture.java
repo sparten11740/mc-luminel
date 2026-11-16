@@ -15,7 +15,7 @@ import com.mojang.blaze3d.textures.TextureFormat;
 /*import com.mojang.blaze3d.GpuFormat;*/
 
 /**
- * The texture {@code luminel:lights} on 1.21.11, 26.1 and 26.2 (docs/shader-packs.md): an RGBA8 texture of the GPU
+ * The texture {@code luminel:lights} from 1.21.11 on (docs/shader-packs.md): an RGBA8 texture of the game's GPU
  * API, registered in the game's texture manager the first time it is filled, which Iris looks it up in each time a
  * shader pack naming it binds it, and written whole each frame. Sampled with nearest filtering and one mip level, so
  * that a pack's {@code texelFetch} reads each word as it was written.

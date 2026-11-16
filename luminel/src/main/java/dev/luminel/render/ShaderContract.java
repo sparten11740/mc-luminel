@@ -1,5 +1,8 @@
 package dev.luminel.render;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * The names the light shader and every version's renderer share: its uniform blocks, its samplers and its defines, as
  * the shared shader body ({@code luminel:depth_lights.glsl}) and each tree's shader spell them.
@@ -27,6 +30,16 @@ public final class ShaderContract {
     private ShaderContract() {
     }
 
+    /** The samplers a pipeline names, the stand-in pipeline's the second grid too; the game's lightmap among them. */
+    public static List<String> samplers(boolean standIn) {
+        List<String> samplers = new ArrayList<>(List.of(DEPTH_SAMPLER, SCENE_SAMPLER, LIGHTMAP_SAMPLER,
+            GAME_LIGHT_SAMPLER, VOLUME_SAMPLER, TILE_SAMPLER));
+        if (standIn) {
+            samplers.add(GAME_LIGHT_WITHOUT_SAMPLER);
+        }
+        return samplers;
+    }
+
     /** A uniform block the renderer fills each frame, by the name the shader gives it, with the bytes written. */
     public enum Block {
         /** The frame's: the screen, the depth's range, the view and the tiles ({@link LightBlocks#writeFrame}). */
@@ -39,6 +52,9 @@ public final class ShaderContract {
         SHADOWS("LuminelShadows", VisibilityVolumes.BLOCK_BYTES),
         /** An entry for each light a ship of Sable's may shadow, read only where a version's shader does. */
         SHIP_SHADOWS("LuminelShipShadows", VisibilityVolumes.SHIP_BLOCK_BYTES);
+
+        /** The blocks of a shader that reads no ships' shadows. */
+        public static final List<Block> WITHOUT_SHIPS = List.of(FRAME, LIGHTS, QUAD, SHADOWS);
 
         private final String shaderName;
         private final int bytes;

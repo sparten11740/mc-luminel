@@ -28,11 +28,13 @@ import org.joml.Matrix4fc;
  * The library's wiring into NeoForge's render events: its pipelines are registered as the game gathers them, and the
  * lights are drawn once the opaque terrain and the entities are on the main target, from the stage event fired there
  * (AfterEntities on 1.21.11, AfterOpaqueFeatures from 26.1), so entities are lit and translucent terrain draws over a
- * lit floor. Under an Iris shader pack, where the player's settings draw them at all, they are drawn once the whole
- * level is, over the pack's finished picture instead, since the pack's own passes paint over anything put on the main
- * target sooner. The frustum the game culls the level by is kept as the level's render state is extracted, so the
- * lights in sight are ranked first, and there, before the level is drawn, a backend drawing inside a shader pack is
- * handed the frame, as the pack reads the lights while it draws the level.
+ * lit floor; on 26.3 once the whole level is, as every earlier stage lies inside the game's one main render pass, which
+ * no other pass may open inside of and whose depth cannot be read while it draws. Under an Iris shader pack, where the
+ * player's settings draw them at all, they are drawn once the whole level is, over the pack's finished picture
+ * instead, since the pack's own passes paint over anything put on the main target sooner. The frustum the game culls
+ * the level by is kept as the level's render state is extracted, so the lights in sight are ranked first, and there,
+ * before the level is drawn, a backend drawing inside a shader pack is handed the frame, as the pack reads the lights
+ * while it draws the level.
  */
 public final class NeoForgeRendering {
     /** Luminel's entry on the debug screen, shown there unless the player turns it off. */
@@ -57,6 +59,7 @@ public final class NeoForgeRendering {
         modBus.addListener(rendering::registerPipelines);
         modBus.addListener(rendering::registerDebugEntry);
         NeoForge.EVENT_BUS.addListener(rendering::keepFrustum);
+        //? if <26.3
         NeoForge.EVENT_BUS.addListener(rendering::drawAfterOpaqueFeatures);
         NeoForge.EVENT_BUS.addListener(rendering::drawAfterLevel);
     }
@@ -77,8 +80,11 @@ public final class NeoForgeRendering {
      * drawing inside a shader pack: the view is the camera's rotation, as the game draws the level through it.
      */
     private void keepFrustum(ExtractLevelRenderStateEvent event) {
-        cullFrustum = event.getFrustum();
         CameraRenderState camera = event.getRenderState().cameraRenderState;
+        //? if <26.3 {
+        cullFrustum = event.getFrustum();
+        //?} else
+        /*cullFrustum = camera.cullFrustum;*/
         //? if <26.1 {
         view.rotation(event.getCamera().rotation().conjugate(rotation));
         //?} else
@@ -90,15 +96,19 @@ public final class NeoForgeRendering {
     private void drawAfterOpaqueFeatures(RenderLevelStageEvent.AfterEntities event) {
     //?} else
     /*private void drawAfterOpaqueFeatures(RenderLevelStageEvent.AfterOpaqueFeatures event) {*/
-        if (!client.noteShaderPack()) {
+        if (!client.shaderPackInUse()) {
             drawLights(event);
         }
     }
 
+    /** Draws over a shader pack's finished picture; on 26.3 always, the first moment its lights can go on. */
     private void drawAfterLevel(RenderLevelStageEvent.AfterLevel event) {
+        //? if <26.3 {
         if (client.shaderPackInUse()) {
             drawLights(event);
         }
+        //?} else
+        /*drawLights(event);*/
     }
 
     private void drawLights(RenderLevelStageEvent event) {

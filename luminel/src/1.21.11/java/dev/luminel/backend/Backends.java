@@ -12,8 +12,7 @@ import java.util.function.Supplier;
 /**
  * The backends this version of the game draws with, which the client starts with: a shader pack declaring Luminel's
  * contract first, which draws the lights inside its own lighting whenever it is in use, then our own renderer, the
- * depth renderer on the render pipeline API, drawing on 1.21.11, 26.1 and 26.2. Veil's lights exist only on Minecraft
- * 1.21.1.
+ * depth renderer on the game's GPU API, drawing from 1.21.11 on. Veil's lights exist only on Minecraft 1.21.1.
  */
 public final class Backends {
     private Backends() {

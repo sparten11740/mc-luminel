@@ -22,7 +22,9 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
  * The library's wiring into Fabric's render events, as NeoForgeRendering's is into NeoForge's: the view, the camera
  * and the frustum the game culls the level by are kept as the level's render state is extracted, and the lights are
  * drawn once the opaque terrain and the entities are on the main target (before translucent terrain on 1.21.11, after
- * the solid features from 26.1), so entities are lit and water draws over a lit floor. Under an Iris shader pack, where
+ * the solid features from 26.1), so entities are lit and water draws over a lit floor; on 26.3 once the game's one
+ * main render pass has closed, as no other pass may open inside it and its depth cannot be read while it draws, so
+ * over translucent terrain too. Under an Iris shader pack, where
  * the player's settings draw them at all, they are drawn once the whole level is, over the pack's finished picture
  * instead, through {@code mixin.GameRendererMixin}, as Fabric has no event there. A backend drawing inside a shader
  * pack is handed the frame as the level's render state is extracted, before the level is drawn, as the pack reads the
@@ -48,7 +50,7 @@ public final class FabricRendering {
         FabricRendering rendering = new FabricRendering(client);
         //? if <26.1 {
         WorldRenderEvents.END_EXTRACTION.register(rendering::keepView);
-        WorldRenderEvents.BEFORE_TRANSLUCENT.register(context -> rendering.drawAfterOpaqueFeatures());
+        WorldRenderEvents.BEFORE_TRANSLUCENT.register(context -> rendering.drawOntoLevel());
         //?}
         //? if >=26.1 && <26.2 {
         /*LevelRenderEvents.END_EXTRACTION.register(rendering::keepView);
@@ -56,8 +58,11 @@ public final class FabricRendering {
         //? if >=26.2 {
         /*LevelExtractionEvents.END_EXTRACTION.register(rendering::keepView);
         *///?}
-        //? if >=26.1 {
-        /*LevelRenderEvents.AFTER_SOLID_FEATURES.register(context -> rendering.drawAfterOpaqueFeatures());
+        //? if >=26.1 && <26.3 {
+        /*LevelRenderEvents.AFTER_SOLID_FEATURES.register(context -> rendering.drawOntoLevel());
+        *///?}
+        //? if >=26.3 {
+        /*LevelRenderEvents.END_MAIN.register(context -> rendering.drawOntoLevel());
         *///?}
         wired = rendering;
     }
@@ -89,7 +94,7 @@ public final class FabricRendering {
     }
     *///?}
 
-    private void drawAfterOpaqueFeatures() {
+    private void drawOntoLevel() {
         if (!client.shaderPackInUse()) {
             drawLights();
         }

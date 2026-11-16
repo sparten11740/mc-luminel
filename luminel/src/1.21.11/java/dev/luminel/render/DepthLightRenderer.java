@@ -1,7 +1,7 @@
 package dev.luminel.render;
 
 import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.GpuDevice;
@@ -17,7 +17,6 @@ import java.nio.ByteBuffer;
 import java.util.EnumMap;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MappableRingBuffer;
 //? if <26.2 {
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.textures.TextureFormat;
@@ -25,28 +24,50 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import java.util.OptionalInt;
 //?} else {
 /*import com.mojang.blaze3d.GpuFormat;
+import dev.luminel.Luminel;
 import java.util.Optional;
 *///?}
+//? if >=26.2 && <26.3 {
+/*import com.mojang.blaze3d.buffers.GpuBufferSlice;
+*///?}
+//? if <26.3 {
+import net.minecraft.client.renderer.MappableRingBuffer;
+//?}
 
 /**
- * The GPU calls of our renderer ({@link DepthLights}) on the render pipeline API of 1.21.11, 26.1 and 26.2: the pass
- * goes on after the opaque terrain and entities, its quad drawn through the game's own projection buffer, which
- * carries the view bobbing the depth was drawn with, by the pipelines of {@link LightPipelines}. Nothing of the game's
- * own terrain shaders is touched, so it draws the same under Sodium.
+ * The GPU calls of our renderer ({@link DepthLights}) on the game's GPU API, from 1.21.11 on: the quad is drawn
+ * through the game's own projection buffer, which carries the view bobbing the depth was drawn with, by the pipelines
+ * of {@link LightPipelines}. Up to 26.2 the pass goes on after the opaque terrain and entities. On 26.3, whose API
+ * moved to {@code com.mojang.renderpearl} (a rename Stonecutter makes, luminel/stonecutter.gradle.kts), the game's
+ * main pass is one render pass from the opaque terrain to the translucent, which no other may open inside of and
+ * whose depth cannot be read while it draws, so there the lights go on after it. Nothing of the game's own terrain
+ * shaders is touched, so it draws the same under Sodium.
  */
 public final class DepthLightRenderer implements DepthGpu {
-    /** The usage of the uniform blocks' buffers: a uniform buffer written by mapping it. */
-    private static final int UNIFORM_USAGE = GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_MAP_WRITE;
     /** The vertices of the quad the lights are drawn with: two triangles. */
     private static final int QUAD_VERTICES = 6;
     /** The usage of a texture to sample that is copied or written into. */
     private static final int SAMPLED_COPY_USAGE = GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING;
-    /** The blocks the shaders of these versions read: all but the ships' shadows'. */
-    private static final Block[] BLOCKS = {Block.FRAME, Block.LIGHTS, Block.QUAD, Block.SHADOWS};
+    //? if <26.3 {
+    /** The usage of the uniform blocks' buffers: a uniform buffer written by mapping it. */
+    private static final int UNIFORM_USAGE = GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_MAP_WRITE;
 
-    private final PassTimer timer = new PassTimer();
     /** The uniform blocks, each three deep so a frame never writes the buffer the one before still reads. */
     private final Map<Block, MappableRingBuffer> uniforms = new EnumMap<>(Block.class);
+    //?} else {
+    /*/^* The usage of the uniform blocks' buffers: a uniform buffer written by copying into it. ^/
+    private static final int UNIFORM_USAGE = GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST;
+
+    /^* The uniform blocks. Each is written in the command stream before the pass reads it, so one buffer is enough. ^/
+    private final Map<Block, GpuBuffer> uniforms = new EnumMap<>(Block.class);
+    *///?}
+    //? if <26.2 {
+    private final PassClock timer = new QueryPassTimer();
+    //?} else {
+    /*private final PassClock timer = new TimestampPassTimer();
+    /^* Whether a main target of another colour format has been logged, which is done once. ^/
+    private boolean warnedFormat;
+    *///?}
     private GpuTexture sceneCopy;
     private GpuTextureView sceneCopyView;
 
@@ -93,7 +114,7 @@ public final class DepthLightRenderer implements DepthGpu {
         return false;
     }
 
-    /** 26.2 draws depth reversed, near at 1. */
+    /** From 26.2 the game draws depth reversed, near at 1. */
     @Override
     public float farDepth() {
         //? if <26.2 {
@@ -111,48 +132,89 @@ public final class DepthLightRenderer implements DepthGpu {
         /*return RenderSystem.getDevice().getDeviceInfo().isZZeroToOne();*/
     }
 
+    /**
+     * The target must hold colour and depth, and from 26.2 its colour in the format the pipelines name, since the
+     * game refuses a pipeline whose format differs from its target's.
+     */
     @Override
     public boolean ready(Frame frame) {
         RenderTarget target = frame.target();
-        return target.getColorTextureView() != null && target.getDepthTextureView() != null
-            && RenderSystem.getProjectionMatrixBuffer() != null;
+        if (target.getColorTextureView() == null || target.getDepthTextureView() == null
+            || RenderSystem.getProjectionMatrixBuffer() == null) {
+            return false;
+        }
+        //? if >=26.2 {
+        /*if (target.getColorTexture().getFormat() != LightPipelines.TARGET_FORMAT) {
+            warnOfFormat(target);
+            return false;
+        }
+        *///?}
+        return true;
     }
+    //? if >=26.2 {
+    /*
+
+    private void warnOfFormat(RenderTarget target) {
+        if (!warnedFormat) {
+            warnedFormat = true;
+            Luminel.LOGGER.warn("The main target's colour is {}, not {}; the lights are not drawn",
+                target.getColorTexture().getFormat(), LightPipelines.TARGET_FORMAT);
+        }
+    }
+    *///?}
 
     @Override
     public Texture texture(String label, int width, int height, boolean linear) {
         return new Rgba8(label, width, height, linear);
     }
 
+    /** On 26.3 only the bytes written are copied in; the shaders read no further. */
     @Override
     public void write(Block block, ByteBuffer written) {
-        MappableRingBuffer ring = uniforms.computeIfAbsent(block, DepthLightRenderer::ring);
         //? if <26.2 {
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+        MappableRingBuffer ring = uniforms.computeIfAbsent(block, DepthLightRenderer::buffer);
         try (GpuBuffer.MappedView view = encoder.mapBuffer(ring.currentBuffer(), false, true)) {
-        //?} else
-        /*try (GpuBufferSlice.MappedView view = ring.currentBuffer().map(false, true)) {*/
             view.data().put(written);
         }
+        //?}
+        //? if >=26.2 && <26.3 {
+        /*MappableRingBuffer ring = uniforms.computeIfAbsent(block, DepthLightRenderer::buffer);
+        try (GpuBufferSlice.MappedView view = ring.currentBuffer().map(false, true)) {
+            view.data().put(written);
+        }
+        *///?}
+        //? if >=26.3 {
+        /*GpuBuffer buffer = uniforms.computeIfAbsent(block, DepthLightRenderer::buffer);
+        RenderSystem.getDevice().createCommandEncoder().writeToBuffer(buffer.slice(0, written.remaining()), written);
+        *///?}
     }
 
-    private static MappableRingBuffer ring(Block block) {
+    //? if <26.3 {
+    private static MappableRingBuffer buffer(Block block) {
         return new MappableRingBuffer(() -> "Luminel " + block.shaderName(), UNIFORM_USAGE, block.bytes());
     }
+    //?} else {
+    /*private static GpuBuffer buffer(Block block) {
+        return RenderSystem.getDevice().createBuffer(() -> "Luminel " + block.shaderName(), UNIFORM_USAGE,
+            block.bytes());
+    }
+    *///?}
 
     /** The copy is remade at the target's size and in its format. */
     @Override
     public void copyScene(Frame frame) {
         GpuTexture colour = frame.target().getColorTexture();
         GpuDevice device = RenderSystem.getDevice();
-        if (sceneCopy == null || sceneCopy.getWidth(0) != colour.getWidth(0)
-            || sceneCopy.getHeight(0) != colour.getHeight(0)) {
+        int width = colour.getWidth(0);
+        int height = colour.getHeight(0);
+        if (sceneCopy == null || sceneCopy.getWidth(0) != width || sceneCopy.getHeight(0) != height) {
             closeSceneCopy();
-            sceneCopy = device.createTexture(() -> "Luminel scene copy", SAMPLED_COPY_USAGE, colour.getFormat(),
-                colour.getWidth(0), colour.getHeight(0), 1, 1);
+            sceneCopy = device.createTexture(() -> "Luminel scene copy", SAMPLED_COPY_USAGE, colour.getFormat(), width,
+                height, 1, 1);
             sceneCopyView = device.createTextureView(sceneCopy);
         }
-        device.createCommandEncoder().copyTextureToTexture(colour, sceneCopy, 0, 0, 0, 0, 0, colour.getWidth(0),
-            colour.getHeight(0));
+        device.createCommandEncoder().copyTextureToTexture(colour, sceneCopy, 0, 0, 0, 0, 0, width, height);
     }
 
     @Override
@@ -167,14 +229,17 @@ public final class DepthLightRenderer implements DepthGpu {
         /*try (RenderPass drawn = encoder.createRenderPass(() -> "Luminel depth lights", target.getColorTextureView(),
             Optional.empty())) {
         *///?}
-            drawn.setPipeline(pass.standIn() ? LightPipelines.standIn() : LightPipelines.lights());
+            setPipeline(drawn, pass.standIn() ? LightPipelines.standIn() : LightPipelines.lights());
             drawn.setUniform(LightPipelines.PROJECTION_UNIFORM, RenderSystem.getProjectionMatrixBuffer());
-            for (Block block : BLOCKS) {
+            for (Block block : Block.WITHOUT_SHIPS) {
+                //? if <26.3 {
                 drawn.setUniform(block.shaderName(), uniforms.get(block).currentBuffer());
+                //?} else
+                /*drawn.setUniform(block.shaderName(), uniforms.get(block));*/
             }
-            drawn.bindTexture(ShaderContract.DEPTH_SAMPLER, target.getDepthTextureView(), nearest);
-            drawn.bindTexture(ShaderContract.SCENE_SAMPLER, sceneCopyView, nearest);
-            drawn.bindTexture(ShaderContract.LIGHTMAP_SAMPLER, lightmap(),
+            bind(drawn, ShaderContract.DEPTH_SAMPLER, target.getDepthTextureView(), nearest);
+            bind(drawn, ShaderContract.SCENE_SAMPLER, sceneCopyView, nearest);
+            bind(drawn, ShaderContract.LIGHTMAP_SAMPLER, lightmap(),
                 RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
             bind(drawn, ShaderContract.VOLUME_SAMPLER, pass.volumes());
             bind(drawn, ShaderContract.TILE_SAMPLER, pass.tiles());
@@ -184,12 +249,29 @@ public final class DepthLightRenderer implements DepthGpu {
             }
             drawQuad(drawn);
         }
+        //? if <26.3
         uniforms.values().forEach(MappableRingBuffer::rotate);
+    }
+
+    /** 26.3 has the game compile the pipeline as it is first drawn with. */
+    private static void setPipeline(RenderPass drawn, RenderPipeline pipeline) {
+        //? if <26.3 {
+        drawn.setPipeline(pipeline);
+        //?} else
+        /*drawn.setPipeline(RenderSystem.getCompiledPipeline(pipeline));*/
     }
 
     private static void bind(RenderPass drawn, String sampler, Texture texture) {
         Rgba8 bound = (Rgba8) texture;
-        drawn.bindTexture(sampler, bound.view, bound.sampler());
+        bind(drawn, sampler, bound.view, bound.sampler());
+    }
+
+    /** 26.3 binds a texture as it does a uniform. */
+    private static void bind(RenderPass drawn, String name, GpuTextureView view, GpuSampler sampler) {
+        //? if <26.3 {
+        drawn.bindTexture(name, view, sampler);
+        //?} else
+        /*drawn.setUniform(name, view, sampler);*/
     }
 
     /**
@@ -224,7 +306,10 @@ public final class DepthLightRenderer implements DepthGpu {
     @Override
     public void release() {
         closeSceneCopy();
+        //? if <26.3 {
         uniforms.values().forEach(MappableRingBuffer::close);
+        //?} else
+        /*uniforms.values().forEach(GpuBuffer::close);*/
         uniforms.clear();
     }
 

@@ -25,23 +25,26 @@ import com.mojang.blaze3d.platform.BlendFactor;
 /*import com.mojang.blaze3d.pipeline.ColorTargetState;
 import java.util.Optional;
 *///?}
+//? if >=26.3 {
+/*import net.minecraft.client.renderer.BindGroupLayouts;
+*///?}
 
 /**
- * The render pipelines of the depth renderer: the same shaders
- * ({@code assets/luminel/shaders/core/depth_lights.vsh} and {@code .fsh}), drawing one quad over the part of the
- * screen the lights reach, screened into the main colour target without touching depth, or written unblended by the
- * stand-in pipeline. Each reads a copy of the scene, the game's lightmap and the grid of the game's light round the
- * camera, to grow each light by the share of the headroom the surface had filled and have it take on the surface's
- * own colour. Each reads the lights' visibility volumes too, a texture
- * with linear filtering and an entry for each light in a uniform block of its own, for the shadows of the lights that
- * ask for them. On NeoForge the game compiles them as it loads its shaders, so a broken shader fails loudly at start-up
- * rather than on the first light; Fabric has no such registration, so there they compile as the first light is drawn.
- * 26.1 states a pipeline's colour target and depth as states of their own, and 26.2 gathers its uniforms and samplers
- * in a bind group layout and names the colour target's format.
+ * The render pipelines of the depth renderer: the same shaders ({@code assets/luminel/shaders/core/depth_lights.vsh}
+ * and {@code .fsh}), drawing one quad over the part of the screen the lights reach, screened into the main colour
+ * target without touching depth or alpha, or written unblended by the stand-in pipeline. On NeoForge the game compiles
+ * them as it loads its shaders, so a broken shader fails loudly at start-up rather than on the first light; Fabric has
+ * no such registration, so there they compile as the first light is drawn. 26.1 states a pipeline's colour target and
+ * depth as states of their own, 26.2 gathers its uniforms and samplers in a bind group layout and names the colour
+ * target's format, and 26.3 takes the game's projection as a layout of the game's own and its samplers as uniforms.
  */
 public final class LightPipelines {
     /** The game's own projection of the level, as its shaders name it, which the quad is drawn through. */
     public static final String PROJECTION_UNIFORM = "Projection";
+    //? if >=26.2 {
+    /*/^* The colour format of the main target, which the pipelines draw into and the renderer checks before drawing. ^/
+    public static final GpuFormat TARGET_FORMAT = GpuFormat.RGBA8_UNORM;
+    *///?}
     /**
      * Light screened into the headroom the surface has left: out = 1 - (1 - scene) * (1 - light), so overlapping
      * lights brighten towards white, in any order, and never past it, where adding them blew the picture out.
@@ -58,9 +61,9 @@ public final class LightPipelines {
     /** The pipeline drawing the lights, screened into the main colour. */
     private static final RenderPipeline LIGHTS = pipeline(false);
     /**
-     * The pipeline for a frame with a light standing in for its block's game light. It writes the
-     * finished colour unblended, the lights screened in the shader into the scene with that game light taken out, as
-     * no blend can darken what it is screened into.
+     * The pipeline for a frame with a light standing in for its block's game light. It writes the finished colour
+     * unblended, the lights screened in the shader into the scene with that game light taken out, as no blend can
+     * darken what it is screened into.
      */
     private static final RenderPipeline STAND_IN = pipeline(true);
 
@@ -92,39 +95,7 @@ public final class LightPipelines {
         if (standIn) {
             builder.withShaderDefine(ShaderContract.STAND_IN_DEFINE);
         }
-        //? if <26.2 {
-        builder.withUniform(PROJECTION_UNIFORM, UniformType.UNIFORM_BUFFER)
-            .withUniform(Block.FRAME.shaderName(), UniformType.UNIFORM_BUFFER)
-            .withUniform(Block.LIGHTS.shaderName(), UniformType.UNIFORM_BUFFER)
-            .withUniform(Block.QUAD.shaderName(), UniformType.UNIFORM_BUFFER)
-            .withUniform(Block.SHADOWS.shaderName(), UniformType.UNIFORM_BUFFER)
-            .withSampler(ShaderContract.DEPTH_SAMPLER)
-            .withSampler(ShaderContract.SCENE_SAMPLER)
-            .withSampler(ShaderContract.VOLUME_SAMPLER)
-            .withSampler(ShaderContract.TILE_SAMPLER)
-            .withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES);
-        builder.withSampler(ShaderContract.LIGHTMAP_SAMPLER).withSampler(ShaderContract.GAME_LIGHT_SAMPLER);
-        if (standIn) {
-            builder.withSampler(ShaderContract.GAME_LIGHT_WITHOUT_SAMPLER);
-        }
-        //?} else {
-        /*BindGroupLayout.Builder bindings = BindGroupLayout.builder()
-            .withUniform(PROJECTION_UNIFORM, UniformType.UNIFORM_BUFFER)
-            .withUniform(Block.FRAME.shaderName(), UniformType.UNIFORM_BUFFER)
-            .withUniform(Block.LIGHTS.shaderName(), UniformType.UNIFORM_BUFFER)
-            .withUniform(Block.QUAD.shaderName(), UniformType.UNIFORM_BUFFER)
-            .withUniform(Block.SHADOWS.shaderName(), UniformType.UNIFORM_BUFFER)
-            .withSampler(ShaderContract.DEPTH_SAMPLER)
-            .withSampler(ShaderContract.SCENE_SAMPLER)
-            .withSampler(ShaderContract.VOLUME_SAMPLER)
-            .withSampler(ShaderContract.TILE_SAMPLER);
-        bindings.withSampler(ShaderContract.LIGHTMAP_SAMPLER).withSampler(ShaderContract.GAME_LIGHT_SAMPLER);
-        if (standIn) {
-            bindings.withSampler(ShaderContract.GAME_LIGHT_WITHOUT_SAMPLER);
-        }
-        builder.withBindGroupLayout(bindings.build())
-            .withPrimitiveTopology(PrimitiveTopology.TRIANGLES);
-        *///?}
+        bind(builder, standIn);
         //? if <26.1 {
         if (standIn) {
             builder.withoutBlend();
@@ -140,10 +111,45 @@ public final class LightPipelines {
             ColorTargetState.WRITE_COLOR));
         *///?}
         //? if >=26.2 {
-        /*builder.withColorTargetState(
-            new ColorTargetState(standIn ? Optional.empty() : Optional.of(SCREENED), GpuFormat.RGBA8_UNORM,
-                ColorTargetState.WRITE_COLOR));
+        /*builder.withColorTargetState(new ColorTargetState(standIn ? Optional.empty() : Optional.of(SCREENED),
+            TARGET_FORMAT, ColorTargetState.WRITE_COLOR));
         *///?}
         return builder.build();
+    }
+
+    /** Names what a pipeline binds: the projection, the uniform blocks and its samplers, as its version takes them. */
+    private static void bind(RenderPipeline.Builder builder, boolean standIn) {
+        //? if <26.2 {
+        builder.withUniform(PROJECTION_UNIFORM, UniformType.UNIFORM_BUFFER)
+            .withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES);
+        for (Block block : Block.WITHOUT_SHIPS) {
+            builder.withUniform(block.shaderName(), UniformType.UNIFORM_BUFFER);
+        }
+        for (String sampler : ShaderContract.samplers(standIn)) {
+            builder.withSampler(sampler);
+        }
+        //?}
+        //? if >=26.2 && <26.3 {
+        /*BindGroupLayout.Builder bindings = BindGroupLayout.builder()
+            .withUniform(PROJECTION_UNIFORM, UniformType.UNIFORM_BUFFER);
+        for (Block block : Block.WITHOUT_SHIPS) {
+            bindings.withUniform(block.shaderName(), UniformType.UNIFORM_BUFFER);
+        }
+        for (String sampler : ShaderContract.samplers(standIn)) {
+            bindings.withSampler(sampler);
+        }
+        builder.withBindGroupLayout(bindings.build()).withPrimitiveTopology(PrimitiveTopology.TRIANGLES);
+        *///?}
+        //? if >=26.3 {
+        /*BindGroupLayout.Builder bindings = BindGroupLayout.builder();
+        for (Block block : Block.WITHOUT_SHIPS) {
+            bindings.withUniform(block.shaderName(), UniformType.UNIFORM_BUFFER);
+        }
+        for (String sampler : ShaderContract.samplers(standIn)) {
+            bindings.withUniform(sampler, UniformType.COMBINED_IMAGE_SAMPLER);
+        }
+        builder.withBindGroupLayout(BindGroupLayouts.PROJECTION).withBindGroupLayout(bindings.build())
+            .withPrimitiveTopology(PrimitiveTopology.TRIANGLES);
+        *///?}
     }
 }
