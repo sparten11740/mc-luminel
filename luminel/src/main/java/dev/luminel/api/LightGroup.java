@@ -66,12 +66,13 @@ public final class LightGroup {
 
     /**
      * Lights a light for a moment, with no handle to keep: a muzzle flash, a spark, a spell's impact. It is drawn at
-     * full strength at once, stays that many client ticks (twenty make a second), counted from the first frame after
-     * the call, then fades out by itself over three ticks, as a removed light does. It belongs to the group, moving
-     * with its pose and taking its priority and shadows, and clearing the group, its lease running out or the level
-     * being left takes it away sooner; it holds no position among the group's lights, so {@link #set(Collection)}
-     * leaves it be, and it counts against the mod's lights placed at once. Before Luminel starts, when nothing could
-     * draw it, it is let go. A flash of fewer than one tick is refused.
+     * full strength at once, with no fade in (though with shadows, as every new light, only once its shadow is worked
+     * out), stays that many client ticks (twenty make a second), counted from the first frame after the call, then
+     * fades out by itself over three ticks, as a removed light does. It belongs to the group, moving with its pose and
+     * taking its priority and shadows, and clearing the group, its lease running out or the level being left takes it
+     * away sooner; it holds no position among the group's lights, so {@link #set(Collection)} leaves it be, and it
+     * counts against the mod's lights placed at once. Before Luminel starts, when nothing could draw it, it is let go.
+     * A flash of fewer than one tick is refused.
      */
     public void flash(Light light, int ticks) {
         Objects.requireNonNull(light, "light");

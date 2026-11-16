@@ -44,7 +44,11 @@ public final class LightStatus {
         return NONE;
     }
 
-    /** The backend drawing the lights, by its id: {@code "depth"} for Luminel's own renderer, {@code "none"}. */
+    /**
+     * The backend drawing the lights, by its id: {@code "depth"} for Luminel's own renderer, {@code "veil"} for Veil's
+     * lights, {@code "shaderpack"} for a shader pack drawing the lights itself, or {@code "none"} where nothing draws.
+     * A later version may add others, so a mod asks {@link #drawing()} and {@link #draws} rather than naming backends.
+     */
     public String backend() {
         return backend;
     }
@@ -57,7 +61,8 @@ public final class LightStatus {
 
     /**
      * Whether light is drawn at the moment: false while nothing on this client can draw it, and, unless the player has
-     * asked for the lights under shader packs, while a shader pack draws the world.
+     * asked for the lights under shader packs, while a shader pack that does not draw Luminel's lights itself draws the
+     * world.
      */
     public boolean drawing() {
         return drawing;
@@ -98,7 +103,9 @@ public final class LightStatus {
     }
 
     /**
-     * Whether a shader pack draws the world. Under one no light is drawn by default, as it could only go over the
+     * Whether a shader pack draws the world. A pack that declares Luminel's contract draws the lights itself, inside
+     * its own lighting, so {@link #drawing()} is true, though it may draw fewer kinds of light ({@link #draws}) and no
+     * shadows ({@link #shadows()}). Under any other pack no light is drawn by default, as it could only go over the
      * pack's finished picture, without its grading, bloom, fog and shadows, so {@link #drawing()} is false and a mod
      * draws its fallback; a player who asks for the lights there has them drawn over the pack's picture.
      */

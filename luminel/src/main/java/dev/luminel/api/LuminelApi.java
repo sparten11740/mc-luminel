@@ -43,8 +43,9 @@ public final class LuminelApi {
     }
 
     /**
-     * The lights of the mod with that id; the same id always gives the same owner. A malformed id is refused. Any
-     * thread may ask, at any time, so a mod may keep its owner in a field set as its classes load.
+     * The lights of the mod with that id; the same id always gives the same owner. An id that is not 2 to 64 of
+     * a-z, 0-9, _ and -, starting with a letter, as the loaders' mod ids are, is refused. Any thread may ask, at any
+     * time, so a mod may keep its owner in a field set as its classes load.
      */
     public static LightOwner owner(String modId) {
         if (modId == null || !MOD_ID.matcher(modId).matches()) {
