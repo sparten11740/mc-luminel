@@ -79,6 +79,11 @@ final class Selection {
         drawn.forEach(light -> light.shown = showed.test(light));
     }
 
+    /** The lights holding the backend's places, still placed or fading out. */
+    List<PlacedLight> drawn() {
+        return drawn;
+    }
+
     /** Forgets every light drawn, as the level they lit is left. */
     void forget() {
         drawn.forEach(light -> light.drawn = false);

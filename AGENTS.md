@@ -40,7 +40,9 @@ the example and its copy together, and the guide's prose with any change to what
   it has rested, a light taking its blocks over gradually from the frame the light without them is shown), whether each
   light is drawn and at what fade (the frame's own, worked out by the game's timer before the frame's lights are
   chosen, as a mod's renderer asks), the moment after the lights as mods are told of it (in the order handed over,
-  one that throws dropped), leases, ranking, each owner's cap, the cap with fades,
+  one that throws dropped), leases, ranking, each owner's cap, the cap with fades, what the debugging commands say of
+  each light (drawn or fading in, else the one reason it was not, nearest the camera first) and each owner (placed,
+  drawn, waiting, refused past its cap, leased out),
   each kind as backends are handed it (a spot light a point facing its aim with its cone, handed only to a backend
   drawing cones), poses (one that throws hiding only its own group), lights given in a ship's plot (drawn where the ship
   shows them, turned with it, faded out once no ship holds them, placed by a group's pose yet aboard the ship whose
@@ -368,7 +370,10 @@ the example and its copy together, and the guide's prose with any change to what
   `PlacedLight` by its handle, and `Selection` chooses each frame's lights (culled by distance, ranked those in `Sight`
   first, by the frustum the game culled the level by, then by priority then contribution, capped at the backend's
   maximum, faded in and out over three ticks, only of the kinds the backend draws); `LightKind` turns each kind of light
-  into the stretch backends draw, with a spot light's cone; `AfterLights` what mods have called once a frame's
+  into the stretch backends draw, with a spot light's cone; `Inspection` what the registry and the last frame's choice
+  say of each light (`LightState`: drawn, or the one reason not, in `Selection`'s order) and each owner, read between
+  frames from what they keep (the last frame's viewpoint, cap and kinds, each owner's lights refused past its cap and
+  cleared by a lease, its groups numbered as made); `AfterLights` what mods have called once a frame's
   light is on the picture; `StandInPlaces` the blocks the placed lights stand in for
   (`Light.standingIn`): those each light lies in or touches, worked out as it is placed or moved and never by the
   frame's choice, a light in a group following a pose, in a ship's plot or a flash standing in for none, one whose
@@ -459,7 +464,8 @@ the example and its copy together, and the guide's prose with any change to what
   `render/ShaderPackLights`, what the texture holds (RGBA8, a word a texel: header, lights, tiles), `render/LightTiles`
   the tiles of the view each listing the lights reaching it, and `render/LightsTexture`, the texture as each tree holds
   it; `client/` the `/luminel` command, the same for every loader's command source, its test lights and their grid
-  (`LightGrid`); `LuminelClient` what starts on a client: it starts the API on the first client tick, ticks the leases
+  (`LightGrid`), and `DebugReport` what `/luminel lights [owner]` and `/luminel owners` answer; `LuminelClient` what
+  starts on a client: it starts the API on the first client tick, ticks the leases
   unless the game is paused, takes every light away when the player leaves a level, publishes the status and draws each
   frame: before the level is drawn for a backend drawing inside a shader pack (`beforeLevel`), and once the world the
   lights light is drawn for every other (`drawFrame`), telling the backend in the `Frame` whether to draw shadows (it

@@ -17,6 +17,7 @@ import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import dev.luminel.api.SegmentLight;
 import dev.luminel.backend.BackendSelector;
+import dev.luminel.lights.Inspection;
 import dev.luminel.render.Shaping;
 import java.util.Arrays;
 import java.util.Locale;
@@ -41,8 +42,9 @@ import net.minecraft.world.phys.Vec3;
  * leaves them out under one until the game restarts, whatever the settings say, {@code shadows on|off} lets solid
  * blocks stop the lights or not until then, and {@code status} says what the API reports (which backend draws, how
  * many lights at most, which kinds, whether a shader pack is in use, whether shadows are drawn), how many lights there
- * are and what the pass costs. It is the same on every loader: each hands it the client command dispatcher of
- * its own source type ({@code S}) and how to answer one.
+ * are and what the pass costs. For mod authors, {@code lights [owner]} lists the lights nearest the camera and why each
+ * is drawn or not, and {@code owners} each mod's lights. It is the same on every loader: each hands it the client
+ * command dispatcher of its own source type ({@code S}) and how to answer one.
  */
 public final class LuminelCommand<S> {
     /** How far off the face looked at a light is placed, in blocks, so it is not inside the surface it lights. */
@@ -93,6 +95,8 @@ public final class LuminelCommand<S> {
             Arrays.stream(Shaping.values()).map(shaping -> shaping.name().toLowerCase()), builder);
         SuggestionProvider<S> backends = (context, builder) -> SharedSuggestionProvider.suggest(
             Stream.concat(Stream.of(ClientConfig.AUTO), client.selector().ids().stream()), builder);
+        SuggestionProvider<S> owners = (context, builder) -> SharedSuggestionProvider.suggest(
+            Inspection.owners(client.registry()).stream().map(Inspection.OwnerRow::owner), builder);
         return literal(Luminel.MOD_ID)
             .then(literal("light")
                 .then(argument("colour", StringArgumentType.word()).suggests(colours)
@@ -134,7 +138,11 @@ public final class LuminelCommand<S> {
             .then(literal("shadows")
                 .then(literal(ON).executes(context -> shadows(context, true)))
                 .then(literal(OFF).executes(context -> shadows(context, false))))
-            .then(literal("status").executes(this::status));
+            .then(literal("status").executes(this::status))
+            .then(literal("lights").executes(context -> lights(context, null))
+                .then(argument("owner", StringArgumentType.word()).suggests(owners)
+                    .executes(context -> lights(context, StringArgumentType.getString(context, "owner")))))
+            .then(literal("owners").executes(this::owners));
     }
 
     /** A literal word of the command, for this loader's source type. */
@@ -319,6 +327,18 @@ public final class LuminelCommand<S> {
         if (report != null) {
             feedback.success(context.getSource(), Component.literal(report));
         }
+        return 1;
+    }
+
+    /** Lists the lights nearest the camera, of one mod or of every mod for null, and why each is drawn or not. */
+    private int lights(CommandContext<S> context, String owner) {
+        DebugReport.lights(client, owner).forEach(line -> feedback.success(context.getSource(), line));
+        return 1;
+    }
+
+    /** Lists each mod's lights: placed, drawn, waiting for shadows, standing in, refused past the cap. */
+    private int owners(CommandContext<S> context) {
+        DebugReport.owners(client).forEach(line -> feedback.success(context.getSource(), line));
         return 1;
     }
 

@@ -43,7 +43,7 @@ public final class LightRegistry implements LightEngine {
      * mod's lights in view need, and few enough for each frame to rank them all. A mod that reaches it has most likely
      * lost track of lights it no longer removes, and is kept from slowing every frame.
      */
-    static final int MOST_LIGHTS_PER_OWNER = 4096;
+    public static final int MOST_LIGHTS_PER_OWNER = 4096;
 
     /** Each group of the API given a light or a setting, kept while the mod keeps the group. */
     private final Map<LightGroup, Group> groups = new WeakHashMap<>();
@@ -82,6 +82,10 @@ public final class LightRegistry implements LightEngine {
     /** Client ticks counted since the registry started, and the time of the last frame in ticks, or -1 before one. */
     private long ticks;
     private double lastFrame = -1;
+    /** Where the last frame was seen from, null before one, and the backend's cap and kinds then, for the reports. */
+    private Viewpoint lastView;
+    private int lastMaxLights;
+    private Set<Class<? extends Light>> lastKinds = Set.of();
 
     /**
      * A registry placing lights given in a ship's plot aboard the ship of {@code ships} that holds them, and telling
@@ -94,10 +98,16 @@ public final class LightRegistry implements LightEngine {
         this.partialTick = partialTick;
     }
 
-    /** An owner's lights placed, and whether its reaching the cap has been logged, which is done once. */
-    private static final class Tally {
+    /**
+     * An owner's lights placed, whether its reaching the cap has been logged, which is done once, and for the reports
+     * the lights refused past the cap and cleared by a lease running out since the start, and the groups made.
+     */
+    static final class Tally {
         int lights;
         boolean capLogged;
+        int refused;
+        int leasedOut;
+        int groups;
     }
 
     @Override
@@ -346,6 +356,7 @@ public final class LightRegistry implements LightEngine {
                 group.keyframe();
             }
         }
+        runOut.forEach(group -> tallies.get(group.owner).leasedOut += group.lights.size() + group.flashes.size());
         runOut.forEach(this::clear);
         restless.removeIf(placed -> placed.settle(ticks, standIns));
     }
@@ -419,6 +430,35 @@ public final class LightRegistry implements LightEngine {
         return placed == null ? BlockCells.NONE : placed.standInBlocks();
     }
 
+    /** The groups with lights placed, for the reports. */
+    Collection<Group> litGroups() {
+        return lit;
+    }
+
+    /** The lights holding the backend's places, placed or fading out, for the reports. */
+    List<PlacedLight> drawnLights() {
+        return selection.drawn();
+    }
+
+    /** Each owner's tally, for the reports. */
+    Map<LightOwner, Tally> tallies() {
+        return tallies;
+    }
+
+    /** Where the last frame was seen from, or null before one. */
+    Viewpoint lastView() {
+        return lastView;
+    }
+
+    /** The cap of the backend that took the last frame's lights, 0 for none, and the kinds it drew. */
+    int lastMaxLights() {
+        return lastMaxLights;
+    }
+
+    Set<Class<? extends Light>> lastKinds() {
+        return lastKinds;
+    }
+
     /** Takes every light away at once, as the player leaves the level they lit; their handles are removed. */
     public void leaveLevel() {
         List.copyOf(lit).forEach(this::clear);
@@ -437,6 +477,9 @@ public final class LightRegistry implements LightEngine {
         float elapsed = lastFrame < 0 ? 0F : ticksSinceLastFrame(now);
         double previous = lastFrame;
         lastFrame = now;
+        lastView = view;
+        lastMaxLights = maxLights;
+        lastKinds = kinds;
         expireFlashes(now, previous);
         List<PlacedLight> chosen;
         choosing = true;
@@ -470,7 +513,11 @@ public final class LightRegistry implements LightEngine {
 
     /** The registry's record of a group of the API, made as it is first given a light or a setting. */
     private Group group(LightGroup group) {
-        return groups.computeIfAbsent(group, made -> new Group(made.owner()));
+        return groups.computeIfAbsent(group, made -> new Group(made.owner(), ++tally(made.owner()).groups));
+    }
+
+    private Tally tally(LightOwner owner) {
+        return tallies.computeIfAbsent(owner, made -> new Tally());
     }
 
     /**
@@ -479,8 +526,9 @@ public final class LightRegistry implements LightEngine {
      * owner has reached the cap.
      */
     private PlacedLight place(Group group, LightHandle handle, Light light, int flashTicks) {
-        Tally tally = tallies.computeIfAbsent(group.owner, owner -> new Tally());
+        Tally tally = tally(group.owner);
         if (tally.lights >= MOST_LIGHTS_PER_OWNER) {
+            tally.refused++;
             logCapOnce(group.owner, tally);
             return null;
         }

@@ -25,6 +25,8 @@ import org.joml.Matrix4dc;
  */
 final class Group {
     final LightOwner owner;
+    /** Its number among its owner's groups, from 1 in the order made, by which the reports tell them apart. */
+    final int number;
     /** The group's lights still placed, in the order they were placed, which is their position for its set. */
     final List<PlacedLight> lights = new ArrayList<>();
     /** The group's flashes still lit, apart from its lights, as they hold no position among them. */
@@ -54,8 +56,9 @@ final class Group {
      */
     boolean smooth = true;
 
-    Group(LightOwner owner) {
+    Group(LightOwner owner, int number) {
         this.owner = owner;
+        this.number = number;
     }
 
     /**
