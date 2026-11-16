@@ -64,6 +64,8 @@ public final class PlayTestCommands {
     /** The words that draw the play tests' glow over Luminel's light or under it. */
     private static final String OVER = "over";
     private static final String UNDER = "under";
+    /** The word that has the game load its resources again. */
+    private static final String RELOAD = "reload";
     /** The words that have the script's lights follow a ship's pose, or none. */
     private static final String SHIP = "ship";
     private static final String NONE = "none";
@@ -120,7 +122,11 @@ public final class PlayTestCommands {
                 + " shadows aboard them or near them")
             .field("ship_blocks", "how many blocks that stop light those grids hold, as read so far")
             .field("ship_shadows", "whether the blocks of Sable's ships stop light: the backend drawing draws ships'"
-                + " shadows, and luminel:shipshadows has not held them off"));
+                + " shadows, and luminel:shipshadows has not held them off")
+            .field("block_lights", "the lights resource packs give blocks: the blocks and tags listed, and while any"
+                + " is, the blocks found round the camera, the lights placed for them and what a frame spends on it")
+            .field("block_lights_read", "how often the packs' block lights have been read, once each time the game"
+                + " loads its resources"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("light", commands::light)
             .group(HELP_GROUP)
             .form(form -> form.keyword("op", "add", "move").arg("name", ArgType.WORD).arg("at", ArgType.POSITION)
@@ -200,6 +206,16 @@ public final class PlayTestCommands {
             .field("ship_shadows", "whether ships' shadows are drawn now, as the status will say from the next frame:"
                 + " false where the backend drawing draws none")
             .example("luminel:shipshadows off"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("packs", commands::packs)
+            .group(HELP_GROUP)
+            .form(form -> form.keyword("op", ON, OFF).arg("pack", ArgType.WORD))
+            .form(form -> form.keyword("op", RELOAD))
+            .help("turns the resource packs whose id holds <pack> on or off, as the player does on the resource pack"
+                + " screen (coloured_vanilla_lights is Luminel's built-in one), or has the game load its resources"
+                + " again, as F3+T does; the game takes some ticks to load them")
+            .field("in_use", "the ids of the resource packs in use once turned on or off")
+            .field("reloading", "true once the game was told to load its resources again")
+            .example("luminel:packs on coloured_vanilla_lights"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("smooth", commands::smooth)
             .group(HELP_GROUP)
             .keyword("setting", ON, OFF)
@@ -268,7 +284,22 @@ public final class PlayTestCommands {
             .put("ships", client.sable().near().size())
             .put("ship_grids", client.occlusion().ships().count())
             .put("ship_blocks", client.occlusion().ships().blocksStoppingLight())
-            .put("ship_shadows", client.shipShadows() && client.activeBackend().drawsShipShadows()));
+            .put("ship_shadows", client.shipShadows() && client.activeBackend().drawsShipShadows())
+            .put("block_lights", client.blockLights().report())
+            .put("block_lights_read", client.blockLightPacks().timesRead()));
+    }
+
+    /** What luminel:packs answers: a resource pack turned on or off, or the game's resources loaded again. */
+    private Result packs(CommandContext context, Args args) throws CommandException {
+        if (args.word("op").equals(RELOAD)) {
+            ResourcePacks.reload();
+            return Result.ok(new Fields().put("reloading", true));
+        }
+        List<String> inUse = ResourcePacks.turn(args.word("pack"), args.word("op").equals(ON));
+        if (inUse == null) {
+            throw new CommandException("no_pack", "no resource pack's id holds " + args.word("pack"));
+        }
+        return Result.ok(new Fields().put("in_use", inUse));
     }
 
     /** What luminel:light answers, by its first word. */

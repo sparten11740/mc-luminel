@@ -35,7 +35,7 @@
 // failed run leaves it to be looked at. The exit code is 0 when every check held or was skipped, 1 when one failed, and
 // 2 when a game could not be started or reached.
 import { spawn, spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { answers, GameGone, launcher, must, REPLY_SECONDS, send } from "./blockpilot.mjs";
 import { checkedIn, CLIENT_STARTED, nodeProperties, nodes, ROOT, runDir, treeProperties } from "./nodes.mjs";
@@ -1582,6 +1582,153 @@ function checkStandIn(node, start) {
   }
 }
 
+// The block-lights checks (docs/block-lights.md): Luminel's built-in resource pack, by any part of its id, and the
+// pack the check writes into the run folder, whose file outranks the built-in one's; the block the checks read, a soul
+// lantern on the pad's centre, and how far east of it the pad is read; how blue the built-in pack's light must leave
+// that spot, its blue over its red, 0-255 (cyan raises green with blue, so the tint over both says little); and how
+// long the game may take to load its resources again, in tries a second apart.
+const VANILLA_PACK = "coloured_vanilla_lights";
+const TEST_PACK = "luminel-test-lights";
+const LISTED_BLOCK = "soul_lantern";
+const LISTED_SPOT_EAST = 1.5;
+const BLUER = 30;
+const RELOAD_TRIES = 60;
+
+/** How much bluer than red a reading is, 0-255. */
+function blueOverRed(region) {
+  return Math.round(region.b - region.r);
+}
+
+/** Writes the check's resource pack into a node's run folder, giving the listed block a light as written. */
+function writeTestPack(node, light) {
+  const folder = join(runDir(node), "resourcepacks", TEST_PACK);
+  const lights = join(folder, "assets", "luminel_test", "luminel", "block_lights");
+  mkdirSync(lights, { recursive: true });
+  writeFileSync(join(folder, "pack.mcmeta"), JSON.stringify({ pack: { description: "Luminel's play tests",
+    pack_format: 34, supported_formats: [34, 999], min_format: 34, max_format: 999 } }));
+  writeFileSync(join(lights, "test.json"), `{\n  "format_version": 1,\n  "priority": 10,\n`
+    + `  "luminel:block_lights": {\n    "minecraft:${LISTED_BLOCK}": ${light}\n  }\n}\n`);
+}
+
+/** Waits until luminel:status says of the block lights what is asked, as the game loads its resources; whether so. */
+function blockLightsSay(node, asked) {
+  for (let tries = 0; tries < RELOAD_TRIES; tries++) {
+    if (asked(must(node, "wait 20t; luminel:status").block_lights)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Runs a step that has the game load its resources, and waits until the packs' block lights are read again. */
+function loadingResources(node, step) {
+  const before = must(node, "luminel:status").block_lights_read;
+  must(node, step);
+  for (let tries = 0; tries < RELOAD_TRIES; tries++) {
+    if (must(node, "wait 20t; luminel:status").block_lights_read > before) {
+      return;
+    }
+  }
+  throw new Error(`the game did not load its resources again after ${step}`);
+}
+
+/** How many lights luminel:status says are placed for blocks. */
+function blockLightsPlaced(report) {
+  return Number(/(\d+) lights placed/.exec(report)?.[1] ?? 0);
+}
+
+// The glowing blocks the screenshots show, in two rows across the pad, so far apart and so far north and south of its
+// centre, and where the camera stands for them, east, up and south of the centre.
+const GLOWING_ROWS = [
+  ["torch", "soul_lantern", "glowstone", "sea_lantern", "end_rod", "verdant_froglight", "redstone_torch"],
+  ["pearlescent_froglight", "amethyst_cluster", "soul_campfire", "candle[candles=4,lit=true]", "shroomlight",
+    "crying_obsidian", "copper_bulb[lit=true]"],
+];
+const GLOWING_APART = 2;
+const GLOWING_ROW_OFF = 3;
+const GLOWING_CAMERA = [0, 7, 13];
+
+/**
+ * Keeps two screenshots, when the run keeps them, of a night scene of vanilla's glowing blocks on the pad: as the game
+ * lights them, and with the built-in pack on.
+ */
+function photographGlowingBlocks(node, centre) {
+  if (!RUN.shots) {
+    return;
+  }
+  const [x, y, z] = centre.map(Math.floor);
+  const south = (row) => (row === 0 ? -GLOWING_ROW_OFF : GLOWING_ROW_OFF);
+  const places = GLOWING_ROWS.flatMap((blocks, row) => blocks.map((block, along) => ({ block,
+    at: [x + (along - (blocks.length - 1) / 2) * GLOWING_APART, y, z + south(row)] })));
+  try {
+    places.forEach(({ block, at }) => send(node, `?server setblock ${at.join(" ")} minecraft:${block}`));
+    must(node, `camera at ${pos(GLOWING_CAMERA.map((off, axis) => centre[axis] + off))} look ${pos(centre)}; `
+      + `wait ${STAND_IN_SETTLE}`);
+    photograph(node, "block-lights-off");
+    must(node, `luminel:packs on ${VANILLA_PACK}`);
+    blockLightsSay(node, (report) => blockLightsPlaced(report) === places.length);
+    must(node, `wait ${STAND_IN_SETTLE}`);
+    console.log(`    ${must(node, "luminel:status").block_lights}`);
+    photograph(node, "block-lights-on");
+  } finally {
+    places.forEach(({ at }) => send(node, `?server setblock ${at.join(" ")} minecraft:air`));
+  }
+}
+
+// A resource pack gives a block a light (docs/block-lights.md): a soul lantern on the pad leaves it as the game lights
+// it while no pack lists it; with Luminel's built-in pack on, the pad beside it turns blue; a pack of the check's own
+// outranking it turns it red, and blue once its file is changed and the game's resources are loaded again, a mistake
+// in the file then logged with its line; and with both packs off the pad is as it was and no light is placed.
+function checkBlockLights(node, start) {
+  if (!drawsHere(node, "block-lights")) {
+    return;
+  }
+  const centre = layPad(node, start);
+  const [x, y, z] = centre.map(Math.floor);
+  const spots = { beside: onPad(centre, LISTED_SPOT_EAST, 0) };
+  const placed = (count) => (report) => blockLightsPlaced(report) === count;
+  try {
+    send(node, `?luminel:packs off ${VANILLA_PACK}; ?luminel:packs off ${TEST_PACK}`);
+    must(node, `server setblock ${x} ${y} ${z} minecraft:${LISTED_BLOCK}`);
+    const off = read(node, `wait ${STAND_IN_SETTLE}`, spots);
+    expect(blockLightsPlaced(must(node, "luminel:status").block_lights) === 0,
+      "with no pack listing blocks, no light is placed for one", must(node, "luminel:status").block_lights);
+    must(node, `luminel:packs on ${VANILLA_PACK}`);
+    expect(blockLightsSay(node, placed(1)), "the built-in pack on, the soul lantern is given a light",
+      must(node, "luminel:status").block_lights);
+    const on = read(node, `wait ${STAND_IN_SETTLE}`, spots);
+    expect(blueOverRed(on.beside) - blueOverRed(off.beside) >= BLUER,
+      "the built-in pack on, a soul lantern turns the pad beside it blue",
+      `blue over red ${blueOverRed(off.beside)} without the pack, ${blueOverRed(on.beside)} with it`);
+    writeTestPack(node, `{ "light_color": "#FF2020" }`);
+    loadingResources(node, `luminel:packs on ${TEST_PACK}`);
+    const red = read(node, `wait ${STAND_IN_SETTLE}`, spots);
+    expect(change(off, red, "beside", "r") >= BESIDE_LIT, "a pack outranking the built-in one turns the pad red",
+      `redness ${change(off, red, "beside", "r")} over the game's light alone`);
+    writeTestPack(node, `{ "light_color": "#2040FF" }`);
+    loadingResources(node, "luminel:packs reload");
+    const blue = read(node, `wait ${STAND_IN_SETTLE}`, spots);
+    expect(blueOverRed(blue.beside) - blueOverRed(off.beside) >= BLUER,
+      "its file changed and the resources loaded again, blue", `blue over red ${blueOverRed(blue.beside)}`);
+    writeTestPack(node, `{\n      "light_color": "no colour"\n    }`);
+    loadingResources(node, "luminel:packs reload");
+    const told = logLines(node).some((line) => line.includes(`${TEST_PACK}, line 6:`) && line.includes("light_color"));
+    expect(told, "a mistake in a pack's file is logged with the file and its line");
+    send(node, `?luminel:packs off ${VANILLA_PACK}; ?luminel:packs off ${TEST_PACK}`);
+    expect(blockLightsSay(node, placed(0)), "with the packs off again, no light is placed",
+      must(node, "luminel:status").block_lights);
+    const back = read(node, `wait ${STAND_IN_SETTLE}`, spots);
+    expect(Math.abs(blueOverRed(back.beside) - blueOverRed(off.beside)) <= STILL,
+      "with the packs off again, the pad is as the game lights it",
+      `blue over red ${blueOverRed(back.beside)}, ${blueOverRed(off.beside)} before`);
+    photographGlowingBlocks(node, centre);
+  } finally {
+    send(node, `?luminel:packs off ${VANILLA_PACK}; ?luminel:packs off ${TEST_PACK}`);
+    send(node, `?server setblock ${x} ${y} ${z} minecraft:air`);
+    rmSync(join(runDir(node), "resourcepacks", TEST_PACK), { recursive: true, force: true });
+  }
+}
+
 // Warm white, about the game's own block light on white.
 const WARM_WHITE = "ffe2b0";
 
@@ -2112,6 +2259,10 @@ const CHECKS = {
   "stand-in-facing": {
     run: checkStandInFacing, smoke: false,
     about: "the wall behind a facing light standing in for its blocks reads the light's colour smoothly, no streaks",
+  },
+  "block-lights": {
+    run: checkBlockLights, smoke: false,
+    about: "a resource pack gives a block a light in its colour, read again as the game loads its resources",
   },
   "ship-light": {
     run: checkShipLight, smoke: false,

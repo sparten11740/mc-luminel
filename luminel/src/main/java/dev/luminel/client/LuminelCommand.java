@@ -309,6 +309,7 @@ public final class LuminelCommand<S> {
         if (report != null) {
             feedback.success(context.getSource(), Component.literal(report));
         }
+        feedback.success(context.getSource(), Component.literal("Block lights: " + client.blockLights().report()));
         return 1;
     }
 

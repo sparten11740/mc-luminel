@@ -1245,3 +1245,62 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
 
 Cut first if time runs short: performance work (keep the measurements), packs beyond Complementary. Never cut: ten
 nodes building, server boots, a smoke on every node, a review before every commit, no release.
+
+## 8. Block lights from resource packs (16 November 2026)
+
+Most lamp blocks have no block entity, so a mod had to add a ticking one to give a lamp a Luminel light, and a
+resource pack or modpack could not colour vanilla's or another mod's glowing blocks at all. Players' other light mods
+read such lights from data, and Bedrock gives blocks coloured point lights through `local_lighting.json`. So blocks
+get lights from data too. The Java API is untouched; a hook for mods to list blocks in code can come later.
+
+- **Nothing by default.** Luminel lists no block. A player who has it because another mod needs it sees no change.
+  The jar carries a resource pack, "Luminel: coloured vanilla lights" (`resourcepacks/coloured_vanilla_lights`), which
+  each loader offers as a built-in pack, off until turned on: torches, lanterns, glowstone, sea lanterns, lit redstone
+  lamps and copper bulbs, candles, froglights, end rods, fire, campfires, furnaces, amethyst, beacons, portals and a
+  few more. Lava is left out: it fills caves, and only the nearest of it would be lit.
+- **The format** (`docs/block-lights.md`, format 1) is Bedrock's shape, a map from block id to `light_color` and
+  `light_type`, so its entries paste in, with what a block needs beyond a colour: tags, `when` on block-state
+  properties, `reach` (the state's own light level unless written, so unlit states need no condition), `intensity`,
+  where in the block the light is (`at`), a second end for a rod (`to`), a `facing`, `rotate_by` a facing or axis
+  property, and `stand_in`, on by default: the light stands in for the block's game light, so the block's warm light
+  turns the pack's colour. One light a state. A block's own entry beats a tag's; between files the higher `priority`
+  wins, then the file id; `[]` takes a light away. Files are `assets/<namespace>/luminel/block_lights/*.json`, read
+  with the game's resources, so F3+T reads them again. A mistake is logged with file and line and costs its own light
+  only; unknown keys are logged and passed over, so a later format can add keys; ids naming no block here are only
+  counted, as a pack serving several versions or optional mods must list them.
+- **Finding the blocks.** `render/BlockLightSections` keeps its own slots over the window of 8 by 8 by 8 sections the
+  grids use (`SectionWindow`), read nearest first within its budget. A section whose palette holds no listed state is
+  passed without a look at its blocks. It is read again when a block changes in a section that holds listed blocks
+  (or to a listed state), when its chunk arrives, and in turn, one a frame, as the grids' safety net. A solid block
+  shut in by solid blocks within its section gets no light. Blocks side by side along x that share a point light are
+  one segment light, which stands in for every block it passes through, so a lit floor is a light a row.
+- **Placing.** The lights go through the public API as the owner `luminel-blocks` (an owner's id takes no colon), a
+  group a section, each light by its handle, so a change in a section touches only the lights that changed. The groups
+  rank low, so a mod's lights are drawn first. At most 1,024 are placed, the nearest sections' first (a section's
+  nearest where it gets only some), chosen again when the blocks found change, or the camera has moved four blocks
+  while more are found than placed; the registry's own cap of 4,096, refused in order of arrival, is never reached.
+  1,024 is four times what a backend draws, so those in sight are placed however the camera turns, and each frame's
+  ranking stays a quarter of what the cap would let it be. Nothing is kept or read while no pack lists a block or no
+  backend draws, so under a shader pack that draws no lights there are none.
+- **Bounds.** 0.3 ms a frame for reading and placing together (a section being read, or sixteen lights being placed,
+  may run past it); 256 lights kept of a section, so 512 slots hold at most 131,072 entries of 12 bytes and a record.
+- **Not done.** Blocks aboard Sable's ships; items, entities and particles; a Java hook; a block lit only by a tag
+  the server sends later than the level (tags are read as a state is first met, and forgotten with the level).
+- **Cost, measured** on 1.21.11 NeoForge, a flat world at midnight, a square field of lanterns side by side on the
+  ground seen whole from 45 blocks up, frame rate unlimited, the built-in pack off and on, two rounds each, with other
+  agents' clients running on the same GPU throughout, so the frame times are rough. Without the pack nothing changes:
+  about 1,050 frames a second with the pack off or on over bare ground, and 0.001 ms a frame for the search. 100
+  lanterns (20 lights): the pass 1.6 and 1.7 ms by its timer, the frame from 0.9 to 4.5 ms. 1,024 lanterns (96
+  lights): the pass 3.9 and 4.0 ms, the frame 0.9 to 5.0 ms. 4,096 lanterns (320 lights placed, 256 drawn): the pass
+  8.7 ms twice, the frame from between 1.1 and 3.4 ms to 10 ms. Finding and placing took 0.001 to 0.005 ms a frame
+  on average and 0.03 to 0.06 ms at most once the window was read. This is the worst kind of scene: every pixel within
+  reach of dozens of lights of reach 15, each standing in. Before runs of blocks were lit as one segment, a light a
+  block, the same fields read 10 ms for 100 lanterns and 17 to 19 ms for 1,024 (256 drawn), though with the game's
+  idle cap holding it to ten frames a second. A village or a fortress, lights far apart, was not measured.
+- **Played** (`block-lights`, with the smoke checks) on 1.21.11, 26.3 and 1.21.1 NeoForge and 1.21.11 and 1.21.1
+  Fabric: the pad beside a soul lantern read its blue over its red at -7, 6, -3, -6 and -3 without the pack and 91,
+  95, 78, 92 and 78 with it; the outranking pack's red raised its redness by 32 to 42, and its file changed to blue
+  and read again gave 95 to 113. The first frame after a pack is turned on spent 2 to 8 ms, once, which was not
+  traced; frames after it stayed under 0.06 ms. Whether the game's pack screen shows the built-in pack as made for
+  another version was not looked at: one `pack.mcmeta` serves 1.21.1 to 26.3 by naming both the old and the new range
+  of formats, and no log complained.

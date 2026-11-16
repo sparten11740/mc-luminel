@@ -7,6 +7,7 @@ import dev.luminel.api.LuminelApi;
 import dev.luminel.backend.Backend;
 import dev.luminel.backend.BackendSelector;
 import dev.luminel.backend.Frame;
+import dev.luminel.blocks.BlockLightLoader;
 import dev.luminel.client.ClientConfig;
 import dev.luminel.client.DebugOverlay;
 import dev.luminel.compat.ApiCopies;
@@ -17,6 +18,7 @@ import dev.luminel.lights.LightRegistry;
 import dev.luminel.lights.Sight;
 import dev.luminel.lights.Viewpoint;
 import dev.luminel.render.GameLightGrid;
+import dev.luminel.render.LevelBlockLights;
 import dev.luminel.render.LevelGameLight;
 import dev.luminel.render.LevelOcclusion;
 import dev.luminel.render.OcclusionGrid;
@@ -64,6 +66,9 @@ public final class LuminelClient {
     private final LevelGameLight gameLight = new LevelGameLight();
     /** The lights drawn as lines in the world while {@code /luminel debug} has it on. */
     private final DebugOverlay debug = new DebugOverlay();
+    /** The lights resource packs give blocks (docs/block-lights.md), read with the game's resources. */
+    private final BlockLightLoader blockLightPacks = new BlockLightLoader();
+    private final LevelBlockLights blockLights = new LevelBlockLights(blockLightPacks::rules);
     /** The backend that drew the last frame; none until one has. */
     private Backend active = Backend.NONE;
     /** How many lights the last frame handed its backend, fading ones among them. */
@@ -233,6 +238,7 @@ public final class LuminelClient {
         if (active != Backend.NONE) {
             sable.frame(Minecraft.getInstance().level, camera.x, camera.y, camera.z);
         }
+        blockLights.frame(active != Backend.NONE, Minecraft.getInstance().level, camera);
         double viewDistance = Minecraft.getInstance().options.getEffectiveRenderDistance() * CHUNK_BLOCKS;
         Viewpoint view = new Viewpoint(camera.x, camera.y, camera.z, partialTick, viewDistance,
             sightThrough(frame.cullFrustum()));
@@ -271,12 +277,14 @@ public final class LuminelClient {
     /** Notes a block's new state, as the client level changes it, for the blocks that stop light. */
     public void blockChanged(BlockPos pos, BlockState state) {
         occlusion.blockChanged(pos, state);
+        blockLights.blockChanged(pos, state);
     }
 
     /** Notes a chunk arriving in the client level, for the blocks that stop light. */
     public void chunkArrived(ChunkAccess chunk) {
         occlusion.chunkArrived(chunk);
         gameLight.chunkArrived(chunk);
+        blockLights.chunkArrived(chunk);
     }
 
     /** Notes the game's light changing in a section of the client level, by its section coordinates. */
@@ -288,6 +296,7 @@ public final class LuminelClient {
     public void chunkLeft(ChunkAccess chunk) {
         occlusion.chunkLeft(chunk);
         gameLight.chunkLeft(chunk);
+        blockLights.chunkLeft(chunk);
     }
 
     /**
@@ -467,6 +476,16 @@ public final class LuminelClient {
     /** The game's own light round the camera, as kept for the level the player is in. */
     public LevelGameLight gameLight() {
         return gameLight;
+    }
+
+    /** What reads the lights resource packs give blocks, which the loader's entry point has the game call. */
+    public BlockLightLoader blockLightPacks() {
+        return blockLightPacks;
+    }
+
+    /** The lights resource packs give blocks, as kept for the level the player is in. */
+    public LevelBlockLights blockLights() {
+        return blockLights;
     }
 
     /**

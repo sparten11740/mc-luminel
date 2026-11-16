@@ -9,6 +9,8 @@ passes paint over anything put in sooner), without its grading, bloom, fog and s
 in `config/luminel.json` draws them there all the same. A pack that declares Luminel's contract (docs/shader-packs.md)
 lights its world with the lights itself, inside its own lighting: the backend `shaderpack` hands it each frame's
 lights as the texture `luminel:lights`, and the API says light is drawn.
+Resource packs and mods' assets give blocks lights without code (docs/block-lights.md): Luminel lists none itself
+and carries a resource pack for vanilla's glowing blocks, off until the player turns it on.
 `README.md` is for the library's users, players and mod developers; how to build, run and test it is here.
 
 Our renderer lights the opaque world from the depth buffer alone, judged in game by screenshots and frame cost. It
@@ -67,7 +69,12 @@ the example and its copy together, and the guide's prose with any change to what
   face it lies on, nowhere when set into a block), and the pass's times, written with a full stop whatever the system's
   language, and the shader-pack contract: the texture's packing read back as the include reads it (the header, the
   lights to the bit, the caps of 256 lights and 32 a tile, every light reaching a position found in its tile), the
-  backend that writes it, and the include against the renderer's maths and the packing's layout. The build with its
+  backend that writes it, and the include against the renderer's maths and the packing's layout, and the packs' block
+  lights: a file read (an entry as Bedrock writes one, reach by light level, the states a light holds for, a light
+  turned with its block's facing, each mistake with its line at the cost of its light alone) and the lights placed
+  for the blocks found (blocks side by side one segment between them, taken away as a block goes, a chunk leaves or a
+  section passes out of the window, the nearest
+  sections' kept past the most placed, read and placed within a frame's budget). The build with its
   tests, the audit and the boots are the automated checks, and the renderer is judged in game.
 - `luminel-api/` builds the API alone, `dev.luminel.api` from the shared tree, as `dev.luminel:luminel-api` at the
   library's version, compiled for Java 17 against JOML; `./gradlew :luminel-api:publishToMavenLocal` puts it, with its
@@ -268,6 +275,13 @@ the example and its copy together, and the guide's prose with any change to what
   on and askew, each show red and blue over green by at least 0.3 of their brightest channel, neighbours in a row
   within 8 in every channel (0.5 and 3 played), where pixels the strip's facing let go kept the warm game light in
   streaks (0.11, and 29 askew). Skipped as `stand-in` is.
+- `block-lights`, a play test too: a soul lantern on the pad's centre has no light placed for it while no pack lists
+  it; with the built-in pack on (`luminel:packs on coloured_vanilla_lights`) one light is placed and the pad 1.5
+  blocks east reads its blue over its red at least 30 higher (-7 to 92 played); a pack the check writes into
+  `run/resourcepacks`, outranking it, raises that spot's redness by at least 20, and once its file is changed and
+  the resources loaded again (`luminel:packs reload`) reads blue; a mistake in that file is logged with the pack and
+  line 6; and with both packs off no light is placed and the pad is within 5 of where it began. `--shots` keeps a
+  night scene of fourteen of vanilla's glowing blocks with the pack off and on.
 - `ship-light`, a play test with Sable (`--mods sable`; skipped where `luminel:status` says `sable=false`): a deck of
   white concrete five blocks square, laid on the pad four blocks west of its centre, is assembled into a ship
   (`sable assemble area`), which rests on the pad; a red light at the place in the ship's plot 1.5 blocks over the
@@ -357,8 +371,11 @@ the example and its copy together, and the guide's prose with any change to what
   `luminel:watch start <x,y,z>` and `luminel:watch stop`, the second answering a row for each frame between
   them with the colour, intensity and fade the light at that place was handed to the backend with, how many blocks it
   was handed standing in for (`stands_in`), and the client tick and partial tick of the frame
-  (`LuminelClient.watchFrames`). They place their lights as the test owner
-  `luminel-test`, through the public API.
+  (`LuminelClient.watchFrames`); and `luminel:packs on|off <pack>`, turning the resource packs whose id holds that
+  on or off as the resource pack screen does, and `luminel:packs reload`, loading the game's resources again as F3+T
+  does. The status also says `block_lights` (the blocks and tags packs list, the blocks found round the camera, the
+  lights placed for them and what a frame spent on it) and `block_lights_read`, how often the packs were read. They
+  place their lights as the test owner `luminel-test`, through the public API.
 
 ## Layout
 
@@ -412,6 +429,15 @@ the example and its copy together, and the guide's prose with any change to what
   says what the loader says of other mods, `compat/ApiCopies` warns as Luminel starts when another mod's jar carries a
   copy of the API (its class loader finding it twice, or the API loaded from a jar not Luminel's), and
   `compat/PlayTests` hands the client to the play tests' commands by name when Blockpilot is loaded;
+  `blocks/` the lights resource packs give blocks (docs/block-lights.md, docs/plan.md 8): `BlockLightFile` a pack's
+  file as read, through `LinedJson` so each mistake has its line, into `BlockLightRule`s; `BlockLightLoader` reads
+  every `assets/<namespace>/luminel/block_lights/*.json` each time the game loads its resources; `BlockLightRules`
+  answers each block state's `StateLight`, worked out once a state (a block's own entry before a tag's, files by
+  priority); `BuiltInPack` names the resource pack the jar carries in `resources/resourcepacks`;
+  `render/BlockLightSections` finds the listed blocks in the sections of the window round the camera and places
+  their lights as the owner `luminel-blocks`, a group a section at low priority, blocks side by side along x that
+  share a point light lit as one segment, at most 1,024 lights, the nearest sections' first, within 0.3 ms a frame, and `render/LevelBlockLights` keeps it for the level the player is in while packs
+  list any block and a backend draws, reading the level's sections and told of chunks and block changes;
   `client/ClientConfig` the player's settings in `config/luminel.json` (`backend`: `auto` or a backend's id;
   `drawUnderShaderPacks`, false by default; `shadows`, true by default; a key it does not know passed over);
   `render/LightBlocks`
@@ -488,7 +514,10 @@ the example and its copy together, and the guide's prose with any change to what
   draw after the lights, the game's model-view matrix holding the level's view meanwhile.
   `resources/assets/luminel/shaderpack/luminel.glsl` is the contract's include, which packs copy, written by
   `tools/include.mjs`. `platform/neoforge/` and `platform/fabric/` hold each loader's entry point, which starts the
-  client, ticks it, registers the command and tells it of chunks arriving in the client level and leaving it, and each
+  client, ticks it, registers the command and tells it of chunks arriving in the client level and leaving it, each
+  loader's `NeoForgeResources` or `FabricResources`, which has the game call `BlockLightLoader` as it loads its
+  resources (NeoForge's reload-listener events; on Fabric the game's own resource manager, told once the client has
+  started) and offers the built-in resource pack (`AddPackFindersEvent`, Fabric's resource loader), and each
   loader's `mixin/ClientLevelMixin`, handing it every block the client level changes (`ClientLevel.setBlocksDirty`, the
   same on every version), and `mixin/ClientChunkCacheMixin`, every section whose light the game's light engine has
   changed (`ClientChunkCache.onLightUpdate`), which no loader's event does; NeoForge's mixin config is
@@ -598,6 +627,7 @@ the example and its copy together, and the guide's prose with any change to what
   and `WatchedFrames`, the frames `luminel:watch` records. A
   source set of its own (`luminel/playtest.gradle.kts`) that every build compiles against Blockpilot's API and the dev
   client runs as part of the mod, but the jar never holds.
+  `ResourcePacks` turns the game's resource packs on and off for `luminel:packs`.
   `tools/playtest.mjs` drives them (see Testing in the dev client).
 
 - `luminel-packs/src/main/java/dev/luminel/packs`: Luminel for Shader Packs. `LuminelPacks` is what starts on a
@@ -672,7 +702,10 @@ the example and its copy together, and the guide's prose with any change to what
   waits); the lights' visibility volumes, and their ship volumes, are worked out on the CPU within a millisecond a
   frame together, again only as a light moves (in a ship's frame, for a ship volume) or a block in its box changes,
   and the shader reads one texel a light a pixel, none inside the light's clear box, and one more for a light a ship
-  may shadow. Nothing
+  may shadow. The packs' block lights cost nothing while no pack lists a block or no backend draws; otherwise sections
+  are read and lights placed within 0.3 ms a frame (a section being read, or sixteen lights being placed, may run
+  past it), a section read again only as a block changes in one that holds listed blocks, a chunk arrives, or in
+  turn, one a frame; at most 256 lights are kept of a section and 1,024 placed. Nothing
   scans anything every tick without a bound. A performance claim is measured in game, never assumed.
 - **Versions.** New rendering code goes in the version tree; the shared tree uses nothing that changed names between
   Minecraft versions where a stable name exists (JOML, Brigadier, `Vec3`, `RenderTarget`).

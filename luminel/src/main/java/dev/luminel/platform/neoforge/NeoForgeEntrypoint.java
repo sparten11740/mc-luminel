@@ -57,6 +57,7 @@ public final class NeoForgeEntrypoint {
         client = new LuminelClient(Backends.make(NeoForgeEntrypoint::modVersion, iris), iris,
             Sable.of(NeoForgeEntrypoint::modVersion), config);
         NeoForgeRendering.wire(modBus, client);
+        NeoForgeResources.wire(modBus, client.blockLightPacks());
         PlayTests.offer(client, ModList.get().isLoaded(PlayTests.BLOCKPILOT));
         NeoForge.EVENT_BUS.addListener(this::tick);
         NeoForge.EVENT_BUS.addListener(this::registerCommands);

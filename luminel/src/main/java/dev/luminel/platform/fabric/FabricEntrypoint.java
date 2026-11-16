@@ -51,6 +51,7 @@ public final class FabricEntrypoint implements ClientModInitializer {
         LuminelClient client = new LuminelClient(Backends.make(FabricEntrypoint::modVersion, iris),
             iris, Sable.of(FabricEntrypoint::modVersion), config);
         FabricRendering.wire(client);
+        FabricResources.wire(client.blockLightPacks());
         PlayTests.offer(client, loader.isModLoaded(PlayTests.BLOCKPILOT));
         ClientTickEvents.END_CLIENT_TICK.register(minecraft -> client.tick());
         ClientCommandRegistrationCallback.EVENT.register(
