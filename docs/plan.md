@@ -1169,9 +1169,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   its reach apart, a facing light as an area light half a block behind it, or nearer where a solid block stands behind
   it (below). Decided 15 November 2026 from the same scenes drawn by both, with their cost (16, 64, 256 lights: ours
   +0.16, +0.82, +4.28 ms a frame, Veil +1.51, +3.52, +4.84 ms, on an M1 Max): our renderer stays first on 1.21.1
-  (`"backend": "auto"`), Veil the player's opt-in (`"veil"`). The same light looks far dimmer under Veil (cubic falloff,
-  times the surface's colour), so a mod tuned on the renderer every node draws with would look wrong on one version;
-  Veil also costs more below 256 lights, cannot draw beside Iris and waits ten seconds after joining. Its strengths,
+  (`"backend": "auto"`), Veil the player's opt-in (`"veil"`). The same light looked far dimmer under Veil (cubic
+  falloff, times the surface's colour), until it was matched to ours (below); Veil also costs more, cannot draw beside
+  Iris and waits ten seconds after joining. Its strengths,
   colour following the surface and true normals, are for our renderer to learn. Its shadows (15 November 2026) are
   Veil's own occlusion (`setOcclusionEnabled`, from 4.3): a ray marched per pixel through a grid of the blocks round the
   camera, 64 a side, that Veil keeps itself, so the client keeps none for it (`Backend.needsOcclusionGrid`); a light
@@ -1213,9 +1213,23 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   blocks from the spot under it in a cone of 30 and 40 degrees: Veil 4.4.2 +23, +22, +18, +14, +5, 0, our renderer +92,
   +86, +76, +62, +26, 0, the same pool a quarter as bright; Veil 4.3.2 +23, +17, +9, +3, +1, 0. In the `spot` check's
   cone of 10 and 20 degrees, 0.05 to 1.3 blocks out, Veil 4.4.2 reads +23, +23, +20, +10, +1, 0 against ours +92, +90,
-  +84, +49, +7, 0. The `spot` check fails under `--backend veil` on brightness alone, as `walls` and `mounted` do: +23
-  under the spot, 0 beside it and 0 aimed sideways with Veil 4.4.2, +19, 0 and 0 with 4.3.2 (a point light tints the
-  spot beside it +4 under both).
+  +84, +49, +7, 0; `spot`, `walls` and `mounted` failed under `--backend veil` on brightness alone.
+  Brightness, since 16 November 2026: Veil's light falls off as (1 - d/R)^3, ours as (1 - s)^2 / (1 + s), and Veil adds
+  it times the surface's colour where ours screens it in. Each light is now two of Veil's at one place
+  (`VeilLights.Lobe`): one of radius 1.1 times the reach at 3.66 times the brightness and one of 0.8 at -2.65 times,
+  which sum to our falloff within 0.006 of the light's strength, all times 1.1 for white concrete's colour. A segment's
+  points are dimmed by how much they overlap 0.4 of the reach beside its middle; an area light drawn from behind its
+  strip reaches that much farther (at most 0.4 of the reach) and is brighter by the cube of the ratio, so straight out
+  of its facing it falls off from the strip. Read on 1.21.1 NeoForge, ours in brackets: a red point of reach 3, 1.5
+  blocks up, 0.05 to 2.6 blocks out, +88 +73 +47 +21 +6 +1 (+88 +72 +44 +20 +5 0); the spot above +91 +87 +79 +66 +29
+  +1 under 4.4.2 (+91 +86 +76 +61 +27 +1), +87 +69 +39 +15 +3 0 under 4.3.2; a strip of reach 3 a block up facing down
+  +141 +122 +88 +53 +25 +7 (+141 +109 +63 +29 +9 +1), wider as Veil sees the pad from half a block behind the strip; a
+  strip lying on the pad, 0.35 to 1.6 blocks out, +60 +56 +43 +26 (+148 +116 +57 +25), as Veil lights along an area
+  light's own plane at half strength where ours lifts the light off its surface. Veil's shading still differs: a
+  surface turned away from a point keeps 0.4/1.4 of its light (the top of `mounted`'s lamp glows), and an area light
+  shines half way round behind its plane. The checks under `--backend veil` hold with both Veils (docs/checks.md). The
+  cost: by the frame time with 4.3.2, shadows off and other sessions' clients running, 16, 64 and 256 lights from 48
+  blocks up cost +2.4, +7.2 and +16.7 ms over no backend, against +2.0, +4.3 and +9.9 drawn as one of Veil's each.
 
 ## 6. Testing
 

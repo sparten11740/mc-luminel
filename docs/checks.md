@@ -321,6 +321,25 @@ the wall, `mounted` +87 and +79, `quiet` held. Under `--backend veil` with 4.3.2
 `walls` west +26, east +10, 0 with the wall, +10 with shadows off; `mounted` +11 and +38 (+39 before); `lights` +22 and
 +21, failing on brightness; `quiet` held.
 
+### Veil as bright as ours, 1.21.1 NeoForge
+
+Each light drawn as two of Veil's (docs/plan.md 5), played with `--backend veil lights segment spot walls mounted
+quiet`, and the same checks without `--backend`, where our renderer draws:
+
+| | Veil 4.4.2 (`--mods veil`) | Veil 4.3.2 (`--mods sable`) | ours |
+|---|---|---|---|
+| `lights` | +88, +85 | +88, +85 | +88, +75 |
+| `segment` | 97, 120, 97 | 97, 120, 97 | 91, 120, 91 |
+| `spot` | beside +26; under +91, 0; 0 | +26; +78, 0; 0 | +24; +91, 0; 0 |
+| `walls` | +84, +44; +84, 0; +44 | +84, +44; +84, 0; +44 | +71, +33; +71, 0; +33 |
+| `mounted` | +61, +97 | +49, +97 | +87, +79 |
+| `quiet` | held | held | held |
+
+Every check held; under 4.3.2 the first `lights` on a fresh client read +0, before Veil's ten seconds were up, and +88
+played again. Seen side by side with ours: the pad under the red light and the spot's pool the same to the eye. In
+`mounted` the strip's glow on the pad is wider and softer at the wall's foot, and the top of the lamp glows pink, as
+Veil lights a surface turned away from a point at 0.4/1.4; with shadows off the pad beyond the wall reads brighter.
+
 ### Cost at a real 1080p window, 1.21.11 NeoForge
 
 How: the dev client's window set to 960 by 540 points, which this Mac's Retina screen draws at 1920 by 1080 pixels:
