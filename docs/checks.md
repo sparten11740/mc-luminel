@@ -508,3 +508,22 @@ wrong.
 Not played: Sodium, Embeddium, Iris or any shader pack (so `packs`, `contract`, `fog` and `bloom` not at all), Vulkan,
 Sable anywhere but 1.21.1 NeoForge, or Veil held as the backend. No screenshots were taken or looked at, and no cost
 was measured.
+
+## Posed lights aboard, the frame's own fade, and `smooth` at any frame rate, 16 Nov 2026
+
+Played at 7018bde, other agents' clients running throughout. 1.21.1 NeoForge with Sable, every check: all held, the
+four that need a shader pack skipped. `ship-cabin` read the floor +196 and the pad outside 0, turned or not, and again
++196 and 0 with the light given in a pose of the ship in its plot's coordinates (`luminel:pose ship`); before the fix
+that pose's light read +77, lit as a light in the open world round the ship, though the nearest ship still kept the
+pad outside dark. `ship-light` +89 and 0, `ship-roof` 0, +36 and +126, `timer` 0.072 and 1.346 ms, the rest as in the
+table above within a unit or two. 1.21.11 NeoForge, the smoke checks, `fades` and `smooth`: all held, `fades` 89, 57,
+31 and then 0 a tick apart, `smooth` ten frames part-way in its first round of two changes.
+
+`smooth` now goes from red to blue and back until a frame part-way is seen, each round's changes a tick later than the
+last's. Capped at ten frames a second (`maxFps:10` in the run's options) on 1.21.11 NeoForge it held, two frames
+part-way in its second round of two changes; before the changes were spread it failed there every time, twelve changes
+and none part-way, each change landing on the first of the two ticks the game runs before each frame. With easing
+taken out of `PlacedLight` it failed, twelve changes, 396 frames, none part-way.
+
+`shown()` working the frame's fade out ahead is held by unit tests only; no mod's fallback was watched cross-fading in
+game.
