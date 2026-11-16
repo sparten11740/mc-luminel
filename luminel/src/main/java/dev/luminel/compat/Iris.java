@@ -16,7 +16,8 @@ import java.util.Optional;
  * <p>Whether a pack declares the contract is read from the custom textures Iris gathered from its shaders.properties,
  * with the pack's options applied: Iris's public API has no such question, so it is asked of Iris's own classes
  * ({@code Iris.getCurrentPack()}, {@code ShaderPack.getIrisCustomTextureDataMap()}), which have kept these names from
- * Iris 1.8 to 1.11. Should they change, no pack is taken to declare it, and the lights are drawn as for any pack.
+ * Iris 1.8 to 1.11. Should they change, no pack is taken to declare it, and the lights are drawn as for any pack. A
+ * question that fails is logged once and not asked again.
  */
 public final class Iris {
     /** Iris's mod id, by which the loader says whether it is there. */
@@ -35,18 +36,22 @@ public final class Iris {
     private static final String RESOURCE_CLASS = "net.irisshaders.iris.shaderpack.texture."
         + "CustomTextureData$ResourceData";
 
-    /** The API instance and its question, or null when Iris is not loaded or its API could not be reached. */
+    /** The API instance, or null when Iris is not loaded or its API could not be reached. */
     private final Object api;
-    private final Method shaderPackInUse;
+    /** Whether Iris's API was found, though its question may since have failed. */
+    private final boolean present;
+    /** The API's question, or null when it could not be reached or has failed. */
+    private Method shaderPackInUse;
     /**
-     * Iris's own questions, or all null when they could not be reached: the pack in use, its custom textures by the
-     * names its properties give them, and a texture's namespace and path, asked of a texture of {@link #resourceClass}.
+     * Iris's own questions: the pack in use, its custom textures by the names its properties give them, and a
+     * texture's namespace and path, asked of a texture of {@link #resourceClass}, which is null when they could not be
+     * reached or one has failed.
      */
     private final Method currentPack;
     private final Method customTextures;
     private final Method textureNamespace;
     private final Method texturePath;
-    private final Class<?> resourceClass;
+    private Class<?> resourceClass;
     /** The pack last asked about, and whether it declares the contract, so that each pack is read once. */
     private Object askedPack;
     private boolean askedDeclares;
@@ -69,6 +74,7 @@ public final class Iris {
         }
         api = foundApi;
         shaderPackInUse = foundMethod;
+        present = foundMethod != null;
         currentPack = internals[0];
         customTextures = internals[1];
         textureNamespace = internals[2];
@@ -104,19 +110,30 @@ public final class Iris {
 
     /** Whether Iris is loaded and its API was found. */
     public boolean present() {
-        return shaderPackInUse != null;
+        return present;
     }
 
-    /** Whether a shader pack is drawing the world right now; false without Iris. */
+    /** Whether a shader pack is drawing the world right now; false without Iris, and the pack forgotten then. */
     public boolean shaderPackInUse() {
-        if (shaderPackInUse == null) {
-            return false;
+        boolean inUse = false;
+        if (shaderPackInUse != null) {
+            try {
+                inUse = (Boolean) shaderPackInUse.invoke(api);
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                shaderPackInUse = null;
+                Luminel.LOGGER.warn("Iris's API failed; no shader pack is taken to be in use from now on", e);
+            }
         }
-        try {
-            return (Boolean) shaderPackInUse.invoke(api);
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            return false;
+        if (!inUse) {
+            forgetPack();
         }
+        return inUse;
+    }
+
+    /** Lets go of the pack last asked about, which Iris may have dropped. */
+    private void forgetPack() {
+        askedPack = null;
+        askedDeclares = false;
     }
 
     /**
@@ -131,11 +148,16 @@ public final class Iris {
         try {
             Object pack = ((Optional<?>) currentPack.invoke(null)).orElse(null);
             if (pack != askedPack) {
+                boolean declares = pack != null && namesLightsTexture(pack);
                 askedPack = pack;
-                askedDeclares = pack != null && namesLightsTexture(pack);
+                askedDeclares = declares;
             }
             return askedDeclares;
         } catch (ReflectiveOperationException | RuntimeException e) {
+            resourceClass = null;
+            forgetPack();
+            Luminel.LOGGER.warn("Iris's shader packs could not be read; no pack is taken to draw Luminel's lights"
+                + " itself from now on", e);
             return false;
         }
     }
