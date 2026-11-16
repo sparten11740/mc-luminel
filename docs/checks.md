@@ -527,3 +527,62 @@ taken out of `PlacedLight` it failed, twelve changes, 396 frames, none part-way.
 
 `shown()` working the frame's fade out ahead is held by unit tests only; no mod's fallback was watched cross-fading in
 game.
+
+## Stand-ins shaded once and given back as they fade, 16 Nov 2026
+
+A light standing in for its blocks' game light is now shaded once a pixel and both grids are read together, and its
+blocks' warm light comes back as it fades out, removed, rather than at once.
+
+### Cost, 1.21.11 NeoForge
+
+How: the prototype's world of the scenes in docs/plan.md 5, each seen as the prototype saw it, the dev client's own
+window (vsync on), and a scratch build, not committed, that drew either the earlier stand-in shader or this one by a
+switch, began the timer's average afresh at each switch and timed a frame every 50 ms rather than every 250. Each
+reading was taken 120 ticks after its switch: lights not standing in, then the earlier shader and this one in turn,
+four rounds in one session with no other Minecraft client running, medians in ms (the 16 lamps from a second such
+session, as the first's last two rounds read every variant slower, those not standing in too):
+
+| | not standing in | before | now |
+|---|---|---|---|
+| a light-blue strip in a closed room | 1.56 | 3.73 (+2.17) | 3.05 (+1.49) |
+| the strip under the night sky | 1.39 | 3.18 (+1.79) | 2.61 (+1.22) |
+| three lamps in a closed room | 2.36 | 5.21 (+2.86) | 4.42 (+2.07) |
+| 16 lamps filling the screen | 4.22 | 8.10 (+3.87) | 7.07 (+2.84) |
+
+Rounds agreed within 0.25 ms of their medians but for the noted session. The figures docs/plan.md gave before (+0.35 to
++1.23) came from the shipped timer's average over its last 120 timed frames, a quarter of a second apart, read 10 s
+after each change, so each held 20 s of the frames before it; read so, consecutive variants came out within a few
+microseconds of one another whatever they drew. Along the way, in sessions alike (the first two with other
+sessions' clients running): reading both grids once and summing how far each light reaches before shading any, the
+lights still shaded twice, cut the closed room's strip from +1.41 to +0.92 but not the 16 lamps (+4.13 to +4.66);
+shading only until enough cut the 16 lamps to +3.13; keeping what the first four shaded deliver as whole colours,
++3.32 and +3.48 against +3.45 and +3.87 before; keeping 16 shares in an array, +5.64; 16 shares four to a vector,
++2.84. Timed with the GPU kept busy (the frame rate unlimited, or the quad drawn eight times a frame) the variants
+could not be told apart, the repeated unblended quads seemingly drawn once. Shadows off cut the closed room's strip by
+about 0.5 ms standing in or not, so shading is not what is left: a pixel the stand-in lights reach reads the
+nine blocks of both grids and eight lightmap colours, where in the game's dim night light a pixel not standing in
+reads one block. The +0.2 ms aimed at is not met.
+
+The picture: each scene shot 1280 wide standing in under both shaders, the lightmap's block light flicker held still by
+the scratch build (it moved every pixel lit by a block by up to 11 of 255 between shots), and the rain stopped, differs
+by 1 of 255 at most, in 1 (the strip under the sky) to 151 (the 16 lamps) of 920,320 pixels.
+
+### The play tests
+
+Each node in a client of its own, no other client running but the noted:
+
+- 1.21.11 NeoForge, `stand-in stand-in-fade surface strength grey-wall walls quiet`: all held. `stand-in`: blueness
+  beside the strip -9 by the game's light alone, +21 to +22 with the strip over it, +82 standing in (red 178, 198,
+  106). `stand-in-fade`: the strip handed standing in for its 7 blocks on every frame of its fade (four frames at
+  about 20 frames a second, 16 at 60), and the pad beside it, a tick apart, red 106 standing in, then 120, 155, 175,
+  176 against 178 alone. With the blocks let go at once, as before, both failed: no frame of the fade handed standing
+  in, and the samples 105, 190, 182, 176, the second redder than the game's light alone (180), under the fading blue.
+- 1.21.1 NeoForge, the same checks: all held; `stand-in` +74, red 105; `stand-in-fade` 106, 125, 152, 170 against
+  169. With Sable 2.0.6 and Veil 4.3.2: all held, the log quiet, once the shader wrote `+= 1` for two increments:
+  Veil writes `at++;` standing as a statement out again without its semicolon, and failed to compile the stand-in
+  shader until then.
+- 26.3 NeoForge, the same checks: all held; `stand-in` +84, red 106; `stand-in-fade` 106, 136, 154, 177 against 178,
+  and 107, 125, 152, 179 against 176 on a second run.
+
+Not played: Fabric, 26.1.2, 26.2, Sodium or a shader pack; a light taking its blocks over as it fades in was checked by
+the unit tests (`StandInsKeptTest`) and not in game; the cost was measured on 1.21.11 alone.

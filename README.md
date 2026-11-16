@@ -204,11 +204,12 @@ A contraption's pose is its own transform the same way. A Sable ship needs none 
   to its reach; `LuminelApi.status().shadows()` says whether shadows are drawn at all on this client.
 - A coloured lamp's block gives off the game's own light, which is warm white, and a coloured light over it comes out
   pale. `light.standingIn(true)` has the light stand in for the game light of the light-emitting blocks it lies in:
-  where the light falls as strong as that game light, Luminel takes it out of the picture, and turns the rest of it
-  to the light's hue, so a light-blue strip reads blue on the floor beside it. Only the picture changes, never the
-  world's light or mob spawning. Give such a light the reach of its block's light level, `Light.reachOfLevel(level)`.
-  It is off unless asked for; `LuminelApi.status().standIns()` says whether it is drawn (under Luminel's own
-  renderer), and `/luminel status` how many blocks the lights stand in for.
+  where the light falls as strong as that game light, Luminel takes it out of the picture, and turns the rest of it to
+  the light's hue, so a light-blue strip reads blue on the floor beside it; the warm light gives way as the light fades
+  in and comes back as it fades out. Only the picture changes, never the world's light or mob spawning. Give such a
+  light the reach of its block's light level, `Light.reachOfLevel(level)`. It is off unless asked for;
+  `LuminelApi.status().standIns()` says whether it is drawn (under Luminel's own renderer), and `/luminel status` how
+  many blocks the lights stand in for.
 - Lights are placed on the client's main thread, and groups given settings there once they have had a light; owners and
   groups may be made, and groups given their settings before their first light, on any thread, as in a field holding
   `owner.group().lease(20)` set as an object is made. Calls made before Luminel starts are kept until it does, up to

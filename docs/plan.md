@@ -148,8 +148,10 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   a group naming blocks (`group.standInFor(x, y, z)`), was right for a light outside its block but left mods to keep
   blocks and lights in step. The registry works out each placed light's blocks as it is placed or moved
   (`lights.StandInPlaces`), never from the frame's choice, so the cap, sight and fades change nothing; a flash, a
-  light in a group that follows a pose and one in a ship's plot stand in for nothing; changing the flag is never
-  eased; and a light whose blocks change twice within a second stands in for nothing until it has rested one. The
+  light in a group that follows a pose and one in a ship's plot stand in for nothing; a light takes its blocks over as
+  it fades in, or over 150 ms once their light is worked out if that comes later, and one taken away gives them back
+  as it fades out, keeping them until its fade ends (section 5), but one told to stand in no longer lets them go at
+  once; and a light whose blocks change twice within a second stands in for nothing until it has rested one. The
   status and `luminel:lights` say how many blocks the lights stand in for and how many lights for none.
 - **Each owner's lights are capped** (decided 15 November 2026): `Selection` walks every placed light each frame,
   so one mod that adds lights and never removes them would slow every frame for every mod. An owner has at most 4096
@@ -414,16 +416,48 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   lamps of level 15 placed at once, one cluster of 13,364 blocks, 5.8 ms over 6 frames; a run of 80 strip blocks, 2.5
   ms over 3 frames (12,532 blocks), and 40 ticks of every strip changing colour worked nothing out again; a strip
   round a nine by nine room 0.6 ms in one frame; 256 lamps two blocks apart, the cap in one cluster, 7.1 ms over 8
-  frames; otherwise 0.01 ms a frame. The pass, by its timer, standing in against not, in turn over four rounds in one
-  session (two other mods' clients ran for part of it): a strip filling the view +0.35 to +0.58 ms on 2.0 to 2.2,
-  three lamps +0.46 to +0.76 on 3.1 to 3.2, 16 lamps filling the screen +0.88 to +1.23 on 5.4 to 5.6, each round's
-  first reading more: the stand-in lights are shaded twice, and their pixels read the second grid's nine blocks and
-  the first's again. What it does not do: past a light's reach the game's light keeps its warm colour (a light is to
-  be given `reachOfLevel` of its block's level); where several lamps' light overlaps the hue is mixed by distance,
-  not by whose light it is; a spot light recolours only in its cone; a light taken away lets its blocks go at once
-  while it fades over three ticks; translucents and particles keep the game's colour; the engine's rule is copied,
-  so a mod changing how light spreads would make the second grid drift; and under a shader pack, Veil's backend, a
-  pose or aboard a ship nothing is changed, the game's light drawn as it was.
+  frames; otherwise 0.01 ms a frame.
+
+  A light stands in as far as its colour's w says, in 255 steps (`LightBlocks.STANDS_IN`, `luminelStandInShare`):
+  how far it has taken its blocks over, over 150 ms from the frame the grid first shows the light without them, every
+  section that changed read again (`StandIns.takenOver`), times its fade; its recolouring and what it delivers to
+  replace the blocks' share are scaled by it. So a light fades in over its blocks' warm light, and takes them over as
+  smoothly when their light is worked out after it has faded in (the first in half a minute waits while the second
+  grid is read whole); and a light taken away while drawn keeps its blocks until its fade ends (`LightRegistry`), the
+  warm light coming back as its colour fades: on 1.21.11 NeoForge the pad beside the removed light-blue strip read
+  red 106 standing in, then a tick apart 120, 155, 175 and 176 against 178 by the game's light alone, where letting
+  the blocks go at once read 105 then 190, redder than either (`stand-in-fade`). Letting them go as the fade ends
+  works out what letting them go at once would have, so nothing more is worked out.
+
+  A pixel of a stand-in frame sums how far the lights standing in reach first, unshaded; one any of them reaches
+  reads the nine blocks of both grids once, each block's two bytes together (`luminelStandInLight`), and shades
+  those lights in turn only until what they deliver replaces the blocks' share wholly (`luminelStandInEnough`), more
+  changing nothing, keeping how much of its colour each of the first 16 shaded delivers, four to a vector, for the
+  loop that adds them to the pixel, so no light is shaded twice. Kept in an array indexed as the shader runs, which
+  the GPU holds in slower memory, they cost more than shading twice (16 lamps +5.6 ms against +3.5). The pass, by its
+  timer, standing in against not, in ms, on 1.21.11 NeoForge in one session with no other client running, each
+  reading 120 ticks after the average was begun afresh (a scratch build, not committed, timing a frame every 50 ms
+  rather than every 250), the earlier shader against this in turn, four rounds, medians; the 16 lamps from a second
+  such session, as the first's last two rounds read every variant slower:
+
+  | 1.21.11 NeoForge | not standing in | before | now |
+  |---|---|---|---|
+  | a light-blue strip in a closed room | 1.56 | 3.73 (+2.17) | 3.05 (+1.49) |
+  | the strip under the night sky | 1.39 | 3.18 (+1.79) | 2.61 (+1.22) |
+  | three lamps in a closed room | 2.36 | 5.21 (+2.86) | 4.42 (+2.07) |
+  | 16 lamps filling the screen | 4.22 | 8.10 (+3.87) | 7.07 (+2.84) |
+
+  The figures first given here (+0.35 to +0.58, +0.46 to +0.76, +0.88 to +1.23) were read 10 s after each change
+  from the timer's average over its last 120 timed frames, a quarter of a second apart, so each still held 20 s of
+  the frames before it. The picture is the earlier one's within 1 of 255 on every pixel of the four scenes, shot at
+  1280 wide with the lightmap's flicker held still. The +0.2 ms aimed at is not met: a pixel the stand-in lights reach
+  reads the nine blocks of both grids and eight colours of the lightmap where a pixel in the game's dim night light,
+  not standing in, reads one block, and lights of several colours seldom add up in one channel to enough to stop
+  shading early. What it does not do: past a light's reach the game's light keeps its warm colour (a light is to be
+  given `reachOfLevel` of its block's level); where several lamps' light overlaps the hue is mixed by distance, not
+  by whose light it is; a spot light recolours only in its cone; translucents and particles keep the game's colour;
+  the engine's rule is copied, so a mod changing how light spreads would make the second grid drift; and under a shader
+  pack, Veil's backend, a pose or aboard a ship nothing is changed, the game's light drawn as it was.
 - **Line lights** (16 November 2026, every tree, through the shared maths): a segment's strength falls from the
   nearest point of its stretch, as a point's does, so a segment of no length is a point, a strip's core is as bright
   however long the strip, and reach means what the API says; but how squarely a surface faces it is taken from the
@@ -1044,7 +1078,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   drawn, a wall keeping a light off the pad behind it (`walls`) and a light's own block shadowing nothing round it
   (`mounted`), each seen to fail without the shadows it checks; a light-blue strip standing in for its blocks' game
   light leaving the pad beside it blue (`stand-in`), which the same strip not standing in fails in the same play
-  (blueness +21 where 50 is asked); with Sable (`--mods sable`), a light at a block of a
+  (blueness +21 where 50 is asked), and giving its blocks' warm light back as it fades out, removed (`stand-in-fade`),
+  which letting the blocks go at once fails; with Sable (`--mods sable`), a light at a block of a
   ship's plot lighting the ship's deck where it is, and where it has been moved to (`ship-light`), seen to fail
   without the placement of lights aboard, a light in a closed cabin aboard leaving the pad outside dark, turned or not
   (`ship-cabin`), and a ship's table shadowing the pad under a light over it, its shadow going with the table
