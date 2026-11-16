@@ -1,14 +1,12 @@
 package dev.luminel.platform.fabric;
 
+import dev.luminel.LevelFrame;
 import dev.luminel.LuminelClient;
-import dev.luminel.backend.Frame;
-import dev.luminel.render.DebugLines;
 import dev.luminel.render.LightShaders;
 import java.io.IOException;
 import net.fabricmc.fabric.api.client.rendering.v1.CoreShaderRegistrationCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -17,11 +15,10 @@ import org.joml.Matrix4f;
  * The library's wiring into Fabric's render events on 1.21.1, as NeoForgeRendering's is into NeoForge's: the light
  * shaders are registered as the game loads its core shaders, the view and the camera are kept as the level starts to
  * draw (the renderer takes the projection from the game) and the frustum the game culls the level by once it is set
- * up, so the lights in sight are ranked first, and the lights are drawn once the opaque world, entities and block
- * entities included, is on the main target, just before the debug renderer and the translucent terrain. Under an Iris
- * shader pack they are drawn once the whole level is, over the pack's finished picture instead, through {@code
- * mixin.GameRendererMixin}, as Fabric has no event there, unless the pack draws them itself, handed them once the
- * frustum is set up, before the terrain is drawn.
+ * up, and {@link LevelFrame} is handed the moments the lights may be drawn at: there, before the terrain is drawn; once
+ * the opaque world, entities and block entities included, is on the main target, just before the debug renderer and
+ * the translucent terrain; and once the whole level is drawn, through {@code mixin.GameRendererMixin}, as Fabric has
+ * no event there.
  */
 public final class FabricRendering {
     /** The wiring the mixin reaches, once the client has started. */
@@ -44,14 +41,14 @@ public final class FabricRendering {
         CoreShaderRegistrationCallback.EVENT.register(FabricRendering::registerShaders);
         WorldRenderEvents.START.register(rendering::keepView);
         WorldRenderEvents.AFTER_SETUP.register(rendering::keepFrustum);
-        WorldRenderEvents.BEFORE_DEBUG_RENDER.register(rendering::drawAfterBlockEntities);
+        WorldRenderEvents.BEFORE_DEBUG_RENDER.register(context -> rendering.atOpaque());
         wired = rendering;
     }
 
-    /** Draws over the finished level when a shader pack is in use; called by the mixin once the level is drawn. */
+    /** Hands over the moment the whole level is drawn; called by the mixin. */
     public static void afterLevel() {
-        if (wired != null && wired.client.shaderPackInUse()) {
-            wired.drawLights();
+        if (wired != null) {
+            LevelFrame.afterLevel(wired.client, wired.modelView, wired.cameraPos, wired.cullFrustum);
         }
     }
 
@@ -66,29 +63,13 @@ public final class FabricRendering {
         cameraPos = context.camera().getPosition();
     }
 
-    /**
-     * Keeps the frustum the level is culled by once it is set up, and hands the client the frame there, before the
-     * terrain is drawn, for a backend drawing inside a shader pack, which reads the lights while it draws the level.
-     */
+    /** Keeps the frustum the level is culled by once it is set up, and hands over that moment, before the terrain. */
     private void keepFrustum(WorldRenderContext context) {
         cullFrustum = context.frustum();
-        client.beforeLevel(frame());
+        LevelFrame.beforeLevel(client, modelView, cameraPos, cullFrustum);
     }
 
-    /** Draws the lights after block entities without a shader pack, and the debug overlay's lines. */
-    private void drawAfterBlockEntities(WorldRenderContext context) {
-        if (!client.shaderPackInUse()) {
-            drawLights();
-        }
-        DebugLines.draw(client.debug(), client.registry(), cameraPos);
-    }
-
-    private void drawLights() {
-        client.drawFrame(frame());
-    }
-
-    /** The frame as kept this frame: the view, the camera and the frustum the game culled the level by. */
-    private Frame frame() {
-        return new Frame(modelView, cameraPos, Minecraft.getInstance().getMainRenderTarget(), cullFrustum);
+    private void atOpaque() {
+        LevelFrame.atOpaque(client, modelView, cameraPos, cullFrustum);
     }
 }

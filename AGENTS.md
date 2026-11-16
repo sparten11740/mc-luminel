@@ -619,9 +619,10 @@ the build: change the example and its copy together, and the guide's prose with 
   `render/RegisteredLightsTexture` the texture `luminel:lights` registered in the game's texture manager the first time
   it is written (an RGBA8 texture of the GPU API from 1.21.11, a plain OpenGL one on 1.21.1), `render/DebugLines` the
   debug overlay's lines (the game's gizmos from 1.21.11, gathered from `LevelFrame.beforeLevel`; its line render type
-  on 1.21.1, after block entities and the lights), and
-  `platform/<loader>/<Loader>Rendering` the wiring of the game's render events to them, which hands the frame over
-  before the level is drawn too: as the level's render state is extracted from 1.21.11 (NeoForge's
+  on 1.21.1, after block entities and the lights), `LevelFrame` the frame at each moment the wiring hands over (before
+  the level, the opaque world drawn, the whole level drawn), which decides by whether a shader pack is in use at which
+  the lights go, and `platform/<loader>/<Loader>Rendering` the wiring of the game's render events to it, which hands
+  the frame over before the level is drawn too: as the level's render state is extracted from 1.21.11 (NeoForge's
   `ExtractLevelRenderStateEvent`, Fabric's `END_EXTRACTION`), and on 1.21.1 once the sky is drawn (NeoForge's
   `AFTER_SKY`) or the frustum is set up (Fabric's `AFTER_SETUP`), and puts Luminel's line on the debug screen on
   NeoForge (an entry in the default profile from 1.21.11, `RegisterDebugEntriesEvent`;
@@ -631,10 +632,9 @@ the build: change the example and its copy together, and the guide's prose with 
   26.3's move of the
   GPU API to `com.mojang.renderpearl` made as renames (`luminel/stonecutter.gradle.kts`, which also has the shaders'
   headers take `//? if`): `render/DepthLightRenderer` is `DepthGpu` on the game's GPU API, `render/LightPipelines`
-  its two pipelines (the lights screened into the main colour, and `STAND_IN`, written unblended),
-  `render/QueryPassTimer` and `render/TimestampPassTimer` the pass's clock before and from 26.2, and
-  `LevelFrame` the frame both loaders' wiring hands on. The pass goes on after the opaque terrain and
-  entities up to 26.2; on 26.3, whose main pass is one render pass that no other may open inside of, once it has
+  its two pipelines (the lights screened into the main colour, and `STAND_IN`, written unblended), and
+  `render/QueryPassTimer` and `render/TimestampPassTimer` the pass's clock before and from 26.2. The pass goes on
+  after the opaque terrain and entities up to 26.2; on 26.3, whose main pass is one render pass that no other may open inside of, once it has
   closed (NeoForge `AfterLevel`, Fabric `END_MAIN`). The quad goes through the game's own projection buffer, view
   bobbing included; depth is reversed from 26.2 and zero-to-one where the device says. Fabric's wiring takes the
   after-level moment, where the lights go under a shader pack, from `platform/fabric/mixin/GameRendererMixin`.
@@ -643,9 +643,9 @@ the build: change the example and its copy together, and the guide's prose with 
   written), the uniform blocks in GL buffers bound by hand each time it draws, a framebuffer of its own holding only
   the main colour, so the depth it reads is not attached to what it draws into, the game's lightmap taken from the
   shaders' third texture, and the quad blended ONE, ONE_MINUS_SRC_COLOR; it alone draws the shadows of Sable's ships
-  (`LuminelShipShadows`, a fifth block). Its wiring draws after block entities (NeoForge's `AFTER_BLOCK_ENTITIES`,
-  Fabric's `BEFORE_DEBUG_RENDER`) and, under a shader pack, after the level (NeoForge's `AFTER_LEVEL`, Fabric's own
-  `GameRendererMixin`).
+  (`LuminelShipShadows`, a fifth block). Its wiring hands over the opaque world after block entities (NeoForge's
+  `AFTER_BLOCK_ENTITIES`, Fabric's `BEFORE_DEBUG_RENDER`) and the whole level after the level (NeoForge's
+  `AFTER_LEVEL`, Fabric's own `GameRendererMixin`).
   The light shader is one body for every tree, in `src/main/resources/assets/luminel/shaders/include`:
   `depth_lights.glsl`, with `depth_lights_inputs.glsl` (the samplers and their texel readers), `lighting.glsl` (the
   maths packs share too), `occlusion.glsl` (the visibility volumes) and `game_light.glsl` (the game's light on a

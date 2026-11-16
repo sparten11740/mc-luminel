@@ -1,16 +1,15 @@
 package dev.luminel.platform.neoforge;
 
+import dev.luminel.LevelFrame;
 import dev.luminel.LuminelClient;
-import dev.luminel.backend.Frame;
 import dev.luminel.client.DebugReport;
-import dev.luminel.render.DebugLines;
 import dev.luminel.render.LightShaders;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.List;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent;
 import net.neoforged.neoforge.client.event.RegisterShadersEvent;
@@ -19,11 +18,10 @@ import net.neoforged.neoforge.common.NeoForge;
 
 /**
  * The library's wiring into NeoForge's render events on 1.21.1: the light shaders are registered as the game loads its
- * shaders, and the lights are drawn once the opaque world, entities and block entities included, is on the main
- * target, from the stage event fired there, with the event's view (the renderer takes the projection from the game)
- * and the frustum the game culled the level by, so the lights in sight are ranked first. Under an Iris shader pack they
- * are drawn once the whole level is, over the pack's finished picture instead, since the pack's own passes paint over
- * anything put on the main target sooner, unless the pack draws them itself, handed them once the sky is drawn.
+ * shaders, and {@link LevelFrame} is handed the moments the lights may be drawn at, from the stage events fired there,
+ * with the event's view (the renderer takes the projection from the game) and the frustum the game culled the level
+ * by: once the sky is drawn, before the terrain; once the opaque world, entities and block entities included, is on
+ * the main target; and once the whole level is.
  */
 public final class NeoForgeRendering {
     private final LuminelClient client;
@@ -36,7 +34,7 @@ public final class NeoForgeRendering {
     public static void wire(IEventBus modBus, LuminelClient client) {
         NeoForgeRendering rendering = new NeoForgeRendering(client);
         modBus.addListener(NeoForgeRendering::registerShaders);
-        NeoForge.EVENT_BUS.addListener(rendering::drawAtStage);
+        NeoForge.EVENT_BUS.addListener(rendering::handOver);
         NeoForge.EVENT_BUS.addListener(rendering::addDebugLine);
     }
 
@@ -63,28 +61,16 @@ public final class NeoForgeRendering {
         }
     }
 
-    /**
-     * Draws at the two stages lights may go: after block entities without a shader pack, after the level with one, and
-     * the debug overlay's lines after block entities. Once the sky is drawn, before the terrain, a backend drawing
-     * inside a shader pack is handed the frame, as the pack reads the lights while it draws the level.
-     */
-    private void drawAtStage(RenderLevelStageEvent event) {
+    /** Hands over the stages the lights may be drawn at: after the sky, after block entities, after the level. */
+    private void handOver(RenderLevelStageEvent event) {
         RenderLevelStageEvent.Stage stage = event.getStage();
+        Vec3 camera = event.getCamera().getPosition();
         if (stage == RenderLevelStageEvent.Stage.AFTER_SKY) {
-            client.beforeLevel(frame(event));
+            LevelFrame.beforeLevel(client, event.getModelViewMatrix(), camera, event.getFrustum());
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
-            if (!client.shaderPackInUse()) {
-                client.drawFrame(frame(event));
-            }
-            DebugLines.draw(client.debug(), client.registry(), event.getCamera().getPosition());
-        } else if (stage == RenderLevelStageEvent.Stage.AFTER_LEVEL && client.shaderPackInUse()) {
-            client.drawFrame(frame(event));
+            LevelFrame.atOpaque(client, event.getModelViewMatrix(), camera, event.getFrustum());
+        } else if (stage == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
+            LevelFrame.afterLevel(client, event.getModelViewMatrix(), camera, event.getFrustum());
         }
-    }
-
-    /** The frame a stage event is fired in, with the event's view and the frustum the game culled the level by. */
-    private static Frame frame(RenderLevelStageEvent event) {
-        return new Frame(event.getModelViewMatrix(), event.getCamera().getPosition(),
-            Minecraft.getInstance().getMainRenderTarget(), event.getFrustum());
     }
 }

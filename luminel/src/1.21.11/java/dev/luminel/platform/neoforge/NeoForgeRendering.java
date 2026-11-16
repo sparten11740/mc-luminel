@@ -25,16 +25,12 @@ import org.joml.Matrix4fc;
 *///?}
 
 /**
- * The library's wiring into NeoForge's render events: its pipelines are registered as the game gathers them, and the
- * lights are drawn once the opaque terrain and the entities are on the main target, from the stage event fired there
+ * The library's wiring into NeoForge's render events: its pipelines are registered as the game gathers them, and
+ * {@link LevelFrame} is handed the moments the lights may be drawn at: as the level's render state is extracted, where
+ * the frustum the game culls the level by is kept; once the opaque terrain and the entities are on the main target
  * (AfterEntities on 1.21.11, AfterOpaqueFeatures from 26.1), so entities are lit and translucent terrain draws over a
- * lit floor; on 26.3 once the whole level is, as every earlier stage lies inside the game's one main render pass, which
- * no other pass may open inside of and whose depth cannot be read while it draws. Under an Iris shader pack, where the
- * player's settings draw them at all, they are drawn once the whole level is, over the pack's finished picture
- * instead, since the pack's own passes paint over anything put on the main target sooner. The frustum the game culls
- * the level by is kept as the level's render state is extracted, so the lights in sight are ranked first, and there,
- * before the level is drawn, a backend drawing inside a shader pack is handed the frame, as the pack reads the lights
- * while it draws the level.
+ * lit floor, on 26.3 once the whole level is, as every earlier stage lies inside the game's one main render pass; and
+ * once the whole level is drawn (AfterLevel).
  */
 public final class NeoForgeRendering {
     /** Luminel's entry on the debug screen, shown there unless the player turns it off. */
@@ -59,9 +55,13 @@ public final class NeoForgeRendering {
         modBus.addListener(rendering::registerPipelines);
         modBus.addListener(rendering::registerDebugEntry);
         NeoForge.EVENT_BUS.addListener(rendering::keepFrustum);
-        //? if <26.3
-        NeoForge.EVENT_BUS.addListener(rendering::drawAfterOpaqueFeatures);
-        NeoForge.EVENT_BUS.addListener(rendering::drawAfterLevel);
+        //? if <26.1
+        NeoForge.EVENT_BUS.addListener(RenderLevelStageEvent.AfterEntities.class, rendering::atOpaque);
+        //? if >=26.1 && <26.3
+        /*NeoForge.EVENT_BUS.addListener(RenderLevelStageEvent.AfterOpaqueFeatures.class, rendering::atOpaque);*/
+        //? if >=26.3
+        /*NeoForge.EVENT_BUS.addListener(RenderLevelStageEvent.AfterLevel.class, rendering::atOpaque);*/
+        NeoForge.EVENT_BUS.addListener(RenderLevelStageEvent.AfterLevel.class, rendering::afterLevel);
     }
 
     private void registerPipelines(RegisterRenderPipelinesEvent event) {
@@ -92,27 +92,13 @@ public final class NeoForgeRendering {
         LevelFrame.beforeLevel(client, view, camera.pos, cullFrustum);
     }
 
-    //? if <26.1 {
-    private void drawAfterOpaqueFeatures(RenderLevelStageEvent.AfterEntities event) {
-    //?} else
-    /*private void drawAfterOpaqueFeatures(RenderLevelStageEvent.AfterOpaqueFeatures event) {*/
-        if (!client.shaderPackInUse()) {
-            drawLights(event);
-        }
+    private void atOpaque(RenderLevelStageEvent event) {
+        LevelFrame.atOpaque(client, event.getModelViewMatrix(), event.getLevelRenderState().cameraRenderState.pos,
+            cullFrustum);
     }
 
-    /** Draws over a shader pack's finished picture; on 26.3 always, the first moment its lights can go on. */
-    private void drawAfterLevel(RenderLevelStageEvent.AfterLevel event) {
-        //? if <26.3 {
-        if (client.shaderPackInUse()) {
-            drawLights(event);
-        }
-        //?} else
-        /*drawLights(event);*/
-    }
-
-    private void drawLights(RenderLevelStageEvent event) {
-        LevelFrame.draw(client, event.getModelViewMatrix(), event.getLevelRenderState().cameraRenderState.pos,
+    private void afterLevel(RenderLevelStageEvent event) {
+        LevelFrame.afterLevel(client, event.getModelViewMatrix(), event.getLevelRenderState().cameraRenderState.pos,
             cullFrustum);
     }
 }
