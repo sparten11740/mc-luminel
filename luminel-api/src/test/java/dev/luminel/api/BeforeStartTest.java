@@ -18,10 +18,11 @@ import org.junit.jupiter.api.TestMethodOrder;
 /**
  * The API before and as Luminel starts, in order, as a game goes through it: before, nothing is drawn, malformed mod
  * ids are refused and calls from any thread are kept, a group's lights given all at once by position, and a flash let
- * go, as nothing could draw it; as Luminel starts, what the calls left is handed over, groups' settings first, shadows
- * among them where a group gave them (the engine holds the default), removed lights left out; after, lights are placed
- * and groups given settings on the client's main thread only, while owners and groups are made and the status read on
- * any, and Luminel starts only once.
+ * go, as nothing could draw it; as Luminel starts, what the calls left is handed over, the settings of groups given a
+ * light first, shadows among them where a group gave them (the engine holds the default), removed lights left out;
+ * after, lights are placed on the client's main thread only, and groups given settings there once they have had a
+ * light, while owners and groups are made, given settings before their first light and the status read on any, and
+ * Luminel starts only once.
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class BeforeStartTest {
@@ -85,7 +86,7 @@ class BeforeStartTest {
     @Order(5)
     void asLuminelStartsWhatWasCalledIsHandedOverSettingsFirst() {
         LuminelApi.start(ENGINE);
-        assertEquals(List.of("priority HIGH", "follow null", "shadows false", "lease 20", "priority LOW", "follow null",
+        assertEquals(List.of("priority HIGH", "follow null", "shadows false", "lease 20",
             "add PointLight[7.0 8.0 9.0, #FFFFFF, intensity 1.0, reach 8.0]",
             "add PointLight[13.0 0.0 0.0, #FFFFFF, intensity 1.0, reach 8.0]",
             "add PointLight[14.0 0.0 0.0, #FFFFFF, intensity 1.0, reach 8.0]"), HANDED);
@@ -115,9 +116,12 @@ class BeforeStartTest {
 
     @Test
     @Order(7)
-    void afterLuminelStartsOwnersAndGroupsAreMadeOnAnyThreadWhileSettingsAreNot() throws InterruptedException {
-        LightGroup made = onAnotherThread(() -> LuminelApi.owner("late-mod").group());
+    void afterLuminelStartsGroupsAreMadeAndGivenSettingsOnAnyThreadUntilTheirFirstLight()
+        throws InterruptedException {
+        LightGroup made = onAnotherThread(() -> LuminelApi.owner("late-mod").group().priority(LightPriority.LOW));
         assertEquals("late-mod", made.owner().modId());
+        made.add(PointLight.at(0, 0, 0));
+        assertEquals("priority LOW", HANDED.get(HANDED.size() - 2), "handed over with its first light");
         assertThrows(IllegalStateException.class, () -> onAnotherThread(() -> made.priority(LightPriority.HIGH)));
         made.priority(LightPriority.HIGH);
         assertEquals("priority HIGH", HANDED.get(HANDED.size() - 1));

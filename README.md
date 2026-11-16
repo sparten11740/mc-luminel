@@ -201,10 +201,11 @@ A contraption's pose is its own transform the same way. A Sable ship needs none 
   light's own block never shadows it, so a light set inside a lamp block lights round the lamp, and a strip lying on a
   wall lights the wall. `group.shadows(false)` lets a group's light pass walls
   to its reach; `LuminelApi.status().shadows()` says whether shadows are drawn at all on this client.
-- Lights are placed, and groups given settings, on the client's main thread; owners and groups may be made on any
-  thread, as in a field set as a class loads. Calls made before Luminel starts are kept until it does, up to 4096
-  lights. Leaving a level takes every light away, which is why a removed handle's light is added again. A mod has at
-  most 4096 lights placed at once; past that a light is not placed and its handle comes back removed.
+- Lights are placed on the client's main thread, and groups given settings there once they have had a light; owners and
+  groups may be made, and groups given their settings before their first light, on any thread, as in a field holding
+  `owner.group().lease(20)` set as an object is made. Calls made before Luminel starts are kept until it does, up to
+  4096 lights. Leaving a level takes every light away, which is why a removed handle's light is added again. A mod has
+  at most 4096 lights placed at once; past that a light is not placed and its handle comes back removed.
 - `LuminelApi.drawing()` is cheap enough to ask every frame; `LuminelApi.status()` says more: which backend draws, how
   many lights it takes, which kinds of light it draws, whether a shader pack is in use and whether shadows are drawn.
 

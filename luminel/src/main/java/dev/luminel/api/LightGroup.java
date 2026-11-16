@@ -15,6 +15,11 @@ import java.util.Objects;
  * stops renewing them ({@link #lease}), and casts shadows unless told not to, solid blocks stopping its lights
  * ({@link #shadows}), and changes its lights smoothly between ticks unless told not to ({@link #smooth}). Clearing a
  * group leaves it in use, with its priority, pose, lease, shadows and smoothing.
+ *
+ * <p>A group may be made on any thread, and given its settings on any thread until its first light is placed, so a
+ * field may hold {@code owner.group().lease(20)} in an object made off the client's main thread; the settings go to
+ * Luminel with that first light, and clearing or renewing the group before it does nothing. Its lights, and its
+ * settings and clearing from then on, are the client's main thread's.
  */
 public final class LightGroup {
     private final LightOwner owner;
@@ -24,9 +29,28 @@ public final class LightGroup {
      * Luminel lets a group go once the mod has.
      */
     private PoseSource pose;
+    /**
+     * The group's other settings given before its first light, kept here until that light is placed and handed to
+     * Luminel with it, so that a group may be given its settings on any thread until then, as it may be made; and the
+     * lock its settings are given under.
+     */
+    private final EarlySettings early = new EarlySettings();
 
     LightGroup(LightOwner owner) {
         this.owner = owner;
+    }
+
+    /**
+     * The settings given before the group's first light: null, or a lease of 0 ticks, where none was given, left to
+     * Luminel's defaults.
+     */
+    private static final class EarlySettings {
+        /** Whether they went to Luminel with the group's first light; every setting goes straight there after it. */
+        private boolean handedOver;
+        private LightPriority priority;
+        private int leaseTicks;
+        private Boolean shadows;
+        private Boolean smooth;
     }
 
     /** The owner whose group this is. */
@@ -44,7 +68,7 @@ public final class LightGroup {
      */
     public LightHandle add(Light light) {
         Objects.requireNonNull(light, "light");
-        LightEngine engine = LuminelApi.engine();
+        LightEngine engine = placing();
         LightHandle handle = new LightHandle();
         engine.add(this, handle, light);
         return handle;
@@ -73,7 +97,7 @@ public final class LightGroup {
         for (Light light : lights) {
             given.add(Objects.requireNonNull(light, "a light of those given"));
         }
-        LuminelApi.engine().set(this, given);
+        placing().set(this, given);
     }
 
     /**
@@ -92,7 +116,7 @@ public final class LightGroup {
         if (ticks < 1) {
             throw new IllegalArgumentException("A flash lasts at least one tick, not " + ticks);
         }
-        LuminelApi.engine().flash(this, light, ticks);
+        placing().flash(this, light, ticks);
     }
 
     /**
@@ -115,15 +139,23 @@ public final class LightGroup {
         return LuminelApi.engine().shown(this, position);
     }
 
-    /** Takes every light of the group away; their handles are removed. */
+    /**
+     * Takes every light of the group away; their handles are removed. Before the group's first light it does nothing,
+     * on any thread, there being nothing to take away.
+     */
     public void clear() {
+        if (beforeFirstLight()) {
+            return;
+        }
         LuminelApi.engine().clear(this);
     }
 
     /** Sets how the group's lights rank when there are more than can be drawn; groups start {@code NORMAL}. */
     public LightGroup priority(LightPriority priority) {
         Objects.requireNonNull(priority, "priority");
-        LuminelApi.engine().priority(this, priority);
+        if (!keptUntilFirstLight(() -> early.priority = priority)) {
+            LuminelApi.engine().priority(this, priority);
+        }
         return this;
     }
 
@@ -134,8 +166,10 @@ public final class LightGroup {
      * block ({@link Light}); a group following a pose is placed by its pose alone.
      */
     public LightGroup follow(PoseSource pose) {
-        LuminelApi.engine().follow(this, pose);
-        this.pose = pose;
+        if (!keptUntilFirstLight(() -> this.pose = pose)) {
+            LuminelApi.engine().follow(this, pose);
+            this.pose = pose;
+        }
         return this;
     }
 
@@ -152,7 +186,9 @@ public final class LightGroup {
         if (ticks < 1) {
             throw new IllegalArgumentException("A lease is at least one tick, not " + ticks);
         }
-        LuminelApi.engine().lease(this, ticks);
+        if (!keptUntilFirstLight(() -> early.leaseTicks = ticks)) {
+            LuminelApi.engine().lease(this, ticks);
+        }
         return this;
     }
 
@@ -164,7 +200,9 @@ public final class LightGroup {
      * shadows are not drawn ({@link LightStatus#shadows()}), the lights are drawn without them.
      */
     public LightGroup shadows(boolean on) {
-        LuminelApi.engine().shadows(this, on);
+        if (!keptUntilFirstLight(() -> early.shadows = on)) {
+            LuminelApi.engine().shadows(this, on);
+        }
         return this;
     }
 
@@ -181,13 +219,76 @@ public final class LightGroup {
      * hard edges. A light that moves between ticks follows a pose ({@link #follow}) rather than being set each frame.
      */
     public LightGroup smooth(boolean on) {
-        LuminelApi.engine().smooth(this, on);
+        if (!keptUntilFirstLight(() -> early.smooth = on)) {
+            LuminelApi.engine().smooth(this, on);
+        }
         return this;
     }
 
-    /** Starts the group's lease over; nothing happens if it has none. */
+    /**
+     * Starts the group's lease over; nothing happens if it has none, nor, on any thread, before the group's first
+     * light, whose placing starts the lease.
+     */
     public void renew() {
+        if (beforeFirstLight()) {
+            return;
+        }
         LuminelApi.engine().renew(this);
+    }
+
+    /**
+     * Keeps a setting here, as {@code keeping} writes it, while the group has yet to have its first light, on any
+     * thread; whether it was kept, or is Luminel's to take, the group having had a light.
+     */
+    private boolean keptUntilFirstLight(Runnable keeping) {
+        synchronized (early) {
+            if (early.handedOver) {
+                return false;
+            }
+            keeping.run();
+            return true;
+        }
+    }
+
+    /** Whether the group has yet to have its first light placed, so that Luminel knows nothing of it yet. */
+    private boolean beforeFirstLight() {
+        synchronized (early) {
+            return !early.handedOver;
+        }
+    }
+
+    /**
+     * The engine a call placing lights goes to, once its thread is checked: the group's settings given before are
+     * handed to it first, with the first such call.
+     */
+    private LightEngine placing() {
+        LightEngine engine = LuminelApi.engine();
+        synchronized (early) {
+            if (!early.handedOver) {
+                early.handedOver = true;
+                handOverSettings(engine);
+            }
+        }
+        return engine;
+    }
+
+    /** Hands the engine the settings given before the group's first light, those given and no others. */
+    private void handOverSettings(LightEngine engine) {
+        if (early.priority != null) {
+            engine.priority(this, early.priority);
+        }
+        if (pose != null) {
+            engine.follow(this, pose);
+        }
+        if (early.leaseTicks > 0) {
+            engine.lease(this, early.leaseTicks);
+        }
+        if (early.shadows != null) {
+            engine.shadows(this, early.shadows);
+        }
+        if (early.smooth != null) {
+            engine.smooth(this, early.smooth);
+        }
     }
 
     @Override

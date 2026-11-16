@@ -108,9 +108,9 @@ class GuideExamplesTest {
         Minecraft.getInstance().player = player;
         Flashlight flashlight = new Flashlight();
         flashlight.tick();
-        assertEquals(List.of("priority HIGH", "lease 10"), ENGINE.handed.subList(0, 2));
-        assertTrue(ENGINE.handed.get(2).startsWith("follow "));
-        assertEquals("set 1 lights", ENGINE.handed.get(3));
+        assertEquals("priority HIGH", ENGINE.handed.get(0));
+        assertTrue(ENGINE.handed.get(1).startsWith("follow "));
+        assertEquals(List.of("lease 10", "set 1 lights"), ENGINE.handed.subList(2, 4));
         Matrix4d localToWorld = new Matrix4d();
         assertTrue(flashlight.pose(0.5F, localToWorld));
         assertClose(new Vector3d(11, 64.0 + player.getEyeHeight(), -18),
@@ -137,7 +137,8 @@ class GuideExamplesTest {
         bolt.moveTo(2, 70, 0);
         BoltGlow glow = new BoltGlow(bolt);
         glow.tick();
-        assertEquals(List.of("shadows false", "lease 10"), ENGINE.handed.subList(0, 2));
+        assertTrue(ENGINE.handed.get(0).startsWith("follow "));
+        assertEquals(List.of("lease 10", "shadows false", "set 1 lights"), ENGINE.handed.subList(1, 4));
         Matrix4d localToWorld = new Matrix4d();
         assertTrue(glow.pose(0.25F, localToWorld));
         assertClose(new Vector3d(0.5, 70, 0), localToWorld.transformPosition(new Vector3d()));

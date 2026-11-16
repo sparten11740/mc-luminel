@@ -167,8 +167,10 @@ its block's `getTicker` gives on the client) and from `setRemoved()`:
 - **Animate from the tick too.** A lamp that breathes, flickers or shifts colour gives its new colour and intensity each
   tick, and Luminel eases them between ticks, frame by frame, at most a tick behind, as every group is smooth unless
   told otherwise (`smooth(false)`, section 3). There is nothing to gain from setting lights each frame.
-- **Made at the first client tick, not in the constructor.** In single player the integrated server has its own copy
-  of the block entity, whose `setRemoved()` runs on the server's thread, where Luminel refuses calls.
+- **Made at the first client tick, not in the constructor.** Only there is it known that Luminel is in use and that
+  this is the client's own lamp (`lightsIn`), so the integrated server's copy of the block entity, and a copy drawn in a
+  contraption, never make one. A group made off the main thread may still be given its settings there, as
+  `group().lease(20)` in a field does, and cleared before its first light, but its lights are the main thread's.
 - A lamp switched off gives `set(List.of())`: its light fades out, and fades in again as it is switched on.
 - Colour is `0xRRGGBB` as it looks on a block, reach is in blocks (at most 32), and `Light.reachOfLevel(14)` reaches as
   far as a light level of 14 does.
@@ -577,9 +579,10 @@ change the API, so during 0.x a mod pins its range to the minor it compiled agai
 to. `LuminelApi.atLeast` tells you which version is installed. `LightEngine` is Luminel's own side of the API: never
 call or implement it. Every Minecraft version and loader carries the same API, which Luminel's audit of its jars checks.
 
-**Threads.** Whatever places, changes, reads back or takes away lights, or gives a group its settings, runs on the
-client's main thread, which is also the render thread. Making an owner or a group and reading the status may happen on
-any thread at any time, as in a field set as a class loads. Before Luminel starts, on the client's first tick, calls
+**Threads.** Whatever places, changes, reads back or takes away lights runs on the client's main thread, which is also
+the render thread, and so does giving a group its settings once it has had a light. Making an owner or a group, giving a
+group its settings before its first light, and reading the status may happen on any thread at any time, as in a field
+holding `owner.group().lease(20)` set as an object is made. Before Luminel starts, on the client's first tick, calls
 from any thread are kept and handed over (up to 4,096 lights); after that, a call from another thread throws
 `IllegalStateException`, the integrated server's thread among them. Hand work from other threads over, as a packet
 handler running off the main thread must:

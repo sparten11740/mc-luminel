@@ -11,8 +11,9 @@ import java.util.regex.Pattern;
  * its own asks {@link #drawing()} each frame and draws the fallback while it is false.
  *
  * <p>One rule for threads: whatever places nothing may be called on any thread at any time, which is making an owner
- * or a group and reading the status; whatever places, changes, reads back or takes away lights, or gives a group its
- * settings, belongs to the client's main thread. Luminel learns that thread as it starts, on the client's first tick,
+ * or a group, giving a group its settings before its first light is placed, and reading the status; whatever places,
+ * changes, reads back or takes away lights, or gives a group its settings once it has had a light, belongs to the
+ * client's main thread. Luminel learns that thread as it starts, on the client's first tick,
  * which comes before any level can be opened; until then such calls from any thread are kept, as mods load on several
  * threads, and from then on one from any other thread throws {@link IllegalStateException}, the integrated server's
  * among them. Calls kept before Luminel starts on a client are drawn once it has; on a dedicated server Luminel never

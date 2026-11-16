@@ -18,7 +18,8 @@ public final class LightOwner {
 
     /**
      * A new, empty group of the mod's lights, at normal priority, in world coordinates, with no lease. Any thread may
-     * ask, at any time, as making a group places nothing; giving it settings or lights is the client's main thread's.
+     * ask, at any time, as making a group places nothing, and give it settings until its first light is placed; its
+     * lights, and its settings after, are the client's main thread's.
      */
     public LightGroup group() {
         return new LightGroup(this);
