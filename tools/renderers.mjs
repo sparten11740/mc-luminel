@@ -5,7 +5,8 @@
 // test pack). A setup names what a run brings: `sodium`, `embeddium`, or `iris:<pack>`, Iris with the Sodium build it
 // requires and the pack switched on; `iris:<pack>+luminel` brings a pinned pack Luminel for Shader Packs patches, with
 // that jar, and switches on the patched copy it writes beside the pack as the client starts. Other mods Luminel works
-// with are pinned the same way, per node, for a run to bring beside any setup: Sable, whose ships carry lights.
+// with are pinned the same way, per node, for a run to bring beside any setup: Sable, whose ships carry lights, and
+// Veil, whose lights draw Luminel's.
 //
 //   node tools/renderers.mjs [--list] [--check] [--fetch [<pack>...]] [--clear <node>...]
 //
@@ -84,13 +85,22 @@ const MODS = {
 };
 
 // The other mods a run may bring beside any setup, each by its Modrinth project, a build per node it serves, as the
-// renderers' are. Sable 2.0.6 carries the companion API Luminel reads its ships through, and its own Veil (4.3.2), so
-// a run with it must have no other Veil in run/mods, where two would clash.
+// renderers' are, and the other mods it carries inside it, which a run may not bring beside it. Sable 2.0.6 carries
+// the companion API Luminel reads its ships through, and its own Veil (4.3.2), so a run with it must have no other
+// Veil in run/mods, where two would clash. Veil 4.4.2 is the last of 4.4, the first with spot lights of its own.
 const OTHER_MODS = {
   sable: {
     name: "Sable",
+    carries: ["veil"],
     builds: {
       "1.21.1-neoforge": ["fg9dTRz9", "2.0.6", "cf46f7e8c1511f170abcdbee739944f0540549bf"],
+    },
+  },
+  veil: {
+    name: "Veil",
+    builds: {
+      "1.21.1-fabric": ["2u2pRGbA", "4.4.2", "1f409a4b618042c951253fb1091e3763027ba1c3"],
+      "1.21.1-neoforge": ["lqnq1zbg", "4.4.2", "2d915634e13b2c5c78c0495faa81a69d706e0800"],
     },
   },
 };
@@ -211,6 +221,11 @@ export function otherModsOn(names, node) {
   const missing = names.filter((name) => !OTHER_MODS[name].builds[node]);
   if (missing.length) {
     return { reason: `${missing.map((name) => OTHER_MODS[name].name).join(" and ")} has no build pinned for ${node}` };
+  }
+  const carrier = names.find((name) => OTHER_MODS[name].carries?.some((carried) => names.includes(carried)));
+  if (carrier) {
+    const carried = OTHER_MODS[carrier].carries.map((name) => OTHER_MODS[name].name).join(", ");
+    return { reason: `${OTHER_MODS[carrier].name} carries its own ${carried}: bring one or the other` };
   }
   return { mods: names.map((name) => pinned(OTHER_MODS[name].builds[node], OTHER_MODS[name].name, name)) };
 }

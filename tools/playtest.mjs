@@ -26,8 +26,9 @@
 // read under the test pack (iris:luminel-test), its fog and bloom seen to act on the lights, and under the packs
 // Luminel for Shader Packs patches (iris:photon+luminel, iris:makeup+luminel), whose bloom they leave be. --mods
 // brings other mods tools/renderers.mjs pins into the run the same way, beside any renderer: sable, whose ships the
-// ship checks build (skipped without it). --ship-shadows off holds the shadows of Sable's ships off for the whole run,
-// as luminel:shipshadows does: under it the checks of a ship's shadow must fail.
+// ship checks build (skipped without it), or veil, Veil 4.4 alone, whose spot lights --backend veil draws with.
+// --ship-shadows off holds the shadows of Sable's ships off for the whole run, as luminel:shipshadows does: under it
+// the checks of a ship's shadow must fail.
 // --shots keeps a screenshot of each lit scene in a folder, named for the node and setup: the pad under a red light and
 // under a blue, the spot light's pool, the room, the wall's shadow with shadows on and off, and the strip and lamp of
 // the mounted check. The checks play in a fresh flat world, made for them and deleted again once every check held; a

@@ -110,8 +110,8 @@ the example and its copy together, and the guide's prose with any change to what
   `luminel/versions/<node>/run/blockpilot/blockpilot` (`cmd luminel light red 8` runs the command as the player). The
   active node, the one the sources are checked in for, is `1.21.11-neoforge`; switch it with the "Set active project
   to ..." tasks and switch back before committing. To see Veil's lights on a 1.21.1 node, put Veil's jar from Modrinth
-  (its SHA-1 checked against Modrinth's API) in that node's `run/mods`; `/luminel backend veil|depth|auto` then holds
-  the pick to one backend or lets it go.
+  (its SHA-1 checked against Modrinth's API) in that node's `run/mods`, or play with `--mods veil`; `/luminel backend
+  veil|depth|auto` then holds the pick to one backend or lets it go.
 - CI (`.github/workflows/build.yml`) runs only when the owner asks for it (`workflow_dispatch`: `gh workflow run
   build.yml`), never on a push or pull request, as this private repository's Actions minutes are limited. It builds
   every node with Luminel for Shader Packs (fetching the pinned Photon and MakeUp first, for its tests), audits the jars
@@ -296,8 +296,8 @@ the example and its copy together, and the guide's prose with any change to what
   shaders, and its deferred lighting more samplers than macOS allows, unless shadows are off); the copy and its
   options file are taken out with the rest. `--mods <mod,...>` brings other mods the same way, beside any renderer or
   none: `sable`, Sable 2.0.6 on 1.21.1 NeoForge, which carries its own Veil 4.3.2, so that node's `run/mods` must hold
-  no Veil of its own then. A client kept running (`--keep`) is played on again only by a run bringing just what it
-  was started with.
+  no Veil of its own then; `veil`, Veil 4.4.2 alone on 1.21.1, whose own spot lights draw Luminel's, never beside
+  `sable`. A client kept running (`--keep`) is played on again only by a run bringing just what it was started with.
   `tools/renderers.mjs` pins each build on Modrinth by version id and SHA-1 per node (`--list` shows them, `--check`
   asks Modrinth about every pin), downloads it once into `build/renderers`, checks it against Modrinth before every use
   (its SHA-1 must name the pinned version and its SHA-512 match), and copies it into the node's run folder for the run:
