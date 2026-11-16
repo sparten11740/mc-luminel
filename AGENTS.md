@@ -727,14 +727,15 @@ the build: change the example and its copy together, and the guide's prose with 
   declares the contract, which a pack reads through the texture alone, and Blockpilot's API is compiled against only by
   `src/playtest`, which never reaches the jar, while Blockpilot itself only joins the dev client's runtime classpath.
   Veil is compiled against on the 1.21.1 nodes alone (`compileOnly`, Veil 4.4.0, from Veil's Maven;
-  `luminel/veil.gradle.kts`; its spot lights asked for only where `compat/Veil` finds 4.4 on, every other call one
-  4.3.0, the first it draws with, has too), touched only in that tree's `render/VeilLights`, made only once
-  `compat/Veil` has found it installed, and never bundled (the audit refuses its classes in any jar). Sable is never
-  compiled against: its ships are read by reflection behind a mod-list check (`compat/Sable`), through its companion
-  API's public names and, where they can be reached, Sable's own for the exact box of a ship's blocks; the blocks of a
-  ship that cast its shadows are read from the client level at their places in the plot, as any other block. Nothing of
-  the game's or Sodium's terrain shaders is patched. A mixin only hands over what a loader's events do not; it lives in
-  `platform/<loader>/mixin`, and its config is not required.
+  `luminel/veil.gradle.kts`; its spot lights asked for only where `compat/Veil` finds 4.4 on, and every other call held
+  by `checkVeilFloor`, part of those nodes' check, to what 4.3.0, the first it draws with, has: each class and member of
+  Veil's the compiled classes name but `VeilLights$Spots` is looked for in 4.3.0's jar), touched only in that tree's
+  `render/VeilLights`, made only once `compat/Veil` has found it installed, and never bundled (the audit refuses its
+  classes in any jar). Sable is never compiled against: its ships are read by reflection behind a mod-list check
+  (`compat/Sable`), through its companion API's public names and, where they can be reached, Sable's own for the exact
+  box of a ship's blocks; the blocks of a ship that cast its shadows are read from the client level at their places in
+  the plot, as any other block. Nothing of the game's or Sodium's terrain shaders is patched. A mixin only hands over
+  what a loader's events do not; it lives in `platform/<loader>/mixin`, and its config is not required.
 - **Veil and the 1.21.1 shaders.** Veil, which Sable carries, parses every core shader, ours among them, writes it out
   again and links it, then looks up every uniform the program has. So the 1.21.1 shaders, with what they import from
   the shared tree, the light shader's body among it, declare no function without its body (Veil's writer throws on
