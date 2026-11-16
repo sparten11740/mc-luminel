@@ -26,11 +26,12 @@ import org.junit.jupiter.api.Test;
  * The caps on one owner's lights. Past the most a frame looks at, the owner's lights farthest from the camera are set
  * aside, whatever order they came in: kept, their handles live, but not drawn; a light placed later comes into play if
  * it lies nearer than the farthest kept, and as the camera moves the nearest come back. A group whose lights are all
- * set aside has its pose asked only as they are chosen again, and an owner falling back within the cap has every light
- * in play at once. Past the most it may keep, a light is not placed, its handle coming back removed and nothing thrown,
- * while other owners place theirs as before; lights taken away, one by one, by a group's set or by clearing, give the
- * owner its room back. The lights resource packs give blocks place
- * fewer than a frame looks at, so they are only ever set aside by their own choice of the nearest.
+ * set aside has its pose asked only as they are chosen again; an owner falling back within the cap has every light in
+ * play at once, and lights set aside may be removed, leased out or dropped by a set like any other. Past the most it
+ * may keep, a light is not placed, its handle coming back removed and nothing thrown, while other owners place theirs
+ * as before; lights taken away, one by one, by a group's set or by clearing, give the owner its room back. The lights
+ * resource packs give blocks place fewer than a frame looks at, so they are only ever set aside by their own choice of
+ * the nearest.
  */
 class OwnerCapTest {
     /** A backend taking more lights than one owner has in play, so that every light in play and in reach is drawn. */
@@ -39,6 +40,10 @@ class OwnerCapTest {
     private static final double VIEW_DISTANCE = 256;
     /** The side of a square of lights a block apart round the origin, holding more than a frame looks at. */
     private static final int SIDE = 70;
+    /** A lease longer than the frames that settle the lights, in client ticks. */
+    private static final int LEASE_TICKS = 8;
+    /** The lights a group's set keeps of a whole square. */
+    private static final int STRIP_KEPT = 10;
 
     private LightRegistry registry;
     private LightOwner owner;
@@ -104,6 +109,36 @@ class OwnerCapTest {
         frameFrom(0);
         assertTrue(far.drawn(), "placed within the cap, so in play");
         assertTrue(IntStream.range(0, kept).allMatch(strip::drawn), "those set aside back without waiting");
+    }
+
+    @Test
+    void lightsSetAsideMayBeRemovedLeasedOutOrDroppedByASet() {
+        LightGroup lamps = owner.group();
+        List<LightHandle> handles = new ArrayList<>();
+        square().forEach(light -> handles.add(lamps.add(light)));
+        LightGroup strip = owner.group();
+        strip.set(square());
+        LightGroup leased = owner.group().lease(LEASE_TICKS);
+        leased.set(square());
+        settleAt(0);
+        LightHandle aside = handles.stream().filter(handle -> !handle.drawn()).findFirst().orElseThrow();
+        LightHandle playing = handles.stream().filter(LightHandle::drawn).findFirst().orElseThrow();
+        aside.remove();
+        playing.remove();
+        strip.set(square().subList(0, STRIP_KEPT));
+        List<? extends DrawnLight> drawn = List.of();
+        for (int tick = 0; tick < LEASE_TICKS + InPlay.CHOSEN_AGAIN_TICKS; tick++) {
+            registry.tick();
+            drawn = frameFrom(0);
+        }
+        int left = SIDE * SIDE - 2 + STRIP_KEPT;
+        assertTrue(aside.removed() && playing.removed());
+        assertFalse(leased.drawn(0), "its lease ran out");
+        assertEquals(left, registry.count());
+        assertEquals(LightRegistry.MOST_LIGHTS_PER_OWNER, drawn.size());
+        long setAside = Inspection.lights(registry, null, left).rows().stream()
+            .filter(row -> row.state() == LightState.SET_ASIDE).count();
+        assertEquals(left - LightRegistry.MOST_LIGHTS_PER_OWNER, setAside);
     }
 
     @Test
