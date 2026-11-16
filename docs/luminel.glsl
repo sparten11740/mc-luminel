@@ -221,10 +221,9 @@ int luminelTile(vec3 playerPos) {
     return place.y * int(grid.x) + place.x;
 }
 
-// The light one of Luminel's lights, by its number, gives a surface at a position relative to the camera facing that
-// way, both in world axes: nothing beyond its reach, read no further than its ends and reach.
-vec3 luminelLightOf(int light, vec3 playerPos, vec3 worldNormal) {
-    int at = luminelInt(LUMINEL_AT_LIGHTS) + light * luminelInt(LUMINEL_AT_LIGHT_WORDS);
+// The light one of Luminel's lights, its words starting at word at, gives a surface at a position relative to the
+// camera facing that way, both in world axes: nothing beyond its reach, read no further than its ends and reach.
+vec3 luminelLightAt(int at, vec3 playerPos, vec3 worldNormal) {
     vec4 first = vec4(luminelVec3(at + LUMINEL_LIGHT_FIRST), luminelFloat(at + LUMINEL_LIGHT_REACH));
     vec4 second = vec4(luminelVec3(at + LUMINEL_LIGHT_SECOND), 0.0);
     vec3 toLight = luminelNearestOnStretch(playerPos, first.xyz, second.xyz) - playerPos;
@@ -245,11 +244,16 @@ vec3 luminelLight(vec3 playerPos, vec3 worldNormal) {
     }
     int record = luminelInt(LUMINEL_AT_TILES) + luminelTile(playerPos) * luminelInt(LUMINEL_AT_TILE_WORDS);
     int count = min(min(luminelInt(record), luminelInt(LUMINEL_AT_TILE_LIGHTS)), LUMINEL_MOST_LIGHTS_A_PIXEL);
+    int lights = luminelInt(LUMINEL_AT_LIGHTS);
+    int lightWords = luminelInt(LUMINEL_AT_LIGHT_WORDS);
     vec3 light = vec3(0.0);
+    uint numbers = 0u;
     for (int listed = 0; listed < count; listed++) {
-        uint numbers = luminelWord(record + 1 + listed / LUMINEL_NUMBERS_A_WORD);
-        int number = int((numbers >> (8u * uint(listed % LUMINEL_NUMBERS_A_WORD))) & 0xFFu);
-        light += luminelLightOf(number, playerPos, worldNormal);
+        if (listed % LUMINEL_NUMBERS_A_WORD == 0) {
+            numbers = luminelWord(record + 1 + listed / LUMINEL_NUMBERS_A_WORD);
+        }
+        light += luminelLightAt(lights + int(numbers & 0xFFu) * lightWords, playerPos, worldNormal);
+        numbers >>= 8u;
     }
     return light;
 }
