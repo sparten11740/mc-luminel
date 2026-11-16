@@ -15,6 +15,15 @@ Our renderer lights the opaque world from the depth buffer alone, judged in game
 patches no terrain shader, so it never fights Sodium; depth alone knows nothing of walls, which is what the grid of
 the blocks round the camera is for.
 
+## For mod authors
+
+`docs/guide.md` is the guide for mods using Luminel, a task a section, from the dependency lines to what each backend
+draws; `README.md` keeps the short form. Every Java example in the guide is held verbatim in
+`luminel-api/src/test/java/dev/luminel/examples` and compiled against the API alone, beside stand-ins for the few
+classes of Minecraft's they name, and `GuideExamplesTest` fails when one in the guide is not held there word for word,
+or no longer hands Luminel what its section says. So a change to the API that breaks an example breaks the build: change
+the example and its copy together, and the guide's prose with any change to what it teaches.
+
 ## Build and run
 
 - One source tree builds ten nodes with Stonecutter: Minecraft 1.21.1, 1.21.11, 26.1.2, 26.2 and 26.3, each on NeoForge

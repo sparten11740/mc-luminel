@@ -41,6 +41,10 @@ mod, `/luminel light <colour> [reach] [intensity]` puts a light where you look (
 
 ## For mod developers
 
+[docs/guide.md](docs/guide.md) is the guide for mod authors, a task a section: depending on Luminel, a lamp, a strip,
+a flashlight, a light following an entity, flashes, your own fallback, shadows, moving things, shader packs and what
+Luminel guarantees, each with an example the build compiles. What follows is the short form.
+
 ### Depending on Luminel
 
 Compile against `dev.luminel:luminel-api`: the API alone, for Java 17, holding nothing of Minecraft's or a loader's,
