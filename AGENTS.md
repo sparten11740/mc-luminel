@@ -465,9 +465,8 @@ versions are supported, how the API's version moves and how to report a problem.
   pose in the plot's coordinates), lies aboard that ship all the same (`DrawnLight.ship()`), for its shadows and the
   game's light; such a light's `DrawnLight.inLevel()` is the same light at its place in the plot, where
   `render/GameLight` reads the game's light, which the surfaces it lights are taken to lie in. `compat/InstalledMods`
-  says what the loader says of other mods, `compat/ApiCopies` warns as Luminel starts when another mod's jar carries a
-  copy of the API (its class loader finding it twice, or the API loaded from a jar not Luminel's), and
-  `compat/PlayTests` hands the client to the play tests' commands by name when Blockpilot is loaded;
+  says what the loader says of other mods, and `compat/ApiCopies` warns as Luminel starts when another mod's jar
+  carries a copy of the API (its class loader finding it twice, or the API loaded from a jar not Luminel's);
   `blocks/` the lights resource packs give blocks (docs/block-lights.md, docs/plan.md 8): `BlockLightFile` a pack's
   file as read, through `LinedJson` so each mistake has its line, into `BlockLightRule`s; `BlockLightLoader` reads
   every `assets/<namespace>/luminel/block_lights/*.json` each time the game loads its resources; `BlockLightRules`
@@ -547,7 +546,10 @@ versions are supported, how the API's version moves and how to report a problem.
   (`LightGrid`), `DebugReport` what `/luminel lights [owner]` and `/luminel owners` answer and the debug screen's line,
   and `DebugOverlay` the lines `/luminel debug on` draws for the nearest 64 lights within 48 blocks (point or stretch,
   reach as a circle or box, facing, a spot's cone, coloured by state) through the version's `render/DebugLines`;
-  `LuminelClient` what starts on a client: it starts the API on the first client tick, ticks the leases
+  `LuminelClient` what starts on a client, made by `LuminelClient.start` from what the loader says of other mods and
+  its config folder, with Iris, Sable, the version's backends and the player's settings, handed to the play tests'
+  commands by name where Blockpilot is loaded (`PlayTests`) and kept in `StartedClient` for the loaders' mixins: it
+  starts the API on the first client tick, ticks the leases
   unless the game is paused, takes every light away when the player leaves a level and has each backend drop what it
   kept of it (`Backend.leaveLevel`), forwards chunks, blocks and light changes to our renderer and the block lights,
   notes once a frame whether a shader pack is in use, publishes the status and has the active backend draw each
@@ -558,13 +560,14 @@ versions are supported, how the API's version moves and how to report a problem.
   meanwhile.
   `resources/assets/luminel/shaderpack/luminel.glsl` is the contract's include, which packs copy, written by
   `tools/include.mjs`. `platform/neoforge/` and `platform/fabric/` hold each loader's entry point, which starts the
-  client, ticks it, registers the command and tells it of chunks arriving in the client level and leaving it, each
-  loader's `NeoForgeResources` or `FabricResources`, which has the game call `BlockLightLoader` as it loads its
-  resources (NeoForge's reload-listener events; on Fabric the game's own resource manager, told once the client has
-  started) and offers the built-in resource pack (`AddPackFindersEvent`, Fabric's resource loader), and each
-  loader's `mixin/ClientLevelMixin`, handing it every block the client level changes (`ClientLevel.setBlocksDirty`, the
-  same on every version), and `mixin/ClientChunkCacheMixin`, every section whose light the game's light engine has
-  changed (`ClientChunkCache.onLightUpdate`), which no loader's event does; NeoForge's mixin config is
+  client with its loader's mod list and config folder, ticks it, registers the command and tells it of chunks
+  arriving in the client level and leaving it, each loader's `NeoForgeResources` or `FabricResources`, which has the
+  game call `BlockLightLoader` as it loads its resources (NeoForge's reload-listener events; on Fabric the game's own
+  resource manager, told once the client has started) and offers the built-in resource pack (`AddPackFindersEvent`,
+  Fabric's resource loader), and each loader's `mixin/ClientLevelMixin`, handing it, through `StartedClient`, every
+  block the client level changes (`ClientLevel.setBlocksDirty`, the same on every version), and
+  `mixin/ClientChunkCacheMixin`, every section whose light the game's light engine has changed
+  (`ClientChunkCache.onLightUpdate`), which no loader's event does; NeoForge's mixin config is
   `src/main/templates/luminel.neoforge.mixins.json`, named in its mods.toml, and Fabric's each tree's own. Nothing
   outside `platform/` names a loader.
 - `luminel/src/<tree>/java/dev/luminel`: what only a range of versions has, kept thin, the same classes in each tree:

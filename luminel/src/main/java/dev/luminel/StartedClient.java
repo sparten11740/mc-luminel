@@ -1,0 +1,39 @@
+package dev.luminel;
+
+import dev.luminel.client.DebugReport;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
+
+/**
+ * The client once a loader's entry point has started it, for the loaders' mixins, which the game calls with no client
+ * to hand: each call does nothing before then.
+ */
+public final class StartedClient {
+    private static LuminelClient client;
+
+    private StartedClient() {
+    }
+
+    static void started(LuminelClient started) {
+        client = started;
+    }
+
+    /** Hands the client a block's new state as the client level changes it. */
+    public static void blockChanged(BlockPos pos, BlockState state) {
+        if (client != null) {
+            client.blockChanged(pos, state);
+        }
+    }
+
+    /** Hands the client a section whose light the game has changed, by its section coordinates. */
+    public static void lightChanged(int sectionX, int sectionY, int sectionZ) {
+        if (client != null) {
+            client.lightChanged(sectionX, sectionY, sectionZ);
+        }
+    }
+
+    /** Luminel's line on the debug screen, or null before the client has started. */
+    public static String debugScreenLine() {
+        return client == null ? null : DebugReport.debugScreenLine(client);
+    }
+}

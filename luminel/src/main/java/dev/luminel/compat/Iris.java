@@ -46,8 +46,7 @@ public final class Iris {
     private Object askedPack;
     private boolean askedDeclares;
 
-    /** Looks Iris up once; {@code loaded} is whether the loader has Iris. */
-    public Iris(boolean loaded) {
+    private Iris(boolean loaded) {
         Object foundApi = null;
         Method foundMethod = null;
         Method[] internals = new Method[4];
@@ -70,6 +69,11 @@ public final class Iris {
         textureNamespace = internals[2];
         texturePath = internals[3];
         resourceClass = foundResource;
+    }
+
+    /** Looks Iris up once, where the mod list has it. */
+    public static Iris of(InstalledMods mods) {
+        return new Iris(mods.loaded(MOD_ID));
     }
 
     /**

@@ -1,6 +1,6 @@
 package dev.luminel.platform.fabric.mixin;
 
-import dev.luminel.platform.fabric.FabricEntrypoint;
+import dev.luminel.StartedClient;
 import java.util.List;
 import net.minecraft.client.gui.components.DebugScreenOverlay;
 import org.spongepowered.asm.mixin.Mixin;
@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class DebugScreenOverlayMixin {
     @Inject(method = "getGameInformation", require = 0, at = @At("RETURN"))
     private void luminel$addLine(CallbackInfoReturnable<List<String>> callback) {
-        String line = FabricEntrypoint.debugScreenLine();
+        String line = StartedClient.debugScreenLine();
         if (line != null) {
             callback.getReturnValue().add(line);
         }

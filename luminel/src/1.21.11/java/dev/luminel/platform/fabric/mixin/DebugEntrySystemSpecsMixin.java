@@ -1,7 +1,7 @@
 package dev.luminel.platform.fabric.mixin;
 
 import dev.luminel.Luminel;
-import dev.luminel.platform.fabric.FabricEntrypoint;
+import dev.luminel.StartedClient;
 import net.minecraft.client.gui.components.debug.DebugEntrySystemSpecs;
 import net.minecraft.client.gui.components.debug.DebugScreenDisplayer;
 import net.minecraft.resources.Identifier;
@@ -25,7 +25,7 @@ abstract class DebugEntrySystemSpecsMixin {
     @Inject(method = "display", require = 0, at = @At("TAIL"))
     private void luminel$addLine(DebugScreenDisplayer displayer, Level level, LevelChunk clientChunk,
         LevelChunk serverChunk, CallbackInfo callback) {
-        String line = FabricEntrypoint.debugScreenLine();
+        String line = StartedClient.debugScreenLine();
         if (line != null) {
             displayer.addToGroup(GROUP, line);
         }

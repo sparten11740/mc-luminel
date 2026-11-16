@@ -1,7 +1,6 @@
-package dev.luminel.compat;
+package dev.luminel;
 
-import dev.luminel.Luminel;
-import dev.luminel.LuminelClient;
+import dev.luminel.compat.InstalledMods;
 
 /**
  * The play tests' way in: Blockpilot (github.com/sparten11740/mc-blockpilot), the client mod tools/playtest.mjs drives
@@ -10,21 +9,18 @@ import dev.luminel.LuminelClient;
  * so they are found by name, and only looked for when Blockpilot is loaded; an installed jar has none, and goes on
  * without them.
  */
-public final class PlayTests {
-    /** Blockpilot's mod id, by which each loader's entry point asks whether it is there. */
-    public static final String BLOCKPILOT = "blockpilot";
+final class PlayTests {
+    /** Blockpilot's mod id, by which the loader says whether it is there. */
+    private static final String BLOCKPILOT = "blockpilot";
     /** The play tests' commands, in development runs only. */
     private static final String COMMANDS = "dev.luminel.playtest.PlayTestCommands";
 
     private PlayTests() {
     }
 
-    /**
-     * Hands the client to the play tests' commands while the mod loads, when {@code blockpilotLoaded} says the loader
-     * has Blockpilot and the commands are there to take it.
-     */
-    public static void offer(LuminelClient client, boolean blockpilotLoaded) {
-        if (!blockpilotLoaded) {
+    /** Hands the client to the play tests' commands as it starts, where Blockpilot is loaded and they are there. */
+    static void offer(LuminelClient client, InstalledMods mods) {
+        if (!mods.loaded(BLOCKPILOT)) {
             return;
         }
         try {

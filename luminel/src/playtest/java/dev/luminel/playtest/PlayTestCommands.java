@@ -46,7 +46,7 @@ import net.minecraft.world.phys.Vec3;
  * plot's coordinates, as a mod's own pose may; {@code contraption} lights lamps on Create's contraptions as the guide
  * has mods light theirs, and says where Create puts a place of a contraption in the world; and {@code watch} records,
  * frame by frame, the colour, intensity and fade a light is handed to the backend with and the blocks it stands in for.
- * Built only into development runs, and handed the client by {@code compat.PlayTests} while the mod loads, when
+ * Built only into development runs, and handed the client by {@code dev.luminel.PlayTests} while the mod loads, when
  * Blockpilot is there.
  */
 public final class PlayTestCommands {
@@ -89,7 +89,7 @@ public final class PlayTestCommands {
         this.client = client;
     }
 
-    /** Gives Blockpilot the commands, while the mod loads (see {@code compat.PlayTests}). */
+    /** Gives Blockpilot the commands, while the mod loads (see {@code dev.luminel.PlayTests}). */
     public static void register(LuminelClient client) {
         PlayTestCommands commands = new PlayTestCommands(client);
         LuminelApi.afterLights(commands.glow::afterLights);

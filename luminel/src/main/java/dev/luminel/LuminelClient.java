@@ -6,11 +6,13 @@ import dev.luminel.api.LitFrame;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.backend.Backend;
 import dev.luminel.backend.BackendSelector;
+import dev.luminel.backend.Backends;
 import dev.luminel.backend.Frame;
 import dev.luminel.blocks.BlockLightLoader;
 import dev.luminel.client.ClientConfig;
 import dev.luminel.client.DebugOverlay;
 import dev.luminel.compat.ApiCopies;
+import dev.luminel.compat.InstalledMods;
 import dev.luminel.compat.Iris;
 import dev.luminel.compat.Sable;
 import dev.luminel.lights.DrawnLight;
@@ -19,6 +21,7 @@ import dev.luminel.lights.Sight;
 import dev.luminel.lights.Viewpoint;
 import dev.luminel.render.DepthLights;
 import dev.luminel.render.LevelBlockLights;
+import java.nio.file.Path;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -32,12 +35,12 @@ import org.joml.Matrix4fStack;
 
 /**
  * The library as it runs on a client: the registry behind the API, the backends it may draw with, and the settings the
- * command changes. The loader's entry point makes one as the client starts, handing it this version's backends
- * ({@code backend.Backends}) and the player's settings, and calls {@link #tick()} each client tick, and tells it of
- * chunks arriving and leaving and blocks changing, for the blocks that stop light; its version's render wiring calls
- * {@link #beforeLevel} each frame before the level is drawn and {@link #drawFrame} once the world the lights light is
- * on the main target, after which mods that draw over the light are told it is drawn. The API starts on the first
- * tick, on the client's main thread, the only thread that places lights from then on.
+ * command changes. The loader's entry point starts one as the client starts ({@link #start}), calls {@link #tick()}
+ * each client tick and tells it of chunks arriving and leaving, and the loader's mixins tell it of blocks and light
+ * changing ({@link StartedClient}); its version's render wiring calls {@link #beforeLevel} each frame before the level
+ * is drawn and {@link #drawFrame} once the world the lights light is on the main target, after which mods that draw
+ * over the light are told it is drawn. The API starts on the first tick, on the client's main thread, the only thread
+ * that places lights from then on.
  */
 public final class LuminelClient {
     /** Blocks in a chunk, to turn the game's render distance into blocks. */
@@ -87,15 +90,26 @@ public final class LuminelClient {
     }
 
     /**
-     * Starts the client half: {@code backends} are those this version draws with, in its own order of preference,
-     * which the player's settings in {@code config} may change. It
-     * warns if another mod's jar carries a copy of the API ({@link ApiCopies}).
+     * Starts the client half for a loader's entry point: {@code mods} is what its loader says of other mods, {@code
+     * configDir} the folder holding the player's settings. The loaders' mixins reach the client through {@link
+     * StartedClient}, and the play tests' commands are handed it where Blockpilot is loaded.
      */
-    public LuminelClient(List<Backend> backends, Iris iris, Sable sable, ClientConfig config) {
-        this.iris = iris;
-        this.sable = sable;
+    public static LuminelClient start(InstalledMods mods, Path configDir) {
+        LuminelClient client = new LuminelClient(mods, ClientConfig.load(configDir));
+        StartedClient.started(client);
+        PlayTests.offer(client, mods);
+        return client;
+    }
+
+    /**
+     * Makes the client with this version's backends, in its own order of preference, which the player's settings in
+     * {@code config} may change. It warns if another mod's jar carries a copy of the API ({@link ApiCopies}).
+     */
+    private LuminelClient(InstalledMods mods, ClientConfig config) {
+        iris = Iris.of(mods);
+        sable = Sable.of(mods);
         registry = new LightRegistry(sable, LuminelClient::partialTick);
-        this.backends = List.copyOf(backends);
+        backends = Backends.make(mods, iris, sable::near);
         depthLights = backends.stream().filter(DepthLights.class::isInstance).map(DepthLights.class::cast)
             .findFirst().orElseThrow();
         depthLights.placedIn(registry);
