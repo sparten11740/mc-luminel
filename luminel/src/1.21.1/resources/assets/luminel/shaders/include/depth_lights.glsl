@@ -21,8 +21,9 @@
 // uniform the program then has, a uniform block's among them. Four things here are as they are for it. No function is
 // declared without its body, which Veil's writer fails on, so luminelVolumeTexel is defined before the import that
 // calls it, as are the game light's readers (luminelGameLightGridTexel, luminelLightmapColour). No while loop is used,
-// whose body Veil writes out without its semicolons, and no function without a value returns early, a bare return
-// failing Veil's writer too (addStandIn). And every uniform block holds nothing but arrays, of two or more
+// whose body Veil writes out without its semicolons, nor an increment as a statement of its own, which it writes out
+// without its semicolon (shadeStandIn), and no function without a value returns early, a bare return failing Veil's
+// writer too (keepShaded). And every uniform block holds nothing but arrays, of two or more
 // ints, floats, their vectors or float matrices: any other member Veil warns of, each entry of an array of structs by
 // name, every time the program is linked. So the frame's block, the shadows' and the ships' shadows' are read as rows
 // of four ints, in the bytes LightBlocks and VisibilityVolumes write, their floats taken from the ints' bits.
@@ -223,13 +224,38 @@ int listedLight(int entry) {
     return luminelListedLight(texelFetch(TileSampler, luminelTileTexel(entry), 0));
 }
 
-// Adds to a pixel what a light of the lights' block gives it, past its shadow and on the pixel's surface: one, as
-// luminelShadeInConeMeasured gave it with distanceSquared, and colour the light's colour vec4.
-void screenIn(int light, vec4 colour, vec3 one, float distanceSquared, inout Lit lit) {
-    if (Frame[1].y != 0) {
-        one *= luminelVolumeVisibility(lit.volumePlace, one, shadowOf(light))
-            * shipVisibility(lit.volumePlace, one, Shadows[light * SHADOW_ROWS + 2].w);
+// How much of its colour a light of the lights' block delivers to a pixel, before the surface's colour, giving
+// distanceSquared the distance from the pixel to the nearest point of its stretch, squared: as much as its falloff, the
+// way the surface faces it and its cone let through, dimmed by its shadow and a ship's, which are not read where it
+// gives nothing.
+float delivery(int light, Lit lit, out float distanceSquared) {
+    float share = luminelShadeInConeMeasured(lit.position, lit.normal, Lights[light * 4], Lights[light * 4 + 1],
+        vec4(1.0), Lights[light * 4 + 3], distanceSquared).r;
+    if (Frame[1].y != 0 && share > 0.0) {
+        vec3 delivered = Lights[light * 4 + 2].rgb * share;
+        share *= luminelVolumeVisibility(lit.volumePlace, delivered, shadowOf(light))
+            * shipVisibility(lit.volumePlace, delivered, Shadows[light * SHADOW_ROWS + 2].w);
     }
+    return share;
+}
+
+// The light a light of the lights' block delivers to a pixel before the surface's colour, and its distance squared
+// (delivery).
+vec3 delivered(int light, Lit lit, out float distanceSquared) {
+    return Lights[light * 4 + 2].rgb * delivery(light, lit, distanceSquared);
+}
+
+// The distance from a pixel to the nearest point of a light's stretch, squared, as luminelShadeMeasured gives it.
+float distanceSquaredTo(int light, Lit lit) {
+    vec3 toStart = Lights[light * 4].xyz - lit.position;
+    vec3 along = Lights[light * 4 + 1].xyz - Lights[light * 4].xyz;
+    vec3 toLight = toStart + along * luminelAlongStretch(toStart, along, dot(along, along));
+    return dot(toLight, toLight);
+}
+
+// Adds to a pixel what a light gives it on the pixel's surface: colour the light's colour vec4, and one what it
+// delivers there at distanceSquared from its stretch (delivered).
+void screenIn(vec4 colour, vec3 one, float distanceSquared, inout Lit lit) {
 #if SHAPING == 0
     if (colour.w != lit.hangsIn) {
         lit.hangsIn = colour.w;
@@ -249,74 +275,130 @@ void screenIn(int light, vec4 colour, vec3 one, float distanceSquared, inout Lit
 #endif
 }
 
-// Adds a light of the lights' block to a pixel. A light the pixel takes nothing from, out of its reach or behind the
-// surface, is let go there: its shadow is not read and nothing is screened in.
-void addLight(int light, inout Lit lit) {
-    vec4 colour = Lights[light * 4 + 2];
-    float distanceSquared;
-    vec3 one = luminelShadeInConeMeasured(lit.position, lit.normal, Lights[light * 4], Lights[light * 4 + 1], colour,
-        Lights[light * 4 + 3], distanceSquared);
+// Adds to a pixel what a light of the lights' block delivers there, one at distanceSquared from its stretch
+// (delivered). A light the pixel takes nothing from, out of its reach, behind the surface or in shadow, is let go
+// there, nothing screened in.
+void addLight(int light, vec3 one, float distanceSquared, inout Lit lit) {
     if (max(max(one.r, one.g), one.b) > 0.0) {
-        screenIn(light, colour, one, distanceSquared, lit);
+        screenIn(Lights[light * 4 + 2], one, distanceSquared, lit);
     }
 }
 
 #ifdef STAND_IN
-// What the lights standing in for their blocks' game light do at a pixel, summed over them: what they deliver there
-// themselves, the colour to recolour the game's light to, each light's hue by how far it reaches the pixel, with
-// those weights' sum, and the share of the game's light no light recolours.
+// How many of the lights standing in at a pixel keep how much of their colour they deliver there once shaded for the
+// sum, so that adding them to the pixel shades none of them a second time; any beyond are shaded again. They are kept
+// four to a vector and picked by comparing their place: kept in an array indexed by a number known only as the shader
+// runs, which the GPU holds in slower memory, they cost more than shading them twice.
+const int STAND_IN_KEPT = 16;
+
+// What the lights standing in for their blocks' game light do at a pixel, summed over them: the colour to recolour the
+// game's light to, each light's hue by how far it reaches the pixel, with those weights' sum, and the share of the
+// game's light no light recolours; what they deliver there themselves, shaded only until that is enough to replace
+// the blocks' light wholly; and how much of its colour each of the first of them shaded delivers, kept, with how many
+// were shaded.
 struct StandIn {
-    vec3 direct;
     vec3 tint;
     float weight;
     float unrecoloured;
+    vec3 direct;
+    vec4 kept0;
+    vec4 kept1;
+    vec4 kept2;
+    vec4 kept3;
+    int shaded;
 };
 
-// Adds a light of the lights' block to the sum if it stands in for its block's game light. It recolours by its
+// Adds how far a light of the lights' block reaches to the sum if it stands in for its block's game light: by its
 // distance alone, whatever stands between and however the surface faces it, as the game's own light is there all the
-// same; what it delivers itself counts its facing, cone and shadow.
-void addStandIn(int light, Lit lit, inout StandIn sum) {
+// same.
+void reachStandIn(int light, Lit lit, inout StandIn sum) {
     vec4 colour = Lights[light * 4 + 2];
     if (luminelStandsIn(colour)) {
-        vec4 first = Lights[light * 4];
-        vec4 second = Lights[light * 4 + 1];
-        vec3 toLight = luminelNearestOnStretch(lit.position, first.xyz, second.xyz) - lit.position;
         float strength = max(max(colour.r, colour.g), colour.b);
-        float reached = min(1.0, LUMINEL_STAND_IN_REACHED * luminelFalloff(dot(toLight, toLight), first.w))
+        float reached = min(1.0, LUMINEL_STAND_IN_REACHED
+            * luminelFalloff(distanceSquaredTo(light, lit), Lights[light * 4].w))
             * min(1.0, LUMINEL_STAND_IN_STRENGTH * strength);
         sum.tint += colour.rgb / max(strength, 1e-4) * reached;
         sum.weight += reached;
         sum.unrecoloured *= 1.0 - reached;
-        vec3 one = luminelShadeInCone(lit.position, lit.normal, first, second, colour, Lights[light * 4 + 3]);
-        if (Frame[1].y != 0) {
-            one *= luminelVolumeVisibility(lit.volumePlace, one, shadowOf(light))
-                * shipVisibility(lit.volumePlace, one, Shadows[light * SHADOW_ROWS + 2].w);
-        }
-        sum.direct += one;
     }
 }
 
-// The scene at a pixel as the lights are screened into it, the game's light of the blocks lights stand in for changed
-// for those lights (luminelStandInBase): nearby and entry are the first lights to try, as main found them, and
-// viewToWorld is the frame's. A pixel no stand-in light reaches reads nothing more and keeps the scene.
-vec3 standInBase(Lit lit, int nearby, int roundCamera, int entry, int lastEntry, mat4 viewToWorld) {
-    StandIn sum = StandIn(vec3(0.0), vec3(0.0), 0.0, 1.0);
-    for (; nearby < roundCamera; nearby++) {
-        addStandIn(nearby, lit, sum);
+// Keeps how much of its colour the light shaded next delivers (delivery), among the first STAND_IN_KEPT.
+void keepShaded(inout StandIn sum, float delivers) {
+    int at = sum.shaded;
+    if (at < 4) {
+        sum.kept0[at] = delivers;
+    } else if (at < 8) {
+        sum.kept1[at - 4] = delivers;
+    } else if (at < 12) {
+        sum.kept2[at - 8] = delivers;
+    } else if (at < STAND_IN_KEPT) {
+        sum.kept3[at - 12] = delivers;
     }
-    for (; entry < lastEntry; entry++) {
-        addStandIn(listedLight(entry), lit, sum);
+}
+
+// How much of its colour the light shaded at that place, counted from 0, delivers, as kept.
+float keptDelivery(StandIn sum, int at) {
+    if (at < 4) {
+        return sum.kept0[at];
     }
-    if (sum.weight <= 0.0) {
-        return lit.scene;
+    if (at < 8) {
+        return sum.kept1[at - 4];
     }
+    return at < 12 ? sum.kept2[at - 8] : sum.kept3[at - 12];
+}
+
+// Adds what a light of the lights' block delivers itself to the sum if it stands in: its facing, cone and shadow
+// counted.
+void shadeStandIn(int light, Lit lit, inout StandIn sum) {
+    vec4 colour = Lights[light * 4 + 2];
+    if (luminelStandsIn(colour)) {
+        float distanceSquared;
+        float delivers = delivery(light, lit, distanceSquared);
+        sum.direct += colour.rgb * delivers;
+        keepShaded(sum, delivers);
+        sum.shaded += 1;
+    }
+}
+
+// The light a light of the lights' block delivers to a pixel and its distance squared, as delivered gives them: for
+// one standing in that was shaded for the sum, as the sum kept it, at counting those standing in so far.
+vec3 deliveredOnce(int light, Lit lit, StandIn sum, inout int at, out float distanceSquared) {
+    if (!luminelStandsIn(Lights[light * 4 + 2])) {
+        return delivered(light, lit, distanceSquared);
+    }
+    at += 1;
+    if (at > sum.shaded || at > STAND_IN_KEPT) {
+        return delivered(light, lit, distanceSquared);
+    }
+    distanceSquared = distanceSquaredTo(light, lit);
+    return Lights[light * 4 + 2].rgb * keptDelivery(sum, at - 1);
+}
+
+// Reads the game's light on a pixel's surface from both grids at once (luminelStandInLight), sums what the lights
+// standing in deliver there, from the first in reach (nearby, entry) on, until it is enough to replace their blocks'
+// light wholly, as more would change nothing, and has the lights screened into the scene with that light changed for
+// them (luminelStandInBase); viewToWorld is the frame's.
+void standInBase(inout Lit lit, inout StandIn sum, int nearby, int roundCamera, int entry, int lastEntry,
+    mat4 viewToWorld) {
     vec3 worldNormal = mat3(viewToWorld) * lit.normal;
     vec3 gridPlace = luminelGridPlace(lit.position + lit.normal * LUMINEL_GAME_LIGHT_LIFT, viewToWorld,
         intBitsToFloat(Frame[6].xyz));
+    vec2 faceShades = vec2(intBitsToFloat(Frame[6].w), intBitsToFloat(Frame[7].w));
     LuminelGameLights gameLight = luminelStandInLight(lit.position, worldNormal, gridPlace,
-        intBitsToFloat(Frame[7].xyz));
-    float faceShade = luminelFaceShade(worldNormal, intBitsToFloat(Frame[6].w), intBitsToFloat(Frame[7].w));
-    return luminelStandInBase(lit.scene, gameLight, faceShade, sum.direct, sum.tint / sum.weight,
+        intBitsToFloat(Frame[7].xyz), faceShades);
+    lit.fromGrid = gameLight.fromGrid;
+    lit.near = luminelGameLightNear(lit.position);
+    lit.faceShade = luminelFaceShade(worldNormal, faceShades.x, faceShades.y);
+    float enough = luminelStandInEnough(gameLight, lit.faceShade);
+    for (; nearby < roundCamera && luminelBrightest(sum.direct) < enough; nearby++) {
+        shadeStandIn(nearby, lit, sum);
+    }
+    for (; entry < lastEntry && luminelBrightest(sum.direct) < enough; entry++) {
+        shadeStandIn(listedLight(entry), lit, sum);
+    }
+    lit.base = luminelStandInBase(lit.scene, gameLight, lit.faceShade, sum.direct, sum.tint / sum.weight,
         1.0 - sum.unrecoloured);
 }
 #endif
@@ -360,23 +442,57 @@ void main() {
     mat4 viewToWorld = mat4(intBitsToFloat(Frame[2]), intBitsToFloat(Frame[3]), intBitsToFloat(Frame[4]),
         intBitsToFloat(Frame[5]));
     lit.volumePlace = luminelVolumePlace(position, lit.normal, viewToWorld, intBitsToFloat(Frame[6].xyz));
-#if SHAPING == 0
-    readGameLight(lit, viewToWorld);
-#endif
     lit.hangsIn = -1.0;
     lit.surface = vec3(1.0);
     lit.nearSource = vec2(0.0, 1.0);
     lit.light = vec3(0.0);
     lit.base = lit.scene;
 #ifdef STAND_IN
-    lit.base = standInBase(lit, nearby, roundCamera, entry, listed.y, viewToWorld);
-#endif
+    // How far the lights standing in reach is summed first; a pixel any of them reaches reads both grids and shades
+    // them, each light then shaded no second time as it is added, unless more than STAND_IN_KEPT were shaded.
+    StandIn sum;
+    sum.tint = vec3(0.0);
+    sum.weight = 0.0;
+    sum.unrecoloured = 1.0;
+    sum.direct = vec3(0.0);
+    sum.shaded = 0;
+    for (int at = nearby; at < roundCamera; at++) {
+        reachStandIn(at, lit, sum);
+    }
+    for (int at = entry; at < listed.y; at++) {
+        reachStandIn(listedLight(at), lit, sum);
+    }
+    if (sum.weight > 0.0) {
+        standInBase(lit, sum, nearby, roundCamera, entry, listed.y, viewToWorld);
+    } else {
+        readGameLight(lit, viewToWorld);
+    }
+    int kept = 0;
+    float distanceSquared;
     for (; nearby < roundCamera; nearby++) {
-        addLight(nearby, lit);
+        vec3 one = deliveredOnce(nearby, lit, sum, kept, distanceSquared);
+        addLight(nearby, one, distanceSquared, lit);
     }
     for (; entry < listed.y; entry++) {
-        addLight(listedLight(entry), lit);
+        int light = listedLight(entry);
+        vec3 one = deliveredOnce(light, lit, sum, kept, distanceSquared);
+        addLight(light, one, distanceSquared, lit);
     }
+#else
+#if SHAPING == 0
+    readGameLight(lit, viewToWorld);
+#endif
+    float distanceSquared;
+    for (; nearby < roundCamera; nearby++) {
+        vec3 one = delivered(nearby, lit, distanceSquared);
+        addLight(nearby, one, distanceSquared, lit);
+    }
+    for (; entry < listed.y; entry++) {
+        int light = listedLight(entry);
+        vec3 one = delivered(light, lit, distanceSquared);
+        addLight(light, one, distanceSquared, lit);
+    }
+#endif
 
 #if SHAPING == 1
     lit.light *= lit.scene;
