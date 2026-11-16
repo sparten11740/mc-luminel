@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.luminel.testkit.TestLuminel;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
@@ -28,10 +29,8 @@ import org.junit.jupiter.api.TestMethodOrder;
 @Tag("startsApi")
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class BeforeStartTest {
-    /** The engine Luminel starts, which notes what it is handed. */
-    private static final RecordingEngine ENGINE = new RecordingEngine();
-    /** What it was handed, call by call. */
-    private static final List<String> HANDED = ENGINE.handed;
+    /** The test kit Luminel starts as, which notes what it is handed. */
+    private static TestLuminel luminel;
     private static LightHandle kept;
     private static LightHandle removed;
     private static LightGroup strip;
@@ -89,16 +88,16 @@ class BeforeStartTest {
     @Test
     @Order(5)
     void asLuminelStartsWhatWasCalledIsHandedOverSettingsFirst() {
-        LuminelApi.start(ENGINE);
+        luminel = TestLuminel.start();
         assertEquals(List.of("priority HIGH, lease 30, shadows false, smooth false",
             "add PointLight[7.0 8.0 9.0, #FFFFFF, intensity 1.0, reach 8.0]",
             "add PointLight[13.0 0.0 0.0, #FFFFFF, intensity 1.0, reach 8.0]",
-            "add PointLight[14.0 0.0 0.0, #FFFFFF, intensity 1.0, reach 8.0]", "after lights"), HANDED);
+            "add PointLight[14.0 0.0 0.0, #FFFFFF, intensity 1.0, reach 8.0]", "after lights"), luminel.calls());
         assertTrue(LuminelApi.drawing());
         strip.set(List.of());
-        assertEquals("set 0 lights", HANDED.get(HANDED.size() - 1));
+        assertEquals("set 0 lights", lastCall(0));
         strip.flash(PointLight.at(0, 0, 0), 5);
-        assertEquals("flash 5 " + PointLight.at(0, 0, 0), HANDED.get(HANDED.size() - 1));
+        assertEquals("flash 5 " + PointLight.at(0, 0, 0), lastCall(0));
     }
 
     @Test
@@ -115,7 +114,7 @@ class BeforeStartTest {
         assertTrue(reading.get());
         assertTrue(placing.get() instanceof IllegalStateException);
         kept.remove();
-        assertEquals("remove", HANDED.get(HANDED.size() - 1));
+        assertEquals("remove", lastCall(0));
     }
 
     @Test
@@ -125,16 +124,22 @@ class BeforeStartTest {
         LightGroup made = onAnotherThread(() -> LuminelApi.owner("late-mod").group().priority(LightPriority.LOW));
         assertEquals("late-mod", made.owner().modId());
         made.add(PointLight.at(0, 0, 0));
-        assertEquals("priority LOW", HANDED.get(HANDED.size() - 2), "handed over with its first light");
+        assertEquals("priority LOW", lastCall(1), "handed over with its first light");
         assertThrows(IllegalStateException.class, () -> onAnotherThread(() -> made.priority(LightPriority.HIGH)));
         made.priority(LightPriority.HIGH);
-        assertEquals("priority HIGH", HANDED.get(HANDED.size() - 1));
+        assertEquals("priority HIGH", lastCall(0));
     }
 
     @Test
     @Order(8)
     void luminelStartsOnlyOnce() {
-        assertThrows(IllegalStateException.class, () -> LuminelApi.start(new RecordingEngine()));
+        assertThrows(IllegalStateException.class, () -> LuminelApi.start(new PendingLights()));
+    }
+
+    /** The call the kit was handed that many calls before the last. */
+    private static String lastCall(int before) {
+        List<String> calls = luminel.calls();
+        return calls.get(calls.size() - 1 - before);
     }
 
     /**

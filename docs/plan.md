@@ -270,8 +270,20 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   (`dev.luminel.examples`, outside the API's package), compiled against the API's public types alone and run: a lamp
   set from its block entity's client tick, and a glow following an entity by a pose interpolated by partial tick. So
   are the guide's (`docs/guide.md`, 16 November 2026), a task a section, which a panel found the documentation mod
-  authors lacked: each runs against an engine noting what it is handed, the few classes of Minecraft's it names stood
-  in for under the game's own names, so an example that compiles but no longer does what its section says fails too.
+  authors lacked: each runs against the test kit below, the few classes of Minecraft's it names stood in for under
+  the game's own names, so an example that compiles but no longer does what its section says fails too.
+- A test kit for mods (16 November 2026, asked for by the owner after the day's look at other libraries):
+  `dev.luminel:luminel-api-testkit` (`luminel-api-testkit/`), at the library's version, Java 17, depending on the API
+  alone and on no test framework, so a mod unit-tests its Luminel code without the game. `TestLuminel.start()` starts
+  the API with the kit's engine in Luminel's place the first time in a JVM, the API starting once, and resets the kit
+  on every later call, so a mod calls it before each test and its test classes share the JVM; the thread that first
+  calls it is the client's main thread from then on. The kit holds lights by owner, group and position with their
+  handles, settings (Luminel's defaults where none were given), leases and flashes, run down by `tick()`, notes each
+  call, and answers the status and each light's fade as the test sets them: Luminel's own renderer drawing every light
+  whole until told otherwise, and 0 for a light whose kind the status does not draw. A reset does what leaving a level
+  does, groups' settings and what was handed to `afterLights` kept, as the API hands both over only once. luminel-api's
+  own tests and the guide's examples run against it in place of the recording engine they had. It is not the API, so
+  the dump does not hold it; like the API it goes only to the local Maven repository for now.
 - Maven: `publishToMavenLocal` now, the api jar with its sources and javadoc jars (both licences in each), so a mod's
   IDE shows the API's own words; the api jar attached to releases later; a public repository later still.
 

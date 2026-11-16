@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.luminel.testkit.TestLuminel;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Tag;
@@ -31,10 +32,9 @@ class BeforeStartBoundTest {
         kept.get(0).remove();
         LightGroup strip = LuminelApi.owner("mymod").group();
         strip.set(List.of(PointLight.at(-2, 0, 0), PointLight.at(-3, 0, 0)));
-        RecordingEngine engine = new RecordingEngine();
-        LuminelApi.start(engine);
-        assertEquals(PendingLights.MOST_KEPT, engine.handed.size());
-        assertTrue(engine.handed.contains("add " + PointLight.at(-2, 0, 0)));
-        assertFalse(engine.handed.contains("add " + PointLight.at(-3, 0, 0)));
+        List<String> handed = TestLuminel.start().calls();
+        assertEquals(PendingLights.MOST_KEPT, handed.size());
+        assertTrue(handed.contains("add " + PointLight.at(-2, 0, 0)));
+        assertFalse(handed.contains("add " + PointLight.at(-3, 0, 0)));
     }
 }

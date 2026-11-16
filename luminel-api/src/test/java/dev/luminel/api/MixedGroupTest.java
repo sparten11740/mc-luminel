@@ -3,6 +3,7 @@ package dev.luminel.api;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.luminel.testkit.TestLuminel;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Handler;
@@ -43,7 +44,7 @@ class MixedGroupTest {
 
     @BeforeAll
     static void startLuminel() {
-        LuminelApi.start(new RecordingEngine());
+        TestLuminel.start();
     }
 
     @BeforeEach

@@ -41,6 +41,9 @@ dependencies {
     // them, so mods have it already and the API takes it from the game.
     compileOnly("org.joml:joml:1.10.5")
     testImplementation("org.joml:joml:1.10.5")
+    // The API's tests and the examples run against the test kit, without the API's jar it brings, so that the API
+    // is tested from its own classes.
+    testImplementation(project(":luminel-api-testkit")) { exclude(group = "dev.luminel", module = "luminel-api") }
     testImplementation(platform("org.junit:junit-bom:5.11.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")

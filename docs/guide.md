@@ -484,3 +484,43 @@ Luminel finds the block near the camera and gives it a light in the middle of th
 block's own light level and standing in for its game light, as in section 9. Block states, offsets, rods and what a
 resource pack can override are in [block-lights.md](block-lights.md). Keep the API for lights that change colour at
 run time, move, or belong to something that is not a block.
+
+## 14. Testing without the game
+
+`dev.luminel:luminel-api-testkit` runs your Luminel code in plain unit tests: add it with `testImplementation` at
+Luminel's version (`./gradlew :luminel-api-testkit:publishToMavenLocal` until it is published). `TestLuminel.start()`
+stands in for Luminel. It keeps the lights your code places and your groups' settings, `tick(n)` runs leases and
+flashes down, and `status(...)` and `shown(...)` set what Luminel answers, at first its own renderer drawing every
+light whole. The API starts once per JVM, so call `start()` before each test: the first call starts it, later ones
+take every light away and reset the answers. Keep these tests on one thread.
+
+```java
+class LuminelLampTest {
+    private final LightOwner mymod = LuminelApi.owner("mymod");
+    private TestLuminel luminel;
+
+    @BeforeEach
+    void startLuminel() {
+        luminel = TestLuminel.start();
+    }
+
+    @Test
+    void theLampLightsItsBlockUntilItStopsTicking() {
+        LuminelLamp lamp = new LuminelLamp();
+        lamp.tick(new BlockPos(4, 64, -2));
+        assertEquals(List.of(PointLight.at(4.5, 64.5, -1.5).colour(0xFFAA33).reach(Light.reachOfLevel(14))),
+            luminel.lights(mymod));
+        assertEquals(1F, lamp.shown());
+        luminel.tick(20);
+        assertEquals(List.of(), luminel.lights(mymod), "gone a second after the last tick");
+    }
+
+    @Test
+    void theLampKnowsWhenNothingIsDrawn() {
+        luminel.status(LightStatus.none());
+        LuminelLamp lamp = new LuminelLamp();
+        lamp.tick(new BlockPos(4, 64, -2));
+        assertEquals(0F, lamp.shown());
+    }
+}
+```

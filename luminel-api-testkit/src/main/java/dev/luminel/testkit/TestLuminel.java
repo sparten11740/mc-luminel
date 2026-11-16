@@ -1,0 +1,336 @@
+package dev.luminel.testkit;
+
+import dev.luminel.api.Light;
+import dev.luminel.api.LightEngine;
+import dev.luminel.api.LightGroup;
+import dev.luminel.api.LightHandle;
+import dev.luminel.api.LightOwner;
+import dev.luminel.api.LightPriority;
+import dev.luminel.api.LightStatus;
+import dev.luminel.api.LitFrame;
+import dev.luminel.api.LuminelApi;
+import dev.luminel.api.PointLight;
+import dev.luminel.api.PoseSource;
+import dev.luminel.api.SegmentLight;
+import dev.luminel.api.SpotLight;
+import dev.luminel.testkit.KeptGroup.Placed;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Consumer;
+
+/**
+ * Luminel for a mod's unit tests, without the game: {@link #start()} starts the API with this kit in Luminel's place.
+ * The kit keeps the lights the mod places as Luminel would, by owner, group and position, with their handles,
+ * settings, leases and flashes, runs leases and flashes down as the test ticks it, and answers the status and each
+ * light's {@code shown()} as the test sets them.
+ *
+ * <p>The API starts once in a JVM, so {@code start()} starts it the first time and resets the kit every time after:
+ * call it before each test, and every test class in the JVM shares the one kit. The thread that first calls it is the
+ * client's main thread from then on, so tests that place lights run on that thread, not in parallel.
+ */
+public final class TestLuminel {
+    /** What the status says until a test says otherwise: Luminel's own renderer drawing. */
+    private static final LightStatus OWN_RENDERER = LightStatus.none().backend("depth").drawing(true).maxLights(256)
+        .kinds(Set.of(PointLight.class, SegmentLight.class, SpotLight.class)).shadows(true).standIns(true)
+        .afterLights(true);
+    /** The kit the API was started with, or null before the first start. */
+    private static TestLuminel started;
+
+    private final Engine engine = new Engine();
+    /** Every group handed to the kit, in the order first handed. */
+    private final Map<LightGroup, KeptGroup> groups = new LinkedHashMap<>();
+    /** Every light placed with a handle and not yet removed, by its handle. */
+    private final Map<LightHandle, Placed> byHandle = new HashMap<>();
+    /** What mods handed {@link LuminelApi#afterLights}. */
+    private final List<Consumer<LitFrame>> afterLights = new ArrayList<>();
+    private final List<String> calls = new ArrayList<>();
+    /** Read on any thread, as the API's status is. */
+    private volatile LightStatus status = OWN_RENDERER;
+    /** The fade of every light not shown at one of its own. */
+    private float shownByDefault = 1F;
+
+    private TestLuminel() {
+    }
+
+    /**
+     * The kit, started in Luminel's place: the first call in a JVM starts the API with it, handing it what was called
+     * before; every later call resets it ({@link #reset()}) and gives the same kit.
+     */
+    public static synchronized TestLuminel start() {
+        if (started == null) {
+            TestLuminel kit = new TestLuminel();
+            LuminelApi.start(kit.engine);
+            started = kit;
+        } else {
+            started.reset();
+        }
+        return started;
+    }
+
+    /**
+     * Puts the kit back as a test begins: every light and flash taken away and every handle removed, as leaving a
+     * level does, no calls noted, the status Luminel's own renderer's again and every light shown whole. Groups keep
+     * their settings, and what was handed to {@link LuminelApi#afterLights} stays, as in the game, since the API hands
+     * both over only once.
+     */
+    public void reset() {
+        groups.values().forEach(this::clear);
+        calls.clear();
+        status = OWN_RENDERER;
+        shownByDefault = 1F;
+    }
+
+    /**
+     * Has {@link LuminelApi#status()} give this from now on, {@code LightStatus.none()} where nothing draws. It starts
+     * as Luminel's own renderer's: drawing every kind of light, 256 at once, with shadows, stand-ins and the moment
+     * after the lights.
+     */
+    public TestLuminel status(LightStatus given) {
+        status = Objects.requireNonNull(given, "status");
+        return this;
+    }
+
+    /**
+     * Shows every light at that fade, from 0 to 1, but those shown at one of their own: what a handle's or a group's
+     * {@code shown()} gives, and {@code drawn()} by it. Every light is shown whole until told otherwise, and at 0
+     * whatever it is told while the status draws nothing or not the light's kind.
+     */
+    public TestLuminel shown(float fade) {
+        shownByDefault = checked(fade);
+        return this;
+    }
+
+    /** Shows the handle's light at that fade, from 0 to 1, until it is removed. */
+    public TestLuminel shown(LightHandle handle, float fade) {
+        Placed placed = byHandle.get(Objects.requireNonNull(handle, "handle"));
+        if (placed == null) {
+            throw new IllegalArgumentException("The handle's light is removed");
+        }
+        placed.fade = checked(fade);
+        return this;
+    }
+
+    /** Shows the group's light at that position, as its {@code set} counts, at that fade until it is removed. */
+    public TestLuminel shown(LightGroup group, int position, float fade) {
+        KeptGroup kept = groups.get(Objects.requireNonNull(group, "group"));
+        Placed placed = kept == null ? null : kept.at(position);
+        if (placed == null) {
+            throw new IllegalArgumentException("The group has no light at position " + position);
+        }
+        placed.fade = checked(fade);
+        return this;
+    }
+
+    /**
+     * A client tick: each lease runs down a tick, taking away the lights of a group not renewed or set within it, and
+     * each flash runs down a tick, going once its time is up.
+     */
+    public TestLuminel tick() {
+        for (KeptGroup kept : groups.values()) {
+            if (kept.leaseRunsOut()) {
+                clear(kept);
+            }
+            kept.flashes.removeIf(Placed::flashRunsOut);
+        }
+        return this;
+    }
+
+    /** That many client ticks, none or more. */
+    public TestLuminel tick(int ticks) {
+        if (ticks < 0) {
+            throw new IllegalArgumentException("Ticks are none or more, not " + ticks);
+        }
+        for (int tick = 0; tick < ticks; tick++) {
+            tick();
+        }
+        return this;
+    }
+
+    /**
+     * Calls what mods handed {@link LuminelApi#afterLights} with that frame, as Luminel does each frame once its light
+     * is on the picture, and only while the status says so ({@link LightStatus#afterLights()}).
+     */
+    public void callAfterLights(LitFrame frame) {
+        Objects.requireNonNull(frame, "frame");
+        if (status.afterLights()) {
+            List.copyOf(afterLights).forEach(drawing -> drawing.accept(frame));
+        }
+    }
+
+    /** The owner's groups that have lights or flashes now, in the order the kit was first handed each. */
+    public List<LightGroup> groups(LightOwner owner) {
+        return groups.entrySet().stream().filter(entry -> entry.getValue().owner == owner && !entry.getValue().empty())
+            .map(Map.Entry::getKey).toList();
+    }
+
+    /** The lights of all the owner's groups now, group by group as {@link #groups} gives them; no flashes. */
+    public List<Light> lights(LightOwner owner) {
+        return groups(owner).stream().flatMap(group -> lights(group).stream()).toList();
+    }
+
+    /** The group's lights now, by position, as its {@code set} and {@code shown(position)} count them; no flashes. */
+    public List<Light> lights(LightGroup group) {
+        KeptGroup kept = groups.get(group);
+        return kept == null ? List.of() : kept.lights.stream().map(placed -> placed.light).toList();
+    }
+
+    /** The group's flashes whose time is not up. */
+    public List<Light> flashes(LightGroup group) {
+        KeptGroup kept = groups.get(group);
+        return kept == null ? List.of() : kept.flashes.stream().map(placed -> placed.light).toList();
+    }
+
+    /** The group's settings as Luminel holds them: those handed over, and Luminel's defaults for the rest. */
+    public Settings settings(LightGroup group) {
+        KeptGroup kept = groups.get(group);
+        return kept == null ? new Settings(LightPriority.NORMAL, null, 0, true, true)
+            : new Settings(kept.priority, kept.pose, kept.leaseTicks, kept.shadows, kept.smooth);
+    }
+
+    /**
+     * Each call the API handed the kit since it started or was reset, in order: {@code add <light>}, {@code set
+     * <light>} for a handle's, {@code set 2 lights} for a group's, {@code flash 5 <light>}, {@code remove},
+     * {@code clear group}, {@code clear owner}, {@code renew}, the settings given as {@code lease 20, shadows false},
+     * and {@code after lights}.
+     */
+    public List<String> calls() {
+        return List.copyOf(calls);
+    }
+
+    /**
+     * A group's settings as Luminel holds them: its priority, the pose it follows or null for world coordinates, its
+     * lease in ticks or 0 for none, and whether it casts shadows and is smooth.
+     */
+    public record Settings(LightPriority priority, PoseSource pose, int leaseTicks, boolean shadows, boolean smooth) {
+    }
+
+    private KeptGroup kept(LightGroup group) {
+        return groups.computeIfAbsent(group, made -> new KeptGroup(made.owner()));
+    }
+
+    /** Takes every light and flash of the group away, their handles removed. */
+    private void clear(KeptGroup kept) {
+        kept.lights.forEach(placed -> byHandle.remove(placed.handle));
+        kept.lights.clear();
+        kept.flashes.clear();
+    }
+
+    /** The fade a placed light is shown at: none where it is removed or the status does not draw its kind. */
+    private float fade(Placed placed) {
+        if (placed == null || !status.drawing() || !status.draws(placed.light.getClass())) {
+            return 0F;
+        }
+        return placed.fade != null ? placed.fade : shownByDefault;
+    }
+
+    private static float checked(float fade) {
+        if (!(fade >= 0F && fade <= 1F)) {
+            throw new IllegalArgumentException("A fade is from 0 to 1, not " + fade);
+        }
+        return fade;
+    }
+
+    /** The kit's side of the API, which owners, groups and handles hand their calls to. */
+    private final class Engine implements LightEngine {
+        @Override
+        public void add(LightGroup group, LightHandle handle, Light light) {
+            calls.add("add " + light);
+            byHandle.put(handle, kept(group).place(handle, light, 0));
+        }
+
+        @Override
+        public void set(LightHandle handle, Light light) {
+            calls.add("set " + light);
+            Placed placed = byHandle.get(handle);
+            if (placed != null) {
+                placed.light = light;
+            }
+        }
+
+        @Override
+        public void set(LightGroup group, List<? extends Light> lights) {
+            calls.add("set " + lights.size() + " lights");
+            kept(group).set(lights).forEach(placed -> byHandle.remove(placed.handle));
+        }
+
+        @Override
+        public void flash(LightGroup group, Light light, int ticks) {
+            calls.add("flash " + ticks + " " + light);
+            kept(group).place(null, light, ticks);
+        }
+
+        @Override
+        public Light light(LightHandle handle) {
+            Placed placed = byHandle.get(handle);
+            return placed == null ? null : placed.light;
+        }
+
+        @Override
+        public void remove(LightHandle handle) {
+            calls.add("remove");
+            Placed placed = byHandle.remove(handle);
+            if (placed != null) {
+                placed.group.lights.remove(placed);
+            }
+        }
+
+        @Override
+        public float shown(LightHandle handle) {
+            return fade(byHandle.get(handle));
+        }
+
+        @Override
+        public float shown(LightGroup group, int position) {
+            KeptGroup kept = groups.get(group);
+            return kept == null ? 0F : fade(kept.at(position));
+        }
+
+        @Override
+        public boolean removed(LightHandle handle) {
+            return !byHandle.containsKey(handle);
+        }
+
+        @Override
+        public void clear(LightGroup group) {
+            calls.add("clear group");
+            KeptGroup kept = groups.get(group);
+            if (kept != null) {
+                TestLuminel.this.clear(kept);
+            }
+        }
+
+        @Override
+        public void clear(LightOwner owner) {
+            calls.add("clear owner");
+            groups.values().stream().filter(kept -> kept.owner == owner).forEach(TestLuminel.this::clear);
+        }
+
+        @Override
+        public void renew(LightGroup group) {
+            calls.add("renew");
+            kept(group).renew();
+        }
+
+        @Override
+        public void settings(LightGroup group, GroupSettings given) {
+            calls.add(given.toString());
+            kept(group).take(given);
+        }
+
+        @Override
+        public LightStatus status() {
+            return status;
+        }
+
+        @Override
+        public void afterLights(Consumer<LitFrame> drawing) {
+            calls.add("after lights");
+            afterLights.add(drawing);
+        }
+    }
+}

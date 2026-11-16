@@ -92,9 +92,14 @@ the build: change the example and its copy together, and the guide's prose with 
   starts, a group given lights both by `add` and by `set` logged once for its mod, its version against the library's,
   the Java examples of the README and the guide (`docs/guide.md`), held
   verbatim in `src/test`'s `dev.luminel.examples`, outside the API's package, so they compile against its public types
-  alone, beside stand-ins for the few classes of Minecraft's they name, and run (the guide's against an engine noting
-  what each hands it), and that its compiled classes name nothing but Java, JOML and the API. Those that start the
-  API are tagged `startsApi` and run a JVM a class, as the node's do.
+  alone, beside stand-ins for the few classes of Minecraft's they name, and run (the guide's against the test kit),
+  and that its compiled classes name nothing but Java, JOML and the API. Those that start the API are tagged
+  `startsApi` and run a JVM a class, as the node's do.
+- `luminel-api-testkit/` builds the test kit for mods, `dev.luminel:luminel-api-testkit` at the library's version,
+  Java 17, on the API alone and no test framework: `TestLuminel`, which a mod's unit test starts the API with in
+  Luminel's place (docs/guide.md 14, docs/plan.md 4), and which luminel-api's tests and the guide's examples run
+  against too. Its tests (`luminel-api-testkit/src/test`) share one JVM, as a mod's do; `./gradlew
+  :luminel-api-testkit:publishToMavenLocal` puts it beside the API. It is not the API: the dump does not hold it.
 - `luminel-packs/` builds Luminel for Shader Packs (`luminel_packs`), the optional jar beside Luminel that writes a
   patched copy of each shader pack it knows on the player's machine (docs/shader-packs.md), one jar per loader,
   `luminel-packs-<version>+neoforge.jar` and `+fabric.jar` in `build/libs`, at its own version
@@ -646,6 +651,9 @@ the build: change the example and its copy together, and the guide's prose with 
   writes each copy beside its zip, `<zip name> + Luminel`, whole before it takes its place, with a note holding the
   fingerprint of its patch and include. `platform/neoforge` (`src/neoforge`) and `platform/fabric` (`src/fabric`) hold
   the entry points. A pack's patch is data: adding a release is a new patch file and its line in `PackPatch.SHIPPED`.
+- `luminel-api-testkit/src/main/java/dev/luminel/testkit`: the test kit. `TestLuminel` is what a test calls and
+  holds the engine it starts the API with; `KeptGroup` is what it keeps of a group, its lights by position, flashes,
+  settings and lease.
 
 ## Rules the code keeps
 

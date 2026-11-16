@@ -4,9 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import dev.luminel.testkit.TestLuminel;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -19,45 +19,41 @@ import org.junit.jupiter.api.Test;
  */
 @Tag("startsApi")
 class SettingsBeforeFirstLightTest {
-    /** The engine the API is started with, once for this class, as the API starts once in a JVM. */
-    private static final RecordingEngine ENGINE = new RecordingEngine();
     /** A pose standing still, to follow. */
     private static final PoseSource STILL = (partialTick, localToWorld) -> true;
 
-    @BeforeAll
-    static void startLuminel() {
-        LuminelApi.start(ENGINE);
-    }
+    /** The test kit the API is started with, reset before each test. */
+    private TestLuminel luminel;
 
     @BeforeEach
-    void nothingHandedYet() {
-        ENGINE.handed.clear();
+    void startLuminel() {
+        luminel = TestLuminel.start();
     }
 
     @Test
     void settingsGivenOffTheMainThreadBeforeTheFirstLightAreHandedOverWithIt() throws InterruptedException {
         LightGroup lamp = offTheMainThread(() -> LuminelApi.owner("mymod").group().priority(LightPriority.HIGH)
             .follow(STILL).lease(20).shadows(false).smooth(false));
-        assertEquals(List.of(), ENGINE.handed, "nothing handed before the first light");
+        assertEquals(List.of(), luminel.calls(), "nothing handed before the first light");
         lamp.set(List.of(PointLight.at(1, 2, 3)));
         assertEquals(List.of("priority HIGH, follow " + STILL + ", lease 20, shadows false, smooth false",
-            "set 1 lights"), ENGINE.handed, "handed over as one");
+            "set 1 lights"), luminel.calls(), "handed over as one");
         lamp.set(List.of(PointLight.at(1, 2, 3)));
-        assertEquals("set 1 lights", ENGINE.handed.get(ENGINE.handed.size() - 1), "handed over once");
+        assertEquals("set 1 lights", lastCall(), "handed over once");
     }
 
     @Test
     void onlyTheSettingsGivenAreHandedOver() {
         LightGroup lamp = LuminelApi.owner("mymod").group().lease(5);
         lamp.add(PointLight.at(0, 0, 0));
-        assertEquals(List.of("lease 5", "add " + PointLight.at(0, 0, 0)), ENGINE.handed);
+        assertEquals(List.of("lease 5", "add " + PointLight.at(0, 0, 0)), luminel.calls());
     }
 
     @Test
     void clearingOrRenewingAGroupBeforeItsFirstLightDoesNothingOnAnyThread() throws InterruptedException {
         LightGroup copy = offTheMainThread(() -> LuminelApi.owner("mymod").group().lease(20));
         offTheMainThread(() -> clearAndRenew(copy));
-        assertEquals(List.of(), ENGINE.handed);
+        assertEquals(List.of(), luminel.calls());
     }
 
     @Test
@@ -70,7 +66,13 @@ class SettingsBeforeFirstLightTest {
         other.join();
         assertInstanceOf(IllegalStateException.class, thrown.get());
         lamp.lease(5);
-        assertEquals("lease 5", ENGINE.handed.get(ENGINE.handed.size() - 1));
+        assertEquals("lease 5", lastCall());
+    }
+
+    /** The last call the kit was handed. */
+    private String lastCall() {
+        List<String> calls = luminel.calls();
+        return calls.get(calls.size() - 1);
     }
 
     /** Clears and renews a group, as a block entity's copy on the integrated server might as it is removed. */

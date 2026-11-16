@@ -4,46 +4,43 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.luminel.api.LightOwner;
 import dev.luminel.api.LitFrame;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import dev.luminel.api.PoseSource;
-import dev.luminel.api.RecordingEngine;
+import dev.luminel.testkit.TestLuminel;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import org.joml.Matrix4d;
 import org.joml.Matrix4f;
 import org.joml.Vector3d;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
  * The guide's Java examples (docs/guide.md), which mods copy: each is held verbatim in this package, outside the API's
- * own, so it compiles against the API's public types alone, and runs here against an engine that notes what it is
- * handed, as Luminel's would be once started. Each hands Luminel what the guide says it does, and each pose puts its
- * lights where the guide says, so an example that compiles but no longer does what its section teaches fails here.
+ * own, so it compiles against the API's public types alone, and runs here against the test kit in Luminel's place.
+ * Each hands Luminel what the guide says it does, and each pose puts its lights where the guide says, so an example
+ * that compiles but no longer does what its section teaches fails here.
  */
 @Tag("startsApi")
 class GuideExamplesTest {
-    /** The engine the API is started with, once for this class, as the API starts once in a JVM. */
-    private static final RecordingEngine ENGINE = new RecordingEngine();
     /** How close two coordinates must be to count as the same, in blocks. */
     private static final double CLOSE = 1e-9;
 
-    @BeforeAll
-    static void startLuminel() {
-        LuminelApi.start(ENGINE);
-    }
+    private final LightOwner mymod = LuminelApi.owner("mymod");
+    /** The test kit the API is started with, reset before each test. */
+    private TestLuminel luminel;
 
     @BeforeEach
     void installedInTheClientsLevel() {
+        luminel = TestLuminel.start();
         LuminelCheck.clientStarted(true);
         Minecraft.getInstance().level = new Level();
         Minecraft.getInstance().player = null;
-        ENGINE.handed.clear();
     }
 
     @Test
@@ -70,20 +67,23 @@ class GuideExamplesTest {
         assertEquals(1F, lamp.haloStrength());
         lamp.clientTick();
         lamp.clientTick();
-        assertEquals(List.of("lease 20", "set 1 lights", "set 1 lights"), ENGINE.handed);
-        assertEquals(1F, lamp.haloStrength(), "the engine drew nothing, so the halo stays whole");
+        assertEquals(List.of("lease 20", "set 1 lights", "set 1 lights"), luminel.calls());
+        assertEquals(List.of(PointLight.at(4.5, 64.5, -1.5).colour(0xFFAA33).reach(14)), luminel.lights(mymod));
+        assertEquals(0F, lamp.haloStrength(), "Luminel draws the light whole, so the halo is gone");
+        luminel.shown(0.25F);
+        assertEquals(0.75F, lamp.haloStrength(), "the halo fades out as the light fades in");
         lamp.setRemoved();
-        assertEquals("clear group", ENGINE.handed.get(ENGINE.handed.size() - 1));
+        assertEquals(List.of(), luminel.lights(mymod));
     }
 
     @Test
     void theNeonLampsLightStandsInForItsBlocksGameLight() {
         NeonLamp lamp = new NeonLamp();
         lamp.tick(new BlockPos(4, 64, -2), 0x60C8FF);
-        lamp.removed();
-        assertEquals(List.of("lease 20", "set 1 lights", "clear group"), ENGINE.handed);
         assertEquals(List.of(PointLight.at(4.5, 64.5, -1.5).colour(0x60C8FF).reach(12).standingIn(true)),
-            ENGINE.lastSet, "the lamp's colour, reaching as far as its block's light level, standing in");
+            luminel.lights(mymod), "the lamp's colour, reaching as far as its block's light level, standing in");
+        lamp.removed();
+        assertEquals(List.of("lease 20", "set 1 lights", "clear group"), luminel.calls());
     }
 
     @Test
@@ -97,7 +97,7 @@ class GuideExamplesTest {
         withoutLuminel.place(Minecraft.getInstance().level, new BlockPos(4, 64, -2));
         withoutLuminel.clientTick();
         withoutLuminel.setRemoved();
-        assertEquals(List.of(), ENGINE.handed);
+        assertEquals(List.of(), luminel.calls());
         assertEquals(1F, copy.haloStrength());
         assertEquals(1F, withoutLuminel.haloStrength());
     }
@@ -109,8 +109,9 @@ class GuideExamplesTest {
             new LuminelStrip.Run(4, 65, 0, 4, 65, 6, 0xFF2010, 0.5F));
         strip.tick(runs, 0, -1, 0);
         strip.tick(runs.subList(0, 1), 0, -1, 0);
-        assertEquals(List.of("lease 20", "set 2 lights", "set 1 lights"), ENGINE.handed);
-        assertFalse(strip.drawn(0));
+        assertEquals(List.of("lease 20", "set 2 lights", "set 1 lights"), luminel.calls());
+        assertTrue(strip.drawn(0));
+        assertFalse(strip.drawn(1), "the second run is gone");
         strip.removed();
     }
 
@@ -123,7 +124,7 @@ class GuideExamplesTest {
         Minecraft.getInstance().player = player;
         Flashlight flashlight = new Flashlight();
         flashlight.tick();
-        assertEquals(List.of("priority HIGH, follow " + flashlight + ", lease 10", "set 1 lights"), ENGINE.handed);
+        assertEquals(List.of("priority HIGH, follow " + flashlight + ", lease 10", "set 1 lights"), luminel.calls());
         Matrix4d localToWorld = new Matrix4d();
         assertTrue(flashlight.pose(0.5F, localToWorld));
         assertClose(new Vector3d(11, 64.0 + player.getEyeHeight(), -18),
@@ -149,8 +150,8 @@ class GuideExamplesTest {
         ContraptionLamp.tick(context);
         ContraptionLamp.tick(context);
         PoseSource lamp = (PoseSource) context.temporaryData;
-        assertEquals(List.of("follow " + lamp + ", lease 20", "set 1 lights", "set 1 lights"), ENGINE.handed);
-        assertEquals(List.of(PointLight.at(3.5, 0.5, 0.5).colour(0xFFAA33).reach(14)), ENGINE.lastSet);
+        assertEquals(List.of("follow " + lamp + ", lease 20", "set 1 lights", "set 1 lights"), luminel.calls());
+        assertEquals(List.of(PointLight.at(3.5, 0.5, 0.5).colour(0xFFAA33).reach(14)), luminel.lights(mymod));
         Matrix4d localToWorld = new Matrix4d();
         assertTrue(lamp.pose(0.5F, localToWorld));
         Vector3d lit = localToWorld.transformPosition(new Vector3d(3.5, 0.5, 0.5));
@@ -166,22 +167,21 @@ class GuideExamplesTest {
         MovementContext context = new MovementContext();
         context.world = new Level();
         ContraptionLamp.tick(context);
-        assertEquals(List.of(), ENGINE.handed);
+        assertEquals(List.of(), luminel.calls());
     }
 
     @Test
     void theHalosAreDrawnOverLuminelsLightOrInTheModsOwnPassNeverBoth() {
         List<Vector3d> drawnFrom = new ArrayList<>();
         LuminelHalos.register((x, y, z) -> drawnFrom.add(new Vector3d(x, y, z)));
-        assertEquals(List.of("after lights"), ENGINE.handed);
-        assertTrue(LuminelHalos.drawnInOwnPass(), "Luminel does not call, so the mod's own hook draws");
-        ENGINE.announces = true;
+        assertEquals(List.of("after lights"), luminel.calls());
         assertFalse(LuminelHalos.drawnInOwnPass());
-        ENGINE.drawings.get(ENGINE.drawings.size() - 1).accept(new LitFrame(new Matrix4f(), 4, 70, -2, 0.5F));
+        luminel.callAfterLights(new LitFrame(new Matrix4f(), 4, 70, -2, 0.5F));
         assertEquals(List.of(new Vector3d(4, 70, -2)), drawnFrom);
+        luminel.status(LuminelApi.status().afterLights(false));
+        assertTrue(LuminelHalos.drawnInOwnPass(), "Luminel does not call, so the mod's own hook draws");
         LuminelCheck.clientStarted(false);
         assertTrue(LuminelHalos.drawnInOwnPass(), "without Luminel the mod's own hook draws");
-        ENGINE.announces = false;
     }
 
     private static void assertClose(Vector3d expected, Vector3d actual) {

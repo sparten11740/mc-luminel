@@ -34,5 +34,7 @@ stonecutter {
 
 // The public API alone, published for other mods to compile against.
 include("luminel-api")
+// The test kit mods start the API with in their unit tests, in Luminel's place.
+include("luminel-api-testkit")
 // The optional jar that writes patched copies of shader packs for Luminel's lights, one per loader.
 include("luminel-packs")
