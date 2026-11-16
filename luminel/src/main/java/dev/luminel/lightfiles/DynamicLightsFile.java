@@ -31,7 +31,7 @@ final class DynamicLightsFile {
     static boolean read(Reader in, Kind kind, EntityLightRule lit, Map<String, List<EntityLightRule>> into) {
         Map<String, Node> top;
         try {
-            top = LinedJson.read(in).members();
+            top = LinedJson.read(in, (line, problem) -> { }).members();
         } catch (LinedJson.Malformed malformed) {
             return false;
         }

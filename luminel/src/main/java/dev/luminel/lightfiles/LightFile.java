@@ -73,7 +73,7 @@ public final class LightFile {
     public static LightFile read(Reader in, Problems problems) {
         Node root;
         try {
-            root = LinedJson.read(in);
+            root = LinedJson.read(in, problems);
         } catch (LinedJson.Malformed malformed) {
             problems.at(malformed.line, malformed.getMessage());
             return null;

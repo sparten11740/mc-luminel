@@ -133,6 +133,25 @@ class LightFileTest {
         assertNotNull(TestBlockLights.read("{\"format_version\": 1, \"luminel:block_lights\": {}}"));
     }
 
+    @Test
+    void aFileNestedTooDeepIsPassedOverAndAKeyWrittenTwiceIsToldOf() {
+        String deep = "[".repeat(10_000) + "]".repeat(10_000);
+        assertNull(TestBlockLights.read("{\"format_version\": 1, \"luminel:block_lights\": " + deep + "}"));
+        assertTrue(TestBlockLights.PROBLEMS.get(0).contains("nest more than"), TestBlockLights.PROBLEMS.toString());
+        LightFile twice = TestBlockLights.read("""
+            {
+              "format_version": 1,
+              "luminel:block_lights": {
+                "minecraft:torch": { "light_color": "#FF0000" },
+                "minecraft:torch": { "light_color": "#00FF00" }
+              }
+            }
+            """);
+        assertEquals(List.of("5: \"minecraft:torch\" is written twice in one object; the last is read"),
+            TestBlockLights.PROBLEMS);
+        assertEquals(0x00FF00, twice.blocks.get("minecraft:torch").get(0).colour());
+    }
+
     private static void assertPlace(double x, double y, double z, double facingX, double facingY, double facingZ,
         StateLight light) {
         PointLight point = (PointLight) light.in(0, 0, 0);

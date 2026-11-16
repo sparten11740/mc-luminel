@@ -15,6 +15,8 @@ import java.util.regex.Pattern;
 final class LinedJson {
     /** Where Gson's reader says it is, in its own description and its errors. */
     private static final Pattern LINE = Pattern.compile(" at line (\\d+) column");
+    /** How deep objects and arrays may nest: far deeper than a light file needs, too shallow to overflow the stack. */
+    static final int MOST_NESTED = 16;
 
     private LinedJson() {
     }
@@ -48,11 +50,11 @@ final class LinedJson {
         }
     }
 
-    /** Reads one JSON value, strictly. */
-    static Node read(Reader in) throws Malformed {
+    /** Reads one JSON value, strictly, telling {@code problems} of a key written twice in an object. */
+    static Node read(Reader in, LightFile.Problems problems) throws Malformed {
         JsonReader reader = new JsonReader(in);
         try {
-            Node read = value(reader);
+            Node read = value(reader, 0, problems);
             if (reader.peek() != JsonToken.END_DOCUMENT) {
                 throw new Malformed(line(reader.toString()), "something follows the file's one value");
             }
@@ -65,12 +67,16 @@ final class LinedJson {
         }
     }
 
-    private static Node value(JsonReader reader) throws IOException {
+    /** A value within {@code depth} objects and arrays. */
+    private static Node value(JsonReader reader, int depth, LightFile.Problems problems) throws IOException, Malformed {
         JsonToken token = reader.peek();
         int line = line(reader.toString());
+        if (depth == MOST_NESTED && (token == JsonToken.BEGIN_OBJECT || token == JsonToken.BEGIN_ARRAY)) {
+            throw new Malformed(line, "objects and arrays nest more than " + MOST_NESTED + " deep");
+        }
         return switch (token) {
-            case BEGIN_OBJECT -> new Node(line, members(reader));
-            case BEGIN_ARRAY -> new Node(line, values(reader));
+            case BEGIN_OBJECT -> new Node(line, members(reader, depth + 1, problems));
+            case BEGIN_ARRAY -> new Node(line, values(reader, depth + 1, problems));
             case STRING -> new Node(line, reader.nextString());
             case NUMBER -> new Node(line, reader.nextDouble());
             case BOOLEAN -> new Node(line, reader.nextBoolean());
@@ -79,21 +85,27 @@ final class LinedJson {
         };
     }
 
-    private static Map<String, Node> members(JsonReader reader) throws IOException {
+    private static Map<String, Node> members(JsonReader reader, int depth, LightFile.Problems problems)
+        throws IOException, Malformed {
         Map<String, Node> members = new LinkedHashMap<>();
         reader.beginObject();
         while (reader.hasNext()) {
-            members.put(reader.nextName(), value(reader));
+            String key = reader.nextName();
+            Node value = value(reader, depth, problems);
+            if (members.put(key, value) != null) {
+                problems.at(value.line(), "\"" + key + "\" is written twice in one object; the last is read");
+            }
         }
         reader.endObject();
         return members;
     }
 
-    private static List<Node> values(JsonReader reader) throws IOException {
+    private static List<Node> values(JsonReader reader, int depth, LightFile.Problems problems)
+        throws IOException, Malformed {
         List<Node> values = new ArrayList<>();
         reader.beginArray();
         while (reader.hasNext()) {
-            values.add(value(reader));
+            values.add(value(reader, depth, problems));
         }
         reader.endArray();
         return values;
