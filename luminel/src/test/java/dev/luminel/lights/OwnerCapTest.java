@@ -26,8 +26,9 @@ import org.junit.jupiter.api.Test;
  * The caps on one owner's lights. Past the most a frame looks at, the owner's lights farthest from the camera are set
  * aside, whatever order they came in: kept, their handles live, but not drawn; a light placed later comes into play if
  * it lies nearer than the farthest kept, and as the camera moves the nearest come back. A group whose lights are all
- * set aside has its pose asked only as they are chosen again; an owner falling back within the cap has every light in
- * play at once, and lights set aside may be removed, leased out or dropped by a set like any other. Past the most it
+ * set aside has its pose asked only as they are chosen again, and one whose pose puts them nowhere has them set aside
+ * first; an owner falling back within the cap has every light in play at once, and lights set aside may be removed,
+ * leased out or dropped by a set like any other. Past the most it
  * may keep, a light is not placed, its handle coming back removed and nothing thrown, while other owners place theirs
  * as before; lights taken away, one by one, by a group's set or by clearing, give the owner its room back. The lights
  * resource packs give blocks place fewer than a frame looks at, so they are only ever set aside by their own choice of
@@ -95,6 +96,21 @@ class OwnerCapTest {
         }
         assertTrue(eastEdge.drawn(), "the camera moved to the square's east edge");
         assertFalse(handles.get(0).drawn(), "the far corner set aside instead");
+    }
+
+    @Test
+    void aPosePuttingItsLightsNowhereSetsAsideOnlyThose() {
+        LightGroup nowhere = owner.group().follow(TestEngine.NOWHERE);
+        nowhere.add(PointLight.at(0, 0, 0));
+        List<LightHandle> handles = new ArrayList<>();
+        square().forEach(light -> handles.add(owner.group().add(light)));
+        assertEquals(LightRegistry.MOST_LIGHTS_PER_OWNER, settleAt(0).size());
+        assertFalse(nowhere.drawn(0));
+        double nearestLeft = handles.stream().filter(handle -> !handle.drawn())
+            .mapToDouble(handle -> distanceFromOrigin(handle.light())).min().orElse(0);
+        double farthestDrawn = handles.stream().filter(LightHandle::drawn)
+            .mapToDouble(handle -> distanceFromOrigin(handle.light())).max().orElse(0);
+        assertTrue(farthestDrawn <= nearestLeft, farthestDrawn + " drawn, " + nearestLeft + " set aside");
     }
 
     @Test

@@ -142,7 +142,7 @@ public final class Inspection {
             return LightState.NO_SHIP;
         }
         double reach = light.reach() + view.viewDistance();
-        if (light.distanceSquared > reach * reach) {
+        if (!(light.distanceSquared <= reach * reach)) {
             return LightState.OUT_OF_REACH;
         }
         return chosenState(light);

@@ -21,7 +21,8 @@ import org.junit.jupiter.api.Test;
  * room, a higher priority wins over any contribution, then the lights adding most to the picture (the colour's
  * luminance times intensity times reach squared over square distance, so a dim colour at full intensity ranks below
  * white) win, and a light already drawn keeps its place against one only a little better. The best few, found without
- * ranking them all, are those a full sort ranks first, in its order, ties going to the light gathered first.
+ * ranking them all, are those a full sort ranks first, in its order, ties going to the light gathered first. A light a
+ * pose puts nowhere takes no place, and a contribution that is not a number ranks last.
  */
 class RankingTest {
     /** Sight of everything ahead of the camera, which looks along positive x from the origin. */
@@ -121,6 +122,23 @@ class RankingTest {
         owner.group().add(PointLight.at(-3, 0, 0).colour(0x0000FF));
         owner.group().add(PointLight.at(3, 0, 0).colour(0xFFFFFF).intensity(0.25F));
         assertEquals(Set.of(3.0), xs(TestEngine.frame(blue, 1, 0F)), "white at a quarter wins over blue, 0.07");
+    }
+
+    @Test
+    void aLightAPosePutsNowhereTakesNoPlace() {
+        owner.group().follow(TestEngine.NOWHERE).add(PointLight.at(0, 0, 0));
+        owner.group().add(PointLight.at(30, 0, 0).intensity(0.1F));
+        assertEquals(Set.of(30.0), xs(TestEngine.frame(registry, 1, 0F)));
+    }
+
+    @Test
+    void aContributionThatIsNoNumberRanksLast() {
+        Group group = new Group(owner, 1);
+        PlacedLight nowhere = new PlacedLight(null, group, PointLight.at(0, 0, 0), 0);
+        PlacedLight faint = new PlacedLight(null, group, PointLight.at(0, 0, 0), 0);
+        nowhere.contribution = Double.NaN;
+        faint.gathered = 1;
+        assertEquals(List.of(faint, nowhere), new Ranking().best(List.of(nowhere, faint), 2));
     }
 
     @Test

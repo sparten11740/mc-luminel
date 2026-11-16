@@ -10,10 +10,12 @@ import dev.luminel.api.LightStatus;
 import dev.luminel.api.LitFrame;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
+import dev.luminel.api.PoseSource;
 import dev.luminel.api.SegmentLight;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
+import org.joml.Matrix4d;
 
 /**
  * The engine the tests start the API with: the API starts once a JVM, so this hands every call to the registry of the
@@ -26,6 +28,8 @@ final class TestEngine implements LightEngine {
     static final double VIEW_DISTANCE = 64;
     /** The kinds a backend drawing no cones takes: points and segments. */
     static final Set<Class<? extends Light>> STRETCHES = Set.of(PointLight.class, SegmentLight.class);
+    /** A pose putting its group nowhere, its matrix not a number, as a mod's broken pose may. */
+    static final PoseSource NOWHERE = TestEngine::nowhere;
     private static final TestEngine ENGINE = new TestEngine();
     private static boolean started;
     /** How far the frame being drawn falls between two ticks, as the game's timer would say. */
@@ -47,6 +51,11 @@ final class TestEngine implements LightEngine {
         ENGINE.registry = new LightRegistry(ships, TestEngine::timer);
         timerReading = 0F;
         return ENGINE.registry;
+    }
+
+    private static boolean nowhere(float partialTick, Matrix4d localToWorld) {
+        localToWorld.translation(Double.NaN, 0, 0);
+        return true;
     }
 
     /** The game's timer the registries read: how far the frame being drawn falls between two ticks. */

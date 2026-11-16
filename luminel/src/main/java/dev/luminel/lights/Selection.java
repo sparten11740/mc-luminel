@@ -121,7 +121,7 @@ final class Selection {
 
     /**
      * Measures a light and gathers it, with what it adds to the picture and whether it may be in sight, unless it is
-     * not placed this frame, of a kind the backend does not draw, or out of reach.
+     * not placed this frame, of a kind the backend does not draw, or out of reach, as is one a pose puts nowhere.
      */
     private void consider(PlacedLight light, Viewpoint view, Set<Class<? extends Light>> kinds) {
         Light set = light.light();
@@ -131,7 +131,7 @@ final class Selection {
         light.measure(view);
         light.chosen = false;
         double reach = light.reach() + view.viewDistance();
-        if (light.distanceSquared > reach * reach) {
+        if (!(light.distanceSquared <= reach * reach)) {
             return;
         }
         light.look(view);

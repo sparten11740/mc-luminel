@@ -46,7 +46,12 @@ final class Ranking {
         if (a.group.priority != b.group.priority) {
             return b.group.priority.compareTo(a.group.priority);
         }
-        int byContribution = Double.compare(b.contribution, a.contribution);
+        int byContribution = Double.compare(rankable(b.contribution), rankable(a.contribution));
         return byContribution != 0 ? byContribution : Integer.compare(a.gathered, b.gathered);
+    }
+
+    /** A contribution to rank by: one that is not a finite number, from a light placed nowhere, ranks last. */
+    private static double rankable(double contribution) {
+        return Double.isFinite(contribution) ? contribution : Double.NEGATIVE_INFINITY;
     }
 }

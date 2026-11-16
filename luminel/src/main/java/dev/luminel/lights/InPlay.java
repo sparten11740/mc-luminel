@@ -45,15 +45,15 @@ final class InPlay {
 
     /**
      * Notes a light just placed by the owner whose tally is given: in play while the owner is within its cap, or
-     * before any frame; else if it lies nearer the last frame's camera, {@code view}, than the farthest light the
-     * owner's last choice kept; set aside otherwise.
+     * before any frame; else if it lies no farther from the last frame's camera, {@code view}, than the farthest light
+     * the owner's last choice kept; set aside otherwise, or when its distance is not a number.
      */
     void placed(LightRegistry.Tally tally, PlacedLight light, Viewpoint view) {
         light.ownerAt = tally.placed.size();
         tally.placed.add(light);
         boolean within = tally.placed.size() <= LightRegistry.MOST_LIGHTS_PER_OWNER;
         light.setAside = !within && view != null
-            && light.distanceSquaredTo(view.x(), view.y(), view.z()) > tally.farthestSquared;
+            && !(light.distanceSquaredTo(view.x(), view.y(), view.z()) <= tally.farthestSquared);
         tally.someSetAside |= light.setAside;
         if (!light.setAside) {
             play(light);
@@ -151,15 +151,19 @@ final class InPlay {
 
     /**
      * A light's square distance from the camera where the frame places it: in a group following a pose, placed by it,
-     * the pose asked once a choice; any other light where it is given, or, given in a ship's plot, aboard the ship.
+     * the pose asked once a choice; any other light where it is given, or, given in a ship's plot, aboard the ship. A
+     * light a pose puts nowhere, its distance not a number, is the farthest.
      */
     private double measure(PlacedLight light, Viewpoint view, Ships ships) {
-        Group group = light.group;
-        if (!group.followsPose()) {
-            return light.distanceSquaredUnposed(view, ships);
-        }
-        if (posed.add(group)) {
-            group.placeAll(view.partialTick(), ships);
+        double distanceSquared = light.group.followsPose() ? posedDistanceSquared(light, view, ships)
+            : light.distanceSquaredUnposed(view, ships);
+        return Double.isNaN(distanceSquared) ? Double.POSITIVE_INFINITY : distanceSquared;
+    }
+
+    /** A posed light's square distance from the camera, its group's pose asked once a choice. */
+    private double posedDistanceSquared(PlacedLight light, Viewpoint view, Ships ships) {
+        if (posed.add(light.group)) {
+            light.group.placeAll(view.partialTick(), ships);
         }
         return light.distanceSquaredTo(view.x(), view.y(), view.z());
     }
