@@ -56,8 +56,8 @@ public final class LevelEntityLights {
     /** Whether a client tick has passed since the entities were last looked at. */
     private boolean ticked;
     private int lookedAt;
-    /** How many of the nearest lights cast shadows, or below 0 for as many as {@link MovingLights} says. */
-    private int mostShadowed = -1;
+    /** How many of the nearest lights cast shadows. */
+    private int mostShadowed = MovingLights.MOST_SHADOWED;
     /** What looking at the entities cost a frame of late. */
     private final RecentCost cost = new RecentCost();
 
@@ -98,7 +98,7 @@ public final class LevelEntityLights {
         long started = System.nanoTime();
         if (lights == null) {
             lights = new MovingLights<>(LevelEntityLights::pose);
-            lights.mostShadowed(mostShadowed < 0 ? MovingLights.MOST_SHADOWED : mostShadowed);
+            lights.mostShadowed(mostShadowed);
             ticked = true;
         }
         if (ticked) {
@@ -108,11 +108,11 @@ public final class LevelEntityLights {
         cost.add(System.nanoTime() - started);
     }
 
-    /** Has that many of the nearest lights cast shadows, for measuring what they cost; below 0 for the usual. */
+    /** Has that many of the nearest lights cast shadows, for measuring what they cost. */
     public void mostShadowed(int most) {
         mostShadowed = most;
         if (lights != null) {
-            lights.mostShadowed(most < 0 ? MovingLights.MOST_SHADOWED : most);
+            lights.mostShadowed(most);
         }
     }
 

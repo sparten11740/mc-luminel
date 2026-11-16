@@ -22,6 +22,7 @@ import dev.luminel.backend.BackendSelector;
 import dev.luminel.client.Colours;
 import dev.luminel.client.LightGrid;
 import dev.luminel.compat.Sable;
+import dev.luminel.render.MovingLights;
 import dev.luminel.render.StandIns;
 import java.util.ArrayList;
 import java.util.List;
@@ -224,7 +225,7 @@ public final class PlayTestCommands {
             .arg("most", ArgType.INT)
             .help("has that many of the nearest lights of items and entities cast shadows from the next tick, for"
                 + " measuring what they cost; below 0 for as many as Luminel has cast them")
-            .field("most", "how many, as asked")
+            .field("most", "how many cast shadows now: as asked, or Luminel's usual number for below 0")
             .example("luminel:entityshadows 16"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("packs", commands::packs)
             .group(HELP_GROUP)
@@ -523,7 +524,8 @@ public final class PlayTestCommands {
 
     /** What luminel:entityshadows answers: how many of the nearest lights of items and entities cast shadows. */
     private Result entityShadows(CommandContext context, Args args) {
-        int most = args.integer("most", -1);
+        int asked = args.integer("most", -1);
+        int most = asked < 0 ? MovingLights.MOST_SHADOWED : asked;
         client.entityLights().mostShadowed(most);
         return Result.ok(new Fields().put("most", most));
     }
