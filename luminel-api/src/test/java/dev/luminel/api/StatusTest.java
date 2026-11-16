@@ -27,13 +27,14 @@ class StatusTest {
         assertFalse(none.shaderPack());
         assertFalse(none.shadows());
         assertFalse(none.standIns());
+        assertFalse(none.afterLights());
     }
 
     @Test
     void eachWitherGivesANewStatusAndLeavesTheOneItWasAskedOfAsItWas() {
         LightStatus none = LightStatus.none();
         LightStatus depth = none.backend("depth").drawing(true).maxLights(256).kinds(Set.of(PointLight.class))
-            .shaderPack(true).shadows(true).standIns(true);
+            .shaderPack(true).shadows(true).standIns(true).afterLights(true);
         assertEquals("depth", depth.backend());
         assertTrue(depth.drawing());
         assertEquals(256, depth.maxLights());
@@ -41,6 +42,7 @@ class StatusTest {
         assertTrue(depth.shaderPack());
         assertTrue(depth.shadows());
         assertTrue(depth.standIns());
+        assertTrue(depth.afterLights());
         assertEquals("none", none.backend());
         assertFalse(none.drawing());
         assertEquals(0, none.maxLights());
@@ -53,7 +55,7 @@ class StatusTest {
     void aWitherChangingNothingGivesTheSameStatusBack() {
         LightStatus depth = LightStatus.none().backend("depth").kinds(Set.of(PointLight.class));
         assertSame(depth, depth.backend("depth").drawing(false).maxLights(0).kinds(Set.of(PointLight.class))
-            .shaderPack(false).shadows(false).standIns(false));
+            .shaderPack(false).shadows(false).standIns(false).afterLights(false));
     }
 
     @Test

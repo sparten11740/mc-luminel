@@ -61,12 +61,17 @@ public final class PlayTestCommands {
     /** The words that turn shadows on and off. */
     private static final String ON = "on";
     private static final String OFF = "off";
+    /** The words that draw the play tests' glow over Luminel's light or under it. */
+    private static final String OVER = "over";
+    private static final String UNDER = "under";
     /** The words that have the script's lights follow a ship's pose, or none. */
     private static final String SHIP = "ship";
     private static final String NONE = "none";
 
     private final LuminelClient client;
     private final ScriptLights lights = new ScriptLights();
+    /** The glow luminel:glow draws, as a mod draws its own. */
+    private final Glow glow = new Glow(lights);
     /** The frames recorded since luminel:watch started, or null while nothing is watched. */
     private WatchedFrames watched;
 
@@ -77,6 +82,7 @@ public final class PlayTestCommands {
     /** Gives Blockpilot the commands, while the mod loads (see {@code compat.PlayTests}). */
     public static void register(LuminelClient client) {
         PlayTestCommands commands = new PlayTestCommands(client);
+        LuminelApi.afterLights(commands.glow::afterLights);
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("status", (context, args) -> commands.status())
             .group(HELP_GROUP)
             .help("which backend draws and how: the one drawing, whether it draws, the one that would draw were the"
@@ -101,6 +107,8 @@ public final class PlayTestCommands {
                 + " drawing cannot, or luminel:shadows has turned them off")
             .field("stand_ins", "whether a light told to stand in for its block's game light does, as the API tells"
                 + " mods: only under Luminel's own renderer")
+            .field("after_lights", "whether mods are told once each frame's light is on the picture, as the API tells"
+                + " mods: only while Luminel's own renderer draws")
             .field("standing_in", "the lights told to stand in, the blocks they stand in for, how many of them are"
                 + " out of range and how many stand in for none")
             .field("worked_out", "how often the game's light without a cluster of such blocks has been worked out")
@@ -218,6 +226,18 @@ public final class PlayTestCommands {
                 + " its light was eased between ticks")
             .field("frames", "the frames recorded, at most ten seconds of them")
             .example("luminel:watch start 10.5,-58.5,3.5"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("glow", commands::glow)
+            .group(HELP_GROUP)
+            .form(form -> form.keyword("where", OVER, UNDER).arg("at", ArgType.POSITION))
+            .form(form -> form.keyword("where", OFF))
+            .option("light", "the script's light the glow gives way to, drawn as strongly as that is not shown; at"
+                + " full strength unless given")
+            .help("from the next frame draws a red translucent square two blocks wide flat at <at>, as a mod draws"
+                + " its own glow: over Luminel's light, from the moment the API announces, or under it, just before"
+                + " the backend draws, which takes the glow for the surface's colour; off draws it no longer")
+            .field("where", "over, under or off, as asked")
+            .field("announced", "whether the moment after the lights is announced, as the API tells mods")
+            .example("luminel:glow over 10.5,-59.98,3.5 light=lamp"));
     }
 
     /** What luminel:status answers. */
@@ -241,6 +261,7 @@ public final class PlayTestCommands {
             .put("under_packs", underPacksName())
             .put("shadows", status.shadows())
             .put("stand_ins", status.standIns())
+            .put("after_lights", status.afterLights())
             .put("standing_in", client.standInsSummary())
             .put("worked_out", client.gameLight().standIns() == null ? 0 : client.gameLight().standIns().workedOut())
             .put("sable", client.sable().on())
@@ -462,6 +483,22 @@ public final class PlayTestCommands {
         List<Row> rows = watched == null ? List.of() : watched.rows();
         watched = null;
         return Result.ok(new Fields().put("frames", rows.size())).withRows(rows);
+    }
+
+    /**
+     * What luminel:glow answers: the glow is drawn over the light or under it, or no longer. A glow under the light
+     * is told of each frame as its lights are handed to the backend, in place of anything watching them.
+     */
+    private Result glow(CommandContext context, Args args) throws CommandException {
+        String where = args.word("where");
+        if (where.equals(OFF)) {
+            glow.hide();
+        } else {
+            Position at = context.resolve(args.position("at"));
+            glow.show(at.x(), at.y(), at.z(), where.equals(OVER), args.option("light"));
+        }
+        client.watchFrames(glow.underLight() ? (partialTick, drawn) -> glow.beforeLights() : null);
+        return Result.ok(new Fields().put("where", where).put("announced", LuminelApi.status().afterLights()));
     }
 
     /** Whether the lights are drawn under a shader pack: draw or skip. */

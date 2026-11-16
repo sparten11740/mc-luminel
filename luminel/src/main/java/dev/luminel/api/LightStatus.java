@@ -17,7 +17,7 @@ import java.util.Set;
  */
 public final class LightStatus {
     /** Nothing drawn, which every status is made from. */
-    private static final LightStatus NONE = new LightStatus("none", false, 0, Set.of(), false, false, false);
+    private static final LightStatus NONE = new LightStatus("none", false, 0, Set.of(), false, false, false, false);
 
     private final String backend;
     private final boolean drawing;
@@ -26,9 +26,10 @@ public final class LightStatus {
     private final boolean shaderPack;
     private final boolean shadows;
     private final boolean standIns;
+    private final boolean afterLights;
 
     private LightStatus(String backend, boolean drawing, int maxLights, Set<Class<? extends Light>> kinds,
-        boolean shaderPack, boolean shadows, boolean standIns) {
+        boolean shaderPack, boolean shadows, boolean standIns, boolean afterLights) {
         this.backend = backend;
         this.drawing = drawing;
         this.maxLights = maxLights;
@@ -36,11 +37,13 @@ public final class LightStatus {
         this.shaderPack = shaderPack;
         this.shadows = shadows;
         this.standIns = standIns;
+        this.afterLights = afterLights;
     }
 
     /**
      * Nothing drawn: the backend {@code "none"}, not drawing, no lights at once, no kinds, no shader pack, no
-     * shadows and no stand-ins, the status before Luminel starts and the one every other is made from.
+     * shadows, no stand-ins and no moment after the lights, the status before Luminel starts and the one every other
+     * is made from.
      */
     public static LightStatus none() {
         return NONE;
@@ -59,7 +62,7 @@ public final class LightStatus {
     public LightStatus backend(String id) {
         Objects.requireNonNull(id, "backend");
         return id.equals(backend) ? this : new LightStatus(id, drawing, maxLights, kinds, shaderPack, shadows,
-            standIns);
+            standIns, afterLights);
     }
 
     /**
@@ -74,7 +77,7 @@ public final class LightStatus {
     /** The same status saying whether light is drawn. */
     public LightStatus drawing(boolean drawn) {
         return drawn == drawing ? this : new LightStatus(backend, drawn, maxLights, kinds, shaderPack, shadows,
-            standIns);
+            standIns, afterLights);
     }
 
     /** The most lights drawn at once; beyond it the lights that matter least are left out. */
@@ -88,7 +91,7 @@ public final class LightStatus {
             throw new IllegalArgumentException("The most lights drawn at once is none or more, not " + lights);
         }
         return lights == maxLights ? this : new LightStatus(backend, drawing, lights, kinds, shaderPack, shadows,
-            standIns);
+            standIns, afterLights);
     }
 
     /** The kinds of light drawn, such as {@code PointLight.class}. */
@@ -100,7 +103,7 @@ public final class LightStatus {
     public LightStatus kinds(Set<Class<? extends Light>> drawn) {
         Set<Class<? extends Light>> copy = Set.copyOf(drawn);
         return copy.equals(kinds) ? this : new LightStatus(backend, drawing, maxLights, copy, shaderPack, shadows,
-            standIns);
+            standIns, afterLights);
     }
 
     /** Whether lights of that kind are drawn. */
@@ -122,7 +125,8 @@ public final class LightStatus {
     /** The same status saying whether a shader pack draws the world. */
     public LightStatus shaderPack(boolean inUse) {
         return inUse == shaderPack ? this
-            : new LightStatus(backend, drawing, maxLights, kinds, inUse, shadows, standIns);
+            : new LightStatus(backend, drawing, maxLights, kinds, inUse, shadows, standIns,
+                afterLights);
     }
 
     /**
@@ -137,7 +141,8 @@ public final class LightStatus {
     /** The same status saying whether solid blocks stop light. */
     public LightStatus shadows(boolean drawn) {
         return drawn == shadows ? this
-            : new LightStatus(backend, drawing, maxLights, kinds, shaderPack, drawn, standIns);
+            : new LightStatus(backend, drawing, maxLights, kinds, shaderPack, drawn, standIns,
+                afterLights);
     }
 
     /**
@@ -152,26 +157,41 @@ public final class LightStatus {
     /** The same status saying whether lights stand in for their blocks' game light. */
     public LightStatus standIns(boolean drawn) {
         return drawn == standIns ? this
-            : new LightStatus(backend, drawing, maxLights, kinds, shaderPack, shadows, drawn);
+            : new LightStatus(backend, drawing, maxLights, kinds, shaderPack, shadows, drawn,
+                afterLights);
+    }
+
+    /**
+     * Whether Luminel calls what mods handed {@link LuminelApi#afterLights} this frame: only while its own renderer
+     * lays the light on the picture. While false, a mod draws its own glow where it always did.
+     */
+    public boolean afterLights() {
+        return afterLights;
+    }
+
+    /** The same status saying whether the moment after the lights is announced. */
+    public LightStatus afterLights(boolean announced) {
+        return announced == afterLights ? this
+            : new LightStatus(backend, drawing, maxLights, kinds, shaderPack, shadows, standIns, announced);
     }
 
     @Override
     public boolean equals(Object other) {
         return other instanceof LightStatus status && backend.equals(status.backend) && drawing == status.drawing
             && maxLights == status.maxLights && kinds.equals(status.kinds) && shaderPack == status.shaderPack
-            && shadows == status.shadows && standIns == status.standIns;
+            && shadows == status.shadows && standIns == status.standIns && afterLights == status.afterLights;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(backend, drawing, maxLights, kinds, shaderPack, shadows,
-            standIns);
+        return Objects.hash(backend, drawing, maxLights, kinds, shaderPack, shadows, standIns, afterLights);
     }
 
     @Override
     public String toString() {
         return "LightStatus[" + backend + (drawing ? ", drawing" : ", not drawing") + ", " + maxLights + " lights, "
             + kinds.stream().map(Class::getSimpleName).sorted().toList() + (shaderPack ? ", shader pack" : "")
-            + (shadows ? ", shadows" : "") + (standIns ? ", stand-ins" : "") + "]";
+            + (shadows ? ", shadows" : "") + (standIns ? ", stand-ins" : "")
+            + (afterLights ? ", after lights" : "") + "]";
     }
 }

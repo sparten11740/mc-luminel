@@ -1,6 +1,8 @@
 package dev.luminel;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import dev.luminel.api.LightStatus;
+import dev.luminel.api.LitFrame;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.backend.Backend;
 import dev.luminel.backend.BackendSelector;
@@ -32,6 +34,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4fStack;
 
 /**
  * The library as it runs on a client: the registry behind the API, the backends it may draw with, and the settings the
@@ -39,8 +42,8 @@ import net.minecraft.world.phys.Vec3;
  * ({@code backend.Backends}) and the player's settings, and calls {@link #tick()} each client tick, and tells it of
  * chunks arriving and leaving and blocks changing, for the blocks that stop light; its version's render wiring calls
  * {@link #beforeLevel} each frame before the level is drawn and {@link #drawFrame} once the world the lights light is
- * on the main target. The API starts on the first tick, on the client's main thread, the only thread that places
- * lights from then on.
+ * on the main target, after which mods that draw over the light are told it is drawn. The API starts on the first
+ * tick, on the client's main thread, the only thread that places lights from then on.
  */
 public final class LuminelClient {
     /** Blocks in a chunk, to turn the game's render distance into blocks. */
@@ -157,6 +160,34 @@ public final class LuminelClient {
         if (!pickBackend().drawsInsideShaderPack()) {
             drawWithActive(frame, partialTick);
         }
+        if (active.drawsOntoPicture() && registry.announces()) {
+            announce(frame, partialTick);
+        }
+    }
+
+    /**
+     * Tells the mods that draw after the lights ({@code LuminelApi.afterLights}) that this frame's light is on the
+     * picture, the game's model-view matrix holding the level's view meanwhile, which the game has taken off again
+     * where the lights are drawn once the level is.
+     */
+    private void announce(Frame frame, float partialTick) {
+        Vec3 camera = frame.cameraPos();
+        Matrix4fStack modelView = RenderSystem.getModelViewStack();
+        modelView.pushMatrix();
+        modelView.set(frame.modelView());
+        applyModelView();
+        try {
+            registry.announce(new LitFrame(frame.modelView(), camera.x, camera.y, camera.z, partialTick));
+        } finally {
+            modelView.popMatrix();
+            applyModelView();
+        }
+    }
+
+    /** Has the game's shaders see its model-view matrix as changed, which before 1.21.11 they do only when told. */
+    private static void applyModelView() {
+        //? if <1.21.11
+        /*RenderSystem.applyModelViewMatrix();*/
     }
 
     /**
@@ -426,7 +457,7 @@ public final class LuminelClient {
         LightStatus was = registry.status();
         LightStatus now = was.backend(active.id()).drawing(active != Backend.NONE).maxLights(active.maxLights())
             .kinds(active.kinds()).shaderPack(shaderPackInUse).shadows(shadows && active.drawsShadows())
-            .standIns(standInsDrawn());
+            .standIns(standInsDrawn()).afterLights(active.drawsOntoPicture());
         if (!now.equals(was)) {
             registry.publish(now);
         }

@@ -73,6 +73,15 @@ public interface Backend {
     }
 
     /**
+     * Whether it lays the light on the game's picture itself, where it is handed the frame: after it, mods are told
+     * the frame's light is drawn ({@code LuminelApi.afterLights}). False where another mod or a shader pack draws the
+     * light at a moment of its own.
+     */
+    default boolean drawsOntoPicture() {
+        return false;
+    }
+
+    /**
      * Whether it draws inside a shader pack's own lighting, handing the pack the frame's lights for the pack to light
      * its world with (docs/shader-packs.md): such a backend stays up while a pack draws the world, whatever the
      * player's setting for drawing over packs says, and is handed each frame's lights before the level is drawn, as the

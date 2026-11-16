@@ -7,11 +7,13 @@ import dev.luminel.api.LightHandle;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightPriority;
 import dev.luminel.api.LightStatus;
+import dev.luminel.api.LitFrame;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PoseSource;
 import dev.luminel.backend.DrawnLight;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * The engine the tests start the API with: the API starts once a JVM, so this hands every call to the registry of the
@@ -169,6 +171,11 @@ final class TestEngine implements LightEngine {
     @Override
     public void smooth(LightGroup group, boolean on) {
         registry.smooth(group, on);
+    }
+
+    @Override
+    public void afterLights(Consumer<LitFrame> drawing) {
+        registry.afterLights(drawing);
     }
 
     @Override

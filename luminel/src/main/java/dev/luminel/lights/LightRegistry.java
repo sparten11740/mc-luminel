@@ -8,6 +8,7 @@ import dev.luminel.api.LightHandle;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightPriority;
 import dev.luminel.api.LightStatus;
+import dev.luminel.api.LitFrame;
 import dev.luminel.api.PoseSource;
 import dev.luminel.backend.BlockCells;
 import dev.luminel.backend.DrawnLight;
@@ -20,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.function.Consumer;
 import java.util.function.DoubleSupplier;
 import java.util.function.Predicate;
 
@@ -68,6 +70,8 @@ public final class LightRegistry implements LightEngine {
     private final Set<PlacedLight> fadingOut = new LinkedHashSet<>();
     /** What Luminel can do at the moment, read on any thread. */
     private volatile LightStatus status = LightStatus.none();
+    /** What mods draw once a frame's light is on the picture. */
+    private final AfterLights afterLights = new AfterLights();
     /**
      * Whether the frame's lights are being chosen, while the groups' poses run: a change asked for meanwhile waits in
      * {@link #afterChoice} until the choice is done.
@@ -301,6 +305,21 @@ public final class LightRegistry implements LightEngine {
     @Override
     public LightStatus status() {
         return status;
+    }
+
+    @Override
+    public void afterLights(Consumer<LitFrame> drawing) {
+        afterLights.add(drawing);
+    }
+
+    /** Whether any mod draws after the lights, so that a frame is made for them only then. */
+    public boolean announces() {
+        return !afterLights.isEmpty();
+    }
+
+    /** Tells the mods that draw after the lights that this frame's light is on the picture. */
+    public void announce(LitFrame frame) {
+        afterLights.announce(frame);
     }
 
     /** Says what Luminel can do now, for the API's status. */

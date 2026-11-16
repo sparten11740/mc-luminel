@@ -3,6 +3,7 @@ package dev.luminel.api;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * An engine for the API's tests, and the examples', to start it with: it notes each call it is handed, in order, gives
@@ -14,6 +15,10 @@ public final class RecordingEngine implements LightEngine {
     public final List<String> handed = new ArrayList<>();
     /** The lights a group was last set to, for a test that looks at them. */
     public List<Light> lastSet = List.of();
+    /** What mods handed over to draw after the lights, for a test to call. */
+    public final List<Consumer<LitFrame>> drawings = new ArrayList<>();
+    /** Whether the engine says it announces the moment after the lights. */
+    public boolean announces;
 
     @Override
     public void add(LightGroup group, LightHandle handle, Light light) {
@@ -103,6 +108,13 @@ public final class RecordingEngine implements LightEngine {
 
     @Override
     public LightStatus status() {
-        return LightStatus.none().backend("recording").drawing(true).maxLights(1).kinds(Set.of(PointLight.class));
+        return LightStatus.none().backend("recording").drawing(true).maxLights(1).kinds(Set.of(PointLight.class))
+            .afterLights(announces);
+    }
+
+    @Override
+    public void afterLights(Consumer<LitFrame> drawing) {
+        handed.add("after lights");
+        drawings.add(drawing);
     }
 }

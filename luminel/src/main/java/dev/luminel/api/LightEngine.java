@@ -1,6 +1,7 @@
 package dev.luminel.api;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Luminel's side of the API: what owners, groups and handles hand their calls to. Luminel's light registry implements
@@ -74,4 +75,7 @@ public interface LightEngine {
 
     /** What Luminel can do at the moment; asked from any thread, so it is kept where every thread sees it. */
     LightStatus status();
+
+    /** Has that called each frame once Luminel's own renderer has laid the frame's light on the picture. */
+    void afterLights(Consumer<LitFrame> drawing);
 }

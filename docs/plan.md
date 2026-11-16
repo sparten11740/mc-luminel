@@ -117,6 +117,23 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   lights then would draw every change made from a renderer a frame late. What it cannot know is a change of the choice
   itself: on the frame a light takes a place, or leaves the lights chosen, `shown` says what it would be had nothing
   changed, a frame's share of the fade off, and right from the next.
+- **The moment after the lights** (decided 16 November 2026, at the owner's request, after a consumer's cross-fade
+  flashed): `LuminelApi.afterLights(Consumer<LitFrame>)` has a mod called each frame once our renderer has laid the
+  frame's light on the picture, lights placed or not, and `LightStatus.afterLights()` says whether it will be, so a
+  mod draws its fallback glow there, over the light, and in its own pass otherwise. The glow must not be in the
+  picture as the pass runs (section 5), and the pass runs at another moment on every tree and loader, after the whole
+  level on 26.3 and under a shader pack; a mod keeping that order itself needed two hooks a version range, each
+  ordered after Luminel's by priority or phase, and broke whenever Luminel moved its pass. The moment is announced
+  only where our renderer draws (`Backend.drawsOntoPicture`): Veil and a shader pack draw the lights at moments of
+  their own, and with no backend there is no light to draw over. `LitFrame`, a final class, holds the level's view
+  and the camera's place in JOML's and Java's terms and the partial tick; the game's model-view matrix holds that
+  view during the call, which the game has taken off again where the lights follow the level. Weighed and left out:
+  handing a way to draw, which would name Minecraft's types (a buffer source up to 26.1, a staged vertex buffer from
+  26.2, a render pass on 26.3), so a mod still writes its own drawing for each of those, as it does for anything it
+  draws, and the play tests' `Glow` holds one of each, played; firing the moment under every backend, which under a
+  shader pack would put a mod's glow over the pack's finished picture; a new interface for mods to implement; and
+  compiled examples of each version's hooks in place of an API, which would have kept the order the consumer's to
+  keep. A listener that throws is logged and dropped.
 - **Flashes** (decided 15 November 2026): `group.flash(light, ticks)` lights a light for a moment with no handle, for
   muzzle flashes, sparks and spells' impacts: drawn at full strength at once (the one light that does not fade in),
   it stays its ticks from the first frame that draws it, then fades out over three as a removed light does (counted
@@ -193,6 +210,7 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   to the API raises the version, an alpha number while in alphas (the owner, 16 November 2026: the API changed all
   night under 0.1.0-alpha.0, so a range from it admitted jars without what a consumer called); apiDump refuses to
   write a changed API under the version the dump already names. 0.1.0-alpha.1 is the API as of that morning.
+  0.1.0-alpha.2 adds the moment after the lights (section 3).
 - A compatibility gate (decided 15 November 2026): `luminel-api/api/luminel-api.api` holds the API's public and
   protected signatures, read from the compiled classes by the toolchain's javap with constants' values, each class's
   members sorted; `checkApiDump`, part of the build, fails when the API differs from it, and `apiDump` writes it
@@ -387,8 +405,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   can reflect catches it, yet it already took the light from 149 to 232; and its hue is the light's, as a red carpet's
   is. Reading the surface from before the glow is drawn needs a moment between the opaque world and the glow that is
   not there: on 1.21.11 entities and block entities are drawn in one go, their translucent layers with them, and on
-  26.3 the pass follows the whole main pass. So the order is the consumer's to keep (docs/guide.md 7): a fallback glow
-  is drawn after the pass, over the lit picture, where it only blends. A block entity renderer's translucent layer is
+  26.3 the pass follows the whole main pass. So a fallback glow
+  is drawn after the pass, over the lit picture, where it only blends, from the moment Luminel announces
+  (`LuminelApi.afterLights`, section 3; docs/guide.md 7). A block entity renderer's translucent layer is
   not: on 1.21.11 it is drawn with the features before the pass and on 26.3 inside the main pass; on 1.21.1 it waits
   in the buffer past `AFTER_BLOCK_ENTITIES` only while no other batch follows it, so one glowing block entity alone
   in view escapes and the first of two does not (read from the game's source, not played).

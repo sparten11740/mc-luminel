@@ -15,12 +15,12 @@ repositories {
 }
 
 dependencies {
-    compileOnly("dev.luminel:luminel-api:0.1.0-alpha.1")
+    compileOnly("dev.luminel:luminel-api:0.1.0-alpha.2")
 }
 ```
 
 Don't bundle or shade it: Luminel's jar carries the same classes. To see the light in your dev client, put Luminel's
-jar for that version and loader (`luminel-0.1.0-alpha.1+1.21.11-neoforge.jar`, say) in the run's `mods` folder.
+jar for that version and loader (`luminel-0.1.0-alpha.2+1.21.11-neoforge.jar`, say) in the run's `mods` folder.
 
 Declare Luminel optional, on the client only:
 
@@ -29,13 +29,13 @@ Declare Luminel optional, on the client only:
 [[dependencies.mymod]]
 modId = "luminel"
 type = "optional"
-versionRange = "[0.1.0-alpha.1,0.2-alpha)"
+versionRange = "[0.1.0-alpha.2,0.2-alpha)"
 ordering = "NONE"
 side = "CLIENT"
 ```
 
 ```json
-"suggests": { "luminel": ">=0.1.0-alpha.1 <0.2.0-" }, "breaks": { "luminel": ">=0.2.0-" }
+"suggests": { "luminel": ">=0.1.0-alpha.2 <0.2.0-" }, "breaks": { "luminel": ">=0.2.0-" }
 ```
 
 Until 1.0 a minor version may change the API, so the range stops at the next minor's first alpha, which Maven and
@@ -269,18 +269,39 @@ Some clients draw nothing, and there your mod keeps its own glow:
   for a light past the cap, one waiting for its first shadow, or a kind the backend doesn't draw. `drawn()` means
   `shown() > 0`.
 
-Draw your halo at `1 - shown()`, so it fades out as Luminel's light fades in, and draw it after Luminel's pass.
-Luminel reads each surface's colour from the picture, so a glow already there makes the light flare as it fades in.
-Use a render event after Luminel's handler, which runs at the default priority or phase:
+Draw your halo at `1 - shown()`, so it fades out as Luminel's light fades in, and draw it over Luminel's light, not
+under it. Luminel reads each surface's colour from the picture, so a glow already there makes the light flare as it
+fades in. Luminel calls you once its light is on the picture:
 
-| | NeoForge | Fabric |
-|---|---|---|
-| 1.21.1 | `AFTER_BLOCK_ENTITIES` | `BEFORE_DEBUG_RENDER` |
-| 1.21.11 | `AfterEntities` | `BEFORE_TRANSLUCENT` |
-| 26.1, 26.2 | `AfterOpaqueFeatures` | `AFTER_SOLID_FEATURES` |
-| 26.3 | `AfterLevel` | `END_MAIN` |
+```java
+/** Draws a mod's halos over Luminel's light, never under it. */
+final class LuminelHalos {
+    /** This version's code that draws every halo at once, from the camera's place, each at 1 - shown(). */
+    interface Drawing {
+        void draw(double cameraX, double cameraY, double cameraZ);
+    }
 
-NeoForge's `AfterLevel` (`AFTER_LEVEL` on 1.21.1) at a lower priority works on every version, shader packs included.
+    /** Called once as the client starts, where Luminel is in use. */
+    static void register(Drawing halos) {
+        LuminelApi.afterLights(frame -> halos.draw(frame.cameraX(), frame.cameraY(), frame.cameraZ()));
+    }
+
+    /** Whether the mod's own render hook draws the halos this frame: whenever Luminel will not call. */
+    static boolean drawnInOwnPass() {
+        return !LuminelCheck.active || !LuminelApi.status().afterLights();
+    }
+}
+```
+
+- `afterLights` is called every frame Luminel's own renderer draws, lights placed or not, on the render thread.
+  `status().afterLights()` says whether it will be this frame. It is false with no backend, under Veil, and where a
+  shader pack draws the lights or none are drawn; draw from your own render hook then, as without Luminel.
+- In the call the game's model-view matrix is the level's view (`frame.view()`), as while block entities are drawn,
+  so draw at places less the camera's.
+- Draw at once; nothing collects what you submit there. That code is yours and differs by Minecraft version: a buffer
+  source and `endBatch` up to 26.1, a `StagedVertexBuffer` from 26.2, in a render pass of your own on 26.3, where
+  Luminel draws once the level is finished. `luminel/src/playtest/java/dev/luminel/playtest/Glow.java` draws a quad
+  that way on every version.
 
 ## 8. Shadows
 

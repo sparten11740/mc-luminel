@@ -1,5 +1,6 @@
 package dev.luminel.api;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,6 +30,8 @@ final class PendingLights implements LightEngine {
     private final Map<LightHandle, Placed> lights = new LinkedHashMap<>();
     /** The settings of each group given any, in the order they were first given. */
     private final Map<LightGroup, Settings> groups = new LinkedHashMap<>();
+    /** What mods would have called after the lights, in the order handed over. */
+    private final List<Consumer<LitFrame>> afterLights = new ArrayList<>();
     /** The engine everything was handed to, once Luminel has started. */
     private LightEngine handedTo;
     /** Whether a call let go past the bound has been logged, which is done once. */
@@ -54,8 +57,10 @@ final class PendingLights implements LightEngine {
     synchronized void handOver(LightEngine engine) {
         groups.forEach((group, settings) -> handOverSettings(engine, group, settings));
         lights.forEach((handle, placed) -> engine.add(placed.group(), handle, placed.light()));
+        afterLights.forEach(engine::afterLights);
         lights.clear();
         groups.clear();
+        afterLights.clear();
         handedTo = engine;
     }
 
@@ -231,6 +236,16 @@ final class PendingLights implements LightEngine {
             }
         }
         return settings;
+    }
+
+    /** Kept until Luminel starts, within the bound, or handed straight to the engine once it has. */
+    @Override
+    public synchronized void afterLights(Consumer<LitFrame> drawing) {
+        if (handedTo != null) {
+            handedTo.afterLights(drawing);
+        } else if (room(afterLights.size())) {
+            afterLights.add(drawing);
+        }
     }
 
     /**

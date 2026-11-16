@@ -4,12 +4,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.luminel.api.LitFrame;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import dev.luminel.api.RecordingEngine;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import org.joml.Matrix4d;
+import org.joml.Matrix4f;
 import org.joml.Vector3d;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -132,6 +135,21 @@ class GuideExamplesTest {
         Minecraft.getInstance().player = null;
         assertFalse(flashlight.pose(0.5F, localToWorld.identity()));
         flashlight.off();
+    }
+
+    @Test
+    void theHalosAreDrawnOverLuminelsLightOrInTheModsOwnPassNeverBoth() {
+        List<Vector3d> drawnFrom = new ArrayList<>();
+        LuminelHalos.register((x, y, z) -> drawnFrom.add(new Vector3d(x, y, z)));
+        assertEquals(List.of("after lights"), ENGINE.handed);
+        assertTrue(LuminelHalos.drawnInOwnPass(), "Luminel does not call, so the mod's own hook draws");
+        ENGINE.announces = true;
+        assertFalse(LuminelHalos.drawnInOwnPass());
+        ENGINE.drawings.get(ENGINE.drawings.size() - 1).accept(new LitFrame(new Matrix4f(), 4, 70, -2, 0.5F));
+        assertEquals(List.of(new Vector3d(4, 70, -2)), drawnFrom);
+        LuminelCheck.clientStarted(false);
+        assertTrue(LuminelHalos.drawnInOwnPass(), "without Luminel the mod's own hook draws");
+        ENGINE.announces = false;
     }
 
     private static void assertClose(Vector3d expected, Vector3d actual) {

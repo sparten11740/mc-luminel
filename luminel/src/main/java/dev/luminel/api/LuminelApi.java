@@ -2,6 +2,7 @@ package dev.luminel.api;
 
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
@@ -64,6 +65,18 @@ public final class LuminelApi {
     /** Whether light is drawn at the moment, the short form of {@link #status()}, cheap enough to ask each frame. */
     public static boolean drawing() {
         return engine.status().drawing();
+    }
+
+    /**
+     * Has {@code drawing} called each frame once Luminel has laid the frame's light on the picture, also while no
+     * light is placed, so that what it draws lies over the light, not under it: a glow drawn sooner is taken for the
+     * surface's own colour and lit too. It is called on the client's main thread only while
+     * {@link LightStatus#afterLights()} says so; otherwise a mod draws where it always did. Any thread may hand one
+     * over, at any time; one that throws is not called again.
+     */
+    public static void afterLights(Consumer<LitFrame> drawing) {
+        Objects.requireNonNull(drawing, "drawing");
+        engine.afterLights(drawing);
     }
 
     /**

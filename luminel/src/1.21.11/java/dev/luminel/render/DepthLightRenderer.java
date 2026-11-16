@@ -144,6 +144,11 @@ public final class DepthLightRenderer implements Backend {
         return shaping.current().readsGameLight();
     }
 
+    @Override
+    public boolean drawsOntoPicture() {
+        return true;
+    }
+
     /** The default shaping has lights stand in, as it alone reads the game's light. */
     @Override
     public boolean drawsStandIns() {

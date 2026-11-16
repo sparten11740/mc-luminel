@@ -706,3 +706,32 @@ light turns blue smoothly across the cone's edge.
 
 Not played: Fabric, 26.1.2 and 26.2; Sodium or a shader pack; the cost of the pixels behind such a light, which are
 now shaded. Other agents' clients ran beside these.
+
+## A glow from the announced moment, 16 Nov 2026
+
+`glow` on eight of the ten nodes (not 26.1.2 NeoForge or 26.2 Fabric), other agents' clients running beside: a red
+translucent square on the pad, drawn from `LuminelApi.afterLights` at `1 - shown()` of a red light over it, read a
+tick apart as the light fades in. It held on each, the redness of the spot over the bare pad:
+
+| | glow | light | crossing | drawn under the light |
+|---|---|---|---|---|
+| 1.21.1 NeoForge | +87 | +88 | 88 88 88 88 89 | 88 87 91 95 89 |
+| 1.21.1 Fabric | +87 | +88 | 88 81 82 88 89 | 88 88 91 93 89 |
+| 1.21.11 NeoForge | +89 | +89 | 89 83 83 89 89 | 89 108 92 93 89 |
+| 1.21.11 Fabric | +89 | +89 | 89 82 82 89 89 | 89 89 91 89 89 |
+| 26.1.2 Fabric | +90 | +89 | 89 83 82 89 89 | 89 89 90 89 89 |
+| 26.2 NeoForge | +90 | +89 | 89 83 82 89 89 | 89 88 91 89 89 |
+| 26.3 NeoForge | +90 | +89 | 89 84 84 84 89 | 89 89 91 89 89 |
+| 26.3 Fabric | +90 | +89 | 89 83 82 89 89 | 89 89 91 89 89 |
+
+Under Complementary with the lights drawn over the pack's picture, where the moment comes once the level is drawn:
+1.21.1 NeoForge glow +90, light +74, crossing 90 80 75 75 74; 1.21.11 Fabric +90, +75, crossing 90 90 74 75 75.
+
+The shots show the square on every tree's way of drawing at once. The control, the same glow drawn just before the
+backend draws, passes the redder of the two by 2 to 19: a tick's sample often misses the flash, and this glow is far
+weaker a case than a halo by a strip (the section "A glow already in the picture"), so the check judges only that
+the glow from the moment never passes it. Under the pack on 1.21.1 the control's glow did not show at all (0 27 49
+74), not looked into.
+
+Not played: 26.1.2 NeoForge and 26.2 Fabric; Sodium alone; Veil or a pack declaring the contract, where the status says the moment
+is not announced and the check skips; a mod's real halo by a strip; a listener that throws, held by a unit test.

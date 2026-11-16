@@ -87,6 +87,11 @@ const MOVE_OFF = 3;
 const FADE_SAMPLES = 8;
 const FADE_GONE_BY = 6;
 const FADE_BETWEEN = [0.15, 0.85];
+// The glow check: how high over the pad a mod's glow lies, in blocks, over the spots read; how red it must show alone;
+// and how far over the redder of the glow alone and the light alone a sample may read as the two cross.
+const GLOW_HEIGHT = 0.02;
+const GLOW_SEEN = 20;
+const GLOW_OVER = 6;
 // The smooth check: how long the frames are watched once a light is recoloured, long enough for the tick's keyframe and
 // the tick it is eased over, with a frame after it at ten frames a second; the share of the way from the old colour to
 // the new a frame's colour must lie strictly within to count as part-way; how far a part-way frame's share may stray
@@ -726,6 +731,50 @@ function checkFades(node, start) {
   const gone = left.slice(FADE_GONE_BY - 1).every((tinted) => Math.abs(tinted) < STILL);
   expect(full >= LIT && between && gone, "a removed light fades out over a few ticks, no pop",
     `lit +${Math.round(full)}, then a tick apart ${left.map(Math.round).join(" ")}`);
+}
+
+/**
+ * A mod's glow crossing with its light: the glow, giving way to the light named, is drawn over Luminel's light or
+ * under it, a red light is hung over it, and the spot is sampled a tick apart as the light fades in and the glow out.
+ * The redness sampled, over what the bare pad showed, and that of the light alone once it has settled; the light is
+ * taken away again.
+ */
+function glowCrossing(node, centre, where, base) {
+  const glow = `luminel:glow ${where} ${pos(over(centre, GLOW_HEIGHT))} light=crossing`;
+  const spot = `lit=@${pos(over(centre, SURFACE))} r=${SPOT}`;
+  must(node, `${glow}; wait ${SETTLE}`);
+  const reply = must(node, `${addLight("crossing", over(centre, LIGHT_HEIGHT), "red")}; sample pixels ${spot} `
+    + `every 1t x${FADE_SAMPLES}`);
+  const light = tint(read(node, "", { lit: centre }).lit, "r") - base;
+  must(node, `luminel:light remove crossing; wait ${SETTLE}`);
+  return { samples: sampledTints(reply, "lit", "r").map((value) => value - base), light };
+}
+
+// A mod's own glow, drawn from the moment Luminel announces once its light is on the picture and cross-faded with a
+// light by how strongly that is shown, never reads redder than the redder of the glow alone and the light alone as the
+// light fades in (docs/plan.md 4). Drawn under the light instead, as a mod's renderer draws it without the moment,
+// Luminel takes the glow for the pad's own colour and lights it too; that reading is shown beside it, not judged.
+function checkGlow(node, start) {
+  if (!drawsHere(node, "glow")) {
+    return;
+  }
+  const status = must(node, "luminel:status");
+  if (!status.after_lights) {
+    skip("glow", "the moment after the lights is not announced here", `backend ${status.backend}`);
+    return;
+  }
+  const centre = layPad(node, start);
+  const base = tint(read(node, "", { lit: centre }).lit, "r");
+  const over = glowCrossing(node, centre, "over", base);
+  const glow = tint(read(node, "", { lit: centre }).lit, "r") - base;
+  photograph(node, "glow");
+  const under = glowCrossing(node, centre, "under", base);
+  must(node, "luminel:glow off");
+  const most = Math.max(glow, over.light) + GLOW_OVER;
+  expect(glow >= GLOW_SEEN && over.light >= LIT && over.samples.every((seen) => seen <= most),
+    "a glow drawn from the announced moment crosses with its light without a flash",
+    `glow +${Math.round(glow)}, light +${Math.round(over.light)}, crossing ${over.samples.map(Math.round).join(" ")}; `
+    + `drawn under the light instead ${under.samples.map(Math.round).join(" ")}, light +${Math.round(under.light)}`);
 }
 
 /** How far a colour, rrggbb, lies from red to blue: its blue over its red and blue together, 0 red to 1 blue. */
@@ -1917,6 +1966,10 @@ const CHECKS = {
   bloom: { run: checkBloom, smoke: false, about: "inside a pack, a red pool blooms onto the pad beside it" },
   moves: { run: checkMoves, smoke: false, about: "a light moved lights where it is now and no longer where it was" },
   fades: { run: checkFades, smoke: false, about: "a removed light fades out over a few ticks, no pop" },
+  glow: {
+    run: checkGlow, smoke: false,
+    about: "a mod's glow drawn from the announced moment crosses with its light without a flash",
+  },
   smooth: {
     run: checkSmooth, smoke: false,
     about: "a light recoloured is eased over the tick, frame by frame, unless its group is not smooth",

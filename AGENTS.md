@@ -39,7 +39,8 @@ the example and its copy together, and the guide's prose with any change to what
   the client keeps it (only blocks giving off light, the nearest 256, each cluster worked out once and again only once
   it has rested, a light taking its blocks over gradually from the frame the light without them is shown), whether each
   light is drawn and at what fade (the frame's own, worked out by the game's timer before the frame's lights are
-  chosen, as a mod's renderer asks), leases, ranking, each owner's cap, the cap with fades,
+  chosen, as a mod's renderer asks), the moment after the lights as mods are told of it (in the order handed over,
+  one that throws dropped), leases, ranking, each owner's cap, the cap with fades,
   each kind as backends are handed it (a spot light a point facing its aim with its cone, handed only to a backend
   drawing cones), poses (one that throws hiding only its own group), lights given in a ship's plot (drawn where the ship
   shows them, turned with it, faded out once no ship holds them, placed by a group's pose yet aboard the ship whose
@@ -173,6 +174,12 @@ the example and its copy together, and the guide's prose with any change to what
   culled by would drop it) and `overlap` (three warm lights hung together light the spot under them more than one
   alone, yet leave every channel at most 250: overlapping lights share the headroom up to white rather than clip, so it
   fails where a renderer still adds).
+- `glow`, a play test too: a mod's own glow, a red translucent square on the pad drawn from the moment the API
+  announces (`LuminelApi.afterLights`) as strongly as a red light over it is not shown, read a tick apart as the light
+  fades in, never reads more than 6 redder than the redder of the glow alone and the light alone (+89 and +89 on
+  1.21.11, crossing 89 83 83 89); drawn under the light instead (`luminel:glow under`), as a mod's renderer would
+  without the moment, it flashed to 108, which the check prints beside it and does not judge. Skipped where the
+  status says the moment is not announced (`after_lights` false: Veil, a shader pack drawing the lights, no backend).
 - `fog` and `bloom`, play tests under a pack declaring the contract (skipped otherwise), played with the test pack
   (`--renderer iris:luminel-test`) and the patched packs (`iris:photon+luminel`, `iris:makeup+luminel`): the same red
   pool, seen from 99% of the render distance over the pad (190 blocks at 12 chunks), where every pack's distance fog
@@ -311,7 +318,8 @@ the example and its copy together, and the guide's prose with any change to what
   of light it draws, `available`, the backend that would draw were the pick not held, `held`, `max`, `lights` placed by
   every owner, `test` placed by the script, `drawn` handed to the backend last frame, `pass`, the backend's report of
   its cost, `iris`, `shader_pack`, `under_packs`, `draw` or `skip`, `shadows`, whether solid blocks stop light,
-  `stand_ins`, whether lights told to stand in for their blocks' game light do, `standing_in`, how many such lights
+  `stand_ins`, whether lights told to stand in for their blocks' game light do, `after_lights`, whether mods are
+  told once each frame's light is on the picture, `standing_in`, how many such lights
   stand in for how many blocks, how many are out of range (none of their blocks in the grid of the game's light round
   the camera, in a loaded chunk and among the nearest 256 stood in for) and how many stand in for none, `worked_out`,
   how often the game's light without a cluster of such blocks has been worked out, `sable`, whether Sable's ships are
@@ -330,6 +338,9 @@ the example and its copy together, and the guide's prose with any change to what
   or holding ships' shadows off; `luminel:smooth on|off`, easing the script's lights between ticks or drawing each as
   set; `luminel:pose ship <x,y,z>|none`, having the script's lights follow, from the next frame, the pose of the Sable
   ship whose plot holds that place, in its plot's coordinates, as a mod's own pose may, or no pose (`ShipPose`); and
+  `luminel:glow over|under <x,y,z> [light=<name>]` and `luminel:glow off`, drawing a red translucent square there
+  as a mod draws its own glow, over Luminel's light from the announced moment or under it, just before the backend
+  draws, giving way to the script's light named; and
   `luminel:watch start <x,y,z>` and `luminel:watch stop`, the second answering a row for each frame between
   them with the colour, intensity and fade the light at that place was handed to the backend with, how many blocks it
   was handed standing in for (`stands_in`), and the client tick and partial tick of the frame
@@ -346,13 +357,16 @@ the example and its copy together, and the guide's prose with any change to what
   (`version_sources`). `luminel/src/main/templates`: each loader's metadata.
 - `luminel/src/main/java/dev/luminel`: the code the same on every version. `api/` is what consumers call, as
   docs/plan.md section 3 says: `LuminelApi` gives owners, owners groups, groups handles; `PointLight`, `SegmentLight`
-  and `SpotLight` are the lights; `PoseSource` is the one interface consumers implement; `LightEngine` is Luminel's
+  and `SpotLight` are the lights; `PoseSource` is the one interface consumers implement;
+  `LitFrame` is the frame a mod is handed once the lights are on the picture (`LuminelApi.afterLights`), to draw its
+  own glow over them; `LightEngine` is Luminel's
   side, behind every call, and `PendingLights` keeps the calls made before Luminel starts. `lights/` is the engine
   behind it: `LightRegistry` holds the owners' groups with their lights, priorities, poses and leases, each light a
   `PlacedLight` by its handle, and `Selection` chooses each frame's lights (culled by distance, ranked those in `Sight`
   first, by the frustum the game culled the level by, then by priority then contribution, capped at the backend's
   maximum, faded in and out over three ticks, only of the kinds the backend draws); `LightKind` turns each kind of light
-  into the stretch backends draw, with a spot light's cone; `StandInPlaces` the blocks the placed lights stand in for
+  into the stretch backends draw, with a spot light's cone; `AfterLights` what mods have called once a frame's
+  light is on the picture; `StandInPlaces` the blocks the placed lights stand in for
   (`Light.standingIn`): those each light lies in or touches, worked out as it is placed or moved and never by the
   frame's choice, a light in a group following a pose, in a ship's plot or a flash standing in for none, one whose
   blocks change twice in a second for none until it has rested a second, and all of them together with a count of how
@@ -446,7 +460,9 @@ the example and its copy together, and the guide's prose with any change to what
   frame: before the level is drawn for a backend drawing inside a shader pack (`beforeLevel`), and once the world the
   lights light is drawn for every other (`drawFrame`), telling the backend in the `Frame` whether to draw shadows (it
   draws them, the player has them on and a light drawn asks for them) and handing it the grids then, the camera's and
-  the ships', and the grid of the game's light to a backend that reads it (`Backend.needsGameLight`).
+  the ships', and the grid of the game's light to a backend that reads it (`Backend.needsGameLight`); after a
+  backend that lays the light on the picture itself (`Backend.drawsOntoPicture`, our renderer) it tells the mods that
+  draw after the lights, the game's model-view matrix holding the level's view meanwhile.
   `resources/assets/luminel/shaderpack/luminel.glsl` is the contract's include, which packs copy, written by
   `tools/include.mjs`. `platform/neoforge/` and `platform/fabric/` hold each loader's entry point, which starts the
   client, ticks it, registers the command and tells it of chunks arriving in the client level and leaving it, and each
@@ -547,7 +563,9 @@ the example and its copy together, and the guide's prose with any change to what
   or without shadows, so they change nothing else.
 - `luminel/src/playtest/java/dev/luminel/playtest`: the play tests' commands for Blockpilot, `PlayTestCommands`,
   `ScriptLights`, the lights a script places by name as the test owner `luminel-test`, through the public API,
-  `ShipPose`, the pose `luminel:pose ship` gives them, and `WatchedFrames`, the frames `luminel:watch` records. A
+  `ShipPose`, the pose `luminel:pose ship` gives them, `Glow`, the glow `luminel:glow` draws at once in each
+  version's own way (a buffer source up to 26.1, a staged vertex buffer from 26.2, a render pass of its own on 26.3),
+  and `WatchedFrames`, the frames `luminel:watch` records. A
   source set of its own (`luminel/playtest.gradle.kts`) that every build compiles against Blockpilot's API and the dev
   client runs as part of the mod, but the jar never holds.
   `tools/playtest.mjs` drives them (see Testing in the dev client).

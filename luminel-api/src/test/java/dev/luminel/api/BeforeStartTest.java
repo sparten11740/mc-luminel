@@ -63,6 +63,7 @@ class BeforeStartTest {
         loading.join();
         LuminelApi.owner("mymod").group().priority(LightPriority.LOW);
         panel.flash(PointLight.at(0, 0, 0), 5);
+        LuminelApi.afterLights(frame -> { });
         kept = panel.add(PointLight.at(4, 5, 6));
         kept.set(PointLight.at(7, 8, 9));
         removed.remove();
@@ -91,7 +92,7 @@ class BeforeStartTest {
         assertEquals(List.of("priority HIGH", "follow null", "shadows false", "lease 20",
             "add PointLight[7.0 8.0 9.0, #FFFFFF, intensity 1.0, reach 8.0]",
             "add PointLight[13.0 0.0 0.0, #FFFFFF, intensity 1.0, reach 8.0]",
-            "add PointLight[14.0 0.0 0.0, #FFFFFF, intensity 1.0, reach 8.0]"), HANDED);
+            "add PointLight[14.0 0.0 0.0, #FFFFFF, intensity 1.0, reach 8.0]", "after lights"), HANDED);
         assertTrue(LuminelApi.drawing());
         strip.set(List.of());
         assertEquals("set 0 lights", HANDED.get(HANDED.size() - 1));

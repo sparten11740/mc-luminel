@@ -1,4 +1,4 @@
-version 0.1.0-alpha.1
+version 0.1.0-alpha.2
 public abstract class dev.luminel.api.Light {
   public abstract dev.luminel.api.Light colour(int);
   public abstract dev.luminel.api.Light facing(double, double, double);
@@ -62,12 +62,14 @@ public final class dev.luminel.api.LightPriority extends java.lang.Enum<dev.lumi
 }
 
 public final class dev.luminel.api.LightStatus {
+  public boolean afterLights();
   public boolean drawing();
   public boolean draws(java.lang.Class<? extends dev.luminel.api.Light>);
   public boolean equals(java.lang.Object);
   public boolean shaderPack();
   public boolean shadows();
   public boolean standIns();
+  public dev.luminel.api.LightStatus afterLights(boolean);
   public dev.luminel.api.LightStatus backend(java.lang.String);
   public dev.luminel.api.LightStatus drawing(boolean);
   public dev.luminel.api.LightStatus kinds(java.util.Set<java.lang.Class<? extends dev.luminel.api.Light>>);
@@ -83,11 +85,21 @@ public final class dev.luminel.api.LightStatus {
   public static dev.luminel.api.LightStatus none();
 }
 
+public final class dev.luminel.api.LitFrame {
+  public dev.luminel.api.LitFrame(org.joml.Matrix4fc, double, double, double, float);
+  public double cameraX();
+  public double cameraY();
+  public double cameraZ();
+  public float partialTick();
+  public org.joml.Matrix4fc view();
+}
+
 public final class dev.luminel.api.LuminelApi {
   public static boolean atLeast(int, int);
   public static boolean drawing();
   public static dev.luminel.api.LightOwner owner(java.lang.String);
   public static dev.luminel.api.LightStatus status();
+  public static void afterLights(java.util.function.Consumer<dev.luminel.api.LitFrame>);
   public static void start(dev.luminel.api.LightEngine);
 }
 
@@ -171,6 +183,7 @@ public interface dev.luminel.api.LightEngine {
   public abstract float shown(dev.luminel.api.LightGroup, int);
   public abstract float shown(dev.luminel.api.LightHandle);
   public abstract void add(dev.luminel.api.LightGroup, dev.luminel.api.LightHandle, dev.luminel.api.Light);
+  public abstract void afterLights(java.util.function.Consumer<dev.luminel.api.LitFrame>);
   public abstract void clear(dev.luminel.api.LightGroup);
   public abstract void clear(dev.luminel.api.LightOwner);
   public abstract void flash(dev.luminel.api.LightGroup, dev.luminel.api.Light, int);
