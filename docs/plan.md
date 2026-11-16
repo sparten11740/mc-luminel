@@ -703,6 +703,17 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   shaders (3, 10 and 102 of 255: the game's block light flickers and the sky moves), so they show nothing either way.
   26.3 and 1.21.1 take the same maths from the shared include and pass the play tests, 1.21.1 beside Sable with
   Veil reading its shaders; their passes were not timed.
+
+  An hour on, the same way, six rounds, the GPU busier (one other client, the load 3 to 6): a light's shading left as
+  soon as the pixel lies out of its reach, alone and with a point light's cosine worked out apart from a stretch's,
+  read no steady gain against the shader that landed (the room 5.13 and 5.47 against 5.21 ms with shadows off, 32
+  lights round the camera 7.71 and 6.66 against 7.04, 256 from above with shadows on 3.68 and 3.40 against 3.87), so
+  neither landed. With shadows on, a shader reading no light's shadow entry or volume at all took the room from 6.24
+  to 5.15 ms and the lights round the camera from 8.32 to 7.30, which is all the shadows hold there; the volumes read
+  with `textureLod`, and their slices found without dividing integers, read as before (6.27 and 6.14 in the room).
+  That session read the landed shader's room at 5.2 and 6.2 ms and 256 lights from above at 1.2 and 3.9, where the
+  hour before read 1.59 and 4.34, and 2.92 and 2.32: the budgets above are one session's, and another's readings
+  stand at up to three times them or under half.
 - **Occlusion** (15 November 2026; drawn on the 1.21.11 tree, so on 1.21.11, 26.1.2 and 26.2, on 26.3 and on 1.21.1,
   under Veil's lights too, so on every node): solid blocks stop light, for every group unless it says otherwise (section
   3). The client keeps a grid of the blocks round the camera that stop light, a full opaque cube each (`canOcclude` and
