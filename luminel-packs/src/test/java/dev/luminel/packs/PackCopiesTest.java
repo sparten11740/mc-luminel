@@ -26,11 +26,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * The copies a shaderpacks folder gets: one beside each zip that is exactly a release a patch is for, named for it,
- * holding the pack's files with the patch's edits made, the patch's own files, Luminel's include and a note; the zip
- * never touched; a copy up to date left as it is and one made with another patch or include written again; and a zip
- * that names the pack but is another release, an anchor missing, a folder of the copy's name not ours, or a copy
- * that cannot be read, each left alone with a line in the log and nothing half-written.
+ * The copies a shaderpacks folder gets: one beside each zip that is exactly a patched release, the zip untouched, an
+ * up-to-date copy kept and one from another patch or include rewritten; another release, a missing anchor, a folder
+ * not ours or an unreadable copy each left alone with a line in the log and nothing half-written.
  */
 class PackCopiesTest {
     /** Luminel's include, as far as these tests need it. */

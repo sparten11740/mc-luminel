@@ -21,11 +21,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * The patches this jar ships: each reads, adds files only under shaders/luminel/, names Luminel's texture in the pack's
- * properties and includes Luminel's include, keeps the pack's own text to anchors of a few lines, and, where the
- * pinned release's zip is in tools/renderers.mjs's cache (build/renderers), writes its copy from it, every anchor
- * found once and the zip left as it was. Once the releases were fetched (luminel.packs.fetched, as CI says), each
- * must be there.
+ * The patches this jar ships: each adds files only under shaders/luminel/, declares the contract, includes Luminel's
+ * include and keeps the pack's text to short anchors, and writes its copy from the pinned release's zip where
+ * tools/renderers.mjs cached it (build/renderers); once the releases were fetched ({@code luminel.packs.fetched}),
+ * each zip must be there.
  */
 class ShippedPatchesTest {
     /** The most lines of the pack's own text an anchor may hold: enough to be found once, no more. */

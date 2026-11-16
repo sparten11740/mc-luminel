@@ -24,13 +24,10 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /**
- * The patched copies of the shader packs a player has: for every zip in the shaderpacks folder that is exactly a
- * release a patch is for, a folder beside it named for the zip with " + Luminel" added, holding the pack's own files
- * with the patch's edits made, the patch's own files and Luminel's include, which the player picks in Iris's list like
- * any pack. The zip itself is only ever read. A copy is written once and kept while it is what this jar would write: a
- * note in it holds the fingerprint of the patch and the include it was made with, so a new patch or a new version of
- * Luminel's contract rewrites it, and nothing else does. A zip that names a known pack but is another release, or a
- * changed one, is left as it is, with a line in the log saying so.
+ * The patched copies of the player's shader packs: for each zip in the shaderpacks folder that is exactly a release a
+ * patch is for, a folder beside it ({@link #SUFFIX} added) holding the pack with the patch's edits, the patch's own
+ * files and Luminel's include. The zip is only read. A copy's note holds the fingerprint of the patch and include it
+ * was made with, and only a changed fingerprint rewrites it.
  */
 public final class PackCopies {
     /** What a copy's name adds to its zip's name without ".zip". */
@@ -58,10 +55,7 @@ public final class PackCopies {
         this.log = log;
     }
 
-    /**
-     * Brings the copy of every pack in a shaderpacks folder up to date, each apart, so that one that cannot be read
-     * leaves the others to be written and the game to start; the names of the copies written now.
-     */
+    /** Brings every pack's copy in a folder up to date, each apart; the names of the copies written now. */
     public List<String> update(Path shaderpacks) {
         List<String> written = new ArrayList<>();
         for (Path zip : zipsIn(shaderpacks)) {
@@ -116,15 +110,12 @@ public final class PackCopies {
         return Optional.of(copy.getFileName().toString());
     }
 
-    /** The name of the copy of a zip by that name: the zip's name without ".zip", and " + Luminel". */
+    /** The name of the copy of a zip by that name. */
     public static String copyName(String zipName) {
         return zipName.substring(0, zipName.length() - ZIP.length()) + SUFFIX;
     }
 
-    /**
-     * The patch for a zip, when it is exactly the release a patch is for, by its size and then its SHA-256; a zip that
-     * names a known pack but is not such a release is told of in the log.
-     */
+    /** The patch for a zip that is exactly its release, by size then SHA-256; another release is logged. */
     private Optional<PackPatch> patchFor(Path zip) {
         String name = zip.getFileName().toString();
         try {
@@ -144,10 +135,7 @@ public final class PackCopies {
         return Optional.empty();
     }
 
-    /**
-     * The fingerprint of a copy made with a patch: the SHA-256 of how copies are written, the patch's file and the
-     * include, in hexadecimal.
-     */
+    /** A copy's fingerprint: the SHA-256 of the copy format, the patch's file and the include, in hexadecimal. */
     private String fingerprint(PackPatch patch) {
         MessageDigest digest = sha256Digest();
         digest.update(Integer.toString(COPY_FORMAT).getBytes(StandardCharsets.UTF_8));
@@ -170,10 +158,7 @@ public final class PackCopies {
         }
     }
 
-    /**
-     * Writes a copy whole beside where it goes, then puts it in place of the copy there was, so that a copy cut off
-     * part-way through never stands in Iris's list.
-     */
+    /** Writes a copy whole beside its place, then moves it in, so a half-written copy never stands in Iris's list. */
     private void write(Path zip, PackPatch patch, Path copy, String fingerprint) throws IOException,
         PackPatch.Mismatch {
         Path partial = copy.resolveSibling("." + copy.getFileName() + PARTIAL);

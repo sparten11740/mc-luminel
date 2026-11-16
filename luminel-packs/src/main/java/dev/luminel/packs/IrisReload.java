@@ -10,10 +10,9 @@ import java.util.Collection;
 import java.util.Properties;
 
 /**
- * Has Iris load its shader pack again, through Iris's public API, reached by reflection as Iris is never compiled
- * against. NeoForge may start the game's renderer, where Iris reads the pack it has selected, before it makes any mod
- * (1.21.1's does), so when that pack is a copy written only as this mod was made, Iris read it before it was there
- * (and fell back to none) or read the copy it replaced.
+ * Has Iris load its shader pack again through its public API, by reflection. NeoForge may start the renderer, where
+ * Iris reads its selected pack, before making any mod (1.21.1's does), so Iris may have read a copy before it was
+ * written.
  */
 final class IrisReload {
     /** Iris's settings, in the game's config folder, and how they name the pack selected. */
@@ -41,10 +40,7 @@ final class IrisReload {
         return packs.contains(properties.getProperty(SELECTED, ""));
     }
 
-    /**
-     * Has Iris load its pack again, on the render thread, shaders left on or off as they are: its API applies its
-     * settings again, which reloads the pack.
-     */
+    /** On the render thread: applies Iris's settings again, shaders left on or off, which reloads the pack. */
     static void reload() {
         try {
             Class<?> api = Class.forName(API);

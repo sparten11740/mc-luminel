@@ -10,9 +10,8 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * A patch as its file says it: the pack, release and zip it is for, the files it adds, and edits that put their lines
- * by whole lines of the pack's text found exactly once, keeping indentation and blank lines; a malformed file is
- * refused with its line, and an anchor missing or doubled in the pack's file is a mismatch, never a guess.
+ * A patch as its file says it, its edits keeping indentation and blank lines; a malformed file is refused with its
+ * line, and an anchor missing or doubled is a mismatch, never a guess.
  */
 class PackPatchTest {
     /** A small patch of every kind of directive. */

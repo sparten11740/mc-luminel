@@ -9,10 +9,8 @@ import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.fml.loading.FMLPaths;
 
 /**
- * Starts Luminel for Shader Packs on NeoForge, on clients only, as it is made: it writes the patched copies of the
- * packs it knows. NeoForge may start the game's renderer, where Iris reads its selected pack, before it makes any mod
- * (1.21.1's does), so when that pack is a copy written only now, Iris is asked to load it again once the client is set
- * up, on the render thread.
+ * Starts Luminel for Shader Packs on NeoForge, on clients only, writing the patched copies; where Iris read its pack
+ * too early, Iris loads it again once the client is set up ({@link LuminelPacks#reloadIris}).
  */
 @Mod(value = LuminelPacks.MOD_ID, dist = Dist.CLIENT)
 public final class NeoForgeEntrypoint {

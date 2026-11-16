@@ -10,10 +10,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * What every part of Luminel for Shader Packs shares, its id and its log, and what it does as a client starts: it
- * writes a patched copy of each shader pack it knows beside the original (PackCopies), for the player to pick in Iris's
- * list, so that the pack lights its world with Luminel's lights itself. Without Luminel and Iris both installed there
- * is nothing to light and no list to pick from, so it does nothing.
+ * Luminel for Shader Packs' id, log and start: as a client starts it writes a patched copy of each shader pack it knows
+ * beside the original ({@link PackCopies}), for the player to pick in Iris's list; without Luminel and Iris both
+ * installed it does nothing.
  */
 public final class LuminelPacks {
     /** The mod id, by which the loaders know it. */
@@ -31,8 +30,8 @@ public final class LuminelPacks {
     }
 
     /**
-     * Brings every copy in the game's shaderpacks folder up to date, when Luminel and Iris are installed by the
-     * loader's word; whether Iris must load its pack again, as the pack it has selected is a copy written only now.
+     * Brings every copy up to date where Luminel and Iris are installed; whether Iris must load its selected pack
+     * again, it being a copy written only now.
      */
     public static boolean start(Path gameDir, Path configDir, Predicate<String> installed) {
         if (!installed.test(LUMINEL) || !installed.test(IRIS)) {

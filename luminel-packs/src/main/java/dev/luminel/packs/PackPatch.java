@@ -12,12 +12,9 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * A patch for one release of one shader pack: what to change in which of its files so that the pack lights its world
- * with Luminel's lights itself, as Luminel's shader-pack contract asks (docs/shader-packs.md in Luminel's repository),
- * and the release's zip by its size and SHA-256, so that it is only ever made on that exact release. It carries only
- * what is put in and where, the pack's own text only as far as an anchor needs it (whole lines, found exactly once in
- * their file), never the pack's code. Each is read from a small text file of its own, in {@code patches/} beside this
- * class:
+ * A patch for one release of one shader pack, so that it lights its world with Luminel's lights (docs/shader-packs.md),
+ * made only on the zip of that exact size and SHA-256. It carries only what is put in and where, the pack's own text
+ * only as anchors: whole lines, found exactly once in their file. Each is a text file in {@code patches/}:
  *
  * <pre>
  * pack Photon                        the pack's name, as its zips are named
@@ -29,8 +26,8 @@ import java.util.Set;
  * before, after or replace           an anchor's lines, then insert (with, for replace) and the lines put there
  * </pre>
  *
- * Every line of text, an anchor's or one put in, starts with "| " (or is "|" alone, a blank line), so that indentation
- * and blank lines are kept exactly; other lines starting with # are comments, and blank lines between are skipped.
+ * Every line of text starts with "| " (or is "|" alone, a blank line), so indentation and blank lines are kept exactly;
+ * other lines starting with # are comments, and blank lines between are skipped.
  */
 public final class PackPatch {
     /** The patches this jar ships, each one release of a pack, by their files in patches/ beside this class. */
