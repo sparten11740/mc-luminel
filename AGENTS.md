@@ -357,7 +357,8 @@ the build: change the example and its copy together, and the guide's prose with 
   `docs/checks.md` records the renderers and packs played on each node, with what the screenshots showed.
 - Luminel's commands for Blockpilot, `help luminel:` in game: `luminel:status` (`backend`, `drawing`, `kinds`, the kinds
   of light it draws, `available`, the backend that would draw were the pick not held, `held`, `max`, `lights` placed by
-  every owner, `test` placed by the script, `drawn` handed to the backend last frame,
+  every owner, `test` placed by the script, `drawn` handed to the backend last frame, `choose_ms` and
+  `choose_most_ms`, what choosing each frame's lights cost the processor on average and at most over 240 frames,
   `pass`, the backend's report of
   its cost, `iris`, `shader_pack`, `under_packs`, `draw` or `skip`, `shadows`, whether solid blocks stop light,
   `stand_ins`, whether lights told to stand in for their blocks' game light do, `after_lights`, whether mods are
@@ -373,7 +374,7 @@ the build: change the example and its copy together, and the guide's prose with 
   not given), `luminel:light remove <name>` and `luminel:light clear`;
   `luminel:lights`, a row for each, with `stands_in_for`, how many blocks a light told to stand in stands in for, and
   `in_range`, whether it is within range of standing in;
-  `luminel:grid <count> [spacing] [reach]` round the player; and `luminel:backend
+  `luminel:grid <count> [spacing] [reach]` round the player, up to 16,384; and `luminel:backend
   auto|none|<id>`, holding the pick from the next frame; and `luminel:shaderpacks draw|skip`, drawing the lights under a
   shader pack or standing every backend down under one, as the player's setting does; and `luminel:shadows on|off`, as
   the player's setting `shadows` does; and `luminel:shipshadows on|off`, letting the blocks of Sable's ships stop light
@@ -418,7 +419,7 @@ the build: change the example and its copy together, and the guide's prose with 
   first, by the frustum the game culled the level by, asked of the lights in reach alone, then by priority then
   contribution, the backend's maximum taken from a heap by `Ranking`, faded in and out over three ticks, only of the
   kinds the backend draws, a drawn light of another kind dropped at once); a tick keyframes only the lights easing and
-  runs down only the groups leased; `MovedLight` a light
+  runs down only the groups leased; `RecentCost` what the choice cost of late, for the status; `MovedLight` a light
   read at another place, as a light aboard a ship at its place in the plot; `LightKind` turns each kind of light into
   the stretch backends draw, with a spot light's cone;
   `Inspection` what the registry and the last frame's choice say of each light (`LightState`: drawn, or the one

@@ -6,6 +6,7 @@ import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightPriority;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.lights.BlockCells;
+import dev.luminel.lights.RecentCost;
 import dev.luminel.blocks.StateLight;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -43,9 +44,6 @@ public final class BlockLightSections {
     static final double CHOSEN_AGAIN_AFTER = 4;
     /** How many lights are placed between two looks at the clock. */
     private static final int CLOCK_EVERY = 16;
-    /** How many frames the report averages the cost over. */
-    private static final int TIMED_FRAMES = 240;
-    private static final double NANOS_PER_MILLI = 1_000_000.0;
     private static final int SECTION_BLOCKS = 16;
     private static final Run[] NO_RUNS = {};
 
@@ -159,12 +157,8 @@ public final class BlockLightSections {
     private int blocksFound;
     private int lightsFound;
     private int lightsPlaced;
-    /** The cost of the frames being timed, and of those last timed, in nanoseconds: their sum and the longest. */
-    private long timedSum;
-    private long timedMost;
-    private int timedFrames;
-    private double averageMillis;
-    private double mostMillis;
+    /** What finding and placing cost a frame of late. */
+    private final RecentCost cost = new RecentCost();
 
     public BlockLightSections() {
         Arrays.setAll(slots, slot -> new Section());
@@ -180,7 +174,7 @@ public final class BlockLightSections {
             choose(x, y, z);
         }
         place(x, y, z, started + WORK_NANOS, clock);
-        time(clock.getAsLong() - started);
+        cost.add(clock.getAsLong() - started);
     }
 
     /** Has a block's section read again, if it holds listed blocks or the block's new state is {@code listed}. */
@@ -229,8 +223,8 @@ public final class BlockLightSections {
     /** What is found and placed and what it cost a frame of late, for the status. */
     public String report() {
         return String.format(Locale.ROOT, "%d blocks found in %d of %d sections read, lit with %d lights, %d lights"
-            + " placed, %.3f ms a frame (%.3f at most)", blocksFound, nearestFirst.size(),
-            SectionWindow.SLOTS - waiting, lightsFound, lightsPlaced, averageMillis, mostMillis);
+            + " placed, %s", blocksFound, nearestFirst.size(), SectionWindow.SLOTS - waiting, lightsFound, lightsPlaced,
+            cost);
     }
 
     private void read(Sections sections, int sectionX, int sectionY, int sectionZ) {
@@ -414,17 +408,5 @@ public final class BlockLightSections {
 
     private static double square(double value) {
         return value * value;
-    }
-
-    private void time(long nanos) {
-        timedSum += nanos;
-        timedMost = Math.max(timedMost, nanos);
-        if (++timedFrames == TIMED_FRAMES) {
-            averageMillis = timedSum / NANOS_PER_MILLI / TIMED_FRAMES;
-            mostMillis = timedMost / NANOS_PER_MILLI;
-            timedSum = 0;
-            timedMost = 0;
-            timedFrames = 0;
-        }
     }
 }

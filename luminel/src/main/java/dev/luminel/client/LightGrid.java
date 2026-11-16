@@ -12,8 +12,8 @@ import net.minecraft.world.phys.Vec3;
 public final class LightGrid {
     /** The spacing between a grid's lights unless asked for otherwise, in blocks. */
     public static final float DEFAULT_SPACING = 4F;
-    /** The most lights a grid places at once. */
-    public static final int MOST_LIGHTS = 1024;
+    /** The most lights a grid places at once, enough to time the choice of lights past an owner's cap. */
+    public static final int MOST_LIGHTS = 16384;
     /** The hues the grid cycles through, so its lights are told apart. */
     private static final String[] COLOURS = {"red", "green", "blue", "yellow", "cyan", "magenta", "white"};
 

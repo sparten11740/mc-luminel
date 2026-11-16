@@ -85,6 +85,8 @@ public final class LightRegistry implements LightEngine {
     private final Set<PlacedLight> fadingOut = new LinkedHashSet<>();
     /** What Luminel can do at the moment, read on any thread. */
     private volatile LightStatus status = LightStatus.none();
+    /** What choosing each frame's lights costs of late, the owners' lights in play among it. */
+    private final RecentCost choiceCost = new RecentCost();
     /** What mods draw once a frame's light is on the picture. */
     private final AfterLights afterLights = new AfterLights();
     /**
@@ -490,6 +492,7 @@ public final class LightRegistry implements LightEngine {
      * the lights are chosen, so they are drawn from the next frame, as any change is.
      */
     public List<? extends DrawnLight> frame(Viewpoint view, int maxLights, Set<Class<? extends Light>> kinds) {
+        long started = System.nanoTime();
         double now = ticks + view.partialTick();
         float elapsed = lastFrame < 0 ? 0F : ticksSinceLastFrame(now);
         double previous = lastFrame;
@@ -510,7 +513,13 @@ public final class LightRegistry implements LightEngine {
         }
         letFadedGo();
         makeChangesAfterChoice();
+        choiceCost.add(System.nanoTime() - started);
         return chosen;
+    }
+
+    /** What choosing each frame's lights has cost of late. */
+    public RecentCost choiceCost() {
+        return choiceCost;
     }
 
     /** Makes the changes asked for while the frame's lights were chosen, in the order they were asked for. */
