@@ -14,8 +14,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
 /**
- * What the debugging commands say, a chat line each: the lights near the camera and why each is drawn or not, and each
- * owner's lights.
+ * What the debugging commands say, a chat line each, and the line on the debug screen: the lights near the camera and
+ * why each is drawn or not, each owner's lights, and in one line what draws them and at what cost.
  */
 public final class DebugReport {
     /** How many lights {@code /luminel lights} lists, the nearest. */
@@ -57,6 +57,13 @@ public final class DebugReport {
                 row.standingIn(), row.refused(), row.leasedOut() == 0 ? "" : ", " + row.leasedOut() + " leased out")));
         }
         return lines;
+    }
+
+    /** The debug screen's line: the backend, the lights it drew of those placed, and the head of its report. */
+    public static String debugScreenLine(LuminelClient client) {
+        String report = client.activeBackend().report();
+        return String.format(Locale.ROOT, "Luminel: %s, %d of %d lights drawn%s", client.activeBackend().id(),
+            client.drawnLights(), client.registry().count(), report == null ? "" : ", " + report.split("[,;:]", 2)[0]);
     }
 
     /** A light's line: whose it is, what and where, and whether it was drawn or why not, coloured by that. */

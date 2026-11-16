@@ -176,6 +176,15 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   so one mod that adds lights and never removes them would slow every frame for every mod. An owner has at most 4096
   lights placed at once (`LightRegistry.MOST_LIGHTS_PER_OWNER`, sixteen times what a backend draws); past that a light
   is not placed, its handle comes back removed, nothing is thrown into the game, and the log names the mod once.
+- **Debugging tools** (16 November 2026): a mod author whose light does not show is told why in game, by client
+  commands in the shipped jar rather than the play tests' alone. `/luminel lights [owner]` lists the ten lights nearest
+  the last frame's camera with the one reason each was not drawn, the first of `Selection`'s own checks it failed
+  (nothing draws, a kind the backend does not draw, hidden by its pose, no ship holds its plot, out of reach, then how
+  far its choice got: below the cap in sight or not, waiting for a place or for its first shadow volume);
+  `/luminel owners` counts each owner's lights, with those refused past its cap and cleared by a lease, which leave no
+  light to list; `/luminel debug on` draws the nearest 64 within 48 blocks as lines with the game's own debug drawing,
+  off until asked and never saved; and the debug screen has a line. All of it reads what the registry and the last
+  frame's choice keep already (`lights.Inspection`), between frames, so the frame pays three assignments for it.
 - **Leases**: `group.lease(ticks)` with `renew()` or `set(...)`: a group not renewed in time is cleared, so lights
   die when what keeps them alive stops. Renewed from the client tick of what holds the lights, not from its renderer
   (decided 15 November 2026): the game culls a block entity's renderer by the block's own box, so a lamp just out of

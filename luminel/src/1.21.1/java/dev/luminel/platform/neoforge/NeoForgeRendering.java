@@ -2,16 +2,19 @@ package dev.luminel.platform.neoforge;
 
 import dev.luminel.LuminelClient;
 import dev.luminel.backend.Frame;
+import dev.luminel.client.DebugReport;
 import dev.luminel.render.DebugLines;
 import dev.luminel.render.LightShaders;
 import dev.luminel.render.Shaping;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent;
 import net.neoforged.neoforge.client.event.RegisterShadersEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -36,8 +39,18 @@ public final class NeoForgeRendering {
         NeoForgeRendering rendering = new NeoForgeRendering(client);
         modBus.addListener(NeoForgeRendering::registerShaders);
         NeoForge.EVENT_BUS.addListener(rendering::drawAtStage);
+        NeoForge.EVENT_BUS.addListener(rendering::addDebugLine);
     }
 
+    /**
+     * Adds Luminel's line to the debug screen's game information, before the help on its charts: the backend, the
+     * lights drawn of those placed, the pass's time.
+     */
+    private void addDebugLine(CustomizeGuiOverlayEvent.DebugText event) {
+        List<String> left = event.getLeft();
+        int help = left.lastIndexOf("");
+        left.add(help < 0 ? left.size() : help, DebugReport.debugScreenLine(client));
+    }
 
     private static void registerShaders(RegisterShadersEvent event) {
         for (Map.Entry<Shaping, ResourceLocation> shader : LightShaders.locations().entrySet()) {

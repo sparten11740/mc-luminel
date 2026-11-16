@@ -1,11 +1,17 @@
 package dev.luminel.platform.neoforge;
 
+import dev.luminel.Luminel;
 import dev.luminel.LuminelClient;
+import dev.luminel.client.DebugReport;
 import dev.luminel.render.LevelFrame;
 import dev.luminel.render.LightPipelines;
+import net.minecraft.client.gui.components.debug.DebugScreenEntryStatus;
+import net.minecraft.client.gui.components.debug.DebugScreenProfile;
 import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ExtractLevelRenderStateEvent;
+import net.neoforged.neoforge.client.event.RegisterDebugEntriesEvent;
 import net.neoforged.neoforge.client.event.RegisterRenderPipelinesEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -29,6 +35,9 @@ import org.joml.Matrix4fc;
  * handed the frame, as the pack reads the lights while it draws the level.
  */
 public final class NeoForgeRendering {
+    /** Luminel's entry on the debug screen, shown there unless the player turns it off. */
+    private static final Identifier DEBUG_ENTRY = Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "lights");
+
     private final LuminelClient client;
     /** The frustum the game culled the level by this frame, or null before the first. */
     private Frustum cullFrustum;
@@ -46,6 +55,7 @@ public final class NeoForgeRendering {
     public static void wire(IEventBus modBus, LuminelClient client) {
         NeoForgeRendering rendering = new NeoForgeRendering(client);
         modBus.addListener(rendering::registerPipelines);
+        modBus.addListener(rendering::registerDebugEntry);
         NeoForge.EVENT_BUS.addListener(rendering::keepFrustum);
         NeoForge.EVENT_BUS.addListener(rendering::drawAfterOpaqueFeatures);
         NeoForge.EVENT_BUS.addListener(rendering::drawAfterLevel);
@@ -53,6 +63,13 @@ public final class NeoForgeRendering {
 
     private void registerPipelines(RegisterRenderPipelinesEvent event) {
         LightPipelines.all().forEach(event::registerPipeline);
+    }
+
+    /** Adds Luminel's line to the debug screen: the backend, the lights drawn of those placed, the pass's time. */
+    private void registerDebugEntry(RegisterDebugEntriesEvent event) {
+        event.register(DEBUG_ENTRY, (displayer, level, clientChunk, serverChunk) ->
+            displayer.addToGroup(DEBUG_ENTRY, DebugReport.debugScreenLine(client)));
+        event.includeInProfile(DEBUG_ENTRY, DebugScreenProfile.DEFAULT, DebugScreenEntryStatus.IN_OVERLAY);
     }
 
     /**

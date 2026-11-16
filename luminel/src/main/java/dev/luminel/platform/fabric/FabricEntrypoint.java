@@ -3,6 +3,7 @@ package dev.luminel.platform.fabric;
 import dev.luminel.LuminelClient;
 import dev.luminel.backend.Backends;
 import dev.luminel.client.ClientConfig;
+import dev.luminel.client.DebugReport;
 import dev.luminel.client.LuminelCommand;
 import dev.luminel.compat.Iris;
 import dev.luminel.compat.PlayTests;
@@ -73,6 +74,11 @@ public final class FabricEntrypoint implements ClientModInitializer {
         if (started != null) {
             started.lightChanged(sectionX, sectionY, sectionZ);
         }
+    }
+
+    /** Luminel's line on the debug screen, or null before the client has started; called by a mixin. */
+    public static String debugScreenLine() {
+        return started == null ? null : DebugReport.debugScreenLine(started);
     }
 
     /** The version of the mod with that id, as Fabric's loader has it, or null when it is not loaded. */

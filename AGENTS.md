@@ -464,10 +464,10 @@ the example and its copy together, and the guide's prose with any change to what
   `render/ShaderPackLights`, what the texture holds (RGBA8, a word a texel: header, lights, tiles), `render/LightTiles`
   the tiles of the view each listing the lights reaching it, and `render/LightsTexture`, the texture as each tree holds
   it; `client/` the `/luminel` command, the same for every loader's command source, its test lights and their grid
-  (`LightGrid`), `DebugReport` what `/luminel lights [owner]` and `/luminel owners` answer, and `DebugOverlay` the
-  lines `/luminel debug on` draws for the nearest 64 lights within 48 blocks (point or stretch, reach as a circle or
-  box, facing, a spot's cone, coloured by state) through the version's `render/DebugLines`; `LuminelClient` what
-  starts on a client: it starts the API on the first client tick, ticks the leases
+  (`LightGrid`), `DebugReport` what `/luminel lights [owner]` and `/luminel owners` answer and the debug screen's line,
+  and `DebugOverlay` the lines `/luminel debug on` draws for the nearest 64 lights within 48 blocks (point or stretch,
+  reach as a circle or box, facing, a spot's cone, coloured by state) through the version's `render/DebugLines`;
+  `LuminelClient` what starts on a client: it starts the API on the first client tick, ticks the leases
   unless the game is paused, takes every light away when the player leaves a level, publishes the status and draws each
   frame: before the level is drawn for a backend drawing inside a shader pack (`beforeLevel`), and once the world the
   lights light is drawn for every other (`drawFrame`), telling the backend in the `Frame` whether to draw shadows (it
@@ -495,12 +495,16 @@ the example and its copy together, and the guide's prose with any change to what
   `platform/<loader>/<Loader>Rendering` the wiring of the game's render events to them, which hands the frame over
   before the level is drawn too: as the level's render state is extracted from 1.21.11 (NeoForge's
   `ExtractLevelRenderStateEvent`, Fabric's `END_EXTRACTION`), and on 1.21.1 once the sky is drawn (NeoForge's
-  `AFTER_SKY`) or the frustum is set up (Fabric's `AFTER_SETUP`). `src/1.21.11` serves 1.21.11, 26.1.2 and 26.2:
-  `render/DepthLightRenderer` is our backend on the render pipeline API, `render/LightPipelines` its pipelines and
-  `render/LevelFrame` the frame both loaders' wiring hands it, each version's calls in `//? if` blocks (26.2's bind
-  group layouts, timestamps, Vulkan's zero-to-one depth and reversed depth among them); the renderer draws after the
-  opaque terrain and entities, its lights with one quad over the part of the screen they reach, each pixel trying the
-  lights round the camera and those its tile lists (the `TileSampler` texture, written each frame),
+  `AFTER_SKY`) or the frustum is set up (Fabric's `AFTER_SETUP`), and puts Luminel's line on the debug screen on
+  NeoForge (an entry in the default profile from 1.21.11, `RegisterDebugEntriesEvent`;
+  `CustomizeGuiOverlayEvent.DebugText` on 1.21.1); on Fabric a mixin does (`mixin/DebugEntrySystemSpecsMixin` beside
+  the system's lines from 1.21.11, `mixin/DebugScreenOverlayMixin` in the game information on 1.21.1). `src/1.21.11`
+  serves 1.21.11, 26.1.2 and 26.2: `render/DepthLightRenderer` is our backend on the render pipeline API,
+  `render/LightPipelines` its pipelines and `render/LevelFrame` the frame both loaders' wiring hands it, each
+  version's calls in `//? if` blocks (26.2's bind group layouts, timestamps, Vulkan's zero-to-one depth and reversed
+  depth among them); the renderer draws after the opaque terrain and entities, its lights with one quad over the part
+  of the screen they reach, each pixel trying the lights round the camera and those its tile lists (the `TileSampler`
+  texture, written each frame),
   projecting it through the game's own projection buffer and inverting it in the shader, its default shaping growing
   each light by the share of each channel the surface showed before any light (`LUMINEL_HEADROOM_BOOST` in the shared
   `lighting.glsl`, read from a copy of the scene taken each frame lights are drawn), so that screened light keeps more
