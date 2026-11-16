@@ -290,6 +290,10 @@ the build: change the example and its copy together, and the guide's prose with 
   on and askew, each show red and blue over green by at least 0.3 of their brightest channel, neighbours in a row
   within 8 in every channel (0.5 and 3 played), where pixels the strip's facing let go kept the warm game light in
   streaks (0.11, and 29 askew). Skipped as `stand-in` is.
+- `own-glow`, a play test too: a glowstone on the pad and a sea lantern hung two blocks over it to one side, each with
+  a light-blue light (60C8FF, reach 15) standing in for it at its middle, keep their tops within 5 in every channel of
+  the game's light alone, where their own light and each other's recoloured and lit their glow (76 and 94 played),
+  while the pad beside each turns at least 30 bluer (+71 to +102). Skipped as `stand-in` is.
 - `block-lights`, a play test too: a soul lantern on the pad's centre has no light placed for it while no pack lists
   it; with the built-in pack on (`luminel:packs on coloured_vanilla_lights`) one light is placed and the pad 1.5
   blocks east reads its blue over its red at least 30 higher (-7 to 92 played); a pack the check writes into
@@ -623,7 +627,9 @@ the build: change the example and its copy together, and the guide's prose with 
   its visibility volume read half a block off the surface, and screens the lights into one another. With `STAND_IN`
   it reads the second grid, takes the stood-in blocks' share of the pixel out as far as the stand-in lights deliver
   as much, turns the rest to their hue (`luminelStandInBase`, `luminelStandInColour`) and writes the finished colour
-  unblended; each light stands in as far as its colour's w says (`luminelStandInShare`). The body is written for
+  unblended; each light stands in as far as its colour's w says (`luminelStandInShare`), and a face of a block a
+  light standing in lies in, the pixel stepped back into its surface (`luminelInFaceBlock`), keeps its own glow,
+  which no light standing in changes or adds to. The body is written for
   Veil, which reads every core shader of 1.21.1's, writes it out again and links it (see Rules). 1.21.1 has Veil too:
   `render/VeilBackend` is the
   backend handing each frame's lights to Veil's light renderer, available once `compat/Veil` allows and the player has

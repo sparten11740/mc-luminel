@@ -332,4 +332,28 @@ vec3 luminelStandInBase(vec3 scene, LuminelGameLights gameLight, float faceShade
     vec3 recolour = mix(vec3(1.0), tint / warm, recoloured);
     return clamp(scene - blocksPart + blocksPart * (1.0 - replaced) * recolour, 0.0, 1.0);
 }
+
+// How far a pixel is stepped back into its surface to find the block it belongs to, in blocks: against its normal, and
+// a little on along the view ray, for a pixel at a block's edge whose normal is the next face's.
+const float LUMINEL_FACE_BLOCK_STEP = 1.0 / 16.0;
+const float LUMINEL_FACE_BLOCK_ON = 1.0 / 64.0;
+// How far inside a block a light must lie to be in it, in blocks: one on a face, or within a 64th of it, is in
+// neither block, so a strip lying on a wall is not in the wall (StandInPlaces.TOUCH).
+const float LUMINEL_IN_BLOCK = 1.0 / 64.0;
+
+// Where a pixel lies from the least corner of the block its surface belongs to, in world axes, from its view-space
+// position and normal; viewToWorld and cameraFraction as luminelGridPlace takes them.
+vec3 luminelFromFaceBlock(vec3 position, vec3 normal, mat4 viewToWorld, vec3 cameraFraction) {
+    vec3 place = luminelGridPlace(position, viewToWorld, cameraFraction);
+    vec3 stepped = mat3(viewToWorld)
+        * (normalize(position) * LUMINEL_FACE_BLOCK_ON - normal * LUMINEL_FACE_BLOCK_STEP);
+    return place - floor(place + stepped);
+}
+
+// Whether a light lies in the block a pixel's surface belongs to: fromBlock is luminelFromFaceBlock of the pixel,
+// toLight the view-space way from it to the light's nearest point and toWorld the rotation from view space to world.
+bool luminelInFaceBlock(vec3 fromBlock, vec3 toLight, mat3 toWorld) {
+    vec3 inBlock = fromBlock + toWorld * toLight;
+    return all(greaterThan(inBlock, vec3(LUMINEL_IN_BLOCK))) && all(lessThan(inBlock, vec3(1.0 - LUMINEL_IN_BLOCK)));
+}
 #endif

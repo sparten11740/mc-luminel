@@ -2,7 +2,8 @@
 
 A resource pack, or a mod's own assets, can give any block a coloured light without a line of Java. Luminel lights
 the listed blocks near the camera, and each light stands in for its block's own game light, so a soul lantern's pool
-turns cyan instead of the game's warm white. Light levels, mob spawning and what other mods read stay as they are.
+turns cyan instead of the game's warm white, while the block itself looks as the game draws it. Light levels, mob
+spawning and what other mods read stay as they are.
 
 Luminel lists no blocks itself. Its jar carries a resource pack, "Luminel: coloured vanilla lights", for vanilla's
 torches, lanterns, froglights and the rest, off until you turn it on in the resource pack screen.

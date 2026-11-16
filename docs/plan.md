@@ -570,6 +570,22 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   by its cone's share too, so the recolouring ends at neither edge at a step: pink at every distance
   (`stand-in-facing`). Such a light's pixels behind it are now shaded, which was not timed.
 
+  A glowing block's own faces keep its own glow (16 November 2026, every tree). The game lights such a block's faces
+  by its own light in the air before them, so its stand-in light took that share out and recoloured it, so did every
+  other stand-in light in reach, their hues mixed, and those its faces turned towards lit them besides: under the
+  built-in pack glowstone, sea lanterns and froglights two blocks apart washed out to pale, flat squares. A pixel now
+  steps back into its surface, 1/16 of a block against its normal and 1/64 on along the view ray (so a pixel at a
+  block's edge whose normal is the next face's lands in its own block too), and where a light standing in lies at
+  least 1/64 inside the block it lands in (`luminelInFaceBlock`; a strip lying on a wall lies in neither block), no
+  light standing in recolours it, takes its game light out or adds to it: the game's own light at a face is the most
+  any lamp gives there, not their sum, so a neighbour's lamp adds nothing to a face the block's own glow lights.
+  Lights not standing in still light it, and the floor beside a lamp or the wall behind a strip, in other blocks, keep
+  it all. On 1.21.11 NeoForge, a glowstone among the fourteen blocks of the `block-lights` scene against the game's
+  light alone, its top 169 130 84 and its south face 133 101 64: before, 145 114 87 and 223 196 147; now as the game
+  lights them; with only the recolouring left out, the top kept, the south face lit by its neighbours to 243 220 163.
+  It costs a pixel of a stand-in frame two matrix products, and each stand-in light until one is found a 3-by-3
+  product and six comparisons; not timed (`own-glow`).
+
   A pixel of a stand-in frame sums how far the lights standing in reach first, unshaded; one any of them reaches
   reads the nine blocks of both grids once, each block's two bytes together (`luminelStandInLight`), and shades
   those lights in turn only until what they deliver replaces the blocks' share wholly (`luminelStandInEnough`), more

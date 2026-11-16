@@ -806,3 +806,39 @@ check fails at a render distance of 16 chunks (+76 kept from 253 blocks; its poi
 with Sable's Veil (+91, beside 0, the log quiet).
 
 Not played: Fabric, 26.x under a pack, the include's cost in a pack's frame, a pack still holding version 1's include.
+
+## A glowing block's own faces, 16 Nov 2026
+
+The fourteen glowing blocks of the `block-lights` scene, two apart on the pad at midnight, under the built-in pack,
+shot before the fix and after on 1.21.11, 26.3 and 1.21.1 NeoForge: before, glowstone, the sea lantern, the
+froglights and shroomlight read pale and flat, their tops recoloured to the mix of every stand-in light in reach and
+their faces turned to other lamps lit nearly white, and the lanterns glowed in their own light; after, every block
+reads as with the pack off, the pools round them in the lights' colours as before. A glowstone's top and south face,
+the mean of a patch of each:
+
+| Node | top: pack off, before, after | south face: pack off, before, after |
+|---|---|---|
+| 1.21.11 NeoForge | 169 130 84, 145 114 87, 169 130 84 | 133 101 64, 223 196 147, 133 101 64 |
+| 26.3 NeoForge | 171 131 85, 122 103 91, 171 131 85 | 135 102 65, 223 199 151, 135 102 65 |
+| 1.21.1 NeoForge | 172 133 85, 149 120 86, 172 133 85 | 134 101 64, 224 197 143, 134 101 64 |
+
+On 1.21.11 a lone glowstone with a light of its own colour (FFD27A) standing in moved its top only from 159 117 76
+to 159 105 66; with a soul lantern, a sea lantern and a verdant froglight three blocks off, to 132 110 81. Leaving
+the faces' game light alone but still adding the other stand-in lights' light kept the tops and lit the scene's
+glowstone's south face to 243 220 163.
+
+`own-glow`, the most a channel of each block's top moved and the pad beside each, its blueness:
+
+| Node | glowstone | sea lantern |
+|---|---|---|
+| 1.21.11 NeoForge | 0, +73 | 0, +102 |
+| 26.3 NeoForge | 0, +78 | 1, +100 |
+| 1.21.1 NeoForge, Sable 2.0.6 | 0, +71 | 2, +91 |
+
+Before the fix it read 76 and 94 on 1.21.1 (80 and 100 on 26.3, 79 and 98 on 1.21.11, with both blocks on the pad).
+`loads in-world lights stand-in stand-in-fade stand-in-warm stand-in-facing housing mounted own-glow block-lights
+quiet` held on all three, 1.21.1 with Sable 2.0.6 and its Veil 4.3.2, the log quiet; their readings as before
+within 2 (`stand-in` blueness 82, 84 and 74, `housing` +0 and +85, `mounted` +87 and +79).
+
+Not played: Fabric, 26.1.2 and 26.2; Sodium or a shader pack; the cost, not timed, other agents' clients running
+beside; glow lichen, whose face should land in the block it grows on and so still be recoloured.

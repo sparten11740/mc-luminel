@@ -1894,6 +1894,53 @@ function checkStandInFacing(node, start) {
   }
 }
 
+// The glowing blocks of the own-glow check, each so far east of the pad's centre and so high over it: the sea lantern
+// hangs over the glowstone's top, which its light reaches; the reach of their lights, that of their light level; and
+// how far past each block's outer face the pad beside it is read, in blocks.
+const OWN_GLOW_BLOCKS = [["glowstone", -1, 0], ["sea_lantern", 1, 2]];
+const OWN_GLOW_REACH = 15;
+const OWN_GLOW_BESIDE = 1;
+
+// A glowing block's light standing in leaves the block's own faces as the game lights them (docs/plan.md 5): a
+// glowstone on the pad and a sea lantern hung over it to one side, each with a light-blue light standing in for it,
+// keep their tops as they were, where their own light and each other's washed their glow out, while the pad beside
+// each turns blue.
+function checkOwnGlow(node, start) {
+  if (!drawsHere(node, "own-glow")) {
+    return;
+  }
+  if (!must(node, "luminel:status").stand_ins) {
+    skip("own-glow", "the backend drawing has no light stand in");
+    return;
+  }
+  const centre = layPad(node, start);
+  const [x, y, z] = centre.map(Math.floor);
+  const spots = Object.fromEntries(OWN_GLOW_BLOCKS.flatMap(([block, east, up]) => [
+    [`${block}_top`, over(onPad(centre, east), up + 1 + SURFACE)],
+    [`${block}_beside`, over(onPad(centre, east + Math.sign(east) * (0.5 + OWN_GLOW_BESIDE)), SURFACE)],
+  ]));
+  const lights = OWN_GLOW_BLOCKS.map(([block, east, up]) => `luminel:light add ${block} `
+    + `${pos(onPad(over(centre, up + 0.5), east))} colour=${STAND_IN_COLOUR} reach=${OWN_GLOW_REACH} standin=on`);
+  const moved = (before, after, name) => Math.max(...["r", "g", "b"].map((channel) =>
+    Math.abs(Math.round(after[name][channel] - before[name][channel]))));
+  try {
+    OWN_GLOW_BLOCKS.forEach(([block, east, up]) => must(node,
+      `server setblock ${x + east} ${y + up} ${z} minecraft:${block}`));
+    const alone = readPoints(node, `wait ${STAND_IN_SETTLE}`, spots, SPOT);
+    const standing = readPoints(node, `${lights.join("; ")}; wait ${STAND_IN_SETTLE}`, spots, SPOT);
+    photograph(node, "own-glow");
+    for (const [block] of OWN_GLOW_BLOCKS) {
+      const [top, beside] = [`${block}_top`, `${block}_beside`];
+      expect(moved(alone, standing, top) <= STILL && change(alone, standing, beside, "b") >= BLUER,
+        `a ${block.replace("_", " ")} standing in keeps its own top as the game lights it, the pad beside it blue`,
+        `its top moved ${moved(alone, standing, top)} in a channel from the game's light alone, the pad beside it `
+        + `blueness +${change(alone, standing, beside, "b")}`);
+    }
+  } finally {
+    OWN_GLOW_BLOCKS.forEach(([, east, up]) => send(node, `?server setblock ${x + east} ${y + up} ${z} minecraft:air`));
+  }
+}
+
 // --- Ships -----------------------------------------------------------------------------------------------------------
 
 // The deck of the ship the ship checks build: white concrete one block thick on the pad, reaching so many blocks each
@@ -2350,6 +2397,10 @@ const CHECKS = {
   "stand-in-facing": {
     run: checkStandInFacing, smoke: false,
     about: "the wall behind a facing light standing in for its blocks reads the light's colour smoothly, no streaks",
+  },
+  "own-glow": {
+    run: checkOwnGlow, smoke: false,
+    about: "a glowing block's light standing in leaves the block's own faces as the game lights them",
   },
   "block-lights": {
     run: checkBlockLights, smoke: false,

@@ -182,11 +182,16 @@ vec3 delivered(int light, Lit lit, out float distanceSquared) {
     return Lights[light * 4 + 2].rgb * delivery(light, lit, distanceSquared);
 }
 
-// The distance from a pixel to the nearest point of a light's stretch, squared, as luminelShadeMeasured gives it.
-float distanceSquaredTo(int light, Lit lit) {
+// The way from a pixel to the nearest point of a light's stretch, as luminelShadeMeasured finds it.
+vec3 toNearest(int light, Lit lit) {
     vec3 toStart = Lights[light * 4].xyz - lit.position;
     vec3 along = Lights[light * 4 + 1].xyz - Lights[light * 4].xyz;
-    vec3 toLight = toStart + along * luminelAlongStretch(toStart, along, dot(along, along));
+    return toStart + along * luminelAlongStretch(toStart, along, dot(along, along));
+}
+
+// The distance from a pixel to the nearest point of a light's stretch, squared.
+float distanceSquaredTo(int light, Lit lit) {
+    vec3 toLight = toNearest(light, lit);
     return dot(toLight, toLight);
 }
 
@@ -227,7 +232,9 @@ const int STAND_IN_KEPT = 16;
 // What the lights standing in for their blocks' game light do at a pixel, summed over them: the colour to recolour the
 // game's light to, each light's hue by how far it reaches the pixel, with those weights' sum, and the share of the
 // game's light no light recolours; how far those hues are the game's block light's, and that light's hue at the pixel;
-// what they deliver, shaded until it replaces the blocks' light; and what each of the first shaded delivers, kept.
+// what they deliver, shaded until it replaces the blocks' light; what each of the first shaded delivers, kept; and
+// where the pixel lies in the block its surface belongs to (luminelFromFaceBlock), and whether a light standing in lies
+// in that block.
 struct StandIn {
     vec3 tint;
     float weight;
@@ -240,17 +247,22 @@ struct StandIn {
     vec4 kept2;
     vec4 kept3;
     int shaded;
+    vec3 fromFaceBlock;
+    bool onLightsBlock;
 };
 
 // Adds how far a light of the lights' block reaches to the sum, as far as it stands in for its block's game light
 // (luminelStandInShare): by its distance and cone alone, whatever stands between and whichever way it or the surface
-// faces, as the game's own light is there all the same.
-void reachStandIn(int light, Lit lit, inout StandIn sum) {
+// faces, as the game's own light is there all the same; and notes whether it lies in the block of the pixel's surface,
+// toWorld turning view space to world axes.
+void reachStandIn(int light, Lit lit, mat3 toWorld, inout StandIn sum) {
     vec4 colour = Lights[light * 4 + 2];
     if (luminelStandsIn(colour)) {
+        vec3 toLight = toNearest(light, lit);
+        sum.onLightsBlock = sum.onLightsBlock || luminelInFaceBlock(sum.fromFaceBlock, toLight, toWorld);
         float strength = max(max(colour.r, colour.g), colour.b);
         float reached = min(1.0, LUMINEL_STAND_IN_REACHED
-            * luminelFalloff(distanceSquaredTo(light, lit), Lights[light * 4].w))
+            * luminelFalloff(dot(toLight, toLight), Lights[light * 4].w))
             * min(1.0, LUMINEL_STAND_IN_STRENGTH * strength) * luminelStandInShare(colour)
             * luminelConeShare(lit.position, Lights[light * 4], Lights[light * 4 + 1], Lights[light * 4 + 3]);
         vec3 hue = colour.rgb / max(strength, 1e-4);
@@ -300,11 +312,16 @@ void shadeStandIn(int light, Lit lit, inout StandIn sum) {
 }
 
 // The light a light of the lights' block delivers to a pixel and its distance squared, as delivered gives them: for
-// one standing in, in its colour there (luminelStandInColour), as the sum kept it if shaded for it.
+// one standing in, in its colour there (luminelStandInColour), as the sum kept it if shaded for it, and none on a face
+// of a block a light standing in lies in.
 vec3 deliveredOnce(int light, Lit lit, StandIn sum, inout int at, out float distanceSquared) {
     vec4 colour = Lights[light * 4 + 2];
     if (!luminelStandsIn(colour)) {
         return delivered(light, lit, distanceSquared);
+    }
+    if (sum.onLightsBlock) {
+        distanceSquared = 0.0;
+        return vec3(0.0);
     }
     at += 1;
     vec3 shown = luminelStandInColour(colour, sum.gameHue);
@@ -398,13 +415,17 @@ void main() {
     sum.gameHue = vec4(0.0);
     sum.direct = vec3(0.0);
     sum.shaded = 0;
+    sum.fromFaceBlock = luminelFromFaceBlock(position, lit.normal, viewToWorld, intBitsToFloat(Frame[6].xyz));
+    sum.onLightsBlock = false;
+    mat3 toWorld = mat3(viewToWorld);
     for (int at = nearby; at < roundCamera; at++) {
-        reachStandIn(at, lit, sum);
+        reachStandIn(at, lit, toWorld, sum);
     }
     for (int at = entry; at < listed.y; at++) {
-        reachStandIn(listedLight(at), lit, sum);
+        reachStandIn(listedLight(at), lit, toWorld, sum);
     }
-    if (sum.weight > 0.0) {
+    // A face of a block a light standing in lies in shows the block's own glow, which no light standing in changes.
+    if (sum.weight > 0.0 && !sum.onLightsBlock) {
         standInBase(lit, sum, nearby, roundCamera, entry, listed.y, viewToWorld);
     } else {
         readGameLight(lit, viewToWorld);
