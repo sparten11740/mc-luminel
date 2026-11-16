@@ -1,10 +1,12 @@
 package dev.luminel.lightfiles;
 
 import dev.luminel.Luminel;
+import dev.luminel.lightfiles.EntityLightRule.Kind;
 import java.io.IOException;
 import java.io.Reader;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -103,26 +105,29 @@ public final class LightFileLoader implements ResourceManagerReloadListener {
      * how those are lit says so.
      */
     private static EntityLightRules entityRules(ResourceManager manager, List<LightFile> files) {
-        Map<String, List<EntityLightRule>> items = new LinkedHashMap<>();
-        Map<String, List<EntityLightRule>> entities = new LinkedHashMap<>();
+        Map<Kind, Map<String, List<EntityLightRule>>> dynamicLights = new EnumMap<>(Kind.class);
         EntityLightRule lit = files.stream().map(file -> file.dynamicLights).filter(Objects::nonNull).findFirst()
             .orElse(null);
         if (lit != null) {
-            int passedOver = readDynamicLights(manager, DynamicLightsFile.ITEM_FOLDER, true, lit, items)
-                + readDynamicLights(manager, DynamicLightsFile.ENTITY_FOLDER, false, lit, entities);
-            Luminel.LOGGER.info("Light files: LambDynamicLights' files list {} items and tags and {} entities and"
-                + " tags; {} files ask for more than Luminel reads and are passed over", items.size(), entities.size(),
-                passedOver);
+            int passedOver = 0;
+            for (Kind kind : Kind.values()) {
+                dynamicLights.put(kind, new LinkedHashMap<>());
+                passedOver += readDynamicLights(manager, kind, lit, dynamicLights.get(kind));
+            }
+            List<String> listed = dynamicLights.entrySet().stream()
+                .map(kind -> kind.getValue().size() + " " + kind.getKey().listed + " ids and tags").toList();
+            Luminel.LOGGER.info("Light files: LambDynamicLights' files list {}; {} files ask for more than Luminel"
+                + " reads and are passed over", listed, passedOver);
         }
-        return new EntityLightRules(files, items, entities);
+        return new EntityLightRules(files, dynamicLights);
     }
 
-    /** Reads LambDynamicLights' files of a folder into {@code into}; how many were passed over. */
-    private static int readDynamicLights(ResourceManager manager, String folder, boolean items, EntityLightRule lit,
+    /** Reads LambDynamicLights' files listing things of that kind into {@code into}; how many were passed over. */
+    private static int readDynamicLights(ResourceManager manager, Kind kind, EntityLightRule lit,
         Map<String, List<EntityLightRule>> into) {
         int passedOver = 0;
-        for (Map.Entry<String, Resource> file : listed(manager, folder).entrySet()) {
-            if (!readDynamicLights(file.getValue(), items, lit, into)) {
+        for (Map.Entry<String, Resource> file : listed(manager, kind.dynamicLightsFolder).entrySet()) {
+            if (!readDynamicLights(file.getValue(), kind, lit, into)) {
                 passedOver++;
                 Luminel.LOGGER.debug("Light files: {} of the pack {} is passed over", file.getKey(),
                     file.getValue().sourcePackId());
@@ -131,10 +136,10 @@ public final class LightFileLoader implements ResourceManagerReloadListener {
         return passedOver;
     }
 
-    private static boolean readDynamicLights(Resource resource, boolean items, EntityLightRule lit,
+    private static boolean readDynamicLights(Resource resource, Kind kind, EntityLightRule lit,
         Map<String, List<EntityLightRule>> into) {
         try (Reader in = resource.openAsReader()) {
-            return DynamicLightsFile.read(in, items, lit, into);
+            return DynamicLightsFile.read(in, kind, lit, into);
         } catch (IOException failure) {
             return false;
         }

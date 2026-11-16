@@ -1,10 +1,12 @@
 package dev.luminel.lightfiles;
 
 import dev.luminel.api.Light;
+import dev.luminel.lightfiles.EntityLightRule.Kind;
 import dev.luminel.lightfiles.LinedJson.Node;
 import dev.luminel.lightfiles.Written.Unreadable;
 import java.io.Reader;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -25,11 +27,9 @@ public final class LightFile {
     static final String FORMAT_KEY = "format_version";
     static final String PRIORITY_KEY = "priority";
     static final String BLOCKS_KEY = "luminel:block_lights";
-    static final String ITEMS_KEY = "luminel:item_lights";
-    static final String ENTITIES_KEY = "luminel:entity_lights";
     /** The key that has LambDynamicLights' files read too, lit as it says. */
     static final String DYNAMIC_LIGHTS_KEY = "luminel:dynamiclights";
-    private static final List<String> SECTION_KEYS = List.of(BLOCKS_KEY, ITEMS_KEY, ENTITIES_KEY, DYNAMIC_LIGHTS_KEY);
+    private static final List<String> SECTION_KEYS = sectionKeys();
     /** What marks a key as a tag, and the key for every entity. */
     static final String TAG = "#";
     static final String EVERY = "*";
@@ -54,19 +54,18 @@ public final class LightFile {
     final int priority;
     /** The lights by the block id or tag ("#" before it) they are for, namespaced, in the order written. */
     final Map<String, List<BlockLightRule>> blocks;
-    /** The lights of items and of entities likewise, an entity's key also {@link #EVERY}. */
-    final Map<String, List<EntityLightRule>> items;
-    final Map<String, List<EntityLightRule>> entities;
+    /** The lights of each kind of thing that moves likewise, keyed {@link #EVERY} too where the kind has that. */
+    final Map<Kind, Map<String, List<EntityLightRule>>> moving = new EnumMap<>(Kind.class);
     /** What LambDynamicLights' files are lit with, or null where the file does not have them read. */
     final EntityLightRule dynamicLights;
 
     private LightFile(int priority, Map<String, Node> top, Problems problems) {
         this.priority = priority;
         blocks = section(top, BLOCKS_KEY, ID, "block", LightFile::rule, problems);
-        items = section(top, ITEMS_KEY, ID, "item",
-            (written, told) -> EntityLightRule.read(written, told, EntityLightRule.Kind.ITEM), problems);
-        entities = section(top, ENTITIES_KEY, ENTITY_ID, "entity",
-            (written, told) -> EntityLightRule.read(written, told, EntityLightRule.Kind.ENTITY), problems);
+        for (Kind kind : Kind.values()) {
+            moving.put(kind, section(top, kind.key, kind.every ? ENTITY_ID : ID, kind.listed,
+                (written, told) -> EntityLightRule.read(written, told, kind), problems));
+        }
         dynamicLights = dynamicLights(top.get(DYNAMIC_LIGHTS_KEY), problems);
     }
 
@@ -109,6 +108,15 @@ public final class LightFile {
     @FunctionalInterface
     private interface LightReader<R> {
         R read(Node written, Problems problems) throws Unreadable;
+    }
+
+    private static List<String> sectionKeys() {
+        List<String> keys = new ArrayList<>(List.of(BLOCKS_KEY));
+        for (Kind kind : Kind.values()) {
+            keys.add(kind.key);
+        }
+        keys.add(DYNAMIC_LIGHTS_KEY);
+        return List.copyOf(keys);
     }
 
     private static void tellOfUnknownKeys(Map<String, Node> top, Problems problems) {
@@ -165,7 +173,7 @@ public final class LightFile {
     }
 
     /** An id or tag with its namespace, the game's own where the key gives none. */
-    private static String namespaced(String key) {
+    static String namespaced(String key) {
         if (key.contains(":") || key.equals(EVERY)) {
             return key;
         }
@@ -175,7 +183,7 @@ public final class LightFile {
     /** What LambDynamicLights' files are lit with, if the file says to read them. */
     private static EntityLightRule dynamicLights(Node said, Problems problems) {
         try {
-            return said == null ? null : EntityLightRule.read(said, problems, EntityLightRule.Kind.DYNAMIC_LIGHTS);
+            return said == null ? null : EntityLightRule.readDynamicLights(said, problems);
         } catch (Unreadable unreadable) {
             problems.at(unreadable.line, DYNAMIC_LIGHTS_KEY + ": " + unreadable.getMessage() + "; it is passed over");
             return null;

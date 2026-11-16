@@ -23,23 +23,53 @@ record EntityLightRule(int asked, int wanted, int colour, float intensity, float
     /** How far from its entity's feet, in blocks, a light may lie along each axis. */
     private static final double FARTHEST = 16;
 
-    /** What a light is written for, which says what it may and must say. */
+    /**
+     * The sections of a light file that list things that move, each read alike: its key, what it lists (for the log),
+     * whether {@code "*"} lists every one without an entry, whether a light without a reach takes the light level of
+     * the item's own block (else it must give one), the keys a light may have, and LambDynamicLights' folder and
+     * {@code match} key for the same things.
+     */
     enum Kind {
-        ITEM(ITEM_KEYS), ENTITY(ENTITY_KEYS), DYNAMIC_LIGHTS(DYNAMIC_LIGHTS_KEYS);
+        ITEM("luminel:item_lights", "item", false, true, ITEM_KEYS, "dynamiclights/item", "items"),
+        ENTITY("luminel:entity_lights", "entity", true, false, ENTITY_KEYS, "dynamiclights/entity", "type");
 
+        final String key;
+        final String listed;
+        final boolean every;
+        final boolean ownBlock;
         private final Set<String> keys;
+        final String dynamicLightsFolder;
+        final String dynamicLightsMatch;
 
-        Kind(Set<String> keys) {
+        Kind(String key, String listed, boolean every, boolean ownBlock, Set<String> keys, String dynamicLightsFolder,
+            String dynamicLightsMatch) {
+            this.key = key;
+            this.listed = listed;
+            this.every = every;
+            this.ownBlock = ownBlock;
             this.keys = keys;
+            this.dynamicLightsFolder = dynamicLightsFolder;
+            this.dynamicLightsMatch = dynamicLightsMatch;
         }
     }
 
-    /** Reads a light as written for an item, an entity, or what LambDynamicLights' files list. */
+    /** Reads a light as written in a section of that kind. */
     static EntityLightRule read(Node written, LightFile.Problems problems, Kind kind) throws Unreadable {
-        Map<String, Node> said = Written.members(written, kind.keys, problems);
+        return read(written, problems, kind.keys, !kind.ownBlock);
+    }
+
+    /** Reads what LambDynamicLights' files are lit with: a colour, and an intensity if written. */
+    static EntityLightRule readDynamicLights(Node written, LightFile.Problems problems) throws Unreadable {
+        return read(written, problems, DYNAMIC_LIGHTS_KEYS, false);
+    }
+
+    /** Reads a light that may have those keys, and must give its reach if it {@code needsReach}. */
+    private static EntityLightRule read(Node written, LightFile.Problems problems, Set<String> keys,
+        boolean needsReach) throws Unreadable {
+        Map<String, Node> said = Written.members(written, keys, problems);
         int colour = Written.colour(written, said);
-        if (kind == Kind.ENTITY && !said.containsKey("reach")) {
-            throw new Unreadable(written, "an entity's light needs a \"reach\"");
+        if (needsReach && !said.containsKey("reach")) {
+            throw new Unreadable(written, "a light in this section needs a \"reach\"");
         }
         int[] when = when(said.get("when"));
         return new EntityLightRule(when[0], when[1], colour,

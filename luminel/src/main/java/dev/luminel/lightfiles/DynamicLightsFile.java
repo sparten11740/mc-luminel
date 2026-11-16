@@ -1,5 +1,6 @@
 package dev.luminel.lightfiles;
 
+import dev.luminel.lightfiles.EntityLightRule.Kind;
 import dev.luminel.lightfiles.LinedJson.Node;
 import java.io.Reader;
 import java.util.ArrayList;
@@ -15,9 +16,7 @@ import java.util.Set;
  * code, has the file passed over.
  */
 final class DynamicLightsFile {
-    static final String ITEM_FOLDER = "dynamiclights/item";
-    static final String ENTITY_FOLDER = "dynamiclights/entity";
-    private static final Set<String> ITEM_KEYS = Set.of("match", "luminance", "water_sensitive", "silence_error");
+    private static final Set<String> KEYS = Set.of("match", "luminance", "water_sensitive", "silence_error");
     private static final String NAMESPACE = "lambdynlights:";
     private static final int BRIGHTEST = 15;
     private static final int IN_WATER = EntityLightRule.bit("in_water");
@@ -26,21 +25,21 @@ final class DynamicLightsFile {
     }
 
     /**
-     * Reads a file for items or for entities and adds what it lists to {@code into}, each lit as {@code lit} says at
+     * Reads a file listing things of that kind and adds what it lists to {@code into}, each lit as {@code lit} says at
      * the reach of its luminance, unless something listed it already; whether the file was read.
      */
-    static boolean read(Reader in, boolean items, EntityLightRule lit, Map<String, List<EntityLightRule>> into) {
+    static boolean read(Reader in, Kind kind, EntityLightRule lit, Map<String, List<EntityLightRule>> into) {
         Map<String, Node> top;
         try {
             top = LinedJson.read(in).members();
         } catch (LinedJson.Malformed malformed) {
             return false;
         }
-        if (top == null || !ITEM_KEYS.containsAll(top.keySet())) {
+        if (top == null || !KEYS.containsAll(top.keySet())) {
             return false;
         }
-        List<String> keys = matched(top.get("match"), items ? "items" : "type");
-        EntityLightRule rule = rule(top.get("luminance"), lit, items);
+        List<String> keys = matched(top.get("match"), kind.dynamicLightsMatch);
+        EntityLightRule rule = rule(top.get("luminance"), lit, kind);
         if (keys == null || rule == null) {
             return false;
         }
@@ -66,14 +65,13 @@ final class DynamicLightsFile {
             if (!(one.value() instanceof String id) || id.isEmpty()) {
                 return null;
             }
-            keys.add(id.contains(":") ? id : id.startsWith(LightFile.TAG) ? "#minecraft:" + id.substring(1)
-                : "minecraft:" + id);
+            keys.add(LightFile.namespaced(id));
         }
         return keys;
     }
 
     /** The light a luminance gives, or null for one Luminel has nothing like. */
-    private static EntityLightRule rule(Node luminance, EntityLightRule lit, boolean items) {
+    private static EntityLightRule rule(Node luminance, EntityLightRule lit, Kind kind) {
         if (luminance == null) {
             return null;
         }
@@ -85,11 +83,8 @@ final class DynamicLightsFile {
         if (!(type instanceof String named)) {
             return null;
         }
-        String kind = named.startsWith(NAMESPACE) ? named.substring(NAMESPACE.length()) : named;
-        if (items) {
-            return kind.equals("block_self") ? lit.with(0, 0, 0) : null;
-        }
-        return switch (kind) {
+        return switch (named.startsWith(NAMESPACE) ? named.substring(NAMESPACE.length()) : named) {
+            case "block_self" -> kind.ownBlock ? lit.with(0, 0, 0) : null;
             case "water_sensitive" -> ofLevel(value(said.get("out_of_water")), lit, IN_WATER);
             case "wet_sensitive" -> ofLevel(value(said.get("dry")), lit, 0);
             default -> null;

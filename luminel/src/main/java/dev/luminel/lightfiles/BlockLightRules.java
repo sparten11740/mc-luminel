@@ -2,7 +2,6 @@ package dev.luminel.lightfiles;
 
 import java.util.HashSet;
 import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -22,26 +21,23 @@ public final class BlockLightRules {
     /** The lights of no pack. */
     public static final BlockLightRules NONE = new BlockLightRules(List.of());
 
-    /** The lights by block id or tag ("#" before it), tags in the order they are asked. */
-    private final Map<String, List<BlockLightRule>> byKey = new LinkedHashMap<>();
-    private final List<String> tags;
+    private final ListedLights<BlockLightRule> listed;
     /** Each state asked about, with its light if it has one. */
     private final Map<BlockState, Optional<StateLight>> states = new IdentityHashMap<>();
 
     /** The lights of those files, the first asked first. */
     BlockLightRules(List<LightFile> files) {
-        files.forEach(file -> file.blocks.forEach(byKey::putIfAbsent));
-        tags = byKey.keySet().stream().filter(key -> key.startsWith(LightFile.TAG)).toList();
+        listed = new ListedLights<>(files.stream().map(file -> file.blocks).toList());
     }
 
     /** Whether no pack lists a block. */
     public boolean none() {
-        return byKey.isEmpty();
+        return listed.none();
     }
 
     /** How many blocks and tags the packs list. */
     public int listed() {
-        return byKey.size();
+        return listed.keys().size();
     }
 
     /** The block ids listed that name no block of this game, as a pack for other versions or absent mods lists. */
@@ -50,7 +46,7 @@ public final class BlockLightRules {
         for (Block block : BuiltInRegistries.BLOCK) {
             known.add(id(block));
         }
-        return byKey.keySet().stream().filter(key -> !key.startsWith(LightFile.TAG) && !known.contains(key))
+        return listed.keys().stream().filter(key -> !key.startsWith(LightFile.TAG) && !known.contains(key))
             .collect(Collectors.toSet());
     }
 
@@ -70,12 +66,9 @@ public final class BlockLightRules {
     }
 
     private StateLight lightOf(BlockState state) {
-        List<BlockLightRule> rules = byKey.get(id(state.getBlock()));
-        if (rules == null && !tags.isEmpty()) {
-            Set<String> held = BuiltInRegistries.BLOCK.wrapAsHolder(state.getBlock()).tags()
-                .map(tag -> LightFile.TAG + tag.location()).collect(Collectors.toSet());
-            rules = tags.stream().filter(held::contains).findFirst().map(byKey::get).orElse(null);
-        }
+        Block block = state.getBlock();
+        List<BlockLightRule> rules = listed.of(id(block),
+            () -> ListedLights.names(BuiltInRegistries.BLOCK.wrapAsHolder(block).tags()), null);
         if (rules == null) {
             return null;
         }
