@@ -682,3 +682,27 @@ Every other reading is as before within 1: `cove` +78 and +50, `corner` +83, +70
 
 Not played: Fabric, 26.1.2 and 26.2; Sodium or a shader pack; a strip whose line lies exactly on its housing's top,
 which is lit as the surface it lies on.
+
+## The wall behind a facing stand-in strip, 16 Nov 2026
+
+A pink strip (FF3AA0, reach 12) before a white concrete wall, facing away from it, standing in for light blocks of
+level 12 in its cells, the wall read at 52 spots in four rows, face on and askew (`stand-in-facing`): the least pink
+of a spot, its red and blue over its green as a share of its brightest channel, and the most a channel steps between
+neighbours in a row. On 1.21.11 NeoForge, by the strip's distance from the wall, before the fix and after:
+
+| blocks from the wall | 0.45 | 0.49 | 0.5 | 0.51 | 0.55 |
+|---|---|---|---|---|---|
+| before: least pink, face on; askew | 0.51; 0.51 | 0.5; 0.5 | 0.11; 0.22 | 0.03; 0.02 | 0.02; 0.02 |
+| before: most step, face on; askew | 3; 2 | 3; 2 | 3; 29 | 4; 4 | 4; 4 |
+| now: least pink | 0.51; 0.51 | | 0.51; 0.51 | 0.51; 0.5 | 0.5; 0.5 |
+| now: most step | 3; 3 | | 3; 3 | 3; 3 | 3; 3 |
+
+Before, the screenshots at 0.5 showed the warm game light in bands along the wall face on and in stripes down it
+askew; now the wall is evenly pink in both. At 0.5, now, on 26.3 NeoForge 0.51 and 0.5, within 3; on 1.21.1 NeoForge
+with Sable 2.0.6 and its Veil 4.3.2 0.48 and 0.48, within 3 and 2. `stand-in stand-in-fade stand-in-warm housing cove
+corner end mounted grey-wall spot quiet` held on all three beside it, their readings as before within 2. A blue spot
+light standing in, aimed down from 2.5 blocks in a cone of 20 and 40 degrees, was looked at once on 1.21.11: the warm
+light turns blue smoothly across the cone's edge.
+
+Not played: Fabric, 26.1.2 and 26.2; Sodium or a shader pack; the cost of the pixels behind such a light, which are
+now shaded. Other agents' clients ran beside these.

@@ -467,6 +467,15 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   the blocks go at once read 105 then 190, redder than either (`stand-in-fade`). Letting them go as the fade ends
   works out what letting them go at once would have, so nothing more is worked out.
 
+  A stand-in light recolours its blocks' game light whichever way it faces (16 November 2026, every tree): a pixel
+  was let go, the scene left as it was, unless a light reached it by its facing too, so a strip half a block before
+  a wall, facing away, left the wall pink or warm pixel by pixel as the depth buffer's noise put it before or past
+  where its facing ends, in streaks that moved with the camera. Played on 1.21.11 with the strip 0.45 and 0.49 blocks
+  from the wall every spot read pink (0.5 of its brightest channel), at 0.51 and 0.55 every spot warm (0.02), at 0.5
+  both. Now a stand-in light reaches a pixel by its reach and cone alone (`luminelStandInReaches`), and recolours
+  by its cone's share too, so the recolouring ends at neither edge at a step: pink at every distance
+  (`stand-in-facing`). Such a light's pixels behind it are now shaded, which was not timed.
+
   A pixel of a stand-in frame sums how far the lights standing in reach first, unshaded; one any of them reaches
   reads the nine blocks of both grids once, each block's two bytes together (`luminelStandInLight`), and shades
   those lights in turn only until what they deliver replaces the blocks' share wholly (`luminelStandInEnough`), more

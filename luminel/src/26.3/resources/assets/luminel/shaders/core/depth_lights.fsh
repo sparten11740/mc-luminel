@@ -170,8 +170,13 @@ void readGameLight(inout Lit lit) {
 }
 #endif
 
-// Whether a light of the lights' block can add anything at a view-space position.
+// Whether a light of the lights' block can add anything, or standing in recolour anything, at a view-space position.
 bool reaches(int light, vec3 position) {
+#ifdef STAND_IN
+    if (luminelStandsIn(Lights[light * 4 + 2])) {
+        return luminelStandInReaches(position, Lights[light * 4], Lights[light * 4 + 1], Lights[light * 4 + 3]);
+    }
+#endif
     return luminelReachesInCone(position, Lights[light * 4], Lights[light * 4 + 1], Lights[light * 4 + 3]);
 }
 
@@ -263,15 +268,16 @@ struct StandIn {
 };
 
 // Adds how far a light of the lights' block reaches to the sum, as far as it stands in for its block's game light
-// (luminelStandInShare): by its distance alone, whatever stands between and however the surface faces it, as the
-// game's own light is there all the same.
+// (luminelStandInShare): by its distance and cone alone, whatever stands between and whichever way it or the surface
+// faces, as the game's own light is there all the same.
 void reachStandIn(int light, Lit lit, inout StandIn sum) {
     vec4 colour = Lights[light * 4 + 2];
     if (luminelStandsIn(colour)) {
         float strength = max(max(colour.r, colour.g), colour.b);
         float reached = min(1.0, LUMINEL_STAND_IN_REACHED
             * luminelFalloff(distanceSquaredTo(light, lit), Lights[light * 4].w))
-            * min(1.0, LUMINEL_STAND_IN_STRENGTH * strength) * luminelStandInShare(colour);
+            * min(1.0, LUMINEL_STAND_IN_STRENGTH * strength) * luminelStandInShare(colour)
+            * luminelConeShare(lit.position, Lights[light * 4], Lights[light * 4 + 1], Lights[light * 4 + 3]);
         vec3 hue = colour.rgb / max(strength, 1e-4);
         sum.tint += hue * reached;
         sum.weight += reached;

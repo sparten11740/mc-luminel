@@ -1531,6 +1531,84 @@ function checkStandInFade(node, start) {
   }
 }
 
+// The facing stand-in check: a pink strip before the white wall's face, facing away from it, its cells giving off the
+// game's light, as far from the wall as a facing light fades out behind itself (LUMINEL_BEHIND_FADE). How high over
+// the pad the rows of spots read on the wall lie, how far each row runs north and south of the pad's centre, the
+// spots' spacing and radius, in blocks; the most a channel may differ between neighbours in a row, 0-255, and the
+// least share of a spot's brightest channel its red and blue must show over its green; and where the second camera
+// stands, west and north of the wall's middle, looking along the face.
+const BEHIND_COLOUR = "ff3aa0";
+const BEHIND_OFF = 0.5;
+const BEHIND_ROWS = [0.6, 1.2, 1.8, 2.4];
+const BEHIND_HALF = 1.5;
+const BEHIND_STEP = 0.25;
+const BEHIND_SPOT = 0.05;
+const BEHIND_SMOOTH = 8;
+const BEHIND_PINK = 0.3;
+const BEHIND_ASKEW = [1.5, 3.5];
+
+/** The spots read on the wall behind the facing stand-in strip: row by row, each from north to south. */
+function behindSpots(centre) {
+  const count = Math.round(2 * BEHIND_HALF / BEHIND_STEP) + 1;
+  return BEHIND_ROWS.map((high) => Array.from({ length: count }, (_, at) => {
+    const [x, y, z] = onFace(centre, high);
+    return [x, y, z - BEHIND_HALF + at * BEHIND_STEP];
+  }));
+}
+
+/**
+ * Reads those spots, after a script of steps: the most a channel steps between neighbours in a row, and the least
+ * pink a spot shows, its red and blue over its green as a share of its brightest channel.
+ */
+function readBehind(node, steps, rows) {
+  const points = Object.fromEntries(rows.flatMap((row, high) => row.map((at, spot) => [`r${high}s${spot}`, at])));
+  const reading = readPoints(node, steps, points, BEHIND_SPOT);
+  const seen = rows.map((row, high) => row.map((_, spot) => reading[`r${high}s${spot}`]));
+  const pink = ({ r, g, b }) => ((r + b) / 2 - g) / Math.max(r, g, b, 1);
+  const step = (one, other) => Math.max(...["r", "g", "b"].map((channel) => Math.abs(one[channel] - other[channel])));
+  return {
+    step: Math.round(Math.max(...seen.flatMap((row) => row.slice(1).map((spot, at) => step(spot, row[at]))))),
+    pink: Number(Math.min(...seen.flat().map(pink)).toFixed(2)),
+  };
+}
+
+// The wall behind a facing light standing in for its blocks is smooth (docs/plan.md 5): the blocks' game light on it
+// reads the strip's pink at every spot, neighbours alike, face on and askew, where pixels the strip's facing let go
+// by the depth buffer's noise kept the warm game light in streaks.
+function checkStandInFacing(node, start) {
+  if (!drawsHere(node, "stand-in-facing")) {
+    return;
+  }
+  if (!must(node, "luminel:status").stand_ins) {
+    skip("stand-in-facing", "the backend drawing has no light stand in");
+    return;
+  }
+  const centre = layPad(node, start);
+  const [x, y, z] = centre.map(Math.floor);
+  const face = x + WALL_EAST;
+  const cells = `${face - 1} ${y + 1} ${z - STAND_IN_HALF} ${face - 1} ${y + 1} ${z + STAND_IN_HALF}`;
+  const strip = `luminel:light add strip ${pos([face - BEHIND_OFF, y + 1.5, z - STAND_IN_HALF])} `
+    + `${pos([face - BEHIND_OFF, y + 1.5, z + STAND_IN_HALF + 1])} colour=${BEHIND_COLOUR} reach=${STRIP_BLOCK_LIGHT} `
+    + "facing=-1,0,0 standin=on";
+  const rows = behindSpots(centre);
+  const askew = [face - BEHIND_ASKEW[0], centre[1] + FACE_CAMERA_HIGH, centre[2] - BEHIND_ASKEW[1]];
+  try {
+    faceTheWall(node, centre);
+    fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
+    const front = readBehind(node, `${strip}; wait ${STAND_IN_SETTLE}`, rows);
+    photograph(node, "stand-in-facing");
+    const side = readBehind(node, `camera at ${pos(askew)} look ${pos(onFace(centre, FACE_CAMERA_HIGH))}`, rows);
+    photograph(node, "stand-in-facing-askew");
+    expect([front, side].every((seen) => seen.step <= BEHIND_SMOOTH && seen.pink >= BEHIND_PINK),
+      "the wall behind a facing strip standing in for its blocks reads the strip's colour smoothly",
+      `face on, neighbours within ${front.step}, pink at least ${front.pink}; askew, within ${side.step}, at least `
+        + `${side.pink}`);
+  } finally {
+    send(node, `?server fill ${cells} minecraft:air`);
+    send(node, `?server fill ${wallBlocks(centre)} minecraft:air`);
+  }
+}
+
 // --- Ships -----------------------------------------------------------------------------------------------------------
 
 // The deck of the ship the ship checks build: white concrete one block thick on the pad, reaching so many blocks each
@@ -1892,6 +1970,10 @@ const CHECKS = {
   "stand-in-fade": {
     run: checkStandInFade, smoke: false,
     about: "a removed stand-in light gives its blocks' warm game light back as it fades, not at once",
+  },
+  "stand-in-facing": {
+    run: checkStandInFacing, smoke: false,
+    about: "the wall behind a facing light standing in for its blocks reads the light's colour smoothly, no streaks",
   },
   "ship-light": {
     run: checkShipLight, smoke: false,

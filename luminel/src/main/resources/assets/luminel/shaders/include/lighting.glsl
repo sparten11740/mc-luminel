@@ -263,6 +263,13 @@ bool luminelReachesInCone(vec3 position, vec4 first, vec4 second, vec4 facing) {
     return luminelReaches(position, first, second, facing) && luminelConeShare(position, first, second, facing) > 0.0;
 }
 
+// Whether a light standing in for its blocks' game light can change anything at a position: within its reach and its
+// cone, whichever way it faces, as it recolours that light behind it too.
+bool luminelStandInReaches(vec3 position, vec4 first, vec4 second, vec4 facing) {
+    vec3 toLight = luminelNearestOnStretch(position, first.xyz, second.xyz) - position;
+    return dot(toLight, toLight) < first.w * first.w && luminelConeShare(position, first, second, facing) > 0.0;
+}
+
 // The colour one light adds to a surface, as luminelShade gives it, times what its cone lets through.
 vec3 luminelShadeInCone(vec3 position, vec3 normal, vec4 first, vec4 second, vec4 colour, vec4 facing) {
     return luminelShade(position, normal, first, second, colour, facing)

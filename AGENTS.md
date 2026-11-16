@@ -242,6 +242,11 @@ the example and its copy together, and the guide's prose with any change to what
   turns from its red standing in back to the red of the game's light alone, a sample part of the way (15 to 85%), none
   more than 5 redder than that light and all within 5 of it from the sixth tick, where letting the blocks go at once
   put their warm light back at once under the fading blue, redder than either. Skipped as `stand-in` is.
+- `stand-in-facing`, a play test too: a pink strip (FF3AA0, reach 12) half a block before the white wall's face,
+  facing away from it, standing in for light blocks of level 12 in its cells: spots on the wall in four rows, read face
+  on and askew, each show red and blue over green by at least 0.3 of their brightest channel, neighbours in a row
+  within 8 in every channel (0.5 and 3 played), where pixels the strip's facing let go kept the warm game light in
+  streaks (0.11, and 29 askew). Skipped as `stand-in` is.
 - `ship-light`, a play test with Sable (`--mods sable`; skipped where `luminel:status` says `sable=false`): a deck of
   white concrete five blocks square, laid on the pad four blocks west of its centre, is assembled into a ship
   (`sable assemble area`), which rests on the pad; a red light at the place in the ship's plot 1.5 blocks over the
@@ -298,8 +303,8 @@ the example and its copy together, and the guide's prose with any change to what
   light and under the blue, the red spot light's pool, the room seen from a corner, the pad from above with the wall of
   `walls` standing beside its light, shadows on and off, the strip and the lamp of `mounted` lit, the wall's face over
   the strips of `end`, `cove` and `grey-wall`, the three corners of `corner`, the pad under the strips of `stand-in`
-  and `stand-in-warm`, and under a pack declaring the contract the pad under the red light from ten blocks and from
-  the fog check's far height.
+  and `stand-in-warm`, the wall behind the strip of `stand-in-facing` face on and askew, and under a pack declaring
+  the contract the pad under the red light from ten blocks and from the fog check's far height.
   `docs/checks.md` records the renderers and packs played on each node, with what the screenshots showed.
 - Luminel's commands for Blockpilot, `help luminel:` in game: `luminel:status` (`backend`, `drawing`, `kinds`, the kinds
   of light it draws, `available`, the backend that would draw were the pick not held, `held`, `max`, `lights` placed by
