@@ -515,14 +515,12 @@ public final class PlayTestCommands {
     /** A light's name and what it is: its kind, ends, cone, colour, reach, intensity and facing. */
     private static Fields describe(String name, Light light) {
         Fields fields = new Fields().put("name", name);
-        if (light instanceof SegmentLight segment) {
-            fields.put("kind", "segment")
+        switch (light) {
+            case SegmentLight segment -> fields.put("kind", "segment")
                 .put("at", List.of(segment.x1(), segment.y1(), segment.z1()))
                 .put("to", List.of(segment.x2(), segment.y2(), segment.z2()));
-        } else if (light instanceof PointLight point) {
-            fields.put("kind", "point").put("at", List.of(point.x(), point.y(), point.z()));
-        } else if (light instanceof SpotLight spot) {
-            fields.put("kind", "spot").put("at", List.of(spot.x(), spot.y(), spot.z()))
+            case PointLight point -> fields.put("kind", "point").put("at", List.of(point.x(), point.y(), point.z()));
+            case SpotLight spot -> fields.put("kind", "spot").put("at", List.of(spot.x(), spot.y(), spot.z()))
                 .put("cone", List.of((double) spot.innerAngle(), (double) spot.outerAngle()));
         }
         fields.put("colour", String.format("%06x", light.colour()))
