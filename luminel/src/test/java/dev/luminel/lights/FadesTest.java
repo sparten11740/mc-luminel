@@ -7,7 +7,6 @@ import dev.luminel.api.LightHandle;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
-import dev.luminel.backend.DrawnLight;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;

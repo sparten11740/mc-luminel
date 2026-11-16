@@ -1,7 +1,7 @@
 package dev.luminel.render;
 
-import dev.luminel.backend.DrawnLight;
-import dev.luminel.backend.Ship;
+import dev.luminel.lights.DrawnLight;
+import dev.luminel.lights.Ship;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Comparator;

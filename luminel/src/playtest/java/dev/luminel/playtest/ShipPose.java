@@ -1,8 +1,8 @@
 package dev.luminel.playtest;
 
 import dev.luminel.api.PoseSource;
-import dev.luminel.backend.Ship;
 import dev.luminel.compat.Sable;
+import dev.luminel.lights.Ship;
 import org.joml.Matrix4d;
 
 /**

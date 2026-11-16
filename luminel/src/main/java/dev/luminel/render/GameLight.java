@@ -1,6 +1,6 @@
 package dev.luminel.render;
 
-import dev.luminel.backend.DrawnLight;
+import dev.luminel.lights.DrawnLight;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;

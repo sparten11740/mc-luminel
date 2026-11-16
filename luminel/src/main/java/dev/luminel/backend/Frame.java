@@ -1,6 +1,7 @@
 package dev.luminel.backend;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
+import dev.luminel.lights.DrawnLight;
 import dev.luminel.render.GameLightGrid;
 import dev.luminel.render.OcclusionGrid;
 import dev.luminel.render.ShipShadows;

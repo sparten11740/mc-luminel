@@ -4,8 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
-import dev.luminel.backend.DrawnLight;
-import dev.luminel.backend.Ship;
+import dev.luminel.lights.DrawnLight;
+import dev.luminel.lights.Ship;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.world.phys.Vec3;

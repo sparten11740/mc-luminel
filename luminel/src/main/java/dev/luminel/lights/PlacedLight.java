@@ -2,9 +2,6 @@ package dev.luminel.lights;
 
 import dev.luminel.api.Light;
 import dev.luminel.api.LightHandle;
-import dev.luminel.backend.BlockCells;
-import dev.luminel.backend.DrawnLight;
-import dev.luminel.backend.Ship;
 import java.util.Arrays;
 import org.joml.Matrix4dc;
 import org.joml.Vector3d;

@@ -3,7 +3,7 @@ package dev.luminel.playtest;
 import dev.blockpilot.api.Fields;
 import dev.blockpilot.api.Row;
 import dev.luminel.LuminelClient;
-import dev.luminel.backend.DrawnLight;
+import dev.luminel.lights.DrawnLight;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;

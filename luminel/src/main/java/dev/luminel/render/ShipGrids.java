@@ -1,7 +1,7 @@
 package dev.luminel.render;
 
 import dev.luminel.Luminel;
-import dev.luminel.backend.Ship;
+import dev.luminel.lights.Ship;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.Iterator;

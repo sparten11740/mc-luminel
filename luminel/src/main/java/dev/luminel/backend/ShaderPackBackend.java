@@ -1,6 +1,7 @@
 package dev.luminel.backend;
 
 import dev.luminel.api.Light;
+import dev.luminel.lights.DrawnLight;
 import dev.luminel.lights.LightKind;
 import dev.luminel.render.LightsTexture;
 import dev.luminel.render.ShaderPackLights;

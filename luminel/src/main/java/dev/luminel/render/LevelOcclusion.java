@@ -1,6 +1,6 @@
 package dev.luminel.render;
 
-import dev.luminel.backend.Ship;
+import dev.luminel.lights.Ship;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;

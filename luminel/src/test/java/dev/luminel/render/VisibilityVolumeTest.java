@@ -3,7 +3,7 @@ package dev.luminel.render;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.luminel.backend.DrawnLight;
+import dev.luminel.lights.DrawnLight;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;

@@ -1,4 +1,4 @@
-package dev.luminel.backend;
+package dev.luminel.lights;
 
 /**
  * One light as a backend draws it this frame: the stretch it shines from in world coordinates, a group's pose already

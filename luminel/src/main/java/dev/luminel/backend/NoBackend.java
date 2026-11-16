@@ -1,6 +1,7 @@
 package dev.luminel.backend;
 
 import dev.luminel.api.Light;
+import dev.luminel.lights.DrawnLight;
 import java.util.List;
 import java.util.Set;
 

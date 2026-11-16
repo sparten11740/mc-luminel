@@ -1,4 +1,4 @@
-package dev.luminel.backend;
+package dev.luminel.lights;
 
 import java.util.UUID;
 import org.joml.Matrix4dc;

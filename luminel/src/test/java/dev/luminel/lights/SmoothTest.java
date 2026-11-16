@@ -7,7 +7,6 @@ import dev.luminel.api.LightGroup;
 import dev.luminel.api.LightHandle;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
-import dev.luminel.backend.DrawnLight;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

@@ -1,6 +1,5 @@
 package dev.luminel.lights;
 
-import dev.luminel.backend.BlockCells;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;

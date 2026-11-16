@@ -1,5 +1,7 @@
 package dev.luminel.backend;
 
+import dev.luminel.lights.DrawnLight;
+
 /**
  * Where a backend that draws only round lights puts the points standing in for a light's stretch, as Veil's backend
  * does for a segment light facing every way: evenly from one end to the other, ends included, at most half the light's

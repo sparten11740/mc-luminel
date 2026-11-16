@@ -1,6 +1,6 @@
 package dev.luminel.render;
 
-import dev.luminel.backend.DrawnLight;
+import dev.luminel.lights.DrawnLight;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;

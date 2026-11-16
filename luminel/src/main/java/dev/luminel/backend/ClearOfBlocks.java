@@ -1,5 +1,7 @@
 package dev.luminel.backend;
 
+import dev.luminel.lights.DrawnLight;
+
 /**
  * Where a backend whose shadows count the block a light lies in, as Veil's do, may draw a facing light from, so that
  * its own block hides nothing, as our renderer's never does. Such a backend draws a facing light from a little behind

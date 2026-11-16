@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.luminel.lights.DrawnLight;
 import dev.luminel.render.LightsTexture;
 import dev.luminel.render.ShaderPackLights;
 import java.nio.ByteBuffer;

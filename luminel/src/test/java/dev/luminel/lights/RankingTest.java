@@ -6,7 +6,6 @@ import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightPriority;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
-import dev.luminel.backend.DrawnLight;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;

@@ -400,7 +400,7 @@ the example and its copy together, and the guide's prose with any change to what
   whether Veil has spot lights of its own (4.4 on),
   `compat/Sable` Sable's ships, read by reflection through the companion API Sable carries (`sablecompanion` 1.x from
   1.6, the exact box of a ship's blocks from Sable's own classes where they can be reached): each frame those within
-  80 blocks of the camera, at most 8, nearest first, each a `backend/Ship` with the box of its blocks in its plot and
+  80 blocks of the camera, at most 8, nearest first, each a `lights/Ship` with the box of its blocks in its plot and
   where it is drawn (`renderPose()`, its scale left out, as Sable's renderer draws), and the ship whose plot holds a
   place (`getContaining`), off for good, logged once, should any call fail; `lights/Ships` is how the registry reaches
   it, placing a light given in a ship's plot (`isInPlotGrid`), in a group without a pose, where the ship shows that
@@ -431,7 +431,7 @@ the example and its copy together, and the guide's prose with any change to what
   when the game's light changes within 15 blocks of them or a chunk arrives there but then at most twice a second,
   and how far a light has taken its blocks over (`takenOver`: over 150 ms from the frame the grid first shows the light
   without them, the sections it changed read again), which `Frame.standInShare` times the light's fade;
-  `backend/BlockCells` packs the blocks the registry and it hand each other;
+  `lights/BlockCells` packs the blocks the registry and it hand each other;
   `render/LightVolume` the part of the screen a light reaches, worked out as view-space slopes without the projection,
   a spot light's held by its cone where that is smaller than its reach,
   `render/TiledLights` the frame's lights laid out for the one quad they are drawn with (those reaching round the

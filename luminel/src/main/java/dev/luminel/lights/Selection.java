@@ -1,7 +1,6 @@
 package dev.luminel.lights;
 
 import dev.luminel.api.Light;
-import dev.luminel.backend.DrawnLight;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;

@@ -3,6 +3,7 @@ package dev.luminel.backend;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.GlStateManager;
 import dev.luminel.Luminel;
+import dev.luminel.lights.DrawnLight;
 import dev.luminel.render.Occluders;
 import foundry.veil.api.client.render.VeilRenderSystem;
 import foundry.veil.api.client.render.dynamicbuffer.DynamicBufferType;

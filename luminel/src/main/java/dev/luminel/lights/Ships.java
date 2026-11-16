@@ -1,7 +1,5 @@
 package dev.luminel.lights;
 
-import dev.luminel.backend.Ship;
-
 /**
  * The ships the registry places lights aboard: moving things that keep their blocks in a plot of their own, far out in
  * the level, and draw them elsewhere, as Sable's do ({@code compat.Sable}). A light given at a block of a ship's plot,

@@ -3,8 +3,8 @@ package dev.luminel.render;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.luminel.backend.DrawnLight;
-import dev.luminel.backend.Ship;
+import dev.luminel.lights.DrawnLight;
+import dev.luminel.lights.Ship;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;

@@ -1,6 +1,6 @@
 package dev.luminel.render;
 
-import dev.luminel.backend.BlockCells;
+import dev.luminel.lights.BlockCells;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2ByteMap;
 import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;

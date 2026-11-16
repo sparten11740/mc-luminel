@@ -6,13 +6,13 @@ import dev.luminel.api.LitFrame;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.backend.Backend;
 import dev.luminel.backend.BackendSelector;
-import dev.luminel.backend.DrawnLight;
 import dev.luminel.backend.Frame;
 import dev.luminel.client.ClientConfig;
 import dev.luminel.client.DebugOverlay;
 import dev.luminel.compat.ApiCopies;
 import dev.luminel.compat.Iris;
 import dev.luminel.compat.Sable;
+import dev.luminel.lights.DrawnLight;
 import dev.luminel.lights.LightRegistry;
 import dev.luminel.lights.Sight;
 import dev.luminel.lights.Viewpoint;
@@ -384,7 +384,7 @@ public final class LuminelClient {
     }
 
     /**
-     * How many of those blocks, each as {@link dev.luminel.backend.BlockCells} packs it, a light's game light is
+     * How many of those blocks, each as {@link dev.luminel.lights.BlockCells} packs it, a light's game light is
      * taken out for now: those of them that give off light, while the backend drawing has lights stand in.
      */
     public int standsInFor(long[] blocks) {
@@ -393,7 +393,7 @@ public final class LuminelClient {
     }
 
     /**
-     * Whether a light lying in those blocks, each as {@link dev.luminel.backend.BlockCells} packs it, is within range
+     * Whether a light lying in those blocks, each as {@link dev.luminel.lights.BlockCells} packs it, is within range
      * of standing in for them ({@link StandIns#inRange}): false too while the backend drawing has no light stand in or
      * no grid of the game's light is kept round the camera, as none is once no light has been drawn for a while.
      */

@@ -9,8 +9,6 @@ import dev.luminel.api.LightHandle;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightStatus;
 import dev.luminel.api.LitFrame;
-import dev.luminel.backend.BlockCells;
-import dev.luminel.backend.DrawnLight;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -364,7 +362,7 @@ public final class LightRegistry implements LightEngine {
         }
     }
 
-    /** The blocks the placed lights stand in for, each as {@link dev.luminel.backend.BlockCells} packs it. */
+    /** The blocks the placed lights stand in for, each as {@link dev.luminel.lights.BlockCells} packs it. */
     public Collection<Long> standInBlocks() {
         return standIns.blocks();
     }

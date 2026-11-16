@@ -1,6 +1,6 @@
 package dev.luminel.render;
 
-import dev.luminel.backend.DrawnLight;
+import dev.luminel.lights.DrawnLight;
 import org.joml.Matrix4dc;
 import org.joml.Vector3d;
 

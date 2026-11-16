@@ -4,7 +4,6 @@ import dev.luminel.api.Light;
 import dev.luminel.api.PointLight;
 import dev.luminel.api.SegmentLight;
 import dev.luminel.api.SpotLight;
-import dev.luminel.backend.DrawnLight;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.Set;

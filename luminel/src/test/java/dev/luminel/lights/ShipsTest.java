@@ -9,8 +9,6 @@ import dev.luminel.api.LightGroup;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import dev.luminel.api.SegmentLight;
-import dev.luminel.backend.DrawnLight;
-import dev.luminel.backend.Ship;
 import java.util.List;
 import java.util.UUID;
 import org.joml.Matrix4d;

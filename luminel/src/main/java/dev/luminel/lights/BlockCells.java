@@ -1,4 +1,4 @@
-package dev.luminel.backend;
+package dev.luminel.lights;
 
 /**
  * Blocks of the level as single numbers, for the sets of blocks the engine and a backend hand each other without a

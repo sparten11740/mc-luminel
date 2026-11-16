@@ -1,6 +1,6 @@
 package dev.luminel.render;
 
-import dev.luminel.backend.BlockCells;
+import dev.luminel.lights.BlockCells;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;

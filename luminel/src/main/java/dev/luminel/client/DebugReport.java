@@ -2,7 +2,7 @@ package dev.luminel.client;
 
 import dev.luminel.LuminelClient;
 import dev.luminel.api.LightStatus;
-import dev.luminel.backend.DrawnLight;
+import dev.luminel.lights.DrawnLight;
 import dev.luminel.lights.Inspection;
 import dev.luminel.lights.LightRegistry;
 import dev.luminel.lights.LightState;

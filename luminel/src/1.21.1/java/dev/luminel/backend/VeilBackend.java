@@ -3,6 +3,7 @@ package dev.luminel.backend;
 import dev.luminel.Luminel;
 import dev.luminel.api.Light;
 import dev.luminel.compat.Veil;
+import dev.luminel.lights.DrawnLight;
 import dev.luminel.lights.LightKind;
 import dev.luminel.render.LightBlocks;
 import java.util.List;

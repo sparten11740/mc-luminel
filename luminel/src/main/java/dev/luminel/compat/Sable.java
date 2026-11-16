@@ -1,7 +1,7 @@
 package dev.luminel.compat;
 
 import dev.luminel.Luminel;
-import dev.luminel.backend.Ship;
+import dev.luminel.lights.Ship;
 import dev.luminel.lights.Ships;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;

@@ -4,12 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.luminel.lights.BlockCells;
 import it.unimi.dsi.fastutil.longs.Long2ByteMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
-import dev.luminel.backend.BlockCells;
 import org.junit.jupiter.api.Test;
 
 /**
