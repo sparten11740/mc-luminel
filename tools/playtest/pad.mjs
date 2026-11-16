@@ -1,0 +1,179 @@
+// The scene the checks of light read: a white concrete pad at midnight seen from straight above, the wall and closed
+// room some checks build, and how they are read, photographed and lit.
+import { copyFileSync } from "node:fs";
+import { join } from "node:path";
+import { must, send } from "../blockpilot.mjs";
+import { RUN } from "./run.mjs";
+
+// The pad's centre north of the player's start, past the cap check's grid, and its half width, in blocks.
+const PAD_NORTH = 24;
+export const PAD_HALF = 8;
+// The camera's height over the pad's centre, looking straight down, in blocks.
+export const CAMERA_HEIGHT = 10;
+// A test light's height over the pad and its reach, in blocks.
+export const LIGHT_HEIGHT = 1.5;
+export const LIGHT_REACH = 3;
+// How far from a light's spot its control spot lies, past its reach, in blocks.
+export const CONTROL_OFF = 5;
+// A spot's radius, and how far over a surface it is named (Blockpilot takes whole coordinates for a block's centre).
+export const SPOT = 0.3;
+export const SURFACE = 0.01;
+// The least a light raises its colour's tint at its spot, and the most a spot it should leave be may move, 0-255.
+export const LIT = 40;
+export const STILL = 5;
+// The wait before reading: a light fades over three ticks and the uniforms go through a three-deep ring.
+export const SETTLE = "20t";
+// A removed light sampled a tick apart: how many samples, the sample by which it is gone, and the share of its tint a
+// sample keeps to show it fading rather than popping.
+export const FADE_SAMPLES = 8;
+export const FADE_GONE_BY = 6;
+export const FADE_BETWEEN = [0.15, 0.85];
+// The game's light a strip block gives off at full glow, given as light blocks in a strip's cells.
+export const STRIP_BLOCK_LIGHT = 12;
+
+// The wall: one block thick, this far east of the pad's centre block, this high, reaching this far north and south.
+export const WALL_EAST = 1;
+export const WALL_HIGH = 3;
+export const WALL_HALF = 3;
+// The camera looking at the wall's western face: how far west of it and how high over the pad, in blocks.
+const FACE_CAMERA_OFF = 4;
+export const FACE_CAMERA_HIGH = 1.5;
+
+// The closed room: its centre south of the player's start, clear of the pad and the cap check's grid, the half width
+// of its white floor, its height inside, and the camera's height over its floor, in blocks.
+const ROOM_SOUTH = 24;
+export const ROOM_HALF = 4;
+const ROOM_HEIGHT = 6;
+export const ROOM_CAMERA_HEIGHT = 5.5;
+
+/** A position as Blockpilot takes it, x,y,z, to a thousandth of a block. */
+export function pos([x, y, z]) {
+  return [x, y, z].map((coordinate) => Number(coordinate.toFixed(3))).join(",");
+}
+
+/** A point of the pad's surface so far east and south of another, in blocks. */
+export function onPad([x, y, z], east = 0, south = 0) {
+  return [x + east, y, z + south];
+}
+
+/** A point so high over another, in blocks. */
+export function over([x, y, z], height) {
+  return [x, y + height, z];
+}
+
+/** Lays a square of a block in the ground round a point, so many blocks each way, unless an earlier check has. */
+export function layPatch(node, at, half, block) {
+  const [x, y, z] = at.map(Math.floor);
+  send(node, `?server fill ${x - half} ${y - 1} ${z - half} ${x + half} ${y - 1} ${z + half} minecraft:${block}`);
+  const laid = must(node, `block ${x},${y - 1},${z}`).id;
+  if (laid !== block) {
+    throw new Error(`the ground at ${x},${y - 1},${z} is ${laid}, not ${block}`);
+  }
+}
+
+/** Lays the pad north of the start, level with the player's feet, and hangs the camera over it; its centre. */
+export function layPad(node, start) {
+  const [x, y, z] = start.map(Math.floor);
+  const centre = [x + 0.5, y, z - PAD_NORTH + 0.5];
+  layPatch(node, centre, PAD_HALF, "white_concrete");
+  must(node, `camera at ${pos(over(centre, CAMERA_HEIGHT))} look ${pos(centre)}; wait ${SETTLE}`);
+  return centre;
+}
+
+/** Runs steps, if any, lets the picture settle and reads the named points of the pad's surface: their mean colours. */
+export function read(node, steps, spots) {
+  const lifted = Object.fromEntries(Object.entries(spots).map(([name, at]) => [name, over(at, SURFACE)]));
+  return readPoints(node, steps, lifted, SPOT);
+}
+
+/** Runs steps, if any, lets the picture settle and reads the named points as given, so far round each, in blocks. */
+export function readPoints(node, steps, points, radius) {
+  const regions = Object.entries(points).map(([name, at]) => `${name}=@${pos(at)}`).join(" ");
+  return must(node, `${steps ? `${steps}; ` : ""}wait ${SETTLE}; pixels ${regions} r=${radius}`);
+}
+
+/** How much a spot shows a channel ("r" or "b") over the mean of the other two, 0-255. */
+export function tint(region, channel) {
+  const others = ["r", "g", "b"].filter((other) => other !== channel);
+  return region[channel] - (region[others[0]] + region[others[1]]) / 2;
+}
+
+/** How much a spot's tint in a channel changed from one reading to another. */
+export function change(before, after, name, channel) {
+  return Math.round(tint(after[name], channel) - tint(before[name], channel));
+}
+
+/** The tints a sample's rows read of a spot, oldest first. */
+export function sampledTints(reply, name, channel) {
+  return reply.rows.map((row) => Math.round(tint(row[name], channel)));
+}
+
+/** Keeps a screenshot of what the camera sees, when the run keeps them, named for the node, setup and scene. */
+export function photograph(node, scene) {
+  if (!RUN.shots) {
+    return;
+  }
+  const { file } = must(node, "screenshot 1280 hud=off");
+  const kept = join(RUN.shots, `${node}-${RUN.setup.replace(":", "-")}-${scene}.png`);
+  copyFileSync(file, kept);
+  console.log(`    screenshot: ${kept}`);
+}
+
+/** Prints what luminel:status says of the drawing: backend, shader pack, drawing under it, the pass's cost. */
+export function tellStatus(node) {
+  const status = must(node, "luminel:status");
+  console.log(`    status: backend ${status.backend}, drawing ${status.drawing}, iris ${status.iris}, `
+    + `shader pack ${status.shader_pack}, under packs ${status.under_packs}, ${status.pass}`);
+}
+
+/** A step adding a point light by that name, of that colour and reach. */
+export function addLight(name, at, colour, reach = LIGHT_REACH) {
+  return `luminel:light add ${name} ${pos(at)} colour=${colour} reach=${reach}`;
+}
+
+/** Fills the blocks between two corners, x y z x y z, with a block, its state named or not, and checks it took. */
+export function fillBlocks(node, corners, block) {
+  send(node, `?server fill ${corners} minecraft:${block}`);
+  const [x, y, z] = corners.split(" ");
+  const laid = must(node, `block ${x},${y},${z}`).id;
+  if (laid !== block.split("[")[0]) {
+    throw new Error(`the block at ${x},${y},${z} is ${laid}, not ${block}`);
+  }
+}
+
+/** The corners of the wall east of the pad's centre, as a fill takes them: x y z x y z. */
+export function wallBlocks(centre) {
+  const [x, y, z] = centre.map(Math.floor);
+  return `${x + WALL_EAST} ${y} ${z - WALL_HALF} ${x + WALL_EAST} ${y + WALL_HIGH - 1} ${z + WALL_HALF}`;
+}
+
+/** A point just off the wall's western face, so high over the pad, level with the pad's centre north to south. */
+export function onFace(centre, high) {
+  return [Math.floor(centre[0]) + WALL_EAST - SURFACE, centre[1] + high, centre[2]];
+}
+
+/** Stands the wall, white unless named (white takes a light whole), and turns the camera to its western face. */
+export function faceTheWall(node, centre, block = "white_concrete") {
+  fillBlocks(node, wallBlocks(centre), block);
+  const camera = [Math.floor(centre[0]) + WALL_EAST - FACE_CAMERA_OFF, centre[1] + FACE_CAMERA_HIGH, centre[2]];
+  must(node, `camera at ${pos(camera)} look ${pos(onFace(centre, FACE_CAMERA_HIGH / 2))}; wait ${SETTLE}`);
+}
+
+/**
+ * Builds the closed room south of the start, unless an earlier check has: grey concrete round a white floor level with
+ * the ground, shut off from the sky. The centre of its floor.
+ */
+export function buildRoom(node, start) {
+  const [x, y, z] = start.map(Math.floor);
+  const [cx, cz] = [x, z + ROOM_SOUTH];
+  const wall = ROOM_HALF + 1;
+  send(node, `?server fill ${cx - wall} ${y - 1} ${cz - wall} ${cx + wall} ${y + ROOM_HEIGHT} ${cz + wall} `
+    + "minecraft:gray_concrete hollow");
+  send(node, `?server fill ${cx - ROOM_HALF} ${y - 1} ${cz - ROOM_HALF} ${cx + ROOM_HALF} ${y - 1} ${cz + ROOM_HALF} `
+    + "minecraft:white_concrete");
+  const laid = must(node, `block ${cx},${y + ROOM_HEIGHT},${cz}`).id;
+  if (laid !== "gray_concrete") {
+    throw new Error(`the room's ceiling is ${laid}, not grey concrete`);
+  }
+  return [cx + 0.5, y, cz + 0.5];
+}

@@ -156,214 +156,91 @@ the build: change the example and its copy together, and the guide's prose with 
 ## Testing in the dev client
 
 - `node tools/playtest.mjs [--node <node> | --nodes all] [--smoke] [--keep] [--backend <id>] [--renderer <setup>]
-  [--shots <folder>] [check...]` plays a node's dev client through Blockpilot and says what held; `--list` names the
-  checks, `--smoke` plays only the smoke checks, naming checks plays those. With no client of the node running it
-  starts one with Blockpilot's release (`runClient -Pluminel.blockpilot=1.3.1`, or `--blockpilot-jar <jar>` for one
-  built locally) and quits it at the end unless `--keep`. It plays in a fresh flat world, `luminel-test`, kept to be
-  looked at when a check fails. It exits 0 when every check held or was skipped, 1 when one failed and 2 when the game
-  could not be reached. One dev client at a time on a machine: the GPU is shared.
+  [--mods <mod,...>] [--ship-shadows off] [--shots <folder>] [check...]` plays a node's dev client through Blockpilot
+  and says what held; `--list` names each check and what it plays, `--smoke` plays only the smoke checks, naming checks
+  plays those. With no client of the node running it starts one with Blockpilot's release (`runClient
+  -Pluminel.blockpilot=1.3.1`, or `--blockpilot-jar <jar>` for one built locally) and quits it at the end unless
+  `--keep`. It plays in a fresh flat world, `luminel-test`, kept to be looked at when a check fails. It exits 0 when
+  every check held or was skipped, 1 when one failed and 2 when the game could not be reached. One dev client at a time
+  on a machine: the GPU is shared.
+- `tools/playtest.mjs` is the harness: the options, the client's start and quit, the world, and each check's start.
+  `tools/playtest/` holds the checks by topic (`start`, `packs`, `lights`, `shading`, `ranking`, `walls`, `strips`,
+  `stand-ins`, `light-files`, `ships`, `diagnostics`), each module listing its checks in play order with their
+  constants beside them; `pad.mjs` is the pad, wall and room they share, `run.mjs` the run's options and outcomes. A
+  check is `{name, about, run, smoke, needs}`: `about` is its one description, which `--list` prints, and `needs` names
+  what it requires (`drawing`, `own-shading`, `shadows`, `stand-ins`, `spot-lights`, `after-lights`, `sable`,
+  `create`, `shader-pack`, `contract`, `pack-bloom`), judged from one `luminel:status` read as it starts. The first
+  unmet need skips the check, saying why, but for a backend drawing: its absence fails a plain run, where every tree's
+  renderer draws. Adding a check is adding it to its topic's module.
 - The checks of light read the picture on a white concrete pad at midnight, the daylight cycle off, from a camera ten
   blocks over its centre looking straight down, so no sky is in it: Blockpilot's `pixels name=@x,y,z r=0.3` gives a
   spot's mean colour, and a light's tint there is its channel over the mean of the other two (redness r - (g+b)/2).
   Each change waits 20 ticks before the picture is read, at least ten frames, as a light fades over three ticks and the
-  renderer's uniforms go through a three-deep ring. A light hangs 1.5 blocks over the pad with a reach of 3.
-- The smoke checks, on every node: `loads` (the log says `Luminel started` and `luminel:status` answers), `in-world`
-  (a fresh world is joined) and `lights`: a red light raises the redness of the spot under it by at least 40, moves a
-  spot five blocks off by less than 5, and once removed leaves its spot within 5 of where it was; then a blue light
-  likewise. Where `luminel:status` says no backend is available (`available=none`) under a renderer or shader pack,
-  `lights` expects `drawing=false` and nothing drawn and reports `skipped: no backend draws here`, and the play tests
-  are skipped too; in a plain run every tree's renderer draws, so there they fail. `packs`, a smoke check too, plays
-  only under a shader pack (skipped without one): by default the status says `drawing=false` and `available=none` and a
-  red light leaves its spot within 5, and after `luminel:shaderpacks draw` the same light raises it by at least 40;
-  under a pack declaring Luminel's contract the pack draws the lights itself, so by default and after `draw` alike the
-  status names the backend `shaderpack`, drawing, and the red light raises its spot by at least 40. `contract`, a smoke
-  check too, plays only under a pack declaring the contract (skipped otherwise): the backend `shaderpack` draws, and a
-  red light raises its spot by at least 40 and moves a spot five blocks off by less than 5. Every other check starts
-  with `luminel:shaderpacks draw`, so under a pack that does not declare the contract it reads the lights over the
-  pack's picture; under one that does, the checks of how Luminel's own renderer shapes light (`segment`, `overlap`,
-  `strength`, `surface`, `end`, `cove`, `corner`, `grey-wall`, `dim-room`) are skipped, as the pack shades the lights
-  in its own lighting, fog and bloom. `quiet`, a smoke check too, played last: the log holds no line of Veil's against
-  a shader of Luminel's (one it could not write out again, compile or find a uniform of) nor Luminel's own of a
-  uniform block Veil would warn of; `--mods sable` brings Veil, so a change to the 1.21.1 shaders is played with it.
-- The play tests: `moves` (a light moved from three blocks west of the centre to three east tints the spot under it
-  there, the western one back as it was), `fades` (sampled a tick apart once removed, the spot shows part of its tint on
-  the way and none by the sixth tick), `smooth` (a red light over the pad set blue is handed to the backend red until
-  the tick's keyframe, then each frame part-way by its partial tick, then blue, and set back red likewise; it goes
-  from red to blue and back, at most six times, until a frame strictly between is seen, each round's changes a tick
-  later than the last's, up to two, as at fewer frames than ticks the game runs its ticks in a batch before each frame
-  and only a change on the batch's last tick shows part-way (at a cap of ten frames a second the first round showed
-  none, the second two); set back red with `luminel:smooth off`, every frame from the change on is handed red; the pad
-  turns red, blue and red again; read frame by frame through `luminel:watch`, as Blockpilot's `pixels` reads only the
-  last frame before a tick), `segment` (a segment six blocks long tints the pad under both ends and its
-  middle, which a point at its middle with its reach could not, and not three blocks past its end or four beside it),
-  `spot` (a red light of reach 6 hung three blocks over the pad: as a point it tints the pad 2.5 blocks east of the
-  spot under it by at least 20; as a spot aimed straight down in a cone of 10 and 20 degrees it tints the spot under
-  it by at least 40 and leaves the one beside it, within its reach but outside its cone, within 5; aimed sideways it
-  leaves the spot under it within 5 too; under a pack drawing the lights whose bloom carries a pool past its edge
-  (the test pack's) the spot beside may keep a quarter of what the point gave it, the pool's bloom (+18 of +109, and
-  +109 drawn without the cone); skipped where the backend drawing draws lights but no spot lights, as the
-  status's `kinds` say, so it fails under `--backend none` and without the cone; under `--backend veil` it fails on
-  its control alone, the point beside +14 (ours +24), as Veil's light runs dimmer past half its reach, the spot under
-  +89 with Veil 4.4's own spot lights and +77 with 4.3's area lights, 0 beside and aimed sideways),
-  `cap` (a grid of 44 more lights than the backend takes, round the player, beside a red light over the pad: the
-  backend is handed its cap, the red light still tints its spot, and once cleared none are handed), `sight` (as many
-  lights hung over the camera, out of its sight as it looks down at the pad, each ranking above a red light over the
-  pad by what it adds: the red light, in sight, still tints its spot, where a backend not handed the frustum the game
-  culled by would drop it) and `overlap` (three warm lights hung together light the spot under them more than one
-  alone, yet leave every channel at most 250: overlapping lights share the headroom up to white rather than clip, so it
-  fails where a renderer still adds).
-- `glow`, a play test too: a mod's own glow, a red translucent square on the pad drawn from the moment the API
-  announces (`LuminelApi.afterLights`) as strongly as a red light over it is not shown, read a tick apart as the light
-  fades in, never reads more than 6 redder than the redder of the glow alone and the light alone (+89 and +89 on
-  1.21.11, crossing 89 83 83 89); drawn under the light instead (`luminel:glow under`), as a mod's renderer would
-  without the moment, it flashed to 108, which the check prints beside it and does not judge. Skipped where the
-  status says the moment is not announced (`after_lights` false: Veil, a shader pack drawing the lights, no backend).
-- `fog` and `bloom`, play tests under a pack declaring the contract (skipped otherwise), played with the test pack
-  (`--renderer iris:luminel-test`) and the patched packs (`iris:photon+luminel`, `iris:makeup+luminel`): the same red
-  pool, seen from 99% of the render distance over the pad (190 blocks at 12 chunks), where every pack's distance fog
-  has closed in, keeps at most half the tint it shows from ten; and the pad three blocks east of the red light's spot,
-  past its reach, reddens by at least 8 as the pack's bloom spills the pool's light onto it, skipped under a pack
-  whose bloom `tools/renderers.mjs` says never carries a pool past its edge (Photon's is faint, MakeUp's takes only
-  what is nearly white). Both fail with the lights drawn over the pack's picture instead (`--backend depth`), which
-  neither fog nor bloom touches.
-- `debug`, a play test too: with more lights than the backend takes in sight under the camera and a nearly black light
-  half a block under the camera itself, adding least of all, `/luminel lights luminel-test` lists that light first,
-  not drawn and ranked below the backend's cap, `/luminel owners` counts the script's lights placed and as many drawn as
-  the cap, and `/luminel debug on` and `off` answer. It reads the client commands' answers from the client's log
-  (`[CHAT]` lines), as Blockpilot's message log hears only what the server sends. With `--shots` it keeps the overlay
-  over that grid and over a red point, a green strip facing up and a yellow spot aimed down.
-- `room`, a play test too: a red light and a blue, side by side in a closed room of grey concrete with a white floor,
-  shut off from the sky, each tint the floor under it in its own colour, and a spot between them past both reaches
-  not at all.
-- `strength`, a play test too: a red light over the white pad raises its red by at least 85% of what the same light
-  raises over the white floor of the `room` check's closed room, which the night leaves near black, so that screening
-  takes almost nothing there and the floor keeps the light's own colour, as the renderer grows each light by the share
-  of the headroom the surface had filled.
-- `surface`, a play test too: at midnight a red light over a patch of lime wool raises its redness by at most 70% of
-  what the same light raises over the white pad between them, and one over a patch of black concrete raises its red by
-  at most 35% of the pad's, as the renderer multiplies each light by the surface's own colour, the game's own light on
-  it taken out first; were each light to keep its own colour on every surface, the lime would redden at least as much
-  as the pad and the black concrete's red rise as much.
-- `walls`, a play test too: a red light of reach 6 hung over the pad's centre, half a block west of where a grey
-  concrete wall one block thick and three high will stand, tints spots 2.5 blocks west and east of it (the western by
-  at least 40, the eastern, which reads dimmer for no fault of the light's, by at least 20); with the wall standing,
-  the western spot still rises by at least 40 and the eastern by less than 5; with `luminel:shadows off`, the eastern
-  rises by at least 20 again. Skipped where `luminel:status` says `shadows=false`, as under a backend drawing none (a
-  pack drawing the lights itself, or `--backend none`).
-- `mounted`, a play test too: a strip lying on that wall's face itself, facing out, tints the pad at the wall's foot,
-  and a light set inside a lamp block of white concrete on the pad tints the pad beside the lamp, each by at least 40,
-  where shadows that counted the light's own block, as Veil's own march does, leave both dark. Skipped likewise. Under
-  `--backend veil` both play with Veil's occlusion: `walls` reads west +103 and east +38 without the wall and east 0
-  with it (ours +71, +33, 0), `mounted` +43 under the strip and +148 beside the lamp (ours +87, +79), where Veil's
-  occlusion as it comes read +0 and +0.
-- `end` and `cove`, play tests too, with that wall standing, of white concrete, which takes a light whole, and the
-  camera four blocks west of it looking at its face: a red strip lying on the pad, facing up, run four blocks west to
-  end at the wall's face, raises the redness of the wall 1.1 blocks over its end by at least 40, where a strip shaded
-  from its nearest point, the end, only grazes the wall (+0); and a red strip at 0.4 intensity lying on the pad along
-  the wall's foot, half a block from it, raises the wall's redness 0.15 blocks over the pad by at least 5 more than 0.6
-  blocks over it, and that by at least 40, as a cove light is brightest by its strip, where a strip lit from half a
-  block over itself lit the wall brightest half a block up (+67 against +79).
-- `housing`, a play test too: a red strip of reach 6 lying on the pad, 1/128 of a block over it, under a row of white
-  carpet, leaves the carpet's top within 5 of what it was and tints the bare pad a block beside it by at least 40 (+0
-  and +85; the carpet +165 with the lift given to every surface turned the strip's way).
-- `corner`, a play test too, with that wall standing, of white concrete: a red strip at 0.4 intensity flush in a
-  corner (1/32 of a block off both surfaces), facing diagonally out of it as an LED strip there does, raises the
-  redness of each surface beside it 0.1 blocks from the edge by at least 40, and by at least 5 more than 0.3 blocks
-  from it, and that by at least 5 more than 0.9 blocks from it (+83, +70, +30), in three corners, each seen along the
-  strip's facing from 2.5 blocks off each surface: the wall's foot, the edge under a ceiling laid over the wall's top,
-  and the corner with a second wall met at its northern end. Lifted along its facing, such a strip lit both surfaces
-  brightest a quarter of a block out, the edge dimmer between two bands (+70, +84, +31).
-- `grey-wall`, a play test too, with that wall standing of grey concrete: a red strip of reach 12 lying on the wall's
-  face itself, 1.5 blocks over the pad, facing out of it, with light blocks of level 12 in the cells it lies in, the
-  game's light a strip block gives off at full glow, raises the wall's redness 0.35 blocks over the strip by at least
-  90, as near its source a light shows on a surface nearly as on white; light only multiplied by the wall's own colour,
-  which the strip's own game light lets the renderer know, raised it by 43.
-- `stand-in`, a play test too: a light-blue strip (60C8FF, reach 12, facing up) lying on the pad with light blocks of
-  level 12 in the five cells it lies in leaves the pad one block beside it pale (blueness, its blue over the mean of its
-  red and green, +21 to +24 over the game's light alone, red 192 to 198); told to stand in (`standin=on`) it stands in
-  for all five blocks by `luminel:lights`, the pad reads blue (blueness at least 50; +74 to +84 played) and its red
-  falls at least 30 under what the game's light alone showed (106 against 168 to 177); five changes of its colour
-  leave `worked_out` as it was; and told to stand in no longer, the pad is back within 5. Skipped where the backend
-  drawing has no light stand in (`stand_ins` false).
-- `stand-in-warm`, a play test too: that strip in warm white (FFE2B0), standing in, leaves the pad beside it with its
-  red over its blue by at least as much as the game's light alone showed (+24 against +15) and its red no more than 5
-  under it, where the strip's own hue screened over the moonlit pad read cooler (-2 against +16). Skipped as
-  `stand-in` is.
-- `stand-in-fade`, a play test too: that strip, standing in, removed: `luminel:watch` sees it handed to the backend
-  standing in for its blocks (`stands_in`) on every frame of its fade, and the pad beside it, sampled a tick apart,
-  turns from its red standing in back to the red of the game's light alone, a sample part of the way (15 to 85%), none
-  more than 5 redder than that light and all within 5 of it from the sixth tick, where letting the blocks go at once
-  put their warm light back at once under the fading blue, redder than either. Skipped as `stand-in` is.
-- `stand-in-facing`, a play test too: a pink strip (FF3AA0, reach 12) half a block before the white wall's face,
-  facing away from it, standing in for light blocks of level 12 in its cells: spots on the wall in four rows, read face
-  on and askew, each show red and blue over green by at least 0.3 of their brightest channel, neighbours in a row
-  within 8 in every channel (0.5 and 3 played), where pixels the strip's facing let go kept the warm game light in
-  streaks (0.11, and 29 askew). Skipped as `stand-in` is.
-- `dim-room`, a play test too: in the `room` check's closed room, a red strip (FF0000, reach 6) hung two blocks over
-  blackstone laid in the floor, facing down, standing in for light blocks in its cells of level 0, 2, 4 and 6 in turn,
-  at the default brightness and at Moody (`option gamma`): at every level the blackstone's texels, 64 of a block read
-  one by one, show between 85% and 115% of the contrast (their deviation over their mean) they show by the game's
-  light alone at level 6 and the default brightness (0.32 to 0.39 against 0.37, where a light kept its own colour on
-  every surface of a dim room and they read 0.02 to 0.15), and read no more than 2 brighter at a lower level than at
-  the next (11 to 13.6 of 255, at most 1.1 brighter, where the blackstone's hue comes to count at level 6; they read
-  47 at level 0 and 21 to 33 at level 6 before); and the white floor two blocks south reddens by at least 40 with no
-  more green than the game's light alone showed. Skipped where a pack shades the lights itself.
-- `own-glow`, a play test too: a glowstone on the pad and a sea lantern hung two blocks over it to one side, each with
-  a light-blue light (60C8FF, reach 15) standing in for it at its middle, keep their tops within 5 in every channel of
-  the game's light alone, where their own light and each other's recoloured and lit their glow (76 and 94 played),
-  while the pad beside each turns at least 30 bluer (+71 to +102). Skipped as `stand-in` is.
-- `block-lights`, a play test too: a soul lantern on the pad's centre has no light placed for it while no pack lists
-  it; with the built-in pack on (`luminel:packs on coloured_vanilla_lights`) one light is placed and the pad 1.5
-  blocks east reads its blue over its red at least 30 higher (-7 to 92 played); a pack the check writes into
-  `run/resourcepacks`, outranking it, raises that spot's redness by at least 20, and once its file is changed and
-  the resources loaded again (`luminel:packs reload`) reads blue; a mistake in that file is logged with the pack and
-  line 6; and with both packs off no light is placed and the pad is within 5 of where it began. `--shots` keeps a
-  night scene of fourteen of vanilla's glowing blocks with the pack off and on.
-- `entity-lights`, a play test too: the player standing on the pad's centre with a soul torch in hand has no light
-  placed while no pack lists it; with the built-in pack on one light is placed and the pad 1.2 blocks east reads its
-  blue over its red at least 30 higher; with a pack the check writes, listing a stick blue and an armour stand red,
-  both of reach 5, the stick in either hand raises that spot's blueness by at least 40 and leaves one 5.5 blocks
-  east within 5; put away, its light goes; an armour stand summoned on the centre raises the spot's redness by at
-  least 40, and moved seven blocks east (`tp`) lights the spot beside it there and leaves the first within 5; a
-  stick dropped on the centre raises the spot's blueness by at least 40; and with the packs off no light is placed
-  and the pad is within 5 of where it began. `--shots` keeps a night scene, the pack off and on: the player with a
-  torch, a blaze, a magma cube, a burning zombie, an allay, a glow squid in a pool and three dropped items; and the
-  same with the pack on as the player sees it, torch in hand.
-- `level-change`, a play test too: the player holding a soul torch on the pad with the built-in pack on turns the pad
-  1.2 blocks east bluer by at least 30; taken to the nether's roof and back (`execute in ... run tp`), one light is
-  placed for the torch again and the spot is as blue again. It held before the level fixes too: no frame is drawn in
-  the new level before its first tick here, the case `LevelChangeTest` plays.
-- `ship-light`, a play test with Sable (`--mods sable`; skipped where `luminel:status` says `sable=false`): a deck of
-  white concrete five blocks square, laid on the pad four blocks west of its centre, is assembled into a ship
-  (`sable assemble area`), which rests on the pad; a red light at the place in the ship's plot 1.5 blocks over the
-  deck's middle (`sable:plot`) tints the deck under it by at least 40 and the pad eight blocks east not at all, and once
-  the ship is moved eight blocks east (`sable teleport`), the deck there by at least 40 and the pad where it was not at
-  all. Without the placement of lights aboard, the light lies 20 million blocks out and nothing is drawn (+0).
-- `ship-cabin`, a play test with Sable where shadows are drawn: a closed cabin of grey concrete, three blocks high
-  inside, round a deck five blocks square (white in the middle) is assembled into a ship; a red light of reach 8 at the
-  place in its plot in the middle of the cabin tints the floor, read from a camera inside it, by at least 40, and moves
-  the pad 2.5 blocks beyond the cabin's east wall, within its reach, by less than 5; again once the ship is turned 45
-  degrees (`sable teleport` with a yaw), the floor and the camera found where the ship shows them now (`sable:world`);
-  and again given in a pose of the ship in its plot's coordinates (`luminel:pose ship`), as a mod's own pose may be,
-  tinting the floor within a tenth of the light given in the plot (+196 both; +77 while such a light was not known to
-  be aboard, lit as one in the open world round the ship).
-- `ship-roof`, a play test with Sable where shadows are drawn: a table of grey concrete five blocks square on legs
-  two high is assembled into a ship; a red light of reach 16 in the world two blocks over its top moves the pad under
-  it by less than 5 and tints the pad 7.5 blocks east of it, past the table's shadow, by at least 20, both read from a
-  camera looking under the table; once the table is moved four blocks west, the light still, the pad under the light
-  rises by at least 40. Both ship checks fail under `--ship-shadows off` (the pad outside the cabin +17, under the
+  renderer's uniforms go through a three-deep ring. A light hangs 1.5 blocks over the pad with a reach of 3, and must
+  raise its tint by at least 40 where it falls and move a spot past its reach by less than 5.
+- The smoke checks play on every node. Where no backend is available under a renderer or shader pack, `lights` expects
+  `drawing=false` and nothing drawn. `packs` expects nothing drawn by default under a pack and the light drawn after
+  `luminel:shaderpacks draw`; under a pack declaring the contract the backend `shaderpack` draws either way. Every other
+  check starts with `luminel:shaderpacks draw`, so under a pack without the contract it reads the lights over the
+  pack's picture; under one with it, the checks needing `own-shading` are skipped, as the pack shades the lights in its
+  own lighting, fog and bloom. `quiet` plays last, so that it reads the whole log; `--mods sable` brings Veil, which
+  rewrites every core shader on 1.21.1, so a change to the 1.21.1 shaders is played with it.
+- The readings and controls below are what `--list` cannot say; each threshold sits with its constant in its module.
+- `smooth` reads frames through `luminel:watch`, as Blockpilot's `pixels` reads only the last frame before a tick. At a
+  cap of ten frames a second the first round showed no frame part-way, the second two.
+- `spot` fails under `--backend none` and without the cone. Under a pack whose bloom carries a pool past its edge (the
+  test pack's) the spot beside may keep a quarter of what the point gave it (+18 of +109). Under `--backend veil` it
+  fails on its control alone, the point beside +14 (ours +24), as Veil's light runs dimmer past half its reach; the
+  spot under +89 with Veil 4.4's own spot lights and +77 with 4.3's area lights, 0 beside and aimed sideways.
+- `sight` fails where a backend is not handed the frustum the game culled by; `overlap` (every channel at most 250)
+  where a renderer still adds.
+- `glow`: +89 and +89 on 1.21.11, crossing 89 83 83 89; drawn under the light instead (`luminel:glow under`), as a
+  mod's renderer would without the moment, it flashed to 108, which the check prints and does not judge.
+- `fog` and `bloom` play with the test pack (`--renderer iris:luminel-test`) and the patched packs
+  (`iris:photon+luminel`, `iris:makeup+luminel`); the far look is 190 blocks at 12 chunks. `bloom` is skipped where
+  `tools/renderers.mjs` says the pack's bloom never carries a pool past its edge (Photon's is faint, MakeUp's takes only
+  what is nearly white). Both fail with the lights drawn over the pack's picture (`--backend depth`), which neither fog
+  nor bloom touches.
+- `debug` reads the client commands' answers from the log's `[CHAT]` lines, as Blockpilot's message log hears only
+  what the server sends; `--shots` keeps the overlay over the capped grid and over a light of each kind.
+- `strength`: the moonlit pad keeps 91% of what the dark room's floor gets (+100 against +110); screened alone, filling
+  only the headroom the moonlight leaves, it kept under 80%.
+- `surface`: with each light keeping its own colour on every surface, the lime reddened at least as much as the pad and
+  the black concrete's red rose as much.
+- `walls` and `mounted` are skipped where `shadows=false` (a pack drawing the lights itself, `--backend none`). The spot
+  east of the wall reads dimmer for no fault of the light's (+34 against +75 on 1.21.11), so it is held to 20. Shadows
+  counting a light's own block, as Veil's own march does, leave `mounted` dark. Under `--backend veil` both play with
+  Veil's occlusion: `walls` west +103 and east +38 without the wall and east 0 with it (ours +71, +33, 0), `mounted`
+  +43 under the strip and +148 beside the lamp (ours +87, +79), where Veil's occlusion as it comes read +0 and +0.
+- `end`: a strip shaded from its nearest point, the end, only grazed the wall (+0). `cove`: a strip lit from half a
+  block over itself lit the wall brightest half a block up (+67 against +79). `housing`: +0 on the carpet and +85
+  beside it; with the lift given to every surface turned the strip's way the carpet read +165. `corner`: +83, +70 and
+  +30 from the edge out; a strip lifted along its facing lit both surfaces brightest a quarter of a block out (+70,
+  +84, +31). `grey-wall`: light only multiplied by the wall's own colour, which the strip's game light lets the renderer
+  know, raised it by 43.
+- `stand-in`: the pad beside the strip reads blueness +21 to +24 and red 192 to 198 over the game's light alone;
+  standing in, blueness +74 to +84 and red 106 (against 168 to 177). `stand-in-warm`: red over blue +24 against +15,
+  where the strip's own hue screened over the moonlit pad read cooler (-2 against +16). `stand-in-fade`: letting the
+  blocks go at once put their warm light back at once under the fading blue, redder than either. `stand-in-facing`:
+  neighbours within 3 and pink 0.5 played, where pixels the strip's facing let go kept the warm game light in streaks
+  (0.11, and 29 askew). `own-glow`: tops within 5, where their own light and each other's lit their glow (76 and 94);
+  the pad beside each +71 to +102.
+- `dim-room`: the blackstone's contrast 0.32 to 0.39 against 0.37, where a light keeping its own colour on every
+  surface of a dim room read 0.02 to 0.15; 11 to 13.6 of 255, at most 1.1 brighter a level down, where it read 47 at
+  level 0 and 21 to 33 at level 6 before.
+- `block-lights`: blue over red -7 to 92; a mistake in the pack's file is logged with the pack and line 6. `--shots`
+  keeps fourteen of vanilla's glowing blocks with the built-in pack off and on, and `entity-lights` a night scene: the
+  player with a torch, a blaze, a magma cube, a burning zombie, an allay, a glow squid in a pool and dropped items.
+- `level-change` held before the level fixes too: no frame is drawn in the new level before its first tick here, the
+  case `LevelChangeTest` plays.
+- `ship-light`: without the placement of lights aboard, the light lies 20 million blocks out and nothing is drawn (+0).
+  `ship-cabin`: the floor +196 under the light posed by the ship and given in its plot, +77 while a posed light was not
+  known to be aboard. Both ship-shadow checks fail under `--ship-shadows off` (the pad outside the cabin +17, under the
   table +146), and `ship-roof` with a ship volume not worked out again as the ship moves (+17 once the table has gone).
-- `contraption`, a play test with Create (`--mods create`; skipped without it): a creative motor under a mechanical
-  bearing turns an arm of slime blocks with smooth quartz at its end, which `luminel:contraption lamps` has made a
-  lamp, lit as the guide has mods light theirs (from Create's movement behaviour for the block, ticked on the client,
-  a leased group following a pose built from the contraption's transform; a red light 1.5 blocks over the block). The
-  motor taken away, the arm rests: its end, found by `luminel:contraption world`, rises by at least 40 once the lamps
-  are lit, and once the arm has turned on, its end there by at least 40 and the place it left by less than 5.
-- `timer`, a play test too: with a grid of reach-8 lights round the player seen from 48 blocks over them, as
-  docs/plan.md 5 measures the cost, the pass's average time in `luminel:status` reads one light above -0.05 ms and 64
-  lights at least 0.2 ms more; skipped where the pass goes untimed. One light's quad takes about 0.05 ms, within the
-  timer's error of nothing, which is why the bar for it sits a little below zero; a timer that does not settle the GPU
-  first reads it far lower.
+- `contraption` lights its lamp as the guide has mods light theirs: from Create's movement behaviour for the block,
+  ticked on the client, a leased group following a pose built from the contraption's transform.
+- `timer`: one light's quad takes about 0.05 ms, within the timer's error of nothing, which is why its bar sits a little
+  below zero; a timer that does not settle the GPU first reads it far lower.
 - `--backend none` holds the backend's pick to none for the run (`luminel:backend none`): the negative control, under
   which the checks of light fail wherever a renderer could draw. Under the test pack `--backend depth` is the inside
   checks' control: the lights drawn over the pack's finished picture, as before the contract, fail `contract`, `fog`
