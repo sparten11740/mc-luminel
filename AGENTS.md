@@ -320,6 +320,10 @@ the build: change the example and its copy together, and the guide's prose with 
   and the pad is within 5 of where it began. `--shots` keeps a night scene, the pack off and on: the player with a
   torch, a blaze, a magma cube, a burning zombie, an allay, a glow squid in a pool and three dropped items; and the
   same with the pack on as the player sees it, torch in hand.
+- `level-change`, a play test too: the player holding a soul torch on the pad with the built-in pack on turns the pad
+  1.2 blocks east bluer by at least 30; taken to the nether's roof and back (`execute in ... run tp`), one light is
+  placed for the torch again and the spot is as blue again. It held before the level fixes too: no frame is drawn in
+  the new level before its first tick here, the case `LevelChangeTest` plays.
 - `ship-light`, a play test with Sable (`--mods sable`; skipped where `luminel:status` says `sable=false`): a deck of
   white concrete five blocks square, laid on the pad four blocks west of its centre, is assembled into a ship
   (`sable assemble area`), which rests on the pad; a red light at the place in the ship's plot 1.5 blocks over the
@@ -593,8 +597,8 @@ the build: change the example and its copy together, and the guide's prose with 
   its config folder, with Iris, Sable, the version's backends and the player's settings, handed to the play tests'
   commands by name where Blockpilot is loaded (`PlayTests`) and kept in `StartedClient` for the loaders' mixins: it
   starts the API on the first client tick, ticks the leases
-  unless the game is paused, takes every light away when the player leaves a level and has each backend drop what it
-  kept of it (`Backend.leaveLevel`), forwards chunks, blocks and light changes to our renderer and the block lights,
+  unless the game is paused, takes every light away when the player leaves a level, as the first tick or frame in
+  another sees (`client/LevelSeen`), and has each backend drop what it kept of it (`Backend.leaveLevel`), forwards chunks, blocks and light changes to our renderer and the block lights,
   notes once a frame whether a shader pack is in use and declares the contract, which the shader-pack backend reads,
   publishes the status and has the active backend draw each frame: before the level is drawn for a backend drawing
   inside a shader pack (`beforeLevel`), and once the world the lights light is drawn for every other (`drawFrame`),

@@ -8,6 +8,7 @@ import dev.luminel.backend.Backend;
 import dev.luminel.backend.BackendSelector;
 import dev.luminel.backend.Frame;
 import dev.luminel.client.ClientConfig;
+import dev.luminel.client.LevelSeen;
 import dev.luminel.client.TestLights;
 import dev.luminel.compat.ApiCopies;
 import dev.luminel.compat.InstalledMods;
@@ -81,8 +82,8 @@ public final class LuminelClient {
     private final ClientConfig config;
     /** Whether the API has been started, which the first tick does. */
     private boolean started;
-    /** The level the player was in at the last tick, so that leaving it is seen. */
-    private ClientLevel level;
+    /** The level the player is in as last seen by a tick or a frame, so that leaving it is seen at once. */
+    private final LevelSeen<ClientLevel> level = new LevelSeen<>();
     /** What is shown each frame's lights as they are handed to the backend, for the play tests; null while nothing. */
     private FrameWatcher watcher;
 
@@ -149,14 +150,17 @@ public final class LuminelClient {
             publishStatus();
             LuminelApi.start(registry);
         }
-        ClientLevel now = Minecraft.getInstance().level;
-        if (now != level && level != null) {
-            leaveLevel();
-        }
-        level = now;
+        noteLevel();
         if (!Minecraft.getInstance().isPaused()) {
             registry.tick();
             packLights.tick();
+        }
+    }
+
+    /** Leaves the level last seen if the player is no longer in it, as a tick or a frame notes first. */
+    private void noteLevel() {
+        if (level.left(Minecraft.getInstance().level)) {
+            leaveLevel();
         }
     }
 
@@ -178,6 +182,7 @@ public final class LuminelClient {
      * draws later in the frame, from {@link #drawFrame}.
      */
     public void beforeLevel(Frame frame) {
+        noteLevel();
         noteShaderPack();
         if (pickBackend().capabilities().insideShaderPack()) {
             drawWithActive(frame);
@@ -189,6 +194,7 @@ public final class LuminelClient {
      * it draw, unless it draws inside a shader pack, which {@link #beforeLevel} handed this frame's lights already.
      */
     public void drawFrame(Frame frame) {
+        noteLevel();
         if (!pickBackend().capabilities().insideShaderPack()) {
             drawWithActive(frame);
         }

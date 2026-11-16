@@ -1935,6 +1935,50 @@ function checkEntityLights(node, start) {
   }
 }
 
+// Where the level-change check takes the player in the nether: onto its bedrock roof, clear of every block.
+const NETHER_ROOF = "8 128 8";
+
+/** Takes the player into a dimension at a place, and waits until the client has the level and its chunks round them. */
+function travel(node, dimension, place) {
+  must(node, `camera reset; server execute in minecraft:${dimension} run tp @p ${place} 0 0; wait 40t; `
+    + `settle timeout=${WORLD_SECONDS}s`, WORLD_SECONDS + REPLY_SECONDS);
+}
+
+// The lights of light files come back after a portal (docs/light-files.md): the player holding a soul torch on the pad
+// with Luminel's built-in pack on turns it blue; taken to the nether and back, the light is placed again and the pad
+// turns blue again.
+function checkLevelChange(node, start) {
+  if (!drawsHere(node, "level-change")) {
+    return;
+  }
+  const centre = layPad(node, start);
+  const spots = { beside: onPad(centre, MOVING_SPOT_EAST, 0) };
+  const pad = pos(centre).replaceAll(",", " ");
+  const camera = `camera at ${pos(over(centre, CAMERA_HEIGHT))} look ${pos(centre)}; wait ${SETTLE}`;
+  try {
+    send(node, `?luminel:packs off ${VANILLA_PACK}`);
+    const off = read(node, `server tp @p ${pad} 0 0; ${holds("mainhand", "soul_torch")}; wait ${SETTLE}`, spots);
+    must(node, `luminel:packs on ${VANILLA_PACK}`);
+    expect(movingLightsPlaced(node, 1), "the built-in pack on, the soul torch the player holds is given a light",
+      must(node, "luminel:status").entity_lights);
+    const before = read(node, "", spots);
+    expect(blueOverRed(before.beside) - blueOverRed(off.beside) >= BLUER,
+      "before the trip, a held soul torch turns the pad round the player blue",
+      `blue over red ${blueOverRed(off.beside)} without the pack, ${blueOverRed(before.beside)} with it`);
+    travel(node, "the_nether", NETHER_ROOF);
+    travel(node, "overworld", pad);
+    must(node, camera);
+    expect(movingLightsPlaced(node, 1), "back from the nether, the soul torch is given a light again",
+      must(node, "luminel:status").entity_lights);
+    const after = read(node, "", spots);
+    expect(blueOverRed(after.beside) - blueOverRed(off.beside) >= BLUER,
+      "back from the nether, the held soul torch turns the pad blue again",
+      `blue over red ${blueOverRed(off.beside)} without the pack, ${blueOverRed(after.beside)} back from the nether`);
+  } finally {
+    send(node, `?luminel:packs off ${VANILLA_PACK}; ?${holds("mainhand", "air")}`);
+  }
+}
+
 // Warm white, about the game's own block light on white.
 const WARM_WHITE = "ffe2b0";
 
@@ -2610,6 +2654,10 @@ const CHECKS = {
   "entity-lights": {
     run: checkEntityLights, smoke: false,
     about: "a resource pack gives a held item, an entity and a dropped item lights in its colours, which follow them",
+  },
+  "level-change": {
+    run: checkLevelChange, smoke: false,
+    about: "a held item's light from a resource pack comes back after a trip to the nether and back",
   },
   "ship-light": {
     run: checkShipLight, smoke: false,
