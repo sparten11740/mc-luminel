@@ -127,7 +127,8 @@ The block entity calls it from its client ticker and `setRemoved()`:
   out of view, but its light still falls on what you can see.
 - Call `set` every tick. It is cheap and renews the lease, which removes the light a second after the ticks stop.
 - Animate from the tick too. Luminel eases colour and intensity between ticks, so small steps look smooth.
-- To switch the lamp off, `set(List.of())`.
+- To switch the lamp off, `set(List.of())`. `Light.reachOfLevel(0)` throws, so check a level read from the block
+  state before passing it.
 - Colour is `0xRRGGBB`. Reach is in blocks, at most 32; `Light.reachOfLevel(14)` matches light level 14.
 
 ## 3. Strips and other groups of lights

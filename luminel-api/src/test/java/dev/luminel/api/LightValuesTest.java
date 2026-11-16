@@ -163,8 +163,9 @@ class LightValuesTest {
     }
 
     @Test
-    void aBlockLightLevelOutsideOneToFifteenIsRefused() {
-        assertThrows(IllegalArgumentException.class, () -> Light.reachOfLevel(0));
+    void aBlockLightLevelOutsideOneToFifteenIsRefusedSayingHowALampIsSwitchedOff() {
+        IllegalArgumentException off = assertThrows(IllegalArgumentException.class, () -> Light.reachOfLevel(0));
+        assertTrue(off.getMessage().contains("set(List.of())"), off.getMessage());
         assertThrows(IllegalArgumentException.class, () -> Light.reachOfLevel(16));
     }
 

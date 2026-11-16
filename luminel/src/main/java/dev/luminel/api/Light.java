@@ -48,11 +48,13 @@ public abstract sealed class Light permits PointLight, SegmentLight, SpotLight {
 
     /**
      * The reach of a light as bright as a block of that light level, from 1 to 15: the game's light falls by a level a
-     * block, so a level-14 torch reaches 14 blocks. Levels outside 1 to 15 are refused.
+     * block, so a level-14 torch reaches 14 blocks. Levels outside 1 to 15 are refused, 0 among them: a lamp that is
+     * off has no light, its group's lights set to none ({@code group.set(List.of())}).
      */
     public static float reachOfLevel(int level) {
         if (level < DIMMEST_LEVEL || level > BRIGHTEST_LEVEL) {
-            throw new IllegalArgumentException("A block light level is from 1 to 15, not " + level);
+            throw new IllegalArgumentException("A block light level is from 1 to 15, not " + level + (level == 0
+                ? "; a lamp that is off has no light: set its group's lights to none, group.set(List.of())" : ""));
         }
         return level;
     }
