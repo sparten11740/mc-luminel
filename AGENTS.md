@@ -428,7 +428,8 @@ the build: change the example and its copy together, and the guide's prose with 
   first, by the frustum the game culled the level by, asked of the lights in reach alone, then by priority then
   contribution, the backend's maximum taken from a heap by `Ranking`, faded in and out over three ticks, only of the
   kinds the backend draws, a drawn light of another kind dropped at once); a tick keyframes only the lights easing and
-  runs down only the groups leased; `RecentCost` what the choice cost of late, for the status; `MovedLight` a light
+  runs down only the groups leased; `RecentCost` what a frame's work cost of late, round a ring of frames, for the
+  status (the choice's, and the grids', the volumes' and the pass's as the renderer reports them); `MovedLight` a light
   read at another place, as a light aboard a ship at its place in the plot; `LightKind` turns each kind of light into
   the stretch backends draw, with a spot light's cone;
   `Inspection` what the registry and the last frame's choice say of each light (`LightState`: drawn, or the one

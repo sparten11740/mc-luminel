@@ -1,6 +1,7 @@
 package dev.luminel.render;
 
 import dev.luminel.lights.DrawnLight;
+import dev.luminel.lights.RecentCost;
 import dev.luminel.lights.Ship;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
@@ -109,7 +110,6 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     private static final int HALF_BITS = 16;
     /** How many frames the report averages the CPU's time over. */
     private static final int TIMED_FRAMES = 64;
-    private static final double NANOS_PER_MILLI = 1e6;
     /** The rows of a ship entry's matrix: x, y and z of a cell. */
     private static final int MATRIX_ROWS = 3;
 
@@ -122,7 +122,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     private final List<Held> shipEntries = new ArrayList<>();
     /** The volumes kept of lights not drawn this frame, gathered each frame. */
     private final List<Held> unseen = new ArrayList<>();
-    private final long[] frameNanos = new long[TIMED_FRAMES];
+    private final RecentCost cost = new RecentCost(TIMED_FRAMES);
     /** A ship entry's matrix on its way to the block. */
     private final Matrix4d toCells = new Matrix4d();
     private OcclusionGrid grid;
@@ -276,7 +276,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
             workOn(lights, camera, start);
             numberShipEntries();
         }
-        frameNanos[(int) (frame % TIMED_FRAMES)] = clock.getAsLong() - start;
+        cost.add(clock.getAsLong() - start);
     }
 
     /** Works on the volumes due, within the budget from {@code start}, and forgets those of lights not drawn lately. */
@@ -744,19 +744,11 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
      * them hold a ship volume shown.
      */
     public String report() {
-        long sum = 0;
-        long worst = 0;
-        int frames = (int) Math.min(frame, TIMED_FRAMES);
-        for (int at = 0; at < frames; at++) {
-            sum += frameNanos[at];
-            worst = Math.max(worst, frameNanos[at]);
-        }
         int inShips = 0;
         for (Held h : held.values()) {
             inShips += h.ship.shown == null ? 0 : 1;
         }
-        double average = frames == 0 ? 0 : sum / (double) frames / NANOS_PER_MILLI;
         return String.format(Locale.ROOT, "volumes %.3f ms avg, %.3f ms worst a frame, %d made, %d held, %d in ships",
-            average, worst / NANOS_PER_MILLI, made, held.size(), inShips);
+            cost.averageMillis(), cost.mostMillis(), made, held.size(), inShips);
     }
 }

@@ -1,6 +1,7 @@
 package dev.luminel.render;
 
 import dev.luminel.lights.BlockCells;
+import dev.luminel.lights.RecentCost;
 import it.unimi.dsi.fastutil.longs.Long2ByteMap;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
@@ -54,8 +55,6 @@ public final class StandIns {
     static final long TAKE_OVER_NANOS = 150_000_000L;
     /** How far apart two blocks may lie, counted along the axes, for their light to meet: twice a lamp's reach. */
     private static final int MEETING = 2 * LightWithout.REACH;
-    /** How many frames the report averages the cost over. */
-    private static final int TIMED_FRAMES = 240;
     private static final double NANOS_PER_MILLI = 1_000_000.0;
 
     /** The level as the stand-ins read it. */
@@ -164,8 +163,7 @@ public final class StandIns {
     private int lastFrames;
     private int lastReached;
     private int workedOut;
-    private final long[] frameNanos = new long[TIMED_FRAMES];
-    private long frames;
+    private final RecentCost cost = new RecentCost();
     /**
      * For each block stood in for whose light without it the grid shows, the frame it was first shown at, by the
      * frames' clock; the blocks whose light without them is shown but waits for the sections it changed to be read
@@ -201,7 +199,7 @@ public final class StandIns {
         read |= grid.sectionsRead() == SectionWindow.SLOTS;
         noteShown(now);
         lastFrame = now;
-        frameNanos[(int) (frames++ % TIMED_FRAMES)] = clock.getAsLong() - started;
+        cost.add(clock.getAsLong() - started);
     }
 
     /** The second grid for a frame to draw with, or null while no block is stood in for or it is not yet read. */
@@ -276,17 +274,10 @@ public final class StandIns {
      * blocks dimmer without them, what the last cluster worked out took, and the time a frame spent on all of it.
      */
     public String report() {
-        long sum = 0;
-        long worst = 0;
-        int timed = (int) Math.min(frames, TIMED_FRAMES);
-        for (int at = 0; at < timed; at++) {
-            sum += frameNanos[at];
-            worst = Math.max(worst, frameNanos[at]);
-        }
         return String.format(Locale.ROOT, "stand-ins for %d blocks in %d clusters, %d blocks dimmer, worked out %d"
             + " times, last %.3f ms over %d frames for %d blocks reached; %.3f ms avg, %.3f ms worst a frame",
             blocks.length, clusters.size(), loweredCount(), workedOut, lastNanos / NANOS_PER_MILLI, lastFrames,
-            lastReached, timed == 0 ? 0 : sum / (double) timed / NANOS_PER_MILLI, worst / NANOS_PER_MILLI);
+            lastReached, cost.averageMillis(), cost.mostMillis());
     }
 
     /** How many blocks the light shown is dimmer at, for the report. */

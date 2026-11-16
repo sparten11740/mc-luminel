@@ -1,5 +1,6 @@
 package dev.luminel.render;
 
+import dev.luminel.lights.RecentCost;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Arrays;
@@ -47,9 +48,6 @@ public final class GameLightGrid {
      * cleared, is sent over eight frames rather than holding one frame up by milliseconds.
      */
     private static final int UPLOADS_A_FRAME = 64;
-    /** How many frames the report averages what reading and uploading cost over. */
-    private static final int TIMED_FRAMES = 240;
-    private static final double NANOS_PER_MILLI = 1_000_000.0;
 
     /** The slots' bytes, a section to a slot, direct so that an upload reads them where they lie. */
     private final ByteBuffer bytes = ByteBuffer.allocateDirect(SectionWindow.SLOTS * SECTION_BYTES)
@@ -68,12 +66,8 @@ public final class GameLightGrid {
     private final byte[] reading = new byte[SECTION_BYTES];
     /** How many slots wait to be read. */
     private int waiting = SectionWindow.SLOTS;
-    /**
-     * What reading and uploading cost each of the last frames, in nanoseconds, round a ring, for the report: each
-     * frame's read starts its entry, and its upload, if it draws, adds to it.
-     */
-    private final long[] frameNanos = new long[TIMED_FRAMES];
-    private long frames;
+    /** What reading and uploading cost the last frames: each frame's read starts its entry, its upload adds to it. */
+    private final RecentCost cost = new RecentCost();
     /** The window of sections round the camera the slots hold. */
     private final SectionWindow window = new SectionWindow(new SectionWindow.Slots() {
         @Override
@@ -169,7 +163,7 @@ public final class GameLightGrid {
         long started = System.nanoTime();
         window.update((sectionX, sectionY, sectionZ) -> readSection(sections, sectionX, sectionY, sectionZ),
             budgetNanos, clock);
-        frameNanos[(int) (frames++ % TIMED_FRAMES)] = System.nanoTime() - started;
+        cost.add(System.nanoTime() - started);
     }
 
     /**
@@ -180,24 +174,16 @@ public final class GameLightGrid {
     public void upload(Upload upload) {
         long started = System.nanoTime();
         sendChanged(upload);
-        frameNanos[(int) ((frames + TIMED_FRAMES - 1) % TIMED_FRAMES)] += System.nanoTime() - started;
+        cost.addToLast(System.nanoTime() - started);
     }
 
     /**
      * What the grid costs the CPU, for the renderer's report: the average and worst time a frame spent reading and
-     * uploading over the last {@link #TIMED_FRAMES} frames, and how many of the window's sections are read.
+     * uploading over the last frames, and how many of the window's sections are read.
      */
     public String report() {
-        long sum = 0;
-        long worst = 0;
-        int timed = (int) Math.min(frames, TIMED_FRAMES);
-        for (int at = 0; at < timed; at++) {
-            sum += frameNanos[at];
-            worst = Math.max(worst, frameNanos[at]);
-        }
-        double average = timed == 0 ? 0 : sum / (double) timed / NANOS_PER_MILLI;
         return String.format(Locale.ROOT, "game light %.3f ms avg, %.3f ms worst a frame, %d of %d sections read",
-            average, worst / NANOS_PER_MILLI, sectionsRead(), SectionWindow.SLOTS);
+            cost.averageMillis(), cost.mostMillis(), sectionsRead(), SectionWindow.SLOTS);
     }
 
     /**
