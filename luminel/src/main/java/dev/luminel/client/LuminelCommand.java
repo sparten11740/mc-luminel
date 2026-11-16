@@ -18,6 +18,7 @@ import dev.luminel.api.PointLight;
 import dev.luminel.api.SegmentLight;
 import dev.luminel.backend.BackendSelector;
 import dev.luminel.lights.Inspection;
+import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -66,11 +67,12 @@ public final class LuminelCommand<S> {
 
     private final LuminelClient client;
     private final Feedback<S> feedback;
-    private final TestLights testLights = new TestLights();
+    private final TestLights testLights;
 
     private LuminelCommand(LuminelClient client, Feedback<S> feedback) {
         this.client = client;
         this.feedback = feedback;
+        testLights = client.testLights();
     }
 
     /** How a loader's command source is answered: a line of success, or of failure. */
@@ -158,7 +160,7 @@ public final class LuminelCommand<S> {
             return 0;
         }
         Vec3 at = lookedAt(OFF_FACE);
-        testLights.add(PointLight.at(at.x, at.y, at.z).colour(rgb).reach(reach).intensity(intensity));
+        testLights.add(List.of(PointLight.at(at.x, at.y, at.z).colour(rgb).reach(reach).intensity(intensity)));
         feedback.success(context.getSource(), Component.literal(String.format(Locale.ROOT,
             "Light %s, reach %.1f, at %.1f %.1f %.1f", word, reach, at.x, at.y, at.z)));
         return 1;
@@ -176,7 +178,8 @@ public final class LuminelCommand<S> {
         Vec3 half = alongFace(face).scale(length / 2.0);
         SegmentLight segment = SegmentLight.between(centre.x - half.x, centre.y - half.y, centre.z - half.z,
             centre.x + half.x, centre.y + half.y, centre.z + half.z).colour(rgb).reach(reach);
-        testLights.add(face == null ? segment : segment.facing(face.getStepX(), face.getStepY(), face.getStepZ()));
+        testLights.add(List.of(face == null ? segment
+            : segment.facing(face.getStepX(), face.getStepY(), face.getStepZ())));
         feedback.success(context.getSource(), Component.literal(String.format(Locale.ROOT,
             "Segment %s, %.1f long, reach %.1f%s", word, length, reach,
             face == null ? "" : ", facing " + face.name().toLowerCase(Locale.ROOT))));
@@ -231,7 +234,7 @@ public final class LuminelCommand<S> {
     private int grid(CommandContext<S> context, float spacing, float reach) {
         int count = IntegerArgumentType.getInteger(context, "count");
         Vec3 eye = Minecraft.getInstance().player.getEyePosition();
-        LightGrid.round(eye, count, spacing, reach).forEach(testLights::add);
+        testLights.add(LightGrid.round(eye, count, spacing, reach));
         feedback.success(context.getSource(), Component.literal(count + " lights in a grid, " + spacing
             + " blocks apart"));
         return count;

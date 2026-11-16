@@ -9,6 +9,7 @@ import dev.luminel.backend.BackendSelector;
 import dev.luminel.backend.Frame;
 import dev.luminel.lightfiles.LightFileLoader;
 import dev.luminel.client.ClientConfig;
+import dev.luminel.client.TestLights;
 import dev.luminel.compat.ApiCopies;
 import dev.luminel.compat.InstalledMods;
 import dev.luminel.compat.Iris;
@@ -61,6 +62,8 @@ public final class LuminelClient {
     private final DepthLights depthLights;
     /** The lights drawn as lines in the world while {@code /luminel debug} has it on. */
     private final DebugOverlay debug = new DebugOverlay();
+    /** The lights {@code /luminel} has placed, kept here as a loader may register the command again. */
+    private final TestLights testLights = new TestLights();
     /** The resource packs' light files (docs/light-files.md), read with the game's resources. */
     private final LightFileLoader lightFiles;
     private final LevelBlockLights blockLights;
@@ -403,6 +406,10 @@ public final class LuminelClient {
 
     public DebugOverlay debug() {
         return debug;
+    }
+
+    public TestLights testLights() {
+        return testLights;
     }
 
     public Iris iris() {
