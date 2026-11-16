@@ -66,7 +66,7 @@ public final class ShipGrids {
     private ShipGrid made(Ship ship) {
         long sections = ShipGrid.sectionsOver(ship.minX(), ship.minY(), ship.minZ(), ship.maxX(), ship.maxY(),
             ship.maxZ());
-        if ((sections + sectionsKept()) * OcclusionGrid.SLOT_BYTES > MOST_BYTES) {
+        if ((sections + sectionsKept()) * Occupancy.SLOT_BYTES > MOST_BYTES) {
             return null;
         }
         return ShipGrid.over(ship.minX(), ship.minY(), ship.minZ(), ship.maxX(), ship.maxY(), ship.maxZ());

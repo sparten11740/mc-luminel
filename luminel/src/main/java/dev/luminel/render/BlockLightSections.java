@@ -28,7 +28,7 @@ import java.util.function.LongSupplier;
  * are taken away as it leaves the window or its chunk the level. Nothing is read or placed but within
  * {@link #WORK_NANOS} a frame, past which a section being read or sixteen lights being placed may run.
  */
-public final class BlockLightSections {
+public final class BlockLightSections extends SectionSlots {
     /** The mod id the lights are placed by. */
     public static final String OWNER = "luminel-blocks";
     /**
@@ -44,7 +44,6 @@ public final class BlockLightSections {
     static final double CHOSEN_AGAIN_AFTER = 4;
     /** How many lights are placed between two looks at the clock. */
     private static final int CLOCK_EVERY = 16;
-    private static final int SECTION_BLOCKS = 16;
     private static final Run[] NO_RUNS = {};
 
     /** Reads the blocks of a section of the level that packs give a light, by its section coordinates. */
@@ -110,7 +109,6 @@ public final class BlockLightSections {
 
     /** What a slot of the window keeps of its section. */
     private static final class Section {
-        boolean read;
         int x;
         int y;
         int z;
@@ -130,23 +128,7 @@ public final class BlockLightSections {
 
     private final LightOwner owner = LuminelApi.owner(OWNER);
     private final Section[] slots = new Section[SectionWindow.SLOTS];
-    private int waiting = SectionWindow.SLOTS;
-    private final SectionWindow window = new SectionWindow(new SectionWindow.Slots() {
-        @Override
-        public boolean isRead(int slot) {
-            return slots[slot].read;
-        }
-
-        @Override
-        public int waiting() {
-            return waiting;
-        }
-
-        @Override
-        public void entered(int slot) {
-            forget(slot);
-        }
-    });
+    private final SectionWindow window;
     private final Found found = new Found();
     /** The sections holding blocks, nearest the camera first, as last chosen from. */
     private final List<Section> nearestFirst = new ArrayList<>();
@@ -161,14 +143,20 @@ public final class BlockLightSections {
     private final RecentCost cost = new RecentCost();
 
     public BlockLightSections() {
+        this(new SectionWindow());
+    }
+
+    private BlockLightSections(SectionWindow window) {
+        super(window, SectionWindow.SLOTS, 0, false);
+        this.window = window;
         Arrays.setAll(slots, slot -> new Section());
     }
 
     /** A frame seen from that place: reads sections and places lights within the frame's budget. */
     public void frame(Sections sections, double x, double y, double z, LongSupplier clock) {
         long started = clock.getAsLong();
-        window.follow(x, y, z);
-        window.update((sectionX, sectionY, sectionZ) -> read(sections, sectionX, sectionY, sectionZ), WORK_NANOS,
+        window.follow(x, y, z, this::forget);
+        readSections((sectionX, sectionY, sectionZ) -> read(sections, sectionX, sectionY, sectionZ), WORK_NANOS,
             clock);
         if (chooseAgain || lightsFound > MOST_PLACED && movedFar(x, y, z)) {
             choose(x, y, z);
@@ -179,14 +167,8 @@ public final class BlockLightSections {
 
     /** Has a block's section read again, if it holds listed blocks or the block's new state is {@code listed}. */
     public void blockChanged(int x, int y, int z, boolean listed) {
-        int sectionX = x >> SectionSlots.SECTION_SHIFT;
-        int sectionY = y >> SectionSlots.SECTION_SHIFT;
-        int sectionZ = z >> SectionSlots.SECTION_SHIFT;
-        if (!window.holds(sectionX, sectionY, sectionZ)) {
-            return;
-        }
-        int slot = SectionWindow.slot(sectionX, sectionY, sectionZ);
-        if (listed || slots[slot].listed) {
+        int slot = slotOf(x >> SECTION_SHIFT, y >> SECTION_SHIFT, z >> SECTION_SHIFT);
+        if (slot >= 0 && (listed || slots[slot].listed)) {
             readAgain(slot);
         }
     }
@@ -223,18 +205,16 @@ public final class BlockLightSections {
     /** What is found and placed and what it cost a frame of late, for the status. */
     public String report() {
         return String.format(Locale.ROOT, "%d blocks found in %d of %d sections read, lit with %d lights, %d lights"
-            + " placed, %s", blocksFound, nearestFirst.size(), SectionWindow.SLOTS - waiting, lightsFound, lightsPlaced,
-            cost);
+            + " placed, %s", blocksFound, nearestFirst.size(), SectionWindow.SLOTS - waiting(), lightsFound,
+            lightsPlaced, cost);
     }
 
     private void read(Sections sections, int sectionX, int sectionY, int sectionZ) {
-        Section section = slots[SectionWindow.slot(sectionX, sectionY, sectionZ)];
+        int slot = slotOf(sectionX, sectionY, sectionZ);
+        Section section = slots[slot];
         found.clear();
         sections.read(sectionX, sectionY, sectionZ, found);
-        if (!section.read) {
-            section.read = true;
-            waiting--;
-        }
+        markRead(slot, true);
         section.x = sectionX;
         section.y = sectionY;
         section.z = sectionZ;
@@ -263,13 +243,6 @@ public final class BlockLightSections {
             }
         }
         return true;
-    }
-
-    private void readAgain(int slot) {
-        if (slots[slot].read) {
-            slots[slot].read = false;
-            waiting++;
-        }
     }
 
     /** Empties a slot, its lights taken away, to wait until its section is read. */

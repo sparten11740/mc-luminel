@@ -94,7 +94,7 @@ class ShipGridsTest {
         frame(huge);
         assertNull(grids.of(huge.id()), "past the sections one grid takes");
         List<Ship> largest = new ArrayList<>();
-        for (int n = 1; n <= ShipGrids.MOST_BYTES / (ShipGrid.MOST_SECTIONS * OcclusionGrid.SLOT_BYTES); n++) {
+        for (int n = 1; n <= ShipGrids.MOST_BYTES / (ShipGrid.MOST_SECTIONS * Occupancy.SLOT_BYTES); n++) {
             largest.add(ship(UUID.randomUUID(), n, 126, 126, 126));
         }
         frame(largest.toArray(Ship[]::new));

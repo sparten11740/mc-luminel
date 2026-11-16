@@ -27,13 +27,8 @@ public final class LevelGameLight implements GameLightGrid.Sections {
      * tens of frames.
      */
     static final long READ_BUDGET_NANOS = 250_000L;
-    /** A section's edge in blocks, less one: a block's coordinates within its section are its number's bits. */
-    private static final int IN_SECTION = GameLightGrid.SECTION_BLOCKS - 1;
-    /** How far a block's number is shifted to give its z and its y within its section: 16 blocks a row. */
-    private static final int Z_SHIFT = 4;
-    private static final int Y_SHIFT = 8;
     /** A layer of a section, in blocks: 16 by 16. */
-    private static final int LAYER = GameLightGrid.SECTION_BLOCKS * GameLightGrid.SECTION_BLOCKS;
+    private static final int LAYER = SectionSlots.SECTION_BLOCKS * SectionSlots.SECTION_BLOCKS;
 
     /** The grid, kept while frames draw lights and for a while after. */
     private final KeptWhileNeeded<GameLightGrid> grid = new KeptWhileNeeded<>();
@@ -113,24 +108,20 @@ public final class LevelGameLight implements GameLightGrid.Sections {
     /** Has a chunk's sections read again, as it arrives in the client level. */
     public void chunkArrived(ChunkAccess chunk) {
         if (grid.get() != null) {
-            grid.get().chunkArrived(SectionPos.blockToSectionCoord(chunk.getPos().getMinBlockX()),
-                SectionPos.blockToSectionCoord(chunk.getPos().getMinBlockZ()));
+            grid.get().chunkArrived(LevelOcclusion.chunkX(chunk), LevelOcclusion.chunkZ(chunk));
         }
         if (standIns.get() != null) {
-            standIns.get().chunkArrived(SectionPos.blockToSectionCoord(chunk.getPos().getMinBlockX()),
-                SectionPos.blockToSectionCoord(chunk.getPos().getMinBlockZ()));
+            standIns.get().chunkArrived(LevelOcclusion.chunkX(chunk), LevelOcclusion.chunkZ(chunk));
         }
     }
 
     /** Clears a chunk's sections, as it leaves the client level. */
     public void chunkLeft(ChunkAccess chunk) {
         if (grid.get() != null) {
-            grid.get().chunkLeft(SectionPos.blockToSectionCoord(chunk.getPos().getMinBlockX()),
-                SectionPos.blockToSectionCoord(chunk.getPos().getMinBlockZ()));
+            grid.get().chunkLeft(LevelOcclusion.chunkX(chunk), LevelOcclusion.chunkZ(chunk));
         }
         if (standIns.get() != null) {
-            standIns.get().chunkLeft(SectionPos.blockToSectionCoord(chunk.getPos().getMinBlockX()),
-                SectionPos.blockToSectionCoord(chunk.getPos().getMinBlockZ()));
+            standIns.get().chunkLeft(LevelOcclusion.chunkX(chunk), LevelOcclusion.chunkZ(chunk));
         }
     }
 
@@ -151,10 +142,10 @@ public final class LevelGameLight implements GameLightGrid.Sections {
         if (skyLight == null) {
             readSkyColumns(skyListener, section, into);
         }
-        for (int block = 0; block < GameLightGrid.SECTION_BYTES; block++) {
-            int x = block & IN_SECTION;
-            int y = block >> Y_SHIFT;
-            int z = block >> Z_SHIFT & IN_SECTION;
+        for (int block = 0; block < SectionSlots.SECTION_VOLUME; block++) {
+            int x = block & SectionSlots.IN_SECTION;
+            int y = block >> SectionSlots.Y_SHIFT;
+            int z = block >> SectionSlots.Z_SHIFT & SectionSlots.IN_SECTION;
             int blockLevel = blockLight == null ? 0 : blockLight.get(x, y, z);
             int skyLevel = skyLight == null ? into[block] : skyLight.get(x, y, z);
             into[block] = GameLightGrid.packed(blockLevel, skyLevel);
@@ -165,11 +156,11 @@ public final class LevelGameLight implements GameLightGrid.Sections {
     private static void readSkyColumns(LayerLightEventListener sky, SectionPos section, byte[] into) {
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         for (int column = 0; column < LAYER; column++) {
-            int x = column & IN_SECTION;
-            int z = column >> Z_SHIFT;
+            int x = column & SectionSlots.IN_SECTION;
+            int z = column >> SectionSlots.Z_SHIFT;
             byte level = (byte) sky.getLightValue(at.set(section.minBlockX() + x, section.minBlockY(),
                 section.minBlockZ() + z));
-            for (int y = 0; y < GameLightGrid.SECTION_BLOCKS; y++) {
+            for (int y = 0; y < SectionSlots.SECTION_BLOCKS; y++) {
                 into[y * LAYER + column] = level;
             }
         }

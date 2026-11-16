@@ -182,7 +182,7 @@ class ShipVolumesTest {
 
     /** The plot's level: its deck of blocks that stop light, read for a ship's grid. */
     private void readPlot(int sectionX, int sectionY, int sectionZ, long[] bits) {
-        for (int block = 0; block < OcclusionGrid.SECTION_BITS; block++) {
+        for (int block = 0; block < SectionSlots.SECTION_VOLUME; block++) {
             int x = sectionX * 16 + (block & 15);
             int z = sectionZ * 16 + (block >> 4 & 15);
             int y = sectionY * 16 + (block >> 8);

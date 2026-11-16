@@ -35,10 +35,10 @@ class OcclusionGridTest {
         assertEquals(64, OcclusionGrid.slot(0, 1, 0));
         assertEquals(511, OcclusionGrid.slot(-1, -1, -1));
         assertEquals(0, OcclusionGrid.slot(8, -8, 16));
-        assertEquals(1, OcclusionGrid.bit(1, 0, 0));
-        assertEquals(16, OcclusionGrid.bit(0, 0, 1));
-        assertEquals(256, OcclusionGrid.bit(0, 1, 0));
-        assertEquals(4095, OcclusionGrid.bit(-1, -1, -1));
+        assertEquals(1, SectionSlots.inSection(1, 0, 0));
+        assertEquals(16, SectionSlots.inSection(0, 0, 1));
+        assertEquals(256, SectionSlots.inSection(0, 1, 0));
+        assertEquals(4095, SectionSlots.inSection(-1, -1, -1));
     }
 
     @Test

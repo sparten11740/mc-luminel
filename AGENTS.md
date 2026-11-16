@@ -507,14 +507,15 @@ the build: change the example and its copy together, and the guide's prose with 
   a spot light's held by its cone where that is smaller than its reach,
   `render/TiledLights` the frame's lights laid out for the one quad they are drawn with (those reaching round the
   camera first, the others listed tile by tile of the view, 32 by 18 tiles, in a texture a pixel looks its tile up
-  in), `render/SectionWindow` the window of 8 by 8 by 8 sections round
-  the camera both grids keep, reused round like a torus and read nearest first within a budget a frame, then one
-  section again a frame as a safety net, `render/KeptWhileNeeded` what keeps a grid half a minute after the last frame
-  that needed it, `render/OcclusionGrid` the blocks that stop light round the camera, one bit a
-  block in that window, read within half a millisecond a frame, each slot noting when it last changed, `render/ShipGrid`
-  the same for one of Sable's ships, at its blocks' places in its plot, over the box of its blocks grown a block (at
-  most 512 sections, 256 KB), the slots of both laid out alike by `render/SectionSlots` and read by a volume through
-  `render/Occupancy` (a row of 16 blocks, the changes counted), `render/ShipGrids` the ships' grids the client keeps
+  in), `render/SectionSlots` what every grid of sections shares (a slot a section, of bytes, read or waiting, its
+  changes counted, read within a budget a frame in its layout's order, then one section again a frame as a safety net,
+  and the section constants), `render/SectionWindow` the layout of the window of 8 by 8 by 8 sections round the camera
+  the grids and the block lights keep, reused round like a torus and read nearest first, `render/KeptWhileNeeded`
+  what keeps a grid half a minute after the last frame that needed it, `render/OcclusionGrid` the blocks that stop
+  light round the camera, one bit a block in that window, read within half a millisecond a frame, each slot noting
+  when it last changed, `render/ShipGrid` the same for one of Sable's ships, at its blocks' places in its plot, over
+  the box of its blocks grown a block (at most 512 sections, 256 KB), both `render/Occupancy`, the bits a volume reads
+  (a row of 16 blocks, the changes counted), `render/ShipGrids` the ships' grids the client keeps
   (one for each ship that may shadow a frame's lights with shadows, kept half a minute after the last, 2 MB in all, a
   ship too large casting nothing, logged once, made again should its blocks outgrow it), `render/ShipShadows`, which
   names that ship for each light each frame (the ship it lies aboard, else the nearest of the ships near the camera

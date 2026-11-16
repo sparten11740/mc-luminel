@@ -85,8 +85,10 @@ public final class StandIns {
             for (long block : blocks) {
                 int[] at = {BlockCells.x(block), BlockCells.y(block), BlockCells.z(block)};
                 for (int axis = 0; axis < 3; axis++) {
-                    leastSection[axis] = Math.min(leastSection[axis], at[axis] - LightWithout.REACH >> 4);
-                    mostSection[axis] = Math.max(mostSection[axis], at[axis] + LightWithout.REACH >> 4);
+                    leastSection[axis] = Math.min(leastSection[axis],
+                        at[axis] - LightWithout.REACH >> SectionSlots.SECTION_SHIFT);
+                    mostSection[axis] = Math.max(mostSection[axis],
+                        at[axis] + LightWithout.REACH >> SectionSlots.SECTION_SHIFT);
                 }
             }
         }
@@ -184,7 +186,8 @@ public final class StandIns {
         double cameraZ, long now, LongSupplier clock) {
         long started = clock.getAsLong();
         grid.follow(cameraX, cameraY, cameraZ);
-        int[] section = {sectionOf(cameraX), sectionOf(cameraY), sectionOf(cameraZ)};
+        int[] section = {SectionWindow.sectionOf(cameraX), SectionWindow.sectionOf(cameraY),
+            SectionWindow.sectionOf(cameraZ)};
         boolean due = lookAgain && now - lookedAt >= REST_NANOS;
         if (candidatesVersion != version || due || !Arrays.equals(section, cameraSection)) {
             version = candidatesVersion;
@@ -330,8 +333,11 @@ public final class StandIns {
             int x = BlockCells.x(block);
             int y = BlockCells.y(block);
             int z = BlockCells.z(block);
-            candidateSections.add(sectionKey(x >> 4, y >> 4, z >> 4));
-            if (!grid.holds(x >> 4, y >> 4, z >> 4) || !level.loaded(x, z)) {
+            int sectionX = x >> SectionSlots.SECTION_SHIFT;
+            int sectionY = y >> SectionSlots.SECTION_SHIFT;
+            int sectionZ = z >> SectionSlots.SECTION_SHIFT;
+            candidateSections.add(sectionKey(sectionX, sectionY, sectionZ));
+            if (!grid.holds(sectionX, sectionY, sectionZ) || !level.loaded(x, z)) {
                 continue;
             }
             if (LightWithout.gives(level.traits(x, y, z))) {
@@ -495,18 +501,15 @@ public final class StandIns {
 
     /** Lowers a section's block light, read as the first grid's, to that of the blocks a cluster's light dims. */
     private static void lower(Long2ByteMap lowered, int sectionX, int sectionY, int sectionZ, byte[] into) {
-        for (int block = 0; block < GameLightGrid.SECTION_BYTES; block++) {
-            long at = BlockCells.of((sectionX << 4) + (block & 15), (sectionY << 4) + (block >> 8),
-                (sectionZ << 4) + (block >> 4 & 15));
+        for (int block = 0; block < SectionSlots.SECTION_VOLUME; block++) {
+            long at = BlockCells.of((sectionX << SectionSlots.SECTION_SHIFT) + (block & SectionSlots.IN_SECTION),
+                (sectionY << SectionSlots.SECTION_SHIFT) + (block >> SectionSlots.Y_SHIFT),
+                (sectionZ << SectionSlots.SECTION_SHIFT) + (block >> SectionSlots.Z_SHIFT & SectionSlots.IN_SECTION));
             int dimmer = lowered.getOrDefault(at, (byte) LightWithout.BRIGHTEST);
-            if (dimmer < (into[block] >> 4 & 15)) {
-                into[block] = GameLightGrid.packed(dimmer, into[block] & 15);
+            if (dimmer < GameLightGrid.blockLight(into[block])) {
+                into[block] = GameLightGrid.packed(dimmer, GameLightGrid.skyLight(into[block]));
             }
         }
-    }
-
-    private static int sectionOf(double coordinate) {
-        return (int) Math.floor(coordinate) >> 4;
     }
 
     private static long sectionKey(int sectionX, int sectionY, int sectionZ) {

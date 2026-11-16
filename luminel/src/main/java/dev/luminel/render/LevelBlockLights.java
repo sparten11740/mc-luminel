@@ -5,7 +5,6 @@ import dev.luminel.blocks.StateLight;
 import java.util.function.Supplier;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -19,12 +18,6 @@ import net.minecraft.world.phys.Vec3;
  * again. Without such a pack nothing is read or kept.
  */
 public final class LevelBlockLights implements BlockLightSections.Sections {
-    private static final int SECTION_BLOCKS = 16;
-    private static final int IN_SECTION = SECTION_BLOCKS - 1;
-    private static final int SECTION_VOLUME = SECTION_BLOCKS * SECTION_BLOCKS * SECTION_BLOCKS;
-    /** How far a block's number is shifted to give its z and its y within its section: 16 blocks a row. */
-    private static final int Z_SHIFT = 4;
-    private static final int Y_SHIFT = 8;
     /** The six blocks beside a block, as steps along x, y and z. */
     private static final int[][] BESIDE = {{-1, 0, 0}, {1, 0, 0}, {0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}};
 
@@ -71,16 +64,14 @@ public final class LevelBlockLights implements BlockLightSections.Sections {
     /** Has a chunk's sections read again, as it arrives in the client level. */
     public void chunkArrived(ChunkAccess chunk) {
         if (sections != null) {
-            sections.chunkArrived(SectionPos.blockToSectionCoord(chunk.getPos().getMinBlockX()),
-                SectionPos.blockToSectionCoord(chunk.getPos().getMinBlockZ()));
+            sections.chunkArrived(LevelOcclusion.chunkX(chunk), LevelOcclusion.chunkZ(chunk));
         }
     }
 
     /** Takes a chunk's lights away, as it leaves the client level. */
     public void chunkLeft(ChunkAccess chunk) {
         if (sections != null) {
-            sections.chunkLeft(SectionPos.blockToSectionCoord(chunk.getPos().getMinBlockX()),
-                SectionPos.blockToSectionCoord(chunk.getPos().getMinBlockZ()));
+            sections.chunkLeft(LevelOcclusion.chunkX(chunk), LevelOcclusion.chunkZ(chunk));
         }
     }
 
@@ -105,13 +96,14 @@ public final class LevelBlockLights implements BlockLightSections.Sections {
         if (section.hasOnlyAir() || !section.maybeHas(state -> rules.of(state) != null)) {
             return;
         }
-        int[] origin = {sectionX * SECTION_BLOCKS, sectionY * SECTION_BLOCKS, sectionZ * SECTION_BLOCKS};
+        int[] origin = {sectionX * SectionSlots.SECTION_BLOCKS, sectionY * SectionSlots.SECTION_BLOCKS,
+            sectionZ * SectionSlots.SECTION_BLOCKS};
         BlockState last = null;
         StateLight light = null;
-        for (int block = 0; block < SECTION_VOLUME; block++) {
-            int x = block & IN_SECTION;
-            int y = block >> Y_SHIFT;
-            int z = block >> Z_SHIFT & IN_SECTION;
+        for (int block = 0; block < SectionSlots.SECTION_VOLUME; block++) {
+            int x = block & SectionSlots.IN_SECTION;
+            int y = block >> SectionSlots.Y_SHIFT;
+            int z = block >> SectionSlots.Z_SHIFT & SectionSlots.IN_SECTION;
             BlockState state = section.getBlockState(x, y, z);
             if (state != last) {
                 last = state;
@@ -138,7 +130,7 @@ public final class LevelBlockLights implements BlockLightSections.Sections {
             int besideX = x + step[0];
             int besideY = y + step[1];
             int besideZ = z + step[2];
-            if (((besideX | besideY | besideZ) & ~IN_SECTION) != 0
+            if (((besideX | besideY | besideZ) & ~SectionSlots.IN_SECTION) != 0
                 || !Occluders.stopsLight(section.getBlockState(besideX, besideY, besideZ))) {
                 return false;
             }

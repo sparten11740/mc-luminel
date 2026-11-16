@@ -75,7 +75,7 @@ final class VisibilityVolume {
     /** Cell flag: the cell lies beyond the light's reach, so no share is worked out for it. */
     private static final byte BEYOND = 4;
     /** A row of the grid along x, in blocks, as {@link Occupancy#stopsLightRow} gives it. */
-    private static final int ROW = OcclusionGrid.SECTION_BLOCKS;
+    private static final int ROW = SectionSlots.SECTION_BLOCKS;
     /**
      * How far the box round the cells whose blocks stop light is grown each way for the box test, in cells: more than
      * a march's rounding, so that a ray the march would take through a corner of a solid cell never counts as missing.
@@ -230,7 +230,7 @@ final class VisibilityVolume {
 
     /** Whether a section the box touches has changed in the grid since the work began. */
     private boolean anySectionChanged(Occupancy grid) {
-        int shift = Integer.numberOfTrailingZeros(OcclusionGrid.SECTION_BLOCKS);
+        int shift = SectionSlots.SECTION_SHIFT;
         for (int sectionY = leastY >> shift; sectionY <= leastY + sizeY - 1 >> shift; sectionY++) {
             for (int sectionZ = leastZ >> shift; sectionZ <= leastZ + sizeZ - 1 >> shift; sectionZ++) {
                 if (staleRow(grid, sectionY, sectionZ, shift)) {

@@ -28,11 +28,6 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
     private static final long READ_BUDGET_NANOS = 500_000L;
     /** A section's bits all set, for a section of nothing but blocks that stop light. */
     private static final long ALL_STOP = -1L;
-    /** A section's edge in blocks, less one: a block's coordinates within its section are its number's bits. */
-    private static final int IN_SECTION = OcclusionGrid.SECTION_BLOCKS - 1;
-    /** How far a block's number is shifted to give its z and its y within its section: 16 blocks a row. */
-    private static final int Z_SHIFT = 4;
-    private static final int Y_SHIFT = 8;
     /** The grid, kept while lights need it and for a while after. */
     private final KeptWhileNeeded<OcclusionGrid> grid = new KeptWhileNeeded<>();
     /** The grids of the ships whose blocks may shadow the frame's lights. */
@@ -112,11 +107,11 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
     }
 
     /** A chunk's coordinates, as whole chunks, by its corner's blocks, which every version names alike. */
-    private static int chunkX(ChunkAccess chunk) {
+    static int chunkX(ChunkAccess chunk) {
         return SectionPos.blockToSectionCoord(chunk.getPos().getMinBlockX());
     }
 
-    private static int chunkZ(ChunkAccess chunk) {
+    static int chunkZ(ChunkAccess chunk) {
         return SectionPos.blockToSectionCoord(chunk.getPos().getMinBlockZ());
     }
 
@@ -144,9 +139,9 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
             Arrays.fill(bits, ALL_STOP);
             return;
         }
-        for (int block = 0; block < OcclusionGrid.SECTION_BITS; block++) {
-            BlockState state = section.getBlockState(block & IN_SECTION, block >> Y_SHIFT,
-                block >> Z_SHIFT & IN_SECTION);
+        for (int block = 0; block < SectionSlots.SECTION_VOLUME; block++) {
+            BlockState state = section.getBlockState(block & SectionSlots.IN_SECTION, block >> SectionSlots.Y_SHIFT,
+                block >> SectionSlots.Z_SHIFT & SectionSlots.IN_SECTION);
             if (Occluders.stopsLight(state)) {
                 bits[block >> 6] |= 1L << block;
             }

@@ -38,7 +38,7 @@ class ShipGridTest {
         now += READ_NANOS;
         asked.add(List.of(sectionX, sectionY, sectionZ));
         bits[0] |= 1L;
-        for (int block = 0; block < OcclusionGrid.SECTION_BITS; block++) {
+        for (int block = 0; block < SectionSlots.SECTION_VOLUME; block++) {
             int x = (sectionX << 4) + (block & 15);
             int y = (sectionY << 4) + (block >> 8);
             int z = (sectionZ << 4) + (block >> 4 & 15);

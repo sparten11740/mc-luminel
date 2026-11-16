@@ -2,7 +2,6 @@ package dev.luminel.render;
 
 import dev.luminel.lights.RecentCost;
 import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.function.LongSupplier;
@@ -23,14 +22,12 @@ import java.util.function.LongSupplier;
  * are read, nearest the camera first within a time budget each frame; a section not read yet holds no light, which the
  * shader takes as dark. A section whose light the game changes, or whose chunk arrives, is read again, one whose chunk
  * goes is cleared, and the window reads one section again each frame, in turn, as a safety net. Each slot whose bytes
- * change waits to be uploaded, at most 64 a frame, and a section coming in is uploaded once read, whatever it reads,
- * so crossing into another section uploads only what the frames after read.
+ * change is uploaded once read, at most 64 a frame, and a section coming in once read whatever it reads, so crossing
+ * into another section uploads only what the frames after read.
  */
-public final class GameLightGrid {
-    /** A section's edge, in blocks. */
-    public static final int SECTION_BLOCKS = 16;
+public final class GameLightGrid extends SectionSlots {
     /** A section's bytes, one a block. */
-    public static final int SECTION_BYTES = SECTION_BLOCKS * SECTION_BLOCKS * SECTION_BLOCKS;
+    public static final int SECTION_BYTES = SECTION_VOLUME;
     /** A texel of the texture, in bytes: four blocks along x. */
     public static final int TEXEL_BYTES = 4;
     /** A section's rectangle in the texture, in texels: a row of its 16 rows along z for each of its 16 layers. */
@@ -48,45 +45,12 @@ public final class GameLightGrid {
      * cleared, is sent over eight frames rather than holding one frame up by milliseconds.
      */
     private static final int UPLOADS_A_FRAME = 64;
-
-    /** The slots' bytes, a section to a slot, direct so that an upload reads them where they lie. */
-    private final ByteBuffer bytes = ByteBuffer.allocateDirect(SectionWindow.SLOTS * SECTION_BYTES)
-        .order(ByteOrder.LITTLE_ENDIAN);
-    /** Whether each slot holds its section as read, or waits to be read. */
-    private final boolean[] read = new boolean[SectionWindow.SLOTS];
-    /** Whether each slot has changed since it was last uploaded. */
-    private final boolean[] unsent = new boolean[SectionWindow.SLOTS];
-    /**
-     * Whether each slot holds on the GPU what another section left there, since its own came into the window: it is
-     * uploaded once read, whatever it reads, but not cleared there meanwhile, as a section coming in lies at least 48
-     * blocks from the camera, beyond where the shader reads the grid.
-     */
-    private final boolean[] stale = new boolean[SectionWindow.SLOTS];
-    /** A section's bytes as the level's reader gives them, before they go into its slot. */
-    private final byte[] reading = new byte[SECTION_BYTES];
-    /** How many slots wait to be read. */
-    private int waiting = SectionWindow.SLOTS;
+    /** The changes counted ({@link #changes}) when each slot was last uploaded, or -1 to upload it once read. */
+    private final long[] sentAt = new long[SectionWindow.SLOTS];
     /** What reading and uploading cost the last frames: each frame's read starts its entry, its upload adds to it. */
     private final RecentCost cost = new RecentCost();
     /** The window of sections round the camera the slots hold. */
-    private final SectionWindow window = new SectionWindow(new SectionWindow.Slots() {
-        @Override
-        public boolean isRead(int slot) {
-            return read[slot];
-        }
-
-        @Override
-        public int waiting() {
-            return waiting;
-        }
-
-        @Override
-        public void entered(int slot) {
-            clear(slot);
-            stale[slot] = true;
-            markRead(slot, false);
-        }
-    });
+    private final SectionWindow window;
 
     /**
      * Reads a section's light for the grid, each block's byte ({@link #packed}) in the game's order of a section's
@@ -101,9 +65,29 @@ public final class GameLightGrid {
         void rectangle(int x, int y, int width, int height, ByteBuffer texels);
     }
 
+    /** A grid following no camera yet, every slot waiting to be read once it does. */
+    public GameLightGrid() {
+        this(new SectionWindow());
+    }
+
+    private GameLightGrid(SectionWindow window) {
+        super(window, SectionWindow.SLOTS, SECTION_BYTES, true);
+        this.window = window;
+    }
+
     /** A block's byte, packing its block light and sky light, each 0 to 15, as the game does to read its lightmap. */
     public static byte packed(int blockLight, int skyLight) {
         return (byte) (blockLight * LEVELS + skyLight);
+    }
+
+    /** A block's block light, 0 to 15, from its byte. */
+    static int blockLight(byte packed) {
+        return (packed & 0xFF) / LEVELS;
+    }
+
+    /** A block's sky light, 0 to 15, from its byte. */
+    static int skyLight(byte packed) {
+        return (packed & 0xFF) % LEVELS;
     }
 
     /** Where a section's rectangle lies in the texture, across, by its section coordinates. */
@@ -119,10 +103,11 @@ public final class GameLightGrid {
 
     /**
      * Moves the window to keep the camera at that place, in world blocks, in its section four from the window's least
-     * corner: the sections coming in take the slots of those going out, cleared until they are read.
+     * corner: the sections coming in take the slots of those going out, cleared until they are read and uploaded only
+     * then.
      */
     public void follow(double x, double y, double z) {
-        window.follow(x, y, z);
+        window.follow(x, y, z, slot -> clear(slot, false));
     }
 
     /** Whether the window holds that section, by its section coordinates. */
@@ -135,24 +120,26 @@ public final class GameLightGrid {
      * while it waits to be read again.
      */
     public boolean upToDate(int sectionX, int sectionY, int sectionZ) {
-        return !holds(sectionX, sectionY, sectionZ) || read[SectionWindow.slot(sectionX, sectionY, sectionZ)];
+        int slot = slotOf(sectionX, sectionY, sectionZ);
+        return slot < 0 || isRead(slot);
     }
 
     /** Has a section read again, as the game's light in it has changed. */
     public void sectionChanged(int sectionX, int sectionY, int sectionZ) {
-        if (holds(sectionX, sectionY, sectionZ)) {
-            markRead(SectionWindow.slot(sectionX, sectionY, sectionZ), false);
+        int slot = slotOf(sectionX, sectionY, sectionZ);
+        if (slot >= 0) {
+            readAgain(slot);
         }
     }
 
     /** Has a chunk's sections in the window read again, as the chunk arrives with light the grid has not read. */
     public void chunkArrived(int chunkX, int chunkZ) {
-        window.forColumn(chunkX, chunkZ, slot -> markRead(slot, false));
+        window.forColumn(chunkX, chunkZ, this::readAgain);
     }
 
     /** Clears a chunk's sections in the window, as the chunk goes; they are read again if it comes back. */
     public void chunkLeft(int chunkX, int chunkZ) {
-        window.forColumn(chunkX, chunkZ, this::clearRead);
+        window.forColumn(chunkX, chunkZ, slot -> clear(slot, true));
     }
 
     /**
@@ -161,19 +148,26 @@ public final class GameLightGrid {
      */
     public void update(Sections sections, long budgetNanos, LongSupplier clock) {
         long started = System.nanoTime();
-        window.update((sectionX, sectionY, sectionZ) -> readSection(sections, sectionX, sectionY, sectionZ),
+        readSections((sectionX, sectionY, sectionZ) -> readSection(sections, sectionX, sectionY, sectionZ),
             budgetNanos, clock);
         cost.add(System.nanoTime() - started);
     }
 
     /**
-     * Hands over the sections changed since the last upload as their rectangles of the texture, at most
-     * {@link #UPLOADS_A_FRAME} a frame, each then counted sent, what it took added to what the frame's read cost, for
-     * the report.
+     * Hands over the sections read and changed since they were last uploaded as their rectangles of the texture, at
+     * most {@link #UPLOADS_A_FRAME} a frame, the rest waiting for the frames after, what it took added to what the
+     * frame's read cost, for the report.
      */
     public void upload(Upload upload) {
         long started = System.nanoTime();
-        sendChanged(upload);
+        int sent = 0;
+        for (int slot = 0; slot < SectionWindow.SLOTS && sent < UPLOADS_A_FRAME; slot++) {
+            if (isRead(slot) && changedSince(slot, sentAt[slot])) {
+                sent++;
+                sentAt[slot] = changes();
+                send(upload, slot);
+            }
+        }
         cost.addToLast(System.nanoTime() - started);
     }
 
@@ -187,90 +181,37 @@ public final class GameLightGrid {
     }
 
     /**
-     * Hands over the sections changed since the last upload as their rectangles of the texture, at most
-     * {@link #UPLOADS_A_FRAME}, the rest waiting for the frames after.
-     */
-    private void sendChanged(Upload upload) {
-        int sent = 0;
-        for (int slot = 0; slot < SectionWindow.SLOTS && sent < UPLOADS_A_FRAME; slot++) {
-            if (unsent[slot]) {
-                sent++;
-                unsent[slot] = false;
-                int sectionX = slot % SectionWindow.SECTIONS;
-                int sectionZ = slot / SectionWindow.SECTIONS % SectionWindow.SECTIONS;
-                int sectionY = slot / (SectionWindow.SECTIONS * SectionWindow.SECTIONS);
-                upload.rectangle(textureX(sectionX), textureY(sectionY, sectionZ), SECTION_TEXELS_WIDE,
-                    SECTION_TEXELS_HIGH, bytes.duplicate().position(slot * SECTION_BYTES)
-                        .limit((slot + 1) * SECTION_BYTES).slice());
-            }
-        }
-    }
-
-    /**
      * Has every slot uploaded again, as into a texture made anew: those read at once, the rest as they are read,
      * nearest the camera first.
      */
     public void uploadAllAgain() {
-        for (int slot = 0; slot < SectionWindow.SLOTS; slot++) {
-            unsent[slot] |= read[slot];
-            stale[slot] |= !read[slot];
-        }
+        Arrays.fill(sentAt, -1L);
     }
 
     /** How many of the window's sections hold their light as read, of {@link SectionWindow#SLOTS}. */
     public int sectionsRead() {
-        return SectionWindow.SLOTS - waiting;
+        return SectionWindow.SLOTS - waiting();
     }
 
     /** A block's byte as the grid holds it now, by its block coordinates: 0 in sections not held or not read yet. */
     public int packedAt(int x, int y, int z) {
-        int sectionX = x >> SectionSlots.SECTION_SHIFT;
-        int sectionY = y >> SectionSlots.SECTION_SHIFT;
-        int sectionZ = z >> SectionSlots.SECTION_SHIFT;
-        if (!holds(sectionX, sectionY, sectionZ)) {
-            return 0;
-        }
-        int block = ((y & (SECTION_BLOCKS - 1)) * SECTION_BLOCKS + (z & (SECTION_BLOCKS - 1))) * SECTION_BLOCKS
-            + (x & (SECTION_BLOCKS - 1));
-        return bytes.get(SectionWindow.slot(sectionX, sectionY, sectionZ) * SECTION_BYTES + block) & 0xFF;
+        int slot = slotOf(x >> SECTION_SHIFT, y >> SECTION_SHIFT, z >> SECTION_SHIFT);
+        return slot < 0 ? 0 : bytes.get(slot * SECTION_BYTES + inSection(x, y, z)) & 0xFF;
     }
 
-    /** Reads a section from the level into its slot, to be uploaded if its bytes changed or it is stale. */
+    /** Reads a section from the level into its slot. */
     private void readSection(Sections sections, int sectionX, int sectionY, int sectionZ) {
-        int slot = SectionWindow.slot(sectionX, sectionY, sectionZ);
         Arrays.fill(reading, (byte) 0);
         sections.read(sectionX, sectionY, sectionZ, reading);
-        if (stale[slot] || !bytes.slice(slot * SECTION_BYTES, SECTION_BYTES).equals(ByteBuffer.wrap(reading))) {
-            bytes.put(slot * SECTION_BYTES, reading, 0, SECTION_BYTES);
-            unsent[slot] = true;
-            stale[slot] = false;
-        }
-        markRead(slot, true);
+        store(slotOf(sectionX, sectionY, sectionZ));
     }
 
-    /**
-     * Clears a slot, counted read, its chunk gone, so there is nothing to read until it comes back; it waits to be
-     * uploaded cleared.
-     */
-    private void clearRead(int slot) {
-        clear(slot);
-        unsent[slot] = true;
-        stale[slot] = false;
-        markRead(slot, true);
-    }
-
-    /** Clears a slot's bytes. */
-    private void clear(int slot) {
-        int base = slot * SECTION_BYTES;
-        for (int at = 0; at < SECTION_BYTES; at += Long.BYTES) {
-            bytes.putLong(base + at, 0L);
-        }
-    }
-
-    private void markRead(int slot, boolean isRead) {
-        if (read[slot] != isRead) {
-            read[slot] = isRead;
-            waiting += isRead ? -1 : 1;
-        }
+    /** Hands over a slot's bytes as its section's rectangle of the texture. */
+    private void send(Upload upload, int slot) {
+        int sectionX = slot % SectionWindow.SECTIONS;
+        int sectionZ = slot / SectionWindow.SECTIONS % SectionWindow.SECTIONS;
+        int sectionY = slot / (SectionWindow.SECTIONS * SectionWindow.SECTIONS);
+        upload.rectangle(textureX(sectionX), textureY(sectionY, sectionZ), SECTION_TEXELS_WIDE, SECTION_TEXELS_HIGH,
+            bytes.slice(slot * SECTION_BYTES, SECTION_BYTES));
     }
 }
