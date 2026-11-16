@@ -1228,6 +1228,72 @@ function checkGreyWall(node, start) {
   }
 }
 
+// The stand-in check: a strip lying on the pad, half as long as this each way from the pad's centre, whose colour, a
+// light blue, comes out pale over its blocks' own warm game light; how far over the pad it lies and the reach it is
+// given, that of its blocks' light level; how blue the pad beside it must read with the strip standing in for that
+// game light, its blue over the mean of its red and green, 0-255, and how far under the red the game's light alone
+// showed its red must then lie; and how often the strip then changes colour, which must have nothing worked out again.
+const STAND_IN_HALF = 2;
+const STAND_IN_OVER = 0.04;
+const STAND_IN_COLOUR = "60c8ff";
+const STAND_IN_BLUE = 50;
+const STAND_IN_RED_LESS = 30;
+const STAND_IN_COLOURS = ["ff3030", "30ff30", "ffb030", "ff40ff", STAND_IN_COLOUR];
+// How long the game's light without the strip's blocks may take to be read and worked out before the picture is read.
+const STAND_IN_SETTLE = "80t";
+
+// A light standing in for its block's game light shows in its own colour (docs/plan.md 5): a light-blue strip lying on
+// the white pad, its cells giving off the game's own light a strip block does, leaves the pad beside it pale, its warm
+// game light under the blue; told to stand in, it stands in for each of its blocks, the pad beside it reads blue and
+// its red falls well under what the game's light alone showed. Changing the strip's colour then works nothing out
+// again; and told to stand in no longer, the pad is as it was.
+function checkStandIn(node, start) {
+  if (!drawsHere(node, "stand-in")) {
+    return;
+  }
+  if (!must(node, "luminel:status").stand_ins) {
+    skip("stand-in", "the backend drawing has no light stand in");
+    return;
+  }
+  const centre = layPad(node, start);
+  const [x, y, z] = centre.map(Math.floor);
+  const cells = `${x - STAND_IN_HALF} ${y} ${z} ${x + STAND_IN_HALF} ${y} ${z}`;
+  const ends = `${pos([x - STAND_IN_HALF, y + STAND_IN_OVER, z + 0.5])} `
+    + `${pos([x + STAND_IN_HALF + 1, y + STAND_IN_OVER, z + 0.5])}`;
+  const spots = { beside: onPad(centre, 0, 1) };
+  const blueness = (reading) => Math.round(tint(reading.beside, "b"));
+  try {
+    fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
+    const alone = read(node, `wait ${STAND_IN_SETTLE}`, spots);
+    const over = read(node, `luminel:light add strip ${ends} colour=${STAND_IN_COLOUR} `
+      + `reach=${STRIP_BLOCK_LIGHT} facing=0,1,0; wait ${STAND_IN_SETTLE}`, spots);
+    const standing = read(node, `luminel:light move strip ${ends} standin=on; wait ${STAND_IN_SETTLE}`, spots);
+    photograph(node, "stand-in");
+    const placed = must(node, "luminel:lights").rows.find((row) => row.name === "strip");
+    expect(placed.stands_in_for === 2 * STAND_IN_HALF + 1, "a strip told to stand in stands in for each block it"
+      + " lies in that gives off light", `${placed.stands_in_for} blocks; ${must(node, "luminel:status").standing_in}`);
+    expect(blueness(standing) >= STAND_IN_BLUE
+      && standing.beside.r <= alone.beside.r - STAND_IN_RED_LESS,
+      "standing in for its blocks' game light, a light-blue strip leaves the pad beside it blue, not pale",
+      `blueness ${blueness(alone)} by the game's light alone, ${blueness(over)} with the strip over it, `
+      + `${blueness(standing)} standing in; red ${Math.round(alone.beside.r)}, ${Math.round(over.beside.r)}, `
+      + `${Math.round(standing.beside.r)}`);
+    const workedOut = must(node, "luminel:status").worked_out;
+    for (const colour of STAND_IN_COLOURS) {
+      must(node, `luminel:light move strip ${ends} colour=${colour}; wait 5t`);
+    }
+    const after = must(node, "luminel:status").worked_out;
+    expect(after === workedOut, "changing a stand-in light's colour works the game's light out no further",
+      `worked out ${workedOut} times before ${STAND_IN_COLOURS.length} colours, ${after} after`);
+    const back = read(node, `luminel:light move strip ${ends} standin=off; wait ${STAND_IN_SETTLE}`, spots);
+    expect(Math.abs(blueness(back) - blueness(over)) <= STILL && Math.abs(back.beside.r - over.beside.r) <= STILL,
+      "told to stand in no longer, the strip lies over its blocks' game light as before",
+      `blueness ${blueness(back)}, red ${Math.round(back.beside.r)}`);
+  } finally {
+    send(node, `?server fill ${cells} minecraft:air`);
+  }
+}
+
 // --- Ships -----------------------------------------------------------------------------------------------------------
 
 // The deck of the ship the ship checks build: white concrete one block thick on the pad, reaching so many blocks each
@@ -1558,6 +1624,10 @@ const CHECKS = {
   "grey-wall": {
     run: checkGreyWall, smoke: false,
     about: "a strip on a grey wall, its blocks giving off the game's light, lights the wall by it in its colour",
+  },
+  "stand-in": {
+    run: checkStandIn, smoke: false,
+    about: "a light standing in for its blocks' game light shows in its own colour, not pale over their warm white",
   },
   "ship-light": {
     run: checkShipLight, smoke: false,
