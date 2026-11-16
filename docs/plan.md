@@ -1390,7 +1390,7 @@ get lights from data too. The Java API is untouched; a hook for mods to list blo
   group a section, each light by its handle, so a change in a section touches only the lights that changed. The groups
   rank low, so a mod's lights are drawn first. At most 1,024 are placed, the nearest sections' first (a section's
   nearest where it gets only some), chosen again when the blocks found change, or the camera has moved four blocks
-  while more are found than placed; the registry's own cap of 4,096, past which it sets the farthest aside, is never
+  while more are found than placed, those no longer wanted taken away before any is placed; the registry's own cap of 4,096, past which it sets the farthest aside, is never
   reached.
   1,024 is four times what a backend draws, so those in sight are placed however the camera turns, and each frame's
   ranking stays a quarter of what the cap would let it be. Nothing is kept or read while no pack lists a block or no

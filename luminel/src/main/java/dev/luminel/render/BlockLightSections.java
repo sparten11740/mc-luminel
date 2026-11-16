@@ -123,6 +123,8 @@ public final class BlockLightSections extends SectionSlots {
         /** How many of its blocks' lights are to be placed, the nearest, and whether they are. */
         int wanted;
         boolean placedAsWanted = true;
+        /** The lights wanted of it, by their first blocks, while they are being placed. */
+        Long2ObjectMap<Run> toPlace;
         double distance;
     }
 
@@ -269,6 +271,7 @@ public final class BlockLightSections extends SectionSlots {
         }
         section.wanted = 0;
         section.placedAsWanted = true;
+        section.toPlace = null;
     }
 
     private boolean movedFar(double x, double y, double z) {
@@ -315,32 +318,43 @@ public final class BlockLightSections extends SectionSlots {
         return squared;
     }
 
-    /** Places and takes away lights until each section has those wanted of it, or the clock passes the deadline. */
+    /**
+     * Takes away the lights no longer wanted, then places those wanted, the nearest sections' first, until each section
+     * has its own or the clock passes the deadline: never more than {@link #MOST_PLACED} at once.
+     */
     private void place(double x, double y, double z, long deadline, LongSupplier clock) {
         for (Section section : nearestFirst) {
-            if (!section.placedAsWanted && !place(section, x, y, z, deadline, clock)) {
+            if (!section.placedAsWanted) {
+                section.toPlace = wanted(section, x, y, z);
+                takeAwayUnwanted(section);
+            }
+        }
+        for (Section section : nearestFirst) {
+            if (!section.placedAsWanted && !add(section, deadline, clock)) {
                 return;
             }
         }
     }
 
-    /** Gives a section the lights wanted of it; whether it was done before the deadline. */
-    private boolean place(Section section, double x, double y, double z, long deadline, LongSupplier clock) {
-        Long2ObjectMap<Run> wanted = wanted(section, x, y, z);
+    private void takeAwayUnwanted(Section section) {
         ObjectIterator<Long2ObjectMap.Entry<Placed>> placed = section.placed.long2ObjectEntrySet().iterator();
         while (placed.hasNext()) {
             Long2ObjectMap.Entry<Placed> light = placed.next();
-            if (!light.getValue().run().equals(wanted.get(light.getLongKey()))) {
+            if (!light.getValue().run().equals(section.toPlace.get(light.getLongKey()))) {
                 light.getValue().handle().remove();
                 placed.remove();
                 lightsPlaced--;
             }
         }
+    }
+
+    /** Places the lights wanted of a section that are not yet; whether it was done before the deadline. */
+    private boolean add(Section section, long deadline, LongSupplier clock) {
         if (section.group == null) {
             section.group = owner.group().priority(LightPriority.LOW);
         }
         int sinceClock = 0;
-        for (Long2ObjectMap.Entry<Run> light : wanted.long2ObjectEntrySet()) {
+        for (Long2ObjectMap.Entry<Run> light : section.toPlace.long2ObjectEntrySet()) {
             long block = light.getLongKey();
             if (section.placed.containsKey(block)) {
                 continue;
@@ -355,6 +369,7 @@ public final class BlockLightSections extends SectionSlots {
             lightsPlaced++;
         }
         section.placedAsWanted = true;
+        section.toPlace = null;
         return true;
     }
 

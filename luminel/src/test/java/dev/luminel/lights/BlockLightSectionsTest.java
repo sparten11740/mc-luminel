@@ -122,6 +122,18 @@ class BlockLightSectionsTest {
     }
 
     @Test
+    void theNearestSectionsTakeOverWithoutEverPlacingMoreThanTheMost() {
+        for (int section = 0; section < 6; section++) {
+            fillLayer(-3 + section, 4, 0);
+        }
+        frame(-12, 64, 8);
+        AtomicLong clock = new AtomicLong();
+        sections.frame(this::read, 12, 64, 8, () -> clock.getAndAdd(SLOW));
+        assertTrue(registry.count() <= BlockLightSections.MOST_PLACED, registry.count() + " lights placed");
+        assertTrue(placedIn(1) > 0, "the frame placed some of the nearer sections' lights");
+    }
+
+    @Test
     void aFrameReadsAndPlacesOnlyAsItsBudgetAllows() {
         for (int section = 0; section < 3; section++) {
             fillLayer(section, 4, 0);
