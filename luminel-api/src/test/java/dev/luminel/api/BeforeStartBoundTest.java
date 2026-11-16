@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.Test;
  * light placed is kept, past it a light is let go, its handle coming back removed, as are the positions a group's
  * lights given at once add past it; what was kept, no more, is handed over as Luminel starts.
  */
+@Tag("startsApi")
 class BeforeStartBoundTest {
     @Test
     void pastTheBoundLightsAreLetGoAndOnlyWhatWasKeptIsHandedOver() {

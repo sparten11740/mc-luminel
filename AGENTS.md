@@ -30,7 +30,8 @@ the example and its copy together, and the guide's prose with any change to what
   and Fabric, each node named `<minecraft>-<loader>`. `./gradlew build` builds them all; `./gradlew
   :luminel:<node>:build` does one, as `:luminel:1.21.11-neoforge:build`. Jars land in `build/libs` as
   `luminel-<version>+<minecraft>-<loader>.jar`. Every node's build runs the registry's unit tests (`luminel/src/test`,
-  JUnit, each class in a JVM of its own as the API starts once in one): handles and clearing, a group's lights set at
+  JUnit, in one JVM sharing one start of the API, those tagged `startsApi`, which start it themselves, a JVM a class,
+  as the API starts once in a JVM; `luminel/unit-tests.gradle.kts`): handles and clearing, a group's lights set at
   once, flashes, the blocks lights stand in for (those a light lies in or touches, counted as lights come, move and go,
   the count of changes still while only colours change or frames are drawn, a light moved twice in a second standing in
   for none until it rests, one taken away while drawn keeping its blocks until its fade ends), the game's light without
@@ -74,8 +75,8 @@ the example and its copy together, and the guide's prose with any change to what
   starts, its version against the library's, the Java examples of the README and the guide (`docs/guide.md`), held
   verbatim in `src/test`'s `dev.luminel.examples`, outside the API's package, so they compile against its public types
   alone, beside stand-ins for the few classes of Minecraft's they name, and run (the guide's against an engine noting
-  what each hands it), and that its compiled classes name nothing but Java, JOML and the API. They start the API,
-  which starts once in a JVM, so each test class runs in a JVM of its own.
+  what each hands it), and that its compiled classes name nothing but Java, JOML and the API. Those that start the
+  API are tagged `startsApi` and run a JVM a class, as the node's do.
 - `luminel-packs/` builds Luminel for Shader Packs (`luminel_packs`), the optional jar beside Luminel that writes a
   patched copy of each shader pack it knows on the player's machine (docs/shader-packs.md), one jar per loader,
   `luminel-packs-<version>+neoforge.jar` and `+fabric.jar` in `build/libs`, at its own version

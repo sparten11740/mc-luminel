@@ -46,10 +46,10 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
-tasks.test {
-    useJUnitPlatform()
-    // The API starts once in a game, and its tests start it, so each test class runs in a JVM of its own.
-    forkEvery = 1
+extra["testSources"] = file("src/test/java")
+apply(from = treeDir.resolve("unit-tests.gradle.kts"))
+
+tasks.withType<Test>().configureEach {
     // The library's version, which the version LuminelApi.atLeast answers by must match.
     systemProperty("luminel.version", version.toString())
     // The README and the guide, whose Java examples the tests find held verbatim in src/test's dev.luminel.examples.

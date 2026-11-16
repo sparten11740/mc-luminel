@@ -11,6 +11,7 @@ import dev.luminel.api.LuminelApi;
 import dev.luminel.api.SegmentLight;
 import dev.luminel.backend.DrawnLight;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.Test;
  * registry they are drawn as they were last set, with their group's settings, shadows and smoothing among them, and the
  * ones removed meanwhile are not.
  */
+@Tag("startsApi")
 class HandOverTest {
     @Test
     void lightsPlacedBeforeLuminelStartsAreDrawnOnceItHas() {

@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.Test;
  * Luminel with that light, those given and no others, clearing or renewing it before then doing nothing; from then on
  * refused off the main thread, as its lights are.
  */
+@Tag("startsApi")
 class SettingsBeforeFirstLightTest {
     /** The engine the API is started with, once for this class, as the API starts once in a JVM. */
     private static final RecordingEngine ENGINE = new RecordingEngine();

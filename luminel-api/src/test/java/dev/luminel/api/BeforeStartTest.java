@@ -12,6 +12,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 
@@ -24,6 +25,7 @@ import org.junit.jupiter.api.TestMethodOrder;
  * light, while owners and groups are made, given settings before their first light and the status read on any, and
  * Luminel starts only once.
  */
+@Tag("startsApi")
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class BeforeStartTest {
     /** The engine Luminel starts, which notes what it is handed. */

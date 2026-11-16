@@ -13,6 +13,7 @@ import org.joml.Matrix4d;
 import org.joml.Vector3d;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -21,6 +22,7 @@ import org.junit.jupiter.api.Test;
  * handed, as Luminel's would be once started. Each hands Luminel what the guide says it does, and each pose puts its
  * lights where the guide says, so an example that compiles but no longer does what its section teaches fails here.
  */
+@Tag("startsApi")
 class GuideExamplesTest {
     /** The engine the API is started with, once for this class, as the API starts once in a JVM. */
     private static final RecordingEngine ENGINE = new RecordingEngine();

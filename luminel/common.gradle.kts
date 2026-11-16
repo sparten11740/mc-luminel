@@ -28,11 +28,8 @@ dependencies {
     "testRuntimeOnly"("org.junit.platform:junit-platform-launcher")
 }
 
-tasks.named<Test>("test") {
-    useJUnitPlatform()
-    // The API starts once in a game, and its tests start it, so each test class runs in a JVM of its own.
-    forkEvery = 1
-}
+extra["testSources"] = parent!!.projectDir.resolve("src/test/java")
+apply(from = parent!!.projectDir.resolve("unit-tests.gradle.kts"))
 
 // The halves of dev/luminel/platform each loader's build takes: its own. The other loader's half (its entry point
 // and event wiring) is left out of the node's build.
