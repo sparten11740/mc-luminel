@@ -88,12 +88,19 @@ const FADE_SAMPLES = 8;
 const FADE_GONE_BY = 6;
 const FADE_BETWEEN = [0.15, 0.85];
 // The smooth check: how long the frames are watched once a light is recoloured, long enough for the tick's keyframe and
-// the tick it is eased over; the share of the way from the old colour to the new a frame's colour must lie strictly
-// within to count as part-way; and how far a part-way frame's share may stray from its partial tick, which it eases
-// by, a channel's rounding to a whole 255th among it.
-const WATCH = "4t";
+// the tick it is eased over, with a frame after it at ten frames a second; the share of the way from the old colour to
+// the new a frame's colour must lie strictly within to count as part-way; how far a part-way frame's share may stray
+// from its partial tick, which it eases by, a channel's rounding to a whole 255th among it; how many rounds at most set
+// the light from red to blue and back, each change watched, until a frame part-way is seen; and over how many ticks the
+// rounds' changes are spread. A change is eased over the tick after it, so only a frame within that tick shows it
+// part-way. At fewer frames than ticks the game runs its ticks in a batch before each frame (two at its least frame
+// cap, ten a second), and a script's first step lands on a batch's first tick, whose change the batch's next tick
+// finishes before any frame is drawn; so each round waits a tick more before its changes than the last, up to two.
+const WATCH = "5t";
 const PART_WAY = [0.05, 0.95];
 const EASED_WITHIN = 0.02;
+const SMOOTH_ROUNDS = 6;
+const SMOOTH_SPREAD = 3;
 // Its light's two colours, rrggbb, pure red and pure blue, so that a frame's blue share is how far it was eased.
 const SMOOTH_RED = "ff0000";
 const SMOOTH_BLUE = "0000ff";
@@ -710,9 +717,12 @@ function blueShare(colour) {
 
 // A light changes smoothly between ticks, as groups do unless told not to (docs/plan.md 3): a red light over the pad
 // set blue is handed to the backend frame by frame red until the tick's keyframe, then part-way from red to blue by
-// each frame's partial tick, then blue, and the pad under it turns blue; set back red with its group no longer smooth,
-// every frame from the change on is handed it red, and the pad turns red. Blockpilot's pixels read only the last frame
-// before a tick, near its end, so the frames are read as handed (luminel:watch) and the pad once settled.
+// each frame's partial tick, then blue, and set back red likewise; the pad under it turns blue; set back red with its
+// group no longer smooth, every frame from the change on is handed it red, and the pad turns red. Blockpilot's pixels
+// read only the last frame before a tick, near its end, so the frames are read as handed (luminel:watch) and the pad
+// once settled. At a low frame rate the tick a change is eased over may hold no frame, so the light goes from red to
+// blue and back, its changes put on later ticks round by round, until a frame part-way is seen, every change held to
+// its partial ticks.
 function checkSmooth(node, start) {
   if (!drawsHere(node, "smooth")) {
     return;
@@ -722,21 +732,22 @@ function checkSmooth(node, start) {
   const spots = { lit: centre };
   const before = read(node, "", spots);
   const red = read(node, addLight("smoother", at, SMOOTH_RED), spots);
-  const eased = must(node, `luminel:watch start ${pos(at)}; luminel:light move smoother ${pos(at)} `
-    + `colour=${SMOOTH_BLUE}; wait ${WATCH}; luminel:watch stop`).rows ?? [];
-  const blue = read(node, "", spots);
+  const changes = [];
+  for (let round = 0; round < SMOOTH_ROUNDS && !changes.some((watched) => watched.partWay.length > 0); round++) {
+    const delay = round % SMOOTH_SPREAD;
+    changes.push(watchChange(node, at, SMOOTH_BLUE, delay), watchChange(node, at, SMOOTH_RED, delay));
+  }
+  const blue = read(node, `luminel:light move smoother ${pos(at)} colour=${SMOOTH_BLUE}`, spots);
   const hard = must(node, `luminel:smooth off; luminel:watch start ${pos(at)}; `
     + `luminel:light move smoother ${pos(at)} colour=${SMOOTH_RED}; wait ${WATCH}; luminel:watch stop`).rows ?? [];
   const redAgain = read(node, "", spots);
-  const shares = eased.map((frame) => blueShare(frame.colour));
-  const partWay = eased.filter((frame, at) => shares[at] > PART_WAY[0] && shares[at] < PART_WAY[1]);
-  const byPartialTick = partWay.every((frame) => Math.abs(blueShare(frame.colour) - frame.partial) <= EASED_WITHIN);
-  const inOrder = shares.every((share, at) => at === 0 || share >= shares[at - 1]);
-  const endsBlue = shares.length > 0 && shares[shares.length - 1] === 1;
-  expect(partWay.length > 0 && byPartialTick && inOrder && endsBlue,
-    "a light set from red to blue is eased between them over the tick, each frame by its partial tick",
-    `${eased.length} frames, ${partWay.length} part-way: `
-      + eased.map((frame) => `${frame.colour}@${Number(frame.partial).toFixed(2)}`).join(" "));
+  const partWay = changes.reduce((count, watched) => count + watched.partWay.length, 0);
+  const frames = changes.reduce((count, watched) => count + watched.frames.length, 0);
+  const shown = changes.find((watched) => watched.partWay.length > 0 || !watched.held) ?? changes[changes.length - 1];
+  expect(partWay > 0 && changes.every((watched) => watched.held),
+    "a light set from red to blue and back is eased between them over the tick, each frame by its partial tick",
+    `${changes.length} changes, ${frames} frames, ${partWay} part-way; to ${shown.to}: `
+      + shown.frames.map((frame) => `${frame.colour}@${Number(frame.partial).toFixed(2)}`).join(" "));
   const allRed = hard.length > 0 && hard.every((frame) => frame.colour === SMOOTH_RED);
   expect(allRed, "with smoothing off, every frame from the change on is handed the light as set",
     `${hard.length} frames: ${[...new Set(hard.map((frame) => frame.colour))].join(" ")}`);
@@ -744,6 +755,24 @@ function checkSmooth(node, start) {
     change(before, redAgain, "lit", "r")];
   expect(redTint >= LIT && blueTint >= LIT && redAgainTint >= LIT, "the pad under it turns red, blue and red again",
     `red +${redTint}, blue +${blueTint}, red again +${redAgainTint}`);
+}
+
+/**
+ * Sets the smooth check's light at a place to a colour, red or blue, the other before, so many ticks after watching
+ * starts, and watches the frames handed to the backend: the colour set, the frames, those part-way between the two
+ * colours, and whether the change held as easing has it: each part-way frame as far on as its partial tick, no frame
+ * further back than the one before, and the last at the colour set.
+ */
+function watchChange(node, at, to, delay) {
+  const rows = must(node, `luminel:watch start ${pos(at)}; ${delay > 0 ? `wait ${delay}t; ` : ""}`
+    + `luminel:light move smoother ${pos(at)} colour=${to}; wait ${WATCH}; luminel:watch stop`).rows ?? [];
+  const frames = rows.map((frame) => ({ ...frame,
+    share: to === SMOOTH_BLUE ? blueShare(frame.colour) : 1 - blueShare(frame.colour) }));
+  const partWay = frames.filter((frame) => frame.share > PART_WAY[0] && frame.share < PART_WAY[1]);
+  const byPartialTick = partWay.every((frame) => Math.abs(frame.share - frame.partial) <= EASED_WITHIN);
+  const inOrder = frames.every((frame, index) => index === 0 || frame.share >= frames[index - 1].share);
+  const endsSet = frames.length > 0 && frames[frames.length - 1].share === 1;
+  return { to, frames, partWay, held: byPartialTick && inOrder && endsSet };
 }
 
 // A segment light lights a band along its whole length (docs/plan.md 3): a red segment over the pad lights the spots

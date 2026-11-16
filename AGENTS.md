@@ -148,10 +148,13 @@ the example and its copy together, and the guide's prose with any change to what
 - The play tests: `moves` (a light moved from three blocks west of the centre to three east tints the spot under it
   there, the western one back as it was), `fades` (sampled a tick apart once removed, the spot shows part of its tint on
   the way and none by the sixth tick), `smooth` (a red light over the pad set blue is handed to the backend red until
-  the tick's keyframe, then each frame part-way by its partial tick, at least one frame strictly between, then blue;
-  set back red with `luminel:smooth off`, every frame from the change on is handed red; the pad turns red, blue and red
-  again; read frame by frame through `luminel:watch`, as Blockpilot's `pixels` reads only the last frame before a
-  tick), `segment` (a segment six blocks long tints the pad under both ends and its
+  the tick's keyframe, then each frame part-way by its partial tick, then blue, and set back red likewise; it goes
+  from red to blue and back, at most six times, until a frame strictly between is seen, each round's changes a tick
+  later than the last's, up to two, as at fewer frames than ticks the game runs its ticks in a batch before each frame
+  and only a change on the batch's last tick shows part-way (at a cap of ten frames a second the first round showed
+  none, the second two); set back red with `luminel:smooth off`, every frame from the change on is handed red; the pad
+  turns red, blue and red again; read frame by frame through `luminel:watch`, as Blockpilot's `pixels` reads only the
+  last frame before a tick), `segment` (a segment six blocks long tints the pad under both ends and its
   middle, which a point at its middle with its reach could not, and not three blocks past its end or four beside it),
   `spot` (a red light of reach 6 hung three blocks over the pad: as a point it tints the pad 2.5 blocks east of the
   spot under it by at least 20; as a spot aimed straight down in a cone of 10 and 20 degrees it tints the spot under
