@@ -433,3 +433,78 @@ tests, each node in a client of its own, with two other agents' dev clients runn
 
 Not played: Fabric, 26.1.2, 26.2, Sodium or a shader pack; the smoothing was read frame by frame as handed to the
 backend and on the settled picture, not judged by eye in motion.
+
+## Every check on every node, 16 Nov 2026
+
+How: `node tools/playtest.mjs --node <node>`, no check named, on each of the ten nodes, two dev clients at a time, and
+on 1.21.1 NeoForge again with `--mods sable` (Sable 2.0.6 with its companion 1.6.0, so beside Veil); no renderer or
+shader pack, on the Apple M1 Max (OpenGL 4.1 through Metal on every node, 26.2 and 26.3 among them). First at 0bd8606,
+main with the night's spot lights, shadows, line lights, surface colour and gain near the source, tiles, easing between
+ticks, Veil-safe shaders and the shader-pack switch; the lights standing in for their blocks' game light (7f9b062 to
+f24726b) landed while the last pair played, so every node was played again at f24726b, with the `stand-in` check. At
+each commit `./gradlew build`, every node's unit tests among it, and `node tools/audit.mjs` held ("Every jar holds
+up"), and `node tools/boot.mjs` booted all ten jars on their servers, Luminel's client half idle on each. The first
+pair played beside the boots and another session's client, the machine's load up to 100, so the timer's readings are
+no measure of cost.
+
+| Node | 0bd8606: held, skipped, failed | f24726b: held, skipped, failed |
+|---|---|---|
+| 1.21.1-fabric | 21, 7, 0 | 22, 7, 0 |
+| 1.21.1-neoforge | 21, 7, 0 | 22, 7, 0 |
+| 1.21.1-neoforge, `--mods sable` | 24, 4, 0 | 25, 4, 0 |
+| 1.21.11-fabric | 21, 7, 0 | 22, 7, 0 |
+| 1.21.11-neoforge | 21, 7, 0 | 22, 7, 0 |
+| 26.1.2-fabric | 21, 7, 0 | 22, 7, 0 |
+| 26.1.2-neoforge | 21, 7, 0 | 22, 7, 0 |
+| 26.2-fabric | 20, 8, 0 | 21, 8, 0 |
+| 26.2-neoforge | 20, 8, 0 | 21, 8, 0 |
+| 26.3-fabric | 20, 8, 0 | 21, 8, 0 |
+| 26.3-neoforge | 20, 8, 0 | 21, 8, 0 |
+
+Nothing failed, so nothing was played again. Skipped: `packs`, `contract`, `fog` and `bloom` on every row, no shader
+pack being in use; `ship-light`, `ship-cabin` and `ship-roof` wherever Sable was not in the run (it is pinned for 1.21.1
+NeoForge alone); `timer` on 26.2 and 26.3, whose pass goes untimed on this Mac. Every other check held on every row:
+`loads`, `in-world`, `lights`, `moves`, `fades`, `smooth`, `segment`, `spot`, `overlap`, `strength`, `surface`, `cap`,
+`sight`, `room`, `walls`, `mounted`, `end`, `cove`, `grey-wall`, `stand-in` (at f24726b), `timer` where timed and
+`quiet`, and under Sable the three ship checks. The readings were the same on both loaders of a version and at both
+commits, to a unit or two, but for the steps of `fades`, the frames `smooth` was handed and the timer:
+
+| Check | 1.21.1 | 1.21.11 | 26.1.2, 26.2, 26.3 |
+|---|---|---|---|
+| `lights`, red and blue | +88, +75 | +89, +73 | +89, +71 |
+| `moves`, where it went and where it was | +88, 0 | +89, 0 | +89, 0 |
+| `segment`, west, middle, east | 91, 120, 91 | 91, 121, 91 | 91, 121, 91 |
+| `spot`: a point beside; the spot under, beside; aimed sideways | +24; +91, 0; 0 | the same | the same |
+| `overlap`, three warm lights | 233 218 201 | 232 216 205 | 232 216 206 |
+| `strength`, the pad and the dark room's floor | +101, +110 | +101, +110 | +101, +110 |
+| `surface`: the pad's and lime wool's redness, black's red | +88, +58, +8 | +89, +58, +8 | +89, +58, +8 |
+| `cap` and `sight`: drawn of placed, the red light's spot | 256 of 301, +88 | 256 of 301, +89 | 256 of 301, +89 |
+| `room`, red and blue; between them | +84, +77; 0 | +84, +77; 0 | +84, +77; 0 |
+| `walls`: open, west and east; walled; shadows off | +71, +33; 0; +33 | +72, +33; 0; +33 | +72, +33; 0; +33 |
+| `mounted`, under the strip and beside the lamp | +87, +79 | +87, +79 | +88, +79 |
+| `end` | +102 | +103 | +103 |
+| `cove`, 0.15 and 0.6 blocks up | +78, +50 | +78, +50 | +78, +50 |
+| `grey-wall` | +108 to +111 | +107, +108 | +107 to +109 |
+| `stand-in`, blueness: game light alone, strip over, standing in | -6, 24, 74 | -9, 22, 82 | -8 to -6, 21 to 23, 84 |
+| `timer`, 1 and 64 lights, ms | 0.10 to 0.20, 1.10 to 1.33 | 0.05 to 0.23, 1.05 to 1.30 | 0.11 to 0.28, 1.18 to 1.23 |
+
+The timer's last column is 26.1.2's alone; the walled reading and the one with shadows off are the pad east of the
+wall. `fades` read 89, then 57 to 69, 28 to 31 and 0 to 10 a tick apart, and nothing (1 on 1.21.1) from the fifth tick.
+`smooth` was handed 22 to 24 frames over the four ticks it watches, five or six of them part-way, each by its partial
+tick, and the light as set in every frame with smoothing off. `stand-in` stood in for all five blocks on every node, the
+pad's red beside the strip falling from 169 to 178 by the game's light alone to 105 to 107, the game's light worked out
+once and not again over five colours, and the pad back as it was once the strip stood in no longer. Under Sable, at
+both commits: `ship-light` the deck +89 and 0 where it had been once moved; `ship-cabin` the floor +196 and the pad
+outside 0, turned or not; `ship-roof` 0 under the table, +36 past its edge and +126 once it moved; and `quiet` held
+beside Veil.
+
+Near their bars, though steady: lime wool in `surface` read +58 in all 22 runs, where it must stay at or under 0.7 of
+the pad's +88 or +89 (61.6 or 62.3), so a change of a few units in how either is lit would fail it; it did not move
+between runs, loaders, trees or commits, so it is not flaky here. `smooth` was handed only 6 frames, one part-way, on
+1.21.11 and 26.1.2 NeoForge in the first round, each the first of its pair, while the other client started (and for
+1.21.11 the boots ran too): it needs one frame part-way, so a frame rate much under 20 could fail it with nothing
+wrong.
+
+Not played: Sodium, Embeddium, Iris or any shader pack (so `packs`, `contract`, `fog` and `bloom` not at all), Vulkan,
+Sable anywhere but 1.21.1 NeoForge, or Veil held as the backend. No screenshots were taken or looked at, and no cost
+was measured.
