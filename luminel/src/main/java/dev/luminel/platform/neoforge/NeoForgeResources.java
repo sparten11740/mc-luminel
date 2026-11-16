@@ -1,8 +1,8 @@
 package dev.luminel.platform.neoforge;
 
 import dev.luminel.Luminel;
-import dev.luminel.blocks.BlockLightLoader;
-import dev.luminel.blocks.BuiltInPack;
+import dev.luminel.lightfiles.LightFileLoader;
+import dev.luminel.lightfiles.BuiltInPack;
 import net.minecraft.network.chat.Component;
 //? if >=1.21.11 {
 import net.minecraft.resources.Identifier;
@@ -26,11 +26,11 @@ final class NeoForgeResources {
     private NeoForgeResources() {
     }
 
-    static void wire(IEventBus modBus, BlockLightLoader blockLights) {
+    static void wire(IEventBus modBus, LightFileLoader blockLights) {
         modBus.addListener(NeoForgeResources::offerPack);
         //? if >=1.21.11 {
         modBus.addListener((AddClientReloadListenersEvent event) -> event.addListener(
-            Identifier.fromNamespaceAndPath(Luminel.MOD_ID, BlockLightLoader.NAME), blockLights));
+            Identifier.fromNamespaceAndPath(Luminel.MOD_ID, LightFileLoader.NAME), blockLights));
         //?} else
         /*modBus.addListener((RegisterClientReloadListenersEvent event) -> event.registerReloadListener(blockLights));*/
     }

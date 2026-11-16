@@ -1,4 +1,4 @@
-package dev.luminel.blocks;
+package dev.luminel.lightfiles;
 
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;

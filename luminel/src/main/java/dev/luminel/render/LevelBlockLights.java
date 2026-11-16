@@ -1,7 +1,7 @@
 package dev.luminel.render;
 
-import dev.luminel.blocks.BlockLightRules;
-import dev.luminel.blocks.StateLight;
+import dev.luminel.lightfiles.BlockLightRules;
+import dev.luminel.lightfiles.StateLight;
 import java.util.function.Supplier;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;

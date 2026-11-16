@@ -470,8 +470,8 @@ the build: change the example and its copy together, and the guide's prose with 
   `render/GameLight` reads the game's light, which the surfaces it lights are taken to lie in. `compat/InstalledMods`
   says what the loader says of other mods, and `compat/ApiCopies` warns as Luminel starts when another mod's jar
   carries a copy of the API (its class loader finding it twice, or the API loaded from a jar not Luminel's);
-  `blocks/` the lights resource packs give blocks (docs/block-lights.md, docs/plan.md 8): `BlockLightFile` a pack's
-  file as read, through `LinedJson` so each mistake has its line, into `BlockLightRule`s; `BlockLightLoader` reads
+  `lightfiles/` the lights resource packs give blocks (docs/block-lights.md, docs/plan.md 8): `LightFile` a pack's
+  file as read, through `LinedJson` so each mistake has its line, into `BlockLightRule`s; `LightFileLoader` reads
   every `assets/<namespace>/luminel/block_lights/*.json` each time the game loads its resources; `BlockLightRules`
   answers each block state's `StateLight`, worked out once a state (a block's own entry before a tag's, files by
   priority); `BuiltInPack` names the resource pack the jar carries in `resources/resourcepacks`;
@@ -571,7 +571,7 @@ the build: change the example and its copy together, and the guide's prose with 
   `tools/include.mjs`. `platform/neoforge/` and `platform/fabric/` hold each loader's entry point, which starts the
   client with its loader's mod list and config folder, ticks it, registers the command and tells it of chunks
   arriving in the client level and leaving it, each loader's `NeoForgeResources` or `FabricResources`, which has the
-  game call `BlockLightLoader` as it loads its resources (NeoForge's reload-listener events; on Fabric the game's own
+  game call `LightFileLoader` as it loads its resources (NeoForge's reload-listener events; on Fabric the game's own
   resource manager, told once the client has started) and offers the built-in resource pack (`AddPackFindersEvent`,
   Fabric's resource loader), and each loader's `mixin/ClientLevelMixin`, handing it, through `StartedClient`, every
   block the client level changes (`ClientLevel.setBlocksDirty`, the same on every version), and
@@ -736,7 +736,7 @@ the build: change the example and its copy together, and the guide's prose with 
   past it), a section read again only as a block changes in one that holds listed blocks, a chunk arrives, or in
   turn, one a frame; at most 256 lights are kept of a section and 1,024 placed. Nothing
   scans anything every tick without a bound. A performance claim is measured in game, never assumed.
-- **Dependencies point one way.** `api` <- `lights` <- `backend`, `compat` and `blocks` <- `render` <- the client
+- **Dependencies point one way.** `api` <- `lights` <- `backend`, `compat` and `lightfiles` <- `render` <- the client
   (`LuminelClient` and the classes beside it at the root of `dev.luminel`, with `client/`, which use each other) <-
   `platform/`, and a version tree's classes keep the order of their packages; `Luminel`, the id and the log, every
   package uses. So `backend/` holds what every backend implements and the helpers they share, the backends sit in

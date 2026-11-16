@@ -7,7 +7,7 @@ import dev.luminel.api.LuminelApi;
 import dev.luminel.backend.Backend;
 import dev.luminel.backend.BackendSelector;
 import dev.luminel.backend.Frame;
-import dev.luminel.blocks.BlockLightLoader;
+import dev.luminel.lightfiles.LightFileLoader;
 import dev.luminel.client.ClientConfig;
 import dev.luminel.compat.ApiCopies;
 import dev.luminel.compat.InstalledMods;
@@ -57,8 +57,8 @@ public final class LuminelClient {
     /** The lights drawn as lines in the world while {@code /luminel debug} has it on. */
     private final DebugOverlay debug = new DebugOverlay();
     /** The lights resource packs give blocks (docs/block-lights.md), read with the game's resources. */
-    private final BlockLightLoader blockLightPacks = new BlockLightLoader();
-    private final LevelBlockLights blockLights = new LevelBlockLights(blockLightPacks::rules);
+    private final LightFileLoader lightFiles = new LightFileLoader();
+    private final LevelBlockLights blockLights = new LevelBlockLights(lightFiles::rules);
     /** The backend that drew the last frame; none until one has. */
     private Backend active = Backend.NONE;
     /** How many lights the last frame handed its backend, fading ones among them. */
@@ -407,8 +407,8 @@ public final class LuminelClient {
     }
 
     /** What reads the lights resource packs give blocks, which the loader's entry point has the game call. */
-    public BlockLightLoader blockLightPacks() {
-        return blockLightPacks;
+    public LightFileLoader lightFiles() {
+        return lightFiles;
     }
 
     /** The lights resource packs give blocks, as kept for the level the player is in. */

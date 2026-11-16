@@ -311,7 +311,7 @@ public final class PlayTestCommands {
             .put("ship_shadows", client.depthLights().shipShadows()
                 && client.activeBackend().capabilities().shipShadows())
             .put("block_lights", client.blockLights().report())
-            .put("block_lights_read", client.blockLightPacks().timesRead()));
+            .put("block_lights_read", client.lightFiles().timesRead()));
     }
 
     /** What luminel:packs answers: a resource pack turned on or off, or the game's resources loaded again. */

@@ -1,4 +1,4 @@
-package dev.luminel.blocks;
+package dev.luminel.lightfiles;
 
 import dev.luminel.Luminel;
 import java.io.IOException;
@@ -19,7 +19,7 @@ import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
  * (docs/block-lights.md), each time the game loads its resources (as it starts, and on F3+T), logging each mistake
  * once with its file and line. The loader's entry point has the game call it.
  */
-public final class BlockLightLoader implements ResourceManagerReloadListener {
+public final class LightFileLoader implements ResourceManagerReloadListener {
     /** Where in a pack's namespace the files lie. */
     static final String FOLDER = "luminel/block_lights";
     private static final String SUFFIX = ".json";
@@ -57,9 +57,9 @@ public final class BlockLightLoader implements ResourceManagerReloadListener {
         TreeMap<String, Resource> found = new TreeMap<>();
         manager.listResources(FOLDER, id -> id.getPath().endsWith(SUFFIX))
             .forEach((id, resource) -> found.put(id.toString(), resource));
-        List<BlockLightFile> files = new ArrayList<>();
+        List<LightFile> files = new ArrayList<>();
         found.forEach((id, resource) -> read(id, resource, files));
-        files.sort(Comparator.comparingInt((BlockLightFile file) -> file.priority).reversed());
+        files.sort(Comparator.comparingInt((LightFile file) -> file.priority).reversed());
         rules = files.isEmpty() ? BlockLightRules.NONE : new BlockLightRules(files);
         if (!files.isEmpty()) {
             Set<String> unknown = rules.unknown();
@@ -69,10 +69,10 @@ public final class BlockLightLoader implements ResourceManagerReloadListener {
         }
     }
 
-    private static void read(String id, Resource resource, List<BlockLightFile> files) {
+    private static void read(String id, Resource resource, List<LightFile> files) {
         String file = id + " of the pack " + resource.sourcePackId();
         try (Reader in = resource.openAsReader()) {
-            BlockLightFile read = BlockLightFile.read(in, (line, problem) -> warn(file, line, problem));
+            LightFile read = LightFile.read(in, (line, problem) -> warn(file, line, problem));
             if (read != null) {
                 files.add(read);
             }

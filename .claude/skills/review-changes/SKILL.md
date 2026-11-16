@@ -53,8 +53,8 @@ Run these and treat any failure as a finding:
   - dependencies point one way (AGENTS.md, Rules): no package outside the tests imports one above it, nor the client
     at the root of `dev.luminel` (`Luminel` aside), with `P='luminel/src/*/java/dev/luminel'`,
     `T=':!luminel/src/test'` and `R='(client|platform)\.|[A-Z]'`:
-    `git grep -nE "^import dev\.luminel\.((backend|compat|blocks|render)\.|$R)" -- "$P/lights/*" "$T"`,
-    `git grep -nE "^import dev\.luminel\.(render\.|$R)" -- "$P/backend/*" "$P/compat/*" "$P/blocks/*" "$T"` and
+    `git grep -nE "^import dev\.luminel\.((backend|compat|lightfiles|render)\.|$R)" -- "$P/lights/*" "$T"`,
+    `git grep -nE "^import dev\.luminel\.(render\.|$R)" -- "$P/backend/*" "$P/compat/*" "$P/lightfiles/*" "$T"` and
     `git grep -nE "^import dev\.luminel\.($R)" -- "$P/render/*" "$T"`, each `| grep -v '\.Luminel;'`.
 - **Width:** no comment line passes 120 columns, and code lines stay within it too:
   `git diff HEAD --name-only --diff-filter=d | grep -E '\.(java|kts|mjs)$' |

@@ -1,4 +1,4 @@
-package dev.luminel.blocks;
+package dev.luminel.lightfiles;
 
 import dev.luminel.api.Light;
 import dev.luminel.api.PointLight;

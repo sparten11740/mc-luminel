@@ -1,4 +1,4 @@
-package dev.luminel.blocks;
+package dev.luminel.lightfiles;
 
 import java.io.StringReader;
 import java.util.ArrayList;
@@ -14,13 +14,13 @@ public final class TestBlockLights {
     }
 
     /** Reads a file, noting its mistakes in {@link #PROBLEMS}; null where it is passed over whole. */
-    static BlockLightFile read(String json) {
+    static LightFile read(String json) {
         PROBLEMS.clear();
-        return BlockLightFile.read(new StringReader(json), (line, problem) -> PROBLEMS.add(line + ": " + problem));
+        return LightFile.read(new StringReader(json), (line, problem) -> PROBLEMS.add(line + ": " + problem));
     }
 
     /** A file listing only that block, with its lights as written. */
-    static BlockLightFile block(String id, String lights) {
+    static LightFile block(String id, String lights) {
         return read("{\"format_version\": 1, \"luminel:block_lights\": {\"" + id + "\": " + lights + "}}");
     }
 

@@ -7,7 +7,7 @@ import dev.luminel.api.LightPriority;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.lights.BlockCells;
 import dev.luminel.lights.RecentCost;
-import dev.luminel.blocks.StateLight;
+import dev.luminel.lightfiles.StateLight;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;

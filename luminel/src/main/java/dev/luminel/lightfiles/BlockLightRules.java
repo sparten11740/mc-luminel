@@ -1,4 +1,4 @@
-package dev.luminel.blocks;
+package dev.luminel.lightfiles;
 
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -29,9 +29,9 @@ public final class BlockLightRules {
     private final Map<BlockState, Optional<StateLight>> states = new IdentityHashMap<>();
 
     /** The lights of those files, the first asked first. */
-    BlockLightRules(List<BlockLightFile> files) {
+    BlockLightRules(List<LightFile> files) {
         files.forEach(file -> file.lights.forEach(byKey::putIfAbsent));
-        tags = byKey.keySet().stream().filter(key -> key.startsWith(BlockLightFile.TAG)).toList();
+        tags = byKey.keySet().stream().filter(key -> key.startsWith(LightFile.TAG)).toList();
     }
 
     /** Whether no pack lists a block. */
@@ -50,7 +50,7 @@ public final class BlockLightRules {
         for (Block block : BuiltInRegistries.BLOCK) {
             known.add(id(block));
         }
-        return byKey.keySet().stream().filter(key -> !key.startsWith(BlockLightFile.TAG) && !known.contains(key))
+        return byKey.keySet().stream().filter(key -> !key.startsWith(LightFile.TAG) && !known.contains(key))
             .collect(Collectors.toSet());
     }
 
@@ -73,7 +73,7 @@ public final class BlockLightRules {
         List<BlockLightRule> rules = byKey.get(id(state.getBlock()));
         if (rules == null && !tags.isEmpty()) {
             Set<String> held = BuiltInRegistries.BLOCK.wrapAsHolder(state.getBlock()).tags()
-                .map(tag -> BlockLightFile.TAG + tag.location()).collect(Collectors.toSet());
+                .map(tag -> LightFile.TAG + tag.location()).collect(Collectors.toSet());
             rules = tags.stream().filter(held::contains).findFirst().map(byKey::get).orElse(null);
         }
         if (rules == null) {

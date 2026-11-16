@@ -3,8 +3,8 @@ package dev.luminel.lights;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.luminel.blocks.StateLight;
-import dev.luminel.blocks.TestBlockLights;
+import dev.luminel.lightfiles.StateLight;
+import dev.luminel.lightfiles.TestBlockLights;
 import dev.luminel.render.BlockLightSections;
 import java.util.ArrayList;
 import java.util.HashMap;

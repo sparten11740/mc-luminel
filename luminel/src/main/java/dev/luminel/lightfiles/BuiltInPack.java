@@ -1,4 +1,4 @@
-package dev.luminel.blocks;
+package dev.luminel.lightfiles;
 
 /**
  * The resource pack Luminel's jar carries and each loader offers the player, off until they turn it on: block lights

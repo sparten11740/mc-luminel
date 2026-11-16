@@ -1,8 +1,8 @@
 package dev.luminel.platform.fabric;
 
 import dev.luminel.Luminel;
-import dev.luminel.blocks.BlockLightLoader;
-import dev.luminel.blocks.BuiltInPack;
+import dev.luminel.lightfiles.LightFileLoader;
+import dev.luminel.lightfiles.BuiltInPack;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 //? if >=1.21.11 {
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
@@ -28,7 +28,7 @@ final class FabricResources {
     private FabricResources() {
     }
 
-    static void wire(BlockLightLoader blockLights) {
+    static void wire(LightFileLoader blockLights) {
         ClientLifecycleEvents.CLIENT_STARTED.register(minecraft -> blockLights.start());
         ModContainer luminel = FabricLoader.getInstance().getModContainer(Luminel.MOD_ID).orElseThrow();
         Component title = Component.literal(BuiltInPack.TITLE);

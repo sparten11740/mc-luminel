@@ -1,7 +1,7 @@
-package dev.luminel.blocks;
+package dev.luminel.lightfiles;
 
 import dev.luminel.api.Light;
-import dev.luminel.blocks.LinedJson.Node;
+import dev.luminel.lightfiles.LinedJson.Node;
 import java.io.Reader;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
  * to {@link Problems} with its line and costs only the light it is in; a file that is not JSON, or of a format this
  * Luminel does not read, is passed over whole.
  */
-public final class BlockLightFile {
+public final class LightFile {
     /** The format this Luminel reads. */
     public static final int FORMAT = 1;
     static final String FORMAT_KEY = "format_version";
@@ -60,13 +60,13 @@ public final class BlockLightFile {
     /** The lights by the block id or tag ("#" before it) they are for, namespaced, in the order written. */
     final Map<String, List<BlockLightRule>> lights;
 
-    private BlockLightFile(int priority, Map<String, List<BlockLightRule>> lights) {
+    private LightFile(int priority, Map<String, List<BlockLightRule>> lights) {
         this.priority = priority;
         this.lights = lights;
     }
 
     /** Reads a file, telling {@code problems} of its mistakes; null where it is passed over whole. */
-    public static BlockLightFile read(Reader in, Problems problems) {
+    public static LightFile read(Reader in, Problems problems) {
         Node root;
         try {
             root = LinedJson.read(in);
@@ -81,7 +81,7 @@ public final class BlockLightFile {
                 + " the file is passed over");
             return null;
         }
-        return new BlockLightFile(priority(top.get(PRIORITY_KEY), problems), lights(top, problems));
+        return new LightFile(priority(top.get(PRIORITY_KEY), problems), lights(top, problems));
     }
 
     private static boolean isFormat(Node said) {

@@ -1,4 +1,4 @@
-package dev.luminel.blocks;
+package dev.luminel.lightfiles;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
  * or as written, the states a light holds for, a light turned with its block's facing, a segment, and each mistake
  * told of with its line at the cost of that light alone.
  */
-class BlockLightFileTest {
+class LightFileTest {
     private static final double NEAR = 1e-9;
 
     @Test
@@ -89,7 +89,7 @@ class BlockLightFileTest {
 
     @Test
     void anIdWithoutANamespaceIsTheGamesOwnAndATagKeepsItsMark() {
-        BlockLightFile file = TestBlockLights.read("{\"format_version\": 1, \"priority\": 3, \"luminel:block_lights\":"
+        LightFile file = TestBlockLights.read("{\"format_version\": 1, \"priority\": 3, \"luminel:block_lights\":"
             + " {\"torch\": {\"light_color\": \"#FFFFFF\"}, \"#candles\": {\"light_color\": \"#FFFFFF\"},"
             + " \"mymod:lamp\": []}}");
         assertEquals(List.of("minecraft:torch", "#minecraft:candles", "mymod:lamp"), List.copyOf(file.lights.keySet()));
@@ -99,7 +99,7 @@ class BlockLightFileTest {
 
     @Test
     void aMistakeIsToldOfWithItsLineAndCostsOnlyItsLight() {
-        BlockLightFile file = TestBlockLights.read("""
+        LightFile file = TestBlockLights.read("""
             {
               "format_version": 1,
               "luminel:block_lights": {
