@@ -39,7 +39,8 @@ the example and its copy together, and the guide's prose with any change to what
   leases, ranking, each owner's cap, the cap with fades,
   each kind as backends are handed it (a spot light a point facing its aim with its cone, handed only to a backend
   drawing cones), poses (one that throws hiding only its own group), lights given in a ship's plot (drawn where the ship
-  shows them, turned with it, faded out once no ship holds them, left to a group's pose), Sable's ships as read (the
+  shows them, turned with it, faded out once no ship holds them, placed by a group's pose yet aboard the ship whose
+  plot holds them), Sable's ships as read (the
   companion versions, a pose's transform, a world box turned back into the plot), ships' grids (blocks addressed in plot
   coordinates, the box grown a block, bits flipped, change counts, reading and the safety net, chunks read again, the
   caps of 512 sections a grid and 2 MB in all, kept half a minute, made again once outgrown), ships' shadows (the ship
@@ -224,7 +225,10 @@ the example and its copy together, and the guide's prose with any change to what
   inside, round a deck five blocks square (white in the middle) is assembled into a ship; a red light of reach 8 at the
   place in its plot in the middle of the cabin tints the floor, read from a camera inside it, by at least 40, and moves
   the pad 2.5 blocks beyond the cabin's east wall, within its reach, by less than 5; again once the ship is turned 45
-  degrees (`sable teleport` with a yaw), the floor and the camera found where the ship shows them now (`sable:world`).
+  degrees (`sable teleport` with a yaw), the floor and the camera found where the ship shows them now (`sable:world`);
+  and again given in a pose of the ship in its plot's coordinates (`luminel:pose ship`), as a mod's own pose may be,
+  tinting the floor within a tenth of the light given in the plot (+196 both; +77 while such a light was not known to
+  be aboard, lit as one in the open world round the ship).
 - `ship-roof`, a play test with Sable where shadows are drawn: a table of grey concrete five blocks square on legs
   two high is assembled into a ship; a red light of reach 16 in the world two blocks over its top moves the pad under
   it by less than 5 and tints the pad 7.5 blocks east of it, past the table's shadow, by at least 20, both read from a
@@ -288,7 +292,9 @@ the example and its copy together, and the guide's prose with any change to what
   shader pack or standing every backend down under one, as the player's setting does; and `luminel:shadows on|off`, as
   the player's setting `shadows` does; and `luminel:shipshadows on|off`, letting the blocks of Sable's ships stop light
   or holding ships' shadows off; `luminel:smooth on|off`, easing the script's lights between ticks or drawing each as
-  set; and `luminel:watch start <x,y,z>` and `luminel:watch stop`, the second answering a row for each frame between
+  set; `luminel:pose ship <x,y,z>|none`, having the script's lights follow, from the next frame, the pose of the Sable
+  ship whose plot holds that place, in its plot's coordinates, as a mod's own pose may, or no pose (`ShipPose`); and
+  `luminel:watch start <x,y,z>` and `luminel:watch stop`, the second answering a row for each frame between
   them with the colour, intensity and fade the light at that place was handed to the backend with, and the client tick
   and partial tick of the frame (`LuminelClient.watchFrames`). They place their lights as the test owner
   `luminel-test`, through the public API.
@@ -330,11 +336,13 @@ the example and its copy together, and the guide's prose with any change to what
   where it is drawn (`renderPose()`, its scale left out, as Sable's renderer draws), and the ship whose plot holds a
   place (`getContaining`), off for good, logged once, should any call fail; `lights/Ships` is how the registry reaches
   it, placing a light given in a ship's plot (`isInPlotGrid`), in a group without a pose, where the ship shows that
-  block, and hiding it, to fade out, while no ship holds it; such a light's `DrawnLight.inLevel()` is the same light
-  at its place in the plot, where `render/GameLight` reads the game's light, which the surfaces it lights are taken
-  to lie in. `compat/InstalledMods` says what the loader says of other mods, `compat/ApiCopies` warns as Luminel starts
-  when another mod's jar carries a copy of the API (its class loader finding it twice, or the API loaded from a jar not
-  Luminel's), and `compat/PlayTests` hands the client to the play tests' commands by name when Blockpilot is loaded;
+  block, and hiding it, to fade out, while no ship holds it; one a group's pose places, given in a ship's plot (the
+  pose in the plot's coordinates), lies aboard that ship all the same (`DrawnLight.ship()`), for its shadows and the
+  game's light; such a light's `DrawnLight.inLevel()` is the same light at its place in the plot, where
+  `render/GameLight` reads the game's light, which the surfaces it lights are taken to lie in. `compat/InstalledMods`
+  says what the loader says of other mods, `compat/ApiCopies` warns as Luminel starts when another mod's jar carries a
+  copy of the API (its class loader finding it twice, or the API loaded from a jar not Luminel's), and
+  `compat/PlayTests` hands the client to the play tests' commands by name when Blockpilot is loaded;
   `client/ClientConfig` the player's settings in `config/luminel.json` (`backend`: `auto` or a backend's id;
   `drawUnderShaderPacks`, false by default; `shadows`, true by default; a key it does not know passed over);
   `render/Shaping` the three ways our renderer shapes light and `ShapingSetting` the one in use, `render/LightBlocks`
@@ -493,9 +501,10 @@ the example and its copy together, and the guide's prose with any change to what
   without it, and an area light lies only as far behind its strip as `ClearOfBlocks` finds clear of solid blocks, with
   or without shadows, so they change nothing else.
 - `luminel/src/playtest/java/dev/luminel/playtest`: the play tests' commands for Blockpilot, `PlayTestCommands`,
-  `ScriptLights`, the lights a script places by name as the test owner `luminel-test`, through the public API, and
-  `WatchedFrames`, the frames `luminel:watch` records. A source set of its own (`luminel/playtest.gradle.kts`) that
-  every build compiles against Blockpilot's API and the dev client runs as part of the mod, but the jar never holds.
+  `ScriptLights`, the lights a script places by name as the test owner `luminel-test`, through the public API,
+  `ShipPose`, the pose `luminel:pose ship` gives them, and `WatchedFrames`, the frames `luminel:watch` records. A
+  source set of its own (`luminel/playtest.gradle.kts`) that every build compiles against Blockpilot's API and the dev
+  client runs as part of the mod, but the jar never holds.
   `tools/playtest.mjs` drives them (see Testing in the dev client).
 
 - `luminel-packs/src/main/java/dev/luminel/packs`: Luminel for Shader Packs. `LuminelPacks` is what starts on a

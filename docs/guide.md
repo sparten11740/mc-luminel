@@ -485,8 +485,9 @@ then every light passes walls to its reach.
 **Sable's ships** (1.21.1, where Sable runs). A light at a block of a ship, given at that block's position in the
 ship's plot, which is the position a block entity aboard has as its own, is drawn where the ship shows the block,
 moving and turning with it. The ship's blocks shadow it, and shadow lights in the world round the ship. So the lamp of
-section 2 works aboard unchanged. Give such a group no pose: a group following a pose is placed by its pose alone.
-Once no ship holds the place, the light fades out.
+section 2 works aboard unchanged. Give such a group no pose: a group following a pose is placed by its pose alone,
+though a light it gives at a block of a ship's plot, its pose in the plot's coordinates, is still aboard that ship and
+shadowed by it. Once no ship holds the place, the light fades out.
 
 **Things your mod moves itself.** Give the lights in the thing's own coordinates and follow a pose made from its
 transform, interpolated by partial tick:

@@ -90,11 +90,14 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   Sable's ships need no pose (decided 15 November 2026): a light at a block of a ship's plot, where a block entity
   aboard has its own position, in a group without a pose, is drawn where the ship shows that block, Luminel finding
   the ship through Sable's companion API by reflection (`compat/Sable`) and placing it by the pose Sable draws it by;
-  its ship gone, the light fades out. A group following a pose keeps it. The game's light where such a light hangs is
+  its ship gone, the light fades out. A group following a pose keeps it, but a light it gives in a ship's plot, the
+  pose in the plot's coordinates, still lies aboard that ship, for the ship's shadows and the game's light, as the
+  design of ships' shadows meant (16 November 2026: until then it was lit as a light in the open world round the ship,
+  a closed cabin's floor +77 where the light given in the plot gave +196). The game's light where such a light hangs is
   read at its place in the plot, as Sable lights the ship's blocks with the plot's light. Whether a light lies in the
-  plot grid is asked of Sable for each light without a pose each frame (`isInPlotGrid`), a reflective call timed at
-  50 to 80 ns in a bare JVM (13 to 21 µs a frame for 256 lights; not timed in game), kept rather than a test of the
-  grid's extent written into Luminel, which Sable's container sets.
+  plot grid is asked of Sable for each light each frame, posed or not (`isInPlotGrid`), a reflective call timed at 50
+  to 80 ns in a bare JVM (13 to 21 µs a frame for 256 lights; not timed in game), kept rather than a test of the grid's
+  extent written into Luminel, which Sable's container sets.
 - **Whether a light was drawn** (decided 15 November 2026, after a consumer's test): `handle.drawn()` and
   `group.drawn(position)` say whether a light was drawn in the last frame, false past the cap, while a backend holds
   it back (a light with shadows waiting for its first visibility volume, `Backend.showed`), where nothing draws and
