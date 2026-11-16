@@ -493,7 +493,8 @@ the build: change the example and its copy together, and the guide's prose with 
   changes), `render/GameLight` the game's block and sky light where each light hangs, packed as the texel of the game's
   lightmap, which the shader takes surfaces beyond the grid, and those lit by a light aboard a ship, to lie in,
   `render/StandIns` the game's light without the blocks lights stand in for, a second `GameLightGrid` kept by
-  `LevelGameLight` while our renderer draws and a placed light lies in a block: of the registry's blocks those giving
+  `LevelGameLight` while our renderer draws and a placed light lies in a block, copied from the first's sections once
+  read and from the light engine only where they are not: of the registry's blocks those giving
   off light, the nearest 256 to the camera, gathered into clusters whose light may meet (`render/Clusters`), the light
   without each worked out by `render/LightWithout` as the light engine would on their removal (flooded from them by
   the engine's rule, each block the engine holds brighter kept, the rest lit again from those round them), in steps of

@@ -1,6 +1,7 @@
 package dev.luminel.render;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.ByteBuffer;
@@ -14,7 +15,8 @@ import org.junit.jupiter.api.Test;
  * The grid of the game's light round the camera: a block's byte packing its block and sky light, each section's place
  * in the texture and its bytes in the order the shader reads them, sections read nearest first within the budget,
  * uploaded only when their bytes change, every one again for a texture made anew, read again as their light changes
- * or their chunk arrives, and cleared as their chunk goes or the window moves past them.
+ * or their chunk arrives, cleared as their chunk goes or the window moves past them, and copied once read for a grid
+ * laid out alike.
  */
 class GameLightGridTest {
     /** A budget no frame spends, for reading the whole window at once. */
@@ -140,6 +142,21 @@ class GameLightGridTest {
         grid.update(this::readLevel, UNSPENT, () -> now);
         uploadAll(grid);
         assertEquals(SectionWindow.SLOTS, uploaded.size(), "then every other as it is read");
+    }
+
+    @Test
+    void aSectionReadIsCopiedForAGridLaidOutAlike() {
+        GameLightGrid grid = new GameLightGrid();
+        grid.follow(0.5, 0.5, 0.5);
+        grid.update(this::readLevel, READ_NANOS / 2, () -> now);
+        byte[] into = new byte[GameLightGrid.SECTION_BYTES];
+        assertTrue(grid.copySection(0, 0, 0, into), "the camera's own section, read first");
+        assertEquals(GameLightGrid.packed(BLOCK_LIGHT, SKY_LIGHT), into[GameLightGrid.SECTION_BYTES - 1]);
+        assertFalse(grid.copySection(1, 0, 0, into), "a section not read yet");
+        assertFalse(grid.copySection(9, 0, 0, into), "one outside the window");
+        grid.update(this::readLevel, UNSPENT, () -> now);
+        grid.sectionChanged(0, 0, 0);
+        assertFalse(grid.copySection(0, 0, 0, into), "one waiting to be read again");
     }
 
     /** Uploads as many frames as the grid takes to send every section waiting. */

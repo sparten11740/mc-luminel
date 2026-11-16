@@ -199,6 +199,19 @@ public final class GameLightGrid extends SectionSlots {
         return slot < 0 ? 0 : bytes.get(slot * SECTION_BYTES + inSection(x, y, z)) & 0xFF;
     }
 
+    /**
+     * Copies a section's bytes into {@code into} where the grid holds the section as read, so a grid laid out alike
+     * reads it from here rather than from the level; false, and nothing copied, where it does not.
+     */
+    public boolean copySection(int sectionX, int sectionY, int sectionZ, byte[] into) {
+        int slot = slotOf(sectionX, sectionY, sectionZ);
+        if (slot < 0 || !isRead(slot)) {
+            return false;
+        }
+        bytes.get(slot * SECTION_BYTES, into, 0, SECTION_BYTES);
+        return true;
+    }
+
     /** Reads a section from the level into its slot. */
     private void readSection(Sections sections, int sectionX, int sectionY, int sectionZ) {
         Arrays.fill(reading, (byte) 0);

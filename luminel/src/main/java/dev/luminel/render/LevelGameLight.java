@@ -205,9 +205,13 @@ public final class LevelGameLight implements GameLightGrid.Sections {
                 SectionPos.blockToSectionCoord(z)) != null;
         }
 
+        /** A section's light as the grid round the camera holds it, read, or else from the level's light engine. */
         @Override
         public void read(int sectionX, int sectionY, int sectionZ, byte[] into) {
-            light.read(sectionX, sectionY, sectionZ, into);
+            GameLightGrid grid = light.grid.get();
+            if (grid == null || !grid.copySection(sectionX, sectionY, sectionZ, into)) {
+                light.read(sectionX, sectionY, sectionZ, into);
+            }
         }
     }
 }
