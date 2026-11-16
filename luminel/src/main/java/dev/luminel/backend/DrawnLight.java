@@ -73,6 +73,15 @@ public interface DrawnLight {
     boolean shadows();
 
     /**
+     * The blocks whose own game light it stands in for now, each as {@link BlockCells} packs it: those it lies in, for
+     * a light told to stand in ({@link dev.luminel.api.Light#standingIn}), which a backend then filters for the ones
+     * that give off light; none for any other light. The same array while the blocks are the same.
+     */
+    default long[] standInBlocks() {
+        return BlockCells.NONE;
+    }
+
+    /**
      * The ship it lies aboard, given at a block of the ship's plot and drawn where the ship shows that block, as the
      * ship was last seen; null for a light in the world or placed by its group's pose.
      */

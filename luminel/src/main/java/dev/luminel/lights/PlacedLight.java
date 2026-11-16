@@ -2,8 +2,10 @@ package dev.luminel.lights;
 
 import dev.luminel.api.Light;
 import dev.luminel.api.LightHandle;
+import dev.luminel.backend.BlockCells;
 import dev.luminel.backend.DrawnLight;
 import dev.luminel.backend.Ship;
+import java.util.Arrays;
 import org.joml.Matrix4dc;
 import org.joml.Vector3d;
 
@@ -83,6 +85,18 @@ final class PlacedLight implements DrawnLight {
     /** Whether any of its reach may be in sight this frame. */
     boolean inSight;
 
+    /**
+     * The blocks whose game light it is to stand in for, by where it lies ({@link StandInPlaces#blocksOf}), and those
+     * it stands in for now: the same, or none while it is restless, its blocks changed twice within
+     * {@link StandInPlaces#SETTLE_TICKS}.
+     */
+    private long[] standsFor = BlockCells.NONE;
+    private long[] standingFor = BlockCells.NONE;
+    /** The ends its blocks were last worked out for, so that a light set where it was works nothing out. */
+    private final double[] stoodAt = new double[6];
+    /** The client tick its blocks last changed at, once placed; far back before that. */
+    private long blocksChangedAt = Long.MIN_VALUE / 2;
+
     /** For a flash, the ticks it stays lit; 0 for a light that stays until taken away. */
     final int flashTicks;
     /** For a flash, the frame time in ticks it goes at, known once it has been drawn; below 0 until then. */
@@ -155,6 +169,51 @@ final class PlacedLight implements DrawnLight {
 
     Light light() {
         return light;
+    }
+
+    /** The middle of its stretch as given, by x and z, by which it is found to lie in a ship's plot or not. */
+    double middleX() {
+        return (local[0] + local[3]) / 2;
+    }
+
+    double middleZ() {
+        return (local[2] + local[5]) / 2;
+    }
+
+    /**
+     * Has the light stand in for the blocks it lies in, as given in the level's own blocks, or for none: counted in
+     * {@code places} from now on, unless they are the blocks it was to stand in for already. Its blocks changing a
+     * second time within {@link StandInPlaces#SETTLE_TICKS} of {@code tick}, the client tick now, leave it standing
+     * in for nothing until {@link #settle} finds it rested; whether it is left so.
+     */
+    boolean standIn(boolean stands, long tick, StandInPlaces places) {
+        boolean stood = standsFor.length > 0;
+        if (stands == stood && (!stands || Arrays.equals(local, stoodAt))) {
+            return standingFor != standsFor;
+        }
+        System.arraycopy(local, 0, stoodAt, 0, local.length);
+        long[] blocks = stands ? StandInPlaces.blocksOf(local) : BlockCells.NONE;
+        if (Arrays.equals(blocks, standsFor)) {
+            return standingFor != standsFor;
+        }
+        boolean moved = standsFor.length > 0 && blocks.length > 0;
+        boolean restless = moved && tick - blocksChangedAt < StandInPlaces.SETTLE_TICKS;
+        blocksChangedAt = moved ? tick : blocksChangedAt;
+        standsFor = blocks;
+        places.release(standingFor);
+        standingFor = restless ? BlockCells.NONE : blocks;
+        places.hold(standingFor);
+        return restless;
+    }
+
+    /** Has a restless light stand in for its blocks once it has rested by {@code tick}; whether it has. */
+    boolean settle(long tick, StandInPlaces places) {
+        if (tick - blocksChangedAt < StandInPlaces.SETTLE_TICKS) {
+            return false;
+        }
+        standingFor = standsFor;
+        places.hold(standingFor);
+        return true;
     }
 
     /**
@@ -335,6 +394,11 @@ final class PlacedLight implements DrawnLight {
     @Override
     public boolean shadows() {
         return group.shadows;
+    }
+
+    @Override
+    public long[] standInBlocks() {
+        return standingFor;
     }
 
     @Override

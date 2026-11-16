@@ -9,8 +9,10 @@ import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightPriority;
 import dev.luminel.api.LightStatus;
 import dev.luminel.api.PoseSource;
+import dev.luminel.backend.BlockCells;
 import dev.luminel.backend.DrawnLight;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
@@ -49,6 +51,10 @@ public final class LightRegistry implements LightEngine {
     /** How many lights each owner has placed, and whether it has been told it reached the cap. */
     private final Map<LightOwner, Tally> tallies = new HashMap<>();
     private final Selection selection;
+    private final Ships ships;
+    /** The blocks the placed lights stand in for, and the lights left standing in for nothing until they rest. */
+    private final StandInPlaces standIns = new StandInPlaces();
+    private final Set<PlacedLight> restless = new LinkedHashSet<>();
     /** What Luminel can do at the moment, read on any thread. */
     private volatile LightStatus status = LightStatus.none();
     /**
@@ -65,6 +71,7 @@ public final class LightRegistry implements LightEngine {
     /** A registry placing lights given in a ship's plot aboard the ship of {@code ships} that holds them. */
     public LightRegistry(Ships ships) {
         selection = new Selection(ships);
+        this.ships = ships;
     }
 
     /** An owner's lights placed, and whether its reaching the cap has been logged, which is done once. */
@@ -94,6 +101,7 @@ public final class LightRegistry implements LightEngine {
         PlacedLight placed = byHandle.get(handle);
         if (placed != null) {
             placed.set(light);
+            standIn(placed);
         }
     }
 
@@ -113,12 +121,15 @@ public final class LightRegistry implements LightEngine {
         int keep = Math.min(kept.lights.size(), given.size());
         for (int at = 0; at < keep; at++) {
             kept.lights.get(at).set(given.get(at));
+            standIn(kept.lights.get(at));
         }
         for (int at = keep; at < given.size(); at++) {
             place(kept, null, given.get(at), 0);
         }
         while (kept.lights.size() > given.size()) {
-            byHandle.remove(kept.lights.remove(kept.lights.size() - 1).handle);
+            PlacedLight beyond = kept.lights.remove(kept.lights.size() - 1);
+            byHandle.remove(beyond.handle);
+            standForNothing(beyond);
             tallies.get(kept.owner).lights--;
         }
         if (kept.empty()) {
@@ -154,6 +165,7 @@ public final class LightRegistry implements LightEngine {
         }
         tallies.get(placed.group.owner).lights--;
         placed.group.lights.remove(placed);
+        standForNothing(placed);
         if (placed.group.empty()) {
             darken(placed.group);
         }
@@ -213,7 +225,9 @@ public final class LightRegistry implements LightEngine {
             afterChoice.add(() -> follow(group, pose));
             return;
         }
-        group(group).follow(pose);
+        Group kept = group(group);
+        kept.follow(pose);
+        kept.lights.forEach(this::standIn);
     }
 
     @Override
@@ -284,6 +298,56 @@ public final class LightRegistry implements LightEngine {
             }
         }
         runOut.forEach(this::clear);
+        restless.removeIf(placed -> placed.settle(ticks, standIns));
+    }
+
+    /**
+     * Has a light stand in for the blocks it lies in, if it is told to and lies in the level's own blocks: not one in
+     * a group that follows a pose, nor one given in the plot of a ship. Its place the same as before, nothing changes.
+     */
+    private void standIn(PlacedLight placed) {
+        boolean stands = placed.light().standsIn() && !placed.group.followsPose()
+            && !ships.inPlotGrid(placed.middleX(), placed.middleZ());
+        if (placed.standIn(stands, ticks, standIns)) {
+            restless.add(placed);
+        } else {
+            restless.remove(placed);
+        }
+    }
+
+    /** Has a light taken away stand in for nothing. */
+    private void standForNothing(PlacedLight placed) {
+        placed.standIn(false, ticks, standIns);
+        restless.remove(placed);
+    }
+
+    /** The blocks the placed lights stand in for, each as {@link dev.luminel.backend.BlockCells} packs it. */
+    public Collection<Long> standInBlocks() {
+        return standIns.blocks();
+    }
+
+    /** How often the set of blocks the placed lights stand in for has changed: the same count, the same blocks. */
+    public int standInVersion() {
+        return standIns.version();
+    }
+
+    /**
+     * The blocks each placed light told to stand in stands in for now, a light an entry, in no order: none for one
+     * left standing in for nothing, in a group that follows a pose, aboard a ship or restless.
+     */
+    public List<long[]> standInLights() {
+        List<long[]> lights = new ArrayList<>();
+        for (Group group : lit) {
+            group.lights.stream().filter(placed -> placed.light().standsIn())
+                .forEach(placed -> lights.add(placed.standInBlocks()));
+        }
+        return lights;
+    }
+
+    /** The blocks the light of a handle stands in for now; none for a light not told to, or taken away. */
+    public long[] standInBlocks(LightHandle handle) {
+        PlacedLight placed = byHandle.get(handle);
+        return placed == null ? BlockCells.NONE : placed.standInBlocks();
     }
 
     /** Takes every light away at once, as the player leaves the level they lit; their handles are removed. */
@@ -356,6 +420,9 @@ public final class LightRegistry implements LightEngine {
         }
         PlacedLight placed = new PlacedLight(handle, group, light, flashTicks);
         (flashTicks > 0 ? group.flashes : group.lights).add(placed);
+        if (flashTicks == 0) {
+            standIn(placed);
+        }
         return placed;
     }
 
@@ -366,6 +433,7 @@ public final class LightRegistry implements LightEngine {
             tally.lights -= group.lights.size() + group.flashes.size();
         }
         group.lights.forEach(placed -> byHandle.remove(placed.handle));
+        group.lights.forEach(this::standForNothing);
         group.lights.clear();
         group.flashes.clear();
         darken(group);

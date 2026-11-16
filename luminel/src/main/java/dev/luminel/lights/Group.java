@@ -96,6 +96,11 @@ final class Group {
         pose = empty() ? null : followed;
     }
 
+    /** Whether the group was given a pose to follow, its lights then in the pose's own coordinates. */
+    boolean followsPose() {
+        return given != null;
+    }
+
     /** Holds the pose given strongly, as the group is lit, so that it follows it while it has lights. */
     void holdPose() {
         pose = given == null ? null : given.get();
