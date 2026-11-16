@@ -1,7 +1,7 @@
 // The Stonecutter tree as the tools see it: its nodes, each named <minecraft>-<loader> by its folder in
 // luminel/versions, with its versions in the gradle.properties there, beside the tree's own (the library's id, name and
-// version) in luminel/gradle.properties. Shared by the tools so each reads them the one way.
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+// version) in luminel/gradle.properties. Shared by the tools so each reads them, and downloads a file, the one way.
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -74,6 +74,27 @@ export function packsProperties() {
 /** The jar Luminel for Shader Packs' build leaves in build/libs for a loader, for its version now. */
 export function packsJarOf(loader) {
   return join(ROOT, "build", "libs", `luminel-packs-${packsProperties().mod_version}+${loader}.jar`);
+}
+
+/**
+ * Downloads a file to the path given through a part file beside it, renamed into place once whole and once the check
+ * given, from the part file to a fault or null, finds no fault: so a cut or wrong download never stands for the file.
+ */
+export async function downloadTo(url, file, { headers = {}, check = async () => null } = {}) {
+  const response = await fetch(url, { headers });
+  if (!response.ok) {
+    throw new Error(`could not download ${url}: ${response.status}`);
+  }
+  mkdirSync(dirname(file), { recursive: true });
+  const part = `${file}.part`;
+  writeFileSync(part, Buffer.from(await response.arrayBuffer()));
+  const fault = await check(part);
+  if (fault) {
+    rmSync(part);
+    throw new Error(`the download from ${url} ${fault}`);
+  }
+  renameSync(part, file);
+  return file;
 }
 
 /** A gradle.properties file as a map, comments left out. */

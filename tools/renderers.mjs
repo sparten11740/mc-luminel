@@ -25,11 +25,10 @@
 // and every setting changed, and clearRenderer removes the one and puts the other back, so no later run is tainted by a
 // jar left behind; it runs before every run as well, in case one before it died midway.
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync }
-  from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { loaderOf, nodeProperties, nodes, packsJarOf, ROOT, runDir } from "./nodes.mjs";
+import { downloadTo, loaderOf, nodeProperties, nodes, packsJarOf, ROOT, runDir } from "./nodes.mjs";
 
 // Where pinned files are kept once downloaded, each under its version id; outside git, as build/ is.
 const CACHE = join(ROOT, "build", "renderers");
@@ -267,20 +266,17 @@ async function cached(build) {
   if (!listed) {
     throw new Error(`${build.name}: Modrinth's version ${build.id} has no file with the SHA-1 pinned`);
   }
-  const response = await fetch(listed.url, { headers: { "User-Agent": USER_AGENT } });
-  if (!response.ok) {
-    throw new Error(`${build.name}: could not download ${listed.url}: ${response.status}`);
-  }
-  mkdirSync(folder, { recursive: true });
-  const file = join(folder, listed.filename);
-  writeFileSync(`${file}.part`, Buffer.from(await response.arrayBuffer()));
-  const hashes = hashesOf(`${file}.part`);
-  if (hashes.sha1 !== listed.hashes.sha1 || hashes.sha512 !== listed.hashes.sha512) {
-    rmSync(`${file}.part`);
-    throw new Error(`${build.name}: the download from ${listed.url} is not the file Modrinth lists`);
-  }
-  renameSync(`${file}.part`, file);
-  return file;
+  return downloadTo(listed.url, join(folder, listed.filename),
+    { headers: { "User-Agent": USER_AGENT }, check: listedBy(listed) });
+}
+
+/** The check of a download from Modrinth: both its hashes must be those Modrinth lists for the file. */
+function listedBy(listed) {
+  return async (file) => {
+    const hashes = hashesOf(file);
+    return hashes.sha1 === listed.hashes.sha1 && hashes.sha512 === listed.hashes.sha512 ? null
+      : "is not the file Modrinth lists";
+  };
 }
 
 /**

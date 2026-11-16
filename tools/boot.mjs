@@ -16,13 +16,15 @@
 // comes from JAVA_HOME_<version>_* (as GitHub's setup-java sets them), Gradle's toolchains in ~/.gradle/jdks, or
 // macOS's java_home. The exit code is 0 when every boot held and 1 when one failed.
 import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { once } from "node:events";
-import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync }
+  from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { basename, join } from "node:path";
 import { createInterface } from "node:readline";
-import { CLIENT_STARTED, jarOf, loaderOf, nodeProperties, nodes as allNodes, PACKS_STARTED, packsJarOf, packsProperties,
-  ROOT, treeProperties } from "./nodes.mjs";
+import { CLIENT_STARTED, downloadTo, jarOf, loaderOf, nodeProperties, nodes as allNodes, PACKS_STARTED, packsJarOf,
+  packsProperties, ROOT, treeProperties } from "./nodes.mjs";
 
 const BOOTS = join(ROOT, "build", "boot");
 // How long a server may take to start, the first time with the game and its libraries to fetch, in seconds.
@@ -108,24 +110,32 @@ function javaFor(version) {
 
 // --- Installing ------------------------------------------------------------------------------------------------------
 
-/** Downloads a file, once: kept under build/boot/downloads, named by its whole address, for the next run. */
-async function download(url) {
+/**
+ * Downloads a file, once: kept under build/boot/downloads, named by its whole address, for the next run, and checked as
+ * it arrives by the check given, if any.
+ */
+async function download(url, check) {
   const file = join(BOOTS, "downloads", new URL(url).pathname.slice(1).replace(/[^\w.+-]/g, "_"));
-  if (existsSync(file)) {
-    return file;
-  }
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`could not download ${url}: ${response.status}`);
-  }
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, Buffer.from(await response.arrayBuffer()));
-  return file;
+  return existsSync(file) ? file : downloadTo(url, file, { check });
+}
+
+/** The check of a download from a Maven repository: its SHA-256 must be the one the repository publishes beside it. */
+function mavenSha256(url) {
+  return async (file) => {
+    const response = await fetch(`${url}.sha256`);
+    if (!response.ok) {
+      return `has no SHA-256 published beside it (${response.status})`;
+    }
+    const published = (await response.text()).trim().split(/\s+/)[0];
+    const actual = createHash("sha256").update(readFileSync(file)).digest("hex");
+    return actual === published ? null : `has SHA-256 ${actual}, not the ${published} published beside it`;
+  };
 }
 
 /** Installs a boot's server into its folder, unless it is there from an earlier run. */
 async function install(boot, folder, java) {
   mkdirSync(folder, { recursive: true });
+  // Fabric's launcher is made for each request, so no hash is published for it.
   if (boot.server.launcher) {
     copyFileSync(await download(boot.server.launcher), join(folder, "fabric-server-launch.jar"));
     return;
@@ -135,7 +145,7 @@ async function install(boot, folder, java) {
   if (existsSync(installed)) {
     return;
   }
-  const installer = await download(boot.server.installer);
+  const installer = await download(boot.server.installer, mavenSha256(boot.server.installer));
   // The installer reports every file it patches, far more than a pipe's buffer holds, so it reports to a file.
   const log = join(folder, "installer.log");
   const output = openSync(log, "w");
@@ -156,7 +166,7 @@ async function prepare(boot, folder) {
   mkdirSync(join(folder, "mods"));
   boot.jars.forEach((jar) => copyFileSync(jar, join(folder, "mods", basename(jar))));
   for (const url of boot.server.extraMods) {
-    copyFileSync(await download(url), join(folder, "mods", basename(new URL(url).pathname)));
+    copyFileSync(await download(url, mavenSha256(url)), join(folder, "mods", basename(new URL(url).pathname)));
   }
   writeFileSync(join(folder, "eula.txt"), "eula=true\n");
   // A small flat world on any free port, so boots start quickly and beside a running game.
