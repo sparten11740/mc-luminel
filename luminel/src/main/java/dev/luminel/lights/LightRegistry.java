@@ -61,6 +61,11 @@ public final class LightRegistry implements LightEngine {
     /** The blocks the placed lights stand in for, and the lights left standing in for nothing until they rest. */
     private final StandInPlaces standIns = new StandInPlaces();
     private final Set<PlacedLight> restless = new LinkedHashSet<>();
+    /**
+     * The lights taken away while drawn that still stand in for their blocks as they fade out, letting them go once
+     * their fade ends, so that the blocks' warm game light comes back as the light's colour fades rather than at once.
+     */
+    private final Set<PlacedLight> fadingOut = new LinkedHashSet<>();
     /** What Luminel can do at the moment, read on any thread. */
     private volatile LightStatus status = LightStatus.none();
     /**
@@ -340,10 +345,30 @@ public final class LightRegistry implements LightEngine {
         }
     }
 
-    /** Has a light taken away stand in for nothing. */
+    /**
+     * Has a light taken away stand in for nothing: once its fade ends, if it is drawn and stands in for blocks now, so
+     * that their game light comes back as its colour fades; at once otherwise. Its blocks kept meanwhile change nothing
+     * the backend works out, and letting them go then works out what letting them go now would have.
+     */
     private void standForNothing(PlacedLight placed) {
-        placed.standIn(false, ticks, standIns);
         restless.remove(placed);
+        if (placed.drawn && placed.standInBlocks().length > 0) {
+            fadingOut.add(placed);
+        } else {
+            placed.standIn(false, ticks, standIns);
+        }
+    }
+
+    /** Has the lights taken away that stood in for their blocks as they faded out let them go once no longer drawn. */
+    private void letFadedGo() {
+        Iterator<PlacedLight> lights = fadingOut.iterator();
+        while (lights.hasNext()) {
+            PlacedLight placed = lights.next();
+            if (!placed.drawn) {
+                placed.standIn(false, ticks, standIns);
+                lights.remove();
+            }
+        }
     }
 
     /** The blocks the placed lights stand in for, each as {@link dev.luminel.backend.BlockCells} packs it. */
@@ -379,12 +404,14 @@ public final class LightRegistry implements LightEngine {
     public void leaveLevel() {
         List.copyOf(lit).forEach(this::clear);
         selection.forget();
+        letFadedGo();
     }
 
     /**
      * The frame's lights for a backend taking {@code maxLights} of the {@code kinds} given, seen from {@code view}:
-     * each placed by its group's pose, chosen, ranked and faded as {@link Selection} says. The changes the poses asked
-     * for meanwhile are made once the lights are chosen, so they are drawn from the next frame, as any change is.
+     * each placed by its group's pose, chosen, ranked and faded as {@link Selection} says; the lights taken away whose
+     * fade has ended then let go of the blocks they stood in for. The changes the poses asked for meanwhile are made
+     * once the lights are chosen, so they are drawn from the next frame, as any change is.
      */
     public List<? extends DrawnLight> frame(Viewpoint view, int maxLights, Set<Class<? extends Light>> kinds) {
         double now = ticks + view.partialTick();
@@ -399,6 +426,7 @@ public final class LightRegistry implements LightEngine {
         } finally {
             choosing = false;
         }
+        letFadedGo();
         makeChangesAfterChoice();
         return chosen;
     }

@@ -10,6 +10,7 @@ import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import dev.luminel.api.SegmentLight;
 import dev.luminel.backend.BlockCells;
+import dev.luminel.backend.DrawnLight;
 import dev.luminel.backend.Ship;
 import java.util.Arrays;
 import java.util.List;
@@ -21,8 +22,9 @@ import org.junit.jupiter.api.Test;
  * The blocks placed lights stand in for: the block holding a light's point, those its stretch passes through and those
  * it only touches; only for a light told to, in the level's own blocks, not a flash, one following a pose or one in a
  * ship's plot; counted as lights are placed, moved and taken away, the count of changes still while the same blocks
- * are stood in for, whatever else of the lights changes or the frames choose; and a light whose blocks change twice in
- * a second standing in for nothing until it has rested.
+ * are stood in for, whatever else of the lights changes or the frames choose; a light taken away while drawn standing
+ * in for its blocks until its fade ends; and a light whose blocks change twice in a second standing in for nothing
+ * until it has rested.
  */
 class StandInsTest {
     private static final PointLight LAMP = PointLight.at(1.5, 2.5, 3.5).standingIn(true);
@@ -106,6 +108,10 @@ class StandInsTest {
         group.set(List.of(LAMP, LAMP.movedTo(5.5, 2.5, 3.5)));
         assertEquals(version, registry.standInVersion(), "a light taken away, another still in its block");
         group.set(List.of(LAMP));
+        assertEquals(version, registry.standInVersion(), "a light taken away while drawn, its block kept as it fades");
+        for (int tick = 0; tick < Selection.FADE_TICKS; tick++) {
+            TestEngine.tickAndFrame(registry, 1);
+        }
         assertEquals(Set.of(BlockCells.of(1, 2, 3)), blocks(), "the block no light is in any more is let go");
         assertEquals(version + 1, registry.standInVersion());
     }
@@ -120,6 +126,34 @@ class StandInsTest {
         group.clear();
         assertTrue(blocks().isEmpty());
         group.add(LAMP);
+        registry.leaveLevel();
+        assertTrue(blocks().isEmpty());
+    }
+
+    @Test
+    void aLightTakenAwayWhileDrawnKeepsItsBlocksUntilItsFadeEnds() {
+        LightHandle lamp = group.add(LAMP);
+        for (int tick = 0; tick <= Selection.FADE_TICKS; tick++) {
+            TestEngine.tickAndFrame(registry, 8);
+        }
+        int version = registry.standInVersion();
+        lamp.remove();
+        for (int tick = 1; tick < Selection.FADE_TICKS; tick++) {
+            DrawnLight fading = TestEngine.tickAndFrame(registry, 8).get(0);
+            assertArrayEquals(new long[] {BlockCells.of(1, 2, 3)}, fading.standInBlocks(), "fading at tick " + tick);
+            assertEquals(Set.of(BlockCells.of(1, 2, 3)), blocks());
+            assertEquals(version, registry.standInVersion());
+        }
+        assertEquals(List.of(), TestEngine.tickAndFrame(registry, 8));
+        assertTrue(blocks().isEmpty(), "let go in the frame its fade ends");
+        assertEquals(version + 1, registry.standInVersion());
+    }
+
+    @Test
+    void aLightTakenAwayAsTheLevelIsLeftLetsItsBlocksGoAtOnce() {
+        group.add(LAMP);
+        TestEngine.tickAndFrame(registry, 8);
+        TestEngine.tickAndFrame(registry, 8);
         registry.leaveLevel();
         assertTrue(blocks().isEmpty());
     }
