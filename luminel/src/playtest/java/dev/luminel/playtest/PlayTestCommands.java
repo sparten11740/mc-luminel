@@ -42,9 +42,9 @@ import net.minecraft.world.phys.Vec3;
  * lets solid blocks stop the lights or not, as the player's setting does too; {@code shipshadows} lets the blocks
  * of Sable's ships stop them or holds ships' shadows off, for the ship checks' negative controls; {@code smooth} eases
  * the script's lights between ticks or draws them as set; {@code pose} has them follow a Sable ship's pose in its
- * plot's coordinates, as a mod's own pose may; and {@code watch} records, frame by frame, the colour and intensity a
- * light is handed to the backend with. Built only into development runs, and handed the client by {@code
- * compat.PlayTests} while the mod loads, when Blockpilot is there.
+ * plot's coordinates, as a mod's own pose may; and {@code watch} records, frame by frame, the colour, intensity and
+ * fade a light is handed to the backend with and the blocks it stands in for. Built only into development runs, and
+ * handed the client by {@code compat.PlayTests} while the mod loads, when Blockpilot is there.
  */
 public final class PlayTestCommands {
     /** The group Blockpilot's help lists the commands under. */
@@ -211,8 +211,9 @@ public final class PlayTestCommands {
             .form(form -> form.keyword("op", "start").arg("at", ArgType.POSITION))
             .form(form -> form.keyword("op", "stop"))
             .help("from the next frame records, frame by frame, the colour, intensity and fade the light whose first"
-                + " end lies at <at> is handed to the backend with, and the client tick and partial tick the frame"
-                + " falls at; stop ends it and answers a row a frame, as its light was eased between ticks")
+                + " end lies at <at> is handed to the backend with, how many blocks it is handed standing in for, and"
+                + " the client tick and partial tick the frame falls at; stop ends it and answers a row a frame, as"
+                + " its light was eased between ticks")
             .field("frames", "the frames recorded, at most ten seconds of them")
             .example("luminel:watch start 10.5,-58.5,3.5"));
     }

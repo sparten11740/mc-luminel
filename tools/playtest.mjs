@@ -1290,6 +1290,17 @@ const STAND_IN_COLOURS = ["ff3030", "30ff30", "ffb030", "ff40ff", STAND_IN_COLOU
 // How long the game's light without the strip's blocks may take to be read and worked out before the picture is read.
 const STAND_IN_SETTLE = "80t";
 
+/** The cells of the stand-in check's strip, as a fill takes them, and its two ends, as luminel:light takes them. */
+function standInStrip(centre) {
+  const [x, y, z] = centre.map(Math.floor);
+  return {
+    cells: `${x - STAND_IN_HALF} ${y} ${z} ${x + STAND_IN_HALF} ${y} ${z}`,
+    first: [x - STAND_IN_HALF, y + STAND_IN_OVER, z + 0.5],
+    ends: `${pos([x - STAND_IN_HALF, y + STAND_IN_OVER, z + 0.5])} `
+      + `${pos([x + STAND_IN_HALF + 1, y + STAND_IN_OVER, z + 0.5])}`,
+  };
+}
+
 // A light standing in for its block's game light shows in its own colour (docs/plan.md 5): a light-blue strip lying on
 // the white pad, its cells giving off the game's own light a strip block does, leaves the pad beside it pale, its warm
 // game light under the blue; told to stand in, it stands in for each of its blocks, the pad beside it reads blue and
@@ -1304,10 +1315,7 @@ function checkStandIn(node, start) {
     return;
   }
   const centre = layPad(node, start);
-  const [x, y, z] = centre.map(Math.floor);
-  const cells = `${x - STAND_IN_HALF} ${y} ${z} ${x + STAND_IN_HALF} ${y} ${z}`;
-  const ends = `${pos([x - STAND_IN_HALF, y + STAND_IN_OVER, z + 0.5])} `
-    + `${pos([x + STAND_IN_HALF + 1, y + STAND_IN_OVER, z + 0.5])}`;
+  const { cells, ends } = standInStrip(centre);
   const spots = { beside: onPad(centre, 0, 1) };
   const blueness = (reading) => Math.round(tint(reading.beside, "b"));
   try {
@@ -1337,6 +1345,53 @@ function checkStandIn(node, start) {
     expect(Math.abs(blueness(back) - blueness(over)) <= STILL && Math.abs(back.beside.r - over.beside.r) <= STILL,
       "told to stand in no longer, the strip lies over its blocks' game light as before",
       `blueness ${blueness(back)}, red ${Math.round(back.beside.r)}`);
+  } finally {
+    send(node, `?server fill ${cells} minecraft:air`);
+  }
+}
+
+// A removed light gives its blocks' game light back as it fades (docs/plan.md 5): the light-blue strip of the stand-in
+// check, standing in for its blocks and removed, is handed to the backend standing in for them on every frame of its
+// fade (luminel:watch), and the pad beside it, sampled a tick apart, turns from the strip's blue back to the warm game
+// light alone, part of the way on the way and never redder than that light, where letting its blocks go at once put
+// their warm light back at once under the fading blue, paler and redder than either.
+function checkStandInFade(node, start) {
+  if (!drawsHere(node, "stand-in-fade")) {
+    return;
+  }
+  if (!must(node, "luminel:status").stand_ins) {
+    skip("stand-in-fade", "the backend drawing has no light stand in");
+    return;
+  }
+  const centre = layPad(node, start);
+  const { cells, first, ends } = standInStrip(centre);
+  const spots = { beside: onPad(centre, 0, 1) };
+  try {
+    fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
+    const alone = read(node, `wait ${STAND_IN_SETTLE}`, spots);
+    const standing = read(node, `luminel:light add strip ${ends} colour=${STAND_IN_COLOUR} `
+      + `reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 standin=on; wait ${STAND_IN_SETTLE}`, spots);
+    const replies = send(node, `luminel:watch start ${pos(first)}; luminel:light remove strip; sample pixels `
+      + `beside=@${pos(over(spots.beside, SURFACE))} r=${SPOT} every 1t x${FADE_SAMPLES}; luminel:watch stop`);
+    const failed = replies.find((reply) => reply.ok === false);
+    if (failed) {
+      throw new Error(`watching the strip's fade: ${failed.err} ${failed.arg ?? ""}`);
+    }
+    const fading = (replies.at(-1).rows ?? []).filter((frame) => frame.fade > 0 && frame.fade < 1);
+    expect(fading.length > 0 && fading.every((frame) => frame.stands_in > 0),
+      "a removed stand-in light is handed standing in for its blocks on every frame of its fade",
+      `${fading.length} frames: ` + fading.map((frame) => `${Number(frame.fade).toFixed(2)}:${frame.stands_in}`)
+        .join(" "));
+    const [blue, warm] = [standing.beside.r, alone.beside.r];
+    const reds = replies.at(-2).rows.map((row) => Math.round(row.beside.r));
+    const between = reds.some((red) => red > blue + FADE_BETWEEN[0] * (warm - blue)
+      && red < blue + FADE_BETWEEN[1] * (warm - blue));
+    const neverRedder = reds.every((red) => red <= warm + STILL);
+    const back = reds.slice(FADE_GONE_BY - 1).every((red) => Math.abs(red - warm) <= STILL);
+    expect(warm - blue >= STAND_IN_RED_LESS && between && neverRedder && back,
+      "as it fades, the pad beside it turns from its blue back to the warm game light, no pop",
+      `red ${Math.round(warm)} by the game's light alone, ${Math.round(blue)} standing in, then a tick apart `
+        + reds.join(" "));
   } finally {
     send(node, `?server fill ${cells} minecraft:air`);
   }
@@ -1688,6 +1743,10 @@ const CHECKS = {
   "stand-in": {
     run: checkStandIn, smoke: false,
     about: "a light standing in for its blocks' game light shows in its own colour, not pale over their warm white",
+  },
+  "stand-in-fade": {
+    run: checkStandInFade, smoke: false,
+    about: "a removed stand-in light gives its blocks' warm game light back as it fades, not at once",
   },
   "ship-light": {
     run: checkShipLight, smoke: false,
