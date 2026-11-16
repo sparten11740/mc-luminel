@@ -26,9 +26,8 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * The test kit keeps lights as the registry it stands in for does: one script, played through the API against both at
- * once, a frame drawn after each step and each tick, leaves every group the same lights, flashes and settings, every
- * handle removed or not and drawing the same light, and both saying alike whether a group has lights.
+ * The test kit keeps lights as the registry it stands in for does: one script played through the API against both,
+ * compared after each step and tick, leaves every group, handle and flash the same in both.
  */
 @Tag("startsApi")
 class KitContractTest {
@@ -155,8 +154,8 @@ class KitContractTest {
     }
 
     /**
-     * The engine the API is started with here: every call goes to the registry and to the kit alike, answered as the
-     * registry answers, but whether a group has lights, which both must say alike.
+     * The engine the API starts with here: every call goes to both, answered by the registry, but whether a group has
+     * lights, which both must say alike.
      */
     private static final class Both implements LightEngine {
         LightRegistry registry;

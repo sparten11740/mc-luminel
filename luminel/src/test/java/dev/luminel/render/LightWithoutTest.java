@@ -13,11 +13,9 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
- * The block light without a lamp, worked out as the game's light engine would on the lamp's removal: a lamp alone
- * leaves the dark, a torch beside it keeps every level the torch gives, and a wall between the lamp and a block the
- * torch lights leaves that block as it was; the same in steps, or after another cluster, whose box is cleared in
- * steps of their own. The tests' level is open air but for its walls, lit as the engine lights
- * it: each block the most any source gives it, a level less a block along the shortest way round the walls.
+ * The block light without a lamp, worked out as the game's light engine would on its removal: a lamp alone leaves the
+ * dark, a torch beside it keeps its levels, a block lit round a wall stays as it was; the same in steps. The tests'
+ * level is lit as the engine lights it: each block the most any source gives it, a level less a block round the walls.
  */
 class LightWithoutTest {
     private static final int LAMP_LEVEL = 12;

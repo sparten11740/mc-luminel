@@ -15,12 +15,10 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * The game's light without the blocks lights stand in for, as the client keeps it: only blocks that give off light are
- * stood in for, the nearest the camera first up to the most; the light is worked out once for each cluster of them and
- * not again while the blocks are the same, whatever the frames; a cluster far from another is worked out apart; a
- * change of the game's light within a cluster's reach has it worked out again only once it has rested; a light takes
- * its blocks' game light over gradually from the frame the light without them is shown; and a block beyond the grid
- * round the camera, or beyond the most, is out of range.
+ * The game's light without the blocks lights stand in for, as the client keeps it: only blocks giving off light, the
+ * nearest first up to the most, each cluster worked out once and again only once a change near it has rested; a light
+ * takes its blocks over gradually from the frame the result is shown; blocks beyond the grid or the most are out of
+ * range.
  */
 class StandInsKeptTest {
     private static final long LAMP = BlockCells.of(8, 8, 8);

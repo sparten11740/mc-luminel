@@ -10,11 +10,9 @@ import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 
 /**
- * The part of the screen a light can reach, as the renderer's quads cover it: a light in front of the camera, beside
- * the view, behind the camera and round it; a segment, and one passing beside the camera; a spot light's narrow cone,
- * held by less of the screen than its reach, and a wide one by its reach; and the quad still holding the light when the
- * view bobbing moves the eye. A rectangle holds a light when every point within its reach, seen
- * from the eye, crosses the rectangle's plane inside it.
+ * The part of the screen a light can reach, as the renderer's quads cover it, for lights in front of, beside, behind
+ * and round the camera, segments, narrow and wide spot cones, and a bobbing eye. A rectangle holds a light when every
+ * point within its reach, seen from the eye, crosses the rectangle's plane inside it.
  */
 class LightVolumeTest {
     /** How far a point may cross outside the rectangle, as a slope, for rounding in floats. */
@@ -134,10 +132,7 @@ class LightVolumeTest {
         }
     }
 
-    /**
-     * Checks that every point, seen from {@code eye} (in view space, near the camera), crosses the plane at the
-     * rectangle's depth inside the rectangle.
-     */
+    /** Checks that every point, seen from {@code eye} in view space, crosses the rectangle's plane inside it. */
     private static void assertHolds(LightVolume volume, List<Vector3f> points, Vector3f eye) {
         float depth = volume.depth();
         for (Vector3f point : points) {

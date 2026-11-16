@@ -16,10 +16,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Each kind of light as backends are handed it: a point and a segment as their stretches, shining all round, and a spot
- * light as a point at its place facing its aim, with its cone in radians, turned with its group's pose; and only the
- * kinds a backend draws handed to it, so a backend drawing no cones is never handed a spot light, not even one drawn
- * before it took over.
+ * Each kind of light as backends are handed it: a point and a segment as their stretches, and a spot light as a point
+ * facing its aim with its cone in radians, turned with its group's pose; a backend drawing no cones is never handed a
+ * spot light, not even one drawn before it took over.
  */
 class LightKindsTest {
     /** How close two numbers must be to count as the same. */

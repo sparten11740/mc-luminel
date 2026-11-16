@@ -16,11 +16,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Lights given at a block of a ship's plot, as a block entity aboard one of Sable's ships has its own position: drawn
- * where the ship shows that block this frame, turned with it; faded out where they were once no ship holds their
- * place; and placed by their group's pose where the group follows one, yet aboard the ship whose plot holds them, so
- * that a pose given in the plot's coordinates has the ship's blocks shadow its lights. Lights in the world, or in a
- * pose's own coordinates, are no ship's, and the level round a light aboard is its place in the plot.
+ * Lights given at a block of a ship's plot, as a block entity aboard one of Sable's ships is: drawn where the ship
+ * shows that block, turned with it, faded out once no ship holds it, and when placed by a group's pose still aboard
+ * the ship whose plot holds them, so its blocks shadow them; a light aboard lies in the level at its plot place.
  */
 class ShipsTest {
     /** How close two coordinates must be to count as the same, in blocks. */

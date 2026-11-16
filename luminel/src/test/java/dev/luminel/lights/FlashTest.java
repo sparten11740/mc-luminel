@@ -12,10 +12,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Flashes, lights lit for a moment with no handle: drawn at full strength from the first frame, they stay their ticks
- * from the first frame drawing them, even when the backend held them back first, then fade out over three and go;
- * they hold no position among the group's lights, move with its pose, and go with it when it is cleared; one of no
- * ticks is refused.
+ * Flashes, lights lit for a moment with no handle: drawn whole at once, they stay their ticks from the first frame that
+ * draws them, though the backend held them back before, then fade out over three; they hold no place among the group's
+ * lights, move with its pose and go when it is cleared; one of no ticks is refused.
  */
 class FlashTest {
     /** How close two fades must be to count as the same. */

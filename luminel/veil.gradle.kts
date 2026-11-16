@@ -1,18 +1,15 @@
 import java.io.DataInputStream
 import java.util.zip.ZipFile
 
-// Veil, compiled against where the node's Minecraft has it (1.21.1) and never bundled: the node's gradle.properties
-// names the Veil release to compile against (`veil_version`, 4.4.0, the first with spot lights, which the backend asks
-// for only where compat/Veil finds 4.4 on), and Luminel touches it only once compat/Veil has found it installed.
-// checkVeilFloor, part of the node's check, holds every other call into Veil to 4.3.0, the first Luminel draws with.
-// Veil's own Maven repository serves it, with the Molang compiler its framebuffer definitions name, which Veil's jar
-// nests; the rest of what Veil depends on is left out. Applied by every loader's build, after it sets
-// extra["veilConfiguration"].
+// Veil, compiled against where the node has it (`veil_version`, 4.4.0 for its spot lights) and never bundled.
+// checkVeilFloor holds every other call into Veil to 4.3.0, the first Luminel draws with. The Molang compiler comes
+// along as Veil's framebuffer definitions name it; the rest of Veil's dependencies are left out. Applied after the
+// loader's build sets extra["veilConfiguration"].
 val veilVersion = findProperty("veil_version")?.toString()
 // The oldest Veil Luminel draws with, and the one class that asks a newer Veil for its spot lights.
 val veilFloor = "4.3.0"
 val spotsOnly = "dev/luminel/render/VeilLights\$Spots.class"
-// The Molang compiler Veil 4.4.0 is built with, as its published POM names it.
+// The Molang compiler Veil 4.4.0's POM names.
 val molangVersion = "3.1.1.19"
 val minecraft = property("minecraft_version").toString()
 val loader = name.substringAfterLast('-')
@@ -51,10 +48,9 @@ if (veilVersion != null) {
 
 /**
  * Fails when Luminel's compiled classes, but those left out, name a class or member of Veil's that the floor's jar
- * lacks: each member is looked for in the class named and the types it extends, the game's and the JDK's among them.
+ * lacks, looking each member up through the types the class extends.
  */
 abstract class CheckVeilFloor : DefaultTask() {
-    /** Luminel's compiled classes. */
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val classes: ConfigurableFileCollection
@@ -64,7 +60,7 @@ abstract class CheckVeilFloor : DefaultTask() {
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val floor: ConfigurableFileCollection
 
-    /** What the node compiles against, for the types Veil's extend; the newer Veil in it is never read. */
+    /** For the types Veil's extend; the newer Veil in it is never read. */
     @get:Classpath
     abstract val libraries: ConfigurableFileCollection
 
@@ -119,7 +115,6 @@ abstract class CheckVeilFloor : DefaultTask() {
         return bytes?.let { read(it) }
     }
 
-    /** Reads a class file's constant pool, supertypes and members. */
     private fun read(bytes: ByteArray): ClassFile {
         val data = DataInputStream(bytes.inputStream())
         data.skipNBytes(8)
@@ -170,7 +165,6 @@ abstract class CheckVeilFloor : DefaultTask() {
         return ClassFile(supertypes, members, references.toSet(), named.toSet())
     }
 
-    /** Skips a field's or method's attributes. */
     private fun skipAttributes(data: DataInputStream) {
         repeat(data.readUnsignedShort()) {
             data.skipNBytes(2)

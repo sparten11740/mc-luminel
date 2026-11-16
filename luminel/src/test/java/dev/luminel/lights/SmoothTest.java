@@ -12,11 +12,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Lights changing smoothly between ticks, as groups do unless told not to: the colour and intensity last set in a
- * client tick are its keyframe, and each frame draws them eased from the keyframe before by its partial tick, at most a
- * tick behind; a light's place and reach are drawn as set from the next frame, never eased; the cap ranks lights as
- * set; a group not smooth draws each light as set from the next frame, and one turned so draws its lights as set at
- * once.
+ * Lights changing smoothly between ticks: the colour and intensity last set in a tick are its keyframe, each frame
+ * easing from the one before by its partial tick; place and reach are never eased, the cap ranks lights as set, and a
+ * group not smooth, or turned so, draws each light as set.
  */
 class SmoothTest {
     /** How close two intensities must be to count as the same. */

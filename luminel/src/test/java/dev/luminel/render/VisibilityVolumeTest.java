@@ -12,10 +12,9 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
- * A light's visibility volume: all of the light in open air, none behind a wall, a pillar's shadow as wide as the
- * pillar hides, a lamp's own block hiding nothing, a light near a solid block's face shining from beyond it, a
- * strip on a wall lighting the room before it and not the one behind, and the same shares whether or not rays missing
- * the box round the solid blocks are marched.
+ * A light's visibility volume: all of it in open air, none behind a wall, a pillar's shadow as wide as it hides, a
+ * lamp's own block hiding nothing, a light near a solid face shining from beyond it, a strip on a wall lighting only
+ * the room before it, and the same shares whether or not rays missing the box of solid blocks are marched.
  */
 class VisibilityVolumeTest {
     /** The height the tests' lights hang at, in the middle of a section. */
@@ -118,10 +117,7 @@ class VisibilityVolumeTest {
         }
     }
 
-    /**
-     * Sets that many blocks solid at random within a box clear of the lights' stretches, so that their rays are put to
-     * the box test: its least block's x, y and z, then its most's.
-     */
+    /** Sets that many random blocks solid in a box clear of the lights, given by its least and most block. */
     private void scatter(Random random, int count, int x1, int y1, int z1, int x2, int y2, int z2) {
         for (int i = 0; i < count; i++) {
             int x = x1 + random.nextInt(x2 - x1 + 1);
@@ -131,10 +127,7 @@ class VisibilityVolumeTest {
         }
     }
 
-    /**
-     * Works a light's volume out with the box test and without it, and finds every cell's share and the clear box
-     * alike.
-     */
+    /** Works a light's volume out with the box test and without it, and finds the same shares and clear box. */
     private void assertSameShares(DrawnLight light, String scene) {
         VisibilityVolume tested = worked(light);
         VisibilityVolume marched = new VisibilityVolume();

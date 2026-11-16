@@ -1,5 +1,4 @@
-// What every node's build does alike: its identity, Java, licence files, unit tests, the loader halves it leaves out
-// and its version tree. The loader's own build script applies this and keeps what only that loader needs.
+// What every node's build does alike; each loader's build script applies it.
 val modId = parent!!.property("mod_id").toString()
 val modVersion = parent!!.property("mod_version").toString()
 val minecraft = property("minecraft_version").toString()
@@ -26,7 +25,7 @@ dependencies {
     "testImplementation"(platform("org.junit:junit-bom:5.11.4"))
     "testImplementation"("org.junit.jupiter:junit-jupiter")
     "testRuntimeOnly"("org.junit.platform:junit-platform-launcher")
-    // The test kit, which a test holds to the registry it stands in for, on the node's own API and the game's JOML.
+    // The test kit, held to the registry it stands in for, on the node's own API and the game's JOML.
     "testImplementation"(project(":luminel-api-testkit")) {
         exclude(group = "dev.luminel", module = "luminel-api")
         exclude(group = "org.joml")
@@ -36,15 +35,14 @@ dependencies {
 extra["testSources"] = parent!!.projectDir.resolve("src/test/java")
 apply(from = parent!!.projectDir.resolve("unit-tests.gradle.kts"))
 
-// The shader-pack include's copies beside the jar's, as tools/include.mjs writes them, which a unit test holds to it.
+// The shader-pack include's copies, which a unit test holds to the jar's.
 val includeCopies = rootProject.files("docs/luminel.glsl", "testpacks/luminel-test/shaders/lib/luminel.glsl")
 tasks.withType<Test>().configureEach {
     inputs.files(includeCopies).withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty("luminel.includeCopies", includeCopies.joinToString(File.pathSeparator) { it.absolutePath })
 }
 
-// The halves of dev/luminel/platform each loader's build takes: its own. The other loader's half (its entry point
-// and event wiring) is left out of the node's build.
+// The other loader's half of dev/luminel/platform is left out.
 val loaders = setOf("fabric", "neoforge")
 val otherLoaders = (loaders - loader).map { "dev/luminel/platform/$it/**" }
 val treeDir = parent!!.projectDir
@@ -52,14 +50,13 @@ val sourceSets = the<SourceSetContainer>()
 sourceSets.named("main") {
     java.exclude(otherLoaders)
 }
-// What only this node's range of Minecraft versions has: one tree per range.
 apply(from = treeDir.resolve("version-sources.gradle.kts"))
 
 repositories {
     mavenCentral()
 }
 
-// The library's own properties, which every loader's metadata template takes beside its loader's own.
+// The library's properties for every loader's metadata template.
 extra["modMetadata"] = mapOf(
     "mod_id" to modId,
     "mod_name" to parent!!.property("mod_name").toString(),

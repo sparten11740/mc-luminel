@@ -13,11 +13,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * The player's settings in config/luminel.json: written with their defaults where there is no file, the backend
- * named put first, and "auto", a missing setting or one that cannot be read leaving the pick to the version's order;
- * the lights left out under shader packs unless the file says true; shadows on unless it says false; as many lights
- * drawn as the backend takes unless the file gives fewer; and a file from an earlier version, still holding the
- * surface term it tried or without a setting added since, loading as if it did not.
+ * The player's settings in config/luminel.json: defaults written where there is no file; the backend named put first,
+ * "auto" or anything unreadable leaving the version's order; lights under shader packs only if true, shadows unless
+ * false, fewer lights only if given; and an older file, with settings since dropped or added, loading as if current.
  */
 class ClientConfigTest {
     @TempDir

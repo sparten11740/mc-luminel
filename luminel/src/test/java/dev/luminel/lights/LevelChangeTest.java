@@ -12,9 +12,8 @@ import dev.luminel.render.MovingLights;
 import org.junit.jupiter.api.Test;
 
 /**
- * A level left as a frame of the next is drawn before its first tick, as after a portal: the frame leaves it, once, so
- * a mod's light placed in that frame outlasts the tick, and the lights of things that move, let go as the level is
- * left, are placed again in the next.
+ * A level left as a frame of the next is drawn before its first tick, as after a portal: the frame leaves it once, so
+ * a light placed in that frame outlasts the tick, and moving things' lights are placed again in the next level.
  */
 class LevelChangeTest {
     private static final PointLight LAMP = PointLight.at(2, 64, 0).colour(0xFFB866).reach(8);

@@ -7,9 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 /**
- * Where the visibility volumes lie in their texture: rectangles left to right on shelves as tall as the first put there,
- * a short one kept off a much taller shelf, a shelf filled again from its left once emptied, no place once the texture
- * is full, and the texture growing twice as tall and then twice as wide, up to its largest.
+ * Where the visibility volumes lie in their texture: on shelves as tall as the first put there, a short one kept off a
+ * much taller shelf, a shelf refilled from its left once emptied, no place once full, and the texture growing twice as
+ * tall and then twice as wide, up to its largest.
  */
 class VisibilityAtlasTest {
     /** A reach-8 volume's rectangle: five slices of 17 by 17 a row, four rows. */

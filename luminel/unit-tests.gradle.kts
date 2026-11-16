@@ -1,7 +1,5 @@
-// The unit tests of the library's nodes and of luminel-api. The API starts once a JVM, so the tests share one start,
-// and the classes tagged startsApi, which start it themselves, run apart, a JVM a class. Gradle forks before JUnit
-// reads tags, so those classes are found by name in the checked-in test sources, extra["testSources"].
-// Applied by common.gradle.kts and luminel-api's build.
+// The API starts once a JVM, so test classes tagged startsApi, which start it themselves, run a JVM a class. Gradle
+// forks before JUnit reads tags, so those classes are found by name in the test sources, extra["testSources"].
 val testSources = file(extra["testSources"]!!)
 val startsApi = testSources.walk().filter { it.extension == "java" && "@Tag(\"startsApi\")" in it.readText() }
     .map { it.relativeTo(testSources).path.removeSuffix(".java").replace(File.separatorChar, '.') }.toList()
@@ -18,8 +16,7 @@ val startsApiTest = tasks.register<Test>("startsApiTest") {
     enabled = startsApi.isNotEmpty()
 }
 
-// Whether the command line gives this project's test task --tests: it then runs only what that names, startsApi classes
-// among them, each class in a JVM of its own.
+// With --tests on this project's test task, it runs only what that names, each class in a JVM of its own.
 val testsNamed = gradle.startParameter.taskRequests.any { request ->
     var task = ""
     request.args.any { arg ->

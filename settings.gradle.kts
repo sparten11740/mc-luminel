@@ -14,8 +14,7 @@ plugins {
 
 rootProject.name = "luminel-monorepo"
 
-// The library is built once per Minecraft version and loader from the one source tree: each node is
-// named <minecraft>-<loader> and built by that loader's script. See luminel/stonecutter.gradle.kts.
+// One node per Minecraft version and loader, named <minecraft>-<loader>, built by that loader's script.
 stonecutter {
     create("luminel") {
         fun target(minecraft: String, vararg loaders: String) = loaders.forEach { loader ->
@@ -34,7 +33,7 @@ stonecutter {
 
 // The public API alone, published for other mods to compile against.
 include("luminel-api")
-// The test kit mods start the API with in their unit tests, in Luminel's place.
+// The test kit mods start the API with in their unit tests.
 include("luminel-api-testkit")
-// The optional jar that writes patched copies of shader packs for Luminel's lights, one per loader.
+// The optional jar that writes patched copies of shader packs, one per loader.
 include("luminel-packs")

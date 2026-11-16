@@ -12,11 +12,9 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * The grid of the game's light round the camera: a block's byte packing its block and sky light, each section's place
- * in the texture and its bytes in the order the shader reads them, sections read nearest first within the budget,
- * uploaded only when their bytes change, every one again for a texture made anew, read again as their light changes
- * or their chunk arrives, cleared as their chunk goes or the window moves past them, and copied once read for a grid
- * laid out alike.
+ * The grid of the game's light round the camera: a block's byte, each section's place and byte order in the texture,
+ * sections read nearest first within the budget and uploaded only as their bytes change (all again for a new texture),
+ * read again as their light changes or chunk arrives, cleared as they leave, and copied for a grid laid out alike.
  */
 class GameLightGridTest {
     /** A budget no frame spends, for reading the whole window at once. */

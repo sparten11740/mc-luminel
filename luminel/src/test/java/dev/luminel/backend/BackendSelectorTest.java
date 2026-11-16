@@ -10,12 +10,9 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
- * Which backend draws: the first available in order of preference, the player's settings putting one first or holding
- * the pick to "none"; and, held to one by its id as the command and the play tests hold it, that one alone while it is
- * available, nothing when held to "none" or to one unavailable, and the best again once let go; the best is still
- * told while the pick is held.
- * Under a shader pack none draws, held or not, nor is any told as the best, unless the lights are drawn under packs;
- * but a backend drawing inside the pack's own lighting draws under one whatever that setting says.
+ * Which backend draws: the first available in order of preference, the player's setting putting one first; held by
+ * the command, that one alone while available and nothing otherwise, the best still reported. Under a shader pack none
+ * draws unless the lights are drawn under packs, but a backend drawing inside the pack's lighting always may.
  */
 class BackendSelectorTest {
     private final Backend own = new Candidate("depth", true);
@@ -140,7 +137,7 @@ class BackendSelectorTest {
         assertEquals(List.of("depth", "gone", "none"), new BackendSelector(List.of(own, gone)).ids());
     }
 
-    /** A backend standing in for a real one: available or not, drawing inside a shader pack or not, drawing nothing. */
+    /** A stand-in backend that draws nothing. */
     private record Candidate(String id, boolean available, boolean drawsInsideShaderPack) implements Backend {
         Candidate(String id, boolean available) {
             this(id, available, false);

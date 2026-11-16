@@ -14,9 +14,8 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * Lights placed before Luminel starts, as a mod whose start-up runs first places them: once Luminel starts its
- * registry they are drawn as they were last set, with their group's settings, shadows and smoothing among them, and the
- * ones removed meanwhile are not.
+ * Lights placed before Luminel starts are drawn once it has, as last set, with their group's settings; those removed
+ * meanwhile are not.
  */
 @Tag("startsApi")
 class HandOverTest {

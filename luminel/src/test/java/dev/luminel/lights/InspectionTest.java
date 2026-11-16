@@ -16,10 +16,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * What the debugging commands say of each light and owner: drawn or fading in, and otherwise the one reason it was not
- * drawn (past the backend's cap, in sight or not, waiting for its first shadow volume, a kind the backend does not
- * draw, beyond reach, nothing drawing, taken away and fading out), nearest the camera first; and each owner's lights
- * placed, drawn, waiting, set aside past its cap and leased out, its groups numbered in the order made.
+ * What the debugging commands say of each light, nearest first: drawn or fading in, else the one reason it is not; and
+ * of each owner: its lights placed, drawn, waiting, set aside and leased out, its groups numbered in the order made.
  */
 class InspectionTest {
     private LightRegistry registry;

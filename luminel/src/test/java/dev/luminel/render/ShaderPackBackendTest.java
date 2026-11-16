@@ -16,10 +16,9 @@ import org.joml.Matrix4f;
 import org.junit.jupiter.api.Test;
 
 /**
- * The backend by which a shader pack declaring Luminel's contract draws the lights itself: available while the pack
- * declares it, drawing every kind of light inside the pack, it writes each frame's lights into the texture with the
- * magic and a frame number one more each frame, and taken over by another backend it leaves the texture without the
- * magic, so that the pack draws none of the lights twice; a texture it never wrote it leaves alone.
+ * The backend by which a pack declaring the contract draws the lights itself: available while the pack declares it,
+ * it writes each frame's lights with the magic and a rising frame number, and once another backend takes over it
+ * clears the magic so the pack draws nothing twice; a texture it never wrote it leaves alone.
  */
 class ShaderPackBackendTest {
     private static final Vec3 CAMERA = new Vec3(10.5, 64, -3.5);

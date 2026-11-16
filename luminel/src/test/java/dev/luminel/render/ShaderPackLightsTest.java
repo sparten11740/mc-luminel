@@ -17,11 +17,9 @@ import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 
 /**
- * The texture a shader pack reads Luminel's lights from (docs/shader-packs.md), read back here as the pack's include
- * reads it: a word a texel from its four bytes, floats to the bit, the header where the spec puts it, the lights
- * relative to the camera with their colour made linear and a spot light's cones as cosines, at most 256 of them in
- * their order, and per tile of the view the lights reaching it, at most 32 in their order, so that every light reaching
- * a position in front of the camera, a spot light within its cone, is found in the tile the position falls in.
+ * The texture a shader pack reads the lights from (docs/shader-packs.md), read back as the include reads it: words,
+ * floats to the bit, the header, lights relative to the camera with linear colour and cones as cosines, at most 256,
+ * and each tile's lights, at most 32, so that every light reaching a position is found in its tile.
  */
 class ShaderPackLightsTest {
     /** A camera far out, as a Sable plot lies, where a float alone could not place a light to the block. */

@@ -1,10 +1,6 @@
-// The play tests' commands (src/playtest): Luminel's own commands for Blockpilot, luminel:status, luminel:light and the
-// rest, which tools/playtest.mjs places lights and reads the backend with. They are a source set of their own, never in
-// the library's jar, compiled against Blockpilot's API from the GitHub release it is attached to (both pinned in
-// luminel/gradle.properties); each loader's build runs its client with them as part of the mod, and PlayTests
-// hands them the client when Blockpilot is loaded. Every build compiles them, so a change to the library they no longer
-// fit fails it. Applied by every loader's build before blockpilot.gradle.kts, which puts Blockpilot itself in the
-// client run when asked for.
+// The play tests' commands for Blockpilot (src/playtest): a source set never in the jar, compiled against Blockpilot's
+// API from its GitHub release and run in the dev client as part of the mod. Every build compiles them, so a library
+// change they no longer fit fails it.
 val blockpilotRelease = parent!!.property("blockpilot_release").toString()
 val blockpilotApi = parent!!.property("blockpilot_api").toString()
 

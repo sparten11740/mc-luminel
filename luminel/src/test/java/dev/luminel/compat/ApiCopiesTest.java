@@ -11,9 +11,9 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * Where copies of the API lie beside Luminel's own: nothing to warn of when the API is found in Luminel's jar alone, or
- * in its classes folder in a development run; every jar holding it when a class loader finds it in more than one; and
- * Luminel's jar with the one the API was loaded from when they differ, however the loader spells its jars.
+ * Where copies of the API lie beside Luminel's own, however the loader spells its jars: none when it is found only in
+ * Luminel's jar or classes folder, every jar holding it when a class loader finds it twice, and the jar it was loaded
+ * from when that is not Luminel's.
  */
 class ApiCopiesTest {
     private static final String LUMINEL = "jar:file:/game/mods/luminel.jar!/";

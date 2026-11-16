@@ -16,17 +16,10 @@ import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 
 /**
- * The uniform blocks every version's renderer writes and every version's shader reads alike: their sizes against the
- * std140 layout the shader declares (a vec2, three ints and a float, padded to a vec4, then a mat4, two vec3s each
- * with a float and the tiles' three rows; four vec4s a light, 256 of them in the 16 KB every GPU allows a block; two
- * vec4s the quad), and what goes where: the screen, the count, the depth conventions and whether any light has
- * shadows, the view's inverse and where in its block the camera is, each light in view space, its ends taken from the
- * camera in doubles, its colour dimmed by its intensity and fade beside the game's light where it hangs, its facing
- * turned with the view and zero for a light facing every way, a spot light's cones as cosines beside its second end
- * and its facing, its aim, and every other light's open all round, each light's shadows' entry in the same place as
- * the light, the quad over the lights' volumes, a spot light's held by its cone, or over the whole screen for the
- * lights round the camera, which come first, a light wholly behind the camera left out of all of them, and a writer
- * kept from frame to frame writing each as a fresh one would.
+ * The uniform blocks every renderer writes and every shader reads: their sizes against the shader's std140 layout, and
+ * what goes where, from the frame's header to each light in view space, taken from the camera in doubles, its shadows'
+ * entry at the same place, and the quad over the lights' volumes, the lights round the camera first; a writer reused
+ * from frame to frame writes as a fresh one would.
  */
 class LightBlocksTest {
     /** How closely a float read back must match, in blocks or colour. */
@@ -258,9 +251,7 @@ class LightBlocksTest {
         assertEquals(2, frame.getInt(LightBlocks.FRAME_BYTES - 8), "how many lights reach round the camera");
     }
 
-    /**
-     * The lights' block as written, of lights that each reach round the camera, so that they keep their order.
-     */
+    /** The lights' block as written, of lights that each reach round the camera, so that they keep their order. */
     private static ByteBuffer lightsRoundTheCamera(List<Light> lights) {
         return lightsRoundTheCamera(lights, light -> OPEN_SKY);
     }

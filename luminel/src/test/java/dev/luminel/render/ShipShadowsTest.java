@@ -19,7 +19,6 @@ import org.junit.jupiter.api.Test;
  * ship named once; and a ship's transform back into its plot undoing its pose.
  */
 class ShipShadowsTest {
-    /** The camera, in the world. */
     private static final Vec3 CAMERA = new Vec3(0.5, 70.5, 0.5);
     /** The least block of the tests' plots, each ship 128 blocks along x from the one before. */
     private static final int PLOT_X = 20_480_000;

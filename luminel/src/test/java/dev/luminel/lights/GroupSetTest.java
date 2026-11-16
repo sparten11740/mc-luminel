@@ -20,11 +20,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * A group's lights given all at once: they become exactly those given, matched by position, so a light recoloured or
- * dimmed keeps its place and its fade, only the positions added fade in and those dropped fade out; a handle at a
- * position kept stays live with the new light, one past the end is removed; an empty list clears the group, and a
- * group cleared by its lease takes the lights again as new; a collection given to the deprecated set is matched in the
- * order it gives. A handle gives back the light it draws.
+ * A group's lights given all at once, matched by position: a light recoloured keeps its place and fade, only positions
+ * added or dropped fade in or out; a handle at a kept position stays live, one past the end is removed; an empty list
+ * clears the group; and the deprecated set matches a collection in its order.
  */
 class GroupSetTest {
     /** How close two fades must be to count as the same. */

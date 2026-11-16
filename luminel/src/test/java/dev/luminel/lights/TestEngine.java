@@ -19,9 +19,8 @@ import org.joml.Matrix4d;
 
 /**
  * The engine the tests start the API with: the API starts once a JVM, so this hands every call to the registry of the
- * test running, which each test makes afresh. It also draws frames from the camera at the origin, seeing everything
- * unless a test says what it sees, for a backend that shows every light it is handed, and keeps the game's timer the
- * registry reads, which each frame sets to its partial tick and a test may move on before a frame.
+ * test running. It draws frames from the origin for a backend showing every light, and keeps the game's timer the
+ * registry reads.
  */
 final class TestEngine implements LightEngine {
     /** How far the tests' game draws the world, in blocks. */

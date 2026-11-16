@@ -14,13 +14,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Whether a light is drawn in the frame being drawn, and how strongly, which a mod keeping a fallback for each light
- * asks: not before a frame has shown it, not past the cap, not while the backend holds it back (as one waiting for its
- * first shadow volume), not where no backend draws, not once removed though it fades out; a group's lights given at
- * once answer by position. How strongly is the fade it is drawn at, a flash's whole at once (though a flash, with no
- * handle or position, is asked by nothing), and drawn is exactly drawn at all, so a light taking its place with no time
- * passed, at no fade yet, is not drawn. A mod's renderer asks before the frame's lights are chosen, so the fade is
- * worked out from the last frame's and the game's timer, by the engine's clock, as the frame then draws it.
+ * Whether a light is drawn this frame, and at what fade, as a mod keeping a fallback asks: not before a frame has shown
+ * it, past the cap, while the backend holds it back, where nothing draws, or once removed though it fades out. A mod's
+ * renderer asks before the frame's lights are chosen, so the fade is worked out from the last frame's and the game's
+ * timer, as the frame then draws it.
  */
 class DrawnTest {
     /** A backend showing every light it is handed. */

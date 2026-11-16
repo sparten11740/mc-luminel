@@ -14,10 +14,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Groups that follow a pose: their lights are given in a moving thing's own coordinates and placed by its pose each
- * frame, asked at the frame's partial tick, facings turned with it; a pose that hides its group fades its lights out,
- * as one that throws does without stopping the frame, a group no longer following one is back in world coordinates,
- * and no pose is asked while nothing draws.
+ * Groups that follow a pose: lights given in a moving thing's coordinates, placed by its pose at each frame's partial
+ * tick, facings turned with it; a pose that hides its group or throws fades its lights out, a group leaving its pose
+ * is back in world coordinates, and no pose is asked while nothing draws.
  */
 class PosesTest {
     /** How close two coordinates must be to count as the same, in blocks. */

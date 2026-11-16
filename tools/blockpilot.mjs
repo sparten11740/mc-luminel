@@ -1,18 +1,16 @@
-// Blockpilot (github.com/sparten11740/mc-blockpilot) as the play tests reach it: the launcher each node's dev client
-// writes as it starts, a script of commands sent through it and its replies read back. Apart from tools/playtest.mjs,
-// so every part of the play tests reaches the game the one way.
+// Blockpilot (github.com/sparten11740/mc-blockpilot) as the play tests reach it: scripts of commands sent through the
+// launcher a node's dev client writes, and their replies.
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { runDir } from "./nodes.mjs";
 
-// How long a reply may take, in seconds, unless a script says otherwise.
+// How long a reply may take, in seconds.
 export const REPLY_SECONDS = 60;
 
 /** The game could not be started or reached: a node fails as a whole, not check by check. */
 export class GameGone extends Error {}
 
-/** The launcher a node's client writes as it starts. */
 export function launcher(node) {
   return join(runDir(node), "blockpilot", "blockpilot");
 }

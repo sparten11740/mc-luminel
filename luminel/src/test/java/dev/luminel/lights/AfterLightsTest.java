@@ -15,9 +15,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * The moment after the lights, as mods are told of it: each is called with the frame, in the order handed over; one
- * that throws, or calls a method the Luminel installed lacks, is not called again and stops no other; the frame keeps
- * a copy of its view; nothing to hand over is refused.
+ * The moment after the lights, as mods are told of it: each called with the frame, which keeps a copy of its view, in
+ * the order handed over; one that throws or calls a method this Luminel lacks is dropped and stops no other.
  */
 class AfterLightsTest {
     private LightRegistry registry;

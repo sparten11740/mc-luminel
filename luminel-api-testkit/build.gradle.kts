@@ -1,9 +1,7 @@
 import java.util.Properties
 
-// The test kit for mods: TestLuminel, which a mod's unit test starts the API with in Luminel's place, so that the mod's
-// Luminel code runs without the game. It compiles for Java 17 against the API alone and names no test framework, as
-// dev.luminel:luminel-api-testkit at the library's version; `./gradlew :luminel-api-testkit:publishToMavenLocal` puts
-// it in the local Maven repository beside the API. It is not the API, so the API's dump does not hold it.
+// The test kit: TestLuminel, which a mod's unit test starts the API with in Luminel's place, so its Luminel code runs
+// without the game. Java 17, against the API alone, naming no test framework; the API's dump does not hold it.
 plugins {
     `java-library`
     `maven-publish`
@@ -27,7 +25,7 @@ repositories {
 
 dependencies {
     api(project(":luminel-api"))
-    // The API's matrices are JOML's, which the game brings in a mod but a test without the game needs too.
+    // The game brings JOML in a mod, but a test without the game needs it too.
     api("org.joml:joml:1.10.5")
     testImplementation(platform("org.junit:junit-bom:5.11.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
@@ -52,7 +50,7 @@ tasks.test {
     useJUnitPlatform()
 }
 
-// Both licences in every jar published, the classes', the sources' and the javadoc's.
+// Both licences in every jar published.
 tasks.withType<Jar>().configureEach {
     from(rootProject.files("LICENSE-APACHE", "LICENSE-MIT")) { rename { "${it}_$kitId" } }
 }

@@ -12,11 +12,9 @@ import java.util.Locale;
 import org.junit.jupiter.api.Test;
 
 /**
- * What choosing each frame's lights costs the client's main thread with many placed: lamps two blocks apart on a square
- * round the camera, each a group of its own, all within the render distance, by one owner or shared among four, the
- * camera gliding over them as three frames go by a tick, half of them in sight. It prints each count's median, 99th
- * percentile and slowest frame and its median tick, in the thread's own processor time, so that other work on the
- * machine weighs less; the bound is far above any reading, as the machine running the build is shared.
+ * What choosing each frame's lights costs the main thread with many placed: lamps two blocks apart round the camera,
+ * each a group, of one owner or four, the camera gliding over them, half in sight. It prints the timings in the
+ * thread's own processor time; the bound is far above any reading, as the build machine is shared.
  */
 class FrameCostTest {
     /** How far the frames' game draws the world, in blocks: twelve chunks. */

@@ -2,18 +2,16 @@ import java.io.ByteArrayOutputStream
 import java.util.Properties
 import javax.inject.Inject
 
-// The public API alone, for other mods to compile against: dev.luminel.api from the library's own sources, as
-// dev.luminel:luminel-api at the library's version. It holds no type of Minecraft's or of any loader's, so this one
-// jar serves every Minecraft version and loader, and it compiles for Java 17 so that older nodes can take it later.
-// Mods compile against it and never bundle it: the library's jars carry the same classes, which tools/audit.mjs
-// compares. `./gradlew :luminel-api:publishToMavenLocal` puts it in the local Maven repository.
+// The public API alone, dev.luminel.api from the library's sources, for mods to compile against and never bundle. It
+// names nothing of Minecraft's or a loader's, so one jar serves every node; it compiles for Java 17 so older nodes
+// can take it later.
 plugins {
     `java-library`
     `maven-publish`
 }
 
 val treeDir = rootProject.file("luminel")
-// The library's id, version and group, from the tree's own properties, which this project shares.
+// The library's id, version and group.
 val treeProperties = Properties().apply { treeDir.resolve("gradle.properties").reader().use { load(it) } }
 val apiId = "${treeProperties.getProperty("mod_id")}-api"
 
@@ -22,7 +20,7 @@ version = treeProperties.getProperty("mod_version")
 
 java {
     toolchain.languageVersion = JavaLanguageVersion.of(21)
-    // A mod's IDE shows the API's sources and javadoc beside its classes, from the jars published with it.
+    // For a mod's IDE.
     withSourcesJar()
     withJavadocJar()
 }
@@ -37,12 +35,10 @@ repositories {
 }
 
 dependencies {
-    // PoseSource hands over a JOML matrix. Every Minecraft version Luminel serves ships JOML, 1.21.1 the oldest of
-    // them, so mods have it already and the API takes it from the game.
+    // PoseSource hands over a JOML matrix; every Minecraft version Luminel serves ships JOML, so the API takes it.
     compileOnly("org.joml:joml:1.10.5")
     testImplementation("org.joml:joml:1.10.5")
-    // The API's tests and the examples run against the test kit, without the API's jar it brings, so that the API
-    // is tested from its own classes.
+    // The test kit without the API's jar it brings, so the API is tested from its own classes.
     testImplementation(project(":luminel-api-testkit")) { exclude(group = "dev.luminel", module = "luminel-api") }
     testImplementation(platform("org.junit:junit-bom:5.11.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
@@ -53,10 +49,10 @@ extra["testSources"] = file("src/test/java")
 apply(from = treeDir.resolve("unit-tests.gradle.kts"))
 
 tasks.withType<Test>().configureEach {
-    // The library's version, which the version LuminelApi.atLeast answers by must match.
+    // The library's version, which LuminelApi.atLeast's own must match.
     systemProperty("luminel.version", version.toString())
-    // The README and the guide, whose Java examples the tests find held verbatim in src/test's dev.luminel.examples.
-    // The examples are read as text too, so their sources are inputs beside their classes.
+    // The README's and guide's Java examples are held verbatim in dev.luminel.examples, read as text too, so their
+    // sources are inputs beside their classes.
     val readme = rootProject.file("README.md")
     val guide = rootProject.file("docs/guide.md")
     val examples = file("src/test/java/dev/luminel/examples")
@@ -72,8 +68,7 @@ tasks.withType<JavaCompile>().configureEach {
     options.release = 17
 }
 
-// The javadoc for Java 17, as the API compiles for it. The API's javadoc is prose, without @param and @return tags, so
-// doclint leaves out its check for them; a broken link or bad HTML still fails the build.
+// The API's javadoc is prose without @param and @return tags, so doclint skips that check; bad links still fail.
 tasks.javadoc {
     val javadoc = options as StandardJavadocDocletOptions
     javadoc.encoding = "UTF-8"
@@ -82,8 +77,7 @@ tasks.javadoc {
     javadoc.windowTitle = "Luminel API $version"
 }
 
-// The API is the same on every node, so its sources name nothing of Minecraft's or of a loader's, and hold no
-// Stonecutter condition, which would make them differ between nodes.
+// The API is the same on every node, so no Minecraft, loader or Stonecutter names.
 val checkApiSources = tasks.register("checkApiSources") {
     group = "verification"
     description = "Refuses Minecraft, loader and Stonecutter names in the API's sources."
@@ -102,28 +96,23 @@ val checkApiSources = tasks.register("checkApiSources") {
     }
 }
 
-// The API's compatibility gate. api/luminel-api.api holds the API's public and protected signatures as compiled, read
-// from its classes by the toolchain's javap, a sealed class with what it permits and deprecations marked, each class's
-// members sorted, so that the text changes only as the API does. checkApiDump, part of the build, fails when the API
-// differs from it, so that no change to the API goes unseen; `./gradlew :luminel-api:apiDump` writes it afresh,
-// deliberately, committed with the change to the API. The dump names its version, and both tasks refuse signatures
-// changed from the dump at git's HEAD under the version that dump names, so every API change raises it. Both refuse a
-// missing dump and a compile-time constant, whose value javap prints and a mod would compile into itself.
+// The API's compatibility gate: api/luminel-api.api holds its public and protected signatures as javap reads them,
+// sorted, so no change to the API goes unseen. The dump names its version, and both tasks refuse signatures changed
+// from HEAD's dump under that dump's version, and a compile-time constant, which a mod would compile into itself.
 abstract class ApiSignatures : DefaultTask() {
-    /** The API's compiled classes. */
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val classes: ConfigurableFileCollection
 
-    /** The javap of the toolchain the API compiles with, so that the text never changes with the JDK running Gradle. */
+    /** The toolchain's javap, so the text never changes with the JDK running Gradle. */
     @get:Input
     abstract val javap: Property<String>
 
-    /** The API's own directory, where git is asked for the dump at HEAD. */
+    /** Where git is asked for the dump at HEAD. */
     @get:Internal
     abstract val projectDirectory: DirectoryProperty
 
-    /** The mod's version, from luminel/gradle.properties, which the dump names. */
+    /** The mod's version, which the dump names. */
     @get:Input
     abstract val apiVersion: Property<String>
 
@@ -145,9 +134,8 @@ abstract class ApiSignatures : DefaultTask() {
     }
 
     /**
-     * One class's header and sorted members from its block of javap's verbose text, which alone says what a sealed
-     * class permits and what is deprecated: the header then reads as the source would, sealed and permitting its
-     * subclasses, and a deprecated class or member carries @Deprecated.
+     * One class's header and sorted members from javap's verbose text, which alone says what a sealed class permits
+     * and what is deprecated; the header reads as the source would.
      */
     private fun classOf(lines: List<String>): Pair<String, List<String>> {
         var header = lines.drop(1).first { it.isNotEmpty() && !it.startsWith(" ") }
@@ -182,7 +170,7 @@ abstract class ApiSignatures : DefaultTask() {
         return file.readText()
     }
 
-    /** The dump as committed at git's HEAD, or null without git, a repository or a dump committed. */
+    /** The dump at git's HEAD, or null without git or a committed dump. */
     protected fun headDump(): String? {
         val output = ByteArrayOutputStream()
         val result = try {
@@ -199,7 +187,7 @@ abstract class ApiSignatures : DefaultTask() {
         return if (result.exitValue == 0) output.toString(Charsets.UTF_8) else null
     }
 
-    /** Refuses a compile-time constant among the signatures, which javap prints with its value. */
+    /** Refuses a compile-time constant, which javap prints with its value. */
     protected fun refuseConstants(signatures: String) {
         val constant = Regex("\\bstatic final [^=]* = ")
         val found = signatures.lines().filter { constant.containsMatchIn(it) }.map { it.trim() }
@@ -213,7 +201,6 @@ abstract class ApiSignatures : DefaultTask() {
     protected fun dumpSignatures(text: String): String =
         if (text.startsWith("version ")) text.substringAfter("\n") else text
 
-    /** The version the dump names, or null if it names none. */
     protected fun dumpVersion(text: String): String? =
         if (text.startsWith("version ")) text.substringBefore("\n").removePrefix("version ").trim() else null
 
@@ -240,8 +227,8 @@ abstract class ApiSignatures : DefaultTask() {
 }
 
 /**
- * Fails when the API's signatures differ from the dump, saying what was added and what is gone, or hold a constant;
- * and when they differ from the dump at git's HEAD while the dump names that dump's version or not the mod's own.
+ * Fails when the API's signatures differ from the dump or hold a constant, and when they differ from the dump at
+ * git's HEAD while the dump names that dump's version or not the mod's own.
  */
 abstract class CheckApiDump : ApiSignatures() {
     @get:InputFiles
@@ -277,8 +264,8 @@ abstract class CheckApiDump : ApiSignatures() {
 }
 
 /**
- * Writes the API's signatures under its version; refuses a missing dump, a constant, and an API changed from the dump
- * at git's HEAD (from the dump on disk, without git) under the version that dump names.
+ * Writes the API's signatures under its version; refuses a missing dump, a constant, and an API changed from HEAD's
+ * dump (the one on disk, without git) under that dump's version.
  */
 abstract class WriteApiDump : ApiSignatures() {
     @get:OutputFile
@@ -329,7 +316,7 @@ tasks.named("check") {
     dependsOn(checkApiSources, checkApiDump)
 }
 
-// Both licences in every jar published, the classes', the sources' and the javadoc's.
+// Both licences in every jar published.
 tasks.withType<Jar>().configureEach {
     from(rootProject.files("LICENSE-APACHE", "LICENSE-MIT")) { rename { "${it}_$apiId" } }
 }

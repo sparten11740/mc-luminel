@@ -7,10 +7,9 @@ import dev.luminel.lights.DrawnLight;
 import org.junit.jupiter.api.Test;
 
 /**
- * How far behind a facing light a backend whose shadows count the light's own block may draw it from: as far as it
- * would in the open, just short of a wall behind it, a little before a strip lying on a block's face itself whichever
- * way the face looks, as far as in the open for a strip run into a corner, ending on the face of the wall it meets,
- * and nowhere for a strip set into a block, each by where its ends, a little in, and middle would lie.
+ * How far behind a facing light a backend whose shadows count the light's own block may draw it from: as in the open
+ * (also for a strip run into a corner), just short of a wall behind it, a little before a face it lies on, and nowhere
+ * for a strip set into a block.
  */
 class ClearOfBlocksTest {
     /** How far behind its strip Veil's backend draws an area light in the open, in blocks. */

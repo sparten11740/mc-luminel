@@ -13,9 +13,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Leases, which take a group's lights away when whatever keeps them alive stops renewing them: a lease of three ticks
- * clears its group on the third tick without a renewal, a renewal or the group's lights set anew starts it over, and
- * lights added after it ran out have a whole lease of their own.
+ * Leases: a lease of three ticks clears its group on the third tick without a renewal; a renewal or a set starts it
+ * over, and lights added after it ran out have a whole lease of their own.
  */
 class LeasesTest {
     /** The lease the tests give, in ticks. */

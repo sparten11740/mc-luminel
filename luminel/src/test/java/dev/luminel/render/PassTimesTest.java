@@ -7,13 +7,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/**
- * The pass's times as the status shows them, to people and to the play tests' scripts that read them: a millisecond
- * written with a full stop whatever the system's language, as a German or French machine would otherwise write a
- * decimal comma.
- */
+/** The pass's times as the status shows them, which scripts read: written with a full stop in any language. */
 class PassTimesTest {
-    /** A language that writes a decimal comma, as the machines that showed the fault do. */
+    /** A language that writes a decimal comma. */
     private static final Locale COMMA_LOCALE = Locale.GERMANY;
 
     private Locale systemLocale;

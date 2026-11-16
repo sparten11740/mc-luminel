@@ -20,11 +20,9 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 /**
- * The shader-pack include, luminel.glsl (docs/shader-packs.md), against what it must agree with: its parts marked as
- * shared are Luminel's own lighting maths exactly as the renderer's include (lighting.glsl) has them, so that a light
- * a pack draws keeps the falloff, nearest point and facing it has in Luminel's renderer; its copies beside the jar's
- * are the same file; and the places it reads the texture's words from are those the packing writes them to
- * ({@link ShaderPackLights}). tools/include.mjs writes the shared parts and the copies.
+ * The shader-pack include, luminel.glsl, against what it must agree with: its shared parts match the renderer's
+ * lighting.glsl exactly, its copies match the jar's, and the words it reads are where {@link ShaderPackLights} writes
+ * them. tools/include.mjs writes the shared parts and the copies.
  */
 class ShaderPackIncludeTest {
     /** The renderer's lighting maths and the include, as the jar holds them. */

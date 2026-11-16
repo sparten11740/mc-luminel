@@ -7,9 +7,8 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * Whether Veil's lights can draw Luminel's: only with Veil installed from 4.3 up to, not including, 5, the versions
- * whose light renderer the backend was built against, and never with Iris installed, shader pack or not, as Veil then
- * adds no buffers to light from; and whether Veil's own spot lights draw Luminel's, from 4.4.
+ * Whether Veil's lights can draw Luminel's: only with Veil from 4.3 up to 5, the versions the backend was built
+ * against, and never with Iris installed, as Veil then adds no buffers to light from; Veil's spot lights from 4.4.
  */
 class VeilTest {
     @Test

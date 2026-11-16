@@ -10,11 +10,9 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * The grid of blocks that stop light round the camera: sections and blocks addressed as the grid lays them out, a row
- * of 16 blocks read at once, the window from four sections before the camera's to three after, sections read nearest
- * first within the budget and then one again each frame in turn, slots reused round the window as the camera moves, a
- * block's change flipping one bit, chunks arriving read again and leaving cleared, and each slot noting when it last
- * changed, so a volume can tell whether a block in its box has.
+ * The grid of blocks that stop light round the camera: its addressing, rows of 16 read at once, the window, reading
+ * nearest first within the budget then one section a frame again, slots reused as the camera moves, a change flipping
+ * one bit, chunks arriving and leaving, and each slot noting when it last changed.
  */
 class OcclusionGridTest {
     /** How long the tests' level takes to read a section, in nanoseconds. */

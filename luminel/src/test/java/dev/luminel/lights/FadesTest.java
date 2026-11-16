@@ -14,9 +14,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Lights coming and going without popping: a light fades in over three ticks and out over three where it was, and at
- * the cap a better light waits for a place to come free while the one it displaces fades out, so the backend never
- * draws more than it takes and no light's fade jumps by more than a tick's share.
+ * Lights coming and going without popping: a light fades in and out over three ticks, and at the cap a better light
+ * waits while the one it displaces fades out, so the backend never draws more than it takes and no fade jumps.
  */
 class FadesTest {
     /** How close two fades must be to count as the same. */

@@ -15,10 +15,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * The lights resource packs give blocks, as placed for the blocks round the camera: each block found is given its
- * light, blocks side by side one between them, and loses it as the block goes, its chunk leaves or its section passes
- * out of the window; past the most placed the nearest sections' blocks keep theirs, chosen again as the camera moves;
- * and a frame reads and places only as its budget allows.
+ * The lights resource packs give blocks round the camera: each block found gets its light, blocks side by side one
+ * between them, lost as the block, its chunk or its section's place in the window goes; past the most, the nearest
+ * sections' blocks keep theirs; and a frame reads and places only within its budget.
  */
 class BlockLightSectionsTest {
     private static final StateLight LAMP = TestBlockLights.light("{\"light_color\": \"#57D9F2\"}", Map.of(), 10);

@@ -13,10 +13,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * A frame's lights laid out for the one quad: a pixel finds every light that can reach it in its tile's list and none
- * of those far off, the entries name the lights by their places after those reaching round the camera, a tile lists
- * as many lights as crowd it, the quad holds every listed light's volume as far off as the farthest reaches, a pixel
- * outside every listed light's part of the screen is told so, and the texture is written in whole rows. The tests read
- * the texture and the frame's rows as the light shader does (luminel:lighting.glsl).
+ * far off, a tile lists as many as crowd it, and the quad holds every listed light's volume. The tests read the
+ * texture and the frame's rows as luminel:lighting.glsl does.
  */
 class TiledLightsTest {
     /** How closely a slope or depth must match. */

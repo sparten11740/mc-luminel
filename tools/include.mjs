@@ -1,11 +1,6 @@
 #!/usr/bin/env node
-// Writes the shader-pack include, luminel.glsl (docs/shader-packs.md), from Luminel's own lighting maths, so that a
-// light a shader pack draws keeps the falloff, nearest point and facing Luminel's renderer gives it. The renderer's
-// shared include (lighting.glsl) marks the parts packs need between the lines `// <shared with luminel.glsl>` and
-// `// </shared with luminel.glsl>`; luminel.glsl has as many such pairs, and this copies each part of lighting.glsl
-// into its place there, in order, leaving the rest of luminel.glsl as it is written. The jar's copy is the one written;
-// the copies beside it (docs/luminel.glsl, the test pack's) are made the same. A unit test of every node's build
-// (ShaderPackIncludeTest) fails while any of them differs from what this would write.
+// Writes the shader-pack include, luminel.glsl, and its copies, from the renderer's lighting maths: each part of
+// lighting.glsl between `// <shared with luminel.glsl>` markers goes into the matching pair in luminel.glsl, in order.
 //
 //   node tools/include.mjs [--check]
 //
@@ -14,14 +9,12 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { ROOT } from "./nodes.mjs";
 
-// The renderer's lighting maths, and the include packs copy, as the jar holds them.
 const RESOURCES = join(ROOT, "luminel", "src", "main", "resources", "assets", "luminel");
 const LIGHTING = join(RESOURCES, "shaders", "include", "lighting.glsl");
 const INCLUDE = join(RESOURCES, "shaderpack", "luminel.glsl");
-// The include's copies beside the jar's: for pack authors reading the docs, and for the test pack Iris loads.
+// For pack authors reading the docs, and for the test pack.
 const COPIES = [join(ROOT, "docs", "luminel.glsl"),
   join(ROOT, "testpacks", "luminel-test", "shaders", "lib", "luminel.glsl")];
-// The lines a shared part lies between.
 const BEGIN = "// <shared with luminel.glsl>";
 const END = "// </shared with luminel.glsl>";
 

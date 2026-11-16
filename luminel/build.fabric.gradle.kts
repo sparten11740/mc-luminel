@@ -1,20 +1,18 @@
-// Builds one Fabric node of the Stonecutter tree (versions/<minecraft>-fabric); see stonecutter.gradle.kts.
+// Builds one Fabric node (versions/<minecraft>-fabric).
 plugins {
     `java-library`
     `maven-publish`
-    // Applies Fabric Loom: the remapping variant up to 1.21.x, the plain one for the unobfuscated 26.x releases.
+    // Fabric Loom, remapping up to 1.21.x, plain for the unobfuscated 26.x.
     id("dev.kikugie.loom-back-compat")
 }
 
-// This build's own properties (Minecraft and loader versions); the tree's and the repository's are read in
-// common.gradle.kts. Gradle 10 drops looking them up through parent projects implicitly.
+// This node's own properties; Gradle 10 no longer looks them up through parent projects.
 fun prop(name: String) = property(name).toString()
 
 val minecraft = prop("minecraft_version")
 val treeDir = parent!!.projectDir
 
 apply(from = treeDir.resolve("common.gradle.kts"))
-// The library's own metadata properties, which common.gradle.kts reads.
 @Suppress("UNCHECKED_CAST")
 val modMetadata = extra["modMetadata"] as Map<String, String>
 
@@ -35,7 +33,7 @@ repositories {
 
 dependencies {
     minecraft("com.mojang:minecraft:$minecraft")
-    // Releases from 26.1 on ship with Mojang's names; older ones are mapped to them, with Parchment's parameter names.
+    // Releases before 26.1 are mapped to Mojang's names, with Parchment's parameter names.
     if (!project.loomx.isUnobfuscated) {
         mappings(loom.layered {
             officialMojangMappings()
@@ -49,15 +47,14 @@ dependencies {
     compileOnly("com.google.code.findbugs:jsr305:3.0.2")
 }
 
-// The play tests' commands (src/playtest), never in the jar, which the client runs as part of the mod; and Blockpilot
-// in the client run, for screenshots and in-game checks, when asked for with -Pluminel.blockpilot=<version>.
+// The play tests' commands, and Blockpilot in the client run when asked for.
 apply(from = treeDir.resolve("playtest.gradle.kts"))
 val playtest = sourceSets["playtest"]
 extra["blockpilotConfiguration"] = if (loomx.isUnobfuscated) "localRuntime" else "modLocalRuntime"
 apply(from = treeDir.resolve("blockpilot.gradle.kts"))
 
 loom {
-    // The library and the play tests' commands are one mod in development runs, as fabric.mod.json is the library's.
+    // The library and the play tests' commands are one mod in development runs.
     mods {
         register(modMetadata.getValue("mod_id")) {
             sourceSet(sourceSets.main.get())
@@ -69,7 +66,7 @@ loom {
             runDirectory = layout.projectDirectory.dir("run")
             source(playtest)
         }
-        // A dedicated server with the library installed, which loads none of it: Luminel is client-only.
+        // A dedicated server, which loads none of the client-only library.
         named("server") {
             runDirectory = layout.projectDirectory.dir("run-server")
         }
@@ -85,8 +82,7 @@ val generateModMetadata = tasks.register<ProcessResources>("generateModMetadata"
     )
     inputs.properties(properties)
     expand(properties)
-    // The metadata, and the mixin config of Fabric's half, which the metadata names: block and light changes, the
-    // debug screen's line and the moment the level is drawn reach no Fabric event.
+    // The metadata and Fabric's mixin config, for what reaches no Fabric event.
     from(treeDir.resolve("src/main/templates")) {
         include("fabric.mod.json", "${modMetadata.getValue("mod_id")}.fabric.mixins.json")
     }

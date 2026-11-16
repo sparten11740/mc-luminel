@@ -17,12 +17,10 @@ import org.joml.Vector3d;
 import org.junit.jupiter.api.Test;
 
 /**
- * Ships' shadows as the visibility volumes keep them: a light a ship may shadow gains a ship volume, read from the
- * ship's grid at its place in the ship's plot, and a ship entry its world entry names; a light aboard waits unshown
- * for its ship volume, a light in the world is shown without the ship's shadow until its is ready; the entry's matrix
- * takes a place from the camera's block to the volume's cells within a thousandth of a cell, 20 million blocks out; as
- * the ship moves, a light aboard keeps its ship volume and a light in the world has its worked out again, the one it
- * had moving with the hull meanwhile; and the nearest 128 lights take the entries.
+ * Ships' shadows in the visibility volumes: a light a ship may shadow gains a ship volume and entry; a light aboard
+ * waits unshown for it, one in the world shows without it meanwhile; the entry's matrix is right within a thousandth
+ * of a cell 20 million blocks out; as the ship moves only a light in the world has its worked out again; and the
+ * nearest 128 lights take the entries.
  */
 class ShipVolumesTest {
     /** The camera, in the middle of a block, so the camera's block is (100, 64, -200). */

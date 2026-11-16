@@ -10,10 +10,9 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * A ship's grid of the blocks that stop light: blocks addressed at their places in the ship's plot, 20 million blocks
- * out, the ship's box grown a block each way, a row of 16 read at once, sections read within the budget and then one
- * again each frame in turn, a block's change flipping one bit, a chunk arriving read again, each slot noting when it
- * last changed, and no grid for a ship with no blocks or one too large.
+ * A ship's grid of blocks that stop light: blocks addressed in plot coordinates 20 million blocks out, the box grown a
+ * block, rows read at once within the budget then one section a frame again, bits flipped, chunks read again, change
+ * counts, and no grid for a ship with no blocks or one too large.
  */
 class ShipGridTest {
     /** The least block of the tests' ship in its plot, as far out as Sable's plots lie. */
@@ -30,10 +29,7 @@ class ShipGridTest {
     /** The sections the level was asked for, in order, each as {x, y, z}. */
     private final List<List<Integer>> asked = new ArrayList<>();
 
-    /**
-     * The tests' level: a section's first block stops light, and so does every block of the ship's deck, a floor of
-     * 40 by 20 blocks at the ship's least y.
-     */
+    /** The tests' level: each section's first block and the ship's deck, 40 by 20 at its least y, stop light. */
     private void read(int sectionX, int sectionY, int sectionZ, long[] bits) {
         now += READ_NANOS;
         asked.add(List.of(sectionX, sectionY, sectionZ));

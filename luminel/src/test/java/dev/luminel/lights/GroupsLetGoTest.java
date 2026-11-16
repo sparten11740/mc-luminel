@@ -14,10 +14,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Groups the mod lets go are let go by the registry too, though the pose a group follows holds the group, as a pose
- * following a block entity holds the block entity and so its group: once cleared, by the mod, its lease or the level
- * being left. A group the mod keeps follows its pose again once lit after a clear, though nothing but the group holds
- * the pose.
+ * Groups the mod lets go are let go by the registry too, though the pose a group follows holds the group, once cleared
+ * by the mod, its lease or leaving the level; a group the mod keeps follows its pose again once lit after a clear.
  */
 class GroupsLetGoTest {
     /** How many times the collector is asked to run before a group still there counts as held. */
@@ -86,7 +84,7 @@ class GroupsLetGoTest {
         return new WeakReference<>(lamp.light);
     }
 
-    /** Asks the collector to run until what the reference refers to is gone, or it has run so many times; whether. */
+    /** Runs the collector until the referent is gone or {@link #COLLECTIONS} runs pass; whether it went. */
     private static boolean collected(WeakReference<?> reference) throws InterruptedException {
         for (int run = 0; run < COLLECTIONS && reference.get() != null; run++) {
             System.gc();

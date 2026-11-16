@@ -1,19 +1,17 @@
-// Builds one NeoForge node of the Stonecutter tree (versions/<minecraft>-neoforge); see stonecutter.gradle.kts.
+// Builds one NeoForge node (versions/<minecraft>-neoforge).
 plugins {
     `java-library`
     `maven-publish`
     id("net.neoforged.moddev")
 }
 
-// This build's own properties (Minecraft and loader versions); the tree's and the repository's are read in
-// common.gradle.kts. Gradle 10 drops looking them up through parent projects implicitly.
+// This node's own properties; Gradle 10 no longer looks them up through parent projects.
 fun prop(name: String) = property(name).toString()
 
 val modId = parent!!.property("mod_id").toString()
 val treeDir = parent!!.projectDir
 
 apply(from = treeDir.resolve("common.gradle.kts"))
-// The library's own metadata properties, which common.gradle.kts reads.
 @Suppress("UNCHECKED_CAST")
 val modMetadata = extra["modMetadata"] as Map<String, String>
 
@@ -26,8 +24,7 @@ tasks.jar {
     destinationDirectory = rootProject.layout.buildDirectory.dir("libs")
 }
 
-// The play tests' commands (src/playtest), never in the jar, which the client runs as part of the mod; and Blockpilot
-// in the client run, for screenshots and in-game checks, when asked for with -Pluminel.blockpilot=<version>.
+// The play tests' commands, and Blockpilot in the client run when asked for.
 apply(from = treeDir.resolve("playtest.gradle.kts"))
 val playtest = sourceSets["playtest"]
 extra["blockpilotConfiguration"] = "runtimeClasspath"
@@ -36,7 +33,7 @@ apply(from = treeDir.resolve("blockpilot.gradle.kts"))
 neoForge {
     version = prop("neo_version")
 
-    // Parameter names for the obfuscated releases up to 1.21.x; from 26.1 on the game ships with its own.
+    // Parameter names for the obfuscated releases up to 1.21.x.
     if (hasProperty("parchment_mappings_version")) {
         parchment {
             minecraftVersion = prop("parchment_minecraft_version")
@@ -49,7 +46,7 @@ neoForge {
             client()
             sourceSet = playtest
         }
-        // A dedicated server with the library installed, which loads none of it: Luminel is client-only.
+        // A dedicated server, which loads none of the client-only library.
         register("server") {
             server()
         }
@@ -65,7 +62,6 @@ neoForge {
 
 // The unit tests take the registry's JOML from the game, without starting it.
 neoForge.addModdingDependenciesTo(sourceSets.test.get())
-// The play tests' commands, and the client run started from them, take the game as the library does.
 neoForge.addModdingDependenciesTo(playtest)
 
 val generateModMetadata = tasks.register<ProcessResources>("generateModMetadata") {
@@ -77,8 +73,7 @@ val generateModMetadata = tasks.register<ProcessResources>("generateModMetadata"
     )
     inputs.properties(properties)
     expand(properties)
-    // The metadata, and the mixin config of NeoForge's half, which the metadata names: the client level's block and
-    // light changes reach no NeoForge event.
+    // The metadata and NeoForge's mixin config, for the client level's changes no NeoForge event gives.
     from(treeDir.resolve("src/main/templates")) {
         include("META-INF/neoforge.mods.toml", "$modId.neoforge.mixins.json")
     }

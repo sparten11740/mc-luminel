@@ -17,12 +17,10 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 /**
- * The blocks placed lights stand in for: the block holding a light's point, those its stretch passes through and those
- * it only touches, but not one a stretch merely ends against; only for a light told to, in the level's own blocks, not
- * a flash, one following a pose or one in a ship's plot; counted as lights are placed, moved and taken away, the count
- * of changes still while the same blocks are stood in for, whatever else of the lights changes or the frames choose; a
- * light taken away while drawn standing in for its blocks until its fade ends; and a light whose blocks change twice in
- * a second standing in for nothing until it has rested.
+ * The blocks placed lights stand in for: those a light lies in or touches, not one a stretch merely ends against; only
+ * for a light told to, not a flash, one following a pose or one in a ship's plot; the count of changes still while the
+ * same blocks are stood in for; a light taken away keeping its blocks until its fade ends; and a light whose blocks
+ * change twice in a second standing in for none until it has rested.
  */
 class StandInsTest {
     private static final PointLight LAMP = PointLight.at(1.5, 2.5, 3.5).standingIn(true);

@@ -13,10 +13,9 @@ import org.joml.Vector3d;
 import org.junit.jupiter.api.Test;
 
 /**
- * Sable's ships as Luminel reads them: only with Sable installed beside a companion from 1.6 up to 2, whose names it
- * calls; a ship placed as Sable's renderer places it, by its position, orientation and rotation point, its scale left
- * out; a ship's world box turned back into its plot as a box of whole blocks that grows as the ship turns; and the
- * distance from the camera to a ship's box. Until a frame in a level has read them, no ship is found.
+ * Sable's ships as Luminel reads them: only beside a companion from 1.6 up to 2; a ship placed as Sable's renderer
+ * places it, its scale left out; a world box turned back into whole plot blocks; and the distance to a ship's box. No
+ * ship is found until a frame in a level has read them.
  */
 class SableTest {
     /** How close two coordinates must be to count as the same, in blocks. */

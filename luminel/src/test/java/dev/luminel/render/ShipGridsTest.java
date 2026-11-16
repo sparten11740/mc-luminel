@@ -16,10 +16,8 @@ import org.joml.Matrix4d;
 import org.junit.jupiter.api.Test;
 
 /**
- * The ships' grids as the client keeps them: one made for each ship a frame's lights need, read within the frame's
- * budget, kept half a minute after the last frame that needed it, made again once the ship's blocks outgrow it, told
- * of block changes and chunks at their places in the plot, and none for a ship too large or past what all grids
- * together may hold.
+ * The ships' grids as the client keeps them: one for each ship a frame's lights need, read within the budget, kept
+ * half a minute after, made again once outgrown, told of changes at their plot places, and none past the caps.
  */
 class ShipGridsTest {
     /** The least block of the tests' ships' plots, each ship 128 blocks along x from the one before. */

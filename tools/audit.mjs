@@ -1,22 +1,13 @@
 #!/usr/bin/env node
-// Audits the jars a build made, before anyone plays them: every node has its jar, and each jar holds only what its own
-// loader and game version should load. It carries its loader's metadata and no other's, that metadata pins the node's
-// Minecraft versions and marks the library client-only where the loader has such a mark (Fabric's environment), and it
-// holds none of the other loader's classes and nothing of Blockpilot's or Veil's. The metadata names a mixin config the
-// jar holds, which lists every class in its package, each there. It carries the API's classes as
-// luminel-api's jar has them, which mods compile against: the same classes, each with the same access, supertypes and
-// public and protected members, so a mod built against the one links against every node. Their bytes differ, as each
-// node compiles them for its own Java.
+// Audits the jars in build/libs: every node has one, with only its own loader's metadata and classes, the metadata
+// pinning its Minecraft versions, marking it client-only (Fabric's environment) and naming a mixin config that lists
+// every mixin, nothing of Blockpilot's or Veil's, and the API's classes with the same surface as luminel-api's jar, so
+// a mod built against it links against every node. Luminel for Shader Packs' jars likewise, holding none of
+// Luminel's classes and no shader but Luminel's include.
 //
 //   node tools/audit.mjs
 //
-// It audits Luminel for Shader Packs' jars too, one a loader: each with its own loader's metadata only, pinning the
-// Minecraft versions luminel-packs/gradle.properties names, Fabric's marking it client-only, none of the other
-// loader's half, none of Luminel's own classes, nothing of Blockpilot's or Veil's, and no shader but Luminel's include:
-// it carries what its patches put into packs, never a pack's code.
-//
-// Reads build/libs and luminel-api/build/libs as ./gradlew assemble leaves them. The exit code is 0 when every jar
-// holds up and 1 when one does not.
+// Exits 0 when every jar holds up, 1 when one does not.
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -25,9 +16,8 @@ import { apiJar, jarOf, loaderOf, nodeProperties, nodes, PACKS_LOADERS, packsJar
 
 const LIBS = join(ROOT, "build", "libs");
 
-// Each loader's metadata file, how it names the Minecraft versions the jar accepts, whether it marks the library
-// client-only where the metadata can (NeoForge marks it on the entry point's @Mod instead, which the boots prove), the
-// mixin configs it names, and the other loader's half of dev/luminel/platform, which its jar must not hold.
+// Each loader's metadata and the other loader's half its jar must not hold. NeoForge marks client-only on the entry
+// point's @Mod instead, which the boots prove.
 const METADATA = {
   fabric: {
     file: "fabric.mod.json",
@@ -43,18 +33,15 @@ const METADATA = {
     foreign: ["fabric"],
   },
 };
-// The most output an unzip may give, in bytes: far more than a jar's listing or any one entry of it.
+// The most output an unzip may give, in bytes.
 const UNZIP_OUTPUT = 1 << 26;
 
-// What no jar may hold: Blockpilot, which only drives the development client, and Veil, which the 1.21.1 nodes compile
-// against and reach only where a player has installed it.
+// What no jar may hold: Blockpilot, which only drives the dev client, and Veil, reached only where installed.
 const NEVER = [/blockpilot/i, /^foundry\/veil\//];
-// The API's package in a jar, whose classes every node's jar carries as luminel-api's jar has them.
 const API_PACKAGE = "dev/luminel/api/";
 
 const failures = [];
 
-/** Records a jar's fault. */
 function fault(jar, what) {
   failures.push(`${jar}: ${what}`);
 }
@@ -65,23 +52,20 @@ function minecraftRange(toml) {
   return block.match(/versionRange\s*=\s*"([^"]*)"/)?.[1];
 }
 
-/** The paths of the entries in a jar. */
 function entries(jar) {
   const listing = spawnSync("unzip", ["-Z1", jar], { encoding: "utf8", maxBuffer: UNZIP_OUTPUT });
   return listing.stdout.split("\n").filter(Boolean);
 }
 
-/** One entry of a jar, as text. */
 function entryText(jar, path) {
   return spawnSync("unzip", ["-p", jar, path], { encoding: "utf8", maxBuffer: UNZIP_OUTPUT }).stdout;
 }
 
-/** One entry of a jar, as bytes. */
 function entryBytes(jar, path) {
   return spawnSync("unzip", ["-p", jar, path], { maxBuffer: UNZIP_OUTPUT }).stdout;
 }
 
-/** Checks a jar's own metadata: there, pinning the node's Minecraft versions, and client-only. */
+/** Checks a jar's own metadata: there, pinning its Minecraft versions, and client-only. */
 function auditMetadata(jar, name, paths, own, range) {
   if (!paths.includes(own.file)) {
     fault(name, `no ${own.file}`);
@@ -96,10 +80,7 @@ function auditMetadata(jar, name, paths, own, range) {
   }
 }
 
-/**
- * Checks the mixins the metadata names, without which no block or light change reaches the grids: a config at least,
- * each in the jar, every mixin it lists a class in it, and every class in its package listed.
- */
+/** Checks the mixin configs the metadata names, without which no block or light change reaches the grids. */
 function auditMixins(jar, name, paths, configs) {
   if (configs.length === 0) {
     fault(name, "names no mixin config");
@@ -132,7 +113,7 @@ function auditMixinConfig(name, paths, config, text) {
     && !listed.includes(path)).forEach((path) => fault(name, `${config} does not list ${path}`));
 }
 
-/** Audits one node's jar against its node's loader and Minecraft versions, and its API classes against the API's. */
+/** Audits one node's jar against its loader and Minecraft versions, and its API classes against the API's. */
 function audit(node, api) {
   const jar = jarOf(node);
   const name = basename(jar);
@@ -157,7 +138,7 @@ function audit(node, api) {
   }
 }
 
-/** Checks the API's classes in a node's jar against luminel-api's: the same classes, with the same surfaces. */
+/** Checks the API's classes in a node's jar against luminel-api's. */
 function auditApi(name, own, api) {
   [...api.keys()].filter((path) => !own.has(path)).forEach((path) => fault(name, `lacks ${path}`));
   for (const [path, lines] of own) {
@@ -177,7 +158,7 @@ function apiClasses(jar, paths) {
     .map((path) => [path, surface(entryBytes(jar, path))]));
 }
 
-/** The API's classes as luminel-api's jar has them, or null, with a fault, when the jar is missing or empty. */
+/** The API's classes in luminel-api's jar, or null, with a fault, when it is missing or empty. */
 function apiOfItsOwnJar() {
   const jar = apiJar();
   const api = existsSync(jar) ? apiClasses(jar, entries(jar)) : new Map();
@@ -188,13 +169,12 @@ function apiOfItsOwnJar() {
   return api;
 }
 
-// The classes Luminel for Shader Packs' jars hold, all of them its own, and the one shader they may: Luminel's include,
-// which the copies it writes take. Any other shader file would be a pack's.
+// Luminel for Shader Packs' package, and its only shader, Luminel's include: any other would be a pack's.
 const PACKS_PACKAGE = "dev/luminel/packs/";
 const PACKS_INCLUDE = `${PACKS_PACKAGE}luminel.glsl`;
 const SHADER = /\.(glsl|fsh|vsh|gsh|csh|tcs|tes)$/;
 
-/** Audits Luminel for Shader Packs' jar for a loader: its metadata, and nothing in it that is not its own. */
+/** Audits Luminel for Shader Packs' jar for a loader. */
 function auditPacks(loader) {
   const jar = packsJarOf(loader);
   const name = basename(jar);
@@ -216,21 +196,20 @@ function auditPacks(loader) {
 
 // --- Class files -----------------------------------------------------------------------------------------------------
 
-// The constant pool's tags this reads (text and class names) and how many bytes each other entry takes after its tag.
+// The constant pool's tags this reads, and how many bytes each other entry takes after its tag.
 const UTF8 = 1;
 const CLASS = 7;
 const CONSTANT_BYTES = {
   3: 4, 4: 4, 5: 8, 6: 8, 8: 2, 9: 4, 10: 4, 11: 4, 12: 4, 15: 3, 16: 2, 17: 4, 18: 4, 19: 2, 20: 2,
 };
-// The tags of the constants that take two slots of the pool: long and double.
+// Long and double take two slots of the pool.
 const WIDE = new Set([5, 6]);
 // The members a mod compiled against a class can reach: public and protected.
 const REACHABLE = 0x0001 | 0x0004;
-// A class's access flags that a mod sees (public, final, interface, abstract, annotation, enum), leaving out what
-// only the compiler marks.
+// The class access flags a mod sees: public, final, interface, abstract, annotation, enum.
 const CLASS_ACCESS = 0x0001 | 0x0010 | 0x0200 | 0x0400 | 0x2000 | 0x4000;
 
-/** Reads a class file's bytes in order, as the JVM lays them out: big-endian numbers from a cursor. */
+/** Reads a class file's big-endian numbers in order from a cursor. */
 function reader(bytes) {
   let at = 0;
   const take = (length) => {
@@ -246,7 +225,7 @@ function reader(bytes) {
   };
 }
 
-/** The constant pool, by index: each text entry's text and each class entry's name's index; the rest left out. */
+/** The constant pool, by index: texts and class entries' name indices only. */
 function constantPool(read) {
   const pool = [];
   const count = read.u2();
@@ -258,7 +237,6 @@ function constantPool(read) {
   return pool;
 }
 
-/** One constant after its tag: text, a class's name's index, or nothing for what the surface does not need. */
 function constant(read, tag) {
   if (tag === UTF8) {
     return read.bytes(read.u2()).toString("utf8");
@@ -270,7 +248,7 @@ function constant(read, tag) {
   return undefined;
 }
 
-/** Attributes, by name, each as its bytes. */
+/** Attributes, by name, as bytes. */
 function attributes(read, pool) {
   const found = {};
   const count = read.u2();
@@ -281,12 +259,11 @@ function attributes(read, pool) {
   return found;
 }
 
-/** The generic signature an element's attributes hold, or nothing. */
 function signature(found, pool) {
   return found.Signature ? pool[found.Signature.readUInt16BE(0)] : "";
 }
 
-/** The public and protected fields or methods next in a class file, each as its access, name, type and signature. */
+/** The public and protected fields or methods next in a class file, each as access, name, type and signature. */
 function members(read, pool) {
   const reachable = [];
   const count = read.u2();
@@ -302,17 +279,12 @@ function members(read, pool) {
   return reachable.sort();
 }
 
-/** The names of the classes a sealed class permits, from its attribute's bytes. */
 function permitted(attribute, className) {
   const count = attribute ? attribute.readUInt16BE(0) : 0;
   return Array.from({ length: count }, (_, index) => className(attribute.readUInt16BE(2 + 2 * index))).sort();
 }
 
-/**
- * A class file's surface as a mod compiled against it sees it, as lines: its access, supertypes and generic signature,
- * the classes it permits, and its public and protected fields and methods. The version it was compiled for is left
- * out.
- */
+/** A class file's surface as a mod compiled against it sees it, as lines, without the Java version it targets. */
 function surface(bytes) {
   const read = reader(bytes);
   read.skip(8);

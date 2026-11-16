@@ -16,13 +16,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Which lights are drawn when more are placed than a backend takes: those out of reach of anything drawn are left out,
- * before their sight is asked, lights in sight win over any out of it, which keep their places while the backend has
- * room, a higher priority wins over any contribution, then the lights adding most to the picture (the colour's
- * luminance times intensity times reach squared over square distance, so a dim colour at full intensity ranks below
- * white) win, and a light already drawn keeps its place against one only a little better. The best few, found without
- * ranking them all, are those a full sort ranks first, in its order, ties going to the light gathered first. A light a
- * pose puts nowhere takes no place, and a contribution that is not a number ranks last.
+ * Which lights are drawn when more are placed than a backend takes: those out of reach left out, those in sight first,
+ * then priority, then what each adds to the picture (luminance times intensity times reach squared over distance
+ * squared), a light already drawn keeping its place against one a little better. The best few match a full sort, ties
+ * going to the light gathered first.
  */
 class RankingTest {
     /** Sight of everything ahead of the camera, which looks along positive x from the origin. */
@@ -105,7 +102,6 @@ class RankingTest {
         }
     }
 
-    /** The first ends' x of the lights drawn, which tell the tests' lights apart. */
     @Test
     void aDimColourAtFullIntensityRanksBelowWhite() {
         owner.group().add(PointLight.at(-3, 0, 0).colour(0x202020));
@@ -177,6 +173,7 @@ class RankingTest {
         return candidates;
     }
 
+    /** The first ends' x of the lights drawn, which tell the tests' lights apart. */
     private static Set<Double> xs(List<? extends DrawnLight> drawn) {
         return drawn.stream().map(DrawnLight::x1).collect(Collectors.toSet());
     }

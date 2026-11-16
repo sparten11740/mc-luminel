@@ -6,14 +6,11 @@ plugins {
 stonecutter active "1.21.11-neoforge"
 
 stonecutter parameters {
-    // `//? if fabric` and `//? if neoforge` in the sources, from the loader half of the node's name. What differs
-    // between Minecraft versions goes in `//? if <26.1` blocks, plain renames (replacements.string), or
-    // a version tree of its own.
+    // `//? if fabric` and `//? if neoforge`, from the loader half of the node's name.
     val loader = current.project.substringAfterLast('-')
     constants.match(loader, "fabric", "neoforge")
 
-    // 26.3 moved the GPU API from com.mojang.blaze3d to com.mojang.renderpearl.api, and its shaders import with
-    // #include; the sources name what 1.21.11 has.
+    // 26.3 moved the GPU API to com.mojang.renderpearl.api and imports shaders with #include; sources name 1.21.11's.
     val renderpearl = "com.mojang.renderpearl.api"
     val movedIn263 = mapOf(
         "com.mojang.blaze3d.GpuFormat" to "$renderpearl.GpuFormat",

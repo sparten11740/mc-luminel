@@ -13,21 +13,14 @@ import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
 /**
- * The lights' visibility volumes as a renderer keeps them: each light's entry says where its volume lies and how large
- * it is, a light without shadows or beyond their reach has none, one whose volume is not ready waits unshown, work
- * stops at the frame's budget and goes on in the next, a volume is worked out again only when its light moves past the
- * tolerance or a block in its box changes, not as the grid reads the same blocks again, each is handed over to upload
- * once it is done, a light drawn again shows the volume it had, a light no longer drawn is forgotten in time, or
- * sooner once more are kept than the most, a volume the texture had no room for is shown once it has, and every volume
- * is forgotten as the player leaves the level.
+ * The lights' visibility volumes as a renderer keeps them: each light's entry, none without shadows or beyond their
+ * reach, a light waiting unshown for its volume, work stopping at the budget, a volume worked out again only as its
+ * light moves or a block in its box changes, and volumes forgotten in time, past the most, or as the level is left.
  */
 class VisibilityVolumesTest {
     /** The camera, in the middle of a block, so the camera's block is (100, 64, -200). */
     private static final Vec3 CAMERA = new Vec3(100.5, 64.5, -199.5);
-    /**
-     * How far the budget test's clock moves at each reading, in nanoseconds: a volume of reach 8, read every 256
-     * cells, takes about 20 readings, so a few are done within a frame's millisecond.
-     */
+    /** How far the budget test's clock moves a reading, in nanoseconds: a few reach-8 volumes finish a frame. */
     private static final long CLOCK_STEP = 15_000;
     /** What an entry says of its light, as {@link #says} reads it. */
     private static final String NONE = "none";

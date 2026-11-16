@@ -1,20 +1,14 @@
 #!/usr/bin/env node
-// Boots each built jar on a real dedicated server of its loader, as players install it, and says whether the server
-// came through: Luminel is client-only, so a server with it in its mods folder must start, run and stop as if it were
-// not there. Each node's jar in build/libs boots on the loader version its node names (Fabric on the oldest loader the
-// jar accepts, with the node's Fabric API), beside Luminel for Shader Packs' jar for its loader, client-only too, which
-// one jar a loader serves every node with. A boot holds when the server treats both jars as client-only (NeoForge
-// lists the mods, Fabric leaves them out of its list), finishes starting, never starts either's client half ("Luminel
-// started" and "Luminel for Shader Packs started" never logged) and stops cleanly when told to.
+// Boots each built jar, beside Luminel for Shader Packs' jar for its loader, on a real dedicated server of its loader:
+// both are client-only, so the server must start and stop cleanly, treat them as client-only and never start either's
+// client half.
 //
 //   node tools/boot.mjs [node...]
 //   node tools/boot.mjs --matrix
 //
-// With no node named, every node boots. --matrix prints the nodes and their Java versions as a GitHub Actions matrix,
-// for CI to boot each in a job of its own. Servers are installed under build/boot/<node>/ and kept for the next run;
-// each boot starts with a fresh world and mods folder, and leaves its log in build/boot/<node>/logs/latest.log. Java
-// comes from JAVA_HOME_<version>_* (as GitHub's setup-java sets them), Gradle's toolchains in ~/.gradle/jdks, or
-// macOS's java_home. The exit code is 0 when every boot held and 1 when one failed.
+// With no node named, every node boots. --matrix prints the nodes and their Java versions as a GitHub Actions matrix.
+// Servers are kept in build/boot/<node>/, each boot with a fresh world and mods folder. Java comes from
+// JAVA_HOME_<version>_*, ~/.gradle/jdks or macOS's java_home. Exits 0 when every boot held, 1 when one failed.
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
@@ -27,21 +21,15 @@ import { CLIENT_STARTED, downloadTo, jarOf, loaderOf, nodeProperties, nodes as a
   packsProperties, ROOT, treeProperties } from "./nodes.mjs";
 
 const BOOTS = join(ROOT, "build", "boot");
-// How long a server may take to start, the first time with the game and its libraries to fetch, in seconds.
+// How long a server may take to start, the first time fetching the game, in seconds.
 const BOOT_SECONDS = 600;
 // The Fabric installer whose server launcher Fabric boots start from.
 const FABRIC_INSTALLER = "1.1.2";
-// The argument file an installed NeoForge server starts from, by system.
 const ARGS_FILE = process.platform === "win32" ? "win_args.txt" : "unix_args.txt";
-// The Maven repository the NeoForge installers come from.
 const NEOFORGED_MAVEN = "https://maven.neoforged.net/releases";
-// Where Fabric API's builds come from.
 const FABRIC_API_MAVEN = "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api";
 
-/**
- * A NeoForge server: its installer, a Maven artifact of the version given, and the argument file the installer writes,
- * which the server starts from.
- */
+/** A NeoForge server: its installer and the argument file it writes, which the server starts from. */
 function neoForgeServer(node) {
   const version = node.neo_version;
   const argsFile = `libraries/net/neoforged/neoforge/${version}/${ARGS_FILE}`;
@@ -65,10 +53,8 @@ function fabricServer(node) {
   };
 }
 
-// The server a jar boots on, by loader, made from its node's properties.
 const SERVERS = { fabric: fabricServer, neoforge: neoForgeServer };
 
-/** The boot of one node: its jar on a server of its own loader. */
 function bootOf(name) {
   const node = nodeProperties(name);
   const loader = loaderOf(name);
@@ -78,7 +64,7 @@ function bootOf(name) {
 
 // --- Java ------------------------------------------------------------------------------------------------------------
 
-/** The java binaries under a folder, a few levels down, as JDKs lay them out (bin/java, Contents/Home/bin/java). */
+/** The java binaries a few levels under a folder, as JDKs lay them out (bin/java, Contents/Home/bin/java). */
 function javasUnder(folder, depth = 4) {
   const binary = join(folder, "bin", "java");
   if (existsSync(binary)) {
@@ -91,13 +77,11 @@ function javasUnder(folder, depth = 4) {
     .flatMap((entry) => javasUnder(join(folder, entry.name), depth - 1));
 }
 
-/** The major version a java binary runs, read from its own report. */
 function majorVersion(java) {
   const report = spawnSync(java, ["-XshowSettings:properties", "-version"], { encoding: "utf8" }).stderr ?? "";
   return report.match(/java\.specification\.version = (\d+)/)?.[1];
 }
 
-/** A java binary of the major version given, or nothing. */
 function javaFor(version) {
   const fromCi = Object.entries(process.env).filter(([key]) => key.startsWith(`JAVA_HOME_${version}_`))
     .map(([, home]) => home);
@@ -110,16 +94,13 @@ function javaFor(version) {
 
 // --- Installing ------------------------------------------------------------------------------------------------------
 
-/**
- * Downloads a file, once: kept under build/boot/downloads, named by its whole address, for the next run, and checked as
- * it arrives by the check given, if any.
- */
+/** Downloads a file once, kept under build/boot/downloads for the next run. */
 async function download(url, check) {
   const file = join(BOOTS, "downloads", new URL(url).pathname.slice(1).replace(/[^\w.+-]/g, "_"));
   return existsSync(file) ? file : downloadTo(url, file, { check });
 }
 
-/** The check of a download from a Maven repository: its SHA-256 must be the one the repository publishes beside it. */
+/** Checks a Maven download against the SHA-256 the repository publishes beside it. */
 function mavenSha256(url) {
   return async (file) => {
     const response = await fetch(`${url}.sha256`);
@@ -132,7 +113,7 @@ function mavenSha256(url) {
   };
 }
 
-/** Installs a boot's server into its folder, unless it is there from an earlier run. */
+/** Installs a boot's server, unless an earlier run did. */
 async function install(boot, folder, java) {
   mkdirSync(folder, { recursive: true });
   // Fabric's launcher is made for each request, so no hash is published for it.
@@ -140,13 +121,13 @@ async function install(boot, folder, java) {
     copyFileSync(await download(boot.server.launcher), join(folder, "fabric-server-launch.jar"));
     return;
   }
-  // Written once the installer has finished, so a server cut off part-way through installing is installed afresh.
+  // Written once the installer has finished, so a cut-off install starts afresh.
   const installed = join(folder, "installed.ok");
   if (existsSync(installed)) {
     return;
   }
   const installer = await download(boot.server.installer, mavenSha256(boot.server.installer));
-  // The installer reports every file it patches, far more than a pipe's buffer holds, so it reports to a file.
+  // The installer's report outgrows a pipe's buffer.
   const log = join(folder, "installer.log");
   const output = openSync(log, "w");
   const done = spawnSync(java, ["-jar", installer, "--installServer", folder],
@@ -158,7 +139,7 @@ async function install(boot, folder, java) {
   writeFileSync(installed, `${boot.server.installer}\n`);
 }
 
-/** A fresh world and mods folder for a boot: its jars and what the server needs beside them. */
+/** A fresh world and mods folder for a boot. */
 async function prepare(boot, folder) {
   for (const stale of ["mods", "world", "logs"]) {
     rmSync(join(folder, stale), { recursive: true, force: true });
@@ -176,18 +157,14 @@ async function prepare(boot, folder) {
 
 // --- Booting ---------------------------------------------------------------------------------------------------------
 
-// How each loader's server treats a client-only jar, as its log's list of mods shows: NeoForge lists the mod, by its
-// name (which may hold spaces), version and id, and makes none of its entry point on a server; Fabric leaves a mod
-// marked for clients out of the list altogether.
+// How each loader's log lists a client-only mod: NeoForge lists it by name (which may hold spaces), version and id;
+// Fabric leaves it out.
 const LISTED = {
   neoforge: { line: (id) => new RegExp(`^\\s+\\S.* \\S+ \\(${id}\\)$`), expected: true },
   fabric: { line: (id) => new RegExp(`^\\s*- ${id} `), expected: false },
 };
 
-/**
- * Notes what a server's log line says: Luminel and Luminel for Shader Packs in its loader's list, either's client half
- * starting, or the server up.
- */
+/** Notes what a server's log line says: either mod listed, either's client half starting, or the server up. */
 function note(line, seen, server, listedLines) {
   listedLines.forEach((listedLine, at) => {
     seen.listed[at] ||= listedLine.test(line);
@@ -199,10 +176,7 @@ function note(line, seen, server, listedLines) {
   }
 }
 
-/**
- * Starts a boot's server, stops it once it is up, and says what it saw: each mod listed, either's client half, its
- * exit.
- */
+/** Starts a boot's server, stops it once it is up, and says what it saw. */
 async function run(boot, folder, java) {
   const ids = [treeProperties().mod_id, packsProperties().mod_id];
   const seen = { listed: ids.map(() => false), clientStarted: false, up: false };
