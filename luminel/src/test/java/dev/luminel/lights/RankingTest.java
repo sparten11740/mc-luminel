@@ -13,11 +13,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Which lights are drawn when more are placed than a backend takes: those out of reach of anything drawn are left
- * out, lights in sight win over any out of it, which keep their places while the backend has room, a higher priority
- * wins over any contribution, then the lights adding most to the picture (the colour's luminance times intensity times
- * reach squared over square distance, so a dim colour at full intensity ranks below white) win, and a light already
- * drawn keeps its place against one only a little better.
+ * Which lights are drawn when more are placed than a backend takes: those out of reach of anything drawn are left out,
+ * before their sight is asked, lights in sight win over any out of it, which keep their places while the backend has
+ * room, a higher priority wins over any contribution, then the lights adding most to the picture (the colour's
+ * luminance times intensity times reach squared over square distance, so a dim colour at full intensity ranks below
+ * white) win, and a light already drawn keeps its place against one only a little better.
  */
 class RankingTest {
     /** Sight of everything ahead of the camera, which looks along positive x from the origin. */
@@ -38,6 +38,16 @@ class RankingTest {
         owner.group().add(PointLight.at(edge - 1, 0, 0).reach(8));
         owner.group().add(PointLight.at(edge + 1, 0, 0).reach(8));
         assertEquals(Set.of(edge - 1), xs(TestEngine.frame(registry, 8, 0F)));
+    }
+
+    @Test
+    void onlyLightsInReachAreAskedWhetherTheyAreInSight() {
+        double edge = TestEngine.VIEW_DISTANCE + 8;
+        owner.group().add(PointLight.at(edge - 1, 0, 0).reach(8));
+        owner.group().add(PointLight.at(edge + 1, 0, 0).reach(8));
+        int[] asked = {0};
+        TestEngine.frame(registry, 8, 0F, (minX, minY, minZ, maxX, maxY, maxZ) -> ++asked[0] > 0);
+        assertEquals(1, asked[0], "the light out of reach left out before its sight is asked");
     }
 
     @Test

@@ -287,12 +287,13 @@ final class PlacedLight implements DrawnLight {
         }
     }
 
-    /**
-     * Measures the light from the camera: its square distance from the nearest point of its stretch, and whether the
-     * box round its reach may be in sight.
-     */
+    /** Measures the light from the camera: its square distance from the nearest point of its stretch. */
     void measure(Viewpoint view) {
         distanceSquared = squareDistanceTo(view.x(), view.y(), view.z());
+    }
+
+    /** Notes whether the box round the light's reach may be in sight from the camera. */
+    void look(Viewpoint view) {
         float reach = light.reach();
         inSight = view.sight().sees(Math.min(world[0], world[3]) - reach, Math.min(world[1], world[4]) - reach,
             Math.min(world[2], world[5]) - reach, Math.max(world[0], world[3]) + reach,

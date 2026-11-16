@@ -106,8 +106,8 @@ final class Selection {
     }
 
     /**
-     * Measures a light and gathers it, with what it adds to the picture, unless it is not placed this frame, of a kind
-     * the backend does not draw, or out of reach.
+     * Measures a light and gathers it, with what it adds to the picture and whether it may be in sight, unless it is
+     * not placed this frame, of a kind the backend does not draw, or out of reach.
      */
     private void consider(PlacedLight light, Viewpoint view, Set<Class<? extends Light>> kinds) {
         Light set = light.light();
@@ -120,6 +120,7 @@ final class Selection {
         if (light.distanceSquared > reach * reach) {
             return;
         }
+        light.look(view);
         double favour = light.drawn ? DRAWN_FAVOUR : 1;
         light.contribution = luminance(set.colour()) * set.intensity() * set.reach() * set.reach()
             / Math.max(light.distanceSquared, NEAREST_SQUARED) * favour;
