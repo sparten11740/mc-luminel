@@ -30,11 +30,12 @@
 // builds (skipped without it), or veil, Veil 4.4 alone, whose spot lights --backend
 // veil draws with. --ship-shadows off holds the shadows of Sable's ships off for the whole run, as luminel:shipshadows
 // does: under it the checks of a ship's shadow must fail.
-// --shots keeps a screenshot of each lit scene in a folder, named for the node and setup: the pad under a red light and
-// under a blue, the spot light's pool, the room, the wall's shadow with shadows on and off, and the strip and lamp of
-// the mounted check. The checks play in a fresh flat world, made for them and deleted again once every check held; a
-// failed run leaves it to be looked at. The exit code is 0 when every check held or was skipped, 1 when one failed, and
-// 2 when a game could not be started or reached.
+// --shots keeps a screenshot of each lit scene in a folder, named for the node, setup and scene: the pad under a red
+// light and a blue, the spot light's pool, the room, the wall's shadow with shadows on and off, the strips on and by
+// the wall, lights standing in, a mod's glow, the debug overlay, ships, a contraption, and vanilla's glowing blocks and
+// mobs with the built-in pack off and on. The checks play in a fresh flat world, made for them and deleted again once
+// every check held; a failed run leaves it to be looked at. The exit code is 0 when every check held or was skipped, 1
+// when one failed, and 2 when a game could not be started or reached.
 import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -1291,16 +1292,16 @@ const STRIP_OFF_PAD = 1 / 32;
 const END_LENGTH = 4;
 const END_REACH = 4;
 const END_SPOT_HIGH = 1.1;
-// A strip lying on the pad along the wall's foot, facing up, as a cove light lies: how far it runs north and south of
-// the pad's centre, how far from the wall's face it lies (the middle of the block before the wall), its reach and its
-// intensity, low enough that the wall's red stays short of 255 by the strip; and how high over the pad the two spots
-// on the wall over its middle lie, in blocks.
 // The housing check's strip: its height over the pad, under a carpet's top, its half length and reach, in blocks.
 const HOUSING_OFF_PAD = 1 / 128;
 const HOUSING_HALF = 2;
 const HOUSING_REACH = 6;
 // A carpet's height over the block it lies on, in blocks.
 const CARPET_HIGH = 1 / 16;
+// A strip lying on the pad along the wall's foot, facing up, as a cove light lies: how far it runs north and south of
+// the pad's centre, how far from the wall's face it lies (the middle of the block before the wall), its reach and its
+// intensity, low enough that the wall's red stays short of 255 by the strip; and how high over the pad the two spots
+// on the wall over its middle lie, in blocks.
 const COVE_HALF = 2;
 const COVE_OFF = 0.5;
 const COVE_REACH = 4;
