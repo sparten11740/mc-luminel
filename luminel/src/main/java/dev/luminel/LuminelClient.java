@@ -300,8 +300,8 @@ public final class LuminelClient {
 
     /**
      * Notes whether a shader pack is in use this frame, telling the pick (which stands down under one unless the
-     * settings say otherwise) and logging the change, and answers it: under a pack the lights, when drawn at all, go
-     * later in the frame, over the pack's picture.
+     * settings say otherwise) and logging the change, and answers it: under a pack a backend drawing into the game's
+     * picture draws later in the frame, over the pack's finished picture.
      */
     public boolean noteShaderPack() {
         boolean inUse = iris.shaderPackInUse();

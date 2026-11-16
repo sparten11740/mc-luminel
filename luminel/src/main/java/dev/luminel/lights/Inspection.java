@@ -106,7 +106,7 @@ public final class Inspection {
     }
 
     private static Near near(PlacedLight light, boolean placed, Viewpoint view) {
-        return new Near(light, placed, view == null ? 0 : light.squareDistanceTo(view.x(), view.y(), view.z()));
+        return new Near(light, placed, view == null ? 0 : light.distanceSquaredTo(view.x(), view.y(), view.z()));
     }
 
     private static LightRow row(LightRegistry registry, Near seen) {

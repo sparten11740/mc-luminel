@@ -6,7 +6,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * One way of drawing the lights: our own renderer, another mod's lights (Veil's), or none. Each frame the active
+ * One way of drawing the lights: our own renderer, another mod's lights (Veil's), a shader pack's own lighting, or
+ * none. Each frame the active
  * backend is handed the lights chosen for it, at most {@link #maxLights()}, each at the fade it is drawn at; the
  * lights are handed whole each frame, so a backend coming or going between frames loses nothing, and one that keeps
  * lights drawn between frames (in another mod's renderer) takes them away when told to {@link #release()}.

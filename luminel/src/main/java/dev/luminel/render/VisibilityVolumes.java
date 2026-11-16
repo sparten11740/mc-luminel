@@ -570,20 +570,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
 
     /** The distance from the camera to the nearest point of a light's stretch, in blocks. */
     static double distanceFrom(DrawnLight light, Vec3 camera) {
-        double alongX = light.x2() - light.x1();
-        double alongY = light.y2() - light.y1();
-        double alongZ = light.z2() - light.z1();
-        double lengthSquared = alongX * alongX + alongY * alongY + alongZ * alongZ;
-        double t = 0;
-        if (lengthSquared > 0) {
-            t = ((camera.x - light.x1()) * alongX + (camera.y - light.y1()) * alongY
-                + (camera.z - light.z1()) * alongZ) / lengthSquared;
-            t = Math.min(Math.max(t, 0), 1);
-        }
-        double dx = light.x1() + alongX * t - camera.x;
-        double dy = light.y1() + alongY * t - camera.y;
-        double dz = light.z1() + alongZ * t - camera.z;
-        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+        return Math.sqrt(light.distanceSquaredTo(camera.x, camera.y, camera.z));
     }
 
     /**

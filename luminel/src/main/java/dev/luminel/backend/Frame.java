@@ -11,10 +11,10 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4fc;
 
 /**
- * What a backend needs of the frame being drawn, handed to it once the opaque world is on the main render target. The
- * level's projection is not here: a backend reads it from the game where it draws, as the game's own projection
- * buffer from 1.21.11 on, since that alone carries the view bobbing the depth was drawn with and the loaders' events do
- * not all hand it over.
+ * What a backend needs of the frame being drawn, handed to it once the opaque world is on the main render target, or
+ * before the level is drawn to a backend drawing inside a shader pack. The level's projection is not here: a backend
+ * reads it from the game where it draws (its projection buffer, or RenderSystem's matrix on 1.21.1), since that alone
+ * carries the view bobbing the depth was drawn with and the loaders' events do not all hand it over.
  *
  * @param modelView   the view matrix, taking world positions relative to the camera into view space
  * @param cameraPos   where the camera is, in world coordinates

@@ -268,14 +268,8 @@ bool luminelStandInReaches(vec3 position, vec4 first, vec4 second, vec4 facing) 
     return dot(toLight, toLight) < first.w * first.w && luminelConeShare(position, first, second, facing) > 0.0;
 }
 
-// The colour one light adds to a surface, as luminelShade gives it, times what its cone lets through.
-vec3 luminelShadeInCone(vec3 position, vec3 normal, vec4 first, vec4 second, vec4 colour, vec4 facing) {
-    return luminelShade(position, normal, first, second, colour, facing)
-        * luminelConeShare(position, first, second, facing);
-}
-
-// The same, giving distanceSquared the distance from the position to the nearest point of the light's stretch,
-// squared, as luminelShadeMeasured does.
+// The colour one light adds to a surface, as luminelShadeMeasured gives it, times what its cone lets through, giving
+// distanceSquared the distance from the position to the nearest point of the light's stretch, squared.
 vec3 luminelShadeInConeMeasured(vec3 position, vec3 normal, vec4 first, vec4 second, vec4 colour, vec4 facing,
     out float distanceSquared) {
     return luminelShadeMeasured(position, normal, first, second, colour, facing, distanceSquared)
@@ -337,7 +331,7 @@ const float LUMINEL_NEAR_SOURCE_REACH = 1.0;
 // The texel of the game's lightmap that gives the colour of the game's own light where a light hangs, from the light's
 // colour vec4 as packed above: across, the block light there, and up, the sky light, as the game's own shaders read the
 // lightmap. Beyond the grid of the game's light round the camera (luminel:game_light.glsl) a surface is taken to lie
-// in the light its quad's first light hangs in.
+// in the light the light shading it hangs in.
 ivec2 luminelGameLightTexel(vec4 colour) {
     int levels = int(colour.w + 0.5) % LUMINEL_ABOARD_SHIP;
     return ivec2(levels / LUMINEL_LIGHT_LEVELS, levels - levels / LUMINEL_LIGHT_LEVELS * LUMINEL_LIGHT_LEVELS);

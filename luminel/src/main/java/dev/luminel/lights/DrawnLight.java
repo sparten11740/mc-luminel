@@ -99,6 +99,23 @@ public interface DrawnLight {
         return this;
     }
 
+    /** The square distance from a place, in world blocks, to the nearest point of its stretch. */
+    default double distanceSquaredTo(double x, double y, double z) {
+        double alongX = x2() - x1();
+        double alongY = y2() - y1();
+        double alongZ = z2() - z1();
+        double lengthSquared = alongX * alongX + alongY * alongY + alongZ * alongZ;
+        double t = 0;
+        if (lengthSquared > 0) {
+            double dot = (x - x1()) * alongX + (y - y1()) * alongY + (z - z1()) * alongZ;
+            t = Math.min(Math.max(dot / lengthSquared, 0), 1);
+        }
+        double dx = x1() + alongX * t - x;
+        double dy = y1() + alongY * t - y;
+        double dz = z1() + alongZ * t - z;
+        return dx * dx + dy * dy + dz * dz;
+    }
+
     /** The colour's red, from 0 to 1. */
     default float red() {
         return (colour() >> 16 & 0xFF) / 255F;
