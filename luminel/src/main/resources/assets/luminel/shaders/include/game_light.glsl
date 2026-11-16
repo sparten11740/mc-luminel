@@ -41,6 +41,11 @@ ivec3 luminelGameLightPlace(ivec3 block) {
         (section.z * sections + section.y) * LUMINEL_GAME_LIGHT_SECTION + within.y, within.x - within.x / 4 * 4);
 }
 
+// The least light level, block or sky, among the four blocks round a corner at which one of them holding no light is
+// known to be solid: air beside that block or across the corner from it would hold at most two levels less. Round a
+// darker corner a block without light may be air too, and is taken to be.
+const float LUMINEL_SOLID_KNOWN = 3.0;
+
 // One of a texel's four bytes, from 0 to 255.
 float luminelGameLightLane(vec4 bytes, int lane) {
     float value = lane == 0 ? bytes.r : lane == 1 ? bytes.g : lane == 2 ? bytes.b : bytes.a;
@@ -59,10 +64,27 @@ vec2 luminelGameLightLevels(float code) {
     return vec2(blockLevel, code - blockLevel * 16.0);
 }
 
+// The brighter of a block's two light levels, from its byte.
+float luminelBrighterLevel(float code) {
+    vec2 levels = luminelGameLightLevels(code);
+    return max(levels.x, levels.y);
+}
+
+// How much the game darkened a corner for the solid blocks among the three round it (their bytes: given, 1 for each
+// holding light) beside the face's own block of air (own), as LUMINEL_SOLID_SHADE says: a block without light counts
+// as solid only where the corner is bright enough to tell (LUMINEL_SOLID_KNOWN), which the faces sharing the corner
+// see alike.
+float luminelCornerShade(float own, vec3 others, vec3 given) {
+    float brightest = max(max(luminelBrighterLevel(own), luminelBrighterLevel(others.x)),
+        max(luminelBrighterLevel(others.y), luminelBrighterLevel(others.z)));
+    vec3 solid = (1.0 - given) * step(LUMINEL_SOLID_KNOWN, brightest);
+    return (1.0 + dot(mix(vec3(1.0), vec3(LUMINEL_SOLID_SHADE), solid), vec3(1.0))) * 0.25;
+}
+
 // The game's light on one corner of a face, from the bytes of the face's own block of air (own), the two blocks beside
 // the corner and the one across it in that layer of air: the mean of the four blocks' light levels, a block giving
 // none taking the face's own block's, as the game blends them, through the lightmap, then darkened for those of the
-// three that give no light, which in a lit place are solid, as the game darkens the corner (LUMINEL_SOLID_SHADE). x y z
+// three that are solid, as the game darkens the corner (luminelCornerShade). x y z
 // the corner's light darkened, w how much it was darkened, so that the corners' light and their darkening can be
 // blended over the face apart.
 vec4 luminelCornerLight(float own, float beside, float besideToo, float across) {
@@ -71,7 +93,7 @@ vec4 luminelCornerLight(float own, float beside, float besideToo, float across) 
     vec3 taken = mix(vec3(own), others, given);
     vec2 mean = (luminelGameLightLevels(taken.x) + luminelGameLightLevels(taken.y) + luminelGameLightLevels(taken.z)
         + luminelGameLightLevels(own)) * 0.25;
-    float shade = (1.0 + dot(mix(vec3(LUMINEL_SOLID_SHADE), vec3(1.0), given), vec3(1.0))) * 0.25;
+    float shade = luminelCornerShade(own, others, given);
     return vec4(luminelLightmapColour(mean) * shade, shade);
 }
 
@@ -140,9 +162,7 @@ vec4 luminelGameLightUnder(vec4 fromGrid, float near, float faceShade, vec3 hang
 // the surface, and cameraInGrid the camera's block modulo the grid's edge; hanging is the game's light where the
 // light lighting the pixel hangs, which a surface beyond the grid is taken to lie in, and so is one lit by a light
 // aboard one of Sable's ships (aboardShip), whose blocks the game lights with their plot's light, which the grid round
-// the camera does not hold. A face whose own block of air is dark enough that even a level more of each light, the
-// most its open neighbours can give it, stays below LUMINEL_SURFACE_DIM is taken to lie in that light, unread
-// further, as luminelSurface leaves a light its own colour there anyway: a closed room at night costs a read or two.
+// the camera does not hold.
 vec4 luminelGameLightAt(vec3 viewPosition, vec3 worldNormal, vec3 gridPlace, vec3 cameraInGrid, vec3 hanging,
     bool aboardShip, vec2 faceShades) {
     float shade = luminelFaceShade(worldNormal, faceShades.x, faceShades.y);
@@ -151,11 +171,6 @@ vec4 luminelGameLightAt(vec3 viewPosition, vec3 worldNormal, vec3 gridPlace, vec
         return vec4(hanging, shade);
     }
     vec3 place = gridPlace + cameraInGrid + float(LUMINEL_GAME_LIGHT_WINDOW * 4);
-    vec3 brightestNear = luminelLightmapColour(min(luminelGameLightLevels(luminelGameLightByte(ivec3(floor(place))))
-        + 1.0, vec2(float(LUMINEL_LIGHT_LEVELS - 1))));
-    if (max(max(brightestNear.r, brightestNear.g), brightestNear.b) < LUMINEL_SURFACE_DIM) {
-        return vec4(mix(hanging, brightestNear, near), shade);
-    }
     vec4 onFace = luminelGameLightOnFace(place, worldNormal);
     return vec4(mix(hanging, onFace.rgb / onFace.a, near), shade * mix(1.0, onFace.a, near));
 }
@@ -216,7 +231,7 @@ vec2 luminelMeanLevels(float own, vec3 others) {
 LuminelCornerLights luminelCornerLights(vec2 own, vec2 beside, vec2 besideToo, vec2 across) {
     vec3 others = vec3(beside.x, besideToo.x, across.x);
     vec3 given = step(vec3(0.5), others);
-    float shade = (1.0 + dot(mix(vec3(LUMINEL_SOLID_SHADE), vec3(1.0), given), vec3(1.0))) * 0.25;
+    float shade = luminelCornerShade(own.x, others, given);
     vec2 meanWhole = luminelMeanLevels(own.x, mix(vec3(own.x), others, given));
     vec2 meanRest = luminelMeanLevels(own.y, mix(vec3(own.y), vec3(beside.y, besideToo.y, across.y), given));
     return LuminelCornerLights(vec4(luminelLightmapColour(meanWhole) * shade, shade),
@@ -257,11 +272,7 @@ LuminelGameLights luminelStandInLight(vec3 viewPosition, vec3 worldNormal, vec3 
     vec4 whole = mix(mix(least.whole, acrossCorner.whole, along.x), mix(downCorner.whole, most.whole, along.x),
         along.y);
     vec3 rest = mix(mix(least.rest, acrossCorner.rest, along.x), mix(downCorner.rest, most.rest, along.x), along.y);
-    vec3 brightestNear = luminelLightmapColour(min(luminelGameLightLevels(own.x) + 1.0,
-        vec2(float(LUMINEL_LIGHT_LEVELS - 1))));
-    vec4 fromGrid = max(max(brightestNear.r, brightestNear.g), brightestNear.b) < LUMINEL_SURFACE_DIM
-        ? vec4(mix(vec3(0.0), brightestNear, near), shade)
-        : vec4(mix(vec3(0.0), whole.rgb / whole.a, near), shade * mix(1.0, whole.a, near));
+    vec4 fromGrid = vec4(mix(vec3(0.0), whole.rgb / whole.a, near), shade * mix(1.0, whole.a, near));
     return LuminelGameLights(fromGrid, whole.rgb, mix(whole.rgb, min(rest, whole.rgb), near));
 }
 

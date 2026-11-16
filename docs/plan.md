@@ -357,10 +357,12 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   facing (0.5 down, 1 up, 0.8 and 0.6 across, the Nether's 0.9 from the dimension). Interpolated straight between the
   blocks' middles instead, it left bright lines along the valleys between torches; with the corners as the game makes
   them, a white concrete room lit by four torches comes back as 0.81, 0.83, 0.84 at every spot read, from its darkest
-  middle to beside a torch, and the palette's wools as their textures. Two gates leave a light its own colour: the
-  game's light on the surface too dim to show colours (its brightest channel from 0.2 to 0.35; a closed room at night
-  reads 0.1, moonlight 0.49), so a lamp in a dark room lights its walls as strongly and saturated as ever, whatever they
-  are made of; and a pixel too dark for its hue to be more than 8-bit rounding (0.04 to 0.08) gives only its
+  middle to beside a torch, and the palette's wools as their textures. Three gates remain: the game's light on the
+  surface dimmer than any room's (its brightest channel from 0.015 to 0.03, as under the Darkness effect), where the
+  surface is taken for a mid grey (0.4 of white); that light too dim to show colours (from 0.2 to 0.35; a closed room
+  at night reads 0.1, moonlight 0.49), where a surface gives only its brightness, so a lamp in a dark room keeps its
+  own colour on walls as dark as they are (until 16 November 2026 it kept its strength there too, see the dim room
+  below); and a pixel too dark for its hue to be more than 8-bit rounding (0.04 to 0.08) gives only its
   brightness. Beyond the grid's 48 blocks, fading in from 40, and for a light aboard one of Sable's ships,
   whose blocks the game lights by their plot's light, a surface is taken to lie in the light that light hangs in
   (`render.GameLight`; the grid is read once a pixel, and each light takes its own from that), as the whole term did
@@ -408,15 +410,16 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   | 32 lights round the camera, moonlit | 5.44, 5.62, 5.48, 5.67 | 6.30, 6.63, 6.36, 6.38 | +0.86, +1.01, +0.88, +0.71 |
 
   Reading the corners costs most where every pixel of the screen is lit by two quads under the open sky; in a closed
-  room at night a face's own block, read first, shows it too dark for the corners to matter, and the strip room cost
-  0.4 to 1.0 ms more before that was so. Read with an array of the nine blocks, as first written, the 32 lights round
+  room at night a face's own block, read first, showed it too dark for the corners to matter, and the strip room cost
+  0.4 to 1.0 ms more before that was so; since the dim room below a dark room's corners matter, and that first read
+  is gone. Read with an array of the nine blocks, as first written, the 32 lights round
   the camera cost +0.4 to +2.3 ms. The grid costs the CPU 0.010 ms a frame once read (0.06 ms at worst), 0.016 to
   0.023 ms while a light is carried across sections, at most 0.36 to 0.40 ms in the frames of a crossing and 0.48 ms
   after flying 200 blocks; the play tests read 0.02 ms a frame on every tree. Not timed on 26.3 or 1.21.1.
 
   Light on a dark surface the game lights is weaker than it was, as it is under every renderer that multiplies: red on
-  red wool keeps 77% of what it had, the grass under the grid two thirds, grey stone about 60%; on white surfaces, and
-  on any surface in a room too dark for its colour to show, the light is as strong and saturated as before. 26.3
+  red wool keeps 77% of what it had, the grass under the grid two thirds, grey stone about 60%; on white surfaces the
+  light is as strong and saturated as before (as it was, until the dim room below, on any surface in a dark room). 26.3
   (NeoForge on OpenGL) adds within 4 of 255 of the light 1.21.11 adds in the same scenes on 99.8% of the picture or
   more, and 1.21.1 NeoForge matches 1.21.11's measures (lit grass green-hued 60.9%, its rise +37, texture kept 0.92
   under the grid and 0.93 on the palette). The `surface` play test's red light raises lime wool's redness by 50 against
@@ -424,7 +427,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   black concrete's by 111 against 105; the `strength` play test compares the pad with the closed room's dark floor, +100
   against +110. The ungated form, each light times every surface's own colour as Veil draws it, is still not taken: it
   left the blue lamp in the red wool room +8 on 1.21.11, as dim as under Veil, where the game shows the wool too dark to
-  have a colour.
+  have a colour. Since the dim room below a surface in dim light gives its brightness, not its hue, and that lamp
+  reads +89.
   Near its source a light shows on a surface more than the surface's own colour lets it (16 November, every tree,
   `luminelOnSurface`): by `1 + 6 b exp(-d^2)`, b the share of white the surface's own colour reaches and d the distance
   in blocks from the nearest point of the light's stretch, never past what white shows. A real light's strength climbs
@@ -597,6 +601,44 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   lights them; with only the recolouring left out, the top kept, the south face lit by its neighbours to 243 220 163.
   It costs a pixel of a stand-in frame two matrix products, and each stand-in light until one is found a 3-by-3
   product and six comparisons; not timed (`own-glow`).
+
+  A dim room keeps its textures (16 November 2026, every tree). Below 0.2 of the game's light a light kept its own
+  colour and strength, as on white, so that a lamp in a dark room lit its walls whatever they are made of; but block
+  light of level 7 and less reads below that, so a basement lit by strips at a low glow lost every texture to a flat
+  fog, the brighter the dimmer the game's light (a blackstone room with four strips over light blocks of level 4,
+  standing in or not: its floor's contrast, deviation over mean, 0.10 against 0.38 by the game's light alone, its
+  brightness 36 of 255 against 14 with level 12). The picture holds a dark room well enough to divide by: a white
+  floor at level 0 reads 8 of 255 at the Moody brightness, 20 at the default and 32 at the brightest (the game's light
+  0.037, 0.093 and 0.15). So the surface's brightness is taken out of the picture in every room, and only its hue
+  waits for the game's light to show it (0.2 to 0.35, the old gate): a light on a dark room's wall is as dark and as
+  textured as the wall and still its own colour. With the hue taken too, the blue lamp in the red wool room read +46
+  where it read +90 before and reads +89 now. Under every room, at 0.015 to 0.03, the surface is unknown and taken
+  for a mid grey, not white. Read so dark, the grid cannot tell air from a solid block, both holding no light, and
+  darkening every corner of a dark room for them lit it 2.5 times too bright; so a block without light darkens a
+  corner only where one of the corner's four blocks holds level 3 or more, which would have lit it were it air
+  (`luminelCornerShade`), and elsewhere the corner keeps the game's own darkening. The corner decides, not the face,
+  as the faces sharing it must agree: decided by each face's own block, grey concrete at a wall's foot stepped from
+  48 to 39 of 255 across the block edge where the game's light falls from 3 to 2, and reads 48 and 46 now. The room
+  of four strips keeps its floor's contrast at 0.38 at level 4 and at level 0 alike and reads 11 of 255, no brighter
+  than with level 12 (14, standing in); the `dim-room` play test holds blackstone's texels to it at levels 0 to 6, at
+  the default and the Moody brightness (their contrast 0.02 to 0.15 before, its brightness under a red strip 47.6 at
+  level 0 and 21.3 at level 6; now 13.4 and 13.1, at most 1.1 brighter at a lower level, where the hue comes to
+  count at level 6). Dark walls in a dark room are dark under a light now, as in a lit one: the `room`
+  check's grey concrete walls, lit as white before, read near black beside its white floor. What the 8-bit picture
+  holds of a dark surface shows: at the Moody brightness with no game light blackstone reads 0 to 2 of 255 and comes
+  out in those few steps, its darkest texels black, and plain grey concrete in a dim room (5 to 10 of 255) shows
+  faint contours under a light where the game's light crosses a step. The closed room's pixels read nine blocks of
+  the grid where they read one or two: the pass in that room on 1.21.11 NeoForge, by its timer, before and after in
+  turn, three rounds, read 1.77 and 1.88 ms at level 0 and 2.02 and 2.07 at level 4 (medians), within the rounds'
+  spread, another client running beside, the first read still made then.
+
+  Under saturated strips standing in, what stays uncoloured in a closed room is the game's own least light, which no
+  block gives: a red strip's pool on a stone wall reads 99 7 7 at the default brightness, 88 3 3 at Moody and
+  111 11 11 at the brightest, the wall without any light 7 7 7, 3 3 3 and 11 11 11; not standing in, the pool reads
+  133 53 41 over level 12 (red 2.8 times the mean of green and blue, against 14) and 97 20 16 over level 4 (5.4
+  against 12), the screen blend leaving the game's light under it as it was. Blocks past the nearest 256 stood in for
+  keep their light: with 324 light blocks of level 4 in the room, the floor by the camera read 182 12 12 and the far
+  end 189 29 25, of the game's 38 35 28.
 
   A pixel of a stand-in frame sums how far the lights standing in reach first, unshaded; one any of them reaches
   reads the nine blocks of both grids once, each block's two bytes together (`luminelStandInLight`), and shades

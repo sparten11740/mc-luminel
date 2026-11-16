@@ -181,10 +181,10 @@ the build: change the example and its copy together, and the guide's prose with 
   red light raises its spot by at least 40 and moves a spot five blocks off by less than 5. Every other check starts
   with `luminel:shaderpacks draw`, so under a pack that does not declare the contract it reads the lights over the
   pack's picture; under one that does, the checks of how Luminel's own renderer shapes light (`segment`, `overlap`,
-  `strength`, `surface`, `end`, `cove`, `corner`, `grey-wall`) are skipped, as the pack shades the lights in its own
-  lighting, fog and bloom. `quiet`, a smoke check too, played last: the log holds no line of Veil's against a shader of
-  Luminel's (one it could not write out again, compile or find a uniform of) nor Luminel's own of a uniform block Veil
-  would warn of; `--mods sable` brings Veil, so a change to the 1.21.1 shaders is played with it.
+  `strength`, `surface`, `end`, `cove`, `corner`, `grey-wall`, `dim-room`) are skipped, as the pack shades the lights
+  in its own lighting, fog and bloom. `quiet`, a smoke check too, played last: the log holds no line of Veil's against
+  a shader of Luminel's (one it could not write out again, compile or find a uniform of) nor Luminel's own of a
+  uniform block Veil would warn of; `--mods sable` brings Veil, so a change to the 1.21.1 shaders is played with it.
 - The play tests: `moves` (a light moved from three blocks west of the centre to three east tints the spot under it
   there, the western one back as it was), `fades` (sampled a tick apart once removed, the spot shows part of its tint on
   the way and none by the sixth tick), `smooth` (a red light over the pad set blue is handed to the backend red until
@@ -299,6 +299,15 @@ the build: change the example and its copy together, and the guide's prose with 
   on and askew, each show red and blue over green by at least 0.3 of their brightest channel, neighbours in a row
   within 8 in every channel (0.5 and 3 played), where pixels the strip's facing let go kept the warm game light in
   streaks (0.11, and 29 askew). Skipped as `stand-in` is.
+- `dim-room`, a play test too: in the `room` check's closed room, a red strip (FF0000, reach 6) hung two blocks over
+  blackstone laid in the floor, facing down, standing in for light blocks in its cells of level 0, 2, 4 and 6 in turn,
+  at the default brightness and at Moody (`option gamma`): at every level the blackstone's texels, 64 of a block read
+  one by one, show between 85% and 115% of the contrast (their deviation over their mean) they show by the game's
+  light alone at level 6 and the default brightness (0.32 to 0.39 against 0.37, where a light kept its own colour on
+  every surface of a dim room and they read 0.02 to 0.15), and read no more than 2 brighter at a lower level than at
+  the next (11 to 13.6 of 255, at most 1.1 brighter, where the blackstone's hue comes to count at level 6; they read
+  47 at level 0 and 21 to 33 at level 6 before); and the white floor two blocks south reddens by at least 40 with no
+  more green than the game's light alone showed. Skipped where a pack shades the lights itself.
 - `own-glow`, a play test too: a glowstone on the pad and a sea lantern hung two blocks over it to one side, each with
   a light-blue light (60C8FF, reach 15) standing in for it at its middle, keep their tops within 5 in every channel of
   the game's light alone, where their own light and each other's recoloured and lit their glow (76 and 94 played),

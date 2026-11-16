@@ -23,9 +23,10 @@ package dev.luminel.api;
  * clipping. A light takes on the colour of what it falls on wherever the game's own light shows that colour, as real
  * light does: it shows weakly on a dark surface and keeps a coloured one's hue, though within about a block of its
  * source it shows on any but the darkest surface nearly as strongly as on white, so a strip lights the wall it lies on
- * in its colour. Where the game's own light is too dim for a surface's colour to show, as in a closed room at night, a
- * light keeps its own colour on every surface. This is how Luminel's own renderer draws; another backend, such as
- * Veil's lights, shades in its own way.
+ * in its colour. In a dark room it takes on only how dark each surface is, so the walls keep their textures under it
+ * and the light its own colour; only where the game shows next to nothing, as under the Darkness effect, is every
+ * surface taken for a mid grey. This is how Luminel's own renderer draws; another backend, such as Veil's lights,
+ * shades in its own way.
  */
 public abstract sealed class Light permits PointLight, SegmentLight, SpotLight {
     /** The farthest a light reaches, in blocks; a longer reach is cut to it. It may rise in a later version. */

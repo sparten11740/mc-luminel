@@ -871,3 +871,61 @@ so whether the first-person hand takes the light was not seen; it is drawn after
 Cost and shadows are in docs/plan.md 9. Not played: 26.1.2 and 26.2, the other Fabric nodes, Sodium, a shader pack,
 Sable, LambDynamicLights beside it, a wall between a lit entity and the floor, a projectile in flight, a sprinting
 player frame by frame.
+
+## A dim room's textures, 16 Nov 2026
+
+A closed room of blackstone, 9 by 9 by 4 inside, at midnight, a strip on each wall two blocks up (FF0000, 00FF00,
+0000FF, FF00FF, reach 8, intensity 0.6, facing in) over light blocks of a level in its cells, shot from inside on
+26.3 Fabric and NeoForge, 1.21.11 NeoForge and 1.21.1 NeoForge with Sable 2.0.6. Before, at level 4 the room read as
+a bright flat fog, standing in or not, and at level 12 as blackstone; after, at level 4 and at 0 as at level 12. The
+floor and a wall, brightness of 255 and contrast (deviation over mean), 26.3 Fabric, the others within 0.02 and 1:
+
+| | game's light alone | strips, before | strips, after |
+|---|---|---|---|
+| level 4, floor | 3.7, 0.38 | 35.6, 0.10 | 10.7, 0.38 |
+| level 4, wall | 4.3, 0.42 | 45.4, 0.26 | 12.2, 0.41 |
+| level 12, floor, standing in | 16.6, 0.38 | 13.5, 0.37 | 13.5, 0.37 |
+| level 0, floor | 3.7, 0.38 | not shot | 10.7, 0.38 |
+| level 0, floor, Moody | 1.6, 0.33 | not shot | 8.8, 0.37 |
+
+Warm-white strips (FFE2B0) at level 4 lost the floor's texture alike before (0.04). Stone bricks at level 4, after:
+floor 0.15 to 0.17 against 0.14 to 0.16, wall 0.27 to 0.28 against 0.25 to 0.27. Under the Darkness effect, where
+the surface is taken for a mid grey, the blackstone floor read 13.1, 0.11 in the dark of the pulse and 8.7, 0.37 out
+of it.
+
+A lone red strip (FF0000) on the east wall of the same room in stone, its pool on the wall 0.8 blocks under it:
+
+| | level 4: game, not standing in, standing in | level 12 |
+|---|---|---|
+| 26.3 | 21 19 16, 97 20 16, 84 7 7 | 61 54 41, 133 53 41, 99 7 7 |
+| 1.21.11 NeoForge | 21 17 13, 97 16 13, 84 7 7 | 61 54 43, 133 53 41, 99 7 7 |
+| 1.21.1 NeoForge | 19 15 12, 95 16 12, 84 7 7 | 58 54 45, 131 53 45, 97 7 7 |
+
+The 7 7 7 left is the wall by the game's least light, no block's (3 3 3 at Moody, 11 11 11 at the brightest setting,
+the pool 88 3 3 and 111 11 11). A cyan strip (00FFFF) standing in left the pool 7 84 84 at level 5 and 7 98 98 at
+level 12: no red beyond that least light. With 324 light blocks of level 4 in the room and a red strip through each
+row, 256 stood in for, the floor read 182 12 12 by the camera and 189 29 25 at the far end.
+
+A blue lamp (reach 3, 1.5 blocks up) in a closed red wool room, the floor under it, on 1.21.11 NeoForge: 16 4 3 by
+the game's light alone; before 30 32 114 (blueness +90); with the wool's hue taken in the dark too, 29 20 64 (+46);
+as committed, its brightness alone in dim light, 29 31 113 (+89). Grey concrete with one light block of level 5 at
+a wall's foot, so that the game's light falls a level a block along it, under a red light, the floor 0.15 blocks
+from the wall read 0.12 blocks either side of the edge from level 3 to 2: 48 and 39 with a block without light
+counted solid by each face's own block (the wall over it 49 and 36, a seam in the shot), 48 and 46 by the corner's
+four (the wall 49 and 43, no seam). Plain grey concrete so dim (5 to 10 of 255) shows faint contours under the
+light, where the game's light crosses a step of the 8-bit picture.
+
+`dim-room` failed before on every node (contrast 0.02 to 0.15, brightness 46 to 48 at levels 0 to 4) and holds now.
+`dim-room room strength surface stand-in stand-in-warm stand-in-fade stand-in-facing own-glow grey-wall housing
+block-lights quiet` held on 1.21.11 NeoForge, 26.3 NeoForge and 1.21.1 NeoForge with Sable 2.0.6 and its Veil
+4.3.2, the log quiet: `strength` the pad +101 and the dark room's white floor +110, `surface` +58 and +8,
+`grey-wall` +108, `room` +84 and +77, the red wool room's lamp +89 and the wall's foot 48 and 44 to 50 and 45 on
+all three. `dim-room`'s blackstone read at most 1.1 brighter at a lower level (12.4 at level 4 against 11.3 at 6, at
+Moody on 1.21.1), where its hue comes to count and takes a little of the red. docs/images/room.jpg was shot again
+on 1.21.11 NeoForge, the room rebuilt (birch planks, a smooth stone floor, four white concrete pillars), as the old
+gate lit its walls flat.
+
+Not played: 26.1.2 and 26.2, and Fabric but for the rooms above on 26.3; Sodium or a shader pack. The cost was
+timed on 1.21.11 with another client running beside, before the face's first read was taken out (docs/plan.md 5). At
+Moody with no game light, blackstone's own picture holds 0 to 2 of 255 and shows under a light in those steps, its
+darkest texels black.

@@ -483,8 +483,9 @@ function noBackend(check, status) {
  * Whether Luminel's own renderer shades the light on this node: not where a shader pack declaring Luminel's contract
  * draws the lights itself, in its own lighting, fog and bloom (backend shaderpack). The checks of how the renderer
  * shapes light (a segment's ends, overlapping lights' headroom, strength on a lit surface, the surface's colour, a
- * strip's end wall, cove, corner and housing, a strip on a grey wall) judge Luminel's maths, which the pack does not
- * share, so they are skipped there, saying so; the checks of what any backend must do still play.
+ * strip's end wall, cove, corner and housing, a strip on a grey wall, a dim room's texture) judge Luminel's maths,
+ * which the pack does not share, so they are skipped there, saying so; the checks of what any backend must do still
+ * play.
  */
 function ownShadingHere(node, check) {
   if (!drawsHere(node, check)) {
@@ -2014,6 +2015,121 @@ function checkStandInWarm(node, start) {
   }
 }
 
+// The dim room check: a red strip hung this many blocks over the middle of the closed room's floor, facing down, half
+// as long as this each way, its reach, and the game light levels its cells give off in turn, from none, at each of the
+// brightness settings named, Moody and the default; the blackstone laid under it, read texel by texel at every other
+// texel of a block's 16, each spot a square reaching this far; how much of its texture's contrast, the texels'
+// deviation over their mean, under the game's light alone at the highest of those levels and the default brightness,
+// where the picture holds it best, the block must keep under the strip, and at most show; how much brighter, 0-255,
+// it may read under the strip at a lower level than at the next higher, as its hue comes to count from level 6 and
+// takes a little of the red; and how far south of the strip the white floor is read, at the level and the setting
+// named.
+const DIM_ROOM_STRIP_HIGH = 2;
+const DIM_ROOM_STRIP_HALF = 2;
+const DIM_ROOM_REACH = 6;
+const DIM_ROOM_LEVELS = [0, 2, 4, 6];
+const DIM_ROOM_BRIGHTNESS = { default: 0.5, Moody: 0 };
+const TEXELS = 16;
+const TEXEL_SPOT = 1 / 40;
+const TEXTURE_KEPT = [0.85, 1.15];
+const DIM_ROOM_RISE = 2;
+const DIM_ROOM_WHITE_SOUTH = 2;
+const DIM_ROOM_WHITE_AT = { level: 4, brightness: "default" };
+
+/** The spots at every other texel of the block under a point of its top face, by name. */
+function texelSpots(at) {
+  const [x, y, z] = [Math.floor(at[0]), at[1] + SURFACE, Math.floor(at[2])];
+  const along = Array.from({ length: TEXELS / 2 }, (_, texel) => (2 * texel + 1.5) / TEXELS);
+  return Object.fromEntries(along.flatMap((east, column) => along.map((south, row) =>
+    [`t${column}_${row}`, [x + east, y, z + south]])));
+}
+
+/** A texture's contrast in a reading of its texels: their brightnesses' deviation over their mean, and that mean. */
+function contrast(reading, spots) {
+  const lumas = Object.keys(spots).map((name) => reading[name].luma);
+  const mean = lumas.reduce((sum, luma) => sum + luma, 0) / lumas.length;
+  const deviation = Math.sqrt(lumas.reduce((sum, luma) => sum + (luma - mean) ** 2, 0) / lumas.length);
+  return { mean, contrast: deviation / mean };
+}
+
+/**
+ * The dim room with the strip's cells giving off a level of game light: the blackstone's texels and the white floor
+ * by that light alone and under the strip standing in, which is taken away again.
+ */
+function dimRoomAt(node, level, strip, spots) {
+  fillBlocks(node, strip.cells, `light[level=${level}]`);
+  const alone = readPoints(node, `wait ${STAND_IN_SETTLE}`, spots.texels, TEXEL_SPOT);
+  const whiteAlone = readPoints(node, "", spots.white, SPOT).white;
+  must(node, `luminel:light add strip ${strip.ends} colour=ff0000 reach=${DIM_ROOM_REACH} facing=0,-1,0 standin=on`);
+  const under = readPoints(node, `wait ${STAND_IN_SETTLE}`, spots.texels, TEXEL_SPOT);
+  const whiteUnder = readPoints(node, "", spots.white, SPOT).white;
+  must(node, "luminel:light remove strip");
+  return { level, alone: contrast(alone, spots.texels), under: contrast(under, spots.texels), whiteAlone, whiteUnder };
+}
+
+/**
+ * Whether the blackstone kept its texture at every level, against its contrast where the picture holds it best, and
+ * read no brighter under the strip at a lower level.
+ */
+function dimRoomHeld(rows, best) {
+  const kept = rows.every(({ alone, under }) => under.contrast >= TEXTURE_KEPT[0] * best
+    && under.contrast <= TEXTURE_KEPT[1] * best && under.mean > alone.mean);
+  const falling = rows.every((row, at) => at === 0 || rows[at - 1].under.mean <= row.under.mean + DIM_ROOM_RISE);
+  return kept && falling;
+}
+
+// A dim room keeps its textures under a light (docs/plan.md 5): in the closed room, at the default and the Moody
+// brightness, a red strip over the floor standing in for cells of each low game light level, from none, leaves the
+// blackstone under it its texture, as contrasty as the game's light alone shows it and brighter, and no brighter at a
+// lower level than at a higher, where a light kept its own colour on every surface of a dim room and the blackstone
+// read flat, the brighter the dimmer the room; and the white floor beside it reddens with no more green than the
+// game's light alone showed.
+function checkDimRoom(node, start) {
+  if (!ownShadingHere(node, "dim-room")) {
+    return;
+  }
+  const centre = buildRoom(node, start);
+  const [x, y, z] = centre.map(Math.floor);
+  const high = y + DIM_ROOM_STRIP_HIGH;
+  const strip = {
+    cells: `${x - DIM_ROOM_STRIP_HALF} ${high} ${z} ${x + DIM_ROOM_STRIP_HALF} ${high} ${z}`,
+    ends: `${pos([x - DIM_ROOM_STRIP_HALF, high + 0.5, z + 0.5])} `
+      + `${pos([x + DIM_ROOM_STRIP_HALF + 1, high + 0.5, z + 0.5])}`,
+  };
+  const spots = { texels: texelSpots(centre),
+    white: { white: over(onPad(centre, 0, DIM_ROOM_WHITE_SOUTH), SURFACE) } };
+  try {
+    layPatch(node, centre, 1, "blackstone");
+    must(node, `camera at ${pos(over(centre, ROOM_CAMERA_HEIGHT))} look ${pos(centre)}`);
+    let best;
+    for (const [brightness, gamma] of Object.entries(DIM_ROOM_BRIGHTNESS)) {
+      must(node, `option gamma ${gamma}`);
+      const rows = DIM_ROOM_LEVELS.map((level) => dimRoomAt(node, level, strip, spots));
+      best ??= rows.at(-1).alone.contrast;
+      expect(dimRoomHeld(rows, best), `at ${brightness} brightness, blackstone in a dim room keeps its texture under `
+        + "a strip over it, and reads no brighter the dimmer the game's light",
+        rows.map(({ level, alone, under }) => `level ${level}: contrast ${alone.contrast.toFixed(2)} alone, `
+          + `${under.contrast.toFixed(2)} under the strip, brightness ${alone.mean.toFixed(1)}, `
+          + `${under.mean.toFixed(1)}`).join("; "));
+      if (brightness === DIM_ROOM_WHITE_AT.brightness) {
+        const { whiteAlone, whiteUnder } = rows.find(({ level }) => level === DIM_ROOM_WHITE_AT.level);
+        const redder = Math.round(tint(whiteUnder, "r") - tint(whiteAlone, "r"));
+        expect(redder >= LIT && whiteUnder.g <= whiteAlone.g + STILL,
+          "the white floor beside it reddens, with no more green than the game's light alone showed",
+          `redness +${redder}, green ${Math.round(whiteAlone.g)} by the game's light alone, `
+          + `${Math.round(whiteUnder.g)} under the strip`);
+      }
+    }
+    must(node, `luminel:light add strip ${strip.ends} colour=ff0000 reach=${DIM_ROOM_REACH} facing=0,-1,0 standin=on; `
+      + `wait ${STAND_IN_SETTLE}`);
+    photograph(node, "dim-room");
+  } finally {
+    send(node, "?option reset");
+    send(node, `?server fill ${strip.cells} minecraft:air`);
+    send(node, `?server fill ${x - 1} ${y - 1} ${z - 1} ${x + 1} ${y - 1} ${z + 1} minecraft:white_concrete`);
+  }
+}
+
 // A removed light gives its blocks' game light back as it fades (docs/plan.md 5): the light-blue strip of the stand-in
 // check, standing in for its blocks and removed, is handed to the backend standing in for them on every frame of its
 // fade (luminel:watch), and the pad beside it, sampled a tick apart, turns from the strip's blue back to the warm game
@@ -2642,6 +2758,10 @@ const CHECKS = {
   "stand-in-facing": {
     run: checkStandInFacing, smoke: false,
     about: "the wall behind a facing light standing in for its blocks reads the light's colour smoothly, no streaks",
+  },
+  "dim-room": {
+    run: checkDimRoom, smoke: false,
+    about: "a dim room's blackstone keeps its texture under a strip, and reads no brighter the dimmer the room",
   },
   "own-glow": {
     run: checkOwnGlow, smoke: false,

@@ -303,12 +303,19 @@ const int LUMINEL_LIGHT_LEVELS = 16;
 // What a light aboard one of Sable's ships adds to its lightmap texel in its colour's w, past every texel's number.
 const int LUMINEL_ABOARD_SHIP = LUMINEL_LIGHT_LEVELS * LUMINEL_LIGHT_LEVELS;
 // How bright the game's own light must be on a surface, in its brightest channel, before light on it takes on any of
-// the surface's own colour (luminelSurface), and how bright before it takes on all of it: dimmer, the game shows the
-// surface too dark for its colour to be known, and the light keeps its own colour, as strong and saturated as ever. A
-// closed room at night gives 0.1 at the game's default brightness, moonlight under the open sky 0.49, a room lit by
-// torches about 0.3 a few blocks from them, daylight 1.
-const float LUMINEL_SURFACE_DIM = 0.2;
-const float LUMINEL_SURFACE_LIT = 0.35;
+// the surface's own colour (luminelSurface), and how bright before it takes on all of it: dimmer, the 8-bit picture
+// holds too few steps of even a white surface to be divided by, and the surface is unknown. The game's darkest room
+// reads 0.037 at the lowest brightness setting, 0.093 at the default and 0.15 at the highest, so only light the game
+// dims further still, as under the Darkness effect, falls below.
+const float LUMINEL_SURFACE_DIM = 0.015;
+const float LUMINEL_SURFACE_LIT = 0.03;
+// What a light is multiplied by on a surface unknown: a mid grey's share of white, about stone's.
+const float LUMINEL_SURFACE_UNKNOWN = 0.4;
+// How bright the game's own light must be on a surface, in its brightest channel, before the surface's hue counts,
+// and how bright before it counts fully: dimmer, the game shows too little of a colour for a light to lose its own
+// to it, and the light takes on only how dark the surface is. Block light of level 7 and less reads below.
+const float LUMINEL_HUE_DIM = 0.2;
+const float LUMINEL_HUE_LIT = 0.35;
 // The brightest channel of a surface's own colour that counts as white, which takes a light whole: white concrete's
 // (0.81, 0.83, 0.84 on its face); a darker surface takes its own colour's share of each channel, a whiter one no more
 // than all.
@@ -370,15 +377,19 @@ float luminelStandInShare(vec4 colour) {
 // facing and its corners (luminelGameLightAt); the game draws a surface as its own colour times both, so the scene over
 // them is the surface's own colour, and moonlight's lavender or a torch's orange no longer passes for the colour of a
 // white floor. The own colour is taken against white (LUMINEL_SURFACE_WHITE), so a white surface takes a light whole;
-// a pixel too dark on screen for its hue to be trusted gives only its brightness. Where the game's light is too dim
-// for the surface's colour to show, the light keeps its own colour, as strong and saturated as ever: a lamp in a closed
-// room at night lights its walls in its own colour, whatever they are made of.
+// a pixel too dark on screen for its hue to be trusted gives only its brightness, and so does every pixel in dim game
+// light (LUMINEL_HUE_DIM): a dark room's walls keep their texture under a light, as dark as they are, and the light
+// its own colour. Only where the game's light is too dim for the picture to hold the surface at all
+// (LUMINEL_SURFACE_DIM) is the surface taken for a mid grey (LUMINEL_SURFACE_UNKNOWN).
 vec3 luminelSurface(vec3 scene, vec3 gameLight, float shading) {
-    float lit = smoothstep(LUMINEL_SURFACE_DIM, LUMINEL_SURFACE_LIT, max(max(gameLight.r, gameLight.g), gameLight.b));
-    float seen = smoothstep(LUMINEL_SURFACE_UNSEEN, LUMINEL_SURFACE_SEEN, max(max(scene.r, scene.g), scene.b));
+    float light = max(max(gameLight.r, gameLight.g), gameLight.b);
+    float lit = smoothstep(LUMINEL_SURFACE_DIM, LUMINEL_SURFACE_LIT, light);
+    float seen = smoothstep(LUMINEL_SURFACE_UNSEEN, LUMINEL_SURFACE_SEEN, max(max(scene.r, scene.g), scene.b))
+        * smoothstep(LUMINEL_HUE_DIM, LUMINEL_HUE_LIT, light);
     vec3 own = scene / max(gameLight * shading, vec3(LUMINEL_SURFACE_LEAST_LIGHT));
     float brightest = max(max(own.r, own.g), own.b);
-    return mix(vec3(1.0), mix(vec3(brightest), own, seen) / max(brightest, LUMINEL_SURFACE_WHITE), lit);
+    vec3 known = mix(vec3(brightest), own, seen) / max(brightest, LUMINEL_SURFACE_WHITE);
+    return mix(vec3(LUMINEL_SURFACE_UNKNOWN), known, lit);
 }
 
 // How a surface grows a light near the light's source, worked out once for the surface however many lights fall on it
