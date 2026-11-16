@@ -43,8 +43,9 @@ import net.minecraft.world.phys.Vec3;
  * blocks stop the lights or not until then, and {@code status} says what the API reports (which backend draws, how
  * many lights at most, which kinds, whether a shader pack is in use, whether shadows are drawn), how many lights there
  * are and what the pass costs. For mod authors, {@code lights [owner]} lists the lights nearest the camera and why each
- * is drawn or not, and {@code owners} each mod's lights. It is the same on every loader: each hands it the client
- * command dispatcher of its own source type ({@code S}) and how to answer one.
+ * is drawn or not, {@code owners} each mod's lights, and {@code debug on|off} draws the lights as lines in the world.
+ * It is the same on every loader: each hands it the client command dispatcher of its own source type ({@code S}) and
+ * how to answer one.
  */
 public final class LuminelCommand<S> {
     /** How far off the face looked at a light is placed, in blocks, so it is not inside the surface it lights. */
@@ -142,7 +143,10 @@ public final class LuminelCommand<S> {
             .then(literal("lights").executes(context -> lights(context, null))
                 .then(argument("owner", StringArgumentType.word()).suggests(owners)
                     .executes(context -> lights(context, StringArgumentType.getString(context, "owner")))))
-            .then(literal("owners").executes(this::owners));
+            .then(literal("owners").executes(this::owners))
+            .then(literal("debug")
+                .then(literal(ON).executes(context -> debug(context, true)))
+                .then(literal(OFF).executes(context -> debug(context, false))));
     }
 
     /** A literal word of the command, for this loader's source type. */
@@ -339,6 +343,15 @@ public final class LuminelCommand<S> {
     /** Lists each mod's lights: placed, drawn, waiting for shadows, standing in, refused past the cap. */
     private int owners(CommandContext<S> context) {
         DebugReport.owners(client).forEach(line -> feedback.success(context.getSource(), line));
+        return 1;
+    }
+
+    /** Draws the lights near the camera as lines in the world, or stops, until the game restarts. */
+    private int debug(CommandContext<S> context, boolean on) {
+        client.debug().on(on);
+        feedback.success(context.getSource(), Component.literal(on
+            ? "Debug overlay on: green drawn, yellow past the cap, aqua waiting for shadows, red not drawn"
+            : "Debug overlay off"));
         return 1;
     }
 

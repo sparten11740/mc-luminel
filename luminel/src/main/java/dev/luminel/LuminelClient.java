@@ -9,6 +9,7 @@ import dev.luminel.backend.BackendSelector;
 import dev.luminel.backend.DrawnLight;
 import dev.luminel.backend.Frame;
 import dev.luminel.client.ClientConfig;
+import dev.luminel.client.DebugOverlay;
 import dev.luminel.compat.ApiCopies;
 import dev.luminel.compat.Iris;
 import dev.luminel.compat.Sable;
@@ -61,6 +62,8 @@ public final class LuminelClient {
     private final ShipShadows shipShadows = new ShipShadows(occlusion.ships());
     /** The game's own light round the camera, kept while a backend that reads it draws lights. */
     private final LevelGameLight gameLight = new LevelGameLight();
+    /** The lights drawn as lines in the world while {@code /luminel debug} has it on. */
+    private final DebugOverlay debug = new DebugOverlay();
     /** The backend that drew the last frame; none until one has. */
     private Backend active = Backend.NONE;
     /** How many lights the last frame handed its backend, fading ones among them. */
@@ -429,6 +432,10 @@ public final class LuminelClient {
 
     public ShapingSetting shaping() {
         return shaping;
+    }
+
+    public DebugOverlay debug() {
+        return debug;
     }
 
     public Iris iris() {

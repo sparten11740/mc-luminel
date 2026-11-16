@@ -2,6 +2,7 @@ package dev.luminel.platform.neoforge;
 
 import dev.luminel.LuminelClient;
 import dev.luminel.backend.Frame;
+import dev.luminel.render.DebugLines;
 import dev.luminel.render.LightShaders;
 import dev.luminel.render.Shaping;
 import java.io.IOException;
@@ -37,6 +38,7 @@ public final class NeoForgeRendering {
         NeoForge.EVENT_BUS.addListener(rendering::drawAtStage);
     }
 
+
     private static void registerShaders(RegisterShadersEvent event) {
         for (Map.Entry<Shaping, ResourceLocation> shader : LightShaders.locations().entrySet()) {
             Shaping shaping = shader.getKey();
@@ -54,17 +56,20 @@ public final class NeoForgeRendering {
     }
 
     /**
-     * Draws at the two stages lights may go: after block entities without a shader pack, after the level with one.
-     * Whether a pack is in use is asked at each, so that neither stage misses the change. Once the sky is drawn, before
-     * the terrain, a backend drawing inside a shader pack is handed the frame, as the pack reads the lights while it
-     * draws the level.
+     * Draws at the two stages lights may go: after block entities without a shader pack, after the level with one, and
+     * the debug overlay's lines after block entities. Whether a pack is in use is asked at each, so that neither stage
+     * misses the change. Once the sky is drawn, before the terrain, a backend drawing inside a shader pack is handed
+     * the frame, as the pack reads the lights while it draws the level.
      */
     private void drawAtStage(RenderLevelStageEvent event) {
         RenderLevelStageEvent.Stage stage = event.getStage();
         if (stage == RenderLevelStageEvent.Stage.AFTER_SKY) {
             client.beforeLevel(frame(event), partialTick(event));
-        } else if (stage == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES && !client.noteShaderPack()) {
-            client.drawFrame(frame(event), partialTick(event));
+        } else if (stage == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
+            if (!client.noteShaderPack()) {
+                client.drawFrame(frame(event), partialTick(event));
+            }
+            DebugLines.draw(client, event.getCamera().getPosition());
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_LEVEL && client.noteShaderPack()) {
             client.drawFrame(frame(event), partialTick(event));
         }

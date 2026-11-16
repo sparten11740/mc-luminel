@@ -11,8 +11,8 @@ import org.joml.Matrix4fc;
 /**
  * Hands the client the frame of the level its lights are drawn in, on the game's main render target, for both
  * loaders' wiring alike: the game renderer holds the main target from 26.2, the game itself before. It is handed over
- * twice a frame: before the level is drawn, for a backend drawing inside a shader pack, and once the world the lights
- * light is drawn, for every other backend.
+ * twice a frame: before the level is drawn, for a backend drawing inside a shader pack and the debug overlay's lines,
+ * and once the world the lights light is drawn, for every other backend.
  */
 public final class LevelFrame {
     private LevelFrame() {
@@ -32,6 +32,7 @@ public final class LevelFrame {
      */
     public static void beforeLevel(LuminelClient client, Matrix4fc modelView, Vec3 cameraPos, Frustum cullFrustum) {
         client.beforeLevel(frame(modelView, cameraPos, cullFrustum), partialTick());
+        DebugLines.draw(client);
     }
 
     private static Frame frame(Matrix4fc modelView, Vec3 cameraPos, Frustum cullFrustum) {

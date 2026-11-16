@@ -464,7 +464,9 @@ the example and its copy together, and the guide's prose with any change to what
   `render/ShaderPackLights`, what the texture holds (RGBA8, a word a texel: header, lights, tiles), `render/LightTiles`
   the tiles of the view each listing the lights reaching it, and `render/LightsTexture`, the texture as each tree holds
   it; `client/` the `/luminel` command, the same for every loader's command source, its test lights and their grid
-  (`LightGrid`), and `DebugReport` what `/luminel lights [owner]` and `/luminel owners` answer; `LuminelClient` what
+  (`LightGrid`), `DebugReport` what `/luminel lights [owner]` and `/luminel owners` answer, and `DebugOverlay` the
+  lines `/luminel debug on` draws for the nearest 64 lights within 48 blocks (point or stretch, reach as a circle or
+  box, facing, a spot's cone, coloured by state) through the version's `render/DebugLines`; `LuminelClient` what
   starts on a client: it starts the API on the first client tick, ticks the leases
   unless the game is paused, takes every light away when the player leaves a level, publishes the status and draws each
   frame: before the level is drawn for a backend drawing inside a shader pack (`beforeLevel`), and once the world the
@@ -487,7 +489,9 @@ the example and its copy together, and the guide's prose with any change to what
   block light through blocks (what a block gives off, how much it dims, which faces stop it; 26.1 renamed the
   dimming),
   `render/RegisteredLightsTexture` the texture `luminel:lights` registered in the game's texture manager the first time
-  it is written (an RGBA8 texture of the GPU API from 1.21.11, a plain OpenGL one on 1.21.1), and
+  it is written (an RGBA8 texture of the GPU API from 1.21.11, a plain OpenGL one on 1.21.1), `render/DebugLines` the
+  debug overlay's lines (the game's gizmos from 1.21.11, gathered from `LevelFrame.beforeLevel`; its line render type
+  on 1.21.1, after block entities and the lights), and
   `platform/<loader>/<Loader>Rendering` the wiring of the game's render events to them, which hands the frame over
   before the level is drawn too: as the level's render state is extracted from 1.21.11 (NeoForge's
   `ExtractLevelRenderStateEvent`, Fabric's `END_EXTRACTION`), and on 1.21.1 once the sky is drawn (NeoForge's

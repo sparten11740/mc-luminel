@@ -2,6 +2,7 @@ package dev.luminel.platform.fabric;
 
 import dev.luminel.LuminelClient;
 import dev.luminel.backend.Frame;
+import dev.luminel.render.DebugLines;
 import dev.luminel.render.LightShaders;
 import dev.luminel.render.Shaping;
 import java.io.IOException;
@@ -81,10 +82,12 @@ public final class FabricRendering {
         client.beforeLevel(frame(), partialTick());
     }
 
+    /** Draws the lights after block entities without a shader pack, and the debug overlay's lines. */
     private void drawAfterBlockEntities(WorldRenderContext context) {
         if (!client.shaderPackInUse()) {
             drawLights();
         }
+        DebugLines.draw(client, cameraPos);
     }
 
     private void drawLights() {
