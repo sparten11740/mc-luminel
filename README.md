@@ -61,18 +61,20 @@ dependencies { compileOnly("dev.luminel:luminel-api:0.1.0-alpha.0") }
 [[dependencies.mymod]]
 modId = "luminel"
 type = "optional"
-versionRange = "[0.1.0-alpha,1)"
+versionRange = "[0.1.0-alpha,0.2-alpha)"
 ordering = "NONE"
 side = "CLIENT"
 ```
 
 ```json
-"suggests": { "luminel": ">=0.1.0-" }, "breaks": { "luminel": ">=1.0.0-" }
+"suggests": { "luminel": ">=0.1.0- <0.2.0-" }, "breaks": { "luminel": ">=0.2.0-" }
 ```
 
-While Luminel's builds are alphas the ranges start below 0.1.0, as Maven and Fabric both put `0.1.0-alpha.0` before
-`0.1.0`. A Luminel older than the API you compiled against lacks what came after it, so raise the lower bound to that
-version, or accept older ones and ask `LuminelApi.atLeast(major, minor)` before calling what is newer.
+While Luminel is 0.x a minor version may still change the API, so pin the range to the minor you compiled against, as
+above for 0.1; from 1.0, to the major (`[1.0.0-alpha,2-alpha)`, `>=1.0.0- <2.0.0-`). Each bound sits below its
+version's first alpha, as Maven and Fabric both put `0.2.0-alpha.0` before `0.2.0`. Within the range, a Luminel older
+than the API you compiled against lacks what came after it, so raise the lower bound to that version, or accept older
+ones and ask `LuminelApi.atLeast(major, minor)` before calling what is newer.
 
 ### Placing lights
 
@@ -207,7 +209,8 @@ A contraption's pose is its own transform the same way. A Sable ship needs none 
 The API follows semantic versioning. Within a major version nothing public is removed or changed: the types Luminel
 implements may gain methods, and `PoseSource`, the one interface a mod implements, never gains abstract ones. A
 deprecation names its replacement and stays for at least a minor version. Before 1.0, a minor version may still change
-the API, and every change to it is recorded in `luminel-api/api/luminel-api.api`, which the build holds the API to.
+the API, so a mod pins its range to the minor it compiled against, and every change to the API is recorded in
+`luminel-api/api/luminel-api.api`, which the build holds the API to.
 `LuminelApi.atLeast(major, minor)` says whether the Luminel installed carries at least that version of the API, so a mod
 that supports older ones asks before calling what came later.
 

@@ -49,19 +49,22 @@ Declare Luminel optional, on the client only:
 [[dependencies.mymod]]
 modId = "luminel"
 type = "optional"
-versionRange = "[0.1.0-alpha,1)"
+versionRange = "[0.1.0-alpha,0.2-alpha)"
 ordering = "NONE"
 side = "CLIENT"
 ```
 
 ```json
-"suggests": { "luminel": ">=0.1.0-" }, "breaks": { "luminel": ">=1.0.0-" }
+"suggests": { "luminel": ">=0.1.0- <0.2.0-" }, "breaks": { "luminel": ">=0.2.0-" }
 ```
 
-The ranges start below `0.1.0` because Luminel's builds are alphas, which Maven and Fabric both order before `0.1.0`.
-The lower bound is the oldest Luminel you accept. One older than the API you compiled against lacks what came after
-it, so raise the bound to that version, or keep it low and ask `LuminelApi.atLeast(major, minor)` before calling what
-is newer.
+While Luminel is 0.x, a minor version may still change the API, so pin your range to the minor you compiled against:
+0.1 here, `[0.2.0-alpha,0.3-alpha)` and `>=0.2.0- <0.3.0-` for a mod built against 0.2. From 1.0 nothing public changes
+within a major version, and the range is the major: `[1.0.0-alpha,2-alpha)` and `>=1.0.0- <2.0.0-`. Each bound is
+written below its version's first alpha, as Maven and Fabric both put a version's alphas before it: `[0.1.0-alpha,0.2)`
+would take 0.2's alphas, whose API may differ. Within the range, a Luminel older than the API you compiled against
+lacks what came after it, so raise the lower bound to that version, or keep it low and ask
+`LuminelApi.atLeast(major, minor)` before calling what is newer.
 
 Luminel's classes exist only where it is installed. Ask the loader first (NeoForge's
 `ModList.get().isLoaded("luminel")`, Fabric's `FabricLoader.getInstance().isModLoaded("luminel")`), keep every call to
@@ -553,12 +556,12 @@ The contract itself, for shader pack authors, is [docs/shader-packs.md](shader-p
 
 **Stability.** The API follows semantic versioning. Within a major version nothing public is removed or changed: the
 types Luminel implements (final classes, and the sealed `Light`) may gain methods, and `PoseSource`, the one interface
-you implement, never gains one you must write. A deprecation names its replacement and stays at least a minor version;
-a real break goes into `dev.luminel.api.v2`, with the old package kept beside it. Before 1.0 a minor version may still
-change the API, so a mod that wants no surprise caps its range at the next minor. Every change to the API's signatures
-is recorded in `luminel-api/api/luminel-api.api`, which the build holds the API to. `LuminelApi.atLeast` tells you
-which version is installed. `LightEngine` is Luminel's own side of the API: never call or implement it. Every
-Minecraft version and loader carries the same API, which Luminel's audit of its jars checks.
+you implement, never gains one you must write. A deprecation names its replacement and stays at least a minor version; a
+real break goes into `dev.luminel.api.v2`, with the old package kept beside it. Before 1.0 a minor version may still
+change the API, so during 0.x a mod pins its range to the minor it compiled against, and from 1.0 to the major (section
+1). Every change to the API's signatures is recorded in `luminel-api/api/luminel-api.api`, which the build holds the API
+to. `LuminelApi.atLeast` tells you which version is installed. `LightEngine` is Luminel's own side of the API: never
+call or implement it. Every Minecraft version and loader carries the same API, which Luminel's audit of its jars checks.
 
 **Threads.** Whatever places, changes, reads back or takes away lights, or gives a group its settings, runs on the
 client's main thread, which is also the render thread. Making an owner or a group and reading the status may happen on

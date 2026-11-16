@@ -148,9 +148,14 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   at least that version, so a mod built against a later API than the oldest it supports asks before calling what came
   later; it answers from two private numbers in `LuminelApi` (never a public constant, which mods would compile into
   themselves), which luminel-api's tests hold to `mod_version`, so a new minor version changes them too.
-- Consumers declare it optional: NeoForge `type="optional" versionRange="[0.1,1)"`, Fabric `suggests` and `breaks`
-  outside the range. While Luminel's builds are alphas the NeoForge range starts at one, `[0.1.0-alpha,1)`, since
-  Maven puts `0.1.0-alpha.N` before `0.1`; Fabric's are `suggests` `>=0.1.0-` and `breaks` `>=1.0.0-`.
+- Consumers declare it optional, NeoForge `type="optional"` with a `versionRange`, Fabric `suggests` with `breaks`
+  past the range, and pin the range (decided 16 November 2026): during 0.x, when a minor version may change the API,
+  to the minor they compiled against, `[0.1.0-alpha,0.2-alpha)`, and `suggests` `>=0.1.0- <0.2.0-` with `breaks`
+  `>=0.2.0-`, for 0.1; from 1.0, when nothing public changes within a major version, to the major,
+  `[1.0.0-alpha,2-alpha)` and `>=1.0.0- <2.0.0-`. Each bound sits below its version's first alpha, as Maven and
+  Fabric both put a version's alphas before it: `[0.1.0-alpha,0.2)` would take 0.2's alphas, whose API may differ
+  (checked against Maven's `VersionRange`). The ranges documented until then ran to 1, which let a 0.x minor change
+  the API under a mod that had declared it.
 - A compatibility gate (decided 15 November 2026): `luminel-api/api/luminel-api.api` holds the API's public and
   protected signatures, read from the compiled classes by the toolchain's javap with constants' values, each class's
   members sorted; `checkApiDump`, part of the build, fails when the API differs from it, and `apiDump` writes it
