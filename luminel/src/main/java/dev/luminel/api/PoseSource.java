@@ -21,7 +21,8 @@ import org.joml.Matrix4d;
  * }</pre>
  *
  * Asked each frame whether its group is drawn or not, a pose keeps the lights with the thing even while the thing's
- * own renderer is culled; the group is kept alive from the thing's client tick.
+ * own renderer is culled. It is all Luminel asks each frame: the group's lights are set and renewed from the thing's
+ * client tick, as every group's are, never from its renderer.
  */
 @FunctionalInterface
 public interface PoseSource {

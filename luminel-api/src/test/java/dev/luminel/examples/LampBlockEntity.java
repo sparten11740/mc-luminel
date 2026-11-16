@@ -28,8 +28,11 @@ class LampBlockEntity extends BlockEntity {
         }
     }
 
-    /** Whether the lamp's renderer draws its own halo this frame: wherever Luminel's light for it is missing. */
-    boolean drawsHalo() {
-        return light == null || !light.drawn();
+    /**
+     * How strongly the lamp's renderer draws its own halo this frame, from 0 to 1: whole wherever Luminel's light is
+     * missing, and fading out as that light fades in, so that neither pops.
+     */
+    float haloStrength() {
+        return light == null ? 1F : 1F - light.shown();
     }
 }

@@ -62,11 +62,11 @@ class GuideExamplesTest {
     void theLampLightsFromItsClientTickInTheClientsLevelAndGoesWithItsBlockEntity() {
         LampBlockEntity lamp = new LampBlockEntity();
         lamp.place(Minecraft.getInstance().level, new BlockPos(4, 64, -2));
-        assertTrue(lamp.drawsHalo());
+        assertEquals(1F, lamp.haloStrength());
         lamp.clientTick();
         lamp.clientTick();
         assertEquals(List.of("lease 20", "set 1 lights", "set 1 lights"), ENGINE.handed);
-        assertTrue(lamp.drawsHalo(), "the engine drew nothing, so the halo stays");
+        assertEquals(1F, lamp.haloStrength(), "the engine drew nothing, so the halo stays whole");
         lamp.setRemoved();
         assertEquals("clear group", ENGINE.handed.get(ENGINE.handed.size() - 1));
     }
@@ -83,8 +83,8 @@ class GuideExamplesTest {
         withoutLuminel.clientTick();
         withoutLuminel.setRemoved();
         assertEquals(List.of(), ENGINE.handed);
-        assertTrue(copy.drawsHalo());
-        assertTrue(withoutLuminel.drawsHalo());
+        assertEquals(1F, copy.haloStrength());
+        assertEquals(1F, withoutLuminel.haloStrength());
     }
 
     @Test

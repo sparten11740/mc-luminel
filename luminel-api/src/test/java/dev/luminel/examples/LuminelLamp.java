@@ -22,8 +22,8 @@ final class LuminelLamp {
         light.clear();
     }
 
-    /** Whether the lamp's light was drawn in the last frame. */
-    boolean drawn() {
-        return light.drawn(0);
+    /** How strongly the lamp's light was drawn in the last frame, from 0 (not at all) to 1 (whole). */
+    float shown() {
+        return light.shown(0);
     }
 }

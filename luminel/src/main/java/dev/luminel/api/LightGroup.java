@@ -35,9 +35,12 @@ public final class LightGroup {
     }
 
     /**
-     * Places a light in the group and gives its handle, which changes or removes it. A mod has at most a generous
-     * number of lights placed at once, 4096 today, far more than any frame draws: past it a light is not placed, its
-     * handle comes back removed, nothing is thrown and the log says so once for the mod; lights taken away make room.
+     * Places a light in the group and gives its handle, which changes or removes it. The light takes the group's next
+     * position, the same positions {@link #set(Collection)} gives its lights by, so a group is given its lights one
+     * way, by handles or by {@code set}, not both: a {@code set} would take the places of the lights added. A mod has
+     * at most a generous number of lights placed at once, 4096 today, far more than any frame draws: past it a light is
+     * not placed, its handle comes back removed, nothing is thrown and the log says so once for the mod; lights taken
+     * away make room.
      */
     public LightHandle add(Light light) {
         Objects.requireNonNull(light, "light");
@@ -50,12 +53,13 @@ public final class LightGroup {
     /**
      * Makes the group's lights exactly these, in the order the collection gives them (so give a list): each takes the
      * place of the group's light at the same position, counted in the order the group's lights were placed, by {@link
-     * #add} or by this alike, as {@link LightHandle#set} would. A light moved, recoloured or dimmed so keeps its place
-     * without fading out and in, drawn changed from the next frame, its colour and intensity eased over the tick while
-     * the group is smooth ({@link #smooth}); a position the group lacked is added and fades in, and the group's lights
-     * past the last position given are removed and fade out, so an empty collection clears the group. A handle of a
-     * light at a position kept stays live, its light the new one. Setting a group's lights says it is alive, so it
-     * starts the group's lease over, as {@link #renew()} would.
+     * #add} or by this alike, as {@link LightHandle#set} would, so a group is given its lights this way or by handles,
+     * not both. A light moved, recoloured or dimmed so keeps its place without fading out and in, drawn changed from
+     * the next frame, its colour and intensity eased over the tick while the group is smooth ({@link #smooth}); a
+     * position the group lacked is added and fades in, and the group's lights past the last position given are removed
+     * and fade out, so an empty collection clears the group. A handle of a light at a position kept stays live, its
+     * light the new one. Setting a group's lights says it is alive, so it starts the group's lease over, as {@link
+     * #renew()} would.
      *
      * <p>It is a map write, cheap enough to give the whole list every tick: a light the same as before costs nothing
      * on screen, so there is no need to compare lights first. It gives nothing back, as there is nothing to keep: the
@@ -136,12 +140,13 @@ public final class LightGroup {
     }
 
     /**
-     * Leases the group for that many client ticks, at least one: unless {@link #renew()} or {@link #set(Collection)}
-     * is called within them, every light of the group is taken away, and the lease starts over for whatever is added
-     * next. A group renewed or set from the client tick of what holds its lights, a block entity's or an entity's,
-     * keeps them as long as that thing ticks, on screen or not, and loses them a lease after it stops, as when its
-     * chunk unloads; ticks come twenty a second. A renderer is a poor place to renew from: the game skips the renderers
-     * of things whose own box is off screen, though their light may fall on what is in view.
+     * Leases the group for that many client ticks, at least one: unless {@link #renew()} or {@link #set(Collection)} is
+     * called within them, every light of the group is taken away, and the lease starts over for whatever is added next.
+     * Set and renew a group from the client tick of what holds its lights, a block entity's or an entity's, and never
+     * from its renderer: the client tick runs whether the thing is on screen or not, so the group keeps its lights as
+     * long as the thing ticks and loses them a lease after it stops, as when its chunk unloads, while the game skips
+     * the renderers of things whose own box is off screen though their light may fall on what is in view. Ticks come
+     * twenty a second, and the group's smoothing ({@link #smooth}) eases what is set in each between them.
      */
     public LightGroup lease(int ticks) {
         if (ticks < 1) {

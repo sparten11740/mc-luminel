@@ -106,13 +106,16 @@ final class LampLight {
 
 Call `tick` from the block entity's client ticker and `removed` from its `setRemoved()`; should neither come, as when
 its chunk unloads, the lease takes the light a second after the last tick. The lamp's renderer draws its own halo while
-`!luminelLoaded || !LampLight.drawing()`, or, light by light, while `!handle.drawn()`.
+`!luminelLoaded || !LampLight.drawing()`, or, light by light, at `1 - handle.shown()`, so that it fades out as
+Luminel's light fades in.
 
-- Give lights as often as they change, every tick or every frame: `set` is a map write, and a light recoloured or
-  dimmed keeps its place, its fade and its shadow, so there is nothing to compare first.
-- Keep lights alive from a client tick, not from a renderer. The game culls a block entity's renderer by the block's
-  own box, so a lamp just out of view would stop renewing while its light still falls on what is in view; a mod that
-  must renew from its renderer grows the renderer's culling box by the light's reach.
+- Set and renew lights from a client tick, never from a renderer: it is the one rule. The game culls a block entity's
+  renderer by the block's own box, so a lamp just out of view would stop renewing while its light still falls on what
+  is in view.
+- Give lights every tick, as they change: `set` is a map write, and a light recoloured or dimmed keeps its place, its
+  fade and its shadow, so there is nothing to compare first. Luminel eases each light's colour and intensity between
+  ticks, frame by frame, at most a tick behind, so a lamp breathing or shifting colour a step a tick glides;
+  `group.smooth(false)` draws each step as set from the next frame, for a chase or a strobe.
 - Place lights only from the block entities and entities of the client's own level (`level ==
   Minecraft.getInstance().level`). A copy of the world drawn elsewhere, as a moving Create contraption or a Ponder
   scene draws one, ticks and draws copies of your block entities, whose lights would land where the copy's
@@ -181,10 +184,11 @@ A contraption's pose is its own transform the same way. A Sable ship needs none 
 - `group.set(lights)` makes a group's lights exactly those given, matched by position, so a mod need keep nothing but
   the group: a light moved, recoloured or dimmed keeps its place without fading out and in, and only lights added or
   dropped fade; it renews the group's lease. `group.add(light)` places one light and gives its handle, to `set`,
-  `remove` and read back (`handle.light()`) on its own.
-- `handle.drawn()`, or `group.drawn(position)` for lights given at once, says whether a light was drawn in the last
-  frame: false past the cap, while it waits for its first shadow, or where nothing draws, so a mod can show its own
-  fallback for just the lights missing.
+  `remove` and read back (`handle.light()`) on its own. Both place lights in the same list of positions, so give a
+  group its lights one way or the other.
+- `handle.shown()`, or `group.shown(position)` for lights given at once, says how strongly a light was drawn in the
+  last frame, by its fade, from 0 to 1: 0 past the cap, while it waits for its first shadow, or where nothing draws, so
+  a mod cross-fades its own fallback for just the lights missing. `handle.drawn()` is the short form, `shown() > 0`.
 - `group.flash(light, ticks)` lights a light for a moment, with no handle to keep: drawn at full strength at once,
   it fades out by itself after that many ticks, for a muzzle flash, a spark or a spell's impact.
 - `group.follow(pose)` moves a group's lights with a ship or contraption, the lights given in its own coordinates;

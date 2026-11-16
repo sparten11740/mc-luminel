@@ -123,9 +123,9 @@ final class LuminelLamp {
         light.clear();
     }
 
-    /** Whether the lamp's light was drawn in the last frame. */
-    boolean drawn() {
-        return light.drawn(0);
+    /** How strongly the lamp's light was drawn in the last frame, from 0 (not at all) to 1 (whole). */
+    float shown() {
+        return light.shown(0);
     }
 }
 ```
@@ -158,12 +158,15 @@ its block's `getTicker` gives on the client) and from `setRemoved()`:
     }
 ```
 
-- **From the client tick, not the renderer.** The client tick runs whether the lamp is on screen or not. The game skips
-  a block entity's renderer whenever the block's own box is out of view, though its light still falls on what is in
-  view: renewed from the renderer, a lamp just behind the camera would go dark on the wall in front of it. A mod that
-  must renew from a renderer grows the renderer's culling box by the light's reach.
+- **Set and renew from the client tick, never the renderer.** It is the one rule. The client tick runs whether the lamp
+  is on screen or not. The game skips a block entity's renderer whenever the block's own box is out of view, though its
+  light still falls on what is in view: renewed from the renderer, a lamp just behind the camera would go dark on the
+  wall in front of it.
 - **Every tick.** `set` is a map write, so giving the same light again costs nothing (section 3), and it starts the
   group's lease over. Should the lamp stop ticking without `setRemoved()`, the lease takes its light a second later.
+- **Animate from the tick too.** A lamp that breathes, flickers or shifts colour gives its new colour and intensity each
+  tick, and Luminel eases them between ticks, frame by frame, at most a tick behind, as every group is smooth unless
+  told otherwise (`smooth(false)`, section 3). There is nothing to gain from setting lights each frame.
 - **Made at the first client tick, not in the constructor.** In single player the integrated server has its own copy
   of the block entity, whose `setRemoved()` runs on the server's thread, where Luminel refuses calls.
 - A lamp switched off gives `set(List.of())`: its light fades out, and fades in again as it is switched on.
@@ -216,11 +219,15 @@ final class LuminelStrip {
 ```
 
 - **Matched by position.** The first light given takes the place of the group's first, the second of its second, and
-  so on. A light moved, recoloured or dimmed keeps its place and is drawn changed from the next frame, without fading
-  out and in; only places added at the end fade in, and those past the end fade out. Keep the order stable: one place
-  for each run.
-- **Cheap every tick, or every frame.** `set` is a map write, and a light equal to the one before costs nothing on
-  screen, so there is nothing to compare first and no threshold to add.
+  so on. A light moved, recoloured or dimmed keeps its place without fading out and in: moved, it is drawn where it is
+  now from the next frame, never swept across, and its colour and intensity are eased over the tick (below). Only
+  places added at the end fade in, and those past the end fade out. Keep the order stable: one place for each run.
+- **Cheap every tick.** `set` is a map write, and a light equal to the one before costs nothing on screen, so there is
+  nothing to compare first and no threshold to add.
+- **Smooth, or hard edges.** Every group is smooth: the colour and intensity set in a tick are eased from the tick
+  before's over the frames between, so a strip fading or shifting colour a step a tick glides. A chase or a strobe that
+  wants each step to land at once gives its group `.smooth(false)`, and each light is drawn exactly as set from the next
+  frame. Either way the lights are ranked at the cap as set, and lights added or dropped fade in and out.
 - **True colours.** Give each light the colour it has at full brightness and dim it with `intensity`, never with a
   darker colour. Colour and intensity are kept apart so that dimming keeps the hue; when there are more lights than
   can be drawn, the brightest near the camera stay, by the colour's own brightness times intensity; and a shader pack
@@ -229,10 +236,11 @@ final class LuminelStrip {
 - **One light for a straight run.** A segment light reaches as far from its nearest point as a point light does and
   shines along its whole length, so forty strips in a row are one light, and a wall at its end is lit too. `facing`
   keeps the room behind the face it lies on dark.
-- `drawn(run)` asks of a light by the same places (section 7).
+- The group's `shown(run)` and `drawn(run)` ask of a light by the same places (section 7).
 - To place and change a single light on its own, `group.add(light)` gives a handle to `set`, `remove` and read back
   (`light()`). A handle is removed for good once its light goes, cleared, past its lease or with the level left, so a
-  mod holding handles asks `removed()` and adds the light again; `set` on the group does all that for you.
+  mod holding handles asks `removed()` and adds the light again; `set` on the group does all that for you. A group's
+  lights placed by `add` and by `set` share one list of places, so give a group its lights one way or the other.
   `LuminelApi.owner("mymod").clear()` takes every light of the mod away at once.
 
 ## 4. A flashlight or a searchlight
@@ -382,22 +390,28 @@ has. Two questions cover every case:
 - `LuminelApi.drawing()`: whether light is drawn at all. False where no backend can draw, under a shader pack that does
   not draw Luminel's lights itself (unless the player has asked for the lights over it), and before Luminel starts.
   Cheap enough to ask every frame.
-- `handle.drawn()`, or `group.drawn(position)` for lights given with `set`: whether this light was drawn in the last
-  frame. False whenever `drawing()` is, and also past the cap (more lights placed than the backend draws), while a
-  light with shadows waits for its first shadow (section 8), and for a kind the backend does not draw (spot lights
-  under a shader pack, section 10). True while it fades in and out.
+- `handle.shown()`, or `group.shown(position)` for lights given with `set`: how strongly this light was drawn in the
+  last frame, by its fade, from 0 to 1. It reads 0 whenever `drawing()` is false, and also past the cap (more lights
+  placed than the backend draws), while a light with shadows waits for its first shadow (section 8), and for a kind the
+  backend does not draw (spot lights under a shader pack, section 10); it rises to 1 as the light fades in over three
+  ticks and falls as it fades out. `handle.drawn()` and `group.drawn(position)` are the short form, exactly
+  `shown() > 0`.
 
-So the lamp of section 2 asks for itself:
+So the lamp of section 2 cross-fades its halo with Luminel's light:
 
 ```java
-    /** Whether the lamp's renderer draws its own halo this frame: wherever Luminel's light for it is missing. */
-    boolean drawsHalo() {
-        return light == null || !light.drawn();
+    /**
+     * How strongly the lamp's renderer draws its own halo this frame, from 0 to 1: whole wherever Luminel's light is
+     * missing, and fading out as that light fades in, so that neither pops.
+     */
+    float haloStrength() {
+        return light == null ? 1F : 1F - light.shown();
     }
 ```
 
-Its renderer draws the halo while `drawsHalo()` is true: without Luminel, in a copy of the world (no light is made
-there), wherever nothing draws, and for this lamp alone when it is left out. A strip asks run by run with `drawn(run)`.
+Its renderer draws the halo at `haloStrength()`, its alpha or brightness times it: whole without Luminel, in a copy of
+the world (no light is made there), wherever nothing draws, and for this lamp alone when it is left out, fading as
+Luminel's light takes its place. A strip asks run by run with `shown(run)`.
 
 ## 8. Shadows
 
@@ -587,9 +601,9 @@ final class ServerLights {
 ```
 
 **Levels and pauses.** Leaving a level takes every light away and leaves every handle removed; owners and groups keep
-their settings, and `set` places the lights again at the next call. Leases, fades and flashes stand still while a
-single-player game is paused. On a dedicated server Luminel never starts: calls made there are kept, at most 4,096
-lights, and never drawn, so do not make them.
+their settings, and `set` places the lights again at the next call. Leases, fades, flashes and the easing between ticks
+stand still while a single-player game is paused. On a dedicated server Luminel never starts: calls made there are kept,
+at most 4,096 lights, and never drawn, so do not make them.
 
 **Limits.**
 
