@@ -268,6 +268,45 @@ float luminelBrightest(vec3 colour) {
     return max(max(colour.r, colour.g), colour.b);
 }
 
+// The hue of the game's own block light as a lamp shows it on white a block off in the dark, a warm white.
+const vec3 LUMINEL_BLOCK_LIGHT_HUE = vec3(1.0, 0.9, 0.7);
+// How far from that hue a stand-in light's must lie, in its farthest channel, to be wholly a colour of its own.
+const float LUMINEL_STAND_IN_OWN_HUE = 0.3;
+// How bright the stand-in blocks' share of the game's light must be at a pixel, in its brightest channel, for its hue
+// to be told from the 8-bit lightmap.
+const float LUMINEL_STAND_IN_HUE_KNOWN = 8.0 / 255.0;
+
+// How far a hue, of full strength in its brightest channel, is the game's own block light's: 1 at
+// LUMINEL_BLOCK_LIGHT_HUE and close by, falling smoothly to 0 for a hue LUMINEL_STAND_IN_OWN_HUE from it.
+float luminelLikeGameLight(vec3 hue) {
+    return 1.0 - smoothstep(0.0, LUMINEL_STAND_IN_OWN_HUE, luminelBrightest(abs(hue - LUMINEL_BLOCK_LIGHT_HUE)));
+}
+
+// The hue of what the stand-in blocks add to the game's light at a pixel, from what luminelStandInLight gave, in
+// x y z, and how far it is known in w: warmer under a moonlit sky than in the dark, as the lightmap is no sum of block
+// and sky light.
+vec4 luminelStandInGameHue(LuminelGameLights gameLight) {
+    vec3 share = max(gameLight.whole - gameLight.rest, vec3(0.0));
+    float brightest = luminelBrightest(share);
+    return vec4(max(share / max(brightest, LUMINEL_SURFACE_LEAST_LIGHT), vec3(LUMINEL_STAND_IN_LEAST_HUE)),
+        smoothstep(LUMINEL_SURFACE_LEAST_LIGHT, LUMINEL_STAND_IN_HUE_KNOWN, brightest));
+}
+
+// A stand-in light's hue as it shows at a pixel: its own, turned to the hue its blocks' game light had there (gameHue,
+// luminelStandInGameHue) as far as it is that light's colour (like), so that a warm-white light reads as warm as the
+// game's light it stands in for.
+vec3 luminelStandInHue(vec3 hue, float like, vec4 gameHue) {
+    return mix(hue, gameHue.rgb, like * gameHue.a);
+}
+
+// A stand-in light's colour as it shows at a pixel, from its colour vec4 as packed: its strength in the hue
+// luminelStandInHue gives, as far as it stands in.
+vec3 luminelStandInColour(vec4 colour, vec4 gameHue) {
+    float strength = luminelBrightest(colour.rgb);
+    vec3 hue = colour.rgb / max(strength, 1e-4);
+    return strength * luminelStandInHue(hue, luminelLikeGameLight(hue) * luminelStandInShare(colour), gameHue);
+}
+
 // How strong the stand-in lights' own light at a pixel must be in its brightest channel to replace the stand-in
 // blocks' share of the game's light there wholly (luminelStandInBase), from what luminelStandInLight gave and the
 // game's shade for the face's facing: so strong, more of it changes nothing; 0 where there is no share to replace.

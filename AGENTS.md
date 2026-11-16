@@ -229,6 +229,10 @@ the example and its copy together, and the guide's prose with any change to what
   falls at least 30 under what the game's light alone showed (106 against 168 to 177); five changes of its colour
   leave `worked_out` as it was; and told to stand in no longer, the pad is back within 5. Skipped where the backend
   drawing has no light stand in (`stand_ins` false).
+- `stand-in-warm`, a play test too: that strip in warm white (FFE2B0), standing in, leaves the pad beside it with its
+  red over its blue by at least as much as the game's light alone showed (+24 against +15) and its red no more than 5
+  under it, where the strip's own hue screened over the moonlit pad read cooler (-2 against +16). Skipped as
+  `stand-in` is.
 - `stand-in-fade`, a play test too: that strip, standing in, removed: `luminel:watch` sees it handed to the backend
   standing in for its blocks (`stands_in`) on every frame of its fade, and the pad beside it, sampled a tick apart,
   turns from its red standing in back to the red of the game's light alone, a sample part of the way (15 to 85%), none
@@ -289,8 +293,9 @@ the example and its copy together, and the guide's prose with any change to what
   pass cost), and `--shots` keeps a screenshot of each lit scene, `<node>-<setup>-<scene>.png`: the pad under the red
   light and under the blue, the red spot light's pool, the room seen from a corner, the pad from above with the wall of
   `walls` standing beside its light, shadows on and off, the strip and the lamp of `mounted` lit, the wall's face over
-  the strips of `end`, `cove` and `grey-wall`, the three corners of `corner`, and under a pack
-  declaring the contract the pad under the red light from ten blocks and from the fog check's far height.
+  the strips of `end`, `cove` and `grey-wall`, the three corners of `corner`, the pad under the strips of `stand-in`
+  and `stand-in-warm`, and under a pack declaring the contract the pad under the red light from ten blocks and from
+  the fog check's far height.
   `docs/checks.md` records the renderers and packs played on each node, with what the screenshots showed.
 - Luminel's commands for Blockpilot, `help luminel:` in game: `luminel:status` (`backend`, `drawing`, `kinds`, the kinds
   of light it draws, `available`, the backend that would draw were the pick not held, `held`, `max`, `lights` placed by
@@ -481,12 +486,14 @@ the example and its copy together, and the guide's prose with any change to what
   from 1.21.11 on, the core shader `depth_lights_additive_stand_in` on 1.21.1) that reads the second grid, the game's
   light without such blocks, in a texture laid out as the first, takes those blocks' share of each pixel out as far as
   the stand-in lights themselves deliver as much, turns the rest of it to their hue (`luminelStandInBase` in
-  `game_light.glsl`), and writes the finished colour unblended, as the screen blend cannot lower what it screens into;
-  frames without one are drawn as before. A pixel sums how far the lights standing in reach first, unshaded; one any of
-  them reaches reads the nine blocks of both grids once (`luminelStandInLight`) and shades those lights only until what
-  they deliver replaces the blocks' share wholly (`luminelStandInEnough`), keeping what the first four deliver for
-  adding them to it, so no light is shaded twice. Each light stands in as far as its colour's w says
-  (`luminelStandInShare`): how far it has taken its blocks over, times its fade. `src/26.3` serves 26.3, whose GPU API
+  `game_light.glsl`), a light of the game's own warm white drawn, and the rest left, in the hue that share has at the
+  pixel (`luminelStandInColour`), and writes the finished colour unblended, as the screen blend cannot lower what it
+  screens into; frames without one are drawn as before. A pixel sums how far the lights standing in reach first,
+  unshaded; one any of them reaches reads the nine blocks of both grids once (`luminelStandInLight`) and shades those
+  lights only until what they deliver replaces the blocks' share wholly (`luminelStandInEnough`), keeping what the
+  first four deliver for adding them to it, so no light is shaded twice. Each light stands in as far as its colour's
+  w says (`luminelStandInShare`): how far it has taken its blocks over, times its fade.
+  `src/26.3` serves 26.3, whose GPU API
   moved to `com.mojang.renderpearl`: the same renderer, drawn once the game's one main render pass has closed (NeoForge
   `AfterLevel`, Fabric `END_MAIN`, and its mixin's after-level moment under a shader pack), from the frame
   `render/LevelFrame` reads off the game's render state; its lights are drawn with the one quad through the game's

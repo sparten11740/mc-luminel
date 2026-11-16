@@ -438,6 +438,24 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   round a nine by nine room 0.6 ms in one frame; 256 lamps two blocks apart, the cap in one cluster, 7.1 ms over 8
   frames; otherwise 0.01 ms a frame.
 
+  A stand-in light of the game's own colour keeps the hue the game's light had (16 November 2026, every tree). The
+  lightmap is no sum of block and sky light: on white concrete under the midnight sky (57 59 104) a lamp of level 12
+  a block off adds 117 101 54, far warmer than the 164 149 115 it shows in a closed room, as the moon has filled the
+  blue. A warm-white strip (FFE2B0, about the closed room's hue) standing in for such lamps read cool: the lamps'
+  share taken out left the moonlit floor, the strip's own light screened in added 101 92 64, blue at 63% of its red
+  where the lamps added 46%, and what was left of the share was turned to the strip's hue against the share's own, its
+  blue grown by half: 182 173 183 a block beside the strip where the game's light alone read 176 162 160, and 150 144
+  168 against 151 132 136 three blocks off. The surface's colour and the gain near the source took no part, the pad
+  taking a light whole. So as far as a stand-in light's hue is the game's block light's (`luminelLikeGameLight`:
+  wholly at `LUMINEL_BLOCK_LIGHT_HUE`, 1 0.9 0.7, and close by, not at all from 0.3 off it in any channel), the light
+  is drawn, and what is left of its blocks' share recoloured, in the hue that share has at the pixel
+  (`luminelStandInGameHue`, `luminelStandInColour`): what the lamps added there, known from a share of 8 of 255 up,
+  so the strip's light joins the moonlight as the lamps' did. The same strip then reads 182 168 158 a block off, 162
+  146 144 two and 150 133 136 three, against 178 165 163, 166 149 148 and 154 136 138 by the game's light alone, red
+  over blue 24, 18 and 14 against 15, 18 and 16; a light-blue strip (60C8FF) 106 161 216 and a red one 180 59 104 a
+  block off, as before (106 161 215, 182 59 104), their hues wholly their own; lights not standing in are not
+  touched. `stand-in-warm` checks it, and failed before (red -2 over blue against 16).
+
   A light stands in as far as its colour's w says, in 255 steps (`LightBlocks.STANDS_IN`, `luminelStandInShare`):
   how far it has taken its blocks over, over 150 ms from the frame the grid first shows the light without them, every
   section that changed read again (`StandIns.takenOver`), times its fade; its recolouring and what it delivers to
@@ -1125,9 +1143,10 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   drawn, a wall keeping a light off the pad behind it (`walls`) and a light's own block shadowing nothing round it
   (`mounted`), each seen to fail without the shadows it checks; a light-blue strip standing in for its blocks' game
   light leaving the pad beside it blue (`stand-in`), which the same strip not standing in fails in the same play
-  (blueness +21 where 50 is asked), and giving its blocks' warm light back as it fades out, removed (`stand-in-fade`),
-  which letting the blocks go at once fails; a strip flush in a corner lighting both surfaces beside it brightest at
-  the strip (`corner`), seen to fail before its fix; with Sable (`--mods sable`), a light at a block of a
+  (blueness +21 where 50 is asked), a warm-white one leaving it as warm as the game's light did (`stand-in-warm`),
+  and the light-blue one giving its blocks' warm light back as it fades out, removed (`stand-in-fade`), which letting
+  the blocks go at once fails; a strip flush in a corner lighting both surfaces beside it brightest at the strip
+  (`corner`), each seen to fail before its fix; with Sable (`--mods sable`), a light at a block of a
   ship's plot lighting the ship's deck where it is, and where it has been moved to (`ship-light`), seen to fail
   without the placement of lights aboard, a light in a closed cabin aboard leaving the pad outside dark, turned or not
   (`ship-cabin`), and a ship's table shadowing the pad under a light over it, its shadow going with the table

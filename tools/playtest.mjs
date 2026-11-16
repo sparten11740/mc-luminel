@@ -1432,6 +1432,42 @@ function checkStandIn(node, start) {
   }
 }
 
+// The warm white an LED-strip mod hands a strip standing in for its blocks' game light, about the colour the game's
+// own block light shows on white beside a lamp in the dark.
+const WARM_WHITE = "ffe2b0";
+
+// A warm-white strip standing in for its blocks' game light reads no cooler than that light did (docs/plan.md 5): the
+// strip of the stand-in check in warm white, standing in under the night sky, leaves the pad beside it with its red
+// over its blue by at least as much as the game's light alone showed and no darker, where the strip's own light
+// screened over the moonlit pad, the game's warm light taken out, read cooler, the moon's blue showing through.
+function checkStandInWarm(node, start) {
+  if (!drawsHere(node, "stand-in-warm")) {
+    return;
+  }
+  if (!must(node, "luminel:status").stand_ins) {
+    skip("stand-in-warm", "the backend drawing has no light stand in");
+    return;
+  }
+  const centre = layPad(node, start);
+  const { cells, ends } = standInStrip(centre);
+  const spots = { beside: onPad(centre, 0, 1) };
+  const warmth = (reading) => Math.round(reading.beside.r - reading.beside.b);
+  const colour = ({ beside }) => [beside.r, beside.g, beside.b].map(Math.round).join(" ");
+  try {
+    fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
+    const alone = read(node, `wait ${STAND_IN_SETTLE}`, spots);
+    const standing = read(node, `luminel:light add strip ${ends} colour=${WARM_WHITE} `
+      + `reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 standin=on; wait ${STAND_IN_SETTLE}`, spots);
+    photograph(node, "stand-in-warm");
+    expect(warmth(standing) >= warmth(alone) && standing.beside.r >= alone.beside.r - STILL,
+      "standing in for its blocks' game light, a warm-white strip leaves the pad beside it as warm as that light did",
+      `${colour(alone)} by the game's light alone, red ${warmth(alone)} over blue; ${colour(standing)} standing in, `
+      + `red ${warmth(standing)} over blue`);
+  } finally {
+    send(node, `?server fill ${cells} minecraft:air`);
+  }
+}
+
 // A removed light gives its blocks' game light back as it fades (docs/plan.md 5): the light-blue strip of the stand-in
 // check, standing in for its blocks and removed, is handed to the backend standing in for them on every frame of its
 // fade (luminel:watch), and the pad beside it, sampled a tick apart, turns from the strip's blue back to the warm game
@@ -1829,6 +1865,10 @@ const CHECKS = {
   "stand-in": {
     run: checkStandIn, smoke: false,
     about: "a light standing in for its blocks' game light shows in its own colour, not pale over their warm white",
+  },
+  "stand-in-warm": {
+    run: checkStandInWarm, smoke: false,
+    about: "a warm-white light standing in for its blocks' game light reads as warm as that light did",
   },
   "stand-in-fade": {
     run: checkStandInFade, smoke: false,

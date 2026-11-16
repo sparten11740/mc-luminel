@@ -701,6 +701,10 @@ final class NeonLamp {
   past the light's shadow, is turned to the light's hue at the brightness it had. Nothing is left darker than the game
   drew it in its brightest channel. The world's light, mob spawning and what other mods read stay as the block gives
   them.
+- **Warm white.** A light about the colour of the game's own block light (`0xFFE2B0`, say) keeps the warmth that
+  light had on each surface, under a moonlit sky too, where the game's light reads warmer than any colour laid over
+  the night's blue would; the further a light's hue from it, the more it shows in its own colour, wholly from about a
+  third of a channel's range off.
 - **Reach.** Give the light the reach of the block's light level, `Light.reachOfLevel(level)`: past the light's reach
   the game's light keeps its own warm colour.
 - **Cost.** Changing a stand-in light's colour or intensity costs nothing more than any light's, every tick if you

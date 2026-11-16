@@ -242,13 +242,16 @@ const int STAND_IN_KEPT = 16;
 
 // What the lights standing in for their blocks' game light do at a pixel, summed over them: the colour to recolour the
 // game's light to, each light's hue by how far it reaches the pixel, with those weights' sum, and the share of the
-// game's light no light recolours; what they deliver there themselves, shaded only until that is enough to replace
-// the blocks' light wholly; and how much of its colour each of the first of them shaded delivers, kept, with how many
-// were shaded.
+// game's light no light recolours; how far those hues are the game's own block light's (luminelLikeGameLight),
+// weighted alike, and the hue that light shows in at the pixel (luminelStandInGameHue), unknown until the grids are
+// read; what they deliver there themselves, shaded only until that is enough to replace the blocks' light wholly; and
+// how much of its colour each of the first of them shaded delivers, kept, with how many were shaded.
 struct StandIn {
     vec3 tint;
     float weight;
     float unrecoloured;
+    float like;
+    vec4 gameHue;
     vec3 direct;
     vec4 kept0;
     vec4 kept1;
@@ -267,8 +270,10 @@ void reachStandIn(int light, Lit lit, inout StandIn sum) {
         float reached = min(1.0, LUMINEL_STAND_IN_REACHED
             * luminelFalloff(distanceSquaredTo(light, lit), Lights[light * 4].w))
             * min(1.0, LUMINEL_STAND_IN_STRENGTH * strength) * luminelStandInShare(colour);
-        sum.tint += colour.rgb / max(strength, 1e-4) * reached;
+        vec3 hue = colour.rgb / max(strength, 1e-4);
+        sum.tint += hue * reached;
         sum.weight += reached;
+        sum.like += luminelLikeGameLight(hue) * reached;
         sum.unrecoloured *= 1.0 - reached;
     }
 }
@@ -312,17 +317,20 @@ void shadeStandIn(int light, Lit lit, inout StandIn sum) {
 }
 
 // The light a light of the lights' block delivers to a pixel and its distance squared, as delivered gives them: for
-// one standing in that was shaded for the sum, as the sum kept it, at counting those standing in so far.
+// one standing in, in the colour it shows in there (luminelStandInColour), and for one that was shaded for the sum,
+// as the sum kept it, at counting those standing in so far.
 vec3 deliveredOnce(int light, Lit lit, StandIn sum, inout int at, out float distanceSquared) {
-    if (!luminelStandsIn(Lights[light * 4 + 2])) {
+    vec4 colour = Lights[light * 4 + 2];
+    if (!luminelStandsIn(colour)) {
         return delivered(light, lit, distanceSquared);
     }
     at += 1;
+    vec3 shown = luminelStandInColour(colour, sum.gameHue);
     if (at > sum.shaded || at > STAND_IN_KEPT) {
-        return delivered(light, lit, distanceSquared);
+        return shown * delivery(light, lit, distanceSquared);
     }
     distanceSquared = distanceSquaredTo(light, lit);
-    return Lights[light * 4 + 2].rgb * keptDelivery(sum, at - 1);
+    return shown * keptDelivery(sum, at - 1);
 }
 
 // Reads the game's light on a pixel's surface from both grids at once (luminelStandInLight), sums what the lights
@@ -345,8 +353,9 @@ void standInBase(inout Lit lit, inout StandIn sum, int nearby, int roundCamera, 
     for (; entry < lastEntry && luminelBrightest(sum.direct) < enough; entry++) {
         shadeStandIn(listedLight(entry), lit, sum);
     }
-    lit.base = luminelStandInBase(lit.scene, gameLight, lit.faceShade, sum.direct, sum.tint / sum.weight,
-        1.0 - sum.unrecoloured);
+    sum.gameHue = luminelStandInGameHue(gameLight);
+    vec3 tint = luminelStandInHue(sum.tint / sum.weight, sum.like / sum.weight, sum.gameHue);
+    lit.base = luminelStandInBase(lit.scene, gameLight, lit.faceShade, sum.direct, tint, 1.0 - sum.unrecoloured);
 }
 #endif
 
@@ -399,6 +408,8 @@ void main() {
     sum.tint = vec3(0.0);
     sum.weight = 0.0;
     sum.unrecoloured = 1.0;
+    sum.like = 0.0;
+    sum.gameHue = vec4(0.0);
     sum.direct = vec3(0.0);
     sum.shaded = 0;
     for (int at = nearby; at < roundCamera; at++) {
