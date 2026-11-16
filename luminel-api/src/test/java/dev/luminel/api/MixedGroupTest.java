@@ -16,10 +16,8 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * A group given lights both one by one and all at once, which a set makes take the places of the lights added: the
- * log says so once for the mod, naming it, whichever way came first; a group kept to one way, a flash, or a group left
- * without lights, by clear, an empty set, its owner's clear, its lease running out or the level being left, and then
- * given lights the other way, says nothing.
+ * A group given lights by both add and set is logged once for the mod, whichever came first; a group kept to one way,
+ * a flash, or a group emptied by any means and then given lights the other way says nothing.
  */
 @Tag("startsApi")
 class MixedGroupTest {

@@ -8,7 +8,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public final class LightOwner {
     private final String modId;
-    /** Whether a group of the mod given lights both by add and by set has been logged, which is done once. */
+    /** Whether {@link #logMixingOnce()} has logged. */
     private final AtomicBoolean mixingLogged = new AtomicBoolean();
 
     LightOwner(String modId) {
@@ -21,9 +21,8 @@ public final class LightOwner {
     }
 
     /**
-     * A new, empty group of the mod's lights, at normal priority, in world coordinates, with no lease. Any thread may
-     * ask, at any time, as making a group places nothing, and give it settings until its first light is placed; its
-     * lights, and its settings after, are the client's main thread's.
+     * A new, empty group at normal priority, in world coordinates, with no lease. Any thread may make one and give it
+     * settings until its first light; its lights, and its settings after that, belong to the client's main thread.
      */
     public LightGroup group() {
         return new LightGroup(this);

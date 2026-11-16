@@ -27,19 +27,17 @@ import java.util.function.Consumer;
 
 /**
  * Luminel for a mod's unit tests, without the game: {@link #start()} starts the API with this kit in Luminel's place.
- * The kit keeps the lights the mod places as Luminel would, by owner, group and position, with their handles,
- * settings, leases and flashes, runs leases and flashes down as the test ticks it, and answers the status and each
- * light's {@code shown()} as the test sets them.
+ * It keeps the mod's lights as Luminel would, by owner, group and position, with handles, settings, leases and
+ * flashes, runs leases and flashes down as the test ticks, and answers the status and {@code shown()} as the test sets
+ * them.
  *
- * <p>The API starts once in a JVM, so {@code start()} starts it the first time and resets the kit every time after:
- * call it before each test, and every test class in the JVM shares the one kit. The thread that first calls it is the
- * client's main thread from then on, so tests that place lights run on that thread, not in parallel; what is drawn
- * after the lights may be handed over on any thread, as in the game.
+ * <p>The API starts once in a JVM, so call {@code start()} before each test: the first call starts it, later ones reset
+ * the one kit every test class shares. The thread that first calls it is the client's main thread from then on, so
+ * tests placing lights run on it, not in parallel.
  *
- * <p>It draws no frames, so it differs from Luminel in three ways: a flash's ticks run from its placing, where Luminel
- * counts them from the first frame that draws it, as soon as a frame does unless it waits for its shadow; it keeps
- * every light placed, where Luminel keeps 65,536 of a mod's and looks at its nearest 4,096; and a light is shown as the
- * test says. How it keeps lights, handles, leases and settings is held to Luminel's own by a test in Luminel's build.
+ * <p>It draws no frames, so a flash's ticks run from its placing rather than its first frame; it keeps every light,
+ * where Luminel keeps 65,536 of a mod's and looks at its nearest 4,096; and lights are shown as the test says. A test
+ * in Luminel's build holds its lights, handles, leases and settings to Luminel's own.
  */
 public final class TestLuminel {
     /** What the status says until a test says otherwise: Luminel's own renderer drawing. */
@@ -92,10 +90,9 @@ public final class TestLuminel {
     }
 
     /**
-     * Puts the kit back as a test begins: every light and flash taken away and every handle removed, as leaving a
-     * level does, no calls noted, the status Luminel's own renderer's again and every light shown whole. Groups keep
-     * their settings, and what was handed to {@link LuminelApi#afterLights} stays, as in the game, since the API hands
-     * both over only once.
+     * Puts the kit back as a test begins: every light and flash taken away and handle removed, as leaving a level does,
+     * no calls noted, and the status and fades back to their defaults. Groups keep their settings and what was handed
+     * to {@link LuminelApi#afterLights} stays, as the API hands both over only once.
      */
     public void reset() {
         groups.values().forEach(this::clear);
@@ -115,9 +112,9 @@ public final class TestLuminel {
     }
 
     /**
-     * Shows every light at that fade, from 0 to 1, but those shown at one of their own: what a handle's or a group's
-     * {@code shown()} gives, and {@code drawn()} by it. Every light is shown whole until told otherwise, and at 0
-     * whatever it is told while the status draws nothing, no light at once or not the light's kind.
+     * Shows every light without a fade of its own at that fade, from 0 to 1, as {@code shown()} and {@code drawn()}
+     * read it; 1 until told. A light shows at 0 whatever it is told while the status draws nothing, no lights at once
+     * or not its kind.
      */
     public TestLuminel shown(float fade) {
         shownByDefault = checked(fade);
@@ -171,10 +168,9 @@ public final class TestLuminel {
     }
 
     /**
-     * Calls what mods handed {@link LuminelApi#afterLights} with that frame, as Luminel does each frame once its light
-     * is on the picture, and only while the status says so ({@link LightStatus#afterLights()}). One that throws is not
-     * called again and stops no other, as in Luminel, which logs it; the kit throws the first failure once the others
-     * have been called, so that the test sees it.
+     * Calls what mods handed {@link LuminelApi#afterLights} with that frame, while {@link LightStatus#afterLights()} is
+     * true. One that throws is not called again and stops no other, as in Luminel; the kit throws the first failure
+     * once the rest have run, so the test sees it.
      */
     public void callAfterLights(LitFrame frame) {
         Objects.requireNonNull(frame, "frame");

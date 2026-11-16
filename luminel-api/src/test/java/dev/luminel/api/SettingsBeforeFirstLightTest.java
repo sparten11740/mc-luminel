@@ -12,10 +12,8 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * A group's settings once Luminel has started: given on any thread until the group's first light is placed, as a field
- * holding {@code owner.group().lease(20)} in an object made off the client's main thread gives them, and handed to
- * Luminel with that light, those given and no others, clearing or renewing it before then doing nothing; from then on
- * refused off the main thread, as its lights are.
+ * A group's settings once Luminel has started: given on any thread until its first light and handed over with it, only
+ * those given; clearing or renewing before then does nothing; after it, refused off the main thread.
  */
 @Tag("startsApi")
 class SettingsBeforeFirstLightTest {

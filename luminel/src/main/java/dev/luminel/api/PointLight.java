@@ -1,11 +1,10 @@
 package dev.luminel.api;
 
 /**
- * A light at one point: a lamp, a lantern, a glowing block. It is built fluently from where it is,
- * {@code PointLight.at(x, y, z).colour(0xFFAA33).intensity(0.8F).reach(9)}, each step giving a new light; until a
- * step says otherwise it is white, at full intensity, reaching {@link Light#DEFAULT_REACH} and facing every way.
- * Positions are world coordinates in blocks, as doubles, so a light far out (a ship's plot millions of blocks away)
- * stays where it is put; in a group that follows a pose they are the group's own coordinates instead.
+ * A light at one point: a lamp, a lantern, a glowing block, built as
+ * {@code PointLight.at(x, y, z).colour(0xFFAA33).intensity(0.8F).reach(9)}, each step giving a new light. It starts
+ * white, at full intensity, reaching {@link Light#DEFAULT_REACH} and facing every way; positions are as {@link Light}
+ * says.
  */
 public final class PointLight extends Light {
     private final double x;

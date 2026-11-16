@@ -10,9 +10,8 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
- * The Java examples of the documents mods read, the README and the guide, and whether each is held verbatim in this
- * package's sources, which the build compiles against the API's public types alone; the build names each document and
- * this package's folder in system properties.
+ * The Java examples of the README and the guide, and whether each is held verbatim in this package; the build names
+ * the documents and this folder in system properties.
  */
 final class HeldExamples {
     /** A Java example in a document: what lies between its opening fence and its closing one. */

@@ -18,13 +18,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 
 /**
- * The API before and as Luminel starts, in order, as a game goes through it: before, nothing is drawn, malformed mod
- * ids are refused and calls from any thread are kept, a group's lights given all at once by position, and a flash let
- * go, as nothing could draw it; as Luminel starts, what the calls left is handed over, the settings of groups given a
- * light first, the last given of each and only those given (the engine holds the defaults), removed lights left out;
- * after, lights are placed on the client's main thread only, and groups given settings there once they have had a
- * light, while owners and groups are made, given settings before their first light and the status read on any, and
- * Luminel starts only once.
+ * The API before, as and after Luminel starts, in order: calls before are kept from any thread (flashes let go) and
+ * handed over as it starts, settings first and removed lights left out; after, lights are placed on the main thread
+ * only, groups are made and set on any until their first light, and Luminel starts only once.
  */
 @Tag("startsApi")
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)

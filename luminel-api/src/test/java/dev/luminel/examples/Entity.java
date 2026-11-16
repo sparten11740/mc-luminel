@@ -1,9 +1,8 @@
 package dev.luminel.examples;
 
 /**
- * A stand-in for Minecraft's entity, with the members the examples read, named as the game names them: where it was
- * last tick ({@code xo}, {@code yo}, {@code zo}), where it is now, how high its eyes are, which way it looks this
- * frame and whether it is gone.
+ * A stand-in for Minecraft's entity, with the members the examples read, named as the game names them; {@code xo},
+ * {@code yo} and {@code zo} are where it was last tick.
  */
 class Entity {
     /** How high a standing player's eyes are over its feet, in blocks, as the game has it. */

@@ -1,28 +1,24 @@
 package dev.luminel.api;
 
 /**
- * A light shining from one point in a cone round the way it aims: a flashlight, a weapon light, a headlight, an
- * airship's searchlight, a stage light. It is built fluently from where it is,
- * {@code SpotLight.at(x, y, z).aim(0, -1, 0).cone(20, 30).colour(0xFFF4E0).reach(24)}, each step giving a new light;
- * until a step says otherwise it is white, at full intensity, reaching {@link Light#DEFAULT_REACH}, aimed straight
- * down, with a cone of {@link #DEFAULT_INNER_ANGLE} and {@link #DEFAULT_OUTER_ANGLE} degrees. Positions are world
- * coordinates in blocks, as doubles; in a group that follows a pose they are the group's own coordinates, and its aim
- * turns with the pose.
+ * A light shining from one point in a cone round its aim: a flashlight, a headlight, a searchlight, built as
+ * {@code SpotLight.at(x, y, z).aim(0, -1, 0).cone(20, 30).colour(0xFFF4E0).reach(24)}, each step giving a new light.
+ * It starts white, at full intensity, reaching {@link Light#DEFAULT_REACH}, aimed straight down, in a cone of
+ * {@link #DEFAULT_INNER_ANGLE} to {@link #DEFAULT_OUTER_ANGLE} degrees; positions are as {@link Light} says, and under
+ * a pose its aim turns with the pose.
  *
- * <p>Its cone is two angles, each measured from its aim to the cone's edge, so a cone of 30 degrees is 60 across: it
- * shines at full strength within the inner one and fades smoothly to nothing at the outer one, on top of the fall by
- * distance every light has to its reach. A spot light faces where it aims, so {@link #facing} is the same step as
- * {@link #aim} and the aim is read back as its facing ({@link #facingX()}); like any facing light it lights nothing
- * behind it. Solid blocks stop its light as they stop a point light's at its place.
+ * <p>Each cone angle is measured from the aim to the edge, so a cone of 30 degrees is 60 across: full strength within
+ * the inner angle, fading to nothing at the outer, on top of the fall with distance. Its aim is its facing
+ * ({@link #facing}, {@link #facingX()}), so it lights nothing behind it; solid blocks shadow it as a point light at its
+ * place.
  */
 public final class SpotLight extends Light {
-    /** A new spot light's inner cone, in degrees from its aim: within it, it shines at full strength. */
+    /** A new spot light's inner cone, in degrees from its aim. */
     public static final float DEFAULT_INNER_ANGLE = atRunTime(20F);
-    /** A new spot light's outer cone, in degrees from its aim: beyond it, it lights nothing. */
+    /** A new spot light's outer cone, in degrees from its aim. */
     public static final float DEFAULT_OUTER_ANGLE = atRunTime(30F);
-    /** The widest a cone may be, in degrees from its aim: a right angle, lighting all that lies before the light. */
+    /** The widest outer cone, in degrees from its aim: all that lies before the light. */
     public static final float MAX_ANGLE = atRunTime(90F);
-    /** A new spot light's shine: as every new light's, aimed straight down, as a lamp under a ceiling hangs. */
     private static final Shine AIMED_DOWN = Shine.DEFAULT.facing(0, -1, 0);
 
     private final double x;
@@ -73,19 +69,15 @@ public final class SpotLight extends Light {
         return new SpotLight(coordinate(x), coordinate(y), coordinate(z), shine(), innerAngle, outerAngle);
     }
 
-    /**
-     * The same light aimed the way given, of any length but zero, as {@link #facing} does: a direction of no length,
-     * or not finite, is refused.
-     */
+    /** The same light aimed the way given, of any length; a direction of no length, or not finite, is refused. */
     public SpotLight aim(double dx, double dy, double dz) {
         return facing(dx, dy, dz);
     }
 
     /**
-     * The same light with another cone, each angle in degrees from its aim to the cone's edge: full strength within
-     * {@code innerDegrees}, fading to nothing at {@code outerDegrees}. The outer angle is above 0 and at most
-     * {@link #MAX_ANGLE}, the inner from 0 to the outer, the two the same for a hard edge; anything else, NaN among it,
-     * is refused.
+     * The same light with another cone, in degrees from its aim: full strength within {@code innerDegrees}, nothing
+     * past {@code outerDegrees}. The outer is above 0 and at most {@link #MAX_ANGLE}, the inner from 0 to the outer
+     * (equal for a hard edge); anything else, NaN included, is refused.
      */
     public SpotLight cone(float innerDegrees, float outerDegrees) {
         if (!(outerDegrees > 0F && outerDegrees <= MAX_ANGLE)) {

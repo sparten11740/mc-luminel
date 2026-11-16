@@ -1,9 +1,6 @@
 package dev.luminel.examples;
 
-/**
- * A stand-in for Minecraft's block entity, with the members the examples call, named as the game names them: the level
- * it is in, its position, and {@code setRemoved()}, which the game calls as the block goes.
- */
+/** A stand-in for Minecraft's block entity, with the members the examples call, named as the game names them. */
 class BlockEntity {
     private Level level;
     private BlockPos worldPosition = new BlockPos(0, 0, 0);

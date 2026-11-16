@@ -26,10 +26,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * The kit as a mod's test meets it: started before each test, the same kit reset, it holds lights by owner, group and
- * position with their handles and settings, runs leases and flashes down by the tick, shows lights as told and only
- * where the status draws them, and calls what was handed to afterLights, on any thread, only while the status says so,
- * one that throws not again.
+ * The kit as a mod's test meets it: reset by each start, it holds lights by owner, group and position, runs leases and
+ * flashes by the tick, shows lights as told where the status draws them, and calls afterLights drawings while the
+ * status says so.
  */
 class TestLuminelTest {
     private static final PointLight RED = PointLight.at(1, 2, 3).colour(0xFF0000);

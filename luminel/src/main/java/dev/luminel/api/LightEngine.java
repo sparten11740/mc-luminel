@@ -7,12 +7,10 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * Luminel's side of the API: what owners, groups and handles hand their calls to. Luminel's light registry implements
- * it and starts it once, as Luminel starts on a client ({@link LuminelApi#start}); until then the calls are kept and
- * handed over then. Mods never implement or call it: it is public only so that Luminel's internals, outside this
- * package, can implement it, and it may change in any version. Every call comes with its arguments checked, and every
- * call but {@link #status()} and {@link #afterLights} on the client's main thread, already checked; those two come on
- * any thread.
+ * Luminel's side of the API, which owners, groups and handles hand their calls to: what keeps them until
+ * {@link LuminelApi#start}, then Luminel's registry. Public only so the registry can implement it: mods never touch
+ * it, and it may change in any version. Calls come with their arguments checked and on the client's main thread,
+ * except {@link #status()} and {@link #afterLights}, which come on any thread.
  */
 public interface LightEngine {
     /** Places a light in the group, known from now on by its new handle. */
@@ -21,17 +19,10 @@ public interface LightEngine {
     /** Replaces the light of the handle; nothing happens if it is removed. */
     void set(LightHandle handle, Light light);
 
-    /**
-     * Makes the group's lights exactly these: each takes the place of the group's light at the same position, in the
-     * order they were placed, the positions it lacks are added and those past the last are removed; the group's lease
-     * starts over.
-     */
+    /** Makes the group's lights exactly these, matched by position in placing order, and starts its lease over. */
     void set(LightGroup group, List<? extends Light> lights);
 
-    /**
-     * Lights a light in the group with no handle, at full strength from the first frame after, for that many ticks
-     * from the first frame that draws it, then lets it fade out.
-     */
+    /** Lights a light with no handle, whole, for that many ticks from the first frame drawing it, then fades it out. */
     void flash(LightGroup group, Light light, int ticks);
 
     /** The light the handle draws now, or null once it is removed. */
@@ -41,9 +32,8 @@ public interface LightEngine {
     void remove(LightHandle handle);
 
     /**
-     * The fade the light of the handle is drawn at in the frame being drawn, from 0 to 1, known while the mods'
-     * renderers run, before the frame's lights are chosen: 0 where it is not drawn, the backend not showing it, or it
-     * is removed.
+     * The fade the handle's light is drawn at in the frame being drawn, known while the mods' renderers run, before the
+     * frame's lights are chosen; 0 where it is not drawn or is removed.
      */
     float shown(LightHandle handle);
 
@@ -59,10 +49,7 @@ public interface LightEngine {
     /** Takes every light of the owner's groups away. */
     void clear(LightOwner owner);
 
-    /**
-     * Whether the group has lights placed, by add or by set, its flashes aside: none once they are all removed, it is
-     * cleared, its owner is, its lease runs out or its level is left.
-     */
+    /** Whether the group has lights placed, by add or by set, its flashes aside. */
     boolean hasLights(LightGroup group);
 
     /** Starts the group's lease over; nothing happens if it has none. */
@@ -71,19 +58,16 @@ public interface LightEngine {
     /** Gives the group the settings given, leaving those it does not give as they are. */
     void settings(LightGroup group, GroupSettings given);
 
-    /** What Luminel can do at the moment; asked from any thread, so it is kept where every thread sees it. */
+    /** What Luminel can do at the moment; asked from any thread. */
     LightStatus status();
 
-    /**
-     * Has that called each frame once Luminel's own renderer has laid the frame's light on the picture; handed over on
-     * any thread.
-     */
+    /** Has that called each frame once Luminel's own renderer has laid its light; handed over on any thread. */
     void afterLights(Consumer<LitFrame> drawing);
 
     /**
-     * A group's settings as given to it, null (a lease of 0 ticks) where one was not given, the engine holding a group
-     * to {@link #defaults()} until given others; a value, so that the group, the calls kept before Luminel starts and
-     * the engine share it unchanged.
+     * A group's settings as given, each null (a lease 0) where not given, the engine holding a group to
+     * {@link #defaults()} until given others; a value the group, the calls kept before Luminel starts and the engine
+     * share.
      */
     final class GroupSettings {
         /** No settings given; the only settings that give none. */
@@ -109,8 +93,8 @@ public interface LightEngine {
         }
 
         /**
-         * The settings every group starts with, as {@link LightGroup} promises them: normal priority, world
-         * coordinates, no lease, shadows on and smooth; the one place they are held.
+         * The settings every group starts with, the one place they are held: normal priority, world coordinates, no
+         * lease, shadows on and smooth.
          */
         public static GroupSettings defaults() {
             return DEFAULTS;

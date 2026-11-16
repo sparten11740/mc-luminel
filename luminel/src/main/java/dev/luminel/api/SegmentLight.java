@@ -1,12 +1,11 @@
 package dev.luminel.api;
 
 /**
- * A light along a straight stretch between two ends, lighting as far as its reach from the nearest point of the
- * stretch: a straight run of forty strip lights is one segment light, not forty points. It is built fluently from its
- * ends, {@code SegmentLight.between(x1, y1, z1, x2, y2, z2).colour(0x33AAFF).reach(6)}, each step giving a new light;
- * until a step says otherwise it is white, at full intensity, reaching {@link Light#DEFAULT_REACH} and facing every
- * way. Positions are world coordinates in blocks, as doubles; in a group that follows a pose they are the group's own
- * coordinates instead. Both ends may be the same point, which lights as a point light does.
+ * A light along a straight stretch, its reach measured from the stretch's nearest point: a run of forty strip lights
+ * is one segment light, not forty points. Built as
+ * {@code SegmentLight.between(x1, y1, z1, x2, y2, z2).colour(0x33AAFF).reach(6)}, each step giving a new light, it
+ * starts white, at full intensity, reaching {@link Light#DEFAULT_REACH} and facing every way; positions are as
+ * {@link Light} says. Both ends may be the same point, which lights as a point light does.
  */
 public final class SegmentLight extends Light {
     private final double x1;

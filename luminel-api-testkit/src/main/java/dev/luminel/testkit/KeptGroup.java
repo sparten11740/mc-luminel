@@ -10,9 +10,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * What the kit holds of a group, as Luminel holds it: its lights by position, its flashes, its settings with Luminel's
- * defaults for those never given, and the ticks left of its lease. Its set and lease follow Luminel's registry, which
- * the kit cannot reach, and a test in Luminel's build plays one script against both to hold them alike.
+ * What the kit holds of a group: lights by position, flashes, settings (Luminel's defaults where not given) and lease.
+ * Its set and lease copy Luminel's registry, which a test in Luminel's build holds it to.
  */
 final class KeptGroup {
     final LightOwner owner;

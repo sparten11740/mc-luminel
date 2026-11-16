@@ -15,10 +15,8 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
- * The API's classes as compiled, which are what the luminel-api jar holds: every class they name is Java's, JOML's or
- * the API's own, and no text in them names Minecraft or a loader, so one jar serves every version and loader and a
- * mod compiling against it pulls in nothing of the game's. The source check refuses such names in the sources; this
- * reads what the compiler made of them.
+ * The API's compiled classes, as the luminel-api jar holds them, name only Java, JOML and the API, and no text in them
+ * names Minecraft or a loader, so one jar serves every version and loader.
  */
 class ApiPurityTest {
     /** The packages, as class files spell them, that the API's classes may name. */
@@ -84,9 +82,8 @@ class ApiPurityTest {
     }
 
     /**
-     * Reads one constant after its tag, as the JVM specification lays them out (section 4.4), keeping a text or a
-     * class's name's index and skipping the rest by their sizes; how many more slots it takes, as long and double
-     * constants (tags 5 and 6) take two.
+     * Reads one constant after its tag (JVM specification 4.4), keeping texts and class name indices; how many more
+     * slots it takes, one for a long or double (tags 5 and 6).
      */
     private static int readConstant(DataInputStream in, int tag, int index, String[] texts, List<Integer> classes)
         throws IOException {

@@ -11,11 +11,11 @@
  * }
  * }</pre>
  *
- * <p>It holds no type of Minecraft's or of any loader's, so one jar, {@code dev.luminel:luminel-api}, serves every
- * Minecraft version and loader, and it compiles for Java 17. Mods compile against that jar and never bundle it; the
- * Luminel mod carries the same classes. {@link dev.luminel.api.PoseSource} is the one interface mods implement, and it
- * never gains a method they must write; every other type is Luminel's own (final classes, and the sealed
- * {@link dev.luminel.api.Light}) and may gain methods in a minor version. Nothing public is removed or changed within a
- * major version, save {@link dev.luminel.api.LightEngine}, Luminel's side of the API, which mods never touch.
+ * <p>It names nothing of Minecraft's or any loader's, so one jar, {@code dev.luminel:luminel-api} (Java 17), serves
+ * every version and loader; mods compile against it and never bundle it, as Luminel carries the same classes.
+ * {@link dev.luminel.api.PoseSource} is the one interface mods implement and never gains a method they must write;
+ * every other type is Luminel's own (final, or the sealed {@link dev.luminel.api.Light}) and may gain methods in a
+ * minor version. Nothing public is removed or changed within a major version, except
+ * {@link dev.luminel.api.LightEngine}, Luminel's side, which mods never touch.
  */
 package dev.luminel.api;

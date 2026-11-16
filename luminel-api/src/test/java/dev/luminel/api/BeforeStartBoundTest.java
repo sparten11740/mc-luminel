@@ -12,9 +12,8 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * The bound on what the API keeps before Luminel starts, as on a server, where it never does: up to the bound every
- * light placed is kept, past it a light is let go, its handle coming back removed, as are the positions a group's
- * lights given at once add past it; what was kept, no more, is handed over as Luminel starts.
+ * The bound on what the API keeps before Luminel starts: past it a light's handle comes back removed, and a group's
+ * set adds no more; only what was kept is handed over as Luminel starts.
  */
 @Tag("startsApi")
 class BeforeStartBoundTest {

@@ -12,9 +12,8 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
- * The status as a value: made from nothing drawn by withers, each giving a new status with one thing changed and
- * leaving the status it was asked of as it was, or the same status back when it changes nothing; its kinds copied, no
- * backend or fewer than no lights refused, and two statuses equal when everything they say is.
+ * The status as a value: each wither gives a new status, or the same one when it changes nothing; kinds are copied,
+ * bad input is refused, and statuses are equal when everything they say is.
  */
 class StatusTest {
     @Test

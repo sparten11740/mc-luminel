@@ -21,10 +21,8 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * The guide's Java examples (docs/guide.md), which mods copy: each is held verbatim in this package, outside the API's
- * own, so it compiles against the API's public types alone, and runs here against the test kit in Luminel's place.
- * Each hands Luminel what the guide says it does, and each pose puts its lights where the guide says, so an example
- * that compiles but no longer does what its section teaches fails here.
+ * The guide's Java examples, held verbatim in this package so they compile against the public API alone, run against
+ * the test kit: each must still hand Luminel, and pose its lights, as its section teaches.
  */
 @Tag("startsApi")
 class GuideExamplesTest {

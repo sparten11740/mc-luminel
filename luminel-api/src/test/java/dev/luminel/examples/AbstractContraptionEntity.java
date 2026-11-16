@@ -1,9 +1,8 @@
 package dev.luminel.examples;
 
 /**
- * A stand-in for the entity of a moving contraption of Create's, with the member the examples call, named as Create
- * names it: the transform its renderer draws the contraption's blocks by, here a turn about the middle of the block
- * at its origin, as a bearing's is.
+ * A stand-in for Create's contraption entity, with the transform its renderer draws the blocks by, named as Create
+ * names it: here a turn about the middle of the origin block, as a bearing's.
  */
 class AbstractContraptionEntity extends Entity {
     /** How far the contraption has turned about the vertical, in degrees. */

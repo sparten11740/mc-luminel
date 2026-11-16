@@ -8,21 +8,15 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * What the API is called with before Luminel starts, handed to Luminel's engine as it does, so that a mod whose own
- * start-up runs before Luminel's places its lights all the same. It keeps what the calls leave, not the calls: the
- * lights still placed, each with its group, and each group's settings, the last given of each, so a light set many
- * times is held once and a removed one not at all. Before Luminel starts the client's main thread is not known, so
- * calls may come from any thread, and each holds this object's lock; a call on its way as Luminel starts goes to the
- * engine.
- *
- * <p>What it keeps is bounded ({@link #MOST_KEPT}), as Luminel never starts on a server, whose mods may still call
- * the API every tick: past the bound a call is let go, its light not placed, and the log says so once.
+ * The API's calls made before Luminel starts, handed to its engine as it does. It keeps what the calls leave, not the
+ * calls: the lights still placed and each group's latest settings. Calls may come on any thread and hold this object's
+ * lock; one on its way as Luminel starts goes to the engine. What it keeps is bounded ({@link #MOST_KEPT}), as on a
+ * server Luminel never starts while mods may still call every tick.
  */
 final class PendingLights implements LightEngine {
     /**
-     * The most lights, the most groups' settings and the most drawings after the lights, each, kept before Luminel
-     * starts: far more than a mod places before a level is even open, and little enough to hold, a few hundred
-     * kilobytes, wherever Luminel never starts.
+     * The most lights, groups' settings and drawings after the lights, each, kept before Luminel starts: far more than
+     * a mod places before a level opens, and a few hundred kilobytes where Luminel never starts.
      */
     static final int MOST_KEPT = 4096;
 
@@ -66,10 +60,7 @@ final class PendingLights implements LightEngine {
         }
     }
 
-    /**
-     * Keeps the group's lights as given, matched by position with those kept for it, which keep their places in the
-     * order of all the lights kept; positions added past the bound are let go.
-     */
+    /** Matches the lights by position with those kept for the group; positions added past the bound are let go. */
     @Override
     public synchronized void set(LightGroup group, List<? extends Light> given) {
         if (forwarded(engine -> engine.set(group, given))) {

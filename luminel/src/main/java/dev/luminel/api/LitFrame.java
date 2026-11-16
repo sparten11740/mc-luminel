@@ -5,10 +5,9 @@ import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 
 /**
- * A frame of the level as Luminel has just laid its light on the picture, handed to what a mod gave
- * {@link LuminelApi#afterLights}: what is drawn now lies over the light and is not lit by it. The game's model-view
- * matrix holds {@link #view()} meanwhile, as while block entities are drawn. Luminel makes these; a mod may make one
- * for its own tests.
+ * The frame Luminel has just laid its light on, handed to {@link LuminelApi#afterLights}: what is drawn now lies over
+ * the light, unlit by it. The game's model-view matrix holds {@link #view()} meanwhile, as while block entities are
+ * drawn. A mod may make one for its own tests.
  */
 public final class LitFrame {
     private final Matrix4fc view;
@@ -17,7 +16,7 @@ public final class LitFrame {
     private final double cameraZ;
     private final float partialTick;
 
-    /** A frame seen through a copy of that view from that camera position, that far between two ticks. */
+    /** A frame seen through a copy of {@code view}. */
     public LitFrame(Matrix4fc view, double cameraX, double cameraY, double cameraZ, float partialTick) {
         this.view = new Matrix4f(Objects.requireNonNull(view, "view"));
         this.cameraX = cameraX;

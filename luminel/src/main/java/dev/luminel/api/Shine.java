@@ -1,15 +1,14 @@
 package dev.luminel.api;
 
 /**
- * How a light shines, whatever its kind: its colour, intensity, reach and facing, each checked as it is set, and
- * whether it stands in for its block's game light. Every light holds one, apart from where the light is, so that every
- * kind of light keeps the same rules.
+ * How a light shines, whatever its kind: colour, intensity, reach, facing and standing in, each checked as set, so
+ * every kind keeps the same rules.
  */
 final class Shine {
-    /** A new light's shine: white, at full intensity, reaching {@link Light#DEFAULT_REACH}, facing every way. */
+    /** A new light's shine. */
     static final Shine DEFAULT = new Shine(Light.DEFAULT_COLOUR, Light.DEFAULT_INTENSITY, Light.DEFAULT_REACH, 0, 0, 0,
         false);
-    /** The bits of a colour that count, 0xRRGGBB: whatever is above them, such as an alpha, is dropped. */
+    /** The bits of a colour that count, 0xRRGGBB; an alpha above them is dropped. */
     private static final int RGB = 0xFFFFFF;
 
     final int colour;
@@ -19,7 +18,7 @@ final class Shine {
     final double facingX;
     final double facingY;
     final double facingZ;
-    /** Whether the light stands in for the game light of the blocks it lies in ({@link Light#standingIn}). */
+    /** See {@link Light#standingIn}. */
     final boolean standsIn;
 
     private Shine(int colour, float intensity, float reach, double facingX, double facingY, double facingZ,

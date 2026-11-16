@@ -9,10 +9,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 /**
- * Lights as values: built fluently, each step a new light, and checked as they are built, so that a position not
- * finite, a reach not above zero or a facing of no direction is refused, a reach beyond 32 blocks is cut, an intensity
- * is held from 0 to 1 and a colour's alpha is dropped; a spot light aimed straight down in its default cone until told
- * otherwise, its aim its facing, and a cone out of range or wider within than without refused.
+ * Lights as values: built fluently, each step a new light, bad positions, reaches, facings and cones refused, reach
+ * cut at 32 blocks, intensity clamped and alpha dropped; a spot light aimed down in its default cone until told.
  */
 class LightValuesTest {
     /** How close two numbers must be to count as the same. */
