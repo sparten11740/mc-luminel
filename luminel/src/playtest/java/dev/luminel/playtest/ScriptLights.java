@@ -70,6 +70,11 @@ final class ScriptLights {
         return lights;
     }
 
+    /** The handle of the light placed by that name, or null when there is none. */
+    LightHandle handle(String name) {
+        return live(name);
+    }
+
     /** The handle of the light placed by that name while it stands, forgetting it once removed. */
     private LightHandle live(String name) {
         LightHandle handle = placed.get(name);

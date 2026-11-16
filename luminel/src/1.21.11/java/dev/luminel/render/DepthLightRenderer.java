@@ -95,6 +95,14 @@ public final class DepthLightRenderer implements Backend {
     private GpuTextureView gameLightTextureView;
     /** The grid last uploaded, so that a grid made anew is uploaded whole; null before the first. */
     private GameLightGrid uploadedGameLight;
+    /**
+     * The game's light without the blocks lights stand in for, a second texture as the first, the grid last uploaded
+     * into it, and the stand-ins the last frame was handed, for the report.
+     */
+    private GpuTexture withoutTexture;
+    private GpuTextureView withoutTextureView;
+    private GameLightGrid uploadedWithout;
+    private StandIns standIns;
 
     public DepthLightRenderer(ShapingSetting shaping) {
         this.shaping = shaping;
@@ -136,6 +144,12 @@ public final class DepthLightRenderer implements Backend {
         return shaping.current().readsGameLight();
     }
 
+    /** The default shaping has lights stand in, as it alone reads the game's light. */
+    @Override
+    public boolean drawsStandIns() {
+        return shaping.current().readsGameLight();
+    }
+
     @Override
     public void draw(Frame frame, List<? extends DrawnLight> lights) {
         if (lights.isEmpty()) {
@@ -170,6 +184,12 @@ public final class DepthLightRenderer implements Backend {
         if (mode.readsGameLight()) {
             uploadGameLight(device, encoder, frame.gameLight());
         }
+        GameLightGrid without = mode.readsGameLight() && frame.standIns() != null ? frame.standIns().grid() : null;
+        boolean standIn = without != null;
+        if (standIn) {
+            uploadWithout(device, encoder, without);
+        }
+        standIns = frame.standIns();
         timer.begin(encoder);
         copyScene(device, encoder, target);
         //? if <26.2 {
@@ -179,7 +199,7 @@ public final class DepthLightRenderer implements Backend {
         /*try (RenderPass pass = encoder.createRenderPass(() -> "Luminel depth lights", target.getColorTextureView(),
             Optional.empty())) {
         *///?}
-            pass.setPipeline(LightPipelines.of(mode));
+            pass.setPipeline(standIn ? LightPipelines.standIn() : LightPipelines.of(mode));
             pass.setUniform(LightPipelines.PROJECTION_UNIFORM, projection);
             pass.setUniform(LightPipelines.FRAME_UNIFORM, frameUniforms.currentBuffer());
             pass.setUniform(LightPipelines.LIGHTS_UNIFORM, lightUniforms.currentBuffer());
@@ -195,6 +215,10 @@ public final class DepthLightRenderer implements Backend {
                 pass.bindTexture(LightPipelines.LIGHTMAP_SAMPLER, lightmap(),
                     RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
                 pass.bindTexture(LightPipelines.GAME_LIGHT_SAMPLER, gameLightTextureView,
+                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+            }
+            if (standIn) {
+                pass.bindTexture(LightPipelines.GAME_LIGHT_WITHOUT_SAMPLER, withoutTextureView,
                     RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             }
             pass.bindTexture(LightPipelines.TILE_SAMPLER, tileTextureView,
@@ -240,7 +264,8 @@ public final class DepthLightRenderer implements Backend {
         if (pass == null) {
             return null;
         }
-        return pass + "; " + volumes.report() + (uploadedGameLight == null ? "" : "; " + uploadedGameLight.report());
+        return pass + "; " + volumes.report() + (uploadedGameLight == null ? "" : "; " + uploadedGameLight.report())
+            + (standIns == null ? "" : "; " + standIns.report());
     }
 
     /**
@@ -295,10 +320,40 @@ public final class DepthLightRenderer implements Backend {
 
     /** Writes one section's rectangle into the game light's texture. */
     private void writeGameLight(CommandEncoder encoder, int x, int y, int width, int height, ByteBuffer texels) {
+        writeGameLight(encoder, gameLightTexture, x, y, width, height, texels);
+    }
+
+    /** Writes one section's rectangle into a texture laid out as the game light's. */
+    private static void writeGameLight(CommandEncoder encoder, GpuTexture texture, int x, int y, int width, int height,
+        ByteBuffer texels) {
         //? if <26.2 {
-        encoder.writeToTexture(gameLightTexture, texels, NativeImage.Format.RGBA, 0, 0, x, y, width, height);
+        encoder.writeToTexture(texture, texels, NativeImage.Format.RGBA, 0, 0, x, y, width, height);
         //?} else
-        /*encoder.writeToTexture(gameLightTexture, texels, 0, 0, x, y, width, height);*/
+        /*encoder.writeToTexture(texture, texels, 0, 0, x, y, width, height);*/
+    }
+
+    /**
+     * Makes the second texture the first time, and uploads the sections of the game's light without the blocks lights
+     * stand in for changed since the last frame, or every section of a grid made anew.
+     */
+    private void uploadWithout(GpuDevice device, CommandEncoder encoder, GameLightGrid grid) {
+        if (withoutTexture == null) {
+            //? if <26.2 {
+            withoutTexture = device.createTexture(() -> "Luminel game light without stand-ins", SAMPLED_COPY_USAGE,
+                TextureFormat.RGBA8, GameLightGrid.TEXTURE_WIDTH, GameLightGrid.TEXTURE_HEIGHT, 1, 1);
+            //?} else {
+            /*withoutTexture = device.createTexture(() -> "Luminel game light without stand-ins", SAMPLED_COPY_USAGE,
+                GpuFormat.RGBA8_UNORM, GameLightGrid.TEXTURE_WIDTH, GameLightGrid.TEXTURE_HEIGHT, 1, 1);
+            *///?}
+            withoutTextureView = device.createTextureView(withoutTexture);
+            uploadedWithout = null;
+        }
+        if (grid != uploadedWithout) {
+            grid.uploadAllAgain();
+            uploadedWithout = grid;
+        }
+        grid.upload((x, y, width, height, texels) ->
+            writeGameLight(encoder, withoutTexture, x, y, width, height, texels));
     }
 
     /**
@@ -386,7 +441,7 @@ public final class DepthLightRenderer implements Backend {
              GpuBufferSlice.MappedView shadows = shadowUniforms.currentBuffer().map(false, true)) {
         *///?}
             int count = LightBlocks.writeLights(lights.data(), shadows.data(), volumes, frame.modelView(),
-                frame.cameraPos(), taken, GameLight::texelOf, tiled);
+                frame.cameraPos(), taken, GameLight::texelOf, frame::standsIn, tiled);
             tiled.writeQuad(quad.data());
             return count;
         }

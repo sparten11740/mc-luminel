@@ -95,6 +95,11 @@ public final class PlayTestCommands {
                 + " stands down under one, the default")
             .field("shadows", "whether solid blocks stop light, as the API tells mods: false where the backend"
                 + " drawing cannot, or luminel:shadows has turned them off")
+            .field("stand_ins", "whether a light told to stand in for its block's game light does, as the API tells"
+                + " mods: only under Luminel's own renderer")
+            .field("standing_in", "the lights told to stand in, the blocks they stand in for, and how many of them"
+                + " stand in for none")
+            .field("worked_out", "how often the game's light without a cluster of such blocks has been worked out")
             .field("sable", "whether Sable's ships are read: Sable installed beside a companion Luminel reads, and"
                 + " reading them has not failed")
             .field("ships", "how many of Sable's ships the last frame saw near the camera, at most "
@@ -115,6 +120,8 @@ public final class PlayTestCommands {
                 ArgType.NUMBER)
             .option("intensity", "how bright, from 0 to 1; 1 unless given", ArgType.NUMBER)
             .option("facing", "the way it faces, nx,ny,nz, lighting nothing behind it", ArgType.POSITION)
+            .option("standin", "on to have it stand in for the game light of the blocks it lies in, off not to; off"
+                + " unless given")
             .option("aim", "a spot light's aim, dx,dy,dz, the same as its facing; makes the light at <at> a spot",
                 ArgType.POSITION)
             .option("cone", "a spot light's inner and outer cones, degrees from its aim, inner,outer; makes the light"
@@ -128,11 +135,13 @@ public final class PlayTestCommands {
             .field("at", "the point, the segment's first end or the spot")
             .field("to", "the segment's other end")
             .field("cone", "the spot's inner and outer cones, in degrees from its aim")
+            .field("stands_in_for", "for a light told to stand in, how many blocks' game light it stands in for now")
             .field("count", "the script's lights placed now")
             .example("luminel:light add lamp 10.5,-58.5,3.5 colour=red reach=3"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("lights", (context, args) -> commands.lights())
             .group(HELP_GROUP)
-            .help("the script's lights placed, a row each by name: kind, ends, colour, reach, intensity, facing")
+            .help("the script's lights placed, a row each by name: kind, ends, colour, reach, intensity, facing, and"
+                + " for a light told to stand in how many blocks' game light it stands in for")
             .field("count", "the script's lights placed now"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("grid", commands::grid)
             .group(HELP_GROUP)
@@ -215,6 +224,9 @@ public final class PlayTestCommands {
             .put("shader_pack", status.shaderPack())
             .put("under_packs", underPacksName())
             .put("shadows", status.shadows())
+            .put("stand_ins", status.standIns())
+            .put("standing_in", client.standInsSummary())
+            .put("worked_out", client.gameLight().standIns() == null ? 0 : client.gameLight().standIns().workedOut())
             .put("sable", client.sable().on())
             .put("ships", client.sable().near().size())
             .put("ship_grids", client.occlusion().ships().count())
@@ -247,6 +259,8 @@ public final class PlayTestCommands {
                 .reach((float) args.numberOption("reach", before == null ? Light.DEFAULT_REACH : before.reach()))
                 .intensity((float) args.numberOption("intensity",
                     before == null ? Light.DEFAULT_INTENSITY : before.intensity()));
+            String standsIn = args.option("standin");
+            light = light.standingIn(standsIn == null ? before != null && before.standsIn() : standsIn.equals(ON));
             return facing(light, args, before);
         } catch (IllegalArgumentException e) {
             throw new CommandException("bad_light", e.getMessage());
@@ -323,7 +337,7 @@ public final class PlayTestCommands {
     /** Places a light by that name, or sets the one placed by it, and answers with it. */
     private Result place(String name, Light light) {
         lights.put(name, light);
-        return Result.ok(describe(name, light).put("count", lights.lights().size()));
+        return Result.ok(standIn(name, describe(name, light)).put("count", lights.lights().size()));
     }
 
     private Result remove(String name) throws CommandException {
@@ -337,8 +351,17 @@ public final class PlayTestCommands {
     private Result lights() {
         Map<String, Light> placed = lights.lights();
         List<Row> rows = new ArrayList<>();
-        placed.forEach((name, light) -> rows.add(Row.of(name, describe(name, light))));
+        placed.forEach((name, light) -> rows.add(Row.of(name, standIn(name, describe(name, light)))));
         return Result.ok(new Fields().put("count", placed.size())).withRows(rows);
+    }
+
+    /** A light's fields with how many blocks' game light it stands in for now, for a light told to stand in. */
+    private Fields standIn(String name, Fields fields) {
+        Light light = lights.get(name);
+        if (light != null && light.standsIn()) {
+            fields.put("stands_in_for", client.standsInFor(client.registry().standInBlocks(lights.handle(name))));
+        }
+        return fields;
     }
 
     /** What luminel:grid answers, once its lights are placed round the player. */

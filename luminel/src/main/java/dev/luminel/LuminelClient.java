@@ -13,12 +13,17 @@ import dev.luminel.compat.Sable;
 import dev.luminel.lights.LightRegistry;
 import dev.luminel.lights.Sight;
 import dev.luminel.lights.Viewpoint;
+import dev.luminel.render.GameLightGrid;
 import dev.luminel.render.LevelGameLight;
 import dev.luminel.render.LevelOcclusion;
 import dev.luminel.render.OcclusionGrid;
 import dev.luminel.render.ShapingSetting;
 import dev.luminel.render.ShipShadows;
+import dev.luminel.render.StandIns;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -194,8 +199,11 @@ public final class LuminelClient {
         }
         OcclusionGrid grid = occlusion.frame(gridded, shipShadows.ships(), Minecraft.getInstance().level, camera);
         boolean needsGameLight = active.needsGameLight() && !lights.isEmpty();
+        GameLightGrid lightGrid = gameLight.frame(needsGameLight, Minecraft.getInstance().level, camera);
+        StandIns standIns = gameLight.standIns(lightGrid != null && standInsDrawn(), registry.standInBlocks(),
+            registry.standInVersion(), camera);
         active.draw(frame.withShadows(shadowed, grid, grid == null ? null : shipShadows)
-            .withGameLight(gameLight.frame(needsGameLight, Minecraft.getInstance().level, camera)), lights);
+            .withGameLight(lightGrid, standIns), lights);
         registry.noteShown(active::showed);
     }
 
@@ -336,6 +344,40 @@ public final class LuminelClient {
         return registry;
     }
 
+    /**
+     * Whether a light told to stand in for its block's game light does now: the backend drawing has lights stand in,
+     * and no shader pack draws the world, whose picture is not the game's light on a surface's own colour.
+     */
+    private boolean standInsDrawn() {
+        return active.drawsStandIns() && !shaderPackInUse;
+    }
+
+    /**
+     * How many of those blocks, each as {@link dev.luminel.backend.BlockCells} packs it, a light's game light is
+     * taken out for now: those of them that give off light, while the backend drawing has lights stand in.
+     */
+    public int standsInFor(long[] blocks) {
+        StandIns standIns = standInsDrawn() ? gameLight.standIns() : null;
+        return standIns == null ? 0 : standIns.standsInFor(blocks);
+    }
+
+    /**
+     * What the lights told to stand in for their blocks' game light do now, for the status: how many they are, how
+     * many blocks they stand in for between them, and how many of them stand in for none, as one lying in no block
+     * that gives off light, following a pose or aboard a ship does, so that a mod's mistake shows.
+     */
+    public String standInsSummary() {
+        Set<Long> blocks = new HashSet<>();
+        int forNone = 0;
+        List<long[]> lights = registry.standInLights();
+        for (long[] lain : lights) {
+            forNone += standsInFor(lain) == 0 ? 1 : 0;
+            Arrays.stream(lain).filter(block -> standsInFor(new long[] {block}) > 0).forEach(blocks::add);
+        }
+        return lights.size() + " lights for " + blocks.size() + " blocks" + (forNone == 0 ? "" : ", " + forNone
+            + " of them for none");
+    }
+
     public ShapingSetting shaping() {
         return shaping;
     }
@@ -365,7 +407,8 @@ public final class LuminelClient {
     private void publishStatus() {
         LightStatus was = registry.status();
         LightStatus now = was.backend(active.id()).drawing(active != Backend.NONE).maxLights(active.maxLights())
-            .kinds(active.kinds()).shaderPack(shaderPackInUse).shadows(shadows && active.drawsShadows());
+            .kinds(active.kinds()).shaderPack(shaderPackInUse).shadows(shadows && active.drawsShadows())
+            .standIns(standInsDrawn());
         if (!now.equals(was)) {
             registry.publish(now);
         }

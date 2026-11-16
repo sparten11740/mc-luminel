@@ -4,6 +4,7 @@ import com.mojang.blaze3d.pipeline.RenderTarget;
 import dev.luminel.render.GameLightGrid;
 import dev.luminel.render.OcclusionGrid;
 import dev.luminel.render.ShipShadows;
+import dev.luminel.render.StandIns;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4fc;
@@ -29,21 +30,33 @@ import org.joml.Matrix4fc;
  *                    there is no grid round the camera
  * @param gameLight   the game's own light round the camera, a byte a block, from which our renderer finds the colour
  *                    of the game's light at each lit pixel, or null while the client keeps none
+ * @param standIns    the game's light without the blocks lights stand in for, with which of a light's blocks are stood
+ *                    in for, for a backend drawing stand-ins ({@link Backend#drawsStandIns}), or null while no light
+ *                    stands in or the client keeps no grid of the game's light
  */
 public record Frame(Matrix4fc modelView, Vec3 cameraPos, RenderTarget target, Frustum cullFrustum, boolean shadows,
-    OcclusionGrid occlusion, ShipShadows ships, GameLightGrid gameLight) {
+    OcclusionGrid occlusion, ShipShadows ships, GameLightGrid gameLight, StandIns standIns) {
     /** The frame as a version's wiring hands it over, before the client says whether it has shadows. */
     public Frame(Matrix4fc modelView, Vec3 cameraPos, RenderTarget target, Frustum cullFrustum) {
-        this(modelView, cameraPos, target, cullFrustum, false, null, null, null);
+        this(modelView, cameraPos, target, cullFrustum, false, null, null, null, null);
     }
 
     /** The same frame with or without shadows, and the blocks that stop light given, or none, and the ships'. */
     public Frame withShadows(boolean shadows, OcclusionGrid grid, ShipShadows ships) {
-        return new Frame(modelView, cameraPos, target, cullFrustum, shadows, grid, ships, gameLight);
+        return new Frame(modelView, cameraPos, target, cullFrustum, shadows, grid, ships, gameLight, standIns);
     }
 
-    /** The same frame with the game's light round the camera given, or none. */
-    public Frame withGameLight(GameLightGrid grid) {
-        return new Frame(modelView, cameraPos, target, cullFrustum, shadows, occlusion, ships, grid);
+    /** The same frame with the game's light round the camera given, or none, and that without stand-in blocks. */
+    public Frame withGameLight(GameLightGrid grid, StandIns without) {
+        return new Frame(modelView, cameraPos, target, cullFrustum, shadows, occlusion, ships, grid, without);
+    }
+
+    /**
+     * Whether a light of the frame stands in for the game light of a block: it lies in one that gives off light and
+     * the game's light without such blocks is ready to draw with.
+     */
+    public boolean standsIn(DrawnLight light) {
+        return light.standInBlocks().length > 0 && standIns != null && standIns.grid() != null
+            && standIns.standsInFor(light.standInBlocks()) > 0;
     }
 }

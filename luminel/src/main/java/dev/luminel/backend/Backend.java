@@ -64,6 +64,15 @@ public interface Backend {
     }
 
     /**
+     * Whether it has a light stand in for its block's game light where told to ({@link
+     * dev.luminel.api.Light#standingIn}), from the game's light without such blocks, which the client then keeps while
+     * a placed light lies in one and hands it in the {@link Frame}: our own renderer.
+     */
+    default boolean drawsStandIns() {
+        return false;
+    }
+
+    /**
      * Whether it draws inside a shader pack's own lighting, handing the pack the frame's lights for the pack to light
      * its world with (docs/shader-packs.md): such a backend stays up while a pack draws the world, whatever the
      * player's setting for drawing over packs says, and is handed each frame's lights before the level is drawn, as the

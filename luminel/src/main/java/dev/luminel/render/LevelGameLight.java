@@ -1,9 +1,12 @@
 package dev.luminel.render;
 
+import java.util.Collection;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.lighting.LayerLightEventListener;
@@ -23,7 +26,7 @@ public final class LevelGameLight implements GameLightGrid.Sections {
      * a section, which reads in some tens of microseconds, so the window round a camera arriving is read within some
      * tens of frames.
      */
-    private static final long READ_BUDGET_NANOS = 250_000L;
+    static final long READ_BUDGET_NANOS = 250_000L;
     /** A section's edge in blocks, less one: a block's coordinates within its section are its number's bits. */
     private static final int IN_SECTION = GameLightGrid.SECTION_BLOCKS - 1;
     /** How far a block's number is shifted to give its z and its y within its section: 16 blocks a row. */
@@ -38,6 +41,14 @@ public final class LevelGameLight implements GameLightGrid.Sections {
     private ClientLevel level;
     /** When a frame last drew lights, by {@link System#nanoTime()}. */
     private long lastNeeded;
+    /**
+     * The game's light without the blocks lights stand in for, or null while no light has stood in lately, and when
+     * one last did.
+     */
+    private StandIns standIns;
+    private long lastStoodIn;
+    /** The level as the stand-ins read it, made with them. */
+    private LevelBlocks blocks;
 
     /**
      * The grid for a frame seen from {@code camera} in {@code level}, moved and read for it: made if {@code needed}
@@ -51,6 +62,7 @@ public final class LevelGameLight implements GameLightGrid.Sections {
         }
         if (level != this.level || !needed && now - lastNeeded > LevelOcclusion.KEPT_NANOS) {
             grid = null;
+            standIns = null;
             this.level = level;
         }
         if (needed && grid == null && level != null) {
@@ -63,10 +75,43 @@ public final class LevelGameLight implements GameLightGrid.Sections {
         return needed ? grid : null;
     }
 
+    /**
+     * The game's light without the blocks lights stand in for, for a frame {@link #frame} gave a grid: kept and worked
+     * on while {@code drawn}, the backend drawing stand-ins, and a placed light lies in a block ({@code candidates},
+     * the registry's, with its count of their changes), and for a while after, as the grid is; null when the frame
+     * has none to draw with.
+     */
+    public StandIns standIns(boolean drawn, Collection<Long> candidates, int version, Vec3 camera) {
+        long now = System.nanoTime();
+        boolean needed = drawn && grid != null && !candidates.isEmpty();
+        if (needed) {
+            lastStoodIn = now;
+        }
+        if (grid == null || !needed && now - lastStoodIn > LevelOcclusion.KEPT_NANOS) {
+            standIns = null;
+        }
+        if (needed && standIns == null) {
+            standIns = new StandIns();
+            blocks = new LevelBlocks(this, level);
+        }
+        if (standIns != null) {
+            standIns.frame(candidates, version, blocks, camera.x, camera.y, camera.z, now, System::nanoTime);
+        }
+        return needed ? standIns : null;
+    }
+
+    /** The stand-ins as last kept, for the status and the play tests, or null while there are none. */
+    public StandIns standIns() {
+        return standIns;
+    }
+
     /** Has a section read again, as the game's light in it has changed. */
     public void lightChanged(int sectionX, int sectionY, int sectionZ) {
         if (grid != null) {
             grid.sectionChanged(sectionX, sectionY, sectionZ);
+        }
+        if (standIns != null) {
+            standIns.lightChanged(sectionX, sectionY, sectionZ);
         }
     }
 
@@ -76,12 +121,20 @@ public final class LevelGameLight implements GameLightGrid.Sections {
             grid.chunkArrived(SectionPos.blockToSectionCoord(chunk.getPos().getMinBlockX()),
                 SectionPos.blockToSectionCoord(chunk.getPos().getMinBlockZ()));
         }
+        if (standIns != null) {
+            standIns.chunkArrived(SectionPos.blockToSectionCoord(chunk.getPos().getMinBlockX()),
+                SectionPos.blockToSectionCoord(chunk.getPos().getMinBlockZ()));
+        }
     }
 
     /** Clears a chunk's sections, as it leaves the client level. */
     public void chunkLeft(ChunkAccess chunk) {
         if (grid != null) {
             grid.chunkLeft(SectionPos.blockToSectionCoord(chunk.getPos().getMinBlockX()),
+                SectionPos.blockToSectionCoord(chunk.getPos().getMinBlockZ()));
+        }
+        if (standIns != null) {
+            standIns.chunkLeft(SectionPos.blockToSectionCoord(chunk.getPos().getMinBlockX()),
                 SectionPos.blockToSectionCoord(chunk.getPos().getMinBlockZ()));
         }
     }
@@ -124,6 +177,51 @@ public final class LevelGameLight implements GameLightGrid.Sections {
             for (int y = 0; y < GameLightGrid.SECTION_BLOCKS; y++) {
                 into[y * LAYER + column] = level;
             }
+        }
+    }
+
+    /**
+     * The level's blocks and light as the stand-ins read them ({@link StandIns.Level}), by the version's rules for
+     * how the light engine lets light through blocks ({@link LightRules}).
+     */
+    private static final class LevelBlocks implements StandIns.Level {
+        private final LevelGameLight light;
+        private final ClientLevel level;
+        private final BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        private final BlockPos.MutableBlockPos beside = new BlockPos.MutableBlockPos();
+
+        LevelBlocks(LevelGameLight light, ClientLevel level) {
+            this.light = light;
+            this.level = level;
+        }
+
+        @Override
+        public int stored(int x, int y, int z) {
+            return level.getBrightness(LightLayer.BLOCK, at.set(x, y, z));
+        }
+
+        @Override
+        public int traits(int x, int y, int z) {
+            BlockState state = level.getBlockState(at.set(x, y, z));
+            return LightWithout.traits(LightRules.dims(state), LightRules.emission(state), LightRules.shaped(state));
+        }
+
+        @Override
+        public boolean passes(int x, int y, int z, int way) {
+            Direction direction = Direction.from3DDataValue(way);
+            BlockState from = level.getBlockState(at.set(x, y, z));
+            return LightRules.passes(from, level.getBlockState(beside.setWithOffset(at, direction)), direction);
+        }
+
+        @Override
+        public boolean loaded(int x, int z) {
+            return level.getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(x),
+                SectionPos.blockToSectionCoord(z)) != null;
+        }
+
+        @Override
+        public void read(int sectionX, int sectionY, int sectionZ, byte[] into) {
+            light.read(sectionX, sectionY, sectionZ, into);
         }
     }
 }

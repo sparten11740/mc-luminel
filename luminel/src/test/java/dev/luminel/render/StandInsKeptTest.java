@@ -1,0 +1,151 @@
+package dev.luminel.render;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+import dev.luminel.backend.BlockCells;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The game's light without the blocks lights stand in for, as the client keeps it: only blocks that give off light are
+ * stood in for, the nearest the camera first up to the most; the light is worked out once for each cluster of them and
+ * not again while the blocks are the same, whatever the frames; a cluster far from another is worked out apart; and a
+ * change of the game's light within a cluster's reach has it worked out again only once it has rested.
+ */
+class StandInsKeptTest {
+    private static final long LAMP = BlockCells.of(8, 8, 8);
+    private static final long FAR_LAMP = BlockCells.of(40, 8, 8);
+    private static final long STONE = BlockCells.of(10, 8, 8);
+    private static final long FRAME_NANOS = 16_000_000L;
+
+    /** The blocks of the tests' level that give off light, each with its level; all else is air. */
+    private final Map<Long, Integer> lamps = new HashMap<>(Map.of(LAMP, 12, FAR_LAMP, 12));
+    private long now;
+    private int version;
+    private final List<Long> candidates = new ArrayList<>();
+    private final StandIns standIns = new StandIns();
+
+    private final StandIns.Level level = new StandIns.Level() {
+        @Override
+        public int stored(int x, int y, int z) {
+            int most = 0;
+            for (Map.Entry<Long, Integer> lamp : lamps.entrySet()) {
+                long at = lamp.getKey();
+                most = Math.max(most, lamp.getValue() - Math.abs(BlockCells.x(at) - x) - Math.abs(BlockCells.y(at) - y)
+                    - Math.abs(BlockCells.z(at) - z));
+            }
+            return most;
+        }
+
+        @Override
+        public int traits(int x, int y, int z) {
+            return LightWithout.traits(1, lamps.getOrDefault(BlockCells.of(x, y, z), 0), false);
+        }
+
+        @Override
+        public boolean passes(int x, int y, int z, int way) {
+            return true;
+        }
+
+        @Override
+        public boolean loaded(int x, int z) {
+            return true;
+        }
+
+        @Override
+        public void read(int sectionX, int sectionY, int sectionZ, byte[] into) {
+        }
+    };
+
+    /** Draws frames from a camera beside the lamp, each with the candidates as they stand. */
+    private void frames(int count) {
+        for (int frame = 0; frame < count; frame++) {
+            now += FRAME_NANOS;
+            standIns.frame(candidates, version, level, 8.5, 8.5, 8.5, now, () -> now);
+        }
+    }
+
+    private void candidates(Long... blocks) {
+        candidates.clear();
+        candidates.addAll(List.of(blocks));
+        version++;
+    }
+
+    @Test
+    void onlyBlocksThatGiveOffLightAreStoodInFor() {
+        candidates(LAMP, STONE);
+        frames(1);
+        assertEquals(1, standIns.standsInFor(new long[] {LAMP, STONE}));
+        assertEquals(0, standIns.standsInFor(new long[] {STONE}));
+        assertNotNull(standIns.grid(), "the second grid, read whole in the first frame");
+    }
+
+    @Test
+    void withNoBlockStoodInForThereIsNoGridToDrawWith() {
+        candidates(STONE);
+        frames(2);
+        assertNull(standIns.grid());
+        assertEquals(0, standIns.workedOut());
+    }
+
+    @Test
+    void theLightIsWorkedOutOnceWhileTheBlocksAreTheSame() {
+        candidates(LAMP);
+        frames(100);
+        assertEquals(1, standIns.workedOut());
+        version++;
+        frames(100);
+        assertEquals(1, standIns.workedOut(), "the registry's blocks changed, but none that gives off light");
+    }
+
+    @Test
+    void aClusterFarFromAnotherIsWorkedOutApart() {
+        candidates(LAMP);
+        frames(3);
+        candidates(LAMP, FAR_LAMP);
+        frames(3);
+        assertEquals(2, standIns.workedOut(), "the far lamp alone, the near one's light kept");
+        candidates(LAMP, FAR_LAMP, BlockCells.of(9, 8, 8));
+        lamps.put(BlockCells.of(9, 8, 8), 12);
+        version++;
+        frames(3);
+        assertEquals(3, standIns.workedOut(), "a lamp beside the near one, worked out with it");
+    }
+
+    @Test
+    void aChangeOfTheGamesLightIsWorkedOutOnceItHasRested() {
+        candidates(LAMP, FAR_LAMP);
+        frames(3);
+        assertEquals(2, standIns.workedOut());
+        int rest = (int) (StandIns.REST_NANOS / FRAME_NANOS);
+        for (int frame = 0; frame < 3 * rest + rest / 2; frame++) {
+            standIns.lightChanged(0, 0, 0);
+            frames(1);
+        }
+        assertEquals(2 + 3, standIns.workedOut(), "the game's light changing every frame for over three rests: three"
+            + " times, and only the cluster whose light reaches that section");
+        standIns.lightChanged(20, 20, 20);
+        frames(2 * rest);
+        assertEquals(2 + 3 + 1, standIns.workedOut(), "the last change of those, and none for light changing far off");
+    }
+
+    @Test
+    void theNearestBlocksAreStoodInForUpToTheMost() {
+        List<Long> row = new ArrayList<>();
+        for (int x = 0; x < StandIns.MOST_BLOCKS + 20; x++) {
+            long block = BlockCells.of(-60 + x % 120, 8, 8 + x / 120);
+            lamps.put(block, 12);
+            row.add(block);
+        }
+        candidates(row.toArray(Long[]::new));
+        frames(1);
+        long[] all = row.stream().mapToLong(Long::longValue).toArray();
+        assertEquals(StandIns.MOST_BLOCKS, standIns.standsInFor(all));
+        assertEquals(1, standIns.standsInFor(new long[] {BlockCells.of(8, 8, 8)}), "the block the camera is in");
+    }
+}

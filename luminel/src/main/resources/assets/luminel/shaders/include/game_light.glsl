@@ -38,18 +38,27 @@ const float LUMINEL_GAME_LIGHT_GONE_AT = 48.0;
 // blocks round the corner, the face's own block of air among them.
 const float LUMINEL_SOLID_SHADE = 0.2;
 
-// A block's byte, by its world coordinates modulo the grid's edge.
-float luminelGameLightByte(ivec3 block) {
+// Where a block's byte lies in the grid's texture, by its world coordinates modulo the grid's edge: x y its texel, z
+// which of the texel's four bytes.
+ivec3 luminelGameLightPlace(ivec3 block) {
     ivec3 inWindow = block & (LUMINEL_GAME_LIGHT_WINDOW - 1);
     ivec3 section = inWindow / LUMINEL_GAME_LIGHT_SECTION;
     ivec3 within = inWindow - section * LUMINEL_GAME_LIGHT_SECTION;
     int sections = LUMINEL_GAME_LIGHT_WINDOW / LUMINEL_GAME_LIGHT_SECTION;
-    ivec2 texel = ivec2(section.x * LUMINEL_GAME_LIGHT_SECTION_TEXELS + within.z * 4 + within.x / 4,
-        (section.z * sections + section.y) * LUMINEL_GAME_LIGHT_SECTION + within.y);
-    vec4 bytes = luminelGameLightGridTexel(texel);
-    int lane = within.x - within.x / 4 * 4;
+    return ivec3(section.x * LUMINEL_GAME_LIGHT_SECTION_TEXELS + within.z * 4 + within.x / 4,
+        (section.z * sections + section.y) * LUMINEL_GAME_LIGHT_SECTION + within.y, within.x - within.x / 4 * 4);
+}
+
+// One of a texel's four bytes, from 0 to 255.
+float luminelGameLightLane(vec4 bytes, int lane) {
     float value = lane == 0 ? bytes.r : lane == 1 ? bytes.g : lane == 2 ? bytes.b : bytes.a;
     return floor(value * 255.0 + 0.5);
+}
+
+// A block's byte, by its world coordinates modulo the grid's edge.
+float luminelGameLightByte(ivec3 block) {
+    ivec3 place = luminelGameLightPlace(block);
+    return luminelGameLightLane(luminelGameLightGridTexel(place.xy), place.z);
 }
 
 // A block's byte as its block and sky light levels.
@@ -148,3 +157,107 @@ vec4 luminelGameLightAt(vec3 viewPosition, vec3 worldNormal, vec3 gridPlace, vec
     vec4 onFace = luminelGameLightOnFace(place, worldNormal);
     return vec4(mix(hanging, onFace.rgb / onFace.a, near), shade * mix(1.0, onFace.a, near));
 }
+
+// For a shader that defines LUMINEL_STAND_IN and luminelGameLightWithoutTexel, a texel of a second grid laid out as
+// the first: the game's light without the blocks whose own light Luminel's lights stand in for (Light.standingIn,
+// render.StandIns), so that such a block's warm game light can be taken out of the picture where its light falls and
+// the rest of it turned to the light's colour.
+#ifdef LUMINEL_STAND_IN
+// How far towards its reach a stand-in light recolours its block's game light wholly: the game's light is recoloured
+// as far as this times the light's falloff (luminelFalloff), held to 1, so all of it out to three quarters of the reach
+// with 8, fading back to the game's own colour at the reach.
+const float LUMINEL_STAND_IN_REACHED = 8.0;
+// How strong a stand-in light must be, colour times intensity and fade in its brightest channel, to recolour its
+// block's game light wholly: a quarter of full strength with 4, so a light fading in or out lets the colour go
+// smoothly.
+const float LUMINEL_STAND_IN_STRENGTH = 4.0;
+// The least a channel of the stand-in blocks' game light counts for against its brightest, when that light's own
+// warm hue is taken out of it: the lightmap's block light is weak in blue, and a channel it gave nothing of cannot be
+// grown from nothing.
+const float LUMINEL_STAND_IN_LEAST_HUE = 0.3;
+
+// The game's light on a surface as it is (whole) and as it would be without the stand-in blocks (rest).
+struct LuminelGameLights {
+    vec3 whole;
+    vec3 rest;
+};
+
+// A block's bytes in both grids: x the first's, y the second's.
+vec2 luminelGameLightBytes(ivec3 block) {
+    ivec3 place = luminelGameLightPlace(block);
+    return vec2(luminelGameLightLane(luminelGameLightGridTexel(place.xy), place.z),
+        luminelGameLightLane(luminelGameLightWithoutTexel(place.xy), place.z));
+}
+
+// The game's light on one corner of a face with and without the stand-in blocks, each as luminelCornerLight gives it
+// from its own grid's bytes (own, beside, besideToo, across, each x the first grid's and y the second's), darkened
+// alike: which neighbours give no light, and so count as solid, is the first grid's to say, as a block of air the
+// stand-in block alone lit is dark in the second.
+LuminelGameLights luminelCornerLights(vec2 own, vec2 beside, vec2 besideToo, vec2 across) {
+    vec3 given = step(vec3(0.5), vec3(beside.x, besideToo.x, across.x));
+    float shade = (1.0 + dot(mix(vec3(LUMINEL_SOLID_SHADE), vec3(1.0), given), vec3(1.0))) * 0.25;
+    vec3 whole = mix(vec3(own.x), vec3(beside.x, besideToo.x, across.x), given);
+    vec3 rest = mix(vec3(own.y), vec3(beside.y, besideToo.y, across.y), given);
+    vec2 meanWhole = (luminelGameLightLevels(whole.x) + luminelGameLightLevels(whole.y)
+        + luminelGameLightLevels(whole.z) + luminelGameLightLevels(own.x)) * 0.25;
+    vec2 meanRest = (luminelGameLightLevels(rest.x) + luminelGameLightLevels(rest.y)
+        + luminelGameLightLevels(rest.z) + luminelGameLightLevels(own.y)) * 0.25;
+    return LuminelGameLights(luminelLightmapColour(meanWhole) * shade, luminelLightmapColour(meanRest) * shade);
+}
+
+// The game's light on a pixel's surface with the stand-in blocks' light and without it, each blended over the face
+// from its corners as luminelGameLightOnFace blends the first grid's, darkened for the corners' solid neighbours alike
+// but not for the face's facing: the picture times the second over the first is the pixel as the game would have
+// drawn it without those blocks. viewPosition, worldNormal, gridPlace and cameraInGrid as luminelGameLightAt takes
+// them; beyond the grid the two are the same, nothing known to take out.
+LuminelGameLights luminelStandInLight(vec3 viewPosition, vec3 worldNormal, vec3 gridPlace, vec3 cameraInGrid) {
+    float near = luminelGameLightNear(viewPosition);
+    if (near <= 0.0) {
+        return LuminelGameLights(vec3(1.0), vec3(1.0));
+    }
+    vec3 place = gridPlace + cameraInGrid + float(LUMINEL_GAME_LIGHT_WINDOW * 4);
+    vec3 extent = abs(worldNormal);
+    ivec3 across = extent.x >= extent.y && extent.x >= extent.z ? ivec3(0, 1, 0) : ivec3(1, 0, 0);
+    ivec3 down = extent.z >= extent.x && extent.z >= extent.y ? ivec3(0, 1, 0) : ivec3(0, 0, 1);
+    ivec3 face = ivec3(floor(place));
+    vec2 along = vec2(fract(dot(place, vec3(across))), fract(dot(place, vec3(down))));
+    vec2 own = luminelGameLightBytes(face);
+    vec2 before = luminelGameLightBytes(face - across);
+    vec2 after = luminelGameLightBytes(face + across);
+    vec2 below = luminelGameLightBytes(face - down);
+    vec2 above = luminelGameLightBytes(face + down);
+    LuminelGameLights least = luminelCornerLights(own, before, below, luminelGameLightBytes(face - across - down));
+    LuminelGameLights acrossCorner = luminelCornerLights(own, after, below,
+        luminelGameLightBytes(face + across - down));
+    LuminelGameLights downCorner = luminelCornerLights(own, before, above,
+        luminelGameLightBytes(face - across + down));
+    LuminelGameLights most = luminelCornerLights(own, after, above, luminelGameLightBytes(face + across + down));
+    vec3 whole = mix(mix(least.whole, acrossCorner.whole, along.x), mix(downCorner.whole, most.whole, along.x),
+        along.y);
+    vec3 rest = mix(mix(least.rest, acrossCorner.rest, along.x), mix(downCorner.rest, most.rest, along.x), along.y);
+    return LuminelGameLights(whole, mix(whole, min(rest, whole), near));
+}
+
+// The scene at a pixel with the stand-in blocks' game light changed for the lights standing in for them: scene is what
+// the pixel shows, gameLight what luminelStandInLight gave and faceShade the game's shade for the face's facing. The
+// blocks' share of the picture, the scene times their share of the game's light, is first cut by what the stand-in
+// lights themselves deliver there (direct, the sum of their light before the surface's colour, shadows counted)
+// against that share of the game's light, so that a light as strong as its block's game light replaces it wholly and
+// a weaker one takes out only what it gives back, the pixel never left darker in its brightest channel. What is left
+// of the share is recoloured from the game's warm white to the lights' colour (tint, of full strength in its
+// brightest channel) as far as recoloured says, from 0 to 1, keeping its brightness, so that the block's game light
+// round corners and on faces turned from the light, where the light itself gives nothing, is that light's colour too.
+vec3 luminelStandInBase(vec3 scene, LuminelGameLights gameLight, float faceShade, vec3 direct, vec3 tint,
+    float recoloured) {
+    vec3 share = max(gameLight.whole - gameLight.rest, vec3(0.0));
+    float brightest = max(max(share.r, share.g), share.b);
+    if (brightest <= LUMINEL_SURFACE_LEAST_LIGHT) {
+        return scene;
+    }
+    vec3 blocksPart = scene * clamp(share / max(gameLight.whole, vec3(LUMINEL_SURFACE_LEAST_LIGHT)), 0.0, 1.0);
+    float replaced = clamp(max(max(direct.r, direct.g), direct.b) / (brightest * faceShade), 0.0, 1.0);
+    vec3 warm = max(share / brightest, vec3(LUMINEL_STAND_IN_LEAST_HUE));
+    vec3 recolour = mix(vec3(1.0), tint / warm, recoloured);
+    return clamp(scene - blocksPart + blocksPart * (1.0 - replaced) * recolour, 0.0, 1.0);
+}
+#endif

@@ -98,7 +98,7 @@ class LightBlocksTest {
         List<Light> written = List.of(ahead, above, behind);
         int count = LightBlocks.writeLights(lights, shadows,
             (into, light) -> into.putInt(written.indexOf(light)).position(into.position() + ENTRY_REST), VIEW, CAMERA,
-            written, light -> OPEN_SKY, new TiledLights());
+            written, light -> OPEN_SKY, light -> false, new TiledLights());
         assertEquals(2, count);
         assertEquals(2 * VisibilityVolumes.ENTRY_BYTES, shadows.position(), "none for the light behind the camera");
         assertEquals(1, shadows.getInt(0), "the light round the camera first, as in the lights' block");
@@ -250,7 +250,7 @@ class LightBlocksTest {
         ToIntFunction<? super DrawnLight> gameLight) {
         return LightBlocks.writeLights(lights, buffer(VisibilityVolumes.BLOCK_BYTES),
             (into, light) -> into.position(into.position() + VisibilityVolumes.ENTRY_BYTES), VIEW, CAMERA, written,
-            gameLight, tiled);
+            gameLight, light -> false, tiled);
     }
 
     /** A block's buffer as the renderers hand one over: direct, in the platform's byte order. */
