@@ -48,8 +48,9 @@ public final class DepthLights implements Backend {
     /** The game's own light round the camera, and that without the blocks lights stand in for. */
     private final LevelGameLight gameLight = new LevelGameLight();
     private final VisibilityVolumes volumes = new VisibilityVolumes();
-    /** The frame's lights laid out for the one quad. */
+    /** The frame's lights laid out for the one quad, and what writes the blocks. */
     private final TiledLights tiled = new TiledLights();
+    private final LightBlocks blocks = new LightBlocks();
     /** The blocks as written each frame, in the byte order the GPU reads, and the tiles' texels. */
     private final ByteBuffer frameBlock = block(Block.FRAME);
     private final ByteBuffer lightsBlock = block(Block.LIGHTS);
@@ -141,8 +142,8 @@ public final class DepthLights implements Backend {
         }
         List<? extends DrawnLight> taken = lights.subList(0, Math.min(lights.size(), LightBlocks.MAX_LIGHTS));
         volumes.frame(grid, gpu.shipShadows() ? shipShadows : null, taken, camera);
-        int count = LightBlocks.writeLights(lightsBlock.clear(), shadowsBlock.clear(), volumes, frame.modelView(),
-            camera, taken, GameLight::texelOf, this::standInShare, tiled);
+        int count = blocks.writeLights(lightsBlock.clear(), shadowsBlock.clear(), volumes, frame.modelView(), camera,
+            taken, GameLight::texelOf, this::standInShare, tiled);
         if (count == 0) {
             gpu.clock().forget();
             return;
@@ -190,7 +191,7 @@ public final class DepthLights implements Backend {
 
     /** Writes the frame's block and the quad's, and hands the GPU every block, the lights' as written already. */
     private void writeBlocks(Frame frame, int count) {
-        LightBlocks.writeFrame(frameBlock.clear(), frame.target().width, frame.target().height, count,
+        blocks.writeFrame(frameBlock.clear(), frame.target().width, frame.target().height, count,
             gpu.depthZeroToOne(), gpu.farDepth(), frame.shadows(), frame.modelView(), frame.cameraPos(),
             faceShade(false), faceShade(true), tiled);
         tiled.writeQuad(quadBlock.clear());

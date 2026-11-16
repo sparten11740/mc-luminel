@@ -20,7 +20,8 @@ import org.joml.Vector3f;
  * of the screen the one quad every light is drawn with covers) and, for a renderer drawing shadows, the shadows' block
  * (two ivec4s a light, its visibility volume's entry, as {@link VisibilityVolumes} writes it). The projection is not
  * here: each version's shader takes the game's own. All are written from the buffer's position on, in its byte order,
- * which is the platform's for a buffer the GPU reads.
+ * which is the platform's for a buffer the GPU reads. A renderer keeps one from frame to frame, so that a frame makes
+ * nothing new.
  */
 public final class LightBlocks {
     /** The most lights the pass takes in one frame: 256 lights fill a 16 KB uniform block, which every GPU allows. */
@@ -63,7 +64,24 @@ public final class LightBlocks {
         void write(ByteBuffer into, DrawnLight light);
     }
 
-    private LightBlocks() {
+    private final LightVolume volume = new LightVolume();
+    /** A light's ends and facing in view space, and a spot light's aim, as it is measured and written. */
+    private final Vector3f first = new Vector3f();
+    private final Vector3f second = new Vector3f();
+    private final Vector3f facing = new Vector3f();
+    private final Vector3f aim = new Vector3f();
+    private final Matrix4f viewToWorld = new Matrix4f();
+    /** Whether each of the frame's lights is listed by tile, noted as it is measured, with its ends in view space. */
+    private final boolean[] listed = new boolean[MAX_LIGHTS];
+    private final Vector3f[] listedFirst = vectors();
+    private final Vector3f[] listedSecond = vectors();
+
+    private static Vector3f[] vectors() {
+        Vector3f[] made = new Vector3f[MAX_LIGHTS];
+        for (int at = 0; at < MAX_LIGHTS; at++) {
+            made[at] = new Vector3f();
+        }
+        return made;
     }
 
     /**
@@ -77,12 +95,12 @@ public final class LightBlocks {
      * facing down and one facing up, and the camera's block modulo the grid's edge; then the tiles of {@code tiled}, as
      * the lights were last written with it; each with the padding std140 lays out.
      */
-    public static void writeFrame(ByteBuffer into, int width, int height, int count, boolean depthZeroToOne,
+    public void writeFrame(ByteBuffer into, int width, int height, int count, boolean depthZeroToOne,
         float farDepth, boolean shadows, Matrix4fc modelView, Vec3 camera, float faceShadeDown, float faceShadeUp,
         TiledLights tiled) {
         into.putFloat(width).putFloat(height).putInt(count).putInt(depthZeroToOne ? 1 : 0).putFloat(farDepth);
         into.putInt(shadows ? 1 : 0).putInt(0).putInt(0);
-        Matrix4f viewToWorld = modelView.invert(new Matrix4f());
+        modelView.invert(viewToWorld);
         for (int column = 0; column < 4; column++) {
             into.putFloat(viewToWorld.get(column, 0)).putFloat(viewToWorld.get(column, 1))
                 .putFloat(viewToWorld.get(column, 2)).putFloat(viewToWorld.get(column, 3));
@@ -113,30 +131,43 @@ public final class LightBlocks {
      * lights reaching round the camera, which every pixel tests, come first, then the others, which {@code tiled} lists
      * tile by tile by the part of the screen each reaches (a spot light's held by its cone), each light's entry in the
      * shadows' block, written by {@code entries}, in the same place as the light. A light wholly behind the camera
-     * lights nothing on screen, so it is left out of both blocks.
+     * lights nothing on screen, so it is left out of both blocks. It takes at most {@link #MAX_LIGHTS} lights.
      */
-    public static int writeLights(ByteBuffer lightsInto, ByteBuffer shadowsInto, ShadowEntries entries,
-        Matrix4fc modelView, Vec3 camera, List<? extends DrawnLight> lights,
-        ToIntFunction<? super DrawnLight> gameLight, ToDoubleFunction<? super DrawnLight> standInShare,
-        TiledLights tiled) {
-        ToIntFunction<DrawnLight> marked = light -> gameLight.applyAsInt(light)
-            + STANDS_IN * (int) Math.round(standInShare.applyAsDouble(light) * STAND_IN_STEPS);
-        LightWriter writer = new LightWriter(lightsInto, shadowsInto, entries, modelView, camera, marked);
+    public int writeLights(ByteBuffer lightsInto, ByteBuffer shadowsInto, ShadowEntries entries, Matrix4fc modelView,
+        Vec3 camera, List<? extends DrawnLight> lights, ToIntFunction<? super DrawnLight> gameLight,
+        ToDoubleFunction<? super DrawnLight> standInShare, TiledLights tiled) {
         tiled.clear();
-        for (DrawnLight light : lights) {
-            if (writer.measure(light) && writer.volume.wholeScreen()) {
-                writer.write(light);
+        for (int at = 0; at < lights.size(); at++) {
+            DrawnLight light = lights.get(at);
+            boolean onScreen = measure(volume, light, modelView, camera, first, second, aim);
+            listed[at] = onScreen && !volume.wholeScreen();
+            if (listed[at]) {
+                listedFirst[at].set(first);
+                listedSecond[at].set(second);
+                tiled.addListed(volume);
+            } else if (onScreen) {
+                writeLight(lightsInto, light, modelView, first, second, facing, marked(light, gameLight, standInShare));
+                entries.write(shadowsInto, light);
                 tiled.addRoundCamera();
             }
         }
-        for (DrawnLight light : lights) {
-            if (writer.measure(light) && !writer.volume.wholeScreen()) {
-                writer.write(light);
-                tiled.addListed(writer.volume);
+        for (int at = 0; at < lights.size(); at++) {
+            if (listed[at]) {
+                DrawnLight light = lights.get(at);
+                writeLight(lightsInto, light, modelView, listedFirst[at], listedSecond[at], facing,
+                    marked(light, gameLight, standInShare));
+                entries.write(shadowsInto, light);
             }
         }
         tiled.lay();
         return tiled.lights();
+    }
+
+    /** The game's light where a light hangs, as its lightmap texel, marked with how far the light stands in. */
+    private static int marked(DrawnLight light, ToIntFunction<? super DrawnLight> gameLight,
+        ToDoubleFunction<? super DrawnLight> standInShare) {
+        return gameLight.applyAsInt(light)
+            + STANDS_IN * (int) Math.round(standInShare.applyAsDouble(light) * STAND_IN_STEPS);
     }
 
     /**
@@ -177,43 +208,5 @@ public final class LightBlocks {
 
     private static void putVec4(ByteBuffer into, Vector3f xyz, float w) {
         into.putFloat(xyz.x).putFloat(xyz.y).putFloat(xyz.z).putFloat(w);
-    }
-
-    /** Writes lights and their entries in the shadows' block from one frame's view, measuring each light's volume. */
-    private static final class LightWriter {
-        final LightVolume volume = new LightVolume();
-        private final ByteBuffer lightsInto;
-        /** The shadows' block and what writes each light's entry in it. */
-        private final ByteBuffer shadowsInto;
-        private final ShadowEntries entries;
-        private final Matrix4fc modelView;
-        private final Vec3 camera;
-        private final ToIntFunction<? super DrawnLight> gameLight;
-        private final Vector3f first = new Vector3f();
-        private final Vector3f second = new Vector3f();
-        private final Vector3f facing = new Vector3f();
-        /** A spot light's aim in view space, as its volume is measured. */
-        private final Vector3f aim = new Vector3f();
-
-        LightWriter(ByteBuffer lightsInto, ByteBuffer shadowsInto, ShadowEntries entries, Matrix4fc modelView,
-            Vec3 camera, ToIntFunction<? super DrawnLight> gameLight) {
-            this.lightsInto = lightsInto;
-            this.shadowsInto = shadowsInto;
-            this.entries = entries;
-            this.modelView = modelView;
-            this.camera = camera;
-            this.gameLight = gameLight;
-        }
-
-        /** Measures a light's volume, which {@link #volume} then holds; false when it lights nothing on screen. */
-        boolean measure(DrawnLight light) {
-            return LightBlocks.measure(volume, light, modelView, camera, first, second, aim);
-        }
-
-        /** Writes the light just measured and its entry in the shadows' block. */
-        void write(DrawnLight light) {
-            writeLight(lightsInto, light, modelView, first, second, facing, gameLight.applyAsInt(light));
-            entries.write(shadowsInto, light);
-        }
     }
 }
