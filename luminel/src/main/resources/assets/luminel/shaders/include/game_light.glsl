@@ -100,10 +100,13 @@ vec4 luminelGameLightOnFace(vec3 place, vec3 worldNormal) {
 
 // How the game shades a block's face by the way it faces, from a world-space normal: 0.6 along x, 0.8 along z, and
 // along y the dimension's downShade facing down and upShade facing up (0.5 and 1 in the overworld, 0.9 both in the
-// Nether), and between them for a face turned between, as the game shades a slanted face.
+// Nether), and between them for a face turned between, as the game shades a slanted face. The shade along y is chosen
+// in a statement of its own: Veil, which takes 1.21.1's shaders through its GLSL processor, writes a conditional out
+// again without its parentheses, so one inside the sum shaded every face across as if it faced up.
 float luminelFaceShade(vec3 worldNormal, float downShade, float upShade) {
     vec3 squared = worldNormal * worldNormal;
-    return min(squared.x * 0.6 + squared.y * (worldNormal.y < 0.0 ? downShade : upShade) + squared.z * 0.8, 1.0);
+    float alongY = worldNormal.y < 0.0 ? downShade : upShade;
+    return min(squared.x * 0.6 + squared.y * alongY + squared.z * 0.8, 1.0);
 }
 
 // How much the grid's light counts at a pixel, by its view-space position: 1 near the camera, fading to 0 by

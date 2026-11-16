@@ -792,7 +792,10 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   every uniform of the linked program (`ShaderInstanceMixin.updateLocations`): it threw on a function declared without
   its body, wrote a while loop's body without semicolons, and warned of every uniform block member that is not an
   array of a kind it knows, 2,322 lines a start. The 1.21.1 shaders now avoid all three, their blocks rows of ints or
-  floats, which the play tests' `quiet` check holds them to.
+  floats, which the play tests' `quiet` check holds them to. Its writer also puts every sum and product in parentheses
+  but no conditional, so a conditional inside a sum is written out as another expression, which compiles: the face's
+  shade, `squared.y * (y < 0 ? down : up)`, shaded every wall as if it faced up, so light on walls kept 60% of its
+  strength under Veil (`cove` +47 against +30, `end` +61 where it reads +102); a conditional now stands alone.
   Spot lights (15 November 2026): Veil 4.3 has no spot light, so a spot becomes an area light no wider than a point at
   its place, its face turned to its aim and its angle the spot's outer cone. Veil fades it smoothly from straight out to
   nothing at that angle, so it lights nothing past the outer cone, as ours does, but keeps full strength only straight
