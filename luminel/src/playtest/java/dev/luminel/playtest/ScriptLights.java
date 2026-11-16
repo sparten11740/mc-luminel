@@ -4,6 +4,7 @@ import dev.luminel.api.Light;
 import dev.luminel.api.LightGroup;
 import dev.luminel.api.LightHandle;
 import dev.luminel.api.LuminelApi;
+import dev.luminel.api.PoseSource;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -60,6 +61,11 @@ final class ScriptLights {
     /** Eases the colour and intensity of the lights between ticks, as groups do unless told not to, or not. */
     void smooth(boolean on) {
         group().smooth(on);
+    }
+
+    /** Has the lights move with the pose given, read as its own coordinates, or stay in the world's for null. */
+    void follow(PoseSource pose) {
+        group().follow(pose);
     }
 
     /** The lights still placed, by name, in the order first placed. */

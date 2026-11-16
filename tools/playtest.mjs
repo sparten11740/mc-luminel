@@ -1390,6 +1390,10 @@ const CABIN_REACH = 8;
 const CABIN_CAMERA = 2.6;
 const CABIN_OUTSIDE = 2.5;
 const CABIN_TURN = 45;
+// How far the floor's tint under the light posed by the ship, in its plot's coordinates, may stray from its tint under
+// the light given in the plot, as a share of that: the same light aboard, it lights the floor alike. One posed but not
+// known to be aboard is lit as a light in the open world round the ship would be (+77 against +196).
+const CABIN_POSED_LIKE = 0.1;
 // The ship the roof check builds: a table, its top of grey concrete five blocks square on four legs so many blocks high
 // at its corners; a red light two blocks over its top, of this reach, so far out that the pad past the table's
 // shadow lies within it; the pad spot past the table's edge so far east of the light, in blocks, and how far west the
@@ -1446,7 +1450,9 @@ function readCabin(node, steps, cabin, outside, centre) {
 
 // A ship's blocks stop light as the world's do (docs/plan.md 5): a red light in a closed cabin aboard a ship tints the
 // cabin's floor and leaves the pad outside the cabin's wall, within its reach, as it was; again once the ship is turned
-// 45 degrees. Without ships' shadows the light passes the cabin's walls to the pad. Skipped without Sable.
+// 45 degrees, and again given in a pose of the ship in its plot's coordinates, as a mod's own may be, which lights the
+// floor as the light given in the plot does. Without ships' shadows the light passes the cabin's walls to the pad.
+// Skipped without Sable.
 function checkShipCabin(node, start) {
   if (!shipShadowsHere(node, "ship-cabin")) {
     return;
@@ -1465,15 +1471,21 @@ function checkShipCabin(node, start) {
       + `wait ${SETTLE}`, cabin, outside, centre);
     photographCabin(node, cabin, "cabin-turned");
     const turned = readCabin(node, "luminel:light remove cabin", cabin, outside, centre);
+    const posedLit = readCabin(node, `luminel:pose ship ${pos(cabin.light)}; luminel:light add cabin `
+      + `${pos(cabin.light)} colour=red reach=${CABIN_REACH}`, cabin, outside, centre);
     const [floor, pad] = [change(before, lit, "floor", "r"), change(before, lit, "outside", "r")];
     const [turnedFloor, turnedPad] = [change(turned, turnedLit, "floor", "r"),
       change(turned, turnedLit, "outside", "r")];
+    const [posedFloor, posedPad] = [change(turned, posedLit, "floor", "r"), change(turned, posedLit, "outside", "r")];
     expect(floor >= LIT && Math.abs(pad) < STILL && turnedFloor >= LIT && Math.abs(turnedPad) < STILL,
       "a light in a closed cabin aboard a ship lights its floor and not the pad outside its wall, turned or not",
       `floor +${floor}, pad outside ${pad}; turned ${CABIN_TURN} degrees: floor +${turnedFloor}, pad outside `
         + `${turnedPad}`);
+    expect(Math.abs(posedFloor - turnedFloor) <= turnedFloor * CABIN_POSED_LIKE && Math.abs(posedPad) < STILL,
+      "posed by the ship in its plot's coordinates, as a mod's own pose may, the light is still aboard, lit alike",
+      `floor +${posedFloor} against +${turnedFloor} given in the plot, pad outside ${posedPad}`);
   } finally {
-    send(node, `?luminel:light clear; ?server sable remove ${cabin.ship.id}`);
+    send(node, `?luminel:light clear; ?luminel:pose none; ?server sable remove ${cabin.ship.id}`);
   }
 }
 
@@ -1635,7 +1647,7 @@ const CHECKS = {
   },
   "ship-cabin": {
     run: checkShipCabin, smoke: false,
-    about: "a light in a closed cabin aboard a Sable ship lights its floor and not the pad outside, turned or not",
+    about: "a light in a closed cabin aboard a Sable ship lights its floor and not the pad outside, turned or posed",
   },
   "ship-roof": {
     run: checkShipRoof, smoke: false,

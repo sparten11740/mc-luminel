@@ -41,9 +41,10 @@ import net.minecraft.world.phys.Vec3;
  * draws the lights under a shader pack or leaves them out under one, as the player's setting does; {@code shadows}
  * lets solid blocks stop the lights or not, as the player's setting does too; {@code shipshadows} lets the blocks
  * of Sable's ships stop them or holds ships' shadows off, for the ship checks' negative controls; {@code smooth} eases
- * the script's lights between ticks or draws them as set; and {@code watch} records, frame by frame, the colour and
- * intensity a light is handed to the backend with. Built only into development runs, and
- * handed the client by {@code compat.PlayTests} while the mod loads, when Blockpilot is there.
+ * the script's lights between ticks or draws them as set; {@code pose} has them follow a Sable ship's pose in its
+ * plot's coordinates, as a mod's own pose may; and {@code watch} records, frame by frame, the colour and intensity a
+ * light is handed to the backend with. Built only into development runs, and handed the client by {@code
+ * compat.PlayTests} while the mod loads, when Blockpilot is there.
  */
 public final class PlayTestCommands {
     /** The group Blockpilot's help lists the commands under. */
@@ -60,6 +61,9 @@ public final class PlayTestCommands {
     /** The words that turn shadows on and off. */
     private static final String ON = "on";
     private static final String OFF = "off";
+    /** The words that have the script's lights follow a ship's pose, or none. */
+    private static final String SHIP = "ship";
+    private static final String NONE = "none";
 
     private final LuminelClient client;
     private final ScriptLights lights = new ScriptLights();
@@ -193,6 +197,15 @@ public final class PlayTestCommands {
                 + " told not to, or draws each as set from the next frame")
             .field("setting", "on or off, as asked")
             .example("luminel:smooth off"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("pose", commands::pose)
+            .group(HELP_GROUP)
+            .form(form -> form.keyword("pose", SHIP).arg("at", ArgType.POSITION))
+            .form(form -> form.keyword("pose", NONE))
+            .help("from the next frame has the script's lights follow the pose of the Sable ship whose plot holds"
+                + " <at>, the lights read in its plot's coordinates, as a mod's own pose for a ship may give them, or"
+                + " puts them back in the world's coordinates")
+            .field("pose", "ship or none, as asked")
+            .example("luminel:pose ship 20481034.5,130.5,20481034.5"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("watch", commands::watch)
             .group(HELP_GROUP)
             .form(form -> form.keyword("op", "start").arg("at", ArgType.POSITION))
@@ -420,6 +433,17 @@ public final class PlayTestCommands {
         boolean on = args.word("setting").equals(ON);
         lights.smooth(on);
         return Result.ok(new Fields().put("setting", on ? ON : OFF));
+    }
+
+    /** What luminel:pose answers: the script's lights follow a ship's pose in its plot's coordinates, or none. */
+    private Result pose(CommandContext context, Args args) throws CommandException {
+        if (args.word("pose").equals(NONE)) {
+            lights.follow(null);
+            return Result.ok(new Fields().put("pose", NONE));
+        }
+        Position at = context.resolve(args.position("at"));
+        lights.follow(new ShipPose(client.sable(), at.x(), at.z()));
+        return Result.ok(new Fields().put("pose", SHIP));
     }
 
     /** What luminel:watch answers: watching starts at a light's place, or stops with a row for each frame seen. */
