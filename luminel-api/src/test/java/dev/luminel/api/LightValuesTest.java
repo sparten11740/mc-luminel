@@ -167,4 +167,21 @@ class LightValuesTest {
         assertThrows(IllegalArgumentException.class, () -> Light.reachOfLevel(0));
         assertThrows(IllegalArgumentException.class, () -> Light.reachOfLevel(16));
     }
+
+    @Test
+    void aLightStandsInForItsBlocksGameLightOnlyOnceTold() {
+        PointLight lamp = PointLight.at(1.5, 2.5, 3.5).colour(0x60C8FF);
+        assertFalse(lamp.standsIn(), "a new light");
+        PointLight standing = lamp.standingIn(true);
+        assertTrue(standing.standsIn());
+        assertFalse(lamp.standsIn(), "the light it was made from");
+        assertNotEquals(lamp, standing, "standing in is part of the light's value");
+        assertEquals(standing, lamp.reach(8).standingIn(true), "and of nothing else");
+        assertEquals(lamp, standing.standingIn(false));
+        assertTrue(standing.colour(0xFF0000).intensity(0.5F).reach(3).facing(0, 1, 0).movedTo(4, 5, 6).standsIn(),
+            "kept through every other step");
+        assertTrue(standing.toString().contains("standing in"), standing.toString());
+        assertTrue(SegmentLight.between(0, 0, 0, 4, 0, 0).standingIn(true).standsIn());
+        assertTrue(SpotLight.at(0, 0, 0).standingIn(true).cone(10, 20).aim(1, 0, 0).standsIn());
+    }
 }

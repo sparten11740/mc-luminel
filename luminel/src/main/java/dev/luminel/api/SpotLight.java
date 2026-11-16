@@ -121,6 +121,11 @@ public final class SpotLight extends Light {
     }
 
     @Override
+    public SpotLight standingIn(boolean standsIn) {
+        return new SpotLight(x, y, z, shine().standingIn(standsIn), innerAngle, outerAngle);
+    }
+
+    @Override
     public boolean equals(Object other) {
         return other instanceof SpotLight light && Double.compare(x, light.x) == 0
             && Double.compare(y, light.y) == 0 && Double.compare(z, light.z) == 0

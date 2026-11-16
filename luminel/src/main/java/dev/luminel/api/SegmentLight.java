@@ -85,6 +85,11 @@ public final class SegmentLight extends Light {
     }
 
     @Override
+    public SegmentLight standingIn(boolean standsIn) {
+        return new SegmentLight(x1, y1, z1, x2, y2, z2, shine().standingIn(standsIn));
+    }
+
+    @Override
     public boolean equals(Object other) {
         return other instanceof SegmentLight light && Double.compare(x1, light.x1) == 0
             && Double.compare(y1, light.y1) == 0 && Double.compare(z1, light.z1) == 0

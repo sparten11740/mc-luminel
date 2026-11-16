@@ -62,6 +62,11 @@ public final class PointLight extends Light {
     }
 
     @Override
+    public PointLight standingIn(boolean standsIn) {
+        return new PointLight(x, y, z, shine().standingIn(standsIn));
+    }
+
+    @Override
     public boolean equals(Object other) {
         return other instanceof PointLight light && Double.compare(x, light.x) == 0
             && Double.compare(y, light.y) == 0 && Double.compare(z, light.z) == 0 && shine().equals(light.shine());

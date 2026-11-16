@@ -3,7 +3,9 @@ public abstract class dev.luminel.api.Light {
   public abstract dev.luminel.api.Light facing(double, double, double);
   public abstract dev.luminel.api.Light intensity(float);
   public abstract dev.luminel.api.Light reach(float);
+  public abstract dev.luminel.api.Light standingIn(boolean);
   public boolean hasFacing();
+  public boolean standsIn();
   public double facingX();
   public double facingY();
   public double facingZ();
@@ -64,12 +66,14 @@ public final class dev.luminel.api.LightStatus {
   public boolean equals(java.lang.Object);
   public boolean shaderPack();
   public boolean shadows();
+  public boolean standIns();
   public dev.luminel.api.LightStatus backend(java.lang.String);
   public dev.luminel.api.LightStatus drawing(boolean);
   public dev.luminel.api.LightStatus kinds(java.util.Set<java.lang.Class<? extends dev.luminel.api.Light>>);
   public dev.luminel.api.LightStatus maxLights(int);
   public dev.luminel.api.LightStatus shaderPack(boolean);
   public dev.luminel.api.LightStatus shadows(boolean);
+  public dev.luminel.api.LightStatus standIns(boolean);
   public int hashCode();
   public int maxLights();
   public java.lang.String backend();
@@ -92,11 +96,13 @@ public final class dev.luminel.api.PointLight extends dev.luminel.api.Light {
   public dev.luminel.api.Light facing(double, double, double);
   public dev.luminel.api.Light intensity(float);
   public dev.luminel.api.Light reach(float);
+  public dev.luminel.api.Light standingIn(boolean);
   public dev.luminel.api.PointLight colour(int);
   public dev.luminel.api.PointLight facing(double, double, double);
   public dev.luminel.api.PointLight intensity(float);
   public dev.luminel.api.PointLight movedTo(double, double, double);
   public dev.luminel.api.PointLight reach(float);
+  public dev.luminel.api.PointLight standingIn(boolean);
   public double x();
   public double y();
   public double z();
@@ -111,11 +117,13 @@ public final class dev.luminel.api.SegmentLight extends dev.luminel.api.Light {
   public dev.luminel.api.Light facing(double, double, double);
   public dev.luminel.api.Light intensity(float);
   public dev.luminel.api.Light reach(float);
+  public dev.luminel.api.Light standingIn(boolean);
   public dev.luminel.api.SegmentLight colour(int);
   public dev.luminel.api.SegmentLight facing(double, double, double);
   public dev.luminel.api.SegmentLight intensity(float);
   public dev.luminel.api.SegmentLight movedTo(double, double, double, double, double, double);
   public dev.luminel.api.SegmentLight reach(float);
+  public dev.luminel.api.SegmentLight standingIn(boolean);
   public double x1();
   public double x2();
   public double y1();
@@ -133,6 +141,7 @@ public final class dev.luminel.api.SpotLight extends dev.luminel.api.Light {
   public dev.luminel.api.Light facing(double, double, double);
   public dev.luminel.api.Light intensity(float);
   public dev.luminel.api.Light reach(float);
+  public dev.luminel.api.Light standingIn(boolean);
   public dev.luminel.api.SpotLight aim(double, double, double);
   public dev.luminel.api.SpotLight colour(int);
   public dev.luminel.api.SpotLight cone(float, float);
@@ -140,6 +149,7 @@ public final class dev.luminel.api.SpotLight extends dev.luminel.api.Light {
   public dev.luminel.api.SpotLight intensity(float);
   public dev.luminel.api.SpotLight movedTo(double, double, double);
   public dev.luminel.api.SpotLight reach(float);
+  public dev.luminel.api.SpotLight standingIn(boolean);
   public double x();
   public double y();
   public double z();
