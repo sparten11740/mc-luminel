@@ -74,12 +74,7 @@ public final class DebugReport {
         String text = String.format(Locale.ROOT, "%s #%d %s %s, %06x, reach %.1f, %.1f away: %s", row.owner(),
             row.group(), row.kind(), where(light), light.colour(), light.reach(), row.distance(),
             outcome(client, row));
-        return Component.literal(text).withStyle(switch (row.state().look()) {
-            case DRAWN -> ChatFormatting.GREEN;
-            case CAPPED -> ChatFormatting.YELLOW;
-            case WAITING -> ChatFormatting.AQUA;
-            case NOT_DRAWN -> ChatFormatting.RED;
-        });
+        return Component.literal(text).withColor(row.state().look().rgb());
     }
 
     /** Where a light lies: its point or its stretch's ends, and its facing or a spot light's aim and cone. */

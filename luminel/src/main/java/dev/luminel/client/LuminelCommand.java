@@ -18,6 +18,7 @@ import dev.luminel.api.PointLight;
 import dev.luminel.api.SegmentLight;
 import dev.luminel.backend.BackendSelector;
 import dev.luminel.lights.Inspection;
+import dev.luminel.lights.LightState;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
@@ -336,7 +337,7 @@ public final class LuminelCommand<S> {
     private int debug(CommandContext<S> context, boolean on) {
         client.debug().on(on);
         feedback.success(context.getSource(), Component.literal(on
-            ? "Debug overlay on: green drawn, yellow past the cap, aqua waiting for shadows, red not drawn"
+            ? "Debug overlay on: " + LightState.Look.legend()
             : "Debug overlay off"));
         return 1;
     }

@@ -1,5 +1,8 @@
 package dev.luminel.lights;
 
+import java.util.Arrays;
+import java.util.stream.Collectors;
+
 /**
  * How a placed light stood in the last frame, for the debugging commands and overlay: drawn, or the one reason it was
  * not, the first that applies in the order listed after the drawn states.
@@ -19,9 +22,31 @@ public enum LightState {
     PAST_CAP(Look.CAPPED, "ranked below the backend's cap"),
     OUT_OF_SIGHT_PAST_CAP(Look.CAPPED, "out of sight, ranked below the backend's cap");
 
-    /** How the overlay colours a light: drawn, held back by the backend's cap, waiting, or not drawn. */
+    /** How the overlay and the debugging commands colour a light: drawn, held back by a cap, waiting, or not drawn. */
     public enum Look {
-        DRAWN, CAPPED, WAITING, NOT_DRAWN
+        DRAWN(0x55FF55, "green drawn"),
+        CAPPED(0xFFDD33, "yellow past the cap"),
+        WAITING(0x55FFFF, "aqua waiting for shadows"),
+        NOT_DRAWN(0xFF5555, "red not drawn");
+
+        private final int rgb;
+        /** The colour's name and what it says, for the legend. */
+        private final String meaning;
+
+        Look(int rgb, String meaning) {
+            this.rgb = rgb;
+            this.meaning = meaning;
+        }
+
+        /** The colour, as 0xRRGGBB. */
+        public int rgb() {
+            return rgb;
+        }
+
+        /** Each colour and what it says, for the line turning the overlay on. */
+        public static String legend() {
+            return Arrays.stream(values()).map(look -> look.meaning).collect(Collectors.joining(", "));
+        }
     }
 
     private final Look look;

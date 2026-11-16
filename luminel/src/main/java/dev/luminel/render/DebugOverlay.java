@@ -3,7 +3,6 @@ package dev.luminel.render;
 import dev.luminel.lights.DrawnLight;
 import dev.luminel.lights.Inspection;
 import dev.luminel.lights.LightRegistry;
-import dev.luminel.lights.LightState;
 
 /**
  * The debug overlay {@code /luminel debug on} shows until turned off or the game restarts: each placed light near the
@@ -27,11 +26,8 @@ public final class DebugOverlay {
     private static final int EDGES_ALONG_AXIS = 4;
     /** How near a unit vector may come to straight up before another is crossed with it for one at right angles. */
     private static final double NEARLY_UP = 0.9;
-    /** The overlay's colours, ARGB: drawn green, held back by the cap yellow, waiting aqua, not drawn red. */
-    private static final int DRAWN = 0xFF55FF55;
-    private static final int CAPPED = 0xFFFFDD33;
-    private static final int WAITING = 0xFF55FFFF;
-    private static final int NOT_DRAWN = 0xFFFF5555;
+    /** The alpha of the overlay's lines, wholly opaque, as ARGB's top byte. */
+    private static final int OPAQUE = 0xFF000000;
 
     private boolean on;
 
@@ -61,7 +57,7 @@ public final class DebugOverlay {
 
     private static void draw(Inspection.LightRow row, Lines lines) {
         DrawnLight light = row.light();
-        int argb = colour(row.state().look());
+        int argb = OPAQUE | row.state().look().rgb();
         cross(lines, light.x1(), light.y1(), light.z1(), argb);
         double middleX = (light.x1() + light.x2()) / 2;
         double middleY = (light.y1() + light.y2()) / 2;
@@ -82,15 +78,6 @@ public final class DebugOverlay {
         if (light.hasCone()) {
             cone(lines, light, argb);
         }
-    }
-
-    private static int colour(LightState.Look look) {
-        return switch (look) {
-            case DRAWN -> DRAWN;
-            case CAPPED -> CAPPED;
-            case WAITING -> WAITING;
-            case NOT_DRAWN -> NOT_DRAWN;
-        };
     }
 
     /** A small cross along the three axes at a place. */
