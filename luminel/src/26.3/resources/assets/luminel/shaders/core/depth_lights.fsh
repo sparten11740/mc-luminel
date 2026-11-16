@@ -146,6 +146,8 @@ struct Lit {
     // the same light, so it is worked out again only as that changes.
     float hangsIn;
     vec3 surface;
+    // How that surface grows a light near the light's source (luminelNearSource), worked out with it.
+    vec2 nearSource;
     // What the lights are screened into: the scene, or, under lights standing in for their blocks' game light, the
     // scene with that light taken out as far as those lights cover the pixel.
     vec3 base;
@@ -178,11 +180,9 @@ int listedLight(int entry) {
     return luminelListedLight(texelFetch(TileSampler, luminelTileTexel(entry), 0));
 }
 
-// Adds a light of the lights' block to a pixel.
-void addLight(int light, inout Lit lit) {
-    vec4 colour = Lights[light * 4 + 2];
-    vec3 one = luminelShadeInCone(lit.position, lit.normal, Lights[light * 4], Lights[light * 4 + 1], colour,
-        Lights[light * 4 + 3]);
+// Adds to a pixel what a light of the lights' block gives it, past its shadow and on the pixel's surface: one, as
+// luminelShadeInConeMeasured gave it with distanceSquared, and colour the light's colour vec4.
+void screenIn(int light, vec4 colour, vec3 one, float distanceSquared, inout Lit lit) {
     if (Shadowed != 0) {
         one *= luminelVolumeVisibility(lit.volumePlace, one, Shadows[light]);
     }
@@ -193,15 +193,28 @@ void addLight(int light, inout Lit lit) {
         vec4 gameLight = luminelGameLightUnder(lit.fromGrid, lit.near, lit.faceShade, hanging,
             luminelAboardShip(colour));
         lit.surface = luminelSurface(lit.scene, gameLight.rgb, gameLight.a);
+        lit.nearSource = luminelNearSource(lit.surface);
     }
     // Taking on the surface's colour, near its source as far as the surface's brightness lets it, and grown by what
     // the surface showed, then screened into what the lights before it left, as the blend screens them all into the
     // scene.
-    vec3 onSurface = luminelOnSurface(one, lit.surface, lit.position, Lights[light * 4], Lights[light * 4 + 1]);
+    vec3 onSurface = luminelOnSurface(one, lit.surface, lit.nearSource, distanceSquared);
     lit.light += luminelHeadroomBoost(onSurface, lit.base, LUMINEL_HEADROOM_BOOST) * (1.0 - lit.light);
 #else
     lit.light += one;
 #endif
+}
+
+// Adds a light of the lights' block to a pixel. A light the pixel takes nothing from, out of its reach or behind the
+// surface, is let go there: its shadow is not read and nothing is screened in.
+void addLight(int light, inout Lit lit) {
+    vec4 colour = Lights[light * 4 + 2];
+    float distanceSquared;
+    vec3 one = luminelShadeInConeMeasured(lit.position, lit.normal, Lights[light * 4], Lights[light * 4 + 1], colour,
+        Lights[light * 4 + 3], distanceSquared);
+    if (max(max(one.r, one.g), one.b) > 0.0) {
+        screenIn(light, colour, one, distanceSquared, lit);
+    }
 }
 
 #ifdef STAND_IN
@@ -303,6 +316,7 @@ void main() {
 #endif
     lit.hangsIn = -1.0;
     lit.surface = vec3(1.0);
+    lit.nearSource = vec2(0.0, 1.0);
     lit.light = vec3(0.0);
     lit.base = lit.scene;
 #ifdef STAND_IN

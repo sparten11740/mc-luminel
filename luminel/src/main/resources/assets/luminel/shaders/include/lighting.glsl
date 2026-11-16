@@ -79,31 +79,34 @@ vec3 luminelNormal(vec3 centre, vec3 left, vec3 right, vec3 below, vec3 above) {
 }
 
 // <shared with luminel.glsl>
+// How far along a stretch its point nearest a position lies, from 0 at its start to 1 at its end: toStart the way from
+// the position to the start, along the way from the start to the end and lengthSquared that way's length squared; 0
+// when the two ends are the same point.
+float luminelAlongStretch(vec3 toStart, vec3 along, float lengthSquared) {
+    return lengthSquared > 0.0 ? clamp(-dot(toStart, along) / lengthSquared, 0.0, 1.0) : 0.0;
+}
+
 // The point of the stretch from start to end nearest a position: start when the two are the same point.
 vec3 luminelNearestOnStretch(vec3 position, vec3 start, vec3 end) {
     vec3 along = end - start;
-    float lengthSquared = dot(along, along);
-    float t = lengthSquared > 0.0 ? clamp(dot(position - start, along) / lengthSquared, 0.0, 1.0) : 0.0;
-    return start + along * t;
+    return start + along * luminelAlongStretch(start - position, along, dot(along, along));
 }
 
-// How much of a light reaches a position from its nearest point, by the way it faces: all of it before the light and
-// level with it, fading out over LUMINEL_BEHIND_FADE behind it, and all of it for a light facing every way (a zero
-// facing).
-float luminelFacingShare(vec3 position, vec3 nearest, vec3 facing) {
-    return clamp(1.0 + dot(position - nearest, facing) / LUMINEL_BEHIND_FADE, 0.0, 1.0);
+// How much of a light reaches a position by the way it faces, toLight the way from the position to the light's
+// nearest point: all of it before the light and level with it, fading out over LUMINEL_BEHIND_FADE behind it, and all
+// of it for a light facing every way (a zero facing).
+float luminelFacingShare(vec3 toLight, vec3 facing) {
+    return clamp(1.0 - dot(toLight, facing) / LUMINEL_BEHIND_FADE, 0.0, 1.0);
 }
 
 // How much of a light's strength is left at a distance (squared, in blocks) from its nearest point: 1 at the light,
-// falling smoothly to 0 at its reach and nothing beyond.
+// falling smoothly to 0 at its reach and nothing beyond. With share the distance squared as a share of the reach
+// squared, it is (1 - share)^2 / (1 + LUMINEL_DISTANCE_FALLOFF * share), written over one denominator: every light a
+// pixel tries works this out, so it divides once.
 float luminelFalloff(float distanceSquared, float reach) {
     float reachSquared = reach * reach;
-    if (distanceSquared >= reachSquared) {
-        return 0.0;
-    }
-    float share = distanceSquared / reachSquared;
-    float window = 1.0 - share;
-    return window * window / (1.0 + LUMINEL_DISTANCE_FALLOFF * share);
+    float left = max(reachSquared - distanceSquared, 0.0);
+    return left * left / (reachSquared * (reachSquared + LUMINEL_DISTANCE_FALLOFF * distanceSquared));
 }
 
 // How squarely a surface with that normal faces a stretch of light, from 0 to 1, by the ways from the surface to the
@@ -112,20 +115,34 @@ float luminelFalloff(float distanceSquared, float reach) {
 // its irradiance, Picott's), so a wall square to a strip at its end is lit by the strip running away from it, where the
 // strip's nearest point, the end, would only graze the wall. What lies behind the surface is cut off first, as the
 // surface cannot see it. Both ends the same, it is the cosine towards that point, as for a point light.
-float luminelStretchLambert(vec3 normal, vec3 toStart, vec3 toEnd) {
+//
+// toStart is the way from the surface to the stretch's start, along the way from there to its end and lengthSquared
+// that way's length squared. Every light a pixel tries works this out, so it is kept to what the two ways' heights
+// over the surface, their lengths squared and their dot product give, without either way's unit vector: with s and e
+// the ways (the lower cut off where it meets the surface), their heights h, and p the product of their lengths, the
+// cosine squared is (hs^2 e.e + he^2 s.s + 2 hs he p) / (2 p (p + s.e)), two square roots and two divisions a light.
+float luminelStretchLambert(vec3 normal, vec3 toStart, vec3 along, float lengthSquared) {
     float startHeight = dot(normal, toStart);
-    float endHeight = dot(normal, toEnd);
-    if (max(startHeight, endHeight) <= 0.0) {
-        return 0.0;
-    }
-    if (startHeight < 0.0) {
-        toStart = mix(toStart, toEnd, startHeight / (startHeight - endHeight));
-    } else if (endHeight < 0.0) {
-        toEnd = mix(toEnd, toStart, endHeight / (endHeight - startHeight));
-    }
-    vec3 bisector = toStart * inversesqrt(max(dot(toStart, toStart), 1e-8))
-        + toEnd * inversesqrt(max(dot(toEnd, toEnd), 1e-8));
-    return max(dot(normal, bisector), 0.0) * inversesqrt(max(dot(bisector, bisector), 1e-8));
+    float endHeight = startHeight + dot(normal, along);
+    float startSquared = dot(toStart, toStart);
+    float startAlong = dot(toStart, along);
+    float endSquared = startSquared + 2.0 * startAlong + lengthSquared;
+    float across = startSquared + startAlong;
+    bool startLower = startHeight < endHeight;
+    float lower = min(startHeight, endHeight);
+    float higher = max(startHeight, endHeight);
+    float lowerSquared = startLower ? startSquared : endSquared;
+    float higherSquared = startLower ? endSquared : startSquared;
+    // How far towards the higher end the lower is cut off, and that way's length squared and dot product once it is.
+    float cut = lower < 0.0 ? lower / min(lower - higher, -1e-8) : 0.0;
+    float cutSquared = max(lowerSquared
+        + cut * (2.0 * (across - lowerSquared) + cut * (lowerSquared - 2.0 * across + higherSquared)), 0.0);
+    float cutAcross = across + cut * (higherSquared - across);
+    lower = max(lower, 0.0);
+    float lengths = sqrt(cutSquared * higherSquared);
+    float squared = (lower * lower * higherSquared + higher * higher * cutSquared + 2.0 * lower * higher * lengths)
+        / max(2.0 * lengths * (lengths + cutAcross), 1e-12);
+    return higher > 0.0 ? sqrt(min(squared, 1.0)) : 0.0;
 }
 
 // The colour one light adds to a surface at a position with that normal, from the light's four vec4s (one end with its
@@ -133,16 +150,25 @@ float luminelStretchLambert(vec3 normal, vec3 toStart, vec3 toEnd) {
 // Luminel's renderer, world axes relative to the camera in a shader pack. Its falloff from the nearest point of its
 // stretch, how squarely the surface faces the stretch (luminelStretchLambert, lifted along a facing light's facing by
 // LUMINEL_FACING_LIFT as far as the surface turns the same way), and how much of it the way it faces lets through.
-vec3 luminelShade(vec3 position, vec3 normal, vec4 first, vec4 second, vec4 colour, vec4 facing) {
-    vec3 nearest = luminelNearestOnStretch(position, first.xyz, second.xyz);
-    vec3 toLight = nearest - position;
-    float falloff = luminelFalloff(dot(toLight, toLight), first.w);
-    if (falloff <= 0.0) {
-        return vec3(0.0);
-    }
+// distanceSquared is given the distance from the position to that nearest point, squared, for a shader that goes on
+// by it (luminelOnSurface), so the nearest point is found once a light.
+vec3 luminelShadeMeasured(vec3 position, vec3 normal, vec4 first, vec4 second, vec4 colour, vec4 facing,
+    out float distanceSquared) {
+    vec3 toStart = first.xyz - position;
+    vec3 along = second.xyz - first.xyz;
+    float lengthSquared = dot(along, along);
+    vec3 toLight = toStart + along * luminelAlongStretch(toStart, along, lengthSquared);
+    distanceSquared = dot(toLight, toLight);
     vec3 lift = facing.xyz * (LUMINEL_FACING_LIFT * max(dot(normal, facing.xyz), 0.0));
-    float lambert = luminelStretchLambert(normal, first.xyz + lift - position, second.xyz + lift - position);
-    return colour.rgb * (lambert * falloff * luminelFacingShare(position, nearest, facing.xyz));
+    float lambert = luminelStretchLambert(normal, toStart + lift, along, lengthSquared);
+    return colour.rgb
+        * (lambert * luminelFalloff(distanceSquared, first.w) * luminelFacingShare(toLight, facing.xyz));
+}
+
+// The colour one light adds to a surface, as luminelShadeMeasured gives it, for a shader that needs no distance.
+vec3 luminelShade(vec3 position, vec3 normal, vec4 first, vec4 second, vec4 colour, vec4 facing) {
+    float distanceSquared;
+    return luminelShadeMeasured(position, normal, first, second, colour, facing, distanceSquared);
 }
 // </shared with luminel.glsl>
 
@@ -205,9 +231,8 @@ int luminelListedLight(vec4 texel) {
 // and not wholly behind the way it faces. A shader drawing a quad's lights lets a pixel go that no light of the quad
 // reaches before it rebuilds the pixel's normal, the costly part of lighting it.
 bool luminelReaches(vec3 position, vec4 first, vec4 second, vec4 facing) {
-    vec3 nearest = luminelNearestOnStretch(position, first.xyz, second.xyz);
-    vec3 toLight = nearest - position;
-    return dot(toLight, toLight) < first.w * first.w && luminelFacingShare(position, nearest, facing.xyz) > 0.0;
+    vec3 toLight = luminelNearestOnStretch(position, first.xyz, second.xyz) - position;
+    return dot(toLight, toLight) < first.w * first.w && luminelFacingShare(toLight, facing.xyz) > 0.0;
 }
 
 // The cosine of the half-angle a light without a cone is written with for both its cones, a cone open all the way
@@ -239,6 +264,14 @@ bool luminelReachesInCone(vec3 position, vec4 first, vec4 second, vec4 facing) {
 // The colour one light adds to a surface, as luminelShade gives it, times what its cone lets through.
 vec3 luminelShadeInCone(vec3 position, vec3 normal, vec4 first, vec4 second, vec4 colour, vec4 facing) {
     return luminelShade(position, normal, first, second, colour, facing)
+        * luminelConeShare(position, first, second, facing);
+}
+
+// The same, giving distanceSquared the distance from the position to the nearest point of the light's stretch,
+// squared, as luminelShadeMeasured does.
+vec3 luminelShadeInConeMeasured(vec3 position, vec3 normal, vec4 first, vec4 second, vec4 colour, vec4 facing,
+    out float distanceSquared) {
+    return luminelShadeMeasured(position, normal, first, second, colour, facing, distanceSquared)
         * luminelConeShare(position, first, second, facing);
 }
 
@@ -343,16 +376,29 @@ vec3 luminelSurface(vec3 scene, vec3 gameLight, float shading) {
     return mix(vec3(1.0), mix(vec3(brightest), own, seen) / max(brightest, LUMINEL_SURFACE_WHITE), lit);
 }
 
-// The colour one light shows on a surface at a position: light as luminelShade gives it, multiplied by what
-// luminelSurface gives for the surface, and grown near the light's source, its two ends first and second as packed
-// above. Within about a block of the stretch it shines from, the surface shows more of the light than its own colour
-// lets it, by LUMINEL_NEAR_SOURCE_GAIN times the share of white the surface reaches, never more than a white surface
-// shows: so an LED strip on grey concrete, deepslate or dark oak lights the wall by it in its colour, while black wool
-// stays dark, a white surface shows the light as it did, and so does any surface where luminelSurface leaves the light
-// its own colour. The surface's hue is kept, as the whole surface colour grows alike.
-vec3 luminelOnSurface(vec3 light, vec3 surface, vec3 position, vec4 first, vec4 second) {
-    vec3 away = (luminelNearestOnStretch(position, first.xyz, second.xyz) - position) / LUMINEL_NEAR_SOURCE_REACH;
+// How a surface grows a light near the light's source, worked out once for the surface however many lights fall on it
+// (luminelOnSurface): x how much more of a light the surface shows right at the light's source,
+// LUMINEL_NEAR_SOURCE_GAIN times the share of white the surface's own colour reaches, and 0 for a surface showing a
+// light whole, which no nearness can grow; y the most a light grows there, to what a white surface shows.
+vec2 luminelNearSource(vec3 surface) {
     float brightest = max(max(surface.r, surface.g), surface.b);
-    float gain = 1.0 + LUMINEL_NEAR_SOURCE_GAIN * brightest * exp(-dot(away, away));
-    return light * surface * min(gain, 1.0 / max(brightest, 1e-4));
+    float gain = brightest < 1.0 ? LUMINEL_NEAR_SOURCE_GAIN * brightest : 0.0;
+    return vec2(gain, 1.0 / max(brightest, 1e-4));
+}
+
+// The colour one light shows on a surface: light as luminelShadeMeasured gives it, with the distance squared to the
+// nearest point of its stretch that gave too, multiplied by what luminelSurface gives for the surface, and grown near
+// the light's source by nearSource, luminelNearSource of that surface. Within about a block of the stretch it shines
+// from, the surface shows more of the light than its own colour lets it, by LUMINEL_NEAR_SOURCE_GAIN times the share
+// of white the surface reaches, never more than a white surface shows: so an LED strip on grey concrete, deepslate or
+// dark oak lights the wall by it in its colour, while black wool stays dark, a white surface shows the light as it
+// did, and so does any surface where luminelSurface leaves the light its own colour. The surface's hue is kept, as the
+// whole surface colour grows alike.
+vec3 luminelOnSurface(vec3 light, vec3 surface, vec2 nearSource, float distanceSquared) {
+    float gain = nearSource.y;
+    if (nearSource.x > 0.0) {
+        float near = exp(-distanceSquared / (LUMINEL_NEAR_SOURCE_REACH * LUMINEL_NEAR_SOURCE_REACH));
+        gain = min(1.0 + nearSource.x * near, nearSource.y);
+    }
+    return light * surface * gain;
 }
