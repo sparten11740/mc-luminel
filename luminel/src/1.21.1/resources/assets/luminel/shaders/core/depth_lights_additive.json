@@ -6,7 +6,8 @@
         { "name": "SceneSampler" },
         { "name": "LightmapSampler" },
         { "name": "GameLightSampler" },
-        { "name": "VolumeSampler" }
+        { "name": "VolumeSampler" },
+        { "name": "TileSampler" }
     ],
     "uniforms": [
         {

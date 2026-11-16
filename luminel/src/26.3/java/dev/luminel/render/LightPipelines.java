@@ -19,9 +19,9 @@ import net.minecraft.resources.Identifier;
 /**
  * The render pipelines of the depth renderer, one for each shaping mode: the same shaders
  * ({@code assets/luminel/shaders/core/depth_lights.vsh} and {@code .fsh}) compiled with that mode's define, drawing
- * quads over the part of the screen their lights reach, each blended into the main colour target's colour without
+ * one quad over the part of the screen the lights reach, blended into the main colour target's colour without
  * touching its alpha: the default shaping screened into it, the others added. Each takes the game's own projection
- * buffer beside the renderer's uniforms, since the quads are drawn through that projection and the shader inverts it,
+ * buffer beside the renderer's uniforms, since the quad is drawn through that projection and the shader inverts it,
  * and a copy of the scene, which every mode shapes its light by: the default grows each light by the share of the
  * headroom the surface had filled and takes on the surface's own colour, reading the game's lightmap and the grid of
  * the game's light round the camera as well to find it, the others multiply by the scene's colour or hue. Each reads
@@ -33,11 +33,11 @@ import net.minecraft.resources.Identifier;
 public final class LightPipelines {
     /**
      * The uniform blocks the renderer fills each frame, as the shaders name them: the frame's, the lights' and the
-     * lights' volumes'.
+     * quad's.
      */
     public static final String FRAME_UNIFORM = "LuminelFrame";
     public static final String LIGHTS_UNIFORM = "LuminelLights";
-    public static final String VOLUMES_UNIFORM = "LuminelVolumes";
+    public static final String QUAD_UNIFORM = "LuminelQuad";
     /** The game's projection buffer, as its own include ({@code minecraft:projection.glsl}) names it. */
     public static final String PROJECTION_UNIFORM = "Projection";
     /** The main target's depth, read as a texture. */
@@ -55,6 +55,8 @@ public final class LightPipelines {
     public static final String SHADOWS_UNIFORM = "LuminelShadows";
     /** The lights' visibility volumes, a texture read with linear filtering. */
     public static final String VOLUME_SAMPLER = "VolumeSampler";
+    /** The texture the tiles list the lights in, a texel a tile and then a texel an entry, read as it is. */
+    public static final String TILE_SAMPLER = "TileSampler";
     /** The colour format of the main target, which the pipelines draw into and the renderer checks before drawing. */
     public static final GpuFormat TARGET_FORMAT = GpuFormat.RGBA8_UNORM;
     /** The define the shaders pick their mode by. */
@@ -75,11 +77,12 @@ public final class LightPipelines {
     private static final BindGroupLayout LIGHTS_LAYOUT = BindGroupLayout.builder()
         .withUniform(FRAME_UNIFORM, UniformType.UNIFORM_BUFFER)
         .withUniform(LIGHTS_UNIFORM, UniformType.UNIFORM_BUFFER)
-        .withUniform(VOLUMES_UNIFORM, UniformType.UNIFORM_BUFFER)
+        .withUniform(QUAD_UNIFORM, UniformType.UNIFORM_BUFFER)
         .withUniform(SHADOWS_UNIFORM, UniformType.UNIFORM_BUFFER)
         .withUniform(DEPTH_SAMPLER, UniformType.COMBINED_IMAGE_SAMPLER)
         .withUniform(SCENE_SAMPLER, UniformType.COMBINED_IMAGE_SAMPLER)
         .withUniform(VOLUME_SAMPLER, UniformType.COMBINED_IMAGE_SAMPLER)
+        .withUniform(TILE_SAMPLER, UniformType.COMBINED_IMAGE_SAMPLER)
         .build();
     /** What the shapings reading the game's light bind besides: its lightmap and the grid of it round the camera. */
     private static final BindGroupLayout GAME_LIGHT_LAYOUT = BindGroupLayout.builder()

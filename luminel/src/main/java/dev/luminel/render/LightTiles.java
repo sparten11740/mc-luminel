@@ -4,7 +4,8 @@ import java.util.Arrays;
 
 /**
  * The tiles of the view a shader pack looks its lights up by (docs/shader-packs.md), so that a pack lighting every
- * surface as it draws it tests a handful of lights a pixel rather than every light. The tiles are a grid of rectangles
+ * surface as it draws it tests a handful of lights a pixel rather than every light, and our own renderer's one quad
+ * likewise ({@link TiledLights}). The tiles are a grid of rectangles
  * of view slopes, x and y over the distance in front of the camera in view space, which a perspective projection maps
  * to rectangles on screen; the grid is laid over the part of the view the lights reach, no farther than
  * {@link #MOST_SLOPE} either way. Each tile lists the lights whose volume ({@link LightVolume}) overlaps it, in the

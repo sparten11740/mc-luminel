@@ -29,8 +29,8 @@ const int LUMINEL_GAME_LIGHT_SECTION_TEXELS = 64;
 // How far off a lit surface, along its normal, the grid is read, in blocks: in the middle of the block of air before
 // its face, the block the game lights the face by.
 const float LUMINEL_GAME_LIGHT_LIFT = 0.5;
-// How far from the camera, in blocks, the grid's light starts to give way to the game's light where a surface's quad's
-// first light hangs, and where it has given way: the grid holds every block within 48 blocks of the camera.
+// How far from the camera, in blocks, the grid's light starts to give way to the game's light where a surface's
+// light hangs, and where it has given way: the grid holds every block within 48 blocks of the camera.
 const float LUMINEL_GAME_LIGHT_FADE_FROM = 40.0;
 const float LUMINEL_GAME_LIGHT_GONE_AT = 48.0;
 // How the game darkens a face's corner for each of the three blocks round it, in the layer of air before the face,
@@ -106,11 +106,25 @@ float luminelFaceShade(vec3 worldNormal, float downShade, float upShade) {
     return min(squared.x * 0.6 + squared.y * (worldNormal.y < 0.0 ? downShade : upShade) + squared.z * 0.8, 1.0);
 }
 
+// How much the grid's light counts at a pixel, by its view-space position: 1 near the camera, fading to 0 by
+// LUMINEL_GAME_LIGHT_GONE_AT, past which a surface is taken to lie in the light its light hangs in.
+float luminelGameLightNear(vec3 viewPosition) {
+    return 1.0 - smoothstep(LUMINEL_GAME_LIGHT_FADE_FROM, LUMINEL_GAME_LIGHT_GONE_AT, length(viewPosition));
+}
+
+// The game's own light on a pixel's surface under one of the lights lighting it, as luminelGameLightAt gives it for a
+// light hanging in `hanging`, aboard a ship or not, from what it gives for no light at all (fromGrid: hanging black,
+// not aboard a ship), so that a shader lighting a pixel with many lights reads the grid once for the pixel and takes
+// each light's own from here. near is luminelGameLightNear of the pixel and faceShade its luminelFaceShade.
+vec4 luminelGameLightUnder(vec4 fromGrid, float near, float faceShade, vec3 hanging, bool aboardShip) {
+    return aboardShip ? vec4(hanging, faceShade) : vec4(fromGrid.rgb + hanging * (1.0 - near), fromGrid.a);
+}
+
 // The game's own light on a pixel's surface and how the game shaded the surface, for luminelSurface: x y z the colour
 // of the light, w the shading for the face's facing (faceShades: the dimension's facing down and up) and its corners.
 // viewPosition and worldNormal are the pixel's; gridPlace is luminelGridPlace of the place LUMINEL_GAME_LIGHT_LIFT off
 // the surface, and cameraInGrid the camera's block modulo the grid's edge; hanging is the game's light where the
-// pixel's quad's first light hangs, which a surface beyond the grid is taken to lie in, and so is one lit by a light
+// light lighting the pixel hangs, which a surface beyond the grid is taken to lie in, and so is one lit by a light
 // aboard one of Sable's ships (aboardShip), whose blocks the game lights with their plot's light, which the grid round
 // the camera does not hold. A face whose own block of air is dark enough that even a level more of each light, the
 // most its open neighbours can give it, stays below LUMINEL_SURFACE_DIM is taken to lie in that light, unread
@@ -118,7 +132,7 @@ float luminelFaceShade(vec3 worldNormal, float downShade, float upShade) {
 vec4 luminelGameLightAt(vec3 viewPosition, vec3 worldNormal, vec3 gridPlace, vec3 cameraInGrid, vec3 hanging,
     bool aboardShip, vec2 faceShades) {
     float shade = luminelFaceShade(worldNormal, faceShades.x, faceShades.y);
-    float near = 1.0 - smoothstep(LUMINEL_GAME_LIGHT_FADE_FROM, LUMINEL_GAME_LIGHT_GONE_AT, length(viewPosition));
+    float near = luminelGameLightNear(viewPosition);
     if (near <= 0.0 || aboardShip) {
         return vec4(hanging, shade);
     }

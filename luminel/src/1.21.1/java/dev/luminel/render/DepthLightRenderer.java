@@ -28,17 +28,18 @@ import org.lwjgl.opengl.GL31;
 
 /**
  * Our own backend on 1.21.1: lights the opaque world from its depth buffer alone, in one pass after the opaque world is
- * drawn, as the 1.21.11 renderer does, drawing the lights as quads over only the part of the screen they can reach
- * ({@link LightVolume}), lights crowding the same part sharing one ({@link LightQuads}), all of them in one instanced
- * draw, so that a light costs the pixels it covers rather than the whole screen. Each pixel's position comes back from
+ * drawn, as the 1.21.11 renderer does, drawing the lights with one quad over only the part of the screen they can reach
+ * ({@link LightVolume}), each pixel of it trying the lights that reach round the camera and those its tile lists
+ * ({@link TiledLights}), so that a pixel rebuilds its position and normal once however many lights crowd it and a
+ * light costs the pixels of the tiles it reaches rather than the whole screen. Each pixel's position comes back from
  * its depth and the game's projection of the level (view bobbing included, as the depth was drawn with it), inverted in
- * the shader; a pixel beyond the reach of its quad's lights is let go there, and the rest take their normal from the
+ * the shader; a pixel beyond the reach of its lights is let go there, and the rest take their normal from the
  * positions of their neighbours and the lights in reach. In the default additive shaping the light is screen-blended:
  * each light, first taking on some of a coloured surface's own colour (found with the game's lightmap, which tells the
  * colour of the game's own light where the light hangs) and grown by the share of the headroom the surface had filled
- * (read from a copy of the scene taken before the first quad), takes its share of the headroom up to white that the
+ * (read from a copy of the scene taken before the quad), takes its share of the headroom up to white that the
  * scene and the other lights have left, so overlapping lights never push a surface past white, keep their gradients
- * where adding them would clip, and come out the same in any order (see {@link #drawQuads}). 1.21.1 predates the render
+ * where adding them would clip, and come out the same in any order (see {@link #drawQuad}). 1.21.1 predates the render
  * pipeline API, so the pass is plain OpenGL: a core shader of the game's ({@link LightShaders}), the uniform blocks in
  * GL uniform buffers bound by hand (1.21.1's uniforms know no blocks), and a framebuffer of its own holding only the
  * main target's colour texture, so that the main depth texture is read while drawing into a framebuffer it is not
@@ -58,7 +59,7 @@ public final class DepthLightRenderer implements Backend {
     /** How the overworld shades a block's face facing down and facing up, taken while no level is loaded. */
     private static final float OVERWORLD_DOWN_SHADE = 0.5F;
     private static final float OVERWORLD_UP_SHADE = 1F;
-    /** The vertices of a light's quad: two triangles. */
+    /** The vertices of the quad the lights are drawn with: two triangles. */
     private static final int QUAD_VERTICES = 6;
     /** Which of the textures the game hands its shaders is the lightmap: the third, its shaders' Sampler2. */
     private static final int LIGHTMAP_SHADER_TEXTURE = 2;
@@ -70,7 +71,7 @@ public final class DepthLightRenderer implements Backend {
         .order(ByteOrder.nativeOrder());
     private final ByteBuffer lightsBlock = ByteBuffer.allocateDirect(LightBlocks.LIGHTS_BYTES)
         .order(ByteOrder.nativeOrder());
-    private final ByteBuffer volumesBlock = ByteBuffer.allocateDirect(LightBlocks.VOLUMES_BYTES)
+    private final ByteBuffer quadBlock = ByteBuffer.allocateDirect(LightBlocks.QUAD_BYTES)
         .order(ByteOrder.nativeOrder());
     private final ByteBuffer shadowsBlock = ByteBuffer.allocateDirect(VisibilityVolumes.BLOCK_BYTES)
         .order(ByteOrder.nativeOrder());
@@ -79,7 +80,7 @@ public final class DepthLightRenderer implements Backend {
     /** The GL uniform buffers the blocks are uploaded to, made on the first frame drawn; 0 until then. */
     private int frameBuffer;
     private int lightsBuffer;
-    private int volumesBuffer;
+    private int quadBuffer;
     private int shadowsBuffer;
     private int shipShadowsBuffer;
     /** The lights' visibility volumes, worked out on the CPU. */
@@ -88,13 +89,17 @@ public final class DepthLightRenderer implements Backend {
     private int volumeTexture;
     private int volumeWidth;
     private int volumeHeight;
+    /** The frame's lights laid out for the one quad, and the GL texture its tiles list them in; 0 until first drawn. */
+    private final TiledLights tiled = new TiledLights();
+    private final ByteBuffer tileTexels = ByteBuffer.allocateDirect(TiledLights.BYTES);
+    private int tileTexture;
     /**
      * The GL texture holding the game's light round the camera, a byte a block as {@link GameLightGrid} lays it out,
      * and the grid last uploaded into it, so that a grid made anew is uploaded whole; 0 and null until first drawn.
      */
     private int gameLightTexture;
     private GameLightGrid uploadedGameLight;
-    /** The vertex array the quads are drawn with, holding no vertices; 0 until first drawn. */
+    /** The vertex array the quad is drawn with, holding no vertices; 0 until first drawn. */
     private int noVertices;
     /** The framebuffer drawn into, holding only the main colour texture; 0 until first drawn. */
     private int lightTarget;
@@ -171,6 +176,7 @@ public final class DepthLightRenderer implements Backend {
             return;
         }
         uploadVolumes();
+        uploadTiles();
         if (mode.readsGameLight()) {
             uploadGameLight(frame.gameLight());
         }
@@ -180,6 +186,7 @@ public final class DepthLightRenderer implements Backend {
         shader.setSampler(LightShaders.SCENE_SAMPLER, sceneCopy);
         shader.setSampler(LightShaders.DEPTH_SAMPLER, target.getDepthTextureId());
         shader.setSampler(LightShaders.VOLUME_SAMPLER, volumeTexture);
+        shader.setSampler(LightShaders.TILE_SAMPLER, tileTexture);
         if (mode.readsGameLight()) {
             shader.setSampler(LightShaders.LIGHTMAP_SAMPLER, lightmapTexture());
             shader.setSampler(LightShaders.GAME_LIGHT_SAMPLER, gameLightTexture);
@@ -188,11 +195,11 @@ public final class DepthLightRenderer implements Backend {
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, lightTarget);
         GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, UniformBlock.FRAME.binding(), frameBuffer);
         GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, UniformBlock.LIGHTS.binding(), lightsBuffer);
-        GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, UniformBlock.VOLUMES.binding(), volumesBuffer);
+        GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, UniformBlock.QUAD.binding(), quadBuffer);
         GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, UniformBlock.SHADOWS.binding(), shadowsBuffer);
         GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, UniformBlock.SHIP_SHADOWS.binding(), shipShadowsBuffer);
         GlStateManager._glBindBuffer(GL31.GL_UNIFORM_BUFFER, 0);
-        drawQuads(shader, mode, count);
+        drawQuad(shader, mode);
         timer.end();
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, bound);
     }
@@ -259,32 +266,32 @@ public final class DepthLightRenderer implements Backend {
     }
 
     /**
-     * Writes the five blocks (OpenGL's depth is never zero-to-one), the lights, their volumes and their shadows'
-     * entries for the lights reaching anything in front of the camera, and the ships' shadows' entries, and uploads
-     * them; how many lights those are. Nothing is uploaded when there are none.
+     * Writes the five blocks (OpenGL's depth is never zero-to-one), the lights and their shadows' entries for the
+     * lights reaching anything in front of the camera, the quad they are drawn with and the ships' shadows' entries,
+     * and uploads them; how many lights those are. Nothing is uploaded when there are none.
      */
     private int upload(Frame frame, List<? extends DrawnLight> taken) {
         if (frameBuffer == 0) {
             frameBuffer = GlStateManager._glGenBuffers();
             lightsBuffer = GlStateManager._glGenBuffers();
-            volumesBuffer = GlStateManager._glGenBuffers();
+            quadBuffer = GlStateManager._glGenBuffers();
             shadowsBuffer = GlStateManager._glGenBuffers();
             shipShadowsBuffer = GlStateManager._glGenBuffers();
         }
         lightsBlock.clear();
-        volumesBlock.clear();
         shadowsBlock.clear();
-        int count = LightBlocks.writeLightsAndVolumes(lightsBlock, volumesBlock, shadowsBlock, volumes,
-            frame.modelView(), frame.cameraPos(), taken, GameLight::texelOf);
+        int count = LightBlocks.writeLights(lightsBlock, shadowsBlock, volumes, frame.modelView(), frame.cameraPos(),
+            taken, GameLight::texelOf, tiled);
         if (count == 0) {
             return 0;
         }
         frameBlock.clear();
         LightBlocks.writeFrame(frameBlock, frame.target().width, frame.target().height, count, false, FAR_DEPTH,
-            frame.modelView(), frame.cameraPos(), faceShade(false), faceShade(true));
+            frame.shadows(), frame.modelView(), frame.cameraPos(), faceShade(false), faceShade(true), tiled);
+        tiled.writeQuad(quadBlock.clear());
         uploadBlock(UniformBlock.FRAME, frameBuffer, frameBlock);
         uploadBlock(UniformBlock.LIGHTS, lightsBuffer, lightsBlock);
-        uploadBlock(UniformBlock.VOLUMES, volumesBuffer, volumesBlock);
+        uploadBlock(UniformBlock.QUAD, quadBuffer, quadBlock);
         uploadBlock(UniformBlock.SHADOWS, shadowsBuffer, shadowsBlock);
         volumes.writeShipEntries(shipShadowsBlock.clear());
         uploadBlock(UniformBlock.SHIP_SHADOWS, shipShadowsBuffer, shipShadowsBlock);
@@ -352,7 +359,33 @@ public final class DepthLightRenderer implements Backend {
         GlStateManager._bindTexture(0);
     }
 
-    /** Writes a rectangle of RGBA8 texels into the texture bound: a volume's, or a section of the game's light. */
+    /**
+     * Writes the tiles' texture, made the first time at the size that holds every light listed in every tile, RGBA8
+     * read texel by texel: the rows this frame's tiles and their lists take, packed one after another.
+     */
+    private void uploadTiles() {
+        if (tileTexture == 0) {
+            tileTexture = TextureUtil.generateTextureId();
+            GlStateManager._bindTexture(tileTexture);
+            GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+            GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+            GlStateManager._texImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, TiledLights.WIDTH, TiledLights.HEIGHT, 0,
+                GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, null);
+        }
+        int rows = tiled.writeTexture(tileTexels.clear());
+        GlStateManager._bindTexture(tileTexture);
+        GlStateManager._pixelStore(GL11.GL_UNPACK_ROW_LENGTH, 0);
+        GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_ROWS, 0);
+        GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_PIXELS, 0);
+        GlStateManager._pixelStore(GL11.GL_UNPACK_ALIGNMENT, TiledLights.TEXEL_BYTES);
+        writeRectangle(0, 0, TiledLights.WIDTH, rows, tileTexels.flip());
+        GlStateManager._bindTexture(0);
+    }
+
+    /**
+     * Writes a rectangle of RGBA8 texels into the texture bound: a volume's, a section of the game's light, or the
+     * tiles' rows.
+     */
     private static void writeRectangle(int x, int y, int width, int height, ByteBuffer texels) {
         GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, x, y, width, height, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, texels);
     }
@@ -371,7 +404,7 @@ public final class DepthLightRenderer implements Backend {
     /**
      * Copies the main colour into the scene copy, remade at the target's size, since a pass cannot read what it writes:
      * every mode shapes its light by the scene as it was before any light, the default by the headroom each surface had
-     * left, so the copy is taken once a frame lights are drawn, before the first quad.
+     * left, so the copy is taken once a frame lights are drawn, before the quad.
      */
     private void copyScene(RenderTarget target) {
         if (sceneCopy == 0 || sceneWidth != target.width || sceneHeight != target.height) {
@@ -394,15 +427,13 @@ public final class DepthLightRenderer implements Backend {
     }
 
     /**
-     * Draws the quads of {@code count} lights in one instanced draw, an instance of six vertices a light, which the
-     * vertex shader places from their instance and vertex numbers alone, leaving empty those of lights drawn by
-     * another's quad; blended into the colour without depth and without touching alpha, the state set back to the
-     * game's defaults afterwards. In the additive mode each quad's lights are screened into one another in the shader,
-     * and the quad blended ONE, ONE_MINUS_SRC_COLOR screens them into what the scene and the quads before left, so
-     * every light takes its share of the headroom up to white, in any order; the scene and hue modes add their light,
-     * as they do on the other trees.
+     * Draws the quad, six vertices the vertex shader places from their numbers alone; blended into the colour without
+     * depth and without touching alpha, the state set back to the game's defaults afterwards. In the additive mode
+     * the lights are screened into one another in the shader, and the quad blended ONE, ONE_MINUS_SRC_COLOR screens
+     * them into what the scene left, so every light takes its share of the headroom up to white, in any order; the
+     * scene and hue modes add their light, as they do on the other trees.
      */
-    private void drawQuads(ShaderInstance shader, Shaping mode, int count) {
+    private void drawQuad(ShaderInstance shader, Shaping mode) {
         RenderSystem.disableDepthTest();
         RenderSystem.depthMask(false);
         RenderSystem.colorMask(true, true, true, false);
@@ -415,7 +446,7 @@ public final class DepthLightRenderer implements Backend {
             noVertices = GlStateManager._glGenVertexArrays();
         }
         GlStateManager._glBindVertexArray(noVertices);
-        GL31.glDrawArraysInstanced(GL11.GL_TRIANGLES, 0, QUAD_VERTICES, count);
+        GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, QUAD_VERTICES);
         VertexBuffer.unbind();
         shader.clear();
         RenderSystem.defaultBlendFunc();

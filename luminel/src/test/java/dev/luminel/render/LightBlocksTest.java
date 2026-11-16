@@ -17,14 +17,15 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The uniform blocks every version's renderer writes and every version's shader reads alike: their sizes against the
- * std140 layout the shader declares (a vec2, two ints and a float, padded to a vec4, then a mat4 and a vec3; four
- * vec4s a light, 256 of them in the 16 KB every GPU allows a block; two vec4s a light's volume), and what goes where:
- * the screen, the count and the depth conventions, the view's inverse and where in its block the camera is, each light
- * in view space, its ends taken from the camera in doubles, its colour dimmed by its intensity and fade beside the
- * game's light where it hangs, its facing turned with the view and zero for a light facing every way, a spot light's
- * cones as cosines beside its second end and its facing, its aim, and every other light's open all round, each light's
- * volume and its shadows' entry in the same place as the light, a spot light's volume held by its cone, the lights
- * round the camera first, sharing one quad, and a light wholly behind the camera left out of all of them.
+ * std140 layout the shader declares (a vec2, three ints and a float, padded to a vec4, then a mat4, two vec3s each
+ * with a float and the tiles' three rows; four vec4s a light, 256 of them in the 16 KB every GPU allows a block; two
+ * vec4s the quad), and what goes where: the screen, the count, the depth conventions and whether any light has
+ * shadows, the view's inverse and where in its block the camera is, each light in view space, its ends taken from the
+ * camera in doubles, its colour dimmed by its intensity and fade beside the game's light where it hangs, its facing
+ * turned with the view and zero for a light facing every way, a spot light's cones as cosines beside its second end
+ * and its facing, its aim, and every other light's open all round, each light's shadows' entry in the same place as
+ * the light, the quad over the lights' volumes, a spot light's held by its cone, or over the whole screen for the
+ * lights round the camera, which come first, and a light wholly behind the camera left out of all of them.
  */
 class LightBlocksTest {
     /** How closely a float read back must match, in blocks or colour. */
@@ -40,11 +41,10 @@ class LightBlocksTest {
 
     @Test
     void theBlocksAreTheSizesTheShaderDeclares() {
-        assertEquals(128, LightBlocks.FRAME_BYTES);
+        assertEquals(176, LightBlocks.FRAME_BYTES);
         assertEquals(64, LightBlocks.LIGHT_BYTES);
         assertEquals(16 * 1024, LightBlocks.LIGHTS_BYTES);
-        assertEquals(32, LightBlocks.VOLUME_BYTES);
-        assertEquals(8 * 1024, LightBlocks.VOLUMES_BYTES);
+        assertEquals(32, LightBlocks.QUAD_BYTES);
         assertEquals(48, VisibilityVolumes.ENTRY_BYTES, "two vec4s and an ivec4");
         assertEquals(12 * 1024, VisibilityVolumes.BLOCK_BYTES);
         assertEquals(96, VisibilityVolumes.SHIP_ENTRY_BYTES, "five vec4s and an ivec4");
@@ -54,22 +54,25 @@ class LightBlocksTest {
     @Test
     void theFrameBlockHoldsTheScreenTheCountAndTheDepthConventions() {
         ByteBuffer block = buffer(LightBlocks.FRAME_BYTES);
-        LightBlocks.writeFrame(block, 1920, 1080, 7, true, 0F, VIEW, CAMERA, 0.5F, 1F);
+        LightBlocks.writeFrame(block, 1920, 1080, 7, true, 0F, true, VIEW, CAMERA, 0.5F, 1F, new TiledLights());
         assertEquals(LightBlocks.FRAME_BYTES, block.position());
         assertEquals(1920F, block.getFloat(0));
         assertEquals(1080F, block.getFloat(4));
         assertEquals(7, block.getInt(8));
         assertEquals(1, block.getInt(12));
         assertEquals(0F, block.getFloat(16));
-        LightBlocks.writeFrame(block.clear(), 1920, 1080, 7, false, 1F, VIEW, CAMERA, 0.5F, 1F);
+        assertEquals(1, block.getInt(20), "a light of the frame has shadows");
+        LightBlocks.writeFrame(block.clear(), 1920, 1080, 7, false, 1F, false, VIEW, CAMERA, 0.5F, 1F,
+            new TiledLights());
         assertEquals(0, block.getInt(12));
         assertEquals(1F, block.getFloat(16));
+        assertEquals(0, block.getInt(20), "none has");
     }
 
     @Test
     void theFrameBlockTakesViewSpaceBackToTheWorldFromTheCamerasBlock() {
         ByteBuffer block = buffer(LightBlocks.FRAME_BYTES);
-        LightBlocks.writeFrame(block, 1920, 1080, 7, false, 1F, VIEW, CAMERA, 0.5F, 1F);
+        LightBlocks.writeFrame(block, 1920, 1080, 7, false, 1F, false, VIEW, CAMERA, 0.5F, 1F, new TiledLights());
         Matrix4f viewToWorld = matrixAt(block, 32);
         Vector3f seen = VIEW.transformPosition(new Vector3f(2, 1, -4));
         assertVec(new Vector3f(2, 1, -4), viewToWorld.transformPosition(seen), "back to the world from the camera");
@@ -79,7 +82,7 @@ class LightBlocksTest {
     @Test
     void theFrameBlockPlacesTheCameraInTheGameLightGridAndShadesFaces() {
         ByteBuffer block = buffer(LightBlocks.FRAME_BYTES);
-        LightBlocks.writeFrame(block, 1920, 1080, 7, false, 1F, VIEW, CAMERA, 0.9F, 0.8F);
+        LightBlocks.writeFrame(block, 1920, 1080, 7, false, 1F, false, VIEW, CAMERA, 0.9F, 0.8F, new TiledLights());
         assertEquals(0.9F, block.getFloat(108), "facing down, beside where in its block the camera is");
         assertVec(new Vector3f(0F, 64F, 124F), block, 112);
         assertEquals(0.8F, block.getFloat(124), "facing up, beside the camera's block in the grid");
@@ -93,9 +96,9 @@ class LightBlocksTest {
         ByteBuffer lights = buffer(LightBlocks.LIGHTS_BYTES);
         ByteBuffer shadows = buffer(VisibilityVolumes.BLOCK_BYTES);
         List<Light> written = List.of(ahead, above, behind);
-        int count = LightBlocks.writeLightsAndVolumes(lights, buffer(LightBlocks.VOLUMES_BYTES), shadows,
+        int count = LightBlocks.writeLights(lights, shadows,
             (into, light) -> into.putInt(written.indexOf(light)).position(into.position() + ENTRY_REST), VIEW, CAMERA,
-            written, light -> OPEN_SKY);
+            written, light -> OPEN_SKY, new TiledLights());
         assertEquals(2, count);
         assertEquals(2 * VisibilityVolumes.ENTRY_BYTES, shadows.position(), "none for the light behind the camera");
         assertEquals(1, shadows.getInt(0), "the light round the camera first, as in the lights' block");
@@ -169,8 +172,10 @@ class LightBlocksTest {
         Vector3f down = new Vector3f(0, -1, 0);
         Light spot = new Light(CAMERA.x + 20, CAMERA.y, CAMERA.z, CAMERA.x + 20, CAMERA.y, CAMERA.z, 0xFFFFFF, 1F, 8F,
             down, 1F, false, 0F, (float) Math.toRadians(25));
-        ByteBuffer volumes = buffer(LightBlocks.VOLUMES_BYTES);
-        assertEquals(1, write(buffer(LightBlocks.LIGHTS_BYTES), volumes, List.of(spot), light -> OPEN_SKY));
+        TiledLights tiled = new TiledLights();
+        assertEquals(1, write(buffer(LightBlocks.LIGHTS_BYTES), tiled, List.of(spot), light -> OPEN_SKY));
+        ByteBuffer volumes = buffer(LightBlocks.QUAD_BYTES);
+        tiled.writeQuad(volumes);
         LightVolume cone = new LightVolume();
         cone.measureCone(VIEW.transformPosition(new Vector3f(20, 0, 0)), VIEW.transformDirection(down), 8F,
             (float) Math.toRadians(25));
@@ -180,48 +185,51 @@ class LightBlocksTest {
     }
 
     @Test
-    void eachVolumeSitsBesideItsLightAndALightBehindTheCameraIsLeftOut() {
+    void aLightAheadIsDrawnWithAQuadOverItsVolumeAndALightBehindTheCameraIsLeftOut() {
         Light ahead = point(20, 0, 0);
         Light behind = point(-20, 0, 0);
         ByteBuffer lights = buffer(LightBlocks.LIGHTS_BYTES);
-        ByteBuffer volumes = buffer(LightBlocks.VOLUMES_BYTES);
-        assertEquals(1, write(lights, volumes, List.of(behind, ahead), light -> OPEN_SKY));
+        TiledLights tiled = new TiledLights();
+        assertEquals(1, write(lights, tiled, List.of(behind, ahead), light -> OPEN_SKY));
         assertEquals(LightBlocks.LIGHT_BYTES, lights.position());
-        assertEquals(LightBlocks.VOLUME_BYTES, volumes.position());
         Vector3f aheadInView = VIEW.transformPosition(new Vector3f(20, 0, 0));
         assertVec(aheadInView, lights, 0);
         LightVolume volume = new LightVolume();
         volume.measure(aheadInView, aheadInView, 8F);
-        assertEquals(volume.leastX(), volumes.getFloat(0), CLOSE);
-        assertEquals(volume.leastY(), volumes.getFloat(4), CLOSE);
-        assertEquals(volume.mostX(), volumes.getFloat(8), CLOSE);
-        assertEquals(volume.mostY(), volumes.getFloat(12), CLOSE);
-        assertEquals(volume.depth(), volumes.getFloat(16), CLOSE);
-        assertEquals(0F, volumes.getFloat(20), "a light ahead covers part of the screen");
-        assertEquals(1F, volumes.getFloat(24), "a light ahead lights only itself");
+        ByteBuffer quad = buffer(LightBlocks.QUAD_BYTES);
+        tiled.writeQuad(quad);
+        assertEquals(LightBlocks.QUAD_BYTES, quad.position());
+        assertEquals(volume.leastX(), quad.getFloat(0), CLOSE);
+        assertEquals(volume.leastY(), quad.getFloat(4), CLOSE);
+        assertEquals(volume.mostX(), quad.getFloat(8), CLOSE);
+        assertEquals(volume.mostY(), quad.getFloat(12), CLOSE);
+        assertEquals(volume.depth(), quad.getFloat(16), CLOSE);
+        assertEquals(0F, quad.getFloat(20), "a light ahead covers part of the screen");
+        assertEquals(1F, quad.getFloat(24), "a quad to draw");
     }
 
     @Test
-    void theLightsRoundTheCameraComeFirstAndShareTheFirstOnesQuad() {
+    void theLightsRoundTheCameraComeFirstAndTheQuadCoversTheWholeScreen() {
         Light ahead = point(20, 0, 0);
         Light above = point(0, 1, 0);
         Light before = point(1, 0, 0);
         ByteBuffer lights = buffer(LightBlocks.LIGHTS_BYTES);
-        ByteBuffer volumes = buffer(LightBlocks.VOLUMES_BYTES);
-        assertEquals(3, write(lights, volumes, List.of(ahead, above, before), light -> OPEN_SKY));
+        TiledLights tiled = new TiledLights();
+        assertEquals(3, write(lights, tiled, List.of(ahead, above, before), light -> OPEN_SKY));
         assertVec(VIEW.transformPosition(new Vector3f(0, 1, 0)), lights, 0);
         assertVec(VIEW.transformPosition(new Vector3f(1, 0, 0)), lights, LightBlocks.LIGHT_BYTES);
         assertVec(VIEW.transformPosition(new Vector3f(20, 0, 0)), lights, 2 * LightBlocks.LIGHT_BYTES);
-        assertEquals(1F, volumes.getFloat(20), "the first light round the camera covers the whole screen");
-        assertEquals(2F, volumes.getFloat(24), "and lights both lights round the camera");
-        assertEquals(1F, volumes.getFloat(LightBlocks.VOLUME_BYTES + 20));
-        assertEquals(0F, volumes.getFloat(LightBlocks.VOLUME_BYTES + 24), "the second's own quad lights none");
-        assertEquals(1F, volumes.getFloat(2 * LightBlocks.VOLUME_BYTES + 24), "the light ahead lights itself");
+        ByteBuffer quad = buffer(LightBlocks.QUAD_BYTES);
+        tiled.writeQuad(quad);
+        assertEquals(1F, quad.getFloat(20), "a light round the camera has the quad cover the whole screen");
+        ByteBuffer frame = buffer(LightBlocks.FRAME_BYTES);
+        LightBlocks.writeFrame(frame, 1920, 1080, 3, false, 1F, false, VIEW, CAMERA, 0.5F, 1F, tiled);
+        assertEquals(LightBlocks.FRAME_BYTES, frame.position());
+        assertEquals(2, frame.getInt(LightBlocks.FRAME_BYTES - 8), "how many lights reach round the camera");
     }
 
     /**
-     * The lights' block as written beside their volumes, of lights that each reach round the camera, so that they
-     * share the quad over the whole screen and keep their order.
+     * The lights' block as written, of lights that each reach round the camera, so that they keep their order.
      */
     private static ByteBuffer lightsRoundTheCamera(List<Light> lights) {
         return lightsRoundTheCamera(lights, light -> OPEN_SKY);
@@ -230,19 +238,19 @@ class LightBlocksTest {
     /** The same, each light hanging in the game's light that function gives its lightmap texel. */
     private static ByteBuffer lightsRoundTheCamera(List<Light> lights, ToIntFunction<DrawnLight> gameLight) {
         ByteBuffer block = buffer(LightBlocks.LIGHTS_BYTES);
-        assertEquals(lights.size(), write(block, buffer(LightBlocks.VOLUMES_BYTES), lights, gameLight));
+        assertEquals(lights.size(), write(block, new TiledLights(), lights, gameLight));
         return block;
     }
 
     /**
-     * Writes the lights and their volumes from the test's view, their entries in a shadows' block of their own that
-     * the test leaves unread, each entry left as a gap of its size.
+     * Writes the lights from the test's view and lays them out in {@code tiled}, their entries in a shadows' block of
+     * their own that the test leaves unread, each entry left as a gap of its size.
      */
-    private static int write(ByteBuffer lights, ByteBuffer volumes, List<Light> written,
+    private static int write(ByteBuffer lights, TiledLights tiled, List<Light> written,
         ToIntFunction<? super DrawnLight> gameLight) {
-        return LightBlocks.writeLightsAndVolumes(lights, volumes, buffer(VisibilityVolumes.BLOCK_BYTES),
+        return LightBlocks.writeLights(lights, buffer(VisibilityVolumes.BLOCK_BYTES),
             (into, light) -> into.position(into.position() + VisibilityVolumes.ENTRY_BYTES), VIEW, CAMERA, written,
-            gameLight);
+            gameLight, tiled);
     }
 
     /** A block's buffer as the renderers hand one over: direct, in the platform's byte order. */

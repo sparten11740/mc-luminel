@@ -14,7 +14,7 @@ import org.lwjgl.opengl.GL31;
 
 /**
  * The depth renderer's core shaders on 1.21.1, one for each shaping mode: {@code
- * assets/luminel/shaders/core/depth_lights_<mode>.json}, each the one vertex shader placing the lights' quads with a
+ * assets/luminel/shaders/core/depth_lights_<mode>.json}, each the one vertex shader placing the lights' quad with a
  * fragment shader defining its mode and importing the light shader ({@code luminel:depth_lights.glsl}), since
  * 1.21.1's shaders take no defines from the game. Each loader's wiring registers them as the game loads its shaders,
  * so a broken shader fails loudly as the game starts, and hands each back here once loaded. Each shader's uniform
@@ -28,8 +28,8 @@ import org.lwjgl.opengl.GL31;
  */
 public final class LightShaders {
     /**
-     * The vertex format the shaders are registered with: none, as the vertex shader places each quad's corners from its
-     * instance and vertex numbers alone.
+     * The vertex format the shaders are registered with: none, as the vertex shader places the quad's corners from
+     * their vertex numbers alone.
      */
     public static final VertexFormat FORMAT = VertexFormat.builder().build();
     /** The main target's depth, read as a texture. */
@@ -45,6 +45,8 @@ public final class LightShaders {
     public static final String GAME_LIGHT_SAMPLER = "GameLightSampler";
     /** The lights' visibility volumes, a texture made with linear filtering ({@link VisibilityVolumes}). */
     public static final String VOLUME_SAMPLER = "VolumeSampler";
+    /** The texture the tiles list the lights in, a texel a tile and then a texel an entry ({@link TiledLights}). */
+    public static final String TILE_SAMPLER = "TileSampler";
 
     /**
      * The kinds of uniform Veil knows, which it passes over in a block when they come as an array: ints, floats, their
@@ -64,14 +66,14 @@ public final class LightShaders {
 
     /**
      * The uniform blocks the shaders read, each by the name the shaders give it, with the bytes {@link LightBlocks}
-     * and {@link VisibilityVolumes} write into it: the frame's, the lights', the lights' volumes', their shadows', each
+     * and {@link VisibilityVolumes} write into it: the frame's, the lights', the quad's, the lights' shadows', each
      * light's entry for its visibility volume, and their ships' shadows', an entry for each light a ship of Sable's may
      * shadow.
      */
     public enum UniformBlock {
         FRAME("LuminelFrame", LightBlocks.FRAME_BYTES),
         LIGHTS("LuminelLights", LightBlocks.LIGHTS_BYTES),
-        VOLUMES("LuminelVolumes", LightBlocks.VOLUMES_BYTES),
+        QUAD("LuminelQuad", LightBlocks.QUAD_BYTES),
         SHADOWS("LuminelShadows", VisibilityVolumes.BLOCK_BYTES),
         SHIP_SHADOWS("LuminelShipShadows", VisibilityVolumes.SHIP_BLOCK_BYTES);
 

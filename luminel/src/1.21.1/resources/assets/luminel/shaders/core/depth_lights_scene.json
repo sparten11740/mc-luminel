@@ -4,7 +4,8 @@
     "samplers": [
         { "name": "DepthSampler" },
         { "name": "SceneSampler" },
-        { "name": "VolumeSampler" }
+        { "name": "VolumeSampler" },
+        { "name": "TileSampler" }
     ],
     "uniforms": [
         {

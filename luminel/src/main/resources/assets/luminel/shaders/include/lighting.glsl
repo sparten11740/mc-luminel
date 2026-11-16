@@ -16,15 +16,15 @@
 //   [3] xyz the way it faces, of unit length (a spot light's aim), or zero for a light facing every way; w the cosine
 //       of a spot light's outer cone's half-angle, LUMINEL_OPEN_CONE for any other light.
 //
-// Every version's renderer draws lights over only the part of the screen they reach, so it also hands over a volume
-// for each light, two vec4s more in a block of its own beside the lights' (render.LightBlocks), as the CPU works them
-// out (render.LightVolume, render.LightQuads). Lights crowding the same part of the screen share one quad: its first
-// light's volume carries it, and the others' volumes a quad lighting none.
+// Every version's renderer draws its lights with one quad over the part of the screen they reach, its volume two
+// vec4s in a block of its own (render.LightBlocks), as the CPU works it out (render.LightVolume, render.TiledLights):
 //   [0] the rectangle of view-space slopes the quad covers, x and y over the distance in front of the camera: least
 //       x, least y, most x, most y;
 //   [1] x how far in front of the camera the rectangle is set up, in blocks; y 1 when the quad covers the whole screen
-//       instead, 0 when it does not; z how many lights the quad lights, from this one on in the lights' block, 0 for
-//       none; w unused.
+//       instead, 0 when it does not; z 1 for a quad to draw, 0 for none; w unused.
+// A pixel of the quad finds its lights in two places: the lights reaching round the camera, the first in the lights'
+// block, which every pixel tests, and the others by its tile, a rectangle of view slopes that lists the lights whose
+// part of the screen meets it, in a texture the luminelTile functions below read.
 
 // <shared with luminel.glsl>
 // How tightly light gathers about its source beyond the smooth window to its reach, against the square of the distance
@@ -146,10 +146,10 @@ vec3 luminelShade(vec3 position, vec3 normal, vec4 first, vec4 second, vec4 colo
 // </shared with luminel.glsl>
 
 // The clip-space position of vertex `vertex` (0 to LUMINEL_QUAD_VERTICES - 1) of the quad over the part of the screen
-// some lights reach, from a volume's two vec4s as packed above and the projection the scene was drawn with: that
+// the lights reach, from the quad's two vec4s as packed above and the projection the scene was drawn with: that
 // corner of the rectangle set up at its depth in view space and projected, so that the view bobbing and screen effects
 // the projection carries move the quad with the lights; the screen's own corner, for a quad covering it all; or one
-// point, leaving no quad at all, for a volume lighting none.
+// point, leaving no quad at all, for one not to be drawn.
 vec4 luminelQuadCorner(int vertex, vec4 slopes, vec4 placing, mat4 projection) {
     vec2 corner = LUMINEL_QUAD_CORNERS[vertex];
     if (placing.z < 0.5) {
@@ -159,6 +159,45 @@ vec4 luminelQuadCorner(int vertex, vec4 slopes, vec4 placing, mat4 projection) {
         return vec4(corner * 2.0 - 1.0, 0.0, 1.0);
     }
     return projection * vec4(mix(slopes.xy, slopes.zw, corner) * placing.x, -placing.x, 1.0);
+}
+
+// Texels a row of the tiles' texture, which holds a texel for each tile, row after row of the grid, and then the
+// entries the tiles list, a light each (render.TiledLights).
+const int LUMINEL_TILE_ROW = 256;
+
+// The texel of the tiles' texture numbered `at`, counting along its rows.
+ivec2 luminelTileTexel(int at) {
+    return ivec2(at % LUMINEL_TILE_ROW, at / LUMINEL_TILE_ROW);
+}
+
+// Whether a view-space position lies within a rectangle of view slopes (least x, least y, most x, most y), as the
+// one holding every listed light's part of the screen is given: a pixel outside it looks no tile up.
+bool luminelInSlopes(vec3 position, vec4 slopes) {
+    vec2 slope = position.xy / -position.z;
+    return all(greaterThanEqual(slope, slopes.xy)) && all(lessThanEqual(slope, slopes.zw));
+}
+
+// The number of the tile a view-space position falls in, counting along the grid's rows: grid is the rectangle of
+// view slopes the tiles are laid over, and size how many columns and rows they make. A position past the grid's edge
+// falls in the edge's tile, which lists the lights reaching past it.
+int luminelTile(vec3 position, vec4 grid, ivec2 size) {
+    vec2 slope = position.xy / -position.z;
+    ivec2 tile = clamp(ivec2(floor((slope - grid.xy) / (grid.zw - grid.xy) * vec2(size))), ivec2(0), size - 1);
+    return tile.y * size.x + tile.x;
+}
+
+// The entries a tile lists, from its texel: x the first's number among the texture's texels, y one past the last's.
+// The texel holds where the list starts among the entries, red the low byte and green the high, and how many lights
+// it lists, blue the low byte and alpha the high; entriesAt is the texel the entries start at.
+ivec2 luminelTileList(vec4 texel, int entriesAt) {
+    ivec4 bytes = ivec4(texel * 255.0 + 0.5);
+    int first = entriesAt + bytes.r + bytes.g * 256;
+    return ivec2(first, first + bytes.b + bytes.a * 256);
+}
+
+// The light an entry names, by its place in the lights' block, from the entry's texel.
+int luminelListedLight(vec4 texel) {
+    return int(texel.r * 255.0 + 0.5);
 }
 
 // Whether a light can add anything at a view-space position: within its reach of the nearest point of its stretch,
@@ -191,7 +230,7 @@ float luminelConeShare(vec3 position, vec4 first, vec4 second, vec4 facing) {
 }
 
 // Whether a light can add anything at a position, as luminelReaches says, and within its cone: a pixel outside the
-// cones of all its quad's spot lights is let go before its normal is rebuilt.
+// cones of all the spot lights it tries is let go before its normal is rebuilt.
 bool luminelReachesInCone(vec3 position, vec4 first, vec4 second, vec4 facing) {
     return luminelReaches(position, first, second, facing) && luminelConeShare(position, first, second, facing) > 0.0;
 }

@@ -30,7 +30,7 @@ import java.util.Optional;
 /**
  * The render pipelines of the depth renderer, one for each shaping mode: the same shaders
  * ({@code assets/luminel/shaders/core/depth_lights.vsh} and {@code .fsh}) compiled with that mode's define, drawing
- * quads over the part of the screen their lights reach, each blended into the main colour target without touching
+ * one quad over the part of the screen the lights reach, blended into the main colour target without touching
  * depth: the default shaping screened into it, the others added. Each reads a copy of the scene, which every mode
  * shapes its light by: the default grows each light by the share of the headroom the surface had filled and takes on
  * the surface's own colour, reading the game's lightmap and the grid of the game's light round the camera as well to
@@ -44,12 +44,12 @@ import java.util.Optional;
 public final class LightPipelines {
     /**
      * The uniform blocks the renderer fills each frame, as the shaders name them: the frame's, the lights' and the
-     * lights' volumes'.
+     * quad's.
      */
     public static final String FRAME_UNIFORM = "LuminelFrame";
     public static final String LIGHTS_UNIFORM = "LuminelLights";
-    public static final String VOLUMES_UNIFORM = "LuminelVolumes";
-    /** The game's own projection of the level, as its shaders name it, which the quads are drawn through. */
+    public static final String QUAD_UNIFORM = "LuminelQuad";
+    /** The game's own projection of the level, as its shaders name it, which the quad is drawn through. */
     public static final String PROJECTION_UNIFORM = "Projection";
     /** The main target's depth, read as a texture. */
     public static final String DEPTH_SAMPLER = "DepthSampler";
@@ -66,6 +66,8 @@ public final class LightPipelines {
     public static final String SHADOWS_UNIFORM = "LuminelShadows";
     /** The lights' visibility volumes, a texture read with linear filtering. */
     public static final String VOLUME_SAMPLER = "VolumeSampler";
+    /** The texture the tiles list the lights in, a texel a tile and then a texel an entry, read as it is. */
+    public static final String TILE_SAMPLER = "TileSampler";
     /** The define the shader picks its mode by. */
     private static final String SHAPING_DEFINE = "SHAPING";
     /** The define giving the shaders the room in the uniform blocks, as {@link LightBlocks#MAX_LIGHTS}. */
@@ -119,11 +121,12 @@ public final class LightPipelines {
         builder.withUniform(PROJECTION_UNIFORM, UniformType.UNIFORM_BUFFER)
             .withUniform(FRAME_UNIFORM, UniformType.UNIFORM_BUFFER)
             .withUniform(LIGHTS_UNIFORM, UniformType.UNIFORM_BUFFER)
-            .withUniform(VOLUMES_UNIFORM, UniformType.UNIFORM_BUFFER)
+            .withUniform(QUAD_UNIFORM, UniformType.UNIFORM_BUFFER)
             .withUniform(SHADOWS_UNIFORM, UniformType.UNIFORM_BUFFER)
             .withSampler(DEPTH_SAMPLER)
             .withSampler(SCENE_SAMPLER)
             .withSampler(VOLUME_SAMPLER)
+            .withSampler(TILE_SAMPLER)
             .withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES);
         if (shaping.readsGameLight()) {
             builder.withSampler(LIGHTMAP_SAMPLER).withSampler(GAME_LIGHT_SAMPLER);
@@ -133,11 +136,12 @@ public final class LightPipelines {
             .withUniform(PROJECTION_UNIFORM, UniformType.UNIFORM_BUFFER)
             .withUniform(FRAME_UNIFORM, UniformType.UNIFORM_BUFFER)
             .withUniform(LIGHTS_UNIFORM, UniformType.UNIFORM_BUFFER)
-            .withUniform(VOLUMES_UNIFORM, UniformType.UNIFORM_BUFFER)
+            .withUniform(QUAD_UNIFORM, UniformType.UNIFORM_BUFFER)
             .withUniform(SHADOWS_UNIFORM, UniformType.UNIFORM_BUFFER)
             .withSampler(DEPTH_SAMPLER)
             .withSampler(SCENE_SAMPLER)
-            .withSampler(VOLUME_SAMPLER);
+            .withSampler(VOLUME_SAMPLER)
+            .withSampler(TILE_SAMPLER);
         if (shaping.readsGameLight()) {
             bindings.withSampler(LIGHTMAP_SAMPLER).withSampler(GAME_LIGHT_SAMPLER);
         }
