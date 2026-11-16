@@ -12,9 +12,10 @@ import org.joml.Vector3d;
 /**
  * A light placed through the API, as the registry keeps it and a backend draws it: the light as last set, its ends in
  * its group's own coordinates and the cone it shines in, those ends and its facing in the world this frame (placed by
- * its group's pose, or aboard the ship whose plot it is given in), the colour and intensity drawn this frame, and how
- * it stands in the frame's choice, its distance and rank and the fade it is drawn at. It goes on being drawn where it
- * was last placed while it fades out, removed or hidden.
+ * its group's pose, or aboard the ship whose plot it is given in), the ship it lies aboard, given in that ship's plot
+ * whether a pose places it or not, the colour and intensity drawn this frame, and how it stands in the frame's choice,
+ * its distance and rank and the fade it is drawn at. It goes on being drawn where it was last placed while it fades
+ * out, removed or hidden.
  *
  * <p>In a smooth group its colour and intensity are eased between ticks: each client tick the colour and intensity
  * last set become the latest keyframe, and each frame draws them {@code partialTick} of the way from the keyframe
@@ -63,13 +64,20 @@ final class PlacedLight implements DrawnLight {
     private final Vector3d end = new Vector3d();
     /** The light as given, in the level's own blocks, for what reads the level round it ({@link #inLevel}). */
     private final DrawnLight asGiven = new AsGiven();
-    /** Whether it lies in the plot grid, given at a block of a ship's plot in a group without a pose. */
+    /**
+     * Whether its place as given lies in the plot grid, at a block of a ship's plot: placed aboard the ship holding it
+     * unless its group follows a pose, and counted as aboard that ship either way, so that a pose given in the plot's
+     * coordinates still has its lights aboard.
+     */
     private boolean inPlotGrid;
-    /** The ship it was last placed aboard, kept while it fades out once no ship holds it. */
+    /**
+     * The ship whose plot holds its place as given: in a group without a pose the ship it was last placed aboard, kept
+     * while it fades out once no ship holds it; in a group following one, the ship holding it this frame, if any.
+     */
     private Ship ship;
     /**
-     * Whether it is placed this frame: false while it lies in the plot grid and no ship holds its place, so that it
-     * is not chosen and fades out where it was last drawn.
+     * Whether it is placed this frame: false while it lies in the plot grid, in a group without a pose, and no ship
+     * holds its place, so that it is not chosen and fades out where it was last drawn.
      */
     boolean placed;
     /** Whether it holds one of the backend's places, drawn at its fade. */
@@ -243,28 +251,21 @@ final class PlacedLight implements DrawnLight {
      * Places the light in the world for this frame, {@code partialTick} of the way from the last tick to the next,
      * easing its colour and intensity by it: by its group's pose when it follows one; otherwise where it was put, or,
      * given in the plot grid, where the ship whose plot holds it shows that place this frame, and not at all while no
-     * ship does.
+     * ship does. Given in a ship's plot, it lies aboard that ship whichever places it ({@link #ship()}).
      */
     void place(Matrix4dc localToWorld, Ships ships, float partialTick) {
         ease(partialTick);
-        placed = true;
-        inPlotGrid = false;
-        if (localToWorld != null) {
-            transform(localToWorld);
-            return;
-        }
-        double middleX = (local[0] + local[3]) / 2;
-        double middleZ = (local[2] + local[5]) / 2;
-        inPlotGrid = ships.inPlotGrid(middleX, middleZ);
-        if (!inPlotGrid) {
-            transform(null);
-            return;
-        }
-        Ship holding = ships.holding(middleX, middleZ);
-        placed = holding != null;
-        if (placed) {
+        boolean posed = localToWorld != null;
+        inPlotGrid = ships.inPlotGrid(middleX(), middleZ());
+        Ship holding = inPlotGrid ? ships.holding(middleX(), middleZ()) : null;
+        placed = posed || !inPlotGrid || holding != null;
+        if (posed || holding != null) {
             ship = holding;
-            transform(holding.plotToWorld());
+        }
+        if (posed) {
+            transform(localToWorld);
+        } else if (placed) {
+            transform(holding == null ? null : holding.plotToWorld());
         }
     }
 
@@ -408,7 +409,7 @@ final class PlacedLight implements DrawnLight {
 
     @Override
     public DrawnLight inLevel() {
-        return inPlotGrid ? asGiven : this;
+        return ship() == null ? this : asGiven;
     }
 
     /**

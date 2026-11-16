@@ -60,7 +60,8 @@ final class Group {
 
     /**
      * Places the group's lights for this frame, by its pose if it follows one, else each where it was put or aboard
-     * the ship of {@code ships} whose plot it is given in; whether the group is shown.
+     * the ship of {@code ships} whose plot it is given in, a light given in a ship's plot lying aboard it either way;
+     * whether the group is shown.
      */
     boolean place(float partialTick, Ships ships) {
         shown = pose == null || poseShows(partialTick);

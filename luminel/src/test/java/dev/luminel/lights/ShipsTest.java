@@ -1,6 +1,7 @@
 package dev.luminel.lights;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -19,8 +20,9 @@ import org.junit.jupiter.api.Test;
 /**
  * Lights given at a block of a ship's plot, as a block entity aboard one of Sable's ships has its own position: drawn
  * where the ship shows that block this frame, turned with it; faded out where they were once no ship holds their
- * place; and left to their group's pose where the group follows one. Lights in the world are drawn where they are
- * given, and the level round a light aboard is its place in the plot.
+ * place; and placed by their group's pose where the group follows one, yet aboard the ship whose plot holds them, so
+ * that a pose given in the plot's coordinates has the ship's blocks shadow its lights. Lights in the world, or in a
+ * pose's own coordinates, are no ship's, and the level round a light aboard is its place in the plot.
  */
 class ShipsTest {
     /** How close two coordinates must be to count as the same, in blocks. */
@@ -105,17 +107,46 @@ class ShipsTest {
     }
 
     @Test
-    void aGroupFollowingAPoseKeepsItInThePlotGrid() {
+    void aPoseGivenInAShipsPlotPlacesItsLightsYetLeavesThemAboard() {
         lamps.follow((partialTick, localToWorld) -> {
             localToWorld.translation(1 - PLOT_X, 0, -PLOT_Z);
             return true;
         });
         lamps.add(PointLight.at(PLOT_X, 5, PLOT_Z));
         DrawnLight drawn = TestEngine.frame(registry, 8, 0F).get(0);
-        assertEquals(1, drawn.x1(), CLOSE);
+        assertEquals(1, drawn.x1(), CLOSE, "where its pose puts it, not where the ship shows that block");
         assertEquals(5, drawn.y1(), CLOSE);
-        assertEquals(0, asked, "no ship is asked of a light its group's pose places");
+        assertSame(ship, drawn.ship(), "aboard the ship whose plot holds it, whose blocks shadow it");
+        assertEquals(PLOT_X, drawn.inLevel().x1(), CLOSE, "the level round it is its place in the plot");
+        assertEquals(PLOT_Z, drawn.inLevel().z1(), CLOSE);
+    }
+
+    @Test
+    void aPoseInItsOwnCoordinatesLeavesItsLightsNoShips() {
+        lamps.follow((partialTick, localToWorld) -> {
+            localToWorld.translation(1, 0, 0);
+            return true;
+        });
+        lamps.add(PointLight.at(2, 5, 0));
+        DrawnLight drawn = TestEngine.frame(registry, 8, 0F).get(0);
+        assertEquals(3, drawn.x1(), CLOSE);
+        assertNull(drawn.ship());
+        assertEquals(0, asked, "no ship is asked of a light given outside the plot grid");
         assertSame(drawn, drawn.inLevel());
+    }
+
+    @Test
+    void aPosedLightGivenInAPlotNoShipHoldsIsStillPlacedByItsPose() {
+        ship = null;
+        lamps.follow((partialTick, localToWorld) -> {
+            localToWorld.translation(1 - PLOT_X, 0, -PLOT_Z);
+            return true;
+        });
+        lamps.add(PointLight.at(PLOT_X, 5, PLOT_Z));
+        DrawnLight drawn = TestEngine.tickAndFrame(registry, 8).get(0);
+        assertEquals(1, drawn.x1(), CLOSE);
+        assertNull(drawn.ship());
+        assertSame(drawn, drawn.inLevel(), "no ship's, so the level round it is where it is drawn");
     }
 
     @Test

@@ -82,8 +82,9 @@ public interface DrawnLight {
     }
 
     /**
-     * The ship it lies aboard, given at a block of the ship's plot and drawn where the ship shows that block, as the
-     * ship was last seen; null for a light in the world or placed by its group's pose.
+     * The ship it lies aboard, given at a block of the ship's plot: drawn where the ship shows that block, as the ship
+     * was last seen, or, in a group following a pose given in the plot's coordinates, where the pose puts it while the
+     * ship holds that block; null for a light in the world or in a pose's coordinates of its own.
      */
     default Ship ship() {
         return null;
