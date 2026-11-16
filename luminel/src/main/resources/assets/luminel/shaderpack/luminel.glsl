@@ -74,6 +74,9 @@ const float LUMINEL_BEHIND_FADE = 0.5;
 // How far a facing light shines from off a surface turned its way, in blocks along the surface's normal, scaled by how
 // far it turns that way: a floor strip lights its floor, yet a wall or a corner beside it is brightest at the strip.
 const float LUMINEL_FACING_LIFT = 0.5;
+// How far behind a surface's plane a facing light can lie and still be lifted off it, in blocks: the floor a strip
+// lies on is lit, the top of the strip's own housing over it is not.
+const float LUMINEL_LIFT_BEHIND = 1.0 / 32.0;
 // </shared with luminel.glsl>
 
 // <shared with luminel.glsl>
@@ -157,7 +160,8 @@ vec3 luminelShadeMeasured(vec3 position, vec3 normal, vec4 first, vec4 second, v
     float lengthSquared = dot(along, along);
     vec3 toLight = toStart + along * luminelAlongStretch(toStart, along, lengthSquared);
     distanceSquared = dot(toLight, toLight);
-    vec3 lift = normal * (LUMINEL_FACING_LIFT * max(dot(normal, facing.xyz), 0.0));
+    float liftShare = clamp(1.0 + dot(normal, toLight) / LUMINEL_LIFT_BEHIND, 0.0, 1.0);
+    vec3 lift = normal * (LUMINEL_FACING_LIFT * max(dot(normal, facing.xyz), 0.0) * liftShare);
     float lambert = luminelStretchLambert(normal, toStart + lift, along, lengthSquared);
     return colour.rgb
         * (lambert * luminelFalloff(distanceSquared, first.w) * luminelFacingShare(toLight, facing.xyz));

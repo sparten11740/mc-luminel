@@ -668,3 +668,17 @@ pool, `cove`, `end` and `grey-wall` look as they did.
 Not played: Fabric, 26.1.2 and 26.2; Sodium or a shader pack; a closed room, where the game's light shows its own
 hue and the change should do nothing; warm white beside a torch or over coloured blocks; several stand-in lights of
 different hues on one pixel; the pass's cost, which gains a few operations for each stand-in light of a pixel.
+
+## A strip's own housing, 16 Nov 2026
+
+Played on 1.21.11, 26.3 and 1.21.1 NeoForge (1.21.1 with Sable 2.0.6 and its Veil 4.3.2), one at a time: `lights
+segment housing cove corner end mounted walls grey-wall stand-in stand-in-warm quiet`, all held on each, the log quiet
+with Veil. No cost was measured; the shader gains a dot product and a clamp a light.
+
+`housing`, a red strip under a row of white carpet: the carpet's top +0 on each tree, the pad beside it +85; with the
+lift given to every surface turned the strip's way (played on 1.21.11 as the control) the carpet's top +165, failing.
+Every other reading is as before within 1: `cove` +78 and +50, `corner` +83, +70, +30, `end` +102 to +103,
+`mounted` +87 to +88 and +79, `grey-wall` +108 to +110, `stand-in-warm` +17 to +24 red over blue.
+
+Not played: Fabric, 26.1.2 and 26.2; Sodium or a shader pack; a strip whose line lies exactly on its housing's top,
+which is lit as the surface it lies on.

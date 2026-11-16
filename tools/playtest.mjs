@@ -449,8 +449,8 @@ function drawsHere(node, check) {
  * Whether Luminel's own renderer shades the light on this node: not where a shader pack declaring Luminel's contract
  * draws the lights itself, in its own lighting, fog and bloom (backend shaderpack). The checks of how the renderer
  * shapes light (a segment's ends, overlapping lights' headroom, strength on a lit surface, the surface's colour, a
- * strip's end wall, cove and corner, a strip on a grey wall) judge Luminel's maths, which the pack does not share, so
- * they are skipped there, saying so; the checks of what any backend must do still play.
+ * strip's end wall, cove, corner and housing, a strip on a grey wall) judge Luminel's maths, which the pack does not
+ * share, so they are skipped there, saying so; the checks of what any backend must do still play.
  */
 function ownShadingHere(node, check) {
   if (!drawsHere(node, check)) {
@@ -1147,6 +1147,12 @@ const END_SPOT_HIGH = 1.1;
 // the pad's centre, how far from the wall's face it lies (the middle of the block before the wall), its reach and its
 // intensity, low enough that the wall's red stays short of 255 by the strip; and how high over the pad the two spots
 // on the wall over its middle lie, in blocks.
+// The housing check's strip: its height over the pad, under a carpet's top, its half length and reach, in blocks.
+const HOUSING_OFF_PAD = 1 / 128;
+const HOUSING_HALF = 2;
+const HOUSING_REACH = 6;
+// A carpet's height over the block it lies on, in blocks.
+const CARPET_HIGH = 1 / 16;
 const COVE_HALF = 2;
 const COVE_OFF = 0.5;
 const COVE_REACH = 4;
@@ -1215,6 +1221,31 @@ function checkEnd(node, start) {
       `the wall ${END_SPOT_HIGH} blocks over its end +${rise}`);
   } finally {
     send(node, `?server fill ${wallBlocks(centre)} minecraft:air`);
+  }
+}
+
+// A strip lights what it lies on but not its own housing (docs/plan.md 5): a red strip lying on the pad under a row of
+// white carpet leaves the carpet's top over it as it was and still tints the bare pad beside the carpet.
+function checkHousing(node, start) {
+  if (!ownShadingHere(node, "housing")) {
+    return;
+  }
+  const centre = layPad(node, start);
+  const [x, y, z] = centre.map(Math.floor);
+  const cells = `${x - HOUSING_HALF} ${y} ${z} ${x + HOUSING_HALF} ${y} ${z}`;
+  const spots = { top: over(centre, CARPET_HIGH + SURFACE), beside: over(onPad(centre, 0, 1), SURFACE) };
+  const strip = addStrip("housing", [x - HOUSING_HALF, y + HOUSING_OFF_PAD, centre[2]],
+    [x + HOUSING_HALF + 1, y + HOUSING_OFF_PAD, centre[2]], HOUSING_REACH);
+  try {
+    fillBlocks(node, cells, "white_carpet");
+    const before = readPoints(node, "", spots, SPOT);
+    const lit = readPoints(node, strip, spots, SPOT);
+    photograph(node, "housing");
+    const [top, beside] = [change(before, lit, "top", "r"), change(before, lit, "beside", "r")];
+    expect(Math.abs(top) < STILL && beside >= LIT, "a strip under a carpet lights the pad beside it, not the carpet",
+      `the carpet's top over it +${top}, the pad beside it +${beside}`);
+  } finally {
+    send(node, `?server fill ${cells} minecraft:air`);
   }
 }
 
@@ -1839,6 +1870,9 @@ const CHECKS = {
   },
   end: { run: checkEnd, smoke: false, about: "a strip lying on the pad lights the wall it ends at" },
   cove: { run: checkCove, smoke: false, about: "a strip along a wall's foot lights the wall brightest by the strip" },
+  housing: {
+    run: checkHousing, smoke: false, about: "a strip under a carpet lights the pad beside it, not the carpet's top",
+  },
   corner: {
     run: checkCorner, smoke: false,
     about: "a strip flush in a corner lights both surfaces beside it brightest at the strip",

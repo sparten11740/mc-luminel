@@ -210,6 +210,9 @@ the example and its copy together, and the guide's prose with any change to what
   the wall's foot, half a block from it, raises the wall's redness 0.15 blocks over the pad by at least 5 more than 0.6
   blocks over it, and that by at least 40, as a cove light is brightest by its strip, where a strip lit from half a
   block over itself lit the wall brightest half a block up (+67 against +79).
+- `housing`, a play test too: a red strip of reach 6 lying on the pad, 1/128 of a block over it, under a row of white
+  carpet, leaves the carpet's top within 5 of what it was and tints the bare pad a block beside it by at least 40 (+0
+  and +85; the carpet +165 with the lift given to every surface turned the strip's way).
 - `corner`, a play test too, with that wall standing, of white concrete: a red strip at 0.4 intensity flush in a
   corner (1/32 of a block off both surfaces), facing diagonally out of it as an LED strip there does, raises the
   redness of each surface beside it 0.1 blocks from the edge by at least 40, and by at least 5 more than 0.3 blocks

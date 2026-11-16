@@ -535,8 +535,13 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   the surface's normal, a strip flush in a corner, facing diagonally out of it, lit both surfaces beside it brightest
   a quarter of a block from the edge, a dim line along the edge between two bands (the redness of white concrete 0.1,
   0.3 and 0.9 blocks from the edge +70, +84, +31 on each surface, at a ceiling's edge, a wall's foot and a corner of
-  two walls alike; now +83, +70, +30: `corner`). Reach and the fade behind a facing light are still measured from the
-  strip, and the visibility volumes still march to its nearest point lifted half a block. Integrating the falloff
+  two walls alike; now +83, +70, +30: `corner`). The lift goes only to a surface the light lies on or before, fading
+  out within 1/32 of a block behind its plane (`LUMINEL_LIFT_BEHIND`): given to every surface turned its way, it lit
+  the top of a strip's own housing, over the light, with its whole colour, so a housing dimming with its light jumped
+  most of the way in one tick (an LED-strip mod's fade: 41, 80, 198, 254), and a carpet over a strip read +165
+  (`housing`, now +0). A light with no facing never lit its own block's faces, which see it from behind. Reach and
+  the fade behind a facing light are still measured from the strip, and the visibility volumes still march to its
+  nearest point lifted half a block. Integrating the falloff
   along the stretch as well, so that a longer strip lights more, is the option not taken: at a strength a block, a
   segment of no length would light nothing, where the API says it lights as a point, and a short strip's core would
   dim with its length; at a strength spread over its length, a longer strip would light its surroundings less, not
