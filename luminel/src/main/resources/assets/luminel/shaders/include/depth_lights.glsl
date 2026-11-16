@@ -1,78 +1,24 @@
-// The depth renderer's light shader on 1.21.1, imported by its two fragment shaders (core/depth_lights.fsh and
-// core/depth_lights_stand_in.fsh, which defines STAND_IN before it), since 1.21.1's core shaders take no defines from
-// the game. It lights the opaque world from its depth alone, with one quad over the part of the screen the lights reach
-// (core/depth_lights.vsh): each pixel's view-space position comes back from its depth and the game's projection,
-// inverted in the vertex shader, and tells which lights to try: those reaching round the camera, the first in the
-// lights' block, and those its tile lists (luminel:lighting.glsl, render.TiledLights). A pixel none of them reaches
-// (within its reach, and its cone for a spot light) is let go before anything more is done, and the rest take their
-// normal from their neighbours' positions, once however many lights crowd them, and their lights, from the first in
-// reach on, by the shared maths of luminel:lighting.glsl. Each light first takes
-// on the surface's own colour, found by taking out of the scene the game's own light on the surface, from the grid of
-// it round the camera through the game's lightmap (luminel:game_light.glsl), and grown by the share of the headroom
-// the surface had filled, then screened into the headroom it has left: the lights into one another here, as the
-// renderer's blend (ONE, ONE_MINUS_SRC_COLOR) screens them into the scene, the same in any order and never past
-// white. The scene is read from a copy taken before the pass. A light with shadows is first
-// dimmed by the share of it its visibility volume says reaches the pixel past the blocks between, by the shared maths
-// of luminel:occlusion.glsl, and, for a light one of Sable's ships may shadow, by the share its ship volume lets past
-// the ship's blocks; a frame none of whose lights has shadows reads no light's entry.
-
-// Veil, which Sable carries, reads every core shader of the game's, writes it out again and links it, and looks up each
-// uniform the program then has, a uniform block's among them. Four things here are as they are for it. No function is
-// declared without its body, which Veil's writer fails on, so luminelVolumeTexel is defined before the import that
-// calls it, as are the game light's readers (luminelGameLightGridTexel, luminelLightmapColour). No while loop is used,
-// whose body Veil writes out without its semicolons, nor an increment as a statement of its own, which it writes out
-// without its semicolon (shadeStandIn), and no function without a value returns early, a bare return failing Veil's
-// writer too (keepShaded). And every uniform block holds nothing but arrays, of two or more
-// ints, floats, their vectors or float matrices: any other member Veil warns of, each entry of an array of structs by
-// name, every time the program is linked. So the frame's block, the shadows' and the ships' shadows' are read as rows
-// of four ints, in the bytes LightBlocks and VisibilityVolumes write, their floats taken from the ints' bits.
-// LightShaders checks every block for this as the shader loads, and the play tests' quiet check reads the log for
-// Veil's complaints.
-
-// The lights' visibility volumes, two slices of cells a texel, its texture made with linear filtering by the renderer.
-uniform sampler2D VolumeSampler;
-
-// The volumes' texture at a place in texels, filtered between the four texels round it.
-vec4 luminelVolumeTexel(vec2 place) {
-    return texture(VolumeSampler, place / vec2(textureSize(VolumeSampler, 0)));
-}
-#define LUMINEL_VOLUME_TEXEL_DEFINED
-
-#moj_import <luminel:lighting.glsl>
-#moj_import <luminel:occlusion.glsl>
-
-// The game's lightmap, the colour of its own light at each block and sky light level.
-uniform sampler2D LightmapSampler;
-// The game's own light round the camera, a byte a block (render.GameLightGrid).
-uniform sampler2D GameLightSampler;
-
-vec4 luminelGameLightGridTexel(ivec2 texel) {
-    return texelFetch(GameLightSampler, texel, 0);
-}
-
-// The lightmap read between its texels, as 1.21.1's terrain shader reads it for a corner of a face: at a level over
-// its texels' count, its first and last texels held at their middles, the game binding it with linear filtering.
-vec3 luminelLightmapColour(vec2 levels) {
-    float levelCount = float(LUMINEL_LIGHT_LEVELS);
-    return texture(LightmapSampler, clamp(levels / levelCount, vec2(0.5 / levelCount), vec2(15.5 / levelCount))).rgb;
-}
-#define LUMINEL_GAME_LIGHT_READERS_DEFINED
-
-// STAND_IN is defined by the fragment shader drawn for a frame with a light standing in for its block's own game
-// light (Light.standingIn; core/depth_lights_additive_stand_in.fsh), which reads a second grid of the game's light,
-// that without such blocks, and is drawn unblended, writing the finished colour (see main). Its reader has its body
-// here, before the import that calls it, as Veil asks.
-#ifdef STAND_IN
-#define LUMINEL_STAND_IN
-uniform sampler2D GameLightWithoutSampler;
-
-vec4 luminelGameLightWithoutTexel(ivec2 texel) {
-    return texelFetch(GameLightWithoutSampler, texel, 0);
-}
-#endif
-
-#moj_import <luminel:game_light.glsl>
-#moj_import <luminel:depth_lights_room.glsl>
+// The depth renderer's light shader, the same on every version: each tree's fragment shader imports
+// luminel:lighting.glsl, luminel:depth_lights_inputs.glsl, luminel:occlusion.glsl and luminel:game_light.glsl, defines
+// luminelLightmapColour as its version reads the lightmap, declares inverseProjection (in) and fragColor (out), and
+// imports this. MAX_LIGHTS is the room in the lights' block; LUMINEL_SHIP_SHADOWS, with MAX_SHIP_SHADOWS, has the
+// shadows of Sable's ships read too; STAND_IN is the shader for a frame with a light standing in for its block's game
+// light, which writes the finished colour unblended (see main).
+//
+// It lights the world from its depth alone, with one quad over the part of the screen the lights reach: each pixel's
+// view-space position comes back from its depth and the game's projection, inverted in the vertex shader, and tells
+// which lights to try: those reaching round the camera, the first in the lights' block, and those its tile lists
+// (render.TiledLights). A pixel none of them reaches is let go before anything more is done; the rest take their
+// normal from their neighbours' positions, once however many lights crowd them. Each light takes on the surface's own
+// colour, found by taking the game's own light on the surface out of the scene (luminel:game_light.glsl), is grown by
+// the share of the headroom the surface had filled and screened into the lights before it, as the blend (ONE,
+// ONE_MINUS_SRC_COLOR) screens them all into the scene. A light with shadows is first dimmed by its visibility volume
+// (luminel:occlusion.glsl).
+//
+// It is written for Veil, which reads every core shader of 1.21.1's, writes it out again and links it (AGENTS.md,
+// Veil and the 1.21.1 shaders): no function is declared without its body, no while loop, no increment as a statement
+// of its own, no early return from a function without a value, and every uniform block is rows of ints or floats, in
+// the bytes LightBlocks and VisibilityVolumes write, their floats taken from the ints' bits.
 
 // How many rows of four ints the frame's block holds, a light's entry in the shadows' block, and in the ships'.
 #define FRAME_ROWS 11
@@ -105,19 +51,13 @@ layout(std140) uniform LuminelShadows {
     ivec4 Shadows[MAX_LIGHTS * SHADOW_ROWS];
 };
 
+#ifdef LUMINEL_SHIP_SHADOWS
 layout(std140) uniform LuminelShipShadows {
     // Six rows for each light a ship may shadow, numbered from 1 in the last int of its entry in the shadows' block: a
     // LuminelShipShadow's five vec4s and its ivec4 (render.VisibilityVolumes).
     ivec4 ShipShadows[MAX_SHIP_SHADOWS * SHIP_SHADOW_ROWS];
 };
-
-uniform sampler2D DepthSampler;
-uniform sampler2D SceneSampler;
-// The tiles' texture, a texel a tile and then a texel an entry, read as it is (render.TiledLights).
-uniform sampler2D TileSampler;
-flat in mat4 inverseProjection;
-
-out vec4 fragColor;
+#endif
 
 // The screen's size in pixels, from the frame's block.
 vec2 screenSize() {
@@ -130,6 +70,7 @@ LuminelShadow shadowOf(int light) {
     return LuminelShadow(intBitsToFloat(Shadows[row]), intBitsToFloat(Shadows[row + 1]), Shadows[row + 2]);
 }
 
+#ifdef LUMINEL_SHIP_SHADOWS
 // A light's entry in the ships' shadows' block, by its number counted from 1.
 LuminelShipShadow shipShadowOf(int entry) {
     int row = (entry - 1) * SHIP_SHADOW_ROWS;
@@ -143,6 +84,7 @@ LuminelShipShadow shipShadowOf(int entry) {
 float shipVisibility(LuminelVolumePlace at, vec3 lit, int entry) {
     return entry > 0 ? luminelShipVisibility(at, lit, shipShadowOf(entry)) : 1.0;
 }
+#endif
 
 // A pixel as its lights are added to it one by one.
 struct Lit {
@@ -225,8 +167,11 @@ float delivery(int light, Lit lit, out float distanceSquared) {
         vec4(1.0), Lights[light * 4 + 3], distanceSquared).r;
     if (Frame[1].y != 0 && share > 0.0) {
         vec3 delivered = Lights[light * 4 + 2].rgb * share;
-        share *= luminelVolumeVisibility(lit.volumePlace, delivered, shadowOf(light))
-            * shipVisibility(lit.volumePlace, delivered, Shadows[light * SHADOW_ROWS + 2].w);
+        float seen = luminelVolumeVisibility(lit.volumePlace, delivered, shadowOf(light));
+#ifdef LUMINEL_SHIP_SHADOWS
+        seen *= shipVisibility(lit.volumePlace, delivered, Shadows[light * SHADOW_ROWS + 2].w);
+#endif
+        share *= seen;
     }
     return share;
 }

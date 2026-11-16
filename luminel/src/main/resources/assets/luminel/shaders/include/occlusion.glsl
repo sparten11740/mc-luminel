@@ -1,9 +1,10 @@
 // Luminel's shadows, the same on every Minecraft version: how much of each light that asks for shadows reaches a lit
 // surface past the blocks that stop light, read from the light's visibility volume (render.VisibilityVolumes), the
 // share of the light seen from the middle of each block within its reach, which the CPU works out from the grid of
-// blocks round the camera (render.OcclusionGrid) by marching a ray from each block to the light. A version's light
-// shader imports it after luminel:lighting.glsl and defines luminelVolumeTexel, reading the volumes' texture as that
-// version binds it, with linear filtering.
+// blocks round the camera (render.OcclusionGrid) by marching a ray from each block to the light. The light shader
+// imports it after luminel:depth_lights_inputs.glsl, which defines luminelVolumeTexel, four bytes of the volumes'
+// texture at a place in texels, filtered between the four texels round it: defined before, not declared here, as Veil
+// fails on a function declared without its body.
 //
 // Each light has an entry, a LuminelShadow, in a uniform block beside the lights': the least and the most corner of its
 // clear box, the blocks round the light that all see the whole of it, as places like a pixel's, the first's w 1 while
@@ -21,13 +22,6 @@
 // for its ship volume, worked out alike in the ship's frame from the ship's blocks in its plot: luminelShipVisibility
 // reads it through the matrix the entry carries, which takes a place to the ship volume's cells by the ship's pose this
 // frame, and the renderer multiplies it in.
-
-// Four bytes of the volumes' texture at a place in texels, filtered between the four texels round it. A shader that
-// defines it before this import says so with LUMINEL_VOLUME_TEXEL_DEFINED and is spared the declaration, as 1.21.1's
-// must: Veil writes that tree's shaders out again, and fails on a function declared without its body.
-#ifndef LUMINEL_VOLUME_TEXEL_DEFINED
-vec4 luminelVolumeTexel(vec2 place);
-#endif
 
 // How far from the camera, in blocks, shadows start to fade out, and where they are gone: the grid holds every block
 // within 48 blocks of the camera, so a volume sees the blocks between a surface nearer than that and its light.

@@ -1,25 +1,17 @@
 // The game's own light on a lit pixel's surface, the same on every Minecraft version, for taking it out of what the
 // surface shows (luminelSurface in luminel:lighting.glsl): the block light and sky light round the camera, a byte a
 // block (render.GameLightGrid), read in the layer of air before the pixel's face and blended over the face as the
-// game's smooth lighting blends it, through the game's lightmap. A version's light shader imports it after
-// luminel:lighting.glsl and defines luminelGameLightGridTexel and luminelLightmapColour, reading the grid's texture and
-// the lightmap as that version binds them and as its game reads its lightmap.
+// game's smooth lighting blends it, through the game's lightmap. The light shader imports it after
+// luminel:depth_lights_inputs.glsl, which defines luminelGameLightGridTexel, one texel of the grid's texture, and after
+// its version's luminelLightmapColour, the colour of the game's lightmap at a block and a sky light level, each from 0
+// to 15 and between, as that version's game reads it for a corner of a face: both defined before, not declared here,
+// as Veil fails on a function declared without its body.
 //
 // The grid's texture holds 128 blocks a side round the camera, reused round like a torus, so a block's texel is found
 // from its world coordinates modulo 128: each section of 16 blocks a side is a rectangle of 64 by 16 texels, its
 // sections side by side along x and by z, then y, down; each row of a rectangle one of the section's 16 layers along
 // y, holding its 16 rows along z of 16 blocks along x, four blocks a texel, the least x in red. A block's byte is its
 // block light times 16 plus its sky light, 0 for a block giving neither or not read yet.
-
-// One texel of the game light grid's texture, its four bytes from 0 to 1; and the colour of the game's lightmap at a
-// block and a sky light level, each from 0 to 15 and between, as the game reads it for a corner of a face. A shader
-// that defines both before this import says so with LUMINEL_GAME_LIGHT_READERS_DEFINED and is spared the
-// declarations, as 1.21.1's must: Veil writes that tree's shaders out again, and fails on a function declared without
-// its body.
-#ifndef LUMINEL_GAME_LIGHT_READERS_DEFINED
-vec4 luminelGameLightGridTexel(ivec2 texel);
-vec3 luminelLightmapColour(vec2 levels);
-#endif
 
 // The grid's edge in blocks, and a section's.
 const int LUMINEL_GAME_LIGHT_WINDOW = 128;
