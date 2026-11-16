@@ -30,7 +30,9 @@ public interface PoseSource {
      * blocks to world coordinates, as it is {@code partialTick} of the way from the last tick to the next, and says
      * whether the group is shown: false hides its lights (they fade out) until a later frame says true. It is asked on
      * the client's main thread. A pose that throws hides its group as false does, and the log names the mod once, so
-     * one mod's mistake never stops the frame for the others.
+     * one mod's mistake never stops the frame for the others. A pose may change lights, as one finding its thing gone
+     * may clear its group: the change is made once the frame's lights are chosen, so it is drawn from the next frame,
+     * and until then what a group or handle reads back is as it was.
      */
     boolean pose(float partialTick, Matrix4d localToWorld);
 }

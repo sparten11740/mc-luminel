@@ -25,10 +25,12 @@ import java.util.function.Predicate;
  * pose, lease and shadows, and each light added one by one by its handle. Each client tick it runs the leases down;
  * each frame it takes away the flashes whose time is up, places the lights by their groups' poses, or aboard the
  * ships whose plots they are given in ({@link Ships}), and chooses those a backend draws ({@link Selection}). Leaving
- * a level takes every light away. A group's settings are kept as long as the mod keeps the group; its lights keep it
- * alive while they are placed, so a lease still runs out on lights whose mod has forgotten them. An owner has at most
- * {@link #MOST_LIGHTS_PER_OWNER} lights placed at once: past that its lights are not placed, their handles removed,
- * and the log says so once.
+ * a level takes every light away. The poses, other mods' code, run while the frame's lights are chosen, and a pose may
+ * change the lights (one finding its thing gone clears its group): such a change is kept and made, in the order made,
+ * once the choice is done, so that the choice never loops over lights that change under it. A group's settings are
+ * kept as long as the mod keeps the group; its lights keep it alive while they are placed, so a lease still runs out
+ * on lights whose mod has forgotten them. An owner has at most {@link #MOST_LIGHTS_PER_OWNER} lights placed at once:
+ * past that its lights are not placed, their handles removed, and the log says so once.
  */
 public final class LightRegistry implements LightEngine {
     /**
@@ -49,6 +51,13 @@ public final class LightRegistry implements LightEngine {
     private final Selection selection;
     /** What Luminel can do at the moment, read on any thread. */
     private volatile LightStatus status = LightStatus.none();
+    /**
+     * Whether the frame's lights are being chosen, while the groups' poses run: a change asked for meanwhile waits in
+     * {@link #afterChoice} until the choice is done.
+     */
+    private boolean choosing;
+    /** The changes asked for while the frame's lights were chosen, in the order asked, made once they are. */
+    private final List<Runnable> afterChoice = new ArrayList<>();
     /** Client ticks counted since the registry started, and the time of the last frame in ticks, or -1 before one. */
     private long ticks;
     private double lastFrame = -1;
@@ -66,6 +75,10 @@ public final class LightRegistry implements LightEngine {
 
     @Override
     public void add(LightGroup group, LightHandle handle, Light light) {
+        if (choosing) {
+            afterChoice.add(() -> add(group, handle, light));
+            return;
+        }
         PlacedLight placed = place(group(group), handle, light, 0);
         if (placed != null) {
             byHandle.put(handle, placed);
@@ -74,6 +87,10 @@ public final class LightRegistry implements LightEngine {
 
     @Override
     public void set(LightHandle handle, Light light) {
+        if (choosing) {
+            afterChoice.add(() -> set(handle, light));
+            return;
+        }
         PlacedLight placed = byHandle.get(handle);
         if (placed != null) {
             placed.set(light);
@@ -87,6 +104,10 @@ public final class LightRegistry implements LightEngine {
      */
     @Override
     public void set(LightGroup group, List<? extends Light> given) {
+        if (choosing) {
+            afterChoice.add(() -> set(group, given));
+            return;
+        }
         Group kept = group(group);
         kept.renew();
         int keep = Math.min(kept.lights.size(), given.size());
@@ -108,6 +129,10 @@ public final class LightRegistry implements LightEngine {
     /** Places a flash in the group, among its flashes, timed from the first frame that sees it. */
     @Override
     public void flash(LightGroup group, Light light, int ticks) {
+        if (choosing) {
+            afterChoice.add(() -> flash(group, light, ticks));
+            return;
+        }
         place(group(group), null, light, ticks);
     }
 
@@ -119,6 +144,10 @@ public final class LightRegistry implements LightEngine {
 
     @Override
     public void remove(LightHandle handle) {
+        if (choosing) {
+            afterChoice.add(() -> remove(handle));
+            return;
+        }
         PlacedLight placed = byHandle.remove(handle);
         if (placed == null) {
             return;
@@ -150,6 +179,10 @@ public final class LightRegistry implements LightEngine {
 
     @Override
     public void clear(LightGroup group) {
+        if (choosing) {
+            afterChoice.add(() -> clear(group));
+            return;
+        }
         Group kept = groups.get(group);
         if (kept != null) {
             clear(kept);
@@ -158,21 +191,37 @@ public final class LightRegistry implements LightEngine {
 
     @Override
     public void clear(LightOwner owner) {
+        if (choosing) {
+            afterChoice.add(() -> clear(owner));
+            return;
+        }
         List.copyOf(lit).stream().filter(group -> group.owner == owner).forEach(this::clear);
     }
 
     @Override
     public void priority(LightGroup group, LightPriority priority) {
+        if (choosing) {
+            afterChoice.add(() -> priority(group, priority));
+            return;
+        }
         group(group).priority = priority;
     }
 
     @Override
     public void follow(LightGroup group, PoseSource pose) {
+        if (choosing) {
+            afterChoice.add(() -> follow(group, pose));
+            return;
+        }
         group(group).pose = pose;
     }
 
     @Override
     public void lease(LightGroup group, int ticks) {
+        if (choosing) {
+            afterChoice.add(() -> lease(group, ticks));
+            return;
+        }
         Group kept = group(group);
         kept.leaseTicks = ticks;
         kept.renew();
@@ -180,11 +229,19 @@ public final class LightRegistry implements LightEngine {
 
     @Override
     public void renew(LightGroup group) {
+        if (choosing) {
+            afterChoice.add(() -> renew(group));
+            return;
+        }
         group(group).renew();
     }
 
     @Override
     public void shadows(LightGroup group, boolean on) {
+        if (choosing) {
+            afterChoice.add(() -> shadows(group, on));
+            return;
+        }
         group(group).shadows = on;
     }
 
@@ -223,14 +280,33 @@ public final class LightRegistry implements LightEngine {
 
     /**
      * The frame's lights for a backend taking {@code maxLights} of the {@code kinds} given, seen from {@code view}:
-     * each placed by its group's pose, chosen, ranked and faded as {@link Selection} says.
+     * each placed by its group's pose, chosen, ranked and faded as {@link Selection} says. The changes the poses asked
+     * for meanwhile are made once the lights are chosen, so they are drawn from the next frame, as any change is.
      */
     public List<? extends DrawnLight> frame(Viewpoint view, int maxLights, Set<Class<? extends Light>> kinds) {
         double now = ticks + view.partialTick();
         float elapsed = lastFrame < 0 ? 0F : (float) Math.max(now - lastFrame, 0);
         lastFrame = now;
         expireFlashes(now);
-        return selection.choose(lit, view, maxLights, kinds, elapsed);
+        List<PlacedLight> chosen;
+        choosing = true;
+        try {
+            chosen = selection.choose(lit, view, maxLights, kinds, elapsed);
+        } finally {
+            choosing = false;
+        }
+        makeChangesAfterChoice();
+        return chosen;
+    }
+
+    /** Makes the changes asked for while the frame's lights were chosen, in the order they were asked for. */
+    private void makeChangesAfterChoice() {
+        if (afterChoice.isEmpty()) {
+            return;
+        }
+        List<Runnable> changes = List.copyOf(afterChoice);
+        afterChoice.clear();
+        changes.forEach(Runnable::run);
     }
 
     /**
