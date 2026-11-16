@@ -125,6 +125,20 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   ever, a flash is drawn whole at once, and the cap ranks lights as set, not as eased, so the ranking moves only as a
   mod sets its lights. `smooth(false)` draws each light as set from the next frame, for a chase or a strobe that wants
   hard edges. The rule for mods is one: set and renew from the client tick.
+- **Standing in for a block's game light** (decided 16 November 2026, unanimously by a panel on API stability, mod
+  authors and the engine, after a consumer's test and a prototype): `light.standingIn(boolean)` and `standsIn()` on the
+  sealed `Light`, with covariant overrides, the flag kept in `Shine` so that equality, the hash and the text carry
+  it, and `LightStatus.standIns()` beside `shadows()`. A lamp's block must give off the game's light, which is warm
+  white, and a coloured light over it came out pale; a light told to stand in stands in for the light-emitting blocks
+  that hold its point or that its stretch passes through, a block it only touches (within a sixty-fourth) included,
+  so a machine's light on its front face counts, and our renderer changes those blocks' game light in the picture
+  (section 5), never the world's light. Off unless a light asks, for the whole major version. The other shape weighed,
+  a group naming blocks (`group.standInFor(x, y, z)`), was right for a light outside its block but left mods to keep
+  blocks and lights in step. The registry works out each placed light's blocks as it is placed or moved
+  (`lights.StandInPlaces`), never from the frame's choice, so the cap, sight and fades change nothing; a flash, a
+  light in a group that follows a pose and one in a ship's plot stand in for nothing; changing the flag is never
+  eased; and a light whose blocks change twice within a second stands in for nothing until it has rested one. The
+  status and `luminel:lights` say how many blocks the lights stand in for and how many lights for none.
 - **Each owner's lights are capped** (decided 15 November 2026): `Selection` walks every placed light each frame,
   so one mod that adds lights and never removes them would slow every frame for every mod. An owner has at most 4096
   lights placed at once (`LightRegistry.MOST_LIGHTS_PER_OWNER`, sixteen times what a backend draws); past that a light
@@ -344,6 +358,60 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   No RGBA16F light buffer until every tree has a float colour format. The spike's falloff was too steep;
   it now falls by the distance as a share of the reach, tuned by screenshots, so a light keeps 45% of its strength
   halfway to its reach and a longer reach lights its middle more strongly.
+- **Standing in for a block's game light** (16 November 2026, every tree; section 3): the game draws a surface as its
+  own colour times the lightmap's colour for its block and sky light, and the block light is the most any source
+  gives, a level less a block, so a lamp's share cannot be subtracted. The CPU works out the block light without the
+  blocks stood in for as the light engine would on their removal (`render.LightWithout`): their light is flooded from
+  them by the engine's rule (the dimming of each block entered, faces that stop it), a block the engine holds
+  brighter is lit by something else and keeps its level, and the rest are cleared and lit again from the kept blocks
+  round them and other emitters among them, so a torch beside a lamp keeps every level it gives. The blocks that come
+  out dimmer are patched into a second `GameLightGrid`, and the shader reads both as the game's smooth lighting reads
+  the first: the blocks' share of a pixel is the scene times (with - without) / with. As far as the stand-in lights'
+  own light there, facing, cone and shadow counted, is as strong as that share of the game's light, the share is
+  taken out, and the lights are screened into the lowered base; what is left of it is turned from the lightmap's warm
+  hue to the lights' hue (weighted by distance falloff alone, whole to three quarters of the reach) at the brightness
+  it had, so the lamp's game light round corners, on faces turned away and in the light's shadow is its colour too,
+  and no pixel is darker than the game drew it in its brightest channel. The screen blend cannot lower what it
+  screens into, so a frame with a stand-in is drawn unblended by a variant of the default shaping's shader that
+  writes the finished colour from the scene's copy; other frames are drawn as before, and lights not standing in come
+  out within 1 of 255 in a stand-in frame. Three variants were shot side by side on 1.21.11 NeoForge, sheets kept
+  outside the repository: replacing alone left the game's warm light wherever the light itself was weaker (a strip
+  on a floor it only grazes), recolouring alone kept the pool pale where the light was strong (under a red lamp 255
+  204 162), and both, taken, read as the light alone does near it and as the game's light in its colour beyond. On
+  white concrete, the game's light alone, the light over it as before, standing in, and the light with its blocks
+  gone:
+
+  | 1.21.11 NeoForge | game | before | standing in | no game light |
+  |---|---|---|---|---|
+  | a light-blue strip (60C8FF) under the night sky, one block beside it | 178 165 162 | 198 215 229 | 106 162 217 | 97 143 199 |
+  | the same in a closed room; six blocks off | 164 149 115; 96 76 53 | 188 208 206; 99 83 62 | 81 149 183; 49 83 101 | 65 115 141; 24 29 31 |
+  | three lamps, red, green and blue: under the red; between red and green | 175 163 132; 162 144 108 | 255 233 191; 255 255 187 | 244 147 99; 197 203 121 | 251 149 100; 203 205 121 |
+  | a lamp behind a wall: under it; round the corner, in its shadow | 176 166 136; 67 53 39 | 223 255 255; 68 54 40 | 105 202 253; 38 60 71 | 108 203 253; 20 21 21 |
+  | a lamp eight blocks from a torch: by the torch; between; under the lamp | 143 122 86; 95 75 52; 136 114 78 | 147 131 99; 121 134 132; 194 252 255 | 148 131 100; 116 130 129; 117 202 247 | 145 128 97; 115 130 129; 120 204 247 |
+
+  1.21.1 and 26.3 play the `stand-in` check to the same picture (blueness beside the strip +24 to +74 and +22 to +84,
+  1.21.11 +21 to +82), 1.21.1 also with Veil 4.3.2 installed and our renderer held, its log quiet: Veil's writer fails
+  on a function without a value returning early, so the shader has none. Kept by `render.StandIns` for the level:
+  of the registry's blocks those in the grid that give off light, the nearest 256 to the camera (the cap; a strip
+  round a nine by nine room is 32, a run of 80 fits three times), gathered into clusters whose light may meet (within
+  30 blocks along the axes), each worked out apart over arrays in steps of at most a millisecond a frame, the last
+  finished light shown meanwhile, which is safe as the shader only takes out and recolours what the two grids differ
+  by where stand-in lights fall. A cluster is worked out when its blocks change, and when the game's light changes in
+  a section within 15 blocks of it or a chunk arrives there, but then at most twice a second, so a redstone clock
+  cannot hammer it; a light changing colour, the cap, sight and fades never do. Measured on 1.21.11 NeoForge: 16
+  lamps of level 15 placed at once, one cluster of 13,364 blocks, 5.8 ms over 6 frames; a run of 80 strip blocks, 2.5
+  ms over 3 frames (12,532 blocks), and 40 ticks of every strip changing colour worked nothing out again; a strip
+  round a nine by nine room 0.6 ms in one frame; 256 lamps two blocks apart, the cap in one cluster, 7.1 ms over 8
+  frames; otherwise 0.01 ms a frame. The pass, by its timer, standing in against not, in turn over four rounds in one
+  session (two other mods' clients ran for part of it): a strip filling the view +0.35 to +0.58 ms on 2.0 to 2.2,
+  three lamps +0.46 to +0.76 on 3.1 to 3.2, 16 lamps filling the screen +0.88 to +1.23 on 5.4 to 5.6, each round's
+  first reading more: the stand-in lights are shaded twice, and their pixels read the second grid's nine blocks and
+  the first's again. What it does not do: past a light's reach the game's light keeps its warm colour (a light is to
+  be given `reachOfLevel` of its block's level); where several lamps' light overlaps the hue is mixed by distance,
+  not by whose light it is; a spot light recolours only in its cone; a light taken away lets its blocks go at once
+  while it fades over three ticks; translucents and particles keep the game's colour; the engine's rule is copied,
+  so a mod changing how light spreads would make the second grid drift; and under a shader pack, Veil's backend, a
+  pose or aboard a ship nothing is changed, the game's light drawn as it was.
 - **Line lights** (16 November 2026, every tree, through the shared maths): a segment's strength falls from the
   nearest point of its stretch, as a point's does, so a segment of no length is a point, a strip's core is as bright
   however long the strip, and reach means what the API says; but how squarely a surface faces it is taken from the
@@ -884,7 +952,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
 ## 6. Testing
 
 - **Unit tests**: the registry (handles, dead handles, leases, clearing on leaving, lights given in a Sable ship's plot
-  drawn where it shows them, each kind of light as backends are handed it), ranking and culling, the colour parser,
+  drawn where it shows them, each kind of light as backends are handed it, the blocks lights stand in for), the
+  game's light without such blocks and as the client keeps it, ranking and culling, the colour parser,
   packing sizes against the shader's uniform block, the api jar free of Minecraft, groups' shadows, the occlusion grid
   (addressing, rows, its window and reading budget, slots reused, bits flipped, chunks, the changes each slot notes), a
   Sable ship's grid as kept (addressing in plot coordinates, bits flipped, change counts, the caps), the visibility
@@ -900,7 +969,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   not, removed it returns) on every node, with the backend forced to none as the negative control; a spot light
   lighting the pad within its cone and nowhere else (`spot`), seen to fail without the cone; and, where shadows are
   drawn, a wall keeping a light off the pad behind it (`walls`) and a light's own block shadowing nothing round it
-  (`mounted`), each seen to fail without the shadows it checks; with Sable (`--mods sable`), a light at a block of a
+  (`mounted`), each seen to fail without the shadows it checks; a light-blue strip standing in for its blocks' game
+  light leaving the pad beside it blue (`stand-in`), which the same strip not standing in fails in the same play
+  (blueness +21 where 50 is asked); with Sable (`--mods sable`), a light at a block of a
   ship's plot lighting the ship's deck where it is, and where it has been moved to (`ship-light`), seen to fail
   without the placement of lights aboard, a light in a closed cabin aboard leaving the pad outside dark, turned or not
   (`ship-cabin`), and a ship's table shadowing the pad under a light over it, its shadow going with the table

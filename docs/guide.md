@@ -20,6 +20,7 @@ there, with the game's own names for the members used. The mod id is `mymod` thr
 9. [Moving things](#9-moving-things)
 10. [Shader packs](#10-shader-packs)
 11. [What Luminel guarantees](#11-what-luminel-guarantees)
+12. [Coloured lamps that give off game light](#12-coloured-lamps-that-give-off-game-light)
 
 ## 1. Depending on Luminel
 
@@ -174,6 +175,8 @@ its block's `getTicker` gives on the client) and from `setRemoved()`:
 - A lamp switched off gives `set(List.of())`: its light fades out, and fades in again as it is switched on.
 - Colour is `0xRRGGBB` as it looks on a block, reach is in blocks (at most 32), and `Light.reachOfLevel(14)` reaches as
   far as a light level of 14 does.
+- A lamp whose block gives off the game's own light shows a coloured light pale over that warm white, unless the light
+  stands in for it (section 12).
 
 ## 3. A strip, or many lights from one block entity
 
@@ -639,3 +642,52 @@ brighten towards white without clipping, and takes on each surface's own colour 
 light is dim on a dark wall but within about a block of its source, where an LED strip lights the wall it lies on in
 its colour, and keeps its own colour in a room too dark for colours to show. Veil shades its own way, and a shader
 pack within its own lighting.
+
+## 12. Coloured lamps that give off game light
+
+A lamp block gives off the game's own light, as it must: mobs do not spawn round it, crops grow by it, and the world
+is lit where Luminel draws nothing. That light is warm white, and a coloured light laid over it comes out pale: a
+light-blue strip beside white concrete reads pale cyan. Tell the light to stand in for its block's game light, and it
+shows in its own colour:
+
+```java
+/** A neon lamp's light: its block gives off game light, and the lamp's own colour stands in for that light. */
+final class NeonLamp {
+    /** The light level the lamp's block gives off, as the block's properties say. */
+    static final int LIGHT_LEVEL = 12;
+
+    private final LightGroup light = LuminelApi.owner("mymod").group().lease(20);
+
+    /** Each client tick of the lamp: its light in the middle of its block, reaching as far as the block's own. */
+    void tick(BlockPos pos, int colour) {
+        light.set(List.of(PointLight.at(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5).colour(colour)
+            .reach(Light.reachOfLevel(LIGHT_LEVEL)).standingIn(true)));
+    }
+
+    /** As the lamp's block entity is removed. */
+    void removed() {
+        light.clear();
+    }
+}
+```
+
+- **Which blocks.** The light stands in for the light-emitting blocks that hold its point or that its stretch passes
+  through, a block it only touches included, so a machine's light on its front face counts for the machine. Their
+  light level is read from the world; a block giving off none is passed over. A light that lies in no such block
+  stands in for nothing and is drawn as any other: `/luminel status` says how many lights stand in, for how many
+  blocks, and how many of them for none.
+- **What changes.** Only the picture. Where the light itself falls as strong as its block's game light, that game light
+  is taken out, so the surface shows the light's own colour; what is left of it, round corners, behind the lamp and
+  past the light's shadow, is turned to the light's hue at the brightness it had. Nothing is left darker than the game
+  drew it in its brightest channel. The world's light, mob spawning and what other mods read stay as the block gives
+  them.
+- **Reach.** Give the light the reach of the block's light level, `Light.reachOfLevel(level)`: past the light's reach
+  the game's light keeps its own warm colour.
+- **Cost.** Changing a stand-in light's colour or intensity costs nothing more than any light's, every tick if you
+  like. Moving it to other blocks has the game's light round them worked out again, spread over frames, so a light
+  moved from block to block more than once a second stands in for nothing until it rests. At most 256 blocks are
+  stood in for at once, the nearest the camera first.
+- **Where it does nothing.** Under another backend than Luminel's own renderer or a shader pack
+  (`LuminelApi.status().standIns()` says), in a group that follows a pose, aboard one of Sable's ships, and for a
+  flash, the game's light is drawn as it was, and the light over it as any other. It is off unless a light asks, and
+  will be throughout a major version.

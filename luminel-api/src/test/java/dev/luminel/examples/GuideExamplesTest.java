@@ -72,6 +72,16 @@ class GuideExamplesTest {
     }
 
     @Test
+    void theNeonLampsLightStandsInForItsBlocksGameLight() {
+        NeonLamp lamp = new NeonLamp();
+        lamp.tick(new BlockPos(4, 64, -2), 0x60C8FF);
+        lamp.removed();
+        assertEquals(List.of("lease 20", "set 1 lights", "clear group"), ENGINE.handed);
+        assertEquals(List.of(PointLight.at(4.5, 64.5, -1.5).colour(0x60C8FF).reach(12).standingIn(true)),
+            ENGINE.lastSet, "the lamp's colour, reaching as far as its block's light level, standing in");
+    }
+
+    @Test
     void aLampInACopyOfTheWorldOrWithoutLuminelLightsNothingAndKeepsItsHalo() {
         LampBlockEntity copy = new LampBlockEntity();
         copy.place(new Level(), new BlockPos(4, 64, -2));

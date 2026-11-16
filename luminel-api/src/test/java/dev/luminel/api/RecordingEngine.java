@@ -12,6 +12,8 @@ import java.util.Set;
 public final class RecordingEngine implements LightEngine {
     /** What the engine was handed, call by call. */
     public final List<String> handed = new ArrayList<>();
+    /** The lights a group was last set to, for a test that looks at them. */
+    public List<Light> lastSet = List.of();
 
     @Override
     public void add(LightGroup group, LightHandle handle, Light light) {
@@ -26,6 +28,7 @@ public final class RecordingEngine implements LightEngine {
     @Override
     public void set(LightGroup group, List<? extends Light> lights) {
         handed.add("set " + lights.size() + " lights");
+        lastSet = List.copyOf(lights);
     }
 
     @Override

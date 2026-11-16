@@ -31,7 +31,12 @@ the example and its copy together, and the guide's prose with any change to what
   :luminel:<node>:build` does one, as `:luminel:1.21.11-neoforge:build`. Jars land in `build/libs` as
   `luminel-<version>+<minecraft>-<loader>.jar`. Every node's build runs the registry's unit tests (`luminel/src/test`,
   JUnit, each class in a JVM of its own as the API starts once in one): handles and clearing, a group's lights set at
-  once, flashes, whether each light was drawn and at what fade, leases, ranking, each owner's cap, the cap with fades,
+  once, flashes, the blocks lights stand in for (those a light lies in or touches, counted as lights come, move and go,
+  the count of changes still while only colours change or frames are drawn, a light moved twice in a second standing in
+  for none until it rests), the game's light without such blocks (a torch beside a lamp keeping every level it gives,
+  light round a wall, worked in steps the same) and as the client keeps it (only blocks giving off light, the nearest
+  256, each cluster worked out once and again only once it has rested), whether each light was drawn and at what fade,
+  leases, ranking, each owner's cap, the cap with fades,
   each kind as backends are handed it (a spot light a point facing its aim with its cone, handed only to a backend
   drawing cones), poses (one that throws hiding only its own group), lights given in a ship's plot (drawn where the ship
   shows them, turned with it, faded out once no ship holds them, left to a group's pose), Sable's ships as read (the
@@ -202,6 +207,13 @@ the example and its copy together, and the guide's prose with any change to what
   game's light a strip block gives off at full glow, raises the wall's redness 0.35 blocks over the strip by at least
   90, as near its source a light shows on a surface nearly as on white; light only multiplied by the wall's own colour,
   which the strip's own game light lets the renderer know, raised it by 43.
+- `stand-in`, a play test too: a light-blue strip (60C8FF, reach 12, facing up) lying on the pad with light blocks of
+  level 12 in the five cells it lies in leaves the pad one block beside it pale (blueness, its blue over the mean of its
+  red and green, +21 to +24 over the game's light alone, red 192 to 198); told to stand in (`standin=on`) it stands in
+  for all five blocks by `luminel:lights`, the pad reads blue (blueness at least 50; +74 to +84 played) and its red
+  falls at least 30 under what the game's light alone showed (106 against 168 to 177); five changes of its colour
+  leave `worked_out` as it was; and told to stand in no longer, the pad is back within 5. Skipped where the backend
+  drawing has no light stand in (`stand_ins` false).
 - `ship-light`, a play test with Sable (`--mods sable`; skipped where `luminel:status` says `sable=false`): a deck of
   white concrete five blocks square, laid on the pad four blocks west of its centre, is assembled into a ship
   (`sable assemble area`), which rests on the pad; a red light at the place in the ship's plot 1.5 blocks over the
@@ -260,13 +272,18 @@ the example and its copy together, and the guide's prose with any change to what
 - Luminel's commands for Blockpilot, `help luminel:` in game: `luminel:status` (`backend`, `drawing`, `kinds`, the kinds
   of light it draws, `available`, the backend that would draw were the pick not held, `held`, `max`, `lights` placed by
   every owner, `test` placed by the script, `drawn` handed to the backend last frame, `pass`, the backend's report of
-  its cost, `iris`, `shader_pack`, `under_packs`, `draw` or `skip`, `shadows`, whether solid blocks stop light, `sable`,
-  whether Sable's ships are read, `ships`, how many the last frame saw near the camera, `ship_grids`, how many ships'
+  its cost, `iris`, `shader_pack`, `under_packs`, `draw` or `skip`, `shadows`, whether solid blocks stop light,
+  `stand_ins`, whether lights told to stand in for their blocks' game light do, `standing_in`, how many such lights
+  stand in for how many blocks and how many for none, `worked_out`, how often the game's light without a cluster of
+  such blocks has been worked out, `sable`, whether Sable's ships are read, `ships`, how many the last frame saw near
+  the camera, `ship_grids`, how many ships'
   grids are kept, `ship_blocks`, the blocks that stop light they hold, and `ship_shadows`, whether the blocks of ships
   stop light); `luminel:light add|move <name> <x,y,z> [<x,y,z>] [colour=] [reach=] [intensity=] [facing=] [aim=]
-  [cone=]`, a point, a segment or, given an aim or a cone (`cone=inner,outer` in degrees), a spot by a name the script
-  chooses (`move` keeps what it is not given), `luminel:light remove <name>` and `luminel:light clear`;
-  `luminel:lights`, a row for each; `luminel:grid <count> [spacing] [reach]` round the player; and `luminel:backend
+  [cone=] [standin=on|off]`, a point, a segment or, given an aim or a cone (`cone=inner,outer` in degrees), a spot by a
+  name the script chooses, standing in for the game light of the blocks it lies in if told to (`move` keeps what it is
+  not given), `luminel:light remove <name>` and `luminel:light clear`;
+  `luminel:lights`, a row for each, with `stands_in_for`, how many blocks a light told to stand in stands in for;
+  `luminel:grid <count> [spacing] [reach]` round the player; and `luminel:backend
   auto|none|<id>`, holding the pick from the next frame; and `luminel:shaderpacks draw|skip`, drawing the lights under a
   shader pack or standing every backend down under one, as the player's setting does; and `luminel:shadows on|off`, as
   the player's setting `shadows` does; and `luminel:shipshadows on|off`, letting the blocks of Sable's ships stop light
@@ -292,7 +309,11 @@ the example and its copy together, and the guide's prose with any change to what
   `PlacedLight` by its handle, and `Selection` chooses each frame's lights (culled by distance, ranked those in `Sight`
   first, by the frustum the game culled the level by, then by priority then contribution, capped at the backend's
   maximum, faded in and out over three ticks, only of the kinds the backend draws); `LightKind` turns each kind of light
-  into the stretch backends draw, with a spot light's cone. `backend/` the `Backend` interface, the `Frame` and the
+  into the stretch backends draw, with a spot light's cone; `StandInPlaces` the blocks the placed lights stand in for
+  (`Light.standingIn`): those each light lies in or touches, worked out as it is placed or moved and never by the
+  frame's choice, a light in a group following a pose, in a ship's plot or a flash standing in for none, one whose
+  blocks change twice in a second for none until it has rested a second, and all of them together with a count of how
+  often that set changed. `backend/` the `Backend` interface, the `Frame` and the
   `DrawnLight`s (each a stretch between two ends, with its fade and a spot light's cone round its facing) a backend is
   handed each frame, the `BackendSelector` that picks one each frame (in the version's order of preference, the player's
   setting putting one first, or held to one by the command; under a shader pack only a backend drawing inside it,
@@ -325,6 +346,14 @@ the example and its copy together, and the guide's prose with any change to what
   stored nibbles within a quarter of a millisecond a frame, told of chunks and of each section whose light the game
   changes), `render/GameLight` the game's block and sky light where each light hangs, packed as the texel of the game's
   lightmap, which the shader takes surfaces beyond the grid, and those lit by a light aboard a ship, to lie in,
+  `render/StandIns` the game's light without the blocks lights stand in for, a second `GameLightGrid` kept by
+  `LevelGameLight` while our renderer draws and a placed light lies in a block: of the registry's blocks those giving
+  off light, the nearest 256 to the camera, gathered into clusters whose light may meet (`render/Clusters`), the light
+  without each worked out by `render/LightWithout` as the light engine would on their removal (flooded from them by
+  the engine's rule, each block the engine holds brighter kept, the rest lit again from those round them), in steps of
+  at most a millisecond a frame over arrays, the last finished light shown meanwhile, again when its blocks change, and
+  when the game's light changes within 15 blocks of them or a chunk arrives there but then at most twice a second;
+  `backend/BlockCells` packs the blocks the registry and it hand each other;
   `render/LightVolume` the part of the screen a light reaches, worked out as view-space slopes without the projection,
   a spot light's held by its cone where that is smaller than its reach,
   `render/TiledLights` the frame's lights laid out for the one quad they are drawn with (those reaching round the
@@ -381,7 +410,9 @@ the example and its copy together, and the guide's prose with any change to what
   outside `platform/` names a loader.
 - `luminel/src/<tree>/java/dev/luminel`: what only a range of versions has, kept thin, the same classes in each tree:
   `backend/Backends` the backends the client starts with, the shader-pack backend first, `render/Occluders` which
-  blocks stop light (a full opaque cube; 1.21.1 asks the block's place),
+  blocks stop light (a full opaque cube; 1.21.1 asks the block's place), `render/LightRules` how the light engine lets
+  block light through blocks (what a block gives off, how much it dims, which faces stop it; 26.1 renamed the
+  dimming),
   `render/RegisteredLightsTexture` the texture `luminel:lights` registered in the game's texture manager the first time
   it is written (an RGBA8 texture of the GPU API from 1.21.11, a plain OpenGL one on 1.21.1), and
   `platform/<loader>/<Loader>Rendering` the wiring of the game's render events to them, which hands the frame over
@@ -413,7 +444,13 @@ the example and its copy together, and the guide's prose with any change to what
   `platform/fabric/mixin/GameRendererMixin`, named in fabric.mod.json only where the tree has a mixin config
   (`src/<tree>/templates/luminel.mixins.json`). `src/1.21.11/resources` holds the vertex and fragment shaders, which
   import the lighting maths every version's shader shares (`#moj_import <luminel:lighting.glsl>`, in
-  `src/main/resources/assets/luminel/shaders/include`). `src/26.3` serves 26.3, whose GPU API moved to
+  `src/main/resources/assets/luminel/shaders/include`). A frame with a light standing in for its block's game light
+  is drawn, on every tree, by a variant of the default shaping's shader (the define `STAND_IN`: a pipeline of its own
+  from 1.21.11 on, the core shader `depth_lights_additive_stand_in` on 1.21.1) that reads the second grid, the game's
+  light without such blocks, in a texture laid out as the first, takes those blocks' share of each pixel out as far as
+  the stand-in lights themselves deliver as much, turns the rest of it to their hue (`luminelStandInBase` in
+  `game_light.glsl`), and writes the finished colour unblended, as the screen blend cannot lower what it screens into;
+  frames without one are drawn as before. `src/26.3` serves 26.3, whose GPU API moved to
   `com.mojang.renderpearl`: the same renderer, drawn once the game's one main render pass has closed (NeoForge
   `AfterLevel`, Fabric `END_MAIN`, and its mixin's after-level moment under a shader pack), from the frame
   `render/LevelFrame` reads off the game's render state; its lights are drawn with the one quad through the game's
@@ -517,7 +554,10 @@ the example and its copy together, and the guide's prose with any change to what
   check fails on that line and on Veil's.
 - **Cost.** The pass runs once a frame, only when lights are placed, over at most `LightBlocks.MAX_LIGHTS`; a pixel
   rebuilds its position and normal once and tries only the lights round the camera and those of its tile; the scene is
-  copied once a frame lights are drawn. The grid of blocks that stop
+  copied once a frame lights are drawn. The game's light without the blocks lights stand in for exists only while a
+  placed light told to stand in lies in a block and our renderer draws (and half a minute after), is worked out within
+  a millisecond a frame, and never because a light changed colour, a frame chose other lights or a light faded. The grid
+  of blocks that stop
   light exists only while lights with shadows are drawn (and half a minute after) and is read within half a millisecond
   a frame, the grids of the ships that may shadow them within what is left of it (at least a section of each that
   waits); the lights' visibility volumes, and their ship volumes, are worked out on the CPU within a millisecond a

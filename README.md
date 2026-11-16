@@ -201,13 +201,21 @@ A contraption's pose is its own transform the same way. A Sable ship needs none 
   light's own block never shadows it, so a light set inside a lamp block lights round the lamp, and a strip lying on a
   wall lights the wall. `group.shadows(false)` lets a group's light pass walls
   to its reach; `LuminelApi.status().shadows()` says whether shadows are drawn at all on this client.
+- A coloured lamp's block gives off the game's own light, which is warm white, and a coloured light over it comes out
+  pale. `light.standingIn(true)` has the light stand in for the game light of the light-emitting blocks it lies in:
+  where the light falls as strong as that game light, Luminel takes it out of the picture, and turns the rest of it
+  to the light's hue, so a light-blue strip reads blue on the floor beside it. Only the picture changes, never the
+  world's light or mob spawning. Give such a light the reach of its block's light level, `Light.reachOfLevel(level)`.
+  It is off unless asked for; `LuminelApi.status().standIns()` says whether it is drawn (under Luminel's own
+  renderer), and `/luminel status` how many blocks the lights stand in for.
 - Lights are placed on the client's main thread, and groups given settings there once they have had a light; owners and
   groups may be made, and groups given their settings before their first light, on any thread, as in a field holding
   `owner.group().lease(20)` set as an object is made. Calls made before Luminel starts are kept until it does, up to
   4096 lights. Leaving a level takes every light away, which is why a removed handle's light is added again. A mod has
   at most 4096 lights placed at once; past that a light is not placed and its handle comes back removed.
 - `LuminelApi.drawing()` is cheap enough to ask every frame; `LuminelApi.status()` says more: which backend draws, how
-  many lights it takes, which kinds of light it draws, whether a shader pack is in use and whether shadows are drawn.
+  many lights it takes, which kinds of light it draws, whether a shader pack is in use, whether shadows are drawn and
+  whether lights stand in for their blocks' game light.
 
 ### Stability
 
