@@ -18,11 +18,14 @@ package dev.luminel.api;
  * once no ship holds that place, the light fades out where it was last drawn.
  *
  * <p>Where lights overlap, each adds only into the headroom the surface has left up to white, never past it, and
- * lights in any number come out the same in any order: on a dark surface a light shows as strong as its colour, on a
+ * lights in any number come out the same in any order: on an unlit surface a light shows as strong as its colour, on a
  * bright one only as much as the surface has room for, and many lights together brighten it towards white without
- * clipping. A light keeps its own colour on grey, white and dark surfaces, and takes on some of a strongly coloured
- * one's where the game's own light shows that colour, as real light takes on the colour of what it falls on. This is
- * how Luminel's own renderer draws; another backend, such as Veil's lights, shades in its own way.
+ * clipping. A light takes on the colour of what it falls on wherever the game's own light shows that colour, as real
+ * light does: it shows weakly on a dark surface and keeps a coloured one's hue, though within about a block of its
+ * source it shows on any but the darkest surface nearly as strongly as on white, so a strip lights the wall it lies on
+ * in its colour. Where the game's own light is too dim for a surface's colour to show, as in a closed room at night, a
+ * light keeps its own colour on every surface. This is how Luminel's own renderer draws; another backend, such as
+ * Veil's lights, shades in its own way.
  */
 public abstract sealed class Light permits PointLight, SegmentLight, SpotLight {
     /** The farthest a light reaches, in blocks; a longer reach is cut to it. */

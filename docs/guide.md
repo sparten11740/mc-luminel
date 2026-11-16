@@ -635,5 +635,7 @@ shadows, its own, leave out a light set inside a block. `none` is the backend un
 contract, unless the player asks for the lights over it, and wherever the player has held the pick to none.
 
 Luminel's own renderer adds each light only into the headroom a surface has left up to white, so overlapping lights
-brighten towards white without clipping, and takes on some of a strongly coloured surface's colour. Veil shades its
-own way, and a shader pack within its own lighting.
+brighten towards white without clipping, and takes on each surface's own colour where the game's light shows it: a
+light is dim on a dark wall but within about a block of its source, where an LED strip lights the wall it lies on in
+its colour, and keeps its own colour in a room too dark for colours to show. Veil shades its own way, and a shader
+pack within its own lighting.

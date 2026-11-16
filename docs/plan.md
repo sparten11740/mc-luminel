@@ -290,7 +290,58 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   black concrete's by 111 against 105; the `strength` play test compares the pad with the closed room's dark floor, +100
   against +110. The ungated form, each light times every surface's own colour as Veil draws it, is still not taken: it
   left the blue lamp in the red wool room +8 on 1.21.11, as dim as under Veil, where the game shows the wool too dark to
-  have a colour. No RGBA16F light buffer until every tree has a float colour format. The spike's falloff was too steep;
+  have a colour.
+  Near its source a light shows on a surface more than the surface's own colour lets it (16 November, every tree,
+  `luminelOnSurface`): by `1 + 6 b exp(-d^2)`, b the share of white the surface's own colour reaches and d the distance
+  in blocks from the nearest point of the light's stretch, never past what white shows. A real light's strength climbs
+  steeply as its source nears, where ours stays flat within a block or two of it, so a dark surface never showed a
+  light's colour strongly however near. It matters for LED strips: a strip block gives off the game's light (level 12 at
+  full glow), which lifts the wall it lies on past the gate, so the multiplied look applied in just the rooms that
+  script lights, giving off none, had left as saturated as ever: a red strip raised the red of the grey concrete it lay
+  on by +49 by it, where with no game light it raised it by +199. Weighed by a panel, then played on 1.21.11 NeoForge
+  through a dev switch since removed, every variant in turn in one session: a red strip of reach 12, four blocks long,
+  lying on a wall's face with light blocks of level 12 in its cells, on grey concrete, deepslate, dark oak and white
+  concrete, under the night sky and in a closed room, with torches three blocks off its ends and without (which changed
+  nothing within two blocks of the strip, its own light lifting the wall past the gate either way); a strip lying on the
+  floor along a grey wall's foot; the strip room with light blocks along its strips; and as guards the palette under
+  white and red lights half a block off it and under a white strip along it, the grid over grass, the night floor and
+  the dark stone room. Variants: the surface's brightness floored at 0.3, 0.4 and 0.5, its hue kept, which lit a strip's
+  whole wash (grey +86 to +110 by it, +47 to +61 a block up) but put a grey disc back on black wool under a white light
+  (+67 to +97 against +21; the term before the surface's colour, +161), took some green off grass (60.0 to 60.3% of it
+  green-hued against 61.4%) and washed textures out (texture kept on the palette 0.62 to 0.69 against 0.92); an exposure
+  curve, `1-(1-y)^a` on each channel, white exact, weaker by a strip (grey +79) and whitening coloured wool by a white
+  one; the light itself grown near its source, which burnt coloured wool to white by a white strip; the surface grown
+  near its source up to white, its hue kept, which lit grey +164 by a strip but black wool +67 by a white one, any gain
+  in proportion to the surface's own colour lifting black wool by as much as grey; and the form taken, whose gain grows
+  with the surface's brightness, so black stays near black. Gains of 2 to 8 and reaches of 0.35 to 1 block were tried (a
+  reach of 0.5 left a hot line that read as the strip itself rather than its light on the wall); 6 and 1 block are
+  taken. The sheets of every scene under every variant are kept outside the repository (the night's look-experiment
+  folder, sheets, sheets2 and sheets3). The redness a red strip adds (red's rise for the walls), 1.21.11 NeoForge:
+
+  | spot | as landed | near the source |
+  |---|---|---|
+  | grey concrete 0.35 blocks over the strip; a block over it | +49; +27 | +125; +45 |
+  | deepslate, the same | +62; +42 | +153; +81 |
+  | dark oak planks, the same | +59; +33 | +151; +56 |
+  | white concrete, the same (white is held to what it showed) | +109; +74 | +109; +74 |
+  | grey concrete over a strip on the floor along its foot, 0.15 and 0.6 blocks up | +61, +41 | +142, +82 |
+  | black wool under a white light half a block off (each channel) | +21 | +30 |
+  | black wool 0.35 and 1 block over a white strip | +20, +12 | +32, +15 |
+  | texture kept: palette, white light; white strip; oak; deepslate | 0.92; 0.92; 1.00; 0.99 | 0.90; 0.84; 1.07; 0.99 |
+  | lit grass under the grid green-hued; its rise | 61.4%; +37 | 61.4%; +37 |
+
+  On white and wherever the gate leaves a light its own colour the gain is held to 1, so the night floor's pools and the
+  dark stone room are lit as before (the form with a reach of 0.75 shot the floor within 5 of as landed), and the closed
+  room and the torches read within 2 of the open wall under every variant of the first round. The `grey-wall` play test
+  holds the strip on grey to at least +90 0.35 blocks over it (+108 to +109 on 1.21.1, 1.21.11 and 26.3 NeoForge, +43 as
+  landed on 1.21.11); the `surface` check's lime wool rises +58 against the pad's +88 to +89 where it rose +50, still
+  within its 70%, and black concrete +8 as before; `end` and `cove`, on white, read as before. It costs a nearest point
+  and an exponential a light at each pixel it reaches: by the pass's timer at the dev client's window on 1.21.11
+  NeoForge, the two taken in turn in one session (the shader swapped and the game's resources reloaded between them),
+  three rounds, with another agent's game client running throughout, 0.05 to 0.11 ms more for 64 lights seen from 48
+  blocks up (1.1 to 1.2 ms), 0.14 and 0.16 ms more (once 0.65) in the strip room with light blocks along its strips (2.7
+  to 3.3 ms), and lost in the noise for 256 lights from above and 32 round the camera.
+  No RGBA16F light buffer until every tree has a float colour format. The spike's falloff was too steep;
   it now falls by the distance as a share of the reach, tuned by screenshots, so a light keeps 45% of its strength
   halfway to its reach and a longer reach lights its middle more strongly.
 - **Line lights** (16 November 2026, every tree, through the shared maths): a segment's strength falls from the

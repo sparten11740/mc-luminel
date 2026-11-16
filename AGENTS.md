@@ -197,6 +197,11 @@ the example and its copy together, and the guide's prose with any change to what
   the wall's foot, half a block from it, raises the wall's redness 0.15 blocks over the pad by at least 5 more than 0.6
   blocks over it, and that by at least 40, as a cove light is brightest by its strip, where a strip lit from half a
   block over itself lit the wall brightest half a block up (+67 against +79).
+- `grey-wall`, a play test too, with that wall standing of grey concrete: a red strip of reach 12 lying on the wall's
+  face itself, 1.5 blocks over the pad, facing out of it, with light blocks of level 12 in the cells it lies in, the
+  game's light a strip block gives off at full glow, raises the wall's redness 0.35 blocks over the strip by at least
+  90, as near its source a light shows on a surface nearly as on white; light only multiplied by the wall's own colour,
+  which the strip's own game light lets the renderer know, raised it by 43.
 - `ship-light`, a play test with Sable (`--mods sable`; skipped where `luminel:status` says `sable=false`): a deck of
   white concrete five blocks square, laid on the pad four blocks west of its centre, is assembled into a ship
   (`sable assemble area`), which rests on the pad; a red light at the place in the ship's plot 1.5 blocks over the
@@ -249,8 +254,8 @@ the example and its copy together, and the guide's prose with any change to what
   pass cost), and `--shots` keeps a screenshot of each lit scene, `<node>-<setup>-<scene>.png`: the pad under the red
   light and under the blue, the red spot light's pool, the room seen from a corner, the pad from above with the wall of
   `walls` standing beside its light, shadows on and off, the strip and the lamp of `mounted` lit, the wall's face over
-  the strips of `end` and `cove`, and under a pack declaring the contract the pad under the red light from ten blocks
-  and from the fog check's far height.
+  the strips of `end`, `cove` and `grey-wall`, and under a pack declaring the contract the pad under the red light from
+  ten blocks and from the fog check's far height.
   `docs/checks.md` records the renderers and packs played on each node, with what the screenshots showed.
 - Luminel's commands for Blockpilot, `help luminel:` in game: `luminel:status` (`backend`, `drawing`, `kinds`, the kinds
   of light it draws, `available`, the backend that would draw were the pick not held, `held`, `max`, `lights` placed by
@@ -391,8 +396,10 @@ the example and its copy together, and the guide's prose with any change to what
   projecting it through the game's own projection buffer and inverting it in the shader, its default shaping growing
   each light by the share of each channel the surface showed before any light (`LUMINEL_HEADROOM_BOOST` in the shared
   `lighting.glsl`, read from a copy of the scene taken each frame lights are drawn), so that screened light keeps more
-  of its strength on a mid-grey surface, and multiplying it first by the surface's own colour, the scene copy divided
-  by the game's own light on the surface as the game lit it (`luminelSurface` in `lighting.glsl`): the grid of the
+  of its strength on a mid-grey surface, and multiplying it first by the surface's own colour, grown within about a
+  block of the light's source by as much as the surface's brightness lets it, never past what white shows
+  (`luminelOnSurface`), the scene copy divided by the game's own light on the surface as the game lit it
+  (`luminelSurface` in `lighting.glsl`): the grid of the
   game's light round the camera (`GameLightSampler`) read in the layer of air before each pixel's face, its corners
   blended and darkened as the game's smooth lighting does, through the game's lightmap (`LightTexture`'s view on
   1.21.11, the game renderer's `levelLightmap()` from 26.1, read with linear filtering), and the face's shade for its
