@@ -21,12 +21,15 @@ final class AfterLights {
         return drawings.isEmpty();
     }
 
-    /** Calls each with the frame; one that throws is logged and not called again, the others still called. */
+    /**
+     * Calls each with the frame; one that throws, or calls what its mod's Luminel lacks, is logged and not called
+     * again, the others still called.
+     */
     void announce(LitFrame frame) {
         for (Consumer<LitFrame> drawing : drawings) {
             try {
                 drawing.accept(frame);
-            } catch (RuntimeException e) {
+            } catch (RuntimeException | LinkageError e) {
                 drawings.remove(drawing);
                 Luminel.LOGGER.error("What a mod draws after Luminel's lights threw, and is not called again", e);
             }

@@ -16,8 +16,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The moment after the lights, as mods are told of it: each is called with the frame, in the order handed over; one
- * that throws is not called again and stops no other; the frame keeps a copy of its view; nothing to hand over is
- * refused.
+ * that throws, or calls a method the Luminel installed lacks, is not called again and stops no other; the frame keeps
+ * a copy of its view; nothing to hand over is refused.
  */
 class AfterLightsTest {
     private LightRegistry registry;
@@ -52,6 +52,19 @@ class AfterLightsTest {
         registry.announce(frame);
         registry.announce(frame);
         assertEquals(List.of("throws", "draws", "draws"), called);
+    }
+
+    @Test
+    void oneCallingWhatThisLuminelLacksIsNotCalledAgainAndStopsNoOther() {
+        LuminelApi.afterLights(frame -> {
+            called.add("links");
+            throw new NoSuchMethodError("a method of a later API");
+        });
+        LuminelApi.afterLights(frame -> called.add("draws"));
+        LitFrame frame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
+        registry.announce(frame);
+        registry.announce(frame);
+        assertEquals(List.of("links", "draws", "draws"), called);
     }
 
     @Test
