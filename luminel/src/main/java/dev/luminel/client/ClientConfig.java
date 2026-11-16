@@ -19,9 +19,9 @@ import java.util.Locale;
  * still loads.
  *
  * @param backend              which backend draws when more than one could: "auto" for this version's own order of
- *                             preference, or a backend's id ("depth" for Luminel's own renderer, "veil" for Veil's
- *                             lights on Minecraft 1.21.1) to put that one first; another still draws while the one
- *                             named cannot
+ *                             preference, a backend's id ("depth" for Luminel's own renderer, "veil" for Veil's
+ *                             lights on Minecraft 1.21.1) to put that one first, another still drawing while the one
+ *                             named cannot, or "none" to draw nothing, as {@code /luminel backend none} does
  * @param drawUnderShaderPacks whether the lights are drawn while an Iris shader pack draws the world: false by default,
  *                             as they can only go over the pack's finished picture, without its grading, bloom, fog
  *                             and shadows, so every backend stands down under a pack and mods keep their own

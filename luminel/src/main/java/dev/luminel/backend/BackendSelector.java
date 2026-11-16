@@ -32,10 +32,14 @@ public final class BackendSelector {
 
     /**
      * Chooses from the candidates in the order given, but with the one whose id is {@code preferred} first, as the
-     * player's settings may ask; null, or an id no candidate has, keeps the order given.
+     * player's settings may ask; "none" holds the pick to none, as {@link #hold} does, and null, or an id no candidate
+     * has, keeps the order given.
      */
     public BackendSelector(List<Backend> candidates, String preferred) {
         this(candidates.stream().sorted(Comparator.comparing(candidate -> !candidate.id().equals(preferred))).toList());
+        if (Backend.NONE.id().equals(preferred)) {
+            held = preferred;
+        }
     }
 
     /** The backend for this frame: the one the pick is held to while that one is available, else the best. */

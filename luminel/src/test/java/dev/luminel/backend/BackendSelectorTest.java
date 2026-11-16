@@ -10,9 +10,10 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
- * Which backend draws: the first available in order of preference, the player's settings putting one first; and,
- * held to one by its id as the command and the play tests hold it, that one alone while it is available, nothing when
- * held to "none" or to one unavailable, and the best again once let go; the best is still told while the pick is held.
+ * Which backend draws: the first available in order of preference, the player's settings putting one first or holding
+ * the pick to "none"; and, held to one by its id as the command and the play tests hold it, that one alone while it is
+ * available, nothing when held to "none" or to one unavailable, and the best again once let go; the best is still
+ * told while the pick is held.
  * Under a shader pack none draws, held or not, nor is any told as the best, unless the lights are drawn under packs;
  * but a backend drawing inside the pack's own lighting draws under one whatever that setting says.
  */
@@ -112,6 +113,15 @@ class BackendSelectorTest {
         BackendSelector selector = new BackendSelector(List.of(own, other), "veil");
         assertSame(other, selector.pick());
         assertEquals(List.of("veil", "depth", "none"), selector.ids());
+    }
+
+    @Test
+    void theSettingsNamingNoneHoldThePickToNone() {
+        BackendSelector selector = new BackendSelector(List.of(own, other), "none");
+        assertSame(Backend.NONE, selector.pick());
+        assertEquals("none", selector.held());
+        selector.hold(null);
+        assertSame(own, selector.pick(), "let go by the command");
     }
 
     @Test
