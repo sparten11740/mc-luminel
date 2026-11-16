@@ -138,21 +138,21 @@ the example and its copy together, and the guide's prose with any change to what
 - The smoke checks, on every node: `loads` (the log says `Luminel started` and `luminel:status` answers), `in-world`
   (a fresh world is joined) and `lights`: a red light raises the redness of the spot under it by at least 40, moves a
   spot five blocks off by less than 5, and once removed leaves its spot within 5 of where it was; then a blue light
-  likewise. Where `luminel:status` says no backend is available (`available=none`), `lights` expects `drawing=false`
-  and nothing drawn, and reports `skipped: no backend draws here`, so a client where nothing can draw stays green; the
-  play tests are skipped there too. `packs`, a smoke check too, plays only under a shader pack (skipped without one):
-  by default the status says `drawing=false` and `available=none` and a red light leaves its spot within 5, and after
-  `luminel:shaderpacks draw` the same light raises it by at least 40; under a pack declaring Luminel's contract the
-  pack draws the lights itself, so by default and after `draw` alike the status names the backend `shaderpack`,
-  drawing, and the red light raises its spot by at least 40. `contract`, a smoke check too, plays only under a pack
-  declaring the contract (skipped otherwise): the backend `shaderpack` draws, and a red light raises its spot by at
-  least 40 and moves a spot five blocks off by less than 5. Every other check starts with `luminel:shaderpacks draw`,
-  so under a pack that does not declare the contract it reads the lights over the pack's picture; under one that does,
-  the checks of how Luminel's own renderer shapes light (`segment`, `overlap`, `strength`, `surface`, `end`, `cove`,
-  `corner`, `grey-wall`) are skipped, as the pack shades the lights in its own lighting, fog and bloom. `quiet`, a smoke
-  check too, played last: the log holds no line of Veil's against a shader of Luminel's (one it could not write out
-  again, compile or find a uniform of) nor Luminel's own of a uniform block Veil would warn of; `--mods sable` brings
-  Veil, so a change to the 1.21.1 shaders is played with it.
+  likewise. Where `luminel:status` says no backend is available (`available=none`) under a renderer or shader pack,
+  `lights` expects `drawing=false` and nothing drawn and reports `skipped: no backend draws here`, and the play tests
+  are skipped too; in a plain run every tree's renderer draws, so there they fail. `packs`, a smoke check too, plays
+  only under a shader pack (skipped without one): by default the status says `drawing=false` and `available=none` and a
+  red light leaves its spot within 5, and after `luminel:shaderpacks draw` the same light raises it by at least 40;
+  under a pack declaring Luminel's contract the pack draws the lights itself, so by default and after `draw` alike the
+  status names the backend `shaderpack`, drawing, and the red light raises its spot by at least 40. `contract`, a smoke
+  check too, plays only under a pack declaring the contract (skipped otherwise): the backend `shaderpack` draws, and a
+  red light raises its spot by at least 40 and moves a spot five blocks off by less than 5. Every other check starts
+  with `luminel:shaderpacks draw`, so under a pack that does not declare the contract it reads the lights over the
+  pack's picture; under one that does, the checks of how Luminel's own renderer shapes light (`segment`, `overlap`,
+  `strength`, `surface`, `end`, `cove`, `corner`, `grey-wall`) are skipped, as the pack shades the lights in its own
+  lighting, fog and bloom. `quiet`, a smoke check too, played last: the log holds no line of Veil's against a shader of
+  Luminel's (one it could not write out again, compile or find a uniform of) nor Luminel's own of a uniform block Veil
+  would warn of; `--mods sable` brings Veil, so a change to the 1.21.1 shaders is played with it.
 - The play tests: `moves` (a light moved from three blocks west of the centre to three east tints the spot under it
   there, the western one back as it was), `fades` (sampled a tick apart once removed, the spot shows part of its tint on
   the way and none by the sixth tick), `smooth` (a red light over the pad set blue is handed to the backend red until

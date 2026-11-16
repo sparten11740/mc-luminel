@@ -15,20 +15,20 @@
 // plays only those. With no dev client of the node running, one is started (./gradlew :luminel:<node>:runClient with
 // Blockpilot's release, or with the jar --blockpilot-jar names, to try one built locally) and closed again at the end,
 // unless --keep. --backend holds the backend's pick to the one of that id for the whole run, as luminel:backend does:
-// under --backend none the checks of light must fail wherever a renderer could draw. On a node where nothing can draw
-// (luminel:status says none is available), the lights check expects nothing drawn instead, and the checks of light
-// say they were skipped, so the run stays green while renderers arrive. --renderer plays under a renderer or shader
-// pack as players run them, a setup of tools/renderers.mjs (sodium, embeddium, iris:complementary, ...): its pinned
-// builds are put into the node's run folder for the run, which starts a client of its own, and taken out again once it
-// has closed. Under a shader pack no light is drawn by default: the packs check plays that default, and every other
-// check asks for the lights under the pack (luminel:shaderpacks draw), so it reads them over the pack's picture; but a
-// pack declaring Luminel's contract (docs/shader-packs.md) draws them itself, which the contract, fog and bloom checks
-// read under the test pack (iris:luminel-test), its fog and bloom seen to act on the lights, and under the packs
-// Luminel for Shader Packs patches (iris:photon+luminel, iris:makeup+luminel), whose bloom they leave be. --mods
-// brings other mods tools/renderers.mjs pins into the run the same way, beside any renderer: sable, whose ships the
-// ship checks build (skipped without it), or veil, Veil 4.4 alone, whose spot lights --backend veil draws with.
-// --ship-shadows off holds the shadows of Sable's ships off for the whole run, as luminel:shipshadows does: under it
-// the checks of a ship's shadow must fail.
+// under --backend none the checks of light must fail wherever a renderer could draw. Under a renderer or shader pack
+// where nothing can draw (luminel:status says none is available), the lights check expects nothing drawn instead, and
+// the checks of light say they were skipped; in a plain run every tree's renderer draws, so there they fail. --renderer
+// plays under a renderer or shader pack as players run them, a setup of tools/renderers.mjs (sodium, embeddium,
+// iris:complementary, ...): its pinned builds are put into the node's run folder for the run, which starts a client of
+// its own, and taken out again once it has closed. Under a shader pack no light is drawn by default: the packs check
+// plays that default, and every other check asks for the lights under the pack (luminel:shaderpacks draw), so it reads
+// them over the pack's picture; but a pack declaring Luminel's contract (docs/shader-packs.md) draws them itself, which
+// the contract, fog and bloom checks read under the test pack (iris:luminel-test), its fog and bloom seen to act on the
+// lights, and under the packs Luminel for Shader Packs patches (iris:photon+luminel, iris:makeup+luminel), whose bloom
+// they leave be. --mods brings other mods tools/renderers.mjs pins into the run the same way, beside any renderer:
+// sable, whose ships the ship checks build (skipped without it), or veil, Veil 4.4 alone, whose spot lights --backend
+// veil draws with. --ship-shadows off holds the shadows of Sable's ships off for the whole run, as luminel:shipshadows
+// does: under it the checks of a ship's shadow must fail.
 // --shots keeps a screenshot of each lit scene in a folder, named for the node and setup: the pad under a red light and
 // under a blue, the spot light's pool, the room, the wall's shadow with shadows on and off, and the strip and lamp of
 // the mounted check. The checks play in a fresh flat world, made for them and deleted again once every check held; a
@@ -441,15 +441,28 @@ function addLight(name, at, colour, reach = LIGHT_REACH) {
 
 /**
  * Whether light can be drawn on this node: luminel:status names a backend available, held or not. Where none is, the
- * check is skipped, saying so, and the caller plays no further.
+ * check is skipped or failed, as {@link noBackend} says, and the caller plays no further.
  */
 function drawsHere(node, check) {
   const status = must(node, "luminel:status");
   if (status.available === "none") {
-    skip(check, "no backend draws here", `backend ${status.backend}, drawing ${status.drawing}`);
+    noBackend(check, status);
     return false;
   }
   return true;
+}
+
+/**
+ * A check finding no backend available: skipped under a renderer or shader pack, saying so, but failed in a plain run,
+ * where every tree's renderer draws.
+ */
+function noBackend(check, status) {
+  const seen = `backend ${status.backend}, drawing ${status.drawing}, available none`;
+  if (RUN.setup === PLAIN) {
+    expect(false, `${check}: a backend is available in a plain run, as every tree's renderer is`, seen);
+  } else {
+    skip(check, "no backend draws here", seen);
+  }
 }
 
 /**
@@ -532,7 +545,7 @@ function lightsAndGoes(node, colour, centre) {
 
 /**
  * With no backend to draw with, the status says nothing draws, and a red light placed changes nothing on the pad: the
- * check is skipped, saying so, rather than failed.
+ * check is skipped or failed, as {@link noBackend} says.
  */
 function nothingDrawn(node, centre, status) {
   const spots = { lit: centre };
@@ -540,8 +553,7 @@ function nothingDrawn(node, centre, status) {
   const after = read(node, addLight("red", over(centre, LIGHT_HEIGHT), "red"), spots);
   const rise = change(before, after, "lit", "r");
   if (!status.drawing && Math.abs(rise) < STILL) {
-    skip("lights", "no backend draws here",
-      `backend ${status.backend}, drawing false, a red light moved its spot ${rise}`);
+    noBackend("lights", status);
     return;
   }
   expect(false, "with no backend to draw with, the status says nothing draws and nothing is drawn",
@@ -550,7 +562,8 @@ function nothingDrawn(node, centre, status) {
 
 // Light is drawn where it falls and nowhere else (docs/plan.md 5): on a white concrete pad at midnight, seen from
 // straight above, a red light tints the spot under it red, a spot past its reach not at all, and once removed the spot
-// is as it was; a blue light likewise in blue. Where nothing can draw, the status must say so and nothing be drawn.
+// is as it was; a blue light likewise in blue. Where nothing can draw, the status must say so and nothing be drawn,
+// and in a plain run the check fails all the same.
 function checkLights(node, start) {
   const status = must(node, "luminel:status");
   const centre = layPad(node, start);
