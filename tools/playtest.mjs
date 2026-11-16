@@ -449,8 +449,8 @@ function drawsHere(node, check) {
  * Whether Luminel's own renderer shades the light on this node: not where a shader pack declaring Luminel's contract
  * draws the lights itself, in its own lighting, fog and bloom (backend shaderpack). The checks of how the renderer
  * shapes light (a segment's ends, overlapping lights' headroom, strength on a lit surface, the surface's colour, a
- * strip's end wall and cove, a strip on a grey wall) judge Luminel's maths, which the pack does not share, so they are
- * skipped there, saying so; the checks of what any backend must do still play.
+ * strip's end wall, cove and corner, a strip on a grey wall) judge Luminel's maths, which the pack does not share, so
+ * they are skipped there, saying so; the checks of what any backend must do still play.
  */
 function ownShadingHere(node, check) {
   if (!drawsHere(node, check)) {
@@ -1244,6 +1244,88 @@ function checkCove(node, start) {
   }
 }
 
+// A strip lying flush in the edge where two surfaces meet, facing diagonally out of the corner as an LED strip there
+// does (the two surfaces' outward normals, added): how far from each surface it lies, how far it runs each way from
+// its middle, its reach and its intensity, low enough that neither surface reaches 255 by the strip; how far from the
+// edge the three spots on each surface lie, in blocks, and the radius of each, small enough that the nearest keeps to
+// its own surface; and how much more, at least, the strip raises each spot's redness than the next one out.
+const CORNER_OFF = 1 / 32;
+const CORNER_HALF = 2;
+const CORNER_REACH = 4;
+const CORNER_INTENSITY = 0.4;
+const CORNER_SPOTS = [0.1, 0.3, 0.9];
+const CORNER_SPOT = 0.05;
+const CORNER_BRIGHTER = 5;
+// How far the ceiling over the wall's top, and the wall met at the wall's northern end, reach west of the wall's face,
+// in blocks, and how far from the edge, along each surface, the camera looks at it from.
+const CORNER_WIDE = 3;
+const CORNER_CAMERA_OFF = 2.5;
+
+/**
+ * The three spots on a surface beside a corner strip, by how far from the edge they lie: edge a point of the edge and
+ * along the way from it over the surface, of unit length; out, the surface's outward normal, lifts each just off it.
+ */
+function cornerSpots(edge, along, out) {
+  return CORNER_SPOTS.map((off) => edge.map((at, axis) => at + along[axis] * off + out[axis] * SURFACE));
+}
+
+/**
+ * Lights a corner with a red strip along its edge and says how the two surfaces beside it are lit: edge the middle of
+ * the edge, run the way the strip runs and first and second the ways from the edge over each surface, all of unit
+ * length, so each surface's outward normal is the other's way. Each surface must be lit by the edge and fall off from
+ * it, spot by spot, where light taken from before the strip along its facing is brightest a quarter of a block out.
+ */
+function lightCorner(node, scene, edge, run, first, second) {
+  const facing = first.map((at, axis) => (at + second[axis]) * Math.SQRT1_2);
+  const middle = edge.map((at, axis) => at + (first[axis] + second[axis]) * CORNER_OFF);
+  const ends = [-CORNER_HALF, CORNER_HALF].map((off) => pos(middle.map((at, axis) => at + run[axis] * off)));
+  const points = Object.fromEntries([[first, second], [second, first]].flatMap(([along, out], surface) =>
+    cornerSpots(edge, along, out).map((at, spot) => [`s${surface}${spot}`, at])));
+  const eye = edge.map((at, axis) => at + (first[axis] + second[axis]) * CORNER_CAMERA_OFF);
+  must(node, `camera at ${pos(eye)} look ${pos(edge)}; wait ${SETTLE}`);
+  const before = readPoints(node, "", points, CORNER_SPOT);
+  const lit = readPoints(node, `luminel:light add corner ${ends.join(" ")} colour=red reach=${CORNER_REACH} `
+    + `intensity=${CORNER_INTENSITY} facing=${pos(facing)}`, points, CORNER_SPOT);
+  photograph(node, scene);
+  must(node, "luminel:light remove corner");
+  const rises = [0, 1].map((surface) => CORNER_SPOTS.map((off, spot) => change(before, lit, `s${surface}${spot}`,
+    "r")));
+  const falls = (rise) => rise[0] >= LIT && rise.every((at, spot) => spot === 0 || rise[spot - 1] >= at
+    + CORNER_BRIGHTER);
+  expect(rises.every(falls), `a strip in a ${scene.replace("corner-", "")} corner lights both surfaces beside it `
+    + "brightest at the strip", rises.map((rise) => rise.map((at, spot) => `${CORNER_SPOTS[spot]}: +${at}`)
+    .join(", ")).join("; "));
+}
+
+// A strip flush in a corner lights both surfaces beside it brightest at the strip (docs/plan.md 5): a red strip along
+// the edge where a ceiling meets a wall, facing diagonally down out of the corner, reddens the wall under it and the
+// ceiling beside it most by the edge and less spot by spot away from it, with no dark gap at the edge and no band of
+// light floating off it; and so do one along the wall's foot and one standing in the corner of two walls.
+function checkCorner(node, start) {
+  if (!ownShadingHere(node, "corner")) {
+    return;
+  }
+  const centre = layPad(node, start);
+  const [x, y, z] = centre.map(Math.floor);
+  const face = x + WALL_EAST;
+  const ceiling = `${face - CORNER_WIDE} ${y + WALL_HIGH} ${z - WALL_HALF} ${face} ${y + WALL_HIGH} ${z + WALL_HALF}`;
+  const north = `${face - CORNER_WIDE} ${y} ${z - WALL_HALF} ${face - 1} ${y + WALL_HIGH - 1} ${z - WALL_HALF}`;
+  try {
+    fillBlocks(node, wallBlocks(centre), "white_concrete");
+    lightCorner(node, "corner-floor", [face, y, centre[2]], [0, 0, 1], [0, 1, 0], [-1, 0, 0]);
+    fillBlocks(node, ceiling, "white_concrete");
+    lightCorner(node, "corner-ceiling", [face, y + WALL_HIGH, centre[2]], [0, 0, 1], [0, -1, 0], [-1, 0, 0]);
+    send(node, `?server fill ${ceiling} minecraft:air`);
+    fillBlocks(node, north, "white_concrete");
+    lightCorner(node, "corner-walls", [face, y + WALL_HIGH / 2, z - WALL_HALF + 1], [0, 1, 0], [0, 0, 1],
+      [-1, 0, 0]);
+  } finally {
+    send(node, `?server fill ${ceiling} minecraft:air`);
+    send(node, `?server fill ${north} minecraft:air`);
+    send(node, `?server fill ${wallBlocks(centre)} minecraft:air`);
+  }
+}
+
 // A strip on a grey wall lights the wall by it in its colour, as near its source a light shows on a surface nearly as
 // on white (docs/plan.md 5): a red strip lying on the face of a grey concrete wall, facing out of it, its cells giving
 // off the game's own light a strip block does, raises the wall's redness just over the strip by at least 90, where
@@ -1736,6 +1818,10 @@ const CHECKS = {
   },
   end: { run: checkEnd, smoke: false, about: "a strip lying on the pad lights the wall it ends at" },
   cove: { run: checkCove, smoke: false, about: "a strip along a wall's foot lights the wall brightest by the strip" },
+  corner: {
+    run: checkCorner, smoke: false,
+    about: "a strip flush in a corner lights both surfaces beside it brightest at the strip",
+  },
   "grey-wall": {
     run: checkGreyWall, smoke: false,
     about: "a strip on a grey wall, its blocks giving off the game's light, lights the wall by it in its colour",

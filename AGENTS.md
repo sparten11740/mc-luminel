@@ -144,7 +144,7 @@ the example and its copy together, and the guide's prose with any change to what
   least 40 and moves a spot five blocks off by less than 5. Every other check starts with `luminel:shaderpacks draw`,
   so under a pack that does not declare the contract it reads the lights over the pack's picture; under one that does,
   the checks of how Luminel's own renderer shapes light (`segment`, `overlap`, `strength`, `surface`, `end`, `cove`,
-  `grey-wall`) are skipped, as the pack shades the lights in its own lighting, fog and bloom. `quiet`, a smoke
+  `corner`, `grey-wall`) are skipped, as the pack shades the lights in its own lighting, fog and bloom. `quiet`, a smoke
   check too, played last: the log holds no line of Veil's against a shader of Luminel's (one it could not write out
   again, compile or find a uniform of) nor Luminel's own of a uniform block Veil would warn of; `--mods sable` brings
   Veil, so a change to the 1.21.1 shaders is played with it.
@@ -210,6 +210,13 @@ the example and its copy together, and the guide's prose with any change to what
   the wall's foot, half a block from it, raises the wall's redness 0.15 blocks over the pad by at least 5 more than 0.6
   blocks over it, and that by at least 40, as a cove light is brightest by its strip, where a strip lit from half a
   block over itself lit the wall brightest half a block up (+67 against +79).
+- `corner`, a play test too, with that wall standing, of white concrete: a red strip at 0.4 intensity flush in a
+  corner (1/32 of a block off both surfaces), facing diagonally out of it as an LED strip there does, raises the
+  redness of each surface beside it 0.1 blocks from the edge by at least 40, and by at least 5 more than 0.3 blocks
+  from it, and that by at least 5 more than 0.9 blocks from it (+83, +70, +30), in three corners, each seen along the
+  strip's facing from 2.5 blocks off each surface: the wall's foot, the edge under a ceiling laid over the wall's top,
+  and the corner with a second wall met at its northern end. Lifted along its facing, such a strip lit both surfaces
+  brightest a quarter of a block out, the edge dimmer between two bands (+70, +84, +31).
 - `grey-wall`, a play test too, with that wall standing of grey concrete: a red strip of reach 12 lying on the wall's
   face itself, 1.5 blocks over the pad, facing out of it, with light blocks of level 12 in the cells it lies in, the
   game's light a strip block gives off at full glow, raises the wall's redness 0.35 blocks over the strip by at least
@@ -282,8 +289,8 @@ the example and its copy together, and the guide's prose with any change to what
   pass cost), and `--shots` keeps a screenshot of each lit scene, `<node>-<setup>-<scene>.png`: the pad under the red
   light and under the blue, the red spot light's pool, the room seen from a corner, the pad from above with the wall of
   `walls` standing beside its light, shadows on and off, the strip and the lamp of `mounted` lit, the wall's face over
-  the strips of `end`, `cove` and `grey-wall`, and under a pack declaring the contract the pad under the red light from
-  ten blocks and from the fog check's far height.
+  the strips of `end`, `cove` and `grey-wall`, the three corners of `corner`, and under a pack
+  declaring the contract the pad under the red light from ten blocks and from the fog check's far height.
   `docs/checks.md` records the renderers and packs played on each node, with what the screenshots showed.
 - Luminel's commands for Blockpilot, `help luminel:` in game: `luminel:status` (`backend`, `drawing`, `kinds`, the kinds
   of light it draws, `available`, the backend that would draw were the pick not held, `held`, `max`, `lights` placed by

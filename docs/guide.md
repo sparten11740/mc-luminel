@@ -241,7 +241,8 @@ final class LuminelStrip {
   is darker than `0xFF0000` at 0.5.
 - **One light for a straight run.** A segment light reaches as far from its nearest point as a point light does and
   shines along its whole length, so forty strips in a row are one light, and a wall at its end is lit too. `facing`
-  keeps the room behind the face it lies on dark.
+  keeps the room behind the face it lies on dark; a strip flush in a corner faces diagonally out of it, the two
+  surfaces' outward normals added, and lights both brightest along the edge.
 - The group's `shown(run)` and `drawn(run)` ask of a light by the same places (section 7).
 - To place and change a single light on its own, `group.add(light)` gives a handle to `set`, `remove` and read back
   (`light()`). A handle is removed for good once its light goes, cleared, past its lease or with the level left, so a

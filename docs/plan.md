@@ -509,11 +509,15 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   falls off as a surface turns from it (Picott's closed form). Taken from the nearest point alone, a wall square to a
   strip at the strip's end took its light at a graze: in an LED-strip mod's room with strips along the tops of two
   walls the end walls stayed as black as unlit (18.6 against 18.2) while the side walls rose from 30 to 139. A facing
-  light shines on a surface turned its way from half a block before its stretch (`LUMINEL_FACING_LIFT`), so a strip
-  lying on a floor lights the floor round it, but on a surface turned square to it from the stretch itself, and on one
-  between from part of the way (the lift times the cosine between the normal and the facing): lifted for every
-  surface, a strip lying along a wall's foot lit the wall brightest half a block up, a glow floating off the wall,
-  where cove light is brightest by its strip. Reach and the fade behind a facing light are still measured from the
+  light shines on a surface turned its way from half a block off the surface, straight out from it over the stretch
+  (`LUMINEL_FACING_LIFT`), so a strip lying on a floor lights the floor round it, but on a surface turned square to it
+  from the stretch itself, and on one between from part of the way out (the lift times the cosine between the normal
+  and the facing): lifted for every surface, a strip lying along a wall's foot lit the wall brightest half a block up,
+  a glow floating off the wall, where cove light is brightest by its strip; and lifted along the light's facing, not
+  the surface's normal, a strip flush in a corner, facing diagonally out of it, lit both surfaces beside it brightest
+  a quarter of a block from the edge, a dim line along the edge between two bands (the redness of white concrete 0.1,
+  0.3 and 0.9 blocks from the edge +70, +84, +31 on each surface, at a ceiling's edge, a wall's foot and a corner of
+  two walls alike; now +83, +70, +30: `corner`). Reach and the fade behind a facing light are still measured from the
   strip, and the visibility volumes still march to its nearest point lifted half a block. Integrating the falloff
   along the stretch as well, so that a longer strip lights more, is the option not taken: at a strength a block, a
   segment of no length would light nothing, where the API says it lights as a point, and a short strip's core would
@@ -1122,7 +1126,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   (`mounted`), each seen to fail without the shadows it checks; a light-blue strip standing in for its blocks' game
   light leaving the pad beside it blue (`stand-in`), which the same strip not standing in fails in the same play
   (blueness +21 where 50 is asked), and giving its blocks' warm light back as it fades out, removed (`stand-in-fade`),
-  which letting the blocks go at once fails; with Sable (`--mods sable`), a light at a block of a
+  which letting the blocks go at once fails; a strip flush in a corner lighting both surfaces beside it brightest at
+  the strip (`corner`), seen to fail before its fix; with Sable (`--mods sable`), a light at a block of a
   ship's plot lighting the ship's deck where it is, and where it has been moved to (`ship-light`), seen to fail
   without the placement of lights aboard, a light in a closed cabin aboard leaving the pad outside dark, turned or not
   (`ship-cabin`), and a ship's table shadowing the pad under a light over it, its shadow going with the table
