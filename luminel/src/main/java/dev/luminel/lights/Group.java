@@ -5,6 +5,7 @@ import dev.luminel.api.LightGroup;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightPriority;
 import dev.luminel.api.PoseSource;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -14,6 +15,12 @@ import org.joml.Matrix4dc;
 /**
  * What the registry keeps of a group of the API: its owner, its lights and flashes, how they rank, the pose they
  * follow, the lease that keeps them, with how many ticks of it are left, and whether solid blocks stop them.
+ *
+ * <p>The registry keeps each group's record by the API's group, weakly, so that a group the mod lets go is let go
+ * here too; so the record holds nothing that may hold the API's group while the group has no light. A pose may: one
+ * following a block entity holds the block entity, which holds its group. The record holds the pose strongly only
+ * while the group has lights, which keep it alive anyway until they are cleared or their lease runs out, and weakly
+ * while it has none, the API's group holding it for as long as the mod keeps the group.
  */
 final class Group {
     final LightOwner owner;
@@ -22,8 +29,10 @@ final class Group {
     /** The group's flashes still lit, apart from its lights, as they hold no position among them. */
     final List<PlacedLight> flashes = new ArrayList<>();
     LightPriority priority = LightPriority.NORMAL;
-    /** The pose the lights follow, or null when they are in world coordinates. */
-    PoseSource pose;
+    /** The pose the lights follow while the group has lights, or null when they are in world coordinates. */
+    private PoseSource pose;
+    /** The pose given, held weakly, for the group to follow again once it has lights; null for none. */
+    private WeakReference<PoseSource> given;
     /** The pose this frame, from the group's own coordinates to the world's. */
     final Matrix4d localToWorld = new Matrix4d();
     /** Whether the group is shown this frame: false while its pose hides it, or throws. */
@@ -73,6 +82,22 @@ final class Group {
             }
             return false;
         }
+    }
+
+    /** Has the group's lights follow the pose given, or stay in world coordinates for null. */
+    void follow(PoseSource followed) {
+        given = followed == null ? null : new WeakReference<>(followed);
+        pose = empty() ? null : followed;
+    }
+
+    /** Holds the pose given strongly, as the group is lit, so that it follows it while it has lights. */
+    void holdPose() {
+        pose = given == null ? null : given.get();
+    }
+
+    /** Lets the pose go but for the weak hold, as the group is left without lights, so the record holds no key. */
+    void letPoseGo() {
+        pose = null;
     }
 
     /** Starts the lease over, if there is one. */

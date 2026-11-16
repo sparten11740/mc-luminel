@@ -17,6 +17,12 @@ import java.util.Objects;
  */
 public final class LightGroup {
     private final LightOwner owner;
+    /**
+     * The pose the group follows, or null: held here so that it lives as long as the group. Luminel holds a pose only
+     * weakly while its group has no light, as the pose may hold the group (through the block entity it follows), and
+     * Luminel lets a group go once the mod has.
+     */
+    private PoseSource pose;
 
     LightGroup(LightOwner owner) {
         this.owner = owner;
@@ -113,6 +119,7 @@ public final class LightGroup {
      */
     public LightGroup follow(PoseSource pose) {
         LuminelApi.engine().follow(this, pose);
+        this.pose = pose;
         return this;
     }
 

@@ -122,7 +122,7 @@ public final class LightRegistry implements LightEngine {
             tallies.get(kept.owner).lights--;
         }
         if (kept.empty()) {
-            lit.remove(kept);
+            darken(kept);
         }
     }
 
@@ -155,7 +155,7 @@ public final class LightRegistry implements LightEngine {
         tallies.get(placed.group.owner).lights--;
         placed.group.lights.remove(placed);
         if (placed.group.empty()) {
-            lit.remove(placed.group);
+            darken(placed.group);
         }
     }
 
@@ -213,7 +213,7 @@ public final class LightRegistry implements LightEngine {
             afterChoice.add(() -> follow(group, pose));
             return;
         }
-        group(group).pose = pose;
+        group(group).follow(pose);
     }
 
     @Override
@@ -336,6 +336,7 @@ public final class LightRegistry implements LightEngine {
         tally.lights++;
         if (group.empty()) {
             group.renew();
+            group.holdPose();
             lit.add(group);
         }
         PlacedLight placed = new PlacedLight(handle, group, light, flashTicks);
@@ -352,7 +353,13 @@ public final class LightRegistry implements LightEngine {
         group.lights.forEach(placed -> byHandle.remove(placed.handle));
         group.lights.clear();
         group.flashes.clear();
+        darken(group);
+    }
+
+    /** Leaves a group without lights unlit, letting go of what of it could keep the API's group alive. */
+    private void darken(Group group) {
         lit.remove(group);
+        group.letPoseGo();
     }
 
     /**
@@ -366,6 +373,7 @@ public final class LightRegistry implements LightEngine {
             tallies.get(group.owner).lights -= group.expireFlashes(now);
             if (group.empty()) {
                 groups.remove();
+                group.letPoseGo();
             }
         }
     }
