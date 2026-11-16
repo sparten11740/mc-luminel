@@ -1,11 +1,14 @@
 package dev.luminel.render;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.luminel.backend.BlockCells;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,8 +18,9 @@ import org.junit.jupiter.api.Test;
  * The game's light without the blocks lights stand in for, as the client keeps it: only blocks that give off light are
  * stood in for, the nearest the camera first up to the most; the light is worked out once for each cluster of them and
  * not again while the blocks are the same, whatever the frames; a cluster far from another is worked out apart; a
- * change of the game's light within a cluster's reach has it worked out again only once it has rested; and a light
- * takes its blocks' game light over gradually from the frame the light without them is shown.
+ * change of the game's light within a cluster's reach has it worked out again only once it has rested; a light takes
+ * its blocks' game light over gradually from the frame the light without them is shown; and a block beyond the grid
+ * round the camera, or beyond the most, is out of range.
  */
 class StandInsKeptTest {
     private static final long LAMP = BlockCells.of(8, 8, 8);
@@ -161,6 +165,18 @@ class StandInsKeptTest {
     }
 
     @Test
+    void aBlockFarFromTheCameraIsOutOfRangeThoughItGivesOffLight() {
+        long beyond = BlockCells.of(200, 8, 8);
+        lamps.put(beyond, 12);
+        candidates(LAMP, STONE, beyond);
+        frames(1);
+        assertTrue(standIns.inRange(new long[] {LAMP}));
+        assertTrue(standIns.inRange(new long[] {STONE}), "in range, though it gives off no light");
+        assertFalse(standIns.inRange(new long[] {beyond}), "beyond the grid round the camera");
+        assertEquals(0, standIns.standsInFor(new long[] {beyond}));
+    }
+
+    @Test
     void theNearestBlocksAreStoodInForUpToTheMost() {
         List<Long> row = new ArrayList<>();
         for (int x = 0; x < StandIns.MOST_BLOCKS + 20; x++) {
@@ -173,5 +189,8 @@ class StandInsKeptTest {
         long[] all = row.stream().mapToLong(Long::longValue).toArray();
         assertEquals(StandIns.MOST_BLOCKS, standIns.standsInFor(all));
         assertEquals(1, standIns.standsInFor(new long[] {BlockCells.of(8, 8, 8)}), "the block the camera is in");
+        long farthest = row.stream().max(Comparator.comparingDouble(block -> Math.abs(BlockCells.x(block) - 8.5)
+            + Math.abs(BlockCells.z(block) - 8.5))).orElseThrow();
+        assertFalse(standIns.inRange(new long[] {farthest}), "a lamp beyond the most is out of range");
     }
 }

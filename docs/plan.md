@@ -152,7 +152,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   it fades in, or over 150 ms once their light is worked out if that comes later, and one taken away gives them back
   as it fades out, keeping them until its fade ends (section 5), but one told to stand in no longer lets them go at
   once; and a light whose blocks change twice within a second stands in for nothing until it has rested one. The
-  status and `luminel:lights` say how many blocks the lights stand in for and how many lights for none.
+  status and `luminel:lights` say how many blocks the lights stand in for, how many lights are out of range (none of
+  their blocks in the grid of the game's light round the camera, in a loaded chunk and among the nearest 256 stood in
+  for) and how many stand in for none, which only a light lying in or touching no block that gives off light does.
 - **Each owner's lights are capped** (decided 15 November 2026): `Selection` walks every placed light each frame,
   so one mod that adds lights and never removes them would slow every frame for every mod. An owner has at most 4096
   lights placed at once (`LightRegistry.MOST_LIGHTS_PER_OWNER`, sixteen times what a backend draws); past that a light

@@ -362,20 +362,38 @@ public final class LuminelClient {
     }
 
     /**
+     * Whether a light lying in those blocks, each as {@link dev.luminel.backend.BlockCells} packs it, is within range
+     * of standing in for them ({@link StandIns#inRange}): false too while the backend drawing has no light stand in or
+     * no grid of the game's light is kept round the camera, as none is once no light has been drawn for a while.
+     */
+    public boolean standsInRange(long[] blocks) {
+        StandIns standIns = standInsDrawn() ? gameLight.standIns() : null;
+        return standIns != null && standIns.inRange(blocks);
+    }
+
+    /**
      * What the lights told to stand in for their blocks' game light do now, for the status: how many they are, how
-     * many blocks they stand in for between them, and how many of them stand in for none, as one lying in no block
-     * that gives off light, following a pose or aboard a ship does, so that a mod's mistake shows.
+     * many blocks they stand in for between them, how many of them are out of range, too far from the camera for it,
+     * and how many stand in for none, as one lying in no block that gives off light, following a pose or aboard a ship
+     * does, so that a mod's mistake shows.
      */
     public String standInsSummary() {
         Set<Long> blocks = new HashSet<>();
+        int outOfRange = 0;
         int forNone = 0;
         List<long[]> lights = registry.standInLights();
         for (long[] lain : lights) {
-            forNone += standsInFor(lain) == 0 ? 1 : 0;
-            Arrays.stream(lain).filter(block -> standsInFor(new long[] {block}) > 0).forEach(blocks::add);
+            if (standsInFor(lain) > 0) {
+                Arrays.stream(lain).filter(block -> standsInFor(new long[] {block}) > 0).forEach(blocks::add);
+            } else if (lain.length > 0 && !standsInRange(lain)) {
+                outOfRange++;
+            } else {
+                forNone++;
+            }
         }
-        return lights.size() + " lights for " + blocks.size() + " blocks" + (forNone == 0 ? "" : ", " + forNone
-            + " of them for none");
+        return lights.size() + " lights for " + blocks.size() + " blocks"
+            + (outOfRange == 0 ? "" : ", " + outOfRange + " out of range")
+            + (forNone == 0 ? "" : ", " + forNone + " of them for none");
     }
 
     public ShapingSetting shaping() {

@@ -137,6 +137,11 @@ public final class StandIns {
     /** The blocks stood in for, in ascending order, and as a set. */
     private long[] blocks = BlockCells.NONE;
     private final LongOpenHashSet blockSet = new LongOpenHashSet();
+    /**
+     * The blocks the lights lie in that could be stood in for from where the camera is, as last looked at: those in
+     * the grid round it in a loaded chunk, of those that give off light only the nearest {@link #MOST_BLOCKS}.
+     */
+    private final LongOpenHashSet inRange = new LongOpenHashSet();
     private List<Cluster> clusters = List.of();
     /** The blocks dimmer without the blocks stood in for, as shown now, and the sections holding any. */
     private Long2ByteOpenHashMap lowered = new Long2ByteOpenHashMap();
@@ -218,6 +223,21 @@ public final class StandIns {
         return since == Long.MAX_VALUE ? 0F : (float) Math.min(1.0, (lastFrame - since) / (double) TAKE_OVER_NANOS);
     }
 
+    /**
+     * Whether any of those blocks, each as {@link BlockCells} packs it, could be stood in for from where the camera
+     * is: it lies in the grid round the camera, in a loaded chunk, and, giving off light, among the nearest
+     * {@link #MOST_BLOCKS}. A light lying in none of them is out of range, which says nothing of whether its blocks
+     * give off light.
+     */
+    public boolean inRange(long[] among) {
+        for (long block : among) {
+            if (inRange.contains(block)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Notes the game's light changing in a section: the clusters whose light reaches it are worked out again. */
     public void lightChanged(int sectionX, int sectionY, int sectionZ) {
         grid.sectionChanged(sectionX, sectionY, sectionZ);
@@ -269,23 +289,30 @@ public final class StandIns {
     /**
      * Looks at the blocks the lights lie in: those in the grid, loaded and giving off light are stood in for, the
      * nearest the camera first up to {@link #MOST_BLOCKS}; if they are not the blocks stood in for already, they are
-     * gathered into clusters anew.
+     * gathered into clusters anew. Those in range are noted too.
      */
     private void look(Collection<Long> candidates, Level level, double cameraX, double cameraY, double cameraZ) {
         candidateSections.clear();
+        inRange.clear();
         LongArrayList giving = new LongArrayList();
         for (long block : candidates) {
             int x = BlockCells.x(block);
             int y = BlockCells.y(block);
             int z = BlockCells.z(block);
             candidateSections.add(sectionKey(x >> 4, y >> 4, z >> 4));
-            if (grid.holds(x >> 4, y >> 4, z >> 4) && level.loaded(x, z) && LightWithout.gives(level.traits(x, y, z))) {
+            if (!grid.holds(x >> 4, y >> 4, z >> 4) || !level.loaded(x, z)) {
+                continue;
+            }
+            if (LightWithout.gives(level.traits(x, y, z))) {
                 giving.add(block);
+            } else {
+                inRange.add(block);
             }
         }
         giving.sort((one, other) -> Double.compare(distanceSquared(one, cameraX, cameraY, cameraZ),
             distanceSquared(other, cameraX, cameraY, cameraZ)));
         long[] nearest = giving.subList(0, Math.min(giving.size(), MOST_BLOCKS)).toLongArray();
+        inRange.addAll(LongArrayList.wrap(nearest));
         Arrays.sort(nearest);
         if (!Arrays.equals(nearest, blocks)) {
             blocks = nearest;

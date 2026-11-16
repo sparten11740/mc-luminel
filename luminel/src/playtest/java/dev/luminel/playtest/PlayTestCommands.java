@@ -101,8 +101,8 @@ public final class PlayTestCommands {
                 + " drawing cannot, or luminel:shadows has turned them off")
             .field("stand_ins", "whether a light told to stand in for its block's game light does, as the API tells"
                 + " mods: only under Luminel's own renderer")
-            .field("standing_in", "the lights told to stand in, the blocks they stand in for, and how many of them"
-                + " stand in for none")
+            .field("standing_in", "the lights told to stand in, the blocks they stand in for, how many of them are"
+                + " out of range and how many stand in for none")
             .field("worked_out", "how often the game's light without a cluster of such blocks has been worked out")
             .field("sable", "whether Sable's ships are read: Sable installed beside a companion Luminel reads, and"
                 + " reading them has not failed")
@@ -140,6 +140,8 @@ public final class PlayTestCommands {
             .field("to", "the segment's other end")
             .field("cone", "the spot's inner and outer cones, in degrees from its aim")
             .field("stands_in_for", "for a light told to stand in, how many blocks' game light it stands in for now")
+            .field("in_range", "for a light told to stand in, whether it lies near enough the camera to stand in: in"
+                + " the grid of the game's light round it, in a loaded chunk, among the nearest blocks stood in for")
             .field("count", "the script's lights placed now")
             .example("luminel:light add lamp 10.5,-58.5,3.5 colour=red reach=3"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("lights", (context, args) -> commands.lights())
@@ -373,7 +375,8 @@ public final class PlayTestCommands {
     private Fields standIn(String name, Fields fields) {
         Light light = lights.get(name);
         if (light != null && light.standsIn()) {
-            fields.put("stands_in_for", client.standsInFor(client.registry().standInBlocks(lights.handle(name))));
+            long[] blocks = client.registry().standInBlocks(lights.handle(name));
+            fields.put("stands_in_for", client.standsInFor(blocks)).put("in_range", client.standsInRange(blocks));
         }
         return fields;
     }

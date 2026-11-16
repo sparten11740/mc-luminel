@@ -290,15 +290,17 @@ the example and its copy together, and the guide's prose with any change to what
   every owner, `test` placed by the script, `drawn` handed to the backend last frame, `pass`, the backend's report of
   its cost, `iris`, `shader_pack`, `under_packs`, `draw` or `skip`, `shadows`, whether solid blocks stop light,
   `stand_ins`, whether lights told to stand in for their blocks' game light do, `standing_in`, how many such lights
-  stand in for how many blocks and how many for none, `worked_out`, how often the game's light without a cluster of such
-  blocks has been worked out, `sable`, whether Sable's ships are read, `ships`, how many the last frame saw near the
-  camera, `ship_grids`, how many ships'
+  stand in for how many blocks, how many are out of range (none of their blocks in the grid of the game's light round
+  the camera, in a loaded chunk and among the nearest 256 stood in for) and how many stand in for none, `worked_out`,
+  how often the game's light without a cluster of such blocks has been worked out, `sable`, whether Sable's ships are
+  read, `ships`, how many the last frame saw near the camera, `ship_grids`, how many ships'
   grids are kept, `ship_blocks`, the blocks that stop light they hold, and `ship_shadows`, whether the blocks of ships
   stop light); `luminel:light add|move <name> <x,y,z> [<x,y,z>] [colour=] [reach=] [intensity=] [facing=] [aim=]
   [cone=] [standin=on|off]`, a point, a segment or, given an aim or a cone (`cone=inner,outer` in degrees), a spot by a
   name the script chooses, standing in for the game light of the blocks it lies in if told to (`move` keeps what it is
   not given), `luminel:light remove <name>` and `luminel:light clear`;
-  `luminel:lights`, a row for each, with `stands_in_for`, how many blocks a light told to stand in stands in for;
+  `luminel:lights`, a row for each, with `stands_in_for`, how many blocks a light told to stand in stands in for, and
+  `in_range`, whether it is within range of standing in;
   `luminel:grid <count> [spacing] [reach]` round the player; and `luminel:backend
   auto|none|<id>`, holding the pick from the next frame; and `luminel:shaderpacks draw|skip`, drawing the lights under a
   shader pack or standing every backend down under one, as the player's setting does; and `luminel:shadows on|off`, as
