@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -29,9 +30,6 @@ class ShaderPackIncludeTest {
     /** The renderer's lighting maths and the include, as the jar holds them. */
     private static final String LIGHTING = "/assets/luminel/shaders/include/lighting.glsl";
     private static final String INCLUDE = "/assets/luminel/shaderpack/luminel.glsl";
-    /** The include's copies, from the repository's root, as tools/include.mjs makes them. */
-    private static final List<String> COPIES = List.of("docs/luminel.glsl",
-        "testpacks/luminel-test/shaders/lib/luminel.glsl");
     /** The lines a shared part lies between. */
     private static final String BEGIN = "// <shared with luminel.glsl>";
     private static final String END = "// </shared with luminel.glsl>";
@@ -54,9 +52,10 @@ class ShaderPackIncludeTest {
     @Test
     void theCopiesAreTheJarsInclude() throws IOException {
         String include = resource(INCLUDE);
-        Path root = repositoryRoot();
-        for (String copy : COPIES) {
-            assertEquals(include, Files.readString(root.resolve(copy)), copy + " is not the jar's luminel.glsl: run"
+        String copies = System.getProperty("luminel.includeCopies");
+        assertNotNull(copies, "the build names the include's copies");
+        for (String copy : copies.split(File.pathSeparator)) {
+            assertEquals(include, Files.readString(Path.of(copy)), copy + " is not the jar's luminel.glsl: run"
                 + " node tools/include.mjs");
         }
     }
@@ -128,15 +127,5 @@ class ShaderPackIncludeTest {
                 : Long.parseLong(value));
         }
         return constants;
-    }
-
-    /** The repository's root, which holds settings.gradle.kts, from where the tests run (a node's folder). */
-    private static Path repositoryRoot() {
-        Path at = Path.of("").toAbsolutePath();
-        while (at != null && !Files.exists(at.resolve("settings.gradle.kts"))) {
-            at = at.getParent();
-        }
-        assertNotNull(at, "the tests run inside the repository");
-        return at;
     }
 }

@@ -31,6 +31,13 @@ dependencies {
 extra["testSources"] = parent!!.projectDir.resolve("src/test/java")
 apply(from = parent!!.projectDir.resolve("unit-tests.gradle.kts"))
 
+// The shader-pack include's copies beside the jar's, as tools/include.mjs writes them, which a unit test holds to it.
+val includeCopies = rootProject.files("docs/luminel.glsl", "testpacks/luminel-test/shaders/lib/luminel.glsl")
+tasks.withType<Test>().configureEach {
+    inputs.files(includeCopies).withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty("luminel.includeCopies", includeCopies.joinToString(File.pathSeparator) { it.absolutePath })
+}
+
 // The halves of dev/luminel/platform each loader's build takes: its own. The other loader's half (its entry point
 // and event wiring) is left out of the node's build.
 val loaders = setOf("fabric", "neoforge")

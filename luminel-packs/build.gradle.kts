@@ -69,7 +69,9 @@ tasks.test {
     useJUnitPlatform()
     // Where tools/renderers.mjs keeps the shader packs it has downloaded, whose real releases the shipped patches are
     // tried on when they are there.
-    systemProperty("luminel.packs.renderers", rootProject.layout.buildDirectory.dir("renderers").get().asFile.path)
+    val renderers = rootProject.layout.buildDirectory.dir("renderers").get().asFile
+    inputs.files(fileTree(renderers) { include("*/*.zip") }).withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty("luminel.packs.renderers", renderers.path)
 }
 
 // The jar there would hold only the shared code; each loader's jar holds it instead.

@@ -53,12 +53,15 @@ tasks.withType<Test>().configureEach {
     // The library's version, which the version LuminelApi.atLeast answers by must match.
     systemProperty("luminel.version", version.toString())
     // The README and the guide, whose Java examples the tests find held verbatim in src/test's dev.luminel.examples.
+    // The examples are read as text too, so their sources are inputs beside their classes.
     val readme = rootProject.file("README.md")
     val guide = rootProject.file("docs/guide.md")
-    inputs.files(readme, guide)
+    val examples = file("src/test/java/dev/luminel/examples")
+    inputs.files(readme, guide).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(examples).withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty("luminel.readme", readme.absolutePath)
     systemProperty("luminel.guide", guide.absolutePath)
-    systemProperty("luminel.examples", file("src/test/java/dev/luminel/examples").absolutePath)
+    systemProperty("luminel.examples", examples.absolutePath)
 }
 
 tasks.withType<JavaCompile>().configureEach {
