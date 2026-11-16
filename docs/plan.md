@@ -171,7 +171,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   it, and `LightStatus.standIns()` beside `shadows()`. A lamp's block must give off the game's light, which is warm
   white, and a coloured light over it came out pale; a light told to stand in stands in for the light-emitting blocks
   that hold its point or that its stretch passes through, a block it only touches (within a sixty-fourth) included,
-  so a machine's light on its front face counts, and our renderer changes those blocks' game light in the picture
+  so a machine's light on its front face counts, but not the block past a stretch's end (its blocks are found a
+  thirty-second in from each end, so a strip across whole blocks leaves a torch past its end alone), and our renderer changes those blocks' game light in the picture
   (section 5), never the world's light. Off unless a light asks, for the whole major version. The other shape weighed,
   a group naming blocks (`group.standInFor(x, y, z)`), was right for a light outside its block but left mods to keep
   blocks and lights in step. The registry works out each placed light's blocks as it is placed or moved

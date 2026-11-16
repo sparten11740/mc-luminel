@@ -384,11 +384,11 @@ the example and its copy together, and the guide's prose with any change to what
   reason not, in `Selection`'s order) and each owner, read between frames from what they keep (the last frame's
   viewpoint, cap and kinds, each owner's lights refused past its cap and cleared by a lease, its groups numbered as
   made); `AfterLights` what mods have called once a frame's light is on the picture; `StandInPlaces` the blocks the
-  placed lights stand in for
-  (`Light.standingIn`): those each light lies in or touches, worked out as it is placed or moved and never by the
-  frame's choice, a light in a group following a pose, in a ship's plot or a flash standing in for none, one whose
-  blocks change twice in a second for none until it has rested a second, and all of them together with a count of how
-  often that set changed. `backend/` the `Backend` interface, the `Frame` and the
+  placed lights stand in for (`Light.standingIn`): those each light lies in or touches, but not one a stretch ends
+  against, worked out as it is placed or moved and never by the frame's choice, a light in a group following a pose,
+  in a ship's plot or a flash standing in for none, one whose blocks change twice in a second for none until it has
+  rested a second, and all of them together with a count of how often that set changed. `backend/` the `Backend`
+  interface, the `Frame` and the
   `DrawnLight`s (each a stretch between two ends, with its fade and a spot light's cone round its facing) a backend is
   handed each frame, the `BackendSelector` that picks one each frame (in the version's order of preference, the player's
   setting putting one first, or held to one by the command; under a shader pack only a backend drawing inside it,

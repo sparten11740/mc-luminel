@@ -8,11 +8,11 @@ import java.util.TreeSet;
 
 /**
  * The blocks the placed lights stand in for ({@link dev.luminel.api.Light#standingIn}): for each light the blocks that
- * hold its point or that its stretch passes through, a block it only touches included, worked out as the light is
- * placed or moved and never by the frame's choice, so that the cap, what is in sight and the fades change nothing
- * here; and all the lights' blocks together, with a count of how often that set has changed, by which what is worked
- * out from it (the game's light without those blocks) knows to be worked out again. A light given another colour,
- * intensity or reach, or the same place again, changes nothing.
+ * hold its point or that its stretch passes through, a block it only touches included but for one a stretch merely ends
+ * against, worked out as the light is placed or moved and never by the frame's choice, so that the cap, what is in
+ * sight and the fades change nothing here; and all the lights' blocks together, with a count of how often that set has
+ * changed, by which what is worked out from it (the game's light without those blocks) knows to be worked out again. A
+ * light given another colour, intensity or reach, or the same place again, changes nothing.
  */
 final class StandInPlaces {
     /**
@@ -20,6 +20,11 @@ final class StandInPlaces {
      * of it, stands in for the blocks on both sides, so a machine's light on its front face counts for the machine.
      */
     static final double TOUCH = 1.0 / 64;
+    /**
+     * How far in from each end of a stretch its blocks are found, in blocks: twice {@link #TOUCH}, so that a strip
+     * ending on a block's face, as one across whole blocks does, does not stand in for the block past its end.
+     */
+    static final double END_INSET = 2 * TOUCH;
     /** The longest stretch whose blocks are counted, in blocks, from its first end: a longer one's rest is passed. */
     static final int MOST_STRETCH = 256;
     /**
@@ -34,12 +39,13 @@ final class StandInPlaces {
     private int version;
 
     /**
-     * The blocks a stretch between two ends lies in or touches, the ends given as x, y, z and x, y, z in level blocks:
-     * each as {@link BlockCells} packs it, in ascending order, so that two stretches in the same blocks give equal
-     * arrays.
+     * The blocks a stretch between two ends lies in or touches, {@link #END_INSET} in from each end, the ends given as
+     * x, y, z and x, y, z in level blocks: each as {@link BlockCells} packs it, in ascending order, so that two
+     * stretches in the same blocks give equal arrays.
      */
-    static long[] blocksOf(double[] ends) {
-        double length = Math.sqrt(square(ends[3] - ends[0]) + square(ends[4] - ends[1]) + square(ends[5] - ends[2]));
+    static long[] blocksOf(double[] given) {
+        double[] ends = inset(given);
+        double length = length(ends);
         double counted = Math.min(length, MOST_STRETCH);
         int pieces = Math.max(1, (int) Math.ceil(counted));
         double step = length == 0 ? 0 : counted / length / pieces;
@@ -53,6 +59,26 @@ final class StandInPlaces {
             addBlocksOf(piece, blocks);
         }
         return blocks.stream().mapToLong(Long::longValue).toArray();
+    }
+
+    /**
+     * A stretch's ends each moved {@link #END_INSET} towards the other, or both to its middle where it is no longer
+     * than twice that.
+     */
+    private static double[] inset(double[] ends) {
+        double length = length(ends);
+        double share = length > 2 * END_INSET ? END_INSET / length : 0.5;
+        double[] inset = new double[6];
+        for (int axis = 0; axis < 3; axis++) {
+            double along = ends[axis + 3] - ends[axis];
+            inset[axis] = ends[axis] + along * share;
+            inset[axis + 3] = ends[axis + 3] - along * share;
+        }
+        return inset;
+    }
+
+    private static double length(double[] ends) {
+        return Math.sqrt(square(ends[3] - ends[0]) + square(ends[4] - ends[1]) + square(ends[5] - ends[2]));
     }
 
     /** Adds the blocks a piece of a stretch, at most a block long, lies in or touches. */

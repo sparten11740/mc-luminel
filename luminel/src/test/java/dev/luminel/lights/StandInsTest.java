@@ -10,6 +10,7 @@ import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import dev.luminel.api.SegmentLight;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -17,11 +18,11 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The blocks placed lights stand in for: the block holding a light's point, those its stretch passes through and those
- * it only touches; only for a light told to, in the level's own blocks, not a flash, one following a pose or one in a
- * ship's plot; counted as lights are placed, moved and taken away, the count of changes still while the same blocks
- * are stood in for, whatever else of the lights changes or the frames choose; a light taken away while drawn standing
- * in for its blocks until its fade ends; and a light whose blocks change twice in a second standing in for nothing
- * until it has rested.
+ * it only touches, but not one a stretch merely ends against; only for a light told to, in the level's own blocks, not
+ * a flash, one following a pose or one in a ship's plot; counted as lights are placed, moved and taken away, the count
+ * of changes still while the same blocks are stood in for, whatever else of the lights changes or the frames choose; a
+ * light taken away while drawn standing in for its blocks until its fade ends; and a light whose blocks change twice in
+ * a second standing in for nothing until it has rested.
  */
 class StandInsTest {
     private static final PointLight LAMP = PointLight.at(1.5, 2.5, 3.5).standingIn(true);
@@ -63,6 +64,21 @@ class StandInsTest {
             BlockCells.of(0, 1, 0)), blocksOf(0.5, 0.5, 0.5, 1.5, 1.5, 0.5), "through an edge, the four round it");
         assertEquals(StandInPlaces.MOST_STRETCH + 1, blocksOf(0.5, 0.5, 0.5, 5000.5, 0.5, 0.5).size(),
             "a stretch longer than is counted, only so far from its first end");
+    }
+
+    @Test
+    void aStripEndingOnABlocksFaceStandsInForNoBlockPastItsEnd() {
+        Set<Long> across = new HashSet<>();
+        Set<Long> onFace = new HashSet<>();
+        for (int x = 5; x < 10; x++) {
+            across.add(BlockCells.of(x, 8, 8));
+            onFace.add(BlockCells.of(x, 7, 8));
+            onFace.add(BlockCells.of(x, 8, 8));
+        }
+        assertEquals(across, blocksOf(5, 8.5, 8.5, 10, 8.5, 8.5), "a strip across five whole blocks");
+        assertEquals(onFace, blocksOf(5, 8, 8.5, 10, 8, 8.5), "lying on their faces, the blocks on both sides");
+        assertEquals(Set.of(BlockCells.of(5, 8, 8)), blocksOf(5.01, 8.5, 8.5, 5.03, 8.5, 8.5),
+            "a strip shorter than its ends' inset, where its middle lies");
     }
 
     @Test

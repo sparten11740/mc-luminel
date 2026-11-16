@@ -109,11 +109,12 @@ public abstract sealed class Light permits PointLight, SegmentLight, SpotLight {
      * coloured lamp whose block must give off game light, so that mobs do not spawn round it and the game lights the
      * world, yet whose light should show in its own colour rather than pale over the game's warm white. The blocks are
      * those that hold the light's point or that its stretch passes through, a block it only touches included, so a
-     * machine's light on its front face counts; their light level is read from the world, and a block giving off none
-     * is passed over. Where the light's own light falls as strong as such a block's game light, Luminel takes that
-     * game light out of the picture, and what is left of it, round corners and on faces turned from the light, it
-     * turns to the light's hue at the brightness it had. Only the picture changes: the world's light, and with it mob
-     * spawning and what every other mod reads, stays as the block gives it.
+     * machine's light on its front face counts, but not the block past a stretch's end on a face; their light level is
+     * read from the world, and a block giving off none is passed over. Where the light's own light falls as strong as
+     * such a block's game light, Luminel takes that game light out of the picture, and what is left of it, round
+     * corners and on faces turned from the light, it turns to the light's hue at the brightness it had. Only the
+     * picture changes: the world's light, and with it mob spawning and what every other mod reads, stays as the block
+     * gives it.
      *
      * <p>A light does not stand in until it is told to, as it will not throughout a major version. Give it the reach
      * of its block's light level ({@link #reachOfLevel(int)}): the game's light past the light's reach keeps its own
