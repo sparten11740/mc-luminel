@@ -43,7 +43,9 @@ one call: [docs/shader-packs.md](docs/shader-packs.md).
 
 ## For mod developers
 
-Compile against the API jar, the same for every version and loader:
+Compile against the API jar, the same for every version and loader. It isn't published yet: put it in your local
+Maven repository with `./gradlew :luminel-api:publishToMavenLocal` in Luminel's sources, and add `mavenLocal()` to
+your repositories ([guide, section 1](docs/guide.md#1-depending-on-luminel)).
 
 ```kotlin
 dependencies { compileOnly("dev.luminel:luminel-api:0.1.0-alpha.4") }

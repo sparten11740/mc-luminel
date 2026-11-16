@@ -27,7 +27,7 @@ nothing under a shader pack. This is version 2 of the contract.
    ```
 
    `playerPos` is the surface's position relative to the camera in world axes, in blocks
-   (`(gbufferModelViewInverse * viewPos).xyz`), and `worldNormal` its unit normal in world axes
+   (`(gbufferModelViewInverse * vec4(viewPos, 1.0)).xyz`), and `worldNormal` its unit normal in world axes
    (`mat3(gbufferModelViewInverse) * viewNormal`).
 
 ## The include

@@ -20,7 +20,7 @@ dependencies {
 ```
 
 Don't bundle or shade it: Luminel's jar carries the same classes. For light in your dev client, put Luminel's jar in
-the run's `mods` folder (until it is published, `./gradlew :luminel:1.21.11-neoforge:build` in its sources).
+the run's `mods` folder (until it is published, `./gradlew :luminel:<minecraft>-<loader>:build` in its sources).
 
 Declare Luminel optional, on the client only:
 

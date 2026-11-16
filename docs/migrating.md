@@ -3,13 +3,8 @@
 This page maps what a mod does with Veil's light renderer or LambDynamicLights to Luminel's calls. The
 [guide](guide.md) has the rest: the dependency lines, leases, poses and the fallback.
 
-What Luminel adds:
-
-- coloured light, as point lights, strips and spot lights;
-- soft shadows behind solid blocks;
-- one API on Minecraft 1.21.1, 1.21.11, 26.1.2, 26.2 and 26.3, NeoForge and Fabric, where Veil is 1.21.1 only;
-- light that moves every frame without rebuilding chunks;
-- `LuminelApi.drawing()`, which says when nothing is drawn, so your mod can keep its own glow.
+Luminel gives coloured point, strip and spot lights with shadows, through one API on every version and loader it
+runs on, where Veil is 1.21.1 only.
 
 What it doesn't do is write light into the game's own lighting. LambDynamicLights raises the block light the game
 draws chunks and entities with, so its light is the game's white block light, and every shader pack shows it like a
