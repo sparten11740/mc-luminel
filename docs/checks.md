@@ -2065,3 +2065,28 @@ neither step finding a light's own block (tops moved 77 and 98); `stand-in-first
 only once it has taken its blocks over (the icing 128 to 211); `stand-in-fade` with a light taken away letting its
 blocks go at once (red 188 a tick after, against 177, and its fade's frames standing in for none). Other agents'
 clients ran throughout.
+
+## The corner strip's edge, corrected, 17 Nov 2026
+
+"The glow test at a wall's foot" above took the consumer's readings for lit surfaces keeping warm light, and moved
+the test's start to 0.1; that move did not address them, as their replay at 16-frame means showed (6f4a6f3 and
+671986b alike, aec914c apart). Played on 1.21.11 NeoForge with the consumer's jar in the dev client's mods for this
+run only: its corner strip along a white wall's foot, lit red, seen from 1.2 blocks east, close. With the stand-in
+shader drawing, in place of the picture, the test's reading (red: 0.5 plus twice how far past white, green: how far
+it keeps the picture), the wall and floor read red 79 to 100 and green 0 throughout, short of white by 0.05 to 0.19,
+and only a line along the bar's edges read 255 255: the rows of the bar's own emissive faces where they meet the wall
+and the floor. One row of pixels at a time across the bar's lower edge, the strip lit, with the test, held to none and
+without the test:
+
+| row | with the test | backend none | without the test |
+|---|---|---|---|
+| bar | 250 47 63 | 250 47 63 | 250 47 63 |
+| edge 1 | 252 49 67 | 250 47 63 | 215 34 54 |
+| edge 2 | 254 51 70 | 252 47 63 | 179 20 44 |
+| edge 3 | 206 57 84 | 211 67 78 | 168 41 71 |
+| floor | 160 62 99 | 169 89 93 | 160 62 99 |
+
+The upper edge alike (252 49 67 with, 218 34 54 without, 250 47 63 held to none). The floor and wall themselves read
+the same with the test and without; the edge rows are the strip's own faces, which the own face's step misses as their
+normal is the neighbouring face's, and which the test keeps as the game drew them. The jar and the mod's config files
+were taken out of the run folder afterwards.

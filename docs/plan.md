@@ -836,14 +836,18 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   likewise, and 26.3 alike (1.21.1 draws the text after the light). The test the thin model's face set aside serves
   here, where the text never dims: a pixel showing past what white would under the game's light there, by 0.1 and
   wholly by 0.2 in its farthest channel, keeps its picture under the lights instead of the relit one
-  (`luminelStandInBase`), and reads 255 252 252 and 254 252 252; the text shows past 0.32. The test began at 0.05,
-  but beside a consumer's corner strip at a wall's foot the game lit the wall and floor within 0.2 of the strip about
-  0.07 past our reading of its light (on 26.3, red 165 46 72 against 171 49 74 with the test), so a lit surface there
-  kept part of its warm light; light blocks in the same place showed nothing (docs/checks.md). Glowstone's face is lit
-  as before. What full-bright drawing shows no brighter than that is still relit, as a lit surface would be: an item
-  in a glow item frame, drawn full-bright but shaded as items are, about half (a diamond sword's blade 38 108 97 read
-  38 51 69 at full and 27 52 69 at half), and dark full-bright art. Telling those apart needs a mark from the game's
-  own item, entity and text pipelines, which Luminel does not change.
+  (`luminelStandInBase`), and reads 255 252 252 and 254 252 252; the text shows past 0.32. The test began at 0.05
+  and was moved to 0.1 for a consumer's corner strip at a wall's foot, whose wall and floor read brighter beside the
+  strip with the test (on 26.3, red 165 46 72 against 171 49 74), taken for lit surfaces keeping warm light. That was
+  wrong, and the move changed nothing there: the pixels that moved are the strip's own emissive faces in the rows
+  where they meet the wall and the floor. Their normal comes from the neighbouring face, so the step back leaves the
+  strip's block and the own face goes unfound; relit, those rows dimmed with the light (on 1.21.11, 179 20 44 where
+  the game drew 252 47 63), and the test keeps them, as they show past 0.25. Strips dimmed below that still have
+  those rows relit. The 0.1 is kept for its margin (docs/checks.md). Glowstone's face is lit as before. What
+  full-bright drawing shows no brighter than that is still relit, as a lit surface would be: an item in a glow item
+  frame, drawn full-bright but shaded as items are, about half (a diamond sword's blade 38 108 97 read 38 51 69 at full
+  and 27 52 69 at half), and dark full-bright art. Telling those apart needs a mark from the game's own item, entity
+  and text pipelines, which Luminel does not change.
 
   A glowing block's own faces keep its own glow (16 November 2026, every tree). The game lights such a block's faces
   by its own light in the air before them, so its stand-in light took that share out and recoloured it, so did every
