@@ -345,23 +345,31 @@ the build: change the example and its copy together, and the guide's prose with 
   it fails with the overlay tested against the main depth (behind glass +240). `--shots` keeps each.
 - `particles`, where the game's particles take the lights (`particles` in the status not `off`: our renderer outside a
   shader pack, the game's particle shaders its own): each kind is burst from the server at its own spot 2 blocks over
-  the pad and seen level from 4 blocks west, against a black wall 14 blocks east, out of the lights' reach, its
-  colour the mean of six bursts. The status says Luminel's particle shader drew batches while the dust is lit (on
-  1.21.1 NeoForge the hook once named the game's own overload and swapped none). A red light a block before white
-  dust, and one behind it, raise its redness by at
-  least 40 (+70 to +90 before it, +44 to +63 behind it played), and one before the campfire's smoke by at least 10
-  (+14 to +39, its puffs drifting off the spot; held off +0, but +23 on 26.3 with improved transparency, where the
-  second pass lights it as it does rain); grey smoke beside a red light of
-  intensity 3 and reach 8 reddens (+6 to +8) and its brightest channel stays within 5 of the smoke's at noon (11 to 13
-  against 20 to 21; left to 26.3's first pass, lit as a surface, it read 32); flames, end rods' and electric sparks,
-  each seen to brighten its spot by at least 5 (full-cover bursts), keep their blueness within 5 beside a blue light
-  and every channel within 8 of `luminel:particles off` beside a blue and a red light, the mean of six rounds of each
-  in turn (a round alone scatters by 8, an end rod's mean still by up to 7; electric sparks played -1 to -2 and end
-  rods +3 over twelve rounds, no dimming). Smoke beside a red strip of reach 8 lying in three light blocks of level 12,
-  told to stand in, shows a red share within 0.05 of the same smoke beside the strip lit plainly without them (0.466
-  against 0.479; 0.346 by the light blocks alone, and 0.35 standing in before a particle took their light out) and
-  stays within 5 of noon's brightest. On 26.3 white dust lit from behind read -1 while the first pass lit the opaque
-  particles. `--shots` keeps each lit, the dust and campfire smoke held off, and the smoke by the strip standing in.
+  the pad and seen level from 4 blocks west, against a black wall 14 blocks east, out of the lights' reach. A light's
+  change is read in pairs, the kind beside the light and with it taken away eight ticks apart, each pair starting as the
+  last ended, so the order alternates and the particles' ageing cancels; the reading is the mean change (8 pairs of one
+  burst for dust and campfire smoke, 16 for flames and end rods; grey smoke and electric sparks, which live three or
+  four ticks, burst afresh for each reading, 8 and 48 pairs). The status says Luminel's particle shader drew batches
+  while the dust is lit (on 1.21.1 NeoForge the hook once named the game's own overload and swapped none). A red light a
+  block before white dust, and one behind it, raise its redness by at least 20 (+42 to +81 before it, +36 to +60 behind
+  it), and one before the campfire's smoke, ten puffs a burst, by at least 12 (+24 to +43); held off
+  (`luminel:particles off`) the same pairs must leave them unlit, lit less held off at least those bars, but where a
+  pass of Luminel's lights them held off, which the check reports: opaque particles on 26.x and under Iris on 1.21.11
+  (dust +70 to +109), the campfire's smoke under 26.x's improved transparency (+23). Grey smoke, 120 a burst, beside a
+  red light of intensity 3 and reach 8 reddens by at least 6 (+12 to +13) and its brightest channel stays within 5 of
+  the smoke's at noon, the light taken away, read in turn for four rounds (18 to 22 against 21 to 28; left to 26.3's
+  first pass, lit as a surface, it read 32). Flames, end rods' and electric sparks, each seen to brighten its spot by at
+  least 5 (full-cover bursts), keep their blueness within 5 beside a blue light and every channel within 8 of themselves
+  without it beside a blue and a red light (a pair scatters by 3 to 5, sparks' by 10; played within 4, and -13 to -21
+  with glowing particles halved where lit). Held off is no baseline for them on 26.3, where Luminel's passes light the
+  game's own sparks (9 bluer by a blue light). Smoke beside a red strip of reach 8 lying in three light blocks of level
+  12: the blocks alone raise its red by at least 5 and more than its blue (+10 to +14, blue +5 to +7), the means of
+  three readings; the strip lit plainly without them raises its red share by at least 0.1 (0.47 against 0.26 unlit);
+  told to stand in, the strip shows a red share within 0.05 of lit plainly (0.466 against 0.479; 0.346 by the light
+  blocks alone, and 0.35 standing in before a particle took their light out) and stays within 5 of noon's brightest,
+  read by the same burst at its spot in turn for four rounds (18 to 23 against 22 to 28). On 26.3 white dust lit from
+  behind read -1 while the first pass lit the opaque particles. `--shots` keeps each lit, the dust and campfire smoke
+  held off, and the smoke by the strip standing in.
 - `hand`, where the first-person hand takes the lights (`hand` not `off` in the status: our renderer outside a
   shader pack): the player stands on the pad looking north with white wool in hand, seen through their own camera,
   the wool's top read where it shows in the frame (x 0.8 to 0.9, y 0.8 to 0.87). A red light at the eye raises its

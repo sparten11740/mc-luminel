@@ -1786,3 +1786,64 @@ glass a strip delivers nothing and its volume is read for its hue alone: +3.4 to
 after, +1.6 with the hue read only for the 16 kept, which left the rest in their own hue and so was not kept. Without
 a facing: +2.5 to +5.0 before, +2.7 to +4.0 after. The pass over the translucent wall adds about as much again,
 before as after. A screenshot from beyond the wall shows the pad past it pink, as before the change.
+
+## `particles` made steady, 17 Nov 2026
+
+Three of `particles`' bars failed now and then and held on replay: a flame's blueness by a blue light (6 against 5,
+26.3), an end rod's channel against held off (10 against 8, 1.21.1 and under Sodium with Fabulous graphics), and
+smoke standing in against noon (23 against 17 under Embeddium, 21 against 16 in the plain game). An audit found three
+more: the held-off control was printed but never asserted, nothing checked that the light blocks gave light, and the
+bars for dust from behind, campfire smoke and grey smoke sat 1 to 4 under their lowest readings.
+
+The glowing kinds were six rounds of six bursts by Luminel's shader, then six held off, a second after each switch.
+Flames live up to 2.2 seconds and end rods 3 to 3.6, so how many were still about the spot changed from block to
+block: on 1.21.11 a block's mean scattered by 6 to 7 where its bursts alone would give 4, and the change over six
+rounds by 2 to 3 a channel. Held off was no baseline on 26.3 either, where Luminel's passes light the game's own
+glowing particles: flames' blueness moved 2 to 3 against it, sparks' blue 4 to 8.
+
+Every kind is now read in pairs, beside the light and with it taken away, eight ticks apart (white dust took the
+whole change within six), each pair starting as the last ended, so the order alternates and the ageing between the
+two (an end rod 11 dimmer) cancels; a reading is the mean change over the pairs. Flames and end rods take 16 pairs of
+one burst each, dust and campfire smoke 8. Electric sparks live three or four ticks and the hidden window draws ten
+frames a second, so a burst is caught at one age or the next: each of their readings has two bursts of its own a tick
+apart, a pair scattering by 10 (13 with one burst), and they take 48 pairs. On 26.3, 48 pairs of sparks by a blue
+light read -9 in blue by the shader against held off, and -2 lit against unlit. Grey smoke, which rises fast, is
+burst afresh for each reading, 120 a burst (by the strong light +12, where 40 read +6).
+
+Held off, the same pairs must find dust and campfire smoke unlit, so the light is the shader's: lit less held off at
+least the bar. Where a pass of Luminel's lights them held off the control cannot say, and the check only reports it:
+opaque particles drawn before the first pass on 26.x and under Iris on 1.21.11 (dust +70 to +109 held off), and
+translucent ones under 26.x's improved transparency (campfire smoke +23). The bars sit at about half the lowest reading,
+where no light reads 0: dust 20, campfire smoke 12 (ten puffs a burst; two read 8 to 22), grey smoke 6. The light blocks
+alone must raise the smoke's red by 5 and more than its blue, the mean of three readings each (+10 to +14, blue +5 to
++7), and the strip lit plainly must raise its red share by 0.1 over unlit (0.47 against 0.26).
+
+Smoke standing in, 120 particles a burst, was held to noon's 40 at another spot, which cover less of it: at the
+strip's spot noon read 26 to 28 by 120 and 20 to 23 by 40. Each spot now reads noon by its own burst, in turn with
+the reading noon bounds, four rounds; the strong light is taken away for noon, while the strip stays, as noon's full
+light leaves nothing for it to add (26.8 with it, 28.5 without).
+
+Three runs in a row on each node at bc3b030, a client kept running (five each of earlier forms of the change held
+on 1.21.11 and 26.3); the most any glowing kind's channel moved by a light, and the run's length:
+
+| | dust: before, behind, held off | campfire smoke, held off | grey smoke | light blocks: red, blue |
+|---|---|---|---|---|
+| 1.21.11 NeoForge | +53 to +77, +48 to +57, 0 | +27 to +43, 0 | +12 to +13 | +12 to +13, +5 to +6 |
+| 26.3 NeoForge | +65 to +81, +50 to +60, +83 to +85 | +24 to +36, -1 to 0 | +12 to +13 | +12 to +14, +5 to +7 |
+| 1.21.1 NeoForge, Sable 2.0.6 | +42 to +52, +36 to +40, 0 to +1 | +33 to +35, 0 | +12 | +10 to +11, +5 to +6 |
+
+| | grey smoke against noon | standing in against noon | glowing | run |
+|---|---|---|---|---|
+| 1.21.11 NeoForge | 21 to 22, 26 to 28 | 20 to 23, 27 to 28 | 2 | 317 to 329 s |
+| 26.3 NeoForge | 20 to 22, 26 to 27 | 20 to 22, 26 to 27 | 4 | 318 to 330 s |
+| 1.21.1 NeoForge, Sable 2.0.6 | 18 to 20, 21 to 23 | 18 to 19, 22 to 23 | 2 | 314 to 334 s |
+
+Once more on each at efddeaa, from a fresh client, it held alike (1.21.11 347 s, 26.3 356 s with dust +101 held off,
+1.21.1 394 s). The old check took 336 s on a running 1.21.11 client. Other agents' clients ran throughout.
+
+Faults, each played once with the change made for it and taken out after: on 1.21.11 the particle shader adding none of
+the lights failed the dust, campfire and grey smoke bars (+0 each, and +0 held off); halving a glowing particle's light
+wherever a light reaches it failed the glowing bar (-13 to -21 for every kind by both lights). On 26.3, with the first
+pass's light on held-off dust not excused, light blocks of level 0 and a white strip, the control failed (dust +55, held
+off +70), the light blocks' reading (red -1, blue -1) and the strip lit plainly (red share 0.325 against 0.253 unlit).
+Under `--backend none` the check is skipped, as before: the status says `particles=off`.
