@@ -89,8 +89,9 @@ the build: change the example and its copy together, and the guide's prose with 
   the texture's packing read back as the include reads it (the header, the
   lights to the bit, a spot light's cones, the caps of 256 lights and 32 a tile, every light reaching a position, a
   spot light's within its cone, found in its tile), the backend that writes it, and the include against the renderer's
-  maths and the packing's layout, the particle shader and the hand's lightmap's with what they import declaring only
-  the samplers and blocks their pipelines bind, and whose particle shaders are in use (a resource pack replacing
+  maths and the packing's layout, the particle shader and the hand's lightmap's with what they import declaring,
+  under each pipeline's defines, exactly the samplers and blocks that pipeline binds (on 1.21.1 their core shader
+  programs listing exactly those samplers), and whose particle shaders are in use (a resource pack replacing
   one keeping them), and the packs'
   block
   lights: a file read (an entry as Bedrock writes one, reach by light level, the states a light holds for, a light
