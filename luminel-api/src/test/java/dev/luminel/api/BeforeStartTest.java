@@ -19,8 +19,8 @@ import org.junit.jupiter.api.TestMethodOrder;
 
 /**
  * The API before, as and after Luminel starts, in order: calls before are kept from any thread (flashes let go) and
- * handed over as it starts, settings first and removed lights left out; after, lights are placed on the main thread
- * only, groups are made and set on any until their first light, and Luminel starts only once.
+ * handed over as it starts, settings first and removed lights and stopped drawings left out; after, lights are placed
+ * on the main thread only, groups are made and set on any until their first light, and Luminel starts only once.
  */
 @Tag("startsApi")
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -30,6 +30,9 @@ class BeforeStartTest {
     private static LightHandle kept;
     private static LightHandle removed;
     private static LightGroup strip;
+    /** A drawing after the lights handed over before Luminel starts, and one stopped before then. */
+    private static LitDrawing drawing;
+    private static LitDrawing stopped;
 
     @Test
     @Order(1)
@@ -58,7 +61,10 @@ class BeforeStartTest {
         loading.join();
         LuminelApi.owner("mymod").group().priority(LightPriority.LOW);
         panel.flash(PointLight.at(0, 0, 0), 5);
-        LuminelApi.afterLights(frame -> { });
+        drawing = LuminelApi.drawAfterLights(frame -> { });
+        stopped = LuminelApi.drawAfterLights(frame -> { });
+        stopped.remove();
+        assertFalse(drawing.called(), "nothing is drawn before Luminel starts");
         kept = panel.add(PointLight.at(4, 5, 6));
         kept.set(PointLight.at(7, 8, 9));
         panel.lease(30).smooth(false);
@@ -90,6 +96,8 @@ class BeforeStartTest {
             "add PointLight[13.0 0.0 0.0, #FFFFFF, intensity 1.0, reach 8.0]",
             "add PointLight[14.0 0.0 0.0, #FFFFFF, intensity 1.0, reach 8.0]", "after lights"), luminel.calls());
         assertTrue(LuminelApi.drawing());
+        assertTrue(drawing.called());
+        assertFalse(stopped.called());
         strip.set(List.of());
         assertEquals("set 0 lights", lastCall(0));
         strip.flash(PointLight.at(0, 0, 0), 5);

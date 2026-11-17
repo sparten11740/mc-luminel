@@ -7,7 +7,7 @@ import dev.luminel.api.LitQuads;
 /**
  * A mod's own glow as the play tests draw one: red translucent squares on the pad, as strong as the script's light
  * they stand for is not shown, as a mod cross-fades its fallback with Luminel's light. Drawn over the light as the
- * frame's quads, from {@code LuminelApi.afterLights}, as a mod should.
+ * frame's quads, from {@code LuminelApi.drawAfterLights}, as a mod should.
  */
 final class Glow {
     /** A square's side, in blocks. */

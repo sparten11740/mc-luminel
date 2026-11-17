@@ -2,6 +2,7 @@ package dev.luminel.examples;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.luminel.api.LightOwner;
@@ -183,8 +184,17 @@ class GuideExamplesTest {
         LitFrame uncalled = new LitFrame(new Matrix4f(), 4, 64, -2, 0.5F);
         luminel.callAfterLights(uncalled);
         assertEquals(0, uncalled.quads().size());
-        LuminelCheck.clientStarted(false);
-        assertTrue(LuminelHalos.drawnInOwnPass(), "without Luminel the mod's own hook draws");
+    }
+
+    @Test
+    void halosThatThrowAreDrawnInTheModsOwnPassFromThenOn() {
+        LuminelHalos.register(quads -> {
+            throw new IllegalStateException("a mod's mistake");
+        });
+        assertFalse(LuminelHalos.drawnInOwnPass());
+        assertThrows(IllegalStateException.class,
+            () -> luminel.callAfterLights(new LitFrame(new Matrix4f(), 4, 64, -2, 0.5F)));
+        assertTrue(LuminelHalos.drawnInOwnPass(), "Luminel no longer calls, so the mod's own hook draws");
     }
 
     @Test

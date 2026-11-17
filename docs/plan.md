@@ -188,6 +188,17 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   Rejected: a radial falloff (a texture coordinate and a shader of ours on three trees), a centre with two axes, a
   blend mode set on the frame (one mod's would change the next mod's quads), textures, lines, a depth bias, sorting,
   a cap for each mod, and Minecraft's own drawing types.
+- **A handle for each drawing** (decided 17 November 2026, at the owner's request, after the consumer's review;
+  0.1.0-alpha.7). A drawing that threw was dropped for the session while `LightStatus.afterLights()`, one answer for
+  the client, stayed true, so its glow was drawn neither by Luminel nor in the mod's own pass unless the mod caught in
+  its own call. `LuminelApi.drawAfterLights` hands back a `LitDrawing`, a final class: `called()` is true while the
+  status says the moment is announced and the engine still holds the drawing, false for good once it has thrown or
+  been `remove()`d. The engine's list is the one record (`LightEngine.callsAfterLights`, `stopAfterLights`), so the
+  handle, the registry and the test kit cannot disagree; any thread may ask or remove, as any may hand over.
+  `afterLights(Consumer)` returned void, and a mod compiled against alpha.6 links to that exact signature, return type
+  included, so it stays, deprecated for removal, handing its drawing over as before. Rejected: an answer per drawing
+  on `LightStatus`, a value for the whole client; a `removed()`, as `called()` is what a mod acts on; and calling a
+  drawing again after it threw, as a mod's mistake would then throw every frame.
 - **Flashes** (decided 15 November 2026): `group.flash(light, ticks)` lights a light for a moment with no handle, for
   muzzle flashes, sparks and spells' impacts: drawn at full strength at once (the one light that does not fade in),
   it stays its ticks from the first frame that draws it, then fades out over three as a removed light does (counted
@@ -292,7 +303,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   side, `LightEngine`: `hasLights`, so that a group emptied by its owner, its lease or the level is not logged as given
   lights both ways, and `GroupSettings.defaults()`, the one place a group's defaults are held, which the engine and
   the test kit both start from. 0.1.0-alpha.6 adds the quads a mod draws at the moment after the lights (`LitQuads`,
-  section 3).
+  section 3). 0.1.0-alpha.7 adds a handle for each drawing after the lights (`LitDrawing`, section 3), keeping the
+  call that returned none, deprecated.
 - A compatibility gate (decided 15 November 2026): `luminel-api/api/luminel-api.api` holds the API's public and
   protected signatures, read from the compiled classes by the toolchain's javap with constants' values, a sealed
   class with what it permits and deprecations marked (javap's verbose text alone says them), each class's members

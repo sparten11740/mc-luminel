@@ -6,10 +6,10 @@ import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 
 /**
- * The frame Luminel has just laid its light on, handed to {@link LuminelApi#afterLights}: what is drawn now lies over
- * the light, unlit by it: quads through {@link #quads()}, or anything by the mod's own code, the game's model-view
- * matrix holding {@link #view()} meanwhile, as while block entities are drawn. A mod may make one for its own tests,
- * and read back the quads its drawing added.
+ * The frame Luminel has just laid its light on, handed to {@link LuminelApi#drawAfterLights}: what is drawn now lies
+ * over the light, unlit by it: quads through {@link #quads()}, or anything by the mod's own code, the game's
+ * model-view matrix holding {@link #view()} meanwhile, as while block entities are drawn. A mod may make one for its
+ * own tests, and read back the quads its drawing added.
  */
 public final class LitFrame {
     private final Matrix4fc view;

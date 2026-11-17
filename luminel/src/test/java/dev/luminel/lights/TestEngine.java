@@ -174,6 +174,16 @@ final class TestEngine implements LightEngine {
     }
 
     @Override
+    public boolean callsAfterLights(Consumer<LitFrame> drawing) {
+        return registry.callsAfterLights(drawing);
+    }
+
+    @Override
+    public void stopAfterLights(Consumer<LitFrame> drawing) {
+        registry.stopAfterLights(drawing);
+    }
+
+    @Override
     public LightStatus status() {
         return registry.status();
     }

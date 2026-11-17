@@ -14,6 +14,7 @@ import dev.luminel.Luminel;
 import dev.luminel.LuminelClient;
 import dev.luminel.api.Light;
 import dev.luminel.api.LightStatus;
+import dev.luminel.api.LitDrawing;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import dev.luminel.api.SegmentLight;
@@ -69,6 +70,8 @@ public final class PlayTestCommands {
     private final ScriptLights lights = new ScriptLights();
     /** The glow luminel:glow draws, as a mod draws its own. */
     private final Glow glow = new Glow(lights);
+    /** The glow's drawing after the lights, handed over as the commands are made. */
+    private final LitDrawing glowDrawing = LuminelApi.drawAfterLights(glow::afterLights);
     /** The lamps on Create's contraptions, once a script has first asked for them. */
     private ContraptionLamps contraptionLamps;
     /** The frames recorded since luminel:watch started, or null while nothing is watched. */
@@ -81,7 +84,6 @@ public final class PlayTestCommands {
     /** Gives Blockpilot the commands, while the mod loads (see {@code dev.luminel.PlayTests}). */
     public static void register(LuminelClient client) {
         PlayTestCommands commands = new PlayTestCommands(client);
-        LuminelApi.afterLights(commands.glow::afterLights);
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("status", (context, args) -> commands.status())
             .group(HELP_GROUP)
             .help("which backend draws and how: the one drawing, whether it draws, the one that would draw were the"
@@ -294,7 +296,7 @@ public final class PlayTestCommands {
                 + " its own glow: over Luminel's light, as quads of the frame the API announces (LitFrame.quads); off"
                 + " draws it no longer")
             .field("where", "over or off, as asked")
-            .field("announced", "whether the moment after the lights is announced, as the API tells mods")
+            .field("announced", "whether Luminel calls the glow's drawing after the lights, as its handle tells")
             .example("luminel:glow over 10.5,-59.98,3.5 light=lamp"));
     }
 
@@ -625,7 +627,7 @@ public final class PlayTestCommands {
             int quads = Math.max(1, (int) args.numberOption("quads", 1));
             glow.show(at.x(), at.y(), at.z(), args.option("light"), quads, ADD.equals(args.option("blend")));
         }
-        return Result.ok(new Fields().put("where", where).put("announced", LuminelApi.status().afterLights()));
+        return Result.ok(new Fields().put("where", where).put("announced", glowDrawing.called()));
     }
 
     /** Whether the lights are drawn under a shader pack: draw or skip. */

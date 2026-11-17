@@ -187,6 +187,21 @@ final class PendingLights implements LightEngine {
         }
     }
 
+    /** Whether it is kept, or still called by the engine once Luminel has started. */
+    @Override
+    public synchronized boolean callsAfterLights(Consumer<LitFrame> drawing) {
+        return handedTo != null ? handedTo.callsAfterLights(drawing) : afterLights.contains(drawing);
+    }
+
+    @Override
+    public synchronized void stopAfterLights(Consumer<LitFrame> drawing) {
+        if (handedTo != null) {
+            handedTo.stopAfterLights(drawing);
+        } else {
+            afterLights.remove(drawing);
+        }
+    }
+
     /**
      * Whether one more can be kept where {@code kept} are already, within the bound; the first time one cannot, the
      * log says why.

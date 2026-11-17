@@ -1,5 +1,6 @@
 package dev.luminel.examples;
 
+import dev.luminel.api.LitDrawing;
 import dev.luminel.api.LitQuads;
 import dev.luminel.api.LuminelApi;
 
@@ -7,6 +8,8 @@ import dev.luminel.api.LuminelApi;
 final class LuminelHalos {
     private static final double INNER = 0.5;
     private static final double OUTER = 1.5;
+    /** Luminel's call of the halos, or null where Luminel is not in use. */
+    private static volatile LitDrawing drawing;
 
     /** The mod's halos: each adds its quads, at 1 - shown(). */
     interface Halos {
@@ -15,12 +18,12 @@ final class LuminelHalos {
 
     /** Called once as the client starts, where Luminel is in use. */
     static void register(Halos halos) {
-        LuminelApi.afterLights(frame -> halos.draw(frame.quads()));
+        drawing = LuminelApi.drawAfterLights(frame -> halos.draw(frame.quads()));
     }
 
     /** Whether the mod's own render hook draws the halos this frame: whenever Luminel will not call. */
     static boolean drawnInOwnPass() {
-        return !LuminelCheck.active || !LuminelApi.status().afterLights();
+        return drawing == null || !drawing.called();
     }
 
     /** A soft halo on the floor round a lamp: four strips, each at full colour by the lamp and gone at the edge. */

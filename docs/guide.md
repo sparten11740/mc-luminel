@@ -15,7 +15,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("dev.luminel:luminel-api:0.1.0-alpha.6")
+    compileOnly("dev.luminel:luminel-api:0.1.0-alpha.7")
 }
 ```
 
@@ -29,13 +29,13 @@ Declare Luminel optional, on the client only:
 [[dependencies.mymod]]
 modId = "luminel"
 type = "optional"
-versionRange = "[0.1.0-alpha.6,0.2-alpha)"
+versionRange = "[0.1.0-alpha.7,0.2-alpha)"
 ordering = "NONE"
 side = "CLIENT"
 ```
 
 ```json
-"suggests": { "luminel": ">=0.1.0-alpha.6 <0.2.0-" }, "breaks": { "luminel": ">=0.2.0-" }
+"suggests": { "luminel": ">=0.1.0-alpha.7 <0.2.0-" }, "breaks": { "luminel": ">=0.2.0-" }
 ```
 
 While Luminel is 0.x a minor version may change the API, so the range ends before the next minor; from 1.0 nothing
@@ -320,6 +320,8 @@ its light is on the picture, with a frame that takes coloured quads and draws th
 final class LuminelHalos {
     private static final double INNER = 0.5;
     private static final double OUTER = 1.5;
+    /** Luminel's call of the halos, or null where Luminel is not in use. */
+    private static volatile LitDrawing drawing;
 
     /** The mod's halos: each adds its quads, at 1 - shown(). */
     interface Halos {
@@ -328,12 +330,12 @@ final class LuminelHalos {
 
     /** Called once as the client starts, where Luminel is in use. */
     static void register(Halos halos) {
-        LuminelApi.afterLights(frame -> halos.draw(frame.quads()));
+        drawing = LuminelApi.drawAfterLights(frame -> halos.draw(frame.quads()));
     }
 
     /** Whether the mod's own render hook draws the halos this frame: whenever Luminel will not call. */
     static boolean drawnInOwnPass() {
-        return !LuminelCheck.active || !LuminelApi.status().afterLights();
+        return drawing == null || !drawing.called();
     }
 
     /** A soft halo on the floor round a lamp: four strips, each at full colour by the lamp and gone at the edge. */
@@ -353,9 +355,10 @@ final class LuminelHalos {
 }
 ```
 
-- `afterLights` is called on the render thread every frame Luminel's own renderer draws, as `status().afterLights()`
-  says, and the answer holds for the whole frame. With no backend, under Veil, or where a shader pack draws the
-  lights, there is no call: draw the halo from your own render hook, as before.
+- Luminel calls your drawing on the render thread while `drawing.called()` is true: every frame its own renderer
+  draws, an answer that holds for the whole frame. With no backend, under Veil, where a shader pack draws the lights,
+  or once your drawing has thrown (Luminel logs it and stops calling), there is no call: draw the halo from your own
+  render hook, as before. `drawing.remove()` stops the calls.
 - `frame.quads().corner(x, y, z, argb)` adds a corner at a place in the world, four to a quad. Colours blend between
   corners, so alpha 0 at the outer two gives a soft edge. `frame.additiveQuads()` only adds light. Both sides of a
   quad show, nearer blocks hide it, and the game's fog fades it as it fades Luminel's light. Lift a quad a little off

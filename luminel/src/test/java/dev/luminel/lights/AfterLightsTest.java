@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.luminel.api.LightStatus;
+import dev.luminel.api.LitDrawing;
 import dev.luminel.api.LitFrame;
 import dev.luminel.api.LuminelApi;
 import java.util.ArrayList;
@@ -16,24 +18,28 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The moment after the lights, as mods are told of it: each called with the frame, which keeps a copy of its view, in
- * the order handed over; one that throws or calls a method this Luminel lacks is dropped and stops no other, and a
- * quad one leaves short never takes the next one's corners.
+ * the order handed over; one that throws or calls a method this Luminel lacks is dropped and stops no other, its handle
+ * saying so, and a quad one leaves short never takes the next one's corners.
  */
 class AfterLightsTest {
+    /** The status of a frame whose backend lays the light on the picture itself, as Luminel's own renderer does. */
+    private static final LightStatus ONTO_PICTURE = LightStatus.none().backend("depth").drawing(true).afterLights(true);
+
     private LightRegistry registry;
     private final List<String> called = new ArrayList<>();
 
     @BeforeEach
     void freshRegistry() {
         registry = TestEngine.freshRegistry();
+        registry.publish(ONTO_PICTURE);
     }
 
     @Test
     void eachIsCalledWithTheFrameInTheOrderHandedOver() {
         assertFalse(registry.announces());
         List<LitFrame> seen = new ArrayList<>();
-        LuminelApi.afterLights(frame -> called.add("first"));
-        LuminelApi.afterLights(seen::add);
+        LuminelApi.drawAfterLights(frame -> called.add("first"));
+        LuminelApi.drawAfterLights(seen::add);
         assertTrue(registry.announces());
         LitFrame frame = new LitFrame(new Matrix4f(), 1, 2, 3, 0.5F);
         registry.announce(frame);
@@ -43,11 +49,11 @@ class AfterLightsTest {
 
     @Test
     void oneThatThrowsIsNotCalledAgainAndStopsNoOther() {
-        LuminelApi.afterLights(frame -> {
+        LuminelApi.drawAfterLights(frame -> {
             called.add("throws");
             throw new IllegalStateException("a mod's mistake");
         });
-        LuminelApi.afterLights(frame -> called.add("draws"));
+        LuminelApi.drawAfterLights(frame -> called.add("draws"));
         LitFrame frame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
         registry.announce(frame);
         registry.announce(frame);
@@ -56,11 +62,11 @@ class AfterLightsTest {
 
     @Test
     void oneCallingWhatThisLuminelLacksIsNotCalledAgainAndStopsNoOther() {
-        LuminelApi.afterLights(frame -> {
+        LuminelApi.drawAfterLights(frame -> {
             called.add("links");
             throw new NoSuchMethodError("a method of a later API");
         });
-        LuminelApi.afterLights(frame -> called.add("draws"));
+        LuminelApi.drawAfterLights(frame -> called.add("draws"));
         LitFrame frame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
         registry.announce(frame);
         registry.announce(frame);
@@ -68,13 +74,62 @@ class AfterLightsTest {
     }
 
     @Test
+    void aDrawingThatThrowsIsNoLongerCalledByItsHandleWhileTheOthersStillAre() {
+        LitDrawing throwing = LuminelApi.drawAfterLights(frame -> {
+            throw new IllegalStateException("a mod's mistake");
+        });
+        LitDrawing linking = LuminelApi.drawAfterLights(frame -> {
+            throw new NoSuchMethodError("a method of a later API");
+        });
+        LitDrawing drawing = LuminelApi.drawAfterLights(frame -> called.add("draws"));
+        assertTrue(throwing.called() && linking.called() && drawing.called(), "each called until it throws");
+        registry.announce(new LitFrame(new Matrix4f(), 0, 0, 0, 0F));
+        assertFalse(throwing.called(), "dropped, so its mod draws in its own pass");
+        assertFalse(linking.called());
+        assertTrue(drawing.called());
+    }
+
+    @Test
+    void aHandleIsCalledOnlyWhileTheFramesBackendLaysTheLightOnThePicture() {
+        LitDrawing drawing = LuminelApi.drawAfterLights(frame -> called.add("draws"));
+        registry.publish(ONTO_PICTURE.backend("veil").afterLights(false));
+        assertFalse(drawing.called(), "Veil draws the lights at a moment of its own");
+        registry.publish(LightStatus.none());
+        assertFalse(drawing.called(), "nothing draws");
+        registry.publish(ONTO_PICTURE);
+        assertTrue(drawing.called());
+    }
+
+    @Test
+    void aRemovedDrawingIsNotCalledAgain() {
+        LitDrawing removed = LuminelApi.drawAfterLights(frame -> called.add("removed"));
+        LitDrawing kept = LuminelApi.drawAfterLights(frame -> called.add("kept"));
+        removed.remove();
+        removed.remove();
+        registry.announce(new LitFrame(new Matrix4f(), 0, 0, 0, 0F));
+        assertEquals(List.of("kept"), called);
+        assertFalse(removed.called());
+        assertTrue(kept.called());
+        kept.remove();
+        assertFalse(registry.announces(), "no frame is made for drawings once none is left");
+    }
+
+    @Test
+    @SuppressWarnings("removal")
+    void aDrawingHandedOverByTheOldCallIsCalledAsBefore() {
+        LuminelApi.afterLights(frame -> called.add("draws"));
+        registry.announce(new LitFrame(new Matrix4f(), 0, 0, 0, 0F));
+        assertEquals(List.of("draws"), called);
+    }
+
+    @Test
     void aQuadOneModLeavesShortTakesNoCornerOfTheNextMods() {
-        LuminelApi.afterLights(frame -> {
+        LuminelApi.drawAfterLights(frame -> {
             frame.quads().corner(0, 0, 0, 0xFFFF0000);
             throw new IllegalStateException("a mod's mistake");
         });
-        LuminelApi.afterLights(frame -> frame.quads().corner(1, 0, 0, 0xFFFF0000));
-        LuminelApi.afterLights(AfterLightsTest::blueQuad);
+        LuminelApi.drawAfterLights(frame -> frame.quads().corner(1, 0, 0, 0xFFFF0000));
+        LuminelApi.drawAfterLights(AfterLightsTest::blueQuad);
         LitFrame frame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
         registry.announce(frame);
         assertEquals(1, frame.quads().size());
@@ -103,6 +158,6 @@ class AfterLightsTest {
 
     @Test
     void nothingToCallIsRefused() {
-        assertThrows(NullPointerException.class, () -> LuminelApi.afterLights(null));
+        assertThrows(NullPointerException.class, () -> LuminelApi.drawAfterLights(null));
     }
 }

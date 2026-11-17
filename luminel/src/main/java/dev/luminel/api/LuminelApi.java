@@ -63,12 +63,27 @@ public final class LuminelApi {
     /**
      * Has {@code drawing} called each frame once Luminel has laid its light on the picture, even with no light placed,
      * so a glow drawn there, as the frame's {@link LitFrame#quads()}, lies over the light instead of being lit as a
-     * surface. Called on the client's main thread only while {@link LightStatus#afterLights()} is true; otherwise a
-     * mod draws where it always did. Any thread may hand one over at any time; one that throws is not called again.
+     * surface. It is called on the client's main thread while the handle's {@link LitDrawing#called()} is true, and a
+     * mod draws its glow where it always did otherwise. Any thread may hand one over at any time; one that throws is
+     * logged and not called again.
      */
-    public static void afterLights(Consumer<LitFrame> drawing) {
+    public static LitDrawing drawAfterLights(Consumer<LitFrame> drawing) {
         Objects.requireNonNull(drawing, "drawing");
-        engine.afterLights(new OwnCall(drawing));
+        OwnCall call = new OwnCall(drawing);
+        engine.afterLights(call);
+        return new LitDrawing(call);
+    }
+
+    /**
+     * Has {@code drawing} called each frame once Luminel has laid its light on the picture, as
+     * {@link #drawAfterLights} does.
+     *
+     * @deprecated A drawing that throws is no longer called while {@link LightStatus#afterLights()} stays true, so its
+     *     glow is drawn nowhere: use {@link #drawAfterLights}, whose handle says whether it is called.
+     */
+    @Deprecated(since = "0.1.0-alpha.7", forRemoval = true)
+    public static void afterLights(Consumer<LitFrame> drawing) {
+        drawAfterLights(drawing);
     }
 
     /**
@@ -96,6 +111,11 @@ public final class LuminelApi {
             PENDING.handOver(started);
             engine = started;
         }
+    }
+
+    /** The engine calls go to, for what any thread may ask or hand over. */
+    static LightEngine anyThread() {
+        return engine;
     }
 
     /** The engine calls go to, once the calling thread is checked. */

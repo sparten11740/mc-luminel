@@ -8,7 +8,7 @@ package dev.luminel.backend;
  * @param standIns         whether a light told to stand in for its block's game light does
  *                         ({@link dev.luminel.api.Light#standingIn})
  * @param ontoPicture      whether it lays the light on the game's picture itself, after which mods are told
- *                         ({@code LuminelApi.afterLights}); false where another mod or a shader pack draws it
+ *                         ({@code LuminelApi.drawAfterLights}); false where another mod or a shader pack draws it
  * @param insideShaderPack whether it hands a shader pack the lights to light its world with (docs/shader-packs.md):
  *                         it stays up under a pack whatever the player's setting, and is handed the lights before the
  *                         level is drawn

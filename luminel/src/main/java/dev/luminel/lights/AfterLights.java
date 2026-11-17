@@ -8,8 +8,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
 /**
- * What mods have called once a frame's light is on the picture ({@code LuminelApi.afterLights}), in the order handed
- * over: mods hand theirs over on any thread, and the client calls them on its main thread.
+ * What mods have called once a frame's light is on the picture ({@code LuminelApi.drawAfterLights}), in the order
+ * handed over: mods hand theirs over, ask after and stop them on any thread, and the client calls them on its main
+ * thread.
  */
 final class AfterLights {
     private final List<Consumer<LitFrame>> drawings = new CopyOnWriteArrayList<>();
@@ -18,6 +19,14 @@ final class AfterLights {
 
     void add(Consumer<LitFrame> drawing) {
         drawings.add(drawing);
+    }
+
+    boolean contains(Consumer<LitFrame> drawing) {
+        return drawings.contains(drawing);
+    }
+
+    void remove(Consumer<LitFrame> drawing) {
+        drawings.remove(drawing);
     }
 
     boolean isEmpty() {

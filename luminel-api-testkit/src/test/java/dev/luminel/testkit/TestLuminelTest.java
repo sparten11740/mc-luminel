@@ -12,6 +12,7 @@ import dev.luminel.api.LightHandle;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightPriority;
 import dev.luminel.api.LightStatus;
+import dev.luminel.api.LitDrawing;
 import dev.luminel.api.LitFrame;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
@@ -27,8 +28,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The kit as a mod's test meets it: reset by each start, it holds lights by owner, group and position, runs leases and
- * flashes by the tick, shows lights as told where the status draws them, and calls afterLights drawings while the
- * status says so.
+ * flashes by the tick, shows lights as told where the status draws them, and calls the drawings after the lights
+ * while the status says so, their handles saying which it calls.
  */
 class TestLuminelTest {
     private static final PointLight RED = PointLight.at(1, 2, 3).colour(0xFF0000);
@@ -149,15 +150,35 @@ class TestLuminelTest {
     @Test
     void oneDrawingAfterTheLightsThatThrowsIsNotCalledAgainAndItsFailureComesOnceTheOthersAreCalled() {
         List<String> called = new ArrayList<>();
-        LuminelApi.afterLights(frame -> {
+        LuminelApi.drawAfterLights(frame -> {
             called.add("throws");
             throw new IllegalStateException("a mod's mistake");
         });
-        LuminelApi.afterLights(frame -> called.add("draws"));
+        LuminelApi.drawAfterLights(frame -> called.add("draws"));
         LitFrame frame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
         assertThrows(IllegalStateException.class, () -> luminel.callAfterLights(frame));
         luminel.callAfterLights(frame);
         assertEquals(List.of("throws", "draws", "draws"), called);
+    }
+
+    @Test
+    void aDrawingsHandleSaysWhetherTheKitCallsIt() {
+        LitDrawing throwing = LuminelApi.drawAfterLights(frame -> {
+            throw new IllegalStateException("a mod's mistake");
+        });
+        LitDrawing removed = LuminelApi.drawAfterLights(frame -> { });
+        LitDrawing kept = LuminelApi.drawAfterLights(frame -> { });
+        assertTrue(throwing.called() && removed.called() && kept.called());
+        removed.remove();
+        assertEquals(List.of("after lights", "after lights", "after lights", "stop after lights"), luminel.calls());
+        assertThrows(IllegalStateException.class,
+            () -> luminel.callAfterLights(new LitFrame(new Matrix4f(), 0, 0, 0, 0F)));
+        assertFalse(throwing.called(), "dropped once it threw, as in Luminel");
+        assertFalse(removed.called());
+        assertTrue(kept.called());
+        luminel.status(LuminelApi.status().afterLights(false));
+        assertFalse(kept.called(), "not called while the status says the moment is not announced");
+        kept.remove();
     }
 
     @Test
@@ -167,7 +188,7 @@ class TestLuminelTest {
         for (int thread = 0; thread < HANDING_THREADS; thread++) {
             threads.add(new Thread(() -> {
                 for (int drawing = 0; drawing < DRAWINGS_A_THREAD; drawing++) {
-                    LuminelApi.afterLights(frame -> called.incrementAndGet());
+                    LuminelApi.drawAfterLights(frame -> called.incrementAndGet());
                 }
             }));
         }
@@ -182,7 +203,7 @@ class TestLuminelTest {
 
     @Test
     void theQuadsADrawingAddsAreReadBackFromTheFrame() {
-        LuminelApi.afterLights(frame -> {
+        LuminelApi.drawAfterLights(frame -> {
             frame.quads().corner(4, 70, -2, 0xFFFF0000);
             frame.quads().corner(4, 70, -1, 0xFFFF0000);
             frame.quads().corner(5, 70, -1, 0xFFFF0000);
@@ -198,7 +219,7 @@ class TestLuminelTest {
     @Test
     void whatWasHandedToAfterLightsIsCalledOnlyWhileTheStatusSaysSo() {
         List<Double> called = new ArrayList<>();
-        LuminelApi.afterLights(frame -> called.add(frame.cameraX()));
+        LuminelApi.drawAfterLights(frame -> called.add(frame.cameraX()));
         luminel.callAfterLights(new LitFrame(new Matrix4f(), 4, 70, -2, 0.5F));
         luminel.status(LuminelApi.status().afterLights(false));
         luminel.callAfterLights(new LitFrame(new Matrix4f(), 5, 70, -2, 0.5F));

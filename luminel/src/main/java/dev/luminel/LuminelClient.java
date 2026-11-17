@@ -197,9 +197,9 @@ public final class LuminelClient {
     }
 
     /**
-     * Tells the mods drawing after the lights ({@code LuminelApi.afterLights}) that the light is drawn, then draws the
-     * quads they added; the level's view is on the model-view stack meanwhile, as the game has taken it off where the
-     * lights are drawn after the level.
+     * Tells the mods drawing after the lights ({@code LuminelApi.drawAfterLights}) that the light is drawn, then draws
+     * the quads they added; the level's view is on the model-view stack meanwhile, as the game has taken it off where
+     * the lights are drawn after the level.
      */
     private void announce(Frame frame) {
         Vec3 camera = frame.cameraPos();

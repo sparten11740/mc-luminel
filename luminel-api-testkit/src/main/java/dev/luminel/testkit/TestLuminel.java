@@ -52,7 +52,7 @@ public final class TestLuminel {
     private final Map<LightGroup, KeptGroup> groups = new LinkedHashMap<>();
     /** Every light placed with a handle and not yet removed, by its handle. */
     private final Map<LightHandle, Placed> byHandle = new HashMap<>();
-    /** What mods handed {@link LuminelApi#afterLights}, on any thread. */
+    /** What mods handed {@link LuminelApi#drawAfterLights} and is still called, on any thread. */
     private final List<Consumer<LitFrame>> afterLights = new CopyOnWriteArrayList<>();
     /** The calls noted, written on any thread, as afterLights may be called on any. */
     private final List<String> calls = Collections.synchronizedList(new ArrayList<>());
@@ -92,7 +92,7 @@ public final class TestLuminel {
     /**
      * Puts the kit back as a test begins: every light and flash taken away and handle removed, as leaving a level does,
      * no calls noted, and the status and fades back to their defaults. Groups keep their settings and what was handed
-     * to {@link LuminelApi#afterLights} stays, as the API hands both over only once.
+     * to {@link LuminelApi#drawAfterLights} stays, as the API hands both over only once.
      */
     public void reset() {
         groups.values().forEach(this::clear);
@@ -168,10 +168,10 @@ public final class TestLuminel {
     }
 
     /**
-     * Calls what mods handed {@link LuminelApi#afterLights} with that frame, while {@link LightStatus#afterLights()} is
-     * true. One that throws is not called again and stops no other, as in Luminel; the kit throws the first failure
-     * once the rest have run, so the test sees it. The quads they added are read from the frame afterwards
-     * ({@code frame.quads().corners()}).
+     * Calls what mods handed {@link LuminelApi#drawAfterLights} with that frame, while
+     * {@link LightStatus#afterLights()} is true. One that throws is not called again, its handle's {@code called()}
+     * false from then on, and stops no other, as in Luminel; the kit throws the first failure once the rest have run,
+     * so the test sees it. The quads they added are read from the frame afterwards ({@code frame.quads().corners()}).
      */
     public void callAfterLights(LitFrame frame) {
         Objects.requireNonNull(frame, "frame");
@@ -235,7 +235,7 @@ public final class TestLuminel {
      * Each call the API handed the kit since it started or was reset, in order: {@code add <light>}, {@code set
      * <light>} for a handle's, {@code set 2 lights} for a group's, {@code flash 5 <light>}, {@code remove},
      * {@code clear group}, {@code clear owner}, {@code renew}, the settings given as {@code lease 20, shadows false},
-     * and {@code after lights}.
+     * {@code after lights} and {@code stop after lights}.
      */
     public List<String> calls() {
         synchronized (calls) {
@@ -382,6 +382,17 @@ public final class TestLuminel {
         public void afterLights(Consumer<LitFrame> drawing) {
             calls.add("after lights");
             afterLights.add(drawing);
+        }
+
+        @Override
+        public boolean callsAfterLights(Consumer<LitFrame> drawing) {
+            return afterLights.contains(drawing);
+        }
+
+        @Override
+        public void stopAfterLights(Consumer<LitFrame> drawing) {
+            calls.add("stop after lights");
+            afterLights.remove(drawing);
         }
     }
 }

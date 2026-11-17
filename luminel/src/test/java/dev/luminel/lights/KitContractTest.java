@@ -1,6 +1,9 @@
 package dev.luminel.lights;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.luminel.api.Light;
 import dev.luminel.api.LightEngine;
@@ -10,6 +13,7 @@ import dev.luminel.api.LightHandle;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightPriority;
 import dev.luminel.api.LightStatus;
+import dev.luminel.api.LitDrawing;
 import dev.luminel.api.LitFrame;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
@@ -20,6 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.IntStream;
+import org.joml.Matrix4f;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -102,6 +107,23 @@ class KitContractTest {
         tickAndCompare(LATER_LEASE_TICKS, "lit after leaving, the later lease run out");
     }
 
+    @Test
+    void bothLetGoOfADrawingAfterTheLightsThatThrowsOrIsRemoved() {
+        registry.publish(LightStatus.none().backend("depth").drawing(true).afterLights(true));
+        LitDrawing throwing = LuminelApi.drawAfterLights(frame -> {
+            throw new IllegalStateException("a mod's mistake");
+        });
+        LitDrawing removed = LuminelApi.drawAfterLights(frame -> { });
+        LitDrawing kept = LuminelApi.drawAfterLights(frame -> { });
+        removed.remove();
+        LitFrame frame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
+        registry.announce(frame);
+        assertThrows(IllegalStateException.class, () -> kit.callAfterLights(frame));
+        assertFalse(throwing.called());
+        assertFalse(removed.called());
+        assertTrue(kept.called());
+    }
+
     /** A group the script plays, compared after each step. */
     private LightGroup compared(LightGroup group) {
         groups.add(group);
@@ -155,7 +177,7 @@ class KitContractTest {
 
     /**
      * The engine the API starts with here: every call goes to both, answered by the registry, but whether a group has
-     * lights, which both must say alike.
+     * lights and whether a drawing after the lights is still called, which both must say alike.
      */
     private static final class Both implements LightEngine {
         LightRegistry registry;
@@ -251,6 +273,19 @@ class KitContractTest {
         public void afterLights(Consumer<LitFrame> drawing) {
             registry.afterLights(drawing);
             kit.afterLights(drawing);
+        }
+
+        @Override
+        public boolean callsAfterLights(Consumer<LitFrame> drawing) {
+            boolean calls = registry.callsAfterLights(drawing);
+            assertEquals(calls, kit.callsAfterLights(drawing), "whether the drawing is still called");
+            return calls;
+        }
+
+        @Override
+        public void stopAfterLights(Consumer<LitFrame> drawing) {
+            registry.stopAfterLights(drawing);
+            kit.stopAfterLights(drawing);
         }
     }
 }

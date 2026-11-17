@@ -3,7 +3,7 @@ package dev.luminel.api;
 import java.util.function.Consumer;
 
 /**
- * What a mod handed {@link LuminelApi#afterLights}, as Luminel calls it: in a call of its own, so a quad it leaves
+ * What a mod handed {@link LuminelApi#drawAfterLights}, as Luminel calls it: in a call of its own, so a quad it leaves
  * short, returning or throwing, is dropped and never takes another mod's corners.
  */
 final class OwnCall implements Consumer<LitFrame> {

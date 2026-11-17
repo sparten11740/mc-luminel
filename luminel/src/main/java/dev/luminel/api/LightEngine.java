@@ -10,7 +10,7 @@ import java.util.stream.Stream;
  * Luminel's side of the API, which owners, groups and handles hand their calls to: what keeps them until
  * {@link LuminelApi#start}, then Luminel's registry. Public only so the registry can implement it: mods never touch
  * it, and it may change in any version. Calls come with their arguments checked and on the client's main thread,
- * except {@link #status()} and {@link #afterLights}, which come on any thread.
+ * except {@link #status()} and those for the drawings after the lights, which come on any thread.
  */
 public interface LightEngine {
     /** Places a light in the group, known from now on by its new handle. */
@@ -63,6 +63,12 @@ public interface LightEngine {
 
     /** Has that called each frame once Luminel's own renderer has laid its light; handed over on any thread. */
     void afterLights(Consumer<LitFrame> drawing);
+
+    /** Whether that, handed to {@link #afterLights}, is still called: neither dropped for throwing nor stopped. */
+    boolean callsAfterLights(Consumer<LitFrame> drawing);
+
+    /** Stops calling that after the lights; nothing happens if it is not called. */
+    void stopAfterLights(Consumer<LitFrame> drawing);
 
     /**
      * A group's settings as given, each null (a lease 0) where not given, the engine holding a group to

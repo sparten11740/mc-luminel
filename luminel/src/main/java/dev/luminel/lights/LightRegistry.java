@@ -308,6 +308,16 @@ public final class LightRegistry implements LightEngine {
         afterLights.add(drawing);
     }
 
+    @Override
+    public boolean callsAfterLights(Consumer<LitFrame> drawing) {
+        return afterLights.contains(drawing);
+    }
+
+    @Override
+    public void stopAfterLights(Consumer<LitFrame> drawing) {
+        afterLights.remove(drawing);
+    }
+
     /** Whether any mod draws after the lights, so that a frame is made for them only then. */
     public boolean announces() {
         return !afterLights.isEmpty();

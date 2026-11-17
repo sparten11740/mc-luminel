@@ -148,9 +148,10 @@ public final class LightStatus {
     }
 
     /**
-     * Whether Luminel calls what mods handed {@link LuminelApi#afterLights} this frame: only while its own renderer
+     * Whether Luminel calls what mods handed {@link LuminelApi#drawAfterLights} this frame: only while its own renderer
      * lays the light on the picture. While false, a mod draws its own glow where it always did. From the moment the
-     * level starts being drawn it is the frame's own answer, so a mod's renderer asking draws its glow once.
+     * level starts being drawn it is the frame's own answer, so a mod's renderer asking draws its glow once. A drawing
+     * that threw or was removed is not called whatever this says, as its {@link LitDrawing#called()} tells.
      */
     public boolean afterLights() {
         return afterLights;
