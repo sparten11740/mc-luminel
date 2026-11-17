@@ -108,12 +108,15 @@ export function sampledTints(reply, name, channel) {
   return reply.rows.map((row) => Math.round(tint(row[name], channel)));
 }
 
-/** Keeps a screenshot of what the camera sees, when the run keeps them, named for the node, setup and scene. */
-export function photograph(node, scene) {
+/**
+ * Keeps a screenshot of what the camera sees, when the run keeps them, named for the node, setup and scene; with the
+ * HUD if asked, as the game hides the player's hand with it.
+ */
+export function photograph(node, scene, hud = false) {
   if (!RUN.shots) {
     return;
   }
-  const { file } = must(node, "screenshot 1280 hud=off");
+  const { file } = must(node, `screenshot 1280${hud ? "" : " hud=off"}`);
   const setup = [RUN.setup.replace(":", "-"), ...RUN.graphics].join("-");
   const kept = join(RUN.shots, `${node}-${setup}-${scene}.png`);
   copyFileSync(file, kept);

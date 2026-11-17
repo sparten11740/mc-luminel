@@ -339,6 +339,16 @@ the build: change the example and its copy together, and the guide's prose with 
   against 0.479; 0.346 by the light blocks alone, and 0.35 standing in before a particle took their light out) and
   stays within 5 of noon's brightest. On 26.3 white dust lit from behind read -1 while the first pass lit the opaque
   particles. `--shots` keeps each lit, the dust and campfire smoke held off, and the smoke by the strip standing in.
+- `hand`, where the first-person hand takes the lights (`hand` not `off` in the status: our renderer outside a
+  shader pack): the player stands on the pad looking north with white wool in hand, seen through their own camera,
+  the wool's top read where it shows in the frame (x 0.8 to 0.9, y 0.8 to 0.87). A red light at the eye raises its
+  redness by at least 40 (+92 to +95 from 1.21.11, +129 to +130 on 1.21.1), the status saying the game took the hand's
+  lightmap (`hand=lit 1` or more), and by none with `luminel:hand off`; one 1.5 blocks before the player by at
+  least 40 too (+61, +92) and one as far behind them by none (+0), their body shadowing the hand (lit from every
+  side, it read +62); one 5 blocks before them, whose reach ends short of the eye, by none though the pad before
+  them reddens; in a light block of level 15 at the eye, the full block light the game draws glowing things at, the
+  wool brightens by at least 40 and a blue light at the eye moves its blueness by none. `--shots` keeps each, with
+  the HUD, as the game hides the hand with it.
 - `timer`: one light's quad takes about 0.05 ms, within the timer's error of nothing, which is why its bar sits a little
   below zero; a timer that does not settle the GPU first reads it far lower.
 - `--backend none` holds the backend's pick to none for the run (`luminel:backend none`): the negative control, under

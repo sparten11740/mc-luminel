@@ -31,6 +31,7 @@ import {
 } from "./renderers.mjs";
 import * as colours from "./playtest/colours.mjs";
 import * as diagnostics from "./playtest/diagnostics.mjs";
+import * as hand from "./playtest/hand.mjs";
 import * as lightFiles from "./playtest/light-files.mjs";
 import * as lights from "./playtest/lights.mjs";
 import * as packs from "./playtest/packs.mjs";
@@ -51,7 +52,7 @@ import * as walls from "./playtest/walls.mjs";
  * Every check in the order they play: each `{name, about, run, smoke, needs}`, run with the node, where the player
  * starts and luminel:status as it starts. A smoke check plays on every node; needs are named in {@link NEEDS}.
  */
-const CHECKS = [start, packs, lights, shading, colours, ranking, walls, translucents, particles, strips, standIns,
+const CHECKS = [start, packs, lights, shading, colours, ranking, walls, translucents, particles, hand, strips, standIns,
   lightFiles, ships, diagnostics].flatMap((topic) => topic.CHECKS);
 
 /** A need judged from luminel:status, skipping the check with why and what was seen where it is not met. */
@@ -69,6 +70,8 @@ const NEEDS = {
   translucents: need((status) => status.translucents === true,
     "no second pass lights translucent geometry here", (status) => `backend ${status.backend}`),
   particles: need((status) => status.particles !== "off", "the game's particles take no light here",
+    (status) => `backend ${status.backend}, shader pack ${status.shader_pack}`),
+  hand: need((status) => status.hand !== "off", "the first-person hand takes no light here",
     (status) => `backend ${status.backend}, shader pack ${status.shader_pack}`),
   "stand-ins": need((status) => Boolean(status.stand_ins), "the backend drawing has no light stand in"),
   "spot-lights": need((status) => !status.drawing || status.kinds.includes("SpotLight"),
@@ -192,14 +195,15 @@ function graphicsOn(node) {
 /**
  * Puts everything back as every check starts: no test lights, glow or overlay, the backend as the run asks, lights
  * drawn under a shader pack, shadows on, ships' shadows, the game's fog and the surface grid as the run asks,
- * translucents and particles lit, smoothing on, the player's own camera and the player where they joined, at midnight.
+ * translucents, particles and the hand lit, smoothing on, the player's own camera and the player where they joined, at
+ * midnight.
  */
 function backToStart(node, [x, y, z], backend) {
   send(node, "?luminel:light clear; ?luminel:glow off; ?cmd luminel debug off; ?camera reset");
   midnight(node);
   must(node, `luminel:backend ${backend}; luminel:shaderpacks draw; luminel:shadows on; `
     + `luminel:shipshadows ${RUN.shipShadows}; luminel:gamefog ${RUN.gameFog}; luminel:translucents on; `
-    + `luminel:particles on; luminel:surfacegrid ${RUN.surfaceGrid}; luminel:smooth on; `
+    + `luminel:particles on; luminel:hand on; luminel:surfacegrid ${RUN.surfaceGrid}; luminel:smooth on; `
     + `server tp @p ${x} ${y} ${z} 0 0; wait 5t`);
 }
 
