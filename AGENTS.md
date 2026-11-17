@@ -295,6 +295,20 @@ the build: change the example and its copy together, and the guide's prose with 
   change nor coloured with glass (made 3, 3, 3, 4, 5 and coloured 0, 0, 1, 0 for the light, 6 and 0 throughout for the
   strip), with a volume held back while worked out again every frame held back, and with the strip told not to stand in
   every frame standing in for none.
+- `partial-blocks` needs our renderer's shadows and stand-ins. A closed room on the pad under an open one, the ceiling
+  between them bottom slabs, stairs, full blocks or slabs round a closed trapdoor, a red light of reach 8 under it: the
+  upper room's wall just over the floor moves less than 5 (0 and -3; +90 with shadows off); a light lying on a slab
+  lights that wall (+126) and not the room under the floor (0; with slabs counted solid +0 and 0); the lower wall's top
+  under slabs reads within 5 of a full ceiling's (+113 and +115; +86 with the slabs' cells open in the texels, which a
+  block beside the wall keeps out of the clear box and another's shadow marks in the mask, or neither would read them);
+  a light a 32nd under the trapdoor lights the room under it (+89) and not the one over it (-2; +117 with shadows off).
+  A closed door in the `walls` wall leaves the pad past it unlit (0) and an open one lights it (+72; +87 closed with
+  shadows off), read from east of the wall, which hides that pad from over the pad's centre; standing in for a light
+  block, the game's light past the closed door reads +34 redder and no warmer than dark (its own 35 warmer). A strip
+  standing in a 32nd over rails lights the pad beside them as over air (+93, +58; -93 and -58 with every face of a block
+  that does not occlude stopping light). The tops of a row of slabs and stair treads beside a light read as with
+  shadows off (0; stairs 26 to 43 darker with the cells open in the texels; slabs counted solid read 3 or 4 darker,
+  within the bar, as no ray to a light over them crosses a slab).
 - `end`: a strip shaded from its nearest point, the end, only grazed the wall (+0). `cove`: a strip lit from half a
   block over itself lit the wall brightest half a block up (+67 against +79). `housing`: +0 on the carpet and +85
   beside it; with the lift given to every surface turned the strip's way the carpet read +165. `corner`: +83, +70 and
