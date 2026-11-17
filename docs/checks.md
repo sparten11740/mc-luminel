@@ -1299,3 +1299,32 @@ NeoForge and on 1.21.1 NeoForge with Sable 2.0.6 and its Veil 4.3.2, the lone li
 within 2 of 1.21.11's on both, `overlap` 243 239 230 on 1.21.1.
 
 Not played: Fabric, 26.1.2 and 26.2, Sodium or a shader pack. Not timed; other clients ran beside these.
+
+## Overlay quads, 17 Nov 2026
+
+`overlay` (AGENTS.md): a red square at full strength as a mod's overlay quads, behind and before a wall of white
+stained glass and over a pool, against the same square as the frame's other quads. Redness added, 0 to 255:
+
+| | behind glass | as quads | before glass | over water | as quads |
+|---|---|---|---|---|---|
+| 1.21.11 NeoForge, Fancy | 0 | +140 | +240 | +261 | +74 |
+| 1.21.11 NeoForge, Fabulous | 0 | +140 | +240 | +260 | +73 |
+| 1.21.1 NeoForge, Fancy | 0 | +141 | +239 | +260 | +73 |
+| 1.21.1 NeoForge, Fabulous | 0 | +141 | +239 | +260 | +72 |
+| 26.3 NeoForge, classic transparency | 0 | +141 | +240 | +261 | +73 |
+| 26.3 NeoForge, improved transparency | 0 | +141 | +240 | +261 | +73 |
+| 1.21.11 Fabric, Fancy | 0 | +140 | +240 | +261 | +74 |
+| 1.21.11 Fabric, Fabulous | 0 | +140 | +240 | +260 | +73 |
+| 1.21.1 Fabric, Fancy | 0 | +141 | +239 | +260 | +73 |
+
+With Fabulous graphics on 1.21.11 and the overlay tested against the main target's depth, the square behind the glass
+read +240: drawn in front of the window. The screenshots (NeoForge): behind the glass nothing of the overlay shows, on every row;
+as the frame's other quads the square shows dimmed through the panes; before the glass and over the pool it is plain
+red, where under the water it is a dull magenta. The fog on overlay quads with Fabulous graphics, `glow-fog` played
+once with its glow drawn as overlay quads: as with the frame's other quads on 1.21.11 and 1.21.1 (water +56 and +33,
+noon +82 and +0; +61 and +28, +82 and +22). `glow` and `glow-fog` held as before on 1.21.11, 1.21.1 and 26.3
+NeoForge, and with Fabulous graphics on 1.21.11.
+
+Not played: 26.1.2 and 26.2, 26.3 and Fabulous 1.21.1 on Fabric, Sodium or a shader pack, Vulkan; 26.3 without its
+mixin, where the overlay quads go with the others; an overlay behind particles, dropped items, clouds or weather
+with Fabulous graphics. Not timed.
