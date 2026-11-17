@@ -996,38 +996,6 @@ Not played: Fabric, 26.1.2 and 26.2; Sodium or a shader pack; a light dimmer tha
 lets the game light's own hue back; cost, which the change does not touch. `stand-in-graze` was seen to fail before
 on 26.3 only. Other agents' clients ran beside these.
 
-## Lights of many colours, 17 Nov 2026
-
-`colours` (docs/plan.md 5): the hall of white concrete under six strips, each surface read a block from its own strip,
-alone and under all six, before and after on NeoForge:
-
-| | alone | all six before | all six now |
-|---|---|---|---|
-| north wall, magenta | 122 17 123 | 172 71 175 | 171 38 174 |
-| south wall, cyan | 16 123 123 | 105 153 175 | 72 138 175 |
-| east wall, blue | 25 39 119 | 183 123 220 | 158 77 220 |
-| west wall, green | 32 119 33 | 185 172 198 | 186 144 195 |
-| floor, orange | 125 74 21 | 160 121 165 | 163 93 146 |
-| ceiling, violet | 63 10 115 | 147 82 132 | 147 59 106 |
-
-Those are 1.21.11's; 26.3 and 1.21.1 read within 3 of them. Saturation kept of the strip's own, on average and at the
-least: 0.45 and 0.18 before on all three, 0.66 and 0.36 now (0.65 and 0.35 on 26.3). The whole picture's mean
-saturation went from 0.43 to 0.60 (0.42 to 0.59 on 1.21.1). Drawn by the stand-in shader the surfaces read within 1.
-`overlap`: 232 216 205 before, 232 200 184 now (233 218 201 and 233 202 179 on 1.21.1).
-
-The west wall stays the palest: the ends of four other strips each give it half of what its own does. Where two
-strips of opposite colours balance, a pale band crosses the wall, narrower than the wide pastel it replaces.
-
-`colours overlap lights strength surface room segment spot walls mounted end cove housing corner grey-wall stand-in
-stand-in-warm stand-in-fade stand-in-facing dim-room own-glow quiet` held on 1.21.11, 26.3 and 1.21.1 NeoForge, the
-lone lights' readings as before. On 26.3 `dim-room` failed once at Moody (the blackstone's contrast 0.30 at level 4,
-the bar 0.31) and held played again, as it did before the change (0.34): its texels are 1 to 3 of 255 there.
-With Sable 2.0.6 and its Veil 4.3.2 on 1.21.1, the smoke checks, `colours`, `overlap`, `stand-in` and `quiet` held,
-the readings the same.
-
-Not played: Fabric, 26.1.2 and 26.2, Sodium or a shader pack. The pass's time with 64 lights
-(`timer`, 1.21.11, other clients on the GPU) read 0.29 and 0.38 ms before and 0.30 and 0.50 ms after, taken in turn.
-
 ## A stand-in light's own block from its first frame, 17 Nov 2026
 
 `stand-in-first`: a lit candle cake on the pad, a red point light of reach 6 a quarter block over its icing, in the
@@ -1103,3 +1071,41 @@ Not played: 26.3 and 1.21.1 Fabric, Sodium, a shader pack with `drawUnderShaderP
 there, by the game's position-colour shader); lava, powder snow; a clean cost, with one client and its window in
 front.
 
+
+## Lights of many colours, added up, 17 Nov 2026
+
+`colours` (docs/plan.md 5): the hall of white concrete under six strips, each surface read a block from its own strip,
+alone and under all six, on 1.21.11 NeoForge: screened into one another (to 16 November), with the strongest light
+setting the colour (fd89b1d, a day), and added up as now.
+
+| | alone | screened | strongest's colour | added |
+|---|---|---|---|---|
+| north wall, magenta | 121 17 122 | 171 70 174 | 170 38 173 | 164 58 167 |
+| south wall, cyan | 16 122 122 | 105 152 175 | 72 137 175 | 89 135 169 |
+| east wall, blue | 25 39 118 | 182 123 219 | 157 77 219 | 145 85 204 |
+| west wall, green | 32 118 33 | 185 171 197 | 185 143 194 | 173 149 184 |
+| floor, orange | 124 73 21 | 159 121 165 | 163 93 145 | 153 112 161 |
+| ceiling, violet | 63 10 115 | 146 82 132 | 146 59 106 | 146 75 123 |
+| saturation kept, mean and least | | 0.45, 0.18 | 0.66, 0.36 | 0.53, 0.26 |
+| `overlap`, three warm lights (one 157 140 150) | | 230 214 203 | 230 199 183 | 222 192 179 |
+| the pale band between magenta and green | | 2.25 blocks | 1.25 | 2.5 to 2.75 |
+| saturation's steepest change over a block | | 0.28 | 0.43 | 0.26 |
+
+26.3 and 1.21.1 read within 2 of the added column, the band 2.5 and the steepest change 0.26 on both. The balance
+line is the north wall two blocks up, read every quarter block from west to east with only the magenta and the green
+strip lit; a block apart its saturation reads 0.25 0.01 0.26 0.49 0.67 0.80 0.85 added and 0.48 0.15 0.36 0.68 0.82
+0.85 with the strongest's colour, whose shot shows the seam as a curved edge across the wall. `colours` fails on that
+commit by the seam alone and on screening by the saturation alone. Drawn by the stand-in shader the hall reads
+within 1.
+
+Spruce planks on the moonlit pad (32 23 24) under a magenta and a cyan light of reach 4, 1.5 blocks up and 0.75 either
+side of the spot, on 1.21.11: magenta alone 113 23 58, red more than magenta, as the wood shows little blue; cyan
+alone 32 83 58; both 107 79 87, the two rises added and scaled alike by 0.93, where the strongest's colour gave 112
+69 83. The white pad beside (57 59 104): 174 59 210, 57 180 211, and both 132 137 242, the blue both lights share
+holding the whole sum down, where screening would leave 174 180 241.
+
+`colours overlap lights strength surface room segment spot walls mounted end cove housing corner grey-wall stand-in
+stand-in-warm stand-in-fade stand-in-facing dim-room own-glow game-fog quiet` held on 1.21.11 and 26.3 NeoForge and
+on 1.21.1 NeoForge with Sable 2.0.6 and its Veil 4.3.2, the lone lights' readings as before.
+
+Not played: Fabric, 26.1.2 and 26.2, Sodium or a shader pack. Not timed again; other clients ran beside these.

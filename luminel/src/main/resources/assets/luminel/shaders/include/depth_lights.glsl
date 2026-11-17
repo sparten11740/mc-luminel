@@ -101,9 +101,9 @@ struct Lit {
     vec2 nearSource;
     // What the lights are screened into: the scene, less stand-in blocks' game light as far as their lights cover it.
     vec3 base;
-    // The lights so far, screened, and their shares of the colour (luminelMixShare).
+    // The lights so far, summed, and the sum of their squares (luminelTogether).
     vec3 light;
-    vec3 shares;
+    vec3 squares;
 };
 
 // Reads the game's light on a pixel's surface from the grid, once a pixel; each light takes its own from it
@@ -194,11 +194,10 @@ void screenIn(vec4 colour, vec3 one, float distanceSquared, inout Lit lit) {
         lit.surface = luminelSurface(lit.scene, gameLight.rgb, gameLight.a);
         lit.nearSource = luminelNearSource(lit.surface);
     }
-    // No light grows past 1 in a channel, so screened together nothing passes white.
     vec3 onSurface = luminelOnSurface(one, lit.surface, lit.nearSource, distanceSquared);
     vec3 grown = luminelHeadroomBoost(onSurface, lit.base, LUMINEL_HEADROOM_BOOST);
-    lit.light += grown * (1.0 - lit.light);
-    lit.shares += luminelMixShare(grown);
+    lit.light += grown;
+    lit.squares += grown * grown;
 }
 
 // Adds a light's delivery to a pixel, letting go one that delivers nothing there.
@@ -436,7 +435,7 @@ void main() {
     lit.surface = vec3(1.0);
     lit.nearSource = vec2(0.0, 1.0);
     lit.light = vec3(0.0);
-    lit.shares = vec3(0.0);
+    lit.squares = vec3(0.0);
     lit.base = lit.scene;
 #ifdef STAND_IN
     // A pixel with a light standing in among its lights reads both grids and shades those lights, each once unless
@@ -487,7 +486,7 @@ void main() {
     }
 #endif
 
-    vec3 mixed = luminelMixed(lit.light, lit.shares);
+    vec3 mixed = luminelTogether(lit.light, lit.squares);
     float clear = 1.0 - fog.a;
 #ifdef STAND_IN
     // Unblended: the base with the lights screened in, as the blend would, the change let through the fog.

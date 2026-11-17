@@ -250,19 +250,17 @@ vec3 luminelHeadroomBoost(vec3 light, vec3 scene, float boost) {
     return clamp(light * (1.0 + boost * scene), 0.0, 1.0);
 }
 
-// One light's share of the colour of a pixel several lights reach (luminelMixed): its light times its own brightest
-// channel, its energy in linear light, so the strongest light there sets the colour.
-vec3 luminelMixShare(vec3 light) {
-    return light * max(max(light.r, light.g), light.b);
-}
-
-// The light several lights give a pixel together: as bright in its brightest channel as screened into one another, in
-// the colour of their shares' sum, so lights of many colours brighten a surface before they whiten it. One light
-// and white lights come out as screened, and lights of one colour keep it.
-vec3 luminelMixed(vec3 screened, vec3 shares) {
-    float most = max(max(shares.r, shares.g), shares.b);
-    float brightest = max(max(screened.r, screened.g), screened.b);
-    return most > 0.0 ? shares * (brightest / most) : screened;
+// The light several lights give a pixel together, from their sum and the sum of their squares: the sum, all three
+// channels scaled alike, by as much as holds every channel to what screening its lights into one another would leave
+// (its lights' mean weighted by themselves, a lone light's own, then the headroom over that filled), never past 1.
+// Colours mix as light does and keep their saturation however many lights meet; one light comes out as it is.
+vec3 luminelTogether(vec3 sum, vec3 squares) {
+    vec3 own = squares / max(sum, vec3(1e-6));
+    vec3 room = max(1.0 - own, vec3(0.0));
+    vec3 more = max(sum - own, vec3(0.0));
+    vec3 shown = own + room * more / max(room + more, vec3(1e-6));
+    vec3 kept = mix(vec3(1.0), shown / max(sum, vec3(1e-6)), step(vec3(1e-6), sum));
+    return sum * min(min(min(kept.r, kept.g), kept.b), 1.0);
 }
 
 // The game's light levels, 0 to 15, which are also the texels of its lightmap along each axis.

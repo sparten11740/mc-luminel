@@ -1,4 +1,5 @@
-// The check of how lights of many colours mix: a closed hall with a strip of its own colour on every surface.
+// The check of how lights of many colours mix: a closed hall with a strip of its own colour on every surface, and the
+// line where two of them balance.
 import { must, send } from "../blockpilot.mjs";
 import { fillBlocks, over, photograph, pos, SETTLE, SPOT, STILL, SURFACE } from "./pad.mjs";
 import { expect } from "./run.mjs";
@@ -24,10 +25,21 @@ const HALL_SPOT_OFF = 1;
 const HALL_EYE = 2;
 const TURN = "10t";
 // The least of its own strip's saturation the six surfaces must keep on average with all six lit, and each of them
-// (screened into one another alone: 0.45, the west wall 0.18), and the least a channel must stay below 255.
-const COLOUR_KEPT = 0.58;
-const COLOUR_KEPT_EACH = 0.28;
+// (0.53 and the west wall 0.26; screened into one another, 0.45 and 0.18), and the least a channel must stay below
+// 255.
+const COLOUR_KEPT = 0.5;
+const COLOUR_KEPT_EACH = 0.22;
 const HEADROOM = 5;
+// The balance line: how far each way from the wall's middle it is read, how far apart and how far round each sample,
+// in blocks; the saturation under which a sample is pale, the least width of the pale band in blocks (added, the two
+// lights leave 2.5; the strongest setting the colour left 1.25), and the most the saturation may change over a block
+// (0.26 added, 0.44 then).
+const BALANCE_HALF = 4.5;
+const BALANCE_STEP = 0.25;
+const BALANCE_SPOT = 0.1;
+const PALE = 0.3;
+const PALE_BAND = 2;
+const STEEPEST = 0.33;
 // The game light level of the block the floor's strip stands in for so that the stand-in shader draws the hall, and
 // how long that light may take to be worked out.
 const STAND_IN_LEVEL = 1;
@@ -115,6 +127,28 @@ function hallStandingIn(node, centre, strips, all) {
   }
 }
 
+/**
+ * The north wall under its magenta strip and the west wall's green alone, read along a line across where the two
+ * balance, from a camera at the south wall: each sample's colour, west to east.
+ */
+function readBalance(node, centre, strips) {
+  const [x, y, z] = centre;
+  const north = z - HALL_HALF[1] - 0.5 + SURFACE;
+  const count = Math.round(2 * BALANCE_HALF / BALANCE_STEP) + 1;
+  const spots = Array.from({ length: count }, (_, at) => [x - BALANCE_HALF + at * BALANCE_STEP, y + HALL_EYE, north]);
+  const regions = spots.map((spot, at) => `s${at}=@${pos(spot)}`).join(" ");
+  const read = must(node, `luminel:light clear; ${strips.north.add}; ${strips.west.add}; `
+    + `camera at ${pos([x, y + HALL_EYE, z + HALL_HALF[1]])} look ${pos([x, y + HALL_EYE, north])}; wait ${SETTLE}; `
+    + `pixels ${regions} r=${BALANCE_SPOT}`);
+  return spots.map((_, at) => read[`s${at}`]);
+}
+
+/** The most the saturation changes between two samples of a line a block apart. */
+function steepest(saturations) {
+  const apart = Math.round(1 / BALANCE_STEP);
+  return Math.max(...saturations.slice(apart).map((share, at) => Math.abs(share - saturations[at])));
+}
+
 function checkColours(node, start) {
   const centre = buildHall(node, start);
   const strips = hallStrips(centre);
@@ -138,9 +172,16 @@ function checkColours(node, start) {
       + `(${saturation(alone[name]).toFixed(2)}), ${colour(all[name])} (${saturation(all[name]).toFixed(2)}, `
       + `${kept[at].toFixed(2)} of it)`).join("; ")}`);
   hallStandingIn(node, centre, strips, all);
+  const balance = readBalance(node, centre, strips).map(saturation);
+  photograph(node, "colours-balance");
+  const band = balance.filter((share) => share < PALE).length * BALANCE_STEP;
+  expect(band >= PALE_BAND && steepest(balance) <= STEEPEST,
+    "where magenta and green balance on a wall they run into one another through a wide pale band, no seam",
+    `the pale band ${band} blocks wide, saturation changing ${steepest(balance).toFixed(2)} a block at most; `
+      + `a block apart ${balance.filter((_, at) => at % 4 === 0).map((share) => share.toFixed(2)).join(" ")}`);
 }
 
 export const CHECKS = [
   { name: "colours", needs: ["drawing", "own-shading"], run: checkColours,
-    about: "six strips of six colours in a closed hall leave its surfaces most of their own strips' saturation" },
+    about: "six strips of six colours in a closed hall keep their colours, and two run into one another seamlessly" },
 ];
