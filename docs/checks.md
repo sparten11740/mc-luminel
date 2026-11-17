@@ -2134,3 +2134,15 @@ change, held to the millisecond a frame); frame times by `perf 5s`, the frame ra
 three times, 5.2, 5.9 and 4.3 ms over slabs against 6.2, 6.3 and 4.5 over full blocks.
 
 Not played: Fabric, 26.1.2 and 26.2; Veil's lights, whose occlusion keeps its own rule; a ship with slabs in its hull.
+
+## Dense stand-ins, 17 Nov 2026
+
+The stand-in pass shading each light once played, every check, on 1.21.11 and 26.3 NeoForge and on 1.21.1 NeoForge
+with Sable 2.0.6: each held or was skipped (no shader pack, no Create, no Sable but on 1.21.1; on 26.3 `alpha`, and
+`timer` and `strip-room` as its OpenGL device has no GPU timer), but on 1.21.1 `timer` once, one light 0.466 ms and 64
+lights 0.452 ms with another agent's client running; played again it held (0.717 and 1.108 ms), `quiet` with it.
+`strip-room` read 5.9, 8.1 and 10.2 ms on 1.21.11 (1.7 times, other clients running) and 2.6, 3.4 and 3.5 ms on
+1.21.1 (1.4 times). The stand-in hall drawn by the stand-in shader read 0 apart on all three; `stand-in-first`'s
+icing 102, 99 and 100 by the game's light alone and within 2 of that on every tick. Rebased onto the partial blocks
+(3d72194), the stand-in checks, `own-glow`, `walls`, `mounted`, `strip-room` and `quiet` held again on 1.21.11
+(`strip-room` 4.8, 7.1 and 7.6 ms). The cost and the pictures are in docs/plan.md 5, dense stand-ins.
