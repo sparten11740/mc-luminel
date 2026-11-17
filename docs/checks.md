@@ -2040,3 +2040,28 @@ without the test and 171 49 74 with it, the floor 0.2 out 180 58 92 and 186 60 9
 test about 0.07 there. So the test now starts at 0.1 and is whole by 0.2. Glowing text shows past 0.32: with the test
 starting there on 26.3 `stand-in-glow-text` still read 255 255 255 throughout, and with 0.1 and 0.2 as well. No play
 check holds the corner strip's case, as no vanilla block shows it.
+
+## The stand-in checks made steady, 17 Nov 2026
+
+The other stand-in checks that held a reading of what the game's light alone lights to a bar of 5 now read it as
+`stand-in-own-face` does, the mean of sixteen frames five ticks apart (`readSteady`, `readPointsSteady`): `stand-in`
+(the pad by the game's light, under the strip and standing in), `stand-in-warm`, `own-glow`, and the steady readings
+`stand-in-fade` and `stand-in-first` hold their tick-by-tick samples to. Those samples stay single frames, a tick
+apart, as what they catch happens within a tick; the icing they read moved by at most 1 between ticks. Left as they
+were: `stand-in-dim`, `stand-in-graze` and `dim-room`, whose bars are shares, `stand-in-item`, whose bars lie 10 or
+more from its readings, and `light-files`' blue over red, about -7, which a flicker of a few hundredths scales by
+under 1 (not measured).
+
+Three freshly started clients on each node, every check held:
+
+| | `stand-in`: alone, over, standing in (red); back | `stand-in-warm` red over blue | `own-glow` tops | `stand-in-first` icing |
+|---|---|---|---|---|
+| 1.21.11 NeoForge | 176-177, 196, 105; 196-197 | +16 alone, +23 to +24 standing in | 0 and 0 | 101-102, within 1 |
+| 26.3 NeoForge | 175-177, 196-198, 105-106; 196-197 | +14 alone, +21 to +22 standing in | 0 and 0 | 98-99, within 1 |
+
+Each failed on its fault as before, played once on 1.21.11: `stand-in` with nothing taken out (blueness 21 standing
+in, red 197); `stand-in-warm` with a warm light's hue not turned to its blocks' (red -2 over blue); `own-glow` with
+neither step finding a light's own block (tops moved 77 and 98); `stand-in-first` with a light counted as standing in
+only once it has taken its blocks over (the icing 128 to 211); `stand-in-fade` with a light taken away letting its
+blocks go at once (red 188 a tick after, against 177, and its fade's frames standing in for none). Other agents'
+clients ran throughout.

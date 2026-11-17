@@ -309,8 +309,9 @@ the build: change the example and its copy together, and the guide's prose with 
   to 1.07. `stand-in-own-face`: a white carpet among the strip's light blocks, the strip lying inside it a 32nd over
   the pad, keeps its top within 3 of the game's light alone at full and at half, the pad beside dimming to 0.50 to
   0.53 of its lift; found by a sixteenth's step alone the top read 115 172 247 and 90 118 183 against 199 181 176.
-  Each reading is the mean of sixteen frames (`readSteady`): the game's block light flickers each tick, by up to 5 of
-  255 on the carpet, and single frames once read 6 apart.
+  The stand-in checks read what the game's light alone lights as the mean of sixteen frames (`readSteady`,
+  `readPointsSteady`): its block light flickers each tick, by up to 5 of 255 on the carpet, and single frames once
+  read 6 apart; `stand-in-fade` and `stand-in-first` still sample a tick apart, against steady readings.
   `own-glow`: tops within 5, where their own light and each other's lit their glow (76 and 94);
   the pad beside each +71 to +102. `stand-in-first`: a lit candle cake's icing under a red light standing in, in
   the cake's block, placed and removed every four ticks, reads within 5 of its 101 on every tick, where a light

@@ -28,7 +28,7 @@ export const SETTLE = "20t";
 export const FADE_SAMPLES = 8;
 export const FADE_GONE_BY = 6;
 export const FADE_BETWEEN = [0.15, 0.85];
-// A steady reading (readSteady): how many frames, and how far apart, as the game's block light flickers each tick.
+// A steady reading (readPointsSteady): how many frames and how far apart, as the game's block light flickers by tick.
 const STEADY_FRAMES = 16;
 const STEADY_EVERY = "5t";
 // The game's light a strip block gives off at full glow, given as light blocks in a strip's cells.
@@ -100,14 +100,20 @@ export const meanOf = (reads) => Object.fromEntries(["r", "g", "b"].map((channel
   reads.reduce((sum, read) => sum + read[channel], 0) / reads.length]));
 
 /**
- * read with each spot the mean of STEADY_FRAMES frames STEADY_EVERY apart: for a surface the game's block light lights,
- * which flickers by a few of 255 from tick to tick.
+ * readPoints with each point the mean of STEADY_FRAMES frames STEADY_EVERY apart: for a surface the game's block light
+ * lights, which flickers by a few of 255 from tick to tick.
  */
-export function readSteady(node, steps, spots) {
-  const regions = Object.entries(spots).map(([name, at]) => `${name}=@${pos(over(at, SURFACE))}`).join(" ");
-  const { rows } = must(node, `${steps ? `${steps}; ` : ""}wait ${SETTLE}; sample pixels ${regions} r=${SPOT} `
+export function readPointsSteady(node, steps, points, radius) {
+  const regions = Object.entries(points).map(([name, at]) => `${name}=@${pos(at)}`).join(" ");
+  const { rows } = must(node, `${steps ? `${steps}; ` : ""}wait ${SETTLE}; sample pixels ${regions} r=${radius} `
     + `every ${STEADY_EVERY} x${STEADY_FRAMES}`);
-  return Object.fromEntries(Object.keys(spots).map((name) => [name, meanOf(rows.map((row) => row[name]))]));
+  return Object.fromEntries(Object.keys(points).map((name) => [name, meanOf(rows.map((row) => row[name]))]));
+}
+
+/** read, steadied as readPointsSteady. */
+export function readSteady(node, steps, spots) {
+  const lifted = Object.fromEntries(Object.entries(spots).map(([name, at]) => [name, over(at, SURFACE)]));
+  return readPointsSteady(node, steps, lifted, SPOT);
 }
 
 /** How much a spot shows a channel ("r" or "b") over the mean of the other two, 0-255. */

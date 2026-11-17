@@ -4,8 +4,8 @@
 import { must, send } from "../blockpilot.mjs";
 import {
   buildRoom, change, FACE_CAMERA_HIGH, faceTheWall, FADE_BETWEEN, FADE_GONE_BY, FADE_SAMPLES, fillBlocks, layPad,
-  layPatch, LIT, onFace, onPad, over, photograph, pos, read, readPoints, readSteady, ROOM_CAMERA_HEIGHT, ROOM_HALF,
-  SPOT, STILL, STRIP_BLOCK_LIGHT, SURFACE, tint, wallBlocks, WALL_EAST,
+  layPatch, LIT, onFace, onPad, over, photograph, pos, read, readPoints, readPointsSteady, readSteady,
+  ROOM_CAMERA_HEIGHT, ROOM_HALF, SPOT, STILL, STRIP_BLOCK_LIGHT, SURFACE, tint, wallBlocks, WALL_EAST,
 } from "./pad.mjs";
 import { expect } from "./run.mjs";
 
@@ -138,10 +138,10 @@ function checkStandIn(node, start) {
   const blueness = (reading) => Math.round(tint(reading.beside, "b"));
   try {
     fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
-    const alone = read(node, `wait ${STAND_IN_SETTLE}`, spots);
-    const over = read(node, `luminel:light add strip ${ends} colour=${STAND_IN_COLOUR} `
+    const alone = readSteady(node, `wait ${STAND_IN_SETTLE}`, spots);
+    const over = readSteady(node, `luminel:light add strip ${ends} colour=${STAND_IN_COLOUR} `
       + `reach=${STRIP_BLOCK_LIGHT} facing=0,1,0; wait ${STAND_IN_SETTLE}`, spots);
-    const standing = read(node, `luminel:light move strip ${ends} standin=on; wait ${STAND_IN_SETTLE}`, spots);
+    const standing = readSteady(node, `luminel:light move strip ${ends} standin=on; wait ${STAND_IN_SETTLE}`, spots);
     photograph(node, "stand-in");
     const placed = must(node, "luminel:lights").rows.find((row) => row.name === "strip");
     expect(placed.stands_in_for === 2 * STAND_IN_HALF + 1, "a strip told to stand in stands in for each block it"
@@ -159,7 +159,7 @@ function checkStandIn(node, start) {
     const after = must(node, "luminel:status").worked_out;
     expect(after === workedOut, "changing a stand-in light's colour works the game's light out no further",
       `worked out ${workedOut} times before ${STAND_IN_COLOURS.length} colours, ${after} after`);
-    const back = read(node, `luminel:light move strip ${ends} standin=off; wait ${STAND_IN_SETTLE}`, spots);
+    const back = readSteady(node, `luminel:light move strip ${ends} standin=off; wait ${STAND_IN_SETTLE}`, spots);
     expect(Math.abs(blueness(back) - blueness(over)) <= STILL && Math.abs(back.beside.r - over.beside.r) <= STILL,
       "told to stand in no longer, the strip lies over its blocks' game light as before",
       `blueness ${blueness(back)}, red ${Math.round(back.beside.r)}`);
@@ -176,8 +176,8 @@ function checkStandInWarm(node, start) {
   const colour = ({ beside }) => [beside.r, beside.g, beside.b].map(Math.round).join(" ");
   try {
     fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
-    const alone = read(node, `wait ${STAND_IN_SETTLE}`, spots);
-    const standing = read(node, `luminel:light add strip ${ends} colour=${WARM_WHITE} `
+    const alone = readSteady(node, `wait ${STAND_IN_SETTLE}`, spots);
+    const standing = readSteady(node, `luminel:light add strip ${ends} colour=${WARM_WHITE} `
       + `reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 standin=on; wait ${STAND_IN_SETTLE}`, spots);
     photograph(node, "stand-in-warm");
     const placed = must(node, "luminel:lights").rows.find((row) => row.name === "strip");
@@ -198,8 +198,8 @@ function checkStandInFade(node, start) {
   const spots = { beside: onPad(centre, 0, 1) };
   try {
     fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
-    const alone = read(node, `wait ${STAND_IN_SETTLE}`, spots);
-    const standing = read(node, `luminel:light add strip ${ends} colour=${STAND_IN_COLOUR} `
+    const alone = readSteady(node, `wait ${STAND_IN_SETTLE}`, spots);
+    const standing = readSteady(node, `luminel:light add strip ${ends} colour=${STAND_IN_COLOUR} `
       + `reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 standin=on; wait ${STAND_IN_SETTLE}`, spots);
     const replies = send(node, `luminel:watch start ${pos(first)}; luminel:light remove strip; sample pixels `
       + `beside=@${pos(over(spots.beside, SURFACE))} r=${SPOT} every 1t x${FADE_SAMPLES}; luminel:watch stop`);
@@ -512,8 +512,8 @@ function checkOwnGlow(node, start) {
   try {
     OWN_GLOW_BLOCKS.forEach(([block, east, up]) => must(node,
       `server setblock ${x + east} ${y + up} ${z} minecraft:${block}`));
-    const alone = readPoints(node, `wait ${STAND_IN_SETTLE}`, spots, SPOT);
-    const standing = readPoints(node, `${lights.join("; ")}; wait ${STAND_IN_SETTLE}`, spots, SPOT);
+    const alone = readPointsSteady(node, `wait ${STAND_IN_SETTLE}`, spots, SPOT);
+    const standing = readPointsSteady(node, `${lights.join("; ")}; wait ${STAND_IN_SETTLE}`, spots, SPOT);
     photograph(node, "own-glow");
     for (const [block] of OWN_GLOW_BLOCKS) {
       const [top, beside] = [`${block}_top`, `${block}_beside`];
@@ -552,9 +552,9 @@ function checkStandInFirst(node, start) {
     + `reach=${CAKE_REACH} standin=on`;
   try {
     must(node, `server setblock ${x} ${y} ${z} minecraft:${CAKE}`);
-    const alone = readPoints(node, `wait ${STAND_IN_SETTLE}`, points, CAKE_SPOT);
+    const alone = readPointsSteady(node, `wait ${STAND_IN_SETTLE}`, points, CAKE_SPOT);
     const rounds = Array.from({ length: FIRST_ROUNDS }, () => redsPlacedAfresh(node, light, points));
-    const steady = readPoints(node, `${light}; wait ${STAND_IN_SETTLE}`, points, CAKE_SPOT);
+    const steady = readPointsSteady(node, `${light}; wait ${STAND_IN_SETTLE}`, points, CAKE_SPOT);
     photograph(node, "stand-in-first");
     const told = (name) => rounds.map((round) => round[name].join(" ")).join("; ");
     const most = Math.max(...rounds.flatMap((round) => round.icing));
