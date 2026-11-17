@@ -275,7 +275,12 @@ the build: change the example and its copy together, and the guide's prose with 
   the pad beside each +71 to +102. `stand-in-first`: a lit candle cake's icing under a red light standing in, in
   the cake's block, placed and removed every four ticks, reads within 5 of its 101 on every tick, where a light
   marked as standing in only by how far it had taken over lit it on its first ticks and through its fade (132, 185,
-  129); the pad beside the cake never past what it reads without the light and settled.
+  129); the pad beside the cake never past what it reads without the light and settled. `stand-in-item`: a diamond
+  sword in a frame over a run standing in, the item's blueness under white +22 to +28 against the wall's +24 to +32
+  and its green kept 0.47 to 0.50 under red against the wall's 0.46 to 0.49; drawn after the lights' first pass, as
+  the game draws items on 1.21.1 and NeoForge's 1.21.11, it read -2 and 1.03 there (the second pass alone) and +0 and
+  0.99 on 1.21.1. It fails under `--graphics fabulous` on 1.21.11 (+0, 1.00), which draws items into a target of
+  their own.
 - `dim-room`: the blackstone's contrast 0.32 to 0.39 against 0.37, where a light keeping its own colour on every
   surface of a dim room read 0.02 to 0.15; 11 to 13.6 of 255, at most 1.1 brighter a level down, where it read 47 at
   level 0 and 21 to 33 at level 6 before.

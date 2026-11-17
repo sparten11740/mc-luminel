@@ -80,6 +80,20 @@ const CAKE_READ_OFF = 0.25;
 const CAKE_SPOT = 0.1;
 const FIRST_SAMPLES = 4;
 const FIRST_ROUNDS = 8;
+// The item check's frame, hung on the white wall's western face a block over a run of cells at its foot: the item in
+// it, the camera's distance west of the face, and where the item's blade and the wall beside are read from the
+// frame's middle (west, up, south), each so far round, in blocks.
+const FRAME_ITEM = "diamond_sword";
+const FRAME_CAMERA_OFF = 1.2;
+const FRAME_BLADE = [0.05, 0.09, 0.09];
+const FRAME_WALL = [SURFACE, 0, 0.7];
+const FRAME_SPOT = 0.025;
+// The run's lights: white, cooler than the game's warm light, then red. Under the white the item must turn bluer by
+// at least this share of what the wall beside it does; under the red keep the wall's share of its green, within this.
+const FRAME_WHITE = "ffffff";
+const FRAME_RED = "ff2030";
+const FRAME_TINT_SHARE = 0.5;
+const FRAME_GREEN_KEPT = 0.1;
 
 /** The cells of the strip lying on the pad, as a fill takes them, its first end and both ends as luminel:light does. */
 function standInStrip(centre) {
@@ -454,6 +468,48 @@ function checkStandInFirst(node, start) {
   }
 }
 
+function checkStandInItem(node, start) {
+  const centre = layPad(node, start);
+  const [x, y, z] = centre.map(Math.floor);
+  const face = x + WALL_EAST;
+  const cells = `${face - 1} ${y} ${z - STAND_IN_HALF} ${face - 1} ${y} ${z + STAND_IN_HALF}`;
+  const run = (step, colour) => `luminel:light ${step} run ${pos([face - 0.5, y + STAND_IN_OVER, z - STAND_IN_HALF])} `
+    + `${pos([face - 0.5, y + STAND_IN_OVER, z + STAND_IN_HALF + 1])} colour=${colour} reach=${STRIP_BLOCK_LIGHT} `
+    + "facing=0,1,0 standin=on";
+  const middle = [face, y + 1.5, z + 0.5];
+  const from = ([west, up, south]) => [middle[0] - west, middle[1] + up, middle[2] + south];
+  const points = { item: from(FRAME_BLADE), wall: from(FRAME_WALL) };
+  const shown = (seen) => ["r", "g", "b"].map((channel) => Math.round(seen[channel])).join(" ");
+  try {
+    faceTheWall(node, centre);
+    fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
+    must(node, `server summon minecraft:item_frame ${face - 1} ${y + 1} ${z} {Facing:4b,Fixed:1b,`
+      + `Item:{id:"minecraft:${FRAME_ITEM}",count:1}}`);
+    must(node, `camera at ${pos([face - FRAME_CAMERA_OFF, middle[1], middle[2]])} look ${pos(middle)}`);
+    const unlit = readPoints(node, `wait ${STAND_IN_SETTLE}`, points, FRAME_SPOT);
+    const white = readPoints(node, `${run("add", FRAME_WHITE)}; wait ${STAND_IN_SETTLE}`, points, FRAME_SPOT);
+    const red = readPoints(node, `${run("move", FRAME_RED)}; wait ${STAND_IN_SETTLE}`, points, FRAME_SPOT);
+    photograph(node, "stand-in-item");
+    const noDarker = ["r", "g", "b"].every((channel) => white.item[channel] >= unlit.item[channel] - STILL);
+    const [itemBluer, wallBluer] = ["item", "wall"].map((name) => change(unlit, white, name, "b"));
+    expect(noDarker && itemBluer >= FRAME_TINT_SHARE * wallBluer,
+      "a white light standing in for its blocks' warm game light leaves an item in a frame no darker, and bluer as the"
+        + " wall beside it",
+      `the item ${shown(unlit.item)} by the game's light alone, ${shown(white.item)} under the white, `
+        + `blueness +${itemBluer} against the wall's +${wallBluer}`);
+    const [itemGreen, wallGreen] = ["item", "wall"].map((name) => red[name].g / Math.max(unlit[name].g, 1));
+    expect(Math.abs(itemGreen - wallGreen) <= FRAME_GREEN_KEPT,
+      "under a red light standing in, the item keeps the share of its green the wall beside it keeps",
+      `the item ${shown(red.item)} under the red, keeping ${itemGreen.toFixed(2)} of its green; the wall `
+        + `${shown(unlit.wall)} by the game's light alone, ${shown(red.wall)} under the red, keeping `
+        + `${wallGreen.toFixed(2)}`);
+  } finally {
+    send(node, "?server kill @e[type=minecraft:item_frame]");
+    send(node, `?server fill ${cells} minecraft:air`);
+    send(node, `?server fill ${wallBlocks(centre)} minecraft:air`);
+  }
+}
+
 export const CHECKS = [
   { name: "stand-in", needs: ["drawing", "stand-ins"], run: checkStandIn,
     about: "a light standing in for its blocks' game light shows in its own colour, not pale over their warm white" },
@@ -465,6 +521,8 @@ export const CHECKS = [
     about: "the wall behind a facing light standing in for its blocks reads the light's colour smoothly, no streaks" },
   { name: "stand-in-graze", needs: ["drawing", "stand-ins"], run: checkStandInGraze,
     about: "the wall a dim strip standing in for its blocks only grazes reads the strip's hue, none of it left warm" },
+  { name: "stand-in-item", needs: ["drawing", "stand-ins"], run: checkStandInItem,
+    about: "an item in a frame under a light standing in takes it as the wall beside it does, no darker under white" },
   { name: "dim-room", needs: ["drawing", "own-shading"], run: checkDimRoom,
     about: "a dim room's blackstone keeps its texture under a strip, and reads no brighter the dimmer the room" },
   { name: "own-glow", needs: ["drawing", "stand-ins"], run: checkOwnGlow,

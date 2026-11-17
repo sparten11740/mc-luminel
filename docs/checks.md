@@ -1430,3 +1430,39 @@ game's particle fragment shader, version 150, under Veil); every check on 1.21.1
 `glass`, `water`, `dim-wall`, `stand-in` and `mounted` on 26.3 NeoForge (`dark-wall` too) and on 1.21.1 NeoForge with
 Sable, after the light shader's includes were split. Not played: Fabric beyond 1.21.1, 26.1.2 and 26.2, Sodium,
 Embeddium, Iris without a pack, a resource pack replacing the particle shaders, mods' own particle render types.
+
+## Items under a light standing in, 17 Nov 2026
+
+`stand-in-item` (docs/plan.md 5, items under the first pass): a diamond sword in a frame on the white wall's western
+face, a block over a run of light blocks of level 12 at its foot with a strip of reach 12 standing in for them; the
+blade and the wall 0.7 blocks beside the frame read by the game's light alone, then under a white run and a red one
+(`ff2030`). Blueness is blue over the mean of red and green; the green kept is the reading under the red over the
+game's alone.
+
+| | blade, game's light alone | under white | blueness, blade and wall | green kept under red, blade and wall |
+|---|---|---|---|---|
+| 1.21.11 NeoForge, before | 31 83 72 | 53 99 89 | -2, +32 | 1.03, 0.47 |
+| 1.21.1 NeoForge, before | 31 89 78 | 31 90 78 | +0, +24 | 0.99, 0.48 |
+| 1.21.11 NeoForge | 31 82 70 | 36 109 115 | +28, +32 | 0.50, 0.48 |
+| 1.21.11 Fabric | 31 83 73 | 36 109 115 | +27, +32 | 0.48, 0.47 |
+| 26.3 NeoForge | 31 85 74 | 36 109 117 | +28, +32 | 0.47, 0.46 |
+| 1.21.1 NeoForge, Sable 2.0.6 | 31 88 77 | 35 108 112 | +23, +24 | 0.50, 0.48 |
+| 1.21.1 Fabric | 30 87 77 | 35 108 112 | +22, +24 | 0.49, 0.49 |
+| 1.21.11 NeoForge, Fabulous | 31 83 72 | 31 83 72 | +0, +31 | 1.00, 0.47 |
+
+Before, the game drew the sword after the first pass on 1.21.11 and 1.21.1: on 1.21.11 it kept the warm game light,
+the second pass adding a little of the run's colour, and on 1.21.1 it took none. A consumer's 26.3 sword, reading
+28,93,78 by the game's light and 32,48,68 under its red run, kept 0.52 of its green against the wall's 0.51: a cyan
+blade under red. With Fabulous graphics 1.21.11 draws items into a target of their own, unlit before and since.
+
+Screenshots: on 1.21.11 and 26.3 alike, the sword dark navy under the red run, its pale tip lavender as the wall's
+white turns, the frame's leather red; before, on 1.21.11, the sword stayed cyan in a red frame. A 1.21.11 item display
+read as the frame's sword (green kept 0.51 under red, the wall's 0.51; +26 in blueness under white). The frame's
+inner rim shows a thin bright line of the run's colour along its top and right edges, on 26.3 as on 1.21.11 before
+the change.
+
+Held on 1.21.11 and 26.3 NeoForge and on 1.21.1 NeoForge with Sable: `lights walls mounted dim-wall glass water overlay
+stand-in stand-in-warm stand-in-fade stand-in-facing stand-in-graze stand-in-item own-glow stand-in-first
+entity-lights quiet`, the log quiet; `stand-in walls` on 1.21.1 Fabric; `glass water` on 1.21.11 with Fabulous. Not
+played: 26.1.2 and 26.2, whose items are cutout as 26.3's; a dropped item, which spins under the camera; banners and
+shields; Sodium and shader packs; cost (other agents' clients ran throughout).
