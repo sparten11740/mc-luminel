@@ -322,8 +322,9 @@ its shadow before it is drawn, a few frames for a long reach. There are none bey
 
 Luminel's own renderer fogs its light and quads by the game's fog, except under a shader pack. It lights water,
 stained glass and ice faintly from either side, the nearest layer only, in the light's colour, and smoke, dust and
-other particles no brighter than daylight would; flames and sparks keep their own glow. Translucents stay unlit under
-the player's `"translucents": false`.
+other particles no brighter than daylight would; flames and sparks keep their own glow. A mod's own particles take the
+light on 1.21.1 if their render type keeps the game's particle shader, and from 1.21.11 only if the game's own opaque
+or translucent particle pipeline draws them. Translucents stay unlit under the player's `"translucents": false`.
 
 ![A pool and a stained-glass window at night](images/translucents.jpg)
 *A light sunk in a pool and one by a window, with `translucents` off (left) and on (right).*
