@@ -60,7 +60,7 @@ class TestLuminelTest {
     }
 
     @Test
-    void lightsAreHeldByOwnerGroupAndPosition() {
+    void lightsAreHeldByOwnerGroupAndIndex() {
         LightGroup strip = mymod.group();
         LightGroup lamp = mymod.group();
         strip.set(List.of(RED, BLUE));
@@ -81,7 +81,7 @@ class TestLuminelTest {
     }
 
     @Test
-    void aGroupsSetKeepsTheHandlesOfThePositionsItKeepsAndRemovesTheRest() {
+    void aGroupsSetKeepsTheHandlesOfTheIndicesItKeepsAndRemovesTheRest() {
         LightGroup group = mymod.group();
         LightHandle first = group.add(RED);
         LightHandle second = group.add(RED);

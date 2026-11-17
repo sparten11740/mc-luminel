@@ -61,7 +61,7 @@ class GroupSetTest {
     }
 
     @Test
-    void onlyThePositionsAddedFadeInAndThoseDroppedFadeOut() {
+    void onlyTheIndicesAddedFadeInAndThoseDroppedFadeOut() {
         strip.set(List.of(PointLight.at(1, 0, 0), PointLight.at(2, 0, 0)));
         settle();
         strip.set(List.of(PointLight.at(1, 0, 0).colour(0x3366FF), PointLight.at(3, 0, 0), PointLight.at(4, 0, 0)));

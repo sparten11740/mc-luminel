@@ -77,7 +77,7 @@ class BeforeStartTest {
 
     @Test
     @Order(4)
-    void aGroupsLightsGivenAllAtOnceBeforeLuminelStartsAreKeptByPosition() {
+    void aGroupsLightsGivenAllAtOnceBeforeLuminelStartsAreKeptByIndex() {
         strip = LuminelApi.owner("mymod").group();
         strip.set(List.of(PointLight.at(10, 0, 0), PointLight.at(11, 0, 0), PointLight.at(12, 0, 0)));
         strip.set(List.of(PointLight.at(13, 0, 0), PointLight.at(14, 0, 0)));

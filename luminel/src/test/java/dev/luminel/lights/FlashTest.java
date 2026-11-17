@@ -81,7 +81,7 @@ class FlashTest {
     }
 
     @Test
-    void aFlashHoldsNoPositionAmongTheGroupsLights() {
+    void aFlashHoldsNoIndexAmongTheGroupsLights() {
         sparks.set(List.of(PointLight.at(1, 0, 0), PointLight.at(2, 0, 0)));
         sparks.flash(PointLight.at(3, 0, 0), 10);
         sparks.set(List.of(PointLight.at(1, 0, 0)));

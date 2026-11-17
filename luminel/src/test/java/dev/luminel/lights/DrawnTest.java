@@ -81,7 +81,7 @@ class DrawnTest {
     }
 
     @Test
-    void aGroupsLightsGivenAtOnceAnswerByPosition() {
+    void aGroupsLightsGivenAtOnceAnswerByIndex() {
         lamps.set(List.of(PointLight.at(20, 0, 0), PointLight.at(2, 0, 0)));
         drawFrame(1, SHOWS_ALL);
         assertFalse(lamps.drawn(0), "past the cap");
@@ -112,7 +112,7 @@ class DrawnTest {
     }
 
     @Test
-    void aFlashIsShownWholeFromTheFirstFrameDrawingItAndHoldsNoPosition() {
+    void aFlashIsShownWholeFromTheFirstFrameDrawingItAndHoldsNoIndex() {
         lamps.flash(PointLight.at(1, 0, 0), 4);
         lamps.set(List.of(PointLight.at(2, 0, 0)));
         PlacedLight flash = TestEngine.tickAndFrame(registry, 8).stream().map(PlacedLight.class::cast)
@@ -131,7 +131,7 @@ class DrawnTest {
     }
 
     @Test
-    void aGroupsLightsAnswerHowStronglyByPosition() {
+    void aGroupsLightsAnswerHowStronglyByIndex() {
         lamps.set(List.of(PointLight.at(20, 0, 0), PointLight.at(2, 0, 0)));
         drawFrame(1, SHOWS_ALL);
         assertEquals(0F, lamps.shown(0), "past the cap");
