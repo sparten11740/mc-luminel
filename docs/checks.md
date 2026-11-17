@@ -1756,3 +1756,33 @@ clients running and 2.9 (3.8, 8.4 and 11.2 ms) with three.
 
 Not played: Fabric, 26.1.2 and 26.2; under Sodium, Iris or a shader pack; Veil's lights, which take no stand-ins; a
 light past full intensity, held to full strength by the mark.
+
+## Glass's review, 17 Nov 2026
+
+After the glass tint's review: rays aimed past the face a light shines from beyond; a light standing in past glass
+taking its hue from what it delivers; `glass-strip` asserting its control and `glass-blink` playing a strip standing
+in as well, both reading the volume worked out again; and the tints' loose ends (docs/plan.md 5).
+
+Each new or changed check seen failing on 1.21.11 NeoForge, on its fault: `glass-strip` with the strip's light not
+added, its control read a rise of 0 on clear glass and on clear panes; `glass-blink` and `glass-blink-strip` with the
+grid not told of glass changing read volumes made 3, 3, 3, 4, 5 and 6 throughout, coloured 0, 0, 1, 0 and 0
+throughout, and with a volume held back while worked out again 301 of 301 and 292 of 302 frames held back.
+
+| | `glass-strip`: red glass, pane against clear; clear's rise | `glass-blink`: made, coloured | `glass-blink-strip`: made, coloured | `glass-stand-in`: past the pane redder, warmer |
+|---|---|---|---|---|
+| 1.21.11 NeoForge | 0, 0; 100, 100 | 28 to 32; 1, 0, 1, 0 | 33 to 37; 1, 0, 1, 0 | +48, 0 |
+| 26.3 NeoForge | 0, 0; 99, 99 | 28 to 32; 1, 0, 1, 0 | 33 to 37; 1, 0, 1, 0 | +47, 0 |
+| 1.21.1 NeoForge, Sable 2.0.6 | 0, 0; 100, 100 | 28 to 32; 1, 0, 1, 0 | 33 to 37; 1, 0, 1, 0 | +41, 0 |
+
+Every frame was shown on every row (80 to 316 watched), `glass-tint` read +18 and 0.81 to 0.82 as before, and
+`walls`, `mounted`, `particles`, `hand`, the stand-in checks and `quiet` held (1.21.1 with Sable). 1.21.11 and 26.3
+played before the last rebase onto main, 1.21.1 after it, and the glass checks, `particles` and `quiet` held again on
+1.21.11 after it.
+
+The cost of a light standing in past glass, on 1.21.11 NeoForge with other clients running (load 4 to 50): 64 strips
+standing in on the room side of a red glass wall 16 blocks long, seen from beyond it, the translucent pass held off
+so only the volumes' reads differ, frame time over the same wall of clear glass. Facing into the room, where past the
+glass a strip delivers nothing and its volume is read for its hue alone: +3.4 to +3.8 ms before the change and
+after, +1.6 with the hue read only for the 16 kept, which left the rest in their own hue and so was not kept. Without
+a facing: +2.5 to +5.0 before, +2.7 to +4.0 after. The pass over the translucent wall adds about as much again,
+before as after. A screenshot from beyond the wall shows the pad past it pink, as before the change.

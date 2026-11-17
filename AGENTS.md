@@ -271,13 +271,17 @@ the build: change the example and its copy together, and the guide's prose with 
   counting a light's own block, as Veil's own march does, leave `mounted` dark. Under `--backend veil` both play with
   Veil's occlusion: `walls` west +103 and east +38 without the wall and east 0 with it (ours +71, +33, 0), `mounted`
   +43 under the strip and +148 beside the lamp (ours +87, +79), where Veil's occlusion as it comes read +0 and +0.
-- `glass-tint`, `glass-strip`, `glass-stand-in` and `glass-blink` need our renderer with shadows (the volumes carry the
-  tint; Veil's lights pass glass as it is). `glass-tint` reads the `walls` pad with a white light: past red glass and
-  red panes +18 redder than the open pad, 0.81 of its red kept, where it read +0 and 1.00 before the tint; tinted
-  glass stops it (+37 past it before), and with `luminel:shadows off` red glass tints nothing. `glass-strip`: a strip
-  lying on red glass or a red pane reads as on clear glass to the bit. `glass-stand-in`: past the pane +47 redder and
-  0 warmer than the white light alone, where the stand-in light's own hue recoloured its block's leftover light white
-  (+2 redder before). `glass-blink` read every frame shown as glass came and went, as before.
+- `glass-tint`, `glass-strip`, `glass-stand-in`, `glass-blink` and `glass-blink-strip` need our renderer with shadows
+  (the volumes carry the tint; Veil's lights pass glass as it is). `glass-tint` reads the `walls` pad with a white
+  light: past red glass and red panes +18 redder than the open pad, 0.81 of its red kept, where it read +0 and 1.00
+  before the tint; tinted glass stops it (+37 past it before), and with `luminel:shadows off` red glass tints nothing.
+  `glass-strip`: a strip lying on red glass or a red pane reads as on clear glass to the bit, and on clear glass raises
+  the pad's red by 99 at least (0 with its light not added). `glass-stand-in`: past the pane +47 redder and 0 warmer
+  than the white light alone, where the stand-in light's own hue recoloured its block's leftover light white (+2 redder
+  before). `glass-blink` (a point light) and `glass-blink-strip` (a strip standing in on the wall's face) read every
+  frame shown as glass came and went, a volume made at each change and one coloured while glass stood; with the grid not
+  told of glass they read none made and none coloured, and with a volume held back while worked out again every frame
+  held back.
 - `end`: a strip shaded from its nearest point, the end, only grazed the wall (+0). `cove`: a strip lit from half a
   block over itself lit the wall brightest half a block up (+67 against +79). `housing`: +0 on the carpet and +85
   beside it; with the lift given to every surface turned the strip's way the carpet read +165. `corner`: +83, +70 and
