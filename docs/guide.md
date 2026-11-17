@@ -297,6 +297,22 @@ final class LuminelHalos {
 - Quads are drawn back to front by their middles, so split a long one that overlaps others. Past `LitQuads.max()` a
   frame, every mod's together, `corner` answers false and the last added are dropped: add those you most want first.
 
+When Luminel's light and each batch go on:
+
+| Graphics | Luminel's light | `quads()` | `overlayQuads()` |
+|---|---|---|---|
+| Fast or Fancy | the opaque world, then water and glass | between the two | after water and glass |
+| Fabulous or improved transparency, 1.21.1 to 26.2 | the same | between the two | once the level is drawn |
+| Improved transparency, 26.3 | the opaque world, then water, glass and rain | between the two | after all three |
+| A shader pack, with `drawUnderShaderPacks` | the pack's finished picture | after it | right after `quads()` |
+| A shader pack, Veil, or nothing drawing | the pack's or Veil's, or none | your own pass | your own pass |
+
+The opaque world is solid blocks, entities and block entities, lit at NeoForge's `AFTER_BLOCK_ENTITIES` (1.21.1),
+`AfterEntities` (1.21.11) or `AfterOpaqueFeatures` (26.1, 26.2), Fabric's `BEFORE_DEBUG_RENDER`, `BEFORE_TRANSLUCENT`
+or `AFTER_SOLID_FEATURES` on the same versions, and on 26.3 at the end of the main pass's solid part. Anything drawn
+before that is lit as a surface. The game's fog fades the light and the quads, except under a shader pack. If
+Luminel's hook into 26.3's main pass fails, everything goes on as that pass ends, over water and glass.
+
 ## 8. Shadows, fog, water and glass
 
 Every group casts shadows unless told otherwise: a full opaque block between a light and a surface keeps the light
