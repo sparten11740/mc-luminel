@@ -698,10 +698,12 @@ the build: change the example and its copy together, and the guide's prose with 
   The light shader is one body for every tree, in `src/main/resources/assets/luminel/shaders/include`:
   `depth_lights.glsl`, with `light_inputs.glsl` and `depth_lights_inputs.glsl` (the samplers and their texel readers),
   `lighting.glsl` (the maths packs share too), `occlusion.glsl` (the visibility volumes), `game_light_grid.glsl` (where
-  a block lies in the game light's grid), `game_light.glsl` (the game's light on a surface, its block's own colour,
-  and stand-ins) and `light_blocks.glsl` (the uniform blocks). The particle shader, `core/particle.vsh` in each tree,
-  is the game's particle vertex shader with `particle_light.glsl` adding the lights to each particle's light, from
-  every side, capped at white and none to a particle glowing by its own light (`render/ParticleLights`, which binds
+  a block lies in the game light's grid), `stand_in.glsl` (how lights standing in take their blocks' game light over),
+  `game_light.glsl` (the game's light on a surface, its block's own colour, both grids round a face) and
+  `light_blocks.glsl` (the uniform blocks). The particle shader, `core/particle.vsh` in each tree, is the game's
+  particle vertex shader with `particle_light.glsl` adding the lights to each particle's light, from every side,
+  capped at white and none to a particle glowing by its own light, the blocks lights stand in for taken out of it as
+  out of a surface's (`render/ParticleLights`, which binds
   the blocks and textures on the game's own render pass: from 1.21.11 Luminel's particle pipelines in
   `render/LightPipelines`, on 1.21.1 the core shader `particle`). From 26.1 the opaque particles are drawn before the
   lights' pass, so they read the frame before's blocks, from where its camera was (`BEFORE_LIGHTS`, the block

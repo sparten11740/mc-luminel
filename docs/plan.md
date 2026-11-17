@@ -1069,9 +1069,14 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   particles (one strength whatever a particle's colour, faint smoke lit whole out to the edge its alpha is cut at, a
   flame tinted unless the picture is copied again to tell its own glow), and tinting each particle's vertex colour on
   the CPU (8-bit and capped at 1, so brightening needs the lightmap, which the GPU builds from 1.21.2, and about
-  1.5 ms for 16,384 particles). What it does not do: particles of mods' own render types and
-  shaders, an item picked up, and near a light standing in for its blocks the particles keep those blocks' game
-  light. `luminel:particles off` leaves particles unlit, the control of the `particles` check.
+  1.5 ms for 16,384 particles). Beside a light standing in for its blocks' game light, a particle's light from its
+  lightmap still held those blocks' warm light, and added to it the red light clipped in red and went grey (smoke by
+  a red strip over light blocks of level 12 read red share 0.35 where beside the strip lit plainly it reads 0.47), so
+  it takes their share out and recolours it as a surface does (`luminelStandInBase`, `luminelStandInColour`, in
+  `stand_in.glsl`, which both shaders import), the game's light without those blocks read at its block from the
+  second grid (the first again while there is none), and only while a light standing in reaches it; a particle
+  glowing by its own light keeps its own. What it does not do: particles of mods' own render types and shaders, and
+  an item picked up. `luminel:particles off` leaves particles unlit, the control of the `particles` check.
 - **Line lights** (16 November 2026, every tree, through the shared maths): a segment's strength falls from the
   nearest point of its stretch, as a point's does, so a segment of no length is a point, a strip's core is as bright
   however long the strip, and reach means what the API says; but how squarely a surface faces it is taken from the

@@ -8,6 +8,8 @@
 // Stonecutter renames the imports to #include. No import may stand inside a `//? if` block here: the game expands an
 // import even in a comment.
 
+#define LUMINEL_STAND_IN
+
 #moj_import <minecraft:fog.glsl>
 #moj_import <minecraft:dynamictransforms.glsl>
 #moj_import <minecraft:projection.glsl>
@@ -15,7 +17,19 @@
 #moj_import <luminel:light_inputs.glsl>
 #moj_import <luminel:occlusion.glsl>
 #moj_import <luminel:game_light_grid.glsl>
+#moj_import <luminel:stand_in.glsl>
 #moj_import <luminel:light_blocks.glsl>
+
+uniform sampler2D Sampler2;
+
+// The game's lightmap at block and sky light levels, as the game's own particle shader reads it.
+vec3 luminelLightmapColour(vec2 levels) {
+    //? if <26.1 {
+    return texelFetch(Sampler2, ivec2(levels), 0).rgb;
+    //?} else
+    /*return texture(Sampler2, clamp((levels + 0.5) / 16.0, vec2(0.5 / 16.0), vec2(15.5 / 16.0))).rgb;*/
+}
+
 #moj_import <luminel:particle_light.glsl>
 
 //? if <26.3 {
@@ -29,8 +43,6 @@ layout(location = 1) in vec2 UV0;
 layout(location = 2) in vec4 Color;
 layout(location = 3) in ivec2 UV2;
 *///?}
-
-uniform sampler2D Sampler2;
 
 #ifdef BEFORE_LIGHTS
 layout(std140) uniform LuminelParticleCamera {
@@ -51,12 +63,9 @@ layout(location = 2) out vec2 texCoord0;
 layout(location = 3) out vec4 vertexColor;
 *///?}
 
-// The game's light on the particle from its lightmap, as the game's own particle shader reads it.
+// The game's light on the particle from its lightmap.
 vec4 gameLight() {
-    //? if <26.1 {
-    return texelFetch(Sampler2, UV2 / 16, 0);
-    //?} else
-    /*return texture(Sampler2, clamp(vec2(UV2) / 256.0 + 0.5 / 16.0, vec2(0.5 / 16.0), vec2(15.5 / 16.0)));*/
+    return vec4(luminelLightmapColour(vec2(UV2) / float(LUMINEL_LIGHT_LEVELS)), 1.0);
 }
 
 void main() {

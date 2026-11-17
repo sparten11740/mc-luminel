@@ -456,6 +456,8 @@ public final class DepthLightRenderer implements DepthGpu {
         bind(drawn, ShaderContract.TILE_SAMPLER, pass.tiles());
         bind(drawn, ShaderContract.VOLUME_SAMPLER, pass.volumes());
         bind(drawn, ShaderContract.GAME_LIGHT_SAMPLER, pass.gameLight());
+        bind(drawn, ShaderContract.GAME_LIGHT_WITHOUT_SAMPLER,
+            pass.standIn() ? pass.gameLightWithout() : pass.gameLight());
         //? if >=26.1 && <26.3 {
         /*if (particleCamera != null) {
             drawn.setUniform(ShaderContract.PARTICLE_CAMERA_BLOCK, particleCamera.currentBuffer());

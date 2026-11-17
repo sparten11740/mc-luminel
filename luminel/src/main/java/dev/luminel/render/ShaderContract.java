@@ -61,7 +61,7 @@ public final class ShaderContract {
 
     /** The samplers Luminel's particle shader reads besides the game's own ({@code ParticleLights}). */
     public static List<String> particleSamplers() {
-        return List.of(TILE_SAMPLER, VOLUME_SAMPLER, GAME_LIGHT_SAMPLER);
+        return List.of(TILE_SAMPLER, VOLUME_SAMPLER, GAME_LIGHT_SAMPLER, GAME_LIGHT_WITHOUT_SAMPLER);
     }
 
     /** A uniform block the renderer fills each frame, by the name the shader gives it, with the bytes written. */
