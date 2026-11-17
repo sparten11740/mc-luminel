@@ -1199,7 +1199,8 @@ about 0.1 to 0.2 ms to the first pass's reading every frame lights are drawn, tr
 windows were covered and ran at 30 frames a second.
 
 Not played: Fabulous on 1.21.1 and from 26.1; a mod's own translucent geometry; banners, shields and translucent
-items on 1.21.11 NeoForge, which by the game's order now take the second pass's light; 26.x under Vulkan.
+items on 1.21.11 NeoForge, which by the game's order now take the second pass's light; 26.2 under Vulkan, which
+starts on OpenGL here when asked for (26.3's is below, 26.2 on OpenGL under "Samplers each pipeline names").
 
 ## Translucents on 26.3 and with Fabulous graphics, 17 Nov 2026
 
@@ -1966,3 +1967,36 @@ glass.
 
 Played before and after the full-bright fix above; the other glass checks and `quiet` held on every row. Not played:
 Fabric, 26.1.2 and 26.2.
+
+## Samplers each pipeline names, 17 Nov 2026
+
+Each pipeline of Luminel's shaders names only the samplers its shader reads before 26.2, as OpenGL drops the rest,
+and from 26.2 every one it declares, as Vulkan asks, and each pass binds only those its pipeline names (docs/plan.md
+5). The hand's lightmap named the tiles, which it never reads, and the game warned of them at every start; on 1.21.11
+and 1.21.1 NeoForge it no longer does, and `hand`, `glass` and `quiet` held there (the wool +93 and +129 by a light at
+the eye, the glass +50 and the pad under it +125 on both).
+
+On 26.2 NeoForge, on OpenGL, before and after each pass bound only what its pipeline names; redness against the
+light held off:
+
+| | Glass, held off | Glass | Pad, held off and lit | Water, held off | Water | Sunk strip, held off | Sunk strip |
+|---|---|---|---|---|---|---|---|
+| before | 0 | +50 | +125, +125 | +26 | +76 | +25 | +57 |
+| after | 0 | +50 | +125, +125 | +27 | +76 | +24 | +55 |
+
+| | wool, light at the eye | `luminel:hand off` | before the player | behind | short of the eye | light blue standing in, without the block, lit plainly |
+|---|---|---|---|---|---|---|
+| before | +92 | +0 | +61 | +0 | +0 | 0.221, 0.221, 0.330 |
+| after | +96 | +0 | +63 | +1 | +1 | 0.221, 0.221, 0.330 |
+
+After, `glass-stand-in`, `stand-in` (blueness 83 standing in, red 106), `particles` and `quiet` held there too. The
+game warns there once a start of each sampler a pipeline names and its program drops, as from 26.2 the second pass
+and the hand's lightmap name every one their shaders declare: SceneSampler, LightmapSampler, GameLightSampler,
+SurfaceSampler and SurfacePaletteSampler, and TileSampler. Asked for Vulkan (`--graphics vulkan`), 26.2 started on
+OpenGL here ("Using graphics backend OpenGL"), and `glass` and `water` read as above (+50, +76, +55).
+
+With each pass binding only what its pipeline names, the same checks held on 1.21.11 and 26.3 NeoForge, on OpenGL:
+glass +50 and +50, water +77 and +77, the sunk strip +56 and +56, the wool +96 and +96, `stand-in` blueness 81 and
+83 standing in, and `glass-stand-in`, `particles` and `quiet` as before.
+
+Not played: 26.2 under Vulkan, whose source refuses a pipeline without a sampler its shader declares; Fabric; 26.1.2.
