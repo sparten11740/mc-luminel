@@ -1944,3 +1944,25 @@ agents' clients ran throughout.
 Not played: Fabric, 26.1.2 and 26.2; under Sodium or Iris; a consumer's own full-bright art; text in darker dyes.
 An item in a glow item frame, and full-bright art no brighter than white under the game's light, still take the
 light standing in as a lit surface does.
+
+## Glass's doorway control, 17 Nov 2026
+
+`glass-doorway` held with no light drawn: its shut doorway read +26 redder where the camera saw the red glass itself,
+1.75 and 2 blocks out, below the wall's top. It now reads the shut doorway only from 2.25 out, and asks that the light
+standing in raise the pad's blue past clear glass by `DOORWAY_BLUER` over the block's light alone. Standing in where it
+delivers less than the block's light, the light turns that light to its hue without adding to it, so the farthest spot
+reads +33 to +41, under LIT on two nodes, and a reach of 8 changed that by a point; at 4.5 and 4.75 out, where the light
+alone raised blue by 2, it read +11 and +20, and those spots are no longer read. With the light never added it read blue
+0 to 1 and the shut doorway 0 (26.3); with the kept hue codes put back, 8 to 54 apart along the line (1.21.11). Two unit
+tests pin a light shining through its nearest open face: a lamp in a corner whose nearest face is blocked, and a strip
+lifted into glass beside a floor; on the rule before, they read 1.0 past the lamp's far side and white through the
+glass.
+
+| | `glass-doorway`: most apart; blue raised, nearest to farthest; shut, redder |
+|---|---|
+| 1.21.11 NeoForge | 2, twice; +61 to +41, +59 to +40; +49, +53 |
+| 26.3 NeoForge | 2, twice; +54 to +35, +54 to +34; +53, +53 |
+| 1.21.1 NeoForge, Sable 2.0.6 | 2, twice; +51 to +33, +52 to +33; +53, +48 |
+
+Played before and after the full-bright fix above; the other glass checks and `quiet` held on every row. Not played:
+Fabric, 26.1.2 and 26.2.
