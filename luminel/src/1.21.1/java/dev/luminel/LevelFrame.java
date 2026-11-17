@@ -3,6 +3,8 @@ package dev.luminel;
 import dev.luminel.backend.Frame;
 import dev.luminel.render.DebugLines;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4fc;
@@ -26,9 +28,23 @@ public final class LevelFrame {
      */
     public static void atOpaque(LuminelClient client, Matrix4fc modelView, Vec3 cameraPos, Frustum cullFrustum) {
         if (!client.shaderPackInUse()) {
+            drawHeldBack(client);
             client.drawFrame(frame(modelView, cameraPos, cullFrustum));
         }
         DebugLines.draw(client.debug(), client.registry(), cameraPos);
+    }
+
+    /**
+     * Draws the items in the level (in frames, dropped, held, on display) and banners' and shields' patterns, which the
+     * game holds back past this moment, so the lights fall on them as on the rest of the opaque world.
+     */
+    private static void drawHeldBack(LuminelClient client) {
+        if (client.mayDraw()) {
+            MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+            buffers.endBatch(Sheets.translucentCullBlockSheet());
+            buffers.endBatch(Sheets.bannerSheet());
+            buffers.endBatch(Sheets.shieldSheet());
+        }
     }
 
     /**

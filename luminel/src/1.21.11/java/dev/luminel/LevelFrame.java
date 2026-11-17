@@ -7,6 +7,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4fc;
+//? if <26.1 {
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.Sheets;
+//?}
 
 /**
  * Hands the client the frame of the level on the main render target at the moments the loaders' wiring hands over,
@@ -40,9 +44,25 @@ public final class LevelFrame {
         }
         *///?}
         if (!client.shaderPackInUse()) {
+            //? if <26.1
+            drawHeldBack(client);
             client.drawFrame(frame(modelView, cameraPos, cullFrustum));
         }
     }
+
+    //? if <26.1 {
+    /**
+     * Draws the items in the level (in frames, dropped, held, on display) and shields' patterns, which 1.21.11 holds
+     * back past this moment, so the lights fall on them as on the rest of the opaque world.
+     */
+    private static void drawHeldBack(LuminelClient client) {
+        if (client.mayDraw()) {
+            MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+            buffers.endBatch(Sheets.translucentItemSheet());
+            buffers.endBatch(Sheets.shieldSheet());
+        }
+    }
+    //?}
 
     /**
      * Once the whole level is drawn: draws the lights over a shader pack's finished picture, while one is in use, and

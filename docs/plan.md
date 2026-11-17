@@ -440,6 +440,18 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   bobbing)
   inverted in the shader from 1.21.11 on; on 1.21.1 the game's projection (`RenderSystem`'s, with view bobbing)
   inverted in the shader too, and the events' view.
+- **Items under the first pass** (17 November 2026). A consumer saw a diamond sword in a frame go dark slate under a red
+  run standing in, on 26.3. That is the stand-in working: the sword kept the wall's share of each channel (green 0.52 of
+  the game's against the wall's 0.51), a cyan blade reflecting little red. The fault lay on 1.21.1 and NeoForge's
+  1.21.11, where the game holds the items in the level (in frames, dropped, held, on display) back past the opaque
+  moment, in a translucent batch of its own, with shields' patterns (and banners' on 1.21.1): they kept the warm game
+  light, lit on 1.21.11 only by the second pass at 0.4 and on 1.21.1 not at all, as the depth for that pass was copied
+  after them. `LevelFrame.atOpaque` now ends those batches before the lights, in a frame that may draw; 26.x draws its
+  items cutout among the solid features, and Fabric's 1.21.11 moment came after them already. Truly translucent block
+  items (stained glass) stay with the second pass. Not covered: 1.21.11 with Fabulous graphics, which draws items into a
+  target of their own, unlit before and after (`stand-in-item` fails there); lighting it would take a pass of its own
+  over that target. Rejected: a mixin moving the moment to just before the translucent terrain, which would light the
+  block outline and the gizmos too.
 - **Shading**: additive (the light's own colour, but for some of a strongly coloured surface's, below). The scene and
   hue shapings, which multiplied the light by the scene's colour or hue and were kept for comparison behind
   `/luminel shaping`, went on 16 November 2026: no play test played them, and surface colour, stand-ins and the gain
@@ -1010,8 +1022,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   the first pass found it, so no copy is taken. That target's colour is premultiplied and the composite adds it over
   what lies behind, so light screened into it lands on the picture as light added: it is screened against the
   translucent layer alone, not against the lit floor behind it, and a pool reads a little redder than with Fancy
-  graphics (+88 against +77, docs/checks.md). Item entities, weather and clouds have targets of their own too and
-  stay unlit, as with Fancy graphics; particles in theirs take the lights in their own shader (Particles, below).
+  graphics (+88 against +77, docs/checks.md). Weather and clouds have targets of their own too and stay unlit, as
+  with Fancy graphics, and so do 1.21.11's items (Items under the first pass, above); particles in theirs take the
+  lights in their own shader (Particles, below).
 - **26.3** (17 November 2026): its main pass draws the solid world and, with classic transparency, the translucent
   one in a single open render pass, and until now our one pass followed it: translucents were lit as surfaces and
   the floor under water not at all. A mixin (`SolidPassMixin`, each loader's, not required) now hands over the end of

@@ -651,7 +651,9 @@ the build: change the example and its copy together, and the guide's prose with 
   debug overlay's lines (the game's gizmos from 1.21.11, gathered from `LevelFrame.beforeLevel`; its line render type
   on 1.21.1, after block entities and the lights), `LevelFrame` the frame at each moment the wiring hands over (before
   the level, the opaque world drawn, the whole level drawn), which decides by whether a shader pack is in use at which
-  the lights go, and `platform/<loader>/<Loader>Rendering` the wiring of the game's render events to it, which hands
+  the lights go, and on 1.21.1 and 1.21.11 first draws the batches the game holds back past the opaque moment (the
+  items in the level and shields' patterns, on 1.21.1 banners' too), so the lights fall on them as on 26.x's cutout
+  items, and `platform/<loader>/<Loader>Rendering` the wiring of the game's render events to it, which hands
   the frame over before the level is drawn too: as the level's render state is extracted from 1.21.11 (NeoForge's
   `ExtractLevelRenderStateEvent`, Fabric's `END_EXTRACTION`), and on 1.21.1 once the sky is drawn (NeoForge's
   `AFTER_SKY`) or the frustum is set up (Fabric's `AFTER_SETUP`), and puts Luminel's line on the debug screen on
