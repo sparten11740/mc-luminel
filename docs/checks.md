@@ -1847,3 +1847,31 @@ wherever a light reaches it failed the glowing bar (-13 to -21 for every kind by
 pass's light on held-off dust not excused, light blocks of level 0 and a white strip, the control failed (dust +55, held
 off +70), the light blocks' reading (red -1, blue -1) and the strip lit plainly (red share 0.325 against 0.253 unlit).
 Under `--backend none` the check is skipped, as before: the status says `particles=off`.
+
+## A thin model's face beside a light standing in, 17 Nov 2026
+
+A strip whose bars lie a sixteenth thick against its block's far side, its light along their middle, had its emissive
+faces dimmed twice by the light's strength: a pixel stepped a sixteenth back from a bar's face landed in the block
+behind, not the light's own (docs/plan.md 5). `stand-in-own-face`: the light-blue strip (60C8FF, reach 12) over light
+blocks of level 12 on the pad, a white carpet in the middle cell, the strip lying inside it a 32nd over the pad,
+standing in, at full and then at half intensity. The carpet's top by the game's light alone, at full and at half:
+
+| | before | now |
+|---|---|---|
+| 1.21.11 NeoForge | 199 181 176; 115 172 247; 90 118 183 | 196 177 173; 196 177 172; 197 178 174 |
+| 26.3 NeoForge | not played | 197 180 178; 198 181 178; 199 181 179 |
+| 1.21.1 NeoForge, Sable 2.0.6 | not played | 186 176 172; 188 178 174; 185 174 171 |
+
+At half the pad a block beside it rose 0.52 of its lift at full before, and 0.53, 0.50 and 0.53 now; the strip stood
+in for its four light blocks. The screenshots show the carpet recoloured and dimmed blue before, and as the game lights
+it now, the pad round it blue.
+
+Played after on the three nodes, each held: `stand-in` blueness +81, +83, +74 (1.21.11, 26.3, 1.21.1); `stand-in-dim`
+0.51 to 0.55; `stand-in-warm`, `stand-in-fade`, `stand-in-facing` (pink 0.48 to 0.51), `stand-in-graze` (0.20 to 0.22
+at 0.2), `stand-in-item` (+28, +28, +23 against +31, +33, +24); `own-glow` tops moved 0 to 2; `stand-in-first` the
+icing within 1 of its own; `particles` the smoke by the strip standing in 0.473, 0.467, 0.460 against 0.473, 0.469,
+0.465 lit plainly; `hand`, its light standing in for no block as plainly lit; `strip-room` 2.7 on 1.21.11 and 1.5 on
+1.21.1 times the strips with neither, other clients running (26.3 untimed); `quiet`, on 1.21.1 with Sable.
+
+Not played: the consumer's own strips, whose faces this was for; Fabric, 26.1.2 and 26.2; under Sodium, Iris or a
+shader pack. A model thinner than a 32nd on its block's far side, glow lichen's, still takes the light standing in.
