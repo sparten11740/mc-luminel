@@ -447,8 +447,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   surface is taken for a mid grey (0.4 of white); that light too dim to show colours (from 0.2 to 0.35; a closed room
   at night reads 0.1, moonlight 0.49), where a surface gives only its brightness, so a lamp in a dark room keeps its
   own colour on walls as dark as they are (until 16 November 2026 it kept its strength there too, see the dim room
-  below; since 17 November a block's own colour is known in any light, see the surface grid below, and these gates
-  hold only for what is no such block);
+  below; since 17 November a block's brightness comes from the surface grid below where the picture is too dim, its
+  hue behind the same gate);
   and a pixel too dark for its hue to be more than 8-bit rounding (0.04 to 0.08) gives only its
   brightness. Beyond the grid's 48 blocks, fading in from 40, and for a light aboard one of Sable's ships,
   whose blocks the game lights by their plot's light, a surface is taken to lie in the light that light hangs in
@@ -813,18 +813,20 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   deviation of rounding itself, 26.3 at Moody kept 0.29 to 0.30 of blackstone's contrast of 0.36, under `dim-room`'s
   bar. Stone (0.09), planks and bricks (0.14 to 0.21) read off the picture in that room much as before, their
   texture hiding its steps. In the open, at noon and at midnight, ten blocks under a white light read within 2 of 255
-  with the grid and without (black concrete at midnight 7 10 16 against 11 12 16). The colour's hue counts in the
-  dark too, where the picture's did not: a lamp in a dark room shows on lime wool as lime and barely on a wall of its
-  opposite colour, as in a lit room, where it kept its own colour before (the blue lamp in the red wool room leaves
-  its floor 16 4 28 of 255 where it read 16 4 113; that decision of 16 November, a lamp's own colour on any wall of
-  a dark room, is given up for walls that keep their colours). A pixel in no block with a colour
+  with the grid and without (black concrete at midnight 7 10 16 against 11 12 16). The colour's hue waits for
+  the game's light as the picture's does (0.2 to 0.35): dimmer, the block's colour is a grey as bright as its
+  brightest channel, so a lamp in a dark room still keeps its own colour on a wall of any other, the decision of 16
+  November. As first landed the hue counted in the dark too, and the blue lamp in the red wool room left its floor
+  16 4 28 of 255; with the grey it reads 29 31 113, blueness +89, as before the grid, and the `dark-wall` play test
+  holds it to +70 on every tree. A pixel in no block with a colour
   (an entity, a block entity, a plant, anything beyond the grid's 48 blocks or aboard a ship) is read as before; one
   standing in a slab's or a stair's cell, and a decal thinner than a thirty-second of a block (redstone dust, glow
   lichen), takes that block's colour as far as the picture is too dim to say otherwise. The `dim-wall` play test
   reads the grey concrete wall of the closed room every eighth of a block under a red light: the largest step from
   the slope round it 0.5 to 1.3 of 255 at the default and the Moody brightness, 5.1 to 19.5 read off the picture
-  alone (`--surface-grid off`); `dim-room`'s blackstone keeps its contrast (0.34 to 0.37 under the strip, 0.30
-  to 0.40 alone). The pass in that room on 1.21.11 NeoForge (one light, every pixel of the view lit and reading the grid), by
+  alone (`--surface-grid off`); the wall's red rises to 64 to 67 with the block a grey, 56 to 59 while its hue
+  counted; `dim-room`'s blackstone keeps its contrast (0.34 to 0.37 under the strip, 0.30 to 0.40 alone). The pass
+  in that room on 1.21.11 NeoForge (one light, every pixel of the view lit and reading the grid), by
   its timer at the dev client's window, main's shaders and these in turn, five rounds, other agents' clients running
   throughout: 1.63 to 2.02 ms before and 1.90 to 2.24 with the grid, 0.22 to 0.28 more each round, about an eighth
   of the pass, and more than two texels should cost. Shaders cut short in turn put it on the read: with no block

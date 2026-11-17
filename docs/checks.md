@@ -1349,14 +1349,19 @@ in the closed room (red terracotta, blackstone, leaves, grass and dirt, a booksh
 planks, with oak and spruce slabs and stone stairs before it) under a warm white lamp, a light block of level 3 on the
 floor, shot with the grid and without at both settings on all three: without, at Moody every block is one beige with
 the contours of the picture's steps over the walls and ceiling, and at the default the wool and terracotta are greyed;
-with it each is its own colour at both, the walls smooth, the bookshelf and the bricks keeping their pattern. A
-bookshelf's books are one brown at Moody, where the picture holds no hue. A stone wall in the dim-wall scene reads the
-same row with and without (59 61 61 67 73 71 79 against 59 61 61 67 72 72 79), its texture hiding the steps.
+with it, as first landed, each was its own colour at both, the walls smooth, the bookshelf and the bricks keeping
+their pattern. Since the block's hue waits for the game's light (below), in so dark a room every block takes the
+lamp's own colour again, as bright as the block is, and the walls stay smooth (shot again on 1.21.11 NeoForge). A
+stone wall in the dim-wall scene reads the same row with and without (59 61 61 67 73 71 79 against 59 61 61 67 72 72
+79), its texture hiding the steps.
 
 A blue lamp in the closed red wool room (reach 3, 1.5 blocks up), the floor under it, 1.21.11 NeoForge: 16 4 3 by the
-game's light alone; 16 4 113 off the picture; 16 4 28 with the grid, the wool's own colour counting in the dark as in
-a lit room. In the open, ten blocks in a row under a white strip at noon and at midnight read within 2 of 255 with and
-without, black concrete at midnight 7 10 16 against 11 12 16.
+game's light alone; 16 4 113 off the picture; 16 4 28 with the grid as first landed, the wool's own colour counting in
+the dark. That gave up the lamp's own colour on a dark wall (docs/plan.md 5), so the block's colour now counts as a
+grey of its brightness until the game's light shows hues: 29 31 113, blueness +89, on 1.21.11 and 1.21.1 NeoForge and
+29 31 112 on 26.3, which `dark-wall` holds to +70. With it `dim-wall` reads 0.6 to 1.3 on the three, and `dim-room
+surface strength colours steady quiet` hold on them. In the open, ten blocks in a row under a white strip at noon and
+at midnight read within 2 of 255 with and without, black concrete at midnight 7 10 16 against 11 12 16.
 
 Cost (docs/plan.md 5): the pass in the dim-wall room on 1.21.11 NeoForge, main's shaders and these in turn, five
 rounds, 1.63 to 2.02 ms before and 1.90 to 2.24 with the grid, 0.22 to 0.28 more each round, other agents' clients

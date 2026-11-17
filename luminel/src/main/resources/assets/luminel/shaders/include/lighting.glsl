@@ -355,15 +355,21 @@ float luminelPictureCounts(LuminelBlock block, vec3 lightOn) {
 // (LUMINEL_SURFACE_WHITE), weighed against the block's own colour as luminelPictureCounts says. A plain block in dim
 // light is its one colour, free of the contours of the picture's few dark levels; a patterned one keeps its pattern,
 // and every block the picture's detail where the light is bright. A pixel without a block's colour is a mid grey
-// until the game's light shows anything, and where that light or the pixel is too dim for a hue gives only its
-// brightness, so a dark room's walls keep their texture.
+// until the game's light shows anything. Where the game's light is too dim for a hue (LUMINEL_HUE_DIM) a surface gives
+// only its brightness, the block's colour and the picture alike, so a dark room's walls keep their texture and a lamp
+// its own colour on them.
 vec3 luminelSurface(vec3 scene, vec3 gameLight, float shading, LuminelBlock block) {
     vec3 lightOn = max(gameLight * shading, vec3(LUMINEL_SURFACE_LEAST_LIGHT));
     float light = max(max(gameLight.r, gameLight.g), gameLight.b);
-    float seen = smoothstep(LUMINEL_SURFACE_UNSEEN, LUMINEL_SURFACE_SEEN, max(max(scene.r, scene.g), scene.b))
-        * smoothstep(LUMINEL_HUE_DIM, LUMINEL_HUE_LIT, light);
+    float hued = smoothstep(LUMINEL_HUE_DIM, LUMINEL_HUE_LIT, light);
+    float seen = hued
+        * smoothstep(LUMINEL_SURFACE_UNSEEN, LUMINEL_SURFACE_SEEN, max(max(scene.r, scene.g), scene.b));
     vec3 own = scene / lightOn;
-    vec3 colour = mix(vec3(LUMINEL_SURFACE_UNKNOWN * LUMINEL_SURFACE_WHITE), block.colour, block.counts);
+    // The block's colour, a grey as bright while the game's light is too dim for a hue, as the picture's reading is:
+    // a lamp in a dark room keeps its own colour on a wall of any other.
+    float blockBrightest = max(max(block.colour.r, block.colour.g), block.colour.b);
+    vec3 colour = mix(vec3(LUMINEL_SURFACE_UNKNOWN * LUMINEL_SURFACE_WHITE),
+        mix(vec3(blockBrightest), block.colour, hued), block.counts);
     float counts = mix(smoothstep(LUMINEL_SURFACE_DIM, LUMINEL_SURFACE_LIT, light),
         luminelPictureCounts(block, lightOn), block.counts);
     // Too dim for a hue, the picture says only how bright the pixel is against that colour.

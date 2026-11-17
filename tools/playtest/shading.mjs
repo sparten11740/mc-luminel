@@ -54,10 +54,44 @@ const DIM_WALL_HALF = 3;
 const DIM_WALL_APART = 1 / 8;
 const DIM_WALL_SPOT = 1 / 40;
 const DIM_WALL_BRIGHTNESS = { default: 0.5, Moody: 0 };
+// The dark wall check's closed room of red wool: how far east of the start, its half width and height inside, in
+// blocks, and the least a blue lamp must turn its floor bluer: with the wool's hue taken in the dark it read +25.
+const DARK_WALL_EAST = 30;
+const DARK_WALL_HALF = 4;
+const DARK_WALL_HEIGHT = 5;
+const DARK_WALL_LIT = 70;
 // The least red the light must show on the wall, and the most its red may step between two places beyond its slope
 // either side of them: read off the picture alone, its rounding divided by the game's light, it stepped 5 to 19.
 const DIM_WALL_LIT = 30;
 const DIM_WALL_STEP = 3.5;
+
+/**
+ * A blue lamp in a closed room of red wool, east of the start: how much bluer the floor under it turns, and its
+ * colour there.
+ */
+function checkDarkWall(node, start) {
+  const [x, y, z] = start.map(Math.floor);
+  const centre = [x + DARK_WALL_EAST + 0.5, y, z + 0.5];
+  const [cx, , cz] = centre.map(Math.floor);
+  const room = `${cx - DARK_WALL_HALF} ${y - 1} ${cz - DARK_WALL_HALF} ${cx + DARK_WALL_HALF} `
+    + `${y + DARK_WALL_HEIGHT} ${cz + DARK_WALL_HALF}`;
+  const spots = { floor: centre };
+  try {
+    must(node, `server fill ${room} minecraft:red_wool hollow; luminel:light clear; `
+      + `camera at ${pos(over(centre, DARK_WALL_HEIGHT - 0.5))} look ${pos(centre)}`);
+    const before = read(node, "", spots);
+    const lit = read(node, addLight("lamp", over(centre, LIGHT_HEIGHT), "blue"), spots);
+    photograph(node, "dark-wall");
+    const bluer = change(before, lit, "floor", "b");
+    expect(bluer >= DARK_WALL_LIT,
+      "a blue lamp in a dark room of red wool keeps its own colour on the floor, as dark as the wool is",
+      `blueness +${bluer}; the floor ${["r", "g", "b"].map((c) => Math.round(before.floor[c])).join(" ")} by the `
+        + `game's light alone, ${["r", "g", "b"].map((c) => Math.round(lit.floor[c])).join(" ")} under the lamp`);
+  } finally {
+    send(node, "?luminel:light clear");
+    send(node, `?server fill ${room} minecraft:air`);
+  }
+}
 
 function checkOverlap(node, start) {
   const centre = layPad(node, start);
@@ -256,6 +290,8 @@ export const CHECKS = [
     about: "light takes on a surface's own colour: less on lime wool, little on black, all of it on the white pad" },
   { name: "dim-wall", needs: ["drawing", "own-shading"], run: checkDimWall,
     about: "a plain grey wall in a dim room reads smooth under a light, free of the picture's rounding contours" },
+  { name: "dark-wall", needs: ["drawing", "own-shading"], run: checkDarkWall,
+    about: "a lamp in a dark room keeps its own colour on a wall of another: blue on red wool" },
   { name: "game-fog", needs: ["drawing", "own-shading"], run: checkGameFog,
     about: "the game's own fog thins a pool with the surface under it: water, blindness, the render distance's edge" },
   { name: "glow-fog", needs: ["drawing", "after-lights", "own-shading"], run: checkGlowFog,

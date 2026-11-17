@@ -241,6 +241,9 @@ the build: change the example and its copy together, and the guide's prose with 
   brightness: red rises to 30 at least and no place steps more than 3.5 from the slope of the four round it (0.5 to
   1.3 played). It fails under `--surface-grid off` (5.1 to 19.5), the surface's colour then read off the picture's few
   dark levels alone, which shows as contours.
+- `dark-wall`: a blue lamp (reach 3, 1.5 blocks up) in a closed room of red wool turns the floor under it bluer by 70
+  at least (+89 played, 29 31 113): in a dark room a lamp keeps its own colour on a wall of any other, the block's
+  colour counting as a grey until the game's light shows hues. With the wool's hue taken in the dark it read +25.
 - `game-fog`: the water's fog ends at 24 blocks with the player out of it, and blindness's runs from 1.25 to 5, so
   the pool is fogged once and not twice. It fails under `--game-fog off` (water +96 from both heights, at noon as
   much far as near).
@@ -521,7 +524,9 @@ the build: change the example and its copy together, and the guide's prose with 
   `render/BlockSurfaces`), times the game's tint where the block stands, only for blocks one can run into, forgotten
   when the game loads its models again; the shader (`luminelSurface`) weighs the picture's reading of a surface
   against its block's colour by how much of it the block's texture explains against the picture's rounding, so a
-  plain block in dim light is one colour, free of contours, and a patterned one keeps its pattern;
+  plain block in dim light is one colour, free of contours, and a patterned one keeps its pattern; where the game's
+  light is too dim for a hue (below 0.2 to 0.35) that colour counts as a grey of its brightness, so a lamp keeps its
+  own colour on a dark wall;
   `render/GameLight` the game's block and sky light where each light hangs, packed as the texel of the game's
   lightmap, which the shader takes surfaces beyond the grid, and those lit by a light aboard a ship, to lie in,
   `render/StandIns` the game's light without the blocks lights stand in for, a second `GameLightGrid` kept by
