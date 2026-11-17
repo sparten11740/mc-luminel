@@ -38,7 +38,7 @@ const WINDOWS = ["red", "blue", "green"];
 const WINDOW_CAMERA = [7, 4, -5];
 // A white strip lying on the glass's western face, facing west, as on a window's room side: its height over the pad,
 // half length and reach, and how far west of it the pad is read, in blocks; a pane's face lies so far into its block.
-// Each red wall is held to the clear one of its shape, which tints nothing.
+// Each red wall is held to the clear one of its shape, which tints nothing, and that must light the pad by LIT.
 const ON_GLASS_HIGH = 1.5;
 const ON_GLASS_HALF = 2;
 const ON_GLASS_REACH = 12;
@@ -191,6 +191,7 @@ function checkGlassStrip(node, start) {
   const centre = layPad(node, start);
   const face = Math.floor(centre[0]) + WALL_EAST;
   const lit = {};
+  const dark = {};
   try {
     for (const [red, clear, into] of ON_GLASS_WALLS) {
       const lies = face + into;
@@ -198,19 +199,26 @@ function checkGlassStrip(node, start) {
       const spots = Object.fromEntries(ON_GLASS_SPOTS.map((off, at) => [`w${at}`, [lies - off, centre[1], centre[2]]]));
       const strip = `luminel:light add strip ${ends.map(pos).join(" ")} colour=white reach=${ON_GLASS_REACH} `
         + "facing=-1,0,0";
+      fillBlocks(node, wallBlocks(centre), clear);
+      send(node, "?luminel:light remove strip");
+      dark[clear] = read(node, "", spots);
       for (const block of [clear, red]) {
         fillBlocks(node, wallBlocks(centre), block);
         lit[block] = read(node, strip, spots);
       }
       photograph(node, `glass-strip-${red}`);
     }
+    const spotNames = ON_GLASS_SPOTS.map((off, at) => `w${at}`);
     const channels = (red, clear, spot) => ["r", "g", "b"].map((ch) => Math.abs(lit[red][spot][ch]
       - lit[clear][spot][ch]));
-    const moved = ON_GLASS_WALLS.map(([red, clear]) => Math.round(Math.max(...ON_GLASS_SPOTS
-      .flatMap((off, at) => channels(red, clear, `w${at}`)))));
-    expect(moved.every((most) => most < STILL),
+    const moved = ON_GLASS_WALLS.map(([red, clear]) => Math.round(Math.max(...spotNames
+      .flatMap((spot) => channels(red, clear, spot)))));
+    const lights = ON_GLASS_WALLS.map(([, clear]) => Math.round(Math.min(...spotNames
+      .map((spot) => lit[clear][spot].r - dark[clear][spot].r))));
+    expect(moved.every((most) => most < STILL) && lights.every((least) => least >= LIT),
       "a white strip lying on red glass or a red pane, facing away, lights the room before it as on clear glass",
-      `the most a channel moves from clear glass: on the red glass ${moved[0]}, on the red pane ${moved[1]}`);
+      `the most a channel moves from clear glass: on the red glass ${moved[0]}, on the red pane ${moved[1]}; `
+        + `on clear glass the strip raises red by at least ${lights[0]}, on clear panes ${lights[1]}`);
   } finally {
     send(node, `?server fill ${wallBlocks(centre)} minecraft:air`);
     send(node, "luminel:light remove strip");
