@@ -66,7 +66,8 @@ public final class LitFrame {
     /**
      * Quads blended over the picture by their alpha, drawn back to front once every mod has been called. They go
      * ahead of translucent blocks and write no depth, so a glow hung in the air shows behind water or stained glass
-     * farther back.
+     * farther back. Where Luminel draws once those are drawn (26.3 without its mixin, a shader pack's picture), they
+     * go over them.
      */
     public LitQuads quads() {
         return quads;
@@ -80,9 +81,8 @@ public final class LitFrame {
     /**
      * Quads blended over the picture as {@link #quads()} are, but drawn once translucent blocks are: a placement
      * preview, a selection box or a marker shows over water and stained glass, and stays hidden behind those nearer
-     * than it, as behind any block, with Fabulous graphics too. Where the game hands Luminel no moment after its
-     * translucent blocks (26.3, should Luminel's mixin there not apply) they are drawn right after {@code quads()},
-     * so under water farther forward.
+     * than it, as behind any block, with Fabulous graphics too. Where Luminel draws once those are drawn (26.3
+     * without its mixin, a shader pack's picture), {@code quads()} go over them as well.
      */
     public LitQuads overlayQuads() {
         return overlayQuads;
