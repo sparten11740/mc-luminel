@@ -11,10 +11,10 @@ final class LuminelLamp {
     /** Leased: the light goes a second after the lamp last ticks, if nothing clears it first. */
     private final LightGroup light = LuminelApi.owner("mymod").group().lease(20);
 
-    /** Each client tick, on screen or not: a light in the middle of the block. */
+    /** Each client tick, on screen or not: a light in the middle of the block, standing in for its game light. */
     void tick(BlockPos pos) {
         light.set(List.of(PointLight.at(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5).colour(0xFFAA33)
-            .reach(Light.reachOfLevel(14))));
+            .reach(Light.reachOfLevel(14)).standingIn(true)));
     }
 
     /** As the block entity is removed: the light fades out. */

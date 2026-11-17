@@ -77,10 +77,10 @@ final class LuminelLamp {
     /** Leased: the light goes a second after the lamp last ticks, if nothing clears it first. */
     private final LightGroup light = LuminelApi.owner("mymod").group().lease(20);
 
-    /** Each client tick, on screen or not: a light in the middle of the block. */
+    /** Each client tick, on screen or not: a light in the middle of the block, standing in for its game light. */
     void tick(BlockPos pos) {
         light.set(List.of(PointLight.at(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5).colour(0xFFAA33)
-            .reach(Light.reachOfLevel(14))));
+            .reach(Light.reachOfLevel(14)).standingIn(true)));
     }
 
     /** As the block entity is removed: the light fades out. */
@@ -104,7 +104,8 @@ The block entity makes one at its first client tick where `LuminelCheck.lightsIn
   between ticks, so animate from the tick too.
 - `set(List.of())` switches the lamp off. Check a light level read from the block state first, as
   `Light.reachOfLevel(0)` throws.
-- Colour is `0xRRGGBB`, reach in blocks up to 32.
+- Colour is `0xRRGGBB`, reach in blocks up to 32. `standingIn(true)` has the light take the place of the block's own
+  game light, which would otherwise turn it pale (section 9); leave it out for a block that gives none.
 
 ## 3. Strips and other groups of lights
 
@@ -334,8 +335,8 @@ but not from behind them. Translucents stay unlit under the player's `"transluce
 
 ## 9. Coloured lamps that give off game light
 
-A lamp block's own game light turns a coloured light over it pale. Give the light `.standingIn(true)` and the reach
-of its block's light level, as `Light.reachOfLevel(12)` for level 12, and it stands in for that light.
+A lamp block's own game light turns a coloured light over it pale, so section 2's lamp stands in for it:
+`.standingIn(true)`, with the reach of its block's light level.
 
 ![End rods under a pink strip](images/stand-in.jpg)
 *End rods under a pink strip: pale over their warm game light (left), pink standing in for it (right).*
@@ -408,8 +409,8 @@ class LuminelLampTest {
     void theLampLightsItsBlockUntilItStopsTicking() {
         LuminelLamp lamp = new LuminelLamp();
         lamp.tick(new BlockPos(4, 64, -2));
-        assertEquals(List.of(PointLight.at(4.5, 64.5, -1.5).colour(0xFFAA33).reach(Light.reachOfLevel(14))),
-            luminel.lights(mymod));
+        assertEquals(List.of(PointLight.at(4.5, 64.5, -1.5).colour(0xFFAA33).reach(Light.reachOfLevel(14))
+            .standingIn(true)), luminel.lights(mymod));
         assertEquals(1F, lamp.shown());
         luminel.tick(20);
         assertEquals(List.of(), luminel.lights(mymod), "gone a second after the last tick");

@@ -28,8 +28,8 @@ class LuminelLampTest {
     void theLampLightsItsBlockUntilItStopsTicking() {
         LuminelLamp lamp = new LuminelLamp();
         lamp.tick(new BlockPos(4, 64, -2));
-        assertEquals(List.of(PointLight.at(4.5, 64.5, -1.5).colour(0xFFAA33).reach(Light.reachOfLevel(14))),
-            luminel.lights(mymod));
+        assertEquals(List.of(PointLight.at(4.5, 64.5, -1.5).colour(0xFFAA33).reach(Light.reachOfLevel(14))
+            .standingIn(true)), luminel.lights(mymod));
         assertEquals(1F, lamp.shown());
         luminel.tick(20);
         assertEquals(List.of(), luminel.lights(mymod), "gone a second after the last tick");

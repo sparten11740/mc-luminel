@@ -71,22 +71,13 @@ class GuideExamplesTest {
         lamp.clientTick();
         lamp.clientTick();
         assertEquals(List.of("lease 20", "set 1 lights", "set 1 lights"), luminel.calls());
-        assertEquals(List.of(PointLight.at(4.5, 64.5, -1.5).colour(0xFFAA33).reach(14)), luminel.lights(mymod));
+        assertEquals(List.of(PointLight.at(4.5, 64.5, -1.5).colour(0xFFAA33).reach(14).standingIn(true)),
+            luminel.lights(mymod), "the lamp's colour, reaching as far as its block's light level, standing in");
         assertEquals(0F, lamp.haloStrength(), "Luminel draws the light whole, so the halo is gone");
         luminel.shown(0.25F);
         assertEquals(0.75F, lamp.haloStrength(), "the halo fades out as the light fades in");
         lamp.setRemoved();
         assertEquals(List.of(), luminel.lights(mymod));
-    }
-
-    @Test
-    void theNeonLampsLightStandsInForItsBlocksGameLight() {
-        NeonLamp lamp = new NeonLamp();
-        lamp.tick(new BlockPos(4, 64, -2), 0x60C8FF);
-        assertEquals(List.of(PointLight.at(4.5, 64.5, -1.5).colour(0x60C8FF).reach(12).standingIn(true)),
-            luminel.lights(mymod), "the lamp's colour, reaching as far as its block's light level, standing in");
-        lamp.removed();
-        assertEquals(List.of("lease 20", "set 1 lights", "clear group"), luminel.calls());
     }
 
     @Test
