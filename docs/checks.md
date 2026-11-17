@@ -1561,6 +1561,9 @@ In a light block of level 15 at the eye, the full block light the game draws glo
 rose from 48 to 185 to 188 (78 to 232 on 1.21.1) and a blue light at the eye moved its blueness by 0 on every row.
 That control shows what a player sees and little of the rule: the lightmap is all but white there, so the cap at
 white alone would hold it within a few levels. `quiet` held on 1.21.1 with Sable, and before on 1.21.1 Fabric.
+The row was dropped from `hand` the same day: by 1.21.11's lightmap shader block light 15 is within a few levels of
+white in every dimension, under darkness or a boss's darkening too (both at once, which is pulsing and needs a
+boss, would take red to about 0.55), so no reading the check can take tells the rule from the cap.
 
 Screenshots (every row): the wool pink-red by the light at the eye and by the one before the player, the moon's grey
 blue by the one behind and held off, white in the light block with the blue light on. On 1.21.11 NeoForge, before

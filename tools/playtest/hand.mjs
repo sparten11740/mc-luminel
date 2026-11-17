@@ -14,9 +14,6 @@ const NEAR = 1.5;
 const BEYOND = 5;
 // The wait once the wool is in hand, the hand raising it over some ticks, and once a light block's light has spread.
 const RAISED = "30t";
-// The least the wool brightens in a light block of level 15 at the eye, by which it is seen to be drawn at full
-// block light, as the game draws what glows.
-const GLOWS = 40;
 // A light-blue light at the eye standing in for a light block there: the block's level, the light's colour, the wait
 // for it to take the block over, and how much more of the wool's three channels red may be than by the light alone.
 const STAND_IN_LEVEL = 12;
@@ -45,8 +42,7 @@ function readWool(node, steps) {
 function checkHand(node, start) {
   const centre = layPad(node, start);
   const eye = over(centre, EYE);
-  const [x, y, z] = eye.map(Math.floor);
-  const glowBlock = `${x} ${y} ${z}`;
+  const eyeBlock = eye.map(Math.floor).join(" ");
   try {
     must(node, `camera reset; server tp @p ${pos(centre).replaceAll(",", " ")} 180 0; ${holds("white_wool")}; `
       + `wait ${RAISED}`);
@@ -70,17 +66,9 @@ function checkHand(node, start) {
       `before +${reddens(dark, before)}, behind +${reddens(dark, behind)}`);
     expect(Math.abs(reddens(dark, beyond)) <= STILL, "a red light whose reach ends short of the eye leaves it",
       `+${reddens(dark, beyond)}`);
-    const glow = readWool(node, `luminel:light remove hand; server setblock ${glowBlock} minecraft:light[level=15]; `
-      + `wait ${RAISED}`);
-    const glowLit = readWool(node, light(eye, "blue"));
-    photograph(node, "hand-glow-blue", true);
-    const moved = Math.round(tint(glowLit, "b") - tint(glow, "b"));
-    expect(glow.luma - dark.luma >= GLOWS && Math.abs(moved) <= STILL,
-      "drawn at full block light, as the game draws what glows, the wool keeps its colour by a blue light",
-      `luma ${Math.round(dark.luma)} dark, ${Math.round(glow.luma)} at full block light; blueness ${moved}`);
-    checkStandIn(node, eye, glowBlock);
+    checkStandIn(node, eye, eyeBlock);
   } finally {
-    send(node, `?luminel:hand on; ?luminel:light remove hand; ?server setblock ${glowBlock} minecraft:air; `
+    send(node, `?luminel:hand on; ?luminel:light remove hand; ?server setblock ${eyeBlock} minecraft:air; `
       + `?${holds("air")}`);
   }
 }
@@ -91,8 +79,7 @@ function checkHand(node, start) {
  */
 function checkStandIn(node, eye, block) {
   const blue = `luminel:light add hand ${pos(eye)} colour=${STAND_IN_COLOUR} reach=${LIGHT_REACH}`;
-  const lone = readWool(node, `luminel:light remove hand; server setblock ${block} minecraft:air; wait ${RAISED}; `
-    + blue);
+  const lone = readWool(node, `luminel:light remove hand; ${blue}`);
   const plain = readWool(node, `server setblock ${block} minecraft:light[level=${STAND_IN_LEVEL}]; wait ${RAISED}`);
   photograph(node, "hand-stand-in-plain", true);
   const standing = readWool(node, `luminel:light remove hand; ${blue} standin=on; wait ${STAND_IN_SETTLE}`);
@@ -107,6 +94,5 @@ function checkStandIn(node, eye, block) {
 export const CHECKS = [
   { name: "hand", needs: ["drawing", "hand"], run: checkHand,
     about: "white wool in the player's hand reddens by a red light at the eye and before them, not by one behind"
-      + " them or out of reach, keeps its colour at full block light and takes a light's hue standing in for a light"
-      + " block at the eye" },
+      + " them or out of reach, and takes a light's hue standing in for a light block at the eye" },
 ];
