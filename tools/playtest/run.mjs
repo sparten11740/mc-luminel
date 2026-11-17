@@ -19,6 +19,9 @@ export const RUN = {
 /** The backend drawing inside a shader pack that declares Luminel's contract (docs/shader-packs.md). */
 export const INSIDE_PACK = "shaderpack";
 
+/** Luminel's own renderer, whose visibility volumes alone tint light through glass. */
+export const OWN_RENDERER = "depth";
+
 /** How long a world may take to be made, joined or left, in seconds. */
 export const WORLD_SECONDS = 120;
 

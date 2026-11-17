@@ -316,9 +316,10 @@ public final class PlayTestCommands {
             .form(form -> form.keyword("op", "start").arg("at", ArgType.POSITION))
             .form(form -> form.keyword("op", "stop"))
             .help("from the next frame records, frame by frame, the colour, intensity and fade the light whose first"
-                + " end lies at <at> is handed to the backend with, how many blocks it is handed standing in for, and"
-                + " the client tick and partial tick the frame falls at; stop ends it and answers a row a frame, as"
-                + " its light was eased between ticks")
+                + " end lies at <at> is handed to the backend with, how many blocks it is handed standing in for,"
+                + " whether the backend showed it in the frame before rather than holding it back, and the client tick"
+                + " and partial tick the frame falls at; stop ends it and answers a row a frame, as its light was eased"
+                + " between ticks")
             .field("frames", "the frames recorded, at most ten seconds of them")
             .example("luminel:watch start 10.5,-58.5,3.5"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("glow", commands::glow)
@@ -675,7 +676,7 @@ public final class PlayTestCommands {
     private Result watch(CommandContext context, Args args) throws CommandException {
         if (args.word("op").equals("start")) {
             Position at = context.resolve(args.position("at"));
-            watched = new WatchedFrames(at.x(), at.y(), at.z());
+            watched = new WatchedFrames(at.x(), at.y(), at.z(), light -> client.activeBackend().showed(light));
             client.watchFrames(watched);
             return Result.ok(new Fields().put("frames", 0));
         }

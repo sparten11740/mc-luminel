@@ -190,10 +190,10 @@ the build: change the example and its copy together, and the guide's prose with 
   `strips`, `stand-ins`, `light-files`, `ships`, `diagnostics`), each module listing its checks in play order with their
   constants beside them; `pad.mjs` is the pad, wall and room they share, `run.mjs` the run's options and outcomes. A
   check is `{name, about, run, smoke, needs}`: `about` is its one description, which `--list` prints, and `needs` names
-  what it requires (`drawing`, `own-shading`, `shadows`, `stand-ins`, `spot-lights`, `after-lights`, `sable`,
-  `create`, `shader-pack`, `contract`, `pack-bloom`), judged from one `luminel:status` read as it starts. The first
-  unmet need skips the check, saying why, but for a backend drawing: its absence fails a plain run, where every tree's
-  renderer draws. Adding a check is adding it to its topic's module.
+  what it requires (`drawing`, `own-shading`, `shadows`, `glass-tint`, `stand-ins`, `spot-lights`, `after-lights`,
+  `sable`, `create`, `shader-pack`, `contract`, `pack-bloom`), judged from one `luminel:status` read as it starts.
+  The first unmet need skips the check, saying why, but for a backend drawing: its absence fails a plain run, where
+  every tree's renderer draws. Adding a check is adding it to its topic's module.
 - The checks of light read the picture on a white concrete pad at midnight, the daylight cycle off, from a camera ten
   blocks over its centre looking straight down, so no sky is in it: Blockpilot's `pixels name=@x,y,z r=0.3` gives a
   spot's mean colour, and a light's tint there is its channel over the mean of the other two (redness r - (g+b)/2).
@@ -263,6 +263,13 @@ the build: change the example and its copy together, and the guide's prose with 
   counting a light's own block, as Veil's own march does, leave `mounted` dark. Under `--backend veil` both play with
   Veil's occlusion: `walls` west +103 and east +38 without the wall and east 0 with it (ours +71, +33, 0), `mounted`
   +43 under the strip and +148 beside the lamp (ours +87, +79), where Veil's occlusion as it comes read +0 and +0.
+- `glass-tint`, `glass-strip`, `glass-stand-in` and `glass-blink` need our renderer with shadows (the volumes carry the
+  tint; Veil's lights pass glass as it is). `glass-tint` reads the `walls` pad with a white light: past red glass and
+  red panes +18 redder than the open pad, 0.81 of its red kept, where it read +0 and 1.00 before the tint; tinted
+  glass stops it (+37 past it before), and with `luminel:shadows off` red glass tints nothing. `glass-strip`: a strip
+  lying on red glass or a red pane reads as on clear glass to the bit. `glass-stand-in`: past the pane +47 redder and
+  0 warmer than the white light alone, where the stand-in light's own hue recoloured its block's leftover light white
+  (+2 redder before). `glass-blink` read every frame shown as glass came and went, as before.
 - `end`: a strip shaded from its nearest point, the end, only grazed the wall (+0). `cove`: a strip lit from half a
   block over itself lit the wall brightest half a block up (+67 against +79). `housing`: +0 on the carpet and +85
   beside it; with the lift given to every surface turned the strip's way the carpet read +165. `corner`: +83, +70 and
@@ -450,14 +457,14 @@ the build: change the example and its copy together, and the guide's prose with 
   and
   `luminel:watch start <x,y,z>` and `luminel:watch stop`, the second answering a row for each frame between
   them with the colour, intensity and fade the light at that place was handed to the backend with, how many blocks it
-  was handed standing in for (`stands_in`), and the client tick and partial tick of the frame
-  (`LuminelClient.watchFrames`); and `luminel:packs on|off <pack>`, turning the resource packs whose id holds that
-  on or off as the resource pack screen does, and `luminel:packs reload`, loading the game's resources again as F3+T
-  does. The status also says `block_lights` (the blocks and tags packs list, the blocks found round the camera, the
-  lights placed for them and what a frame spent on it), `entity_lights` (the items, entities and tags listed, the
-  entities looked at, those found lit, the lights placed and what a frame spent on it) and `block_lights_read`, how
-  often the packs were read; `luminel:entityshadows <n>` has that many of the nearest item and entity lights cast
-  shadows, for measuring what they cost. They
+  was handed standing in for (`stands_in`), whether the backend showed it the frame before (`showed`), and the client
+  tick and partial tick of the frame (`LuminelClient.watchFrames`); and `luminel:packs on|off <pack>`, turning the
+  resource packs whose id holds that on or off as the resource pack screen does, and `luminel:packs reload`, loading the
+  game's resources again as F3+T does. The status also says `block_lights` (the blocks and tags packs list, the blocks
+  found round the camera, the lights placed for them and what a frame spent on it), `entity_lights` (the items, entities
+  and tags listed, the entities looked at, those found lit, the lights placed and what a frame spent on it) and
+  `block_lights_read`, how often the packs were read; `luminel:entityshadows <n>` has that many of the nearest item and
+  entity lights cast shadows, for measuring what they cost. They
   place their lights as the test owner `luminel-test`, through the public API.
 
 ## Layout

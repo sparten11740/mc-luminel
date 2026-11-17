@@ -6,6 +6,7 @@ import dev.luminel.LuminelClient;
 import dev.luminel.lights.DrawnLight;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 import net.minecraft.client.Minecraft;
 
 /**
@@ -21,13 +22,16 @@ final class WatchedFrames implements LuminelClient.FrameWatcher {
     private final double x;
     private final double y;
     private final double z;
+    /** Whether the backend showed a light in the frame it last drew, rather than holding it back. */
+    private final Predicate<DrawnLight> showed;
     private final List<Fields> frames = new ArrayList<>();
 
-    /** Watches the light whose first end lies at that place, in world blocks. */
-    WatchedFrames(double x, double y, double z) {
+    /** Watches the light whose first end lies at that place, in world blocks, and whether the backend showed it. */
+    WatchedFrames(double x, double y, double z, Predicate<DrawnLight> showed) {
         this.x = x;
         this.y = y;
         this.z = z;
+        this.showed = showed;
     }
 
     /** Records the frame's partial tick and the light watched as handed, unless it is not among the frame's lights. */
@@ -38,7 +42,7 @@ final class WatchedFrames implements LuminelClient.FrameWatcher {
         }
         for (DrawnLight light : lights) {
             if (Math.abs(light.x1() - x) < NEAR && Math.abs(light.y1() - y) < NEAR && Math.abs(light.z1() - z) < NEAR) {
-                frames.add(describe(partialTick, light));
+                frames.add(describe(partialTick, light).put("showed", showed.test(light)));
                 return;
             }
         }

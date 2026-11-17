@@ -38,7 +38,7 @@ import * as packs from "./playtest/packs.mjs";
 import * as particles from "./playtest/particles.mjs";
 import * as ranking from "./playtest/ranking.mjs";
 import {
-  expect, failures, INSIDE_PACK, noBackend, packBlooms, PLAIN, RUN, skip, skipped, WORLD_SECONDS,
+  expect, failures, INSIDE_PACK, noBackend, OWN_RENDERER, packBlooms, PLAIN, RUN, skip, skipped, WORLD_SECONDS,
 } from "./playtest/run.mjs";
 import * as shading from "./playtest/shading.mjs";
 import * as ships from "./playtest/ships.mjs";
@@ -67,6 +67,8 @@ const NEEDS = {
     (status) => `backend ${status.backend}`),
   shadows: need((status) => status.shadows === true, "no shadows drawn here",
     (status) => `backend ${status.backend}, shadows ${status.shadows}`),
+  "glass-tint": need((status) => status.backend === OWN_RENDERER && status.shadows === true,
+    "glass tints only the shadows of Luminel's own renderer", (status) => `backend ${status.backend}`),
   translucents: need((status) => status.translucents === true,
     "no second pass lights translucent geometry here", (status) => `backend ${status.backend}`),
   particles: need((status) => status.particles !== "off", "the game's particles take no light here",

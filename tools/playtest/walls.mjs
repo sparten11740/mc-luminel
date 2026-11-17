@@ -1,8 +1,9 @@
-// The checks of lights among walls: two lights in a closed room, a wall's shadow, and lights on a wall or in a block.
+// The checks of lights among walls: two lights in a closed room, a wall's shadow, lights on a wall or in a block, and
+// light through stained glass, beside it and standing in behind it.
 import { must, send } from "../blockpilot.mjs";
 import {
-  addLight, buildRoom, change, fillBlocks, layPad, LIGHT_HEIGHT, LIT, onPad, over, photograph, pos, read,
-  ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE, STILL, wallBlocks, WALL_EAST,
+  addLight, buildRoom, CAMERA_HEIGHT, change, fillBlocks, layPad, LIGHT_HEIGHT, LIT, onPad, over, photograph, pos,
+  read, ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE, STILL, wallBlocks, WALL_EAST,
 } from "./pad.mjs";
 import { expect, RUN } from "./run.mjs";
 
@@ -25,6 +26,32 @@ const MOUNTED_REACH = 4;
 // east of its centre, in blocks.
 const LAMP_WEST = 3;
 const LAMP_SPOT_EAST = 1;
+// Glass: the wall's blocks, the white light hung where `walls` hangs its own; how much redder than the open pad the
+// spot past red glass reads and the share of the open pad's rise in red it keeps; the share of every channel's rise
+// clear glass keeps; the windows photographed and the camera east of the wall, its place from the pad's centre.
+const RED_GLASS = "red_stained_glass";
+const RED_PANE = "red_stained_glass_pane";
+const GLASS_REDDER = 10;
+const GLASS_KEEPS_RED = 0.7;
+const CLEAR_KEEPS = 0.9;
+const WINDOWS = ["red", "blue", "green"];
+const WINDOW_CAMERA = [7, 4, -5];
+// A white strip lying on the glass's western face, facing west, as on a window's room side: its height over the pad,
+// half length and reach, and how far west of it the pad is read, in blocks; a pane's face lies so far into its block.
+// Each red wall is held to the clear one of its shape, which tints nothing.
+const ON_GLASS_HIGH = 1.5;
+const ON_GLASS_HALF = 2;
+const ON_GLASS_REACH = 12;
+const ON_GLASS_SPOTS = [0.4, 2.5];
+const PANE_FACE = 7 / 16;
+const ON_GLASS_WALLS = [[RED_GLASS, "glass", 0], [RED_PANE, "glass_pane", PANE_FACE]];
+// A white light standing in for a light block in its block, west of red panes: the block's level, and the most the
+// pad may read warmer (green over blue) past the pane or before it than under the same light with no block, 0-255.
+const STAND_IN_GLASS_LEVEL = 12;
+const WARM_LEFT = 8;
+// The glass placed and broken by the lit light, and how long each stands, in ticks.
+const BLINK_BLOCKS = [RED_GLASS, "air", RED_PANE, "air"];
+const BLINK_TICKS = 10;
 
 function checkRoom(node, start) {
   const centre = buildRoom(node, start);
@@ -97,6 +124,148 @@ function checkMounted(node, start) {
   }
 }
 
+/** How much a spot reads warmer, green over blue, than another reading, 0-255. */
+function warmer(before, after, name) {
+  return Math.round(after[name].g - after[name].b - (before[name].g - before[name].b));
+}
+
+function checkGlassTint(node, start) {
+  const centre = layPad(node, start);
+  const spots = { west: onPad(centre, -WALL_SPOT_OFF), east: onPad(centre, WALL_SPOT_OFF) };
+  const wall = wallBlocks(centre);
+  try {
+    const dark = read(node, "", spots);
+    const open = read(node, addLight("lamp", over(centre, LIGHT_HEIGHT), "white", WALL_REACH), spots);
+    const through = {};
+    for (const block of [RED_GLASS, RED_PANE, "glass", "tinted_glass"]) {
+      fillBlocks(node, wall, block);
+      through[block] = read(node, "", spots);
+    }
+    fillBlocks(node, wall, RED_GLASS);
+    const unshadowed = read(node, "luminel:shadows off", spots);
+    must(node, "luminel:shadows on");
+    photographWindows(node, centre);
+    const rise = (after, channel) => after.east[channel] - dark.east[channel];
+    const red = (block) => [change(open, through[block], "east", "r"), rise(through[block], "r") / rise(open, "r")];
+    const [[glassRedder, glassKept], [paneRedder, paneKept]] = [red(RED_GLASS), red(RED_PANE)];
+    const clearKept = Math.min(...["r", "g", "b"].map((channel) => rise(through.glass, channel) / rise(open, channel)));
+    const clearRedder = change(open, through.glass, "east", "r");
+    const tinted = rise(through.tinted_glass, "r");
+    const westMoved = change(open, through[RED_GLASS], "west", "r");
+    const offMoved = change(open, unshadowed, "east", "r");
+    expect(glassRedder >= GLASS_REDDER && glassKept >= GLASS_KEEPS_RED && paneRedder >= GLASS_REDDER
+      && paneKept >= GLASS_KEEPS_RED && Math.abs(westMoved) < STILL,
+    "a white light behind red stained glass, or red panes, lights the pad beyond it red and the pad before it white",
+    `past the glass +${glassRedder} redder than the open pad, ${glassKept.toFixed(2)} of its red kept; past the panes`
+      + ` +${paneRedder}, ${paneKept.toFixed(2)}; before the glass ${westMoved}`);
+    expect(Math.abs(clearRedder) < STILL && clearKept >= CLEAR_KEEPS && Math.abs(tinted) < STILL
+      && Math.abs(offMoved) < STILL,
+    "clear glass passes the light as it is, tinted glass stops it, and with shadows off red glass tints nothing",
+    `clear glass ${clearRedder} redder, ${clearKept.toFixed(2)} of each channel kept; past tinted glass ${tinted}; `
+      + `shadows off ${offMoved}`);
+  } finally {
+    send(node, `?server fill ${wall} minecraft:air`);
+    send(node, "luminel:shadows on; luminel:light remove lamp");
+  }
+}
+
+/** Keeps screenshots of the light behind a window of each colour, from above and from beyond it, if the run does. */
+function photographWindows(node, centre) {
+  if (!RUN.shots) {
+    return;
+  }
+  const [east, up, south] = WINDOW_CAMERA;
+  const above = `camera at ${pos(over(centre, CAMERA_HEIGHT))} look ${pos(centre)}; wait ${SETTLE}`;
+  for (const colour of WINDOWS) {
+    fillBlocks(node, wallBlocks(centre), `${colour}_stained_glass`);
+    must(node, above);
+    photograph(node, `glass-${colour}`);
+    must(node, `camera at ${pos(onPad(over(centre, up), east, south))} look ${pos(onPad(centre, WALL_SPOT_OFF))}; `
+      + `wait ${SETTLE}`);
+    photograph(node, `glass-${colour}-beyond`);
+  }
+  must(node, above);
+}
+
+function checkGlassStrip(node, start) {
+  const centre = layPad(node, start);
+  const face = Math.floor(centre[0]) + WALL_EAST;
+  const lit = {};
+  try {
+    for (const [red, clear, into] of ON_GLASS_WALLS) {
+      const lies = face + into;
+      const ends = [-ON_GLASS_HALF, ON_GLASS_HALF].map((off) => [lies, centre[1] + ON_GLASS_HIGH, centre[2] + off]);
+      const spots = Object.fromEntries(ON_GLASS_SPOTS.map((off, at) => [`w${at}`, [lies - off, centre[1], centre[2]]]));
+      const strip = `luminel:light add strip ${ends.map(pos).join(" ")} colour=white reach=${ON_GLASS_REACH} `
+        + "facing=-1,0,0";
+      for (const block of [clear, red]) {
+        fillBlocks(node, wallBlocks(centre), block);
+        lit[block] = read(node, strip, spots);
+      }
+      photograph(node, `glass-strip-${red}`);
+    }
+    const channels = (red, clear, spot) => ["r", "g", "b"].map((ch) => Math.abs(lit[red][spot][ch]
+      - lit[clear][spot][ch]));
+    const moved = ON_GLASS_WALLS.map(([red, clear]) => Math.round(Math.max(...ON_GLASS_SPOTS
+      .flatMap((off, at) => channels(red, clear, `w${at}`)))));
+    expect(moved.every((most) => most < STILL),
+      "a white strip lying on red glass or a red pane, facing away, lights the room before it as on clear glass",
+      `the most a channel moves from clear glass: on the red glass ${moved[0]}, on the red pane ${moved[1]}`);
+  } finally {
+    send(node, `?server fill ${wallBlocks(centre)} minecraft:air`);
+    send(node, "luminel:light remove strip");
+  }
+}
+
+function checkGlassStandIn(node, start) {
+  const centre = layPad(node, start);
+  const spots = { west: onPad(centre, -WALL_SPOT_OFF), east: onPad(centre, WALL_SPOT_OFF) };
+  const [x, y, z] = over(centre, LIGHT_HEIGHT).map(Math.floor);
+  const cell = `${x} ${y} ${z} ${x} ${y} ${z}`;
+  try {
+    fillBlocks(node, wallBlocks(centre), RED_PANE);
+    const light = addLight("lamp", over(centre, LIGHT_HEIGHT), "white", WALL_REACH);
+    const dark = read(node, "", spots);
+    const white = read(node, light, spots);
+    must(node, "luminel:light remove lamp");
+    fillBlocks(node, cell, `light[level=${STAND_IN_GLASS_LEVEL}]`);
+    const game = read(node, "", spots);
+    const stood = read(node, `${light} standin=on`, spots);
+    photograph(node, "glass-stand-in");
+    const gameWarm = warmer(dark, game, "east");
+    const [eastWarm, westWarm] = [warmer(white, stood, "east"), warmer(white, stood, "west")];
+    const [eastRed, westRed] = [change(dark, stood, "east", "r"), change(white, stood, "west", "r")];
+    expect(gameWarm >= WARM_LEFT && eastRed >= GLASS_REDDER && eastWarm < WARM_LEFT && westWarm < WARM_LEFT
+      && Math.abs(westRed) < WARM_LEFT,
+    "a white light standing in behind a red pane takes its block's warm light out past the pane, leaving red",
+    `the game's light alone ${gameWarm} warmer past the pane; standing in, past it ${eastRed} redder than dark and `
+      + `${eastWarm} warmer than the light alone, before it ${westWarm} warmer and ${westRed} redder`);
+  } finally {
+    send(node, `?server fill ${wallBlocks(centre)} minecraft:air`);
+    send(node, `?server fill ${cell} minecraft:air`);
+    send(node, "luminel:light remove lamp");
+  }
+}
+
+function checkGlassBlink(node, start) {
+  const centre = layPad(node, start);
+  const at = over(centre, LIGHT_HEIGHT);
+  const wall = wallBlocks(centre);
+  try {
+    must(node, `${addLight("lamp", at, "white", WALL_REACH)}; wait ${SETTLE}`);
+    const changes = BLINK_BLOCKS.map((block) => `server fill ${wall} minecraft:${block}; wait ${BLINK_TICKS}t`);
+    must(node, `luminel:watch start ${pos(at)}; ${changes.join("; ")}`);
+    const { rows } = must(node, "luminel:watch stop");
+    const held = rows.filter((row) => !row.showed || row.fade < 1);
+    expect(rows.length >= BLINK_BLOCKS.length * BLINK_TICKS && held.length === 0,
+      "glass placed and broken by a lit light leaves it shown throughout, its old shadow kept meanwhile",
+      `${rows.length} frames, ${held.length} held back or faded`);
+  } finally {
+    send(node, `?server fill ${wall} minecraft:air`);
+    send(node, "luminel:light remove lamp");
+  }
+}
+
 export const CHECKS = [
   { name: "room", needs: ["drawing"], run: checkRoom,
     about: "a red and a blue light in a closed room tint the floor, each its own" },
@@ -104,4 +273,12 @@ export const CHECKS = [
     about: "a wall keeps a light off the pad behind it, unless shadows are off" },
   { name: "mounted", needs: ["drawing", "shadows"], run: checkMounted,
     about: "a strip on a wall's face and a light inside a lamp block light round them" },
+  { name: "glass-tint", needs: ["drawing", "glass-tint"], run: checkGlassTint,
+    about: "a white light behind red glass or panes lights the pad beyond red; clear glass passes, tinted stops it" },
+  { name: "glass-strip", needs: ["drawing", "glass-tint"], run: checkGlassStrip,
+    about: "a white strip lying on red glass or a pane, facing away, lights the room before it white" },
+  { name: "glass-stand-in", needs: ["drawing", "glass-tint", "stand-ins"], run: checkGlassStandIn,
+    about: "a white light standing in behind a red pane leaves red past it, none of its block's warm light" },
+  { name: "glass-blink", needs: ["drawing", "glass-tint"], run: checkGlassBlink,
+    about: "glass placed and broken by a lit light leaves it shown every frame" },
 ];
