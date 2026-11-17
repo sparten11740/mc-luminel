@@ -41,13 +41,18 @@ public final class LightBlocks {
      */
     static final int ABOARD_SHIP = GameLight.LEVELS * GameLight.LEVELS;
     /**
-     * Added to the colour's w too, once for a light placed standing in and once more for each
-     * {@link #STAND_IN_STEPS}th of how far it stands in for its blocks' game light; the shader's
+     * Added to the colour's w too for a light placed standing in: once, once more for each step of how far it stands
+     * in for its blocks' game light, and {@code STAND_IN_STEPS + 1} times for each step of its strength; the shader's
      * {@code LUMINEL_STANDS_IN}.
      */
     static final int STANDS_IN = 2 * ABOARD_SHIP;
     /** The steps a light's share of standing in for its block's game light is written in, as the shader's. */
-    static final int STAND_IN_STEPS = 255;
+    static final int STAND_IN_STEPS = 63;
+    /**
+     * The steps a standing-in light's strength is written in, as the shader's: its colour times intensity in its
+     * brightest channel, without its fade, held to 1. Its blocks' game light is given back at that strength.
+     */
+    static final int STAND_IN_STRENGTH_STEPS = 255;
 
     /** Writes each light's entry in the shadows' block, as {@link VisibilityVolumes} does. */
     public interface ShadowEntries {
@@ -130,7 +135,7 @@ public final class LightBlocks {
      * {@code tiled}: those reaching round the camera first; how many it wrote. A light is four vec4s in view space:
      * (one end, reach), (other end, inner cone's cosine), (colour times intensity and fade, the lightmap texel from
      * {@code gameLight}, plus {@link #ABOARD_SHIP} aboard a ship and, unless {@code standInShare} is negative, as for
-     * a light not placed standing in, {@link #STANDS_IN} and as much again for each step of it), (facing, zero for
+     * a light not placed standing in, {@link #STANDS_IN} times its marks for standing in), (facing, zero for
      * every way, outer cone's cosine); both cosines are {@link #OPEN_CONE_COSINE} without a cone. Ends are taken
      * relative to {@code camera} in doubles first, so a light far out keeps its place.
      */
@@ -172,11 +177,19 @@ public final class LightBlocks {
         entries.write(shadowsInto, light);
     }
 
-    /** The game's light where a light hangs, as its lightmap texel, marked with how far the light stands in. */
+    /**
+     * The game's light where a light hangs, as its lightmap texel, marked with how far the light stands in and its
+     * strength (see {@link #STANDS_IN}).
+     */
     private static int marked(DrawnLight light, ToIntFunction<? super DrawnLight> gameLight,
         ToDoubleFunction<? super DrawnLight> standInShare) {
         double share = standInShare.applyAsDouble(light);
-        int marks = share < 0 ? 0 : 1 + (int) Math.round(share * STAND_IN_STEPS);
+        if (share < 0) {
+            return gameLight.applyAsInt(light);
+        }
+        float strength = Math.min(1F, Math.max(light.red(), Math.max(light.green(), light.blue())) * light.intensity());
+        int marks = 1 + (int) Math.round(share * STAND_IN_STEPS)
+            + (STAND_IN_STEPS + 1) * Math.round(strength * STAND_IN_STRENGTH_STEPS);
         return gameLight.applyAsInt(light) + STANDS_IN * marks;
     }
 

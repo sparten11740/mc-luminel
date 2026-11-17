@@ -1,11 +1,16 @@
 package dev.luminel.render;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.luminel.lights.DrawnLight;
 import dev.luminel.lights.Ship;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.ToIntFunction;
@@ -151,10 +156,45 @@ class LightBlocksTest {
         blocks.writeLights(block, buffer(VisibilityVolumes.BLOCK_BYTES),
             (into, light) -> into.position(into.position() + VisibilityVolumes.ENTRY_BYTES), VIEW, CAMERA, lights,
             light -> 37, light -> (lights.indexOf(light) - 1) * 0.5, new TiledLights());
+        int fullStrength = (LightBlocks.STAND_IN_STEPS + 1) * LightBlocks.STAND_IN_STRENGTH_STEPS;
         assertEquals(37F, block.getFloat(44), "not placed standing in");
-        assertEquals(37F + 512F, block.getFloat(LightBlocks.LIGHT_BYTES + 44), "placed so, nothing taken over yet");
-        assertEquals(37F + 512F * 129, block.getFloat(2 * LightBlocks.LIGHT_BYTES + 44), "half way, 128 steps more");
-        assertEquals(37F + 512F * 256, block.getFloat(3 * LightBlocks.LIGHT_BYTES + 44), "wholly, all 255");
+        assertEquals(37F + 512F * (1 + fullStrength), block.getFloat(LightBlocks.LIGHT_BYTES + 44),
+            "placed so, nothing taken over yet, at full strength");
+        assertEquals(37F + 512F * (1 + 32 + fullStrength), block.getFloat(2 * LightBlocks.LIGHT_BYTES + 44),
+            "half way, 32 steps more");
+        assertEquals(37F + 512F * (1 + 63 + fullStrength), block.getFloat(3 * LightBlocks.LIGHT_BYTES + 44),
+            "wholly, all 63");
+    }
+
+    @Test
+    void theStandInMarksAreTheShadersSteps() throws IOException {
+        String lighting;
+        try (InputStream in = getClass().getResourceAsStream("/assets/luminel/shaders/include/lighting.glsl")) {
+            assertNotNull(in, "lighting.glsl is in the jar");
+            lighting = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+        assertTrue(lighting.contains("const int LUMINEL_STANDS_IN = 2 * LUMINEL_ABOARD_SHIP;"));
+        assertTrue(lighting.contains("const int LUMINEL_STAND_IN_STEPS = " + LightBlocks.STAND_IN_STEPS + ";"));
+        assertTrue(lighting.contains("const int LUMINEL_STAND_IN_STRENGTH_STEPS = "
+            + LightBlocks.STAND_IN_STRENGTH_STEPS + ";"));
+    }
+
+    @Test
+    void aLightStandingInIsMarkedWithItsStrengthWithoutItsFadeHeldToOne() {
+        Ship ship = new Ship(UUID.randomUUID(), 0, 0, 0, 1, 1, 1, new Matrix4d());
+        List<Light> lights = List.of(
+            new Light(CAMERA.x + 1, CAMERA.y, CAMERA.z, CAMERA.x + 1, CAMERA.y, CAMERA.z, 0xFF8000, 0.5F, 8F,
+                new Vector3f(), 0.25F),
+            new Light(CAMERA.x, CAMERA.y + 1, CAMERA.z, CAMERA.x, CAMERA.y + 1, CAMERA.z, 0x804000, 3F, 8F,
+                new Vector3f(), 1F).aboard(ship));
+        ByteBuffer block = buffer(LightBlocks.LIGHTS_BYTES);
+        blocks.writeLights(block, buffer(VisibilityVolumes.BLOCK_BYTES),
+            (into, light) -> into.position(into.position() + VisibilityVolumes.ENTRY_BYTES), VIEW, CAMERA, lights,
+            light -> 255, light -> 1.0, new TiledLights());
+        int steps = LightBlocks.STAND_IN_STEPS + 1;
+        assertEquals(255F + 512F * (1 + 63 + steps * 128), block.getFloat(44), "half strength, its fade left out");
+        assertEquals(255F + 256F + 512F * (1 + 63 + steps * LightBlocks.STAND_IN_STRENGTH_STEPS),
+            block.getFloat(LightBlocks.LIGHT_BYTES + 44), "past full held to it, aboard a ship: the most, still exact");
     }
 
     @Test

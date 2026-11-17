@@ -34,18 +34,25 @@ const BEHIND_PINK = 0.3;
 // The askew camera, west and north of the wall's middle, in blocks.
 const BEHIND_ASKEW = [1.5, 3.5];
 // A cyan strip along the edge of the room's south wall, laid white, and a plank ceiling so high over the floor, a
-// sixteenth of a block from both, as a corner strip lies, facing down and out of the edge: its colour, its cells'
-// light level and reach, and the intensity it is dimmed to, as a strip whose pieces are mostly dark.
-const GRAZE_COLOUR = "24a89c";
+// sixteenth of a block from both, as a corner strip lies, facing down and out of the edge: its colour, at full
+// strength, its cells' light level and reach, and the intensity it is dimmed to, as a strip whose pieces are mostly
+// dark.
+const GRAZE_COLOUR = "37ffed";
 const GRAZE_LEVEL = 9;
 const GRAZE_DIM = 0.2;
 const GRAZE_CEILING = 3;
 const GRAZE_OFF = 1 / 16;
 // How far under its line the wall is read, in blocks; how far its red over green, each above its reading in the
-// dark, may lie from the colour's own; and the least share of the game light's brightest channel it must keep.
+// dark, may lie from the colour's own; and the least share of the game light's brightest channel it keeps at full.
 const GRAZE_UNDER = [0.6, 1.3, 2];
 const GRAZE_HUE = 0.08;
 const GRAZE_KEPT = 0.9;
+// Dimmed to this share of its strength, by colour and then by intensity, the light-blue strip on the pad must lift
+// each spot, read so far south of it in blocks, over the pad without its blocks by that share of what it lifts it at
+// full strength, within this.
+const DIM_SHARE = 0.5;
+const DIM_SOUTH = [1, 3];
+const DIM_WITHIN = 0.15;
 // The dim room's red strip, facing down: its height over the floor, half length and reach, in blocks.
 const DIM_ROOM_STRIP_HIGH = 2;
 const DIM_ROOM_STRIP_HALF = 2;
@@ -261,11 +268,11 @@ function redOverGreen(spot, dark) {
   return red / Math.max(green, 1);
 }
 
-/** Whether the wall under the grazing strip reads its hue at every spot, as bright as by the game's light alone. */
-function grazeHeld(dark, alone, under, spots) {
+/** Whether the wall under the grazing strip reads its hue at every spot, keeping that share of the game's light. */
+function grazeHeld(dark, alone, under, spots, kept) {
   const brightest = ({ r, g, b }) => Math.max(r, g, b);
   return Object.keys(spots).every((name) => Math.abs(redOverGreen(under[name], dark[name]) - redOverGreen())
-    <= GRAZE_HUE && brightest(under[name]) >= GRAZE_KEPT * brightest(alone[name]));
+    <= GRAZE_HUE && brightest(under[name]) >= kept * brightest(alone[name]));
 }
 
 /** What the wall under the grazing strip read at each spot: its colour and its red over green. */
@@ -299,8 +306,9 @@ function checkStandInGraze(node, start) {
       spots, SPOT / 2);
     photograph(node, "stand-in-graze");
     const full = readPoints(node, `${strip("move", 1)}; wait ${STAND_IN_SETTLE}`, spots, SPOT / 2);
-    expect(grazeHeld(dark, alone, dim, spots) && grazeHeld(dark, alone, full, spots),
-      "the wall a dim strip standing in for its blocks grazes reads the strip's hue, as bright as the game's light",
+    expect(grazeHeld(dark, alone, dim, spots, 0) && grazeHeld(dark, alone, full, spots, GRAZE_KEPT),
+      "the wall a strip standing in for its blocks grazes reads the strip's hue, dim or not, as bright as the game's "
+        + "light at full",
       `red over green ${redOverGreen().toFixed(2)} in its colour; under its line by ${GRAZE_UNDER.join(", ")} blocks, `
         + `by the game's light alone ${grazeSeen(dark, alone, spots)}; dimmed to ${GRAZE_DIM}, `
         + `${grazeSeen(dark, dim, spots)}; at full, ${grazeSeen(dark, full, spots)}`);
@@ -309,6 +317,49 @@ function checkStandInGraze(node, start) {
     send(node, `?server fill ${cells} minecraft:air`);
     send(node, `?server fill ${ceiling} minecraft:air`);
     send(node, `?server fill ${wall} minecraft:gray_concrete`);
+  }
+}
+
+/** A colour as luminel:light takes it, each channel times a share. */
+function scaled(colour, share) {
+  return [0, 2, 4].map((at) => Math.round(parseInt(colour.slice(at, at + 2), 16) * share).toString(16)
+    .padStart(2, "0")).join("");
+}
+
+function checkStandInDim(node, start) {
+  const centre = layPad(node, start);
+  const { cells, ends } = standInStrip(centre);
+  const spots = Object.fromEntries(DIM_SOUTH.map((south) => [`south${south}`, onPad(centre, 0, south)]));
+  const strip = (colour, intensity) => `luminel:light move strip ${ends} colour=${colour} intensity=${intensity}; `
+    + `wait ${STAND_IN_SETTLE}`;
+  const shown = (seen) => ["r", "g", "b"].map((channel) => Math.round(seen[channel])).join(" ");
+  try {
+    const dark = read(node, "", spots);
+    fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
+    const full = read(node, `luminel:light add strip ${ends} colour=${STAND_IN_COLOUR} reach=${STRIP_BLOCK_LIGHT} `
+      + `facing=0,1,0 standin=on; wait ${STAND_IN_SETTLE}`, spots);
+    const placed = must(node, "luminel:lights").rows.find((row) => row.name === "strip");
+    const byColour = read(node, strip(scaled(STAND_IN_COLOUR, DIM_SHARE), 1), spots);
+    const byIntensity = read(node, strip(STAND_IN_COLOUR, DIM_SHARE), spots);
+    photograph(node, "stand-in-dim");
+    const lifts = Object.keys(spots).map((name) => {
+      const channel = ["r", "g", "b"].reduce((most, one) =>
+        full[name][one] - dark[name][one] > full[name][most] - dark[name][most] ? one : most);
+      const lift = (seen) => seen[name][channel] - dark[name][channel];
+      return { name, atFull: lift(full), shares: [byColour, byIntensity].map((seen) => lift(seen) / lift(full)) };
+    });
+    expect(placed.stands_in_for === 2 * STAND_IN_HALF + 1 && lifts.every(({ atFull }) => atFull >= LIT),
+      "at full strength the strip stands in for its blocks and lifts the pad beside it",
+      `${placed.stands_in_for} blocks; ` + lifts.map(({ name, atFull }) => `${name} +${Math.round(atFull)}`)
+        .join(", "));
+    expect(lifts.every(({ shares }) => shares.every((share) => Math.abs(share - DIM_SHARE) <= DIM_WITHIN)),
+      `dimmed to ${DIM_SHARE} by colour or by intensity, a strip standing in lifts the pad beside it by as much less`,
+      Object.keys(spots).map((name) => `${name}: ${shown(dark[name])} without its blocks, ${shown(full[name])} at `
+        + `full, ${shown(byColour[name])} by colour, ${shown(byIntensity[name])} by intensity`).join("; ")
+        + "; lifted by " + lifts.map(({ name, shares }) => `${name} ${shares.map((share) => share.toFixed(2))
+        .join(" and ")}`).join(", ") + " of full");
+  } finally {
+    send(node, `?server fill ${cells} minecraft:air`);
   }
 }
 
@@ -521,6 +572,8 @@ export const CHECKS = [
     about: "the wall behind a facing light standing in for its blocks reads the light's colour smoothly, no streaks" },
   { name: "stand-in-graze", needs: ["drawing", "stand-ins"], run: checkStandInGraze,
     about: "the wall a dim strip standing in for its blocks only grazes reads the strip's hue, none of it left warm" },
+  { name: "stand-in-dim", needs: ["drawing", "stand-ins"], run: checkStandInDim,
+    about: "a light standing in, dimmed by colour or intensity, gives its blocks' light back as much dimmer" },
   { name: "stand-in-item", needs: ["drawing", "stand-ins"], run: checkStandInItem,
     about: "an item in a frame under a light standing in takes it as the wall beside it does, no darker under white" },
   { name: "dim-room", needs: ["drawing", "own-shading"], run: checkDimRoom,

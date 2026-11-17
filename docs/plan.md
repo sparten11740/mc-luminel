@@ -702,8 +702,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   own light there, facing, cone and shadow counted, is as strong as that share of the game's light, the share is
   taken out, and the lights are screened into the lowered base; what is left of it is turned from the lightmap's warm
   hue to the lights' hue (weighted by distance falloff alone, whole to three quarters of the reach) at the brightness
-  it had, so the lamp's game light round corners, on faces turned away and in the light's shadow is its colour too,
-  and no pixel is darker than the game drew it in its brightest channel. The screen blend cannot lower what it
+  it had (at the light's strength since 17 November, below), so the lamp's game light round corners, on faces turned
+  away and in the light's shadow is its colour too, and at full strength no pixel is darker than the game drew it in
+  its brightest channel. The screen blend cannot lower what it
   screens into, so a frame with a stand-in is drawn unblended by a variant of the light shader that
   writes the finished colour from the scene's copy; other frames are drawn as before, and lights not standing in come
   out within 1 of 255 in a stand-in frame. Three variants were shot side by side on 1.21.11 NeoForge, sheets kept
@@ -756,9 +757,10 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   block off, as before (106 161 215, 182 59 104), their hues wholly their own; lights not standing in are not
   touched. `stand-in-warm` checks it, and failed before (red -2 over blue against 16).
 
-  A light stands in as far as its colour's w says, in 255 steps (`LightBlocks.STANDS_IN`, `luminelStandInShare`):
-  how far it has taken its blocks over, over 150 ms from the frame the grid first shows the light without them, every
-  section that changed read again (`StandIns.takenOver`), times its fade; its recolouring and what it delivers to
+  A light stands in as far as its colour's w says, in 63 steps (`LightBlocks.STANDS_IN`, `luminelStandInShare`;
+  255 until its strength joined it there, below): how far it has taken its blocks over, over 150 ms from the frame
+  the grid first shows the light without them, every section that changed read again (`StandIns.takenOver`), times
+  its fade; its recolouring and what it delivers to
   replace the blocks' share are scaled by it. So a light fades in over its blocks' warm light, and takes them over as
   smoothly when their light is worked out after it has faded in (the first in half a minute waits while the second
   grid is read whole: it copies each section the first grid holds read and reads the light engine only for the rest,
@@ -784,6 +786,31 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   are mostly dark, say, left the rest warm wherever it gave less itself than its blocks' game light: a wall it only
   grazes read half cyan, half warm. The hold is now a 64th (`LUMINEL_STAND_IN_STRENGTH`), there only as a light gone
   black has no hue; the fade still goes by the share. The brightness stays the game light's (`stand-in-graze`).
+
+  A stand-in light gives its blocks' light back at its own strength (17 November 2026, every tree), replacing the
+  hue alone. Recoloured at the brightness the game gave it, a stand-in light's light on what it lit moved no more
+  than the game's light when a mod dimmed it: a consumer mod's red run of four strips over light blocks of level 12,
+  on white concrete at midnight on 26.3 NeoForge, read every 4 ticks for 120, its face 89 to 254 breathing, the floor
+  beside it 170 to 182 against 176 to 181 with the backend held to none; flickering and chasing alike. The colour's w
+  now carries the light's strength beside its share, in 255 steps (`LightBlocks.STAND_IN_STRENGTH_STEPS`,
+  `luminelStandInStrength`): its colour times intensity in its brightest channel, without its fade, held to 1. What is
+  left of the blocks' share is given back in the lights' hue at their strength (`luminelStandInTint`: hues weighed by
+  strength times reach, strength by reach), and the share a light replaces is reckoned from what it would deliver
+  undimmed (`luminelStandInUndimmed`), so the lift over the light without those blocks scales with the strength and
+  keeps the game light's falloff. The fade stays in the share alone, so a fading light's blocks' light comes back as
+  before, not dimmed twice; at full strength nothing changes. The 64th's hold is gone, as a black light now gives
+  that light back black. The block's light level sets the light's brightness at full, so a mod gives its colour at
+  full brightness for the steady look (guide 9); `stand-in-graze`'s cyan, 24A89C at 0.66 of full, became 37FFED. The
+  light-blue strip on the pad (60C8FF), at half strength by colour and by intensity, lifts the pad a block and three
+  blocks beside it by:
+
+  | | before, by colour, 1 and 3 blocks | by intensity | now, by colour | by intensity |
+  |---|---|---|---|---|
+  | 26.3 NeoForge | 0.93, 1.02 | 0.96, 1.07 | 0.53, 0.53 | 0.54, 0.54 |
+  | 1.21.11 NeoForge | 0.96, 1.07 | 0.95, 1.05 | 0.52, 0.52 | 0.52, 0.52 |
+  | 1.21.1 NeoForge, Sable 2.0.6 | 0.93, 1.04 | 0.91, 1.02 | 0.52, 0.53 | 0.52, 0.54 |
+
+  of what it lifts it at full (`stand-in-dim`).
 
   A glowing block's own faces keep its own glow (16 November 2026, every tree). The game lights such a block's faces
   by its own light in the air before them, so its stand-in light took that share out and recoloured it, so did every

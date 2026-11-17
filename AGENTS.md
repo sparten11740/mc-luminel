@@ -286,6 +286,9 @@ the build: change the example and its copy together, and the guide's prose with 
   neighbours within 3 and pink 0.5 played, where pixels the strip's facing let go kept the warm game light in streaks
   (0.11, and 29 askew). `stand-in-graze`: the wall under a cyan strip dimmed to 0.2 reads red over green 0.21, its
   colour's own, where a light under a quarter of full strength left part of the game light warm (0.52 to 0.58).
+  `stand-in-dim`: the light-blue strip at half strength, by colour and by intensity, lifts the pad 1 and 3 blocks off
+  by 0.52 to 0.54 of its lift at full over the pad without its blocks, where giving their light back at full read 0.91
+  to 1.07.
   `own-glow`: tops within 5, where their own light and each other's lit their glow (76 and 94);
   the pad beside each +71 to +102. `stand-in-first`: a lit candle cake's icing under a red light standing in, in
   the cake's block, placed and removed every four ticks, reads within 5 of its 101 on every tick, where a light
@@ -406,7 +409,7 @@ the build: change the example and its copy together, and the guide's prose with 
   `walls` standing beside its light, shadows on and off, the strip and the lamp of `mounted` lit, the wall's face over
   the strips of `end`, `cove` and `grey-wall`, the three corners of `corner`, the pad under the strips of `stand-in`
   and `stand-in-warm`, the wall behind the strip of `stand-in-facing` face on and askew, the wall under the dim
-  strip of `stand-in-graze`, and under a pack declaring
+  strip of `stand-in-graze`, the pad under the half-strength strip of `stand-in-dim`, and under a pack declaring
   the contract the pad under the red light from ten blocks and from the fog check's far height.
   `docs/checks.md` records the renderers and packs played on each node, with what the screenshots showed.
 - Luminel's commands for Blockpilot, `help luminel:` in game: `luminel:status` (`backend`, `drawing`, `kinds`, the kinds
@@ -780,10 +783,12 @@ the build: change the example and its copy together, and the guide's prose with 
   its visibility volume read half a block off the surface, and adds the lights up, each channel past
   three quarters full easing into the headroom left (`luminelTogether`). With `STAND_IN`
   it reads the second grid, takes the stood-in blocks' share of the pixel out as far as the stand-in lights deliver
-  as much, turns the rest to their hue (`luminelStandInBase`, `luminelStandInColour`) and writes the finished colour
-  unblended; each light stands in as far as its colour's w says (`luminelStandInShare`), and a face of a block a
-  light placed standing in lies in (`luminelStandsIn`, `DrawnLight.placedStandingIn`: from its first frame to the
-  end of its fade, whatever it has taken over), the pixel stepped back into its surface (`luminelInFaceBlock`),
+  as much undimmed, gives the rest back in their hue at their strength (`luminelStandInBase`, `luminelStandInTint`,
+  `luminelStandInColour`) and writes the finished colour unblended; each light stands in as far as its colour's w
+  says (`luminelStandInShare`), which holds its strength without its fade too (`luminelStandInStrength`), and a
+  face of a block a light placed standing in lies in (`luminelStandsIn`, `DrawnLight.placedStandingIn`: from its
+  first frame to the end of its fade, whatever it has taken over), the pixel stepped back into its surface
+  (`luminelInFaceBlock`),
   keeps its own glow, which no light standing in changes or adds to. Without a shader pack the game's fog is taken
   out of the scene's
   copy first and what the lights change is let through the fog as the surface was, a pixel the fog hides taking

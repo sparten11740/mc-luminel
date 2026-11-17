@@ -325,17 +325,31 @@ bool luminelAboardShip(vec4 colour) {
 }
 
 // What a light placed standing in for its block's own game light (Light.standingIn) adds to its colour's w, past a
-// ship's mark, and once more for each of LUMINEL_STAND_IN_STEPS of how far it stands in, 0 to 1: how far it has taken
-// over its blocks' game light times its fade (render.LightBlocks).
+// ship's mark: once, once more for each step of how far it stands in (how far it has taken over its blocks' game light
+// times its fade), and LUMINEL_STAND_IN_STEPS + 1 times for each step of its strength (render.LightBlocks).
 const int LUMINEL_STANDS_IN = 2 * LUMINEL_ABOARD_SHIP;
-const float LUMINEL_STAND_IN_STEPS = 255.0;
+const int LUMINEL_STAND_IN_STEPS = 63;
+const int LUMINEL_STAND_IN_STRENGTH_STEPS = 255;
 
 bool luminelStandsIn(vec4 colour) {
     return colour.w > float(LUMINEL_STANDS_IN) - 0.5;
 }
 
+// A standing-in light's marks past the first: its share's steps and its strength's.
+int luminelStandInMarks(vec4 colour) {
+    return max(int(colour.w + 0.5) / LUMINEL_STANDS_IN - 1, 0);
+}
+
 float luminelStandInShare(vec4 colour) {
-    return float(max(int(colour.w + 0.5) / LUMINEL_STANDS_IN - 1, 0)) / LUMINEL_STAND_IN_STEPS;
+    int marks = luminelStandInMarks(colour);
+    int steps = LUMINEL_STAND_IN_STEPS + 1;
+    return float(marks - marks / steps * steps) / float(LUMINEL_STAND_IN_STEPS);
+}
+
+// A standing-in light's strength, 0 to 1: its colour times intensity in its brightest channel, without its fade, which
+// its share carries, held to 1.
+float luminelStandInStrength(vec4 colour) {
+    return float(luminelStandInMarks(colour) / (LUMINEL_STAND_IN_STEPS + 1)) / float(LUMINEL_STAND_IN_STRENGTH_STEPS);
 }
 
 // The own colour of the block a pixel's surface belongs to (luminelBlockColour): its colour on the face the pixel

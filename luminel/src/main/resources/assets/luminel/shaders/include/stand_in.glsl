@@ -6,9 +6,6 @@
 // How far a stand-in light recolours its block's game light: this times its falloff, held to 1, so wholly out to three
 // quarters of its reach with 8, fading to the game's own colour at the reach.
 const float LUMINEL_STAND_IN_REACHED = 8.0;
-// How strong a stand-in light must be, in its brightest channel, to recolour wholly: a 64th with 64, so a dim light
-// turns all of its blocks' game light to its hue, and only one going black, which has no hue, lets it go.
-const float LUMINEL_STAND_IN_STRENGTH = 64.0;
 // The least a channel of the stand-in blocks' game light counts against its brightest when its warm hue is taken out:
 // the lightmap's block light is weak in blue, and a channel cannot be grown from nothing.
 const float LUMINEL_STAND_IN_LEAST_HUE = 0.3;
@@ -29,17 +26,26 @@ vec2 luminelGameLightBytes(ivec3 block) {
 }
 
 // How far a light standing in recolours its blocks' game light at a position, whatever stands between or faces: by
-// its falloff, strength and cone, as far as it stands in.
+// its falloff and cone, as far as it stands in, however dim (luminelStandInTint gives that light back at its strength).
 float luminelStandInReached(vec3 position, vec4 first, vec4 second, vec4 colour, vec4 facing) {
     vec3 toLight = luminelNearestOnStretch(position, first.xyz, second.xyz) - position;
-    float strength = max(max(colour.r, colour.g), colour.b);
     return min(1.0, LUMINEL_STAND_IN_REACHED * luminelFalloff(dot(toLight, toLight), first.w))
-        * min(1.0, LUMINEL_STAND_IN_STRENGTH * strength) * luminelStandInShare(colour)
-        * luminelConeShare(position, first, second, facing);
+        * luminelStandInShare(colour) * luminelConeShare(position, first, second, facing);
 }
 
 float luminelBrightest(vec3 colour) {
     return max(max(colour.r, colour.g), colour.b);
+}
+
+// A colour full in its brightest channel; black stays black.
+vec3 luminelHue(vec3 colour) {
+    return colour / max(luminelBrightest(colour), 1e-4);
+}
+
+// A standing-in light's colour as at full strength or past it, its fade kept: what it delivers so replaces its blocks'
+// share of the game's light as far as it would undimmed (luminelStandInBase).
+vec3 luminelStandInUndimmed(vec4 colour) {
+    return colour.rgb / max(luminelStandInStrength(colour), 1.0 / float(LUMINEL_STAND_IN_STRENGTH_STEPS));
 }
 
 // The hue of the game's own block light as a lamp shows it on white a block off in the dark, a warm white.
@@ -67,11 +73,19 @@ vec3 luminelStandInHue(vec3 hue, float like, vec4 gameHue) {
     return mix(hue, gameHue.rgb, like * gameHue.a);
 }
 
+// The colour lights standing in turn what is left of their blocks' share to (luminelStandInBase): their hues summed
+// (tint, like) each by its strength times how far it reaches, those weights summed in weighed, at their strength by
+// how far each reaches (reached, summed), so a dimmed light gives that share back as much dimmer.
+vec3 luminelStandInTint(vec3 tint, float like, float weighed, float reached, vec4 gameHue) {
+    float weight = max(weighed, 1e-6);
+    return luminelStandInHue(tint / weight, like / weight, gameHue) * (weighed / max(reached, 1e-6));
+}
+
 // A stand-in light's colour at a pixel: its strength in the hue luminelStandInHue gives, as far as it stands in.
 vec3 luminelStandInColour(vec4 colour, vec4 gameHue) {
-    float strength = luminelBrightest(colour.rgb);
-    vec3 hue = colour.rgb / max(strength, 1e-4);
-    return strength * luminelStandInHue(hue, luminelLikeGameLight(hue) * luminelStandInShare(colour), gameHue);
+    vec3 hue = luminelHue(colour.rgb);
+    return luminelBrightest(colour.rgb)
+        * luminelStandInHue(hue, luminelLikeGameLight(hue) * luminelStandInShare(colour), gameHue);
 }
 
 // How strong the stand-in lights' own light at a pixel must be, in its brightest channel, to replace their blocks'
@@ -82,10 +96,10 @@ float luminelStandInEnough(LuminelGameLights gameLight, float faceShade) {
 }
 
 // The scene at a pixel with the stand-in blocks' game light changed for their lights'. The blocks' share of the picture
-// is cut by what the lights themselves deliver (direct, before the surface's colour, shadows counted) against that
+// is cut by what the lights deliver undimmed (direct, before the surface's colour, shadows counted) against that
 // share, so a light as strong as its block's game light replaces it and a weaker one takes out only what it gives
-// back, never darkening the brightest channel. The rest of the share turns from warm white to tint (full in its
-// brightest channel) as far as recoloured says, so the block's light round corners is the light's colour too.
+// back. The rest of the share turns from warm white to tint, the lights' colour (luminelStandInTint), as far as
+// recoloured says, so the block's light round corners is the light's colour too, as dim as the light.
 vec3 luminelStandInBase(vec3 scene, LuminelGameLights gameLight, float faceShade, vec3 direct, vec3 tint,
     float recoloured) {
     vec3 share = max(gameLight.whole - gameLight.rest, vec3(0.0));

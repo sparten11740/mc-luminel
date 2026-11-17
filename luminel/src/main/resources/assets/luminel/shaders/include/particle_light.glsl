@@ -19,9 +19,8 @@ float luminelParticleGlow(float own, vec3 place, vec3 view) {
 }
 
 // A particle's lights as they are added: their sum and the sum of their fourth powers (luminelTogether); and of those
-// standing in for their blocks' game light, whether any reaches it, what they deliver, and, as the light shader's
-// stand-in variant sums them, each hue by how far it reaches, the weights' sum, the share of the blocks' light none
-// recolours and how far the hues are the game's block light's.
+// standing in for their blocks' game light, whether any reaches it, what they deliver undimmed, and their reach as
+// the light shader's stand-in variant sums it (StandIn).
 struct ParticleLit {
     vec3 sum;
     vec3 fourths;
@@ -29,6 +28,7 @@ struct ParticleLit {
     vec3 direct;
     vec3 tint;
     float weight;
+    float reached;
     float like;
     float unrecoloured;
 };
@@ -50,13 +50,15 @@ void addParticleLight(int light, vec3 view, LuminelVolumePlace at, int mayBeShad
     } else {
         float reached = luminelStandInReached(view, Lights[light * 4], Lights[light * 4 + 1], colour,
             Lights[light * 4 + 3]);
-        vec3 hue = hueAt(light, colour.rgb / max(luminelBrightest(colour.rgb), 1e-4), at, mayBeShadowed);
+        float weight = luminelStandInStrength(colour) * reached;
+        vec3 hue = hueAt(light, luminelHue(colour.rgb), at, mayBeShadowed);
         particle.standsIn = particle.standsIn || reached > 0.0;
-        particle.direct += shadeAroundPastBlocks(light, view, at, mayBeShadowed, sharedColour)
-            * luminelStandInShare(colour);
-        particle.tint += hue * reached;
-        particle.weight += reached;
-        particle.like += luminelLikeGameLight(hue) * reached;
+        particle.direct += shadeAroundPastBlocks(light, view, at, mayBeShadowed,
+            vec4(luminelStandInUndimmed(colour) * share, colour.w)) * luminelStandInShare(colour);
+        particle.tint += hue * weight;
+        particle.weight += weight;
+        particle.like += luminelLikeGameLight(hue) * weight;
+        particle.reached += reached;
         particle.unrecoloured *= 1.0 - reached;
     }
 }
@@ -81,8 +83,8 @@ vec3 particleStandInBase(vec3 whole, ivec3 inGrid, vec3 view, ParticleLit partic
     gameHue = luminelStandInGameHue(gameLight);
     vec3 tint = vec3(1.0);
     float recoloured = 0.0;
-    if (luminelBrightest(particle.direct) < luminelStandInEnough(gameLight, 1.0) && particle.weight > 0.0) {
-        tint = luminelStandInHue(particle.tint / particle.weight, particle.like / particle.weight, gameHue);
+    if (luminelBrightest(particle.direct) < luminelStandInEnough(gameLight, 1.0) && particle.reached > 0.0) {
+        tint = luminelStandInTint(particle.tint, particle.like, particle.weight, particle.reached, gameHue);
         recoloured = 1.0 - particle.unrecoloured;
     }
     return luminelStandInBase(whole, gameLight, 1.0, particle.direct, tint, recoloured);
@@ -105,7 +107,7 @@ vec4 luminelParticleLight(vec4 gameLight, vec3 fromCamera, vec3 view, float ownL
     vec3 cameraFraction = intBitsToFloat(Frame[6].xyz);
     LuminelVolumePlace at = luminelVolumePlace(view, vec3(0.0), viewToWorld, cameraFraction);
     int mayBeShadowed = Frame[1].y != 0 ? luminelMayBeShadowed(at, Frame[11], Frame[1].w) : 0;
-    ParticleLit particle = ParticleLit(vec3(0.0), vec3(0.0), false, vec3(0.0), vec3(0.0), 0.0, 0.0, 1.0);
+    ParticleLit particle = ParticleLit(vec3(0.0), vec3(0.0), false, vec3(0.0), vec3(0.0), 0.0, 0.0, 0.0, 1.0);
     ivec2 listed = ivec2(0);
     if (luminelInSlopes(view, intBitsToFloat(Frame[9]))) {
         int tile = luminelTile(view, intBitsToFloat(Frame[8]), Frame[10].xy);
