@@ -200,6 +200,15 @@ class OcclusionGridTest {
     }
 
     @Test
+    void aSectionWhoseGlassIsAllBrokenHoldsNoTints() {
+        glass = 0xFFFF6464;
+        OcclusionGrid grid = readGrid(0.5, 0.5, 0.5);
+        grid.setTint(1, 0, 0, GlassTints.NONE);
+        assertEquals(null, grid.tintsOf(1, 0, 0), "the only glass broken");
+        assertFalse(grid.anyTints(-8, -8, -8, 8, 8, 8));
+    }
+
+    @Test
     void aSlotClearedOrTakenByAnotherSectionDropsItsTints() {
         glass = 0xFFFF6464;
         OcclusionGrid grid = readGrid(0.5, 0.5, 0.5);

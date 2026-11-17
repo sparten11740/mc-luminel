@@ -68,7 +68,20 @@ abstract class Occupancy extends SectionSlots {
             tints[slot] = section;
         }
         section[block] = tint;
+        if (tint == GlassTints.NONE && none(section)) {
+            tints[slot] = null;
+        }
         markChanged(slot);
+    }
+
+    /** Whether a section's tints hold none. */
+    private static boolean none(int[] section) {
+        for (int tint : section) {
+            if (tint != GlassTints.NONE) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -139,16 +152,16 @@ abstract class Occupancy extends SectionSlots {
             return;
         }
         Arrays.fill(bits, 0L);
+        if (readingTints != null) {
+            Arrays.fill(readingTints, GlassTints.NONE);
+        }
         boolean tinted = sections.read(sectionX, sectionY, sectionZ, bits, readingTints);
         readingLongs.put(0, bits);
         storeTints(slot, tinted);
         store(slot);
     }
 
-    /**
-     * Keeps the tints just read in a slot, none for a section without any, marking the slot changed if they differ,
-     * and clears them for the next section.
-     */
+    /** Keeps the tints just read in a slot, none for a section without any, marking the slot changed if they differ. */
     private void storeTints(int slot, boolean tinted) {
         if (tints == null || !tinted && tints[slot] == null) {
             return;
@@ -162,7 +175,6 @@ abstract class Occupancy extends SectionSlots {
             tints[slot] = readingTints.clone();
             markChanged(slot);
         }
-        Arrays.fill(readingTints, GlassTints.NONE);
     }
 
     @Override

@@ -61,6 +61,8 @@ final class VisibilityVolume {
     private static final byte GLASS = 8;
     /** A colour letting every channel through whole, 0xRRGGBB. */
     private static final int WHITE = 0xFFFFFF;
+    /** The tints of a box holding no glass. */
+    private static final int[] NO_TINTS = new int[0];
     /** A row of the grid along x, in blocks, as {@link Occupancy#stopsLightRow} gives it. */
     private static final int ROW = SectionSlots.SECTION_BLOCKS;
     /**
@@ -103,8 +105,8 @@ final class VisibilityVolume {
      * In a coloured box, each cell's block's tint ({@link GlassTints}), and what each channel of the light keeps
      * through glass on the way to each cell, 0xRRGGBB, the mean over its clear rays.
      */
-    private int[] blockTints = new int[0];
-    private int[] seenTints = new int[0];
+    private int[] blockTints = NO_TINTS;
+    private int[] seenTints = NO_TINTS;
     /** Where the ray marched last aimed, in blocks from the box's corner ({@link #aimAt}). */
     private double aimX;
     private double aimY;
@@ -307,10 +309,6 @@ final class VisibilityVolume {
             shares = new byte[cells];
         }
         mayTint = grid.anyTints(leastX, leastY, leastZ, leastX + sizeX - 1, leastY + sizeY - 1, leastZ + sizeZ - 1);
-        if (mayTint && blockTints.length < cells) {
-            blockTints = new int[cells];
-            seenTints = new int[cells];
-        }
         gridMark = grid.changes();
         double lift = hasFacing ? FACING_LIFT : 0;
         fromX = ends[0] + facing[0] * lift - leastX;
@@ -325,6 +323,10 @@ final class VisibilityVolume {
         anyInWay = false;
         coloured = false;
         readBlocks(grid);
+        if (!coloured) {
+            blockTints = NO_TINTS;
+            seenTints = NO_TINTS;
+        }
         raysTested = boxTest && !(withinInWay(fromX, fromY, fromZ)
             && withinInWay(fromX + alongX, fromY + alongY, fromZ + alongZ));
         anySource = false;
@@ -489,6 +491,10 @@ final class VisibilityVolume {
 
     /** Marks a cell's block as one that tints light by {@code tint}, which makes the box coloured. */
     private void markGlass(int cell, int tint) {
+        if (blockTints.length != cells()) {
+            blockTints = new int[cells()];
+            seenTints = new int[cells()];
+        }
         flags[cell] = GLASS;
         blockTints[cell] = tint;
         coloured = true;
