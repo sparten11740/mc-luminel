@@ -187,7 +187,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   otherwise (Veil's ten seconds ending, a held pick let go), showing a glow twice or not at all for a frame.
   Rejected: a radial falloff (a texture coordinate and a shader of ours on three trees), a centre with two axes, a
   blend mode set on the frame (one mod's would change the next mod's quads), textures, lines, a depth bias, sorting,
-  a cap for each mod, and Minecraft's own drawing types.
+  a cap for each mod, and Minecraft's own drawing types. Before 26.3 the moment comes ahead of translucent terrain,
+  so a glow hung in mid-air in front of water or stained glass farther back is drawn over by it; after the
+  translucents every glow under water would be hidden instead, so the order stands (the consumer's review).
 - **A handle for each drawing** (decided 17 November 2026, at the owner's request, after the consumer's review;
   0.1.0-alpha.7). A drawing that threw was dropped for the session while `LightStatus.afterLights()`, one answer for
   the client, stayed true, so its glow was drawn neither by Luminel nor in the mod's own pass unless the mod caught in

@@ -58,7 +58,11 @@ public final class LitFrame {
         return partialTick;
     }
 
-    /** Quads blended over the picture by their alpha, drawn once every mod has been called, in the order added. */
+    /**
+     * Quads blended over the picture by their alpha, drawn once every mod has been called, in the order added. Before
+     * Minecraft 26.3 they go ahead of translucent blocks and write no depth, so a glow hung in the air shows behind
+     * water or stained glass farther back, and in front of it from 26.3.
+     */
     public LitQuads quads() {
         return quads;
     }
