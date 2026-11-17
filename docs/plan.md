@@ -371,7 +371,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   kit both start from. 0.1.0-alpha.6 adds the quads a mod draws at the moment after the lights (`LitQuads`, section 3).
   0.1.0-alpha.7 adds a handle for each drawing after the lights (`LitDrawing`, section 3), keeping the call that
   returned none, deprecated. 0.1.0-alpha.8 adds the quads drawn once translucent blocks are (`LitFrame.overlayQuads`,
-  section 3). 0.1.0-alpha.9 adds `LitQuads.room` (section 3).
+  section 3). 0.1.0-alpha.9 adds `LitQuads.room` (section 3). 0.1.0-alpha.10 changes no API but holds the test kit's
+  `TestLuminel.corners`, first published under alpha.9's coordinates, so a machine holding the earlier alpha.9 kit
+  failed to compile against it with no clue why (17 November 2026): a new public symbol in the kit raises it too.
 - A compatibility gate (decided 15 November 2026): `luminel-api/api/luminel-api.api` holds the API's public and
   protected signatures, read from the compiled classes by the toolchain's javap with constants' values, a sealed
   class with what it permits and deprecations marked (javap's verbose text alone says them), each class's members

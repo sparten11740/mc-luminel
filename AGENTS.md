@@ -828,7 +828,8 @@ the build: change the example and its copy together, and the guide's prose with 
   written afresh (`./gradlew :luminel-api:apiDump`) in the same commit, so the dump's diff shows each change to review,
   and with `mod_version` raised in luminel/gradle.properties (and luminel-packs'), the alpha number while in alphas:
   the dump names the version it was written at, and apiDump refuses a changed API under the same version, so a mod
-  requiring the version it compiled against never runs on a jar from before the change.
+  requiring the version it compiled against never runs on a jar from before the change. A new public symbol in the
+  test kit raises it too, though no dump holds the kit: two published jars never share a version.
   A Java example in the README or the guide is changed together with its copy in
   `luminel-api/src/test/java/dev/luminel/examples`, which the build compiles and holds both documents to.
 - **Other mods.** Iris is never compiled against, and Blockpilot only by the play tests: Iris is reached by reflection

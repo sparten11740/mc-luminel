@@ -14,7 +14,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("dev.luminel:luminel-api:0.1.0-alpha.9")
+    compileOnly("dev.luminel:luminel-api:0.1.0-alpha.10")
 }
 ```
 
@@ -27,7 +27,7 @@ the client only:
 [[dependencies.mymod]]
 modId = "luminel"
 type = "optional"
-versionRange = "[0.1.0-alpha.9,0.2-alpha)"
+versionRange = "[0.1.0-alpha.10,0.2-alpha)"
 ordering = "NONE"
 side = "CLIENT"
 ```
@@ -35,8 +35,8 @@ side = "CLIENT"
 In `fabric.mod.json`:
 
 ```json
-"suggests": { "luminel": ">=0.1.0-alpha.9 <0.2.0-" },
-"breaks": { "luminel": ["<0.1.0-alpha.9", ">=0.2.0-"] }
+"suggests": { "luminel": ">=0.1.0-alpha.10 <0.2.0-" },
+"breaks": { "luminel": ["<0.1.0-alpha.10", ">=0.2.0-"] }
 ```
 
 The range starts at the version you compiled against, as alphas add calls that `LuminelApi.atLeast` can't tell

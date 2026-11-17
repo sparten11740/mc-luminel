@@ -216,7 +216,8 @@ public final class TestLuminel {
 
     /**
      * The corners of the frame's {@code quads()} and {@code additiveQuads()}, which hold the same quads, as Luminel
-     * draws them: in the order added, four to a quad, whole quads only.
+     * draws them: in the order added, four to a quad, whole quads only. A test tells which of the two a quad went to
+     * by its colour, {@link Corner#added} against {@link Corner#blended}: an additive quad's alpha is 0.
      */
     public static List<Corner> corners(LitFrame frame) {
         return corners(frame, frame.quads());
