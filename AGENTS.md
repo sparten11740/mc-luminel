@@ -327,9 +327,14 @@ the build: change the example and its copy together, and the guide's prose with 
   second pass lights it as it does rain); grey smoke beside a red light of
   intensity 3 and reach 8 reddens (+6 to +8) and its brightest channel stays within 5 of the smoke's at noon (11 to 13
   against 20 to 21; left to 26.3's first pass, lit as a surface, it read 32); flames, end rods' and electric sparks,
-  each seen to brighten its spot by at least 5, keep their blueness within 5 beside a blue light. On 26.3 white dust
-  lit from behind read -1 while the first pass lit the opaque particles. `--shots` keeps each lit, and the dust and
-  campfire smoke held off.
+  each seen to brighten its spot by at least 5 (full-cover bursts), keep their blueness within 5 beside a blue light
+  and every channel within 8 of `luminel:particles off` beside a blue and a red light, the mean of six rounds of each
+  in turn (a round alone scatters by 8, an end rod's mean still by up to 7; electric sparks played -1 to -2 and end
+  rods +3 over twelve rounds, no dimming). Smoke beside a red strip of reach 8 lying in three light blocks of level 12,
+  told to stand in, shows a red share within 0.05 of the same smoke beside the strip lit plainly without them (0.466
+  against 0.479; 0.346 by the light blocks alone, and 0.35 standing in before a particle took their light out) and
+  stays within 5 of noon's brightest. On 26.3 white dust lit from behind read -1 while the first pass lit the opaque
+  particles. `--shots` keeps each lit, the dust and campfire smoke held off, and the smoke by the strip standing in.
 - `timer`: one light's quad takes about 0.05 ms, within the timer's error of nothing, which is why its bar sits a little
   below zero; a timer that does not settle the GPU first reads it far lower.
 - `--backend none` holds the backend's pick to none for the run (`luminel:backend none`): the negative control, under
