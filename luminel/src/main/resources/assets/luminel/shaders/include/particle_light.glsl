@@ -67,7 +67,7 @@ void addLightToPoint(int light, vec3 view, LuminelVolumePlace at, int mayBeShado
         addToPoint(luminelStandInColour(colour, point.gameHue) * delivered, point);
         float reached = luminelStandInReached(view, Lights[light * 4], Lights[light * 4 + 1], colour,
             Lights[light * 4 + 3]);
-        luminelReachStandIn(reach, colour, hueAt(light, luminelHue(colour.rgb), at, mayBeShadowed), reached);
+        luminelReachStandIn(reach, colour, luminelHueAsLit(luminelHue(colour.rgb), colour.rgb * delivered), reached);
     }
 }
 
