@@ -107,6 +107,18 @@ public interface DepthGpu {
      */
     void drawTranslucents(Frame frame, Pass pass);
 
+    /**
+     * Has the game's particles drawn from now on this frame by Luminel's particle shader, lit by the blocks last
+     * written and the textures given, or by the game's own again for null ({@code ParticleLights}).
+     */
+    void lightParticles(Pass pass);
+
+    /**
+     * Where this frame's camera is from the one the blocks were last written for, in blocks, for the particles a
+     * version draws before the lights' pass, which read the frame before's blocks.
+     */
+    void particlesSeenFrom(double x, double y, double z);
+
     /** What times the second pass. */
     PassClock translucentClock();
 

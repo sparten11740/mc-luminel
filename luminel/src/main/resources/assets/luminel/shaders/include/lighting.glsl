@@ -239,6 +239,23 @@ vec3 luminelShadeInConeMeasured(vec3 position, vec3 normal, vec4 first, vec4 sec
         * luminelConeShare(position, first, second, facing);
 }
 
+// The alpha Luminel's particle shader gives an opaque particle the game draws before the lights' pass, as from 26.1,
+// which that pass then leaves alone: 254 of 255, where the game's opaque geometry writes 255.
+const float LUMINEL_PARTICLE_MARK = 254.0 / 255.0;
+
+// Whether a pixel's alpha says Luminel's particle shader has lit it already.
+bool luminelMarkedParticle(float alpha) {
+    return abs(alpha - LUMINEL_PARTICLE_MARK) < 0.5 / 255.0;
+}
+
+// The colour one light gives a place lit from every side, as the game lights a particle: its falloff from its
+// stretch's nearest point, times what its facing and its cone let through, with no surface to face it.
+vec3 luminelShadeAround(vec3 position, vec4 first, vec4 second, vec4 colour, vec4 facing) {
+    vec3 toLight = luminelNearestOnStretch(position, first.xyz, second.xyz) - position;
+    return colour.rgb * (luminelFalloff(dot(toLight, toLight), first.w) * luminelFacingShare(toLight, facing.xyz)
+        * luminelConeShare(position, first, second, facing));
+}
+
 // How much each light grows for all of a channel the surface already showed (luminelHeadroomBoost): 0 screens light
 // as it is; 1 gives scene + light * (1 - scene^2); more clips a light near its source.
 const float LUMINEL_HEADROOM_BOOST = 1.0;

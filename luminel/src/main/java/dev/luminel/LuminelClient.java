@@ -176,6 +176,7 @@ public final class LuminelClient {
     public void beforeLevel(Frame frame) {
         noteLevel();
         noteShaderPack();
+        depthLights.beforeLevel(frame.cameraPos(), shaderPackInUse);
         if (activate(framePick.beforeLevel()).capabilities().insideShaderPack()) {
             drawWithActive(frame);
         }
@@ -416,6 +417,11 @@ public final class LuminelClient {
     /** Whether translucent geometry is lit by a second pass: our renderer draws, outside a shader pack, with it on. */
     public boolean translucentsLit() {
         return active == depthLights && !shaderPackInUse && depthLights.lightsTranslucents();
+    }
+
+    /** Whether the game's particles take the lights where they are drawn now. */
+    public boolean particlesLit() {
+        return active == depthLights && !shaderPackInUse && depthLights.lightsParticles();
     }
 
     /** Shows each frame's lights from the next frame on to what watches them, or to nothing for null. */

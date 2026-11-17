@@ -1,5 +1,6 @@
 package dev.luminel.platform.fabric;
 
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import dev.luminel.LevelFrame;
 import dev.luminel.LuminelClient;
 import dev.luminel.render.LightShaders;
@@ -12,7 +13,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 /**
- * The wiring into Fabric's render events on 1.21.1: registers the light shaders as the game loads its core shaders and
+ * The wiring into Fabric's render events on 1.21.1: registers Luminel's shaders as the game loads its core shaders and
  * hands {@link LevelFrame} its moments: once the frustum is set up, before the terrain; just before the debug
  * renderer, once the opaque world and block entities are drawn; and once the whole level is drawn, through
  * {@code mixin.GameRendererMixin}.
@@ -54,6 +55,7 @@ public final class FabricRendering {
         context.register(LightShaders.LIGHTS, LightShaders.FORMAT, LightShaders::lightsLoaded);
         context.register(LightShaders.STAND_IN, LightShaders.FORMAT, LightShaders::standInLoaded);
         context.register(LightShaders.TRANSLUCENT, LightShaders.FORMAT, LightShaders::translucentLoaded);
+        context.register(LightShaders.PARTICLES, DefaultVertexFormat.PARTICLE, LightShaders::particlesLoaded);
     }
 
     private void keepView(WorldRenderContext context) {

@@ -3,6 +3,7 @@ package dev.luminel.platform.fabric;
 import dev.luminel.Luminel;
 import dev.luminel.lightfiles.LightFileLoader;
 import dev.luminel.lightfiles.BuiltInPack;
+import dev.luminel.render.ParticleShaders;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 //? if >=1.21.11 {
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
@@ -20,15 +21,17 @@ import net.minecraft.resources.Identifier;
 /*import net.minecraft.resources.ResourceLocation;*/
 
 /**
- * Fabric's wiring of the game's resources: the packs' light files read once the client has started and on every reload,
- * and Luminel's built-in resource pack ({@link BuiltInPack}) offered to the player, off until they turn it on.
+ * Fabric's wiring of the game's resources: the packs' light files and whose particle shaders are in use read once the
+ * client has started and on every reload, and Luminel's built-in resource pack ({@link BuiltInPack}) offered to the
+ * player, off until they turn it on.
  */
 final class FabricResources {
     private FabricResources() {
     }
 
-    static void wire(LightFileLoader lightFiles) {
+    static void wire(LightFileLoader lightFiles, ParticleShaders particleShaders) {
         ClientLifecycleEvents.CLIENT_STARTED.register(minecraft -> lightFiles.start());
+        ClientLifecycleEvents.CLIENT_STARTED.register(minecraft -> particleShaders.start());
         ModContainer luminel = FabricLoader.getInstance().getModContainer(Luminel.MOD_ID).orElseThrow();
         Component title = Component.literal(BuiltInPack.TITLE);
         //? if >=1.21.11 {

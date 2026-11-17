@@ -7,8 +7,7 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import dev.luminel.Luminel;
 import dev.luminel.render.ShaderContract.Block;
 import java.util.List;
-//? if >=26.3
-/*import java.util.ArrayList;*/
+import java.util.ArrayList;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 //? if <26.1 {
@@ -37,9 +36,10 @@ import java.util.Optional;
 /**
  * The depth renderer's render pipelines. Three draw the shaders {@code core/depth_lights}: one quad screened into the
  * main colour without touching depth or alpha, or written unblended by the stand-in pipeline, and screened again over
- * translucent geometry by the shader's variant for it. Two draw mods' quads
- * over the lit picture by the game's own shaders. NeoForge compiles them as the game loads its shaders, so a broken
- * shader fails at start-up; Fabric compiles them as each is first drawn with.
+ * translucent geometry by the shader's variant for it. Two draw mods' quads over the lit picture by the game's own
+ * shaders, and the rest the game's particles by Luminel's particle shader ({@link ParticleLights}). NeoForge compiles
+ * them as the game loads its shaders, so a broken shader fails at start-up; Fabric compiles them as each is first drawn
+ * with.
  */
 public final class LightPipelines {
     /** The game's own projection of the level, as its shaders name it, which the quad is drawn through. */
@@ -70,6 +70,8 @@ public final class LightPipelines {
     *///?}
     /** The shaders, the vertex and the fragment shader under the same name. */
     private static final Identifier SHADER = Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "core/depth_lights");
+    /** The particle vertex shader with the lights, which the game's own particle fragment shader follows. */
+    private static final Identifier PARTICLE_SHADER = Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "core/particle");
 
     /** The pipeline drawing the lights, screened into the main colour. */
     private static final RenderPipeline LIGHTS = pipeline("", null, ShaderContract.samplers(false));
@@ -88,6 +90,9 @@ public final class LightPipelines {
      */
     private static final RenderPipeline FOGGED_QUADS = makeQuads(true);
     private static final RenderPipeline PLAIN_QUADS = makeQuads(false);
+    /** The game's opaque and translucent particle pipelines with Luminel's particle shader. */
+    private static final RenderPipeline OPAQUE_PARTICLES = particles(false);
+    private static final RenderPipeline TRANSLUCENT_PARTICLES = particles(true);
 
     private LightPipelines() {
     }
@@ -99,7 +104,62 @@ public final class LightPipelines {
 
     /** Every pipeline, for NeoForge to register with the game. */
     public static List<RenderPipeline> all() {
-        return List.of(LIGHTS, STAND_IN, TRANSLUCENTS, FOGGED_QUADS, PLAIN_QUADS);
+        return List.of(LIGHTS, STAND_IN, TRANSLUCENTS, FOGGED_QUADS, PLAIN_QUADS, OPAQUE_PARTICLES,
+            TRANSLUCENT_PARTICLES);
+    }
+
+    /** The pipeline drawing a layer of particles with the lights in place of the game's, or null for one it keeps. */
+    public static RenderPipeline particles(RenderPipeline game) {
+        if (game == RenderPipelines.OPAQUE_PARTICLE) {
+            return OPAQUE_PARTICLES;
+        }
+        return game == RenderPipelines.TRANSLUCENT_PARTICLE ? TRANSLUCENT_PARTICLES : null;
+    }
+
+    /**
+     * The game's particle pipeline, opaque or translucent, with Luminel's particle vertex shader and what it reads: the
+     * lights' blocks and textures, and from 26.1, where the opaque particles are drawn before the lights' pass, the
+     * camera against the frame before's.
+     */
+    private static RenderPipeline particles(boolean translucent) {
+        RenderPipeline.Builder builder = RenderPipeline.builder(RenderPipelines.PARTICLE_SNIPPET)
+            .withLocation(Identifier.fromNamespaceAndPath(Luminel.MOD_ID,
+                "pipeline/" + (translucent ? "translucent" : "opaque") + "_particle"))
+            .withVertexShader(PARTICLE_SHADER)
+            .withShaderDefine(ShaderContract.MAX_LIGHTS_DEFINE, LightBlocks.MAX_LIGHTS);
+        List<String> blocks = new ArrayList<>(Block.PARTICLES.stream().map(Block::shaderName).toList());
+        //? if >=26.1 {
+        /*if (!translucent) {
+            builder.withShaderDefine(ShaderContract.BEFORE_LIGHTS_DEFINE);
+            blocks.add(ShaderContract.PARTICLE_CAMERA_BLOCK);
+        }
+        *///?}
+        //? if <26.2 {
+        blocks.forEach(block -> builder.withUniform(block, UniformType.UNIFORM_BUFFER));
+        ShaderContract.particleSamplers().forEach(builder::withSampler);
+        //?}
+        //? if >=26.2 && <26.3 {
+        /*BindGroupLayout.Builder bindings = BindGroupLayout.builder();
+        blocks.forEach(block -> bindings.withUniform(block, UniformType.UNIFORM_BUFFER));
+        ShaderContract.particleSamplers().forEach(bindings::withSampler);
+        builder.withBindGroupLayout(bindings.build());
+        *///?}
+        //? if >=26.3 {
+        /*BindGroupLayout.Builder bindings = BindGroupLayout.builder();
+        blocks.forEach(block -> bindings.withUniform(block, UniformType.UNIFORM_BUFFER));
+        ShaderContract.particleSamplers().forEach(
+            sampler -> bindings.withUniform(sampler, UniformType.COMBINED_IMAGE_SAMPLER));
+        builder.withBindGroupLayout(bindings.build());
+        *///?}
+        //? if <26.1 {
+        if (translucent) {
+            builder.withBlend(BlendFunction.TRANSLUCENT);
+        }
+        //?} else {
+        /*builder.withColorTargetState(translucent ? new ColorTargetState(BlendFunction.TRANSLUCENT)
+            : ColorTargetState.DEFAULT);
+        *///?}
+        return builder.build();
     }
 
     /** The pipeline drawing mods' quads, faded by the game's fog or not. */

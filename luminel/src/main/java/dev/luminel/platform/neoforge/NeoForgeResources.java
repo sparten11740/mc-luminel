@@ -3,6 +3,7 @@ package dev.luminel.platform.neoforge;
 import dev.luminel.Luminel;
 import dev.luminel.lightfiles.LightFileLoader;
 import dev.luminel.lightfiles.BuiltInPack;
+import dev.luminel.render.ParticleShaders;
 import net.minecraft.network.chat.Component;
 //? if >=1.21.11 {
 import net.minecraft.resources.Identifier;
@@ -19,20 +20,29 @@ import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 import net.neoforged.neoforge.event.AddPackFindersEvent;
 
 /**
- * NeoForge's wiring of the game's resources: the packs' light files read whenever the game loads its resources, and
- * Luminel's built-in resource pack ({@link BuiltInPack}) offered to the player, off until they turn it on.
+ * NeoForge's wiring of the game's resources: the packs' light files and whose particle shaders are in use read whenever
+ * the game loads its resources, and Luminel's built-in resource pack ({@link BuiltInPack}) offered to the player, off
+ * until they turn it on.
  */
 final class NeoForgeResources {
+    /** The name the particle shaders' reading goes by among the game's reload listeners. */
+    private static final String PARTICLE_SHADERS = "particle_shaders";
+
     private NeoForgeResources() {
     }
 
-    static void wire(IEventBus modBus, LightFileLoader lightFiles) {
+    static void wire(IEventBus modBus, LightFileLoader lightFiles, ParticleShaders particleShaders) {
         modBus.addListener(NeoForgeResources::offerPack);
         //? if >=1.21.11 {
         modBus.addListener((AddClientReloadListenersEvent event) -> event.addListener(
             Identifier.fromNamespaceAndPath(Luminel.MOD_ID, LightFileLoader.NAME), lightFiles));
-        //?} else
-        /*modBus.addListener((RegisterClientReloadListenersEvent event) -> event.registerReloadListener(lightFiles));*/
+        modBus.addListener((AddClientReloadListenersEvent event) -> event.addListener(
+            Identifier.fromNamespaceAndPath(Luminel.MOD_ID, PARTICLE_SHADERS), particleShaders));
+        //?} else {
+        /*modBus.addListener((RegisterClientReloadListenersEvent event) -> event.registerReloadListener(lightFiles));
+        modBus.addListener((RegisterClientReloadListenersEvent event) ->
+            event.registerReloadListener(particleShaders));
+        *///?}
     }
 
     private static void offerPack(AddPackFindersEvent event) {

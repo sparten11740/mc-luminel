@@ -1,5 +1,7 @@
 package dev.luminel.platform.neoforge;
 
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.luminel.LevelFrame;
 import dev.luminel.LuminelClient;
 import dev.luminel.client.DebugReport;
@@ -17,7 +19,7 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
 /**
- * The wiring into NeoForge's render events on 1.21.1: registers the light shaders as the game loads its shaders and
+ * The wiring into NeoForge's render events on 1.21.1: registers Luminel's shaders as the game loads its shaders and
  * hands {@link LevelFrame} the stages the lights may be drawn at.
  */
 public final class NeoForgeRendering {
@@ -43,16 +45,19 @@ public final class NeoForgeRendering {
     }
 
     private static void registerShaders(RegisterShadersEvent event) {
-        event.registerShader(load(event, LightShaders.LIGHTS), LightShaders::lightsLoaded);
-        event.registerShader(load(event, LightShaders.STAND_IN), LightShaders::standInLoaded);
-        event.registerShader(load(event, LightShaders.TRANSLUCENT), LightShaders::translucentLoaded);
+        event.registerShader(load(event, LightShaders.LIGHTS, LightShaders.FORMAT), LightShaders::lightsLoaded);
+        event.registerShader(load(event, LightShaders.STAND_IN, LightShaders.FORMAT), LightShaders::standInLoaded);
+        event.registerShader(load(event, LightShaders.TRANSLUCENT, LightShaders.FORMAT),
+            LightShaders::translucentLoaded);
+        event.registerShader(load(event, LightShaders.PARTICLES, DefaultVertexFormat.PARTICLE),
+            LightShaders::particlesLoaded);
     }
 
-    private static ShaderInstance load(RegisterShadersEvent event, ResourceLocation location) {
+    private static ShaderInstance load(RegisterShadersEvent event, ResourceLocation location, VertexFormat format) {
         try {
-            return new ShaderInstance(event.getResourceProvider(), location, LightShaders.FORMAT);
+            return new ShaderInstance(event.getResourceProvider(), location, format);
         } catch (IOException e) {
-            throw new UncheckedIOException("Luminel's light shader " + location + " could not be loaded", e);
+            throw new UncheckedIOException("Luminel's shader " + location + " could not be loaded", e);
         }
     }
 

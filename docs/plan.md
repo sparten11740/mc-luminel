@@ -431,7 +431,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
 - **Where**: after opaque features, so entities are lit and water draws over a lit floor (NeoForge 1.21.1
   `AFTER_BLOCK_ENTITIES`, 1.21.11 `AfterEntities`, 26.1 and 26.2 `AfterOpaqueFeatures`, 26.3 `AfterLevel`; Fabric
   `BEFORE_DEBUG_RENDER`, `BEFORE_TRANSLUCENT`, `AFTER_SOLID_FEATURES`, `END_MAIN`). Translucent terrain is lit by a
-  second pass after it (Translucent geometry, below); particles, clouds and weather stay unlit. 26.3's main pass
+  second pass after it (Translucent geometry, below), particles in their own shader (Particles, below); clouds and
+  weather stay unlit. 26.3's main pass
   runs from the opaque terrain through the translucent as one open render pass, whose depth cannot be read inside
   it and which no event may close, so there a mixin hands over the end of its solid part and the translucent terrain
   drawn, and the pass is closed and opened again round each of our two (26.3, below); `AfterLevel` and `END_MAIN`
@@ -932,7 +933,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   not standing in, reads one block, and lights of several colours seldom add up in one channel to enough to stop
   shading early. What it does not do: past a light's reach the game's light keeps its warm colour (a light is to be
   given `reachOfLevel` of its block's level); where several lamps' light overlaps the hue is mixed by distance, not
-  by whose light it is; a spot light recolours only in its cone; translucents and particles keep the game's colour;
+  by whose light it is; a spot light recolours only in its cone; translucents keep the game's colour, and particles
+  the stood-in blocks' game light too;
   the engine's rule is copied, so a mod changing how light spreads would make the second grid drift; and under a shader
   pack, Veil's backend, a pose or aboard a ship nothing is changed, the game's light drawn as it was.
 - **The game's fog** (16 November 2026, every tree): the game fogs terrain and entities in their own shaders, so
@@ -954,8 +956,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
 - **Translucent geometry** (17 November 2026): the pass runs before
   translucent terrain, so that the floor under water is lit, which left water, stained glass, ice, slime and honey
   unlit. A second pass after that terrain lights them: the depth is copied (at the first pass from 1.21.11; on 1.21.1
-  just before the translucent terrain, by a mixin, as NeoForge draws its opaque particles between the two and a lit
-  flame is wrong), and the quad is drawn again by the shader's `TRANSLUCENT` variant over the pixels whose depth has
+  just before the translucent terrain, by a mixin, as NeoForge draws its opaque particles between the two, which their
+  own shader lights and the second pass would light again, a flame among them), and the quad is drawn again by the
+  shader's `TRANSLUCENT` variant over the pixels whose depth has
   come nearer since. Geometry that writes no depth (beams, glints, the breaking decal) is not lit twice, and what
   lies within a 32nd of a block of the surface behind it is left alone, which is a block's outline, drawn a 256th of
   its distance nearer. The same lights, tiles, cones, fog and shadows, from either side of the surface, as light
@@ -967,8 +970,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   (docs/checks.md): the depth's copy every frame lights are drawn, translucents in view or not (about 0.1 to 0.2 ms
   on 1.21.11, read on a busy machine), then two texels of depth a pixel of the quad, and
   the first pass's shading less its surface reads on what is translucent. What it does not do: only the nearest
-  translucent layer is lit; stained glass takes the light's colour, not its own; particles, clouds and weather stay
-  unlit; on 1.21.11 NeoForge banners, shields and translucent items, drawn between the two moments, take the second
+  translucent layer is lit; stained glass takes the light's colour, not its own; clouds and weather stay unlit; on
+  1.21.11 NeoForge banners, shields and translucent items, drawn between the two moments, take the second
   pass's plain light, where the first never reached them (read from the game's source, not played).
 - **Fabulous graphics** (17 November 2026; 1.21.1 to 26.2): the game draws translucent terrain into a target of its
   own, its depth begun as a copy of the main target's, and composites the targets by depth afterwards. The second
@@ -976,8 +979,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   the first pass found it, so no copy is taken. That target's colour is premultiplied and the composite adds it over
   what lies behind, so light screened into it lands on the picture as light added: it is screened against the
   translucent layer alone, not against the lit floor behind it, and a pool reads a little redder than with Fancy
-  graphics (+88 against +77, docs/checks.md). Item entities, particles, weather and clouds have targets of their own
-  too and stay unlit, as with Fancy graphics.
+  graphics (+88 against +77, docs/checks.md). Item entities, weather and clouds have targets of their own too and
+  stay unlit, as with Fancy graphics; particles in theirs take the lights in their own shader (Particles, below).
 - **26.3** (17 November 2026): its main pass draws the solid world and, with classic transparency, the translucent
   one in a single open render pass, and until now our one pass followed it: translucents were lit as surfaces and
   the floor under water not at all. A mixin (`SolidPassMixin`, each loader's, not required) now hands over the end of
@@ -992,6 +995,39 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   solid depth from a copy made by the game (there is none with classic transparency), and lighting everything once
   the main pass has closed with the translucent strength (the floor under water would stay dark). Should the mixin
   not apply, the frame is drawn once the main pass has closed, as before.
+- **Particles** (17 November 2026, every tree): the game lights a particle by the lightmap's colour for the light
+  where it is, worked out once a vertex, from every side, so none took Luminel's lights. While our renderer draws a
+  frame's lights, outside a shader pack, the game draws its particles by Luminel's particle pipelines in place of its
+  own (`ParticleLights`, handed each layer's pipeline by each loader's `ParticleDrawMixin`, not required): the game's
+  fragment shader after a vertex shader (`core/particle.vsh`, `particle_light.glsl`) whose colour is
+  `Color * min(lightmap(UV2) + L * (1 - glow), 1)`. L adds the lights round the camera and those of the vertex's tile as
+  the light shader adds them (`luminelTogether`), each by its falloff, facing and cone, with no surface to face it
+  (`luminelShadeAround`), dimmed by its shadows (`seenPastBlocks`, the same mask and volumes; on 1.21.1 ships' too).
+  Capped at white, a particle is never brighter than full daylight makes it, so smoke by a strong red light is
+  reddish smoke, not a red flash. glow is how far the particle's own block light stands above that of its block in
+  the game light's grid, a sixteenth of a level being all of it: flames, lava, end rods' and electric sparks, which
+  raise their own light, partly or wholly as they age, keep their colour. From 26.1 the game draws opaque particles,
+  and block and item bits with opaque sprites, among its solid features before the first pass. Left to that pass, lit
+  as surfaces facing the camera, a light behind white dust left it dark (-1 against +90 before it) and smoke by a
+  strong red light read brighter than at noon (32 against 20, docs/checks.md). So they take Luminel's pipeline too,
+  lit by the frame before's blocks and textures, still bound, from where that frame's camera was (the camera's offset
+  in a block of its own, `LuminelParticleCamera`, written as the level's frame is handed over): a light moving a frame
+  late on them alone. Their alpha, which an opaque particle uses only to cut its sprite, is set to 254 of 255, and
+  the pass leaves such pixels alone (`luminelMarkedParticle`), where the game's opaque geometry writes 255. On 26.3
+  with improved transparency translucent particles go through the order-independent passes, whose composite writes
+  their depth, and the second pass lights them as it lights rain (their OIT pipelines are kept); on 26.3 without its
+  mixin the lights' blocks are written only after the particles, which take the frame before's. A resource pack
+  replacing the game's particle shaders keeps them, unlit (`ParticleShaders`, read as the game loads its resources).
+  The pass's uniform blocks and textures are bound on the game's own render pass, so nothing is copied or drawn
+  again; the shader runs four times a particle, at the game's cap of 16,384 a group 65,536 vertices: among 16 lights
+  of reach 8 it added 0.1 ms to the particles' draw at the cap, among 64 each reaching every particle 0.55 to 0.6 ms,
+  two thirds of it their shadow entries (docs/checks.md). Weighed and dropped: the second pass moved after the
+  particles (one strength whatever a particle's colour, faint smoke lit whole out to the edge its alpha is cut at, a
+  flame tinted unless the picture is copied again to tell its own glow), and tinting each particle's vertex colour on
+  the CPU (8-bit and capped at 1, so brightening needs the lightmap, which the GPU builds from 1.21.2, and about
+  1.5 ms for 16,384 particles). What it does not do: particles of mods' own render types and
+  shaders, an item picked up, and near a light standing in for its blocks the particles keep those blocks' game
+  light. `luminel:particles off` leaves particles unlit, the control of the `particles` check.
 - **Line lights** (16 November 2026, every tree, through the shared maths): a segment's strength falls from the
   nearest point of its stretch, as a point's does, so a segment of no length is a point, a strip's core is as bright
   however long the strip, and reach means what the API says; but how squarely a surface faces it is taken from the

@@ -134,6 +134,9 @@ public final class PlayTestCommands {
                 + " setting translucents nor luminel:translucents has turned it off")
             .field("shader_transparency", "whether the game's transparency by shader is on: Fabulous graphics, or"
                 + " 26.3's improved transparency")
+            .field("particles", "whether the game's particles take the lights: our renderer draws, outside a shader"
+                + " pack, no resource pack replaces the game's particle shaders and luminel:particles has not held it"
+                + " off")
             .field("block_lights", "the lights resource packs give blocks: the blocks and tags listed, and while any"
                 + " is, the blocks found round the camera, the lights placed for them and what a frame spends on it")
             .field("entity_lights", "the lights resource packs give items and entities: the items, entities and tags"
@@ -236,6 +239,14 @@ public final class PlayTestCommands {
             .field("setting", "on or off, as asked")
             .field("translucents", "whether translucent geometry is lit now, as the status will say")
             .example("luminel:translucents off"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("particles", commands::particles)
+            .group(HELP_GROUP)
+            .keyword("setting", ON, OFF)
+            .help("from the next frame has the game's particles take the lights, or leaves them in the game's light"
+                + " alone, so that the check of lit particles can be seen to fail")
+            .field("setting", "on or off, as asked")
+            .field("particles", "whether particles are lit now, as the status will say")
+            .example("luminel:particles off"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("surfacegrid", commands::surfaceGrid)
             .group(HELP_GROUP)
             .keyword("setting", ON, OFF)
@@ -358,6 +369,7 @@ public final class PlayTestCommands {
                 && client.activeBackend().capabilities().shipShadows())
             .put("translucents", client.translucentsLit())
             .put("shader_transparency", client.depthLights().shaderTransparency())
+            .put("particles", client.particlesLit())
             .put("block_lights", client.blockLights().report())
             .put("entity_lights", client.entityLights().report())
             .put("block_lights_read", client.lightFiles().timesRead()));
@@ -566,6 +578,13 @@ public final class PlayTestCommands {
         boolean on = args.word("setting").equals(ON);
         client.depthLights().translucents(on);
         return Result.ok(new Fields().put("setting", on ? ON : OFF).put("translucents", client.translucentsLit()));
+    }
+
+    /** What luminel:particles answers: the game's particles take the lights, or keep the game's light alone. */
+    private Result particles(CommandContext context, Args args) {
+        boolean on = args.word("setting").equals(ON);
+        client.depthLights().particles(on);
+        return Result.ok(new Fields().put("setting", on ? ON : OFF).put("particles", client.particlesLit()));
     }
 
     /** What luminel:surfacegrid answers: surfaces' colours come from the surface grid, or off the picture alone. */

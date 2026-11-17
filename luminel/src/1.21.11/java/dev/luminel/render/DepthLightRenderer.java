@@ -15,6 +15,8 @@ import com.mojang.blaze3d.textures.GpuTextureView;
 import dev.luminel.backend.Frame;
 import dev.luminel.render.ShaderContract.Block;
 import java.nio.ByteBuffer;
+//? if >=26.1
+/*import java.nio.ByteOrder;*/
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.OptionalDouble;
@@ -84,6 +86,19 @@ public final class DepthLightRenderer implements DepthGpu {
     /** The game's uniform block of the model-view matrix, as its shaders name it. */
     private static final String TRANSFORMS_UNIFORM = "DynamicTransforms";
 
+    //? if >=26.1 {
+    /*/^* The camera the opaque particles are drawn from as that block is written. ^/
+    private final ByteBuffer particleCameraBytes = ByteBuffer.allocateDirect(ShaderContract.PARTICLE_CAMERA_BYTES)
+        .order(ByteOrder.nativeOrder());
+    *///?}
+    //? if >=26.1 && <26.3 {
+    /*/^* The block of the camera the opaque particles are drawn from, three deep; null until first written. ^/
+    private MappableRingBuffer particleCamera;
+    *///?}
+    //? if >=26.3 {
+    /*/^* The block of the camera the opaque particles are drawn from; null until first written. ^/
+    private GpuBuffer particleCamera;
+    *///?}
     /** Mods' quads, three deep as the uniform blocks are before 26.3; null until first drawn. */
     private MappableRingBuffer quadVertices;
     /** Mods' overlay quads, in a buffer of their own, as a buffer is written once a frame. */
@@ -425,6 +440,68 @@ public final class DepthLightRenderer implements DepthGpu {
         }
     }
 
+    /** Particles read the blocks as last written and the pass's textures, bound where the game draws them. */
+    @Override
+    public void lightParticles(Pass pass) {
+        ParticleLights.light(pass == null ? null : drawn -> bindParticles(drawn, pass));
+    }
+
+    private void bindParticles(RenderPass drawn, Pass pass) {
+        for (Block block : Block.PARTICLES) {
+            //? if <26.3 {
+            drawn.setUniform(block.shaderName(), uniforms.get(block).currentBuffer());
+            //?} else
+            /*drawn.setUniform(block.shaderName(), uniforms.get(block));*/
+        }
+        bind(drawn, ShaderContract.TILE_SAMPLER, pass.tiles());
+        bind(drawn, ShaderContract.VOLUME_SAMPLER, pass.volumes());
+        bind(drawn, ShaderContract.GAME_LIGHT_SAMPLER, pass.gameLight());
+        //? if >=26.1 && <26.3 {
+        /*if (particleCamera != null) {
+            drawn.setUniform(ShaderContract.PARTICLE_CAMERA_BLOCK, particleCamera.currentBuffer());
+        }
+        *///?}
+        //? if >=26.3 {
+        /*if (particleCamera != null) {
+            drawn.setUniform(ShaderContract.PARTICLE_CAMERA_BLOCK, particleCamera);
+        }
+        *///?}
+    }
+
+    /** From 26.1, where the opaque particles are drawn before the lights' pass, written for them. */
+    @Override
+    public void particlesSeenFrom(double x, double y, double z) {
+        //? if >=26.1 {
+        /*ByteBuffer camera = particleCameraBytes.clear().putFloat((float) x).putFloat((float) y).putFloat((float) z)
+            .putFloat(0F).flip();
+        *///?}
+        //? if >=26.1 && <26.3 {
+        /*if (particleCamera == null) {
+            particleCamera = new MappableRingBuffer(() -> "Luminel particle camera", UNIFORM_USAGE,
+                ShaderContract.PARTICLE_CAMERA_BYTES);
+        }
+        particleCamera.rotate();
+        *///?}
+        //? if >=26.1 && <26.2 {
+        /*try (GpuBuffer.MappedView view = RenderSystem.getDevice().createCommandEncoder()
+            .mapBuffer(particleCamera.currentBuffer(), false, true)) {
+            view.data().put(camera);
+        }
+        *///?}
+        //? if >=26.2 && <26.3 {
+        /*try (GpuBufferSlice.MappedView view = particleCamera.currentBuffer().map(false, true)) {
+            view.data().put(camera);
+        }
+        *///?}
+        //? if >=26.3 {
+        /*if (particleCamera == null) {
+            particleCamera = RenderSystem.getDevice().createBuffer(() -> "Luminel particle camera", UNIFORM_USAGE,
+                ShaderContract.PARTICLE_CAMERA_BYTES);
+        }
+        RenderSystem.getDevice().createCommandEncoder().writeToBuffer(particleCamera.slice(), camera);
+        *///?}
+    }
+
     /**
      * Drawn in a pass of their own onto the target's colour against its depth, through the game's projection, fog
      * and its block for the model-view matrix, as the game draws its own coloured quads; overlay quads against the
@@ -581,6 +658,12 @@ public final class DepthLightRenderer implements DepthGpu {
         closeSceneCopy();
         closeDepthCopy();
         closeQuads();
+        //? if >=26.1 {
+        /*if (particleCamera != null) {
+            particleCamera.close();
+            particleCamera = null;
+        }
+        *///?}
         //? if <26.3 {
         uniforms.values().forEach(MappableRingBuffer::close);
         //?} else

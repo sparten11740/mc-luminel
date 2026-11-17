@@ -3,6 +3,7 @@ package dev.luminel.render;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.luminel.Luminel;
 import dev.luminel.render.ShaderContract.Block;
+import java.util.EnumSet;
 import java.util.Set;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
@@ -11,10 +12,11 @@ import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL31;
 
 /**
- * The depth renderer's two core shaders on 1.21.1, {@code depth_lights} and {@code depth_lights_stand_in}, the second
- * defining {@code STAND_IN} itself as 1.21.1's shaders take no defines from the game. Each loader's wiring registers
- * them as the game loads its shaders; each is used only if its blocks fit what {@link LightBlocks} writes and it has
- * the projection uniform {@code ProjMat}.
+ * The depth renderer's core shaders on 1.21.1, {@code depth_lights} and its variants, which define {@code STAND_IN} or
+ * {@code TRANSLUCENT} themselves as 1.21.1's shaders take no defines from the game, and the particle shader with the
+ * lights, {@code particle} ({@link ParticleLights}). Each loader's wiring registers them as the game loads its shaders;
+ * each is used only if the blocks it reads fit what {@link LightBlocks} writes and it has the projection uniform
+ * {@code ProjMat}.
  *
  * <p>The blocks are bound each time the renderer draws ({@link #bindBlocks}), not once: linking a program again sets
  * every block back to binding 0, and Veil links every core shader again after loading and as its buffers go on or
@@ -33,6 +35,10 @@ public final class LightShaders {
     /** The shader of the second pass, screened into the translucent geometry drawn since the first. */
     public static final ResourceLocation TRANSLUCENT = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
         "depth_lights_translucent");
+    /** The game's particle shader with the lights added to each particle's light. */
+    public static final ResourceLocation PARTICLES = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID, "particle");
+    /** The blocks the particle shader reads: every block but the quad's. */
+    public static final Set<Block> PARTICLE_BLOCKS = EnumSet.complementOf(EnumSet.of(Block.QUAD));
     /** The kinds of uniform Veil passes over in a block when they come as an array. */
     private static final Set<Integer> KINDS_VEIL_KNOWS = Set.of(GL11.GL_INT, GL20.GL_INT_VEC2, GL20.GL_INT_VEC3,
         GL20.GL_INT_VEC4, GL11.GL_FLOAT, GL20.GL_FLOAT_VEC2, GL20.GL_FLOAT_VEC3, GL20.GL_FLOAT_VEC4, GL20.GL_FLOAT_MAT2,
@@ -42,6 +48,7 @@ public final class LightShaders {
     private static ShaderInstance lights;
     private static ShaderInstance standIn;
     private static ShaderInstance translucent;
+    private static ShaderInstance particles;
     /** How many uniform buffer binding points the device has, found as the first shader loads; -1 until then. */
     private static int bindingPoints = -1;
 
@@ -55,17 +62,27 @@ public final class LightShaders {
 
     /** Takes the lights' shader as loaded, if it passes the check; what Veil would warn of is only logged. */
     public static void lightsLoaded(ShaderInstance shader) {
-        lights = checked(shader) ? shader : null;
+        lights = checked(shader, EnumSet.allOf(Block.class)) ? shader : null;
     }
 
     /** Takes the stand-in shader as the game has loaded it, checked as the lights' is. */
     public static void standInLoaded(ShaderInstance shader) {
-        standIn = checked(shader) ? shader : null;
+        standIn = checked(shader, EnumSet.allOf(Block.class)) ? shader : null;
     }
 
     /** Takes the translucent pass's shader as the game has loaded it, checked as the lights' is. */
     public static void translucentLoaded(ShaderInstance shader) {
-        translucent = checked(shader) ? shader : null;
+        translucent = checked(shader, EnumSet.allOf(Block.class)) ? shader : null;
+    }
+
+    /** Takes the particle shader as the game has loaded it, checked for the blocks it reads. */
+    public static void particlesLoaded(ShaderInstance shader) {
+        particles = checked(shader, PARTICLE_BLOCKS) ? shader : null;
+    }
+
+    /** The particle shader, or null while it has not loaded. */
+    public static ShaderInstance particles() {
+        return particles;
     }
 
     /** The translucent pass's shader, or null while it has not loaded. */
@@ -78,8 +95,8 @@ public final class LightShaders {
         return standIn;
     }
 
-    /** Whether a shader as loaded can be drawn with: its blocks fit what is written and it has the projection. */
-    private static boolean checked(ShaderInstance shader) {
+    /** Whether a shader as loaded can be drawn with: those blocks fit what is written and it has the projection. */
+    private static boolean checked(ShaderInstance shader, Set<Block> blocks) {
         if (bindingPoints < 0) {
             bindingPoints = GL11.glGetInteger(GL31.GL_MAX_UNIFORM_BUFFER_BINDINGS);
         }
@@ -88,7 +105,7 @@ public final class LightShaders {
             return false;
         }
         int program = shader.getId();
-        for (Block block : Block.values()) {
+        for (Block block : blocks) {
             if (!fits(program, block)) {
                 return false;
             }
@@ -97,10 +114,15 @@ public final class LightShaders {
         return true;
     }
 
-    /** Binds the shader's blocks to the renderer's binding points before it draws; false if one is missing. */
+    /** Binds the light shader's blocks to the renderer's binding points before it draws; false if one is missing. */
     public static boolean bindBlocks(ShaderInstance shader) {
+        return bindBlocks(shader, EnumSet.allOf(Block.class));
+    }
+
+    /** Binds those blocks of a shader to the renderer's binding points before it draws; false if one is missing. */
+    public static boolean bindBlocks(ShaderInstance shader, Set<Block> blocks) {
         int program = shader.getId();
-        for (Block block : Block.values()) {
+        for (Block block : blocks) {
             int index = GL31.glGetUniformBlockIndex(program, block.shaderName());
             if (index == GL31.GL_INVALID_INDEX) {
                 return false;

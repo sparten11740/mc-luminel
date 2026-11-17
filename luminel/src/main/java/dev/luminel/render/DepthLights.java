@@ -65,6 +65,8 @@ public final class DepthLights implements Backend {
     private final ByteBuffer shipShadowsBlock = block(Block.SHIP_SHADOWS);
     private final ByteBuffer tileTexels = ByteBuffer.allocateDirect(TiledLights.BYTES);
     private final QuadOrder quadOrder = new QuadOrder();
+    /** Whether the game's particle shaders are its own, which Luminel's takes the place of. */
+    private final ParticleShaders particleShaders = new ParticleShaders();
     /** The volumes' texture, made at the size they ask; null until first drawn, as the other textures are. */
     private DepthGpu.Texture volumeTexture;
     private int volumeWidth;
@@ -98,6 +100,10 @@ public final class DepthLights implements Backend {
     private boolean depthCopied;
     /** Whether surfaces' colours come from the surface grid too; the play tests hold it off. */
     private boolean surfaceGridOn = true;
+    /** Whether the game's particles take the lights; the play tests hold it off. */
+    private boolean particlesOn = true;
+    /** The camera the blocks the particles read were written for, while they take the lights; else null. */
+    private Vec3 particleCamera;
 
     /**
      * Draws the lights of {@code registry} through {@code gpu}; {@code nearShips} gives the ships near the camera each
@@ -153,6 +159,8 @@ public final class DepthLights implements Backend {
         ClientLevel level = Minecraft.getInstance().level;
         Vec3 camera = frame.cameraPos();
         translucentFrame = null;
+        gpu.lightParticles(null);
+        particleCamera = null;
         OcclusionGrid grid = occlusion(frame, lights, level);
         long readFrom = System.nanoTime();
         GameLightGrid lightGrid = gameLight.frame(!lights.isEmpty(), level, camera,
@@ -185,12 +193,31 @@ public final class DepthLights implements Backend {
         uploadGameLight(lightGrid);
         uploadSurfaces(surfaceGrid);
         DepthGpu.Texture without = withoutFor(taken);
+        DepthGpu.Pass pass = new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, without, surfaceTexture,
+            paletteTexture);
         gpu.clock().begin();
         gpu.copyScene(frame);
-        gpu.draw(frame, new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, without, surfaceTexture,
-            paletteTexture));
+        gpu.draw(frame, pass);
         awaitTranslucents(frame);
         gpu.clock().end();
+        if (lightsParticles() && !frame.shaderPack()) {
+            gpu.lightParticles(pass);
+            particleCamera = camera;
+        }
+    }
+
+    /**
+     * Before a frame's level is drawn from that camera: the particles drawn before its lights take the frame before's,
+     * from where they were drawn, and none under a shader pack.
+     */
+    public void beforeLevel(Vec3 camera, boolean shaderPack) {
+        if (shaderPack) {
+            gpu.lightParticles(null);
+            particleCamera = null;
+        } else if (particleCamera != null) {
+            gpu.particlesSeenFrom(camera.x - particleCamera.x, camera.y - particleCamera.y,
+                camera.z - particleCamera.z);
+        }
     }
 
     /** Readies the frame's second pass, if it has one, copying the depth now unless the version copies it later. */
@@ -446,6 +473,8 @@ public final class DepthLights implements Backend {
         standInsDrawn = false;
         translucentFrame = null;
         translucentPass = null;
+        gpu.lightParticles(null);
+        particleCamera = null;
         shipShadows.clear();
         volumes.clear();
         occlusion.leaveLevel();
@@ -539,6 +568,21 @@ public final class DepthLights implements Backend {
     /** Takes surfaces' colours from the surface grid too from the next frame, or off the picture alone. */
     public void surfaceGrid(boolean on) {
         surfaceGridOn = on;
+    }
+
+    /** Has the game's particles take the lights from the next frame, or leaves them in the game's light alone. */
+    public void particles(boolean on) {
+        particlesOn = on;
+    }
+
+    /** Whether the game's particles take the lights outside a shader pack: on, and its particle shaders its own. */
+    public boolean lightsParticles() {
+        return particlesOn && particleShaders.own();
+    }
+
+    /** Whether the game's particle shaders are its own, read as the game loads its resources. */
+    public ParticleShaders particleShaders() {
+        return particleShaders;
     }
 
     /** The grids of the ships whose blocks may shadow the frame's lights, as kept. */

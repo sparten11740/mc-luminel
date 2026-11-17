@@ -40,7 +40,7 @@ public final class NeoForgeEntrypoint {
     public NeoForgeEntrypoint(IEventBus modBus) {
         client = LuminelClient.start(NeoForgeEntrypoint::modVersion, FMLPaths.CONFIGDIR.get());
         NeoForgeRendering.wire(modBus, client);
-        NeoForgeResources.wire(modBus, client.lightFiles());
+        NeoForgeResources.wire(modBus, client.lightFiles(), client.depthLights().particleShaders());
         NeoForge.EVENT_BUS.addListener(this::tick);
         NeoForge.EVENT_BUS.addListener(this::registerCommands);
         NeoForge.EVENT_BUS.addListener(this::chunkArrived);

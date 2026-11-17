@@ -1,0 +1,78 @@
+#version 330
+//? if >=26.3
+/*#extension GL_ARB_separate_shader_objects : require*/
+
+// The game's particle vertex shader with Luminel's lights added to each particle's light (luminel:particle_light.glsl),
+// which the game's own particle fragment shader follows in Luminel's particle pipelines (render.ParticleLights). The
+// pipeline defines MAX_LIGHTS, and BEFORE_LIGHTS for the opaque particles 26.1 on draw before the lights' pass; on 26.3
+// Stonecutter renames the imports to #include. No import may stand inside a `//? if` block here: the game expands an
+// import even in a comment.
+
+#moj_import <minecraft:fog.glsl>
+#moj_import <minecraft:dynamictransforms.glsl>
+#moj_import <minecraft:projection.glsl>
+#moj_import <luminel:lighting.glsl>
+#moj_import <luminel:light_inputs.glsl>
+#moj_import <luminel:occlusion.glsl>
+#moj_import <luminel:game_light_grid.glsl>
+#moj_import <luminel:light_blocks.glsl>
+#moj_import <luminel:particle_light.glsl>
+
+//? if <26.3 {
+in vec3 Position;
+in vec2 UV0;
+in vec4 Color;
+in ivec2 UV2;
+//?} else {
+/*layout(location = 0) in vec3 Position;
+layout(location = 1) in vec2 UV0;
+layout(location = 2) in vec4 Color;
+layout(location = 3) in ivec2 UV2;
+*///?}
+
+uniform sampler2D Sampler2;
+
+#ifdef BEFORE_LIGHTS
+layout(std140) uniform LuminelParticleCamera {
+    // xyz this frame's camera from the camera the lights' blocks, the frame before's, were written for, in blocks.
+    vec4 ParticleCamera;
+};
+#endif
+
+//? if <26.3 {
+out float sphericalVertexDistance;
+out float cylindricalVertexDistance;
+out vec2 texCoord0;
+out vec4 vertexColor;
+//?} else {
+/*layout(location = 0) out float sphericalVertexDistance;
+layout(location = 1) out float cylindricalVertexDistance;
+layout(location = 2) out vec2 texCoord0;
+layout(location = 3) out vec4 vertexColor;
+*///?}
+
+// The game's light on the particle from its lightmap, as the game's own particle shader reads it.
+vec4 gameLight() {
+    //? if <26.1 {
+    return texelFetch(Sampler2, UV2 / 16, 0);
+    //?} else
+    /*return texture(Sampler2, clamp(vec2(UV2) / 256.0 + 0.5 / 16.0, vec2(0.5 / 16.0), vec2(15.5 / 16.0)));*/
+}
+
+void main() {
+    gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
+
+    sphericalVertexDistance = fog_spherical_distance(Position);
+    cylindricalVertexDistance = fog_cylindrical_distance(Position);
+    texCoord0 = UV0;
+    float ownLight = float(UV2.x) / float(LUMINEL_LIGHT_LEVELS);
+#ifdef BEFORE_LIGHTS
+    // Lit by the frame before's lights, from its camera, and marked so that this frame's pass leaves it alone.
+    vec3 fromLights = Position + ParticleCamera.xyz;
+    vertexColor = Color * luminelParticleLight(gameLight(), fromLights, luminelParticleView(fromLights), ownLight);
+    vertexColor.a = vertexColor.a < 0.1 ? vertexColor.a : LUMINEL_PARTICLE_MARK;
+#else
+    vec3 view = (ModelViewMat * vec4(Position, 1.0)).xyz;
+    vertexColor = Color * luminelParticleLight(gameLight(), Position, view, ownLight);
+#endif
+}

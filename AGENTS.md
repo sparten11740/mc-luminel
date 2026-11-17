@@ -86,7 +86,9 @@ the build: change the example and its copy together, and the guide's prose with 
   the texture's packing read back as the include reads it (the header, the
   lights to the bit, a spot light's cones, the caps of 256 lights and 32 a tile, every light reaching a position, a
   spot light's within its cone, found in its tile), the backend that writes it, and the include against the renderer's
-  maths and the packing's layout, and the packs' block
+  maths and the packing's layout, the particle shader with what it imports declaring only the samplers and blocks its
+  pipelines bind, and whose particle shaders are in use (a resource pack replacing one keeping them), and the packs'
+  block
   lights: a file read (an entry as Bedrock writes one, reach by light level, the states a light holds for, a light
   turned with its block's facing, each mistake with its line at the cost of its light alone) and the lights placed
   for the blocks found (blocks side by side one segment between them, taken away as a block goes, a chunk leaves or a
@@ -382,6 +384,8 @@ the build: change the example and its copy together, and the guide's prose with 
   `luminel:translucents on|off`, lighting translucent geometry by our renderer's second pass or leaving it unlit, as
   the player's setting `translucents` does (the status's `translucents` says whether it is lit, and
   `shader_transparency` whether the game draws with Fabulous graphics or 26.3's improved transparency);
+  `luminel:particles on|off`, drawing the game's particles by Luminel's particle shader or the game's own (the
+  status's `particles` says whether they take the lights);
   `luminel:surfacegrid on|off`, taking surfaces' colours from the surface grid or off the picture alone;
   `luminel:smooth on|off`, easing the script's lights between ticks or drawing each as
   set; `luminel:pose ship <x,y,z>|none`, having the script's lights follow, from the next frame, the pose of the Sable
@@ -620,7 +624,8 @@ the build: change the example and its copy together, and the guide's prose with 
   `src/main/templates/luminel.fabric.mixins.json`, each listing after the shared mixins those its node's tree alone
   has (`tree_mixins` in the node's gradle.properties: 1.21.1's `mixin/LevelRendererMixin`, the moment just before the
   translucent terrain is drawn and, on Fabric, the one just after it; 26.3's `mixin/SolidPassMixin`, the moments
-  inside its main render pass). Nothing outside `platform/` names a loader.
+  inside its main render pass; every tree's `mixin/ParticleDrawMixin`, the draws of the game's particles, which
+  `render/ParticleLights` may hand Luminel's particle shader). Nothing outside `platform/` names a loader.
 - `luminel/src/<tree>/java/dev/luminel`: what only a range of versions has, kept thin, the same classes in each tree:
   `Backends` the backends the client starts with, the shader-pack backend first, `render/Occluders` which
   blocks stop light (a full opaque cube; 1.21.1 asks the block's place), `render/LightRules` how the light engine lets
@@ -666,12 +671,22 @@ the build: change the example and its copy together, and the guide's prose with 
   `AFTER_BLOCK_ENTITIES`, Fabric's `BEFORE_DEBUG_RENDER`) and the whole level after the level (NeoForge's
   `AFTER_LEVEL`, Fabric's own `GameRendererMixin`); the second pass follows the translucent terrain (NeoForge's
   `AFTER_TRANSLUCENT_BLOCKS`, Fabric's `LevelRendererMixin`), its depth copied just before that terrain
-  (`LevelRendererMixin`), in the depth texture's own format, so that no particle drawn before it is lit; with
-  Fabulous graphics it goes into the translucent target, whose colour the light framebuffer holds meanwhile.
+  (`LevelRendererMixin`), in the depth texture's own format, so that the particles NeoForge draws before it, which
+  their own shader lights, are not lit again; with Fabulous graphics it goes into the translucent target, whose colour
+  the light framebuffer holds meanwhile.
   The light shader is one body for every tree, in `src/main/resources/assets/luminel/shaders/include`:
-  `depth_lights.glsl`, with `depth_lights_inputs.glsl` (the samplers and their texel readers), `lighting.glsl` (the
-  maths packs share too), `occlusion.glsl` (the visibility volumes) and `game_light.glsl` (the game's light on a
-  surface, its block's own colour, and stand-ins).
+  `depth_lights.glsl`, with `light_inputs.glsl` and `depth_lights_inputs.glsl` (the samplers and their texel readers),
+  `lighting.glsl` (the maths packs share too), `occlusion.glsl` (the visibility volumes), `game_light_grid.glsl` (where
+  a block lies in the game light's grid), `game_light.glsl` (the game's light on a surface, its block's own colour,
+  and stand-ins) and `light_blocks.glsl` (the uniform blocks). The particle shader, `core/particle.vsh` in each tree,
+  is the game's particle vertex shader with `particle_light.glsl` adding the lights to each particle's light, from
+  every side, capped at white and none to a particle glowing by its own light (`render/ParticleLights`, which binds
+  the blocks and textures on the game's own render pass: from 1.21.11 Luminel's particle pipelines in
+  `render/LightPipelines`, on 1.21.1 the core shader `particle`). From 26.1 the opaque particles are drawn before the
+  lights' pass, so they read the frame before's blocks, from where its camera was (`BEFORE_LIGHTS`, the block
+  `LuminelParticleCamera`, written as the level's frame is handed over), and are marked by an alpha of 254, which the
+  light shader's pass leaves alone (`luminelMarkedParticle`). `render/ParticleShaders` says whether a resource pack
+  replaces the game's particle shaders, in which case particles keep them.
   A tree's fragment shader is its header: the version line, the imports in order, how its
   game reads the lightmap and fogs the level (`luminelFog`: the game's `Fog` block and its own `fog.glsl` from
   1.21.11, bound from `RenderSystem.getShaderFog()`; 1.21.1's `FogStart`, `FogEnd`, `FogColor` and `FogShape`,
@@ -793,7 +808,9 @@ the build: change the example and its copy together, and the guide's prose with 
   copied once a frame lights are drawn. Where translucent terrain follows the pass, the depth is copied once such a
   frame too (not with Fabulous graphics up to 26.2) and the quad drawn a second time, a pixel leaving after two
   texels of depth unless something translucent was drawn there since; such a pixel is shaded as in the first pass, without the surface's colour, the game's light
-  or stand-ins. The surface grid exists while our renderer draws lights (and half a minute after), is read within the
+  or stand-ins. Particles take the lights in their own vertex shader, four times a particle, from the blocks and
+  textures the pass was drawn with, bound on the game's render pass: nothing copied or drawn again. The surface grid
+  exists while our renderer draws lights (and half a minute after), is read within the
   game light's quarter millisecond a frame (a section cut short after a layer once the frame's time is spent), a
   state's colours worked out once, and costs a lit pixel two texels, its block's byte and that entry's face, none
   where the picture shows it bright. The game's light without the blocks lights stand in for exists only while a

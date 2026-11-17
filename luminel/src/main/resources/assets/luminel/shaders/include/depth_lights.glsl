@@ -412,7 +412,12 @@ void main() {
 #ifdef TRANSLUCENT
     vec3 shown = vec3(0.0);
 #else
-    vec3 shown = texelFetch(SceneSampler, pixel, 0).rgb;
+    vec4 seen = texelFetch(SceneSampler, pixel, 0);
+    // A particle Luminel's particle shader has lit already takes no light here.
+    if (luminelMarkedParticle(seen.a)) {
+        discard;
+    }
+    vec3 shown = seen.rgb;
 #endif
     Lit lit;
     lit.position = position;

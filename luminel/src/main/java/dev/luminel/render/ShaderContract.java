@@ -32,6 +32,12 @@ public final class ShaderContract {
     public static final String STAND_IN_DEFINE = "STAND_IN";
     /** The define of the shader for the second pass, over translucent geometry drawn since the first. */
     public static final String TRANSLUCENT_DEFINE = "TRANSLUCENT";
+    /** The define of the particle shader for particles drawn before the lights' pass, by the frame before's blocks. */
+    public static final String BEFORE_LIGHTS_DEFINE = "BEFORE_LIGHTS";
+    /** The block such particles read the camera by, against the one those blocks were written for. */
+    public static final String PARTICLE_CAMERA_BLOCK = "LuminelParticleCamera";
+    /** The bytes of that block: a vec4. */
+    public static final int PARTICLE_CAMERA_BYTES = 16;
     /** The define giving the shader the room in the lights' block, {@link LightBlocks#MAX_LIGHTS}. */
     public static final String MAX_LIGHTS_DEFINE = "MAX_LIGHTS";
 
@@ -53,6 +59,11 @@ public final class ShaderContract {
         return List.of(DEPTH_SAMPLER, DEPTH_BEFORE_SAMPLER, VOLUME_SAMPLER, TILE_SAMPLER);
     }
 
+    /** The samplers Luminel's particle shader reads besides the game's own ({@code ParticleLights}). */
+    public static List<String> particleSamplers() {
+        return List.of(TILE_SAMPLER, VOLUME_SAMPLER, GAME_LIGHT_SAMPLER);
+    }
+
     /** A uniform block the renderer fills each frame, by the name the shader gives it, with the bytes written. */
     public enum Block {
         /** The frame's: the screen, the depth's range, the view and the tiles ({@link LightBlocks#writeFrame}). */
@@ -68,6 +79,8 @@ public final class ShaderContract {
 
         /** The blocks of a shader that reads no ships' shadows. */
         public static final List<Block> WITHOUT_SHIPS = List.of(FRAME, LIGHTS, QUAD, SHADOWS);
+        /** The blocks the particle shader reads where it reads no ships' shadows: all but the quad's. */
+        public static final List<Block> PARTICLES = List.of(FRAME, LIGHTS, SHADOWS);
 
         private final String shaderName;
         private final int bytes;

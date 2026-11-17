@@ -401,6 +401,28 @@ public final class DepthLightRenderer implements DepthGpu {
         RenderSystem.enableDepthTest();
     }
 
+    /** The particle shader reads the pass's textures and the blocks as last written, bound again as particles draw. */
+    @Override
+    public void lightParticles(Pass pass) {
+        ParticleLights.light(pass == null ? null : () -> prepareParticles(pass));
+    }
+
+    /** Every particle is drawn once the lights are, reading the frame's own blocks. */
+    @Override
+    public void particlesSeenFrom(double x, double y, double z) {
+    }
+
+    private void prepareParticles(Pass pass) {
+        ShaderInstance shader = LightShaders.particles();
+        shader.setSampler(ShaderContract.TILE_SAMPLER, id(pass.tiles()));
+        shader.setSampler(ShaderContract.VOLUME_SAMPLER, id(pass.volumes()));
+        shader.setSampler(ShaderContract.GAME_LIGHT_SAMPLER, id(pass.gameLight()));
+        for (Block block : LightShaders.PARTICLE_BLOCKS) {
+            GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, LightShaders.binding(block), uniforms[block.ordinal()]);
+        }
+        GlStateManager._glBindBuffer(GL31.GL_UNIFORM_BUFFER, 0);
+    }
+
     /**
      * Drawn into whatever the game draws the level into now, by the game's lightning shader, which fades a colour by
      * the fog, or its plain position-colour shader; the state is set back to the game's defaults. Overlay quads with
