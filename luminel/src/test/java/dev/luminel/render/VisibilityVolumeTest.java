@@ -230,6 +230,15 @@ class VisibilityVolumeTest {
     }
 
     @Test
+    void aSegmentInGlassEndingOnABlocksFaceReachesSlantedCellsBeforeItUntinted() {
+        glaze(3, Y - 8, -8, 3, Y + 8, 8, RED_GLASS);
+        VisibilityVolume volume = worked(new TestLight(3.1, Y + 0.5, -2, 3.1, Y + 0.5, 2, 8, 0, 0, 0));
+        assertEquals(WHITE, volume.tintSeenAt(2, Y + 4, 6), "beyond its end, slanted up and along the glass");
+        assertEquals(WHITE, volume.tintSeenAt(2, Y - 3, -6), "beyond its start, slanted down and along it");
+        assertEquals(RED_GLASS & WHITE, volume.tintSeenAt(5, Y, 0), "through the glass");
+    }
+
+    @Test
     void aLightNearASolidFaceLightsSlantedCellsBeforeIt() {
         fill(3, Y - 8, -8, 3, Y + 8, 8);
         VisibilityVolume volume = worked(point(3.1, Y + 0.5, 0.5, 8));

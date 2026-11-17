@@ -572,34 +572,30 @@ final class VisibilityVolume {
             return;
         }
         int beyond = beyondNearFace(cellX, cellY, cellZ, fromX + alongX * t, fromY + alongY * t, fromZ + alongZ * t);
-        addSource(beyond >= 0 && (flags[beyond] & (SOLID | GLASS)) == 0 ? beyond : cell);
+        addSource(beyond >= 0 ? beyond : cell);
     }
 
     /**
-     * The cell beyond the face of a cell nearest a place in it, in blocks from the box's corner, where the place lies
-     * within {@link #LAMP_DEPTH} of that face, noting the face ({@link #face}); else -1.
+     * The cell beyond the nearest face of a cell that a place in it, in blocks from the box's corner, lies within
+     * {@link #LAMP_DEPTH} of and whose cell neither stops nor tints light, noting the face ({@link #face}); else -1.
+     * A stretch ending on a face between two blocks of glass so shines from the open side, as it does along its length.
      */
     private int beyondNearFace(int cellX, int cellY, int cellZ, double x, double y, double z) {
-        double inX = x - cellX;
-        double inY = y - cellY;
-        double inZ = z - cellZ;
-        double toFaceX = Math.min(inX, 1 - inX);
-        double toFaceY = Math.min(inY, 1 - inY);
-        double toFaceZ = Math.min(inZ, 1 - inZ);
-        double nearest = Math.min(Math.min(toFaceX, toFaceY), toFaceZ);
-        if (nearest >= LAMP_DEPTH) {
-            return -1;
+        int found = -1;
+        double nearest = LAMP_DEPTH;
+        for (int axis = 0; axis < 3; axis++) {
+            double in = axis == 0 ? x - cellX : axis == 1 ? y - cellY : z - cellZ;
+            double toFace = Math.min(in, 1 - in);
+            int step = in < 0.5 ? -1 : 1;
+            int beyond = toFace < nearest ? cellAt(cellX + (axis == 0 ? step : 0), cellY + (axis == 1 ? step : 0),
+                cellZ + (axis == 2 ? step : 0)) : -1;
+            if (beyond >= 0 && (flags[beyond] & (SOLID | GLASS)) == 0) {
+                nearest = toFace;
+                found = beyond;
+                face = axis * 2 + (step > 0 ? 1 : 0);
+            }
         }
-        if (toFaceX == nearest) {
-            face = inX < 0.5 ? 0 : 1;
-            return cellAt(cellX + (inX < 0.5 ? -1 : 1), cellY, cellZ);
-        }
-        if (toFaceY == nearest) {
-            face = inY < 0.5 ? 2 : 3;
-            return cellAt(cellX, cellY + (inY < 0.5 ? -1 : 1), cellZ);
-        }
-        face = inZ < 0.5 ? 4 : 5;
-        return cellAt(cellX, cellY, cellZ + (inZ < 0.5 ? -1 : 1));
+        return found;
     }
 
     /**
