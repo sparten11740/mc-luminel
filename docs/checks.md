@@ -1696,3 +1696,63 @@ whose timer reads 1.7 to 2.2 ms, before the change as after.
 
 Not played: Fabric, 26.1.2 and 26.2; under Sodium, Iris or a shader pack, where nothing changed but the shared
 shader; Veil's lights, which pass glass as it is; a glass ship.
+
+## A light standing in, dimmed, 17 Nov 2026
+
+A light standing in for its blocks' game light gave that light back as bright as the game drew it, whatever the
+light's own strength, so a mod's breathing, flickering or chasing strip cast steady light (docs/plan.md 5).
+`stand-in-dim`: the light-blue strip (60C8FF, reach 12) lying on the pad over light blocks of level 12, standing in,
+at full strength, then at half by its colour (306480) and by its intensity (0.5). The pad a block and three blocks
+south of it, its rise in its brightest channel over the pad without the light blocks, as a share of the rise at full:
+
+| | before, by colour, 1 and 3 blocks | by intensity | now, by colour | by intensity |
+|---|---|---|---|---|
+| 26.3 NeoForge | 0.93, 1.02 | 0.96, 1.07 | 0.53, 0.53 | 0.54, 0.54 |
+| 1.21.11 NeoForge | 0.96, 1.07 | 0.95, 1.05 | 0.52, 0.52 | 0.52, 0.52 |
+| 1.21.1 NeoForge, Sable 2.0.6 | 0.93, 1.04 | 0.91, 1.02 | 0.52, 0.53 | 0.52, 0.54 |
+
+At full the rise was +107 to +110 a block off and +80 to +89 three off, before and after. On 1.21.11, a block off:
+57 59 104 without the light blocks, 106 160 214 at full, 81 110 162 at half by either (before 103 153 209). The
+screenshot at half shows the pool as wide as at full, half as bright, its blue throughout.
+
+`stand-in-graze` gives its cyan at full brightness (37FFED), as 24A89C's brightest channel, 0.66, now dims it: played
+with 24A89C on 26.3 the wall read 33 107 101, 29 79 75 and 26 70 66 at "full" against 34 111 105, 35 105 100 and 32
+93 88 before. With 37FFED, the wall 0.6, 1.3 and 2 blocks under its line, at 0.2 and at full:
+
+| | before, 0.2 | now, 0.2 | now, full |
+|---|---|---|---|
+| 1.21.11 NeoForge | 32 97 92, 35 104 99, 32 94 89 | 20 43 41, 20 36 35, 19 33 32 | 44 156 147, 37 114 108, 33 99 94 |
+| 26.3 NeoForge | not played | 19 42 41, 20 35 34, 19 32 31 | 43 156 147, 35 109 103, 32 94 89 |
+| 1.21.1 NeoForge, Sable 2.0.6 | 31 92 88, 34 99 94, 31 89 84 | 20 43 41, 20 35 33, 19 31 31 | 44 157 148, 35 106 101, 32 91 87 |
+
+Red over green, each above the dark room's 15 15 15, 0.20 to 0.23 at 0.2 against the colour's 0.22: dimmed, the wall
+keeps the strip's hue, no warm light left. The screenshot at 0.2 shows a dim cyan room.
+
+Every other check read as before, each light at full strength: `stand-in` blueness +81, +83 and +74 beside the strip
+(1.21.11, 26.3, 1.21.1), red 105 to 106; `stand-in-warm` red over blue 24, 20 and 17 against 16, 14 and 9 by the
+game's light alone; `stand-in-fade` 106 119 155 172 177 on 1.21.11, 105 124 151 169 169 on 1.21.1; `stand-in-facing`
+within 2 to 3, pink 0.47 to 0.51; `stand-in-item` blueness +28, +27, +23 against the wall's +31, +32, +24, green kept
+0.48 to 0.50 against 0.46 to 0.49; `own-glow` tops moved 0 to 1, the pad beside +78 to +97; `stand-in-first` the
+icing within 2 of its own; `particles` the smoke by the strip standing in red share 0.474, 0.465 and 0.461 against
+0.476, 0.470 and 0.463 lit plainly; `hand` 0.221, 0.221 and 0.229 standing in; `dim-room`, `colours` (0.46 to 0.47,
+the stand-in hall 0 apart), `steady` (red 174 to 178 throughout) and `quiet`. `strip-room` read 2.1 times on 1.21.11
+and 3.0 on 1.21.1 with four clients running (bar 3.3); 26.3 has no GPU timer here.
+
+With four clients running, 1.21.11's and 26.3's windows drew about 30 frames a second (`stand-in-fade` handed 4 frames
+of the fade, not 16), and `stand-in-first`'s pad beside the cake read in steps, 62 62 99 99 99 62 62 62 a tick apart,
+where main read 62 75 95 107 107 82 72 62. Played alone it read 63 81 94 112 112 95 76 65 and 16 frames.
+
+Then the stand-in sums shared, a light standing in shaded once on a particle and the hand, the point helpers renamed
+and the built-in pack's colours raised to full brightness, every check above with `block-lights` and `entity-lights`
+played again on the three nodes, each held but `strip-room` once (below): `stand-in-dim` 0.52 to 0.54; `stand-in`
+blueness +83, +81, +74; `particles` the smoke by the strip standing in 0.468, 0.473 and 0.465 against 0.469, 0.473
+and 0.465 lit plainly; `hand` 0.221, 0.221, 0.229; `block-lights` the soul lantern's pad blue over red 94, 91 and 77,
+a held soul torch's 127, 125 and 120 (26.3, 1.21.11, 1.21.1); `quiet` on 1.21.1 with Sable, the log quiet. The
+screenshots of the built-in pack show its pools as before. `hand`'s new row, a light-blue light told to stand in at
+the eye with no light block there, lit the wool as plainly (83,134,159 against 83,134,159 on 26.3, 83,134,159 against
+83,133,159 on 1.21.11, 129,204,232 against 130,204,233 on 1.21.1), where before the shared pass it left it unlit
+(44,44,78 against 83,134,159 on 1.21.11). `strip-room` on 1.21.11 read 3.6 times (2.8, 9.5 and 10.2 ms) with five
+clients running and 2.9 (3.8, 8.4 and 11.2 ms) with three.
+
+Not played: Fabric, 26.1.2 and 26.2; under Sodium, Iris or a shader pack; Veil's lights, which take no stand-ins; a
+light past full intensity, held to full strength by the mark.
