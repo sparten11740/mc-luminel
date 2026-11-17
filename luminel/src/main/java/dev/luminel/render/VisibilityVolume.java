@@ -44,6 +44,8 @@ final class VisibilityVolume {
      * within the reach, between cells whose middles lie up to 0.87 blocks further; cells beyond are left dark.
      */
     private static final double LIFT_MARGIN = 1.5;
+    /** How far past a block's face a ray aims into the cell beyond, where the light shines from there, in blocks. */
+    private static final double AIM_PAST = 1e-3;
     /** How many cells are marched between looks at the clock. */
     private static final int CELLS_BETWEEN_CHECKS = 256;
     /** A step along an axis shorter than this, in blocks, counts as none. */
@@ -103,6 +105,12 @@ final class VisibilityVolume {
      */
     private int[] blockTints = new int[0];
     private int[] seenTints = new int[0];
+    /** Where the ray marched last aimed, in blocks from the box's corner ({@link #aimAt}). */
+    private double aimX;
+    private double aimY;
+    private double aimZ;
+    /** The face {@link #beyondNearFace} found last, numbered twice its axis, plus 1 for its far side. */
+    private int face;
     /** What each channel keeps through glass along the ray marched last, 0 to 1. */
     private float rayRed;
     private float rayGreen;
@@ -557,24 +565,65 @@ final class VisibilityVolume {
             addSource(cell);
             return;
         }
-        double inX = fromX + alongX * t - cellX;
-        double inY = fromY + alongY * t - cellY;
-        double inZ = fromZ + alongZ * t - cellZ;
+        int beyond = beyondNearFace(cellX, cellY, cellZ, fromX + alongX * t, fromY + alongY * t, fromZ + alongZ * t);
+        addSource(beyond >= 0 && (flags[beyond] & (SOLID | GLASS)) == 0 ? beyond : cell);
+    }
+
+    /**
+     * The cell beyond the face of a cell nearest a place in it, in blocks from the box's corner, where the place lies
+     * within {@link #LAMP_DEPTH} of that face, noting the face ({@link #face}); else -1.
+     */
+    private int beyondNearFace(int cellX, int cellY, int cellZ, double x, double y, double z) {
+        double inX = x - cellX;
+        double inY = y - cellY;
+        double inZ = z - cellZ;
         double toFaceX = Math.min(inX, 1 - inX);
         double toFaceY = Math.min(inY, 1 - inY);
         double toFaceZ = Math.min(inZ, 1 - inZ);
         double nearest = Math.min(Math.min(toFaceX, toFaceY), toFaceZ);
-        int beyond = -1;
-        if (nearest < LAMP_DEPTH) {
-            if (toFaceX == nearest) {
-                beyond = cellAt(cellX + (inX < 0.5 ? -1 : 1), cellY, cellZ);
-            } else if (toFaceY == nearest) {
-                beyond = cellAt(cellX, cellY + (inY < 0.5 ? -1 : 1), cellZ);
-            } else {
-                beyond = cellAt(cellX, cellY, cellZ + (inZ < 0.5 ? -1 : 1));
-            }
+        if (nearest >= LAMP_DEPTH) {
+            return -1;
         }
-        addSource(beyond >= 0 && (flags[beyond] & (SOLID | GLASS)) == 0 ? beyond : cell);
+        if (toFaceX == nearest) {
+            face = inX < 0.5 ? 0 : 1;
+            return cellAt(cellX + (inX < 0.5 ? -1 : 1), cellY, cellZ);
+        }
+        if (toFaceY == nearest) {
+            face = inY < 0.5 ? 2 : 3;
+            return cellAt(cellX, cellY + (inY < 0.5 ? -1 : 1), cellZ);
+        }
+        face = inZ < 0.5 ? 4 : 5;
+        return cellAt(cellX, cellY, cellZ + (inZ < 0.5 ? -1 : 1));
+    }
+
+    /**
+     * Aims a ray at a point of the light's lifted stretch ({@link #aimX}): the point itself, or, where the block it
+     * lies in has the light shine from the cell beyond its nearest face ({@link #shineFrom}), just past that face, so
+     * a slanted ray reaches the light without crossing the block.
+     */
+    private void aimAt(double x, double y, double z) {
+        aimX = x;
+        aimY = y;
+        aimZ = z;
+        int cellX = clamp((int) Math.floor(x), sizeX);
+        int cellY = clamp((int) Math.floor(y), sizeY);
+        int cellZ = clamp((int) Math.floor(z), sizeZ);
+        byte flag = flags[index(cellX, cellY, cellZ)];
+        if ((flag & SOURCE) != 0 || (flag & (SOLID | GLASS)) == 0) {
+            return;
+        }
+        int beyond = beyondNearFace(cellX, cellY, cellZ, x, y, z);
+        if (beyond < 0 || (flags[beyond] & SOURCE) == 0) {
+            return;
+        }
+        double past = face % 2 == 1 ? 1 + AIM_PAST : -AIM_PAST;
+        if (face < 2) {
+            aimX = cellX + past;
+        } else if (face < 4) {
+            aimY = cellY + past;
+        } else {
+            aimZ = cellZ + past;
+        }
     }
 
     private void addSource(int cell) {
@@ -638,16 +687,20 @@ final class VisibilityVolume {
     }
 
     /**
-     * Whether the ray from a cell's middle to a place is clear: marched block by block, it reaches a cell the light
-     * shines from before any block that stops light, keeping of each channel what the glass it crosses lets through
-     * ({@link #rayRed}), once for each run of like glass, as the game draws no face between two such blocks. The cell
-     * it starts from never counts. A ray missing the box round the cells in the way meets none, so it is clear and
-     * untinted unmarched.
+     * Whether the ray from a cell's middle to a point of the light is clear: aimed at it ({@link #aimAt}) and marched
+     * block by block, it reaches a cell the light shines from before any block that stops light, keeping of each
+     * channel what the glass it crosses lets through ({@link #rayRed}), once for each run of glass of one tint, as the
+     * game draws no face between two blocks of the same glass. The cell it starts from never counts. A ray missing the
+     * box round the cells in the way meets none, so it is clear and untinted unmarched.
      */
-    private boolean clear(int x, int y, int z, double toX, double toY, double toZ) {
+    private boolean clear(int x, int y, int z, double pointX, double pointY, double pointZ) {
         rayRed = 1F;
         rayGreen = 1F;
         rayBlue = 1F;
+        aimAt(pointX, pointY, pointZ);
+        double toX = aimX;
+        double toY = aimY;
+        double toZ = aimZ;
         double wayX = toX - (x + 0.5);
         double wayY = toY - (y + 0.5);
         double wayZ = toZ - (z + 0.5);

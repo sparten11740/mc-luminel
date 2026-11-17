@@ -222,6 +222,22 @@ class VisibilityVolumeTest {
     }
 
     @Test
+    void aLightNearAGlassFaceReachesSlantedCellsBeforeItUntinted() {
+        glaze(3, Y - 8, -8, 3, Y + 8, 8, RED_GLASS);
+        VisibilityVolume volume = worked(point(3.1, Y + 0.5, 0.5, 8));
+        assertEquals(WHITE, volume.tintSeenAt(2, Y + 3, -4), "slanted up and along the glass, before it");
+        assertEquals(WHITE, volume.tintSeenAt(-4, Y - 3, 6), "slanted down and along it, farther");
+    }
+
+    @Test
+    void aLightNearASolidFaceLightsSlantedCellsBeforeIt() {
+        fill(3, Y - 8, -8, 3, Y + 8, 8);
+        VisibilityVolume volume = worked(point(3.1, Y + 0.5, 0.5, 8));
+        assertEquals(1F, volume.shareAt(2, Y + 3, -4), CLOSE, "slanted up and along the wall, before it");
+        assertEquals(1F, volume.shareAt(-4, Y - 3, 6), CLOSE, "slanted down and along it, farther");
+    }
+
+    @Test
     void theClearBoxStopsShortOfGlass() {
         glaze(3, Y - 8, -8, 3, Y + 8, 8, RED_GLASS);
         VisibilityVolume volume = worked(point(0.5, Y + 0.5, 0.5, 8));
