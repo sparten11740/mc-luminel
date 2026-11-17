@@ -13,6 +13,8 @@ import net.minecraft.client.renderer.ShaderInstance;
 public final class ParticleLights {
     /** What gives Luminel's particle shader what it reads, while the frame's particles are lit; or null. */
     private static Runnable preparing;
+    /** The game's shader Luminel's took the place of for the batch being drawn, or null for none. */
+    private static ShaderInstance replaced;
 
     private ParticleLights() {
     }
@@ -25,11 +27,22 @@ public final class ParticleLights {
     /** Just before the game draws a batch of particles: by Luminel's shader instead, if lit, where it took its own. */
     public static void beforeDraw() {
         ShaderInstance ours = LightShaders.particles();
-        if (preparing == null || ours == null || RenderSystem.getShader() != GameRenderer.getParticleShader()
+        ShaderInstance game = RenderSystem.getShader();
+        if (preparing == null || ours == null || game != GameRenderer.getParticleShader()
             || !LightShaders.bindBlocks(ours, LightShaders.PARTICLE_BLOCKS)) {
             return;
         }
         preparing.run();
+        replaced = game;
         RenderSystem.setShader(() -> ours);
+    }
+
+    /** Once the batch is drawn: the game's shader again, for whatever draws next by the shader set. */
+    public static void afterDraw() {
+        if (replaced != null) {
+            ShaderInstance game = replaced;
+            replaced = null;
+            RenderSystem.setShader(() -> game);
+        }
     }
 }

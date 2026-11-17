@@ -8,15 +8,23 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Hands {@link ParticleLights} the moment just before the game draws each batch of particles, by whichever shader it
- * set, which may take Luminel's in its place. Not required: should the call change, particles keep the game's light
- * alone.
+ * Hands {@link ParticleLights} the moments just before and just after the game draws each batch of particles, by
+ * whichever shader it set, which may take Luminel's in its place for the batch. Not required: should the call change,
+ * particles keep the game's light alone.
  */
 @Mixin(ParticleEngine.class)
 abstract class ParticleDrawMixin {
-    @Inject(method = "render", require = 0, at = @At(value = "INVOKE",
-        target = "Lcom/mojang/blaze3d/vertex/BufferUploader;drawWithShader(Lcom/mojang/blaze3d/vertex/MeshData;)V"))
+    /** The game's draw of a batch of particles by the shader set. */
+    private static final String DRAW = "Lcom/mojang/blaze3d/vertex/BufferUploader;drawWithShader("
+        + "Lcom/mojang/blaze3d/vertex/MeshData;)V";
+    @Inject(method = "render", require = 0, at = @At(value = "INVOKE", target = DRAW))
     private void luminel$beforeDraw(CallbackInfo callback) {
         ParticleLights.beforeDraw();
+    }
+
+    @Inject(method = "render", require = 0, at = @At(value = "INVOKE", target = DRAW,
+        shift = At.Shift.AFTER))
+    private void luminel$afterDraw(CallbackInfo callback) {
+        ParticleLights.afterDraw();
     }
 }
