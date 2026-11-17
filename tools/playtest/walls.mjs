@@ -1,9 +1,10 @@
-// The checks of lights among walls: two lights in a closed room, a wall's shadow, lights on a wall or in a block, and
-// light through stained glass, beside it and standing in behind it.
+// The checks of lights among walls: two lights in a closed room, a wall's shadow, lights on a wall or in a block,
+// light through stained glass, beside it and standing in behind it, and past slabs, stairs, doors and trapdoors.
 import { must, mustAll, send } from "../blockpilot.mjs";
 import {
-  addLight, buildRoom, CAMERA_HEIGHT, change, fillBlocks, layPad, LIGHT_HEIGHT, LIT, onPad, over, photograph, pos,
-  read, readPoints, ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE, STILL, SURFACE, tint, wallBlocks, WALL_EAST, WALL_HIGH,
+  addLight, buildRoom, CAMERA_HEIGHT, change, faceTheWall, fillBlocks, layPad, LIGHT_HEIGHT, LIT, onPad, over,
+  photograph, pos, read, readPoints, ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE, SPOT, STILL, SURFACE, tint, wallBlocks,
+  WALL_EAST, WALL_HALF, WALL_HIGH,
 } from "./pad.mjs";
 import { expect, RUN } from "./run.mjs";
 
@@ -66,6 +67,68 @@ const BLINK_BLOCKS = [RED_GLASS, "air", RED_PANE, "air"];
 const BLINK_TICKS = 10;
 const BLINK_STRIP_OFF = 1 / 16;
 const BLINK_STRIP_LEVEL = 12;
+// Partial blocks: a closed room of white concrete on the pad under an open room, the ceiling between them of bottom
+// slabs, stairs, full blocks, or slabs round a closed trapdoor: the rooms' inner half width, the ceiling's layer over
+// the pad, the red light under it and its reach; the spots on each room's west wall, how high over the pad (the lower
+// room's twice: just under the ceiling, and past the half block over which the slabs' cells blend into it), read from
+// cameras so far east of the pad's centre and so high; a light lying on a slab, and one a 32nd under the trapdoor; in
+// blocks.
+const PART_HALF = 2;
+const PART_CEILING = 3;
+const PART_LIGHT_HIGH = 2;
+const PART_REACH = 8;
+const PART_ABOVE = 3.7;
+const PART_BELOW = 2.9;
+const PART_DEEP = 2.4;
+const PART_CAMERA_EAST = 2;
+const PART_CAMERAS = { above: 5.5, below: 1.3 };
+const PART_ON_SLAB = 3.55;
+const PART_UNDER_HATCH = PART_CEILING - 1 / 32;
+const CEILINGS = { slabs: "smooth_quartz_slab[type=bottom]", stairs: "smooth_quartz_stairs[facing=east,half=bottom]",
+  full: "white_concrete" };
+const HATCH = "oak_trapdoor[facing=north,half=bottom,open=false]";
+// A door in the wall east of the pad's centre, the light so far west of the wall's face and so high, the spot so far
+// east of its other face, and the camera so far east of that face and so high, as the wall hides the pad by it from
+// over the pad's centre; the light block a light standing in there stands in for, and the least it must redden what
+// the game's light leaves past the closed door over that light alone, 0-255; in blocks.
+const DOOR_LIGHT_WEST = 0.5;
+const DOOR_LIGHT_HIGH = 1.8;
+const DOOR_SPOT_EAST = 0.75;
+const DOOR_CAMERA = [4, 3];
+const DOOR_LEVEL = 12;
+const DOOR_REDDER = 10;
+// A strip lying a 32nd over a row of rails, facing up and standing in, so far west of the pad's centre, its half length
+// and reach, and the spots beside it, so far east of it; and leaves, which stop a player but not light, so far west of
+// it, a light hung so high over the strip's middle, and the spot past the leaves, so far west, in blocks.
+const RAILS_WEST = 4;
+const RAILS_HALF = 2.5;
+const RAILS_REACH = 8;
+const RAILS_SPOTS = [0.9, 1.4];
+const LEAVES = "oak_leaves[persistent=true]";
+const LEAVES_WEST = 1;
+const OVER_LEAVES = 1.5;
+const PAST_LEAVES = 2.4;
+// Tops beside a light: a row of bottom slabs east from the pad's centre, and stairs climbing east, each block a block
+// higher; how many blocks, the light's place north of the row's middle, east of the pad's centre and over the pad,
+// and the spot's radius on a stair's half-block tread, in blocks.
+const TREAD_SLABS = 5;
+const TREAD_SLAB_LIGHT = [2, 2, -1.5];
+const TREAD_STAIRS = 3;
+const TREAD_STAIR_LIGHT = [1, 3.5, -1.5];
+const TREAD_SPOT = 0.12;
+// Floors beside a wall: snow one, four and seven layers deep, bottom slabs, dirt paths and closed bottom trapdoors on
+// the pad west of the `walls` wall, so far west of it, each with how high its top lies; the red light so far west of
+// the wall's face and so high, and the face read so far over each floor's top, each spot so wide, in blocks.
+const FLOORS = [["snow[layers=1]", 2 / 16], ["snow[layers=4]", 8 / 16], ["snow[layers=7]", 14 / 16],
+  ["smooth_quartz_slab[type=bottom]", 8 / 16], ["dirt_path", 15 / 16],
+  ["oak_trapdoor[facing=north,half=bottom,open=false]", 3 / 16]];
+const FLOOR_WEST = 3;
+const FLOOR_LIGHT = [2, 1.5];
+const OVER_FLOOR = [0.1, 0.25, 0.4];
+const FLOOR_SPOT = 0.05;
+// What each part leaves cleared as it ends: the blocks so far round the pad's centre, from the pad up so high.
+const PAD_CLEAR = 6;
+const PAD_CLEAR_HIGH = 7;
 
 function checkRoom(node, start) {
   const centre = buildRoom(node, start);
@@ -269,6 +332,246 @@ function checkGlassStandIn(node, start) {
   }
 }
 
+/** The corners of a box round the pad's centre block, x y z x y z: so far either way, from one height to another. */
+function aroundCentre(centre, half, low, high) {
+  const [x, y, z] = centre.map(Math.floor);
+  return `${x - half} ${y + low} ${z - half} ${x + half} ${y + high} ${z + half}`;
+}
+
+/** Builds the two rooms over the pad's centre, the ceiling between them of a block; the walls' spots and cameras. */
+function buildPartRooms(node, centre) {
+  const wall = PART_HALF + 1;
+  send(node, `?server fill ${aroundCentre(centre, wall, -1, PART_CEILING)} minecraft:white_concrete hollow`);
+  fillBlocks(node, aroundCentre(centre, wall, PART_CEILING + 1, PART_CEILING + 2), "white_concrete");
+  fillBlocks(node, aroundCentre(centre, PART_HALF, PART_CEILING + 1, PART_CEILING + 2), "air");
+  const face = Math.floor(centre[0]) - PART_HALF + SURFACE;
+  const spot = (high) => [face, centre[1] + high, centre[2]];
+  const camera = (high) => `camera at ${pos([centre[0] + PART_CAMERA_EAST, centre[1] + high, centre[2]])} `
+    + `look ${pos(spot(high))}`;
+  return { above: { at: spot(PART_ABOVE), camera: camera(PART_CAMERAS.above) },
+    below: { at: spot(PART_BELOW), camera: camera(PART_CAMERAS.below) },
+    deep: { at: spot(PART_DEEP), camera: camera(PART_CAMERAS.below) } };
+}
+
+/** Sets the ceiling's inner blocks to a block, and its centre to another if given. */
+function setCeiling(node, centre, block, middle) {
+  fillBlocks(node, aroundCentre(centre, PART_HALF, PART_CEILING, PART_CEILING), block);
+  if (middle) {
+    fillBlocks(node, aroundCentre(centre, 0, PART_CEILING, PART_CEILING), middle);
+  }
+}
+
+/** Reads one room's west wall, after the steps given, from that room's camera. */
+function readWall(node, room, steps = "") {
+  return readPoints(node, `${steps ? `${steps}; ` : ""}${room.camera}`, { wall: room.at }, SPOT);
+}
+
+/** How much redder a wall reading is than another, 0-255. */
+function redder(before, after) {
+  return change(before, after, "wall", "r");
+}
+
+function checkPartialRooms(node, centre) {
+  const rooms = buildPartRooms(node, centre);
+  const under = addLight("lamp", over(centre, PART_LIGHT_HIGH), "red", PART_REACH);
+  setCeiling(node, centre, CEILINGS.slabs);
+  const unlit = { above: readWall(node, rooms.above), below: readWall(node, rooms.below),
+    deep: readWall(node, rooms.deep) };
+  const slabs = readWall(node, rooms.above, under);
+  photograph(node, "partial-slab-floor");
+  const leaking = readWall(node, rooms.above, "luminel:shadows off");
+  must(node, "luminel:shadows on");
+  setCeiling(node, centre, CEILINGS.stairs);
+  const stairs = readWall(node, rooms.above);
+  const stairsLeaking = readWall(node, rooms.above, "luminel:shadows off");
+  must(node, "luminel:shadows on");
+  setCeiling(node, centre, CEILINGS.slabs);
+  const onSlab = { above: readWall(node, rooms.above,
+    `luminel:light move lamp ${pos(over(centre, PART_ON_SLAB))}`), below: readWall(node, rooms.below),
+  deep: readWall(node, rooms.deep) };
+  setCeiling(node, centre, CEILINGS.slabs, HATCH);
+  must(node, `luminel:light move lamp ${pos(over(centre, PART_UNDER_HATCH))}`);
+  const hatch = { above: readWall(node, rooms.above), below: readWall(node, rooms.below) };
+  const hatchLeak = readWall(node, rooms.above, "luminel:shadows off");
+  must(node, "luminel:shadows on");
+  const [overSlabs, overStairs, open, stairsOpen] = [slabs, stairs, leaking, stairsLeaking]
+    .map((seen) => redder(unlit.above, seen));
+  expect(Math.abs(overSlabs) < STILL && Math.abs(overStairs) < STILL && open >= LIT && stairsOpen >= LIT,
+    "a floor of bottom slabs or stairs keeps a light under it from the room over it, unless shadows are off",
+    `the wall over the floor: slabs ${overSlabs}, stairs ${overStairs}; with shadows off +${open}, +${stairsOpen}`);
+  const [lying, lyingUnder, lyingSpill] = [redder(unlit.above, onSlab.above), redder(unlit.deep, onSlab.deep),
+    redder(unlit.below, onSlab.below)];
+  expect(lying >= LIT && Math.abs(lyingUnder) < STILL,
+    "a light lying on a slab lights the room it lies in, and not the room under the floor",
+    `the wall over the floor +${lying}, under it ${(PART_CEILING - PART_DEEP).toFixed(1)} under the ceiling `
+      + `${lyingUnder} (${(PART_CEILING - PART_BELOW).toFixed(1)} under it, where the slab's cell blends in, `
+      + `${lyingSpill})`);
+  const [hatchAbove, hatchBelow, hatchOpen] = [[unlit.above, hatch.above], [unlit.below, hatch.below],
+    [unlit.above, hatchLeak]].map(([before, after]) => redder(before, after));
+  expect(Math.abs(hatchAbove) < STILL && hatchBelow >= LIT && hatchOpen >= LIT,
+    "a light a 32nd under a closed trapdoor lights the room under it and nothing over it, unless shadows are off",
+    `over the floor ${hatchAbove}, under it +${hatchBelow}; over it with shadows off +${hatchOpen}`);
+}
+
+/**
+ * Sets the door in the wall east of the pad's centre, open or closed: cleared first, as 1.21.1 places a half as its
+ * other half has it.
+ */
+function setDoor(node, centre, open) {
+  const [x, y, z] = centre.map(Math.floor);
+  const door = (half) => `minecraft:oak_door[facing=east,hinge=left,open=${open},half=${half}]`;
+  send(node, `?server fill ${x + WALL_EAST} ${y} ${z} ${x + WALL_EAST} ${y + 1} ${z} minecraft:air; `
+    + `?server setblock ${x + WALL_EAST} ${y} ${z} ${door("lower")}; `
+    + `?server setblock ${x + WALL_EAST} ${y + 1} ${z} ${door("upper")}`);
+  const set = must(node, `block ${x + WALL_EAST},${y + 1},${z}`);
+  if (set.id !== "oak_door" || set.props.open !== String(open)) {
+    throw new Error(`the door is ${set.id} ${JSON.stringify(set.props)}, not ${open ? "open" : "closed"}`);
+  }
+}
+
+function checkPartialDoor(node, centre) {
+  const face = Math.floor(centre[0]) + WALL_EAST;
+  const at = [face - DOOR_LIGHT_WEST, centre[1] + DOOR_LIGHT_HIGH, centre[2]];
+  const cell = at.map(Math.floor).join(" ");
+  const spots = { past: [face + 1 + DOOR_SPOT_EAST, centre[1], centre[2]] };
+  const light = addLight("lamp", at, "red", PART_REACH);
+  fillBlocks(node, wallBlocks(centre), "gray_concrete");
+  setDoor(node, centre, false);
+  must(node, `camera at ${pos([face + 1 + DOOR_CAMERA[0], centre[1] + DOOR_CAMERA[1], centre[2]])} `
+    + `look ${pos(spots.past)}`);
+  const dark = read(node, "", spots);
+  const closed = read(node, light, spots);
+  photograph(node, "partial-door");
+  const leaking = read(node, "luminel:shadows off", spots);
+  must(node, "luminel:shadows on");
+  setDoor(node, centre, true);
+  const open = read(node, "", spots);
+  setDoor(node, centre, false);
+  must(node, "luminel:light remove lamp");
+  fillBlocks(node, `${cell} ${cell}`, `light[level=${DOOR_LEVEL}]`);
+  const game = read(node, "", spots);
+  const standing = read(node, `${light} standin=on`, spots);
+  const [shut, through, passed] = [closed, leaking, open].map((seen) => change(dark, seen, "past", "r"));
+  expect(Math.abs(shut) < STILL && through >= LIT && passed >= LIT,
+    "a closed door keeps a light off the pad past it, an open one lets it by, as shadows off does the closed one",
+    `past the closed door ${shut}, the open one +${passed}; closed with shadows off +${through}`);
+  const hue = change(game, standing, "past", "r");
+  const [gameWarm, standingWarm] = [warmer(dark, game, "past"), warmer(dark, standing, "past")];
+  expect(hue >= DOOR_REDDER && gameWarm >= WARM_LEFT && standingWarm < WARM_LEFT,
+    "standing in, the game's light past a closed door takes the light's hue, none of it left warm",
+    `the light block's light alone ${gameWarm} warmer than dark; standing in ${hue} redder than it, `
+      + `${standingWarm} warmer than dark`);
+}
+
+function checkPartialRails(node, centre) {
+  const [x, y, z] = centre.map(Math.floor);
+  const [north, south] = [z - Math.floor(RAILS_HALF), z + Math.floor(RAILS_HALF)];
+  const rails = `${x - RAILS_WEST} ${y} ${north} ${x - RAILS_WEST} ${y} ${south}`;
+  const line = centre[0] - RAILS_WEST;
+  const ends = [-RAILS_HALF, RAILS_HALF].map((off) => [line, centre[1] + 1 / 32, centre[2] + off]);
+  const strip = `luminel:light add strip ${ends.map(pos).join(" ")} colour=red reach=${RAILS_REACH} facing=0,1,0 `
+    + "standin=on";
+  const spots = Object.fromEntries(RAILS_SPOTS.map((off, at) => [`s${at}`, onPad(centre, off - RAILS_WEST)]));
+  const dark = read(node, "", { ...spots, past: onPad(centre, -RAILS_WEST - PAST_LEAVES) });
+  const overAir = read(node, strip, spots);
+  const leaves = `${x - RAILS_WEST - LEAVES_WEST} ${y} ${north} ${x - RAILS_WEST - LEAVES_WEST} ${y} ${south}`;
+  const pastLeaves = { past: onPad(centre, -RAILS_WEST - PAST_LEAVES) };
+  fillBlocks(node, rails, "rail");
+  const overRails = read(node, "", spots);
+  photograph(node, "partial-rails");
+  const lamp = addLight("lamp", [line, centre[1] + OVER_LEAVES, centre[2]], "red", RAILS_REACH);
+  const beforeLeaves = read(node, `luminel:light remove strip; ${lamp}`, pastLeaves);
+  fillBlocks(node, leaves, LEAVES);
+  const throughLeaves = read(node, "", pastLeaves);
+  const names = Object.keys(spots);
+  const lit = names.map((name) => change(dark, overAir, name, "r"));
+  const moved = names.map((name) => change(overAir, overRails, name, "r"));
+  const past = [change(dark, beforeLeaves, "past", "r"), change(beforeLeaves, throughLeaves, "past", "r")];
+  expect(lit.every((rise) => rise >= LIT) && moved.every((most) => Math.abs(most) < STILL) && past[0] >= LIT
+    && Math.abs(past[1]) < STILL,
+  "a strip standing in a 32nd over rails lights the pad beside them as over air, and a light past leaves as past none",
+  `over air +${lit.join(", +")}; over rails moved ${moved.join(", ")}; past where the leaves stand +${past[0]}, `
+    + `with them moved ${past[1]}`);
+}
+
+/**
+ * Reads tops lit by a light from the camera over the pad, with shadows on, photographed as the scene named, and off:
+ * their rises and their gaps.
+ */
+function readTops(node, light, spots, scene) {
+  const names = Object.keys(spots);
+  const dark = readPoints(node, "", spots, TREAD_SPOT);
+  const shadowed = readPoints(node, light, spots, TREAD_SPOT);
+  photograph(node, scene);
+  const unshadowed = readPoints(node, "luminel:shadows off", spots, TREAD_SPOT);
+  must(node, "luminel:shadows on; luminel:light remove lamp");
+  return { lit: names.map((name) => change(dark, unshadowed, name, "r")),
+    gaps: names.map((name) => change(unshadowed, shadowed, name, "r")) };
+}
+
+function checkPartialTreads(node, centre) {
+  const [x, y, z] = centre.map(Math.floor);
+  fillBlocks(node, `${x} ${y} ${z} ${x + TREAD_SLABS - 1} ${y} ${z}`, CEILINGS.slabs);
+  const slabSpots = Object.fromEntries([...Array(TREAD_SLABS).keys()].map((k) => [`slab${k}`,
+    [centre[0] + k, centre[1] + 0.5 + SURFACE, centre[2]]]));
+  const lamp = ([east, high, south]) => addLight("lamp", onPad(over(centre, high), east, south), "red", PART_REACH);
+  const slabs = readTops(node, lamp(TREAD_SLAB_LIGHT), slabSpots, "partial-slab-tops");
+  send(node, `?server fill ${x} ${y} ${z} ${x + TREAD_SLABS - 1} ${y} ${z} minecraft:air`);
+  const stairSpots = {};
+  for (let k = 0; k < TREAD_STAIRS; k++) {
+    fillBlocks(node, `${x + k} ${y + k} ${z} ${x + k} ${y + k} ${z}`, CEILINGS.stairs);
+    stairSpots[`low${k}`] = [x + k + 0.25, y + k + 0.5 + SURFACE, centre[2]];
+    stairSpots[`high${k}`] = [x + k + 0.75, y + k + 1 + SURFACE, centre[2]];
+  }
+  const stairs = readTops(node, lamp(TREAD_STAIR_LIGHT), stairSpots, "partial-stair-treads");
+  const lit = [...slabs.lit, ...stairs.lit];
+  const gaps = [...slabs.gaps, ...stairs.gaps];
+  expect(lit.every((rise) => rise >= LIT) && gaps.every((gap) => Math.abs(gap) < STILL),
+    "the tops of slabs and the treads of stairs beside a light read as lit as with shadows off: no dark tread",
+    `slabs lit +${slabs.lit.join(", +")}, with shadows ${slabs.gaps.join(", ")}; stair treads lit `
+      + `+${stairs.lit.join(", +")}, with shadows ${stairs.gaps.join(", ")}`);
+}
+
+function checkPartialFloors(node, centre) {
+  faceTheWall(node, centre, "white_concrete");
+  const face = Math.floor(centre[0]) + WALL_EAST;
+  const [x, y, z] = centre.map(Math.floor);
+  const floor = `${x - FLOOR_WEST} ${y} ${z - WALL_HALF} ${x} ${y} ${z + WALL_HALF}`;
+  const spotsOver = (top) => Object.fromEntries(OVER_FLOOR.map((over, at) => [`t${Math.round(top * 16)}o${at}`,
+    [face - SURFACE, centre[1] + top + over, centre[2]]]));
+  const everySpot = Object.assign({}, ...FLOORS.map(([, top]) => spotsOver(top)));
+  const dark = readPoints(node, "", everySpot, FLOOR_SPOT);
+  const [west, high] = FLOOR_LIGHT;
+  const bare = readPoints(node, addLight("lamp", [face - west, centre[1] + high, centre[2]], "red", PART_REACH),
+    everySpot, FLOOR_SPOT);
+  const lit = Object.keys(everySpot).map((name) => change(dark, bare, name, "r"));
+  const gaps = [];
+  for (const [block, top] of FLOORS) {
+    fillBlocks(node, floor, block);
+    const seen = readPoints(node, "", spotsOver(top), FLOOR_SPOT);
+    gaps.push(Object.keys(spotsOver(top)).map((name) => change(bare, seen, name, "r")));
+    photograph(node, `partial-floor-${block.split("[")[0]}-${Math.round(top * 16)}`);
+  }
+  expect(lit.every((rise) => rise >= LIT) && gaps.flat().every((gap) => Math.abs(gap) < STILL),
+    "a wall over snow, slabs, paths or closed trapdoors reads as over the bare pad, no dark band over the floor",
+    `the wall ${OVER_FLOOR.join(", ")} over each floor's top, lit over the bare pad +${Math.min(...lit)} at least; `
+      + FLOORS.map(([block], at) => `over ${block} ${gaps[at].join(", ")}`).join("; "));
+}
+
+function checkPartialBlocks(node, start) {
+  const centre = layPad(node, start);
+  const parts = [checkPartialRooms, checkPartialDoor, checkPartialRails, checkPartialTreads, checkPartialFloors];
+  for (const part of parts) {
+    try {
+      part(node, centre);
+    } finally {
+      send(node, `?server fill ${aroundCentre(centre, PAD_CLEAR, 0, PAD_CLEAR_HIGH)} minecraft:air; `
+        + "luminel:shadows on; ?luminel:light clear");
+      must(node, `camera at ${pos(over(centre, CAMERA_HEIGHT))} look ${pos(centre)}; wait ${SETTLE}`);
+    }
+  }
+}
+
 /** The volumes worked out so far and those shown coloured, as the status reports them. */
 function volumesOf(status) {
   const [, made, coloured] = /(\d+) made, \d+ held, (\d+) coloured/.exec(status.pass);
@@ -392,4 +695,6 @@ export const CHECKS = [
     about: "glass placed and broken by a lit light leaves it shown every frame, its volume worked out again" },
   { name: "glass-blink-strip", needs: ["drawing", "glass-tint", "stand-ins"], run: checkGlassBlinkStrip,
     about: "glass placed and broken by a strip standing in on its face leaves it shown every frame, likewise" },
+  { name: "partial-blocks", needs: ["drawing", "shadows", "stand-ins"], run: checkPartialBlocks,
+    about: "slabs, stairs, closed doors and trapdoors keep a light from the room past them, the open side lit" },
 ];
