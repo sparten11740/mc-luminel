@@ -1876,3 +1876,29 @@ icing within 1 of its own; `particles` the smoke by the strip standing in 0.473,
 
 Not played: the consumer's own strips, whose faces this was for; Fabric, 26.1.2 and 26.2; under Sodium, Iris or a
 shader pack. A model thinner than a 32nd on its block's far side, glow lichen's, still takes the light standing in.
+
+## Glass's re-review, 17 Nov 2026
+
+The kept hue codes taken out again, a light standing in past glass reading its hue with `hueAt` where its reach is
+summed; a light in a block shining through its nearest face onto open air; `glass-doorway`; and `glass-blink-strip`
+asking that its strip stand in (docs/plan.md 5).
+
+The faults the new checks were seen failing on, on 26.3 NeoForge: `glass-doorway` with the kept hue codes read 7 to
+52 apart from clear glass along the doorway's line, its blue lost (a hue with blue 255 decoded as blue 0, the
+yellow-green stripe a consumer saw past a doorway); `glass-blink-strip` with its strip told not to stand in read 298
+of 298 frames standing in for none. Played with a pure white light, `glass-doorway` lost only hues that rounded to
+white and failed by chance (24 apart in one run, 2 in the next); read by raw channel, it moved with the picture's
+brightness between readings (4 to 6 apart once in a full replay), so it reads redness and blueness with a cool white
+light.
+
+| | `glass-doorway`: most apart along the line; shut, redder | `glass-stand-in`: past the pane redder, warmer | `glass-blink-strip`: frames standing in for none |
+|---|---|---|---|
+| 1.21.11 NeoForge | 2; +84 | +47, 0 | 0 |
+| 26.3 NeoForge | 2, twice; +85 | +47, 1 | 0 |
+| 1.21.1 NeoForge, Sable 2.0.6 | 2; +81 | +40, 0 | 0 |
+
+Every frame was shown and every other check held on every row (`walls`, `mounted`, `glass-tint`, `glass-strip`,
+`glass-blink`, `particles`, `hand`, the stand-in checks and `quiet`, 1.21.1 with Sable). On 26.3 the full replay
+played the earlier `glass-doorway`, which failed by its raw channels (above); the cool white one then held twice.
+Not played: a quiet GPU for the kept hue codes' cost against `hueAt` (a consumer's own measurement of a backlit
+window found no cost to read); Fabric, 26.1.2 and 26.2.
