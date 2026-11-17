@@ -1109,3 +1109,64 @@ stand-in-warm stand-in-fade stand-in-facing dim-room own-glow game-fog quiet` he
 on 1.21.1 NeoForge with Sable 2.0.6 and its Veil 4.3.2, the lone lights' readings as before.
 
 Not played: Fabric, 26.1.2 and 26.2, Sodium or a shader pack. Not timed again; other clients ran beside these.
+
+## Translucent geometry, 17 Nov 2026
+
+A second pass after the translucent terrain (docs/plan.md 5), on 1.21.1 to 26.2 with Fast or Fancy graphics. `glass`:
+a red light of reach 4 hung 1.5 blocks before a wall of white stained glass. `water`: one of reach 5 over a pool one
+deep in a rim of white concrete. Each read lit and with `luminel:translucents off`, which is the picture as it was
+before; redness, 0 to 255.
+
+| | Glass, held off | Glass | Pad under the light, held off and lit | Water, held off | Water |
+|---|---|---|---|---|---|
+| 1.21.11 NeoForge | 0 | +50 | +125, +125 | +26 | +77 |
+| 1.21.11 Fabric | 0 | +50 | +125, +125 | +26 | +76 |
+| 26.1.2 NeoForge | 0 | +50 | +125, +125 | +26 | +76 |
+| 26.2 NeoForge | 0 | +50 | +125, +125 | +27 | +76 |
+| 26.2 Fabric | 0 | +50 | +125, +125 | +27 | +76 |
+| 1.21.1 NeoForge, with Sable's Veil | 0 | +50 | +124, +124 | +26 | +77 |
+| 1.21.1 Fabric | 0 | +50 | +124, +124 | +27 | +77 |
+
+The water held off is the floor's light seen through it, which the first pass still gives. The same under Sodium
+(1.21.1, 1.21.11 and 26.2 Fabric, 1.21.1 and 1.21.11 NeoForge) and Embeddium (1.21.1 NeoForge): glass +50, water +76
+or +77, so their translucent terrain writes the depth the pass reads, and 1.21.1's mixin finds its calls beside
+theirs. On 26.3 both checks are skipped: its one pass lights translucents already.
+
+Every other check held on 1.21.11 NeoForge and, with Sable, on 1.21.1 NeoForge (`quiet` too, so Veil takes the
+third core shader); the smoke checks, `walls`, `game-fog` and `glow` on 26.1.2, 26.2 and 26.3 NeoForge and the
+Fabric nodes above. With improved transparency on (1.21.11 Fabric) the status says `translucents=false`, no pass is
+drawn and the picture is as before: translucents unlit.
+
+Screenshots, at night: a stone-brick room with a window of red, white and light-blue stained glass, a pool, a slime
+block, a honey block and ice, under four lights of four colours, on 1.21.11 and 1.21.1 NeoForge. Held off, the
+window, the water and the three blocks are dark against their lit surroundings; lit, each takes the colour of the
+light by it, the pool a blue sheen fading to pink by the red light, and from outside the window glows with the lamp
+behind it. A block's outline over the lit floor stays black. Stained glass shows the light's colour over its own,
+so red glass under a warm lamp reads tan: the pass has no surface colour to multiply by.
+
+Particles are not lit. On 1.21.1 NeoForge, which draws its opaque particles before the translucent terrain, a
+stream of flames beside a blue light read 167,100,17 held off, 179,113,23 lit and 183,115,22 held off again, the
+glass block beside them 32,33,55 and 36,42,86: their blue is unmoved, as the depth is copied after them.
+
+Cost, by the passes' timers, a grid of reach-8 lights seen from 48 blocks over them, dry and with a sheet of
+stained glass across the whole view, in ms. Other agents' clients ran throughout (load averages 7 to 28), so these
+are rough: three runs on 1.21.11 disagree by as much as the figures below.
+
+| lights | 1 | 16 | 64 | 256 |
+|---|---|---|---|---|
+| 1.21.11, first pass, second held off | 0.15 to 0.20 | 0.17 to 0.38 | 0.53 to 0.92 | 1.5 to 3.5 |
+| 1.21.11, first pass with the depth's copy | 0.28 to 0.34 | 0.36 to 0.52 | 0.87 to 1.4 | 1.6 to 3.5 |
+| 1.21.11, second pass, dry | 0.03 | -0.03 to 0.28 | -0.03 to 0.00 | -0.01 to 0.19 |
+| 1.21.11, second pass, glass everywhere | -0.11 to 0.04 | 0.16 to 0.47 | 0.34 to 0.92 | 1.2 to 2.8 |
+| 1.21.1, first pass, second held off | 0.13 | 0.56 | 1.3 | 3.5 |
+| 1.21.1, second pass, dry | 0.02 | 0.05 | 0.09 | 0.02 |
+| 1.21.1, second pass, glass everywhere | 0.09 | 0.25 | 0.94 | 1.8 |
+
+So the second pass itself reads within the timer's error of nothing where nothing translucent is in view, and
+under the first pass's time with the view full of glass. The depth's copy is not nothing: on 1.21.11 it adds
+about 0.1 to 0.2 ms to the first pass's reading every frame lights are drawn, translucents in view or not. On
+1.21.1 the copy is made outside both timers and was not measured. Frame times could not settle it: the clients'
+windows were covered and ran at 30 frames a second.
+
+Not played: Fabulous on 1.21.1 and from 26.1; a mod's own translucent geometry; banners, shields and translucent
+items on 1.21.11 NeoForge, which by the game's order now take the second pass's light; 26.x under Vulkan.
