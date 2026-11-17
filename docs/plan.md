@@ -403,8 +403,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   call, and answers the status and each light's fade as the test sets them: Luminel's own renderer drawing every light
   whole until told otherwise, and 0 for a light whose kind the status does not draw. A reset does what leaving a level
   does, groups' settings and what was handed to `afterLights` kept, as the API hands both over only once. luminel-api's
-  own tests and the guide's examples run against it in place of the recording engine they had. It is not the API, so
-  the dump does not hold it; like the API it goes only to the local Maven repository for now. The kit cannot reach
+  own tests and the guide's examples run against it in place of the recording engine they had. It is not the API, but
+  its public signatures have a dump of their own, checked as the API's is (17 November 2026, once `corners` had shipped
+  unseen under alpha.9); like the API it goes only to the local Maven repository for now. The kit cannot reach
   the registry, so its set and lease follow the registry's in code of its own, its defaults are the API's
   (`GroupSettings.defaults()`), and every node's `KitContractTest` plays one script against both through the API,
   comparing lights, flashes, handles and settings after each step and tick (16 November 2026, after an independent

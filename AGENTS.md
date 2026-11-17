@@ -110,7 +110,8 @@ the build: change the example and its copy together, and the guide's prose with 
   signatures, read from its classes by the toolchain's javap
   (a sealed class's permitted subclasses and deprecations among them), differ from `luminel-api/api/luminel-api.api`,
   which `./gradlew :luminel-api:apiDump` writes afresh, when they differ from the dump at git's HEAD under its version,
-  hold a compile-time constant, or the dump is missing. Its
+  hold a compile-time constant, or the dump is missing (`luminel-api/api-dump.gradle.kts`, which the test kit applies
+  too). Its
   `checkApiSources`, part of the build, refuses Minecraft, loader and Stonecutter names in the API's sources, and its
   unit tests (`luminel-api/src/test`, JUnit) check the lights and the status as values, a frame's quads as a mod
   adds them (corners from the camera, colours times their alpha, one count for both views, the overlay quads apart
@@ -129,8 +130,9 @@ the build: change the example and its copy together, and the guide's prose with 
   against too. Its tests (`luminel-api-testkit/src/test`) share one JVM, as a mod's do, and every node's
   `KitContractTest` plays one script through the API against the kit and the registry at once, holding the lights,
   handles and settings it keeps to Luminel's (reaching the kit through `src/test`'s `dev.luminel.testkit.KitEngines`);
-  `./gradlew :luminel-api-testkit:publishToMavenLocal` puts it beside the API. It is not the API: the dump does not
-  hold it.
+  `./gradlew :luminel-api-testkit:publishToMavenLocal` puts it beside the API. It is not the API, but its public
+  signatures have a dump of their own, `luminel-api-testkit/api/luminel-api-testkit.api`, which its `checkApiDump`
+  holds them to as the API's does (`./gradlew :luminel-api-testkit:apiDump` writes it).
 - `luminel-packs/` builds Luminel for Shader Packs (`luminel_packs`), the optional jar beside Luminel that writes a
   patched copy of each shader pack it knows on the player's machine (docs/shader-packs.md), one jar per loader,
   `luminel-packs-<version>+neoforge.jar` and `+fabric.jar` in `build/libs`, at its own version
@@ -853,8 +855,8 @@ the build: change the example and its copy together, and the guide's prose with 
   written afresh (`./gradlew :luminel-api:apiDump`) in the same commit, so the dump's diff shows each change to review,
   and with `mod_version` raised in luminel/gradle.properties (and luminel-packs'), the alpha number while in alphas:
   the dump names the version it was written at, and apiDump refuses a changed API under the same version, so a mod
-  requiring the version it compiled against never runs on a jar from before the change. A new public symbol in the
-  test kit raises it too, though no dump holds the kit: two published jars never share a version.
+  requiring the version it compiled against never runs on a jar from before the change. A change to the test kit's
+  public signatures raises it too, with the kit's dump written afresh: two published jars never share a version.
   A Java example in the README or the guide is changed together with its copy in
   `luminel-api/src/test/java/dev/luminel/examples`, which the build compiles and holds both documents to.
 - **Other mods.** Iris is never compiled against, and Blockpilot only by the play tests: Iris is reached by reflection

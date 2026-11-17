@@ -1,7 +1,7 @@
 import java.util.Properties
 
 // The test kit: TestLuminel, which a mod's unit test starts the API with in Luminel's place, so its Luminel code runs
-// without the game. Java 17, against the API alone, naming no test framework; the API's dump does not hold it.
+// without the game. Java 17, against the API alone, naming no test framework.
 plugins {
     `java-library`
     `maven-publish`
@@ -42,6 +42,10 @@ tasks.javadoc {
     javadoc.addBooleanOption("Xdoclint:all,-missing", true)
     javadoc.windowTitle = "Luminel API test kit $version"
 }
+
+// The kit's own compatibility gate, as the API's: api/luminel-api-testkit.api holds its public signatures.
+extra["dumpedPackage"] = "dev/luminel/testkit"
+apply(from = rootProject.file("luminel-api/api-dump.gradle.kts"))
 
 // The kit's tests share one JVM, as a mod's tests do with the kit.
 tasks.test {
