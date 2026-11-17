@@ -155,6 +155,13 @@ abstract class SectionSlots {
         markRead(slot, false);
     }
 
+    /** Has every slot wait to be read again, keeping its bytes until it is, as what was read from them may be stale. */
+    final void readAllAgain() {
+        for (int slot = 0; slot < read.length; slot++) {
+            readAgain(slot);
+        }
+    }
+
     /** Notes that a slot's bytes changed, for {@link #changedSince}. */
     final void markChanged(int slot) {
         changedAt[slot] = ++changes;

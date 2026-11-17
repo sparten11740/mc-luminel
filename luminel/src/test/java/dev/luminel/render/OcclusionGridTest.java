@@ -209,6 +209,17 @@ class OcclusionGridTest {
     }
 
     @Test
+    void everySectionReadAgainTakesTheLevelsTintsAsTheyAreNow() {
+        glass = 0xFFFF6464;
+        OcclusionGrid grid = readGrid(0.5, 0.5, 0.5);
+        glass = 0xFF6464FF;
+        grid.readAllAgain();
+        assertEquals(0xFFFF6464, grid.tintsOf(1, 0, 0)[1], "kept until read again");
+        grid.update(this::readFirstBlocks, UNSPENT, () -> now);
+        assertEquals(0xFF6464FF, grid.tintsOf(1, 0, 0)[1], "as the level's colours give it now");
+    }
+
+    @Test
     void aSlotClearedOrTakenByAnotherSectionDropsItsTints() {
         glass = 0xFFFF6464;
         OcclusionGrid grid = readGrid(0.5, 0.5, 0.5);

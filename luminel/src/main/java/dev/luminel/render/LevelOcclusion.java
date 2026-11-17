@@ -57,7 +57,9 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
         }
         OcclusionGrid kept = grid.at(now);
         if (kept != null) {
-            glass.frame();
+            if (glass.frame()) {
+                kept.readAllAgain();
+            }
             kept.follow(camera.x, camera.y, camera.z);
             kept.update(this, READ_BUDGET_NANOS, System::nanoTime);
         }
