@@ -1792,6 +1792,14 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   pane; such a light is shaded again rather than kept among the 16 deliveries kept, which stay floats. Glass placed or
   broken works the volume out again with the old one shown meanwhile, so the light is never held back.
 
+  Played on 1.21.11, 26.3 and 1.21.1 NeoForge (docs/checks.md): a white light of reach 6 behind red glass or red
+  panes turns the pad past them +18 redder than the open pad, keeping 0.81 to 0.82 of its red (before, +0 and 1.00);
+  tinted glass stops it; a strip lying on red glass or a pane lights the room before it as on clear glass, to the bit;
+  a white light standing in behind a red pane leaves the pad past it +46 to +47 redder and no warmer than the light
+  alone. Its cost, 64 strips along a glass wall on 1.21.11 under load: a volume past red glass 0.08 to 0.16 ms on the
+  CPU, as past a concrete wall (0.13 to 0.16); frame times with the wall in view 7.3 to 7.6 ms after and 7.3 to 7.9
+  before, so nothing that shows. That glass wall's 3.5 ms a frame over none is the second pass's over the translucent
+  wall, which its timer reads at 1.7 to 2.2 ms, before as after; not looked into.
 - **Under shader packs**: switched off by default, a setting draws them anyway (the owner, 15 November 2026). Drawn,
   the lights can only go over the pack's finished picture (NeoForge `AfterLevel`; Fabric through one game-renderer
   mixin after the level is rendered), its translucents lit too, but untouched by the pack's grading, bloom, fog and

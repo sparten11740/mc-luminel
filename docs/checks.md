@@ -1652,3 +1652,42 @@ particles). `/luminel status` in game read "particles on, none drawn by Luminel'
 eye" with no light and "hand lit" by a test light at the player. Not played: Fabric, a camera rolled by a mod (the
 facing's NaN at 90 degrees of roll is fixed by its maths, not seen), and cost, which adds a second pass over the
 lights round the camera only where one stands in.
+
+## Light through stained glass, 17 Nov 2026
+
+Light through stained glass takes the glass's colour and tinted glass stops it (docs/plan.md 5). The four glass checks
+read the `walls` pad: a white light of reach 6 hung 1.5 blocks over its centre, half a block west of the wall, the pad
+read 2.5 blocks either side; redness is red over the mean of green and blue, warmth green over blue, 0 to 255.
+
+| | past red glass, redder than the open pad, red kept | past red panes | tinted glass, past it | strip on red glass, on a red pane, against clear | standing in behind a red pane: past it redder, warmer; before it warmer |
+|---|---|---|---|---|---|
+| 1.21.11 NeoForge, before | +0, 1.00 | +0, 1.00 | +37 | 0, 0 | +2, 2; 2 |
+| 1.21.11 NeoForge | +18, 0.81 | +18, 0.81 | 0 | 0, 0 | +46 to +47, 0; 2 to 3 |
+| 26.3 NeoForge | +18, 0.82 | +18, 0.82 | 0 | 0, 0 | +47, 1; 2 |
+| 1.21.1 NeoForge, Sable 2.0.6 | +18, 0.82 | +18, 0.82 | 0 | 0, 0 | +41, 0; 1 |
+
+Clear glass kept every channel's rise whole and moved redness by 0, and with `luminel:shadows off` red glass tinted
+nothing, on every row. The game's own light passed the pane 28 to 35 warmer than the moonlit pad; the white light
+standing in left none of it, where before the change it left the pad past the pane white. `glass-blink` placed red
+glass, broke it, placed red panes and broke them, ten ticks apart, by the lit light: every frame it was handed (81
+to 300) the backend showed it at full fade, before the change as after. `walls`, `mounted`, `glass`, `glass-item`,
+`particles`, the stand-in checks, `stand-in-item`, `strip-room` (1.98 and 1.58 times the strips with neither, 26.3
+untimed) and `quiet` held as before on every row, `hand` on 26.3 and 1.21.1; on 1.21.1 the smoke beside a strip
+standing in read 21 against noon's 15 once (bar 20), then 18 against 16, the smoke's own scatter.
+
+Screenshots: the white light behind a red, a blue and a green window, from above and from beyond the wall, before
+(the pad past the glass lit white) and after (red, blue and green pools past it); the strips on red glass and a red
+pane; the light standing in behind red panes from above, red past the pane, white before it.
+
+Cost on 1.21.11 NeoForge, other agents' clients running (load 3 to 22), so rough: 64 strips of reach 6 along the
+west face of a wall 16 blocks long and 5 high, the camera inside looking at it. A volume worked out again as the
+wall changed took 0.08 to 0.16 ms past red glass (none was before, glass being clear to the volumes), 0.13 to 0.16
+past grey concrete and 0.045 to 0.055 in open air, by the status's average over the 64 frames round the change, 64
+made each time. Frame times by `perf 5s`, the frame rate unlimited and the idle cap lifted: with the red glass wall
+7.3 to 7.6 ms after the change and 7.3 to 7.9 before, without it 3.6 to 3.8 and 3.7 to 4.2; the pass's timer 3.06 to
+3.09 and 2.93 to 3.16 ms. So the tint costs nothing that shows. The glass's 3.5 ms a frame is the second pass's over
+the translucent wall (translucents off, 4.1 to 5.4 ms; the backend held to none, 1.3 to 1.8 with or without glass),
+whose timer reads 1.7 to 2.2 ms, before the change as after.
+
+Not played: Fabric, 26.1.2 and 26.2; under Sodium, Iris or a shader pack, where nothing changed but the shared
+shader; Veil's lights, which pass glass as it is; a glass ship.
