@@ -11,7 +11,7 @@ import dev.luminel.api.PointLight;
 import dev.luminel.api.PoseSource;
 import dev.luminel.testkit.TestLuminel;
 import java.io.IOException;
-import java.util.ArrayList;
+import java.nio.ByteBuffer;
 import java.util.List;
 import org.joml.Matrix4d;
 import org.joml.Matrix4f;
@@ -172,16 +172,33 @@ class GuideExamplesTest {
 
     @Test
     void theHalosAreDrawnOverLuminelsLightOrInTheModsOwnPassNeverBoth() {
-        List<Vector3d> drawnFrom = new ArrayList<>();
-        LuminelHalos.register((x, y, z) -> drawnFrom.add(new Vector3d(x, y, z)));
+        LuminelHalos.register(quads -> LuminelHalos.floor(quads, 4.5, 64.002, -1.5, 0xFFAA33, 0.5F));
         assertEquals(List.of("after lights"), luminel.calls());
         assertFalse(LuminelHalos.drawnInOwnPass());
-        luminel.callAfterLights(new LitFrame(new Matrix4f(), 4, 70, -2, 0.5F));
-        assertEquals(List.of(new Vector3d(4, 70, -2)), drawnFrom);
+        LitFrame frame = new LitFrame(new Matrix4f(), 4, 64, -2, 0.5F);
+        luminel.callAfterLights(frame);
+        assertEquals(4, frame.quads().size(), "a strip each side of the lamp");
         luminel.status(LuminelApi.status().afterLights(false));
         assertTrue(LuminelHalos.drawnInOwnPass(), "Luminel does not call, so the mod's own hook draws");
+        LitFrame uncalled = new LitFrame(new Matrix4f(), 4, 64, -2, 0.5F);
+        luminel.callAfterLights(uncalled);
+        assertEquals(0, uncalled.quads().size());
         LuminelCheck.clientStarted(false);
         assertTrue(LuminelHalos.drawnInOwnPass(), "without Luminel the mod's own hook draws");
+    }
+
+    @Test
+    void aHaloIsFullByItsLampAndGoneAtItsEdge() {
+        LitFrame frame = new LitFrame(new Matrix4f(), 4, 64, -2, 0F);
+        LuminelHalos.floor(frame.quads(), 4.5, 64.5, -1.5, 0xFFAA33, 0.5F);
+        ByteBuffer corners = frame.quads().corners();
+        assertEquals(0F, corners.getFloat(0), "the first corner half a block north-west of the lamp, from the camera");
+        assertEquals(0.5F, corners.getFloat(4));
+        assertEquals(0F, corners.getFloat(8));
+        assertEquals(48, corners.get(15), "alpha 96 at half strength");
+        assertEquals(48, corners.get(12), "red times that alpha");
+        assertEquals(-1F, corners.getFloat(3 * 16), "the fourth corner at the halo's edge");
+        assertEquals(0, corners.getInt(3 * 16 + 12), "and clear there");
     }
 
     private static void assertClose(Vector3d expected, Vector3d actual) {

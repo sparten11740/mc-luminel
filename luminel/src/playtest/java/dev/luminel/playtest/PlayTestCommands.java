@@ -52,9 +52,10 @@ public final class PlayTestCommands {
     /** The words that turn shadows on and off. */
     private static final String ON = "on";
     private static final String OFF = "off";
-    /** The words that draw the play tests' glow over Luminel's light or under it. */
+    /** The word that draws the play tests' glow over Luminel's light. */
     private static final String OVER = "over";
-    private static final String UNDER = "under";
+    /** The blend that adds the glow to the picture. */
+    private static final String ADD = "add";
     /** The word that has the game load its resources again. */
     private static final String RELOAD = "reload";
     /** The words that have the script's lights follow a ship's pose, or none. */
@@ -96,6 +97,7 @@ public final class PlayTestCommands {
             .field("lights", "the lights placed by every owner")
             .field("test", "the lights placed by luminel:light and luminel:grid")
             .field("drawn", "the lights the last frame handed its backend, fading ones among them")
+            .field("quads", "the quads mods added to the last frame after its lights, every mod's together")
             .field("choose_ms", "what choosing each frame's lights cost the processor of late, in ms a frame")
             .field("choose_most_ms", "the longest a frame's choice of its lights took of late, in ms")
             .field("pass", "what the backend's pass costs, as its report says, or none")
@@ -270,14 +272,17 @@ public final class PlayTestCommands {
             .example("luminel:watch start 10.5,-58.5,3.5"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("glow", commands::glow)
             .group(HELP_GROUP)
-            .form(form -> form.keyword("where", OVER, UNDER).arg("at", ArgType.POSITION))
+            .form(form -> form.keyword("where", OVER).arg("at", ArgType.POSITION))
             .form(form -> form.keyword("where", OFF))
             .option("light", "the script's light the glow gives way to, drawn as strongly as that is not shown; at"
                 + " full strength unless given")
+            .option("quads", "how many such squares, side by side in a square centred at <at>; 1 unless given",
+                ArgType.NUMBER)
+            .option("blend", "alpha to blend the glow over the picture, add to add it; alpha unless given")
             .help("from the next frame draws a red translucent square two blocks wide flat at <at>, as a mod draws"
-                + " its own glow: over Luminel's light, from the moment the API announces, or under it, just before"
-                + " the backend draws, which takes the glow for the surface's colour; off draws it no longer")
-            .field("where", "over, under or off, as asked")
+                + " its own glow: over Luminel's light, as quads of the frame the API announces (LitFrame.quads); off"
+                + " draws it no longer")
+            .field("where", "over or off, as asked")
             .field("announced", "whether the moment after the lights is announced, as the API tells mods")
             .example("luminel:glow over 10.5,-59.98,3.5 light=lamp"));
     }
@@ -298,6 +303,7 @@ public final class PlayTestCommands {
             .put("lights", client.registry().count())
             .put("test", lights.lights().size())
             .put("drawn", client.drawnLights())
+            .put("quads", client.drawnQuads())
             .put("choose_ms", client.registry().choiceCost().averageMillis())
             .put("choose_most_ms", client.registry().choiceCost().mostMillis())
             .put("pass", pass, "pass=\"" + pass + "\"")
@@ -584,19 +590,16 @@ public final class PlayTestCommands {
         return Result.ok(new Fields().put("frames", rows.size())).withRows(rows);
     }
 
-    /**
-     * What luminel:glow answers: the glow over the light, under it, or off. A glow under the light takes the frame
-     * watcher's place, to be told of each frame before the backend draws.
-     */
+    /** What luminel:glow answers: the glow over the light, or off. */
     private Result glow(CommandContext context, Args args) throws CommandException {
         String where = args.word("where");
         if (where.equals(OFF)) {
             glow.hide();
         } else {
             Position at = context.resolve(args.position("at"));
-            glow.show(at.x(), at.y(), at.z(), where.equals(OVER), args.option("light"));
+            int quads = Math.max(1, (int) args.numberOption("quads", 1));
+            glow.show(at.x(), at.y(), at.z(), args.option("light"), quads, ADD.equals(args.option("blend")));
         }
-        client.watchFrames(glow.underLight() ? (partialTick, drawn) -> glow.beforeLights() : null);
         return Result.ok(new Fields().put("where", where).put("announced", LuminelApi.status().afterLights()));
     }
 

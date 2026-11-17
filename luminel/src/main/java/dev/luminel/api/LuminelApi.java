@@ -62,13 +62,13 @@ public final class LuminelApi {
 
     /**
      * Has {@code drawing} called each frame once Luminel has laid its light on the picture, even with no light placed,
-     * so a glow drawn there lies over the light instead of being lit as a surface. Called on the client's main thread
-     * only while {@link LightStatus#afterLights()} is true; otherwise a mod draws where it always did. Any thread may
-     * hand one over at any time; one that throws is not called again.
+     * so a glow drawn there, as the frame's {@link LitFrame#quads()}, lies over the light instead of being lit as a
+     * surface. Called on the client's main thread only while {@link LightStatus#afterLights()} is true; otherwise a
+     * mod draws where it always did. Any thread may hand one over at any time; one that throws is not called again.
      */
     public static void afterLights(Consumer<LitFrame> drawing) {
         Objects.requireNonNull(drawing, "drawing");
-        engine.afterLights(drawing);
+        engine.afterLights(new OwnCall(drawing));
     }
 
     /**

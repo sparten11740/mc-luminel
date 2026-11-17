@@ -1,13 +1,15 @@
 package dev.luminel.api;
 
 import java.util.Objects;
+import java.util.function.Consumer;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 
 /**
  * The frame Luminel has just laid its light on, handed to {@link LuminelApi#afterLights}: what is drawn now lies over
- * the light, unlit by it. The game's model-view matrix holds {@link #view()} meanwhile, as while block entities are
- * drawn. A mod may make one for its own tests.
+ * the light, unlit by it: quads through {@link #quads()}, or anything by the mod's own code, the game's model-view
+ * matrix holding {@link #view()} meanwhile, as while block entities are drawn. A mod may make one for its own tests,
+ * and read back the quads its drawing added.
  */
 public final class LitFrame {
     private final Matrix4fc view;
@@ -15,6 +17,9 @@ public final class LitFrame {
     private final double cameraY;
     private final double cameraZ;
     private final float partialTick;
+    private final QuadBatch batch;
+    private final LitQuads quads;
+    private final LitQuads additiveQuads;
 
     /** A frame seen through a copy of {@code view}. */
     public LitFrame(Matrix4fc view, double cameraX, double cameraY, double cameraZ, float partialTick) {
@@ -23,6 +28,9 @@ public final class LitFrame {
         this.cameraY = cameraY;
         this.cameraZ = cameraZ;
         this.partialTick = partialTick;
+        batch = new QuadBatch(cameraX, cameraY, cameraZ);
+        quads = new LitQuads(batch, false);
+        additiveQuads = new LitQuads(batch, true);
     }
 
     /** The level's view: takes a place in the world, less the camera's, into view space. */
@@ -48,5 +56,25 @@ public final class LitFrame {
     /** How far the frame falls between two ticks, from 0 to 1. */
     public float partialTick() {
         return partialTick;
+    }
+
+    /** Quads blended over the picture by their alpha, drawn once every mod has been called, in the order added. */
+    public LitQuads quads() {
+        return quads;
+    }
+
+    /** Quads added to the picture, as strongly as their alpha says: light that never darkens what lies behind. */
+    public LitQuads additiveQuads() {
+        return additiveQuads;
+    }
+
+    /** Hands the frame to one mod's drawing, whose quads start afresh; one it leaves short is dropped. */
+    void call(Consumer<LitFrame> drawing) {
+        batch.beginCall();
+        try {
+            drawing.accept(this);
+        } finally {
+            batch.endCall();
+        }
     }
 }

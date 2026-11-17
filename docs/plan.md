@@ -155,12 +155,39 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   their own, and with no backend there is no light to draw over. `LitFrame`, a final class, holds the level's view
   and the camera's place in JOML's and Java's terms and the partial tick; the game's model-view matrix holds that
   view during the call, which the game has taken off again where the lights follow the level. Weighed and left out:
-  handing a way to draw, which would name Minecraft's types (a buffer source up to 26.1, a staged vertex buffer from
-  26.2, a render pass on 26.3), so a mod still writes its own drawing for each of those, as it does for anything it
-  draws, and the play tests' `Glow` holds one of each, played; firing the moment under every backend, which under a
-  shader pack would put a mod's glow over the pack's finished picture; a new interface for mods to implement; and
-  compiled examples of each version's hooks in place of an API, which would have kept the order the consumer's to
-  keep. A listener that throws is logged and dropped.
+  firing the moment under every backend, which under a shader pack would put a mod's glow over the pack's finished
+  picture; a new interface for mods to implement; and compiled examples of each version's hooks in place of an API,
+  which would have kept the order the consumer's to keep. A listener that throws is logged and dropped.
+- **Quads at that moment** (decided 17 November 2026, at the owner's request, the design reviewed by the consumer;
+  0.1.0-alpha.6). Handing a way to draw was first left out, as it would name Minecraft's types (a buffer source up to
+  26.1, a staged vertex buffer from 26.2, a render pass on 26.3); the consumer then held a drawing of its own for each
+  of those, about sixty lines a tree, for nothing but flat coloured quads. So `LitFrame` takes those itself, in Java's
+  terms: `quads()` and `additiveQuads()` each give a `LitQuads`, a final class with `corner(x, y, z, argb)`, four
+  corners a quad. Corners, as a trapezoid has no centre and two axes; at places in the world in doubles, as lights
+  are, the camera taken off in doubles before the floats are stored; a colour with alpha a corner, so two corners at
+  alpha 0 make a halo's soft edge with no texture. Colours are stored times their alpha, an adding quad's alpha 0,
+  so one draw blending ONE, ONE_MINUS_SRC_ALPHA takes both in the order added, and a quad may mix corners of both.
+  Luminel draws every mod's quads once, after the last call: tested against the scene's depth and never writing it,
+  both sides, alpha left as the picture has it. Fog: by the game's own lightning shader, position and colour faded by
+  the game's fog (1 less the fog's value times the whole colour, which for colours times their alpha is the fade our
+  own light takes, section 5), under the same switch as the lights' fog and unfogged, by the game's position-colour
+  shader, under a shader pack; so no shader of ours is added and Veil's rules for 1.21.1 are untouched. At most 8,192
+  quads a frame, every mod's together (512 KB), `corner` answering false past it, the first call to fill a frame
+  logged once by its class. One mod's mistake stays its own: the API wraps what a mod hands `afterLights`
+  (`OwnCall`), so each call starts on a fresh quad and one it leaves short, returning or throwing, is dropped; a
+  frame takes no corner once its calls have returned, nor off the thread it was made on. The corners lie in a buffer
+  on the heap made for the frame as its first corner comes (1 KB, doubling), so a frame without quads makes none and
+  draws no pass, and a mod holding a frame too long writes nowhere. Each tree draws through one method,
+  `DepthGpu.drawQuads`: 1.21.1 through the game's tesselator, the others from a vertex buffer three deep and the
+  game's index buffer for quads, in a pass of their own onto the level's colour and depth. Not offered where the
+  moment is not announced: there a glow belongs inside the game's own pass, before translucent terrain and inside a
+  pack's gbuffers, which only the game's layers reach, so a mod keeps that path and shares its geometry between the
+  two. For that choice `LightStatus.afterLights()` must be the frame's own: the backend is picked once a frame,
+  before the level is drawn (`FramePick`), where it was picked again as the frame was drawn and could answer
+  otherwise (Veil's ten seconds ending, a held pick let go), showing a glow twice or not at all for a frame.
+  Rejected: a radial falloff (a texture coordinate and a shader of ours on three trees), a centre with two axes, a
+  blend mode set on the frame (one mod's would change the next mod's quads), textures, lines, a depth bias, sorting,
+  a cap for each mod, and Minecraft's own drawing types.
 - **Flashes** (decided 15 November 2026): `group.flash(light, ticks)` lights a light for a moment with no handle, for
   muzzle flashes, sparks and spells' impacts: drawn at full strength at once (the one light that does not fade in),
   it stays its ticks from the first frame that draws it, then fades out over three as a removed light does (counted
@@ -264,7 +291,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   group's settings over as one value and sets a group's lights from a list. 0.1.0-alpha.5 changes only Luminel's own
   side, `LightEngine`: `hasLights`, so that a group emptied by its owner, its lease or the level is not logged as given
   lights both ways, and `GroupSettings.defaults()`, the one place a group's defaults are held, which the engine and
-  the test kit both start from.
+  the test kit both start from. 0.1.0-alpha.6 adds the quads a mod draws at the moment after the lights (`LitQuads`,
+  section 3).
 - A compatibility gate (decided 15 November 2026): `luminel-api/api/luminel-api.api` holds the API's public and
   protected signatures, read from the compiled classes by the toolchain's javap with constants' values, a sealed
   class with what it permits and deprecations marked (javap's verbose text alone says them), each class's members
@@ -521,7 +549,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   (`LuminelApi.afterLights`, section 3; docs/guide.md 7). A block entity renderer's translucent layer is
   not: on 1.21.11 it is drawn with the features before the pass and on 26.3 inside the main pass; on 1.21.1 it waits
   in the buffer past `AFTER_BLOCK_ENTITIES` only while no other batch follows it, so one glowing block entity alone
-  in view escapes and the first of two does not (read from the game's source, not played).
+  in view escapes and the first of two does not (read from the game's source, not played). Translucent terrain, and
+  what a mod draws after it, follows the pass up to 26.2 and goes unlit; on 26.3 it lies in the main pass before ours
+  and is lit where it wrote depth (stained glass under a light: +0 on 1.21.1 and 1.21.11, +85 on 26.3, docs/checks.md).
 - **Standing in for a block's game light** (16 November 2026, every tree; section 3): the game draws a surface as its
   own colour times the lightmap's colour for its block and sky light, and the block light is the most any source
   gives, a level less a block, so a lamp's share cannot be subtracted. The CPU works out the block light without the

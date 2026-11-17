@@ -37,6 +37,11 @@ const NOON = 6000;
 const NOON_SHARE = 0.97;
 const NOON_LIT = 20;
 const NOON_KEEPS = 0.5;
+// A mod's glow: its height over the pad, how many squares of two blocks it is, wide enough to read from far off, and
+// the least it must redden the pad seen near, for its fading to be read.
+const GLOW_HEIGHT = 0.02;
+const GLOW_SQUARES = 4;
+const GLOW_LIT = 15;
 
 function checkOverlap(node, start) {
   const centre = layPad(node, start);
@@ -87,18 +92,29 @@ function checkSurface(node, start) {
       + `+${lime}; red: pad +${padRed}, black concrete ${Math.round(before.black.r)} +${blackRed}`);
 }
 
-/** How much a red light over the pad's centre tints the spot under it, seen from each height over the pad. */
-function poolFrom(node, centre, heights) {
+/** What shows a red pool under a light over the pad's centre, and what takes it away again. */
+function pool(centre) {
+  return { show: addLight("red", over(centre, LIGHT_HEIGHT), "red"), hide: "luminel:light clear" };
+}
+
+/** What shows a mod's red glow lying on the pad's centre, as quads drawn after the lights, and what hides it. */
+function glowOn(centre) {
+  return { show: `luminel:glow over ${pos(over(centre, GLOW_HEIGHT))} quads=${GLOW_SQUARES}`,
+    hide: "luminel:glow off" };
+}
+
+/** How much what is shown, a red pool unless given, tints the pad's centre, seen from each height over the pad. */
+function poolFrom(node, centre, heights, shown = pool(centre)) {
   const spots = { lit: centre };
   return heights.map((height) => {
-    const before = read(node, `luminel:light clear; camera at ${pos(over(centre, height))} look ${pos(centre)}`, spots);
-    const lit = read(node, addLight("red", over(centre, LIGHT_HEIGHT), "red"), spots);
+    const before = read(node, `${shown.hide}; camera at ${pos(over(centre, height))} look ${pos(centre)}`, spots);
+    const lit = read(node, shown.show, spots);
     return change(before, lit, "lit", "r");
   });
 }
 
 /** The red pool under water, in a glass tank over the pad, from near and far; the tank is taken away again. */
-function poolUnderWater(node, centre) {
+function poolUnderWater(node, centre, shown, scene = "fog-water") {
   const [x, y, z] = centre.map(Math.floor);
   const low = `${x - PAD_HALF - 1} ${y} ${z - PAD_HALF - 1}`;
   const high = `${x + PAD_HALF + 1} ${y + TANK_DEPTH} ${z + PAD_HALF + 1}`;
@@ -106,8 +122,8 @@ function poolUnderWater(node, centre) {
   try {
     must(node, `server fill ${x - PAD_HALF} ${y} ${z - PAD_HALF} ${x + PAD_HALF} ${y + TANK_DEPTH - 1} `
       + `${z + PAD_HALF} minecraft:water; wait 60t`);
-    const tints = poolFrom(node, centre, WATER_HEIGHTS);
-    photograph(node, "fog-water");
+    const tints = poolFrom(node, centre, WATER_HEIGHTS, shown);
+    photograph(node, scene);
     return tints;
   } finally {
     send(node, `?server fill ${low} ${high} minecraft:air`);
@@ -115,21 +131,21 @@ function poolUnderWater(node, centre) {
 }
 
 /** The red pool through blindness's fog, from each of its heights; the effect is taken away again. */
-function poolThroughBlindness(node, centre) {
+function poolThroughBlindness(node, centre, shown) {
   must(node, "server effect give @p minecraft:blindness infinite 0 true; wait 40t");
   try {
-    return poolFrom(node, centre, BLIND_HEIGHTS);
+    return poolFrom(node, centre, BLIND_HEIGHTS, shown);
   } finally {
     send(node, "?server effect clear @p");
   }
 }
 
 /** The red pool at noon from ten blocks and from near the render distance's edge, and that height. */
-function poolAtNoon(node, centre) {
+function poolAtNoon(node, centre, shown, scene = "fog-noon-far") {
   must(node, `server time set ${NOON}; wait 40t`);
   const far = Math.round(NOON_SHARE * renderDistance(node));
-  const tints = poolFrom(node, centre, [CAMERA_HEIGHT, far]);
-  photograph(node, "fog-noon-far");
+  const tints = poolFrom(node, centre, [CAMERA_HEIGHT, far], shown);
+  photograph(node, scene);
   return [...tints, far];
 }
 
@@ -151,6 +167,23 @@ function checkGameFog(node, start) {
     `near +${near}, from ${far} blocks +${edge}`);
 }
 
+/** A mod's glow, drawn as quads after the lights, through the same three fogs as the pool. */
+function checkGlowFog(node, start) {
+  const centre = layPad(node, start);
+  const glow = glowOn(centre);
+  const [wet, deep] = poolUnderWater(node, centre, glow, "glow-fog-water");
+  const [clear, dimmed, hidden] = poolThroughBlindness(node, centre, glow);
+  const [near, edge, far] = poolAtNoon(node, centre, glow, "glow-fog-noon-far");
+  send(node, `?${glow.hide}`);
+  const blindShare = dimmed / clear;
+  expect(wet >= GLOW_LIT && deep <= WATER_KEEPS * wet && clear >= GLOW_LIT && blindShare >= BLIND_KEEPS[0]
+    && blindShare <= BLIND_KEEPS[1] && Math.abs(hidden) < STILL && near >= GLOW_LIT && edge <= NOON_KEEPS * near,
+    "a mod's glow drawn as quads after the lights fades through water, blindness and the render distance's fog as a"
+      + " pool does",
+    `water from ${WATER_HEIGHTS.join(", ")} blocks +${wet}, +${deep}; blindness from ${BLIND_HEIGHTS.join(", ")} `
+      + `+${clear}, +${dimmed}, ${hidden}; noon near +${near}, from ${far} blocks +${edge}`);
+}
+
 export const CHECKS = [
   { name: "overlap", needs: ["drawing", "own-shading"], run: checkOverlap,
     about: "overlapping lights share the headroom the surface has left rather than clip to white" },
@@ -160,4 +193,6 @@ export const CHECKS = [
     about: "light takes on a surface's own colour: less on lime wool, little on black, all of it on the white pad" },
   { name: "game-fog", needs: ["drawing", "own-shading"], run: checkGameFog,
     about: "the game's own fog thins a pool with the surface under it: water, blindness, the render distance's edge" },
+  { name: "glow-fog", needs: ["drawing", "after-lights", "own-shading"], run: checkGlowFog,
+    about: "the game's own fog thins a mod's glow, drawn as quads after the lights, as it thins a pool" },
 ];

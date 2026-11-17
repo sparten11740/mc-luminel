@@ -2,6 +2,7 @@ package dev.luminel.lights;
 
 import dev.luminel.Luminel;
 import dev.luminel.api.LitFrame;
+import dev.luminel.api.LitQuads;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
@@ -12,6 +13,8 @@ import java.util.function.Consumer;
  */
 final class AfterLights {
     private final List<Consumer<LitFrame>> drawings = new CopyOnWriteArrayList<>();
+    /** Whether a frame holding the most quads it draws has been logged, which is done once. */
+    private boolean warnedFull;
 
     void add(Consumer<LitFrame> drawing) {
         drawings.add(drawing);
@@ -23,7 +26,7 @@ final class AfterLights {
 
     /**
      * Calls each with the frame; one that throws, or calls what its mod's Luminel lacks, is logged and not called
-     * again, the others still called.
+     * again, the others still called. The first to fill a frame with the most quads it draws is logged.
      */
     void announce(LitFrame frame) {
         for (Consumer<LitFrame> drawing : drawings) {
@@ -33,6 +36,15 @@ final class AfterLights {
                 drawings.remove(drawing);
                 Luminel.LOGGER.error("What a mod draws after Luminel's lights threw, and is not called again", e);
             }
+            noteFull(frame, drawing);
+        }
+    }
+
+    private void noteFull(LitFrame frame, Consumer<LitFrame> drawing) {
+        if (!warnedFull && frame.quads().size() == LitQuads.max()) {
+            warnedFull = true;
+            Luminel.LOGGER.warn("A frame's quads reached the {} a frame draws in the call of {}; any past that are"
+                + " not drawn", LitQuads.max(), drawing);
         }
     }
 }

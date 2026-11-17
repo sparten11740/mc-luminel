@@ -1,6 +1,7 @@
 package dev.luminel.render;
 
 import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.CommandEncoder;
@@ -16,23 +17,23 @@ import dev.luminel.render.ShaderContract.Block;
 import java.nio.ByteBuffer;
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.OptionalDouble;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MappableRingBuffer;
+import org.joml.Matrix4f;
 //? if <26.2 {
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.textures.TextureFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import java.util.OptionalInt;
+import org.joml.Vector3f;
+import org.joml.Vector4f;
 //?} else {
 /*import com.mojang.blaze3d.GpuFormat;
+import com.mojang.blaze3d.PrimitiveTopology;
 import dev.luminel.Luminel;
 import java.util.Optional;
 *///?}
-//? if >=26.2 && <26.3 {
-/*import com.mojang.blaze3d.buffers.GpuBufferSlice;
-*///?}
-//? if <26.3 {
-import net.minecraft.client.renderer.MappableRingBuffer;
-//?}
 
 /**
  * The GPU calls of our renderer ({@link DepthLights}) on the game's GPU API from 1.21.11, by the pipelines of
@@ -65,6 +66,17 @@ public final class DepthLightRenderer implements DepthGpu {
     /^* Whether a main target of another colour format has been logged, which is done once. ^/
     private boolean warnedFormat;
     *///?}
+    /** The usage of the buffers mods' quads are drawn from: vertices written by mapping. */
+    private static final int QUADS_USAGE = GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_MAP_WRITE;
+    /** The room for mods' quads at first, in bytes; made again twice as large as a frame holds more. */
+    private static final int FIRST_QUADS_BYTES = 1 << 14;
+    /** A quad's indices in the game's index buffer for quads: two triangles. */
+    private static final int QUAD_INDICES = 6;
+    /** The game's uniform block of the model-view matrix, as its shaders name it. */
+    private static final String TRANSFORMS_UNIFORM = "DynamicTransforms";
+
+    /** Mods' quads, three deep as the uniform blocks are before 26.3; null until first drawn. */
+    private MappableRingBuffer quadVertices;
     private GpuTexture sceneCopy;
     private GpuTextureView sceneCopyView;
 
@@ -248,6 +260,80 @@ public final class DepthLightRenderer implements DepthGpu {
         uniforms.values().forEach(MappableRingBuffer::rotate);
     }
 
+    /**
+     * Drawn in a pass of their own onto the target's colour against its depth, through the game's projection, fog
+     * and its block for the model-view matrix, as the game draws its own coloured quads.
+     */
+    @Override
+    public void drawQuads(Frame frame, ByteBuffer corners, int quads, boolean fogged) {
+        int indexCount = quads * QUAD_INDICES;
+        GpuBuffer vertices = quadVertices(corners);
+        //? if <26.2 {
+        GpuBufferSlice transforms = RenderSystem.getDynamicUniforms().writeTransform(frame.modelView(),
+            new Vector4f(1F, 1F, 1F, 1F), new Vector3f(), new Matrix4f());
+        RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS);
+        //?} else {
+        /*GpuBufferSlice transforms = RenderSystem.getDynamicUniforms().writeTransform(new Matrix4f(frame.modelView()));
+        RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
+        *///?}
+        GpuBuffer indexBuffer = indices.getBuffer(indexCount);
+        try (RenderPass drawn = quadsPass(frame.target())) {
+            setPipeline(drawn, LightPipelines.quads(fogged));
+            RenderSystem.bindDefaultUniforms(drawn);
+            drawn.setUniform(TRANSFORMS_UNIFORM, transforms);
+            drawn.setIndexBuffer(indexBuffer, indices.type());
+            //? if <26.2 {
+            drawn.setVertexBuffer(0, vertices);
+            drawn.drawIndexed(0, 0, indexCount, 1);
+            //?} else {
+            /*drawn.setVertexBuffer(0, vertices.slice());
+            drawn.drawIndexed(indexCount, 1, 0, 0, 0);
+            *///?}
+        }
+        quadVertices.rotate();
+    }
+
+    /** A pass onto the target's colour and depth, clearing neither. */
+    private static RenderPass quadsPass(RenderTarget target) {
+        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+        //? if <26.2 {
+        return encoder.createRenderPass(() -> "Luminel lit quads", target.getColorTextureView(), OptionalInt.empty(),
+            target.getDepthTextureView(), OptionalDouble.empty());
+        //?} else {
+        /*return encoder.createRenderPass(() -> "Luminel lit quads", target.getColorTextureView(), Optional.empty(),
+            target.getDepthTextureView(), OptionalDouble.empty());
+        *///?}
+    }
+
+    /** Writes the quads' corners into the buffer this frame draws from, made again larger if they outgrow it. */
+    private GpuBuffer quadVertices(ByteBuffer corners) {
+        if (quadVertices == null || quadVertices.size() < corners.remaining()) {
+            int room = quadVertices == null ? FIRST_QUADS_BYTES : quadVertices.size();
+            closeQuads();
+            quadVertices = new MappableRingBuffer(() -> "Luminel lit quads", QUADS_USAGE,
+                Math.max(room, Integer.highestOneBit(corners.remaining() - 1) * 2));
+        }
+        GpuBuffer vertices = quadVertices.currentBuffer();
+        //? if <26.2 {
+        try (GpuBuffer.MappedView view = RenderSystem.getDevice().createCommandEncoder().mapBuffer(vertices, false,
+            true)) {
+            view.data().put(corners);
+        }
+        //?} else {
+        /*try (GpuBufferSlice.MappedView view = vertices.map(false, true)) {
+            view.data().put(corners);
+        }
+        *///?}
+        return vertices;
+    }
+
+    private void closeQuads() {
+        if (quadVertices != null) {
+            quadVertices.close();
+            quadVertices = null;
+        }
+    }
+
     /** 26.3 has the game compile the pipeline as it is first drawn with. */
     private static void setPipeline(RenderPass drawn, RenderPipeline pipeline) {
         //? if <26.3 {
@@ -295,6 +381,7 @@ public final class DepthLightRenderer implements DepthGpu {
     @Override
     public void release() {
         closeSceneCopy();
+        closeQuads();
         //? if <26.3 {
         uniforms.values().forEach(MappableRingBuffer::close);
         //?} else

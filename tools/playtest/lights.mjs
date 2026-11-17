@@ -74,11 +74,11 @@ function checkFades(node, start) {
 }
 
 /**
- * A mod's glow, drawn over or under Luminel's light and giving way to it, crossed with a red light fading in: the
- * redness sampled a tick apart and of the light alone, over the bare pad's; the light is taken away again.
+ * A mod's glow, drawn over Luminel's light as the frame's quads and giving way to it, crossed with a red light fading
+ * in: the redness sampled a tick apart and of the light alone, over the bare pad's; the light is taken away again.
  */
-function glowCrossing(node, centre, where, base) {
-  const glow = `luminel:glow ${where} ${pos(over(centre, GLOW_HEIGHT))} light=crossing`;
+function glowCrossing(node, centre, base) {
+  const glow = `luminel:glow over ${pos(over(centre, GLOW_HEIGHT))} light=crossing`;
   const spot = `lit=@${pos(over(centre, SURFACE))} r=${SPOT}`;
   must(node, `${glow}; wait ${SETTLE}`);
   const reply = must(node, `${addLight("crossing", over(centre, LIGHT_HEIGHT), "red")}; sample pixels ${spot} `
@@ -88,20 +88,33 @@ function glowCrossing(node, centre, where, base) {
   return { samples: sampledTints(reply, "lit", "r").map((value) => value - base), light };
 }
 
-// Drawn under the light, as without the announced moment, the glow is lit too: shown beside, not judged.
 function checkGlow(node, start) {
   const centre = layPad(node, start);
   const base = tint(read(node, "", { lit: centre }).lit, "r");
-  const over = glowCrossing(node, centre, "over", base);
+  const over = glowCrossing(node, centre, base);
   const glow = tint(read(node, "", { lit: centre }).lit, "r") - base;
+  const { quads } = must(node, "luminel:status");
   photograph(node, "glow");
-  const under = glowCrossing(node, centre, "under", base);
-  must(node, "luminel:glow off");
   const most = Math.max(glow, over.light) + GLOW_OVER;
-  expect(glow >= GLOW_SEEN && over.light >= LIT && over.samples.every((seen) => seen <= most),
-    "a glow drawn from the announced moment crosses with its light without a flash",
-    `glow +${Math.round(glow)}, light +${Math.round(over.light)}, crossing ${over.samples.map(Math.round).join(" ")}; `
-    + `drawn under the light instead ${under.samples.map(Math.round).join(" ")}, light +${Math.round(under.light)}`);
+  expect(glow >= GLOW_SEEN && quads === 1 && over.light >= LIT && over.samples.every((seen) => seen <= most),
+    "a glow drawn as quads from the announced moment crosses with its light without a flash",
+    `glow +${Math.round(glow)} (${quads} quad), light +${Math.round(over.light)}, crossing `
+    + `${over.samples.map(Math.round).join(" ")}`);
+  glowAdded(node, centre);
+}
+
+/** The glow blended over the pad dims its blue; added to it, it dims no channel. */
+function glowAdded(node, centre) {
+  const glow = `luminel:glow over ${pos(over(centre, GLOW_HEIGHT))}`;
+  const bare = read(node, "luminel:glow off", { lit: centre }).lit;
+  const blended = read(node, glow, { lit: centre }).lit;
+  const added = read(node, `${glow} blend=add`, { lit: centre }).lit;
+  must(node, "luminel:glow off");
+  const colour = (seen) => ["r", "g", "b"].map((channel) => Math.round(seen[channel])).join(",");
+  expect(blended.b <= bare.b - STILL && ["r", "g", "b"].every((channel) => added[channel] >= bare[channel] - 1)
+    && added.r >= bare.r + GLOW_SEEN,
+    "a glow added to the picture reddens the pad and dims none of its channels, where blended over it dims its blue",
+    `pad ${colour(bare)}, blended ${colour(blended)}, added ${colour(added)}`);
 }
 
 /** How far a colour, rrggbb, lies from red to blue: its blue over its red and blue together, 0 red to 1 blue. */
@@ -200,7 +213,7 @@ export const CHECKS = [
     about: "a light moved lights where it is now and no longer where it was" },
   { name: "fades", needs: ["drawing"], run: checkFades, about: "a removed light fades out over a few ticks, no pop" },
   { name: "glow", needs: ["drawing", "after-lights"], run: checkGlow,
-    about: "a mod's glow drawn from the announced moment crosses with its light without a flash" },
+    about: "a mod's glow drawn as quads from the announced moment crosses with its light without a flash" },
   { name: "smooth", needs: ["drawing"], run: checkSmooth,
     about: "a light recoloured is eased over the tick, frame by frame, unless its group is not smooth" },
   { name: "segment", needs: ["drawing", "own-shading"], run: checkSegment,

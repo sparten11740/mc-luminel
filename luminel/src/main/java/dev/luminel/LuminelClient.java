@@ -3,10 +3,12 @@ package dev.luminel;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.luminel.api.LightStatus;
 import dev.luminel.api.LitFrame;
+import dev.luminel.api.LitQuads;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.backend.Backend;
 import dev.luminel.backend.BackendSelector;
 import dev.luminel.backend.Frame;
+import dev.luminel.backend.FramePick;
 import dev.luminel.client.ClientConfig;
 import dev.luminel.client.LevelSeen;
 import dev.luminel.client.TestLights;
@@ -50,6 +52,8 @@ public final class LuminelClient {
 
     private final List<Backend> backends;
     private final BackendSelector selector;
+    /** Each frame's pick, made once so the status holds for the whole frame. */
+    private final FramePick framePick;
     private final LightRegistry registry;
     private final Iris iris;
     /** Sable's ships, read each frame where Sable is installed. */
@@ -66,6 +70,8 @@ public final class LuminelClient {
     private Backend active = Backend.NONE;
     /** How many lights the last frame handed its backend, fading ones among them. */
     private int drawnLights;
+    /** How many quads mods added to the last frame announced. */
+    private int drawnQuads;
     /** Whether a shader pack was in use when last noted. */
     private boolean shaderPackInUse;
     /** Whether the pack in use declares Luminel's contract; the shader-pack backend reads this, not Iris. */
@@ -106,6 +112,7 @@ public final class LuminelClient {
         backends = Backends.make(mods, () -> packDeclaresContract, depthLights);
         selector = new BackendSelector(backends, config.preferredBackend());
         selector.drawUnderShaderPacks(config.drawUnderShaderPacks());
+        framePick = new FramePick(selector);
         shadows = config.shadows();
         this.config = config;
         Luminel.LOGGER.info("Luminel started; backends {}, best first; Iris {}; lights under shader packs {}; shadows"
@@ -159,25 +166,30 @@ public final class LuminelClient {
     public void beforeLevel(Frame frame) {
         noteLevel();
         noteShaderPack();
-        if (pickBackend().capabilities().insideShaderPack()) {
+        if (activate(framePick.beforeLevel()).capabilities().insideShaderPack()) {
             drawWithActive(frame);
         }
     }
 
-    /** Once the world is on the main target: has the backend draw unless {@link #beforeLevel} did, then tells mods. */
+    /**
+     * Once the world is on the main target: has the backend picked before the level draw unless {@link #beforeLevel}
+     * did, then tells mods and draws their quads.
+     */
     public void drawFrame(Frame frame) {
         noteLevel();
-        if (!pickBackend().capabilities().insideShaderPack()) {
+        if (!activate(framePick.drawing()).capabilities().insideShaderPack()) {
             drawWithActive(frame);
         }
+        drawnQuads = 0;
         if (active.capabilities().ontoPicture() && registry.announces()) {
             announce(frame);
         }
     }
 
     /**
-     * Tells the mods drawing after the lights ({@code LuminelApi.afterLights}) that the light is drawn, the level's
-     * view on the model-view stack meanwhile, as the game has taken it off where the lights are drawn after the level.
+     * Tells the mods drawing after the lights ({@code LuminelApi.afterLights}) that the light is drawn, then draws the
+     * quads they added; the level's view is on the model-view stack meanwhile, as the game has taken it off where the
+     * lights are drawn after the level.
      */
     private void announce(Frame frame) {
         Vec3 camera = frame.cameraPos();
@@ -187,10 +199,19 @@ public final class LuminelClient {
         modelView.set(frame.modelView());
         applyModelView();
         try {
-            registry.announce(new LitFrame(frame.modelView(), camera.x, camera.y, camera.z, partialTick));
+            LitFrame lit = new LitFrame(frame.modelView(), camera.x, camera.y, camera.z, partialTick);
+            registry.announce(lit);
+            drawQuads(frame, lit.quads());
         } finally {
             modelView.popMatrix();
             applyModelView();
+        }
+    }
+
+    private void drawQuads(Frame frame, LitQuads quads) {
+        drawnQuads = quads.size();
+        if (drawnQuads > 0) {
+            active.drawQuads(frame.drawnWith(false, shaderPackInUse), quads.corners(), drawnQuads);
         }
     }
 
@@ -200,9 +221,8 @@ public final class LuminelClient {
         /*RenderSystem.applyModelViewMatrix();*/
     }
 
-    /** Picks this frame's backend, releasing the last one if another takes over, and publishes the status. */
-    private Backend pickBackend() {
-        Backend picked = selector.pick();
+    /** Makes the frame's pick the active backend, releasing the last if another takes over; publishes the status. */
+    private Backend activate(Backend picked) {
         if (picked != active) {
             active.release();
             active = picked;
@@ -331,6 +351,11 @@ public final class LuminelClient {
     /** How many lights the last frame handed its backend, fading ones among them: at most its maximum. */
     public int drawnLights() {
         return drawnLights;
+    }
+
+    /** How many quads mods added to the last frame announced, every mod's together. */
+    public int drawnQuads() {
+        return drawnQuads;
     }
 
     /** What picks each frame's backend, which the command and the play tests may hold to one. */

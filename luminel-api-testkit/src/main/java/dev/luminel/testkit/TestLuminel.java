@@ -170,7 +170,8 @@ public final class TestLuminel {
     /**
      * Calls what mods handed {@link LuminelApi#afterLights} with that frame, while {@link LightStatus#afterLights()} is
      * true. One that throws is not called again and stops no other, as in Luminel; the kit throws the first failure
-     * once the rest have run, so the test sees it.
+     * once the rest have run, so the test sees it. The quads they added are read from the frame afterwards
+     * ({@code frame.quads().corners()}).
      */
     public void callAfterLights(LitFrame frame) {
         Objects.requireNonNull(frame, "frame");

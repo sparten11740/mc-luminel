@@ -16,7 +16,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The moment after the lights, as mods are told of it: each called with the frame, which keeps a copy of its view, in
- * the order handed over; one that throws or calls a method this Luminel lacks is dropped and stops no other.
+ * the order handed over; one that throws or calls a method this Luminel lacks is dropped and stops no other, and a
+ * quad one leaves short never takes the next one's corners.
  */
 class AfterLightsTest {
     private LightRegistry registry;
@@ -64,6 +65,28 @@ class AfterLightsTest {
         registry.announce(frame);
         registry.announce(frame);
         assertEquals(List.of("links", "draws", "draws"), called);
+    }
+
+    @Test
+    void aQuadOneModLeavesShortTakesNoCornerOfTheNextMods() {
+        LuminelApi.afterLights(frame -> {
+            frame.quads().corner(0, 0, 0, 0xFFFF0000);
+            throw new IllegalStateException("a mod's mistake");
+        });
+        LuminelApi.afterLights(frame -> frame.quads().corner(1, 0, 0, 0xFFFF0000));
+        LuminelApi.afterLights(AfterLightsTest::blueQuad);
+        LitFrame frame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
+        registry.announce(frame);
+        assertEquals(1, frame.quads().size());
+        assertEquals(5F, frame.quads().corners().getFloat(0), "the whole quad is the third mod's own");
+        assertThrows(IllegalStateException.class, () -> blueQuad(frame), "the calls over, the frame takes no more");
+    }
+
+    private static void blueQuad(LitFrame frame) {
+        frame.quads().corner(5, 0, 0, 0xFF0000FF);
+        frame.quads().corner(5, 0, 1, 0xFF0000FF);
+        frame.additiveQuads().corner(6, 0, 1, 0xFF0000FF);
+        frame.additiveQuads().corner(6, 0, 0, 0xFF0000FF);
     }
 
     @Test

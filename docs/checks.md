@@ -1050,3 +1050,56 @@ stand-in-graze housing corner cove dim-room game-fog quiet` held on all three, 1
 
 Not played: Fabric, 26.1.2 and 26.2; Sodium or a shader pack; a light resting after two moves in a second, which
 the unit test covers; cost. The machine was under other agents' clients and builds throughout (load 85 to 175).
+
+## Quads at the moment after the lights, 17 Nov 2026
+
+A mod's glow is now quads of the frame Luminel announces (`LitFrame.quads`, docs/plan.md 3), drawn by Luminel after
+the last mod's call. The play tests' glow, a red square two blocks wide at 35%, is one such quad; `glow` crosses it
+with a red light fading in, and `glow-fog` reads four of them through the fogs `game-fog` reads its pool through.
+Redness of the pad under the glow, over the bare pad's:
+
+| | `glow`: glow, light, crossing | Water, 3 and 12 blocks | Blindness, 2, 3, 10 | Noon, near and far |
+| --- | --- | --- | --- | --- |
+| 1.21.11 NeoForge | +88, +88, 88 81 82 88 | +56, +33 | +68, +44, 0 | +82, +29 |
+| 26.3 NeoForge | +88, +88, 88 88 88 88 | +56, +33 | +68, +44, 0 | +82, +30 |
+| 1.21.1 NeoForge, Sable 2.0.6 | +88, +88, 88 88 88 89 | +61, +28 | +75, +44, 0 | +82, +22 |
+
+Under `--game-fog off` on 1.21.11 `glow-fog` failed: water +85 and +86, blindness +88, +85 and +81, noon +83 near
+and +93 far. Far is 186 blocks. With the windows covered the game drew few frames a tick, so most samples of the
+crossing fell outside the three ticks of the fade (26.3's all did). The screenshots show the square on the pad as
+before, dim under the water and nearly gone at noon from far off. Added instead of blended
+(`frame.additiveQuads()`), the same square dimmed no channel of the pad: 60,62,97 bare, 128,51,69 blended and
+149,73,103 added on 1.21.11, and likewise on 26.3 and 1.21.1 (145,70,113 and 145,70,110 added).
+
+`glow` and `glow-fog` held too on 26.2 and 26.1.2 NeoForge and 1.21.11 Fabric (from 248 blocks at noon, at their 16
+chunks, +0), the smoke checks beside them, and on 1.21.1 `quiet` with Sable's Veil.
+
+Light on translucent blocks, asked by a consumer drawing ghost previews: a platform of white stained glass six
+blocks over the ground under a red light of reach 3, nothing else in its reach, read from above, and the same in
+white concrete. On 1.21.1 and 1.21.11 the glass stayed as it was (+0.0; concrete +88 and +89): translucent terrain is
+drawn after our pass, and so is whatever a mod draws after it. On 26.3 the glass was lit (+85; concrete +89): the
+pass follows the whole main pass and lights whatever wrote depth in it. A mod's own translucent geometry was not
+played; by the same order it is unlit on 1.21.x, and on 26.3 lit where it writes depth and, where it does not, takes
+the light of the surface behind it.
+
+Cost, with no light placed, the glow's squares seen from 48 blocks up, other agents' clients running and these
+clients' windows covered (about 30 frames a second on 1.21.11 and 26.3, 225 on 1.21.1), so rough; the processor's
+time to upload and draw by `System.nanoTime` over runs of 100 frames (1.21.1's with that timer's settling in it),
+the GPU's by the pass's timer put round the draw for the reading:
+
+| quads | 0 | 1 | 256 | 8,192 |
+| --- | --- | --- | --- | --- |
+| 1.21.11, upload and draw, ms | none | 0.06 | 0.04 | 0.05 |
+| 26.3, upload and draw, ms | none | 0.03 | 0.03 | 0.05 |
+| 1.21.1, upload and draw, ms | none | 0.05 | 0.06 | 0.18 |
+| 1.21.11, GPU, ms | none | -0.03 to 0.03 | -0.02 | 0.04 to 0.09 |
+| 1.21.1, GPU, ms | none | 0.01 to 0.02 | -0.03 to 0.00 | 0.04 |
+
+The GPU's readings lie within the timer's error of nothing; 26.3 had no GPU timer on this device. A frame with the
+call and no quad cost 0.003 to 0.01 ms. The play test's own 32,768 calls of `corner` for 8,192 quads took 0.3 to 1.0
+ms a frame, and 0.03 to 0.05 for 256.
+
+Not played: 26.3 and 1.21.1 Fabric, Sodium, a shader pack with `drawUnderShaderPacks` (the quads go unfogged
+there, by the game's position-colour shader); lava, powder snow; a clean cost, with one client and its window in
+front.
+

@@ -2,6 +2,7 @@ package dev.luminel.backend;
 
 import dev.luminel.api.Light;
 import dev.luminel.lights.DrawnLight;
+import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.Set;
 
@@ -33,6 +34,13 @@ public interface Backend {
 
     /** Draws the lights handed to it into the frame; a backend whose lights the game draws for it hands them on. */
     void draw(Frame frame, List<? extends DrawnLight> lights);
+
+    /**
+     * Draws the quads mods added once its light was on the picture ({@code LitFrame.quads}), {@code quads} of them as
+     * {@code LitQuads.corners} gives them; asked only of a backend laying its light {@link Capabilities#ontoPicture}.
+     */
+    default void drawQuads(Frame frame, ByteBuffer corners, int quads) {
+    }
 
     /**
      * Whether it showed a light in the frame it last drew, for the API's {@code drawn}: false for one held back, as a

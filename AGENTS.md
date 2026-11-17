@@ -45,7 +45,9 @@ the build: change the example and its copy together, and the guide's prose with 
   it has rested, a light taking its blocks over gradually from the frame the light without them is shown), whether each
   light is drawn and at what fade (the frame's own, worked out by the game's timer before the frame's lights are
   chosen, as a mod's renderer asks), the moment after the lights as mods are told of it (in the order handed over,
-  one that throws dropped), leases, ranking (the best found without ranking them all, as a full sort ranks them),
+  one that throws dropped, a quad it left short taking no corner of the next mod's), the frame's pick of a backend
+  (made before the level, kept as the frame is drawn), leases, ranking (the best found without ranking them all, as a
+  full sort ranks them),
   each owner's cap (past 4,096 its farthest set aside whatever order they came in, a light placed later in play if
   nearer than the farthest kept, the nearest back as the camera moves; past 65,536 refused), the cap with fades, what
   a frame and a tick cost with 1,024 to 16,384 lights placed and a choice of the nearest with up to 65,536 (printed,
@@ -95,7 +97,9 @@ the build: change the example and its copy together, and the guide's prose with 
   which `./gradlew :luminel-api:apiDump` writes afresh, when they differ from the dump at git's HEAD under its version,
   hold a compile-time constant, or the dump is missing. Its
   `checkApiSources`, part of the build, refuses Minecraft, loader and Stonecutter names in the API's sources, and its
-  unit tests (`luminel-api/src/test`, JUnit) check the lights and the status as values, the API before and as Luminel
+  unit tests (`luminel-api/src/test`, JUnit) check the lights and the status as values, a frame's quads as a mod
+  adds them (corners from the camera, colours times their alpha, one count for both views, a quad left short dropped
+  as its call ends, the cap, who may add when), the API before and as Luminel
   starts, a group given lights both by `add` and by `set` logged once for its mod, its version against the library's,
   the Java examples of the README and the guide (`docs/guide.md`), held
   verbatim in `src/test`'s `dev.luminel.examples`, outside the API's package, so they compile against its public types
@@ -199,8 +203,11 @@ the build: change the example and its copy together, and the guide's prose with 
   saturation on average with all six lit and the west wall, the least, 0.36; screened into one another alone they kept
   0.45 and 0.18. Then the floor's strip stands in for a light block of level 1, so the stand-in shader draws the hall,
   and every surface reads within 5 of that.
-- `glow`: +89 and +89 on 1.21.11, crossing 89 83 83 89; drawn under the light instead (`luminel:glow under`), as a
-  mod's renderer would without the moment, it flashed to 108, which the check prints and does not judge.
+- `glow`: the glow is one quad of the announced frame (`LitFrame.quads`, `quads=1` in the status): +88 and +88 on
+  1.21.11, crossing 88 81 82 88. Drawn under the light instead, as a mod's renderer would without the moment, it
+  flashed to 108 (played before the glow moved to the frame's quads, which cannot draw there). It then reads the
+  glow blended (`blend=alpha`), which dims the pad's blue, and added (`blend=add`), which dims no channel (on 1.21.11
+  the pad 60,62,97, blended 128,51,69, added 149,73,103).
 - `fog` and `bloom` play with the test pack (`--renderer iris:luminel-test`) and the patched packs
   (`iris:photon+luminel`, `iris:makeup+luminel`); the far look is 190 blocks at 12 chunks. `bloom` is skipped where
   `tools/renderers.mjs` says the pack's bloom never carries a pool past its edge (Photon's is faint, MakeUp's takes only
@@ -215,6 +222,9 @@ the build: change the example and its copy together, and the guide's prose with 
 - `game-fog`: the water's fog ends at 24 blocks with the player out of it, and blindness's runs from 1.25 to 5, so
   the pool is fogged once and not twice. It fails under `--game-fog off` (water +96 from both heights, at noon as
   much far as near).
+- `glow-fog`: a mod's glow, four squares drawn as the frame's quads, through the same water, blindness and noon fog as
+  `game-fog`'s pool, by the same bars; it fails under `--game-fog off` too, the quads then drawn unfogged (on 1.21.11
+  at noon +93 far against +83 near, where fogged it reads +29 against +82).
 - `walls` and `mounted` are skipped where `shadows=false` (a pack drawing the lights itself, `--backend none`). The spot
   east of the wall reads dimmer for no fault of the light's (+34 against +75 on 1.21.11), so it is held to 20. Shadows
   counting a light's own block, as Veil's own march does, leave `mounted` dark. Under `--backend veil` both play with
@@ -295,7 +305,8 @@ the build: change the example and its copy together, and the guide's prose with 
 - Luminel's commands for Blockpilot, `help luminel:` in game: `luminel:status` (`backend`, `drawing`, `kinds`, the kinds
   of light it draws, `available`, the backend that would draw were the pick not held, `held`, `max`, the most drawn at
   once, the backend's cap or the player's `maxLights` where lower, `lights` placed by every owner, `test` placed by
-  the script, `drawn` handed to the backend last frame, `choose_ms` and `choose_most_ms`, what choosing each frame's
+  the script, `drawn` handed to the backend last frame, `quads`, those mods added to the last frame after its lights,
+  `choose_ms` and `choose_most_ms`, what choosing each frame's
   lights cost the processor on average and at most over 240 frames, `pass`, the backend's report of
   its cost, `iris`, `shader_pack`, `under_packs`, `draw` or `skip`, `shadows`, whether solid blocks stop light,
   `stand_ins`, whether lights told to stand in for their blocks' game light do, `after_lights`, whether mods are
@@ -322,9 +333,9 @@ the build: change the example and its copy together, and the guide's prose with 
   `luminel:contraption lamps on|off`, making smooth quartz a lamp on Create's contraptions assembled from then on, lit
   or put out, and `luminel:contraption world <x,y,z> <local x,y,z>`, where Create puts a place given in the
   coordinates of the contraption nearest the first; and
-  `luminel:glow over|under <x,y,z> [light=<name>]` and `luminel:glow off`, drawing a red translucent square there
-  as a mod draws its own glow, over Luminel's light from the announced moment or under it, just before the backend
-  draws, giving way to the script's light named; and
+  `luminel:glow over <x,y,z> [light=<name>] [quads=<count>] [blend=alpha|add]` and `luminel:glow off`, drawing a red
+  translucent square there as a mod draws its own glow, as quads of the frame announced after the lights, giving way
+  to the script's light named, so many squares side by side, blended over the picture or added to it; and
   `luminel:watch start <x,y,z>` and `luminel:watch stop`, the second answering a row for each frame between
   them with the colour, intensity and fade the light at that place was handed to the backend with, how many blocks it
   was handed standing in for (`stands_in`), and the client tick and partial tick of the frame
@@ -350,7 +361,9 @@ the build: change the example and its copy together, and the guide's prose with 
   docs/plan.md section 3 says: `LuminelApi` gives owners, owners groups, groups handles; `PointLight`, `SegmentLight`
   and `SpotLight` are the lights; `PoseSource` is the one interface consumers implement;
   `LitFrame` is the frame a mod is handed once the lights are on the picture (`LuminelApi.afterLights`), to draw its
-  own glow over them; `LightEngine` is Luminel's
+  own glow over them, as the coloured quads its `LitQuads` take (`quads()`, `additiveQuads()`), every mod's kept in
+  one `QuadBatch` for the frame, each mod called through an `OwnCall`, so a quad it leaves short is dropped;
+  `LightEngine` is Luminel's
   side, behind every call, and `PendingLights` keeps the calls made before Luminel starts. `lights/` is the engine
   behind it: `LightRegistry` holds the owners' groups with their lights, priorities, poses and leases, each light a
   `PlacedLight` by its handle, `InPlay` the lights each frame looks at (each owner's list of its lights, each group's
@@ -379,7 +392,8 @@ the build: change the example and its copy together, and the guide's prose with 
   with its `Capabilities` (shadows, ships' shadows, stand-ins, laying light on the game's picture, drawing inside a
   shader pack), the `Frame` a backend is handed each frame with its lights (the view, the target, the frustum,
   whether shadows are drawn and whether a shader pack draws the world), the `BackendSelector` that picks one each
-  frame (in the version's order of preference, the player's
+  frame, once, before the level is drawn (`FramePick`, so the status a mod reads mid-frame is the frame's own) (in the
+  version's order of preference, the player's
   setting putting one first, or held to one by the command; under a shader pack only a backend drawing inside it,
   unless the player's setting draws the lights over it), `StretchPoints` (a stretch as points, for a backend that
   draws only round lights), `ClearOfBlocks` (how far behind a strip a backend whose shadows count the light's own block
@@ -426,7 +440,8 @@ the build: change the example and its copy together, and the guide's prose with 
   (the grids below, the volumes, the tiles, their textures), is told of chunks, blocks and light, runs each frame's
   sequence and frees it all when another backend takes over, through `render/DepthGpu`, the GPU calls each tree's
   `DepthLightRenderer` makes for it (an RGBA8 texture made and written, a uniform block written, the scene copied,
-  the pass drawn, and `PassClock`, which times it); `render/ShaderContract` names the uniform blocks, samplers and
+  the pass drawn, mods' quads drawn over the lit picture, and `PassClock`, which times the pass);
+  `render/ShaderContract` names the uniform blocks, samplers and
   defines the shader and the trees share; `render/LightBlocks`
   the uniform blocks as written for the shader, `render/GameLightGrid` the
   game's own light round the camera, its block light and sky light a byte a block in the same window of sections as
@@ -540,7 +555,8 @@ the build: change the example and its copy together, and the guide's prose with 
   26.3's move of the
   GPU API to `com.mojang.renderpearl` made as renames (`luminel/stonecutter.gradle.kts`, which also has the shaders'
   headers take `//? if`): `render/DepthLightRenderer` is `DepthGpu` on the game's GPU API, `render/LightPipelines`
-  its two pipelines (the lights screened into the main colour, and `STAND_IN`, written unblended), and
+  its pipelines (the lights screened into the main colour, `STAND_IN`, written unblended, and two for mods' quads,
+  by the game's lightning shader, which fades a colour by the fog, or its position-colour shader, unfogged), and
   `render/QueryPassTimer` and `render/TimestampPassTimer` the pass's clock before and from 26.2. The pass goes on
   after the opaque terrain and entities up to 26.2; on 26.3, whose main pass is one render pass that no other may open inside of, once it has
   closed (NeoForge `AfterLevel`, Fabric `END_MAIN`). The quad goes through the game's own projection buffer, view
@@ -596,8 +612,7 @@ the build: change the example and its copy together, and the guide's prose with 
   `ScriptLights`, the lights a script places by name as the test owner `luminel-test`, through the public API,
   `ShipPose`, the pose `luminel:pose ship` gives them, `ContraptionLamps` and `ContraptionPose`, the lamp
   `luminel:contraption` registers with Create and the pose it follows, both by reflection, `Glow`, the glow
-  `luminel:glow` draws at once in each
-  version's own way (a buffer source up to 26.1, a staged vertex buffer from 26.2, a render pass of its own on 26.3),
+  `luminel:glow` draws as quads of the announced frame,
   and `WatchedFrames`, the frames `luminel:watch` records. A
   source set of its own (`luminel/playtest.gradle.kts`) that every build compiles against Blockpilot's API and the dev
   client runs as part of the mod, but the jar never holds.
@@ -667,7 +682,9 @@ the build: change the example and its copy together, and the guide's prose with 
   (`ivec4 Frame[11]`, `ivec4 Shadows[MAX_LIGHTS * 3]`, `ivec4 ShipShadows[MAX_SHIP_SHADOWS * 6]`) in the bytes the
   shared code writes, floats read with `intBitsToFloat`, on every tree, as the body is one. `LightShaders` logs any
   member of any block that breaks this as a shader loads, and the `quiet` check fails on that line and on Veil's.
-- **Cost.** The pass runs once a frame, only when lights are placed, over at most `LightBlocks.MAX_LIGHTS`; a pixel
+- **Cost.** A frame's quads from mods are at most 8,192, in a buffer made only once a corner comes and drawn in one
+  pass with one call, none in a frame without quads. The pass runs once a frame, only when lights are placed, over at
+  most `LightBlocks.MAX_LIGHTS`; a pixel
   rebuilds its position and normal once and tries only the lights round the camera and those of its tile; the scene is
   copied once a frame lights are drawn. The game's light without the blocks lights stand in for exists only while a
   placed light told to stand in lies in a block and our renderer draws (and half a minute after), is worked out within

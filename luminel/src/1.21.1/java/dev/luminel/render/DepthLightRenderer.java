@@ -4,12 +4,18 @@ import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.platform.TextureUtil;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexBuffer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.luminel.Luminel;
 import dev.luminel.backend.Frame;
 import dev.luminel.render.ShaderContract.Block;
 import java.nio.ByteBuffer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.ShaderInstance;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
@@ -29,6 +35,11 @@ public final class DepthLightRenderer implements DepthGpu {
     private static final int QUAD_VERTICES = 6;
     /** Which of the textures the game hands its shaders is the lightmap: the third, its shaders' Sampler2. */
     private static final int LIGHTMAP_SHADER_TEXTURE = 2;
+    /** The bytes of a quad's corner, and where its colour's four bytes start in it. */
+    private static final int CORNER_BYTES = 16;
+    private static final int CORNER_COLOUR = 12;
+    private static final int QUAD_CORNERS = 4;
+    private static final int BYTE = 0xFF;
     /** The bytes of an RGBA8 texel, by which rows of texels are packed. */
     private static final int TEXEL_BYTES = 4;
 
@@ -252,6 +263,38 @@ public final class DepthLightRenderer implements DepthGpu {
         RenderSystem.colorMask(true, true, true, true);
         RenderSystem.depthMask(true);
         RenderSystem.enableDepthTest();
+    }
+
+    /**
+     * Drawn into whatever the game draws the level into now, by the game's lightning shader, which fades a colour by
+     * the fog, or its plain position-colour shader; the state is set back to the game's defaults.
+     */
+    @Override
+    public void drawQuads(Frame frame, ByteBuffer corners, int quads, boolean fogged) {
+        BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS,
+            DefaultVertexFormat.POSITION_COLOR);
+        for (int at = 0; at < quads * QUAD_CORNERS * CORNER_BYTES; at += CORNER_BYTES) {
+            int colour = at + CORNER_COLOUR;
+            builder.addVertex(corners.getFloat(at), corners.getFloat(at + Float.BYTES),
+                corners.getFloat(at + 2 * Float.BYTES))
+                .setColor(corners.get(colour) & BYTE, corners.get(colour + 1) & BYTE, corners.get(colour + 2) & BYTE,
+                    corners.get(colour + 3) & BYTE);
+        }
+        RenderSystem.setShader(fogged ? GameRenderer::getRendertypeLightningShader
+            : GameRenderer::getPositionColorShader);
+        RenderSystem.enableBlend();
+        RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
+        RenderSystem.enableDepthTest();
+        RenderSystem.depthFunc(GL11.GL_LEQUAL);
+        RenderSystem.depthMask(false);
+        RenderSystem.disableCull();
+        RenderSystem.colorMask(true, true, true, false);
+        BufferUploader.drawWithShader(builder.buildOrThrow());
+        RenderSystem.colorMask(true, true, true, true);
+        RenderSystem.enableCull();
+        RenderSystem.depthMask(true);
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.disableBlend();
     }
 
     @Override

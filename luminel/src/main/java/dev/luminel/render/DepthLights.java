@@ -174,6 +174,14 @@ public final class DepthLights implements Backend {
         return standInsDrawn && lights.stream().anyMatch(DrawnLight::placedStandingIn) ? gameLightTexture : null;
     }
 
+    /** Fogged as the lights are: by the game's fog, unless a shader pack draws the world. */
+    @Override
+    public void drawQuads(Frame frame, ByteBuffer corners, int quads) {
+        if (gpu.ready(frame)) {
+            gpu.drawQuads(frame, corners, quads, gameFogOn && !frame.shaderPack());
+        }
+    }
+
     /**
      * The blocks round the camera that stop light, for a frame with shadows, or null: kept and read each frame, with
      * the grids of the ships that may shadow the frame's lights where the version draws ships' shadows.

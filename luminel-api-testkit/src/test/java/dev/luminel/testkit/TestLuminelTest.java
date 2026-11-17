@@ -181,6 +181,21 @@ class TestLuminelTest {
     }
 
     @Test
+    void theQuadsADrawingAddsAreReadBackFromTheFrame() {
+        LuminelApi.afterLights(frame -> {
+            frame.quads().corner(4, 70, -2, 0xFFFF0000);
+            frame.quads().corner(4, 70, -1, 0xFFFF0000);
+            frame.quads().corner(5, 70, -1, 0xFFFF0000);
+            frame.quads().corner(5, 70, -2, 0xFFFF0000);
+            frame.quads().corner(9, 70, -2, 0xFFFF0000);
+        });
+        LitFrame frame = new LitFrame(new Matrix4f(), 4, 70, -2, 0.5F);
+        luminel.callAfterLights(frame);
+        assertEquals(1, frame.quads().size(), "the quad left short is dropped, as in Luminel");
+        assertEquals(1F, frame.quads().corners().getFloat(2 * 16), "the third corner, a block east of the camera");
+    }
+
+    @Test
     void whatWasHandedToAfterLightsIsCalledOnlyWhileTheStatusSaysSo() {
         List<Double> called = new ArrayList<>();
         LuminelApi.afterLights(frame -> called.add(frame.cameraX()));

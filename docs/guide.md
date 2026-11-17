@@ -15,7 +15,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("dev.luminel:luminel-api:0.1.0-alpha.5")
+    compileOnly("dev.luminel:luminel-api:0.1.0-alpha.6")
 }
 ```
 
@@ -29,13 +29,13 @@ Declare Luminel optional, on the client only:
 [[dependencies.mymod]]
 modId = "luminel"
 type = "optional"
-versionRange = "[0.1.0-alpha.5,0.2-alpha)"
+versionRange = "[0.1.0-alpha.6,0.2-alpha)"
 ordering = "NONE"
 side = "CLIENT"
 ```
 
 ```json
-"suggests": { "luminel": ">=0.1.0-alpha.5 <0.2.0-" }, "breaks": { "luminel": ">=0.2.0-" }
+"suggests": { "luminel": ">=0.1.0-alpha.6 <0.2.0-" }, "breaks": { "luminel": ">=0.2.0-" }
 ```
 
 While Luminel is 0.x a minor version may change the API, so the range ends before the next minor; from 1.0 nothing
@@ -312,33 +312,58 @@ Some clients draw nothing, and there your mod keeps its own glow:
 
 Draw your halo at `1 - shown()`, so it fades out as Luminel's light fades in, and draw it over that light: Luminel
 reads each surface's colour from the picture, so a glow already there makes the light flare. Luminel calls you once
-its light is on the picture:
+its light is on the picture, with a frame that takes coloured quads and draws them for you on every version:
 
 ```java
 /** Draws a mod's halos over Luminel's light, never under it. */
 final class LuminelHalos {
-    /** This version's code that draws every halo at once, from the camera's place, each at 1 - shown(). */
-    interface Drawing {
-        void draw(double cameraX, double cameraY, double cameraZ);
+    private static final double INNER = 0.5;
+    private static final double OUTER = 1.5;
+
+    /** The mod's halos: each adds its quads, at 1 - shown(). */
+    interface Halos {
+        void draw(LitQuads quads);
     }
 
     /** Called once as the client starts, where Luminel is in use. */
-    static void register(Drawing halos) {
-        LuminelApi.afterLights(frame -> halos.draw(frame.cameraX(), frame.cameraY(), frame.cameraZ()));
+    static void register(Halos halos) {
+        LuminelApi.afterLights(frame -> halos.draw(frame.quads()));
     }
 
     /** Whether the mod's own render hook draws the halos this frame: whenever Luminel will not call. */
     static boolean drawnInOwnPass() {
         return !LuminelCheck.active || !LuminelApi.status().afterLights();
     }
+
+    /** A soft halo on the floor round a lamp: four strips, each at full colour by the lamp and gone at the edge. */
+    static void floor(LitQuads quads, double x, double y, double z, int rgb, float strength) {
+        int near = Math.round(96 * strength) << 24 | rgb;
+        for (int side = 0; side < 4; side++) {
+            double ax = side < 2 ? -1 : 1;
+            double az = side == 1 || side == 2 ? 1 : -1;
+            double bx = -az;
+            double bz = ax;
+            quads.corner(x + ax * INNER, y, z + az * INNER, near);
+            quads.corner(x + bx * INNER, y, z + bz * INNER, near);
+            quads.corner(x + bx * OUTER, y, z + bz * OUTER, rgb);
+            quads.corner(x + ax * OUTER, y, z + az * OUTER, rgb);
+        }
+    }
 }
 ```
 
 - `afterLights` is called on the render thread every frame Luminel's own renderer draws, as `status().afterLights()`
-  says. With no backend, under Veil, or where a shader pack draws the lights, use your own render hook.
-- In the call the model-view matrix is the level's view (`frame.view()`). Draw at places less the camera's, and at
-  once: a buffer source and `endBatch` up to 26.1, a `StagedVertexBuffer` from 26.2, your own render pass on 26.3, as
-  `luminel/src/playtest/java/dev/luminel/playtest/Glow.java` does.
+  says, and the answer holds for the whole frame. With no backend, under Veil, or where a shader pack draws the
+  lights, there is no call: draw the halo from your own render hook, as before.
+- `frame.quads().corner(x, y, z, argb)` adds a corner at a place in the world, four to a quad. Colours blend between
+  corners, so alpha 0 at the outer two gives a soft edge. `frame.additiveQuads()` only adds light. Both sides of a
+  quad show, nearer blocks hide it, and the game's fog fades it as it fades Luminel's light. Lift a quad a little off
+  the face it lies on (0.002 will do).
+- A frame draws at most `LitQuads.max()` quads, every mod's together, in the order added; past that `corner` answers
+  false. A quad left short of four corners when your call returns is dropped.
+- For anything quads cannot draw, use your own code in the same call: the model-view matrix is the level's view
+  (`frame.view()`), and places are given less the camera's (`frame.cameraX()`).
+- In a test, make a `LitFrame`, hand it to your drawing and read `frame.quads().size()` and `corners()`.
 
 ## 8. Shadows
 

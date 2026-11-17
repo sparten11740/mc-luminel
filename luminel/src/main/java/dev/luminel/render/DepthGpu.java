@@ -53,6 +53,13 @@ public interface DepthGpu {
     /** Draws the lights' quad into the target's colour, from the blocks written and the textures given. */
     void draw(Frame frame, Pass pass);
 
+    /**
+     * Draws mods' quads over the lit picture, {@code quads} of them, each four corners of 16 bytes as
+     * {@code LitQuads.corners} gives them: blended ONE, ONE_MINUS_SRC_ALPHA, tested against the scene's depth without
+     * writing it, seen from both sides, and faded by the game's fog if {@code fogged}.
+     */
+    void drawQuads(Frame frame, ByteBuffer corners, int quads, boolean fogged);
+
     /** What times the pass, begun before the scene's copy and ended after the quad. */
     PassClock clock();
 

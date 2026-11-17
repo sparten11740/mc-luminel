@@ -1,4 +1,4 @@
-version 0.1.0-alpha.5
+version 0.1.0-alpha.6
 public abstract sealed class dev.luminel.api.Light permits dev.luminel.api.PointLight, dev.luminel.api.SegmentLight, dev.luminel.api.SpotLight {
   public abstract dev.luminel.api.Light colour(int);
   public abstract dev.luminel.api.Light facing(double, double, double);
@@ -99,11 +99,20 @@ public final class dev.luminel.api.LightStatus {
 
 public final class dev.luminel.api.LitFrame {
   public dev.luminel.api.LitFrame(org.joml.Matrix4fc, double, double, double, float);
+  public dev.luminel.api.LitQuads additiveQuads();
+  public dev.luminel.api.LitQuads quads();
   public double cameraX();
   public double cameraY();
   public double cameraZ();
   public float partialTick();
   public org.joml.Matrix4fc view();
+}
+
+public final class dev.luminel.api.LitQuads {
+  public boolean corner(double, double, double, int);
+  public int size();
+  public java.nio.ByteBuffer corners();
+  public static int max();
 }
 
 public final class dev.luminel.api.LuminelApi {

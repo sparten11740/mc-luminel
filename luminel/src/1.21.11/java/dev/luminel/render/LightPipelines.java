@@ -3,9 +3,11 @@ package dev.luminel.render;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.shaders.UniformType;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import dev.luminel.Luminel;
 import dev.luminel.render.ShaderContract.Block;
 import java.util.List;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 //? if <26.1 {
 import com.mojang.blaze3d.platform.DepthTestFunction;
@@ -13,7 +15,6 @@ import com.mojang.blaze3d.platform.DepthTestFunction;
 //? if <26.2 {
 import com.mojang.blaze3d.platform.DestFactor;
 import com.mojang.blaze3d.platform.SourceFactor;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 //?} else {
 /*import com.mojang.blaze3d.GpuFormat;
@@ -23,6 +24,8 @@ import com.mojang.blaze3d.platform.BlendFactor;
 *///?}
 //? if >=26.1 {
 /*import com.mojang.blaze3d.pipeline.ColorTargetState;
+import com.mojang.blaze3d.pipeline.DepthStencilState;
+import com.mojang.blaze3d.platform.CompareOp;
 import java.util.Optional;
 *///?}
 //? if >=26.3 {
@@ -30,10 +33,10 @@ import java.util.Optional;
 *///?}
 
 /**
- * The depth renderer's render pipelines, both drawing the shaders {@code core/depth_lights}: one quad screened into the
- * main colour without touching depth or alpha, or written unblended by the stand-in pipeline. NeoForge compiles them
- * as the game loads its shaders, so a broken shader fails at start-up; Fabric compiles them as the first light is
- * drawn.
+ * The depth renderer's render pipelines. Two draw the shaders {@code core/depth_lights}: one quad screened into the
+ * main colour without touching depth or alpha, or written unblended by the stand-in pipeline. Two draw mods' quads
+ * over the lit picture by the game's own shaders. NeoForge compiles them as the game loads its shaders, so a broken
+ * shader fails at start-up; Fabric compiles them as each is first drawn with.
  */
 public final class LightPipelines {
     /** The game's own projection of the level, as its shaders name it, which the quad is drawn through. */
@@ -54,6 +57,14 @@ public final class LightPipelines {
     /*private static final BlendFunction SCREENED =
         new BlendFunction(BlendFactor.ONE, BlendFactor.ONE_MINUS_SRC_COLOR);
     *///?}
+    /** Colours times their alpha laid over the picture: alpha hides what lies behind, and none of it only adds. */
+    //? if <26.2 {
+    private static final BlendFunction PREMULTIPLIED =
+        new BlendFunction(SourceFactor.ONE, DestFactor.ONE_MINUS_SRC_ALPHA);
+    //?} else {
+    /*private static final BlendFunction PREMULTIPLIED =
+        new BlendFunction(BlendFactor.ONE, BlendFactor.ONE_MINUS_SRC_ALPHA);
+    *///?}
     /** The shaders, the vertex and the fragment shader under the same name. */
     private static final Identifier SHADER = Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "core/depth_lights");
 
@@ -64,6 +75,12 @@ public final class LightPipelines {
      * game light out of the scene, which no blend can darken.
      */
     private static final RenderPipeline STAND_IN = pipeline(true);
+    /**
+     * The pipelines drawing mods' quads, faded by the game's fog as its lightning is, by that shader, or unfogged by
+     * its position-colour shader.
+     */
+    private static final RenderPipeline FOGGED_QUADS = makeQuads(true);
+    private static final RenderPipeline PLAIN_QUADS = makeQuads(false);
 
     private LightPipelines() {
     }
@@ -75,7 +92,33 @@ public final class LightPipelines {
 
     /** Every pipeline, for NeoForge to register with the game. */
     public static List<RenderPipeline> all() {
-        return List.of(LIGHTS, STAND_IN);
+        return List.of(LIGHTS, STAND_IN, FOGGED_QUADS, PLAIN_QUADS);
+    }
+
+    /** The pipeline drawing mods' quads, faded by the game's fog or not. */
+    public static RenderPipeline quads(boolean fogged) {
+        return fogged ? FOGGED_QUADS : PLAIN_QUADS;
+    }
+
+    /** Depth tested as the level's is and never written, both sides drawn, alpha left as the picture has it. */
+    private static RenderPipeline makeQuads(boolean fogged) {
+        RenderPipeline.Builder builder = fogged ? foggedQuads()
+            : RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET);
+        builder.withLocation(Identifier.fromNamespaceAndPath(Luminel.MOD_ID,
+            "pipeline/lit_quads" + (fogged ? "" : "_unfogged"))).withCull(false);
+        //? if >=26.2 {
+        /*builder.withColorTargetState(new ColorTargetState(Optional.of(PREMULTIPLIED), TARGET_FORMAT,
+                ColorTargetState.WRITE_COLOR))
+            .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false));
+        *///?}
+        //? if <26.1 {
+        builder.withBlend(PREMULTIPLIED).withDepthWrite(false).withColorWrite(true, false);
+        //?}
+        //? if >=26.1 && <26.2 {
+        /*builder.withColorTargetState(new ColorTargetState(Optional.of(PREMULTIPLIED), ColorTargetState.WRITE_COLOR))
+            .withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, false));
+        *///?}
+        return builder.build();
     }
 
     /** The pipeline for a frame with a light standing in for its block's game light. */
@@ -113,6 +156,20 @@ public final class LightPipelines {
             TARGET_FORMAT, ColorTargetState.WRITE_COLOR));
         *///?}
         return builder.build();
+    }
+
+    /** Coloured quads through the game's lightning shader, which fades a colour by the fog. */
+    private static RenderPipeline.Builder foggedQuads() {
+        Identifier shader = Identifier.withDefaultNamespace("core/rendertype_lightning");
+        RenderPipeline.Builder builder = RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
+            .withVertexShader(shader)
+            .withFragmentShader(shader);
+        //? if <26.2 {
+        return builder.withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS);
+        //?} else {
+        /*return builder.withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
+            .withPrimitiveTopology(PrimitiveTopology.QUADS);
+        *///?}
     }
 
     /** Names what a pipeline binds: the projection, the uniform blocks and its samplers, as its version takes them. */
