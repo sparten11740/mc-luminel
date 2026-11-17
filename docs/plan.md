@@ -166,7 +166,7 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   corners a quad. Corners, as a trapezoid has no centre and two axes; at places in the world in doubles, as lights
   are, the camera taken off in doubles before the floats are stored; a colour with alpha a corner, so two corners at
   alpha 0 make a halo's soft edge with no texture. Colours are stored times their alpha, an adding quad's alpha 0,
-  so one draw blending ONE, ONE_MINUS_SRC_ALPHA takes both in the order added, and a quad may mix corners of both.
+  so one draw blending ONE, ONE_MINUS_SRC_ALPHA takes both, and a quad may mix corners of both.
   Luminel draws every mod's quads once, after the last call: tested against the scene's depth and never writing it,
   both sides, alpha left as the picture has it. Fog: by the game's own lightning shader, position and colour faded by
   the game's fog (1 less the fog's value times the whole colour, which for colours times their alpha is the fade our
@@ -186,8 +186,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   before the level is drawn (`FramePick`), where it was picked again as the frame was drawn and could answer
   otherwise (Veil's ten seconds ending, a held pick let go), showing a glow twice or not at all for a frame.
   Rejected: a radial falloff (a texture coordinate and a shader of ours on three trees), a centre with two axes, a
-  blend mode set on the frame (one mod's would change the next mod's quads), textures, lines, a depth bias, sorting,
-  a cap for each mod, and Minecraft's own drawing types. Before 26.3 the moment comes ahead of translucent terrain,
+  blend mode set on the frame (one mod's would change the next mod's quads), textures, lines, a depth bias, a cap for
+  each mod, and Minecraft's own drawing types. Before 26.3 the moment comes ahead of translucent terrain,
   so a glow hung in mid-air in front of water or stained glass farther back is drawn over by it; after the
   translucents every glow under water would be hidden instead, so the order stands (the consumer's review).
 - **A handle for each drawing** (decided 17 November 2026, at the owner's request, after the consumer's review;
@@ -201,6 +201,20 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   included, so it stays, deprecated for removal, handing its drawing over as before. Rejected: an answer per drawing
   on `LightStatus`, a value for the whole client; a `removed()`, as `called()` is what a mod acts on; and calling a
   drawing again after it threw, as a mod's mistake would then throw every frame.
+- **Quads back to front** (decided 17 November 2026, at the owner's request). Drawn in the order added, two blended
+  quads overlapping on screen showed the one added last on top, and a mod adds its nearest first, so that the nearest
+  survive the cap: the farther covered the nearer. `render/QuadOrder` sorts the frame's quads by the squared distance
+  of each one's middle from the camera, farthest first, on the CPU before upload, a quad's corners kept together and
+  quads as far off in the order added; the frame's `corners()` still reads them as added, for a mod's tests, and the
+  cap still drops the last added. The sort is exact and costs the same whatever order the quads came in: a radix sort
+  of three passes over a long a quad, its distance's float bits over its index. In game on 1.21.11 (M1 Max, other
+  clients running), the play test's glow, its squares added row by row: 0.20 ms a frame at the cap of 8,192 and 0.01
+  at 256, where `Arrays.sort` over the same keys took 0.38 and 0.014 (it is quick only on keys nearly in order: 0.07
+  ms outside the game for quads added exactly nearest first, 0.35 otherwise); uploading and drawing them takes 0.05.
+  A counting sort into 1,024 buckets by distance, outside the game, took about what the radix sort takes (0.07 to
+  0.15 ms against 0.10 to 0.14 at the cap), so a partial order would be enough for the picture but saves nothing.
+  Sorting by middles can still put a large quad over a small one that lies in front of part of it; only cutting quads
+  would fix that.
 - **Flashes** (decided 15 November 2026): `group.flash(light, ticks)` lights a light for a moment with no handle, for
   muzzle flashes, sparks and spells' impacts: drawn at full strength at once (the one light that does not fade in),
   it stays its ticks from the first frame that draws it, then fades out over three as a removed light does (counted

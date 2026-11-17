@@ -5,8 +5,9 @@ import java.nio.ByteBuffer;
 /**
  * Coloured quads a mod draws over Luminel's light, from {@link LitFrame#quads} or {@link LitFrame#additiveQuads}:
  * flat, unlit, untextured, seen from both sides, hidden behind what the world shows nearer and faded by the game's
- * fog. Luminel draws every mod's together once each has been called, in the order added. Both of a frame's hold the
- * same quads, so a quad's corners may come from either.
+ * fog. Luminel draws every mod's together once each has been called, back to front; past {@link #max()} the last
+ * added are dropped, so a mod adds first those it most wants. Both of a frame's hold the same quads, so a quad's
+ * corners may come from either.
  */
 public final class LitQuads {
     private final QuadBatch batch;
@@ -38,9 +39,9 @@ public final class LitQuads {
     }
 
     /**
-     * Luminel's side and a mod's tests: the whole quads' corners, read-only, 16 bytes each in the machine's byte
-     * order: x, y, z from the camera as floats, then red, green, blue and alpha as bytes, the colour times its alpha,
-     * the alpha 0 for a quad that adds.
+     * Luminel's side and a mod's tests: the whole quads' corners as added, read-only, 16 bytes each in the machine's
+     * byte order: x, y, z from the camera as floats, then red, green, blue and alpha as bytes, the colour times its
+     * alpha, the alpha 0 for a quad that adds.
      */
     public ByteBuffer corners() {
         return batch.corners();

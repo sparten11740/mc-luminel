@@ -59,6 +59,7 @@ public final class DepthLights implements Backend {
     private final ByteBuffer shadowsBlock = block(Block.SHADOWS);
     private final ByteBuffer shipShadowsBlock = block(Block.SHIP_SHADOWS);
     private final ByteBuffer tileTexels = ByteBuffer.allocateDirect(TiledLights.BYTES);
+    private final QuadOrder quadOrder = new QuadOrder();
     /** The volumes' texture, made at the size they ask; null until first drawn, as the other textures are. */
     private DepthGpu.Texture volumeTexture;
     private int volumeWidth;
@@ -225,11 +226,11 @@ public final class DepthLights implements Backend {
         return standInsDrawn && lights.stream().anyMatch(DrawnLight::placedStandingIn) ? gameLightTexture : null;
     }
 
-    /** Fogged as the lights are: by the game's fog, unless a shader pack draws the world. */
+    /** Back to front, fogged as the lights are: by the game's fog, unless a shader pack draws the world. */
     @Override
     public void drawQuads(Frame frame, ByteBuffer corners, int quads) {
         if (gpu.ready(frame)) {
-            gpu.drawQuads(frame, corners, quads, gameFogOn && !frame.shaderPack());
+            gpu.drawQuads(frame, quadOrder.backToFront(corners, quads), quads, gameFogOn && !frame.shaderPack());
         }
     }
 

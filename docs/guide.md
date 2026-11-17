@@ -366,8 +366,9 @@ final class LuminelHalos {
   the face it lies on (0.002 will do).
 - Before 26.3 quads go ahead of water and stained glass and write no depth, so a glow hung in mid-air shows behind
   such glass farther back; on 26.3 it shows in front.
-- A frame draws at most `LitQuads.max()` quads, every mod's together, in the order added; past that `corner` answers
-  false. A quad left short of four corners when your call returns is dropped.
+- Quads are drawn back to front, so add the ones you most want first: a frame draws at most `LitQuads.max()`, every
+  mod's together, and past that `corner` answers false and the last added are dropped. A quad left short of four
+  corners when your call returns is dropped.
 - For anything quads cannot draw, use your own code in the same call: the model-view matrix is the level's view
   (`frame.view()`), and places are given less the camera's (`frame.cameraX()`).
 - In a test, make a `LitFrame`, hand it to your drawing and read `frame.quads().size()` and `corners()`.

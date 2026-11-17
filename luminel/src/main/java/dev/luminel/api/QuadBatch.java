@@ -4,8 +4,8 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
 /**
- * A frame's quads, every mod's in one buffer in the order added, as {@link LitQuads} adds them and Luminel draws
- * them. A quad counts once its fourth corner is in; one left short when a mod's call ends is dropped.
+ * A frame's quads, every mod's in one buffer in the order added, as {@link LitQuads} adds them; Luminel draws them
+ * back to front. A quad counts once its fourth corner is in; one left short when a mod's call ends is dropped.
  */
 final class QuadBatch {
     /** The most quads a frame draws, every mod's together: 512 KB of corners. */

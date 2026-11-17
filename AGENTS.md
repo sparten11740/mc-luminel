@@ -46,7 +46,8 @@ the build: change the example and its copy together, and the guide's prose with 
   light is drawn and at what fade (the frame's own, worked out by the game's timer before the frame's lights are
   chosen, as a mod's renderer asks), the moment after the lights as mods are told of it (in the order handed over,
   one that throws dropped and its handle saying so, one removed no longer called, a quad it left short taking no
-  corner of the next mod's), the frame's pick of a backend
+  corner of the next mod's), mods' quads as drawn (back to front, a quad's corners together, quads as far off in the
+  order added, the cap still keeping the first added), the frame's pick of a backend
   (made before the level, kept as the frame is drawn), leases, ranking (the best found without ranking them all, as a
   full sort ranks them),
   each owner's cap (past 4,096 its farthest set aside whatever order they came in, a light placed later in play if
@@ -385,8 +386,8 @@ the build: change the example and its copy together, and the guide's prose with 
   and `SpotLight` are the lights; `PoseSource` is the one interface consumers implement;
   `LitFrame` is the frame a mod is handed once the lights are on the picture (`LuminelApi.drawAfterLights`, whose
   `LitDrawing` says whether Luminel calls it this frame), to draw its own glow over them, as the coloured quads its
-  `LitQuads` take (`quads()`, `additiveQuads()`), every mod's kept in one `QuadBatch` for the frame, each mod called
-  through an `OwnCall`, so a quad it leaves short is dropped;
+  `LitQuads` take (`quads()`, `additiveQuads()`), every mod's kept in one `QuadBatch` for the frame and drawn back to
+  front (`render/QuadOrder`), each mod called through an `OwnCall`, so a quad it leaves short is dropped;
   `LightEngine` is Luminel's
   side, behind every call, and `PendingLights` keeps the calls made before Luminel starts. `lights/` is the engine
   behind it: `LightRegistry` holds the owners' groups with their lights, priorities, poses and leases, each light a
@@ -725,9 +726,10 @@ the build: change the example and its copy together, and the guide's prose with 
   (`ivec4 Frame[12]`, `ivec4 Shadows[MAX_LIGHTS * 3]`, `ivec4 ShipShadows[MAX_SHIP_SHADOWS * 6]`) in the bytes the
   shared code writes, floats read with `intBitsToFloat`, on every tree, as the body is one. `LightShaders` logs any
   member of any block that breaks this as a shader loads, and the `quiet` check fails on that line and on Veil's.
-- **Cost.** A frame's quads from mods are at most 8,192, in a buffer made only once a corner comes and drawn in one
-  pass with one call, none in a frame without quads. The pass runs once a frame, only when lights are placed, over at
-  most `LightBlocks.MAX_LIGHTS`; a pixel
+- **Cost.** A frame's quads from mods are at most 8,192, in a buffer made only once a corner comes, sorted back to
+  front on the CPU (0.20 ms at the cap, 0.01 at 256, in any order) and drawn in one pass with one call, none in a
+  frame without quads. The pass runs once a frame, only when lights are placed, over at most `LightBlocks.MAX_LIGHTS`;
+  a pixel
   rebuilds its position and normal once and tries only the lights round the camera and those of its tile; the scene is
   copied once a frame lights are drawn. Where translucent terrain follows the pass, the depth is copied once such a
   frame too and the quad drawn a second time, a pixel leaving after two texels of depth unless something translucent
