@@ -201,6 +201,11 @@ public final class DepthLights implements Backend {
         }
     }
 
+    @Override
+    public boolean awaitsTranslucents() {
+        return translucentFrame != null && depthCopied;
+    }
+
     /** The second pass, over what was drawn nearer since the depth's copy; none where the first drew nothing. */
     @Override
     public void drawTranslucents() {
@@ -438,6 +443,11 @@ public final class DepthLights implements Backend {
     /** Whether a second pass lights translucent geometry now: where the version has one and it is not held off. */
     public boolean translucents() {
         return translucentsOn && gpu.translucentsFollow();
+    }
+
+    /** Whether the game's transparency by shader is on: Fabulous graphics, or 26.3's improved transparency. */
+    public boolean shaderTransparency() {
+        return gpu.shaderTransparency();
     }
 
     /** Lights translucent geometry by a second pass from the next frame, or leaves it unlit, as the play tests do. */

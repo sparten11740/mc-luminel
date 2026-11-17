@@ -155,10 +155,16 @@ public final class DepthLightRenderer implements DepthGpu {
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, bound);
     }
 
-    /** Not where translucents have a target of their own (Fabulous), nor while the second pass's shader is missing. */
+    /** With Fabulous graphics. */
+    @Override
+    public boolean shaderTransparency() {
+        return Minecraft.useShaderTransparency();
+    }
+
+    /** Not while the second pass's shader is missing. */
     @Override
     public boolean translucentsFollow() {
-        return LightShaders.translucent() != null && !Minecraft.useShaderTransparency();
+        return LightShaders.translucent() != null;
     }
 
     /** As late as that, so that the particles NeoForge draws before the translucent terrain are left alone. */
@@ -167,9 +173,15 @@ public final class DepthLightRenderer implements DepthGpu {
         return true;
     }
 
-    /** The copy is remade for another depth texture or size, in that texture's format, so depths compare exactly. */
+    /**
+     * The copy is remade for another depth texture or size, in that texture's format, so depths compare exactly. None
+     * is taken where translucents have a target of their own, as the main target's depth then stays as it was.
+     */
     @Override
     public void copyDepth(Frame frame) {
+        if (shaderTransparency()) {
+            return;
+        }
         RenderTarget target = frame.target();
         int depth = target.getDepthTextureId();
         if (depthCopy == 0 || copiedDepth != depth || depthWidth != target.width || depthHeight != target.height) {
@@ -220,27 +232,43 @@ public final class DepthLightRenderer implements DepthGpu {
         if (standIn) {
             shader.setSampler(ShaderContract.GAME_LIGHT_WITHOUT_SAMPLER, id(pass.gameLightWithout()));
         }
-        draw(frame, pass, shader, standIn);
+        draw(frame.target(), pass, shader, standIn);
     }
 
+    /**
+     * With Fabulous graphics into the translucents' own target, told from the main target's depth behind them: the
+     * light framebuffer holds that target's colour meanwhile.
+     */
     @Override
     public void drawTranslucents(Frame frame, Pass pass) {
         ShaderInstance shader = LightShaders.translucent();
-        if (shader != null) {
+        if (shader == null) {
+            return;
+        }
+        if (!shaderTransparency()) {
             shader.setSampler(ShaderContract.DEPTH_BEFORE_SAMPLER, depthCopy);
-            draw(frame, pass, shader, false);
+            draw(frame.target(), pass, shader, false);
+            return;
+        }
+        RenderTarget own = Minecraft.getInstance().levelRenderer.getTranslucentTarget();
+        if (own != null && own.useDepth) {
+            shader.setSampler(ShaderContract.DEPTH_BEFORE_SAMPLER, frame.target().getDepthTextureId());
+            attachColour(own.getColorTextureId());
+            draw(own, pass, shader, false);
+            attachColour(frame.target().getColorTextureId());
         }
     }
 
     /**
-     * Draws the quad by a shader given what else it reads; the blocks are bound each time, as the program may have
-     * been linked again since it loaded.
+     * Draws the quad into the colour the light framebuffer holds by a shader given what else it reads, the depth read
+     * being that of {@code target}; the blocks are bound each time, as the program may have been linked again since
+     * it loaded.
      */
-    private void draw(Frame frame, Pass pass, ShaderInstance shader, boolean standIn) {
+    private void draw(RenderTarget target, Pass pass, ShaderInstance shader, boolean standIn) {
         if (!LightShaders.bindBlocks(shader)) {
             return;
         }
-        shader.setSampler(ShaderContract.DEPTH_SAMPLER, frame.target().getDepthTextureId());
+        shader.setSampler(ShaderContract.DEPTH_SAMPLER, target.getDepthTextureId());
         shader.setSampler(ShaderContract.VOLUME_SAMPLER, id(pass.volumes()));
         shader.setSampler(ShaderContract.TILE_SAMPLER, id(pass.tiles()));
         shader.PROJECTION_MATRIX.set(RenderSystem.getProjectionMatrix());
@@ -302,6 +330,15 @@ public final class DepthLightRenderer implements DepthGpu {
         }
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, bound);
         return attachedComplete;
+    }
+
+    /** Has the light framebuffer hold a colour texture of the main one's size and format. */
+    private void attachColour(int colour) {
+        int bound = GlStateManager.getBoundFramebuffer();
+        GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, lightTarget);
+        GlStateManager._glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D,
+            colour, 0);
+        GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, bound);
     }
 
     /** Whether the bound framebuffer is complete, saying so in the log when it is not. */

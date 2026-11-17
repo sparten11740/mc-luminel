@@ -68,6 +68,11 @@ public final class DepthLightRenderer implements DepthGpu {
     /^* Whether a main target of another colour format has been logged, which is done once. ^/
     private boolean warnedFormat;
     *///?}
+    /** Whether a pass binds the samplers its shader declares and does not read, as 26.3's pipelines ask. */
+    //? if <26.3 {
+    private static final boolean BINDS_UNREAD_SAMPLERS = false;
+    //?} else
+    /*private static final boolean BINDS_UNREAD_SAMPLERS = true;*/
     /** The usage of the buffers mods' quads are drawn from: vertices written by mapping. */
     private static final int QUADS_USAGE = GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_MAP_WRITE;
     /** The room for mods' quads at first, in bytes; made again twice as large as a frame holds more. */
@@ -87,7 +92,10 @@ public final class DepthLightRenderer implements DepthGpu {
     //? if <26.3 {
     /** Whether the blocks' buffers were drawn from since they were written, and so rotate before the next write. */
     private boolean drawnFrom;
-    //?}
+    //?} else {
+    /*/^* Whether the lights go on before the game's translucent geometry, not once its main pass has closed. ^/
+    private static boolean beforeTranslucents;
+    *///?}
 
     /** An RGBA8 texture with its view, and how the pass samples it. */
     private static final class Rgba8 implements Texture {
@@ -238,15 +246,45 @@ public final class DepthLightRenderer implements DepthGpu {
         device.createCommandEncoder().copyTextureToTexture(colour, sceneCopy, 0, 0, 0, 0, 0, width, height);
     }
 
-    /** Not on 26.3, whose one pass follows the translucents, nor where they have a target of their own (Fabulous). */
+    /** With Fabulous graphics, or 26.3's improved transparency. */
+    @Override
+    public boolean shaderTransparency() {
+        //? if <26.2
+        return Minecraft.useShaderTransparency();
+        //? if >=26.2 && <26.3
+        /*return Minecraft.getInstance().gameRenderer.gameRenderState().useShaderTransparency();*/
+        //? if >=26.3
+        /*return Minecraft.getInstance().gameRenderer.useImprovedTransparency();*/
+    }
+
+    /** On 26.3 once the lights go on at the end of the main pass's solid part, which {@code SolidPass} notes. */
     @Override
     public boolean translucentsFollow() {
-        //? if <26.2
-        return !Minecraft.useShaderTransparency();
-        //? if >=26.2 && <26.3
-        /*return !Minecraft.getInstance().gameRenderer.gameRenderState().useShaderTransparency();*/
+        //? if <26.3
+        return true;
         //? if >=26.3
-        /*return false;*/
+        /*return beforeTranslucents;*/
+    }
+    //? if >=26.3 {
+    /*
+
+    /^* Notes that the game hands over the end of its main pass's solid part, where the lights go on from then. ^/
+    public static void drawnBeforeTranslucents() {
+        beforeTranslucents = true;
+    }
+    *///?}
+
+    /**
+     * The target the game draws translucent terrain into with Fabulous graphics, its depth begun as a copy of the
+     * main target's; null where that terrain goes into the main target, as always on 26.3.
+     */
+    private static RenderTarget translucentTarget() {
+        //? if <26.2
+        return Minecraft.getInstance().levelRenderer.getTranslucentTarget();
+        //? if >=26.2 && <26.3
+        /*return Minecraft.getInstance().levelRenderer.translucentTarget();*/
+        //? if >=26.3
+        /*return null;*/
     }
 
     @Override
@@ -254,9 +292,17 @@ public final class DepthLightRenderer implements DepthGpu {
         return false;
     }
 
-    /** The copy is remade at the target's size and in its depth's format. */
+    /**
+     * The copy is remade at the target's size and in its depth's format. None is taken where translucents have a
+     * target of their own, as the main target's depth then stays as the first pass found it.
+     */
     @Override
     public void copyDepth(Frame frame) {
+        //? if <26.3 {
+        if (shaderTransparency()) {
+            return;
+        }
+        //?}
         GpuTexture depth = frame.target().getDepthTexture();
         GpuDevice device = RenderSystem.getDevice();
         int width = depth.getWidth(0);
@@ -272,18 +318,35 @@ public final class DepthLightRenderer implements DepthGpu {
 
     @Override
     public void draw(Frame frame, Pass pass) {
-        draw(frame, pass, pass.standIn() ? LightPipelines.standIn() : LightPipelines.lights(), null);
+        draw(frame.target(), pass, pass.standIn() ? LightPipelines.standIn() : LightPipelines.lights(), null);
     }
 
+    /** Into the translucents' own target where they have one, told from the main target's depth behind them. */
     @Override
     public void drawTranslucents(Frame frame, Pass pass) {
-        //? if <26.3
-        draw(frame, pass, LightPipelines.translucents(), depthCopyView);
+        RenderTarget own = translucentTarget();
+        if (own == null) {
+            draw(frame.target(), pass, LightPipelines.translucents(), depthCopyView);
+        } else if (drawnInto(own)) {
+            draw(own, pass, LightPipelines.translucents(), frame.target().getDepthTextureView());
+        }
     }
 
-    /** Draws the quad by a pipeline of the light shader's, which reads the depth's copy if given one. */
-    private void draw(Frame frame, Pass pass, RenderPipeline pipeline, GpuTextureView depthBefore) {
-        RenderTarget target = frame.target();
+    /** Whether the pipelines can draw into a target of the game's: it has its textures, in the main target's format. */
+    private static boolean drawnInto(RenderTarget target) {
+        //? if <26.2 {
+        return target.getColorTextureView() != null && target.getDepthTextureView() != null;
+        //?} else {
+        /*return target.getColorTextureView() != null && target.getDepthTextureView() != null
+            && target.getColorTexture().getFormat() == LightPipelines.TARGET_FORMAT;
+        *///?}
+    }
+
+    /**
+     * Draws the quad into a target's colour by a pipeline of the light shader's, which reads that target's depth and,
+     * if given it, the depth as it was before the translucents.
+     */
+    private void draw(RenderTarget target, Pass pass, RenderPipeline pipeline, GpuTextureView depthBefore) {
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         GpuSampler nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
         //? if <26.2 {
@@ -307,7 +370,8 @@ public final class DepthLightRenderer implements DepthGpu {
             bind(drawn, ShaderContract.TILE_SAMPLER, pass.tiles());
             if (depthBefore != null) {
                 bind(drawn, ShaderContract.DEPTH_BEFORE_SAMPLER, depthBefore, nearest);
-            } else {
+            }
+            if (depthBefore == null || BINDS_UNREAD_SAMPLERS) {
                 bindSurface(drawn, pass, nearest);
             }
             drawQuad(drawn);

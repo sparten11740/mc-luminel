@@ -186,6 +186,19 @@ public final class LuminelClient {
         }
     }
 
+    /**
+     * Whether a frame may have anything to draw on the level: a light is placed or was drawn last frame, or a mod
+     * draws after the lights. Asked where handing the frame over has a cost of its own.
+     */
+    public boolean mayDraw() {
+        return registry.count() > 0 || drawnLights > 0 || registry.announces();
+    }
+
+    /** Whether the backend that lit the opaque world waits to light this frame's translucent terrain. */
+    public boolean awaitsTranslucents() {
+        return active.awaitsTranslucents();
+    }
+
     /** Just before the translucent terrain is drawn, where the version's wiring hands that moment over. */
     public void beforeTranslucents() {
         active.beforeTranslucents();

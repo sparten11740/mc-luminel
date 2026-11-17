@@ -7,6 +7,8 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import dev.luminel.Luminel;
 import dev.luminel.render.ShaderContract.Block;
 import java.util.List;
+//? if >=26.3
+/*import java.util.ArrayList;*/
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 //? if <26.1 {
@@ -77,14 +79,9 @@ public final class LightPipelines {
      */
     private static final RenderPipeline STAND_IN = pipeline("_stand_in", ShaderContract.STAND_IN_DEFINE,
         ShaderContract.samplers(true));
-    //? if <26.3 {
-    /**
-     * The pipeline of the second pass, screened into the translucent geometry drawn since the first; none on 26.3,
-     * which has no second pass and compiles no pipeline whose shader names a sampler it does not.
-     */
+    /** The pipeline of the second pass, screened into the translucent geometry drawn since the first. */
     private static final RenderPipeline TRANSLUCENTS = pipeline("_translucent", ShaderContract.TRANSLUCENT_DEFINE,
-        ShaderContract.translucentSamplers());
-    //?}
+        translucentSamplers());
     /**
      * The pipelines drawing mods' quads, faded by the game's fog as its lightning is, by that shader, or unfogged by
      * its position-colour shader.
@@ -102,10 +99,7 @@ public final class LightPipelines {
 
     /** Every pipeline, for NeoForge to register with the game. */
     public static List<RenderPipeline> all() {
-        //? if <26.3 {
         return List.of(LIGHTS, STAND_IN, TRANSLUCENTS, FOGGED_QUADS, PLAIN_QUADS);
-        //?} else
-        /*return List.of(LIGHTS, STAND_IN, FOGGED_QUADS, PLAIN_QUADS);*/
     }
 
     /** The pipeline drawing mods' quads, faded by the game's fog or not. */
@@ -139,12 +133,21 @@ public final class LightPipelines {
         return STAND_IN;
     }
 
-    //? if <26.3 {
     /** The pipeline of the second pass, over translucent geometry. */
     public static RenderPipeline translucents() {
         return TRANSLUCENTS;
     }
-    //?}
+
+    /** The second pass's samplers; 26.3 refuses a pipeline that leaves out one its shader declares, read or not. */
+    private static List<String> translucentSamplers() {
+        //? if <26.3 {
+        return ShaderContract.translucentSamplers();
+        //?} else {
+        /*List<String> samplers = new ArrayList<>(ShaderContract.samplers(false));
+        samplers.add(ShaderContract.DEPTH_BEFORE_SAMPLER);
+        return samplers;
+        *///?}
+    }
 
     /** A pipeline of the light shader's variant a define names, or of its plain one; unblended for the stand-ins'. */
     private static RenderPipeline pipeline(String suffix, String define, List<String> samplers) {

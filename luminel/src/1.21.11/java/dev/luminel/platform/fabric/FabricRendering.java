@@ -21,9 +21,10 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 /**
  * The wiring into Fabric's render events, handing {@link LevelFrame} its moments: as the level's render state is
  * extracted, where the view, camera and frustum are kept; once the opaque terrain and entities are drawn, so entities
- * are lit and water draws over a lit floor (on 26.3 once the main render pass has closed); once the translucent
- * terrain is drawn, before 26.3 (1.21.11's only such moment being the end of its main pass); and once the whole level
- * is drawn, through {@code mixin.GameRendererMixin}.
+ * are lit and water draws over a lit floor (on 26.3 once the main render pass has closed, for a frame its mixin's
+ * moments inside that pass left undrawn); once the translucent terrain is drawn, before 26.3 (1.21.11's only such
+ * moment being the end of its main pass); and once the whole level is drawn, through
+ * {@code mixin.GameRendererMixin}.
  */
 public final class FabricRendering {
     /** The wiring the mixin reaches, once the client has started. */

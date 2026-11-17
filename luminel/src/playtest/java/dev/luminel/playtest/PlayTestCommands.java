@@ -128,6 +128,8 @@ public final class PlayTestCommands {
             .field("translucents", "whether a second pass lights translucent geometry drawn after the lights, as water"
                 + " and stained glass: our renderer draws, where the version has that pass, and luminel:translucents"
                 + " has not held it off")
+            .field("shader_transparency", "whether the game's transparency by shader is on: Fabulous graphics, or"
+                + " 26.3's improved transparency")
             .field("block_lights", "the lights resource packs give blocks: the blocks and tags listed, and while any"
                 + " is, the blocks found round the camera, the lights placed for them and what a frame spends on it")
             .field("entity_lights", "the lights resource packs give items and entities: the items, entities and tags"
@@ -338,6 +340,7 @@ public final class PlayTestCommands {
             .put("ship_shadows", client.depthLights().shipShadows()
                 && client.activeBackend().capabilities().shipShadows())
             .put("translucents", translucentsLit())
+            .put("shader_transparency", client.depthLights().shaderTransparency())
             .put("block_lights", client.blockLights().report())
             .put("entity_lights", client.entityLights().report())
             .put("block_lights_read", client.lightFiles().timesRead()));

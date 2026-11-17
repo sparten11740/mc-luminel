@@ -62,9 +62,12 @@ public interface DepthGpu {
     void drawQuads(Frame frame, ByteBuffer corners, int quads, boolean fogged);
 
     /**
-     * Whether the game draws translucent geometry into the frame's target after the lights, writing its depth there,
-     * so that a second pass can light it: not where it is drawn into a target of its own, as with Fabulous graphics.
+     * Whether the game's transparency by shader is on: Fabulous graphics, which draw translucent geometry into
+     * targets of its own, or 26.3's improved transparency.
      */
+    boolean shaderTransparency();
+
+    /** Whether the game draws translucent geometry after the lights, so that a second pass can light it. */
     boolean translucentsFollow();
 
     /**
@@ -73,12 +76,16 @@ public interface DepthGpu {
      */
     boolean copiesDepthBeforeTranslucents();
 
-    /** Copies the target's depth, by which the second pass tells what was drawn since. */
+    /**
+     * Copies the target's depth, by which the second pass tells what was drawn since; not where translucent geometry
+     * has a target of its own, whose depth is told from the frame's.
+     */
     void copyDepth(Frame frame);
 
     /**
      * Draws the lights' quad again by the shader's translucent variant, screened into the pixels whose depth has come
-     * nearer than the copy, from the blocks last written.
+     * nearer than the copy, from the blocks last written; into the translucent geometry's own target where it has
+     * one.
      */
     void drawTranslucents(Frame frame, Pass pass);
 

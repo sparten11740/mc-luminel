@@ -21,15 +21,24 @@ public final class LevelFrame {
      * debug overlay's lines to the game's gizmos.
      */
     public static void beforeLevel(LuminelClient client, Matrix4fc modelView, Vec3 cameraPos, Frustum cullFrustum) {
-        client.beforeLevel(frame(modelView, cameraPos, cullFrustum));
+        Frame frame = frame(modelView, cameraPos, cullFrustum);
+        //? if >=26.3
+        /*SolidPass.frame(client, frame);*/
+        client.beforeLevel(frame);
         DebugLines.draw(client.debug(), client.registry());
     }
 
     /**
-     * Once the opaque world is drawn (on 26.3 once the game's one main render pass has closed, the first moment its
-     * depth can be read): draws the lights unless a shader pack, whose passes would paint over them, is in use.
+     * Once the opaque world is drawn: draws the lights unless a shader pack, whose passes would paint over them, is in
+     * use. On 26.3 the wiring hands over the main render pass's end, and the frame is drawn here only if
+     * {@link SolidPass} did not draw it at the end of the pass's solid part.
      */
     public static void atOpaque(LuminelClient client, Matrix4fc modelView, Vec3 cameraPos, Frustum cullFrustum) {
+        //? if >=26.3 {
+        /*if (SolidPass.took()) {
+            return;
+        }
+        *///?}
         if (!client.shaderPackInUse()) {
             client.drawFrame(frame(modelView, cameraPos, cullFrustum));
         }

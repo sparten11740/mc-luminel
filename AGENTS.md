@@ -280,12 +280,14 @@ the build: change the example and its copy together, and the guide's prose with 
   lights' reach only where they fall short of their blocks' light). A timing check: played again when the GPU is
   busier in one reading than the next.
 - `glass` and `water`, where a second pass lights translucent geometry (`translucents=true` in the status: our
-  renderer on 1.21.1 to 26.2 with Fast or Fancy graphics; skipped otherwise): a red light of reach 4 hung 1.5 blocks
+  renderer outside a shader pack; skipped otherwise): a red light of reach 4 hung 1.5 blocks
   before a wall of white stained glass raises the glass's redness by at least 40 and the pad's under it as much as
   with `luminel:translucents off`, which leaves the glass within 5 (so no opaque surface is lit twice); and one of
   reach 5 over a pool one deep in a rim of white concrete reddens the water by at least 15 more than with the pass
-  held off, when it still reddens by at least 15, the floor's light seen through the water. `--shots` keeps the
-  window and the pool, lit and with the pass held off.
+  held off, when it still reddens by at least 15, the floor's light seen through the water; and a red strip of reach
+  6 lying on the floor of a pool three deep reddens the floor a block beside it, read from above, by at least 15 with
+  the pass held off and by at least 15 more with it, the water lit from below (on 26.3 the floor read unlit while
+  its one pass followed the water). `--shots` keeps the window and the pools, lit and with the pass held off.
 - `timer`: one light's quad takes about 0.05 ms, within the timer's error of nothing, which is why its bar sits a little
   below zero; a timer that does not settle the GPU first reads it far lower.
 - `--backend none` holds the backend's pick to none for the run (`luminel:backend none`): the negative control, under
@@ -294,6 +296,10 @@ the build: change the example and its copy together, and the guide's prose with 
   and `bloom`. `--ship-shadows off` holds the shadows of Sable's ships off for the run (`luminel:shipshadows off`): the
   ship checks' control. `--game-fog off` has our renderer draw the lights unfogged (`luminel:gamefog off`): the
   control of `game-fog`.
+- `--graphics fabulous` plays with Fabulous graphics, which is improved transparency from 1.21.11 (on 26.3 the game's
+  order-independent transparency), and `--graphics vulkan` on Vulkan where the version has it (from 26.2); both with
+  a comma between them. The run sets them in its `options.txt`, put back with the rest once the client has closed,
+  and refuses to play where the status's `shader_transparency` does not say Fabulous is on.
 - `--renderer <setup>` plays under a renderer or shader pack as players run them: `sodium`, `embeddium` (1.21.1
   NeoForge), or `iris:<pack>` with `complementary`, `bsl`, `photon`, `sildurs` or `makeup`, or `luminel-test`, the
   test pack kept in `testpacks/luminel-test` (CC0): vanilla-like lighting with Luminel's lights on its block-light
@@ -352,7 +358,8 @@ the build: change the example and its copy together, and the guide's prose with 
   the player's setting `shadows` does; and `luminel:shipshadows on|off`, letting the blocks of Sable's ships stop light
   or holding ships' shadows off; `luminel:gamefog on|off`, fogging our renderer's lights by the game's fog or not;
   `luminel:translucents on|off`, lighting translucent geometry by our renderer's second pass or leaving it unlit (the
-  status's `translucents` says whether it is lit);
+  status's `translucents` says whether it is lit, and `shader_transparency` whether the game draws with Fabulous
+  graphics or 26.3's improved transparency);
   `luminel:smooth on|off`, easing the script's lights between ticks or drawing each as
   set; `luminel:pose ship <x,y,z>|none`, having the script's lights follow, from the next frame, the pose of the Sable
   ship whose plot holds that place, in its plot's coordinates, as a mod's own pose may, or no pose (`ShipPose`);
@@ -469,9 +476,10 @@ the build: change the example and its copy together, and the guide's prose with 
   sequence and frees it all when another backend takes over, through `render/DepthGpu`, the GPU calls each tree's
   `DepthLightRenderer` makes for it (an RGBA8 texture made and written, a uniform block written, the scene copied,
   the pass drawn, mods' quads drawn over the lit picture, and `PassClock`, which times the pass); where the game
-  draws translucent terrain into the main target afterwards (`DepthGpu.translucentsFollow`: up to 26.2, not with
-  Fabulous graphics) it has the depth copied and, once that terrain is drawn (`Backend.drawTranslucents`), the quad
-  drawn again by the shader's `TRANSLUCENT` variant, timed by a clock of its own;
+  draws translucent terrain afterwards (`DepthGpu.translucentsFollow`) it has the depth copied and, once that terrain
+  is drawn (`Backend.drawTranslucents`), the quad drawn again by the shader's `TRANSLUCENT` variant, timed by a clock
+  of its own; with Fabulous graphics up to 26.2 (`DepthGpu.shaderTransparency`), where that terrain has a target of
+  its own, the second pass goes into that target, told from the main target's depth, and no copy is taken;
   `render/ShaderContract` names the uniform blocks, samplers and
   defines the shader and the trees share; `render/LightBlocks`
   the uniform blocks as written for the shader, `render/GameLightGrid` the
@@ -571,7 +579,8 @@ the build: change the example and its copy together, and the guide's prose with 
   `src/main/templates/luminel.neoforge.mixins.json`, named in its mods.toml, and Fabric's
   `src/main/templates/luminel.fabric.mixins.json`, each listing after the shared mixins those its node's tree alone
   has (`tree_mixins` in the node's gradle.properties: 1.21.1's `mixin/LevelRendererMixin`, the moment just before the
-  translucent terrain is drawn and, on Fabric, the one just after it). Nothing outside `platform/` names a loader.
+  translucent terrain is drawn and, on Fabric, the one just after it; 26.3's `mixin/SolidPassMixin`, the moments
+  inside its main render pass). Nothing outside `platform/` names a loader.
 - `luminel/src/<tree>/java/dev/luminel`: what only a range of versions has, kept thin, the same classes in each tree:
   `Backends` the backends the client starts with, the shader-pack backend first, `render/Occluders` which
   blocks stop light (a full opaque cube; 1.21.1 asks the block's place), `render/LightRules` how the light engine lets
@@ -597,11 +606,15 @@ the build: change the example and its copy together, and the guide's prose with 
   again by the second pass, and two for mods' quads,
   by the game's lightning shader, which fades a colour by the fog, or its position-colour shader, unfogged), and
   `render/QueryPassTimer` and `render/TimestampPassTimer` the pass's clock before and from 26.2. The pass goes on
-  after the opaque terrain and entities up to 26.2; on 26.3, whose main pass is one render pass that no other may open inside of, once it has
-  closed (NeoForge `AfterLevel`, Fabric `END_MAIN`). Up to 26.2 the second pass follows the translucent terrain
-  (NeoForge `AfterTranslucentBlocks`; Fabric `END_MAIN` on 1.21.11, `AFTER_TRANSLUCENT_TERRAIN` from 26.1), its depth
-  copied at the first. The quad goes through the game's own projection buffer, view
-  bobbing included; depth is reversed from 26.2 and zero-to-one where the device says. Fabric's wiring takes the
+  after the opaque terrain and entities, and the second pass follows the translucent terrain (NeoForge
+  `AfterTranslucentBlocks`; Fabric `END_MAIN` on 1.21.11, `AFTER_TRANSLUCENT_TERRAIN` from 26.1), its depth copied at
+  the first. 26.3's main pass is one render pass that no other may open inside of, so no event serves there:
+  `SolidPass`, called by each loader's `mixin/SolidPassMixin`, closes that pass at the end of its solid part, has the
+  frame drawn, and opens one like it for the game to go on with, and again once the translucent terrain is drawn;
+  only in a frame with something to draw (`LuminelClient.mayDraw`), and with improved transparency, whose solid pass
+  has closed by then, without closing anything. Should the mixin not apply, the frame is drawn once the main pass
+  has closed (NeoForge `AfterLevel`, Fabric `END_MAIN`), over the translucents, as before. The quad goes through
+  the game's own projection buffer, view bobbing included; depth is reversed from 26.2 and zero-to-one where the device says. Fabric's wiring takes the
   after-level moment, where the lights go under a shader pack, from `platform/fabric/mixin/GameRendererMixin`.
   `src/1.21.1` predates that API: its `render/DepthLightRenderer` is `DepthGpu` in plain OpenGL, with three core
   shaders from `render/LightShaders` (registered as the game loads its shaders, their blocks checked against what is
@@ -612,7 +625,8 @@ the build: change the example and its copy together, and the guide's prose with 
   `AFTER_BLOCK_ENTITIES`, Fabric's `BEFORE_DEBUG_RENDER`) and the whole level after the level (NeoForge's
   `AFTER_LEVEL`, Fabric's own `GameRendererMixin`); the second pass follows the translucent terrain (NeoForge's
   `AFTER_TRANSLUCENT_BLOCKS`, Fabric's `LevelRendererMixin`), its depth copied just before that terrain
-  (`LevelRendererMixin`), in the depth texture's own format, so that no particle drawn before it is lit.
+  (`LevelRendererMixin`), in the depth texture's own format, so that no particle drawn before it is lit; with
+  Fabulous graphics it goes into the translucent target, whose colour the light framebuffer holds meanwhile.
   The light shader is one body for every tree, in `src/main/resources/assets/luminel/shaders/include`:
   `depth_lights.glsl`, with `depth_lights_inputs.glsl` (the samplers and their texel readers), `lighting.glsl` (the
   maths packs share too), `occlusion.glsl` (the visibility volumes) and `game_light.glsl` (the game's light on a
@@ -735,8 +749,8 @@ the build: change the example and its copy together, and the guide's prose with 
   a pixel
   rebuilds its position and normal once and tries only the lights round the camera and those of its tile; the scene is
   copied once a frame lights are drawn. Where translucent terrain follows the pass, the depth is copied once such a
-  frame too and the quad drawn a second time, a pixel leaving after two texels of depth unless something translucent
-  was drawn there since; such a pixel is shaded as in the first pass, without the surface's colour, the game's light
+  frame too (not with Fabulous graphics up to 26.2) and the quad drawn a second time, a pixel leaving after two
+  texels of depth unless something translucent was drawn there since; such a pixel is shaded as in the first pass, without the surface's colour, the game's light
   or stand-ins. The game's light without the blocks lights stand in for exists only while a
   placed light told to stand in lies in a block and our renderer draws (and half a minute after), is worked out within
   a millisecond a frame, and never because a light changed colour, a frame chose other lights or a light faded: a

@@ -364,8 +364,8 @@ final class LuminelHalos {
   corners, so alpha 0 at the outer two gives a soft edge. `frame.additiveQuads()` only adds light. Both sides of a
   quad show, nearer blocks hide it, and the game's fog fades it as it fades Luminel's light. Lift a quad a little off
   the face it lies on (0.002 will do).
-- Before 26.3 quads go ahead of water and stained glass and write no depth, so a glow hung in mid-air shows behind
-  such glass farther back; on 26.3 it shows in front.
+- Quads go ahead of water and stained glass and write no depth, so a glow hung in mid-air shows behind such glass
+  farther back.
 - Quads are drawn back to front, so add the ones you most want first: a frame draws at most `LitQuads.max()`, every
   mod's together, and past that `corner` answers false and the last added are dropped. A quad left short of four
   corners when your call returns is dropped. The order goes by each quad's middle, so a long beam beside a small glow

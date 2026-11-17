@@ -42,6 +42,11 @@ public interface Backend {
     default void beforeTranslucents() {
     }
 
+    /** Whether {@link #drawTranslucents} has anything to draw this frame, where handing that moment over costs. */
+    default boolean awaitsTranslucents() {
+        return false;
+    }
+
     /**
      * Once the translucent terrain is drawn, where the version's wiring hands that moment over: lights it with the
      * lights of the frame just drawn, for a backend that lit only the opaque world then.

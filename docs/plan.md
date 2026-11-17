@@ -187,9 +187,10 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   otherwise (Veil's ten seconds ending, a held pick let go), showing a glow twice or not at all for a frame.
   Rejected: a radial falloff (a texture coordinate and a shader of ours on three trees), a centre with two axes, a
   blend mode set on the frame (one mod's would change the next mod's quads), textures, lines, a depth bias, a cap for
-  each mod, and Minecraft's own drawing types. Before 26.3 the moment comes ahead of translucent terrain,
-  so a glow hung in mid-air in front of water or stained glass farther back is drawn over by it; after the
-  translucents every glow under water would be hidden instead, so the order stands (the consumer's review).
+  each mod, and Minecraft's own drawing types. The moment comes ahead of translucent terrain (on 26.3 too, since
+  its lights moved to the end of the main pass's solid part), so a glow hung in mid-air in front of water or stained
+  glass farther back is drawn over by it; after the translucents every glow under water would be hidden instead, so
+  the order stands (the consumer's review).
 - **A handle for each drawing** (decided 17 November 2026, at the owner's request, after the consumer's review;
   0.1.0-alpha.7). A drawing that threw was dropped for the session while `LightStatus.afterLights()`, one answer for
   the client, stayed true, so its glow was drawn neither by Luminel nor in the mod's own pass unless the mod caught in
@@ -374,10 +375,12 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
 - **Where**: after opaque features, so entities are lit and water draws over a lit floor (NeoForge 1.21.1
   `AFTER_BLOCK_ENTITIES`, 1.21.11 `AfterEntities`, 26.1 and 26.2 `AfterOpaqueFeatures`, 26.3 `AfterLevel`; Fabric
   `BEFORE_DEBUG_RENDER`, `BEFORE_TRANSLUCENT`, `AFTER_SOLID_FEATURES`, `END_MAIN`). Translucent terrain is lit by a
-  second pass after it up to 26.2 (Translucent geometry, below); particles, clouds and weather stay unlit. Not so on
-  26.3: its main pass runs from the opaque terrain through the translucent as one open render pass, whose depth
-  cannot be read inside it, so the lights go on once it closes, over translucent terrain (and on NeoForge over clouds
-  and weather too). Matrices: the game's own projection buffer (with view bobbing)
+  second pass after it (Translucent geometry, below); particles, clouds and weather stay unlit. 26.3's main pass
+  runs from the opaque terrain through the translucent as one open render pass, whose depth cannot be read inside
+  it and which no event may close, so there a mixin hands over the end of its solid part and the translucent terrain
+  drawn, and the pass is closed and opened again round each of our two (26.3, below); `AfterLevel` and `END_MAIN`
+  stay as what draws the frame should the mixin not apply. Matrices: the game's own projection buffer (with view
+  bobbing)
   inverted in the shader from 1.21.11 on; on 1.21.1 the game's projection (`RenderSystem`'s, with view bobbing)
   inverted in the shader too, and the events' view.
 - **Shading**: additive (the light's own colour, but for some of a strongly coloured surface's, below). The scene and
@@ -582,16 +585,17 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   can reflect catches it, yet it already took the light from 149 to 232; and its hue is the light's, as a red carpet's
   is. Reading the surface from before the glow is drawn needs a moment between the opaque world and the glow that is
   not there: on 1.21.11 entities and block entities are drawn in one go, their translucent layers with them, and on
-  26.3 the pass follows the whole main pass. So a fallback glow
+  26.3 the pass followed the whole main pass when this was decided. So a fallback glow
   is drawn after the pass, over the lit picture, where it only blends, from the moment Luminel announces
   (`LuminelApi.afterLights`, section 3; docs/guide.md 7). A block entity renderer's translucent layer is
-  not: on 1.21.11 it is drawn with the features before the pass and on 26.3 inside the main pass; on 1.21.1 it waits
+  not: on 1.21.11 it is drawn with the features before the pass; on 26.3 with the translucent features, after the
+  pass and before the second (from 17 November); on 1.21.1 it waits
   in the buffer past `AFTER_BLOCK_ENTITIES` only while no other batch follows it, so one glowing block entity alone
   in view escapes and the first of two does not (read from the game's source, not played). Translucent terrain
-  follows the pass up to 26.2 and is lit by the second pass (below), as is whatever a mod draws with depth between
-  the two; what a mod draws after it goes unlit. On 26.3 it lies in the main pass before ours and is lit where it
-  wrote depth (stained glass under a light: +0 on 1.21.1 and 1.21.11 before the second pass, +85 on 26.3,
-  docs/checks.md).
+  follows the pass and is lit by the second pass (below), as is whatever a mod draws with depth between the two;
+  what a mod draws after it goes unlit. Until 17 November 26.3's one pass followed the whole main pass and lit
+  whatever wrote depth in it (stained glass under a light: +0 on 1.21.1 and 1.21.11 before the second pass, +85 on
+  26.3, docs/checks.md).
 - **Standing in for a block's game light** (16 November 2026, every tree; section 3): the game draws a surface as its
   own colour times the lightmap's colour for its block and sky light, and the block light is the most any source
   gives, a level less a block, so a lamp's share cannot be subtracted. The CPU works out the block light without the
@@ -829,7 +833,7 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   56,85,114 and 27,42,57 through blindness from 2, 3 and 4 blocks, the fog's 79, 53 and 26% of it, where unfogged it
   read 91,145,198, 75,126,172 and 33,55,78. Under a shader pack nothing is fogged: the pack's fog is its own.
   `--game-fog off` (`luminel:gamefog off`) draws the lights unfogged, the control of the `game-fog` check.
-- **Translucent geometry** (17 November 2026; 1.21.1 to 26.2 with Fast or Fancy graphics): the pass runs before
+- **Translucent geometry** (17 November 2026): the pass runs before
   translucent terrain, so that the floor under water is lit, which left water, stained glass, ice, slime and honey
   unlit. A second pass after that terrain lights them: the depth is copied (at the first pass from 1.21.11; on 1.21.1
   just before the translucent terrain, by a mixin, as NeoForge draws its opaque particles between the two and a lit
@@ -846,10 +850,30 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   on 1.21.11, read on a busy machine), then two texels of depth a pixel of the quad, and
   the first pass's shading less its surface reads on what is translucent. What it does not do: only the nearest
   translucent layer is lit; stained glass takes the light's colour, not its own; particles, clouds and weather stay
-  unlit; with Fabulous graphics translucents have a target of their own and stay unlit as before (the pass and the
-  copy are skipped); 26.3 keeps its one pass, which lights translucents and leaves the floor under them dark; on
-  1.21.11 NeoForge banners, shields and translucent items, drawn between the two moments, take the second pass's
-  plain light, where the first never reached them (read from the game's source, not played).
+  unlit; on 1.21.11 NeoForge banners, shields and translucent items, drawn between the two moments, take the second
+  pass's plain light, where the first never reached them (read from the game's source, not played).
+- **Fabulous graphics** (17 November 2026; 1.21.1 to 26.2): the game draws translucent terrain into a target of its
+  own, its depth begun as a copy of the main target's, and composites the targets by depth afterwards. The second
+  pass goes into that target once the terrain is in it, reading its depth against the main target's, which stays as
+  the first pass found it, so no copy is taken. That target's colour is premultiplied and the composite adds it over
+  what lies behind, so light screened into it lands on the picture as light added: it is screened against the
+  translucent layer alone, not against the lit floor behind it, and a pool reads a little redder than with Fancy
+  graphics (+88 against +77, docs/checks.md). Item entities, particles, weather and clouds have targets of their own
+  too and stay unlit, as with Fancy graphics.
+- **26.3** (17 November 2026): its main pass draws the solid world and, with classic transparency, the translucent
+  one in a single open render pass, and until now our one pass followed it: translucents were lit as surfaces and
+  the floor under water not at all. A mixin (`SolidPassMixin`, each loader's, not required) now hands over the end of
+  the solid part and the translucent terrain drawn. A render pass cannot be opened inside another, so `SolidPass`
+  closes the game's, has the frame drawn, and opens one onto the same target with the default uniforms bound, which
+  the game goes on with: twice a frame, and only in a frame with something to draw. The game's own passes follow one
+  another the same way; each of ours costs the target's colour and depth being stored and loaded again, which on
+  Vulkan read as less than the frame time scatters, some tenths of a millisecond at most (docs/checks.md). With improved transparency the solid pass has closed by itself and its order-independent passes
+  composite the nearest translucent depth into the main target, so the lights go on before them and the second pass
+  after, with nothing closed. Rain and clouds go through those passes too and take the second pass's light where
+  they lie in a light's reach: rain by a red light shows faintly pink (played). Weighed and dropped: reading the
+  solid depth from a copy made by the game (there is none with classic transparency), and lighting everything once
+  the main pass has closed with the translucent strength (the floor under water would stay dark). Should the mixin
+  not apply, the frame is drawn once the main pass has closed, as before.
 - **Line lights** (16 November 2026, every tree, through the shared maths): a segment's strength falls from the
   nearest point of its stretch, as a point's does, so a segment of no length is a point, a strip's core is as bright
   however long the strip, and reach means what the API says; but how squarely a surface faces it is taken from the

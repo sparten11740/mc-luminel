@@ -1,0 +1,105 @@
+//? if >=26.3 {
+/*package dev.luminel;
+
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.blaze3d.systems.RenderSystem;
+import dev.luminel.backend.Frame;
+import dev.luminel.render.DepthLightRenderer;
+import java.util.Optional;
+import java.util.OptionalDouble;
+import net.minecraft.client.Minecraft;
+
+/^*
+ * The moments inside 26.3's main render pass, which the loaders' mixins hand over: the end of its solid part, where
+ * the lights go on the opaque world, and the translucent terrain drawn, where they go on that. With the game's
+ * classic transparency both lie inside one open render pass, whose depth cannot be read, so the pass is closed and
+ * one like it opened for the game to go on with; with its improved transparency the solid pass has closed already.
+ ^/
+public final class SolidPass {
+    private static LuminelClient client;
+    /^* The frame handed over before the level was drawn, which these moments draw. ^/
+    private static Frame frame;
+    /^* Whether this frame was drawn at the solid part's end, leaving the moment after the main pass nothing. ^/
+    private static boolean drawn;
+    /^* The pass opened in place of the game's, closed once its transparent part is drawn; null while none is. ^/
+    private static RenderPass reopened;
+
+    private SolidPass() {
+    }
+
+    static void frame(LuminelClient drawing, Frame handed) {
+        client = drawing;
+        frame = handed;
+        drawn = false;
+    }
+
+    /^* Whether this frame was drawn at the solid part's end; asked once, after the main pass. ^/
+    static boolean took() {
+        boolean took = drawn;
+        drawn = false;
+        return took;
+    }
+
+    /^*
+     * The solid part's end inside the open main pass: draws the frame in its place and answers the pass the game goes
+     * on with, the same one while there is nothing to draw.
+     ^/
+    public static RenderPass atSolid(RenderPass open) {
+        DepthLightRenderer.drawnBeforeTranslucents();
+        if (!draws()) {
+            return open;
+        }
+        open.close();
+        draw();
+        return reopen();
+    }
+
+    /^* The solid part's end with the solid pass closed, as under improved transparency. ^/
+    public static void atSolid() {
+        DepthLightRenderer.drawnBeforeTranslucents();
+        if (draws()) {
+            draw();
+        }
+    }
+
+    /^* The translucent terrain drawn in the pass opened at the solid part's end: lights it, in that pass's place. ^/
+    public static RenderPass afterTranslucentTerrain(RenderPass open) {
+        if (open != reopened || !client.awaitsTranslucents()) {
+            return open;
+        }
+        open.close();
+        client.afterTranslucents();
+        return reopen();
+    }
+
+    /^* The transparent part drawn: closes the pass opened in the game's place, and lights what still waits. ^/
+    public static void afterTransparency() {
+        if (reopened != null) {
+            reopened.close();
+            reopened = null;
+        }
+        if (drawn) {
+            client.afterTranslucents();
+        }
+    }
+
+    private static boolean draws() {
+        return client != null && frame != null && !client.shaderPackInUse() && client.mayDraw();
+    }
+
+    private static void draw() {
+        drawn = true;
+        client.drawFrame(frame);
+    }
+
+    /^* Opens a pass onto the main target as the game's main pass is: clearing nothing, the default uniforms bound. ^/
+    private static RenderPass reopen() {
+        RenderTarget target = Minecraft.getInstance().gameRenderer.mainRenderTarget();
+        reopened = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Main",
+            target.getColorTextureView(), Optional.empty(), target.getDepthTextureView(), OptionalDouble.empty());
+        RenderSystem.bindDefaultUniforms(reopened);
+        return reopened;
+    }
+}
+*///?}
