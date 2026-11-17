@@ -1577,3 +1577,55 @@ with no light reaching round the camera draws none.
 Not played: the hand under Sodium, Embeddium and Iris without a pack, beside Veil's backend (where it stands down),
 a mod's own item renderer, an item whose model gives light emission below 15, a camera that is not the player's own,
 where the hand takes the light at the camera, and Fabric since the body's shadow.
+
+## Particles, the hand, items and translucents under renderers, 17 Nov 2026
+
+`node tools/playtest.mjs --node <node> --renderer <setup> --shots <folder> loads in-world lights packs contract glass
+water glass-item particles hand stand-in-item quiet`, Luminel at 794034a with the fix below, while other agents'
+clients ran (load 4 to 38). `iris` is Iris with its shaders off, a setup added for this. The readings are those the
+sections above describe, the plain game's from them.
+
+| | glass, water, sunk strip | hand: eye, before, behind | item: blueness (wall), green kept |
+|---|---|---|---|
+| 1.21.11 NeoForge, plain | +50, +76, +56 | +93, +61, +0 | +28 (+32), 0.50 |
+| 1.21.11, Sodium 0.8.14 | +50, +76, +56 | +93, +61, +0 | +27 (+31), 0.48 |
+| 1.21.11, Sodium, Fabulous | +52, +88, +63 | +93, +61, +0 | +27 (+31), 0.48 |
+| 1.21.11, Iris 1.10.8, shaders off | +50, +76, +56 | +93, +61, +0 | +28 (+31), 0.48 |
+| 1.21.11, Iris, Complementary r5.9.3 | skipped | skipped | skipped |
+| 26.3 NeoForge, Sodium 0.9.3-beta.5 | +50, +76, +57 | +92, +61, +0 | +28 (+31), 0.49 |
+| 1.21.1 NeoForge, Embeddium 1.0.15 | +50, +77, +57 | +130, +92, +0 | +24 (+24), 0.50 |
+
+| | dust: before, behind, held off | campfire | smoke: strong, noon | standing in, plain |
+|---|---|---|---|---|
+| 1.21.11 NeoForge, plain | +70 to +79, +44 to +63, 0 | +14 to +39 | 11 to 13, 20 to 22 | 0.466 to 0.475, 0.470 to 0.479 |
+| 1.21.11, Sodium | +79, +64, +2 | +14 | 11, 22 | 0.472, 0.473 |
+| 1.21.11, Sodium, Fabulous | +65, +55, -5 | +22 | 13, 21 | 0.476, 0.476 |
+| 1.21.11, Iris, shaders off, before | +125, +57, +88 | +37 | 67, 23 | 0.732, 0.768 |
+| 1.21.11, Iris, shaders off | +84, +63, +109 | +24 | 16, 21 | 0.477, 0.472 |
+| 26.3 NeoForge, Sodium | +78, +61, +106 | +24 | 12, 23 | 0.472, 0.467 |
+| 1.21.1 NeoForge, plain | +79, +74, +1 | +19 | 15, 16 | 0.470, 0.470 |
+| 1.21.1 NeoForge, Embeddium | +82, +59, +1 | +34 | 13, 17 | 0.471, 0.470 |
+
+Held off, the glass read 0 and the water +26 on every row that played them, and `glass-item` saw the same picture
+with a light drawn and without on each, Complementary's too. Glowing particles kept their colour within 6 of held off
+everywhere but one round of end rods by a red light under Sodium with Fabulous graphics (10; 4 played again). At full block light the
+wool read 48 to 185 or 186 luma (78 to 232 on 1.21.1) and its blueness moved 0. The status said the hand's lightmap
+was taken once a frame on 1.21.11 and twice on 26.3 and 1.21.1, and one batch of particles was swapped. `quiet` held
+everywhere.
+
+Iris without a pack draws the opaque particles among the main pass's features on 1.21.11, before the lights, as 26.x
+does; Sodium and Embeddium change only how particles' vertices are written. So the dust took the frame before's
+lights by the particle shader and the first pass's on top (+125, held off +88), and smoke by a strong red light
+flashed (67 against noon's 23). An opaque particle drawn before the frame's lights now takes the pipeline 26.x uses
+for them on 1.21.11 too, marked and lit from the frame before's camera, chosen by whether that frame's lights are
+drawn yet. Held off, Iris's dust is still lit by the first pass as a surface, as 26.3's is.
+
+Under Complementary the status said `particles=off`, `hand=off` and `stand_ins=false`, so those checks and `glass`
+and `water` (no second pass under a pack) were skipped; the pad read +77 and +58, by default nothing was drawn, and
+the log held nothing against Luminel. Under Embeddium the strip check failed by one: the smoke standing in read 23
+against noon's 17 (bar +5); the plain game read 21 against 16, and the light blocks alone 18 and 17, so the bar sits
+within both games' own scatter. The screenshots show the particles, the wool and the framed sword lit as without a
+renderer.
+
+Not played: Fabric under any renderer; 26.1.2 and 26.2; Iris without a pack on 1.21.1, whose mixed order keeps
+NeoForge's, and on 26.x; a pack's own particle and hand programs, which Luminel leaves alone.
