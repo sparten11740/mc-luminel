@@ -364,9 +364,10 @@ the build: change the example and its copy together, and the guide's prose with 
   a comma between them. The run sets them in its `options.txt`, put back with the rest once the client has closed,
   and refuses to play where the status's `shader_transparency` does not say Fabulous is on.
 - `--renderer <setup>` plays under a renderer or shader pack as players run them: `sodium`, `embeddium` (1.21.1
-  NeoForge), or `iris:<pack>` with `complementary`, `bsl`, `photon`, `sildurs` or `makeup`, or `luminel-test`, the
-  test pack kept in `testpacks/luminel-test` (CC0): vanilla-like lighting with Luminel's lights on its block-light
-  line, a distance fog and a bloom, declaring the contract; Iris bringing the Sodium build it requires.
+  NeoForge), `iris`, Iris with its shaders off, or `iris:<pack>` with `complementary`, `bsl`, `photon`, `sildurs` or
+  `makeup`, or `luminel-test`, the test pack kept in `testpacks/luminel-test` (CC0): vanilla-like lighting with
+  Luminel's lights on its block-light line, a distance fog and a bloom, declaring the contract; Iris bringing the
+  Sodium build it requires.
   `iris:photon+luminel` and `iris:makeup+luminel` bring the pinned pack with Luminel for Shader Packs' jar for the
   node's loader from `build/libs` (`./gradlew :luminel-packs:assemble` first), select the copy the jar writes beside
   the pack as the client starts (`photon_v1.4 + Luminel`), and give Photon's copy the options under which Iris runs it

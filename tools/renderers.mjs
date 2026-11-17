@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The renderers, shader packs and other mods Luminel is played under, each pinned to a Modrinth build by version id
-// and SHA-1 (mods per node, packs once). A setup is `sodium`, `embeddium`, `iris:<pack>` (Iris with the Sodium it
-// requires), or `iris:<pack>+luminel`, a pinned pack's copy patched by Luminel for Shader Packs.
+// and SHA-1 (mods per node, packs once). A setup is `sodium`, `embeddium`, `iris` (Iris with the Sodium it requires,
+// shaders off), `iris:<pack>`, or `iris:<pack>+luminel`, a pinned pack's copy patched by Luminel for Shader Packs.
 //
 //   node tools/renderers.mjs [--list] [--check] [--fetch [<pack>...]] [--clear <node>...]
 //
@@ -154,7 +154,7 @@ function packPins() {
 export function setups() {
   const packs = [...Object.keys(PACKS), ...Object.keys(PATCHED).map((pack) => `${pack}${PATCHED_SETUP}`),
     ...Object.keys(LOCAL_PACKS)];
-  return ["sodium", "embeddium", ...packs.map((pack) => `iris:${pack}`)];
+  return ["sodium", "embeddium", "iris", ...packs.map((pack) => `iris:${pack}`)];
 }
 
 /** A setup's shader pack by name: a pinned build, a folder kept here, null for none, or undefined if unknown. */
@@ -183,7 +183,7 @@ export function setupOn(setup, node) {
   const [base, packName] = setup.split(":");
   const modIds = base === "iris" ? ["sodium", "iris"] : [base];
   const pack = packNamed(packName);
-  if (!MODS[base] || (base === "iris") !== Boolean(pack)) {
+  if (!MODS[base] || pack === undefined || (base !== "iris" && pack)) {
     return { reason: `no setup ${setup}: the setups are ${setups().join(", ")}` };
   }
   const missing = modIds.filter((mod) => !MODS[mod].builds[node]);
@@ -426,6 +426,8 @@ export async function prepareRenderer(node, setup, others = [], graphics = []) {
     const selected = chosen.pack.patched ? patchedCopy(node, manifest, pack, chosen.pack.patched) : basename(pack);
     changeSetting(node, manifest, join(run, "config", "iris.properties"),
       `enableShaders=true\nshaderPack=${selected}\n`);
+  } else if (chosen.mods.some((mod) => mod.project === "iris")) {
+    changeSetting(node, manifest, join(run, "config", "iris.properties"), "enableShaders=false\n");
   }
   if (setup && loaderOf(node) === "neoforge") {
     const settings = join(run, "config", "neoforge-client.toml");
