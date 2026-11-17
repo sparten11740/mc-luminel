@@ -420,6 +420,12 @@ public final class DepthLightRenderer implements DepthGpu {
         return ParticleLights.takeSwapped();
     }
 
+    /** None are drawn before the lights, so none are marked. */
+    @Override
+    public boolean markedParticlesDrawn() {
+        return false;
+    }
+
     @Override
     public int handLightmapSwaps() {
         return HandLight.takeSwapped();

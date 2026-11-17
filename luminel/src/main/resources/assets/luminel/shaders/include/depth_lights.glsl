@@ -399,7 +399,7 @@ void main() {
     // The game fogged the surface with whatever light it showed, so the lights are worked out on the scene without
     // its fog and fogged as the surface was; a pixel the fog hides takes none.
     vec4 fog = vec4(0.0);
-    if (Frame[1].z != 0) {
+    if ((Frame[1].z & LUMINEL_SCENE_FOGGED) != 0) {
         fog = luminelFog(mat3(viewToWorld) * position);
         if (fog.a >= LUMINEL_FOGGED) {
             discard;
@@ -409,8 +409,7 @@ void main() {
     vec3 shown = vec3(0.0);
 #else
     vec4 seen = texelFetch(SceneSampler, pixel, 0);
-    // A particle Luminel's particle shader has lit already takes no light here.
-    if (luminelMarkedParticle(seen.a)) {
+    if (luminelMarkedParticle(seen)) {
         discard;
     }
     vec3 shown = seen.rgb;

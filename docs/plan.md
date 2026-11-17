@@ -1152,7 +1152,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   lit by the frame before's blocks and textures, still bound, from where that frame's camera was (the camera's offset
   in a block of its own, `LuminelParticleCamera`, written as the level's frame is handed over): a light moving a frame
   late on them alone. Their alpha, which an opaque particle uses only to cut its sprite, is set to 254 of 255, and
-  the pass leaves such pixels alone (`luminelMarkedParticle`), where the game's opaque geometry writes 255. On 26.3
+  the pass leaves such pixels alone (`luminelMarkedParticle`), where the game's opaque geometry writes 255, but only
+  in a frame that drew such particles, as a cutout entity's or a resource pack's texel of 254 is lit otherwise. On 26.3
   with improved transparency translucent particles go through the order-independent passes, whose composite writes
   their depth, and the second pass lights them as it lights rain (their OIT pipelines are kept); on 26.3 without its
   mixin the lights' blocks are written only after the particles, which take the frame before's. A resource pack

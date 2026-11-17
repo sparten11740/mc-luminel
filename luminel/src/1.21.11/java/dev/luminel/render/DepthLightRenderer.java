@@ -515,6 +515,11 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     @Override
+    public boolean markedParticlesDrawn() {
+        return ParticleLights.takeMarked();
+    }
+
+    @Override
     public int handLightmapSwaps() {
         return HandLight.takeSwapped();
     }

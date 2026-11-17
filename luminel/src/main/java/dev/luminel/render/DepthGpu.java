@@ -123,6 +123,12 @@ public interface DepthGpu {
     int particleBatchesSwapped();
 
     /**
+     * Whether opaque particles have been drawn before the lights' pass, their alpha marked as lit already, since last
+     * asked.
+     */
+    boolean markedParticlesDrawn();
+
+    /**
      * Draws the lightmap the first-person hand is drawn by this frame, the game's with the lights reaching the eye
      * added, from the blocks last written and the textures given, and has the game draw the hand by it; by its own
      * again for null ({@code HandLight}).

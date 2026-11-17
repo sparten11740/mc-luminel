@@ -53,6 +53,13 @@ public final class LightBlocks {
      * brightest channel, without its fade, held to 1. Its blocks' game light is given back at that strength.
      */
     static final int STAND_IN_STRENGTH_STEPS = 255;
+    /** A bit of what the scene holds, in the frame's block: its fog; the shader's {@code LUMINEL_SCENE_FOGGED}. */
+    static final int SCENE_FOGGED = 1;
+    /**
+     * Another: opaque particles drawn before this frame's pass, marked as lit already; the shader's
+     * {@code LUMINEL_SCENE_MARKED}.
+     */
+    static final int SCENE_MARKED = 2;
 
     /** Writes each light's entry in the shadows' block, as {@link VisibilityVolumes} does. */
     public interface ShadowEntries {
@@ -100,17 +107,17 @@ public final class LightBlocks {
 
     /**
      * Writes the frame's block in rows of four: (width, height, light count, depth already 0 to 1 rather than
-     * OpenGL's -1 to 1), ({@code farDepth}, any light with shadows, the game's fog over the scene, the mask's
-     * place in the volumes' texture), the
+     * OpenGL's -1 to 1), ({@code farDepth}, any light with shadows, what the scene holds as {@code SCENE_} bits, the
+     * mask's place in the volumes' texture), the
      * inverse of {@code modelView}, (the camera's place in its block, the down face's shade), (the camera's block
      * modulo the {@link GameLightGrid}'s edge, the up face's shade), then the tiles ({@link TiledLights#writeFrame})
      * and the mask's row, as {@code entries} last ordered the lights.
      */
     public void writeFrame(ByteBuffer into, int width, int height, int count, boolean depthZeroToOne,
-        float farDepth, boolean shadows, boolean fogged, Matrix4fc modelView, Vec3 camera, float faceShadeDown,
+        float farDepth, boolean shadows, int scene, Matrix4fc modelView, Vec3 camera, float faceShadeDown,
         float faceShadeUp, TiledLights tiled, ShadowEntries entries) {
         into.putFloat(width).putFloat(height).putInt(count).putInt(depthZeroToOne ? 1 : 0).putFloat(farDepth);
-        into.putInt(shadows ? 1 : 0).putInt(fogged ? 1 : 0).putInt(entries.maskPlace());
+        into.putInt(shadows ? 1 : 0).putInt(scene).putInt(entries.maskPlace());
         modelView.invert(viewToWorld);
         for (int column = 0; column < 4; column++) {
             into.putFloat(viewToWorld.get(column, 0)).putFloat(viewToWorld.get(column, 1))

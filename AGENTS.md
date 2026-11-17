@@ -760,7 +760,8 @@ the build: change the example and its copy together, and the guide's prose with 
   `render/LightPipelines`, on 1.21.1 the core shader `particle`). From 26.1 the opaque particles are drawn before the
   lights' pass, so they read the frame before's blocks, from where its camera was (`BEFORE_LIGHTS`, the block
   `LuminelParticleCamera`, written as the level's frame is handed over), and are marked by an alpha of 254, which the
-  light shader's pass leaves alone (`luminelMarkedParticle`). `render/ParticleShaders` says whether a resource pack
+  light shader's pass leaves alone in a frame that drew any (`luminelMarkedParticle`, a bit of the frame's block).
+  `render/ParticleShaders` says whether a resource pack
   replaces the game's particle shaders, in which case particles keep them. The first-person hand and what it holds
   take the lights through the lightmap: once a frame's lights are drawn and one reaches round the camera,
   `hand_light.glsl` draws a lightmap of the

@@ -21,6 +21,8 @@ public final class ParticleLights {
     private static int swapped;
     /** Whether the frame's lights are still to be drawn, so the blocks bound are the frame before's. */
     private static boolean beforeLights;
+    /** Whether a layer of particles has been drawn marked as lit already since last asked. */
+    private static boolean marked;
 
     private ParticleLights() {
     }
@@ -53,6 +55,7 @@ public final class ParticleLights {
         }
         binding.accept(drawing);
         swapped++;
+        marked |= LightPipelines.marks(ours);
         return ours;
     }
 
@@ -60,6 +63,13 @@ public final class ParticleLights {
     static int takeSwapped() {
         int taken = swapped;
         swapped = 0;
+        return taken;
+    }
+
+    /** Whether a layer of particles has been drawn marked as lit already, before the lights' pass, since last asked. */
+    static boolean takeMarked() {
+        boolean taken = marked;
+        marked = false;
         return taken;
     }
 }

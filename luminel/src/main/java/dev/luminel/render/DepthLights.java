@@ -168,6 +168,7 @@ public final class DepthLights implements Backend {
         ClientLevel level = Minecraft.getInstance().level;
         Vec3 camera = frame.cameraPos();
         translucentFrame = null;
+        boolean markedParticles = gpu.markedParticlesDrawn();
         gpu.lightParticles(null);
         gpu.lightHand(null);
         particleCamera = null;
@@ -197,7 +198,7 @@ public final class DepthLights implements Backend {
             gpu.translucentClock().forget();
             return;
         }
-        writeBlocks(frame, count);
+        writeBlocks(frame, count, markedParticles);
         uploadVolumes();
         uploadTiles();
         uploadGameLight(lightGrid);
@@ -351,11 +352,16 @@ public final class DepthLights implements Backend {
         return standIns.takenOver(blocks) * light.fade();
     }
 
-    /** Writes the frame's block and the quad's, and hands the GPU every block, the lights' as written already. */
-    private void writeBlocks(Frame frame, int count) {
+    /**
+     * Writes the frame's block and the quad's, and hands the GPU every block, the lights' as written already; the pass
+     * leaves particles marked as lit alone only where {@code markedParticles} says any were drawn.
+     */
+    private void writeBlocks(Frame frame, int count, boolean markedParticles) {
+        int scene = (gameFogOn && !frame.shaderPack() ? LightBlocks.SCENE_FOGGED : 0)
+            | (markedParticles ? LightBlocks.SCENE_MARKED : 0);
         blocks.writeFrame(frameBlock.clear(), frame.target().width, frame.target().height, count,
-            gpu.depthZeroToOne(), gpu.farDepth(), frame.shadows(), gameFogOn && !frame.shaderPack(), frame.modelView(),
-            frame.cameraPos(), faceShade(false), faceShade(true), tiled, volumes);
+            gpu.depthZeroToOne(), gpu.farDepth(), frame.shadows(), scene, frame.modelView(), frame.cameraPos(),
+            faceShade(false), faceShade(true), tiled, volumes);
         tiled.writeQuad(quadBlock.clear());
         gpu.write(Block.FRAME, frameBlock.flip());
         gpu.write(Block.LIGHTS, lightsBlock.flip());

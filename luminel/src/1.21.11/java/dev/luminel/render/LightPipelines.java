@@ -137,6 +137,11 @@ public final class LightPipelines {
         return game == RenderPipelines.TRANSLUCENT_PARTICLE ? TRANSLUCENT_PARTICLES : null;
     }
 
+    /** Whether a particle pipeline marks the particles it draws as lit already, for the lights' pass to leave. */
+    public static boolean marks(RenderPipeline particles) {
+        return particles == PARTICLES_BEFORE_LIGHTS;
+    }
+
     /**
      * The game's particle pipeline, opaque or translucent, with Luminel's particle vertex shader and what it reads: the
      * lights' blocks and textures, and for opaque particles drawn before the lights' pass, as from 26.1 or under Iris
