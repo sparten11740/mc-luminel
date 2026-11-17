@@ -1466,3 +1466,31 @@ stand-in stand-in-warm stand-in-fade stand-in-facing stand-in-graze stand-in-ite
 entity-lights quiet`, the log quiet; `stand-in walls` on 1.21.1 Fabric; `glass water` on 1.21.11 with Fabulous. Not
 played: 26.1.2 and 26.2, whose items are cutout as 26.3's; a dropped item, which spins under the camera; banners and
 shields; Sodium and shader packs; cost (other agents' clients ran throughout).
+
+## Particles beside lights standing in, 17 Nov 2026
+
+A particle's light from its lightmap holds the game's light of the blocks a light stands in for. Added to it, a red
+light clipped in red and the smoke went grey; it now takes those blocks' share out and recolours it as a surface
+does (docs/plan.md 5). `particles` adds grey smoke beside a red strip of reach 8 lying in three light blocks of level
+12, told to stand in, against the same smoke beside the strip lit plainly with no light blocks; red over the three
+channels:
+
+| | standing in | lit plainly | light blocks alone |
+|---|---|---|---|
+| 1.21.11 NeoForge | 0.466, 0.475 | 0.479, 0.470 | 0.346, 0.349 |
+| 26.3 NeoForge | 0.465 | 0.471 | 0.345 |
+| 1.21.1 NeoForge, Sable 2.0.6 | 0.462 | 0.462 | 0.334 |
+
+Before, a consumer read 0.36 standing in against 0.44 beside a plain light (smoke 31,27,28 and 17,8,13). On 26.3 the
+opaque smoke, lit by the frame before's blocks, takes the stand-in handling with the rest. Standing in, the smoke's
+brightest channel stays under noon's (11 to 14 against 17 to 22).
+
+Glowing kinds by a light, each channel against `luminel:particles off`, the mean of six rounds of six full-cover
+bursts in turn: flames, end rods and electric sparks moved at most 5 under a blue and a red light on all three, but
+for end rods by a blue light on 1.21.11 (7, twice). A round alone scatters by 8; twelve rounds of electric sparks by a
+red light a block east read -0.8, -1.1, -1.5 lit against held off, and end rods by a blue one +3, so no glowing kind
+dims; the bar is 8. The consumer's sparks 16 to 24 dimmer by a red light were not seen.
+
+Held: `particles` on 1.21.11 and 26.3 NeoForge and on 1.21.1 NeoForge with Sable, with `stand-in`, `stand-in-warm`,
+`stand-in-graze`, `own-glow` and `quiet` there and those but `quiet` (with `dim-room`) on 1.21.11 NeoForge, after the
+stand-in maths moved into its own include.
