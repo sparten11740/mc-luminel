@@ -21,6 +21,13 @@ const POOL_REACH = 5;
 // The least the water's surface adds to the redness the lit floor shows through it, and the least that floor shows.
 const WATER_LIT = 15;
 const FLOOR_LIT = 15;
+// The deep pool: its depth in blocks, and the strip lying on its floor, facing up: half its length, how far over the
+// floor it lies, its reach, and how far beside it the floor is read.
+const DEEP = 3;
+const SUNK_HALF = 1;
+const SUNK_OVER = 1 / 16;
+const SUNK_REACH = 6;
+const SUNK_BESIDE = 1;
 // How long laid water takes to lie still.
 const WATER_SETTLE = "40t";
 // The camera the pool is photographed from: how far south of it and how high over the pad, in blocks.
@@ -58,6 +65,37 @@ function poolBlocks(at) {
     water: `${x - POOL_HALF} ${y} ${z - POOL_HALF} ${x + POOL_HALF} ${y} ${z + POOL_HALF}` };
 }
 
+/**
+ * A strip on the floor of a pool three deep, read from above: the floor beside it is lit under the water, and the
+ * water takes the light from below.
+ */
+function checkSunkLight(node, start) {
+  const pool = onPad(layPad(node, start), -POOL_WEST);
+  const [x, y, z] = pool.map(Math.floor);
+  const rim = POOL_HALF + 1;
+  const top = y + DEEP - 1;
+  const spots = { floor: onPad(pool, 0, SUNK_BESIDE) };
+  const strip = `luminel:light add sunk ${pos(over(onPad(pool, -SUNK_HALF), SUNK_OVER))} `
+    + `${pos(over(onPad(pool, SUNK_HALF), SUNK_OVER))} colour=red reach=${SUNK_REACH} facing=0,1,0`;
+  try {
+    fillBlocks(node, `${x - rim} ${y} ${z - rim} ${x + rim} ${top} ${z + rim}`, "white_concrete");
+    fillBlocks(node, `${x - POOL_HALF} ${y} ${z - POOL_HALF} ${x + POOL_HALF} ${top} ${z + POOL_HALF}`, "water");
+    must(node, `wait ${WATER_SETTLE}`);
+    const before = read(node, "", spots);
+    const lit = read(node, strip, spots);
+    photograph(node, "pool-sunk");
+    const unlit = read(node, "luminel:translucents off", spots);
+    const [on, off] = [change(before, lit, "floor", "r"), change(before, unlit, "floor", "r")];
+    expect(off >= FLOOR_LIT && on - off >= WATER_LIT,
+      `a red strip on the floor of a pool ${DEEP} deep tints the floor beside it through the water, and from below`
+        + " the water over it",
+      `seen from above +${on}; with the pass over translucents held off +${off}, the floor's light alone`);
+  } finally {
+    send(node, "?luminel:translucents on; ?luminel:light remove sunk; "
+      + `?server fill ${x - rim} ${y} ${z - rim} ${x + rim} ${top} ${z + rim} minecraft:air`);
+  }
+}
+
 function checkWater(node, start) {
   const centre = layPad(node, start);
   const pool = onPad(centre, -POOL_WEST);
@@ -81,6 +119,8 @@ function checkWater(node, start) {
   } finally {
     send(node, `?server fill ${blocks.rim} minecraft:air`);
   }
+  must(node, "luminel:light clear; luminel:translucents on");
+  checkSunkLight(node, start);
 }
 
 /** Keeps a screenshot of the pool from the south, looking down on its water. */
