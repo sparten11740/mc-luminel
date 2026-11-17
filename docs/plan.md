@@ -1792,9 +1792,10 @@ entities. The Java API is untouched.
   every light file's own entries. For: mods and packs already ship these files, so their torches and mobs light up
   the day a player turns Luminel's pack on, with no work by their authors. Against: the files hold no colour, so all
   of it is one warm white; their `match` is the game's item and entity predicates and their luminances are code, of
-  which Luminel reads the plain part (ids, a tag, a number, `block_self`, the two water-sensitive kinds) and passes
-  the rest over, counted in the log; and reading them unasked would break "nothing by default", a mod's file
-  lighting things for a player who never chose it. So it is a pack's choice, and the built-in pack makes it.
+  which Luminel reads the plain part (ids, a tag, a number, `block_self`, the two water-sensitive kinds, `wet` counted
+  only under water, not in rain) and passes the rest over, counted in the log; and reading them unasked would break
+  "nothing by default", a mod's file lighting things for a player who never chose it. So it is a pack's choice, and
+  the built-in pack makes it.
 - **Following the entity.** Each lit entity has a group of its own that follows a pose, the entity's position at the
   frame's partial tick, with the light at the group's origin. The engine's smoothing eases only colour and
   intensity, never place, so the choice was a pose or setting every light every frame; a pose costs one call and
