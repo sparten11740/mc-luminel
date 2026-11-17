@@ -1047,6 +1047,49 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   graphics (+88 against +77, docs/checks.md). Weather and clouds have targets of their own too and stay unlit, as
   with Fancy graphics; 1.21.11's items in theirs are lit again (Items under the first pass, above), and particles in
   theirs take the lights in their own shader (Particles, below).
+- **What Fabulous graphics cost, and the far cap** (17 November 2026; NeoForge, the dev client's window, a scratch
+  build timing a frame every 40 ms and switching state by command, each state read 5.5 s after the switch, five to ten
+  rounds alternating, medians; other agents' clients ran throughout, the load 2 to 100). Nothing landed.
+
+  The 5.1 and 10.8 ms read with 16 and 64 lights under Fabulous graphics (docs/checks.md, Items with Fabulous
+  graphics) were the view, not Fabulous. Rebuilt as a white wall 1.2 blocks off filling the screen, three swords in
+  frames, a strip standing in and the grid's lights round the camera, whose reach covers the whole view, Fancy reads
+  the same there. In ms:
+
+  | | 1.21.11 Fancy | Fabulous | Fabulous, item pass off | 1.21.1 Fancy | Fabulous |
+  |---|---|---|---|---|---|
+  | the wall, the strip and 1 light | 5.37 | 5.71 | 5.53 | 4.28 | 3.99 |
+  | the wall, the strip and 16 | 9.67 | 9.73 | 9.45 | 5.35 | 4.77 |
+  | the wall, the strip and 64 | 16.7 | 16.8 | 16.2 | 8.09 | 8.09 |
+  | 1 light from 48 blocks up | 0.26 | 0.22 | 0.17 | 0.12 | 0.13 |
+  | 16 from above | 0.56 | 0.55 | 0.46 | 0.46 | 0.46 |
+  | 64 from above | 1.18 | 1.16 | 1.11 | 1.30 | 1.30 |
+
+  1.21.11's Fancy times hold the depth's copy for the second pass; its Fabulous times hold the items' copy and pass
+  instead, 0.05 to 0.08 ms with no item in view and 0.2 to 0.3 with the three swords, whose pixels are lit twice,
+  behind the items in the main target and on them in theirs. Not built: the first pass leaving the pixels the
+  items' target covers whole. 1.21.1's pass, which copies no depth and has no item pass, reads Fabulous at 0.89 to
+  1.02 of Fancy (an A/A pair 0.96 to 1.02). The two trees were read in different hours and do not compare.
+
+  The far cap (the quad set at the farthest depth any light reaches and tested against the scene's depth, the pass
+  reading the depth's copy) was built as a scratch on 1.21.11. At night on a superflat world, one light of reach 8 at
+  the eye looking at the horizon, it read 0.82 ms against 1.03, but as far below main where it culls nothing: looking
+  down 1.79 against 1.99, 64 lights from above 0.94 against 1.19. That was the depth's copy taken before the quad
+  rather than after it: the copy first without the test read 0.80, 1.75 and 0.96, and with the pass reading the
+  target's own depth after copying it first 1.85 looking down and 0.97 from above. With the copy first, a discard
+  beyond 8.5 blocks right after the pixel's position read 0.99 of it (an A/A pair 1.01): pixels beyond every light
+  cost too little to see, so neither the cap nor a discard by depth was built.
+
+  The copy first was then built and read 0.82 to 0.92 of the copy after by the pass's timer (the horizon 0.87 against
+  1.06 ms, 64 from above 1.12 against 1.28, the wall with 16 lights standing in 8.10 against 8.85), but frame times
+  said the opposite. With the frame rate and the game's idle cap lifted, the wall took 6.6 ms a frame with the copy
+  first against 6.0 after it while the timer timed a frame every 40 ms, and 5.9 against 5.8 timing one every quarter
+  second as it ships (0.96 of it, an A/A pair 0.99); the horizon and 64 from above, at 1.9 and 1.6 ms a frame, read
+  the same. So it did not land. The timer waits for the GPU to finish before the frame it times (`QueryPassTimer`),
+  and the wall's pass read 8 ms by it where whole frames took 6: it compares variants of the shader, but a change in
+  where a copy goes is to be read by frame time. The items' copy on 1.21.11 with Fabulous graphics, taken before the
+  pass likewise, read as before by the timer (5.79 against 5.90 ms, 1.22 against 1.31). Not read: 26.x, Vulkan, a
+  1080p window, a quiet GPU.
 - **26.3** (17 November 2026): its main pass draws the solid world and, with classic transparency, the translucent
   one in a single open render pass, and until now our one pass followed it: translucents were lit as surfaces and
   the floor under water not at all. A mixin (`SolidPassMixin`, each loader's, not required) now hands over the end of
