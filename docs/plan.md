@@ -292,18 +292,19 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   white, and a coloured light over it came out pale; a light told to stand in stands in for the light-emitting blocks
   that hold its point or that its stretch passes through, a block it only touches (within a sixty-fourth) included,
   so a machine's light on its front face counts, but not the block past a stretch's end (its blocks are found a
-  thirty-second in from each end, so a strip across whole blocks leaves a torch past its end alone), and our renderer changes those blocks' game light in the picture
-  (section 5), never the world's light. Off unless a light asks, for the whole major version. The other shape weighed,
-  a group naming blocks (`group.standInFor(x, y, z)`), was right for a light outside its block but left mods to keep
-  blocks and lights in step. The registry works out each placed light's blocks as it is placed or moved
-  (`lights.StandInPlaces`), never from the frame's choice, so the cap, sight and fades change nothing; a flash, a
-  light in a group that follows a pose and one in a ship's plot stand in for nothing; a light takes its blocks over as
-  it fades in, or over 150 ms once their light is worked out if that comes later, and one taken away gives them back
-  as it fades out, keeping them until its fade ends (section 5), but one told to stand in no longer lets them go at
-  once; and a light whose blocks change twice within a second stands in for nothing until it has rested one. The
-  status and `luminel:lights` say how many blocks the lights stand in for, how many lights are out of range (none of
-  their blocks in the grid of the game's light round the camera, in a loaded chunk and among the nearest 256 stood in
-  for) and how many stand in for none, which only a light lying in or touching no block that gives off light does.
+  thirty-second in from each end, so a strip across whole blocks leaves a torch past its end alone), and our renderer
+  changes those blocks' game light in the picture (section 5), never the world's light. Off unless a light asks, for the
+  whole major version. The other shape weighed, a group naming blocks (`group.standInFor(x, y, z)`), was right for a
+  light outside its block but left mods to keep blocks and lights in step. The registry works out each placed light's
+  blocks as it is placed or moved (`lights.StandInPlaces`), never from the frame's choice, so the cap, sight and fades
+  change nothing; a flash, a light in a group that follows a pose and one in a ship's plot stand in for nothing; a light
+  takes its blocks over as it fades in, or over 150 ms once their light is worked out if that comes later, and one taken
+  away gives them back as it fades out, keeping them until its fade ends (section 5), but one told to stand in no longer
+  lets them go at once; and a light whose blocks change twice within a second stands in for nothing until it has rested
+  one. The status and `luminel:lights` say how many blocks the lights stand in for, how many lights are out of range
+  (none of their blocks in the grid of the game's light round the camera, in a loaded chunk and among the nearest 256
+  stood in for) and how many stand in for none, which only a light lying in or touching no block that gives off light
+  does.
 - **Each owner's lights are capped** (decided 15 November 2026, the farthest set aside from 16 November): a frame
   looks at no more than 4,096 of one owner's lights (`LightRegistry.MOST_LIGHTS_PER_OWNER`, sixteen times what a
   backend draws). Refused in order of arrival, as at first, a big build's lamps were lit by the order its chunks
@@ -765,11 +766,11 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   smoothly when their light is worked out after it has faded in (the first in half a minute waits while the second
   grid is read whole: it copies each section the first grid holds read and reads the light engine only for the rest,
   so on 1.21.11 NeoForge a strip told to stand in over lights already drawn waits 4 or 5 frames, not 13, and one that
-  is the first light 9 or 10); and a light taken away while drawn keeps its blocks until its fade ends (`LightRegistry`), the
-  warm light coming back as its colour fades: on 1.21.11 NeoForge the pad beside the removed light-blue strip read
-  red 106 standing in, then a tick apart 120, 155, 175 and 176 against 178 by the game's light alone, where letting
-  the blocks go at once read 105 then 190, redder than either (`stand-in-fade`). Letting them go as the fade ends
-  works out what letting them go at once would have, so nothing more is worked out.
+  is the first light 9 or 10); and a light taken away while drawn keeps its blocks until its fade ends
+  (`LightRegistry`), the warm light coming back as its colour fades: on 1.21.11 NeoForge the pad beside the removed
+  light-blue strip read red 106 standing in, then a tick apart 120, 155, 175 and 176 against 178 by the game's light
+  alone, where letting the blocks go at once read 105 then 190, redder than either (`stand-in-fade`). Letting them go as
+  the fade ends works out what letting them go at once would have, so nothing more is worked out.
 
   A stand-in light recolours its blocks' game light whichever way it faces (16 November 2026, every tree): a pixel
   was let go, the scene left as it was, unless a light reached it by its facing too, so a strip half a block before
@@ -966,13 +967,13 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   left (until 17 November it summed that first, for every light at every pixel, a third pass over the lights that
   nothing read where the share was replaced wholly, as on nearly every pixel of a room lit by its strips; a light
   lying in the block of a pixel's surface, which that pass also looked for, is now found as the lights are added,
-  and such a pixel lit again from the start without the lights standing in). It keeps how much of its colour each of the first 16 shaded delivers, four to a vector, for the
-  loop that adds them to the pixel, so no light is shaded twice. Kept in an array indexed as the shader runs, which
-  the GPU holds in slower memory, they cost more than shading twice (16 lamps +5.6 ms against +3.5). The pass, by its
-  timer, standing in against not, in ms, on 1.21.11 NeoForge in one session with no other client running, each
-  reading 120 ticks after the average was begun afresh (a scratch build, not committed, timing a frame every 50 ms
-  rather than every 250), the earlier shader against this in turn, four rounds, medians; the 16 lamps from a second
-  such session, as the first's last two rounds read every variant slower:
+  and such a pixel lit again from the start without the lights standing in). It keeps how much of its colour each of the
+  first 16 shaded delivers, four to a vector, for the loop that adds them to the pixel, so no light is shaded twice.
+  Kept in an array indexed as the shader runs, which the GPU holds in slower memory, they cost more than shading twice
+  (16 lamps +5.6 ms against +3.5). The pass, by its timer, standing in against not, in ms, on 1.21.11 NeoForge in one
+  session with no other client running, each reading 120 ticks after the average was begun afresh (a scratch build, not
+  committed, timing a frame every 50 ms rather than every 250), the earlier shader against this in turn, four rounds,
+  medians; the 16 lamps from a second such session, as the first's last two rounds read every variant slower:
 
   | 1.21.11 NeoForge | not standing in | before | now |
   |---|---|---|---|
@@ -1143,13 +1144,14 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   closes the game's, has the frame drawn, and opens one onto the same target with the default uniforms bound, which
   the game goes on with: twice a frame, and only in a frame with something to draw. The game's own passes follow one
   another the same way; each of ours costs the target's colour and depth being stored and loaded again, which on
-  Vulkan read as less than the frame time scatters, some tenths of a millisecond at most (docs/checks.md). With improved transparency the solid pass has closed by itself and its order-independent passes
-  composite the nearest translucent depth into the main target, so the lights go on before them and the second pass
-  after, with nothing closed. Rain and clouds go through those passes too and take the second pass's light where
-  they lie in a light's reach: rain by a red light shows faintly pink (played). Weighed and dropped: reading the
-  solid depth from a copy made by the game (there is none with classic transparency), and lighting everything once
-  the main pass has closed with the translucent strength (the floor under water would stay dark). Should the mixin
-  not apply, the frame is drawn once the main pass has closed, as before.
+  Vulkan read as less than the frame time scatters, some tenths of a millisecond at most (docs/checks.md). With improved
+  transparency the solid pass has closed by itself and its order-independent passes composite the nearest translucent
+  depth into the main target, so the lights go on before them and the second pass after, with nothing closed. Rain and
+  clouds go through those passes too and take the second pass's light where they lie in a light's reach: rain by a red
+  light shows faintly pink (played). Weighed and dropped: reading the solid depth from a copy made by the game (there is
+  none with classic transparency), and lighting everything once the main pass has closed with the translucent strength
+  (the floor under water would stay dark). Should the mixin not apply, the frame is drawn once the main pass has closed,
+  as before.
 - **Particles** (17 November 2026, every tree): the game lights a particle by the lightmap's colour for the light
   where it is, worked out once a vertex, from every side, so none took Luminel's lights. While our renderer draws a
   frame's lights, outside a shader pack, the game draws its particles by Luminel's particle pipelines in place of its
@@ -1549,10 +1551,10 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   having changed, the box's blocks are read again and compared with those the volume was worked out from, so a section
   read again as the camera comes back, or changed outside the box, costs no volume), within a millisecond a frame,
   that look included, lights without a volume first, then the nearest; a volume too large for one frame is worked on
-  over several, as the walk can stop at any block. A light no longer drawn keeps its volume for half a minute, the 256 last drawn at most,
-  so one trading places at the backend's cap, or seen again, shows the volume it had. A light with shadows is not
-  drawn until its first volume is ready, so it never shines through a wall meanwhile; one beyond 48 blocks needs none.
-  The volumes go into one RGBA8 texture
+  over several, as the walk can stop at any block. A light no longer drawn keeps its volume for half a minute, the 256
+  last drawn at most, so one trading places at the backend's cap, or seen again, shows the volume it had. A light with
+  shadows is not drawn until its first volume is ready, so it never shines through a wall meanwhile; one beyond 48
+  blocks needs none. The volumes go into one RGBA8 texture
   (`render.VisibilityAtlas`: rectangles on shelves, 1024 by 1024 at first, growing to 4096 by 4096; the trees' GPU APIs
   make no 3D textures; a volume finding no room, even once packed again, leaves its light without shadows and is tried
   again each frame), a volume's slices along z side by side, each texel holding a block and the one above it, each

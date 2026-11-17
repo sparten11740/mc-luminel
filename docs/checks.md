@@ -771,8 +771,9 @@ weaker a case than a halo by a strip (the section "A glow already in the picture
 the glow from the moment never passes it. Under the pack on 1.21.1 the control's glow did not show at all (0 27 49
 74), not looked into.
 
-Not played: 26.1.2 NeoForge and 26.2 Fabric; Sodium alone; Veil or a pack declaring the contract, where the status says the moment
-is not announced and the check skips; a mod's real halo by a strip; a listener that throws, held by a unit test.
+Not played: 26.1.2 NeoForge and 26.2 Fabric; Sodium alone; Veil or a pack declaring the contract, where the status says
+the moment is not announced and the check skips; a mod's real halo by a strip; a listener that throws, held by a unit
+test.
 
 ## A lamp on a Create contraption, 16 Nov 2026
 
@@ -802,8 +803,8 @@ Beside the spot under the test pack is its pool's bloom, which the check allows 
 the test pack's include reading no cone `spot` failed: beside +109, aimed sideways +186. The shots show a small round
 pool under each pack, the test pack's ringed by its bloom, Photon's and MakeUp's ending at its edge. Photon's fog
 check fails at a render distance of 16 chunks (+76 kept from 253 blocks; its point light has no cone), and holds at
-12. With our renderer, `lights spot` held on 26.3 NeoForge (spot +91, beside 0) and `lights spot quiet` on 1.21.1 NeoForge
-with Sable's Veil (+91, beside 0, the log quiet).
+12. With our renderer, `lights spot` held on 26.3 NeoForge (spot +91, beside 0) and `lights spot quiet` on 1.21.1
+NeoForge with Sable's Veil (+91, beside 0, the log quiet).
 
 Not played: Fabric, 26.x under a pack, the include's cost in a pack's frame, a pack still holding version 1's include.
 
@@ -958,10 +959,10 @@ running the timer read 0.5 to 0.8 ms for one light and for 64 alike, fogged or n
 ## A wall a dim stand-in strip grazes, 17 Nov 2026
 
 A cyan strip (24A89C, reach 9) along the edge of a white concrete wall and a plank ceiling in the closed room, a
-tenth of a block from both (a sixteenth below), facing down and out of the edge, standing in for light blocks of level 9 in its cells:
-the wall 0.6, 1.3 and 2 blocks under its line, with its red over green, each above the wall's reading in the dark
-(15 15 15), where the colour's own is 0.21 (`stand-in-graze`). On 26.3 NeoForge, by the game's light alone 91 81 57,
-98 87 61 and 87 78 55, by the strip's intensity:
+tenth of a block from both (a sixteenth below), facing down and out of the edge, standing in for light blocks of level 9
+in its cells: the wall 0.6, 1.3 and 2 blocks under its line, with its red over green, each above the wall's reading in
+the dark (15 15 15), where the colour's own is 0.21 (`stand-in-graze`). On 26.3 NeoForge, by the game's light alone
+91 81 57, 98 87 61 and 87 78 55, by the strip's intensity:
 
 | intensity | 1 | 0.5 | 0.3 | 0.2 | 0.1 | 0.05 |
 |---|---|---|---|---|---|---|
@@ -1318,11 +1319,11 @@ stained glass and over a pool, against the same square as the frame's other quad
 | 1.21.1 Fabric, Fancy | 0 | +141 | +239 | +260 | +73 |
 
 With Fabulous graphics on 1.21.11 and the overlay tested against the main target's depth, the square behind the glass
-read +240: drawn in front of the window. The screenshots (NeoForge): behind the glass nothing of the overlay shows, on every row;
-as the frame's other quads the square shows dimmed through the panes; before the glass and over the pool it is plain
-red, where under the water it is a dull magenta. The fog on overlay quads with Fabulous graphics, `glow-fog` played
-once with its glow drawn as overlay quads: as with the frame's other quads on 1.21.11 and 1.21.1 (water +56 and +33,
-noon +82 and +0; +61 and +28, +82 and +22). `glow` and `glow-fog` held as before on 1.21.11, 1.21.1 and 26.3
+read +240: drawn in front of the window. The screenshots (NeoForge): behind the glass nothing of the overlay shows, on
+every row; as the frame's other quads the square shows dimmed through the panes; before the glass and over the pool it
+is plain red, where under the water it is a dull magenta. The fog on overlay quads with Fabulous graphics, `glow-fog`
+played once with its glow drawn as overlay quads: as with the frame's other quads on 1.21.11 and 1.21.1 (water +56
+and +33, noon +82 and +0; +61 and +28, +82 and +22). `glow` and `glow-fog` held as before on 1.21.11, 1.21.1 and 26.3
 NeoForge, and with Fabulous graphics on 1.21.11.
 
 Not played: 26.1.2 and 26.2, 26.3 and Fabulous 1.21.1 on Fabric, Sodium or a shader pack, Vulkan; 26.3 without its
