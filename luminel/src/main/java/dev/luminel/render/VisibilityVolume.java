@@ -24,6 +24,10 @@ import java.util.function.LongSupplier;
  * of the light keeps through the glass it crosses, and each texel holds one cell, its share of each channel and then
  * 1 where it lets light in. No light gets into a block of glass there, so a place beside a pane reads the cells on its
  * own side of it.
+ *
+ * <p>A block stopping light only in part ({@link BlockShapes}), a snow layer, a slab, stairs or a closed door, stops a
+ * ray only where the ray crosses its shape. Its cell's share is seen from the middle of its open part, and its texel
+ * lets light in by the share of the block left open, so the eight cells round a place weigh it by that.
  */
 final class VisibilityVolume {
     /** How far before a facing light's stretch it shines from, in blocks: the shader's LUMINEL_FACING_LIFT. */
@@ -59,10 +63,18 @@ final class VisibilityVolume {
     private static final byte BEYOND = 4;
     /** Cell flag: the cell's block tints light. */
     private static final byte GLASS = 8;
+    /** Cell flag: the cell's block stops light only in part, by its shape ({@link BlockShapes}). */
+    private static final byte SHAPED = 16;
+    /** A ray's part within a shape's box shorter than this, a share of the ray, grazes it and passes. */
+    private static final double GRAZE = 1e-6;
+    /** A block's edge in sixteenths, as shapes' boxes are held. */
+    private static final double SIXTEENTHS = 16;
     /** A colour letting every channel through whole, 0xRRGGBB. */
     private static final int WHITE = 0xFFFFFF;
     /** The tints of a box holding no glass. */
     private static final int[] NO_TINTS = new int[0];
+    /** The shapes of a box holding no block that stops light only in part. */
+    private static final byte[] NO_SHAPES = new byte[0];
     /** A row of the grid along x, in blocks, as {@link Occupancy#stopsLightRow} gives it. */
     private static final int ROW = SectionSlots.SECTION_BLOCKS;
     /**
@@ -107,10 +119,31 @@ final class VisibilityVolume {
      */
     private int[] blockTints = NO_TINTS;
     private int[] seenTints = NO_TINTS;
+    /** In a box holding blocks that stop light only in part, each cell's block's shape's name ({@link BlockShapes}). */
+    private byte[] cellShapes = NO_SHAPES;
+    /** Whether the box holds a block that stops light only in part, whose shape rays must look for. */
+    private boolean shaped;
+    /** The shapes the grid names blocks' shapes by, as the work began. */
+    private BlockShapes named;
+    /** Where the rays of the cell being worked out start, in blocks from the box's corner, and their way. */
+    private double startX;
+    private double startY;
+    private double startZ;
+    private double wayX;
+    private double wayY;
+    private double wayZ;
+    /** The cell the ray marched has reached, by its place in the box. */
+    private int marchX;
+    private int marchY;
+    private int marchZ;
     /** Where the ray marched last aimed, in blocks from the box's corner ({@link #aimAt}). */
     private double aimX;
     private double aimY;
     private double aimZ;
+    /** Where {@link #escapeShape} took a place out of a shape, in blocks from the box's corner. */
+    private double escapeX;
+    private double escapeY;
+    private double escapeZ;
     /** The face {@link #beyondNearFace} found last, numbered twice its axis, plus 1 for its far side. */
     private int face;
     /** What each channel keeps through glass along the ray marched last, 0 to 1. */
@@ -149,6 +182,8 @@ final class VisibilityVolume {
     boolean boxTest = true;
     /** Whether the box's sections may hold a block that tints light, so their tints are read. */
     private boolean mayTint;
+    /** Whether the box's sections may hold a block that stops light only in part, so their shapes are read. */
+    private boolean mayShape;
     /** Whether this light's rays are put to the box test: not when its stretch lies wholly within the box. */
     private boolean raysTested;
 
@@ -263,6 +298,7 @@ final class VisibilityVolume {
         int worldZ = leastZ + z;
         int bits = 0;
         int[] tints = null;
+        byte[] shapes = null;
         int rowStart = Integer.MIN_VALUE;
         for (int x = 0; x < sizeX; x++, cell++) {
             int worldX = leastX + x;
@@ -270,13 +306,25 @@ final class VisibilityVolume {
                 rowStart = worldX & -ROW;
                 bits = grid.stopsLightRow(worldX, worldY, worldZ);
                 tints = grid.tintsOf(worldX, worldY, worldZ);
+                shapes = grid.shapesOf(worldX, worldY, worldZ);
             }
             if ((bits >> (worldX & ROW - 1) & SOLID) != (flags[cell] & SOLID)
-                || tintIn(tints, worldX, worldY, worldZ) != tintOf(cell)) {
+                || tintIn(tints, worldX, worldY, worldZ) != tintOf(cell)
+                || shapeIn(shapes, worldX, worldY, worldZ) != shapeOf(cell)) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** A block's shape's name in its section's shapes, which may be null for none. */
+    private static int shapeIn(byte[] shapes, int x, int y, int z) {
+        return shapes == null ? BlockShapes.NONE : shapes[SectionSlots.inSection(x, y, z)] & 0xFF;
+    }
+
+    /** The name of a cell's block's shape as the work read it. */
+    private int shapeOf(int cell) {
+        return (flags[cell] & SHAPED) != 0 ? cellShapes[cell] & 0xFF : BlockShapes.NONE;
     }
 
     /** A block's tint in its section's tints, which may be null for none. */
@@ -309,6 +357,8 @@ final class VisibilityVolume {
             shares = new byte[cells];
         }
         mayTint = grid.anyTints(leastX, leastY, leastZ, leastX + sizeX - 1, leastY + sizeY - 1, leastZ + sizeZ - 1);
+        mayShape = grid.anyShapes(leastX, leastY, leastZ, leastX + sizeX - 1, leastY + sizeY - 1, leastZ + sizeZ - 1);
+        named = grid.shapes();
         gridMark = grid.changes();
         double lift = hasFacing ? FACING_LIFT : 0;
         fromX = ends[0] + facing[0] * lift - leastX;
@@ -322,10 +372,14 @@ final class VisibilityVolume {
         beyondSquared = beyond * beyond;
         anyInWay = false;
         coloured = false;
+        shaped = false;
         readBlocks(grid);
         if (!coloured) {
             blockTints = NO_TINTS;
             seenTints = NO_TINTS;
+        }
+        if (!shaped) {
+            cellShapes = NO_SHAPES;
         }
         raysTested = boxTest && !(withinInWay(fromX, fromY, fromZ)
             && withinInWay(fromX + alongX, fromY + alongY, fromZ + alongZ));
@@ -356,9 +410,9 @@ final class VisibilityVolume {
     }
 
     /**
-     * Works out one cell's share: all of it where the light shines from, none where the block stops or tints light,
-     * and otherwise by its rays, a cell beyond the reach marked so and left dark; in a coloured box, with what each
-     * channel keeps through glass on the way.
+     * Works out one cell's share: all of it where the light shines from, none where the block stops or tints light, and
+     * otherwise by its rays, from the middle of the open part of a block stopping light only in part, a cell beyond the
+     * reach marked so and left dark; in a coloured box, with what each channel keeps through glass on the way.
      */
     private void workOut(int cell) {
         byte flag = flags[cell];
@@ -369,11 +423,18 @@ final class VisibilityVolume {
             shares[cell] = (byte) FULL;
             return;
         }
-        if (flag != 0) {
+        if (!marched(flag)) {
             shares[cell] = 0;
             return;
         }
-        float share = share(cell % sizeX, cell / sizeX % sizeY, cell / (sizeX * sizeY));
+        int x = cell % sizeX;
+        int y = cell / sizeX % sizeY;
+        int z = cell / (sizeX * sizeY);
+        double[] open = (flag & SHAPED) != 0 ? named.openPoint(cellShapes[cell] & 0xFF) : null;
+        startX = x + (open == null ? 0.5 : open[0]);
+        startY = y + (open == null ? 0.5 : open[1]);
+        startZ = z + (open == null ? 0.5 : open[2]);
+        float share = share(x, y, z);
         shares[cell] = (byte) Math.round(Math.max(share, 0) * FULL);
         flags[cell] |= share < 0 ? BEYOND : 0;
         if (coloured && clearRays > 0) {
@@ -443,7 +504,7 @@ final class VisibilityVolume {
      */
     private boolean clearCell(int cell) {
         byte flag = flags[cell];
-        return (flag & (SOURCE | BEYOND)) != 0 || flag == 0 && (shares[cell] & FULL) == FULL && !tinted(cell);
+        return (flag & (SOURCE | BEYOND)) != 0 || marched(flag) && (shares[cell] & FULL) == FULL && !tinted(cell);
     }
 
     /** Whether the light reaches a cell tinted by glass on the way. */
@@ -466,6 +527,7 @@ final class VisibilityVolume {
         int worldZ = leastZ + z;
         int bits = 0;
         int[] tints = null;
+        byte[] shapes = null;
         int rowStart = Integer.MIN_VALUE;
         int first = -1;
         int last = -1;
@@ -475,11 +537,16 @@ final class VisibilityVolume {
                 rowStart = worldX & -ROW;
                 bits = grid.stopsLightRow(worldX, worldY, worldZ);
                 tints = mayTint ? grid.tintsOf(worldX, worldY, worldZ) : null;
+                shapes = mayShape ? grid.shapesOf(worldX, worldY, worldZ) : null;
             }
             flags[cell] = (byte) (bits >> (worldX & ROW - 1) & SOLID);
             int tint = flags[cell] == 0 ? tintIn(tints, worldX, worldY, worldZ) : GlassTints.NONE;
             if (tint != GlassTints.NONE) {
                 markGlass(cell, tint);
+            }
+            int shape = flags[cell] == 0 ? shapeIn(shapes, worldX, worldY, worldZ) : BlockShapes.NONE;
+            if (shape != BlockShapes.NONE) {
+                markShaped(cell, shape);
             }
             first = first < 0 && flags[cell] != 0 ? x : first;
             last = flags[cell] != 0 ? x : last;
@@ -498,6 +565,16 @@ final class VisibilityVolume {
         flags[cell] = GLASS;
         blockTints[cell] = tint;
         coloured = true;
+    }
+
+    /** Marks a cell's block as one stopping light only in part, by that shape, which makes the box shaped. */
+    private void markShaped(int cell, int shape) {
+        if (cellShapes.length != cells()) {
+            cellShapes = new byte[cells()];
+        }
+        flags[cell] = SHAPED;
+        cellShapes[cell] = (byte) shape;
+        shaped = true;
     }
 
     /** Grows the box round the cells in the way to hold a row's, from its first to its last along x. */
@@ -560,18 +637,26 @@ final class VisibilityVolume {
      * Has the light shine from a cell its stretch passes through, {@code t} the way along the stretch to the middle of
      * the part within it: that cell if its block neither stops nor tints light, else the cell beyond the nearest face
      * if the stretch lies within {@link #LAMP_DEPTH} of it and that cell's block does neither, else the block itself,
-     * as a lamp, or glass whose light is its own.
+     * as a lamp, or glass whose light is its own. In a block stopping light only in part, the place is first taken out
+     * of the shape where it lies within it ({@link #escapeShape}), and the light shines from the cell it then lies in.
      */
     private void shineFrom(int x, int y, int z, double t) {
         int cellX = clamp(x, sizeX);
         int cellY = clamp(y, sizeY);
         int cellZ = clamp(z, sizeZ);
         int cell = index(cellX, cellY, cellZ);
+        double placeX = fromX + alongX * t;
+        double placeY = fromY + alongY * t;
+        double placeZ = fromZ + alongZ * t;
+        if ((flags[cell] & SHAPED) != 0 && escapeShape(cellX, cellY, cellZ, placeX, placeY, placeZ)) {
+            addSource(cellOf(escapeX, escapeY, escapeZ));
+            return;
+        }
         if ((flags[cell] & (SOLID | GLASS)) == 0) {
             addSource(cell);
             return;
         }
-        int beyond = beyondNearFace(cellX, cellY, cellZ, fromX + alongX * t, fromY + alongY * t, fromZ + alongZ * t);
+        int beyond = beyondNearFace(cellX, cellY, cellZ, placeX, placeY, placeZ);
         addSource(beyond >= 0 ? beyond : cell);
     }
 
@@ -599,9 +684,66 @@ final class VisibilityVolume {
     }
 
     /**
+     * Takes a place, in blocks from the box's corner, lying within the shape of the block stopping light only in part
+     * at that cell just past the nearest face of its box that leads out of the shape into open air ({@link #escapeX}),
+     * in that cell or the one beyond, which must not stop or tint light; false where the place lies outside the shape,
+     * or no face leads out.
+     */
+    private boolean escapeShape(int cellX, int cellY, int cellZ, double x, double y, double z) {
+        byte[] shape = named.boxes(cellShapes[index(cellX, cellY, cellZ)] & 0xFF);
+        double[] in = {x - cellX, y - cellY, z - cellZ};
+        int box = boxHolding(shape, in);
+        double nearest = Double.MAX_VALUE;
+        for (int side = 0; box >= 0 && side < 6; side++) {
+            double edge = shape[box + side / 2 + (side % 2) * 3] / SIXTEENTHS;
+            double apart = Math.abs(edge - in[side / 2]);
+            if (apart < nearest && leadsOut(shape, cellX, cellY, cellZ, in, side, edge)) {
+                nearest = apart;
+            }
+        }
+        return nearest < Double.MAX_VALUE;
+    }
+
+    /** The first box of a shape holding a place, in blocks from its block's corner, as its first byte; else -1. */
+    private static int boxHolding(byte[] shape, double[] in) {
+        for (int box = 0; box < shape.length; box += BlockShapes.BOX_BYTES) {
+            if (BlockShapes.inBox(shape, box, in[0], in[1], in[2])) {
+                return box;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Whether stepping a place, in blocks from its cell's corner, just past a box's face, numbered twice its axis plus
+     * 1 for its far side, at {@code edge} along that axis, leaves the shape for open air; where it does, the place
+     * stepped to is noted ({@link #escapeX}).
+     */
+    private boolean leadsOut(byte[] shape, int cellX, int cellY, int cellZ, double[] in, int side, double edge) {
+        double[] past = in.clone();
+        past[side / 2] = edge + (side % 2 == 1 ? AIM_PAST : -AIM_PAST);
+        int beyond = cellAt(cellX + (int) Math.floor(past[0]), cellY + (int) Math.floor(past[1]),
+            cellZ + (int) Math.floor(past[2]));
+        boolean out = beyond >= 0 && (flags[beyond] & (SOLID | GLASS)) == 0
+            && !BlockShapes.inside(shape, past[0], past[1], past[2]);
+        if (out) {
+            escapeX = cellX + past[0];
+            escapeY = cellY + past[1];
+            escapeZ = cellZ + past[2];
+        }
+        return out;
+    }
+
+    /** The cell holding a place in blocks from the box's corner, clamped to the box. */
+    private int cellOf(double x, double y, double z) {
+        return index(clamp((int) Math.floor(x), sizeX), clamp((int) Math.floor(y), sizeY),
+            clamp((int) Math.floor(z), sizeZ));
+    }
+
+    /**
      * Aims a ray at a point of the light's lifted stretch ({@link #aimX}): the point itself, or, where the block it
      * lies in has the light shine from the cell beyond its nearest face ({@link #shineFrom}), just past that face, so
-     * a slanted ray reaches the light without crossing the block.
+     * a slanted ray reaches the light without crossing the block; within a shape, the place it was taken out to.
      */
     private void aimAt(double x, double y, double z) {
         aimX = x;
@@ -611,6 +753,12 @@ final class VisibilityVolume {
         int cellY = clamp((int) Math.floor(y), sizeY);
         int cellZ = clamp((int) Math.floor(z), sizeZ);
         byte flag = flags[index(cellX, cellY, cellZ)];
+        if ((flag & SHAPED) != 0 && escapeShape(cellX, cellY, cellZ, x, y, z)) {
+            aimX = escapeX;
+            aimY = escapeY;
+            aimZ = escapeZ;
+            return;
+        }
         if ((flag & SOURCE) != 0 || (flag & (SOLID | GLASS)) == 0) {
             return;
         }
@@ -637,18 +785,18 @@ final class VisibilityVolume {
     }
 
     /**
-     * The share of the light seen from a cell's middle: its ray to the light's nearest point clear or not, and for a
-     * segment hidden there, the share of three rays that are clear; -1 for a cell beyond the light's reach. The clear
-     * rays and what they keep through glass are counted ({@link #clearRays}).
+     * The share of the light seen from where a cell's rays start ({@link #startX}): its ray to the light's nearest
+     * point clear or not, and for a segment hidden there, the share of three rays that are clear; -1 for a cell beyond
+     * the light's reach. The clear rays and what they keep through glass are counted ({@link #clearRays}).
      */
     private float share(int x, int y, int z) {
         clearRays = 0;
         seenRed = 0;
         seenGreen = 0;
         seenBlue = 0;
-        double middleX = x + 0.5;
-        double middleY = y + 0.5;
-        double middleZ = z + 0.5;
+        double middleX = startX;
+        double middleY = startY;
+        double middleZ = startZ;
         double t = 0;
         if (lengthSquared > 0) {
             t = ((middleX - fromX) * alongX + (middleY - fromY) * alongY + (middleZ - fromZ) * alongZ) / lengthSquared;
@@ -689,11 +837,12 @@ final class VisibilityVolume {
     }
 
     /**
-     * Whether the ray from a cell's middle to a point of the light is clear: aimed at it ({@link #aimAt}) and marched
-     * block by block, it reaches a cell the light shines from before any block that stops light, keeping of each
-     * channel what the glass it crosses lets through ({@link #rayRed}), once for each run of glass of one tint, as the
-     * game draws no face between two blocks of the same glass. The cell it starts from never counts. A ray missing the
-     * box round the cells in the way meets none, so it is clear and untinted unmarched.
+     * Whether the ray from where a cell's rays start ({@link #startX}) to a point of the light is clear: aimed at it
+     * ({@link #aimAt}) and marched block by block, it reaches a cell the light shines from before any block that stops
+     * light or the shape of one that stops it in part, keeping of each channel what the glass it crosses lets through
+     * ({@link #rayRed}), once for each run of glass of one tint, as the game draws no face between two blocks of the
+     * same glass. The cell it starts from stops it only by its shape. A ray missing the box round the cells in the way
+     * meets none, so it is clear and untinted unmarched.
      */
     private boolean clear(int x, int y, int z, double pointX, double pointY, double pointZ) {
         rayRed = 1F;
@@ -703,42 +852,58 @@ final class VisibilityVolume {
         double toX = aimX;
         double toY = aimY;
         double toZ = aimZ;
-        double wayX = toX - (x + 0.5);
-        double wayY = toY - (y + 0.5);
-        double wayZ = toZ - (z + 0.5);
-        if (raysTested && !meetsInWay(x + 0.5, y + 0.5, z + 0.5, wayX, wayY, wayZ)) {
+        wayX = toX - startX;
+        wayY = toY - startY;
+        wayZ = toZ - startZ;
+        if (raysTested && !meetsInWay(startX, startY, startZ, wayX, wayY, wayZ)) {
             return true;
         }
         int lastX = clamp((int) Math.floor(toX), sizeX);
         int lastY = clamp((int) Math.floor(toY), sizeY);
         int lastZ = clamp((int) Math.floor(toZ), sizeZ);
-        int stepX = Integer.signum(lastX - x);
-        int stepY = Integer.signum(lastY - y) * sizeX;
-        int stepZ = Integer.signum(lastZ - z) * sizeX * sizeY;
+        int signX = Integer.signum(lastX - x);
+        int signY = Integer.signum(lastY - y);
+        int signZ = Integer.signum(lastZ - z);
         double perX = 1 / Math.max(Math.abs(wayX), LEVEL);
         double perY = 1 / Math.max(Math.abs(wayY), LEVEL);
         double perZ = 1 / Math.max(Math.abs(wayZ), LEVEL);
-        double edgeX = 0.5 * perX;
-        double edgeY = 0.5 * perY;
-        double edgeZ = 0.5 * perZ;
+        double edgeX = (signX > 0 ? x + 1 - startX : startX - x) * perX;
+        double edgeY = (signY > 0 ? y + 1 - startY : startY - y) * perY;
+        double edgeZ = (signZ > 0 ? z + 1 - startZ : startZ - z) * perZ;
         int leftX = Math.abs(lastX - x);
         int leftY = Math.abs(lastY - y);
         int leftZ = Math.abs(lastZ - z);
         int cell = index(x, y, z);
+        marchX = x;
+        marchY = y;
+        marchZ = z;
+        if (shaped && crossesShape(cell, 0, exit(edgeX, leftX, edgeY, leftY, edgeZ, leftZ))) {
+            return false;
+        }
         int lastTint = GlassTints.NONE;
         while (leftX + leftY + leftZ > 0) {
+            double crossed;
             if (leftX > 0 && (edgeX <= edgeY || leftY == 0) && (edgeX <= edgeZ || leftZ == 0)) {
-                cell += stepX;
+                cell += signX;
+                marchX += signX;
+                crossed = edgeX;
                 edgeX += perX;
                 leftX--;
             } else if (leftY > 0 && (edgeY <= edgeZ || leftZ == 0)) {
-                cell += stepY;
+                cell += signY * sizeX;
+                marchY += signY;
+                crossed = edgeY;
                 edgeY += perY;
                 leftY--;
             } else {
-                cell += stepZ;
+                cell += signZ * sizeX * sizeY;
+                marchZ += signZ;
+                crossed = edgeZ;
                 edgeZ += perZ;
                 leftZ--;
+            }
+            if (shaped && crossesShape(cell, crossed, exit(edgeX, leftX, edgeY, leftY, edgeZ, leftZ))) {
+                return false;
             }
             byte flag = flags[cell];
             if ((flag & SOURCE) != 0) {
@@ -754,6 +919,56 @@ final class VisibilityVolume {
             lastTint = tint;
         }
         return true;
+    }
+
+    /** Where the ray marched leaves its cell, a share of the ray: the nearest edge still to cross, or its end. */
+    private static double exit(double edgeX, int leftX, double edgeY, int leftY, double edgeZ, int leftZ) {
+        double exit = leftX > 0 ? Math.min(1, edgeX) : 1;
+        exit = leftY > 0 ? Math.min(exit, edgeY) : exit;
+        return leftZ > 0 ? Math.min(exit, edgeZ) : exit;
+    }
+
+    /**
+     * Whether the ray marched ({@link #startX}, {@link #wayX}) crosses the shape of the block stopping light only in
+     * part at the cell marched to ({@link #marchX}), if it holds one, between {@code from} and {@code to}, shares of
+     * the ray.
+     */
+    private boolean crossesShape(int cell, double from, double to) {
+        if ((flags[cell] & SHAPED) == 0) {
+            return false;
+        }
+        byte[] shape = named.boxes(cellShapes[cell] & 0xFF);
+        for (int box = 0; box < shape.length; box += BlockShapes.BOX_BYTES) {
+            if (crossesBox(shape, box, from, to)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether the ray marched crosses one box of a shape at the cell marched to, between from and to. */
+    private boolean crossesBox(byte[] shape, int box, double from, double to) {
+        within = from;
+        until = to;
+        return clip(startX - marchX, wayX, shape[box] / SIXTEENTHS, shape[box + 3] / SIXTEENTHS)
+            && clip(startY - marchY, wayY, shape[box + 1] / SIXTEENTHS, shape[box + 4] / SIXTEENTHS)
+            && clip(startZ - marchZ, wayZ, shape[box + 2] / SIXTEENTHS, shape[box + 5] / SIXTEENTHS)
+            && until - within > GRAZE;
+    }
+
+    /**
+     * Cuts the part of the ray found so far ({@link #within}) down to where it lies between {@code low} and
+     * {@code high} along one axis, from {@code start} along {@code way}; whether any of it is left.
+     */
+    private boolean clip(double start, double way, double low, double high) {
+        if (Math.abs(way) < LEVEL) {
+            return start > low && start < high;
+        }
+        double toLow = (low - start) / way;
+        double toHigh = (high - start) / way;
+        within = Math.max(within, Math.min(toLow, toHigh));
+        until = Math.min(until, Math.max(toLow, toHigh));
+        return within < until;
     }
 
     /** Takes what a block of glass lets through of each channel, by its tint, off the ray being marched. */
@@ -821,13 +1036,17 @@ final class VisibilityVolume {
 
     /** A cell's texel in a coloured box: the share of each channel that reaches it, then whether it lets light in. */
     private int colouredTexel(int cell) {
-        byte flag = flags[cell];
-        if ((flag & (SOLID | GLASS)) != 0 && (flag & SOURCE) == 0) {
+        if (closed(flags[cell])) {
             return 0;
         }
-        int share = shares[cell] & FULL;
+        int share = times(shares[cell] & FULL, openOf(cell));
         int seen = seenTints[cell];
-        return times(share, seen >> 16) | times(share, seen >> 8) << 8 | times(share, seen) << 16 | FULL << 24;
+        return times(share, seen >> 16) | times(share, seen >> 8) << 8 | times(share, seen) << 16 | openOf(cell) << 24;
+    }
+
+    /** How much of a cell's block lets light in, 0 to 255: all of it, or the open share of a part-filled block's. */
+    private int openOf(int cell) {
+        return (flags[cell] & SHAPED) != 0 ? named.openShare(cellShapes[cell] & 0xFF) : FULL;
     }
 
     /** A share times a channel's byte, as a byte. */
@@ -844,9 +1063,25 @@ final class VisibilityVolume {
         }
     }
 
-    /** A cell's two bytes of a texel: its share where it lets light through, then whether it does. */
+    /**
+     * A cell's two bytes of a texel: its share times how much of it lets light in, then how much does
+     * ({@link #openOf}), none where it lets none in.
+     */
     private int layer(int cell) {
-        return (flags[cell] & SOLID) != 0 && (flags[cell] & SOURCE) == 0 ? 0 : shares[cell] & FULL | FULL << 8;
+        return closed(flags[cell]) ? 0 : times(shares[cell] & FULL, openOf(cell)) | openOf(cell) << 8;
+    }
+
+    /**
+     * Whether a cell counts as letting no light in, for the texels and the mask: its block stops or tints light and the
+     * light does not shine from it.
+     */
+    private static boolean closed(byte flag) {
+        return (flag & (SOLID | GLASS)) != 0 && (flag & SOURCE) == 0;
+    }
+
+    /** Whether a cell's share is worked out by its rays, before the work marks it: open air, or a part-filled block. */
+    private static boolean marched(byte flag) {
+        return flag == 0 || flag == SHAPED;
     }
 
     /**
@@ -861,13 +1096,13 @@ final class VisibilityVolume {
         byte[] dimmed = scratch[0];
         byte[] spread = scratch[1];
         for (int cell = 0; cell < cells; cell++) {
-            dimmed[cell] = (byte) (flags[cell] == 0 && ((shares[cell] & FULL) != FULL || tinted(cell)) ? 1 : 0);
+            dimmed[cell] = (byte) (marched(flags[cell]) && ((shares[cell] & FULL) != FULL || tinted(cell)) ? 1 : 0);
         }
         spread(dimmed, spread, 1, sizeX);
         spread(spread, dimmed, sizeX, sizeY);
         spread(dimmed, spread, sizeX * sizeY, sizeZ);
         for (int cell = 0; cell < cells; cell++) {
-            spread[cell] |= (byte) ((flags[cell] & (SOLID | GLASS)) != 0 && (flags[cell] & SOURCE) == 0 ? 1 : 0);
+            spread[cell] |= (byte) (closed(flags[cell]) ? 1 : 0);
         }
         for (int row = 0; row < sizeY * sizeZ; row++) {
             mask.mark(plane, leastX, leastY + row % sizeY, leastZ + row / sizeY, spread, row * sizeX, sizeX);
@@ -898,6 +1133,12 @@ final class VisibilityVolume {
     /** Whether a block, by its world coordinates, stops light as the work read it. */
     boolean solidAt(int x, int y, int z) {
         return (flags[index(x - leastX, y - leastY, z - leastZ)] & SOLID) != 0;
+    }
+
+    /** How much a block, by its world coordinates, lets light in as the texels hold it, 0 to 1, once worked out. */
+    float openAt(int x, int y, int z) {
+        int cell = index(x - leastX, y - leastY, z - leastZ);
+        return closed(flags[cell]) ? 0F : openOf(cell) / (float) FULL;
     }
 
     /** What each channel of the light keeps through glass on the way to a block, 0xRRGGBB, once the work is done. */

@@ -71,11 +71,16 @@ the build: change the example and its copy together, and the guide's prose with 
   meanwhile; the nearest 128 lights taking the ship entries), the hand-over as Luminel starts, groups' shadows, the
   uniform blocks every renderer writes, the grid of blocks that stop light (its addressing, rows read at once, window,
   reading budget, slots reused as the camera moves, bits flipped, chunks arriving and leaving, each slot noting when it
-  last changed, tints kept only for sections holding glass), the lights' visibility volumes (a wall's shadow, a
+  last changed, tints and shapes kept only for sections holding glass or slabs), the lights' visibility volumes (a
+  wall's shadow, a
   pillar's as wide as it hides, a lamp's own block and a strip on a wall hiding nothing, a light near a solid face
   shining from beyond it, the clear box, every share the same whether rays missing the box of solid blocks are marched
   or not; glass tinting what lies beyond it, once for a run of like glass, never the room a strip lying on it faces,
-  the clear box and the mask stopping at it), glass's tint from its sprite, how they are kept (entries, the frame's
+  the clear box and the mask stopping at it; slabs, stairs, snow, doors and trapdoors stopping a ray only where it
+  crosses their shapes, a light lying on a slab lighting the room it lies in and not the one under it, one inside a
+  shape shining from the open side nearest it, a part-filled cell seen from its open part and read by its open share,
+  so a wall over snow reads as over bare ground), the shapes' names, open shares and open points, glass's tint from
+  its sprite, how they are kept (entries, the frame's
   budget, worked out again only as a light moves or a block in its box changes, the old one shown meanwhile, glass
   placed or broken among them, kept a while once not drawn), where they lie
   in their texture (shelves, reuse, growth) and the mask of where each light round the camera may be shadowed (clear
@@ -651,14 +656,19 @@ the build: change the example and its copy together, and the guide's prose with 
   the grids and the block lights keep, reused round like a torus and read nearest first, `render/KeptWhileNeeded`
   what keeps a grid half a minute after the last frame that needed it, `render/OcclusionGrid` the blocks that stop
   light round the camera, one bit a block in that window, read within half a millisecond a frame, each slot noting
-  when it last changed, with each block's tint for the few sections holding glass (`render/GlassTints`, the most
+  when it last changed, with the name of each block's shape for the sections holding blocks that stop light only in
+  part, a byte a block (`render/ShapedBlocks`: the shape the game's light engine asks of slabs, stairs, snow and the
+  like, and a door's or trapdoor's collision shape, so a closed one stops light and an open one lets it by, named in
+  `render/BlockShapes` once each, as its boxes in sixteenths, the share of its block left open and a point in that open
+  part), and each block's tint for the few sections holding glass (`render/GlassTints`, the most
   opaque of the block's sprites times the game's tint where it stands: its hue by twice its alpha, at its brightness
   by its alpha, near-white counting as clear; every section read again as the game loads its models again; the
   sprites' means shared with the surfaces' colours, `render/SpriteMeans`),
-  `render/ShipGrid` the same for one of Sable's ships, without tints, at its blocks' places in its plot, over
+  `render/ShipGrid` the same for one of Sable's ships, shapes but no tints, at its blocks' places in its plot, over
   the box of its blocks grown a block (at most 512 sections, 256 KB), both `render/Occupancy`, the bits a volume reads
   (a row of 16 blocks, the changes counted), `render/ShipGrids` the ships' grids the client keeps
-  (one for each ship that may shadow a frame's lights with shadows, kept half a minute after the last, 2 MB in all, a
+  (one for each ship that may shadow a frame's lights with shadows, kept half a minute after the last, 2 MB in all
+  with the shapes they hold, none kept past it, a
   ship too large casting nothing, logged once, made again should its blocks outgrow it), `render/ShipShadows`, which
   names that ship for each light each frame (the ship it lies aboard, else the nearest of the ships near the camera
   whose box in the world meets the box round its reach; one ship a light, none past shadows' 48 blocks) and gives each
@@ -675,7 +685,10 @@ the build: change the example and its copy together, and the guide's prose with 
   frames; a volume whose box holds glass is coloured, a texel a cell holding the share of each channel that reaches it,
   a ray tinted once for each run of like glass it crosses, as the game draws no face between, and the glass's own
   cells letting no place read past them, so a pane lit from one side shows that side's light on it (bit 30 of its
-  entry's place); and
+  entry's place); a block that stops light only in part stops a ray only where the ray crosses its shape's boxes, its
+  cell's share is seen from the middle of its open part and its texel lets light in by its open share, so a light
+  lying on a slab shines up and not through it, and a wall over snow reads the light down to the snow; a light within
+  a shape shines from just past the nearest face of its box that leads out; and
   `render/VisibilityVolumes` the volumes a renderer keeps (by the `DrawnLight` object, which stays the same while a
   light is placed), worked out again only as a light moves an eighth of a block or a block in its box changes, within a
   millisecond a frame, packed into one RGBA8 texture by `render/VisibilityAtlas`, with each light's entry for the
@@ -958,7 +971,9 @@ the build: change the example and its copy together, and the guide's prose with 
   and the shader reads one texel of the mask a pixel and then one texel for each light that may be shadowed there
   (none inside the light's clear box), two for a light whose volume holds glass (and for one standing in there up to
   six: shaded again where glass has tinted what it delivers, and read once more for its hue where its reach is
-  summed), and one more for a light a ship may shadow; a box without glass reads no tint. The packs' block lights cost
+  summed), and one more for a light a ship may shadow; a box without glass reads no tint, and slabs, stairs, snow,
+  doors and trapdoors cost the march a test against their boxes where a ray crosses one, and the shader nothing. The
+  packs' block lights cost
   nothing while no pack lists a block or no backend draws; otherwise sections
   are read and lights placed within 0.3 ms a frame (a section being read, or sixteen lights being placed, may run
   past it), a section read again only as a block changes in one that holds listed blocks, a chunk arrives, or in

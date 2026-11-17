@@ -25,7 +25,7 @@ class ShipShadowsTest {
     private static final int PLOT_Y = 128;
     private static final int PLOT_Z = 20_480_000;
 
-    private final ShipShadows shadows = new ShipShadows(new ShipGrids());
+    private final ShipShadows shadows = new ShipShadows(new ShipGrids(new BlockShapes()));
 
     @Test
     void aLightAboardIsShadowedByItsOwnShip() {

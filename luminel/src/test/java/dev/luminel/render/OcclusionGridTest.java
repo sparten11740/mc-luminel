@@ -27,6 +27,12 @@ class OcclusionGridTest {
     private final List<List<Integer>> asked = new ArrayList<>();
     /** A tint the tests' level gives the second block of the section at the least corner of the camera's, or none. */
     private int glass = GlassTints.NONE;
+    /** The shapes the tests' grids name blocks' shapes by, and a bottom slab's and a top slab's names there. */
+    private final BlockShapes shapes = new BlockShapes();
+    private final int bottomSlab = shapes.nameOf(new byte[] {0, 0, 0, 16, 8, 16});
+    private final int topSlab = shapes.nameOf(new byte[] {0, 8, 0, 16, 16, 16});
+    /** The shape the tests' level gives that section's third block ({@link BlockShapes}), or none. */
+    private int slab = BlockShapes.NONE;
 
     @Test
     void aSectionsSlotAndABlocksBitAreAsTheGridLaysThemOut() {
@@ -54,7 +60,7 @@ class OcclusionGridTest {
 
     @Test
     void theWindowHoldsFourSectionsBeforeTheCamerasAndThreeAfter() {
-        OcclusionGrid grid = new OcclusionGrid();
+        OcclusionGrid grid = new OcclusionGrid(shapes);
         assertFalse(grid.holds(0, 0, 0), "a grid not yet following a camera holds nothing");
         grid.follow(0.5, 15.9, 0.5);
         assertTrue(grid.holds(-4, -4, -4));
@@ -68,7 +74,7 @@ class OcclusionGridTest {
 
     @Test
     void sectionsAreReadNearestTheCameraFirstWithinTheBudget() {
-        OcclusionGrid grid = new OcclusionGrid();
+        OcclusionGrid grid = new OcclusionGrid(shapes);
         grid.follow(40.5, -20.5, 70.5);
         grid.update(this::readFirstBlocks, READ_NANOS * 5 / 2, () -> now);
         assertEquals(3, grid.sectionsRead(), "reads go on until the budget is spent");
@@ -159,7 +165,7 @@ class OcclusionGridTest {
 
     @Test
     void eachSlotNotesWhenItLastChanged() {
-        OcclusionGrid grid = new OcclusionGrid();
+        OcclusionGrid grid = new OcclusionGrid(shapes);
         assertEquals(0, grid.changes(), "a fresh grid has changed nothing");
         grid.follow(0.5, 0.5, 0.5);
         long cleared = grid.changes();
@@ -230,9 +236,43 @@ class OcclusionGridTest {
         assertEquals(null, grid.tintsOf(16 * 8 + 1, 0, 0), "the slot the glass's section left, taken by another");
     }
 
+    @Test
+    void onlyASectionHoldingShapesKeepsThem() {
+        slab = bottomSlab;
+        OcclusionGrid grid = readGrid(0.5, 0.5, 0.5);
+        assertEquals(slab, grid.shapesOf(2, 0, 0)[2], "the slab, as read");
+        assertEquals(null, grid.shapesOf(16, 0, 0), "a section without any keeps none");
+        assertEquals(1, grid.sectionsWithShapes());
+        assertTrue(grid.anyShapes(-8, -8, -8, 8, 8, 8));
+        assertFalse(grid.anyShapes(16, 0, 0, 40, 20, 30), "sections without any only");
+        long read = grid.changes();
+        grid.setShape(2, 0, 0, slab);
+        assertEquals(read, grid.changes(), "the same shape changes nothing");
+        grid.setShape(2, 0, 0, topSlab);
+        assertTrue(grid.changedSince(0, 0, 0, read), "another shape changes the section");
+        grid.setShape(20, 0, 0, slab);
+        assertEquals(2, grid.sectionsWithShapes(), "a slab placed where none was");
+        grid.setShape(20, 0, 0, BlockShapes.NONE);
+        assertEquals(null, grid.shapesOf(20, 0, 0), "its only slab broken");
+        slab = BlockShapes.NONE;
+        grid.chunkArrived(0, 0);
+        grid.update(this::readFirstBlocks, UNSPENT, () -> now);
+        assertEquals(null, grid.shapesOf(2, 0, 0), "the slab gone as its section is read again");
+        assertEquals(0, grid.sectionsWithShapes());
+    }
+
+    @Test
+    void aSlotClearedDropsItsShapes() {
+        slab = bottomSlab;
+        OcclusionGrid grid = readGrid(0.5, 0.5, 0.5);
+        grid.chunkLeft(0, 0);
+        assertEquals(null, grid.shapesOf(2, 0, 0), "the chunk gone");
+        assertEquals(0, grid.sectionsWithShapes());
+    }
+
     /** A grid following a camera at that place, every section of its window read. */
     private OcclusionGrid readGrid(double x, double y, double z) {
-        OcclusionGrid grid = new OcclusionGrid();
+        OcclusionGrid grid = new OcclusionGrid(shapes);
         grid.follow(x, y, z);
         grid.update(this::readFirstBlocks, UNSPENT, () -> now);
         assertEquals(OcclusionGrid.SLOTS, grid.sectionsRead());
@@ -241,14 +281,15 @@ class OcclusionGridTest {
 
     /**
      * The tests' level: every section's first block, at its least corner, stops light, and the next is {@link #glass}
-     * in the section at the least corner of the camera's; reading one takes a while.
+     * and the one after {@link #slab} in the section at the least corner of the camera's; reading one takes a while.
      */
-    private boolean readFirstBlocks(int sectionX, int sectionY, int sectionZ, long[] bits, int[] tints) {
+    private boolean readFirstBlocks(int sectionX, int sectionY, int sectionZ, long[] bits, int[] tints, byte[] names) {
         asked.add(List.of(sectionX, sectionY, sectionZ));
         bits[0] = 1L;
         now += READ_NANOS;
         boolean tinted = glass != GlassTints.NONE && sectionX == 0 && sectionY == 0 && sectionZ == 0;
         tints[1] = tinted ? glass : GlassTints.NONE;
+        names[2] = (byte) (sectionX == 0 && sectionY == 0 && sectionZ == 0 ? slab : BlockShapes.NONE);
         return tinted;
     }
 

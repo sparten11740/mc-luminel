@@ -44,18 +44,18 @@ class ShipVolumesTest {
     /** How closely the shader's matrix must place a place in the volume's cells, in cells. */
     private static final double THOUSANDTH = 1e-3;
 
-    private final ShipGrids grids = new ShipGrids();
+    private final ShipGrids grids = new ShipGrids(new BlockShapes());
     private final ShipShadows shadows = new ShipShadows(grids);
     /** The clock the volumes read, in nanoseconds, and how far it moves at each reading. */
     private long now;
     private long step;
     private final VisibilityVolumes volumes = new VisibilityVolumes(() -> now += step);
-    private final OcclusionGrid world = new OcclusionGrid();
+    private final OcclusionGrid world = new OcclusionGrid(new BlockShapes());
 
     /** The world round the camera holds nothing that stops light; every section read. */
     ShipVolumesTest() {
         world.follow(CAMERA.x, CAMERA.y, CAMERA.z);
-        world.update((x, y, z, bits, tints) -> false, Long.MAX_VALUE / 2, () -> 0L);
+        world.update((x, y, z, bits, tints, shapes) -> false, Long.MAX_VALUE / 2, () -> 0L);
     }
 
     @Test
@@ -179,7 +179,7 @@ class ShipVolumesTest {
     }
 
     /** The plot's level: its deck of blocks that stop light, read for a ship's grid. */
-    private boolean readPlot(int sectionX, int sectionY, int sectionZ, long[] bits, int[] tints) {
+    private boolean readPlot(int sectionX, int sectionY, int sectionZ, long[] bits, int[] tints, byte[] shapes) {
         for (int block = 0; block < SectionSlots.SECTION_VOLUME; block++) {
             int x = sectionX * 16 + (block & 15);
             int z = sectionZ * 16 + (block >> 4 & 15);

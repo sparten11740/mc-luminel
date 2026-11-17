@@ -17,7 +17,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The ships' grids as the client keeps them: one for each ship a frame's lights need, read within the budget, kept
- * half a minute after, made again once outgrown, told of changes at their plot places, and none past the caps.
+ * half a minute after, made again once outgrown, told of changes at their plot places, and none past the caps, the
+ * shapes they hold among the bytes, none past them.
  */
 class ShipGridsTest {
     /** The least block of the tests' ships' plots, each ship 128 blocks along x from the one before. */
@@ -27,14 +28,17 @@ class ShipGridsTest {
     /** A frame's budget no reading spends, in nanoseconds. */
     private static final long UNSPENT = Long.MAX_VALUE / 4;
 
-    private final ShipGrids grids = new ShipGrids();
+    /** The shapes the tests' grids name blocks' shapes by, and a slab's name there. */
+    private final BlockShapes shapes = new BlockShapes();
+    private final int slab = shapes.nameOf(new byte[] {0, 0, 0, 16, 8, 16});
+    private final ShipGrids grids = new ShipGrids(shapes);
     /** The tests' clock, in nanoseconds. */
     private long now;
     /** How many sections the level was asked for. */
     private int read;
 
     /** The tests' level, every section of which holds nothing that stops light. */
-    private boolean read(int sectionX, int sectionY, int sectionZ, long[] bits, int[] tints) {
+    private boolean read(int sectionX, int sectionY, int sectionZ, long[] bits, int[] tints, byte[] shapes) {
         read++;
         return false;
     }
@@ -104,13 +108,34 @@ class ShipGridsTest {
     }
 
     @Test
+    void theShapesTheGridsHoldCountInTheirBytesAndStopAtThem() {
+        List<Ship> ships = new ArrayList<>();
+        for (int n = 0; n < 7; n++) {
+            ships.add(ship(UUID.randomUUID(), n, 126, 126, 126));
+        }
+        ships.add(ship(UUID.randomUUID(), 7, 126, 126, 110));
+        frame(ships.toArray(Ship[]::new));
+        long free = ShipGrids.MOST_BYTES - (7 * ShipGrid.MOST_SECTIONS + 8 * 8 * 7) * (long) Occupancy.SLOT_BYTES;
+        for (int k = 0; k < free / Occupancy.SHAPE_BYTES + 2; k++) {
+            grids.blockChanged(PLOT_X + 1 + 16 * k, PLOT_Y + 1, PLOT_Z + 1, false, slab);
+        }
+        ShipGrid first = grids.of(ships.get(0).id());
+        assertEquals(free / Occupancy.SHAPE_BYTES, first.sectionsWithShapes(), "none past the bytes all grids hold");
+        assertNull(first.shapesOf(PLOT_X + 1 + 16 * (int) (free / Occupancy.SHAPE_BYTES), PLOT_Y + 1, PLOT_Z + 1),
+            "a section past them lets light through its slabs");
+        Ship small = ship(UUID.randomUUID(), 9, 14, 14, 14);
+        frame(small);
+        assertNull(grids.of(small.id()), "a section's slot past the bytes the grids' slots and shapes hold");
+    }
+
+    @Test
     void blockChangesAndChunksReachTheGridHoldingThem() {
         Ship ship = ship(UUID.randomUUID(), 0, 40, 12, 20);
         frame(ship);
         ShipGrid grid = grids.of(ship.id());
-        grids.blockChanged(PLOT_X + 3, PLOT_Y + 1, PLOT_Z + 3, true);
+        grids.blockChanged(PLOT_X + 3, PLOT_Y + 1, PLOT_Z + 3, true, BlockShapes.NONE);
         assertTrue(grid.stopsLight(PLOT_X + 3, PLOT_Y + 1, PLOT_Z + 3));
-        grids.blockChanged(3, PLOT_Y + 1, 3, true);
+        grids.blockChanged(3, PLOT_Y + 1, 3, true, BlockShapes.NONE);
         assertFalse(grid.stopsLight(3, PLOT_Y + 1, 3), "a block in the world, far from the plot");
         grids.chunkChanged(PLOT_X >> 4, PLOT_Z >> 4);
         assertTrue(grid.sectionsRead() < grid.sections(), "the chunk's sections wait to be read again");

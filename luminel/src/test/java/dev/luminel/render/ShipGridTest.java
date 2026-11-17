@@ -30,7 +30,7 @@ class ShipGridTest {
     private final List<List<Integer>> asked = new ArrayList<>();
 
     /** The tests' level: each section's first block and the ship's deck, 40 by 20 at its least y, stop light. */
-    private boolean read(int sectionX, int sectionY, int sectionZ, long[] bits, int[] tints) {
+    private boolean read(int sectionX, int sectionY, int sectionZ, long[] bits, int[] tints, byte[] shapes) {
         now += READ_NANOS;
         asked.add(List.of(sectionX, sectionY, sectionZ));
         bits[0] |= 1L;
@@ -51,7 +51,7 @@ class ShipGridTest {
 
     /** The grid of a deck 40 by 20 blocks, one block thick, read whole. */
     private ShipGrid deck() {
-        ShipGrid grid = ShipGrid.over(PLOT_X, PLOT_Y, PLOT_Z, PLOT_X + 39, PLOT_Y, PLOT_Z + 19);
+        ShipGrid grid = over(PLOT_X, PLOT_Y, PLOT_Z, PLOT_X + 39, PLOT_Y, PLOT_Z + 19);
         grid.update(this::read, UNSPENT, () -> now);
         return grid;
     }
@@ -68,7 +68,7 @@ class ShipGridTest {
 
     @Test
     void theGridTakesTheSectionsOfTheShipsBoxGrownABlock() {
-        ShipGrid grid = ShipGrid.over(PLOT_X, PLOT_Y, PLOT_Z, PLOT_X + 39, PLOT_Y, PLOT_Z + 19);
+        ShipGrid grid = over(PLOT_X, PLOT_Y, PLOT_Z, PLOT_X + 39, PLOT_Y, PLOT_Z + 19);
         assertEquals(4 * 3 * 2, grid.sections(), "x from the block before the deck, y from the block under it");
         assertEquals(grid.sections(), ShipGrid.sectionsOver(PLOT_X, PLOT_Y, PLOT_Z, PLOT_X + 39, PLOT_Y,
             PLOT_Z + 19));
@@ -101,7 +101,7 @@ class ShipGridTest {
 
     @Test
     void aBlockChangedBeforeItsSectionIsReadWaitsForTheReading() {
-        ShipGrid grid = ShipGrid.over(PLOT_X, PLOT_Y, PLOT_Z, PLOT_X + 39, PLOT_Y, PLOT_Z + 19);
+        ShipGrid grid = over(PLOT_X, PLOT_Y, PLOT_Z, PLOT_X + 39, PLOT_Y, PLOT_Z + 19);
         grid.set(PLOT_X + 5, PLOT_Y + 1, PLOT_Z + 5, true);
         assertFalse(grid.stopsLight(PLOT_X + 5, PLOT_Y + 1, PLOT_Z + 5));
         assertEquals(0, grid.changes());
@@ -109,7 +109,7 @@ class ShipGridTest {
 
     @Test
     void sectionsAreReadWithinTheBudgetThenOneAgainEachFrame() {
-        ShipGrid grid = ShipGrid.over(PLOT_X, PLOT_Y, PLOT_Z, PLOT_X + 39, PLOT_Y, PLOT_Z + 19);
+        ShipGrid grid = over(PLOT_X, PLOT_Y, PLOT_Z, PLOT_X + 39, PLOT_Y, PLOT_Z + 19);
         grid.update(this::read, 0, () -> now);
         assertEquals(1, grid.sectionsRead(), "at least one, though no time is left");
         grid.update(this::read, 3 * READ_NANOS, () -> now);
@@ -139,23 +139,28 @@ class ShipGridTest {
 
     @Test
     void aShipWithNoBlocksOrTooLargeHasNoGrid() {
-        assertNull(ShipGrid.over(Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE,
+        assertNull(over(Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE,
             Integer.MIN_VALUE, Integer.MIN_VALUE), "Sable's empty box");
         int x = PLOT_X & -16;
         int y = PLOT_Y & -16;
         int z = PLOT_Z & -16;
-        ShipGrid largest = ShipGrid.over(x + 1, y + 1, z + 1, x + 126, y + 126, z + 126);
+        ShipGrid largest = over(x + 1, y + 1, z + 1, x + 126, y + 126, z + 126);
         assertEquals(ShipGrid.MOST_SECTIONS, largest.sections(), "a hull of 126 blocks a side, grown to 128");
-        assertNull(ShipGrid.over(x + 1, y + 1, z + 1, x + 127, y + 126, z + 126), "a block wider: a ninth section");
+        assertNull(over(x + 1, y + 1, z + 1, x + 127, y + 126, z + 126), "a block wider: a ninth section");
     }
 
     @Test
     void theBlocksStoppingLightAreCounted() {
-        ShipGrid grid = ShipGrid.over(PLOT_X, PLOT_Y, PLOT_Z, PLOT_X + 39, PLOT_Y, PLOT_Z + 19);
-        grid.update((sectionX, sectionY, sectionZ, bits, tints) -> false, UNSPENT, () -> now);
+        ShipGrid grid = over(PLOT_X, PLOT_Y, PLOT_Z, PLOT_X + 39, PLOT_Y, PLOT_Z + 19);
+        grid.update((sectionX, sectionY, sectionZ, bits, tints, shapes) -> false, UNSPENT, () -> now);
         grid.set(PLOT_X, PLOT_Y, PLOT_Z, true);
         grid.set(PLOT_X + 20, PLOT_Y, PLOT_Z + 3, true);
         grid.set(PLOT_X + 39, PLOT_Y, PLOT_Z + 19, true);
         assertEquals(3, grid.blocksStoppingLight());
+    }
+
+    /** A ship's grid over that box of its plot, as {@link ShipGrid#over} makes it, with room for shapes. */
+    private static ShipGrid over(int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
+        return ShipGrid.over(minX, minY, minZ, maxX, maxY, maxZ, new BlockShapes(), () -> true);
     }
 }

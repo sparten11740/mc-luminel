@@ -1546,7 +1546,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   under Veil's lights too, so on every node): solid blocks stop light, for every group unless it says otherwise (section
   3). The client keeps a grid of the blocks round the camera that stop light, a full opaque cube each (`canOcclude` and
   `isSolidRender`, as Veil counts them, or since 17 November one the game's own light cannot pass, as tinted glass;
-  slabs, glass, leaves and doors let light through, stained glass tinting it, below), one bit a block in 8 by 8 by
+  glass and leaves let light through, stained glass tinting it, and slabs, stairs, snow, doors and trapdoors stop it
+  by their shapes, both below), one bit a block in 8 by 8 by
   8 sections round the camera's, 128 blocks a side and 256 KB (`render.OcclusionGrid`). As the camera moves into another
   section only the 64 sections coming in are read (the slots reused round like a torus); sections are read nearest first
   within half a millisecond a frame, block by block where the palette holds both kinds (a section's own `getAll` hands
@@ -1881,6 +1882,44 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   CPU, as past a concrete wall (0.13 to 0.16); frame times with the wall in view 7.3 to 7.6 ms after and 7.3 to 7.9
   before, so nothing that shows. That glass wall's 3.5 ms a frame over none is the second pass's over the translucent
   wall, which its timer reads at 1.7 to 2.2 ms, before as after; not looked into.
+- **Slabs, stairs, snow, doors and trapdoors** (17 November 2026; our renderer's volumes, ships' too, so every node, not
+  Veil's lights). Only full opaque cubes stopped light, so a light under a floor of bottom slabs lit the walls of the
+  room over it from the floor up (+33 on 1.21.11), one under top slabs likewise (+22), a closed door let through what an
+  open one did, and a closed trapdoor in a ceiling lit the ceiling of the dark room over it (+59). A first rule
+  (c6b693b, reverted) stopped rays at the full faces the game's light engine stops block light at and counted such
+  blocks' cells closed in the texels and the mask: where a thin block lies on the ground the eight cells round a place
+  just over it were all closed, so a wall in snow one layer deep, or beside closed bottom trapdoors, read dark from the
+  layer's top to half a block up (89 to 124 of red against 247 on 26.3). The owner chose to march against the real shape
+  instead and never to close a part-filled cell.
+
+  So a block stops light by its shape (`ShapedBlocks`, worked out once a state): the shape the game's light engine asks
+  of slabs, stairs, snow, paths, lecterns and the like, and a door's or trapdoor's collision shape, so a closed one
+  stops light and an open one lets it by, though the game's own light passes both. A shape is named once
+  (`BlockShapes`): its boxes in sixteenths, the share of its block left open, and the middle of that open part. The
+  grids keep a byte a block naming the shape for the sections holding such blocks (4 KB a section; ships' grids too,
+  within their 2 MB, a section past it letting light through its shapes). The march tests a ray against the boxes of
+  each such block it crosses; a part-filled cell's share is seen from the middle of its open part; and its texel lets
+  light in by its open share, so the eight-cell blend weighs it by how much of it is open. A light within a shape shines
+  from just past the nearest face of its box that leads out into the open, in its cell or the next. The shader is
+  unchanged. Stand-ins need nothing new: past a closed door the game's light, which the door passes, is turned to the
+  hue of a light standing in, as its reach is summed whatever stands between.
+
+  What the blend cannot keep apart: a place within half a block of a part-filled block, past its solid side, still
+  weighs that block's cell, by its open share. A light lying on a slab reddens the wall of the room under the floor 0.1
+  under its ceiling by 18 (+129 over the floor; nothing 0.6 under it), and a wall's top just under a slab ceiling with
+  the light under it reads up to a quarter darker within that half block. A threshold closing cells at least half filled
+  leaves neither, and in `partial-blocks` read like this rule everywhere, deep snow, slabs and paths beside a wall
+  included, as a band needs a block whose top lies under its cell's middle; it was not taken, as the owner chose the
+  shape. A door's or trapdoor's plate is likewise blended with the block past it, so the floor of a closed door's block
+  past its plate takes some of the light behind it, as if from under the door.
+
+  Played on 1.21.11, 26.3 and 1.21.1 NeoForge, Sable's ships too (docs/checks.md). Its cost, on 1.21.11 NeoForge under
+  load (another agent's client, load 5 to 10): a volume of reach 8 over a floor, a wall and a pillar, warm in Java, 0.23
+  to 0.25 ms over a floor of slabs and 0.22 to 0.23 over stairs against 0.17 to 0.19 over full blocks; in game, 16
+  lights of reach 8 over a floor 17 blocks square swapped between slabs and full blocks under them, the 16 volumes made
+  again in 3.6 to 5.0 ms of work over slabs against 3.1 to 4.5 over full blocks, held to the millisecond a frame; frame
+  times, the frame rate and idle cap lifted, alternated three times, 5.2, 5.9 and 4.3 ms over slabs against 6.2, 6.3 and
+  4.5 over full blocks, so nothing that shows.
 - **Under shader packs**: switched off by default, a setting draws them anyway (the owner, 15 November 2026). Drawn,
   the lights can only go over the pack's finished picture (NeoForge `AfterLevel`; Fabric through one game-renderer
   mixin after the level is rendered), its translucents lit too, but untouched by the pack's grading, bloom, fog and

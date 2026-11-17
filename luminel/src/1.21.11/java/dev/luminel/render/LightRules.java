@@ -37,6 +37,11 @@ public final class LightRules {
         return !Shapes.faceShapeOccludes(face(from, way), face(to, way.getOpposite()));
     }
 
+    /** The shape a block in that state stops light with, for a block the engine asks its shape of. */
+    public static VoxelShape shape(BlockState state) {
+        return state.getOcclusionShape();
+    }
+
     /** The part of a block's face that stops light, for a block the engine asks its shape of. */
     private static VoxelShape face(BlockState state, Direction way) {
         if (!shaped(state)) {

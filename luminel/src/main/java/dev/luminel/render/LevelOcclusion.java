@@ -18,7 +18,8 @@ import net.minecraft.world.phys.Vec3;
  * level the player is in: made as a frame's lights first need shadows, read within a budget a frame, told of chunks
  * and block changes, and kept while needed ({@link KeptWhileNeeded}), so lights that come and go find them read rather
  * than shine through walls meanwhile. Which blocks stop light, and which tint it, is the version's own question
- * ({@link Occluders}); a tint's colour comes from the block's sprites ({@link GlassTints}).
+ * ({@link Occluders}); a tint's colour comes from the block's sprites ({@link GlassTints}), and the shape a block
+ * stopping light only in part stops it with from the block's shapes ({@link ShapedBlocks}).
  */
 public final class LevelOcclusion implements OcclusionGrid.Sections {
     /** The time a frame may spend reading sections into the grid, in nanoseconds: half a millisecond. */
@@ -28,9 +29,12 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
     /** The grid, kept while lights need it and for a while after. */
     private final KeptWhileNeeded<OcclusionGrid> grid = new KeptWhileNeeded<>();
     /** The grids of the ships whose blocks may shadow the frame's lights. */
-    private final ShipGrids ships = new ShipGrids();
+    private final ShipGrids ships;
     /** The tints of the blocks that tint light, by state. */
     private final GlassTints glass;
+    /** The shapes the grids name blocks' shapes by, and each state's. */
+    private final BlockShapes shapes = new BlockShapes();
+    private final ShapedBlocks shaped = new ShapedBlocks(shapes);
     /** Where a block read from a section stands, for its glass's tint there. */
     private final BlockPos.MutableBlockPos reading = new BlockPos.MutableBlockPos();
     /** The level the grid is read from, as last drawn. */
@@ -39,6 +43,7 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
     /** The grids, glass's tints worked out from the sprites' means it shares with the surfaces' colours. */
     LevelOcclusion(SpriteMeans sprites) {
         glass = new GlassTints(sprites);
+        ships = new ShipGrids(shapes);
     }
 
     /**
@@ -53,7 +58,7 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
             this.level = level;
         }
         if (needed && level != null) {
-            grid.need(now, OcclusionGrid::new);
+            grid.need(now, () -> new OcclusionGrid(shapes));
         }
         OcclusionGrid kept = grid.at(now);
         if (kept != null) {
@@ -91,11 +96,13 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
             return;
         }
         boolean stopsLight = Occluders.stopsLight(state);
+        int shape = shaped.of(state);
         if (kept != null) {
             kept.set(pos.getX(), pos.getY(), pos.getZ(), stopsLight);
             kept.setTint(pos.getX(), pos.getY(), pos.getZ(), glass.of(state, level, pos));
+            kept.setShape(pos.getX(), pos.getY(), pos.getZ(), shape);
         }
-        ships.blockChanged(pos.getX(), pos.getY(), pos.getZ(), stopsLight);
+        ships.blockChanged(pos.getX(), pos.getY(), pos.getZ(), stopsLight, shape);
     }
 
     /** Has a chunk's sections read again, as it arrives in the client level, a ship's plot chunks among them. */
@@ -126,20 +133,21 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
     /**
      * Reads a section of the level into the grid's bits: none where its palette holds no block that stops light, all
      * where it holds nothing else, and otherwise block by block, with each other block's tint where the palette holds
-     * one that tints and the grid keeps tints.
+     * one that tints and the grid keeps tints, and its shape where the palette holds a block with one.
      */
     @Override
-    public boolean read(int sectionX, int sectionY, int sectionZ, long[] bits, int[] tints) {
+    public boolean read(int sectionX, int sectionY, int sectionZ, long[] bits, int[] tints, byte[] names) {
         LevelChunkSection section = section(sectionX, sectionY, sectionZ);
         if (section == null || section.hasOnlyAir()) {
             return false;
         }
         boolean stops = section.maybeHas(Occluders::stopsLight);
         boolean tinting = tints != null && section.maybeHas(Occluders::tints);
-        if (!stops && !tinting) {
+        boolean anyShaped = section.maybeHas(state -> shaped.of(state) != BlockShapes.NONE);
+        if (!stops && !tinting && !anyShaped) {
             return false;
         }
-        if (!tinting && !section.maybeHas(state -> !Occluders.stopsLight(state))) {
+        if (!tinting && !anyShaped && !section.maybeHas(state -> !Occluders.stopsLight(state))) {
             Arrays.fill(bits, ALL_STOP);
             return false;
         }
@@ -152,6 +160,8 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
             } else if (tinting && Occluders.tints(state)) {
                 tints[block] = tintOf(state, sectionX, sectionY, sectionZ, block);
                 tinted |= tints[block] != GlassTints.NONE;
+            } else if (anyShaped) {
+                names[block] = (byte) shaped.of(state);
             }
         }
         return tinted;

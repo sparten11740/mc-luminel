@@ -6,9 +6,10 @@ import net.minecraft.world.level.block.BeaconBeamBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * Which blocks stop Luminel's light, for the occlusion grid: a full opaque cube, as Veil's shadows count them, or a
- * block the game's own light cannot pass, as tinted glass. Stained glass and its panes tint it. On 1.21.1 the game
- * asks a block's place whether it is solid; every block answers from its state alone, so none is given.
+ * Which blocks stop Luminel's light whole, for the occlusion grid: a full opaque cube, as Veil's shadows count them,
+ * or a block the game's own light cannot pass, as tinted glass. Slabs, stairs, snow, doors and trapdoors stop it by
+ * their shapes ({@link ShapedBlocks}); glass and leaves let it through, stained glass and its panes tinting it. On
+ * 1.21.1 the game asks a block's place whether it is solid; every block answers from its state alone, so none is given.
  */
 public final class Occluders {
     /** The levels a block dims the game's light by when it lets none through. */

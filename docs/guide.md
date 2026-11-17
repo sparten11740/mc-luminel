@@ -312,7 +312,8 @@ is lit too, and so is anything drawn after water and glass that writes depth. Dr
 Every group casts shadows unless told otherwise: a full opaque block between a light and a surface keeps the light
 off it, with a soft edge. A light's own block never shadows it, so a light inside a lamp block lights the room round
 it. With Luminel's own renderer, light through stained glass or panes takes the glass's colour, and tinted glass
-stops it.
+stops it. Slabs, stairs and snow stop light by their shapes, and so do closed doors and trapdoors, though the game's
+own light passes them.
 
 ![A room lit magenta and cyan](images/room.jpg)
 *Each pillar's shadow from one light takes the other's colour.*

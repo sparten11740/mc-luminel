@@ -4,19 +4,24 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.LongBuffer;
 import java.util.Arrays;
+import java.util.function.BooleanSupplier;
 
 /**
  * Which blocks stop light, one bit a block, as a visibility volume reads them ({@link VisibilityVolume}): round the
  * camera ({@link OcclusionGrid}) or in a ship's plot ({@link ShipGrid}). A section's bits fill a slot of
  * {@link #SLOT_BYTES}, a block's bit its number within its section ({@link #inSection}), the lowest bit of each byte
  * first, so a row of 16 blocks along x is two bytes. A slot waiting to be read again keeps its bits until it is. A grid
- * keeping tints holds each block's ({@link GlassTints}) for the few sections holding any.
+ * keeping tints holds each block's ({@link GlassTints}) for the few sections holding any, and every grid each block's
+ * shape, for a block stopping light only in part ({@link BlockShapes}), for the sections holding any, a byte a block,
+ * while it has room for them.
  */
 abstract class Occupancy extends SectionSlots {
     /** A section's slot, in bytes: a bit a block. */
     static final int SLOT_BYTES = SECTION_VOLUME / Byte.SIZE;
     /** A section's bits as longs, which the level's reader fills. */
     static final int SECTION_LONGS = SECTION_VOLUME / Long.SIZE;
+    /** The bytes of a section's shapes, where it holds any: a byte a block. */
+    static final int SHAPE_BYTES = SECTION_VOLUME;
 
     /** A section's bits as the level's reader gives them, and the bytes read they go into. */
     private final long[] bits = new long[SECTION_LONGS];
@@ -25,11 +30,29 @@ abstract class Occupancy extends SectionSlots {
     private final int[][] tints;
     /** A section's tints as the level's reader gives them, or null for a grid keeping none. */
     private final int[] readingTints;
+    /** Each slot's shapes' names ({@link BlockShapes}), a block's by its number in its section, null for none. */
+    private final byte[][] shapes;
+    /** A section's shapes as the level's reader gives them. */
+    private final byte[] readingShapes = new byte[SHAPE_BYTES];
+    /** How many slots hold shapes. */
+    private int sectionsWithShapes;
+    /** The shapes the names stand for. */
+    private final BlockShapes named;
+    /** Whether the grid has room for another section's shapes; a section refused them lets light through them. */
+    private final BooleanSupplier roomForShapes;
 
-    Occupancy(Layout layout, int slots, boolean keepsTints) {
+    Occupancy(Layout layout, int slots, boolean keepsTints, BlockShapes named, BooleanSupplier roomForShapes) {
         super(layout, slots, SLOT_BYTES, false);
         tints = keepsTints ? new int[slots][] : null;
         readingTints = keepsTints ? new int[SECTION_VOLUME] : null;
+        shapes = new byte[slots][];
+        this.named = named;
+        this.roomForShapes = roomForShapes;
+    }
+
+    /** The shapes the grid's names stand for. */
+    final BlockShapes shapes() {
+        return named;
     }
 
     /**
@@ -74,6 +97,50 @@ abstract class Occupancy extends SectionSlots {
         markChanged(slot);
     }
 
+    /**
+     * Notes a block's shape ({@link BlockShapes}) by its coordinates, as {@link #set} notes whether it stops light;
+     * nothing where its section has no room for shapes.
+     */
+    public void setShape(int x, int y, int z, int shape) {
+        int slot = slotOf(x >> SECTION_SHIFT, y >> SECTION_SHIFT, z >> SECTION_SHIFT);
+        if (slot < 0 || !isRead(slot)) {
+            return;
+        }
+        int block = inSection(x, y, z);
+        byte[] section = shapes[slot];
+        if ((section == null ? BlockShapes.NONE : section[block] & 0xFF) == shape) {
+            return;
+        }
+        if (section == null && !roomForShapes.getAsBoolean()) {
+            return;
+        }
+        if (section == null) {
+            section = new byte[SHAPE_BYTES];
+            keepShapes(slot, section);
+        }
+        section[block] = (byte) shape;
+        if (shape == BlockShapes.NONE && none(section)) {
+            keepShapes(slot, null);
+        }
+        markChanged(slot);
+    }
+
+    /** Puts a slot's shapes in place, null for none, keeping the count of slots holding any. */
+    private void keepShapes(int slot, byte[] section) {
+        sectionsWithShapes += (section != null ? 1 : 0) - (shapes[slot] != null ? 1 : 0);
+        shapes[slot] = section;
+    }
+
+    /** Whether a section's shapes hold none. */
+    private static boolean none(byte[] section) {
+        for (byte shape : section) {
+            if (shape != BlockShapes.NONE) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** Whether a section's tints hold none. */
     private static boolean none(int[] section) {
         for (int tint : section) {
@@ -93,11 +160,32 @@ abstract class Occupancy extends SectionSlots {
         return tints == null || slot < 0 ? null : tints[slot];
     }
 
+    /**
+     * The shapes' names of the section holding the block at those coordinates, by each block's number in it
+     * ({@link #inSection}); null for a section holding none, or one not held.
+     */
+    final byte[] shapesOf(int x, int y, int z) {
+        int slot = slotOf(x >> SECTION_SHIFT, y >> SECTION_SHIFT, z >> SECTION_SHIFT);
+        return slot < 0 ? null : shapes[slot];
+    }
+
+    /** How many sections held hold shapes, {@link #SHAPE_BYTES} each. */
+    final int sectionsWithShapes() {
+        return sectionsWithShapes;
+    }
+
     /** Whether any section held between two blocks, given by their coordinates, holds a block that tints light. */
     final boolean anyTints(int leastX, int leastY, int leastZ, int mostX, int mostY, int mostZ) {
-        if (tints == null) {
-            return false;
-        }
+        return tints != null && anyHeld(tints, leastX, leastY, leastZ, mostX, mostY, mostZ);
+    }
+
+    /** Whether any section held between two blocks, given by their coordinates, holds a block with a shape. */
+    final boolean anyShapes(int leastX, int leastY, int leastZ, int mostX, int mostY, int mostZ) {
+        return sectionsWithShapes > 0 && anyHeld(shapes, leastX, leastY, leastZ, mostX, mostY, mostZ);
+    }
+
+    /** Whether any section held between two blocks, given by their coordinates, has its entry of {@code bySlot}. */
+    private boolean anyHeld(Object[] bySlot, int leastX, int leastY, int leastZ, int mostX, int mostY, int mostZ) {
         int fromX = leastX >> SECTION_SHIFT;
         int fromY = leastY >> SECTION_SHIFT;
         int fromZ = leastZ >> SECTION_SHIFT;
@@ -106,7 +194,7 @@ abstract class Occupancy extends SectionSlots {
         int count = acrossX * acrossY * ((mostZ >> SECTION_SHIFT) - fromZ + 1);
         for (int k = 0; k < count; k++) {
             int slot = slotOf(fromX + k % acrossX, fromY + k / acrossX % acrossY, fromZ + k / (acrossX * acrossY));
-            if (slot >= 0 && tints[slot] != null) {
+            if (slot >= 0 && bySlot[slot] != null) {
                 return true;
             }
         }
@@ -155,10 +243,29 @@ abstract class Occupancy extends SectionSlots {
         if (readingTints != null) {
             Arrays.fill(readingTints, GlassTints.NONE);
         }
-        boolean tinted = sections.read(sectionX, sectionY, sectionZ, bits, readingTints);
+        Arrays.fill(readingShapes, (byte) BlockShapes.NONE);
+        boolean tinted = sections.read(sectionX, sectionY, sectionZ, bits, readingTints, readingShapes);
         readingLongs.put(0, bits);
         storeTints(slot, tinted);
+        storeShapes(slot);
         store(slot);
+    }
+
+    /**
+     * Keeps the shapes just read in a slot, in its own array if it has one, none for a section without any or once the
+     * grid has no room, marking the slot changed if they differ.
+     */
+    private void storeShapes(int slot) {
+        boolean any = !none(readingShapes) && (shapes[slot] != null || roomForShapes.getAsBoolean());
+        if (!any && shapes[slot] == null || any && Arrays.equals(shapes[slot], readingShapes)) {
+            return;
+        }
+        if (any && shapes[slot] != null) {
+            System.arraycopy(readingShapes, 0, shapes[slot], 0, SHAPE_BYTES);
+        } else {
+            keepShapes(slot, any ? readingShapes.clone() : null);
+        }
+        markChanged(slot);
     }
 
     /** Keeps the tints just read in a slot, none for a section without any, marking the slot changed if they differ. */
@@ -182,5 +289,6 @@ abstract class Occupancy extends SectionSlots {
         if (tints != null) {
             tints[slot] = null;
         }
+        keepShapes(slot, null);
     }
 }

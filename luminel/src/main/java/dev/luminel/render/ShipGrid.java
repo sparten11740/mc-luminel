@@ -1,5 +1,6 @@
 package dev.luminel.render;
 
+import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
 
 /**
@@ -45,22 +46,24 @@ public final class ShipGrid extends Occupancy {
         }
     }
 
-    private ShipGrid(Box box) {
-        super(box, box.sectionsInOrder(), false);
+    private ShipGrid(Box box, BlockShapes shapes, BooleanSupplier roomForShapes) {
+        super(box, box.sectionsInOrder(), false, shapes, roomForShapes);
         this.box = box;
     }
 
     /**
      * The grid for a ship whose blocks fill that box of its plot, its least block's x, y and z and its most's,
-     * inclusive, in level blocks; null when the box is empty or would take more than {@link #MOST_SECTIONS} sections.
+     * inclusive, in level blocks, naming blocks' shapes by {@code shapes} while it has room for them; null when the box
+     * is empty or would take more than {@link #MOST_SECTIONS} sections.
      */
-    public static ShipGrid over(int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
+    public static ShipGrid over(int minX, int minY, int minZ, int maxX, int maxY, int maxZ, BlockShapes shapes,
+        BooleanSupplier roomForShapes) {
         long sections = sectionsOver(minX, minY, minZ, maxX, maxY, maxZ);
         if (sections <= 0 || sections > MOST_SECTIONS) {
             return null;
         }
         return new ShipGrid(new Box(section(minX - GROWN), section(minY - GROWN), section(minZ - GROWN),
-            (int) sections(minX, maxX), (int) sections(minY, maxY), (int) sections(minZ, maxZ)));
+            (int) sections(minX, maxX), (int) sections(minY, maxY), (int) sections(minZ, maxZ)), shapes, roomForShapes);
     }
 
     /**

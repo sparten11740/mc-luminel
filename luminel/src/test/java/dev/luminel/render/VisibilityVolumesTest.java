@@ -164,7 +164,7 @@ class VisibilityVolumesTest {
         VisibilityVolumes volumes = new VisibilityVolumes(() -> now);
         DrawnLight light = new TestLight(100.5, 70.5, -199.5, 8, true);
         OcclusionGrid.Sections floor = VisibilityVolumesTest::readFloor;
-        OcclusionGrid grid = new OcclusionGrid();
+        OcclusionGrid grid = new OcclusionGrid(new BlockShapes());
         grid.follow(CAMERA.x, CAMERA.y, CAMERA.z);
         grid.update(floor, Long.MAX_VALUE / 2, () -> now);
         List<Integer> uploads = new ArrayList<>();
@@ -304,14 +304,14 @@ class VisibilityVolumesTest {
 
     /** A grid round the camera, every section read, holding no block that stops light. */
     private OcclusionGrid grid() {
-        OcclusionGrid grid = new OcclusionGrid();
+        OcclusionGrid grid = new OcclusionGrid(new BlockShapes());
         grid.follow(CAMERA.x, CAMERA.y, CAMERA.z);
-        grid.update((x, y, z, bits, tints) -> false, Long.MAX_VALUE / 2, () -> now);
+        grid.update((x, y, z, bits, tints, shapes) -> false, Long.MAX_VALUE / 2, () -> now);
         return grid;
     }
 
     /** A level whose sections at section y 4 have their first block stop light. */
-    private static boolean readFloor(int sectionX, int sectionY, int sectionZ, long[] bits, int[] tints) {
+    private static boolean readFloor(int sectionX, int sectionY, int sectionZ, long[] bits, int[] tints, byte[] names) {
         bits[0] = sectionY == 4 ? 1L : 0L;
         return false;
     }
