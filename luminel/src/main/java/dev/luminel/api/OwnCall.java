@@ -4,7 +4,7 @@ import java.util.function.Consumer;
 
 /**
  * What a mod handed {@link LuminelApi#drawAfterLights}, as Luminel calls it: in a call of its own, so a quad it leaves
- * short, returning or throwing, is dropped and never takes another mod's corners.
+ * short is dropped, all its quads are if it throws, and none takes another mod's corners.
  */
 final class OwnCall implements Consumer<LitFrame> {
     private final Consumer<LitFrame> drawing;

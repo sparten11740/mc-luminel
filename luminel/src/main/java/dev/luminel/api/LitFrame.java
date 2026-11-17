@@ -65,9 +65,9 @@ public final class LitFrame {
 
     /**
      * Quads blended over the picture by their alpha, drawn back to front once every mod has been called. They go
-     * ahead of translucent blocks and write no depth, so a glow hung in the air shows behind water or stained glass
-     * farther back. Where Luminel draws once those are drawn (26.3 without its mixin, a shader pack's picture), they
-     * go over them.
+     * under water and glass, which tint them; as they write no depth, even glass farther back covers a glow hung in
+     * mid-air. Where Luminel draws once those are drawn (26.3 without its mixin, a shader pack's picture), they go
+     * over them.
      */
     public LitQuads quads() {
         return quads;

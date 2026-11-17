@@ -5,7 +5,7 @@ import java.nio.ByteBuffer;
 /**
  * Coloured quads a mod draws over Luminel's light, from {@link LitFrame#quads}, {@link LitFrame#additiveQuads} or
  * {@link LitFrame#overlayQuads}: untextured, their corners' colours blended across them, never shaded by Luminel's
- * light or the game's, seen from both sides, hidden behind what the world shows nearer and faded by the game's fog.
+ * light or the game's, seen from both sides, hidden behind nearer blocks and faded by the game's fog.
  * Luminel draws every mod's together once each has been called, back to front; past {@link #max()} the last added are
  * dropped, so a mod adds first those it most wants. A frame's {@code quads} and {@code additiveQuads} hold the same
  * quads, so a quad's corners may come from either; its {@code overlayQuads} hold their own.
