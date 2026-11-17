@@ -1629,3 +1629,26 @@ renderer.
 
 Not played: Fabric under any renderer; 26.1.2 and 26.2; Iris without a pack on 1.21.1, whose mixed order keeps
 NeoForge's, and on 26.x; a pack's own particle and hand programs, which Luminel leaves alone.
+
+## The hand beside lights standing in, 17 Nov 2026
+
+The hand's lightmap added a light standing in for its blocks' game light at its full colour over that warm light. It
+now takes the blocks' share of each texel over as particles do (docs/plan.md 5). `hand`'s last row holds white wool in
+hand with a light-blue light (4090ff, reach 3) at the eye, read alone, then in a light block of level 12 there lit
+plainly and told to stand in for it; the wool's colour and its red share:
+
+| | alone, no block | in the block, lit plainly | standing in |
+|---|---|---|---|
+| 1.21.11 NeoForge | 96,155,185 (0.221) | 185,187,187 (0.330) | 100,161,191 (0.221) |
+| 26.3 NeoForge | 96,155,185 (0.221) | 185,187,187 (0.330) | 100,161,192 (0.221) |
+| 1.21.1 NeoForge, Sable 2.0.6 | 131,207,236 (0.229) | 233,235,236 (0.330) | 131,207,236 (0.229) |
+
+Lit plainly is what the hand read standing in before: near white, the consumer's pale lavender. The screenshots show
+the wool white lit plainly and light blue standing in. The rest of `hand` read as before (+92 to +95 at the eye, +130
+on 1.21.1; behind +0). `particles`, every stand-in check (`stand-in`, `stand-in-warm`, `stand-in-fade`,
+`stand-in-facing`, `stand-in-graze`, `stand-in-item`, `own-glow`, `stand-in-first`) and `quiet` held on 1.21.11 and
+26.3 NeoForge and on 1.21.1 NeoForge with Sable, after the particle helpers took a share of each light (1 for
+particles). `/luminel status` in game read "particles on, none drawn by Luminel's shader, hand on, no light at the
+eye" with no light and "hand lit" by a test light at the player. Not played: Fabric, a camera rolled by a mod (the
+facing's NaN at 90 degrees of roll is fixed by its maths, not seen), and cost, which adds a second pass over the
+lights round the camera only where one stands in.
