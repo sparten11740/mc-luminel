@@ -17,10 +17,14 @@ public final class Occluders {
     private Occluders() {
     }
 
-    /** Whether a block in that state stops light: it fills its cube and hides what is behind it, or dims wholly. */
+    /** Whether a block in that state stops light: a full cube, or one dimming the game's light wholly. */
     public static boolean stopsLight(BlockState state) {
-        return state.canOcclude() && state.isSolidRender(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)
-            || LightRules.dims(state) >= DIMS_WHOLLY;
+        return fullCube(state) || LightRules.dims(state) >= DIMS_WHOLLY;
+    }
+
+    /** Whether a block in that state hides what is behind it and fills its whole cube, as Veil's grid counts it. */
+    public static boolean fullCube(BlockState state) {
+        return state.canOcclude() && state.isSolidRender(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
     }
 
     /** Whether a block in that state tints the light passing it: one that colours a beacon's beam. */

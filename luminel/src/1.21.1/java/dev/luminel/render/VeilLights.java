@@ -265,7 +265,7 @@ final class VeilLights {
     /** Whether the block at a place in the world stops light, as Veil's grid counts it. */
     private boolean stopsLight(double x, double y, double z) {
         ClientLevel level = Minecraft.getInstance().level;
-        return level != null && Occluders.stopsLight(level.getBlockState(block.set(x, y, z)));
+        return level != null && Occluders.fullCube(level.getBlockState(block.set(x, y, z)));
     }
 
     /** Gives one of Veil's lights the light's colour, and that brightness. */
