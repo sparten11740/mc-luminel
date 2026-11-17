@@ -2146,3 +2146,11 @@ lights 0.452 ms with another agent's client running; played again it held (0.717
 icing 102, 99 and 100 by the game's light alone and within 2 of that on every tick. Rebased onto the partial blocks
 (3d72194), the stand-in checks, `own-glow`, `walls`, `mounted`, `strip-room` and `quiet` held again on 1.21.11
 (`strip-room` 4.8, 7.1 and 7.6 ms). The cost and the pictures are in docs/plan.md 5, dense stand-ins.
+
+## A stand-in pixel's strongest light per channel, 17 Nov 2026
+
+The strongest and the next most kept channel by channel, with the growing decided in two steps, played on 1.21.11 and
+26.3 NeoForge and on 1.21.1 NeoForge with Sable 2.0.6: the stand-in checks, `own-glow`, `stand-in-first`, the three
+glass checks of a light standing in, `colours` and `quiet`, all held on each, `quiet` with Sable's Veil reading the
+shader. Shots of a wall of red and green strips standing in, under the shader before and this in turn, read within 3
+of 255 at night and within 1 at noon, as two shots under one did.
