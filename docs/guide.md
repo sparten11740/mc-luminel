@@ -368,7 +368,8 @@ final class LuminelHalos {
   such glass farther back; on 26.3 it shows in front.
 - Quads are drawn back to front, so add the ones you most want first: a frame draws at most `LitQuads.max()`, every
   mod's together, and past that `corner` answers false and the last added are dropped. A quad left short of four
-  corners when your call returns is dropped.
+  corners when your call returns is dropped. The order goes by each quad's middle, so a long beam beside a small glow
+  may sort wrongly; split a long quad into shorter ones if they overlap.
 - For anything quads cannot draw, use your own code in the same call: the model-view matrix is the level's view
   (`frame.view()`), and places are given less the camera's (`frame.cameraX()`).
 - In a test, make a `LitFrame`, hand it to your drawing and read `frame.quads().size()` and `corners()`.
