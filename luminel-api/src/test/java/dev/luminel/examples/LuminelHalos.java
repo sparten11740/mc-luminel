@@ -28,6 +28,9 @@ final class LuminelHalos {
 
     /** A soft halo on the floor round a lamp: four strips, each at full colour by the lamp and gone at the edge. */
     static void floor(LitQuads quads, double x, double y, double z, int rgb, float strength) {
+        if (!quads.room(4)) {
+            return;
+        }
         int near = Math.round(96 * strength) << 24 | rgb;
         for (int side = 0; side < 4; side++) {
             double ax = side < 2 ? -1 : 1;

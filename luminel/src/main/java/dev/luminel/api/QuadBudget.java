@@ -48,6 +48,17 @@ final class QuadBudget {
         begun--;
     }
 
+    /** Whether that many more quads may be begun. */
+    boolean room(int quads) {
+        return MAX_QUADS - begun >= quads;
+    }
+
+    /** That many whole quads were dropped, and give their room back. */
+    void drop(int quads) {
+        begun -= quads;
+        whole -= quads;
+    }
+
     void beginCall() {
         called = true;
         inCall = true;

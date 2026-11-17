@@ -23,12 +23,25 @@ public final class LitQuads {
 
     /**
      * The next corner of a quad, four to a quad in order round it, at a place in the world, in a colour, aarrggbb,
-     * blended between corners. False once the frame holds {@link #max()} quads, and the quad is dropped. A quad left
-     * short of four corners when the call returns is not drawn. Throws IllegalStateException off the client's main
-     * thread, or once the call the frame was handed in has returned.
+     * blended between corners. False once the frame holds {@link #max()} quads, and the quad is dropped; a quad takes
+     * its room with its first corner, so its other three follow that one. A quad left short of four corners when the
+     * call returns is not drawn, nor is any quad of a call that throws. Throws IllegalStateException off the client's
+     * main thread, or once the call the frame was handed in has returned.
      */
     public boolean corner(double x, double y, double z, int argb) {
         return batch.corner(x, y, z, argb, additive);
+    }
+
+    /**
+     * Whether that many more whole quads fit in the frame, every mod's and batch's together, a quad begun counting as
+     * taken: ask before a shape of several quads to draw all of it or none. Throws as {@link #corner} does.
+     */
+    public boolean room(int quads) {
+        if (quads < 0) {
+            throw new IllegalArgumentException("Room is asked for no quads or more, not " + quads);
+        }
+        budget.check();
+        return budget.room(quads);
     }
 
     /**

@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LitFrame;
+import dev.luminel.api.LitQuads;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import dev.luminel.api.PoseSource;
@@ -30,6 +31,8 @@ import org.junit.jupiter.api.Test;
 class GuideExamplesTest {
     /** How close two coordinates must be to count as the same, in blocks. */
     private static final double CLOSE = 1e-9;
+    /** The same for a corner stored as a float from the camera, in blocks. */
+    private static final float CLOSE_FLOAT = 1e-5F;
 
     private final LightOwner mymod = LuminelApi.owner("mymod");
     /** The test kit the API is started with, reset before each test. */
@@ -210,6 +213,39 @@ class GuideExamplesTest {
         assertEquals(48, corners.get(12), "red times that alpha");
         assertEquals(-1F, corners.getFloat(3 * 16), "the fourth corner at the halo's edge");
         assertEquals(0, corners.getInt(3 * 16 + 12), "and clear there");
+    }
+
+    @Test
+    void aHaloIsDrawnWholeOrNotAtAll() {
+        LitFrame frame = new LitFrame(new Matrix4f(), 4, 64, -2, 0F);
+        fill(frame.quads(), LitQuads.max() - 3);
+        LuminelHalos.floor(frame.quads(), 4.5, 64.5, -1.5, 0xFFAA33, 0.5F);
+        assertEquals(LitQuads.max() - 3, frame.quads().size(), "no room for its four strips");
+    }
+
+    @Test
+    void aPlacementPreviewDrawsTheFacesTheCameraSeesWholeOrNotAtAll() {
+        LitFrame frame = new LitFrame(new Matrix4f(), 0, 70, 0, 0F);
+        PlacementPreview.draw(frame, new BlockPos(4, 64, -2), 0x6033AAFF);
+        ByteBuffer corners = frame.overlayQuads().corners();
+        assertEquals(3 * 4 * 16, corners.remaining(), "three faces, as overlay quads");
+        assertEquals(3.998F, corners.getFloat(0), CLOSE_FLOAT, "the west face first, as the camera lies west");
+        assertEquals(-4.998F, corners.getFloat(4 * 16 + 4), CLOSE_FLOAT, "then the top, as the camera lies above");
+        assertEquals(-0.998F, corners.getFloat(8 * 16 + 8), CLOSE_FLOAT, "then the south face, the camera south");
+        LitFrame full = new LitFrame(new Matrix4f(), 0, 70, 0, 0F);
+        fill(full.quads(), LitQuads.max() - 2);
+        PlacementPreview.draw(full, new BlockPos(4, 64, -2), 0x6033AAFF);
+        assertEquals(0, full.overlayQuads().corners().remaining(), "no room for all three faces, so none");
+    }
+
+    /** That many quads, each a square on the ground. */
+    private static void fill(LitQuads quads, int count) {
+        for (int quad = 0; quad < count; quad++) {
+            quads.corner(0, 0, 0, 0xFFFFFFFF);
+            quads.corner(0, 0, 1, 0xFFFFFFFF);
+            quads.corner(1, 0, 1, 0xFFFFFFFF);
+            quads.corner(1, 0, 0, 0xFFFFFFFF);
+        }
     }
 
     private static void assertClose(Vector3d expected, Vector3d actual) {

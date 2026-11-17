@@ -237,6 +237,17 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   clouds and weather, in targets of their own, do not hide an overlay behind them; no additive overlay, no lines, no
   writing of depth (it would cut later translucents). Rejected: a cap of its own, which hides which batch loses
   quads; drawing after the GUI.
+- **Room for a shape, and a call that throws** (decided 17 November 2026, the design reviewed by the consumer;
+  0.1.0-alpha.9). A mod drawing a box or a preview at the cap drew part of it: `corner` answers a corner at a time,
+  and a mod kept the state across its quads. `LitQuads.room(quads)` says whether that many more whole quads fit, a
+  quad begun counting, every batch's together; a query, as nothing else adds during a mod's call. A quad was already
+  whole or nothing at the cap, its room taken with its first corner, which the javadoc now says. A call that throws
+  now loses every quad it added, in all three batches, its room given back (`QuadBatch.dropCall`, from a mark at the
+  call's start), where its whole quads stayed and one frame could show part of a shape before the drawing was
+  dropped. Not played in game: the unit tests and the kit's contract test hold it, and no picture changes but a
+  throwing mod's. Rejected: `quad(...)` with one colour for its twelve coordinates, which `room` makes unneeded and
+  which cannot draw a halo's fade; a `box`, as mods want different faces (all six, those facing the camera, edges);
+  corners given from the camera, one addition in the mod and no precision lost.
 - **Flashes** (decided 15 November 2026): `group.flash(light, ticks)` lights a light for a moment with no handle, for
   muzzle flashes, sparks and spells' impacts: drawn at full strength at once (the one light that does not fade in),
   it stays its ticks from the first frame that draws it, then fades out over three as a removed light does (counted
@@ -348,7 +359,7 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   kit both start from. 0.1.0-alpha.6 adds the quads a mod draws at the moment after the lights (`LitQuads`, section 3).
   0.1.0-alpha.7 adds a handle for each drawing after the lights (`LitDrawing`, section 3), keeping the call that
   returned none, deprecated. 0.1.0-alpha.8 adds the quads drawn once translucent blocks are (`LitFrame.overlayQuads`,
-  section 3).
+  section 3). 0.1.0-alpha.9 adds `LitQuads.room` (section 3).
 - A compatibility gate (decided 15 November 2026): `luminel-api/api/luminel-api.api` holds the API's public and
   protected signatures, read from the compiled classes by the toolchain's javap with constants' values, a sealed
   class with what it permits and deprecations marked (javap's verbose text alone says them), each class's members

@@ -45,10 +45,10 @@ the build: change the example and its copy together, and the guide's prose with 
   it has rested, a light taking its blocks over gradually from the frame the light without them is shown), whether each
   light is drawn and at what fade (the frame's own, worked out by the game's timer before the frame's lights are
   chosen, as a mod's renderer asks), the moment after the lights as mods are told of it (in the order handed over,
-  one that throws dropped and its handle saying so, one removed no longer called, a quad it left short taking no
-  corner of the next mod's), mods' quads as drawn (back to front, a quad's corners together, quads as far off in the
-  order added, the cap still keeping the first added, the overlay quads among themselves), the frame's pick of a
-  backend
+  one that throws dropped and its handle saying so, and none of its quads drawn, one removed no longer called, a quad
+  it left short taking no corner of the next mod's), mods' quads as drawn (back to front, a quad's corners together,
+  quads as far off in the order added, the cap still keeping the first added, the overlay quads among themselves), the
+  frame's pick of a backend
   (made before the level, kept as the frame is drawn), leases, ranking (the best found without ranking them all, as a
   full sort ranks them),
   each owner's cap (past 4,096 its farthest set aside whatever order they came in, a light placed later in play if
@@ -107,7 +107,8 @@ the build: change the example and its copy together, and the guide's prose with 
   `checkApiSources`, part of the build, refuses Minecraft, loader and Stonecutter names in the API's sources, and its
   unit tests (`luminel-api/src/test`, JUnit) check the lights and the status as values, a frame's quads as a mod
   adds them (corners from the camera, colours times their alpha, one count for both views, the overlay quads apart
-  under the same cap, a quad left short dropped as its call ends, the cap, who may add when), the API before and as
+  under the same cap, a quad left short dropped as its call ends, every quad of a call that throws, the cap and the
+  room under it, who may add when), the API before and as
   Luminel
   starts, a group given lights both by `add` and by `set` logged once for its mod, its version against the library's,
   the Java examples of the README and the guide (`docs/guide.md`), held

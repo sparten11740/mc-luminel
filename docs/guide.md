@@ -15,7 +15,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("dev.luminel:luminel-api:0.1.0-alpha.8")
+    compileOnly("dev.luminel:luminel-api:0.1.0-alpha.9")
 }
 ```
 
@@ -28,7 +28,7 @@ Luminel optional, on the client only:
 [[dependencies.mymod]]
 modId = "luminel"
 type = "optional"
-versionRange = "[0.1.0-alpha.8,0.2-alpha)"
+versionRange = "[0.1.0-alpha.9,0.2-alpha)"
 ordering = "NONE"
 side = "CLIENT"
 ```
@@ -36,8 +36,8 @@ side = "CLIENT"
 In `fabric.mod.json`:
 
 ```json
-"suggests": { "luminel": ">=0.1.0-alpha.8 <0.2.0-" },
-"breaks": { "luminel": ["<0.1.0-alpha.8", ">=0.2.0-"] }
+"suggests": { "luminel": ">=0.1.0-alpha.9 <0.2.0-" },
+"breaks": { "luminel": ["<0.1.0-alpha.9", ">=0.2.0-"] }
 ```
 
 The lower bound is the version you compiled against: alphas add calls, and `LuminelApi.atLeast(major, minor)` can't
@@ -271,6 +271,9 @@ final class LuminelHalos {
 
     /** A soft halo on the floor round a lamp: four strips, each at full colour by the lamp and gone at the edge. */
     static void floor(LitQuads quads, double x, double y, double z, int rgb, float strength) {
+        if (!quads.room(4)) {
+            return;
+        }
         int near = Math.round(96 * strength) << 24 | rgb;
         for (int side = 0; side < 4; side++) {
             double ax = side < 2 ? -1 : 1;
@@ -295,7 +298,8 @@ final class LuminelHalos {
   shows behind glass farther back. `additiveQuads()` only add light. `overlayQuads()`, for a placement preview or a
   selection box, are drawn after water and glass, over them in their own colour.
 - Quads are drawn back to front by their middles, so split a long one that overlaps others. Past `LitQuads.max()` a
-  frame, every mod's together, `corner` answers false and the last added are dropped: add those you most want first.
+  frame, every mod's together, the last added are dropped: add those you most want first, and ask `room(n)` before a
+  shape of n quads. A placement preview asks `room(3)` and adds the faces of its block that face the camera.
 
 When Luminel's light and each batch go on:
 

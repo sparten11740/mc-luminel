@@ -88,11 +88,20 @@ public final class LitFrame {
         return overlayQuads;
     }
 
-    /** Hands the frame to one mod's drawing, whose quads start afresh; one it leaves short is dropped. */
+    /**
+     * Hands the frame to one mod's drawing, whose quads start afresh; one it leaves short is dropped, and all of them
+     * if it throws.
+     */
     void call(Consumer<LitFrame> drawing) {
         budget.beginCall();
+        batch.beginCall();
+        overlayBatch.beginCall();
         try {
             drawing.accept(this);
+        } catch (Throwable failure) {
+            batch.dropCall();
+            overlayBatch.dropCall();
+            throw failure;
         } finally {
             batch.endCall();
             overlayBatch.endCall();

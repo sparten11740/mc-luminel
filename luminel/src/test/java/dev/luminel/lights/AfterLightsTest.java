@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
 /**
  * The moment after the lights, as mods are told of it: each called with the frame, which keeps a copy of its view, in
  * the order handed over; one that throws or calls a method this Luminel lacks is dropped and stops no other, its handle
- * saying so, and a quad one leaves short never takes the next one's corners.
+ * saying so, a quad one leaves short never takes the next one's corners, and one that throws leaves no quad.
  */
 class AfterLightsTest {
     /** The status of a frame whose backend lays the light on the picture itself, as Luminel's own renderer does. */
@@ -135,6 +135,31 @@ class AfterLightsTest {
         assertEquals(1, frame.quads().size());
         assertEquals(5F, frame.quads().corners().getFloat(0), "the whole quad is the third mod's own");
         assertThrows(IllegalStateException.class, () -> blueQuad(frame), "the calls over, the frame takes no more");
+    }
+
+    @Test
+    void noQuadOfAModWhoseCallThrowsIsDrawn() {
+        LuminelApi.drawAfterLights(AfterLightsTest::blueQuad);
+        LuminelApi.drawAfterLights(frame -> {
+            redQuad(frame);
+            frame.overlayQuads().corner(2, 0, 0, 0xFFFF0000);
+            frame.overlayQuads().corner(2, 0, 1, 0xFFFF0000);
+            frame.overlayQuads().corner(3, 0, 1, 0xFFFF0000);
+            frame.overlayQuads().corner(3, 0, 0, 0xFFFF0000);
+            throw new IllegalStateException("a mod's mistake, its box half drawn");
+        });
+        LitFrame frame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
+        registry.announce(frame);
+        assertEquals(1, frame.quads().size(), "the first mod's quad alone");
+        assertEquals(5F, frame.quads().corners().getFloat(0));
+        assertEquals(0, frame.overlayQuads().corners().remaining());
+    }
+
+    private static void redQuad(LitFrame frame) {
+        frame.quads().corner(1, 0, 0, 0xFFFF0000);
+        frame.quads().corner(1, 0, 1, 0xFFFF0000);
+        frame.quads().corner(2, 0, 1, 0xFFFF0000);
+        frame.quads().corner(2, 0, 0, 0xFFFF0000);
     }
 
     private static void blueQuad(LitFrame frame) {

@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 /**
  * A frame's quads as a mod adds them and Luminel reads them: corners from the camera, colours times their alpha, one
  * count for both views, the overlay quads apart under the same cap, a quad left short dropped as its mod's call ends,
- * the cap, and who may add when.
+ * every quad of a call that throws dropped, the cap and the room left under it, and who may add when.
  */
 class LitQuadsTest {
     private static final int CORNER_BYTES = 16;
@@ -122,6 +122,70 @@ class LitQuadsTest {
         frame.call(called -> quad(called.quads(), 110, 0xFF0000FF));
         assertEquals(1, frame.quads().size());
         assertEquals(10F, frame.quads().corners().getFloat(0));
+    }
+
+    @Test
+    void everyQuadOfACallThatThrowsIsDroppedAndItsRoomGivenBack() {
+        frame.call(called -> quad(called.quads(), 100, 0xFFFF0000));
+        assertThrows(IllegalStateException.class, () -> frame.call(called -> {
+            quad(called.quads(), 102, 0xFFFF0000);
+            quad(called.overlayQuads(), 104, 0xFFFF0000);
+            quad(called.additiveQuads(), 106, 0xFFFF0000);
+            called.quads().corner(108, 64, -20, 0xFFFF0000);
+            throw new IllegalStateException("a mod's mistake");
+        }));
+        frame.call(called -> quad(called.overlayQuads(), 110, 0xFF0000FF));
+        assertEquals(2, frame.quads().size(), "the first call's quad and the third's");
+        assertEquals(QUAD_BYTES, frame.quads().corners().remaining());
+        assertEquals(0F, frame.quads().corners().getFloat(0));
+        assertEquals(QUAD_BYTES, frame.overlayQuads().corners().remaining());
+        assertEquals(10F, frame.overlayQuads().corners().getFloat(0), "the third call's quad takes the first place");
+        frame.call(called -> {
+            assertTrue(called.quads().room(LitQuads.max() - 2), "the dropped quads' room given back");
+            assertFalse(called.quads().room(LitQuads.max() - 1));
+        });
+    }
+
+    @Test
+    void roomCountsEveryBatchAndAQuadBegun() {
+        for (int at = 0; at < LitQuads.max() - 3; at++) {
+            quad(frame.quads(), 100, 0xFFFFFFFF);
+        }
+        quad(frame.overlayQuads(), 100, 0xFFFFFFFF);
+        assertTrue(frame.quads().room(2));
+        assertTrue(frame.quads().room(0));
+        frame.additiveQuads().corner(100, 64, -20, 0xFFFFFFFF);
+        assertTrue(frame.overlayQuads().room(1));
+        assertFalse(frame.overlayQuads().room(2), "the quad begun has taken its room");
+        assertFalse(frame.quads().room(LitQuads.max()));
+    }
+
+    @Test
+    void roomForQuadsSaysWhetherAllOfThemGoIn() {
+        for (int at = 0; at < LitQuads.max() - 2; at++) {
+            quad(frame.quads(), 100, 0xFFFFFFFF);
+        }
+        assertFalse(frame.overlayQuads().room(3));
+        assertTrue(frame.overlayQuads().room(2));
+        quad(frame.overlayQuads(), 100, 0xFFFFFFFF);
+        quad(frame.overlayQuads(), 100, 0xFFFFFFFF);
+        assertEquals(LitQuads.max(), frame.quads().size());
+        assertFalse(frame.quads().room(1));
+    }
+
+    @Test
+    void roomIsAskedForNoneOrMoreAndOnlyWhereACornerMayBeAdded() throws InterruptedException {
+        assertThrows(IllegalArgumentException.class, () -> frame.quads().room(-1));
+        AtomicReference<LitQuads> kept = new AtomicReference<>();
+        frame.call(called -> kept.set(called.quads()));
+        assertThrows(IllegalStateException.class, () -> kept.get().room(1));
+        AtomicReference<Throwable> thrown = new AtomicReference<>();
+        LitFrame another = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
+        Thread other = new Thread(() -> another.quads().room(1));
+        other.setUncaughtExceptionHandler((thread, failure) -> thrown.set(failure));
+        other.start();
+        other.join();
+        assertTrue(thrown.get() instanceof IllegalStateException);
     }
 
     @Test

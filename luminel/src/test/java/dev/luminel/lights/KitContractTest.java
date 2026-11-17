@@ -108,20 +108,32 @@ class KitContractTest {
     }
 
     @Test
-    void bothLetGoOfADrawingAfterTheLightsThatThrowsOrIsRemoved() {
+    void bothLetGoOfADrawingAfterTheLightsThatThrowsOrIsRemovedAndDropTheQuadsOfOneThatThrows() {
         registry.publish(LightStatus.none().backend("depth").drawing(true).afterLights(true));
         LitDrawing throwing = LuminelApi.drawAfterLights(frame -> {
+            square(frame, 1);
             throw new IllegalStateException("a mod's mistake");
         });
         LitDrawing removed = LuminelApi.drawAfterLights(frame -> { });
-        LitDrawing kept = LuminelApi.drawAfterLights(frame -> { });
+        LitDrawing kept = LuminelApi.drawAfterLights(frame -> square(frame, 5));
         removed.remove();
         LitFrame frame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
+        LitFrame kitFrame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
         registry.announce(frame);
-        assertThrows(IllegalStateException.class, () -> kit.callAfterLights(frame));
+        assertThrows(IllegalStateException.class, () -> kit.callAfterLights(kitFrame));
         assertFalse(throwing.called());
         assertFalse(removed.called());
         assertTrue(kept.called());
+        assertEquals(1, frame.quads().size(), "the kept drawing's square alone");
+        assertEquals(frame.quads().corners(), kitFrame.quads().corners());
+    }
+
+    /** A white square a block wide, that many blocks east. */
+    private static void square(LitFrame frame, double east) {
+        frame.quads().corner(east, 0, 0, 0xFFFFFFFF);
+        frame.quads().corner(east, 0, 1, 0xFFFFFFFF);
+        frame.quads().corner(east + 1, 0, 1, 0xFFFFFFFF);
+        frame.quads().corner(east + 1, 0, 0, 0xFFFFFFFF);
     }
 
     /** A group the script plays, compared after each step. */

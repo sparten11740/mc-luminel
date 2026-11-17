@@ -6,7 +6,7 @@ import java.nio.ByteOrder;
 /**
  * One batch of a frame's quads, every mod's in one buffer in the order added, as {@link LitQuads} adds them; Luminel
  * draws them back to front. A quad counts once its fourth corner is in; one left short when a mod's call ends is
- * dropped.
+ * dropped, and so is every quad of a call that throws.
  */
 final class QuadBatch {
     /** The bytes of a corner: x, y and z as floats, then red, green, blue and alpha. */
@@ -27,6 +27,8 @@ final class QuadBatch {
     /** The corners of the quads so far and of the one being added; null until the first corner. */
     private ByteBuffer corners;
     private int quads;
+    /** The whole quads before the mod's call now running, which a call that throws goes back to. */
+    private int quadsBeforeCall;
     /** How many corners of the quad being added are in, fewer than four. */
     private int cornersIn;
     /** Whether the quad being added came past the most a frame draws, so its corners are dropped. */
@@ -89,6 +91,17 @@ final class QuadBatch {
             grown.put(0, corners, 0, corners.capacity());
         }
         corners = grown;
+    }
+
+    /** Marks where a mod's call begins, which a call that throws goes back to. */
+    void beginCall() {
+        quadsBeforeCall = quads;
+    }
+
+    /** The mod's call has thrown: every whole quad it added is dropped too. */
+    void dropCall() {
+        budget.drop(quads - quadsBeforeCall);
+        quads = quadsBeforeCall;
     }
 
     /** A mod's call has returned or thrown: a quad it left short is dropped, the next corner starting one. */
