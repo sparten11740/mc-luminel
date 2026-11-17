@@ -2,7 +2,8 @@
 // depth_lights_inputs.glsl, occlusion.glsl and game_light.glsl, defines luminelLightmapColour and luminelFog, declares
 // inverseProjection and fragColor, then imports this. MAX_LIGHTS is the room in the lights' block; LUMINEL_SHIP_SHADOWS
 // with MAX_SHIP_SHADOWS reads Sable's ships' shadows; STAND_IN, for a frame with a light standing in for its block's
-// game light, writes the finished colour unblended (see main).
+// game light, writes the finished colour unblended (see main); TRANSLUCENT is the second pass, over the translucent
+// geometry drawn since the first, read with DepthBeforeSampler.
 //
 // A pixel's view-space position comes back from its depth; it tries the lights reaching round the camera and those its
 // tile lists, is let go if none reaches it, and otherwise rebuilds its normal once. Each light takes on the surface's
@@ -69,6 +70,15 @@ LuminelShipShadow shipShadowOf(int entry) {
 float shipVisibility(LuminelVolumePlace at, vec3 lit, int entry) {
     return entry > 0 ? luminelShipVisibility(at, lit, shipShadowOf(entry)) : 1.0;
 }
+#endif
+
+#ifdef TRANSLUCENT
+// How much of a light a translucent surface takes, as the pass cannot tell how much of the picture there is the
+// surface and how much the lit floor behind it.
+const float LUMINEL_TRANSLUCENT_STRENGTH = 0.4;
+// The least a translucent surface lies before what was drawn behind it, in blocks: nearer is a block's outline or a
+// decal on it, drawn a hair before the surface, and keeps the surface's light.
+const float LUMINEL_TRANSLUCENT_LEAST_GAP = 1.0 / 32.0;
 #endif
 
 // How far the game's fog hides a pixel for no light to be worked out there.
@@ -150,10 +160,23 @@ int listedLight(int entry) {
     return luminelListedLight(texelFetch(TileSampler, luminelTileTexel(entry), 0));
 }
 
+// The way from a pixel to the nearest point of a light's stretch.
+vec3 toNearest(int light, Lit lit) {
+    vec3 toStart = Lights[light * 4].xyz - lit.position;
+    vec3 along = Lights[light * 4 + 1].xyz - Lights[light * 4].xyz;
+    return toStart + along * luminelAlongStretch(toStart, along, dot(along, along));
+}
+
 // How much of its colour a light delivers to a pixel before the surface's colour: its shading and cone, dimmed by its
 // shadows, read only where it gives something; distanceSquared is given the squared distance to its stretch.
 float delivery(int light, Lit lit, out float distanceSquared) {
-    float share = luminelShadeInConeMeasured(lit.position, lit.normal, Lights[light * 4], Lights[light * 4 + 1],
+#ifdef TRANSLUCENT
+    // Light passes through a translucent surface, so it is lit from behind as from before.
+    vec3 normal = dot(lit.normal, toNearest(light, lit)) < 0.0 ? -lit.normal : lit.normal;
+#else
+    vec3 normal = lit.normal;
+#endif
+    float share = luminelShadeInConeMeasured(lit.position, normal, Lights[light * 4], Lights[light * 4 + 1],
         vec4(1.0), Lights[light * 4 + 3], distanceSquared).r;
     if (Frame[1].y != 0 && share > 0.0
         && (light >= LUMINEL_MASK_LIGHTS || ((lit.mayBeShadowed >> light) & 1) != 0)) {
@@ -172,13 +195,6 @@ vec3 delivered(int light, Lit lit, out float distanceSquared) {
     return Lights[light * 4 + 2].rgb * delivery(light, lit, distanceSquared);
 }
 
-// The way from a pixel to the nearest point of a light's stretch.
-vec3 toNearest(int light, Lit lit) {
-    vec3 toStart = Lights[light * 4].xyz - lit.position;
-    vec3 along = Lights[light * 4 + 1].xyz - Lights[light * 4].xyz;
-    return toStart + along * luminelAlongStretch(toStart, along, dot(along, along));
-}
-
 float distanceSquaredTo(int light, Lit lit) {
     vec3 toLight = toNearest(light, lit);
     return dot(toLight, toLight);
@@ -186,6 +202,10 @@ float distanceSquaredTo(int light, Lit lit) {
 
 // Adds what a light gives a pixel's surface: colour its colour vec4, one what it delivers at distanceSquared.
 void screenIn(vec4 colour, vec3 one, float distanceSquared, inout Lit lit) {
+#ifdef TRANSLUCENT
+    // The picture there is the surface over the lit floor behind it, so no surface colour is read from it.
+    vec3 grown = min(one * LUMINEL_TRANSLUCENT_STRENGTH, vec3(1.0));
+#else
     if (colour.w != lit.hangsIn) {
         lit.hangsIn = colour.w;
         vec3 hanging = texelFetch(LightmapSampler, luminelGameLightTexel(colour), 0).rgb;
@@ -196,6 +216,7 @@ void screenIn(vec4 colour, vec3 one, float distanceSquared, inout Lit lit) {
     }
     vec3 onSurface = luminelOnSurface(one, lit.surface, lit.nearSource, distanceSquared);
     vec3 grown = luminelHeadroomBoost(onSurface, lit.base, LUMINEL_HEADROOM_BOOST);
+#endif
     lit.light += grown;
     lit.squares += grown * grown;
 }
@@ -384,10 +405,22 @@ bool addLights(inout Lit lit, StandIn sum, int nearby, int roundCamera, int entr
 void main() {
     ivec2 pixel = ivec2(gl_FragCoord.xy);
     float depth = texelFetch(DepthSampler, pixel, 0).r;
+#ifdef TRANSLUCENT
+    // Only what was drawn nearer since the depth was copied is lit: a translucent surface that wrote its depth.
+    float before = texelFetch(DepthBeforeSampler, pixel, 0).r;
+    if (depth == before) {
+        discard;
+    }
+    vec3 position = viewPosition(pixel, depth);
+    if (distance(position, viewPosition(pixel, before)) < LUMINEL_TRANSLUCENT_LEAST_GAP) {
+        discard;
+    }
+#else
     if (depth == intBitsToFloat(Frame[1].x)) {
         discard;
     }
     vec3 position = viewPosition(pixel, depth);
+#endif
     // The pixel's tile's entries, the first to one before the second: none outside the listed lights.
     ivec2 listed = ivec2(0);
     if (luminelInSlopes(position, intBitsToFloat(Frame[9]))) {
@@ -424,7 +457,11 @@ void main() {
             discard;
         }
     }
+#ifdef TRANSLUCENT
+    vec3 shown = vec3(0.0);
+#else
     vec3 shown = texelFetch(SceneSampler, pixel, 0).rgb;
+#endif
     Lit lit;
     lit.position = position;
     lit.normal = normalAt(pixel, position);
@@ -473,7 +510,9 @@ void main() {
         addLights(lit, sum, nearby, roundCamera, entry, listed.y, toWorld);
     }
 #else
+#ifndef TRANSLUCENT
     readGameLight(lit, viewToWorld);
+#endif
     float distanceSquared;
     for (; nearby < roundCamera; nearby++) {
         vec3 one = delivered(nearby, lit, distanceSquared);
@@ -493,8 +532,13 @@ void main() {
     vec3 lighted = lit.base + mixed * (1.0 - lit.base);
     fragColor = vec4(shown + (lighted - lit.scene) * clear, 1.0);
 #else
+#ifdef TRANSLUCENT
+    // Screened into the picture as it is, as far as the fog lets the surface through.
+    fragColor = vec4(mixed * clear, 1.0);
+#else
     // Screened into what the fog left of the scene, the lights add what they add to it unfogged, let through the fog.
     vec3 screened = mixed * (1.0 - lit.scene) * clear / max(1.0 - shown, vec3(1e-4));
     fragColor = vec4(fog.a > 0.0 ? min(mixed, screened) : mixed, 1.0);
+#endif
 #endif
 }

@@ -19,6 +19,7 @@ import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.ShaderInstance;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
+import org.lwjgl.opengl.GL14;
 import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GL31;
@@ -43,7 +44,8 @@ public final class DepthLightRenderer implements DepthGpu {
     /** The bytes of an RGBA8 texel, by which rows of texels are packed. */
     private static final int TEXEL_BYTES = 4;
 
-    private final PassTimer timer = new PassTimer();
+    private final PassTimer timer = new PassTimer(PassTimes.PASS);
+    private final PassTimer translucentTimer = new PassTimer(PassTimes.TRANSLUCENTS);
     /** The GL uniform buffer of each block, by its ordinal, made as it is first written; 0 until then. */
     private final int[] uniforms = new int[Block.values().length];
     /** The vertex array the quad is drawn with, holding no vertices; 0 until first drawn. */
@@ -57,6 +59,12 @@ public final class DepthLightRenderer implements DepthGpu {
     private int sceneCopy;
     private int sceneWidth;
     private int sceneHeight;
+    /** The copy of the main depth the second pass reads; 0 until first taken. */
+    private int depthCopy;
+    /** The depth texture it was made for, with its size, in whose own format it is kept. */
+    private int copiedDepth;
+    private int depthWidth;
+    private int depthHeight;
 
     /** A GL texture, RGBA8. */
     private record GlTexture(int id) implements Texture {
@@ -147,23 +155,94 @@ public final class DepthLightRenderer implements DepthGpu {
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, bound);
     }
 
-    /** The blocks are bound each time, as the program may have been linked again since it loaded. */
+    /** Not where translucents have a target of their own (Fabulous), nor while the second pass's shader is missing. */
+    @Override
+    public boolean translucentsFollow() {
+        return LightShaders.translucent() != null && !Minecraft.useShaderTransparency();
+    }
+
+    /** As late as that, so that the particles NeoForge draws before the translucent terrain are left alone. */
+    @Override
+    public boolean copiesDepthBeforeTranslucents() {
+        return true;
+    }
+
+    /** The copy is remade for another depth texture or size, in that texture's format, so depths compare exactly. */
+    @Override
+    public void copyDepth(Frame frame) {
+        RenderTarget target = frame.target();
+        int depth = target.getDepthTextureId();
+        if (depthCopy == 0 || copiedDepth != depth || depthWidth != target.width || depthHeight != target.height) {
+            releaseDepthCopy();
+            copiedDepth = depth;
+            depthWidth = target.width;
+            depthHeight = target.height;
+            depthCopy = depthLike(depth, depthWidth, depthHeight);
+        }
+        int bound = GlStateManager.getBoundFramebuffer();
+        GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, target.frameBufferId);
+        GlStateManager._bindTexture(depthCopy);
+        GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, depthWidth, depthHeight);
+        GlStateManager._bindTexture(0);
+        GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, bound);
+    }
+
+    /** Makes a texture in a depth texture's own format, with or without stencil, read texel by texel. */
+    private static int depthLike(int depth, int width, int height) {
+        GlStateManager._bindTexture(depth);
+        int format = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_INTERNAL_FORMAT);
+        boolean stencil = format == GL30.GL_DEPTH24_STENCIL8 || format == GL30.GL_DEPTH32F_STENCIL8;
+        int made = TextureUtil.generateTextureId();
+        GlStateManager._bindTexture(made);
+        GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+        GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+        GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE, GL11.GL_NONE);
+        GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+        GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+        GlStateManager._texImage2D(GL11.GL_TEXTURE_2D, 0, format, width, height, 0,
+            stencil ? GL30.GL_DEPTH_STENCIL : GL11.GL_DEPTH_COMPONENT,
+            stencil ? stencilType(format) : GL11.GL_FLOAT, null);
+        return made;
+    }
+
+    /** The type of the texels of a depth format with stencil, as OpenGL asks for one made empty. */
+    private static int stencilType(int format) {
+        return format == GL30.GL_DEPTH24_STENCIL8 ? GL30.GL_UNSIGNED_INT_24_8 : GL30.GL_FLOAT_32_UNSIGNED_INT_24_8_REV;
+    }
+
     @Override
     public void draw(Frame frame, Pass pass) {
         boolean standIn = pass.standIn() && LightShaders.standIn() != null;
         ShaderInstance shader = standIn ? LightShaders.standIn() : LightShaders.lights();
-        if (!LightShaders.bindBlocks(shader)) {
-            return;
-        }
         shader.setSampler(ShaderContract.SCENE_SAMPLER, sceneCopy);
-        shader.setSampler(ShaderContract.DEPTH_SAMPLER, frame.target().getDepthTextureId());
-        shader.setSampler(ShaderContract.VOLUME_SAMPLER, id(pass.volumes()));
-        shader.setSampler(ShaderContract.TILE_SAMPLER, id(pass.tiles()));
         shader.setSampler(ShaderContract.LIGHTMAP_SAMPLER, lightmapTexture());
         shader.setSampler(ShaderContract.GAME_LIGHT_SAMPLER, id(pass.gameLight()));
         if (standIn) {
             shader.setSampler(ShaderContract.GAME_LIGHT_WITHOUT_SAMPLER, id(pass.gameLightWithout()));
         }
+        draw(frame, pass, shader, standIn);
+    }
+
+    @Override
+    public void drawTranslucents(Frame frame, Pass pass) {
+        ShaderInstance shader = LightShaders.translucent();
+        if (shader != null) {
+            shader.setSampler(ShaderContract.DEPTH_BEFORE_SAMPLER, depthCopy);
+            draw(frame, pass, shader, false);
+        }
+    }
+
+    /**
+     * Draws the quad by a shader given what else it reads; the blocks are bound each time, as the program may have
+     * been linked again since it loaded.
+     */
+    private void draw(Frame frame, Pass pass, ShaderInstance shader, boolean standIn) {
+        if (!LightShaders.bindBlocks(shader)) {
+            return;
+        }
+        shader.setSampler(ShaderContract.DEPTH_SAMPLER, frame.target().getDepthTextureId());
+        shader.setSampler(ShaderContract.VOLUME_SAMPLER, id(pass.volumes()));
+        shader.setSampler(ShaderContract.TILE_SAMPLER, id(pass.tiles()));
         shader.PROJECTION_MATRIX.set(RenderSystem.getProjectionMatrix());
         setFog(shader);
         int bound = GlStateManager.getBoundFramebuffer();
@@ -302,10 +381,16 @@ public final class DepthLightRenderer implements DepthGpu {
         return timer;
     }
 
+    @Override
+    public PassClock translucentClock() {
+        return translucentTimer;
+    }
+
     /** Frees the framebuffer too, which would otherwise keep the main colour texture alive past a resize. */
     @Override
     public void release() {
         releaseSceneCopy();
+        releaseDepthCopy();
         for (int at = 0; at < uniforms.length; at++) {
             if (uniforms[at] != 0) {
                 GlStateManager._glDeleteBuffers(uniforms[at]);
@@ -322,6 +407,13 @@ public final class DepthLightRenderer implements DepthGpu {
         }
         attachedColour = -1;
         attachedComplete = false;
+    }
+
+    private void releaseDepthCopy() {
+        if (depthCopy != 0) {
+            TextureUtil.releaseTextureId(depthCopy);
+            depthCopy = 0;
+        }
     }
 
     private void releaseSceneCopy() {

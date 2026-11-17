@@ -60,9 +60,11 @@ public final class DepthLightRenderer implements DepthGpu {
     private final Map<Block, GpuBuffer> uniforms = new EnumMap<>(Block.class);
     *///?}
     //? if <26.2 {
-    private final PassClock timer = new QueryPassTimer();
+    private final PassClock timer = new QueryPassTimer(PassTimes.PASS);
+    private final PassClock translucentTimer = new QueryPassTimer(PassTimes.TRANSLUCENTS);
     //?} else {
-    /*private final PassClock timer = new TimestampPassTimer();
+    /*private final PassClock timer = new TimestampPassTimer(PassTimes.PASS);
+    private final PassClock translucentTimer = new TimestampPassTimer(PassTimes.TRANSLUCENTS);
     /^* Whether a main target of another colour format has been logged, which is done once. ^/
     private boolean warnedFormat;
     *///?}
@@ -79,6 +81,13 @@ public final class DepthLightRenderer implements DepthGpu {
     private MappableRingBuffer quadVertices;
     private GpuTexture sceneCopy;
     private GpuTextureView sceneCopyView;
+    /** The copy of the target's depth the second pass reads, in the depth's own format; null until first taken. */
+    private GpuTexture depthCopy;
+    private GpuTextureView depthCopyView;
+    //? if <26.3 {
+    /** Whether the blocks' buffers were drawn from since they were written, and so rotate before the next write. */
+    private boolean drawnFrom;
+    //?}
 
     /** An RGBA8 texture with its view, and how the pass samples it. */
     private static final class Rgba8 implements Texture {
@@ -177,6 +186,12 @@ public final class DepthLightRenderer implements DepthGpu {
     /** On 26.3 only the bytes written are copied in; the shaders read no further. */
     @Override
     public void write(Block block, ByteBuffer written) {
+        //? if <26.3 {
+        if (drawnFrom) {
+            drawnFrom = false;
+            uniforms.values().forEach(MappableRingBuffer::rotate);
+        }
+        //?}
         //? if <26.2 {
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         MappableRingBuffer ring = uniforms.computeIfAbsent(block, DepthLightRenderer::buffer);
@@ -223,8 +238,51 @@ public final class DepthLightRenderer implements DepthGpu {
         device.createCommandEncoder().copyTextureToTexture(colour, sceneCopy, 0, 0, 0, 0, 0, width, height);
     }
 
+    /** Not on 26.3, whose one pass follows the translucents, nor where they have a target of their own (Fabulous). */
+    @Override
+    public boolean translucentsFollow() {
+        //? if <26.2
+        return !Minecraft.useShaderTransparency();
+        //? if >=26.2 && <26.3
+        /*return !Minecraft.getInstance().gameRenderer.gameRenderState().useShaderTransparency();*/
+        //? if >=26.3
+        /*return false;*/
+    }
+
+    @Override
+    public boolean copiesDepthBeforeTranslucents() {
+        return false;
+    }
+
+    /** The copy is remade at the target's size and in its depth's format. */
+    @Override
+    public void copyDepth(Frame frame) {
+        GpuTexture depth = frame.target().getDepthTexture();
+        GpuDevice device = RenderSystem.getDevice();
+        int width = depth.getWidth(0);
+        int height = depth.getHeight(0);
+        if (depthCopy == null || depthCopy.getWidth(0) != width || depthCopy.getHeight(0) != height) {
+            closeDepthCopy();
+            depthCopy = device.createTexture(() -> "Luminel depth copy", SAMPLED_COPY_USAGE, depth.getFormat(), width,
+                height, 1, 1);
+            depthCopyView = device.createTextureView(depthCopy);
+        }
+        device.createCommandEncoder().copyTextureToTexture(depth, depthCopy, 0, 0, 0, 0, 0, width, height);
+    }
+
     @Override
     public void draw(Frame frame, Pass pass) {
+        draw(frame, pass, pass.standIn() ? LightPipelines.standIn() : LightPipelines.lights(), null);
+    }
+
+    @Override
+    public void drawTranslucents(Frame frame, Pass pass) {
+        //? if <26.3
+        draw(frame, pass, LightPipelines.translucents(), depthCopyView);
+    }
+
+    /** Draws the quad by a pipeline of the light shader's, which reads the depth's copy if given one. */
+    private void draw(Frame frame, Pass pass, RenderPipeline pipeline, GpuTextureView depthBefore) {
         RenderTarget target = frame.target();
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         GpuSampler nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
@@ -235,7 +293,7 @@ public final class DepthLightRenderer implements DepthGpu {
         /*try (RenderPass drawn = encoder.createRenderPass(() -> "Luminel depth lights", target.getColorTextureView(),
             Optional.empty())) {
         *///?}
-            setPipeline(drawn, pass.standIn() ? LightPipelines.standIn() : LightPipelines.lights());
+            setPipeline(drawn, pipeline);
             drawn.setUniform(LightPipelines.PROJECTION_UNIFORM, RenderSystem.getProjectionMatrixBuffer());
             drawn.setUniform(LightPipelines.FOG_UNIFORM, RenderSystem.getShaderFog());
             for (Block block : Block.WITHOUT_SHIPS) {
@@ -245,19 +303,28 @@ public final class DepthLightRenderer implements DepthGpu {
                 /*drawn.setUniform(block.shaderName(), uniforms.get(block));*/
             }
             bind(drawn, ShaderContract.DEPTH_SAMPLER, target.getDepthTextureView(), nearest);
-            bind(drawn, ShaderContract.SCENE_SAMPLER, sceneCopyView, nearest);
-            bind(drawn, ShaderContract.LIGHTMAP_SAMPLER, lightmap(),
-                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
             bind(drawn, ShaderContract.VOLUME_SAMPLER, pass.volumes());
             bind(drawn, ShaderContract.TILE_SAMPLER, pass.tiles());
-            bind(drawn, ShaderContract.GAME_LIGHT_SAMPLER, pass.gameLight());
-            if (pass.standIn()) {
-                bind(drawn, ShaderContract.GAME_LIGHT_WITHOUT_SAMPLER, pass.gameLightWithout());
+            if (depthBefore != null) {
+                bind(drawn, ShaderContract.DEPTH_BEFORE_SAMPLER, depthBefore, nearest);
+            } else {
+                bindSurface(drawn, pass, nearest);
             }
             drawQuad(drawn);
         }
         //? if <26.3
-        uniforms.values().forEach(MappableRingBuffer::rotate);
+        drawnFrom = true;
+    }
+
+    /** Binds what the first pass reads a surface's colour from: the scene's copy and the game's light. */
+    private void bindSurface(RenderPass drawn, Pass pass, GpuSampler nearest) {
+        bind(drawn, ShaderContract.SCENE_SAMPLER, sceneCopyView, nearest);
+        bind(drawn, ShaderContract.LIGHTMAP_SAMPLER, lightmap(),
+            RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+        bind(drawn, ShaderContract.GAME_LIGHT_SAMPLER, pass.gameLight());
+        if (pass.standIn()) {
+            bind(drawn, ShaderContract.GAME_LIGHT_WITHOUT_SAMPLER, pass.gameLightWithout());
+        }
     }
 
     /**
@@ -379,14 +446,31 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     @Override
+    public PassClock translucentClock() {
+        return translucentTimer;
+    }
+
+    @Override
     public void release() {
         closeSceneCopy();
+        closeDepthCopy();
         closeQuads();
         //? if <26.3 {
         uniforms.values().forEach(MappableRingBuffer::close);
         //?} else
         /*uniforms.values().forEach(GpuBuffer::close);*/
         uniforms.clear();
+    }
+
+    private void closeDepthCopy() {
+        if (depthCopyView != null) {
+            depthCopyView.close();
+            depthCopyView = null;
+        }
+        if (depthCopy != null) {
+            depthCopy.close();
+            depthCopy = null;
+        }
     }
 
     private void closeSceneCopy() {

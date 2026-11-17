@@ -345,10 +345,11 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   behind, where the fallback would have kept eight and a rule in the build for which tree wins.
 - **Where**: after opaque features, so entities are lit and water draws over a lit floor (NeoForge 1.21.1
   `AFTER_BLOCK_ENTITIES`, 1.21.11 `AfterEntities`, 26.1 and 26.2 `AfterOpaqueFeatures`, 26.3 `AfterLevel`; Fabric
-  `BEFORE_DEBUG_RENDER`, `BEFORE_TRANSLUCENT`, `AFTER_SOLID_FEATURES`, `END_MAIN`). Translucents, particles, clouds
-  and weather stay unlit, but on 26.3: its main pass runs from the opaque terrain through the translucent as one open
-  render pass, whose depth cannot be read inside it, so the lights go on once it closes, over translucent terrain
-  (and on NeoForge over clouds and weather too). Matrices: the game's own projection buffer (with view bobbing)
+  `BEFORE_DEBUG_RENDER`, `BEFORE_TRANSLUCENT`, `AFTER_SOLID_FEATURES`, `END_MAIN`). Translucent terrain is lit by a
+  second pass after it up to 26.2 (Translucent geometry, below); particles, clouds and weather stay unlit. Not so on
+  26.3: its main pass runs from the opaque terrain through the translucent as one open render pass, whose depth
+  cannot be read inside it, so the lights go on once it closes, over translucent terrain (and on NeoForge over clouds
+  and weather too). Matrices: the game's own projection buffer (with view bobbing)
   inverted in the shader from 1.21.11 on; on 1.21.1 the game's projection (`RenderSystem`'s, with view bobbing)
   inverted in the shader too, and the events' view.
 - **Shading**: additive (the light's own colour, but for some of a strongly coloured surface's, below). The scene and
@@ -549,9 +550,11 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   (`LuminelApi.afterLights`, section 3; docs/guide.md 7). A block entity renderer's translucent layer is
   not: on 1.21.11 it is drawn with the features before the pass and on 26.3 inside the main pass; on 1.21.1 it waits
   in the buffer past `AFTER_BLOCK_ENTITIES` only while no other batch follows it, so one glowing block entity alone
-  in view escapes and the first of two does not (read from the game's source, not played). Translucent terrain, and
-  what a mod draws after it, follows the pass up to 26.2 and goes unlit; on 26.3 it lies in the main pass before ours
-  and is lit where it wrote depth (stained glass under a light: +0 on 1.21.1 and 1.21.11, +85 on 26.3, docs/checks.md).
+  in view escapes and the first of two does not (read from the game's source, not played). Translucent terrain
+  follows the pass up to 26.2 and is lit by the second pass (below), as is whatever a mod draws with depth between
+  the two; what a mod draws after it goes unlit. On 26.3 it lies in the main pass before ours and is lit where it
+  wrote depth (stained glass under a light: +0 on 1.21.1 and 1.21.11 before the second pass, +85 on 26.3,
+  docs/checks.md).
 - **Standing in for a block's game light** (16 November 2026, every tree; section 3): the game draws a surface as its
   own colour times the lightmap's colour for its block and sky light, and the block light is the most any source
   gives, a level less a block, so a lamp's share cannot be subtracted. The CPU works out the block light without the
@@ -789,6 +792,27 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   56,85,114 and 27,42,57 through blindness from 2, 3 and 4 blocks, the fog's 79, 53 and 26% of it, where unfogged it
   read 91,145,198, 75,126,172 and 33,55,78. Under a shader pack nothing is fogged: the pack's fog is its own.
   `--game-fog off` (`luminel:gamefog off`) draws the lights unfogged, the control of the `game-fog` check.
+- **Translucent geometry** (17 November 2026; 1.21.1 to 26.2 with Fast or Fancy graphics): the pass runs before
+  translucent terrain, so that the floor under water is lit, which left water, stained glass, ice, slime and honey
+  unlit. A second pass after that terrain lights them: the depth is copied (at the first pass from 1.21.11; on 1.21.1
+  just before the translucent terrain, by a mixin, as NeoForge draws its opaque particles between the two and a lit
+  flame is wrong), and the quad is drawn again by the shader's `TRANSLUCENT` variant over the pixels whose depth has
+  come nearer since. Geometry that writes no depth (beams, glints, the breaking decal) is not lit twice, and what
+  lies within a 32nd of a block of the surface behind it is left alone, which is a block's outline, drawn a 256th of
+  its distance nearer. The same lights, tiles, cones, fog and shadows, from either side of the surface, as light
+  passes through it. No surface colour, near-source gain, headroom growth or stand-ins: the picture there is the
+  surface blended over the lit floor behind it, and reading it as a surface would repeat the glow fault above; so
+  each light is scaled by one constant, `LUMINEL_TRANSLUCENT_STRENGTH`, 0.4 by eye (at 0.5 a window between the
+  camera and a lamp hazes over, at 0.35 a lit pool reads weak), and screened in. Patching the game's
+  translucent shaders was weighed and dropped: Sodium, Iris, Veil and any resource pack replace them. What it costs
+  (docs/checks.md): the depth's copy every frame lights are drawn, translucents in view or not (about 0.1 to 0.2 ms
+  on 1.21.11, read on a busy machine), then two texels of depth a pixel of the quad, and
+  the first pass's shading less its surface reads on what is translucent. What it does not do: only the nearest
+  translucent layer is lit; stained glass takes the light's colour, not its own; particles, clouds and weather stay
+  unlit; with Fabulous graphics translucents have a target of their own and stay unlit as before (the pass and the
+  copy are skipped); 26.3 keeps its one pass, which lights translucents and leaves the floor under them dark; on
+  1.21.11 NeoForge banners, shields and translucent items, drawn between the two moments, take the second pass's
+  plain light, where the first never reached them (read from the game's source, not played).
 - **Line lights** (16 November 2026, every tree, through the shared maths): a segment's strength falls from the
   nearest point of its stretch, as a point's does, so a segment of no length is a point, a strip's core is as bright
   however long the strip, and reach means what the API says; but how squarely a surface faces it is taken from the

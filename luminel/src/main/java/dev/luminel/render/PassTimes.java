@@ -10,13 +10,25 @@ import java.util.Locale;
 public final class PassTimes {
     /** How many finished frames the average runs over. */
     private static final int FRAMES = 120;
+    /** The first pass, over the opaque world, as the report names it. */
+    public static final String PASS = "pass";
+    /** The second pass, over translucent geometry, as the report names it. */
+    public static final String TRANSLUCENTS = "translucents";
     /** The report once the timer has given up, so the status says why no time is shown. */
-    private static final String UNTIMED = "pass untimed: no GPU timer is to be had on this device";
+    private static final String UNTIMED = " untimed: no GPU timer is to be had on this device";
+
+    /** The pass timed, as the report names it. */
+    private final String name;
 
     /** The last finished frames' pass times. */
     private final RecentCost finished = new RecentCost(FRAMES);
     /** Whether the timer has given up for good, which the report says while it has no times. */
     private boolean untimed;
+
+    /** The times of the pass the report is to name so. */
+    public PassTimes(String name) {
+        this.name = name;
+    }
 
     /** Adds a finished frame's pass time, in nanoseconds, forgetting the oldest beyond the window. */
     public void add(long nanos) {
@@ -39,9 +51,10 @@ public final class PassTimes {
      */
     public String report() {
         if (finished.frames() == 0) {
-            return untimed ? UNTIMED : null;
+            return untimed ? name + UNTIMED : null;
         }
-        return String.format(Locale.ROOT, "pass %.3f ms avg, %.3f ms worst, over %d frames", finished.averageMillis(),
+        return String.format(Locale.ROOT, "%s %.3f ms avg, %.3f ms worst, over %d frames", name,
+            finished.averageMillis(),
             finished.mostMillis(), finished.frames());
     }
 }

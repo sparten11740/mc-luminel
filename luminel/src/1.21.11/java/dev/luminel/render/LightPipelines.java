@@ -33,8 +33,9 @@ import java.util.Optional;
 *///?}
 
 /**
- * The depth renderer's render pipelines. Two draw the shaders {@code core/depth_lights}: one quad screened into the
- * main colour without touching depth or alpha, or written unblended by the stand-in pipeline. Two draw mods' quads
+ * The depth renderer's render pipelines. Three draw the shaders {@code core/depth_lights}: one quad screened into the
+ * main colour without touching depth or alpha, or written unblended by the stand-in pipeline, and screened again over
+ * translucent geometry by the shader's variant for it. Two draw mods' quads
  * over the lit picture by the game's own shaders. NeoForge compiles them as the game loads its shaders, so a broken
  * shader fails at start-up; Fabric compiles them as each is first drawn with.
  */
@@ -69,12 +70,21 @@ public final class LightPipelines {
     private static final Identifier SHADER = Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "core/depth_lights");
 
     /** The pipeline drawing the lights, screened into the main colour. */
-    private static final RenderPipeline LIGHTS = pipeline(false);
+    private static final RenderPipeline LIGHTS = pipeline("", null, ShaderContract.samplers(false));
     /**
      * The pipeline for a frame with a light standing in for its block's game light: unblended, as its shader takes that
      * game light out of the scene, which no blend can darken.
      */
-    private static final RenderPipeline STAND_IN = pipeline(true);
+    private static final RenderPipeline STAND_IN = pipeline("_stand_in", ShaderContract.STAND_IN_DEFINE,
+        ShaderContract.samplers(true));
+    //? if <26.3 {
+    /**
+     * The pipeline of the second pass, screened into the translucent geometry drawn since the first; none on 26.3,
+     * which has no second pass and compiles no pipeline whose shader names a sampler it does not.
+     */
+    private static final RenderPipeline TRANSLUCENTS = pipeline("_translucent", ShaderContract.TRANSLUCENT_DEFINE,
+        ShaderContract.translucentSamplers());
+    //?}
     /**
      * The pipelines drawing mods' quads, faded by the game's fog as its lightning is, by that shader, or unfogged by
      * its position-colour shader.
@@ -92,7 +102,10 @@ public final class LightPipelines {
 
     /** Every pipeline, for NeoForge to register with the game. */
     public static List<RenderPipeline> all() {
-        return List.of(LIGHTS, STAND_IN, FOGGED_QUADS, PLAIN_QUADS);
+        //? if <26.3 {
+        return List.of(LIGHTS, STAND_IN, TRANSLUCENTS, FOGGED_QUADS, PLAIN_QUADS);
+        //?} else
+        /*return List.of(LIGHTS, STAND_IN, FOGGED_QUADS, PLAIN_QUADS);*/
     }
 
     /** The pipeline drawing mods' quads, faded by the game's fog or not. */
@@ -126,17 +139,25 @@ public final class LightPipelines {
         return STAND_IN;
     }
 
-    private static RenderPipeline pipeline(boolean standIn) {
+    //? if <26.3 {
+    /** The pipeline of the second pass, over translucent geometry. */
+    public static RenderPipeline translucents() {
+        return TRANSLUCENTS;
+    }
+    //?}
+
+    /** A pipeline of the light shader's variant a define names, or of its plain one; unblended for the stand-ins'. */
+    private static RenderPipeline pipeline(String suffix, String define, List<String> samplers) {
+        boolean standIn = ShaderContract.STAND_IN_DEFINE.equals(define);
         RenderPipeline.Builder builder = RenderPipeline.builder()
-            .withLocation(Identifier.fromNamespaceAndPath(Luminel.MOD_ID,
-                "pipeline/depth_lights" + (standIn ? "_stand_in" : "")))
+            .withLocation(Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "pipeline/depth_lights" + suffix))
             .withVertexShader(SHADER)
             .withFragmentShader(SHADER)
             .withShaderDefine(ShaderContract.MAX_LIGHTS_DEFINE, LightBlocks.MAX_LIGHTS);
-        if (standIn) {
-            builder.withShaderDefine(ShaderContract.STAND_IN_DEFINE);
+        if (define != null) {
+            builder.withShaderDefine(define);
         }
-        bind(builder, standIn);
+        bind(builder, samplers);
         //? if <26.1 {
         if (standIn) {
             builder.withoutBlend();
@@ -173,7 +194,7 @@ public final class LightPipelines {
     }
 
     /** Names what a pipeline binds: the projection, the uniform blocks and its samplers, as its version takes them. */
-    private static void bind(RenderPipeline.Builder builder, boolean standIn) {
+    private static void bind(RenderPipeline.Builder builder, List<String> samplers) {
         //? if <26.2 {
         builder.withUniform(PROJECTION_UNIFORM, UniformType.UNIFORM_BUFFER)
             .withUniform(FOG_UNIFORM, UniformType.UNIFORM_BUFFER)
@@ -181,7 +202,7 @@ public final class LightPipelines {
         for (Block block : Block.WITHOUT_SHIPS) {
             builder.withUniform(block.shaderName(), UniformType.UNIFORM_BUFFER);
         }
-        for (String sampler : ShaderContract.samplers(standIn)) {
+        for (String sampler : samplers) {
             builder.withSampler(sampler);
         }
         //?}
@@ -192,7 +213,7 @@ public final class LightPipelines {
         for (Block block : Block.WITHOUT_SHIPS) {
             bindings.withUniform(block.shaderName(), UniformType.UNIFORM_BUFFER);
         }
-        for (String sampler : ShaderContract.samplers(standIn)) {
+        for (String sampler : samplers) {
             bindings.withSampler(sampler);
         }
         builder.withBindGroupLayout(bindings.build()).withPrimitiveTopology(PrimitiveTopology.TRIANGLES);
@@ -202,7 +223,7 @@ public final class LightPipelines {
         for (Block block : Block.WITHOUT_SHIPS) {
             bindings.withUniform(block.shaderName(), UniformType.UNIFORM_BUFFER);
         }
-        for (String sampler : ShaderContract.samplers(standIn)) {
+        for (String sampler : samplers) {
             bindings.withUniform(sampler, UniformType.COMBINED_IMAGE_SAMPLER);
         }
         builder.withBindGroupLayout(BindGroupLayouts.PROJECTION).withBindGroupLayout(BindGroupLayouts.FOG)

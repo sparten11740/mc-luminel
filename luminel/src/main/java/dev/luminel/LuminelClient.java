@@ -186,6 +186,16 @@ public final class LuminelClient {
         }
     }
 
+    /** Just before the translucent terrain is drawn, where the version's wiring hands that moment over. */
+    public void beforeTranslucents() {
+        active.beforeTranslucents();
+    }
+
+    /** Once the translucent terrain is on the main target: has the backend that lit the opaque world light it. */
+    public void afterTranslucents() {
+        active.drawTranslucents();
+    }
+
     /**
      * Tells the mods drawing after the lights ({@code LuminelApi.afterLights}) that the light is drawn, then draws the
      * quads they added; the level's view is on the model-view stack meanwhile, as the game has taken it off where the

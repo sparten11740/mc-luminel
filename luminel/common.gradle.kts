@@ -56,12 +56,18 @@ repositories {
     mavenCentral()
 }
 
+// The mixins only this node's version tree has (`tree_mixins`, comma-separated), as a mixin config lists them after
+// the shared ones.
+val treeMixins = (findProperty("tree_mixins")?.toString() ?: "").split(',').filter { it.isNotBlank() }
+    .joinToString("") { ",\n    \"${it.trim()}\"" }
+
 // The library's properties for every loader's metadata template.
 extra["modMetadata"] = mapOf(
     "mod_id" to modId,
     "mod_name" to parent!!.property("mod_name").toString(),
     "mod_version" to modVersion,
     "mod_license" to rootProject.property("mod_license").toString(),
+    "tree_mixins" to treeMixins,
 )
 
 // mavenLocal() coordinates for other mods' dev environments: dev.luminel:luminel-<loader>:<version>+<minecraft>.

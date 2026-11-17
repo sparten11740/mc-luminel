@@ -10,6 +10,8 @@ import java.util.List;
 public final class ShaderContract {
     /** The main target's depth, read as a texture. */
     public static final String DEPTH_SAMPLER = "DepthSampler";
+    /** A copy of the main target's depth as the first pass found it, which the pass over translucents reads. */
+    public static final String DEPTH_BEFORE_SAMPLER = "DepthBeforeSampler";
     /** A copy of the main target's colour as the level left it, before any light. */
     public static final String SCENE_SAMPLER = "SceneSampler";
     /** The game's lightmap, the colour of its own light at each block and sky light level ({@link GameLight}). */
@@ -24,6 +26,8 @@ public final class ShaderContract {
     public static final String TILE_SAMPLER = "TileSampler";
     /** The define of the shader for a frame with a light standing in for its block's game light. */
     public static final String STAND_IN_DEFINE = "STAND_IN";
+    /** The define of the shader for the second pass, over translucent geometry drawn since the first. */
+    public static final String TRANSLUCENT_DEFINE = "TRANSLUCENT";
     /** The define giving the shader the room in the lights' block, {@link LightBlocks#MAX_LIGHTS}. */
     public static final String MAX_LIGHTS_DEFINE = "MAX_LIGHTS";
 
@@ -38,6 +42,11 @@ public final class ShaderContract {
             samplers.add(GAME_LIGHT_WITHOUT_SAMPLER);
         }
         return samplers;
+    }
+
+    /** The samplers the pipeline of the pass over translucents names: no scene nor game light, the depth twice. */
+    public static List<String> translucentSamplers() {
+        return List.of(DEPTH_SAMPLER, DEPTH_BEFORE_SAMPLER, VOLUME_SAMPLER, TILE_SAMPLER);
     }
 
     /** A uniform block the renderer fills each frame, by the name the shader gives it, with the bytes written. */

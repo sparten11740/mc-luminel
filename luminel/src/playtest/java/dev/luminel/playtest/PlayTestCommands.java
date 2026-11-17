@@ -123,6 +123,9 @@ public final class PlayTestCommands {
             .field("ship_blocks", "how many blocks that stop light those grids hold, as read so far")
             .field("ship_shadows", "whether the blocks of Sable's ships stop light: the backend drawing draws ships'"
                 + " shadows, and luminel:shipshadows has not held them off")
+            .field("translucents", "whether a second pass lights translucent geometry drawn after the lights, as water"
+                + " and stained glass: our renderer draws, where the version has that pass, and luminel:translucents"
+                + " has not held it off")
             .field("block_lights", "the lights resource packs give blocks: the blocks and tags listed, and while any"
                 + " is, the blocks found round the camera, the lights placed for them and what a frame spends on it")
             .field("entity_lights", "the lights resource packs give items and entities: the items, entities and tags"
@@ -216,6 +219,14 @@ public final class PlayTestCommands {
                 + " light, or draw them unfogged, so that the check of the game's fog can be seen to fail")
             .field("setting", "on or off, as asked")
             .example("luminel:gamefog off"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("translucents", commands::translucents)
+            .group(HELP_GROUP)
+            .keyword("setting", ON, OFF)
+            .help("from the next frame has Luminel's own renderer light translucent geometry by its second pass, or"
+                + " leave it unlit, so that a check of lit water or glass can be seen to fail")
+            .field("setting", "on or off, as asked")
+            .field("translucents", "whether translucent geometry is lit now, as the status will say")
+            .example("luminel:translucents off"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("entityshadows", commands::entityShadows)
             .group(HELP_GROUP)
             .arg("most", ArgType.INT)
@@ -321,6 +332,7 @@ public final class PlayTestCommands {
             .put("ship_blocks", client.depthLights().shipGrids().blocksStoppingLight())
             .put("ship_shadows", client.depthLights().shipShadows()
                 && client.activeBackend().capabilities().shipShadows())
+            .put("translucents", translucentsLit())
             .put("block_lights", client.blockLights().report())
             .put("entity_lights", client.entityLights().report())
             .put("block_lights_read", client.lightFiles().timesRead()));
@@ -517,6 +529,19 @@ public final class PlayTestCommands {
         boolean on = args.word("setting").equals(ON);
         client.depthLights().gameFog(on);
         return Result.ok(new Fields().put("setting", on ? ON : OFF));
+    }
+
+    /** What luminel:translucents answers: a second pass lights translucent geometry, or it is left unlit. */
+    private Result translucents(CommandContext context, Args args) {
+        boolean on = args.word("setting").equals(ON);
+        client.depthLights().translucents(on);
+        return Result.ok(new Fields().put("setting", on ? ON : OFF).put("translucents", translucentsLit()));
+    }
+
+    /** Whether our renderer draws, outside a shader pack, and lights translucent geometry by a second pass. */
+    private boolean translucentsLit() {
+        return client.activeBackend() == client.depthLights() && !client.shaderPackInUse()
+            && client.depthLights().translucents();
     }
 
     /** What luminel:entityshadows answers: how many of the nearest lights of items and entities cast shadows. */

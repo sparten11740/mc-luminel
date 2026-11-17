@@ -5,7 +5,7 @@
   "compatibilityLevel": "JAVA_${java_version}",
   "client": [
     "ClientChunkCacheMixin",
-    "ClientLevelMixin"
+    "ClientLevelMixin"${tree_mixins}
   ],
   "injectors": {
     "defaultRequire": 0

@@ -1,0 +1,33 @@
+package dev.luminel.platform.fabric.mixin;
+
+import dev.luminel.StartedClient;
+import net.minecraft.client.renderer.LevelRenderer;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/**
+ * Hands the client ({@link StartedClient}) the moments just before and just after the translucent terrain is drawn
+ * with Fast or Fancy graphics, as Fabric's event after it comes only once the particles are drawn too. Not required:
+ * should the calls change, translucent terrain goes unlit.
+ */
+@Mixin(LevelRenderer.class)
+abstract class LevelRendererMixin {
+    /** The level renderer's draws of a layer of the terrain, the sixth of which is the translucent one's. */
+    private static final String RENDER_LAYER = "Lnet/minecraft/client/renderer/LevelRenderer;renderSectionLayer("
+        + "Lnet/minecraft/client/renderer/RenderType;DDDLorg/joml/Matrix4f;Lorg/joml/Matrix4f;)V";
+    private static final int TRANSLUCENT_LAYER = 5;
+
+    @Inject(method = "renderLevel", require = 0,
+        at = @At(value = "INVOKE", target = RENDER_LAYER, ordinal = TRANSLUCENT_LAYER))
+    private void luminel$beforeTranslucents(CallbackInfo callback) {
+        StartedClient.beforeTranslucents();
+    }
+
+    @Inject(method = "renderLevel", require = 0,
+        at = @At(value = "INVOKE", target = RENDER_LAYER, ordinal = TRANSLUCENT_LAYER, shift = At.Shift.AFTER))
+    private void luminel$afterTranslucents(CallbackInfo callback) {
+        StartedClient.afterTranslucents();
+    }
+}

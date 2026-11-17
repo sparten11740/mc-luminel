@@ -24,8 +24,9 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Our own backend, the same on every version: lights the world from its depth buffer alone, in one pass over the part
  * of the screen the lights reach ({@link TiledLights}), each light taking on the surface's own colour by the game's
- * light on it ({@link GameLightGrid}) and dimmed where solid blocks hide it ({@link VisibilityVolumes}). The GPU calls
- * are the version's ({@link DepthGpu}); docs/plan.md section 5 says why it draws as it does.
+ * light on it ({@link GameLightGrid}) and dimmed where solid blocks hide it ({@link VisibilityVolumes}); where the
+ * game draws translucent geometry afterwards, a second pass lights what that brought nearer. The GPU calls are the
+ * version's ({@link DepthGpu}); docs/plan.md section 5 says why it draws as it does.
  */
 public final class DepthLights implements Backend {
     /** The backend's id, as the status names it. */
@@ -76,6 +77,13 @@ public final class DepthLights implements Backend {
     private boolean shipShadowsOn = true;
     /** Whether the lights are fogged as the game fogged the surfaces they light; the play tests hold it off. */
     private boolean gameFogOn = true;
+    /** Whether translucent geometry is lit by a second pass where the version has one; the play tests hold it off. */
+    private boolean translucentsOn = true;
+    /** The frame whose second pass is to come, from the first until it is drawn, and what it reads; null for none. */
+    private Frame translucentFrame;
+    private DepthGpu.Pass translucentPass;
+    /** Whether the depth has been copied for that pass. */
+    private boolean depthCopied;
 
     /**
      * Draws the lights of {@code registry} through {@code gpu}; {@code nearShips} gives the ships near the camera each
@@ -130,6 +138,7 @@ public final class DepthLights implements Backend {
     public void draw(Frame frame, List<? extends DrawnLight> lights) {
         ClientLevel level = Minecraft.getInstance().level;
         Vec3 camera = frame.cameraPos();
+        translucentFrame = null;
         OcclusionGrid grid = occlusion(frame, lights, level);
         GameLightGrid lightGrid = gameLight.frame(!lights.isEmpty(), level, camera);
         standInsDrawn = !frame.shaderPack();
@@ -137,6 +146,7 @@ public final class DepthLights implements Backend {
             registry.standInVersion(), camera);
         if (lights.isEmpty()) {
             gpu.clock().forget();
+            gpu.translucentClock().forget();
             return;
         }
         if (!gpu.ready(frame)) {
@@ -148,6 +158,7 @@ public final class DepthLights implements Backend {
             taken, GameLight::texelOf, this::standInShare, tiled);
         if (count == 0) {
             gpu.clock().forget();
+            gpu.translucentClock().forget();
             return;
         }
         writeBlocks(frame, count);
@@ -158,7 +169,47 @@ public final class DepthLights implements Backend {
         gpu.clock().begin();
         gpu.copyScene(frame);
         gpu.draw(frame, new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, without));
+        awaitTranslucents(frame);
         gpu.clock().end();
+    }
+
+    /** Readies the frame's second pass, if it has one, copying the depth now unless the version copies it later. */
+    private void awaitTranslucents(Frame frame) {
+        if (!translucentsDrawn(frame)) {
+            gpu.translucentClock().forget();
+            return;
+        }
+        translucentFrame = frame;
+        translucentPass = new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, null);
+        depthCopied = !gpu.copiesDepthBeforeTranslucents();
+        if (depthCopied) {
+            gpu.copyDepth(frame);
+        }
+    }
+
+    /** Whether a second pass lights the frame's translucent geometry: never under a shader pack. */
+    private boolean translucentsDrawn(Frame frame) {
+        return translucentsOn && !frame.shaderPack() && gpu.translucentsFollow();
+    }
+
+    @Override
+    public void beforeTranslucents() {
+        if (translucentFrame != null && !depthCopied && gpu.ready(translucentFrame)) {
+            gpu.copyDepth(translucentFrame);
+            depthCopied = true;
+        }
+    }
+
+    /** The second pass, over what was drawn nearer since the depth's copy; none where the first drew nothing. */
+    @Override
+    public void drawTranslucents() {
+        Frame frame = translucentFrame;
+        translucentFrame = null;
+        if (frame != null && depthCopied && gpu.ready(frame)) {
+            gpu.translucentClock().begin();
+            gpu.drawTranslucents(frame, translucentPass);
+            gpu.translucentClock().end();
+        }
     }
 
     /**
@@ -296,7 +347,9 @@ public final class DepthLights implements Backend {
         if (pass == null) {
             return null;
         }
-        return pass + "; " + volumes.report() + (uploadedGameLight == null ? "" : "; " + uploadedGameLight.report())
+        String translucents = gpu.translucentClock().report();
+        return pass + (translucents == null ? "" : "; " + translucents) + "; " + volumes.report()
+            + (uploadedGameLight == null ? "" : "; " + uploadedGameLight.report())
             + (standIns == null ? "" : "; " + standIns.report());
     }
 
@@ -315,11 +368,14 @@ public final class DepthLights implements Backend {
         uploadedWithout = null;
         standIns = null;
         standInsDrawn = false;
+        translucentFrame = null;
+        translucentPass = null;
         shipShadows.clear();
         volumes.clear();
         occlusion.leaveLevel();
         gameLight.leaveLevel();
         gpu.clock().forget();
+        gpu.translucentClock().forget();
         gpu.release();
     }
 
@@ -376,6 +432,16 @@ public final class DepthLights implements Backend {
     /** Fogs the lights with the game's own fog from the next frame, or draws them unfogged, as the play tests do. */
     public void gameFog(boolean on) {
         gameFogOn = on;
+    }
+
+    /** Whether a second pass lights translucent geometry now: where the version has one and it is not held off. */
+    public boolean translucents() {
+        return translucentsOn && gpu.translucentsFollow();
+    }
+
+    /** Lights translucent geometry by a second pass from the next frame, or leaves it unlit, as the play tests do. */
+    public void translucents(boolean on) {
+        translucentsOn = on;
     }
 
     /** The grids of the ships whose blocks may shadow the frame's lights, as kept. */

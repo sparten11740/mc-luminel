@@ -36,6 +36,20 @@ public interface Backend {
     void draw(Frame frame, List<? extends DrawnLight> lights);
 
     /**
+     * Just before the translucent terrain is drawn, where the version's wiring hands that moment over, for a backend
+     * that lights it afterwards by what has changed since.
+     */
+    default void beforeTranslucents() {
+    }
+
+    /**
+     * Once the translucent terrain is drawn, where the version's wiring hands that moment over: lights it with the
+     * lights of the frame just drawn, for a backend that lit only the opaque world then.
+     */
+    default void drawTranslucents() {
+    }
+
+    /**
      * Draws the quads mods added once its light was on the picture ({@code LitFrame.quads}), {@code quads} of them as
      * {@code LitQuads.corners} gives them; asked only of a backend laying its light {@link Capabilities#ontoPicture}.
      */

@@ -5,6 +5,10 @@
 // The main target's depth, and a copy of its colour before any light.
 uniform sampler2D DepthSampler;
 uniform sampler2D SceneSampler;
+#ifdef TRANSLUCENT
+// The main target's depth as the first pass found it, before translucent geometry was drawn.
+uniform sampler2D DepthBeforeSampler;
+#endif
 // A texel a tile, then a texel an entry (render.TiledLights).
 uniform sampler2D TileSampler;
 // The lights' visibility volumes, two slices of cells a texel, filtered linearly (render.VisibilityVolumes).

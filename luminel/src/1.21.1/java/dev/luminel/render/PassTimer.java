@@ -23,7 +23,7 @@ public final class PassTimer implements PassClock {
     /** How long after one timed frame the next may be timed, in nanoseconds: waiting for the GPU costs the frame. */
     private static final long TIMED_EVERY_NANOS = 250_000_000L;
 
-    private final PassTimes times = new PassTimes();
+    private final PassTimes times;
     /** The queries whose results the GPU has not given back yet, oldest first. */
     private final Deque<Integer> pending = new ArrayDeque<>();
     /** Queries read and free to use again, so a query object is not made and deleted every frame. */
@@ -35,6 +35,11 @@ public final class PassTimer implements PassClock {
     private long nextTimed;
     /** The one-pixel framebuffer the GPU clears to wake up before the timed pass; 0 until first timed. */
     private int wakeUp;
+
+    /** Times the pass the report is to name so ({@link PassTimes#PASS}). */
+    public PassTimer(String name) {
+        times = new PassTimes(name);
+    }
 
     @Override
     public void begin() {

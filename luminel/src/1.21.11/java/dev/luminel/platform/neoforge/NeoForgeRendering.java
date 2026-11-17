@@ -28,7 +28,8 @@ import org.joml.Matrix4fc;
  * The wiring into NeoForge's render events: registers the pipelines as the game gathers them and hands
  * {@link LevelFrame} its moments: as the level's render state is extracted; once the opaque terrain and entities are
  * drawn, so entities are lit and translucent terrain draws over a lit floor (on 26.3 after the level, as every earlier
- * stage lies inside the main render pass); and once the whole level is drawn.
+ * stage lies inside the main render pass); once the translucent terrain is drawn, before 26.3; and once the whole
+ * level is drawn.
  */
 public final class NeoForgeRendering {
     /** Luminel's entry on the debug screen, shown there unless the player turns it off. */
@@ -59,6 +60,10 @@ public final class NeoForgeRendering {
         /*NeoForge.EVENT_BUS.addListener(RenderLevelStageEvent.AfterOpaqueFeatures.class, rendering::atOpaque);*/
         //? if >=26.3
         /*NeoForge.EVENT_BUS.addListener(RenderLevelStageEvent.AfterLevel.class, rendering::atOpaque);*/
+        //? if <26.3 {
+        NeoForge.EVENT_BUS.addListener(RenderLevelStageEvent.AfterTranslucentBlocks.class,
+            event -> client.afterTranslucents());
+        //?}
         NeoForge.EVENT_BUS.addListener(RenderLevelStageEvent.AfterLevel.class, rendering::afterLevel);
     }
 

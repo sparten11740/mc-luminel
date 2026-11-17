@@ -45,6 +45,7 @@ public final class NeoForgeRendering {
     private static void registerShaders(RegisterShadersEvent event) {
         event.registerShader(load(event, LightShaders.LIGHTS), LightShaders::lightsLoaded);
         event.registerShader(load(event, LightShaders.STAND_IN), LightShaders::standInLoaded);
+        event.registerShader(load(event, LightShaders.TRANSLUCENT), LightShaders::translucentLoaded);
     }
 
     private static ShaderInstance load(RegisterShadersEvent event, ResourceLocation location) {
@@ -55,7 +56,10 @@ public final class NeoForgeRendering {
         }
     }
 
-    /** Hands over the stages: after the sky, before the terrain; after block entities; after the level. */
+    /**
+     * Hands over the stages: after the sky, before the terrain; after block entities; after the translucent terrain;
+     * after the level.
+     */
     private void handOver(RenderLevelStageEvent event) {
         RenderLevelStageEvent.Stage stage = event.getStage();
         Vec3 camera = event.getCamera().getPosition();
@@ -63,6 +67,8 @@ public final class NeoForgeRendering {
             LevelFrame.beforeLevel(client, event.getModelViewMatrix(), camera, event.getFrustum());
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
             LevelFrame.atOpaque(client, event.getModelViewMatrix(), camera, event.getFrustum());
+        } else if (stage == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
+            client.afterTranslucents();
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
             LevelFrame.afterLevel(client, event.getModelViewMatrix(), camera, event.getFrustum());
         }

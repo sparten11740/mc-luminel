@@ -24,7 +24,7 @@ public final class QueryPassTimer implements PassClock {
     /** The wake-up texture's usage; from 26.1 the command encoder clears only a texture it may copy into. */
     private static final int WAKE_UP_USAGE = GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_COPY_DST;
 
-    private final PassTimes times = new PassTimes();
+    private final PassTimes times;
     private boolean gaveUp;
     /** The queries whose results the GPU has not given back yet, oldest first. */
     private final Deque<GpuQuery> pending = new ArrayDeque<>();
@@ -33,6 +33,11 @@ public final class QueryPassTimer implements PassClock {
     private long nextTimed;
     /** The one-pixel texture the GPU clears to wake up before the timed pass; null until first timed. */
     private GpuTexture wakeUp;
+
+    /** Times the pass the report is to name so ({@link PassTimes#PASS}). */
+    public QueryPassTimer(String name) {
+        times = new PassTimes(name);
+    }
 
     @Override
     public void begin() {

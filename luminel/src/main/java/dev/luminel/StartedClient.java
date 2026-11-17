@@ -32,6 +32,20 @@ public final class StartedClient {
         }
     }
 
+    /** Hands the client the moment just before the translucent terrain is drawn. */
+    public static void beforeTranslucents() {
+        if (client != null) {
+            client.beforeTranslucents();
+        }
+    }
+
+    /** Hands the client the moment the translucent terrain is drawn. */
+    public static void afterTranslucents() {
+        if (client != null) {
+            client.afterTranslucents();
+        }
+    }
+
     /** Luminel's line on the debug screen, or null before the client has started. */
     public static String debugScreenLine() {
         return client == null ? null : DebugReport.debugScreenLine(client);

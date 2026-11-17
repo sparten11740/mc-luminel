@@ -30,6 +30,9 @@ public final class LightShaders {
     /** The shader for a frame with a light standing in for its block's game light, drawn unblended. */
     public static final ResourceLocation STAND_IN = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
         "depth_lights_stand_in");
+    /** The shader of the second pass, screened into the translucent geometry drawn since the first. */
+    public static final ResourceLocation TRANSLUCENT = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
+        "depth_lights_translucent");
     /** The kinds of uniform Veil passes over in a block when they come as an array. */
     private static final Set<Integer> KINDS_VEIL_KNOWS = Set.of(GL11.GL_INT, GL20.GL_INT_VEC2, GL20.GL_INT_VEC3,
         GL20.GL_INT_VEC4, GL11.GL_FLOAT, GL20.GL_FLOAT_VEC2, GL20.GL_FLOAT_VEC3, GL20.GL_FLOAT_VEC4, GL20.GL_FLOAT_MAT2,
@@ -38,6 +41,7 @@ public final class LightShaders {
     /** Each shader as last loaded, or null until it has loaded and passed the check. */
     private static ShaderInstance lights;
     private static ShaderInstance standIn;
+    private static ShaderInstance translucent;
     /** How many uniform buffer binding points the device has, found as the first shader loads; -1 until then. */
     private static int bindingPoints = -1;
 
@@ -57,6 +61,16 @@ public final class LightShaders {
     /** Takes the stand-in shader as the game has loaded it, checked as the lights' is. */
     public static void standInLoaded(ShaderInstance shader) {
         standIn = checked(shader) ? shader : null;
+    }
+
+    /** Takes the translucent pass's shader as the game has loaded it, checked as the lights' is. */
+    public static void translucentLoaded(ShaderInstance shader) {
+        translucent = checked(shader) ? shader : null;
+    }
+
+    /** The translucent pass's shader, or null while it has not loaded. */
+    public static ShaderInstance translucent() {
+        return translucent;
     }
 
     /** The stand-in shader, or null while it has not loaded. */

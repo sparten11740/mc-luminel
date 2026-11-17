@@ -272,6 +272,13 @@ the build: change the example and its copy together, and the guide's prose with 
   with neither, read back to back (2.7 to 2.8 played; 3.7 to 4.0 before the mask, and before a pixel summed the
   lights' reach only where they fall short of their blocks' light). A timing check: played again when the GPU is
   busier in one reading than the next.
+- `glass` and `water`, where a second pass lights translucent geometry (`translucents=true` in the status: our
+  renderer on 1.21.1 to 26.2 with Fast or Fancy graphics; skipped otherwise): a red light of reach 4 hung 1.5 blocks
+  before a wall of white stained glass raises the glass's redness by at least 40 and the pad's under it as much as
+  with `luminel:translucents off`, which leaves the glass within 5 (so no opaque surface is lit twice); and one of
+  reach 5 over a pool one deep in a rim of white concrete reddens the water by at least 15 more than with the pass
+  held off, when it still reddens by at least 15, the floor's light seen through the water. `--shots` keeps the
+  window and the pool, lit and with the pass held off.
 - `timer`: one light's quad takes about 0.05 ms, within the timer's error of nothing, which is why its bar sits a little
   below zero; a timer that does not settle the GPU first reads it far lower.
 - `--backend none` holds the backend's pick to none for the run (`luminel:backend none`): the negative control, under
@@ -337,6 +344,8 @@ the build: change the example and its copy together, and the guide's prose with 
   shader pack or standing every backend down under one, as the player's setting does; and `luminel:shadows on|off`, as
   the player's setting `shadows` does; and `luminel:shipshadows on|off`, letting the blocks of Sable's ships stop light
   or holding ships' shadows off; `luminel:gamefog on|off`, fogging our renderer's lights by the game's fog or not;
+  `luminel:translucents on|off`, lighting translucent geometry by our renderer's second pass or leaving it unlit (the
+  status's `translucents` says whether it is lit);
   `luminel:smooth on|off`, easing the script's lights between ticks or drawing each as
   set; `luminel:pose ship <x,y,z>|none`, having the script's lights follow, from the next frame, the pose of the Sable
   ship whose plot holds that place, in its plot's coordinates, as a mod's own pose may, or no pose (`ShipPose`);
@@ -450,7 +459,10 @@ the build: change the example and its copy together, and the guide's prose with 
   (the grids below, the volumes, the tiles, their textures), is told of chunks, blocks and light, runs each frame's
   sequence and frees it all when another backend takes over, through `render/DepthGpu`, the GPU calls each tree's
   `DepthLightRenderer` makes for it (an RGBA8 texture made and written, a uniform block written, the scene copied,
-  the pass drawn, mods' quads drawn over the lit picture, and `PassClock`, which times the pass);
+  the pass drawn, mods' quads drawn over the lit picture, and `PassClock`, which times the pass); where the game
+  draws translucent terrain into the main target afterwards (`DepthGpu.translucentsFollow`: up to 26.2, not with
+  Fabulous graphics) it has the depth copied and, once that terrain is drawn (`Backend.drawTranslucents`), the quad
+  drawn again by the shader's `TRANSLUCENT` variant, timed by a clock of its own;
   `render/ShaderContract` names the uniform blocks, samplers and
   defines the shader and the trees share; `render/LightBlocks`
   the uniform blocks as written for the shader, `render/GameLightGrid` the
@@ -548,7 +560,9 @@ the build: change the example and its copy together, and the guide's prose with 
   `mixin/ClientChunkCacheMixin`, every section whose light the game's light engine has changed
   (`ClientChunkCache.onLightUpdate`), which no loader's event does; NeoForge's mixin config is
   `src/main/templates/luminel.neoforge.mixins.json`, named in its mods.toml, and Fabric's
-  `src/main/templates/luminel.fabric.mixins.json`, the same on every tree. Nothing outside `platform/` names a loader.
+  `src/main/templates/luminel.fabric.mixins.json`, each listing after the shared mixins those its node's tree alone
+  has (`tree_mixins` in the node's gradle.properties: 1.21.1's `mixin/LevelRendererMixin`, the moment just before the
+  translucent terrain is drawn and, on Fabric, the one just after it). Nothing outside `platform/` names a loader.
 - `luminel/src/<tree>/java/dev/luminel`: what only a range of versions has, kept thin, the same classes in each tree:
   `Backends` the backends the client starts with, the shader-pack backend first, `render/Occluders` which
   blocks stop light (a full opaque cube; 1.21.1 asks the block's place), `render/LightRules` how the light engine lets
@@ -570,21 +584,26 @@ the build: change the example and its copy together, and the guide's prose with 
   26.3's move of the
   GPU API to `com.mojang.renderpearl` made as renames (`luminel/stonecutter.gradle.kts`, which also has the shaders'
   headers take `//? if`): `render/DepthLightRenderer` is `DepthGpu` on the game's GPU API, `render/LightPipelines`
-  its pipelines (the lights screened into the main colour, `STAND_IN`, written unblended, and two for mods' quads,
+  its pipelines (the lights screened into the main colour, `STAND_IN`, written unblended, `TRANSLUCENT`, screened in
+  again by the second pass, and two for mods' quads,
   by the game's lightning shader, which fades a colour by the fog, or its position-colour shader, unfogged), and
   `render/QueryPassTimer` and `render/TimestampPassTimer` the pass's clock before and from 26.2. The pass goes on
   after the opaque terrain and entities up to 26.2; on 26.3, whose main pass is one render pass that no other may open inside of, once it has
-  closed (NeoForge `AfterLevel`, Fabric `END_MAIN`). The quad goes through the game's own projection buffer, view
+  closed (NeoForge `AfterLevel`, Fabric `END_MAIN`). Up to 26.2 the second pass follows the translucent terrain
+  (NeoForge `AfterTranslucentBlocks`; Fabric `END_MAIN` on 1.21.11, `AFTER_TRANSLUCENT_TERRAIN` from 26.1), its depth
+  copied at the first. The quad goes through the game's own projection buffer, view
   bobbing included; depth is reversed from 26.2 and zero-to-one where the device says. Fabric's wiring takes the
   after-level moment, where the lights go under a shader pack, from `platform/fabric/mixin/GameRendererMixin`.
-  `src/1.21.1` predates that API: its `render/DepthLightRenderer` is `DepthGpu` in plain OpenGL, with two core
+  `src/1.21.1` predates that API: its `render/DepthLightRenderer` is `DepthGpu` in plain OpenGL, with three core
   shaders from `render/LightShaders` (registered as the game loads its shaders, their blocks checked against what is
   written), the uniform blocks in GL buffers bound by hand each time it draws, a framebuffer of its own holding only
   the main colour, so the depth it reads is not attached to what it draws into, the game's lightmap taken from the
   shaders' third texture, and the quad blended ONE, ONE_MINUS_SRC_COLOR; it alone draws the shadows of Sable's ships
   (`LuminelShipShadows`, a fifth block). Its wiring hands over the opaque world after block entities (NeoForge's
   `AFTER_BLOCK_ENTITIES`, Fabric's `BEFORE_DEBUG_RENDER`) and the whole level after the level (NeoForge's
-  `AFTER_LEVEL`, Fabric's own `GameRendererMixin`).
+  `AFTER_LEVEL`, Fabric's own `GameRendererMixin`); the second pass follows the translucent terrain (NeoForge's
+  `AFTER_TRANSLUCENT_BLOCKS`, Fabric's `LevelRendererMixin`), its depth copied just before that terrain
+  (`LevelRendererMixin`), in the depth texture's own format, so that no particle drawn before it is lit.
   The light shader is one body for every tree, in `src/main/resources/assets/luminel/shaders/include`:
   `depth_lights.glsl`, with `depth_lights_inputs.glsl` (the samplers and their texel readers), `lighting.glsl` (the
   maths packs share too), `occlusion.glsl` (the visibility volumes) and `game_light.glsl` (the game's light on a
@@ -592,7 +611,8 @@ the build: change the example and its copy together, and the guide's prose with 
   game reads the lightmap and fogs the level (`luminelFog`: the game's `Fog` block and its own `fog.glsl` from
   1.21.11, bound from `RenderSystem.getShaderFog()`; 1.21.1's `FogStart`, `FogEnd`, `FogColor` and `FogShape`,
   set from `RenderSystem`), its in and out (`src/1.21.11/resources`; on 1.21.1 `include/depth_lights_header.glsl`,
-  imported by `core/depth_lights.fsh` and `core/depth_lights_stand_in.fsh`, with `depth_lights_room.glsl` for the
+  imported by `core/depth_lights.fsh`, `core/depth_lights_stand_in.fsh` and `core/depth_lights_translucent.fsh`,
+  with `depth_lights_room.glsl` for the
   blocks' room and `LUMINEL_SHIP_SHADOWS`). The body lights each pixel from its depth: it tries the lights round the
   camera and those its tile lists, takes its normal from its neighbours, multiplies each light by the surface's own
   colour (the scene's copy divided by the game's light on the surface, `luminelSurface`, grown near the light's
@@ -607,7 +627,11 @@ the build: change the example and its copy together, and the guide's prose with 
   keeps its own glow, which no light standing in changes or adds to. Without a shader pack the game's fog is taken
   out of the scene's
   copy first and what the lights change is let through the fog as the surface was, a pixel the fog hides taking
-  none. The body is written for
+  none. With `TRANSLUCENT`, the second pass, it lights only a pixel whose depth lies nearer than the copy's
+  (`DepthBeforeSampler`) by at least `LUMINEL_TRANSLUCENT_LEAST_GAP`, a 32nd of a block, which leaves a block's
+  outline alone; from either side, as light passes through; the same lights, cones, shadows and fog, each light
+  times `LUMINEL_TRANSLUCENT_STRENGTH` (0.4) in place of the surface's colour, which cannot be told from the lit
+  floor behind it there. The body is written for
   Veil, which reads every core shader of 1.21.1's, writes it out again and links it (see Rules). 1.21.1 has Veil too:
   `render/VeilBackend` is the
   backend handing each frame's lights to Veil's light renderer, available once `compat/Veil` allows and the player has
@@ -700,7 +724,10 @@ the build: change the example and its copy together, and the guide's prose with 
   pass with one call, none in a frame without quads. The pass runs once a frame, only when lights are placed, over at
   most `LightBlocks.MAX_LIGHTS`; a pixel
   rebuilds its position and normal once and tries only the lights round the camera and those of its tile; the scene is
-  copied once a frame lights are drawn. The game's light without the blocks lights stand in for exists only while a
+  copied once a frame lights are drawn. Where translucent terrain follows the pass, the depth is copied once such a
+  frame too and the quad drawn a second time, a pixel leaving after two texels of depth unless something translucent
+  was drawn there since; such a pixel is shaded as in the first pass, without the surface's colour, the game's light
+  or stand-ins. The game's light without the blocks lights stand in for exists only while a
   placed light told to stand in lies in a block and our renderer draws (and half a minute after), is worked out within
   a millisecond a frame, and never because a light changed colour, a frame chose other lights or a light faded: a
   light taken away keeps its blocks until its fade ends and lets them go then, the one change letting them go at once

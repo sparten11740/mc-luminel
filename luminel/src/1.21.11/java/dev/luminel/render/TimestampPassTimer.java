@@ -18,7 +18,7 @@ public final class TimestampPassTimer implements PassClock {
     /^* How many frames' timings can be on the GPU at once; a frame finding them all taken goes untimed. ^/
     private static final int IN_FLIGHT = 8;
 
-    private final PassTimes times = new PassTimes();
+    private final PassTimes times;
     /^* The frames whose timestamps the GPU has not given back yet, oldest first, each the index of its pair. ^/
     private final Deque<Integer> pending = new ArrayDeque<>();
     /^* The timestamps, two a frame (before the pass and after it), made as the first pass is timed. ^/
@@ -28,6 +28,11 @@ public final class TimestampPassTimer implements PassClock {
     /^* The pair of the pass being timed now, or -1 when it goes untimed. ^/
     private int open = -1;
     private boolean gaveUp;
+
+    /^* Times the pass the report is to name so ({@link PassTimes#PASS}). ^/
+    public TimestampPassTimer(String name) {
+        times = new PassTimes(name);
+    }
 
     @Override
     public void begin() {

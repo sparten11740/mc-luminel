@@ -27,9 +27,16 @@ class PassTimesTest {
 
     @Test
     void theReportWritesMillisecondsWithAFullStop() {
-        PassTimes times = new PassTimes();
+        PassTimes times = new PassTimes(PassTimes.PASS);
         times.add(354_000);
         times.add(1_250_000);
         assertEquals("pass 0.802 ms avg, 1.250 ms worst, over 2 frames", times.report());
+    }
+
+    @Test
+    void theSecondPassIsNamedInItsReport() {
+        PassTimes times = new PassTimes(PassTimes.TRANSLUCENTS);
+        times.add(125_000);
+        assertEquals("translucents 0.125 ms avg, 0.125 ms worst, over 1 frames", times.report());
     }
 }

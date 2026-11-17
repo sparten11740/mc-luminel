@@ -53,6 +53,7 @@ public final class FabricRendering {
         throws IOException {
         context.register(LightShaders.LIGHTS, LightShaders.FORMAT, LightShaders::lightsLoaded);
         context.register(LightShaders.STAND_IN, LightShaders.FORMAT, LightShaders::standInLoaded);
+        context.register(LightShaders.TRANSLUCENT, LightShaders.FORMAT, LightShaders::translucentLoaded);
     }
 
     private void keepView(WorldRenderContext context) {

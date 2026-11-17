@@ -5,8 +5,9 @@ import java.nio.ByteBuffer;
 
 /**
  * What a version's GPU API does for our renderer ({@link DepthLights}), which keeps the lights' state and runs each
- * frame's sequence on it: textures made and written, uniform blocks written, the scene copied, the one pass drawn and
- * timed. Everything else is the same on every version.
+ * frame's sequence on it: textures made and written, uniform blocks written, the scene copied, the pass drawn and
+ * timed, and drawn again over translucent geometry where the version draws that later. Everything else is the same on
+ * every version.
  */
 public interface DepthGpu {
     /** An RGBA8 texture of the renderer's, clamped to its edges. */
@@ -60,9 +61,33 @@ public interface DepthGpu {
      */
     void drawQuads(Frame frame, ByteBuffer corners, int quads, boolean fogged);
 
+    /**
+     * Whether the game draws translucent geometry into the frame's target after the lights, writing its depth there,
+     * so that a second pass can light it: not where it is drawn into a target of its own, as with Fabulous graphics.
+     */
+    boolean translucentsFollow();
+
+    /**
+     * Whether the depth is copied just before the translucent terrain is drawn, where the wiring hands that moment
+     * over, rather than at the first pass, so that nothing drawn between the two is taken for translucent.
+     */
+    boolean copiesDepthBeforeTranslucents();
+
+    /** Copies the target's depth, by which the second pass tells what was drawn since. */
+    void copyDepth(Frame frame);
+
+    /**
+     * Draws the lights' quad again by the shader's translucent variant, screened into the pixels whose depth has come
+     * nearer than the copy, from the blocks last written.
+     */
+    void drawTranslucents(Frame frame, Pass pass);
+
+    /** What times the second pass. */
+    PassClock translucentClock();
+
     /** What times the pass, begun before the scene's copy and ended after the quad. */
     PassClock clock();
 
-    /** Frees the scene's copy and whatever else it keeps on the GPU between frames, to be made again when drawn. */
+    /** Frees the copies of the scene and the depth and whatever else it keeps on the GPU, made again when drawn. */
     void release();
 }
