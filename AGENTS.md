@@ -804,8 +804,8 @@ the build: change the example and its copy together, and the guide's prose with 
   fingerprint of its patch and include. `platform/neoforge` (`src/neoforge`) and `platform/fabric` (`src/fabric`) hold
   the entry points. A pack's patch is data: adding a release is a new patch file and its line in `PackPatch.SHIPPED`.
 - `luminel-api-testkit/src/main/java/dev/luminel/testkit`: the test kit. `TestLuminel` is what a test calls and
-  holds the engine it starts the API with; `KeptGroup` is what it keeps of a group, its lights by index, flashes,
-  settings and lease.
+  holds the engine it starts the API with, and reads a frame's quads back (`TestLuminel.Corner`); `KeptGroup` is what
+  it keeps of a group, its lights by index, flashes, settings and lease.
 
 ## Rules the code keeps
 

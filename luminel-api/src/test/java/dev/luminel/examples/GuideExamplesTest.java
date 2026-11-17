@@ -12,6 +12,7 @@ import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import dev.luminel.api.PoseSource;
 import dev.luminel.testkit.TestLuminel;
+import dev.luminel.testkit.TestLuminel.Corner;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.List;
@@ -196,14 +197,10 @@ class GuideExamplesTest {
     void aHaloIsFullByItsLampAndGoneAtItsEdge() {
         LitFrame frame = new LitFrame(new Matrix4f(), 4, 64, -2, 0F);
         LuminelHalos.floor(frame.additiveQuads(), 4.5, 64.5, -1.5, 0xFFAA33, 0.5F);
-        ByteBuffer corners = frame.additiveQuads().corners();
-        assertEquals(0F, corners.getFloat(0), "the first corner half a block north-west of the lamp, from the camera");
-        assertEquals(0.5F, corners.getFloat(4));
-        assertEquals(0F, corners.getFloat(8));
-        assertEquals(48, corners.get(12), "red times alpha 96 at half strength");
-        assertEquals(0, corners.get(15), "added, not blended");
-        assertEquals(-1F, corners.getFloat(3 * 16), "the fourth corner at the halo's edge");
-        assertEquals(0, corners.getInt(3 * 16 + 12), "and clear there");
+        List<Corner> corners = TestLuminel.corners(frame);
+        assertEquals(new Corner(4, 64.5, -2, Corner.added(0x30FFAA33)), corners.get(0),
+            "the first corner half a block north-west of the lamp, adding alpha 96 at half strength");
+        assertEquals(new Corner(3, 64.5, -3, 0), corners.get(3), "the fourth at the halo's edge, adding nothing");
     }
 
     @Test

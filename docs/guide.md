@@ -394,9 +394,10 @@ A block that needs only one fixed colour needs no Java: a file in your mod's ass
 
 `dev.luminel:luminel-api-testkit` runs your Luminel code in plain unit tests: add it with `testImplementation` at
 Luminel's version (`./gradlew :luminel-api-testkit:publishToMavenLocal` until it is published). `TestLuminel.start()`
-stands in for Luminel: it keeps the lights your code places, `tick(n)` runs leases and flashes down, and `status(...)`
+takes Luminel's place: it keeps the lights your code places, `tick(n)` runs leases and flashes down, and `status(...)`
 and `shown(...)` set its answers. Call `start()` before each test, on one thread. `callAfterLights(frame)` calls your
-drawings, which stay from test to test until `dropAfterLights()` drops them, as Luminel drops one that throws.
+drawings, which survive `start()` until `dropAfterLights()` drops them, as Luminel drops one that throws, and
+`TestLuminel.corners(frame)` reads back their quads' corners, at their places in the world.
 
 ```java
 class LuminelLampTest {

@@ -58,10 +58,10 @@ public final class LitQuads {
     }
 
     /**
-     * Luminel's side and a mod's tests: the corners of these quads as added ({@code overlayQuads} its own, the other
-     * two the same), whole quads only, read-only, 16 bytes each in the machine's byte order: x, y, z from the camera
-     * as floats, then red, green, blue and alpha as bytes, the colour times its alpha, the alpha 0 for a quad that
-     * adds.
+     * Luminel's side: the corners of these quads as added ({@code overlayQuads} its own, the other two the same),
+     * whole quads only, read-only, 16 bytes each in the machine's byte order: x, y, z from the camera as floats, then
+     * red, green, blue and alpha as bytes, the colour times its alpha, the alpha 0 for a quad that adds. A mod's test
+     * reads them through the test kit's {@code TestLuminel.corners}.
      */
     public ByteBuffer corners() {
         return batch.corners();

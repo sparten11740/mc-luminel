@@ -14,11 +14,12 @@ import dev.luminel.api.LightPriority;
 import dev.luminel.api.LightStatus;
 import dev.luminel.api.LitDrawing;
 import dev.luminel.api.LitFrame;
+import dev.luminel.api.LitQuads;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import dev.luminel.api.PoseSource;
 import dev.luminel.api.SegmentLight;
-import java.nio.ByteBuffer;
+import dev.luminel.testkit.TestLuminel.Corner;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -230,7 +231,32 @@ class TestLuminelTest {
         LitFrame frame = new LitFrame(new Matrix4f(), 4, 70, -2, 0.5F);
         luminel.callAfterLights(frame);
         assertEquals(1, frame.quads().size(), "the quad left short is dropped, as in Luminel");
-        assertEquals(1F, frame.quads().corners().getFloat(2 * 16), "the third corner, a block east of the camera");
+        assertEquals(new Corner(5, 70, -1, 0xFFFF0000), TestLuminel.corners(frame).get(2), "the third corner");
+        assertEquals(4, TestLuminel.corners(frame).size());
+    }
+
+    @Test
+    void aCornerReadsTheColourLuminelDrawsTimesItsAlphaAndNoAlphaWhereItAdds() {
+        LitFrame frame = new LitFrame(new Matrix4f(), 0.25, 64, 0, 0F);
+        square(frame.quads(), 0x60FFAA33);
+        square(frame.additiveQuads(), 0x60FFAA33);
+        square(frame.overlayQuads(), 0x8000FF00);
+        List<Corner> corners = TestLuminel.corners(frame);
+        assertEquals(0x60604013, corners.get(0).argb(), "blended: each channel times alpha 96");
+        assertEquals(0x60604013, Corner.blended(0x60FFAA33));
+        assertEquals(0x00604013, corners.get(4).argb(), "added: the colour it adds, alpha 0");
+        assertEquals(0x00604013, Corner.added(0x60FFAA33));
+        assertEquals(1.5, corners.get(6).x(), 1e-6, "at its place in the world");
+        assertEquals(List.of(Corner.blended(0x8000FF00)), TestLuminel.overlayCorners(frame).stream()
+            .map(Corner::argb).distinct().toList(), "the overlay quads apart");
+    }
+
+    /** A square on the ground from 0.5 to 1.5 east and south, in one colour. */
+    private static void square(LitQuads quads, int argb) {
+        quads.corner(0.5, 64, 0.5, argb);
+        quads.corner(0.5, 64, 1.5, argb);
+        quads.corner(1.5, 64, 1.5, argb);
+        quads.corner(1.5, 64, 0.5, argb);
     }
 
     @Test
@@ -246,11 +272,11 @@ class TestLuminelTest {
         LitFrame frame = new LitFrame(new Matrix4f(), 4, 70, -2, 0.5F);
         luminel.callAfterLights(frame);
         drawing.remove();
-        ByteBuffer overlay = frame.overlayQuads().corners();
-        assertEquals(4 * 16, overlay.remaining(), "one whole quad, apart from those of quads()");
-        assertEquals(4F, overlay.getFloat(0), "its first corner, four blocks east of the camera");
-        assertEquals(2F, overlay.getFloat(16), "its second, as a corner of quads() between takes none of its place");
-        assertEquals(128, overlay.get(13) & 0xFF, "green times its alpha");
+        List<Corner> overlay = TestLuminel.overlayCorners(frame);
+        assertEquals(4, overlay.size(), "one whole quad, apart from those of quads()");
+        assertEquals(8, overlay.get(0).x(), "its first corner");
+        assertEquals(6, overlay.get(1).x(), "its second, as a corner of quads() between takes none of its place");
+        assertEquals(0x80008000, overlay.get(1).argb(), "green times its alpha");
     }
 
     @Test

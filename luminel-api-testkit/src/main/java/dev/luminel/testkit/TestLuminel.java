@@ -8,12 +8,14 @@ import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightPriority;
 import dev.luminel.api.LightStatus;
 import dev.luminel.api.LitFrame;
+import dev.luminel.api.LitQuads;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import dev.luminel.api.PoseSource;
 import dev.luminel.api.SegmentLight;
 import dev.luminel.api.SpotLight;
 import dev.luminel.testkit.KeptGroup.Placed;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -44,6 +46,11 @@ public final class TestLuminel {
     private static final LightStatus OWN_RENDERER = LightStatus.none().backend("depth").drawing(true).maxLights(256)
         .kinds(Set.of(PointLight.class, SegmentLight.class, SpotLight.class)).shadows(true).standIns(true)
         .afterLights(true);
+    /** The bytes of a corner in {@link LitQuads#corners()}, and where its colour starts, after x, y and z. */
+    private static final int CORNER_BYTES = 16;
+    private static final int COLOUR_AT = 3 * Float.BYTES;
+    /** A channel's bits, and its brightest value. */
+    private static final int CHANNEL = 0xFF;
     /** The kit the API was started with, or null before the first start. */
     private static TestLuminel started;
 
@@ -172,8 +179,8 @@ public final class TestLuminel {
      * Calls what mods handed {@link LuminelApi#drawAfterLights} with that frame, while
      * {@link LightStatus#afterLights()} is true. One that throws is not called again, its handle's {@code called()}
      * false from then on, and stops no other, as in Luminel; the kit throws the first failure once the rest have run,
-     * so the test sees it. The quads they added are read from the frame afterwards ({@code frame.quads().corners()},
-     * {@code frame.overlayQuads().corners()}).
+     * so the test sees it. The quads they added are read from the frame afterwards ({@link #corners},
+     * {@link #overlayCorners}).
      */
     public void callAfterLights(LitFrame frame) {
         Objects.requireNonNull(frame, "frame");
@@ -205,6 +212,32 @@ public final class TestLuminel {
     public TestLuminel dropAfterLights() {
         afterLights.clear();
         return this;
+    }
+
+    /**
+     * The corners of the frame's {@code quads()} and {@code additiveQuads()}, which hold the same quads, as Luminel
+     * draws them: in the order added, four to a quad, whole quads only.
+     */
+    public static List<Corner> corners(LitFrame frame) {
+        return corners(frame, frame.quads());
+    }
+
+    /** The corners of the frame's {@code overlayQuads()}, as {@link #corners} gives the others. */
+    public static List<Corner> overlayCorners(LitFrame frame) {
+        return corners(frame, frame.overlayQuads());
+    }
+
+    private static List<Corner> corners(LitFrame frame, LitQuads quads) {
+        ByteBuffer bytes = quads.corners();
+        List<Corner> corners = new ArrayList<>(bytes.remaining() / CORNER_BYTES);
+        for (int at = 0; at < bytes.limit(); at += CORNER_BYTES) {
+            int colour = at + COLOUR_AT;
+            int argb = (bytes.get(colour + 3) & CHANNEL) << 24 | (bytes.get(colour) & CHANNEL) << 16
+                | (bytes.get(colour + 1) & CHANNEL) << 8 | bytes.get(colour + 2) & CHANNEL;
+            corners.add(new Corner(frame.cameraX() + bytes.getFloat(at), frame.cameraY() + bytes.getFloat(at + 4),
+                frame.cameraZ() + bytes.getFloat(at + 8), argb));
+        }
+        return corners;
     }
 
     /** The first failure, with a later one noted as suppressed by it. */
@@ -260,6 +293,30 @@ public final class TestLuminel {
      * lease in ticks or 0 for none, and whether it casts shadows and is smooth.
      */
     public record Settings(LightPriority priority, PoseSource pose, int leaseTicks, boolean shadows, boolean smooth) {
+    }
+
+    /**
+     * A corner as Luminel draws it: its place in the world, in blocks, to a float's precision from the camera, and its
+     * colour times its alpha, 0xAARRGGBB, laid on the picture as {@code picture * (1 - alpha / 255) + colour}. A corner
+     * given {@code 0x60FFAA33} reads {@link #blended blended(0x60FFAA33)}, {@code 0x60604013}, or as an additive
+     * quad's, whose alpha is 0, {@link #added added(0x60FFAA33)}, {@code 0x00604013}.
+     */
+    public record Corner(double x, double y, double z, int argb) {
+        /** What a corner of {@code quads()} or {@code overlayQuads()} given {@code argb} reads. */
+        public static int blended(int argb) {
+            int alpha = argb >>> 24;
+            return alpha << 24 | times(argb >> 16, alpha) << 16 | times(argb >> 8, alpha) << 8 | times(argb, alpha);
+        }
+
+        /** What a corner of {@code additiveQuads()} given {@code argb} reads: the colour it adds, alpha 0. */
+        public static int added(int argb) {
+            return blended(argb) & 0xFFFFFF;
+        }
+
+        /** A channel, the low eight bits, times an alpha out of 255, rounded as Luminel rounds it. */
+        private static int times(int channel, int alpha) {
+            return ((channel & CHANNEL) * alpha + CHANNEL / 2) / CHANNEL;
+        }
     }
 
     private KeptGroup kept(LightGroup group) {

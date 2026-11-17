@@ -409,6 +409,11 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   had handed over a drawing that did nothing and removed it after. `reset()` still keeps drawings, so code handing
   its drawing over once a JVM, as the guide teaches, and the tests already written keep working. Rejected: a frame
   whose corners throw, which tests the mod's catch rather than Luminel's and needs a hook in `LitFrame`.
+  `TestLuminel.corners(frame)` and `overlayCorners(frame)` (17 November 2026, after a mod author with no prior
+  knowledge decoded `LitQuads.corners()` by hand) read a frame's quads back as corners at their places in the world,
+  their colours as drawn, times their alpha and alpha 0 where they add; `Corner.blended` and `Corner.added` give what
+  a colour a mod passes reads, rounded as Luminel rounds it. Rejected: un-multiplying the alpha back out, which
+  rounds a channel off by more than one at a low alpha and cannot recover an adding quad's alpha.
 - Maven: `publishToMavenLocal` now, the api jar with its sources and javadoc jars (both licences in each), so a mod's
   IDE shows the API's own words; the api jar attached to releases later; a public repository later still.
 
