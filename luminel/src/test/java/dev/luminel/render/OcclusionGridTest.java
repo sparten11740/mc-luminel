@@ -27,6 +27,8 @@ class OcclusionGridTest {
     private final List<List<Integer>> asked = new ArrayList<>();
     /** A tint the tests' level gives the second block of the section at the least corner of the camera's, or none. */
     private int glass = GlassTints.NONE;
+    /** The faces the tests' level gives that section's third block ({@link BlockFaces}), or none. */
+    private int slab = BlockFaces.NONE;
 
     @Test
     void aSectionsSlotAndABlocksBitAreAsTheGridLaysThemOut() {
@@ -230,6 +232,40 @@ class OcclusionGridTest {
         assertEquals(null, grid.tintsOf(16 * 8 + 1, 0, 0), "the slot the glass's section left, taken by another");
     }
 
+    @Test
+    void onlyASectionHoldingFacesKeepsThem() {
+        slab = BlockFaces.face(1, false);
+        OcclusionGrid grid = readGrid(0.5, 0.5, 0.5);
+        assertEquals(slab, grid.facesOf(2, 0, 0)[2], "the slab, as read");
+        assertEquals(null, grid.facesOf(16, 0, 0), "a section without any keeps none");
+        assertEquals(1, grid.sectionsWithFaces());
+        assertTrue(grid.anyFaces(-8, -8, -8, 8, 8, 8));
+        assertFalse(grid.anyFaces(16, 0, 0, 40, 20, 30), "sections without any only");
+        long read = grid.changes();
+        grid.setFaces(2, 0, 0, slab);
+        assertEquals(read, grid.changes(), "the same faces change nothing");
+        grid.setFaces(2, 0, 0, BlockFaces.face(1, true));
+        assertTrue(grid.changedSince(0, 0, 0, read), "other faces change the section");
+        grid.setFaces(20, 0, 0, slab);
+        assertEquals(2, grid.sectionsWithFaces(), "a slab placed where none was");
+        grid.setFaces(20, 0, 0, BlockFaces.NONE);
+        assertEquals(null, grid.facesOf(20, 0, 0), "its only slab broken");
+        slab = BlockFaces.NONE;
+        grid.chunkArrived(0, 0);
+        grid.update(this::readFirstBlocks, UNSPENT, () -> now);
+        assertEquals(null, grid.facesOf(2, 0, 0), "the slab gone as its section is read again");
+        assertEquals(0, grid.sectionsWithFaces());
+    }
+
+    @Test
+    void aSlotClearedDropsItsFaces() {
+        slab = BlockFaces.face(1, false);
+        OcclusionGrid grid = readGrid(0.5, 0.5, 0.5);
+        grid.chunkLeft(0, 0);
+        assertEquals(null, grid.facesOf(2, 0, 0), "the chunk gone");
+        assertEquals(0, grid.sectionsWithFaces());
+    }
+
     /** A grid following a camera at that place, every section of its window read. */
     private OcclusionGrid readGrid(double x, double y, double z) {
         OcclusionGrid grid = new OcclusionGrid();
@@ -241,14 +277,15 @@ class OcclusionGridTest {
 
     /**
      * The tests' level: every section's first block, at its least corner, stops light, and the next is {@link #glass}
-     * in the section at the least corner of the camera's; reading one takes a while.
+     * and the one after {@link #slab} in the section at the least corner of the camera's; reading one takes a while.
      */
-    private boolean readFirstBlocks(int sectionX, int sectionY, int sectionZ, long[] bits, int[] tints) {
+    private boolean readFirstBlocks(int sectionX, int sectionY, int sectionZ, long[] bits, int[] tints, byte[] faces) {
         asked.add(List.of(sectionX, sectionY, sectionZ));
         bits[0] = 1L;
         now += READ_NANOS;
         boolean tinted = glass != GlassTints.NONE && sectionX == 0 && sectionY == 0 && sectionZ == 0;
         tints[1] = tinted ? glass : GlassTints.NONE;
+        faces[2] = (byte) (sectionX == 0 && sectionY == 0 && sectionZ == 0 ? slab : BlockFaces.NONE);
         return tinted;
     }
 

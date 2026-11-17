@@ -55,7 +55,7 @@ class ShipVolumesTest {
     /** The world round the camera holds nothing that stops light; every section read. */
     ShipVolumesTest() {
         world.follow(CAMERA.x, CAMERA.y, CAMERA.z);
-        world.update((x, y, z, bits, tints) -> false, Long.MAX_VALUE / 2, () -> 0L);
+        world.update((x, y, z, bits, tints, faces) -> false, Long.MAX_VALUE / 2, () -> 0L);
     }
 
     @Test
@@ -179,7 +179,7 @@ class ShipVolumesTest {
     }
 
     /** The plot's level: its deck of blocks that stop light, read for a ship's grid. */
-    private boolean readPlot(int sectionX, int sectionY, int sectionZ, long[] bits, int[] tints) {
+    private boolean readPlot(int sectionX, int sectionY, int sectionZ, long[] bits, int[] tints, byte[] faces) {
         for (int block = 0; block < SectionSlots.SECTION_VOLUME; block++) {
             int x = sectionX * 16 + (block & 15);
             int z = sectionZ * 16 + (block >> 4 & 15);

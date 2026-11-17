@@ -19,11 +19,12 @@ public final class OcclusionGrid extends Occupancy {
 
     /**
      * Reads which of a section's blocks stop light: bit {@code i & 63} of {@code bits[i >> 6]} for the block numbered i
-     * in its section; and, unless {@code tints} is null, each other block's tint ({@link GlassTints}) at its number;
-     * whether any block tints. Both come cleared; a section not loaded, or outside the level, leaves them so.
+     * in its section; unless {@code tints} is null, each other block's tint ({@link GlassTints}) at its number; and
+     * each other block's faces that stop light whole ({@link BlockFaces}) at its number; whether any block tints. All
+     * come cleared; a section not loaded, or outside the level, leaves them so.
      */
     public interface Sections {
-        boolean read(int sectionX, int sectionY, int sectionZ, long[] bits, int[] tints);
+        boolean read(int sectionX, int sectionY, int sectionZ, long[] bits, int[] tints, byte[] faces);
     }
 
     /** A grid following no camera yet, every slot waiting to be read once it does. */
