@@ -112,9 +112,10 @@ vec3 toNearest(int light, Lit lit) {
     return toStart + along * luminelAlongStretch(toStart, along, dot(along, along));
 }
 
-// How much of its colour a light delivers to a pixel before the surface's colour: its shading and cone, dimmed by its
-// shadows, read only where it gives something; distanceSquared is given the squared distance to its stretch.
-float delivery(int light, Lit lit, out float distanceSquared) {
+// How much of each channel of its colour a light delivers to a pixel before the surface's colour: its shading and
+// cone, dimmed by its shadows and turned by glass, read only where it gives something; distanceSquared is given the
+// squared distance to its stretch.
+vec3 delivery(int light, Lit lit, out float distanceSquared) {
 #ifdef TRANSLUCENT
     // Light passes through a translucent surface, so it is lit from behind as from before.
     vec3 normal = dot(lit.normal, toNearest(light, lit)) < 0.0 ? -lit.normal : lit.normal;
@@ -123,10 +124,10 @@ float delivery(int light, Lit lit, out float distanceSquared) {
 #endif
     float share = luminelShadeInConeMeasured(lit.position, normal, Lights[light * 4], Lights[light * 4 + 1],
         vec4(1.0), Lights[light * 4 + 3], distanceSquared).r;
-    if (share > 0.0) {
-        share *= seenPastBlocks(light, lit.volumePlace, lit.mayBeShadowed, Lights[light * 4 + 2].rgb * share);
+    if (share <= 0.0) {
+        return vec3(0.0);
     }
-    return share;
+    return share * seenPastBlocks(light, lit.volumePlace, lit.mayBeShadowed, Lights[light * 4 + 2].rgb * share);
 }
 
 // The light a light delivers to a pixel before the surface's colour (delivery).
@@ -216,7 +217,8 @@ void reachStandIn(int light, Lit lit, inout StandIn sum) {
     if (luminelStandsIn(colour)) {
         float reached = luminelStandInReached(lit.position, Lights[light * 4], Lights[light * 4 + 1], colour,
             Lights[light * 4 + 3]);
-        vec3 hue = colour.rgb / max(luminelBrightest(colour.rgb), 1e-4);
+        vec3 hue = hueAt(light, colour.rgb / max(luminelBrightest(colour.rgb), 1e-4), lit.volumePlace,
+            lit.mayBeShadowed);
         sum.tint += hue * reached;
         sum.weight += reached;
         sum.like += luminelLikeGameLight(hue) * reached;
@@ -224,8 +226,10 @@ void reachStandIn(int light, Lit lit, inout StandIn sum) {
     }
 }
 
-// Keeps the delivery of the light shaded next, among the first STAND_IN_KEPT.
-void keepShaded(inout StandIn sum, float delivers) {
+// Keeps the delivery of the light shaded next, among the first STAND_IN_KEPT: -1, to shade it again, where glass has
+// turned its channels apart.
+void keepShaded(inout StandIn sum, vec3 delivered) {
+    float delivers = delivered.r == delivered.g && delivered.g == delivered.b ? delivered.r : -1.0;
     int at = sum.shaded;
     if (at < 4) {
         sum.kept0[at] = delivers;
@@ -254,7 +258,7 @@ void shadeStandIn(int light, Lit lit, inout StandIn sum) {
     vec4 colour = Lights[light * 4 + 2];
     if (luminelStandsIn(colour)) {
         float distanceSquared;
-        float delivers = delivery(light, lit, distanceSquared);
+        vec3 delivers = delivery(light, lit, distanceSquared);
         sum.direct += colour.rgb * delivers * luminelStandInShare(colour);
         keepShaded(sum, delivers);
         sum.shaded += 1;
@@ -274,11 +278,12 @@ vec3 deliveredOnce(int light, Lit lit, StandIn sum, inout int at, out float dist
     }
     at += 1;
     vec3 shown = luminelStandInColour(colour, sum.gameHue);
-    if (at > sum.shaded || at > STAND_IN_KEPT) {
+    float kept = at > sum.shaded || at > STAND_IN_KEPT ? -1.0 : keptDelivery(sum, at - 1);
+    if (kept < 0.0) {
         return shown * delivery(light, lit, distanceSquared);
     }
     distanceSquared = distanceSquaredTo(light, lit);
-    return shown * keptDelivery(sum, at - 1);
+    return shown * kept;
 }
 
 // Reads both grids once (luminelStandInLight), shades the lights standing in from the first in reach until they deliver

@@ -3,10 +3,10 @@ package dev.luminel.render;
 import java.util.function.LongSupplier;
 
 /**
- * The blocks round the camera that stop light, one bit a block ({@link Occupancy}), in the window of sections round the
- * camera ({@link SectionWindow}), from which the lights' visibility volumes are worked out. A section not read yet
- * counts as clear, so light passes it until it is; a chunk arriving has its sections read again, one leaving clears
- * them.
+ * The blocks round the camera that stop light, one bit a block, and those that tint it ({@link Occupancy}), in the
+ * window of sections round the camera ({@link SectionWindow}), from which the lights' visibility volumes are worked
+ * out. A section not read yet counts as clear, so light passes it until it is; a chunk arriving has its sections read
+ * again, one leaving clears them.
  */
 public final class OcclusionGrid extends Occupancy {
     /** How many sections of the window lie before the camera's own on each axis; the rest, less one, after it. */
@@ -19,10 +19,11 @@ public final class OcclusionGrid extends Occupancy {
 
     /**
      * Reads which of a section's blocks stop light: bit {@code i & 63} of {@code bits[i >> 6]} for the block numbered i
-     * in its section. {@code bits} come cleared; a section not loaded, or outside the level, leaves them so.
+     * in its section; and, unless {@code tints} is null, each other block's tint ({@link GlassTints}) at its number;
+     * whether any block tints. Both come cleared; a section not loaded, or outside the level, leaves them so.
      */
     public interface Sections {
-        void read(int sectionX, int sectionY, int sectionZ, long[] bits);
+        boolean read(int sectionX, int sectionY, int sectionZ, long[] bits, int[] tints);
     }
 
     /** A grid following no camera yet, every slot waiting to be read once it does. */
@@ -31,7 +32,7 @@ public final class OcclusionGrid extends Occupancy {
     }
 
     private OcclusionGrid(SectionWindow window) {
-        super(window, SLOTS);
+        super(window, SLOTS, true);
         this.window = window;
     }
 

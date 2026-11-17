@@ -16,8 +16,9 @@ import org.junit.jupiter.api.Test;
 /**
  * The lights' visibility volumes as a renderer keeps them: each light's entry, none without shadows or beyond their
  * reach, a light waiting unshown for its volume, work stopping at the budget, a volume worked out again only as its
- * light moves or a block in its box changes, and volumes forgotten in time, past the most, or as the level is left;
- * and the lights round the camera keeping their planes of the mask, which says where each may be shadowed.
+ * light moves or a block in its box changes, the old one shown meanwhile, glass placed or broken among them, and
+ * volumes forgotten in time, past the most, or as the level is left; and the lights round the camera keeping their
+ * planes of the mask, which says where each may be shadowed.
  */
 class VisibilityVolumesTest {
     /** The camera, in the middle of a block, so the camera's block is (100, 64, -200). */
@@ -130,10 +131,37 @@ class VisibilityVolumesTest {
     }
 
     @Test
+    void glassInTheBoxColoursTheVolumeAndItsLightStaysShownWhileItIsWorkedOutAgain() {
+        TestLight light = new TestLight(100.5, 70.5, -199.5, 8, true);
+        OcclusionGrid grid = grid();
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now += CLOCK_STEP);
+        for (int frame = 0; frame < 20 && !SHOWN.equals(says(entry(volumes, light))); frame++) {
+            volumes.frame(grid, List.of(light), CAMERA);
+        }
+        assertEquals(0, entry(volumes, light).getInt(2 * VEC4) & VisibilityVolumes.COLOURED, "no glass, no colour");
+        grid.setTint(103, 70, -199, 0xFFD05050);
+        volumes.frame(grid, List.of(light), CAMERA);
+        assertFalse(volumes.waiting(light), "the glass placed, the old volume shown while the new is worked out");
+        assertEquals(SHOWN, says(entry(volumes, light)));
+        for (int frame = 0; frame < 20; frame++) {
+            volumes.frame(grid, List.of(light), CAMERA);
+            assertFalse(volumes.waiting(light), "frame " + frame);
+        }
+        assertEquals(VisibilityVolumes.COLOURED, entry(volumes, light).getInt(2 * VEC4) & VisibilityVolumes.COLOURED,
+            "the glass's volume, coloured");
+        grid.setTint(103, 70, -199, GlassTints.NONE);
+        for (int frame = 0; frame < 20; frame++) {
+            volumes.frame(grid, List.of(light), CAMERA);
+            assertFalse(volumes.waiting(light), "the glass broken, frame " + frame);
+        }
+        assertEquals(0, entry(volumes, light).getInt(2 * VEC4) & VisibilityVolumes.COLOURED, "no glass again");
+    }
+
+    @Test
     void aVolumeIsKeptAsTheGridReadsItsBlocksAgainAndFindsThemAsTheyWere() {
         VisibilityVolumes volumes = new VisibilityVolumes(() -> now);
         DrawnLight light = new TestLight(100.5, 70.5, -199.5, 8, true);
-        OcclusionGrid.Sections floor = (x, y, z, bits) -> bits[0] = y == 4 ? 1L : 0L;
+        OcclusionGrid.Sections floor = VisibilityVolumesTest::readFloor;
         OcclusionGrid grid = new OcclusionGrid();
         grid.follow(CAMERA.x, CAMERA.y, CAMERA.z);
         grid.update(floor, Long.MAX_VALUE / 2, () -> now);
@@ -276,8 +304,14 @@ class VisibilityVolumesTest {
     private OcclusionGrid grid() {
         OcclusionGrid grid = new OcclusionGrid();
         grid.follow(CAMERA.x, CAMERA.y, CAMERA.z);
-        grid.update((x, y, z, bits) -> { }, Long.MAX_VALUE / 2, () -> now);
+        grid.update((x, y, z, bits, tints) -> false, Long.MAX_VALUE / 2, () -> now);
         return grid;
+    }
+
+    /** A level whose sections at section y 4 have their first block stop light. */
+    private static boolean readFloor(int sectionX, int sectionY, int sectionZ, long[] bits, int[] tints) {
+        bits[0] = sectionY == 4 ? 1L : 0L;
+        return false;
     }
 
     /** A point light as a backend is handed it, which a test may move. */

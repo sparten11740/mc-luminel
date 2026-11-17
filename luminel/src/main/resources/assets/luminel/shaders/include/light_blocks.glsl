@@ -63,17 +63,29 @@ int listedLight(int entry) {
     return luminelListedLight(texelFetch(TileSampler, luminelTileTexel(entry), 0));
 }
 
-// How much of a light the blocks let reach a place, lit what the light gives it there: all without shadows, or where
-// the mask (mayBeShadowed, luminelMayBeShadowed) says the light is seen whole; a light past the mask's may be shadowed.
-float seenPastBlocks(int light, LuminelVolumePlace at, int mayBeShadowed, vec3 lit) {
+// How much of each channel of a light the blocks let reach a place, lit what the light gives it there: all without
+// shadows, or where the mask (mayBeShadowed, luminelMayBeShadowed) says the light is seen whole; a light past the
+// mask's may be shadowed. Glass on the way lets through its own colour.
+vec3 seenPastBlocks(int light, LuminelVolumePlace at, int mayBeShadowed, vec3 lit) {
     if (Frame[1].y == 0 || light < LUMINEL_MASK_LIGHTS && ((mayBeShadowed >> light) & 1) == 0) {
-        return 1.0;
+        return vec3(1.0);
     }
-    float seen = luminelVolumeVisibility(at, lit, shadowOf(light));
+    vec3 seen = luminelVolumeVisibility(at, lit, shadowOf(light));
 #ifdef LUMINEL_SHIP_SHADOWS
     seen *= shipVisibility(at, lit, Shadows[light * SHADOW_ROWS + 2].w);
 #endif
     return seen;
+}
+
+// A standing-in light's hue at a place, full in its brightest channel: its own, turned by any glass on the way, so
+// the game light its blocks give past that glass, which passes it untinted, is recoloured as the light shows there.
+vec3 hueAt(int light, vec3 hue, LuminelVolumePlace at, int mayBeShadowed) {
+    if ((Shadows[light * SHADOW_ROWS + 2].x & LUMINEL_VOLUME_COLOURED) == 0) {
+        return hue;
+    }
+    vec3 turned = hue * seenPastBlocks(light, at, mayBeShadowed, vec3(1.0));
+    float brightest = max(max(turned.r, turned.g), turned.b);
+    return brightest > LUMINEL_FAINTEST ? turned / brightest : hue;
 }
 
 // One light's colour reaching a view-space position with no surface to face it, a particle's or the eye, dimmed by

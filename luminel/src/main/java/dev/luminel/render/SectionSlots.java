@@ -143,6 +143,11 @@ abstract class SectionSlots {
         }
         markChanged(slot);
         markRead(slot, countRead);
+        cleared(slot);
+    }
+
+    /** Drops what a grid keeps of a slot beside its bytes, as the slot is cleared. */
+    void cleared(int slot) {
     }
 
     /** Has a slot wait to be read again, keeping its bytes until it is. */

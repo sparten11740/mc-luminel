@@ -9,7 +9,8 @@ import java.util.Arrays;
  * Which blocks stop light, one bit a block, as a visibility volume reads them ({@link VisibilityVolume}): round the
  * camera ({@link OcclusionGrid}) or in a ship's plot ({@link ShipGrid}). A section's bits fill a slot of
  * {@link #SLOT_BYTES}, a block's bit its number within its section ({@link #inSection}), the lowest bit of each byte
- * first, so a row of 16 blocks along x is two bytes. A slot waiting to be read again keeps its bits until it is.
+ * first, so a row of 16 blocks along x is two bytes. A slot waiting to be read again keeps its bits until it is. A grid
+ * keeping tints holds each block's ({@link GlassTints}) for the few sections holding any.
  */
 abstract class Occupancy extends SectionSlots {
     /** A section's slot, in bytes: a bit a block. */
@@ -20,9 +21,15 @@ abstract class Occupancy extends SectionSlots {
     /** A section's bits as the level's reader gives them, and the bytes read they go into. */
     private final long[] bits = new long[SECTION_LONGS];
     private final LongBuffer readingLongs = ByteBuffer.wrap(reading).order(ByteOrder.LITTLE_ENDIAN).asLongBuffer();
+    /** Each slot's tints, a block's by its number in its section, null for a section without any; null if none kept. */
+    private final int[][] tints;
+    /** A section's tints as the level's reader gives them, or null for a grid keeping none. */
+    private final int[] readingTints;
 
-    Occupancy(Layout layout, int slots) {
+    Occupancy(Layout layout, int slots, boolean keepsTints) {
         super(layout, slots, SLOT_BYTES, false);
+        tints = keepsTints ? new int[slots][] : null;
+        readingTints = keepsTints ? new int[SECTION_VOLUME] : null;
     }
 
     /**
@@ -43,6 +50,54 @@ abstract class Occupancy extends SectionSlots {
             bytes.put(at, after);
             markChanged(slot);
         }
+    }
+
+    /** Notes a block's tint ({@link GlassTints}) by its coordinates, as {@link #set} notes whether it stops light. */
+    public void setTint(int x, int y, int z, int tint) {
+        int slot = slotOf(x >> SECTION_SHIFT, y >> SECTION_SHIFT, z >> SECTION_SHIFT);
+        if (tints == null || slot < 0 || !isRead(slot)) {
+            return;
+        }
+        int block = inSection(x, y, z);
+        int[] section = tints[slot];
+        if ((section == null ? GlassTints.NONE : section[block]) == tint) {
+            return;
+        }
+        if (section == null) {
+            section = new int[SECTION_VOLUME];
+            tints[slot] = section;
+        }
+        section[block] = tint;
+        markChanged(slot);
+    }
+
+    /**
+     * The tints of the section holding the block at those coordinates, by each block's number in it
+     * ({@link #inSection}); null for a section holding none, one not held, or a grid keeping none.
+     */
+    final int[] tintsOf(int x, int y, int z) {
+        int slot = slotOf(x >> SECTION_SHIFT, y >> SECTION_SHIFT, z >> SECTION_SHIFT);
+        return tints == null || slot < 0 ? null : tints[slot];
+    }
+
+    /** Whether any section held between two blocks, given by their coordinates, holds a block that tints light. */
+    final boolean anyTints(int leastX, int leastY, int leastZ, int mostX, int mostY, int mostZ) {
+        if (tints == null) {
+            return false;
+        }
+        int fromX = leastX >> SECTION_SHIFT;
+        int fromY = leastY >> SECTION_SHIFT;
+        int fromZ = leastZ >> SECTION_SHIFT;
+        int acrossX = (mostX >> SECTION_SHIFT) - fromX + 1;
+        int acrossY = (mostY >> SECTION_SHIFT) - fromY + 1;
+        int count = acrossX * acrossY * ((mostZ >> SECTION_SHIFT) - fromZ + 1);
+        for (int k = 0; k < count; k++) {
+            int slot = slotOf(fromX + k % acrossX, fromY + k / acrossX % acrossY, fromZ + k / (acrossX * acrossY));
+            if (slot >= 0 && tints[slot] != null) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Whether a block stops light as the grid holds it now: false in sections not held, and in those not read yet. */
@@ -84,8 +139,36 @@ abstract class Occupancy extends SectionSlots {
             return;
         }
         Arrays.fill(bits, 0L);
-        sections.read(sectionX, sectionY, sectionZ, bits);
+        boolean tinted = sections.read(sectionX, sectionY, sectionZ, bits, readingTints);
         readingLongs.put(0, bits);
+        storeTints(slot, tinted);
         store(slot);
+    }
+
+    /**
+     * Keeps the tints just read in a slot, none for a section without any, marking the slot changed if they differ,
+     * and clears them for the next section.
+     */
+    private void storeTints(int slot, boolean tinted) {
+        if (tints == null || !tinted && tints[slot] == null) {
+            return;
+        }
+        if (!tinted) {
+            tints[slot] = null;
+            markChanged(slot);
+            return;
+        }
+        if (!Arrays.equals(tints[slot], readingTints)) {
+            tints[slot] = readingTints.clone();
+            markChanged(slot);
+        }
+        Arrays.fill(readingTints, GlassTints.NONE);
+    }
+
+    @Override
+    void cleared(int slot) {
+        if (tints != null) {
+            tints[slot] = null;
+        }
     }
 }

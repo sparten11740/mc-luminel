@@ -4,9 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.luminel.lights.DrawnLight;
+import java.nio.ByteOrder;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -14,15 +17,22 @@ import org.junit.jupiter.api.Test;
 /**
  * A light's visibility volume: all of it in open air, none behind a wall, a pillar's shadow as wide as it hides, a
  * lamp's own block hiding nothing, a light near a solid face shining from beyond it, a strip on a wall lighting only
- * the room before it, and the same shares whether or not rays missing the box of solid blocks are marched.
+ * the room before it, and the same shares whether or not rays missing the box of solid blocks are marched; glass
+ * tinting what lies beyond it, never the room a light lying on it faces, and never a place's reading beside a pane.
  */
 class VisibilityVolumeTest {
     /** The height the tests' lights hang at, in the middle of a section. */
     private static final int Y = 72;
     /** A share as close as the tests ask: a byte's step. */
     private static final float CLOSE = 1 / 255F;
+    /** Red and blue stained glass's tints, from their sprites' means as vanilla draws them. */
+    private static final int RED_GLASS = GlassTints.tint(new float[] {0.6F, 0.2F, 0.2F, 0.46F, 0F});
+    private static final int BLUE_GLASS = GlassTints.tint(new float[] {0.2F, 0.3F, 0.7F, 0.46F, 0F});
+    /** A colour letting every channel through whole. */
+    private static final int WHITE = 0xFFFFFF;
 
     private final Set<Long> solid = new HashSet<>();
+    private final Map<Long, Integer> glass = new HashMap<>();
 
     @Test
     void openAirLetsAllOfTheLightThrough() {
@@ -143,6 +153,160 @@ class VisibilityVolumeTest {
         assertEquals(-1, mask.at(40, Y, 0), "a block outside the window may be shadowed by every light");
     }
 
+    @Test
+    void glassTintsTheLightBeyondItAndNotBeforeIt() {
+        glaze(3, Y - 8, -8, 3, Y + 8, 8, RED_GLASS);
+        VisibilityVolume volume = worked(point(0.5, Y + 0.5, 0.5, 8));
+        assertTrue(volume.coloured);
+        assertEquals(1F, volume.shareAt(2, Y, 0), CLOSE, "before the glass");
+        assertEquals(WHITE, volume.tintSeenAt(2, Y, 0), "before the glass");
+        assertEquals(1F, volume.shareAt(5, Y, 0), CLOSE, "glass stops nothing");
+        assertEquals(RED_GLASS & WHITE, volume.tintSeenAt(5, Y, 0), "beyond the glass");
+        assertEquals(RED_GLASS & WHITE, volume.tintSeenAt(7, Y + 3, -4), "beyond it, slanting through it once");
+    }
+
+    @Test
+    void glassTwoBlocksThickTintsOnceAsTheGameDrawsNoFaceBetween() {
+        glaze(3, Y - 8, -8, 4, Y + 8, 8, RED_GLASS);
+        VisibilityVolume volume = worked(point(0.5, Y + 0.5, 0.5, 8));
+        assertEquals(RED_GLASS & WHITE, volume.tintSeenAt(6, Y, 0));
+    }
+
+    @Test
+    void glassBehindGlassTintsTwice() {
+        glaze(3, Y - 8, -8, 3, Y + 8, 8, RED_GLASS);
+        glaze(4, Y - 8, -8, 4, Y + 8, 8, BLUE_GLASS);
+        VisibilityVolume volume = worked(point(0.5, Y + 0.5, 0.5, 8));
+        int seen = volume.tintSeenAt(6, Y, 0);
+        for (int shift = 0; shift <= 16; shift += 8) {
+            float through = (RED_GLASS >> shift & 255) * (BLUE_GLASS >> shift & 255) / 255F;
+            assertEquals(through, seen >> shift & 255, 1F, "the channel shifted by " + shift);
+        }
+    }
+
+    @Test
+    void aBoxWithoutGlassIsNotColoured() {
+        glaze(30, Y, 0, 30, Y, 0, RED_GLASS);
+        fill(3, Y - 8, -8, 3, Y + 8, 8);
+        VisibilityVolume volume = worked(point(0.5, Y + 0.5, 0.5, 8));
+        assertEquals(false, volume.coloured, "glass beyond the box");
+        assertEquals(0F, volume.shareAt(4, Y, 0), CLOSE, "behind the wall");
+    }
+
+    @Test
+    void aStripLyingOnGlassLightsTheRoomItFacesUntinted() {
+        glaze(3, Y - 8, -8, 3, Y + 8, 8, RED_GLASS);
+        VisibilityVolume volume = worked(new TestLight(3, Y + 0.5, -3, 3, Y + 0.5, 3, 12, -1, 0, 0));
+        assertAllUntinted(volume, 2, Integer.MAX_VALUE, "the room the strip faces");
+        assertEquals(RED_GLASS & WHITE, volume.tintSeenAt(6, Y, 0), "the room behind the glass");
+    }
+
+    @Test
+    void aCornerStripByGlassAndAWallLightsTheRoomUntinted() {
+        glaze(3, Y - 8, -12, 3, Y + 8, 12, RED_GLASS);
+        fill(-12, Y - 8, 3, 3, Y + 8, 3);
+        DrawnLight corner = new TestLight(2.75, Y - 1.5, 2.75, 2.75, Y + 2.5, 2.75, 12, -Math.sqrt(0.5), 0,
+            -Math.sqrt(0.5));
+        assertAllUntinted(worked(corner), 2, 2, "the room the strip faces, grazing the glass along its face");
+    }
+
+    @Test
+    void aLightNearAGlassFaceShinesFromBeyondItAndOneDeepInGlassFromItsBlock() {
+        glaze(3, Y - 8, -8, 3, Y + 8, 8, RED_GLASS);
+        VisibilityVolume near = worked(point(3.1, Y + 0.5, 0.5, 8));
+        assertEquals(WHITE, near.tintSeenAt(1, Y, 0), "the room it lies before");
+        assertEquals(RED_GLASS & WHITE, near.tintSeenAt(6, Y, 0), "through the glass");
+        VisibilityVolume deep = worked(point(3.5, Y + 0.5, 0.5, 8));
+        assertEquals(WHITE, deep.tintSeenAt(1, Y, 0), "its own glass tints none of its light");
+        assertEquals(WHITE, deep.tintSeenAt(6, Y, 0), "either way");
+    }
+
+    @Test
+    void theClearBoxStopsShortOfGlass() {
+        glaze(3, Y - 8, -8, 3, Y + 8, 8, RED_GLASS);
+        VisibilityVolume volume = worked(point(0.5, Y + 0.5, 0.5, 8));
+        assertEquals(2 - volume.leastX, volume.clearMost[0], "up to the glass");
+    }
+
+    @Test
+    void theMaskMarksGlassAndWhatLiesTintedBeyondIt() {
+        glaze(3, Y - 8, -8, 3, Y + 8, 8, RED_GLASS);
+        VisibilityVolume volume = worked(point(0.5, Y + 0.5, 0.5, 8));
+        ShadowMask mask = new ShadowMask();
+        mask.follow(0, Y, 0);
+        volume.markShadowed(mask, 0, new byte[2][volume.cells()]);
+        assertEquals(1, mask.at(3, Y, 0) & 1, "the glass");
+        assertEquals(1, mask.at(6, Y, 0) & 1, "tinted beyond it");
+        assertEquals(0, mask.at(2, Y, 0) & 1, "before the glass, which no place reads past");
+        assertEquals(0, mask.at(-3, Y, 0) & 1, "the open room before it");
+    }
+
+    @Test
+    void aColouredTexelHoldsEachChannelAndGlassLetsNoneIn() {
+        glaze(3, Y - 8, -8, 3, Y + 8, 8, RED_GLASS);
+        VisibilityVolume volume = worked(point(0.5, Y + 0.5, 0.5, 8));
+        assertEquals(RED_GLASS & WHITE, Integer.reverseBytes(texel(volume, 5, Y, 0)) >>> 8,
+            "red, green and blue beyond the glass");
+        assertEquals(255, texel(volume, 5, Y, 0) >>> 24, "letting light in");
+        assertEquals(0, texel(volume, 3, Y, 0), "the glass itself");
+        assertEquals(0xFFFFFFFF, texel(volume, 2, Y, 0), "before the glass");
+    }
+
+    @Test
+    void raysMissingTheBoxOfGlassAndSolidBlocksAreUntintedAsTheMarchFindsThem() {
+        Random random = new Random(20261117L);
+        List<DrawnLight> lights = List.of(point(0.5, Y + 0.5, 0.5, 8),
+            new TestLight(-3, Y + 0.5, -3, 3, Y + 2.5, 3, 7, 0, 0, 0));
+        for (int scene = 0; scene < 8; scene++) {
+            solid.clear();
+            glass.clear();
+            scatter(random, 4 + scene * 4, -10, Y - 10, -10, 10, Y - 1, 10);
+            scatterGlass(random, 6 + scene * 4, 4, Y - 5, -10, 10, Y + 5, 10);
+            for (DrawnLight light : lights) {
+                assertSameShares(light, "scene " + scene);
+            }
+        }
+    }
+
+    @Test
+    void aGlassBlockChangedInTheBoxMakesTheVolumeStale() {
+        glaze(3, Y, 0, 3, Y, 0, RED_GLASS);
+        DrawnLight light = point(0.5, Y + 0.5, 0.5, 8);
+        OcclusionGrid grid = grid(light.x1(), light.y1(), light.z1());
+        VisibilityVolume volume = new VisibilityVolume();
+        assertTrue(volume.fit(light));
+        volume.begin(grid, false);
+        assertTrue(volume.advance(Long.MAX_VALUE, System::nanoTime));
+        assertEquals(false, volume.stale(grid), "nothing changed");
+        grid.setTint(3, Y, 0, BLUE_GLASS);
+        assertTrue(volume.stale(grid), "the red glass made blue");
+        volume.begin(grid, false);
+        assertTrue(volume.advance(Long.MAX_VALUE, System::nanoTime));
+        grid.setTint(3, Y, 0, GlassTints.NONE);
+        assertTrue(volume.stale(grid), "the glass taken away");
+    }
+
+    /** Finds every block of the volume within a box west and north of {@code mostX}, {@code mostZ} untinted. */
+    private static void assertAllUntinted(VisibilityVolume volume, int mostX, int mostZ, String where) {
+        for (int cell = 0; cell < volume.cells(); cell++) {
+            int x = volume.leastX + cell % volume.sizeX;
+            int y = volume.leastY + cell / volume.sizeX % volume.sizeY;
+            int z = volume.leastZ + cell / (volume.sizeX * volume.sizeY);
+            if (x <= mostX && z <= mostZ && !volume.solidAt(x, y, z)) {
+                assertEquals(WHITE, volume.tintSeenAt(x, y, z), where + ", the block at " + x + ", " + y + ", " + z);
+            }
+        }
+    }
+
+    /** A block's texel in a coloured volume's texture, a cell a texel, as the shader reads it: red the lowest byte. */
+    private static int texel(VisibilityVolume volume, int x, int y, int z) {
+        int cellZ = z - volume.leastZ;
+        int column = cellZ % volume.columns * volume.sizeX + x - volume.leastX;
+        int row = cellZ / volume.columns * volume.sizeY + y - volume.leastY;
+        return volume.texels.duplicate().order(ByteOrder.LITTLE_ENDIAN)
+            .getInt((row * volume.width() + column) * VisibilityVolume.TEXEL_BYTES);
+    }
+
     /**
      * Finds every place tried in a block reading all of the light, as the shader reads the eight cells round it, of
      * the places it reads at all: those within the light's reach of 8 and the half block a lit surface is read off.
@@ -192,6 +356,16 @@ class VisibilityVolumeTest {
         }
     }
 
+    /** Sets that many random blocks to red glass in a box clear of the lights, given by its least and most block. */
+    private void scatterGlass(Random random, int count, int x1, int y1, int z1, int x2, int y2, int z2) {
+        for (int i = 0; i < count; i++) {
+            int x = x1 + random.nextInt(x2 - x1 + 1);
+            int y = y1 + random.nextInt(y2 - y1 + 1);
+            int z = z1 + random.nextInt(z2 - z1 + 1);
+            glaze(x, y, z, x, y, z, i % 2 == 0 ? RED_GLASS : BLUE_GLASS);
+        }
+    }
+
     /** Works a light's volume out with the box test and without it, and finds the same shares and clear box. */
     private void assertSameShares(DrawnLight light, String scene) {
         VisibilityVolume tested = worked(light);
@@ -216,6 +390,8 @@ class VisibilityVolumeTest {
             int atZ = tested.leastZ + z;
             assertEquals(marched.shareAt(atX, atY, atZ), tested.shareAt(atX, atY, atZ),
                 scene + ", the cell at " + atX + ", " + atY + ", " + atZ);
+            assertEquals(marched.tintSeenAt(atX, atY, atZ), tested.tintSeenAt(atX, atY, atZ),
+                scene + ", the tint at " + atX + ", " + atY + ", " + atZ);
         }
     }
 
@@ -244,6 +420,17 @@ class VisibilityVolumeTest {
         }
     }
 
+    /** Fills the blocks between two corners with glass of a tint. */
+    private void glaze(int x1, int y1, int z1, int x2, int y2, int z2, int tint) {
+        for (int x = x1; x <= x2; x++) {
+            for (int y = y1; y <= y2; y++) {
+                for (int z = z1; z <= z2; z++) {
+                    glass.put(key(x, y, z), tint);
+                }
+            }
+        }
+    }
+
     private void clear(int x1, int y1, int z1, int x2, int y2, int z2) {
         for (int x = x1; x <= x2; x++) {
             for (int y = y1; y <= y2; y++) {
@@ -254,15 +441,20 @@ class VisibilityVolumeTest {
         }
     }
 
-    private void read(int sectionX, int sectionY, int sectionZ, long[] bits) {
+    private boolean read(int sectionX, int sectionY, int sectionZ, long[] bits, int[] tints) {
+        boolean tinted = false;
         for (int block = 0; block < SectionSlots.SECTION_VOLUME; block++) {
             int x = sectionX * 16 + (block & 15);
             int z = sectionZ * 16 + (block >> 4 & 15);
             int y = sectionY * 16 + (block >> 8);
             if (solid.contains(key(x, y, z))) {
                 bits[block >> 6] |= 1L << block;
+            } else if (glass.containsKey(key(x, y, z))) {
+                tints[block] = glass.get(key(x, y, z));
+                tinted = true;
             }
         }
+        return tinted;
     }
 
     private static long key(int x, int y, int z) {

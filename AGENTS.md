@@ -71,10 +71,13 @@ the build: change the example and its copy together, and the guide's prose with 
   meanwhile; the nearest 128 lights taking the ship entries), the hand-over as Luminel starts, groups' shadows, the
   uniform blocks every renderer writes, the grid of blocks that stop light (its addressing, rows read at once, window,
   reading budget, slots reused as the camera moves, bits flipped, chunks arriving and leaving, each slot noting when it
-  last changed), the lights' visibility volumes (a wall's shadow, a pillar's as wide as it hides, a lamp's own block and
-  a strip on a wall hiding nothing, a light near a solid face shining from beyond it, the clear box, every share the
-  same whether rays missing the box of solid blocks are marched or not), how they are kept (entries, the frame's budget,
-  worked out again only as a light moves or a block in its box changes, kept a while once not drawn), where they lie
+  last changed, tints kept only for sections holding glass), the lights' visibility volumes (a wall's shadow, a
+  pillar's as wide as it hides, a lamp's own block and a strip on a wall hiding nothing, a light near a solid face
+  shining from beyond it, the clear box, every share the same whether rays missing the box of solid blocks are marched
+  or not; glass tinting what lies beyond it, once for a run of like glass, never the room a strip lying on it faces,
+  the clear box and the mask stopping at it), glass's tint from its sprite, how they are kept (entries, the frame's
+  budget, worked out again only as a light moves or a block in its box changes, the old one shown meanwhile, glass
+  placed or broken among them, kept a while once not drawn), where they lie
   in their texture (shelves, reuse, growth) and the mask of where each light round the camera may be shadowed (clear
   only where every place reads all of the light, planes kept as lights come and go), where a backend whose shadows
   count a light's own block draws a strip from
@@ -603,7 +606,9 @@ the build: change the example and its copy together, and the guide's prose with 
   the grids and the block lights keep, reused round like a torus and read nearest first, `render/KeptWhileNeeded`
   what keeps a grid half a minute after the last frame that needed it, `render/OcclusionGrid` the blocks that stop
   light round the camera, one bit a block in that window, read within half a millisecond a frame, each slot noting
-  when it last changed, `render/ShipGrid` the same for one of Sable's ships, at its blocks' places in its plot, over
+  when it last changed, with each block's tint for the few sections holding glass (`render/GlassTints`, the most
+  opaque of the block's sprites: its hue by twice its alpha, at its brightness by its alpha, once a state),
+  `render/ShipGrid` the same for one of Sable's ships, without tints, at its blocks' places in its plot, over
   the box of its blocks grown a block (at most 512 sections, 256 KB), both `render/Occupancy`, the bits a volume reads
   (a row of 16 blocks, the changes counted), `render/ShipGrids` the ships' grids the client keeps
   (one for each ship that may shadow a frame's lights with shadows, kept half a minute after the last, 2 MB in all, a
@@ -618,8 +623,12 @@ the build: change the example and its copy together, and the guide's prose with 
   `render/VisibilityVolume` one
   light's visibility volume, the share of the light seen from the middle of each block within its reach, a ray marched
   block by block from each to the light (its own block never hiding it, a light within a quarter block of a solid face
-  shining from beyond it; a ray missing the box round the volume's solid blocks clear unmarched), with the clear box
-  round the light where every block sees all of it, worked out cell by cell so a large one can take several frames, and
+  shining from beyond it; a ray missing the box round the volume's solid blocks and glass clear unmarched), with the
+  clear box round the light where every block sees all of it, worked out cell by cell so a large one can take several
+  frames; a volume whose box holds glass is coloured, a texel a cell holding the share of each channel that reaches it,
+  a ray tinted once for each run of like glass it crosses, as the game draws no face between, and the glass's own
+  cells letting no place read past them, so a pane lit from one side shows that side's light on it (bit 30 of its
+  entry's place); and
   `render/VisibilityVolumes` the volumes a renderer keeps (by the `DrawnLight` object, which stays the same while a
   light is placed), worked out again only as a light moves an eighth of a block or a block in its box changes, within a
   millisecond a frame, packed into one RGBA8 texture by `render/VisibilityAtlas`, with each light's entry for the
@@ -678,10 +687,11 @@ the build: change the example and its copy together, and the guide's prose with 
   may swap for the hand's). Nothing outside `platform/` names a loader.
 - `luminel/src/<tree>/java/dev/luminel`: what only a range of versions has, kept thin, the same classes in each tree:
   `Backends` the backends the client starts with, the shader-pack backend first, `render/Occluders` which
-  blocks stop light (a full opaque cube; 1.21.1 asks the block's place), `render/LightRules` how the light engine lets
-  block light through blocks (what a block gives off, how much it dims, which faces stop it; 26.1 renamed the
-  dimming), `render/BlockSurfaces` how the game draws a block's surface (its model's quads with their sprites and
-  tint indices, an image's pixels, the tint at a place; 26.1 moved the models and the tints),
+  blocks stop light (a full opaque cube, or one the game's light cannot pass, as tinted glass; 1.21.1 asks the block's
+  place) and which tint it (a block that colours a beacon's beam: stained glass and its panes), `render/LightRules`
+  how the light engine lets block light through blocks (what a block gives off, how much it dims, which faces stop
+  it; 26.1 renamed the dimming), `render/BlockSurfaces` how the game draws a block's surface (its model's quads with
+  their sprites and tint indices, an image's pixels, the tint at a place; 26.1 moved the models and the tints),
   `render/RegisteredLightsTexture` the texture `luminel:lights` registered in the game's texture manager the first time
   it is written (an RGBA8 texture of the GPU API from 1.21.11, a plain OpenGL one on 1.21.1), `render/DebugLines` the
   debug overlay's lines (the game's gizmos from 1.21.11, gathered from `LevelFrame.beforeLevel`; its line render type
@@ -893,7 +903,8 @@ the build: change the example and its copy together, and the guide's prose with 
   waits); the lights' visibility volumes, and their ship volumes, are worked out on the CPU within a millisecond a
   frame together, again only as a light moves (in a ship's frame, for a ship volume) or a block in its box changes,
   and the shader reads one texel of the mask a pixel and then one texel for each light that may be shadowed there
-  (none inside the light's clear box), and one more for a light a ship may shadow. The packs' block lights cost
+  (none inside the light's clear box), two for a light whose volume holds glass, and one more for a light a ship may
+  shadow; a box without glass reads no tint. The packs' block lights cost
   nothing while no pack lists a block or no backend draws; otherwise sections
   are read and lights placed within 0.3 ms a frame (a section being read, or sixteen lights being placed, may run
   past it), a section read again only as a block changes in one that holds listed blocks, a chunk arrives, or in

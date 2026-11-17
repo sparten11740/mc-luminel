@@ -30,7 +30,7 @@ class ShipGridTest {
     private final List<List<Integer>> asked = new ArrayList<>();
 
     /** The tests' level: each section's first block and the ship's deck, 40 by 20 at its least y, stop light. */
-    private void read(int sectionX, int sectionY, int sectionZ, long[] bits) {
+    private boolean read(int sectionX, int sectionY, int sectionZ, long[] bits, int[] tints) {
         now += READ_NANOS;
         asked.add(List.of(sectionX, sectionY, sectionZ));
         bits[0] |= 1L;
@@ -42,6 +42,7 @@ class ShipGridTest {
                 bits[block >> 6] |= 1L << block;
             }
         }
+        return false;
     }
 
     private static boolean onDeck(int x, int y, int z) {
@@ -151,7 +152,7 @@ class ShipGridTest {
     @Test
     void theBlocksStoppingLightAreCounted() {
         ShipGrid grid = ShipGrid.over(PLOT_X, PLOT_Y, PLOT_Z, PLOT_X + 39, PLOT_Y, PLOT_Z + 19);
-        grid.update((sectionX, sectionY, sectionZ, bits) -> { }, UNSPENT, () -> now);
+        grid.update((sectionX, sectionY, sectionZ, bits, tints) -> false, UNSPENT, () -> now);
         grid.set(PLOT_X, PLOT_Y, PLOT_Z, true);
         grid.set(PLOT_X + 20, PLOT_Y, PLOT_Z + 3, true);
         grid.set(PLOT_X + 39, PLOT_Y, PLOT_Z + 19, true);

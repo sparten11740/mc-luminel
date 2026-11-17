@@ -46,7 +46,7 @@ public final class ShipGrid extends Occupancy {
     }
 
     private ShipGrid(Box box) {
-        super(box, box.sectionsInOrder());
+        super(box, box.sectionsInOrder(), false);
         this.box = box;
     }
 

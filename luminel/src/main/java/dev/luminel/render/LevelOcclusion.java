@@ -17,7 +17,8 @@ import net.minecraft.world.phys.Vec3;
  * The occlusion grid ({@link OcclusionGrid}) and the ships' grids ({@link ShipGrids}) as the client keeps them for the
  * level the player is in: made as a frame's lights first need shadows, read within a budget a frame, told of chunks
  * and block changes, and kept while needed ({@link KeptWhileNeeded}), so lights that come and go find them read rather
- * than shine through walls meanwhile. Which blocks stop light is the version's own question ({@link Occluders}).
+ * than shine through walls meanwhile. Which blocks stop light, and which tint it, is the version's own question
+ * ({@link Occluders}); a tint's colour comes from the block's sprites ({@link GlassTints}).
  */
 public final class LevelOcclusion implements OcclusionGrid.Sections {
     /** The time a frame may spend reading sections into the grid, in nanoseconds: half a millisecond. */
@@ -28,6 +29,8 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
     private final KeptWhileNeeded<OcclusionGrid> grid = new KeptWhileNeeded<>();
     /** The grids of the ships whose blocks may shadow the frame's lights. */
     private final ShipGrids ships = new ShipGrids();
+    /** The tints of the blocks that tint light, by state. */
+    private final GlassTints glass = new GlassTints();
     /** The level the grid is read from, as last drawn. */
     private ClientLevel level;
 
@@ -47,6 +50,7 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
         }
         OcclusionGrid kept = grid.at(now);
         if (kept != null) {
+            glass.frame();
             kept.follow(camera.x, camera.y, camera.z);
             kept.update(this, READ_BUDGET_NANOS, System::nanoTime);
         }
@@ -80,6 +84,7 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
         boolean stopsLight = Occluders.stopsLight(state);
         if (kept != null) {
             kept.set(pos.getX(), pos.getY(), pos.getZ(), stopsLight);
+            kept.setTint(pos.getX(), pos.getY(), pos.getZ(), glass.of(state));
         }
         ships.blockChanged(pos.getX(), pos.getY(), pos.getZ(), stopsLight);
     }
@@ -111,32 +116,45 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
 
     /**
      * Reads a section of the level into the grid's bits: none where its palette holds no block that stops light, all
-     * where it holds nothing else, and otherwise block by block.
+     * where it holds nothing else, and otherwise block by block, with each other block's tint where the palette holds
+     * one that tints and the grid keeps tints.
      */
     @Override
-    public void read(int sectionX, int sectionY, int sectionZ, long[] bits) {
-        LevelChunk chunk = level.getChunkSource().getChunkNow(sectionX, sectionZ);
-        if (chunk == null) {
-            return;
+    public boolean read(int sectionX, int sectionY, int sectionZ, long[] bits, int[] tints) {
+        LevelChunkSection section = section(sectionX, sectionY, sectionZ);
+        if (section == null || section.hasOnlyAir()) {
+            return false;
         }
-        int index = chunk.getSectionIndexFromSectionY(sectionY);
-        if (index < 0 || index >= chunk.getSectionsCount()) {
-            return;
+        boolean stops = section.maybeHas(Occluders::stopsLight);
+        boolean tinting = tints != null && section.maybeHas(Occluders::tints);
+        if (!stops && !tinting) {
+            return false;
         }
-        LevelChunkSection section = chunk.getSection(index);
-        if (section.hasOnlyAir() || !section.maybeHas(Occluders::stopsLight)) {
-            return;
-        }
-        if (!section.maybeHas(state -> !Occluders.stopsLight(state))) {
+        if (!tinting && !section.maybeHas(state -> !Occluders.stopsLight(state))) {
             Arrays.fill(bits, ALL_STOP);
-            return;
+            return false;
         }
+        boolean tinted = false;
         for (int block = 0; block < SectionSlots.SECTION_VOLUME; block++) {
             BlockState state = section.getBlockState(block & SectionSlots.IN_SECTION, block >> SectionSlots.Y_SHIFT,
                 block >> SectionSlots.Z_SHIFT & SectionSlots.IN_SECTION);
             if (Occluders.stopsLight(state)) {
                 bits[block >> 6] |= 1L << block;
+            } else if (tinting) {
+                tints[block] = glass.of(state);
+                tinted |= tints[block] != GlassTints.NONE;
             }
         }
+        return tinted;
+    }
+
+    /** The section of the level at those section coordinates, or null where none is loaded or the level ends. */
+    private LevelChunkSection section(int sectionX, int sectionY, int sectionZ) {
+        LevelChunk chunk = level.getChunkSource().getChunkNow(sectionX, sectionZ);
+        if (chunk == null) {
+            return null;
+        }
+        int index = chunk.getSectionIndexFromSectionY(sectionY);
+        return index < 0 || index >= chunk.getSectionsCount() ? null : chunk.getSection(index);
     }
 }

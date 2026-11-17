@@ -63,6 +63,8 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     /** What a box's place from the camera's block is shifted by to fit ten bits an axis. */
     static final int ORIGIN_BIAS = 512;
     private static final int ORIGIN_BITS = 10;
+    /** The bit of an entry's place that says its volume holds a colour a cell ({@link VisibilityVolume#coloured}). */
+    static final int COLOURED = 1 << 3 * ORIGIN_BITS;
     /** How far each byte of an entry's packed sizes and cells is shifted, and a byte's bits. */
     private static final int BYTE_BITS = 8;
     private static final int BYTE_MASK = 0xFF;
@@ -146,14 +148,14 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
 
     /**
      * A volume as the shader sees it: its rectangle's place ({@code x | y << 16}) and size, its box's least block, size
-     * in cells and slices a row, and its clear box's corners packed a byte an axis.
+     * in cells and slices a row, its clear box's corners packed a byte an axis, and whether it holds a colour a cell.
      */
     private record Shown(int place, int width, int height, int leastX, int leastY, int leastZ, int sizeX, int sizeY,
-        int sizeZ, int columns, int clearLeast, int clearMost) {
+        int sizeZ, int columns, int clearLeast, int clearMost, boolean coloured) {
         /** The same volume at another place in the texture. */
         Shown at(int moved) {
             return new Shown(moved, width, height, leastX, leastY, leastZ, sizeX, sizeY, sizeZ, columns, clearLeast,
-                clearMost);
+                clearMost, coloured);
         }
 
         /** Its size in cells, a byte an axis, with its slices a row in the top byte, as an entry packs them. */
@@ -361,7 +363,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         k.doneNanos = clock.getAsLong();
         VisibilityVolume v = k.volume;
         Shown worked = new Shown(-1, v.width(), v.height(), v.leastX, v.leastY, v.leastZ, v.sizeX, v.sizeY, v.sizeZ,
-            v.columns, packed(v.clearLeast), packed(v.clearMost));
+            v.columns, packed(v.clearLeast), packed(v.clearMost), v.coloured);
         if (k.shown != null && k.shown.width() == v.width() && k.shown.height() == v.height()) {
             show(k, worked.at(k.shown.place()));
             return;
@@ -592,8 +594,9 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
      * the least and most corner of its clear box in blocks from the camera's block, the least's w 1 while the light
      * waits for its first volume; a light drawn without shadows has a box holding every place, one waiting a box
      * holding none. Then an ivec4: the volume's place from the camera's block, ten bits an axis less
-     * {@link #ORIGIN_BIAS}; its size in cells, a byte an axis, slices a row in the top byte; its rectangle's place,
-     * {@code x | y << 16}; and its ship entry's number from 1, 0 for none.
+     * {@link #ORIGIN_BIAS}, and {@link #COLOURED} for a volume holding a colour a cell; its size in cells, a byte an
+     * axis, slices a row in the top byte; its rectangle's place, {@code x | y << 16}; and its ship entry's number from
+     * 1, 0 for none.
      */
     @Override
     public void write(ByteBuffer into, DrawnLight light) {
@@ -620,7 +623,8 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         into.putFloat(0F);
         putCorner(into, offX, offY, offZ, v.clearMost(), 0.5F + NO_SHARE);
         into.putFloat(0F);
-        into.putInt(offX + ORIGIN_BIAS | offY + ORIGIN_BIAS << ORIGIN_BITS | offZ + ORIGIN_BIAS << 2 * ORIGIN_BITS);
+        into.putInt(offX + ORIGIN_BIAS | offY + ORIGIN_BIAS << ORIGIN_BITS | offZ + ORIGIN_BIAS << 2 * ORIGIN_BITS
+            | (v.coloured() ? COLOURED : 0));
         into.putInt(v.packedSize());
         into.putInt(v.place()).putInt(shipEntry);
     }

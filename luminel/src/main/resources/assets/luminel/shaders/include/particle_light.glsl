@@ -50,7 +50,7 @@ void addParticleLight(int light, vec3 view, LuminelVolumePlace at, int mayBeShad
     } else {
         float reached = luminelStandInReached(view, Lights[light * 4], Lights[light * 4 + 1], colour,
             Lights[light * 4 + 3]);
-        vec3 hue = colour.rgb / max(luminelBrightest(colour.rgb), 1e-4);
+        vec3 hue = hueAt(light, colour.rgb / max(luminelBrightest(colour.rgb), 1e-4), at, mayBeShadowed);
         particle.standsIn = particle.standsIn || reached > 0.0;
         particle.direct += shadeAroundPastBlocks(light, view, at, mayBeShadowed, sharedColour)
             * luminelStandInShare(colour);

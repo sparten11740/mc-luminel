@@ -317,7 +317,8 @@ draws before the light goes on, or after translucent terrain while writing depth
 
 Every group casts shadows unless told otherwise: a full opaque block between a light and a surface keeps the light
 off it, with a soft edge. A light's own block never shadows it, so a light inside a lamp block lights the room round
-it.
+it. With Luminel's own renderer, light through stained glass or its panes takes the glass's colour, and tinted glass
+stops it, as it stops the game's own light.
 
 ![A room lit magenta and cyan](images/room.jpg)
 *Each pillar blocks one light or the other, so its shadows take the other light's colour.*

@@ -34,8 +34,9 @@ class ShipGridsTest {
     private int read;
 
     /** The tests' level, every section of which holds nothing that stops light. */
-    private void read(int sectionX, int sectionY, int sectionZ, long[] bits) {
+    private boolean read(int sectionX, int sectionY, int sectionZ, long[] bits, int[] tints) {
         read++;
+        return false;
     }
 
     /** A ship whose blocks fill a box of that size, in blocks, from the least block of the {@code n}th plot. */

@@ -33,7 +33,7 @@ final class SurfaceColours {
     static final int UNTINTED = -1;
     private static final int RGB = 0xFFFFFF;
     /** What a sprite whose pixels cannot be read is kept as. */
-    private static final float[] UNREADABLE = new float[0];
+    static final float[] UNREADABLE = new float[0];
     /** A state without colours. */
     private static final State NONE = new State(null, UNTINTED);
 
@@ -174,7 +174,7 @@ final class SurfaceColours {
      * A sprite's mean, from the pixels of its texture's file, every frame of an animated one; {@link #UNREADABLE} for
      * a sprite that comes from no such file or shows nothing.
      */
-    private static float[] meanOf(TextureAtlasSprite sprite) {
+    static float[] meanOf(TextureAtlasSprite sprite) {
         var file = sprite.contents().name().withPath(path -> "textures/" + path + ".png");
         Optional<Resource> resource = Minecraft.getInstance().getResourceManager().getResource(file);
         if (resource.isEmpty()) {

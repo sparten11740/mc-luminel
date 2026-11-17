@@ -1473,7 +1473,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
 - **Occlusion** (15 November 2026; drawn on the 1.21.11 tree, so on 1.21.11, 26.1.2 and 26.2, on 26.3 and on 1.21.1,
   under Veil's lights too, so on every node): solid blocks stop light, for every group unless it says otherwise (section
   3). The client keeps a grid of the blocks round the camera that stop light, a full opaque cube each (`canOcclude` and
-  `isSolidRender`, as Veil counts them; slabs, glass, leaves and doors let light through), one bit a block in 8 by 8 by
+  `isSolidRender`, as Veil counts them, or since 17 November one the game's own light cannot pass, as tinted glass;
+  slabs, glass, leaves and doors let light through, stained glass tinting it, below), one bit a block in 8 by 8 by
   8 sections round the camera's, 128 blocks a side and 256 KB (`render.OcclusionGrid`). As the camera moves into another
   section only the 64 sections coming in are read (the slots reused round like a torus); sections are read nearest first
   within half a millisecond a frame, block by block where the palette holds both kinds (a section's own `getAll` hands
@@ -1766,6 +1767,31 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   GPU, -0.5 to +0.2 ms between back-to-back readings, is lost in this session's noise; the strip room read higher
   aboard than in the world with shadows off as well, which these unclean readings do not explain. A clean session is
   still owed.
+- **Light through stained glass** (17 November 2026; our renderer's volumes, so every node, not Veil's lights, the
+  shader-pack backend, ships' volumes or lights without shadows). A white light behind a red window lit the floor
+  beyond it white, glass being clear to the volumes. Now light through stained glass or its panes takes the glass's
+  colour, and tinted glass stops it, as it stops the game's own light (`Occluders`: a block dimming the game's light
+  by 15 levels stops ours; one colouring a beacon's beam tints it).
+
+  The occlusion grid keeps each block's tint for the few sections holding such glass, an int a block, none for any
+  other section (`Occupancy`; ships' grids keep none), read in the same pass and told of block changes. A tint is
+  worked out once a state from the most opaque of its model's sprites (`GlassTints`): its hue, full in its brightest
+  channel, mixed in by twice its alpha, times its brightness mixed in by its alpha. Vanilla's red glass (a mean of
+  153, 51, 51 at alpha 0.46) lets through 0.82, 0.32 and 0.32 of the channels, black glass 0.59 of each, white 0.99.
+  The hue alone, as first designed, let black and grey glass through whole.
+
+  A volume whose box holds such glass is coloured. Each ray multiplies in the tint of each run of like glass it
+  crosses: once for a wall it slants through or two blocks thick, as the game draws no face between like blocks of
+  glass, and again where the colour changes. Its texel holds one cell, the share of each channel that reaches it and
+  1 where light gets in, so the shader reads two texels for that light where it read one; the glass's own cells let
+  nothing in, so a place beside a pane reads only its own side, and a strip lying on glass, facing away, lights the
+  room it faces in its own colour. A light within a quarter block of a glass face shines from beyond it; one deeper
+  shines from its glass block untinted, as from a lamp. The clear box stops short of glass and the mask marks the
+  glass and what it tints. A light standing in delivers the tinted light, and the game's light it leaves past the
+  glass, which the game passes untinted, turns to the tinted hue (`hueAt`), so nothing warm is left behind a red
+  pane; such a light is shaded again rather than kept among the 16 deliveries kept, which stay floats. Glass placed or
+  broken works the volume out again with the old one shown meanwhile, so the light is never held back.
+
 - **Under shader packs**: switched off by default, a setting draws them anyway (the owner, 15 November 2026). Drawn,
   the lights can only go over the pack's finished picture (NeoForge `AfterLevel`; Fabric through one game-renderer
   mixin after the level is rendered), its translucents lit too, but untouched by the pack's grading, bloom, fog and

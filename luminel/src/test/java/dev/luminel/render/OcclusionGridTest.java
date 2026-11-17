@@ -12,7 +12,8 @@ import org.junit.jupiter.api.Test;
 /**
  * The grid of blocks that stop light round the camera: its addressing, rows of 16 read at once, the window, reading
  * nearest first within the budget then one section a frame again, slots reused as the camera moves, a change flipping
- * one bit, chunks arriving and leaving, and each slot noting when it last changed.
+ * one bit, chunks arriving and leaving, each slot noting when it last changed, and the tints of the sections holding
+ * glass.
  */
 class OcclusionGridTest {
     /** How long the tests' level takes to read a section, in nanoseconds. */
@@ -24,6 +25,8 @@ class OcclusionGridTest {
     private long now;
     /** The sections the level was asked for, in order, each as {x, y, z}. */
     private final List<List<Integer>> asked = new ArrayList<>();
+    /** A tint the tests' level gives the second block of the section at the least corner of the camera's, or none. */
+    private int glass = GlassTints.NONE;
 
     @Test
     void aSectionsSlotAndABlocksBitAreAsTheGridLaysThemOut() {
@@ -174,6 +177,39 @@ class OcclusionGridTest {
         assertTrue(grid.changedSince(-4, 0, 0, read), "whose slot is the one gone out");
     }
 
+    @Test
+    void onlyASectionHoldingGlassKeepsTints() {
+        glass = 0xFFFF6464;
+        OcclusionGrid grid = readGrid(0.5, 0.5, 0.5);
+        assertEquals(glass, grid.tintsOf(1, 0, 0)[1], "the glass, as read");
+        assertEquals(GlassTints.NONE, grid.tintsOf(1, 0, 0)[0], "the block beside it stops light, and tints nothing");
+        assertEquals(null, grid.tintsOf(16, 0, 0), "a section without glass keeps none");
+        assertTrue(grid.anyTints(-8, -8, -8, 8, 8, 8));
+        assertFalse(grid.anyTints(16, 0, 0, 40, 20, 30), "sections without glass only");
+        long read = grid.changes();
+        grid.setTint(1, 0, 0, glass);
+        assertEquals(read, grid.changes(), "the same tint changes nothing");
+        grid.setTint(1, 0, 0, 0xFF6464FF);
+        assertTrue(grid.changedSince(0, 0, 0, read), "another tint changes the section");
+        grid.setTint(20, 0, 0, glass);
+        assertEquals(glass, grid.tintsOf(20, 0, 0)[SectionSlots.inSection(20, 0, 0)], "glass placed where none was");
+        glass = GlassTints.NONE;
+        grid.chunkArrived(0, 0);
+        grid.update(this::readFirstBlocks, UNSPENT, () -> now);
+        assertEquals(null, grid.tintsOf(1, 0, 0), "glass gone as its section is read again");
+    }
+
+    @Test
+    void aSlotClearedOrTakenByAnotherSectionDropsItsTints() {
+        glass = 0xFFFF6464;
+        OcclusionGrid grid = readGrid(0.5, 0.5, 0.5);
+        grid.chunkLeft(0, 0);
+        assertEquals(null, grid.tintsOf(1, 0, 0), "the chunk gone");
+        grid = readGrid(0.5, 0.5, 0.5);
+        grid.follow(16 * 8 + 0.5, 0.5, 0.5);
+        assertEquals(null, grid.tintsOf(16 * 8 + 1, 0, 0), "the slot the glass's section left, taken by another");
+    }
+
     /** A grid following a camera at that place, every section of its window read. */
     private OcclusionGrid readGrid(double x, double y, double z) {
         OcclusionGrid grid = new OcclusionGrid();
@@ -183,11 +219,17 @@ class OcclusionGridTest {
         return grid;
     }
 
-    /** The tests' level: every section's first block, at its least corner, stops light; reading one takes a while. */
-    private void readFirstBlocks(int sectionX, int sectionY, int sectionZ, long[] bits) {
+    /**
+     * The tests' level: every section's first block, at its least corner, stops light, and the next is {@link #glass}
+     * in the section at the least corner of the camera's; reading one takes a while.
+     */
+    private boolean readFirstBlocks(int sectionX, int sectionY, int sectionZ, long[] bits, int[] tints) {
         asked.add(List.of(sectionX, sectionY, sectionZ));
         bits[0] = 1L;
         now += READ_NANOS;
+        boolean tinted = glass != GlassTints.NONE && sectionX == 0 && sectionY == 0 && sectionZ == 0;
+        tints[1] = tinted ? glass : GlassTints.NONE;
+        return tinted;
     }
 
     private static int distanceSquared(List<Integer> section, int x, int y, int z) {

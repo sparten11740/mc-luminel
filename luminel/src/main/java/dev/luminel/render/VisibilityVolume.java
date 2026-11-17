@@ -19,6 +19,11 @@ import java.util.function.LongSupplier;
  * round a place: red a cell's share where it lets light through and 0 where it stops it, green 1 where it lets light
  * through, and blue and alpha the same for the cell above (the last slice's own again). Red over green is then the
  * share among the cells that let light through; a lamp's own block counts as letting its light through.
+ *
+ * <p>A box holding a block that tints light ({@link GlassTints}) is {@link #coloured}: each ray keeps what each channel
+ * of the light keeps through the glass it crosses, and each texel holds one cell, its share of each channel and then
+ * 1 where it lets light in. No light gets into a block of glass there, so a place beside a pane reads the cells on its
+ * own side of it.
  */
 final class VisibilityVolume {
     /** How far before a facing light's stretch it shines from, in blocks: the shader's LUMINEL_FACING_LIFT. */
@@ -50,13 +55,17 @@ final class VisibilityVolume {
     private static final byte SOURCE = 2;
     /** Cell flag: the cell lies beyond the light's reach, so no share is worked out for it. */
     private static final byte BEYOND = 4;
+    /** Cell flag: the cell's block tints light. */
+    private static final byte GLASS = 8;
+    /** A colour letting every channel through whole, 0xRRGGBB. */
+    private static final int WHITE = 0xFFFFFF;
     /** A row of the grid along x, in blocks, as {@link Occupancy#stopsLightRow} gives it. */
     private static final int ROW = SectionSlots.SECTION_BLOCKS;
     /**
-     * How far the box round the solid cells is grown each way for the box test, in cells: more than a march's rounding,
-     * so a ray the march takes through a solid cell's corner never counts as missing.
+     * How far the box round the cells in the way is grown each way for the box test, in cells: more than a march's
+     * rounding, so a ray the march takes through such a cell's corner never counts as missing.
      */
-    private static final double SOLIDS_MARGIN = 1e-3;
+    private static final double IN_WAY_MARGIN = 1e-3;
 
     /** The box's least cell in world blocks, and its size in cells along each axis. */
     int leastX;
@@ -82,10 +91,27 @@ final class VisibilityVolume {
     final int[] clearMost = new int[3];
     /** The texels once worked out, its rectangle's rows one after another, or null before. */
     ByteBuffer texels;
+    /** Whether the box holds a block that tints light, so the texels hold a colour a cell. */
+    boolean coloured;
 
     /** Each cell's flags and share, the light's lifted stretch in blocks from the box's corner, and the next cell. */
     private byte[] flags = new byte[0];
     private byte[] shares = new byte[0];
+    /**
+     * In a coloured box, each cell's block's tint ({@link GlassTints}), and what each channel of the light keeps
+     * through glass on the way to each cell, 0xRRGGBB, the mean over its clear rays.
+     */
+    private int[] blockTints = new int[0];
+    private int[] seenTints = new int[0];
+    /** What each channel keeps through glass along the ray marched last, 0 to 1. */
+    private float rayRed;
+    private float rayGreen;
+    private float rayBlue;
+    /** The clear rays of the cell worked out last, and what each channel keeps through glass along them together. */
+    private int clearRays;
+    private float seenRed;
+    private float seenGreen;
+    private float seenBlue;
     private double fromX;
     private double fromY;
     private double fromZ;
@@ -99,15 +125,20 @@ final class VisibilityVolume {
     /** A cell the light shines from, where the clear box starts, and whether one has been found. */
     private int firstSource;
     private boolean anySource;
-    /** The box round the solid cells, its least and most cell, and whether there is one: a ray missing it is clear. */
-    private final int[] solidsLeast = new int[3];
-    private final int[] solidsMost = new int[3];
-    private boolean anySolid;
-    /** The part of a ray within the box round the solid cells, from 0 at its start to 1 at its end, as found. */
+    /**
+     * The box round the cells in the way, which stop or tint light, its least and most cell, and whether there is one:
+     * a ray missing it is clear and keeps all of the light.
+     */
+    private final int[] inWayLeast = new int[3];
+    private final int[] inWayMost = new int[3];
+    private boolean anyInWay;
+    /** The part of a ray within the box round the cells in the way, from 0 at its start to 1 at its end, as found. */
     private double within;
     private double until;
-    /** Whether a ray missing the box round the solid cells is clear unmarched: false only in tests comparing shares. */
+    /** Whether a ray missing the box round the cells in the way is clear unmarched: false only in tests. */
     boolean boxTest = true;
+    /** Whether the box's sections may hold a block that tints light, so their tints are read. */
+    private boolean mayTint;
     /** Whether this light's rays are put to the box test: not when its stretch lies wholly within the box. */
     private boolean raysTested;
 
@@ -218,19 +249,34 @@ final class VisibilityVolume {
 
     private boolean rowChanged(Occupancy grid, int z, int y) {
         int cell = (z * sizeY + y) * sizeX;
+        int worldY = leastY + y;
+        int worldZ = leastZ + z;
         int bits = 0;
+        int[] tints = null;
         int rowStart = Integer.MIN_VALUE;
         for (int x = 0; x < sizeX; x++, cell++) {
             int worldX = leastX + x;
             if ((worldX & -ROW) != rowStart) {
                 rowStart = worldX & -ROW;
-                bits = grid.stopsLightRow(worldX, leastY + y, leastZ + z);
+                bits = grid.stopsLightRow(worldX, worldY, worldZ);
+                tints = grid.tintsOf(worldX, worldY, worldZ);
             }
-            if ((bits >> (worldX & ROW - 1) & SOLID) != (flags[cell] & SOLID)) {
+            if ((bits >> (worldX & ROW - 1) & SOLID) != (flags[cell] & SOLID)
+                || tintIn(tints, worldX, worldY, worldZ) != tintOf(cell)) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** A block's tint in its section's tints, which may be null for none. */
+    private static int tintIn(int[] tints, int x, int y, int z) {
+        return tints == null ? GlassTints.NONE : tints[SectionSlots.inSection(x, y, z)];
+    }
+
+    /** The tint of a cell's block as the work read it. */
+    private int tintOf(int cell) {
+        return (flags[cell] & GLASS) != 0 ? blockTints[cell] : GlassTints.NONE;
     }
 
     private boolean staleRow(Occupancy grid, int sectionY, int sectionZ, int shift) {
@@ -252,6 +298,11 @@ final class VisibilityVolume {
             flags = new byte[cells];
             shares = new byte[cells];
         }
+        mayTint = grid.anyTints(leastX, leastY, leastZ, leastX + sizeX - 1, leastY + sizeY - 1, leastZ + sizeZ - 1);
+        if (mayTint && blockTints.length < cells) {
+            blockTints = new int[cells];
+            seenTints = new int[cells];
+        }
         gridMark = grid.changes();
         double lift = hasFacing ? FACING_LIFT : 0;
         fromX = ends[0] + facing[0] * lift - leastX;
@@ -263,10 +314,11 @@ final class VisibilityVolume {
         lengthSquared = alongX * alongX + alongY * alongY + alongZ * alongZ;
         double beyond = reach + LIFT_MARGIN + lift;
         beyondSquared = beyond * beyond;
-        anySolid = false;
+        anyInWay = false;
+        coloured = false;
         readBlocks(grid);
-        raysTested = boxTest && !(withinSolids(fromX, fromY, fromZ)
-            && withinSolids(fromX + alongX, fromY + alongY, fromZ + alongZ));
+        raysTested = boxTest && !(withinInWay(fromX, fromY, fromZ)
+            && withinInWay(fromX + alongX, fromY + alongY, fromZ + alongZ));
         anySource = false;
         findSources();
         next = 0;
@@ -294,11 +346,15 @@ final class VisibilityVolume {
     }
 
     /**
-     * Works out one cell's share: all of it where the light shines from, none where the block stops light, and
-     * otherwise by its rays, a cell beyond the reach marked so and left dark.
+     * Works out one cell's share: all of it where the light shines from, none where the block stops or tints light,
+     * and otherwise by its rays, a cell beyond the reach marked so and left dark; in a coloured box, with what each
+     * channel keeps through glass on the way.
      */
     private void workOut(int cell) {
         byte flag = flags[cell];
+        if (coloured) {
+            seenTints[cell] = WHITE;
+        }
         if ((flag & SOURCE) != 0) {
             shares[cell] = (byte) FULL;
             return;
@@ -310,6 +366,9 @@ final class VisibilityVolume {
         float share = share(cell % sizeX, cell / sizeX % sizeY, cell / (sizeX * sizeY));
         shares[cell] = (byte) Math.round(Math.max(share, 0) * FULL);
         flags[cell] |= share < 0 ? BEYOND : 0;
+        if (coloured && clearRays > 0) {
+            seenTints[cell] = packed(seenRed / clearRays, seenGreen / clearRays, seenBlue / clearRays);
+        }
     }
 
     /**
@@ -370,14 +429,19 @@ final class VisibilityVolume {
 
     /**
      * Whether a cell is clear for the clear box: one the light shines from, one beyond its reach, where it adds
-     * nothing, or one whose block lets light through and which sees all of the light.
+     * nothing, or one whose block lets light through and which sees all of the light untinted.
      */
     private boolean clearCell(int cell) {
         byte flag = flags[cell];
-        return (flag & (SOURCE | BEYOND)) != 0 || flag == 0 && (shares[cell] & FULL) == FULL;
+        return (flag & (SOURCE | BEYOND)) != 0 || flag == 0 && (shares[cell] & FULL) == FULL && !tinted(cell);
     }
 
-    /** Marks the cells whose blocks stop light, reading the grid a row of up to 16 blocks at a time. */
+    /** Whether the light reaches a cell tinted by glass on the way. */
+    private boolean tinted(int cell) {
+        return coloured && seenTints[cell] != WHITE;
+    }
+
+    /** Marks the cells whose blocks stop or tint light, reading the grid a row of up to 16 blocks at a time. */
     private void readBlocks(Occupancy grid) {
         for (int z = 0; z < sizeZ; z++) {
             for (int y = 0; y < sizeY; y++) {
@@ -391,6 +455,7 @@ final class VisibilityVolume {
         int worldY = leastY + y;
         int worldZ = leastZ + z;
         int bits = 0;
+        int[] tints = null;
         int rowStart = Integer.MIN_VALUE;
         int first = -1;
         int last = -1;
@@ -399,34 +464,46 @@ final class VisibilityVolume {
             if ((worldX & -ROW) != rowStart) {
                 rowStart = worldX & -ROW;
                 bits = grid.stopsLightRow(worldX, worldY, worldZ);
+                tints = mayTint ? grid.tintsOf(worldX, worldY, worldZ) : null;
             }
             flags[cell] = (byte) (bits >> (worldX & ROW - 1) & SOLID);
+            int tint = flags[cell] == 0 ? tintIn(tints, worldX, worldY, worldZ) : GlassTints.NONE;
+            if (tint != GlassTints.NONE) {
+                markGlass(cell, tint);
+            }
             first = first < 0 && flags[cell] != 0 ? x : first;
             last = flags[cell] != 0 ? x : last;
         }
         if (first >= 0) {
-            addSolids(first, last, y, z);
+            addInWay(first, last, y, z);
         }
     }
 
-    /** Grows the box round the solid cells to hold a row's, from its first to its last along x. */
-    private void addSolids(int firstX, int lastX, int y, int z) {
-        if (!anySolid) {
-            anySolid = true;
-            solidsLeast[0] = firstX;
-            solidsLeast[1] = y;
-            solidsLeast[2] = z;
-            solidsMost[0] = lastX;
-            solidsMost[1] = y;
-            solidsMost[2] = z;
+    /** Marks a cell's block as one that tints light by {@code tint}, which makes the box coloured. */
+    private void markGlass(int cell, int tint) {
+        flags[cell] = GLASS;
+        blockTints[cell] = tint;
+        coloured = true;
+    }
+
+    /** Grows the box round the cells in the way to hold a row's, from its first to its last along x. */
+    private void addInWay(int firstX, int lastX, int y, int z) {
+        if (!anyInWay) {
+            anyInWay = true;
+            inWayLeast[0] = firstX;
+            inWayLeast[1] = y;
+            inWayLeast[2] = z;
+            inWayMost[0] = lastX;
+            inWayMost[1] = y;
+            inWayMost[2] = z;
             return;
         }
-        solidsLeast[0] = Math.min(solidsLeast[0], firstX);
-        solidsLeast[1] = Math.min(solidsLeast[1], y);
-        solidsLeast[2] = Math.min(solidsLeast[2], z);
-        solidsMost[0] = Math.max(solidsMost[0], lastX);
-        solidsMost[1] = Math.max(solidsMost[1], y);
-        solidsMost[2] = Math.max(solidsMost[2], z);
+        inWayLeast[0] = Math.min(inWayLeast[0], firstX);
+        inWayLeast[1] = Math.min(inWayLeast[1], y);
+        inWayLeast[2] = Math.min(inWayLeast[2], z);
+        inWayMost[0] = Math.max(inWayMost[0], lastX);
+        inWayMost[1] = Math.max(inWayMost[1], y);
+        inWayMost[2] = Math.max(inWayMost[2], z);
     }
 
     /** Finds the cells the light shines from, walking its lifted stretch block by block. */
@@ -467,15 +544,16 @@ final class VisibilityVolume {
 
     /**
      * Has the light shine from a cell its stretch passes through, {@code t} the way along the stretch to the middle of
-     * the part within it: that cell if it lets light through, else the cell beyond the nearest face if the stretch lies
-     * within {@link #LAMP_DEPTH} of it and that cell lets light through, else the solid block itself, as a lamp.
+     * the part within it: that cell if its block neither stops nor tints light, else the cell beyond the nearest face
+     * if the stretch lies within {@link #LAMP_DEPTH} of it and that cell's block does neither, else the block itself,
+     * as a lamp, or glass whose light is its own.
      */
     private void shineFrom(int x, int y, int z, double t) {
         int cellX = clamp(x, sizeX);
         int cellY = clamp(y, sizeY);
         int cellZ = clamp(z, sizeZ);
         int cell = index(cellX, cellY, cellZ);
-        if ((flags[cell] & SOLID) == 0) {
+        if ((flags[cell] & (SOLID | GLASS)) == 0) {
             addSource(cell);
             return;
         }
@@ -496,7 +574,7 @@ final class VisibilityVolume {
                 beyond = cellAt(cellX, cellY, cellZ + (inZ < 0.5 ? -1 : 1));
             }
         }
-        addSource(beyond >= 0 && (flags[beyond] & SOLID) == 0 ? beyond : cell);
+        addSource(beyond >= 0 && (flags[beyond] & (SOLID | GLASS)) == 0 ? beyond : cell);
     }
 
     private void addSource(int cell) {
@@ -509,9 +587,14 @@ final class VisibilityVolume {
 
     /**
      * The share of the light seen from a cell's middle: its ray to the light's nearest point clear or not, and for a
-     * segment hidden there, the share of three rays that are clear; -1 for a cell beyond the light's reach.
+     * segment hidden there, the share of three rays that are clear; -1 for a cell beyond the light's reach. The clear
+     * rays and what they keep through glass are counted ({@link #clearRays}).
      */
     private float share(int x, int y, int z) {
+        clearRays = 0;
+        seenRed = 0;
+        seenGreen = 0;
+        seenBlue = 0;
         double middleX = x + 0.5;
         double middleY = y + 0.5;
         double middleZ = z + 0.5;
@@ -529,6 +612,7 @@ final class VisibilityVolume {
             return -1F;
         }
         if (clear(x, y, z, nearX, nearY, nearZ)) {
+            countClear();
             return 1F;
         }
         if (lengthSquared <= 0) {
@@ -536,24 +620,38 @@ final class VisibilityVolume {
         }
         double length = Math.sqrt(lengthSquared);
         double spread = Math.sqrt(apartSquared);
-        int seen = 0;
         for (int side = -1; side <= 1; side += 2) {
             double aside = Math.min(Math.max(t * length + side * spread, 0), length) / length;
-            seen += clear(x, y, z, fromX + alongX * aside, fromY + alongY * aside, fromZ + alongZ * aside) ? 1 : 0;
+            if (clear(x, y, z, fromX + alongX * aside, fromY + alongY * aside, fromZ + alongZ * aside)) {
+                countClear();
+            }
         }
-        return seen / 3F;
+        return clearRays / 3F;
+    }
+
+    /** Counts the ray just marched as clear, with what it kept of each channel. */
+    private void countClear() {
+        clearRays++;
+        seenRed += rayRed;
+        seenGreen += rayGreen;
+        seenBlue += rayBlue;
     }
 
     /**
      * Whether the ray from a cell's middle to a place is clear: marched block by block, it reaches a cell the light
-     * shines from before any block that stops light. The cell it starts from never counts. A ray missing the box round
-     * the solid cells meets none, so it is clear unmarched.
+     * shines from before any block that stops light, keeping of each channel what the glass it crosses lets through
+     * ({@link #rayRed}), once for each run of like glass, as the game draws no face between two such blocks. The cell
+     * it starts from never counts. A ray missing the box round the cells in the way meets none, so it is clear and
+     * untinted unmarched.
      */
     private boolean clear(int x, int y, int z, double toX, double toY, double toZ) {
+        rayRed = 1F;
+        rayGreen = 1F;
+        rayBlue = 1F;
         double wayX = toX - (x + 0.5);
         double wayY = toY - (y + 0.5);
         double wayZ = toZ - (z + 0.5);
-        if (raysTested && !meetsSolids(x + 0.5, y + 0.5, z + 0.5, wayX, wayY, wayZ)) {
+        if (raysTested && !meetsInWay(x + 0.5, y + 0.5, z + 0.5, wayX, wayY, wayZ)) {
             return true;
         }
         int lastX = clamp((int) Math.floor(toX), sizeX);
@@ -572,6 +670,7 @@ final class VisibilityVolume {
         int leftY = Math.abs(lastY - y);
         int leftZ = Math.abs(lastZ - z);
         int cell = index(x, y, z);
+        int lastTint = GlassTints.NONE;
         while (leftX + leftY + leftZ > 0) {
             if (leftX > 0 && (edgeX <= edgeY || leftY == 0) && (edgeX <= edgeZ || leftZ == 0)) {
                 cell += stepX;
@@ -593,26 +692,43 @@ final class VisibilityVolume {
             if ((flag & SOLID) != 0) {
                 return false;
             }
+            int tint = (flag & GLASS) != 0 ? blockTints[cell] : GlassTints.NONE;
+            if (tint != lastTint && tint != GlassTints.NONE) {
+                passGlass(tint);
+            }
+            lastTint = tint;
         }
         return true;
     }
 
-    /** Whether a place, in blocks from the box's corner, lies within the box round the solid cells. */
-    private boolean withinSolids(double x, double y, double z) {
-        return anySolid && x >= solidsLeast[0] && x <= solidsMost[0] + 1 && y >= solidsLeast[1]
-            && y <= solidsMost[1] + 1 && z >= solidsLeast[2] && z <= solidsMost[2] + 1;
+    /** Takes what a block of glass lets through of each channel, by its tint, off the ray being marched. */
+    private void passGlass(int tint) {
+        rayRed *= (tint >> 16 & FULL) / (float) FULL;
+        rayGreen *= (tint >> 8 & FULL) / (float) FULL;
+        rayBlue *= (tint & FULL) / (float) FULL;
+    }
+
+    /** A colour as 0xRRGGBB, each channel from 0 to 1. */
+    private static int packed(float red, float green, float blue) {
+        return Math.round(red * FULL) << 16 | Math.round(green * FULL) << 8 | Math.round(blue * FULL);
+    }
+
+    /** Whether a place, in blocks from the box's corner, lies within the box round the cells in the way. */
+    private boolean withinInWay(double x, double y, double z) {
+        return anyInWay && x >= inWayLeast[0] && x <= inWayMost[0] + 1 && y >= inWayLeast[1]
+            && y <= inWayMost[1] + 1 && z >= inWayLeast[2] && z <= inWayMost[2] + 1;
     }
 
     /**
-     * Whether a ray from a place, along a way to its end, passes through the box round the solid cells, grown by
-     * {@link #SOLIDS_MARGIN}: the slabs of its three axes cut down to the part of the ray within all three.
+     * Whether a ray from a place, along a way to its end, passes through the box round the cells in the way, grown by
+     * {@link #IN_WAY_MARGIN}: the slabs of its three axes cut down to the part of the ray within all three.
      */
-    private boolean meetsSolids(double startX, double startY, double startZ, double wayX, double wayY, double wayZ) {
+    private boolean meetsInWay(double startX, double startY, double startZ, double wayX, double wayY, double wayZ) {
         within = 0;
         until = 1;
-        return anySolid && withinSlab(startX, wayX, solidsLeast[0], solidsMost[0])
-            && withinSlab(startY, wayY, solidsLeast[1], solidsMost[1])
-            && withinSlab(startZ, wayZ, solidsLeast[2], solidsMost[2]);
+        return anyInWay && withinSlab(startX, wayX, inWayLeast[0], inWayMost[0])
+            && withinSlab(startY, wayY, inWayLeast[1], inWayMost[1])
+            && withinSlab(startZ, wayZ, inWayLeast[2], inWayMost[2]);
     }
 
     /**
@@ -620,8 +736,8 @@ final class VisibilityVolume {
      * cell to its most; whether any of it is left.
      */
     private boolean withinSlab(double start, double way, int least, int most) {
-        double low = least - SOLIDS_MARGIN;
-        double high = most + 1 + SOLIDS_MARGIN;
+        double low = least - IN_WAY_MARGIN;
+        double high = most + 1 + IN_WAY_MARGIN;
         if (Math.abs(way) < LEVEL) {
             return start >= low && start <= high;
         }
@@ -648,11 +764,28 @@ final class VisibilityVolume {
         }
     }
 
+    /** A cell's texel in a coloured box: the share of each channel that reaches it, then whether it lets light in. */
+    private int colouredTexel(int cell) {
+        byte flag = flags[cell];
+        if ((flag & (SOLID | GLASS)) != 0 && (flag & SOURCE) == 0) {
+            return 0;
+        }
+        int share = shares[cell] & FULL;
+        int seen = seenTints[cell];
+        return times(share, seen >> 16) | times(share, seen >> 8) << 8 | times(share, seen) << 16 | FULL << 24;
+    }
+
+    /** A share times a channel's byte, as a byte. */
+    private static int times(int share, int channel) {
+        return (share * (channel & FULL) + FULL / 2) / FULL;
+    }
+
     private void writeRow(int z, int y, int start) {
         int cell = (z * sizeY + y) * sizeX;
         int above = z + 1 < sizeZ ? sizeX * sizeY : 0;
         for (int x = 0; x < sizeX; x++, cell++) {
-            texels.putInt(start + x * TEXEL_BYTES, layer(cell) | layer(cell + above) << 16);
+            int texel = coloured ? colouredTexel(cell) : layer(cell) | layer(cell + above) << 16;
+            texels.putInt(start + x * TEXEL_BYTES, texel);
         }
     }
 
@@ -664,22 +797,22 @@ final class VisibilityVolume {
     /**
      * Marks in a light's plane of {@code mask} the blocks where the volume, once worked out, may show a shadow, so
      * that a place in any other block reads all of the light without the texture: every block that lets light through
-     * and sees less than all of it, with the blocks round it, as the shader reads the eight cells round a place, and
-     * the blocks that stop light, where a place among nothing else sees none. {@code scratch} is two arrays of at
-     * least its cells.
+     * and sees less than all of it or sees it tinted, with the blocks round it, as the shader reads the eight cells
+     * round a place, and the blocks that stop or tint light, where a place among nothing else sees none.
+     * {@code scratch} is two arrays of at least its cells.
      */
     void markShadowed(ShadowMask mask, int plane, byte[][] scratch) {
         int cells = sizeX * sizeY * sizeZ;
         byte[] dimmed = scratch[0];
         byte[] spread = scratch[1];
         for (int cell = 0; cell < cells; cell++) {
-            dimmed[cell] = (byte) (flags[cell] == 0 && (shares[cell] & FULL) != FULL ? 1 : 0);
+            dimmed[cell] = (byte) (flags[cell] == 0 && ((shares[cell] & FULL) != FULL || tinted(cell)) ? 1 : 0);
         }
         spread(dimmed, spread, 1, sizeX);
         spread(spread, dimmed, sizeX, sizeY);
         spread(dimmed, spread, sizeX * sizeY, sizeZ);
         for (int cell = 0; cell < cells; cell++) {
-            spread[cell] |= (byte) ((flags[cell] & (SOLID | SOURCE)) == SOLID ? 1 : 0);
+            spread[cell] |= (byte) ((flags[cell] & (SOLID | GLASS)) != 0 && (flags[cell] & SOURCE) == 0 ? 1 : 0);
         }
         for (int row = 0; row < sizeY * sizeZ; row++) {
             mask.mark(plane, leastX, leastY + row % sizeY, leastZ + row / sizeY, spread, row * sizeX, sizeX);
@@ -710,6 +843,11 @@ final class VisibilityVolume {
     /** Whether a block, by its world coordinates, stops light as the work read it. */
     boolean solidAt(int x, int y, int z) {
         return (flags[index(x - leastX, y - leastY, z - leastZ)] & SOLID) != 0;
+    }
+
+    /** What each channel of the light keeps through glass on the way to a block, 0xRRGGBB, once the work is done. */
+    int tintSeenAt(int x, int y, int z) {
+        return coloured ? seenTints[index(x - leastX, y - leastY, z - leastZ)] : WHITE;
     }
 
     /** The cell at those coordinates in the box, or -1 outside it. */

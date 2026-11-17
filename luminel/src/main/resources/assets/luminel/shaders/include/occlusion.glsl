@@ -15,6 +15,8 @@ const float LUMINEL_FAINTEST = 1.0 / 255.0;
 const float LUMINEL_VOLUME_LIFT = 0.5;
 // What a volume's place from the camera's block is shifted by to fit ten bits an axis.
 const int LUMINEL_VOLUME_ORIGIN_BIAS = 512;
+// The bit of an entry's place set for a volume holding a colour a cell, its box holding glass.
+const int LUMINEL_VOLUME_COLOURED = 1 << 30;
 // The least share of the cells round a place that must let light through for it to count as open; a place among
 // solid cells, as an awry normal can give, sees nothing.
 const float LUMINEL_VOLUME_LEAST_OPEN = 1.0 / 64.0;
@@ -27,9 +29,11 @@ const int LUMINEL_MASK_LIGHTS = 32;
 // A light's entry, 48 bytes by std140 (render.VisibilityVolumes): its clear box's least and most corners, as places,
 // where every block sees the whole light (every place for a light without shadows), the first's w 1 while it waits
 // for its first volume (and the box empty); volume.x the volume's place from the camera's block, ten bits an axis
-// less LUMINEL_VOLUME_ORIGIN_BIAS; y its size in cells, a byte an axis, and its slices a row in the top byte; z its
-// rectangle's place in the texture, 16 bits an axis. A texel holds two slices along z: red a cell's share where it
-// lets light through, else 0, green 1 where it does, blue and alpha the same for the next cell up.
+// less LUMINEL_VOLUME_ORIGIN_BIAS, and LUMINEL_VOLUME_COLOURED; y its size in cells, a byte an axis, and its slices a
+// row in the top byte; z its rectangle's place in the texture, 16 bits an axis. A texel holds two slices along z: red
+// a cell's share where it lets light through, else 0, green 1 where it does, blue and alpha the same for the next cell
+// up. In a coloured volume a texel holds one cell: the share of each channel that reaches it, alpha 1 where it lets
+// light through, which a block of glass does not.
 struct LuminelShadow {
     vec4 clearLeast;
     vec4 clearMost;
@@ -98,21 +102,40 @@ float luminelVolumeShare(vec3 cell, int sizeAndColumns, int rectangle) {
     return open > LUMINEL_VOLUME_LEAST_OPEN ? mix(pair.r, pair.b, up) / open : 0.0;
 }
 
-// How much of one light reaches a pixel past the blocks, 0 to 1, lit what luminelShade gave: all of a light too faint
-// to show, past shadows' reach or inside its clear box; none while its volume is not ready. Counting only open cells,
-// a wall beside a lit floor does not darken it; shadows' edges come out soft over about a block.
-float luminelVolumeVisibility(LuminelVolumePlace at, vec3 lit, LuminelShadow shadow) {
+// luminelVolumeShare for a coloured volume: the share of each channel, read from two slices, a texel a cell.
+vec3 luminelVolumeColour(vec3 cell, int sizeAndColumns, int rectangle) {
+    ivec3 size = (ivec3(sizeAndColumns) >> ivec3(0, 8, 16)) & 255;
+    int columns = (sizeAndColumns >> 24) & 255;
+    vec3 inside = clamp(cell, vec3(0.0), vec3(size - 1));
+    vec2 corner = vec2(float(rectangle & 0xFFFF), float((rectangle >> 16) & 0xFFFF));
+    int slice = int(inside.z);
+    int above = min(slice + 1, size.z - 1);
+    vec2 sliceCorner = corner + vec2(float(slice % columns * size.x), float(slice / columns * size.y));
+    vec2 aboveCorner = corner + vec2(float(above % columns * size.x), float(above / columns * size.y));
+    vec4 both = mix(luminelVolumeTexel(sliceCorner + inside.xy + 0.5), luminelVolumeTexel(aboveCorner + inside.xy
+        + 0.5), inside.z - float(slice));
+    return both.a > LUMINEL_VOLUME_LEAST_OPEN ? both.rgb / both.a : vec3(0.0);
+}
+
+// How much of each channel of one light reaches a pixel past the blocks, 0 to 1, lit what luminelShade gave: all of a
+// light too faint to show, past shadows' reach or inside its clear box; none while its volume is not ready; through
+// glass, what the glass lets through. Counting only open cells, a wall beside a lit floor does not darken it; shadows'
+// edges come out soft over about a block.
+vec3 luminelVolumeVisibility(LuminelVolumePlace at, vec3 lit, LuminelShadow shadow) {
     if (at.weight <= 0.0 || max(max(lit.r, lit.g), lit.b) <= LUMINEL_FAINTEST
         || all(greaterThanEqual(at.place, shadow.clearLeast.xyz))
         && all(lessThanEqual(at.place, shadow.clearMost.xyz))) {
-        return 1.0;
+        return vec3(1.0);
     }
     if (shadow.clearLeast.w > 0.5) {
-        return 1.0 - at.weight;
+        return vec3(1.0 - at.weight);
     }
     ivec4 entry = shadow.volume;
     ivec3 origin = ((ivec3(entry.x) >> ivec3(0, 10, 20)) & 1023) - LUMINEL_VOLUME_ORIGIN_BIAS;
-    return mix(1.0, luminelVolumeShare(at.place - vec3(origin) - 0.5, entry.y, entry.z), at.weight);
+    vec3 cell = at.place - vec3(origin) - 0.5;
+    vec3 seen = (entry.x & LUMINEL_VOLUME_COLOURED) != 0 ? luminelVolumeColour(cell, entry.y, entry.z)
+        : vec3(luminelVolumeShare(cell, entry.y, entry.z));
+    return mix(vec3(1.0), seen, at.weight);
 }
 
 // luminelVolumeVisibility for a ship entry: the place taken into the ship volume's cells by the entry's matrix, so the
