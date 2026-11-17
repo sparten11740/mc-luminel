@@ -98,10 +98,9 @@ final class LuminelLamp {
 The block entity makes one at its first client tick where `LuminelCheck.lightsIn(getLevel())`, calls
 `tick(getBlockPos())` from its client ticker and `removed()` from `setRemoved()`.
 
-- Set lights from the client tick, never from a renderer: the game skips a renderer out of view, but the light still
-  falls on what you see.
-- Call `set` every tick: it renews the lease and costs under a microsecond. Luminel eases colour and intensity
-  between ticks, so animate from the tick too.
+- Set lights every client tick, never from a renderer: the game skips a renderer out of view, but its light still
+  falls in view. `set` renews the lease and costs under a microsecond; Luminel eases colour and intensity between
+  ticks, so animate from the tick too.
 - `set(List.of())` switches the lamp off. Check a light level read from the block state first, as
   `Light.reachOfLevel(0)` throws.
 - Colour is `0xRRGGBB`, reach in blocks up to 32. `standingIn(true)` has the light take the place of the block's own
@@ -214,18 +213,16 @@ final class Flashlight implements PoseSource {
 
 Anything that moves between ticks works like the flashlight: give its lights in its own coordinates and have the
 group follow a pose. An entity's pose translates to its position between `xo` and `getX()` by the partial tick and
-returns `!entity.isRemoved()`. A torch in the hand or on the ground needs no Java: a light file lights items
-(section 13).
+returns `!entity.isRemoved()`. A held or dropped torch needs no Java: light files light items (section 13).
 
 Projectiles and particles share one group with `shadows(false)`, so their lights never wait for a shadow. Each `add`s
 its light as it spawns, moves it each tick with `handle.set(...)` and `remove()`s it as it goes.
 
-On Sable's ships (1.21.1) the lamp from section 2 works aboard unchanged, shadowed by the ship.
-
-Create's contraptions and Ponder scenes keep copies of your block entities in a level of their own, which `lightsIn`
-turns away. A moving contraption's lamp is lit from its `MovementBehaviour`'s `tick`, through a class that loads only
-where Create and Luminel both are, at `context.localPos`, following a pose from the contraption entity and its
-`applyLocalTransforms`; its blocks cast no shadows.
+On Sable's ships (1.21.1) the lamp from section 2 works aboard unchanged, shadowed by the ship. Create's contraptions
+and Ponder scenes keep copies of your block entities in a level of their own, which `lightsIn` turns away. A moving
+contraption's lamp is lit from its `MovementBehaviour`'s `tick`, through a class that loads only where Create and
+Luminel both are, at `context.localPos`, following a pose from the contraption entity and its `applyLocalTransforms`;
+its blocks cast no shadows.
 
 ## 6. Flashes
 
@@ -338,17 +335,16 @@ but not from behind them. Translucents stay unlit under the player's `"transluce
 
 ## 9. Coloured lamps that give off game light
 
-A lamp block's own game light turns a coloured light over it pale, so section 2's lamp stands in for it:
-`.standingIn(true)`, with the reach of its block's light level.
+A lamp block's own game light turns a coloured light over it pale, so section 2's lamp stands in for it with
+`.standingIn(true)` and the reach of its block's light level. It stands in for the light-giving blocks it lies in or
+touches, in the picture only: light levels and mob spawning stay the game's. Even dimmed it recolours all their light,
+leaving its own block's faces their glow. What it lights takes its colour as under a real lamp: under a red one a
+diamond sword goes dark. Recolouring is free; a light that changes blocks more than once a second stands in for none
+until it settles. Only Luminel's own renderer stands lights in (`status().standIns()`), and not in posed groups,
+aboard ships or for flashes.
 
 ![End rods under a pink strip](images/stand-in.jpg)
 *End rods under a pink strip: pale over their warm game light (left), pink standing in for it (right).*
-
-It stands in for the light-giving blocks it lies in or touches, in the picture only: light levels and mob spawning
-stay the game's. Even dimmed it recolours all their light, leaving its own block's faces their glow. What it lights
-takes its colour as under a real lamp: under a red one a diamond sword goes dark. Recolouring is free; a light that
-changes blocks more than once a second stands in for none until it settles. Only Luminel's own renderer stands lights
-in (`status().standIns()`), and not in posed groups, aboard ships or for flashes.
 
 ## 10. Shader packs
 
