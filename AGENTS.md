@@ -300,8 +300,11 @@ the build: change the example and its copy together, and the guide's prose with 
 - `partial-blocks` needs our renderer's shadows and stand-ins. A closed room on the pad under an open one, the ceiling
   between them bottom slabs, stairs or slabs round a closed trapdoor, a red light of reach 8 under it: the upper room's
   wall just over the floor moves less than 5 (0 and -3; +90 and +57 with shadows off); a light lying on a slab lights
-  that wall (+129) and not the room under the floor 0.6 under its ceiling (3; 0.1 under it the slab's cell, lit and
-  half open, blends in, 18); a light a 32nd under the trapdoor lights the room under it (+77) and not the one over it
+  that wall (+129) and the lower room's wall 0.1, 0.3 and 0.6 under the ceiling as little as on a full block (0, 0, 0
+  against 2, 3, 2; 18, 19 and 3 with a cell weighed by its open share, as 3d72194 had it), and lit from under it,
+  that wall reads within 5 under slabs as under full blocks (+114, +141, +156 against +116, +144, +157; +97 and +124
+  at 0.1 and 0.3 with the open share), a block beside the wall keeping the light's clear box off it and another's
+  shadow marking its blocks; a light a 32nd under the trapdoor lights the room under it (+89) and not the one over it
   (-2; +117 with shadows off). A closed door in the `walls` wall leaves the pad past it unlit (0) and an open one
   lights it (+74; +87 closed with shadows off), read from east of the wall, which hides that pad from over the pad's
   centre; standing in for a light block, the game's light past the closed door reads +41 redder and no warmer than dark
@@ -310,7 +313,8 @@ the build: change the example and its copy together, and the guide's prose with 
   slabs and stair treads beside a light read as with shadows off (0). The `walls` wall over snow one, four and seven
   layers deep, bottom slabs, paths and closed bottom trapdoors reads as over the bare pad 0.1, 0.25 and 0.4 over each
   top (0; with part-filled cells closed, as 47a58ce had them, -136, -143 and -41 over a snow layer). A threshold
-  closing cells at least half filled held every part: no scene was found where it reads otherwise.
+  closing cells at least half filled held those floors: the filter reads the cell above once a place is past its
+  cell's middle, so only a block whose top lies under the middle can band.
 - `end`: a strip shaded from its nearest point, the end, only grazed the wall (+0). `cove`: a strip lit from half a
   block over itself lit the wall brightest half a block up (+67 against +79). `housing`: +0 on the carpet and +85
   beside it; with the lift given to every surface turned the strip's way the carpet read +165. `corner`: +83, +70 and

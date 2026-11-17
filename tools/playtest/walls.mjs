@@ -69,20 +69,25 @@ const BLINK_STRIP_OFF = 1 / 16;
 const BLINK_STRIP_LEVEL = 12;
 // Partial blocks: a closed room of white concrete on the pad under an open room, the ceiling between them of bottom
 // slabs, stairs, full blocks, or slabs round a closed trapdoor: the rooms' inner half width, the ceiling's layer over
-// the pad, the red light under it and its reach; the spots on each room's west wall, how high over the pad (the lower
-// room's twice: just under the ceiling, and past the half block over which the slabs' cells blend into it), read from
-// cameras so far east of the pad's centre and so high; a light lying on a slab, and one a 32nd under the trapdoor; in
-// blocks.
+// the pad, the red light under it and its reach; the spot on the upper room's west wall, how high over the pad, and
+// those on the lower room's, so far under the ceiling, read from cameras so far east of the pad's centre and so high;
+// a block against the lower room's west wall under its spots, so high, which keeps the light's clear box off that
+// wall, and one a block east of the wall and north of them, so high, whose shadow beside them marks their blocks as
+// shadowed, so they read the light's volume; a light lying on a slab, and on a full block, and one a 32nd under the
+// trapdoor; in blocks.
 const PART_HALF = 2;
 const PART_CEILING = 3;
 const PART_LIGHT_HIGH = 2;
 const PART_REACH = 8;
 const PART_ABOVE = 3.7;
-const PART_BELOW = 2.9;
-const PART_DEEP = 2.4;
+const PART_UNDER_CEILING = [0.1, 0.3, 0.6];
+const PART_BELOW = PART_CEILING - PART_UNDER_CEILING[0];
 const PART_CAMERA_EAST = 2;
 const PART_CAMERAS = { above: 5.5, below: 1.3 };
+const PART_POST_HIGH = 1;
+const PART_BEAM_HIGH = 2;
 const PART_ON_SLAB = 3.55;
+const PART_ON_FULL = 4.05;
 const PART_UNDER_HATCH = PART_CEILING - 1 / 32;
 const CEILINGS = { slabs: "smooth_quartz_slab[type=bottom]", stairs: "smooth_quartz_stairs[facing=east,half=bottom]",
   full: "white_concrete" };
@@ -344,13 +349,25 @@ function buildPartRooms(node, centre) {
   send(node, `?server fill ${aroundCentre(centre, wall, -1, PART_CEILING)} minecraft:white_concrete hollow`);
   fillBlocks(node, aroundCentre(centre, wall, PART_CEILING + 1, PART_CEILING + 2), "white_concrete");
   fillBlocks(node, aroundCentre(centre, PART_HALF, PART_CEILING + 1, PART_CEILING + 2), "air");
+  const [x, y, z] = centre.map(Math.floor);
+  fillBlocks(node, `${x - PART_HALF} ${y + PART_POST_HIGH} ${z} ${x - PART_HALF} ${y + PART_POST_HIGH} ${z}`,
+    "white_concrete");
+  fillBlocks(node, `${x - PART_HALF + 1} ${y + PART_BEAM_HIGH} ${z - 1} ${x - PART_HALF + 1} ${y + PART_BEAM_HIGH} `
+    + `${z - 1}`, "white_concrete");
   const face = Math.floor(centre[0]) - PART_HALF + SURFACE;
   const spot = (high) => [face, centre[1] + high, centre[2]];
   const camera = (high) => `camera at ${pos([centre[0] + PART_CAMERA_EAST, centre[1] + high, centre[2]])} `
     + `look ${pos(spot(high))}`;
+  const lower = Object.fromEntries(PART_UNDER_CEILING.map((under, at) => [`u${at}`, spot(PART_CEILING - under)]));
   return { above: { at: spot(PART_ABOVE), camera: camera(PART_CAMERAS.above) },
     below: { at: spot(PART_BELOW), camera: camera(PART_CAMERAS.below) },
-    deep: { at: spot(PART_DEEP), camera: camera(PART_CAMERAS.below) } };
+    lower: { spots: lower, camera: camera(PART_CAMERAS.below) } };
+}
+
+/** Reads the lower room's west wall under its ceiling, after the steps given: its spots' redness over another's. */
+function readLower(node, rooms, steps, before) {
+  const seen = readPoints(node, `${steps ? `${steps}; ` : ""}${rooms.lower.camera}`, rooms.lower.spots, SPOT);
+  return before ? Object.keys(rooms.lower.spots).map((name) => change(before, seen, name, "r")) : seen;
 }
 
 /** Sets the ceiling's inner blocks to a block, and its centre to another if given. */
@@ -376,7 +393,7 @@ function checkPartialRooms(node, centre) {
   const under = addLight("lamp", over(centre, PART_LIGHT_HIGH), "red", PART_REACH);
   setCeiling(node, centre, CEILINGS.slabs);
   const unlit = { above: readWall(node, rooms.above), below: readWall(node, rooms.below),
-    deep: readWall(node, rooms.deep) };
+    lower: readLower(node, rooms, "") };
   const slabs = readWall(node, rooms.above, under);
   photograph(node, "partial-slab-floor");
   const leaking = readWall(node, rooms.above, "luminel:shadows off");
@@ -385,10 +402,15 @@ function checkPartialRooms(node, centre) {
   const stairs = readWall(node, rooms.above);
   const stairsLeaking = readWall(node, rooms.above, "luminel:shadows off");
   must(node, "luminel:shadows on");
+  setCeiling(node, centre, CEILINGS.full);
+  const underFull = readLower(node, rooms, `luminel:light move lamp ${pos(over(centre, PART_LIGHT_HIGH))}`,
+    unlit.lower);
+  const onFull = readLower(node, rooms, `luminel:light move lamp ${pos(over(centre, PART_ON_FULL))}`, unlit.lower);
   setCeiling(node, centre, CEILINGS.slabs);
-  const onSlab = { above: readWall(node, rooms.above,
-    `luminel:light move lamp ${pos(over(centre, PART_ON_SLAB))}`), below: readWall(node, rooms.below),
-  deep: readWall(node, rooms.deep) };
+  const underSlabs = readLower(node, rooms, `luminel:light move lamp ${pos(over(centre, PART_LIGHT_HIGH))}`,
+    unlit.lower);
+  const onSlab = { above: readWall(node, rooms.above, `luminel:light move lamp ${pos(over(centre, PART_ON_SLAB))}`),
+    lower: readLower(node, rooms, "", unlit.lower) };
   setCeiling(node, centre, CEILINGS.slabs, HATCH);
   must(node, `luminel:light move lamp ${pos(over(centre, PART_UNDER_HATCH))}`);
   const hatch = { above: readWall(node, rooms.above), below: readWall(node, rooms.below) };
@@ -399,13 +421,17 @@ function checkPartialRooms(node, centre) {
   expect(Math.abs(overSlabs) < STILL && Math.abs(overStairs) < STILL && open >= LIT && stairsOpen >= LIT,
     "a floor of bottom slabs or stairs keeps a light under it from the room over it, unless shadows are off",
     `the wall over the floor: slabs ${overSlabs}, stairs ${overStairs}; with shadows off +${open}, +${stairsOpen}`);
-  const [lying, lyingUnder, lyingSpill] = [redder(unlit.above, onSlab.above), redder(unlit.deep, onSlab.deep),
-    redder(unlit.below, onSlab.below)];
-  expect(lying >= LIT && Math.abs(lyingUnder) < STILL,
-    "a light lying on a slab lights the room it lies in, and not the room under the floor",
-    `the wall over the floor +${lying}, under it ${(PART_CEILING - PART_DEEP).toFixed(1)} under the ceiling `
-      + `${lyingUnder} (${(PART_CEILING - PART_BELOW).toFixed(1)} under it, where the slab's cell blends in, `
-      + `${lyingSpill})`);
+  const lying = redder(unlit.above, onSlab.above);
+  const leaks = onSlab.lower.map((rise, at) => rise - onFull[at]);
+  expect(lying >= LIT && leaks.every((leak) => Math.abs(leak) < STILL),
+    "a light lying on a slab lights the room it lies in, and the room under it as little as on a full block",
+    `the wall over the floor +${lying}; the wall under it ${PART_UNDER_CEILING.join(", ")} under the ceiling, `
+      + `on the slab ${onSlab.lower.join(", ")}, on a full block ${onFull.join(", ")}`);
+  const bands = underSlabs.map((rise, at) => rise - underFull[at]);
+  expect(underFull.every((rise) => rise >= LIT) && bands.every((band) => Math.abs(band) < STILL),
+    "the wall's top under a ceiling of slabs, lit from under it, reads as under a full one: no dark band",
+    `${PART_UNDER_CEILING.join(", ")} under the ceiling, under slabs +${underSlabs.join(", +")}, under full blocks `
+      + `+${underFull.join(", +")}`);
   const [hatchAbove, hatchBelow, hatchOpen] = [[unlit.above, hatch.above], [unlit.below, hatch.below],
     [unlit.above, hatchLeak]].map(([before, after]) => redder(before, after));
   expect(Math.abs(hatchAbove) < STILL && hatchBelow >= LIT && hatchOpen >= LIT,
