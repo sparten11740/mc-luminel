@@ -4,8 +4,8 @@
 // light_blocks.glsl and this. MAX_LIGHTS is the room in the lights' block; LUMINEL_SHIP_SHADOWS with MAX_SHIP_SHADOWS
 // reads Sable's ships' shadows; STAND_IN, for a frame with a light standing in for its block's game light, writes the
 // finished colour unblended (see main); TRANSLUCENT is the second pass, over the translucent geometry drawn since the
-// first, read with DepthBeforeSampler; ITEMS lights a target of the items' own, where it holds them whole, as the first
-// pass does.
+// first, read with DepthBeforeSampler, and never comes with STAND_IN; ITEMS lights a target of the items' own, where it
+// holds them whole, as the first pass does.
 //
 // A pixel's view-space position comes back from its depth; it tries the lights reaching round the camera and those its
 // tile lists, is let go if none reaches it, and otherwise rebuilds its normal once. Each light takes on the surface's
@@ -329,7 +329,11 @@ void addStandIns(inout Lit lit, inout StandIn sum, bool standIns, int nearby, in
     if (standIns && !sum.onLightsBlock) {
         lit.base = standInBase(lit, sum, gameLight, nearby, roundCamera, entry, lastEntry);
     }
-    if (sum.onLightsBlock || !grownWhole(lit, sum)) {
+    bool grown = false;
+    if (!sum.onLightsBlock) {
+        grown = grownWhole(lit, sum);
+    }
+    if (!grown) {
         for (int at = nearby; at < roundCamera; at++) {
             growStandIn(at, lit, sum);
         }
