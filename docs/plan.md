@@ -448,10 +448,15 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   light, lit on 1.21.11 only by the second pass at 0.4 and on 1.21.1 not at all, as the depth for that pass was copied
   after them. `LevelFrame.atOpaque` now ends those batches before the lights, in a frame that may draw; 26.x draws its
   items cutout among the solid features, and Fabric's 1.21.11 moment came after them already. Truly translucent block
-  items (stained glass) stay with the second pass. Not covered: 1.21.11 with Fabulous graphics, which draws items into a
-  target of their own, unlit before and after (`stand-in-item` fails there); lighting it would take a pass of its own
-  over that target. Rejected: a mixin moving the moment to just before the translucent terrain, which would light the
-  block outline and the gizmos too.
+  items (stained glass) stay with the second pass. With Fabulous graphics 1.21.11 draws items into a target of their
+  own, its depth begun as the opaque terrain's and composited by depth once the level is drawn (1.21.1's keeps them in
+  the main target, as 26.x does its cutout items): there the first pass is drawn a second time, by the shader's `ITEMS`
+  variant, into that target from a copy of its colour, lighting only the pixels it holds whole, so the items are lit as
+  surfaces, stand-ins and all, and its alpha is left as the game drew it for the game's composite. It costs the copy and
+  a texel a pixel, 0.03 to 0.09 ms on the dev client under other agents' load (docs/checks.md). Rejected: a mixin moving
+  the moment to just before the translucent terrain, which would light the block outline and the gizmos too; the second
+  pass's `TRANSLUCENT` variant over the items' target, which would light them at 0.4 without stand-ins, the warm game
+  light kept; a mixin drawing items into the main target with Fabulous graphics, changing the game's composite.
 - **Shading**: additive (the light's own colour, but for some of a strongly coloured surface's, below). The scene and
   hue shapings, which multiplied the light by the scene's colour or hue and were kept for comparison behind
   `/luminel shaping`, went on 16 November 2026: no play test played them, and surface colour, stand-ins and the gain
@@ -1023,8 +1028,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   what lies behind, so light screened into it lands on the picture as light added: it is screened against the
   translucent layer alone, not against the lit floor behind it, and a pool reads a little redder than with Fancy
   graphics (+88 against +77, docs/checks.md). Weather and clouds have targets of their own too and stay unlit, as
-  with Fancy graphics, and so do 1.21.11's items (Items under the first pass, above); particles in theirs take the
-  lights in their own shader (Particles, below).
+  with Fancy graphics; 1.21.11's items in theirs are lit again (Items under the first pass, above), and particles in
+  theirs take the lights in their own shader (Particles, below).
 - **26.3** (17 November 2026): its main pass draws the solid world and, with classic transparency, the translucent
   one in a single open render pass, and until now our one pass followed it: translucents were lit as surfaces and
   the floor under water not at all. A mixin (`SolidPassMixin`, each loader's, not required) now hands over the end of

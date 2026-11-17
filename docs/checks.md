@@ -1494,3 +1494,35 @@ dims; the bar is 8. The consumer's sparks 16 to 24 dimmer by a red light were no
 Held: `particles` on 1.21.11 and 26.3 NeoForge and on 1.21.1 NeoForge with Sable, with `stand-in`, `stand-in-warm`,
 `stand-in-graze`, `own-glow` and `quiet` there and those but `quiet` (with `dim-room`) on 1.21.11 NeoForge, after the
 stand-in maths moved into its own include.
+
+## Items with Fabulous graphics, 17 Nov 2026
+
+`stand-in-item` with `--graphics fabulous` (docs/plan.md 5, items under the first pass). 1.21.11 draws the items in
+the level into a target of their own; the first pass is now drawn into it again by the shader's `ITEMS` variant.
+1.21.1's Fabulous graphics keep items in the main target, and 26.3's improved transparency draws them cutout with the
+solid world, so those two held unchanged.
+
+| | blade, game's light alone | under white | blueness, blade and wall | green kept under red, blade and wall |
+|---|---|---|---|---|
+| 1.21.11 NeoForge, Fabulous, before | 31 83 72 | 31 83 72 | +0, +31 | 1.00, 0.47 |
+| 1.21.11 NeoForge, Fabulous | 31 83 73 | 36 109 115 | +27 to +28, +31 to +32 | 0.48 to 0.49, 0.47 |
+| 1.21.1 NeoForge, Fabulous, Sable 2.0.6 | 31 88 77 | 34 107 112 | +23, +24 | 0.49, 0.48 |
+| 26.3 NeoForge, improved transparency | 31 84 74 | 36 110 117 | +28, +31 | 0.48, 0.47 |
+
+The screenshot on 1.21.11 with Fabulous graphics matched the one without: the sword dark navy under the red run, no
+unlit fringe round it.
+
+Cost: the pass with the item pass on and off by turns (a toggle built for the measurement, not kept), five sword
+frames in view, one light, the dev client's window, the machine under other agents' clients (load 12 to 22): 1.99 to
+2.09 ms on against 1.93 to 2.04 ms off, 0.03 to 0.09 ms more in each of four rounds. At 16 and 64 lights (5.1 and 10.8
+ms) the difference was lost in the noise.
+
+The thin line of the light's colour along a frame's inner rim, seen close up: the frame's border stands half a
+sixteenth of a block proud of its back, and the line is the top border's underside, a face turned down to the run
+below it, lit as a face turned to the light is; the border's other inner faces, turned across or away from the run,
+read paler. The depth-built normal gives those faces their own facing, so there is nothing to fix.
+
+Held: `stand-in-item glass water overlay stand-in quiet` on 1.21.11 NeoForge with Fabulous graphics; `stand-in-item
+glass water overlay quiet` on 1.21.1 NeoForge with Sable and Fabulous graphics; the smoke checks on 1.21.11 and 26.3
+NeoForge without. Not played: Fabric, 26.1.2 and 26.2 with Fabulous graphics; items partly transparent, whose
+partly covered pixels the pass leaves to the game; cost at a real 1080p window.

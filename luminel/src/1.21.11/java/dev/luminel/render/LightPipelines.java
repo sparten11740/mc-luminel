@@ -36,10 +36,10 @@ import java.util.Optional;
 /**
  * The depth renderer's render pipelines. Three draw the shaders {@code core/depth_lights}: one quad screened into the
  * main colour without touching depth or alpha, or written unblended by the stand-in pipeline, and screened again over
- * translucent geometry by the shader's variant for it. Two draw mods' quads over the lit picture by the game's own
- * shaders, and the rest the game's particles by Luminel's particle shader ({@link ParticleLights}). NeoForge compiles
- * them as the game loads its shaders, so a broken shader fails at start-up; Fabric compiles them as each is first drawn
- * with.
+ * translucent geometry by the shader's variant for it; on 1.21.11 two more light the items' own target likewise with
+ * Fabulous graphics. Two draw mods' quads over the lit picture by the game's own shaders, and the rest the game's
+ * particles by Luminel's particle shader ({@link ParticleLights}). NeoForge compiles them as the game loads its
+ * shaders, so a broken shader fails at start-up; Fabric compiles them as each is first drawn with.
  */
 public final class LightPipelines {
     /** The game's own projection of the level, as its shaders name it, which the quad is drawn through. */
@@ -74,16 +74,23 @@ public final class LightPipelines {
     private static final Identifier PARTICLE_SHADER = Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "core/particle");
 
     /** The pipeline drawing the lights, screened into the main colour. */
-    private static final RenderPipeline LIGHTS = pipeline("", null, ShaderContract.samplers(false));
+    private static final RenderPipeline LIGHTS = pipeline("", List.of(), ShaderContract.samplers(false));
     /**
      * The pipeline for a frame with a light standing in for its block's game light: unblended, as its shader takes that
      * game light out of the scene, which no blend can darken.
      */
-    private static final RenderPipeline STAND_IN = pipeline("_stand_in", ShaderContract.STAND_IN_DEFINE,
+    private static final RenderPipeline STAND_IN = pipeline("_stand_in", List.of(ShaderContract.STAND_IN_DEFINE),
         ShaderContract.samplers(true));
     /** The pipeline of the second pass, screened into the translucent geometry drawn since the first. */
-    private static final RenderPipeline TRANSLUCENTS = pipeline("_translucent", ShaderContract.TRANSLUCENT_DEFINE,
-        translucentSamplers());
+    private static final RenderPipeline TRANSLUCENTS = pipeline("_translucent",
+        List.of(ShaderContract.TRANSLUCENT_DEFINE), translucentSamplers());
+    //? if <26.1 {
+    /** The pipelines lighting the items in their own target with Fabulous graphics, plain and standing in. */
+    private static final RenderPipeline ITEMS = pipeline("_items", List.of(ShaderContract.ITEMS_DEFINE),
+        ShaderContract.samplers(false));
+    private static final RenderPipeline STAND_IN_ITEMS = pipeline("_stand_in_items",
+        List.of(ShaderContract.STAND_IN_DEFINE, ShaderContract.ITEMS_DEFINE), ShaderContract.samplers(true));
+    //?}
     /**
      * The pipelines drawing mods' quads, faded by the game's fog as its lightning is, by that shader, or unfogged by
      * its position-colour shader.
@@ -104,8 +111,11 @@ public final class LightPipelines {
 
     /** Every pipeline, for NeoForge to register with the game. */
     public static List<RenderPipeline> all() {
-        return List.of(LIGHTS, STAND_IN, TRANSLUCENTS, FOGGED_QUADS, PLAIN_QUADS, OPAQUE_PARTICLES,
-            TRANSLUCENT_PARTICLES);
+        List<RenderPipeline> all = new ArrayList<>(List.of(LIGHTS, STAND_IN, TRANSLUCENTS, FOGGED_QUADS, PLAIN_QUADS,
+            OPAQUE_PARTICLES, TRANSLUCENT_PARTICLES));
+        //? if <26.1
+        all.addAll(List.of(ITEMS, STAND_IN_ITEMS));
+        return all;
     }
 
     /** The pipeline drawing a layer of particles with the lights in place of the game's, or null for one it keeps. */
@@ -197,6 +207,13 @@ public final class LightPipelines {
     public static RenderPipeline translucents() {
         return TRANSLUCENTS;
     }
+    //? if <26.1 {
+
+    /** The pipeline lighting the items in their own target, for a frame with a light standing in or not. */
+    public static RenderPipeline items(boolean standIn) {
+        return standIn ? STAND_IN_ITEMS : ITEMS;
+    }
+    //?}
 
     /** The second pass's samplers; 26.3 refuses a pipeline that leaves out one its shader declares, read or not. */
     private static List<String> translucentSamplers() {
@@ -209,17 +226,15 @@ public final class LightPipelines {
         *///?}
     }
 
-    /** A pipeline of the light shader's variant a define names, or of its plain one; unblended for the stand-ins'. */
-    private static RenderPipeline pipeline(String suffix, String define, List<String> samplers) {
-        boolean standIn = ShaderContract.STAND_IN_DEFINE.equals(define);
+    /** A pipeline of the light shader's variant the defines name, or of its plain one; unblended for the stand-ins'. */
+    private static RenderPipeline pipeline(String suffix, List<String> defines, List<String> samplers) {
+        boolean standIn = defines.contains(ShaderContract.STAND_IN_DEFINE);
         RenderPipeline.Builder builder = RenderPipeline.builder()
             .withLocation(Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "pipeline/depth_lights" + suffix))
             .withVertexShader(SHADER)
             .withFragmentShader(SHADER)
             .withShaderDefine(ShaderContract.MAX_LIGHTS_DEFINE, LightBlocks.MAX_LIGHTS);
-        if (define != null) {
-            builder.withShaderDefine(define);
-        }
+        defines.forEach(builder::withShaderDefine);
         bind(builder, samplers);
         //? if <26.1 {
         if (standIn) {

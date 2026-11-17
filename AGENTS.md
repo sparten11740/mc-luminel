@@ -279,8 +279,8 @@ the build: change the example and its copy together, and the guide's prose with 
   sword in a frame over a run standing in, the item's blueness under white +22 to +28 against the wall's +24 to +32
   and its green kept 0.47 to 0.50 under red against the wall's 0.46 to 0.49; drawn after the lights' first pass, as
   the game draws items on 1.21.1 and NeoForge's 1.21.11, it read -2 and 1.03 there (the second pass alone) and +0 and
-  0.99 on 1.21.1. It fails under `--graphics fabulous` on 1.21.11 (+0, 1.00), which draws items into a target of
-  their own.
+  0.99 on 1.21.1. With Fabulous graphics 1.21.11 draws items into a target of their own, which the pass lights
+  again (+27 to +28, 0.48 to 0.49), where they read +0 and 1.00 unlit.
 - `dim-room`: the blackstone's contrast 0.32 to 0.39 against 0.37, where a light keeping its own colour on every
   surface of a dim room read 0.02 to 0.15; 11 to 13.6 of 255, at most 1.1 brighter a level down, where it read 47 at
   level 0 and 21 to 33 at level 6 before.
@@ -535,8 +535,9 @@ the build: change the example and its copy together, and the guide's prose with 
   draws translucent terrain afterwards (`DepthGpu.translucentsFollow`) it has the depth copied and, once that terrain
   is drawn (`Backend.drawTranslucents`), the quad drawn again by the shader's `TRANSLUCENT` variant, timed by a clock
   of its own; with Fabulous graphics up to 26.2 (`DepthGpu.shaderTransparency`), where that terrain has a target of
-  its own, the second pass goes into that target, told from the main target's depth, and no copy is taken;
-  `render/ShaderContract` names the uniform blocks, samplers and
+  its own, the second pass goes into that target, told from the main target's depth, and no copy is taken; on
+  1.21.11, where the items in the level have a target of their own too, the first pass is drawn again into it by the
+  shader's `ITEMS` variant, from a copy of its colour; `render/ShaderContract` names the uniform blocks, samplers and
   defines the shader and the trees share; `render/LightBlocks`
   the uniform blocks as written for the shader, `render/GameLightGrid` the
   game's own light round the camera, its block light and sky light a byte a block in the same window of sections as
@@ -739,7 +740,8 @@ the build: change the example and its copy together, and the guide's prose with 
   (`DepthBeforeSampler`) by at least `LUMINEL_TRANSLUCENT_LEAST_GAP`, a 32nd of a block, which leaves a block's
   outline alone; from either side, as light passes through; the same lights, cones, shadows and fog, each light
   times `LUMINEL_TRANSLUCENT_STRENGTH` (0.4) in place of the surface's colour, which cannot be told from the lit
-  floor behind it there. The body is written for
+  floor behind it there. With `ITEMS` it lights the items' own target as the first pass lights the main one, a
+  pixel that target does not hold whole leaving at once. The body is written for
   Veil, which reads every core shader of 1.21.1's, writes it out again and links it (see Rules). 1.21.1 has Veil too:
   `render/VeilBackend` is the
   backend handing each frame's lights to Veil's light renderer, available once `compat/Veil` allows and the player has
@@ -836,8 +838,10 @@ the build: change the example and its copy together, and the guide's prose with 
   copied once a frame lights are drawn. Where translucent terrain follows the pass, the depth is copied once such a
   frame too (not with Fabulous graphics up to 26.2) and the quad drawn a second time, a pixel leaving after two
   texels of depth unless something translucent was drawn there since; such a pixel is shaded as in the first pass, without the surface's colour, the game's light
-  or stand-ins. Particles take the lights in their own vertex shader, four times a particle, from the blocks and
-  textures the pass was drawn with, bound on the game's render pass: nothing copied or drawn again. The surface grid
+  or stand-ins. With Fabulous graphics on 1.21.11 the items' target is copied and the quad drawn into it once more,
+  a pixel it holds no item in leaving after one texel (0.03 to 0.09 ms played). Particles take the lights in their
+  own vertex shader, four times a particle, from the blocks and textures the pass was drawn with, bound on the game's
+  render pass: nothing copied or drawn again. The surface grid
   exists while our renderer draws lights (and half a minute after), is read within the
   game light's quarter millisecond a frame (a section cut short after a layer once the frame's time is spent), a
   state's colours worked out once, and costs a lit pixel two texels, its block's byte and that entry's face, none

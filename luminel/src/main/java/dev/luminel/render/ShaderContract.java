@@ -32,6 +32,8 @@ public final class ShaderContract {
     public static final String STAND_IN_DEFINE = "STAND_IN";
     /** The define of the shader for the second pass, over translucent geometry drawn since the first. */
     public static final String TRANSLUCENT_DEFINE = "TRANSLUCENT";
+    /** The define of the shader lighting the items in a target of their own, where it holds them whole. */
+    public static final String ITEMS_DEFINE = "ITEMS";
     /** The define of the particle shader for particles drawn before the lights' pass, by the frame before's blocks. */
     public static final String BEFORE_LIGHTS_DEFINE = "BEFORE_LIGHTS";
     /** The block such particles read the camera by, against the one those blocks were written for. */

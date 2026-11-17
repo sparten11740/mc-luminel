@@ -4,7 +4,8 @@
 // light_blocks.glsl and this. MAX_LIGHTS is the room in the lights' block; LUMINEL_SHIP_SHADOWS with MAX_SHIP_SHADOWS
 // reads Sable's ships' shadows; STAND_IN, for a frame with a light standing in for its block's game light, writes the
 // finished colour unblended (see main); TRANSLUCENT is the second pass, over the translucent geometry drawn since the
-// first, read with DepthBeforeSampler.
+// first, read with DepthBeforeSampler; ITEMS lights a target of the items' own, where it holds them whole, as the first
+// pass does.
 //
 // A pixel's view-space position comes back from its depth; it tries the lights reaching round the camera and those its
 // tile lists, is let go if none reaches it, and otherwise rebuilds its normal once. Each light takes on the surface's
@@ -352,6 +353,12 @@ bool addLights(inout Lit lit, StandIn sum, int nearby, int roundCamera, int entr
 
 void main() {
     ivec2 pixel = ivec2(gl_FragCoord.xy);
+#ifdef ITEMS
+    // A pixel the items' target leaves empty, or only partly covers, is the main target's to light.
+    if (texelFetch(SceneSampler, pixel, 0).a < 1.0) {
+        discard;
+    }
+#endif
     float depth = texelFetch(DepthSampler, pixel, 0).r;
 #ifdef TRANSLUCENT
     // Only what was drawn nearer since the depth was copied is lit: a translucent surface that wrote its depth.

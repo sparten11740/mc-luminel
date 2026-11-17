@@ -103,8 +103,9 @@ public final class DepthLightRenderer implements DepthGpu {
     private MappableRingBuffer quadVertices;
     /** Mods' overlay quads, in a buffer of their own, as a buffer is written once a frame. */
     private MappableRingBuffer overlayVertices;
-    private GpuTexture sceneCopy;
-    private GpuTextureView sceneCopyView;
+    private final ColourCopy sceneCopy = new ColourCopy("Luminel scene copy");
+    //? if <26.1
+    private final ColourCopy itemCopy = new ColourCopy("Luminel item copy");
     /** The copy of the target's depth the second pass reads, in the depth's own format; null until first taken. */
     private GpuTexture depthCopy;
     private GpuTextureView depthCopyView;
@@ -153,6 +154,43 @@ public final class DepthLightRenderer implements DepthGpu {
 
         GpuSampler sampler() {
             return RenderSystem.getSamplerCache().getClampToEdge(filter);
+        }
+    }
+
+    /** A copy of a target's colour for a pass to read, since a pass cannot read what it writes; null until taken. */
+    private static final class ColourCopy {
+        private final String label;
+        private GpuTexture texture;
+        private GpuTextureView view;
+
+        ColourCopy(String label) {
+            this.label = label;
+        }
+
+        /** Copies the colour in, remade at its size and in its format, and answers the copy. */
+        GpuTextureView take(GpuTexture colour) {
+            GpuDevice device = RenderSystem.getDevice();
+            int width = colour.getWidth(0);
+            int height = colour.getHeight(0);
+            if (texture == null || texture.getWidth(0) != width || texture.getHeight(0) != height) {
+                close();
+                texture = device.createTexture(() -> label, SAMPLED_COPY_USAGE, colour.getFormat(), width, height, 1,
+                    1);
+                view = device.createTextureView(texture);
+            }
+            device.createCommandEncoder().copyTextureToTexture(colour, texture, 0, 0, 0, 0, 0, width, height);
+            return view;
+        }
+
+        void close() {
+            if (view != null) {
+                view.close();
+                view = null;
+            }
+            if (texture != null) {
+                texture.close();
+                texture = null;
+            }
         }
     }
 
@@ -251,20 +289,9 @@ public final class DepthLightRenderer implements DepthGpu {
     }
     *///?}
 
-    /** The copy is remade at the target's size and in its format. */
     @Override
     public void copyScene(Frame frame) {
-        GpuTexture colour = frame.target().getColorTexture();
-        GpuDevice device = RenderSystem.getDevice();
-        int width = colour.getWidth(0);
-        int height = colour.getHeight(0);
-        if (sceneCopy == null || sceneCopy.getWidth(0) != width || sceneCopy.getHeight(0) != height) {
-            closeSceneCopy();
-            sceneCopy = device.createTexture(() -> "Luminel scene copy", SAMPLED_COPY_USAGE, colour.getFormat(), width,
-                height, 1, 1);
-            sceneCopyView = device.createTextureView(sceneCopy);
-        }
-        device.createCommandEncoder().copyTextureToTexture(colour, sceneCopy, 0, 0, 0, 0, 0, width, height);
+        sceneCopy.take(frame.target().getColorTexture());
     }
 
     /** With Fabulous graphics, or 26.3's improved transparency. */
@@ -365,17 +392,34 @@ public final class DepthLightRenderer implements DepthGpu {
 
     @Override
     public void draw(Frame frame, Pass pass) {
-        draw(frame.target(), pass, pass.standIn() ? LightPipelines.standIn() : LightPipelines.lights(), null);
+        draw(frame.target(), pass, pass.standIn() ? LightPipelines.standIn() : LightPipelines.lights(), null,
+            sceneCopy.view);
+        //? if <26.1
+        drawItems(frame, pass);
     }
+    //? if <26.1 {
+
+    /**
+     * With Fabulous graphics 1.21.11 draws the items in the level into a target of their own, its depth begun as the
+     * opaque terrain's: the quad is drawn again into it, read from a copy of its colour, so the items take the lights
+     * as the main target's surfaces do.
+     */
+    private void drawItems(Frame frame, Pass pass) {
+        RenderTarget items = shaderTransparency() ? Minecraft.getInstance().levelRenderer.getItemEntityTarget() : null;
+        if (items != null && drawnInto(items) && sameSize(items, frame.target())) {
+            draw(items, pass, LightPipelines.items(pass.standIn()), null, itemCopy.take(items.getColorTexture()));
+        }
+    }
+    //?}
 
     /** Into the translucents' own target where they have one, told from the main target's depth behind them. */
     @Override
     public void drawTranslucents(Frame frame, Pass pass) {
         RenderTarget own = translucentTarget();
         if (own == null) {
-            draw(frame.target(), pass, LightPipelines.translucents(), depthCopyView);
+            draw(frame.target(), pass, LightPipelines.translucents(), depthCopyView, sceneCopy.view);
         } else if (drawnInto(own)) {
-            draw(own, pass, LightPipelines.translucents(), frame.target().getDepthTextureView());
+            draw(own, pass, LightPipelines.translucents(), frame.target().getDepthTextureView(), sceneCopy.view);
         }
     }
 
@@ -390,10 +434,11 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     /**
-     * Draws the quad into a target's colour by a pipeline of the light shader's, which reads that target's depth and,
-     * if given it, the depth as it was before the translucents.
+     * Draws the quad into a target's colour by a pipeline of the light shader's, which reads that target's depth, the
+     * copy of its colour and, if given it, the depth as it was before the translucents.
      */
-    private void draw(RenderTarget target, Pass pass, RenderPipeline pipeline, GpuTextureView depthBefore) {
+    private void draw(RenderTarget target, Pass pass, RenderPipeline pipeline, GpuTextureView depthBefore,
+        GpuTextureView scene) {
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         GpuSampler nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
         //? if <26.2 {
@@ -419,7 +464,7 @@ public final class DepthLightRenderer implements DepthGpu {
                 bind(drawn, ShaderContract.DEPTH_BEFORE_SAMPLER, depthBefore, nearest);
             }
             if (depthBefore == null || BINDS_UNREAD_SAMPLERS) {
-                bindSurface(drawn, pass, nearest);
+                bindSurface(drawn, pass, nearest, scene);
             }
             drawQuad(drawn);
         }
@@ -428,8 +473,8 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     /** Binds what the first pass reads a surface's colour by: the scene's copy, the game's light, the surface grid. */
-    private void bindSurface(RenderPass drawn, Pass pass, GpuSampler nearest) {
-        bind(drawn, ShaderContract.SCENE_SAMPLER, sceneCopyView, nearest);
+    private void bindSurface(RenderPass drawn, Pass pass, GpuSampler nearest, GpuTextureView scene) {
+        bind(drawn, ShaderContract.SCENE_SAMPLER, scene, nearest);
         bind(drawn, ShaderContract.LIGHTMAP_SAMPLER, lightmap(),
             RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
         bind(drawn, ShaderContract.GAME_LIGHT_SAMPLER, pass.gameLight());
@@ -662,7 +707,9 @@ public final class DepthLightRenderer implements DepthGpu {
 
     @Override
     public void release() {
-        closeSceneCopy();
+        sceneCopy.close();
+        //? if <26.1
+        itemCopy.close();
         closeDepthCopy();
         closeQuads();
         //? if >=26.1 {
@@ -687,17 +734,6 @@ public final class DepthLightRenderer implements DepthGpu {
         if (depthCopy != null) {
             depthCopy.close();
             depthCopy = null;
-        }
-    }
-
-    private void closeSceneCopy() {
-        if (sceneCopyView != null) {
-            sceneCopyView.close();
-            sceneCopyView = null;
-        }
-        if (sceneCopy != null) {
-            sceneCopy.close();
-            sceneCopy = null;
         }
     }
 }
