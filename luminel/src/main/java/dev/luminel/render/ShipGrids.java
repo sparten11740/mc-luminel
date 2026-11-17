@@ -17,7 +17,7 @@ import java.util.function.LongSupplier;
  * blocks outgrow it. A ship too large for a grid, or for {@link #MOST_BYTES} in all, casts no shadow, logged once.
  */
 public final class ShipGrids {
-    /** The most bytes all ships' grids together hold, faces as held among them: 2 MB, eight of the largest. */
+    /** The most bytes all ships' grids together hold: 2 MB, eight of the largest. */
     public static final long MOST_BYTES = 2L << 20;
 
     /** Each ship's grid, by its id. */
@@ -62,21 +62,19 @@ public final class ShipGrids {
     private ShipGrid made(Ship ship) {
         long sections = ShipGrid.sectionsOver(ship.minX(), ship.minY(), ship.minZ(), ship.maxX(), ship.maxY(),
             ship.maxZ());
-        if (sections * Occupancy.SLOT_BYTES + bytesKept() > MOST_BYTES) {
+        if ((sections + sectionsKept()) * Occupancy.SLOT_BYTES > MOST_BYTES) {
             return null;
         }
         return ShipGrid.over(ship.minX(), ship.minY(), ship.minZ(), ship.maxX(), ship.maxY(), ship.maxZ());
     }
 
-    /** How many bytes the grids kept hold together: their slots, and their faces as read so far. */
-    private long bytesKept() {
-        long bytes = 0;
+    /** How many sections the grids kept hold together. */
+    private long sectionsKept() {
+        long sections = 0;
         for (KeptWhileNeeded<ShipGrid> grid : kept.values()) {
-            ShipGrid held = grid.get();
-            bytes += held == null ? 0 : (long) held.sections() * Occupancy.SLOT_BYTES
-                + (long) held.sectionsWithFaces() * Occupancy.FACE_BYTES;
+            sections += grid.get() == null ? 0 : grid.get().sections();
         }
-        return bytes;
+        return sections;
     }
 
     /** Logs, once for each ship, that it is too large for a grid, unless it has no blocks at all. */
@@ -108,14 +106,10 @@ public final class ShipGrids {
         return blocks;
     }
 
-    /**
-     * Notes a block's new state in every grid that holds it, by its block coordinates in the level: whether it stops
-     * light, and its faces that do ({@link BlockFaces}).
-     */
-    public void blockChanged(int x, int y, int z, boolean stopsLight, int faces) {
+    /** Notes a block's new state in every grid that holds it, by its block coordinates in the level. */
+    public void blockChanged(int x, int y, int z, boolean stopsLight) {
         for (KeptWhileNeeded<ShipGrid> grid : kept.values()) {
             grid.get().set(x, y, z, stopsLight);
-            grid.get().setFaces(x, y, z, faces);
         }
     }
 

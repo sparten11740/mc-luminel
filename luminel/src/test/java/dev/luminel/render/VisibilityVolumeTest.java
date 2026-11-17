@@ -18,9 +18,7 @@ import org.junit.jupiter.api.Test;
  * A light's visibility volume: all of it in open air, none behind a wall, a pillar's shadow as wide as it hides, a
  * lamp's own block hiding nothing, a light near a solid face shining from beyond it, a strip on a wall lighting only
  * the room before it, and the same shares whether or not rays missing the box of solid blocks are marched; glass
- * tinting what lies beyond it, never the room a light lying on it faces, and never a place's reading beside a pane;
- * the faces of slabs, stairs and doors stopping light only as it crosses them, a light lying on a slab shining up and
- * not through it, and no place reading a slab's cell across its full face.
+ * tinting what lies beyond it, never the room a light lying on it faces, and never a place's reading beside a pane.
  */
 class VisibilityVolumeTest {
     /** The height the tests' lights hang at, in the middle of a section. */
@@ -32,18 +30,9 @@ class VisibilityVolumeTest {
     private static final int BLUE_GLASS = GlassTints.tint(new float[] {0.2F, 0.3F, 0.7F, 0.46F, 0F});
     /** A colour letting every channel through whole. */
     private static final int WHITE = 0xFFFFFF;
-    /** The faces that stop light whole of a bottom slab and a top slab: its underside, its top. */
-    private static final int BOTTOM_SLAB = BlockFaces.face(1, false);
-    private static final int TOP_SLAB = BlockFaces.face(1, true);
-    /** Stairs climbing east: their underside and their back. */
-    private static final int STAIRS = BlockFaces.face(1, false) | BlockFaces.face(0, true);
-    /** A door closed along its west side, and open along its north side. */
-    private static final int DOOR_CLOSED = BlockFaces.face(0, false);
-    private static final int DOOR_OPEN = BlockFaces.face(2, false);
 
     private final Set<Long> solid = new HashSet<>();
     private final Map<Long, Integer> glass = new HashMap<>();
-    private final Map<Long, Integer> shaped = new HashMap<>();
 
     @Test
     void openAirLetsAllOfTheLightThrough() {
@@ -340,109 +329,6 @@ class VisibilityVolumeTest {
         assertTrue(volume.stale(grid), "the glass taken away");
     }
 
-    @Test
-    void aSlabFloorKeepsALightUnderItFromTheRoomAbove() {
-        shape(-8, Y + 2, -8, 8, Y + 2, 8, BOTTOM_SLAB);
-        VisibilityVolume volume = worked(point(0.5, Y + 0.5, 0.5, 8));
-        assertEquals(1F, volume.shareAt(3, Y + 1, 2), CLOSE, "the room under the floor");
-        assertEquals(0F, volume.shareAt(3, Y + 3, 2), CLOSE, "the room over it");
-        assertEquals(0F, volume.shareAt(0, Y + 4, 0), CLOSE, "straight over the light");
-        assertTrue(volume.closedAt(3, Y + 2, 2), "no place reads a slab's cell");
-    }
-
-    @Test
-    void aTopSlabCeilingAndStairsKeepALightUnderThemFromTheRoomAbove() {
-        shape(-8, Y + 2, -8, 8, Y + 2, 8, TOP_SLAB);
-        assertEquals(0F, worked(point(0.5, Y + 0.5, 0.5, 8)).shareAt(3, Y + 3, 2), CLOSE, "over top slabs");
-        shape(-8, Y + 2, -8, 8, Y + 2, 8, STAIRS);
-        assertEquals(0F, worked(point(0.5, Y + 0.5, 0.5, 8)).shareAt(3, Y + 3, 2), CLOSE, "over stairs");
-    }
-
-    @Test
-    void aLightLyingOnASlabShinesUpAndNotThroughIt() {
-        shape(-8, Y, -8, 8, Y, 8, BOTTOM_SLAB);
-        VisibilityVolume volume = worked(point(0.5, Y + 0.55, 0.5, 8));
-        assertEquals(1F, volume.shareAt(3, Y + 1, 2), CLOSE, "the room it lies in");
-        assertEquals(0F, volume.shareAt(3, Y - 1, 2), CLOSE, "the room under the floor");
-    }
-
-    @Test
-    void aLightJustInsideASlabsUndersideShinesFromTheRoomUnderIt() {
-        shape(-8, Y + 2, -8, 8, Y + 2, 8, BOTTOM_SLAB);
-        VisibilityVolume volume = worked(point(0.5, Y + 2 + 1 / 32.0, 0.5, 8));
-        assertEquals(1F, volume.shareAt(3, Y + 1, 2), CLOSE, "the room under the floor");
-        assertEquals(0F, volume.shareAt(3, Y + 3, 2), CLOSE, "the room over it");
-    }
-
-    @Test
-    void slabsBesideALightLetItOverThem() {
-        shape(1, Y, -3, 6, Y, 3, BOTTOM_SLAB);
-        VisibilityVolume volume = worked(point(0.5, Y + 0.75, 0.5, 8));
-        for (int x = 2; x <= 6; x++) {
-            assertEquals(1F, volume.shareAt(x, Y + 1, 0), CLOSE, "over the slab at " + x);
-        }
-    }
-
-    @Test
-    void aClosedDoorStopsLightAndAnOpenOneLetsItBy() {
-        fill(3, Y - 8, -8, 3, Y + 8, 8);
-        clear(3, Y, 0, 3, Y + 1, 0);
-        shape(3, Y, 0, 3, Y + 1, 0, DOOR_CLOSED);
-        assertEquals(0F, worked(point(0.5, Y + 0.5, 0.5, 8)).shareAt(5, Y, 0), CLOSE, "beyond the closed door");
-        shape(3, Y, 0, 3, Y + 1, 0, DOOR_OPEN);
-        assertEquals(1F, worked(point(0.5, Y + 0.5, 0.5, 8)).shareAt(5, Y, 0), CLOSE, "beyond the open door");
-    }
-
-    @Test
-    void placesBesideASlabFloorReadOnlyTheirOwnSideOfIt() {
-        shape(-8, Y, -8, 8, Y, 8, BOTTOM_SLAB);
-        VisibilityVolume under = worked(point(0.5, Y - 1.5, 0.5, 8));
-        assertEquals(1F, read(under, 2.5, Y - 0.05, 0.5), CLOSE, "a wall's top just under the floor, no darker");
-        VisibilityVolume over = worked(point(0.5, Y + 2.5, 0.5, 8));
-        assertEquals(1F, read(over, 2.5, Y + 1, 0.5), CLOSE, "the slab's top, half a block off it");
-        assertEquals(0F, read(over, 2.5, Y - 0.05, 0.5), CLOSE, "just under the floor, none from over it");
-    }
-
-    @Test
-    void raysMissingTheBoxOfSlabsAndSolidBlocksAreClearAsTheMarchFindsThem() {
-        Random random = new Random(20261118L);
-        int[] kinds = {BOTTOM_SLAB, TOP_SLAB, STAIRS, DOOR_CLOSED};
-        List<DrawnLight> lights = List.of(point(0.5, Y + 0.5, 0.5, 8),
-            new TestLight(-3, Y + 0.5, -3, 3, Y + 2.5, 3, 7, 0, 0, 0));
-        for (int scene = 0; scene < 8; scene++) {
-            solid.clear();
-            shaped.clear();
-            scatter(random, 4 + scene * 4, -10, Y - 10, -10, 10, Y - 1, 10);
-            for (int i = 0; i < 6 + scene * 4; i++) {
-                int x = 4 + random.nextInt(7);
-                int y = Y - 5 + random.nextInt(11);
-                int z = -10 + random.nextInt(21);
-                shape(x, y, z, x, y, z, kinds[i % kinds.length]);
-            }
-            for (DrawnLight light : lights) {
-                assertSameShares(light, "scene " + scene);
-            }
-        }
-    }
-
-    @Test
-    void aSlabChangedInTheBoxMakesTheVolumeStale() {
-        shape(3, Y, 0, 3, Y, 0, BOTTOM_SLAB);
-        DrawnLight light = point(0.5, Y + 0.5, 0.5, 8);
-        OcclusionGrid grid = grid(light.x1(), light.y1(), light.z1());
-        VisibilityVolume volume = new VisibilityVolume();
-        assertTrue(volume.fit(light));
-        volume.begin(grid, false);
-        assertTrue(volume.advance(Long.MAX_VALUE, System::nanoTime));
-        assertEquals(false, volume.stale(grid), "nothing changed");
-        grid.setFaces(3, Y, 0, TOP_SLAB);
-        assertTrue(volume.stale(grid), "the slab turned over");
-        volume.begin(grid, false);
-        assertTrue(volume.advance(Long.MAX_VALUE, System::nanoTime));
-        grid.setFaces(3, Y, 0, BlockFaces.NONE);
-        assertTrue(volume.stale(grid), "the slab taken away");
-    }
-
     /** Finds every block of the volume within a box west and north of {@code mostX}, {@code mostZ} untinted. */
     private static void assertAllUntinted(VisibilityVolume volume, int mostX, int mostZ, String where) {
         for (int cell = 0; cell < volume.cells(); cell++) {
@@ -496,7 +382,7 @@ class VisibilityVolumeTest {
             double weight = Math.abs(1 - (corner & 1) - (cx - (int) cx)) * Math.abs(1 - (corner >> 1 & 1)
                 - (cy - (int) cy)) * Math.abs(1 - (corner >> 2) - (cz - (int) cz));
             float seen = volume.shareAt(volume.leastX + x, volume.leastY + y, volume.leastZ + z);
-            boolean stops = volume.closedAt(volume.leastX + x, volume.leastY + y, volume.leastZ + z);
+            boolean stops = volume.solidAt(volume.leastX + x, volume.leastY + y, volume.leastZ + z) && seen == 0;
             share += stops ? 0 : weight * seen;
             open += stops ? 0 : weight;
         }
@@ -588,17 +474,6 @@ class VisibilityVolumeTest {
         }
     }
 
-    /** Gives the blocks between two corners those faces that stop light whole ({@link BlockFaces}). */
-    private void shape(int x1, int y1, int z1, int x2, int y2, int z2, int faces) {
-        for (int x = x1; x <= x2; x++) {
-            for (int y = y1; y <= y2; y++) {
-                for (int z = z1; z <= z2; z++) {
-                    shaped.put(key(x, y, z), faces);
-                }
-            }
-        }
-    }
-
     private void clear(int x1, int y1, int z1, int x2, int y2, int z2) {
         for (int x = x1; x <= x2; x++) {
             for (int y = y1; y <= y2; y++) {
@@ -609,7 +484,7 @@ class VisibilityVolumeTest {
         }
     }
 
-    private boolean read(int sectionX, int sectionY, int sectionZ, long[] bits, int[] tints, byte[] faces) {
+    private boolean read(int sectionX, int sectionY, int sectionZ, long[] bits, int[] tints) {
         boolean tinted = false;
         for (int block = 0; block < SectionSlots.SECTION_VOLUME; block++) {
             int x = sectionX * 16 + (block & 15);
@@ -620,8 +495,6 @@ class VisibilityVolumeTest {
             } else if (glass.containsKey(key(x, y, z))) {
                 tints[block] = glass.get(key(x, y, z));
                 tinted = true;
-            } else if (shaped.containsKey(key(x, y, z))) {
-                faces[block] = shaped.get(key(x, y, z)).byteValue();
             }
         }
         return tinted;

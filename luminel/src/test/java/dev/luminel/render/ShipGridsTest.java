@@ -17,8 +17,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The ships' grids as the client keeps them: one for each ship a frame's lights need, read within the budget, kept
- * half a minute after, made again once outgrown, told of changes at their plot places, and none past the caps, the
- * faces they hold among the bytes.
+ * half a minute after, made again once outgrown, told of changes at their plot places, and none past the caps.
  */
 class ShipGridsTest {
     /** The least block of the tests' ships' plots, each ship 128 blocks along x from the one before. */
@@ -35,7 +34,7 @@ class ShipGridsTest {
     private int read;
 
     /** The tests' level, every section of which holds nothing that stops light. */
-    private boolean read(int sectionX, int sectionY, int sectionZ, long[] bits, int[] tints, byte[] faces) {
+    private boolean read(int sectionX, int sectionY, int sectionZ, long[] bits, int[] tints) {
         read++;
         return false;
     }
@@ -105,31 +104,13 @@ class ShipGridsTest {
     }
 
     @Test
-    void theFacesTheGridsHoldCountInTheirBytes() {
-        List<Ship> ships = new ArrayList<>();
-        for (int n = 0; n < 7; n++) {
-            ships.add(ship(UUID.randomUUID(), n, 126, 126, 126));
-        }
-        ships.add(ship(UUID.randomUUID(), 7, 126, 126, 110));
-        frame(ships.toArray(Ship[]::new));
-        long free = ShipGrids.MOST_BYTES - (7 * ShipGrid.MOST_SECTIONS + 8 * 8 * 7) * (long) Occupancy.SLOT_BYTES;
-        for (int k = 0; k < free / Occupancy.FACE_BYTES; k++) {
-            grids.blockChanged(PLOT_X + 1 + 16 * k, PLOT_Y + 1, PLOT_Z + 1, false, BlockFaces.face(1, false));
-        }
-        assertEquals(free / Occupancy.FACE_BYTES, grids.of(ships.get(0).id()).sectionsWithFaces());
-        Ship small = ship(UUID.randomUUID(), 9, 14, 14, 14);
-        frame(small);
-        assertNull(grids.of(small.id()), "a section's slot past the bytes the grids' slots and faces hold");
-    }
-
-    @Test
     void blockChangesAndChunksReachTheGridHoldingThem() {
         Ship ship = ship(UUID.randomUUID(), 0, 40, 12, 20);
         frame(ship);
         ShipGrid grid = grids.of(ship.id());
-        grids.blockChanged(PLOT_X + 3, PLOT_Y + 1, PLOT_Z + 3, true, BlockFaces.NONE);
+        grids.blockChanged(PLOT_X + 3, PLOT_Y + 1, PLOT_Z + 3, true);
         assertTrue(grid.stopsLight(PLOT_X + 3, PLOT_Y + 1, PLOT_Z + 3));
-        grids.blockChanged(3, PLOT_Y + 1, 3, true, BlockFaces.NONE);
+        grids.blockChanged(3, PLOT_Y + 1, 3, true);
         assertFalse(grid.stopsLight(3, PLOT_Y + 1, 3), "a block in the world, far from the plot");
         grids.chunkChanged(PLOT_X >> 4, PLOT_Z >> 4);
         assertTrue(grid.sectionsRead() < grid.sections(), "the chunk's sections wait to be read again");

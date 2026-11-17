@@ -18,8 +18,7 @@ import net.minecraft.world.phys.Vec3;
  * level the player is in: made as a frame's lights first need shadows, read within a budget a frame, told of chunks
  * and block changes, and kept while needed ({@link KeptWhileNeeded}), so lights that come and go find them read rather
  * than shine through walls meanwhile. Which blocks stop light, and which tint it, is the version's own question
- * ({@link Occluders}); a tint's colour comes from the block's sprites ({@link GlassTints}), and the faces that stop
- * light whole from the block's shapes ({@link BlockFaces}).
+ * ({@link Occluders}); a tint's colour comes from the block's sprites ({@link GlassTints}).
  */
 public final class LevelOcclusion implements OcclusionGrid.Sections {
     /** The time a frame may spend reading sections into the grid, in nanoseconds: half a millisecond. */
@@ -32,8 +31,6 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
     private final ShipGrids ships = new ShipGrids();
     /** The tints of the blocks that tint light, by state. */
     private final GlassTints glass;
-    /** The faces that stop light whole, by state. */
-    private final BlockFaces faces = new BlockFaces();
     /** Where a block read from a section stands, for its glass's tint there. */
     private final BlockPos.MutableBlockPos reading = new BlockPos.MutableBlockPos();
     /** The level the grid is read from, as last drawn. */
@@ -94,13 +91,11 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
             return;
         }
         boolean stopsLight = Occluders.stopsLight(state);
-        int blockFaces = faces.of(state);
         if (kept != null) {
             kept.set(pos.getX(), pos.getY(), pos.getZ(), stopsLight);
             kept.setTint(pos.getX(), pos.getY(), pos.getZ(), glass.of(state, level, pos));
-            kept.setFaces(pos.getX(), pos.getY(), pos.getZ(), blockFaces);
         }
-        ships.blockChanged(pos.getX(), pos.getY(), pos.getZ(), stopsLight, blockFaces);
+        ships.blockChanged(pos.getX(), pos.getY(), pos.getZ(), stopsLight);
     }
 
     /** Has a chunk's sections read again, as it arrives in the client level, a ship's plot chunks among them. */
@@ -131,21 +126,20 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
     /**
      * Reads a section of the level into the grid's bits: none where its palette holds no block that stops light, all
      * where it holds nothing else, and otherwise block by block, with each other block's tint where the palette holds
-     * one that tints and the grid keeps tints, and its faces where the palette holds a block with any.
+     * one that tints and the grid keeps tints.
      */
     @Override
-    public boolean read(int sectionX, int sectionY, int sectionZ, long[] bits, int[] tints, byte[] blockFaces) {
+    public boolean read(int sectionX, int sectionY, int sectionZ, long[] bits, int[] tints) {
         LevelChunkSection section = section(sectionX, sectionY, sectionZ);
         if (section == null || section.hasOnlyAir()) {
             return false;
         }
         boolean stops = section.maybeHas(Occluders::stopsLight);
         boolean tinting = tints != null && section.maybeHas(Occluders::tints);
-        boolean shaped = section.maybeHas(state -> faces.of(state) != BlockFaces.NONE);
-        if (!stops && !tinting && !shaped) {
+        if (!stops && !tinting) {
             return false;
         }
-        if (!tinting && !shaped && !section.maybeHas(state -> !Occluders.stopsLight(state))) {
+        if (!tinting && !section.maybeHas(state -> !Occluders.stopsLight(state))) {
             Arrays.fill(bits, ALL_STOP);
             return false;
         }
@@ -158,8 +152,6 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
             } else if (tinting && Occluders.tints(state)) {
                 tints[block] = tintOf(state, sectionX, sectionY, sectionZ, block);
                 tinted |= tints[block] != GlassTints.NONE;
-            } else if (shaped) {
-                blockFaces[block] = (byte) faces.of(state);
             }
         }
         return tinted;
