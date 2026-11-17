@@ -237,6 +237,18 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   clouds and weather, in targets of their own, do not hide an overlay behind them; no additive overlay, no lines, no
   writing of depth (it would cut later translucents). Rejected: a cap of its own, which hides which batch loses
   quads; drawing after the GUI.
+- **When the light and the quads go on** (17 November 2026, the guide's table in section 7, read from `LevelFrame`, the
+  loaders' wiring, `SolidPass` and `Backend.OverlayMoment`). Our renderer lights the opaque world at NeoForge's
+  `AFTER_BLOCK_ENTITIES` (1.21.1), `AfterEntities` (1.21.11) and `AfterOpaqueFeatures` (26.1, 26.2), Fabric's
+  `BEFORE_DEBUG_RENDER`, `BEFORE_TRANSLUCENT` and `AFTER_SOLID_FEATURES`, and on 26.3 at the end of the main pass's
+  solid part; the second pass follows at NeoForge's `AFTER_TRANSLUCENT_BLOCKS` / `AfterTranslucentBlocks`, Fabric's
+  mixin after the translucent layer (1.21.1), `END_MAIN` (1.21.11) and `AFTER_TRANSLUCENT_TERRAIN` (26.1, 26.2), and on
+  26.3 right after the translucent terrain or, with improved transparency, after its passes, the overlay quads with it
+  but for Fabulous graphics before 26.3, where they wait for the level's end. A consumer measured the rows of Fast and
+  Fancy graphics on 1.21.1, 1.21.11 and 26.3, and of Fabulous on 1.21.11 and 1.21.1, overlay ghosts showing in front of
+  glass and hidden behind a pane; not the shader pack's or 26.3's improved transparency. It also found that what a mod
+  draws in its own pass after the translucent terrain takes the second pass's light where it writes depth (on 26.3 a
+  ghost block went from 206,182,143 to 186,94,124), which is why the guide sends unlit markers to `overlayQuads()`.
 - **Room for a shape, and a call that throws** (decided 17 November 2026, the design reviewed by the consumer;
   0.1.0-alpha.9). A mod drawing a box or a preview at the cap drew part of it: `corner` answers a corner at a time,
   and a mod kept the state across its quads. `LitQuads.room(quads)` says whether that many more whole quads fit, a
