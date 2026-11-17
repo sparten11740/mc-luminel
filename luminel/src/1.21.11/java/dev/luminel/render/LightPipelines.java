@@ -170,7 +170,7 @@ public final class LightPipelines {
         return builder.build();
     }
 
-    /** Names the uniform blocks and samplers a pipeline's shader reads besides the game's, as its version does. */
+    /** Names the uniform blocks and samplers a pipeline's shader reads, as its version takes them. */
     private static void read(RenderPipeline.Builder builder, List<String> blocks, List<String> samplers) {
         //? if <26.2 {
         blocks.forEach(block -> builder.withUniform(block, UniformType.UNIFORM_BUFFER));
@@ -315,41 +315,18 @@ public final class LightPipelines {
         *///?}
     }
 
-    /** Names what a pipeline binds: the projection, the uniform blocks and its samplers, as its version takes them. */
+    /** Names what a pipeline binds: the game's projection and fog, then the uniform blocks and its samplers. */
     private static void bind(RenderPipeline.Builder builder, List<String> samplers) {
+        List<String> blocks = new ArrayList<>();
+        //? if <26.3 {
+        blocks.addAll(List.of(PROJECTION_UNIFORM, FOG_UNIFORM));
+        //?} else
+        /*builder.withBindGroupLayout(BindGroupLayouts.PROJECTION).withBindGroupLayout(BindGroupLayouts.FOG);*/
+        Block.WITHOUT_SHIPS.forEach(block -> blocks.add(block.shaderName()));
+        read(builder, blocks, samplers);
         //? if <26.2 {
-        builder.withUniform(PROJECTION_UNIFORM, UniformType.UNIFORM_BUFFER)
-            .withUniform(FOG_UNIFORM, UniformType.UNIFORM_BUFFER)
-            .withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES);
-        for (Block block : Block.WITHOUT_SHIPS) {
-            builder.withUniform(block.shaderName(), UniformType.UNIFORM_BUFFER);
-        }
-        for (String sampler : samplers) {
-            builder.withSampler(sampler);
-        }
-        //?}
-        //? if >=26.2 && <26.3 {
-        /*BindGroupLayout.Builder bindings = BindGroupLayout.builder()
-            .withUniform(PROJECTION_UNIFORM, UniformType.UNIFORM_BUFFER)
-            .withUniform(FOG_UNIFORM, UniformType.UNIFORM_BUFFER);
-        for (Block block : Block.WITHOUT_SHIPS) {
-            bindings.withUniform(block.shaderName(), UniformType.UNIFORM_BUFFER);
-        }
-        for (String sampler : samplers) {
-            bindings.withSampler(sampler);
-        }
-        builder.withBindGroupLayout(bindings.build()).withPrimitiveTopology(PrimitiveTopology.TRIANGLES);
-        *///?}
-        //? if >=26.3 {
-        /*BindGroupLayout.Builder bindings = BindGroupLayout.builder();
-        for (Block block : Block.WITHOUT_SHIPS) {
-            bindings.withUniform(block.shaderName(), UniformType.UNIFORM_BUFFER);
-        }
-        for (String sampler : samplers) {
-            bindings.withUniform(sampler, UniformType.COMBINED_IMAGE_SAMPLER);
-        }
-        builder.withBindGroupLayout(BindGroupLayouts.PROJECTION).withBindGroupLayout(BindGroupLayouts.FOG)
-            .withBindGroupLayout(bindings.build()).withPrimitiveTopology(PrimitiveTopology.TRIANGLES);
-        *///?}
+        builder.withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES);
+        //?} else
+        /*builder.withPrimitiveTopology(PrimitiveTopology.TRIANGLES);*/
     }
 }
