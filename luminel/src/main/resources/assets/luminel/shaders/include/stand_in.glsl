@@ -73,12 +73,45 @@ vec3 luminelStandInHue(vec3 hue, float like, vec4 gameHue) {
     return mix(hue, gameHue.rgb, like * gameHue.a);
 }
 
-// The colour lights standing in turn what is left of their blocks' share to (luminelStandInBase): their hues summed
-// (tint, like) each by its strength times how far it reaches, those weights summed in weighed, at their strength by
-// how far each reaches (reached, summed), so a dimmed light gives that share back as much dimmer.
-vec3 luminelStandInTint(vec3 tint, float like, float weighed, float reached, vec4 gameHue) {
-    float weight = max(weighed, 1e-6);
-    return luminelStandInHue(tint / weight, like / weight, gameHue) * (weighed / max(reached, 1e-6));
+// How far the lights standing in reach a place, summed as each is added: their hues, each by its strength times how
+// far it reaches, those weights, how far the hues are the game's block light's, how far they reach, and the share of
+// their blocks' game light none recolours.
+struct LuminelStandInReach {
+    vec3 tint;
+    float weight;
+    float like;
+    float reached;
+    float unrecoloured;
+};
+
+LuminelStandInReach luminelNoStandInReach() {
+    return LuminelStandInReach(vec3(0.0), 0.0, 0.0, 0.0, 1.0);
+}
+
+// Adds a light standing in to the sums: colour its colour vec4, hue its hue at the place (luminelHue, turned by any
+// glass), reached how far it reaches there (luminelStandInReached).
+void luminelReachStandIn(inout LuminelStandInReach sum, vec4 colour, vec3 hue, float reached) {
+    float weight = luminelStandInStrength(colour) * reached;
+    sum.tint += hue * weight;
+    sum.weight += weight;
+    sum.like += luminelLikeGameLight(hue) * weight;
+    sum.reached += reached;
+    sum.unrecoloured *= 1.0 - reached;
+}
+
+// A tint (luminelStandInTint) that recolours nothing.
+const vec4 LUMINEL_NO_TINT = vec4(1.0, 1.0, 1.0, 0.0);
+
+// The colour the lights summed turn what is left of their blocks' share to (xyz) and how far (w), for
+// luminelStandInBase: their hues at their strength by how far each reaches, so a dimmed light gives that share back
+// as much dimmer.
+vec4 luminelStandInTint(LuminelStandInReach sum, vec4 gameHue) {
+    if (sum.reached <= 0.0) {
+        return LUMINEL_NO_TINT;
+    }
+    float weight = max(sum.weight, 1e-6);
+    return vec4(luminelStandInHue(sum.tint / weight, sum.like / weight, gameHue) * (sum.weight / sum.reached),
+        1.0 - sum.unrecoloured);
 }
 
 // A stand-in light's colour at a pixel: its strength in the hue luminelStandInHue gives, as far as it stands in.
@@ -98,10 +131,9 @@ float luminelStandInEnough(LuminelGameLights gameLight, float faceShade) {
 // The scene at a pixel with the stand-in blocks' game light changed for their lights'. The blocks' share of the picture
 // is cut by what the lights deliver undimmed (direct, before the surface's colour, shadows counted) against that
 // share, so a light as strong as its block's game light replaces it and a weaker one takes out only what it gives
-// back. The rest of the share turns from warm white to tint, the lights' colour (luminelStandInTint), as far as
-// recoloured says, so the block's light round corners is the light's colour too, as dim as the light.
-vec3 luminelStandInBase(vec3 scene, LuminelGameLights gameLight, float faceShade, vec3 direct, vec3 tint,
-    float recoloured) {
+// back. The rest of the share turns from warm white to tint's colour as far as its w says (luminelStandInTint), so
+// the block's light round corners is the light's colour too, as dim as the light.
+vec3 luminelStandInBase(vec3 scene, LuminelGameLights gameLight, float faceShade, vec3 direct, vec4 tint) {
     vec3 share = max(gameLight.whole - gameLight.rest, vec3(0.0));
     float brightest = luminelBrightest(share);
     if (brightest <= LUMINEL_SURFACE_LEAST_LIGHT) {
@@ -110,7 +142,7 @@ vec3 luminelStandInBase(vec3 scene, LuminelGameLights gameLight, float faceShade
     vec3 blocksPart = scene * clamp(share / max(gameLight.whole, vec3(LUMINEL_SURFACE_LEAST_LIGHT)), 0.0, 1.0);
     float replaced = clamp(luminelBrightest(direct) / (brightest * faceShade), 0.0, 1.0);
     vec3 warm = max(share / brightest, vec3(LUMINEL_STAND_IN_LEAST_HUE));
-    vec3 recolour = mix(vec3(1.0), tint / warm, recoloured);
+    vec3 recolour = mix(vec3(1.0), tint.rgb / warm, tint.a);
     return clamp(scene - blocksPart + blocksPart * (1.0 - replaced) * recolour, 0.0, 1.0);
 }
 

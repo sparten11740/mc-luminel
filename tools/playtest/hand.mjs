@@ -74,12 +74,16 @@ function checkHand(node, start) {
 }
 
 /**
- * White wool in hand by a light-blue light at the eye alone, then in a light block there, lit plainly and standing in
- * for the block.
+ * White wool in hand by a light-blue light at the eye told to stand in with no block there, then alone, then in a
+ * light block there, lit plainly and standing in for the block.
  */
 function checkStandIn(node, eye, block) {
   const blue = `luminel:light add hand ${pos(eye)} colour=${STAND_IN_COLOUR} reach=${LIGHT_REACH}`;
+  const forNone = readWool(node, `luminel:light remove hand; ${blue} standin=on`);
   const lone = readWool(node, `luminel:light remove hand; ${blue}`);
+  const apart = Math.max(...["r", "g", "b"].map((channel) => Math.abs(Math.round(forNone[channel] - lone[channel]))));
+  expect(apart <= STILL, "told to stand in with no light block at the eye, the light lights the wool as plainly",
+    `${told(forNone)} against ${told(lone)}`);
   const plain = readWool(node, `server setblock ${block} minecraft:light[level=${STAND_IN_LEVEL}]; wait ${RAISED}`);
   photograph(node, "hand-stand-in-plain", true);
   const standing = readWool(node, `luminel:light remove hand; ${blue} standin=on; wait ${STAND_IN_SETTLE}`);

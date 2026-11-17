@@ -800,7 +800,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   keeps the game light's falloff. The fade stays in the share alone, so a fading light's blocks' light comes back as
   before, not dimmed twice; at full strength nothing changes. The 64th's hold is gone, as a black light now gives
   that light back black. The block's light level sets the light's brightness at full, so a mod gives its colour at
-  full brightness for the steady look (guide 9); `stand-in-graze`'s cyan, 24A89C at 0.66 of full, became 37FFED. The
+  full brightness for the steady look (guide 9); `stand-in-graze`'s cyan, 24A89C at 0.66 of full, became 37FFED, and
+  the built-in pack's block colours under it (soul, copper, two froglights, glow lichen, sculk catalyst) were raised
+  to it, as they would have given vanilla's light back 3 to 12% dimmer. The
   light-blue strip on the pad (60C8FF), at half strength by colour and by intensity, lifts the pad a block and three
   blocks beside it by:
 
@@ -1167,8 +1169,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   a red strip over light blocks of level 12 read red share 0.35 where beside the strip lit plainly it reads 0.47), so
   it takes their share out and recolours it as a surface does (`luminelStandInBase`, `luminelStandInColour`, in
   `stand_in.glsl`, which both shaders import), the game's light without those blocks read at its block from the
-  second grid (the first again while there is none), and only while a light standing in reaches it; a particle
-  glowing by its own light keeps its own. What it does not do: particles of mods' own render types and shaders, and
+  second grid (the first again while there is none), as the first light standing in among its lights is added, each
+  such light shaded once for its own light and for what it replaces; a particle glowing by its own light keeps its
+  own. What it does not do: particles of mods' own render types and shaders, and
   an item picked up. `luminel:particles off` leaves particles unlit, the control of the `particles` check.
 - **The hand** (17 November 2026, every tree): the game draws the first-person hand and what it holds after the level,
   over a cleared depth, lit by the lightmap's colour for the light where the player stands, so in a red room the hand

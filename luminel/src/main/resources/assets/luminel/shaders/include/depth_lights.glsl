@@ -190,17 +190,10 @@ const int STAND_IN_KEPT = 16;
 // The square of a distance, in blocks, that no light in a pixel's own block lies beyond: two blocks.
 const float IN_BLOCK_SQUARED = 4.0;
 
-// The lights standing in at a pixel, summed: each hue by its strength times how far it reaches, with the weights' sum,
-// how far they reach summed, and the share of the game's light none recolours; how far those hues are the game's
-// block light's, and that light's hue; what they deliver undimmed, shaded until it replaces the blocks' light, the
-// first STAND_IN_KEPT kept; where the pixel lies in its surface's block (luminelFromFaceBlock), and whether a light
-// standing in was found to lie in it.
+// The lights standing in at a pixel: the hue their blocks' game light adds there; what they deliver undimmed, shaded
+// until it replaces the blocks' light, the first STAND_IN_KEPT kept; where the pixel lies in its surface's block
+// (luminelFromFaceBlock), and whether a light standing in was found to lie in it.
 struct StandIn {
-    vec3 tint;
-    float weight;
-    float reached;
-    float unrecoloured;
-    float like;
     vec4 gameHue;
     vec3 direct;
     vec4 kept0;
@@ -212,20 +205,15 @@ struct StandIn {
     bool onLightsBlock;
 };
 
-// Adds how far a light reaches to the sum, as far as it stands in: by distance and cone alone, as the game's light is
-// there whatever stands between or faces.
-void reachStandIn(int light, Lit lit, inout StandIn sum) {
+// Adds how far a light reaches to the sums, as far as it stands in: by distance and cone alone, as the game's light
+// is there whatever stands between or faces.
+void reachStandIn(int light, Lit lit, inout LuminelStandInReach reach) {
     vec4 colour = Lights[light * 4 + 2];
     if (luminelStandsIn(colour)) {
         float reached = luminelStandInReached(lit.position, Lights[light * 4], Lights[light * 4 + 1], colour,
             Lights[light * 4 + 3]);
-        float weight = luminelStandInStrength(colour) * reached;
-        vec3 hue = hueAt(light, luminelHue(colour.rgb), lit.volumePlace, lit.mayBeShadowed);
-        sum.tint += hue * weight;
-        sum.weight += weight;
-        sum.like += luminelLikeGameLight(hue) * weight;
-        sum.reached += reached;
-        sum.unrecoloured *= 1.0 - reached;
+        luminelReachStandIn(reach, colour, hueAt(light, luminelHue(colour.rgb), lit.volumePlace, lit.mayBeShadowed),
+            reached);
     }
 }
 
@@ -311,21 +299,18 @@ void standInBase(inout Lit lit, inout StandIn sum, int nearby, int roundCamera, 
         shadeStandIn(listedLight(at), lit, sum);
     }
     sum.gameHue = luminelStandInGameHue(gameLight);
-    vec3 tint = vec3(1.0);
-    float recoloured = 0.0;
+    vec4 tint = LUMINEL_NO_TINT;
     if (luminelBrightest(sum.direct) < enough) {
+        LuminelStandInReach reach = luminelNoStandInReach();
         for (int at = nearby; at < roundCamera; at++) {
-            reachStandIn(at, lit, sum);
+            reachStandIn(at, lit, reach);
         }
         for (int at = entry; at < lastEntry; at++) {
-            reachStandIn(listedLight(at), lit, sum);
+            reachStandIn(listedLight(at), lit, reach);
         }
-        if (sum.reached > 0.0) {
-            tint = luminelStandInTint(sum.tint, sum.like, sum.weight, sum.reached, sum.gameHue);
-            recoloured = 1.0 - sum.unrecoloured;
-        }
+        tint = luminelStandInTint(reach, sum.gameHue);
     }
-    lit.base = luminelStandInBase(lit.scene, gameLight, lit.faceShade, sum.direct, tint, recoloured);
+    lit.base = luminelStandInBase(lit.scene, gameLight, lit.faceShade, sum.direct, tint);
 }
 
 // Whether a light of the lights' block, standing in, lies in the block of the pixel's surface, distanceSquared from
@@ -446,11 +431,6 @@ void main() {
     // A pixel with a light standing in among its lights reads both grids and shades those lights, each once unless
     // more than STAND_IN_KEPT were.
     StandIn sum;
-    sum.tint = vec3(0.0);
-    sum.weight = 0.0;
-    sum.reached = 0.0;
-    sum.unrecoloured = 1.0;
-    sum.like = 0.0;
     sum.gameHue = vec4(0.0);
     sum.direct = vec3(0.0);
     sum.shaded = 0;

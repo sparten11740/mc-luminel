@@ -42,20 +42,17 @@ vec4 luminelHandLight(vec4 gameLight, float blockLevel) {
     vec3 facing = luminelHandFacing(vec3(viewToWorld[0].y, viewToWorld[1].y, viewToWorld[2].y));
     LuminelVolumePlace at = luminelVolumePlace(eye, vec3(0.0), viewToWorld, cameraFraction);
     int mayBeShadowed = Frame[1].y != 0 ? luminelMayBeShadowed(at, Frame[11], Frame[1].w) : 0;
-    ParticleLit hand = ParticleLit(vec3(0.0), vec3(0.0), false, vec3(0.0), vec3(0.0), 0.0, 0.0, 0.0, 1.0);
+    ivec3 inGrid = ivec3(floor(cameraFraction + intBitsToFloat(Frame[7].xyz) + float(LUMINEL_GAME_LIGHT_WINDOW * 4)));
+    ParticleLit hand = ParticleLit(vec3(0.0), vec3(0.0), gameLight.rgb, inGrid, false, gameLight.rgb, vec4(0.0),
+        vec3(0.0));
+    LuminelStandInReach reach = luminelNoStandInReach();
     // Only the lights reaching round the camera, the first in the block, reach the eye.
     for (int light = 0; light < Frame[10].z; light++) {
-        addParticleLight(light, eye, at, mayBeShadowed, luminelHandShare(light, facing), hand);
+        addParticleLight(light, eye, at, mayBeShadowed, luminelHandShare(light, facing), hand, reach);
     }
     vec3 base = gameLight.rgb;
     if (hand.standsIn) {
-        vec4 gameHue;
-        ivec3 inGrid = ivec3(floor(cameraFraction + intBitsToFloat(Frame[7].xyz)
-            + float(LUMINEL_GAME_LIGHT_WINDOW * 4)));
-        base = particleStandInBase(gameLight.rgb, inGrid, eye, hand, gameHue);
-        for (int light = 0; light < Frame[10].z; light++) {
-            addStandInToParticle(light, eye, at, mayBeShadowed, luminelHandShare(light, facing), gameHue, hand);
-        }
+        base = particleStandInBase(hand, reach);
     }
     return vec4(min(base + luminelTogether(hand.sum, hand.fourths), vec3(1.0)), gameLight.a);
 }

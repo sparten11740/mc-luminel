@@ -361,7 +361,9 @@ the build: change the example and its copy together, and the guide's prose with 
   least 40 too (+61, +92) and one as far behind them by none (+0), their body shadowing the hand (lit from every
   side, it read +62); one 5 blocks before them, whose reach ends short of the eye, by none though the pad before
   them reddens. Last, a light-blue light
-  (4090ff) at the eye in a light block of level 12 there, standing in for it, keeps the wool's red share within 0.05
+  (4090ff) at the eye told to stand in with no light block there lights the wool as it does plainly, within 5 a
+  channel (left unlit, 44,44,78 against 83,134,159 on 1.21.11, while a point added a light standing in only where
+  one reached it); in a light block of level 12 there, standing in for it, it keeps the wool's red share within 0.05
   of the light's alone without the block (0.221 against 0.221 from 1.21.11, 100,161,191; 0.229 against 0.229 on
   1.21.1) and under its share lit plainly in the block (0.330, near white, as the hand read standing in before it took
   its blocks over). `--shots` keeps each, with
