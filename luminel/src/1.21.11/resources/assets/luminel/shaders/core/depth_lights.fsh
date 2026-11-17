@@ -6,6 +6,7 @@
 // MAX_LIGHTS and, for a frame with a light standing in, STAND_IN; on 26.3 Stonecutter renames the imports to #include.
 
 #moj_import <luminel:lighting.glsl>
+#moj_import <luminel:light_inputs.glsl>
 #moj_import <luminel:depth_lights_inputs.glsl>
 #moj_import <luminel:occlusion.glsl>
 
@@ -14,6 +15,7 @@ vec3 luminelLightmapColour(vec2 levels) {
     return texture(LightmapSampler, (levels + 0.5) / float(LUMINEL_LIGHT_LEVELS)).rgb;
 }
 
+#moj_import <luminel:game_light_grid.glsl>
 #moj_import <luminel:game_light.glsl>
 #moj_import <minecraft:fog.glsl>
 
@@ -35,4 +37,5 @@ out vec4 fragColor;
 layout(location = 0) out vec4 fragColor;
 *///?}
 
+#moj_import <luminel:light_blocks.glsl>
 #moj_import <luminel:depth_lights.glsl>

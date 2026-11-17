@@ -3,6 +3,7 @@
 
 #moj_import <luminel:depth_lights_room.glsl>
 #moj_import <luminel:lighting.glsl>
+#moj_import <luminel:light_inputs.glsl>
 #moj_import <luminel:depth_lights_inputs.glsl>
 #moj_import <luminel:occlusion.glsl>
 
@@ -13,6 +14,7 @@ vec3 luminelLightmapColour(vec2 levels) {
     return texture(LightmapSampler, clamp(levels / levelCount, vec2(0.5 / levelCount), vec2(15.5 / levelCount))).rgb;
 }
 
+#moj_import <luminel:game_light_grid.glsl>
 #moj_import <luminel:game_light.glsl>
 
 // The game's fog as it drew the level with it, by the names its shaders take it by.
@@ -33,4 +35,5 @@ flat in mat4 inverseProjection;
 
 out vec4 fragColor;
 
+#moj_import <luminel:light_blocks.glsl>
 #moj_import <luminel:depth_lights.glsl>

@@ -1,0 +1,77 @@
+// The uniform blocks every shader of Luminel's lights reads on every version, the light shader's and the particles',
+// as render.LightBlocks and render.VisibilityVolumes write them, and what reads a light out of them. Imported after
+// light_inputs.glsl and occlusion.glsl, with MAX_LIGHTS defined, and LUMINEL_SHIP_SHADOWS with MAX_SHIP_SHADOWS where a
+// version reads Sable's ships' shadows.
+
+// Rows of four ints in the frame's block, in a light's shadow entry and in a ship entry.
+#define FRAME_ROWS 12
+#define SHADOW_ROWS 3
+#define SHIP_SHADOW_ROWS 6
+
+layout(std140) uniform LuminelFrame {
+    // Rows, floats unless marked: 0 the screen's size in pixels, the light count (int), 1 for zero-to-one depth (int);
+    // 1 the depth where nothing was drawn (1, or 0 reversed), 1 when a light has shadows, 1 when the game's fog lies
+    // over the scene, the mask's place in the volumes' texture, x | y << 16 (ints); 2-5 the columns of the matrix
+    // from view space to world relative to the camera; 6 the camera within its block, the dimension's down-facing
+    // shade; 7 the camera's block modulo the game light grid's edge, the up-facing shade; 8 the tiles' rectangle of
+    // view slopes; 9 the rectangle holding every listed light;
+    // 10 the tiles' columns and rows, the lights reaching round the camera and the texel the entries start at (ints);
+    // 11 the mask's window's least block from the camera's block and the lights whose bits hold good (ints).
+    ivec4 Frame[FRAME_ROWS];
+};
+
+layout(std140) uniform LuminelLights {
+    // Four vec4s a light, packed as luminel:lighting.glsl says.
+    vec4 Lights[MAX_LIGHTS * 4];
+};
+
+layout(std140) uniform LuminelShadows {
+    // Three rows a light: a LuminelShadow's two vec4s and its ivec4 (render.VisibilityVolumes).
+    ivec4 Shadows[MAX_LIGHTS * SHADOW_ROWS];
+};
+
+#ifdef LUMINEL_SHIP_SHADOWS
+layout(std140) uniform LuminelShipShadows {
+    // Six rows a ship entry, numbered from 1 in the last int of the light's shadow entry: a LuminelShipShadow's five
+    // vec4s and its ivec4.
+    ivec4 ShipShadows[MAX_SHIP_SHADOWS * SHIP_SHADOW_ROWS];
+};
+#endif
+
+LuminelShadow shadowOf(int light) {
+    int row = light * SHADOW_ROWS;
+    return LuminelShadow(intBitsToFloat(Shadows[row]), intBitsToFloat(Shadows[row + 1]), Shadows[row + 2]);
+}
+
+#ifdef LUMINEL_SHIP_SHADOWS
+// A ship entry, by its number counted from 1.
+LuminelShipShadow shipShadowOf(int entry) {
+    int row = (entry - 1) * SHIP_SHADOW_ROWS;
+    return LuminelShipShadow(intBitsToFloat(ShipShadows[row]), intBitsToFloat(ShipShadows[row + 1]),
+        intBitsToFloat(ShipShadows[row + 2]), intBitsToFloat(ShipShadows[row + 3]),
+        intBitsToFloat(ShipShadows[row + 4]), ShipShadows[row + 5]);
+}
+
+// How much of a light a ship's blocks let reach a pixel, by its ship entry's number: all of it without one (0).
+float shipVisibility(LuminelVolumePlace at, vec3 lit, int entry) {
+    return entry > 0 ? luminelShipVisibility(at, lit, shipShadowOf(entry)) : 1.0;
+}
+#endif
+
+// The light a tile's entry names, by its place in the lights' block.
+int listedLight(int entry) {
+    return luminelListedLight(texelFetch(TileSampler, luminelTileTexel(entry), 0));
+}
+
+// How much of a light the blocks let reach a place, lit what the light gives it there: all without shadows, or where
+// the mask (mayBeShadowed, luminelMayBeShadowed) says the light is seen whole; a light past the mask's may be shadowed.
+float seenPastBlocks(int light, LuminelVolumePlace at, int mayBeShadowed, vec3 lit) {
+    if (Frame[1].y == 0 || light < LUMINEL_MASK_LIGHTS && ((mayBeShadowed >> light) & 1) == 0) {
+        return 1.0;
+    }
+    float seen = luminelVolumeVisibility(at, lit, shadowOf(light));
+#ifdef LUMINEL_SHIP_SHADOWS
+    seen *= shipVisibility(at, lit, Shadows[light * SHADOW_ROWS + 2].w);
+#endif
+    return seen;
+}

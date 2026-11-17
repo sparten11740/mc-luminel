@@ -1,60 +1,19 @@
 // The game's own light on a lit pixel's surface, for taking it out of the surface's colour (luminelSurface): block and
 // sky light round the camera (render.GameLightGrid), read in the layer of air before the face and blended over it as
-// the game's smooth lighting does, through the lightmap. Imported once luminelGameLightGridTexel and
-// luminelLightmapColour (levels 0 to 15 and between) are defined: not declared here, as Veil fails on a function
+// the game's smooth lighting does, through the lightmap. Imported after game_light_grid.glsl, once
+// luminelLightmapColour (levels 0 to 15 and between) is defined: not declared here, as Veil fails on a function
 // declared without its body.
-//
-// The grid holds 128 blocks a side round the camera, reused as a torus, a block found by its world coordinates modulo
-// 128: each 16-block section is a 64 by 16 texel rectangle, sections along x side by side and down the texture by z,
-// then y; a rectangle's row is one y layer of 16 z rows of 16 x blocks, four a texel, least x in red. A block's byte
-// is block light * 16 + sky light, 0 for neither or not read yet.
 
-// The grid's edge in blocks, and a section's.
-const int LUMINEL_GAME_LIGHT_WINDOW = 128;
-const int LUMINEL_GAME_LIGHT_SECTION = 16;
-// A section's rectangle's width in texels: 16 rows of 16 blocks, four a texel.
-const int LUMINEL_GAME_LIGHT_SECTION_TEXELS = 64;
 // How far off a lit surface, along its normal, the grid is read, in blocks: the middle of the block of air the game
 // lights the face by.
 const float LUMINEL_GAME_LIGHT_LIFT = 0.5;
-// From how far from the camera, in blocks, the grid's light gives way to the light where a surface's light hangs, and
-// where it is gone: the grid holds every block within 48.
-const float LUMINEL_GAME_LIGHT_FADE_FROM = 40.0;
-const float LUMINEL_GAME_LIGHT_GONE_AT = 48.0;
 // What a solid block of the three round a face's corner counts for, against air's 1, in the mean of the corner's four
 // blocks: the game's ambient occlusion.
 const float LUMINEL_SOLID_SHADE = 0.2;
 
-// Where a block's byte lies in the grid's texture: x y its texel, z which of its four bytes.
-ivec3 luminelGameLightPlace(ivec3 block) {
-    ivec3 inWindow = block & (LUMINEL_GAME_LIGHT_WINDOW - 1);
-    ivec3 section = inWindow / LUMINEL_GAME_LIGHT_SECTION;
-    ivec3 within = inWindow - section * LUMINEL_GAME_LIGHT_SECTION;
-    int sections = LUMINEL_GAME_LIGHT_WINDOW / LUMINEL_GAME_LIGHT_SECTION;
-    return ivec3(section.x * LUMINEL_GAME_LIGHT_SECTION_TEXELS + within.z * 4 + within.x / 4,
-        (section.z * sections + section.y) * LUMINEL_GAME_LIGHT_SECTION + within.y, within.x - within.x / 4 * 4);
-}
-
 // The least light level round a corner at which a block there holding no light is known to be solid, as air beside it
 // would hold at most two levels less; round a darker corner it is taken for air.
 const float LUMINEL_SOLID_KNOWN = 3.0;
-
-// One of a texel's four bytes, 0 to 255.
-float luminelGameLightLane(vec4 bytes, int lane) {
-    float value = lane == 0 ? bytes.r : lane == 1 ? bytes.g : lane == 2 ? bytes.b : bytes.a;
-    return floor(value * 255.0 + 0.5);
-}
-
-float luminelGameLightByte(ivec3 block) {
-    ivec3 place = luminelGameLightPlace(block);
-    return luminelGameLightLane(luminelGameLightGridTexel(place.xy), place.z);
-}
-
-// A block's byte as its block and sky light levels.
-vec2 luminelGameLightLevels(float code) {
-    float blockLevel = floor(code / 16.0);
-    return vec2(blockLevel, code - blockLevel * 16.0);
-}
 
 // The brighter of a block's two light levels, from its byte.
 float luminelBrighterLevel(float code) {
@@ -123,11 +82,6 @@ float luminelFaceShade(vec3 worldNormal, float downShade, float upShade) {
     vec3 squared = worldNormal * worldNormal;
     float alongY = worldNormal.y < 0.0 ? downShade : upShade;
     return min(squared.x * 0.6 + squared.y * alongY + squared.z * 0.8, 1.0);
-}
-
-// How much the grid's light counts at a view-space position: 1 near the camera, 0 by LUMINEL_GAME_LIGHT_GONE_AT.
-float luminelGameLightNear(vec3 viewPosition) {
-    return 1.0 - smoothstep(LUMINEL_GAME_LIGHT_FADE_FROM, LUMINEL_GAME_LIGHT_GONE_AT, length(viewPosition));
 }
 
 // luminelGameLightAt for a light hanging in `hanging`, aboard a ship or not, from fromGrid, what it gives for no light,

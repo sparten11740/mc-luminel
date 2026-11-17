@@ -1,9 +1,10 @@
 // The depth renderer's light shader, the same on every version. Each tree's fragment shader imports lighting.glsl,
-// depth_lights_inputs.glsl, occlusion.glsl and game_light.glsl, defines luminelLightmapColour and luminelFog, declares
-// inverseProjection and fragColor, then imports this. MAX_LIGHTS is the room in the lights' block; LUMINEL_SHIP_SHADOWS
-// with MAX_SHIP_SHADOWS reads Sable's ships' shadows; STAND_IN, for a frame with a light standing in for its block's
-// game light, writes the finished colour unblended (see main); TRANSLUCENT is the second pass, over the translucent
-// geometry drawn since the first, read with DepthBeforeSampler.
+// light_inputs.glsl, depth_lights_inputs.glsl, occlusion.glsl, game_light_grid.glsl and game_light.glsl, defines
+// luminelLightmapColour and luminelFog, declares inverseProjection and fragColor, then imports light_blocks.glsl and
+// this. MAX_LIGHTS is the room in the lights' block; LUMINEL_SHIP_SHADOWS with MAX_SHIP_SHADOWS reads Sable's ships'
+// shadows; STAND_IN, for a frame with a light standing in for its block's game light, writes the finished colour
+// unblended (see main); TRANSLUCENT is the second pass, over the translucent geometry drawn since the first, read with
+// DepthBeforeSampler.
 //
 // A pixel's view-space position comes back from its depth; it tries the lights reaching round the camera and those its
 // tile lists, is let go if none reaches it, and otherwise rebuilds its normal once. Each light takes on the surface's
@@ -14,64 +15,6 @@
 // as a statement of its own, no early return from a void function, and every uniform block rows of ints or floats,
 // floats read from the ints' bits.
 
-// Rows of four ints in the frame's block, in a light's shadow entry and in a ship entry.
-#define FRAME_ROWS 12
-#define SHADOW_ROWS 3
-#define SHIP_SHADOW_ROWS 6
-
-layout(std140) uniform LuminelFrame {
-    // Rows, floats unless marked: 0 the screen's size in pixels, the light count (int), 1 for zero-to-one depth (int);
-    // 1 the depth where nothing was drawn (1, or 0 reversed), 1 when a light has shadows, 1 when the game's fog lies
-    // over the scene, the mask's place in the volumes' texture, x | y << 16 (ints); 2-5 the columns of the matrix
-    // from view space to world relative to the camera; 6 the camera within its block, the dimension's down-facing shade; 7 the camera's block modulo the game light grid's
-    // edge, the up-facing shade; 8 the tiles' rectangle of view slopes; 9 the rectangle holding every listed light;
-    // 10 the tiles' columns and rows, the lights reaching round the camera and the texel the entries start at (ints);
-    // 11 the mask's window's least block from the camera's block and the lights whose bits hold good (ints).
-    ivec4 Frame[FRAME_ROWS];
-};
-
-layout(std140) uniform LuminelLights {
-    // Four vec4s a light, packed as luminel:lighting.glsl says.
-    vec4 Lights[MAX_LIGHTS * 4];
-};
-
-layout(std140) uniform LuminelShadows {
-    // Three rows a light: a LuminelShadow's two vec4s and its ivec4 (render.VisibilityVolumes).
-    ivec4 Shadows[MAX_LIGHTS * SHADOW_ROWS];
-};
-
-#ifdef LUMINEL_SHIP_SHADOWS
-layout(std140) uniform LuminelShipShadows {
-    // Six rows a ship entry, numbered from 1 in the last int of the light's shadow entry: a LuminelShipShadow's five
-    // vec4s and its ivec4.
-    ivec4 ShipShadows[MAX_SHIP_SHADOWS * SHIP_SHADOW_ROWS];
-};
-#endif
-
-vec2 screenSize() {
-    return intBitsToFloat(Frame[0].xy);
-}
-
-LuminelShadow shadowOf(int light) {
-    int row = light * SHADOW_ROWS;
-    return LuminelShadow(intBitsToFloat(Shadows[row]), intBitsToFloat(Shadows[row + 1]), Shadows[row + 2]);
-}
-
-#ifdef LUMINEL_SHIP_SHADOWS
-// A ship entry, by its number counted from 1.
-LuminelShipShadow shipShadowOf(int entry) {
-    int row = (entry - 1) * SHIP_SHADOW_ROWS;
-    return LuminelShipShadow(intBitsToFloat(ShipShadows[row]), intBitsToFloat(ShipShadows[row + 1]),
-        intBitsToFloat(ShipShadows[row + 2]), intBitsToFloat(ShipShadows[row + 3]),
-        intBitsToFloat(ShipShadows[row + 4]), ShipShadows[row + 5]);
-}
-
-// How much of a light a ship's blocks let reach a pixel, by its ship entry's number: all of it without one (0).
-float shipVisibility(LuminelVolumePlace at, vec3 lit, int entry) {
-    return entry > 0 ? luminelShipVisibility(at, lit, shipShadowOf(entry)) : 1.0;
-}
-#endif
-
 #ifdef TRANSLUCENT
 // How much of a light a translucent surface takes, as the pass cannot tell how much of the picture there is the
 // surface and how much the lit floor behind it.
@@ -80,6 +23,10 @@ const float LUMINEL_TRANSLUCENT_STRENGTH = 0.4;
 // decal on it, drawn a hair before the surface, and keeps the surface's light.
 const float LUMINEL_TRANSLUCENT_LEAST_GAP = 1.0 / 32.0;
 #endif
+
+vec2 screenSize() {
+    return intBitsToFloat(Frame[0].xy);
+}
 
 // How far the game's fog hides a pixel for no light to be worked out there.
 const float LUMINEL_FOGGED = 0.99;
@@ -157,11 +104,6 @@ bool reaches(int light, vec3 position) {
     return luminelReachesInCone(position, Lights[light * 4], Lights[light * 4 + 1], Lights[light * 4 + 3]);
 }
 
-// The light a tile's entry names, by its place in the lights' block.
-int listedLight(int entry) {
-    return luminelListedLight(texelFetch(TileSampler, luminelTileTexel(entry), 0));
-}
-
 // The way from a pixel to the nearest point of a light's stretch.
 vec3 toNearest(int light, Lit lit) {
     vec3 toStart = Lights[light * 4].xyz - lit.position;
@@ -180,14 +122,8 @@ float delivery(int light, Lit lit, out float distanceSquared) {
 #endif
     float share = luminelShadeInConeMeasured(lit.position, normal, Lights[light * 4], Lights[light * 4 + 1],
         vec4(1.0), Lights[light * 4 + 3], distanceSquared).r;
-    if (Frame[1].y != 0 && share > 0.0
-        && (light >= LUMINEL_MASK_LIGHTS || ((lit.mayBeShadowed >> light) & 1) != 0)) {
-        vec3 delivered = Lights[light * 4 + 2].rgb * share;
-        float seen = luminelVolumeVisibility(lit.volumePlace, delivered, shadowOf(light));
-#ifdef LUMINEL_SHIP_SHADOWS
-        seen *= shipVisibility(lit.volumePlace, delivered, Shadows[light * SHADOW_ROWS + 2].w);
-#endif
-        share *= seen;
+    if (share > 0.0) {
+        share *= seenPastBlocks(light, lit.volumePlace, lit.mayBeShadowed, Lights[light * 4 + 2].rgb * share);
     }
     return share;
 }
