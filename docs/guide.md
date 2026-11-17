@@ -174,7 +174,8 @@ final class LuminelStrip {
 - Lights are matched by index: one that moves or changes colour keeps its place without fading. Keep the order
   stable.
 - Put the line at or just above the surface; `facing` keeps light off whatever lies behind it. In a corner, add the
-  two surfaces' normals.
+  two surfaces' normals and put the line about a quarter block out along that facing: both surfaces are then lit
+  squarely rather than at a graze, and a light standing in still leaves its own block's faces alone.
 - Give each light its full colour and dim it with `intensity`, as the brightest are kept when there are too many.
 - `group.smooth(false)` turns off the easing, for a chase or a strobe.
 - `group.add(light)` returns a handle to one light, dead once the light is gone (`removed()`). Don't mix `add` and
