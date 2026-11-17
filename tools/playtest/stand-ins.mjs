@@ -53,6 +53,10 @@ const GRAZE_KEPT = 0.9;
 const DIM_SHARE = 0.5;
 const DIM_SOUTH = [1, 3];
 const DIM_WITHIN = 0.15;
+// A white carpet in the middle of the strip's cells, the strip lying inside it so high over the pad, as a strip's
+// light lies inside the bars of its own thin model, and the carpet's top, in blocks.
+const OWN_FACE_OVER = 1 / 32;
+const CARPET_TOP = 1 / 16;
 // The dim room's red strip, facing down: its height over the floor, half length and reach, in blocks.
 const DIM_ROOM_STRIP_HIGH = 2;
 const DIM_ROOM_STRIP_HALF = 2;
@@ -363,6 +367,43 @@ function checkStandInDim(node, start) {
   }
 }
 
+function checkStandInOwnFace(node, start) {
+  const centre = layPad(node, start);
+  const [x, y, z] = centre.map(Math.floor);
+  const { cells } = standInStrip(centre);
+  const ends = `${pos([x - STAND_IN_HALF, y + OWN_FACE_OVER, z + 0.5])} `
+    + `${pos([x + STAND_IN_HALF + 1, y + OWN_FACE_OVER, z + 0.5])}`;
+  const spots = { face: over(centre, CARPET_TOP), beside: onPad(centre, 0, 1) };
+  const shown = (seen) => ["r", "g", "b"].map((channel) => Math.round(seen[channel])).join(" ");
+  const moved = (from, to) => Math.max(...["r", "g", "b"].map((channel) =>
+    Math.abs(Math.round(to.face[channel] - from.face[channel]))));
+  try {
+    const dark = read(node, "", spots);
+    fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
+    must(node, `server setblock ${x} ${y} ${z} minecraft:white_carpet`);
+    const alone = read(node, `wait ${STAND_IN_SETTLE}`, spots);
+    const full = read(node, `luminel:light add strip ${ends} colour=${STAND_IN_COLOUR} reach=${STRIP_BLOCK_LIGHT} `
+      + `facing=0,1,0 standin=on; wait ${STAND_IN_SETTLE}`, spots);
+    const placed = must(node, "luminel:lights").rows.find((row) => row.name === "strip");
+    const half = read(node, `luminel:light move strip ${ends} intensity=${DIM_SHARE}; wait ${STAND_IN_SETTLE}`, spots);
+    photograph(node, "stand-in-own-face");
+    const channel = ["r", "g", "b"].reduce((most, one) =>
+      full.beside[one] - dark.beside[one] > full.beside[most] - dark.beside[most] ? one : most);
+    const [atFull, atHalf] = [full, half].map((seen) => seen.beside[channel] - dark.beside[channel]);
+    expect(placed.stands_in_for === 2 * STAND_IN_HALF && atFull >= LIT
+      && Math.abs(atHalf / atFull - DIM_SHARE) <= DIM_WITHIN,
+      `the strip stands in for the light blocks it lies in, and dimmed to ${DIM_SHARE} lifts the pad beside it as much`
+        + " less", `${placed.stands_in_for} blocks; the pad beside ${shown(dark.beside)} without them, `
+        + `${shown(full.beside)} at full, ${shown(half.beside)} at half: ${(atHalf / atFull).toFixed(2)} of the lift`);
+    expect(moved(alone, full) <= STILL && moved(alone, half) <= STILL,
+      "the top of a carpet a strip standing in lies inside, as in its own thin model, keeps the game's light at full"
+        + " strength and at half", `${shown(alone.face)} by the game's light alone, ${shown(full.face)} at full, `
+        + `${shown(half.face)} at half`);
+  } finally {
+    send(node, `?server fill ${cells} minecraft:air`);
+  }
+}
+
 /** The spots at every other texel of the block under a point of its top face, by name. */
 function texelSpots(at) {
   const [x, y, z] = [Math.floor(at[0]), at[1] + SURFACE, Math.floor(at[2])];
@@ -574,6 +615,8 @@ export const CHECKS = [
     about: "the wall a dim strip standing in for its blocks only grazes reads the strip's hue, none of it left warm" },
   { name: "stand-in-dim", needs: ["drawing", "stand-ins"], run: checkStandInDim,
     about: "a light standing in, dimmed by colour or intensity, gives its blocks' light back as much dimmer" },
+  { name: "stand-in-own-face", needs: ["drawing", "stand-ins"], run: checkStandInOwnFace,
+    about: "the face of the block a light standing in lies in keeps the game's light, however thin, however dim" },
   { name: "stand-in-item", needs: ["drawing", "stand-ins"], run: checkStandInItem,
     about: "an item in a frame under a light standing in takes it as the wall beside it does, no darker under white" },
   { name: "dim-room", needs: ["drawing", "own-shading"], run: checkDimRoom,

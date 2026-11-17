@@ -814,6 +814,20 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
 
   of what it lifts it at full (`stand-in-dim`).
 
+  A thin model's face keeps its own light too (17 November 2026, every tree). A consumer mod's strip is a bar a
+  sixteenth of a block thick against its block's far side, its light along the bar's middle, a 32nd off that side,
+  and its faces emissive, drawn at the strength its mode shows. A pixel stepped a sixteenth back from the bar's face
+  landed in the block behind, so the face was not the light's own and was dimmed again with the light: on 26.3
+  NeoForge, read against the backend held to none, the face breathed 49 to 254 against 90 to 254 and the brightest
+  bar of a chase read 206 against 244. A pixel now also steps back a 32nd, as the surface grid does, and a light
+  found in that block counts where it lies behind the face, inside the model, so a light lying over a carpet's top
+  still lights it. Telling an emissive pixel by the picture instead was weighed and set aside: a face brighter than
+  its game light can explain shows itself, but one its mod has dimmed reads as any lit face, so the test would have
+  held only at full brightness, where nothing was wrong. `stand-in-own-face` lays a white carpet among the light
+  blocks, the strip lying inside it a 32nd over the pad: on 1.21.11 NeoForge its top read 199 181 176 by the game's
+  light alone, 115 172 247 at full and 90 118 183 at half before, and now 196 177 173, 196 177 172 and 197 178 174
+  (within 2 on 26.3 and 1.21.1 too); the pad beside dims to 0.50 to 0.53 of its lift either way.
+
   A glowing block's own faces keep its own glow (16 November 2026, every tree). The game lights such a block's faces
   by its own light in the air before them, so its stand-in light took that share out and recoloured it, so did every
   other stand-in light in reach, their hues mixed, and those its faces turned towards lit them besides: under the

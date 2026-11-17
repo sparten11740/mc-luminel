@@ -219,19 +219,19 @@ LuminelGameLights luminelStandInLight(vec3 viewPosition, vec3 worldNormal, vec3 
     return LuminelGameLights(fromGrid, whole.rgb, mix(whole.rgb, min(rest, whole.rgb), near));
 }
 
-// How far a pixel steps back into its surface to find its block, in blocks: against its normal, and on along the view
-// ray for a pixel at a block's edge whose normal is the next face's.
+// How far a pixel steps back into its surface to find its block, in blocks: against its normal (or as far as the
+// surface grid steps, for a thin model's face), and on along the view ray for a pixel at a block's edge whose normal
+// is the next face's.
 const float LUMINEL_FACE_BLOCK_STEP = 1.0 / 16.0;
 const float LUMINEL_FACE_BLOCK_ON = 1.0 / 64.0;
 // How far inside a block a light must lie to be in it, in blocks: a strip lying on a wall is in neither block
 // (StandInPlaces.TOUCH).
 const float LUMINEL_IN_BLOCK = 1.0 / 64.0;
 
-// Where a pixel lies from the least corner of its surface's block, in world axes.
-vec3 luminelFromFaceBlock(vec3 position, vec3 normal, mat4 viewToWorld, vec3 cameraFraction) {
+// Where a pixel lies from the least corner of its surface's block, in world axes, the block found so far behind it.
+vec3 luminelFromFaceBlock(vec3 position, vec3 normal, mat4 viewToWorld, vec3 cameraFraction, float behind) {
     vec3 place = luminelGridPlace(position, viewToWorld, cameraFraction);
-    vec3 stepped = mat3(viewToWorld)
-        * (normalize(position) * LUMINEL_FACE_BLOCK_ON - normal * LUMINEL_FACE_BLOCK_STEP);
+    vec3 stepped = mat3(viewToWorld) * (normalize(position) * LUMINEL_FACE_BLOCK_ON - normal * behind);
     return place - floor(place + stepped);
 }
 
@@ -240,5 +240,13 @@ vec3 luminelFromFaceBlock(vec3 position, vec3 normal, mat4 viewToWorld, vec3 cam
 bool luminelInFaceBlock(vec3 fromBlock, vec3 toLight, mat3 toWorld) {
     vec3 inBlock = fromBlock + toWorld * toLight;
     return all(greaterThan(inBlock, vec3(LUMINEL_IN_BLOCK))) && all(lessThan(inBlock, vec3(1.0 - LUMINEL_IN_BLOCK)));
+}
+
+// Whether a light lies in the block a pixel's surface belongs to: fromBlock and fromThinBlock are luminelFromFaceBlock
+// of the pixel stepped back a face's way and a thin model's, toLight and normal in view space. Found by the shorter
+// step, as for a strip's bars a sixteenth thick, it must lie behind the face, inside the model.
+bool luminelInOwnBlock(vec3 fromBlock, vec3 fromThinBlock, vec3 toLight, vec3 normal, mat3 toWorld) {
+    return luminelInFaceBlock(fromBlock, toLight, toWorld)
+        || dot(toLight, normal) < 0.0 && luminelInFaceBlock(fromThinBlock, toLight, toWorld);
 }
 #endif

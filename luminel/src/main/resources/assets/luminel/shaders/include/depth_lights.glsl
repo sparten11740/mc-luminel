@@ -191,8 +191,9 @@ const int STAND_IN_KEPT = 16;
 const float IN_BLOCK_SQUARED = 4.0;
 
 // The lights standing in at a pixel: the hue their blocks' game light adds there; what they deliver undimmed, shaded
-// until it replaces the blocks' light, the first STAND_IN_KEPT kept; where the pixel lies in its surface's block
-// (luminelFromFaceBlock), and whether a light standing in was found to lie in it.
+// until it replaces the blocks' light, the first STAND_IN_KEPT kept; where the pixel lies in its surface's block,
+// found by a face's step and by a thin model's (luminelFromFaceBlock), and whether a light standing in was found to
+// lie in it.
 struct StandIn {
     vec4 gameHue;
     vec3 direct;
@@ -202,6 +203,7 @@ struct StandIn {
     vec4 kept3;
     int shaded;
     vec3 fromFaceBlock;
+    vec3 fromThinBlock;
     bool onLightsBlock;
 };
 
@@ -355,7 +357,7 @@ void standInBase(inout Lit lit, inout StandIn sum, int nearby, int roundCamera, 
 // the pixel as deliveredOnce gave it; toWorld turns view space to world axes.
 bool inLightsBlock(int light, Lit lit, StandIn sum, float distanceSquared, mat3 toWorld) {
     return !sum.onLightsBlock && distanceSquared < IN_BLOCK_SQUARED && luminelStandsIn(Lights[light * 4 + 2])
-        && luminelInFaceBlock(sum.fromFaceBlock, toNearest(light, lit), toWorld);
+        && luminelInOwnBlock(sum.fromFaceBlock, sum.fromThinBlock, toNearest(light, lit), lit.normal, toWorld);
 }
 
 // Adds every light from the first in reach on (nearby, entry) to a pixel, unless one standing in turns out to lie in
@@ -471,7 +473,10 @@ void main() {
     sum.gameHue = vec4(0.0);
     sum.direct = vec3(0.0);
     sum.shaded = 0;
-    sum.fromFaceBlock = luminelFromFaceBlock(position, lit.normal, viewToWorld, intBitsToFloat(Frame[6].xyz));
+    sum.fromFaceBlock = luminelFromFaceBlock(position, lit.normal, viewToWorld, intBitsToFloat(Frame[6].xyz),
+        LUMINEL_FACE_BLOCK_STEP);
+    sum.fromThinBlock = luminelFromFaceBlock(position, lit.normal, viewToWorld, intBitsToFloat(Frame[6].xyz),
+        LUMINEL_SURFACE_BLOCK_STEP);
     sum.onLightsBlock = false;
     mat3 toWorld = mat3(viewToWorld);
     bool standIns = false;
