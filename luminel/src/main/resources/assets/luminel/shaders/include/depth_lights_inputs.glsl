@@ -25,12 +25,3 @@ vec4 luminelSurfacePaletteTexel(ivec2 texel) {
     return texelFetch(SurfacePaletteSampler, texel, 0);
 }
 
-#ifdef STAND_IN
-#define LUMINEL_STAND_IN
-// The game's light round the camera without the blocks lights stand in for, laid out as the grid's texture.
-uniform sampler2D GameLightWithoutSampler;
-
-vec4 luminelGameLightWithoutTexel(ivec2 texel) {
-    return texelFetch(GameLightWithoutSampler, texel, 0);
-}
-#endif

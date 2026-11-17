@@ -16,6 +16,7 @@ vec3 luminelLightmapColour(vec2 levels) {
 }
 
 #moj_import <luminel:game_light_grid.glsl>
+#moj_import <luminel:stand_in.glsl>
 #moj_import <luminel:game_light.glsl>
 #moj_import <minecraft:fog.glsl>
 

@@ -1,10 +1,10 @@
 // The depth renderer's light shader, the same on every version. Each tree's fragment shader imports lighting.glsl,
-// light_inputs.glsl, depth_lights_inputs.glsl, occlusion.glsl, game_light_grid.glsl and game_light.glsl, defines
-// luminelLightmapColour and luminelFog, declares inverseProjection and fragColor, then imports light_blocks.glsl and
-// this. MAX_LIGHTS is the room in the lights' block; LUMINEL_SHIP_SHADOWS with MAX_SHIP_SHADOWS reads Sable's ships'
-// shadows; STAND_IN, for a frame with a light standing in for its block's game light, writes the finished colour
-// unblended (see main); TRANSLUCENT is the second pass, over the translucent geometry drawn since the first, read with
-// DepthBeforeSampler.
+// light_inputs.glsl, depth_lights_inputs.glsl, occlusion.glsl, game_light_grid.glsl, stand_in.glsl and
+// game_light.glsl, defines luminelLightmapColour and luminelFog, declares inverseProjection and fragColor, then imports
+// light_blocks.glsl and this. MAX_LIGHTS is the room in the lights' block; LUMINEL_SHIP_SHADOWS with MAX_SHIP_SHADOWS
+// reads Sable's ships' shadows; STAND_IN, for a frame with a light standing in for its block's game light, writes the
+// finished colour unblended (see main); TRANSLUCENT is the second pass, over the translucent geometry drawn since the
+// first, read with DepthBeforeSampler.
 //
 // A pixel's view-space position comes back from its depth; it tries the lights reaching round the camera and those its
 // tile lists, is let go if none reaches it, and otherwise rebuilds its normal once. Each light takes on the surface's
@@ -213,13 +213,9 @@ struct StandIn {
 void reachStandIn(int light, Lit lit, inout StandIn sum) {
     vec4 colour = Lights[light * 4 + 2];
     if (luminelStandsIn(colour)) {
-        vec3 toLight = toNearest(light, lit);
-        float strength = max(max(colour.r, colour.g), colour.b);
-        float reached = min(1.0, LUMINEL_STAND_IN_REACHED
-            * luminelFalloff(dot(toLight, toLight), Lights[light * 4].w))
-            * min(1.0, LUMINEL_STAND_IN_STRENGTH * strength) * luminelStandInShare(colour)
-            * luminelConeShare(lit.position, Lights[light * 4], Lights[light * 4 + 1], Lights[light * 4 + 3]);
-        vec3 hue = colour.rgb / max(strength, 1e-4);
+        float reached = luminelStandInReached(lit.position, Lights[light * 4], Lights[light * 4 + 1], colour,
+            Lights[light * 4 + 3]);
+        vec3 hue = colour.rgb / max(luminelBrightest(colour.rgb), 1e-4);
         sum.tint += hue * reached;
         sum.weight += reached;
         sum.like += luminelLikeGameLight(hue) * reached;

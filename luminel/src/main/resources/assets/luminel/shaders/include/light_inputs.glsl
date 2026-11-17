@@ -22,3 +22,16 @@ vec4 luminelMaskTexel(ivec2 texel) {
 vec4 luminelGameLightGridTexel(ivec2 texel) {
     return texelFetch(GameLightSampler, texel, 0);
 }
+
+// The light shader's stand-in variant, and the particle shader, which defines LUMINEL_STAND_IN itself, read the game's
+// light round the camera without the blocks lights stand in for too, laid out as the grid's texture.
+#ifdef STAND_IN
+#define LUMINEL_STAND_IN
+#endif
+#ifdef LUMINEL_STAND_IN
+uniform sampler2D GameLightWithoutSampler;
+
+vec4 luminelGameLightWithoutTexel(ivec2 texel) {
+    return texelFetch(GameLightWithoutSampler, texel, 0);
+}
+#endif

@@ -15,6 +15,7 @@ vec3 luminelLightmapColour(vec2 levels) {
 }
 
 #moj_import <luminel:game_light_grid.glsl>
+#moj_import <luminel:stand_in.glsl>
 #moj_import <luminel:game_light.glsl>
 
 // The game's fog as it drew the level with it, by the names its shaders take it by.
