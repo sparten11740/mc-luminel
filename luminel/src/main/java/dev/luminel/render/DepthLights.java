@@ -110,6 +110,9 @@ public final class DepthLights implements Backend {
     private int particleBatches;
     /** How often the game took the hand's lightmap in place of its own in the frame before, for the status. */
     private int handSwaps;
+    /** Whether this frame and the one before drew the hand's lightmap, a light reaching round the camera. */
+    private boolean handLightmapDrawn;
+    private boolean handLightmapDrawnBefore;
 
     /**
      * Draws the lights of {@code registry} through {@code gpu}; {@code nearShips} gives the ships near the camera each
@@ -213,6 +216,7 @@ public final class DepthLights implements Backend {
         }
         if (lightsHand() && !frame.shaderPack() && tiled.roundCamera() > 0) {
             gpu.lightHand(pass);
+            handLightmapDrawn = true;
         }
     }
 
@@ -223,6 +227,8 @@ public final class DepthLights implements Backend {
     public void beforeLevel(Vec3 camera, boolean shaderPack) {
         particleBatches = gpu.particleBatchesSwapped();
         handSwaps = gpu.handLightmapSwaps();
+        handLightmapDrawnBefore = handLightmapDrawn;
+        handLightmapDrawn = false;
         gpu.lightHand(null);
         if (shaderPack) {
             gpu.lightParticles(null);
@@ -612,6 +618,11 @@ public final class DepthLights implements Backend {
     /** How often the game took the hand's lightmap in place of its own in the frame before. */
     public int handSwaps() {
         return handSwaps;
+    }
+
+    /** Whether the frame before drew the hand's lightmap, as it does while a light reaches round the camera. */
+    public boolean handLightmapDrawn() {
+        return handLightmapDrawnBefore;
     }
 
     /** Whether the game's particle shaders are its own, read as the game loads its resources. */

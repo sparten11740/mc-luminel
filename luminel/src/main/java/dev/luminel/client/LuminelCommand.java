@@ -57,6 +57,8 @@ public final class LuminelCommand<S> {
     /** The words of {@code shadows}, {@code translucents} and {@code debug}. */
     private static final String ON = "on";
     private static final String OFF = "off";
+    /** What the status says of something the lights could light but the backend or setup drawing now does not. */
+    private static final String NOT_LIT_HERE = "not lit here";
 
     private final LuminelClient client;
     private final Feedback<S> feedback;
@@ -294,13 +296,14 @@ public final class LuminelCommand<S> {
         int backendCap = client.activeBackend().maxLights();
         String message = String.format(Locale.ROOT, "Backend %s%s, %s, at most %d lights%s (%s); %d placed"
             + " (%d by this command), chosen in %s; Iris %s, lights under shader packs %s, shadows %s, translucents %s,"
-            + " standing in %s",
+            + " particles %s, hand %s, standing in %s",
             status.backend(),
             client.selector().held() == null ? "" : " (held)", status.drawing() ? "drawing" : "not drawing",
             status.maxLights(), status.maxLights() < backendCap ? " by maxLights, of " + backendCap : "", kinds,
             client.registry().count(), testLights.count(), client.registry().choiceCost(),
             client.iris().present() ? (status.shaderPack() ? "pack in use" : "no pack") : "absent",
             client.selector().drawsUnderShaderPacks() ? "drawn" : "skipped", shadowsName(status), translucentsName(),
+            particlesName(), handName(),
             status.standIns() ? client.depthLights().standInsSummary() : "not drawn by this backend");
         feedback.success(context.getSource(), Component.literal(message));
         String report = client.activeBackend().report();
@@ -342,11 +345,35 @@ public final class LuminelCommand<S> {
         return client.shadows() ? "not drawn by this backend" : OFF;
     }
 
+    /** Whether particles are lit, with the batches Luminel's particle shader drew last frame, or not here. */
+    private String particlesName() {
+        if (!client.particlesLit()) {
+            return NOT_LIT_HERE;
+        }
+        int batches = client.depthLights().particleBatches();
+        return batches == 0 ? "on, none drawn by Luminel's shader"
+            : String.format(Locale.ROOT, "lit (%d batch%s)", batches, batches == 1 ? "" : "es");
+    }
+
+    /**
+     * Whether the hand is lit: by Luminel's lightmap last frame, by none as no light reached the eye, or with its
+     * lightmap drawn and not taken by the game (in third person, or with the game's drawing of the hand changed).
+     */
+    private String handName() {
+        if (!client.handLit()) {
+            return NOT_LIT_HERE;
+        }
+        if (!client.depthLights().handLightmapDrawn()) {
+            return "on, no light at the eye";
+        }
+        return client.depthLights().handSwaps() > 0 ? "lit" : "on, its lightmap unused";
+    }
+
     /** Whether translucents are lit, or why not: off by the player, or not where the lights are drawn now. */
     private String translucentsName() {
         if (client.translucentsLit()) {
             return ON;
         }
-        return client.depthLights().translucents() ? "not lit here" : OFF;
+        return client.depthLights().translucents() ? NOT_LIT_HERE : OFF;
     }
 }
