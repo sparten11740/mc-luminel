@@ -273,24 +273,25 @@ function volumesOf(status) {
 }
 
 /**
- * Places and breaks glass by a lit light, watched from its first end, `at`: every frame must show it whole, and each
- * change must work its volume out again, coloured while glass stands.
+ * Places and breaks glass by a lit light, watched from its first end, `at`: every frame must show it whole, standing
+ * in for its blocks if it `standsIn`, and each change must work its volume out again, coloured while glass stands.
  */
-function blink(node, centre, at, what) {
+function blink(node, centre, at, what, standsIn = false) {
   const steps = BLINK_BLOCKS.map((block) => `server fill ${wallBlocks(centre)} minecraft:${block}; `
     + `wait ${BLINK_TICKS}t; luminel:status`);
   const replies = mustAll(node, `luminel:status; luminel:watch start ${pos(at)}; ${steps.join("; ")}`);
   const { rows } = must(node, "luminel:watch stop");
   const volumes = replies.filter((reply) => reply.pass !== undefined).map(volumesOf);
   const held = rows.filter((row) => !row.showed || row.fade < 1);
+  const plain = standsIn ? rows.filter((row) => row.stands_in === 0).length : 0;
   const remade = volumes.slice(1).every((now, step) => now.made > volumes[step].made);
   const coloured = volumes.slice(1).map((now) => now.coloured);
   const glassAt = BLINK_BLOCKS.map((block) => block !== "air");
-  expect(rows.length >= BLINK_TICKS && held.length === 0 && remade
+  expect(rows.length >= BLINK_TICKS && held.length === 0 && plain === 0 && remade
     && coloured.every((count, step) => (count > 0) === glassAt[step]),
   `glass placed and broken by ${what} leaves it shown throughout, its volume worked out again, coloured by glass`,
-  `${rows.length} frames, ${held.length} held back or faded; volumes made ${volumes.map((v) => v.made).join(", ")}, `
-    + `coloured after each change ${coloured.join(", ")}`);
+  `${rows.length} frames, ${held.length} held back or faded${standsIn ? `, ${plain} standing in for none` : ""}; `
+    + `volumes made ${volumes.map((v) => v.made).join(", ")}, coloured after each change ${coloured.join(", ")}`);
 }
 
 function checkGlassDoorway(node, start) {
@@ -354,7 +355,7 @@ function checkGlassBlinkStrip(node, start) {
     fillBlocks(node, cells, `light[level=${BLINK_STRIP_LEVEL}]`);
     must(node, `luminel:light add strip ${ends.map(pos).join(" ")} colour=white reach=${ON_GLASS_REACH} `
       + `facing=-1,0,0 standin=on; wait ${SETTLE}`);
-    blink(node, centre, ends[0], "a strip standing in on its face");
+    blink(node, centre, ends[0], "a strip standing in on its face", true);
   } finally {
     send(node, `?server fill ${wallBlocks(centre)} minecraft:air`);
     send(node, `?server fill ${cells} minecraft:air`);
