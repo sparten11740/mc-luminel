@@ -1530,7 +1530,9 @@ off. Before water and before glass: 23 25 45 and 29 31 51 both ways on 1.21.1 Ne
 block cut away behind each item by the game itself: the items' batch writes depth and is drawn before the
 translucent terrain, with Luminel or without. Under a red light a block before them,
 on 1.21.1 the glass items read 100 35 55 and 106 40 60, lit by the first pass as surfaces, the water and the glass
-block beside them by the second. A dropped glass item spins and was not read; it takes the same batch.
+block beside them by the second. A dropped glass item spins and was not read; it takes the same batch. The check
+was dropped the same day: never seen failing, it guarded no fault of Luminel's, as the game hides what lies behind
+a glass item with Luminel or without.
 
 Held: `stand-in-item glass water overlay stand-in quiet` on 1.21.11 NeoForge with Fabulous graphics; `stand-in-item
 glass water overlay quiet` on 1.21.1 NeoForge with Sable and Fabulous graphics; the smoke checks on 1.21.11 and 26.3

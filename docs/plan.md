@@ -466,7 +466,7 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   translucent block items (stained glass) have a batch of their own and stay with the second pass; on 1.21.1 without
   Fabulous graphics the game puts them in the items' batch, so the first pass lights them too, as surfaces. Either way
   that batch is drawn before the translucent terrain and writes depth, so the game hides the water or glass behind a
-  glass item as before (`glass-item`). With Fabulous graphics 1.21.11 draws items into a target of their own, its depth
+  glass item as before. With Fabulous graphics 1.21.11 draws items into a target of their own, its depth
   begun as the opaque terrain's and composited by depth once the level is drawn (1.21.1's keeps them in the main target,
   as 26.x does its cutout items): there the first pass is drawn a second time, by the shader's `ITEMS` variant, into
   that target from a copy of its colour, lighting only the pixels it holds whole, so the items are lit as surfaces,

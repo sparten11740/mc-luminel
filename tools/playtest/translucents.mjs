@@ -42,20 +42,6 @@ const OVERLAY_OVER_WATER = 0.1;
 // The least an overlay in full view reddens its spot, and the most of that a square under the water keeps.
 const OVERLAY_SHOWN = 150;
 const UNDER_WATER_KEEPS = 0.8;
-// Stained glass as items in invisible frames on the pad, before water held by a barrier in the frame's block and
-// before a block of stained glass: the glass in them and the block behind the second; how far east of the pad's
-// centre block the frames hang and how far apart; where their middles are read, west of the blocks behind, and how
-// far round; the camera's distance west of those blocks, and how far west of the pad a light is drawn, past the
-// frames, in blocks.
-const GLASS_ITEM = "white_stained_glass";
-const GLASS_BEHIND = "light_blue_stained_glass";
-const GLASS_ITEM_EAST = 1;
-const GLASS_ITEM_APART = 2;
-const GLASS_ITEM_READ_OFF = 0.35;
-const GLASS_ITEM_SPOT = 0.06;
-const GLASS_ITEM_CAMERA_OFF = 2.2;
-const FAR_LIGHT_WEST = 12;
-
 function checkGlass(node, start) {
   const centre = layPad(node, start);
   const face = onFace(centre, FACE_CAMERA_HIGH);
@@ -217,53 +203,11 @@ function checkOverlay(node, start) {
       + `+${water.over}, as quads +${water.under}`);
 }
 
-/**
- * Stained glass in frames before water and before stained glass: as the game draws it alone, and with a light drawn
- * elsewhere, so the items drawn before the lights in a frame that draws them show what lies behind them as before.
- */
-function checkGlassItem(node, start) {
-  const centre = layPad(node, start);
-  const [x, y, z] = centre.map(Math.floor);
-  const frame = x + GLASS_ITEM_EAST;
-  const behind = frame + 1;
-  const [water, glass] = [z, z - GLASS_ITEM_APART];
-  const cells = `${frame} ${y} ${glass - 1} ${behind + 1} ${y + 1} ${water + 1}`;
-  const points = { water: [behind - GLASS_ITEM_READ_OFF, y + 0.5, water + 0.5],
-    glass: [behind - GLASS_ITEM_READ_OFF, y + 0.5, glass + 0.5] };
-  const shown = (seen) => ["r", "g", "b"].map((channel) => Math.round(seen[channel])).join(" ");
-  const moved = (one, other) => Math.max(...Object.keys(points).flatMap((name) => ["r", "g", "b"]
-    .map((channel) => Math.abs(one[name][channel] - other[name][channel]))));
-  const middle = [behind, y + 0.5, (water + glass) / 2 + 0.5];
-  try {
-    fillBlocks(node, `${behind + 1} ${y} ${glass - 1} ${behind + 1} ${y + 1} ${water + 1}`, "white_concrete");
-    fillBlocks(node, `${behind} ${y} ${water - 1} ${behind} ${y} ${water + 1}`, "white_concrete");
-    fillBlocks(node, `${frame} ${y} ${water} ${frame} ${y} ${water}`, "barrier");
-    fillBlocks(node, `${behind} ${y} ${water} ${behind} ${y} ${water}`, "water");
-    fillBlocks(node, `${behind} ${y} ${glass} ${behind} ${y} ${glass}`, GLASS_BEHIND);
-    [water, glass].forEach((row) => must(node, `server summon minecraft:item_frame ${frame} ${y} ${row} `
-      + `{Facing:4b,Fixed:1b,Invisible:1b,Item:{id:"minecraft:${GLASS_ITEM}",count:1}}`));
-    must(node, `camera at ${pos([behind - GLASS_ITEM_CAMERA_OFF, middle[1], middle[2]])} look ${pos(middle)}`);
-    const alone = readPoints(node, "", points, GLASS_ITEM_SPOT);
-    const far = readPoints(node, addLight("far", onPad(centre, -FAR_LIGHT_WEST), "red"), points, GLASS_ITEM_SPOT);
-    photograph(node, "glass-items");
-    expect(moved(alone, far) < STILL,
-      "stained glass in a frame before water and before stained glass shows what lies behind it as the game does,"
-        + " with a light drawn elsewhere",
-      `before water ${shown(alone.water)} by the game alone, ${shown(far.water)} with a light drawn; before glass `
-        + `${shown(alone.glass)}, ${shown(far.glass)}`);
-  } finally {
-    send(node, "?luminel:light remove far; ?server kill @e[type=minecraft:item_frame]");
-    send(node, `?server fill ${cells} minecraft:air`);
-  }
-}
-
 export const CHECKS = [
   { name: "glass", needs: ["drawing", "own-shading", "translucents"], run: checkGlass,
     about: "a red light tints stained glass, unless the pass over translucents is held off, and the pad once" },
   { name: "water", needs: ["drawing", "own-shading", "translucents"], run: checkWater,
     about: "a red light tints a pool's surface, over the floor it lights through the water" },
-  { name: "glass-item", needs: ["drawing"], run: checkGlassItem,
-    about: "stained glass in a frame shows the water or glass behind it as the game does, a light drawn elsewhere" },
   { name: "overlay", needs: ["drawing", "after-lights", "no-pack"], run: checkOverlay,
     about: "a mod's overlay quads are hidden behind stained glass and show over water, its other quads under it" },
 ];
