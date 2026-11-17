@@ -623,7 +623,9 @@ the build: change the example and its copy together, and the guide's prose with 
   what keeps a grid half a minute after the last frame that needed it, `render/OcclusionGrid` the blocks that stop
   light round the camera, one bit a block in that window, read within half a millisecond a frame, each slot noting
   when it last changed, with each block's tint for the few sections holding glass (`render/GlassTints`, the most
-  opaque of the block's sprites: its hue by twice its alpha, at its brightness by its alpha, once a state),
+  opaque of the block's sprites times the game's tint where it stands: its hue by twice its alpha, at its brightness
+  by its alpha, near-white counting as clear; every section read again as the game loads its models again; the
+  sprites' means shared with the surfaces' colours, `render/SpriteMeans`),
   `render/ShipGrid` the same for one of Sable's ships, without tints, at its blocks' places in its plot, over
   the box of its blocks grown a block (at most 512 sections, 256 KB), both `render/Occupancy`, the bits a volume reads
   (a row of 16 blocks, the changes counted), `render/ShipGrids` the ships' grids the client keeps
@@ -704,7 +706,8 @@ the build: change the example and its copy together, and the guide's prose with 
 - `luminel/src/<tree>/java/dev/luminel`: what only a range of versions has, kept thin, the same classes in each tree:
   `Backends` the backends the client starts with, the shader-pack backend first, `render/Occluders` which
   blocks stop light (a full opaque cube, or one the game's light cannot pass, as tinted glass; 1.21.1 asks the block's
-  place) and which tint it (a block that colours a beacon's beam: stained glass and its panes), `render/LightRules`
+  place; Veil's lights keep the full cube, `fullCube`, as Veil's grid counts) and which tint it (a block that colours
+  a beacon's beam: stained glass and its panes), `render/LightRules`
   how the light engine lets block light through blocks (what a block gives off, how much it dims, which faces stop
   it; 26.1 renamed the dimming), `render/BlockSurfaces` how the game draws a block's surface (its model's quads with
   their sprites and tint indices, an image's pixels, the tint at a place; 26.1 moved the models and the tints),

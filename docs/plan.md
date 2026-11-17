@@ -1802,28 +1802,34 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   shader-pack backend, ships' volumes or lights without shadows). A white light behind a red window lit the floor
   beyond it white, glass being clear to the volumes. Now light through stained glass or its panes takes the glass's
   colour, and tinted glass stops it, as it stops the game's own light (`Occluders`: a block dimming the game's light
-  by 15 levels stops ours; one colouring a beacon's beam tints it).
+  by 15 levels stops ours, and so shuts in a lamp's block light as walls do; one colouring a beacon's beam tints it).
+  Veil's lights keep Veil's own rule for a light inside a block, a full opaque cube (`Occluders.fullCube`).
 
-  The occlusion grid keeps each block's tint for the few sections holding such glass, an int a block, none for any
-  other section (`Occupancy`; ships' grids keep none), read in the same pass and told of block changes. A tint is
-  worked out once a state from the most opaque of its model's sprites (`GlassTints`): its hue, full in its brightest
-  channel, mixed in by twice its alpha, times its brightness mixed in by its alpha. Vanilla's red glass (a mean of
-  153, 51, 51 at alpha 0.46) lets through 0.82, 0.32 and 0.32 of the channels, black glass 0.59 of each, white 0.99.
-  The hue alone, as first designed, let black and grey glass through whole.
+  The occlusion grid keeps each block's tint for the few sections holding such glass, an int a block, none for any other
+  section (`Occupancy`; ships' grids keep none), read in the same pass and told of block changes, and read again whole
+  once the game loads its models again. A tint is worked out once a state from the most opaque of its model's sprites
+  (`GlassTints`, the sprites' means shared with the surfaces' colours in `SpriteMeans`), times the game's tint where the
+  block stands for a sprite the game tints: its hue, full in its brightest channel, mixed in by twice its alpha, times
+  its brightness mixed in by its alpha. Vanilla's red glass (a mean of 153, 51, 51 at alpha 0.46) lets through 0.82,
+  0.31 and 0.31 of the channels, black glass 0.58 of each; white glass comes to 1.00, and any glass letting 250 of 255
+  of every channel through counts as clear, so its box reads as without glass. The hue alone, as first designed, let
+  black and grey glass through whole.
 
-  A volume whose box holds such glass is coloured. Each ray multiplies in the tint of each run of like glass it
-  crosses: once for a wall it slants through or two blocks thick, as the game draws no face between like blocks of
-  glass, and again where the colour changes. Its texel holds one cell, the share of each channel that reaches it and
-  1 where light gets in, so the shader reads two texels for that light where it read one; the glass's own cells let
-  nothing in, so a place beside a pane reads only its own side, and a strip lying on glass, facing away, lights the
-  room it faces in its own colour. A light within a quarter block of a glass face shines from beyond it; one deeper
-  shines from its glass block untinted, as from a lamp. The clear box stops short of glass and the mask marks the
-  glass and what it tints. A light standing in delivers the tinted light, and the game's light it leaves past the
-  glass, which the game passes untinted, turns to the tinted hue, so nothing warm is left behind a red pane. Where
-  its delivery is tinted, the light keeps that hue among the 16 deliveries kept, which stay floats (a byte a channel
-  below -1), and is shaded again where it is drawn, four texels in all; where it delivers nothing its volume is read
-  once for the hue. Summing its reach then reads nothing more (it read the volume a third time before). Glass placed or
-  broken works the volume out again with the old one shown meanwhile, so the light is never held back.
+  A volume whose box holds such glass is coloured. Each ray multiplies in the tint of each run of glass of one tint it
+  crosses: once for a wall it slants through or two blocks thick, as the game draws no face between two blocks of the
+  same glass, and again where the colour changes. Its texel holds one cell, the share of each channel that reaches it
+  and 1 where light gets in, so the shader reads two texels for that light where it read one; the glass's own cells let
+  nothing in, so a place beside a pane reads only its own side, and a strip lying on glass, facing away, lights the room
+  it faces in its own colour. A light within a quarter block of a glass face shines from beyond it, and its rays aim
+  just past that face, so a slanted one does not cross the glass first (nor, for a solid face, the block, which left
+  such cells dark before); one deeper shines from its glass block untinted, as from a lamp. The clear box stops short of
+  glass and the mask marks the glass and what it tints. A light standing in delivers the tinted light, and the game's
+  light it leaves past the glass, which the game passes untinted, turns to the tinted hue, so nothing warm is left
+  behind a red pane. Where its delivery is tinted, the light keeps that hue among the 16 deliveries kept, which stay
+  floats (a byte a channel below -1), and is shaded again where it is drawn, four texels in all; where it delivers
+  nothing its volume is read once for the hue. Summing its reach then reads nothing more (it read the volume a third
+  time before). Glass placed or broken works the volume out again with the old one shown meanwhile, so the light is
+  never held back.
 
   Played on 1.21.11, 26.3 and 1.21.1 NeoForge (docs/checks.md): a white light of reach 6 behind red glass or red
   panes turns the pad past them +18 redder than the open pad, keeping 0.81 to 0.82 of its red (before, +0 and 1.00);
