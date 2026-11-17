@@ -264,6 +264,12 @@ the build: change the example and its copy together, and the guide's prose with 
   table +146), and `ship-roof` with a ship volume not worked out again as the ship moves (+17 once the table has gone).
 - `contraption` lights its lamp as the guide has mods light theirs: from Create's movement behaviour for the block,
   ticked on the client, a leased group following a pose built from the contraption's transform.
+- `strip-room`: sixteen strips of reach 12 over light blocks along the walls of the `room` check's room, the camera
+  inside: each holds a plane of the mask (`16 of 16 round the camera masked` in the status), five changes of colour
+  work no volume out again, and the pass with them standing in and shadowed takes at most 3.3 times what it takes
+  with neither, read back to back (2.7 to 2.8 played; 3.7 to 4.0 before the mask, and before a pixel summed the
+  lights' reach only where they fall short of their blocks' light). A timing check: played again when the GPU is
+  busier in one reading than the next.
 - `timer`: one light's quad takes about 0.05 ms, within the timer's error of nothing, which is why its bar sits a little
   below zero; a timer that does not settle the GPU first reads it far lower.
 - `--backend none` holds the backend's pick to none for the run (`luminel:backend none`): the negative control, under

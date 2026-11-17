@@ -1,6 +1,8 @@
-// The checks of what the game reports of Luminel: the pass's timer, and a log with nothing against its shaders.
+// The checks of what the game reports of Luminel: the pass's timer, what a room full of strips costs, and a log with
+// nothing against its shaders.
 import { must, send } from "../blockpilot.mjs";
-import { pos } from "./pad.mjs";
+import { buildRoom, fillBlocks, onPad, over, photograph, pos, ROOM_HALF, ROOM_HEIGHT, STRIP_BLOCK_LIGHT }
+  from "./pad.mjs";
 import { expect, logLines, skip } from "./run.mjs";
 
 // The timer check's grid round the player at eye height, as docs/plan.md 5 measures cost: spacing and reach, how many
@@ -41,6 +43,97 @@ function checkTimer(node, start) {
     `1 light ${one} ms, ${TIMER_MANY} lights ${many} ms`);
 }
 
+// The strip room: how far off the ceiling and the floor its strips lie and their reach, that of their blocks' light
+// level, in blocks; how long its lights are left before the pass is read, the mask marked half a second after the
+// volumes are worked out and the timer taking a frame every quarter of a second; how many times as long as the same
+// strips not standing in, without shadows, the pass may take with them standing in and shadowed (2.7 to 2.8 played,
+// 3.7 to 4.0 before the mask and with every light's reach summed at every pixel); and the colours the strips are set
+// to, a tick each.
+const STRIPS_OFF = 1 / 32;
+const STRIPS_REACH = 12;
+const STRIPS_SETTLE = "160t";
+const STRIPS_TIMES = 3.3;
+const STRIPS_COLOURS = ["ff3030", "30ff30", "ffb030", "ff40ff", "60c8ff"];
+
+/**
+ * The strips of the room buildRoom builds round that centre, as luminel:light takes them: one along each wall at the
+ * ceiling's edge and one at the floor's, each in two halves; and the cells they lie in, as a fill takes them.
+ */
+function stripRoom(centre) {
+  const [x, y, z] = centre.map(Math.floor);
+  const [least, most, top] = [-ROOM_HALF, ROOM_HALF + 1, y + ROOM_HEIGHT - 1];
+  const strips = [];
+  const cells = [];
+  for (const [layer, high, facing] of [[top, top + 1 - STRIPS_OFF, "0,-1,0"], [y, y + STRIPS_OFF, "0,1,0"]]) {
+    for (const side of [least + 0.5, most - 0.5]) {
+      strips.push(`${pos([x + least, high, z + side])} ${pos([x + 0.5, high, z + side])} facing=${facing}`,
+        `${pos([x + 0.5, high, z + side])} ${pos([x + most, high, z + side])} facing=${facing}`,
+        `${pos([x + side, high, z + least])} ${pos([x + side, high, z + 0.5])} facing=${facing}`,
+        `${pos([x + side, high, z + 0.5])} ${pos([x + side, high, z + most])} facing=${facing}`);
+      const at = Math.floor(side);
+      cells.push(`${x + least} ${layer} ${z + at} ${x + most - 1} ${layer} ${z + at}`,
+        `${x + at} ${layer} ${z + least} ${x + at} ${layer} ${z + most - 1}`);
+    }
+  }
+  return { strips, cells };
+}
+
+/** Places the strips afresh in that colour, or each in one of its own, standing in or not. */
+function placeStrips(strips, standIn, colour) {
+  return strips.map((strip, at) => `luminel:light add strip${at} ${strip} reach=${STRIPS_REACH} `
+    + `colour=${colour ?? STRIPS_COLOURS[at % STRIPS_COLOURS.length]} standin=${standIn}`).join("; ");
+}
+
+/** What the status says of the pass once the strips, placed afresh, have settled. */
+function stripsPass(node, strips, standIn) {
+  send(node, "?luminel:light clear");
+  return must(node, `wait 5t; ${placeStrips(strips, standIn)}; wait ${STRIPS_SETTLE}; luminel:status`).pass;
+}
+
+/** The pass's average GPU time in ms as a status says it, or null while untimed. */
+function averageOf(pass) {
+  const average = /^pass (-?[0-9.]+) ms avg/.exec(pass);
+  return average ? Number(average[1]) : null;
+}
+
+// Sixteen strips of reach 12 along the walls of the room check's room, over light blocks, the camera inside: every
+// strip reaches round the camera, so each must hold a plane of the mask, and the pass with them standing in and
+// shadowed must not cost many times what it costs with neither. Read back to back, as other clients share the GPU.
+function checkStripRoom(node, start) {
+  const centre = buildRoom(node, start);
+  const { strips, cells } = stripRoom(centre);
+  try {
+    cells.forEach((corners) => fillBlocks(node, corners, `light[level=${STRIP_BLOCK_LIGHT}]`));
+    const corner = onPad(centre, -ROOM_HALF + 0.7, -ROOM_HALF + 0.7);
+    must(node, `camera at ${pos(over(corner, EYE_HEIGHT))} look ${pos(over(onPad(centre, ROOM_HALF, ROOM_HALF), 1))}; `
+      + "luminel:shadows off");
+    const plain = averageOf(stripsPass(node, strips, "off"));
+    const standingIn = averageOf(stripsPass(node, strips, "on"));
+    must(node, "luminel:shadows on");
+    const report = stripsPass(node, strips, "on");
+    photograph(node, "strip-room");
+    const [, masked, round] = /(\d+) of (\d+) round the camera masked/.exec(report) ?? [];
+    expect(Number(masked) === strips.length && Number(round) === strips.length,
+      "every strip reaching round the camera has the mask say where it may be shadowed", report);
+    const made = (pass) => Number(/(\d+) made/.exec(pass)?.[1]);
+    const after = must(node, STRIPS_COLOURS.map((colour) => placeStrips(strips, "on", colour)).join("; wait 1t; ")
+      + "; wait 5t; luminel:status").pass;
+    expect(made(after) === made(report), "changing the strips' colours works no volume out again",
+      `${made(report)} volumes made before ${STRIPS_COLOURS.length} colours, ${made(after)} after`);
+    if (plain === null) {
+      skip("strip-room", "the pass goes untimed here, so its cost is not read", report);
+      return;
+    }
+    const shadowed = averageOf(report);
+    expect(shadowed <= plain * STRIPS_TIMES,
+      `strips standing in, with shadows, cost at most ${STRIPS_TIMES} times the same strips with neither`,
+      `${plain} ms with neither, ${standingIn} ms standing in, ${shadowed} ms with shadows too`);
+  } finally {
+    send(node, "?luminel:light clear");
+    cells.forEach((corners) => send(node, `?server fill ${corners} minecraft:air`));
+  }
+}
+
 // Played last, so that it reads the whole run's log.
 function checkQuiet(node) {
   const complaints = logLines(node).filter((entry) => SHADER_COMPLAINTS.some((complaint) => complaint.test(entry)));
@@ -51,5 +144,7 @@ function checkQuiet(node) {
 export const CHECKS = [
   { name: "timer", needs: ["drawing"], run: checkTimer,
     about: "the pass's timer reads above zero, and more for more lights" },
+  { name: "strip-room", needs: ["drawing", "own-shading", "shadows", "stand-ins"], run: checkStripRoom,
+    about: "a closed room full of strips standing in, with shadows, costs few times what it costs with neither" },
   { name: "quiet", smoke: true, run: checkQuiet, about: "the log holds nothing against Luminel's shaders" },
 ];

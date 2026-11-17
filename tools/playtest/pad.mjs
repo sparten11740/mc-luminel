@@ -43,7 +43,7 @@ export const FACE_CAMERA_HIGH = 1.5;
 // of its white floor, its height inside, and the camera's height over its floor, in blocks.
 const ROOM_SOUTH = 24;
 export const ROOM_HALF = 4;
-const ROOM_HEIGHT = 6;
+export const ROOM_HEIGHT = 6;
 export const ROOM_CAMERA_HEIGHT = 5.5;
 
 /** A position as Blockpilot takes it, x,y,z, to a thousandth of a block. */
