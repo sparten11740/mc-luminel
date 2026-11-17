@@ -101,9 +101,10 @@ the build: change the example and its copy together, and the guide's prose with 
   shadows). The build with its
   tests, the audit and the boots are the automated checks, and the renderer is judged in game.
 - `luminel-api/` builds the API alone, `dev.luminel.api` from the shared tree, as `dev.luminel:luminel-api` at the
-  library's version, compiled for Java 17 against JOML; `./gradlew :luminel-api:publishToMavenLocal` puts it, with its
-  sources and javadoc jars, in the local Maven repository for other mods to compile against. Its `checkApiDump`, part of
-  the build, fails when the API's public and protected signatures, read from its classes by the toolchain's javap
+  library's version, compiled for Java 17 against JOML, which its POM names; `./gradlew
+  :luminel-api:publishToMavenLocal` puts it, with its sources and javadoc jars, in the local Maven repository for other
+  mods to compile against. Its `checkApiDump`, part of the build, fails when the API's public and protected
+  signatures, read from its classes by the toolchain's javap
   (a sealed class's permitted subclasses and deprecations among them), differ from `luminel-api/api/luminel-api.api`,
   which `./gradlew :luminel-api:apiDump` writes afresh, when they differ from the dump at git's HEAD under its version,
   hold a compile-time constant, or the dump is missing. Its

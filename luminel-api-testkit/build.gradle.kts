@@ -25,8 +25,6 @@ repositories {
 
 dependencies {
     api(project(":luminel-api"))
-    // The game brings JOML in a mod, but a test without the game needs it too.
-    api("org.joml:joml:1.10.5")
     testImplementation(platform("org.junit:junit-bom:5.11.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")

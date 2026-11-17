@@ -415,7 +415,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   a colour a mod passes reads, rounded as Luminel rounds it. Rejected: un-multiplying the alpha back out, which
   rounds a channel off by more than one at a low alpha and cannot recover an adding quad's alpha.
 - Maven: `publishToMavenLocal` now, the api jar with its sources and javadoc jars (both licences in each), so a mod's
-  IDE shows the API's own words; the api jar attached to releases later; a public repository later still.
+  IDE shows the API's own words; the api jar attached to releases later; a public repository later still. The POM
+  names JOML at the version the API compiles against (17 November 2026), so a plain unit test has it without the
+  game; a mod's compile classpath takes the game's own, the newer of the two.
 
 ## 5. Rendering
 

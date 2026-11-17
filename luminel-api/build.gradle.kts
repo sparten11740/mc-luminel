@@ -35,9 +35,8 @@ repositories {
 }
 
 dependencies {
-    // PoseSource hands over a JOML matrix; every Minecraft version Luminel serves ships JOML, so the API takes it.
-    compileOnly("org.joml:joml:1.10.5")
-    testImplementation("org.joml:joml:1.10.5")
+    // PoseSource hands over a JOML matrix. The game ships JOML; the POM names it too, for a test without the game.
+    api("org.joml:joml:1.10.5")
     // The test kit without the API's jar it brings, so the API is tested from its own classes.
     testImplementation(project(":luminel-api-testkit")) { exclude(group = "dev.luminel", module = "luminel-api") }
     testImplementation(platform("org.junit:junit-bom:5.11.4"))
