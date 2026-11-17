@@ -14,8 +14,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Predicate;
-import net.minecraft.client.Minecraft;
-import net.minecraft.server.packs.resources.ReloadableResourceManager;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
@@ -45,15 +43,6 @@ public final class LightFileLoader implements ResourceManagerReloadListener {
     /** Reads light files, warning of the first of the mods lighting entities too that {@code loaded} says is. */
     public LightFileLoader(Predicate<String> loaded) {
         dynamicLightsMod = DYNAMIC_LIGHTS_MODS.stream().filter(loaded).findFirst().orElse(null);
-    }
-
-    /** Reads the packs in use now and whenever the game loads its resources, for a loader registering it late. */
-    public void start() {
-        ResourceManager manager = Minecraft.getInstance().getResourceManager();
-        if (manager instanceof ReloadableResourceManager reloaded) {
-            reloaded.registerReloadListener(this);
-        }
-        onResourceManagerReload(manager);
     }
 
     /** The block lights as last read; another object once they are read again. */

@@ -4,8 +4,6 @@ import dev.luminel.Luminel;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
-import net.minecraft.client.Minecraft;
-import net.minecraft.server.packs.resources.ReloadableResourceManager;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
@@ -31,15 +29,6 @@ public final class ParticleShaders implements ResourceManagerReloadListener {
     /** Whether the particle shaders are the game's own, as last read; until read, taken to be. */
     public boolean own() {
         return own;
-    }
-
-    /** Reads the packs in use now and whenever the game loads its resources, for a loader registering it late. */
-    public void start() {
-        ResourceManager manager = Minecraft.getInstance().getResourceManager();
-        if (manager instanceof ReloadableResourceManager reloaded) {
-            reloaded.registerReloadListener(this);
-        }
-        onResourceManagerReload(manager);
     }
 
     @Override
