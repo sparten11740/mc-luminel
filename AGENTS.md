@@ -202,12 +202,15 @@ the build: change the example and its copy together, and the guide's prose with 
 - `sight` fails where a backend is not handed the frustum the game culled by; `overlap` (every channel at most 250)
   where a renderer still adds.
 - `colours`: a closed hall of white concrete, 11 by 9 and 4 high, with a strip of reach 8 on each wall, the floor and
-  the ceiling, each a colour of its own. Read a block from its own strip, the surfaces keep 0.53 of that strip's
-  saturation on average with all six lit and the west wall, the least, 0.26 (screened into one another 0.45 and
-  0.18). The floor's strip then stands in for a light block of level 1, so the stand-in shader draws the hall, and
-  every surface reads within 5 of that. Last, the magenta and the green strip alone, read every quarter block along
-  the north wall: the band paler than 0.3 is 2.5 blocks wide and the saturation changes at most 0.26 over a block;
-  with the strongest light setting the colour (tried, 17 November) the band was 1.25 wide, a seam, and it fails.
+  the ceiling, each a colour of its own. Read a block from its own strip, the surfaces keep 0.47 of that strip's
+  saturation on average with all six lit and the west wall, the least, 0.10 (screened into one another, a quarter
+  dimmer, 0.45 and 0.18). The floor's strip then stands in for a light block of level 1, so the stand-in shader draws
+  the hall, and every surface reads within 5 of that. Last, the magenta and the green strip alone, read every quarter
+  block along the north wall: the band paler than 0.3 is 2.5 blocks wide and the saturation changes at most 0.26 over
+  a block; with the strongest light setting the colour (fd89b1d) the band was 1.25 wide, a seam, and it fails.
+- `steady`: a magenta light and a cyan 0.75 blocks either side of the pad's centre; as the cyan comes up from a
+  quarter to full, the pad between them loses no channel (red 174 throughout). With the strongest light setting the
+  colour, and with one factor scaling the whole sum (ad8c8bf), its red fell to 133.
 - `glow`: the glow is one quad of the announced frame (`LitFrame.quads`, `quads=1` in the status): +88 and +88 on
   1.21.11, crossing 88 81 82 88. Drawn under the light instead, as a mod's renderer would without the moment, it
   flashed to 108 (played before the glow moved to the frame's quads, which cannot draw there). It then reads the
@@ -619,8 +622,8 @@ the build: change the example and its copy together, and the guide's prose with 
   camera and those its tile lists, takes its normal from its neighbours, multiplies each light by the surface's own
   colour (the scene's copy divided by the game's light on the surface, `luminelSurface`, grown near the light's
   source, `luminelOnSurface`), grows it by the headroom the surface had filled (`LUMINEL_HEADROOM_BOOST`), dims it by
-  its visibility volume read half a block off the surface, and adds the lights up, the sum scaled as a whole so that
-  no channel passes what screening its lights would leave (`luminelTogether`). With `STAND_IN`
+  its visibility volume read half a block off the surface, and adds the lights up, each channel past
+  three quarters full easing into the headroom left (`luminelTogether`). With `STAND_IN`
   it reads the second grid, takes the stood-in blocks' share of the pixel out as far as the stand-in lights deliver
   as much, turns the rest to their hue (`luminelStandInBase`, `luminelStandInColour`) and writes the finished colour
   unblended; each light stands in as far as its colour's w says (`luminelStandInShare`), and a face of a block a

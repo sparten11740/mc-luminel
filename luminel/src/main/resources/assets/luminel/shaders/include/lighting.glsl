@@ -250,17 +250,19 @@ vec3 luminelHeadroomBoost(vec3 light, vec3 scene, float boost) {
     return clamp(light * (1.0 + boost * scene), 0.0, 1.0);
 }
 
-// The light several lights give a pixel together, from their sum and the sum of their squares: the sum, all three
-// channels scaled alike, by as much as holds every channel to what screening its lights into one another would leave
-// (its lights' mean weighted by themselves, a lone light's own, then the headroom over that filled), never past 1.
-// Colours mix as light does and keep their saturation however many lights meet; one light comes out as it is.
-vec3 luminelTogether(vec3 sum, vec3 squares) {
-    vec3 own = squares / max(sum, vec3(1e-6));
-    vec3 room = max(1.0 - own, vec3(0.0));
-    vec3 more = max(sum - own, vec3(0.0));
-    vec3 shown = own + room * more / max(room + more, vec3(1e-6));
-    vec3 kept = mix(vec3(1.0), shown / max(sum, vec3(1e-6)), step(vec3(1e-6), sum));
-    return sum * min(min(min(kept.r, kept.g), kept.b), 1.0);
+// How full a channel must be before lights adding into it are held back (luminelTogether): 0.75 leaves three warm
+// lights that add to 1.5 at 0.94.
+const float LUMINEL_ADD_KNEE = 0.75;
+
+// The light several lights give a pixel together, from their sum and the sum of their fourth powers: the sum as it
+// is, each channel past its knee easing into the headroom left, never past 1. The knee is LUMINEL_ADD_KNEE, or the
+// fourth root of those powers where that is more, about the strongest light's own, so one light comes out as it is.
+// Adding a light lowers no channel, and a channel shows what screening its lights would leave or more, within 1/255.
+vec3 luminelTogether(vec3 sum, vec3 fourths) {
+    vec3 knee = clamp(sqrt(sqrt(fourths)), vec3(LUMINEL_ADD_KNEE), vec3(1.0));
+    vec3 room = 1.0 - knee;
+    vec3 more = max(sum - knee, vec3(0.0));
+    return min(sum, knee) + room * more / max(room + more, vec3(1e-6));
 }
 
 // The game's light levels, 0 to 15, which are also the texels of its lightmap along each axis.

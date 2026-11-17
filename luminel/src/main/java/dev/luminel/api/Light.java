@@ -17,7 +17,7 @@ package dev.luminel.api;
  *
  * <p>Luminel's own renderer adds overlapping lights into the headroom left up to white, the same in any order, so many
  * lights brighten a surface without clipping. Their colours add as light does, pale where two opposite ones balance,
- * and the sum is dimmed as a whole, so lights of one colour keep it however many meet. A light takes on the colour of
+ * and only a channel nearly full is held back, so another light never darkens a surface. A light takes on the colour of
  * what it falls on where the game's light shows it: weak on a dark surface, though nearly as strong as on white within
  * about a block of its source, and in a dark room only each surface's darkness, so textures stay and the light keeps
  * its colour. Other backends, such as Veil's lights, shade in their own way.

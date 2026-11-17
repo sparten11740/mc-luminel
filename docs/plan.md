@@ -528,27 +528,36 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   halfway to its reach and a longer reach lights its middle more strongly.
 - **Lights of many colours** (17 November 2026, at the owner's request, every tree): screened into one another, six
   coloured strips left a closed room pastel. A consumer measured each wall at 0.55 to 0.84 of full saturation under
-  its own strip and 0.28 to 0.39 under all six; the hall of the `colours` check reads the same way. Screening pales
-  twice: it mixes the colours, as light does, and it pushes every channel towards 1 by itself, so even lights of one
-  colour whiten as they stack. Only the second is the renderer's doing. So a pixel's lights are now added up, and the
-  sum is scaled as a whole (`luminelTogether` in `lighting.glsl`): each channel's lights are held to what screening
-  them would leave (their mean weighted by themselves, a lone light's own, then the headroom over it filled as
-  `x/(1+x)` fills it, which for two equal lights is screening exactly), and the least of the three ratios scales all
-  three channels. One light comes out as before to the bit, lights of one colour keep their saturation however many
-  stack (`overlap`: 230 214 203 screened, 222 192 179 now), two colours mix as light does, pale where they balance,
-  and no channel passes 1. The stand-in shader shares the code.
+  its own strip and 0.28 to 0.39 under all six; the hall of the `colours` check reads the same way. Three ways of
+  combining a pixel's lights were played against screening that day, and the third stays:
 
-  In the hall on 1.21.11 NeoForge the surfaces keep 0.53 of their own strips' saturation on average (0.45 screened),
-  the west wall, where four other strips each give half its own, 0.26 (0.18). The rest of the pastel is the mixing
-  itself, which only a weight that favours one light over another could take away, and such a weight draws a seam:
-  for a day (fd89b1d) the colour came from the sum of each light times its own brightest channel, the strongest
-  light's mostly, which kept 0.66 and 0.36 but narrowed the pale band between magenta and green on a wall from 2.5
-  blocks to 1.25, a contour line across the wall, and turned green and magenta brown where they met on the ceiling.
-  The `colours` check now reads that line too: the band paler than 0.3 must be 2 blocks wide and the saturation
-  change by at most 0.33 over a block (0.26 added, 0.28 screened, 0.44 with that weight). The same weight mixed half
-  way back to the added colour would leave the band where it was, by those readings, and was not played. Cost: a
-  multiply and an add a light and a few divisions a pixel; 64 lights from 48 blocks up read within the noise of other
-  clients on the GPU with the weight (0.29 and 0.38 ms before, 0.30 and 0.50 ms after) and were not timed again.
+  1. The colour of the sum of each light times its own brightest channel, the strongest light's mostly, at the
+     brightness screening gave (fd89b1d). The hall kept 0.66 of its strips' saturation where screening kept 0.45, but
+     the pale band where magenta and green balance on a wall narrowed from 2.25 blocks to 1.25, a contour line; green
+     and magenta met in brown; and a light beating beside a steady one pulled the steady one's colour down with it.
+  2. The plain sum, scaled as a whole by the least of what screening would leave each channel (ad8c8bf). No seam,
+     0.53 kept, lights of one colour never paler. But the factor bit from the first overlap, so overlaps read 6 to
+     23% darker than screened, and a channel two lights shared held the others down: red under a steady magenta
+     light fell from 174 to 133 as a cyan one beside it came up.
+  3. The plain sum, each channel by itself, untouched up to three quarters full (`LUMINEL_ADD_KNEE`) and eased from
+     there into the headroom left as `x/(1+x)` fills it, never past 1 (`luminelTogether` in `lighting.glsl`). Where
+     one light alone fills a channel further, the knee is that light's own, taken as the fourth root of the lights'
+     fourth powers summed, which no added light lowers and which has no edge where the strongest light changes. So
+     one light comes out as before to the bit, adding or brightening a light lowers no channel, no channel shows
+     less than screening its lights would (within 1 of 255), and two colours mix as light does, through a band as
+     wide as their falloffs overlap. The stand-in shader shares the code.
+
+  What the third gives up is the colour of a dense overlap: with every channel near full the knee holds the
+  brightest back most, as screening did, and since the sum is brighter than screening below the knee it gets there
+  sooner. In the hall on 1.21.11 NeoForge the surfaces keep 0.47 of their strips' saturation on average, a quarter
+  brighter than screened (0.45), but the west wall, where five strips meet at near full strength, 0.10 against 0.18;
+  three warm lights of the `overlap` check read 241 237 231 against 230 214 203. Lights with a channel at nothing
+  keep their colour whatever stacks (two magenta lights 249 59 253). Keeping the sum's hue there would mean scaling
+  the channels together, which is the second way's dip. The `colours` check holds the saturation (0.44 on average,
+  0.07 each), the band (2 blocks paler than 0.3; 2.5 played) and the saturation's change over a block (0.33; 0.26
+  played, 0.43 the first way); `steady` holds that a light coming up beside another lowers no channel by more than 2,
+  which the first two ways fail. Cost: three multiplies and two adds a light, two square roots and a division a
+  pixel; not timed.
 - **A glow already in the picture** (16 November 2026, after a consumer's cross-fade flashed): the surface's colour is
   read off the picture as it stands when the pass runs, so a mod's own fallback glow drawn into the picture sooner
   reads as a brighter surface in the light's own colour, and the light over it comes out stronger, most by the

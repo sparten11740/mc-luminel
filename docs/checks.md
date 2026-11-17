@@ -1170,3 +1170,39 @@ windows were covered and ran at 30 frames a second.
 
 Not played: Fabulous on 1.21.1 and from 26.1; a mod's own translucent geometry; banners, shields and translucent
 items on 1.21.11 NeoForge, which by the game's order now take the second pass's light; 26.x under Vulkan.
+
+## Lights added up to a knee, 17 Nov 2026
+
+docs/plan.md 5: the plain sum, each channel eased only past three quarters full. On 1.21.11 NeoForge, the white pad
+at midnight (57 59 104) under lights 1.5 blocks over it of reach 4, at half intensity ("moderate") and full
+("heavy"), screened into one another (to 16 November), scaled as a whole (ad8c8bf) and as now:
+
+| | screened | ad8c8bf | now |
+|---|---|---|---|
+| moderate: one magenta light | 130 59 170 | 130 59 170 | 130 59 170 |
+| moderate: two magenta | 176 59 207 | 170 59 207 | 203 59 229 |
+| moderate: magenta and cyan | 130 134 207 | 114 117 207 | 130 134 229 |
+| moderate: magenta and green | 130 134 170 | 130 134 170 | 130 134 170 |
+| heavy: one magenta light | 203 59 237 | 203 59 237 | 203 59 237 |
+| heavy: two magenta | 240 59 251 | 219 59 251 | 249 59 253 |
+| heavy: magenta and cyan | 203 209 251 | 138 142 251 | 203 209 253 |
+| heavy: magenta and green | 203 209 237 | 203 209 237 | 203 209 237 |
+| `overlap`, three warm lights (one 157 140 150) | 230 214 203 | 222 192 179 | 241 237 231 |
+| the hall: saturation kept, mean and least | 0.45, 0.18 | 0.53, 0.26 | 0.47, 0.10 |
+| the hall: north wall, west wall | 171 70 174, 185 171 197 | 164 58 167, 173 149 184 | 212 74 213, 225 212 228 |
+| the pale band between magenta and green | 2.25 blocks | 2.5 | 2.5 |
+| saturation's steepest change over a block | 0.28 | 0.26 | 0.26 |
+
+No reading is under screening's. `steady`, red green blue between a steady magenta light and a cyan one at a quarter,
+half, three quarters and full: 174 89 230, 174 119 238, 174 150 242, 174 180 249 now (magenta alone 174 59 211);
+159 85 219, 146 105 226, 138 122 233, 133 137 241 on ad8c8bf and 175 67 219, 164 87 226, 148 112 234, 133 137 242
+on fd89b1d, both of which it fails; screened it held too. The hall's west wall, where five strips meet near full, is
+paler than screened, and so are the three warm lights: a channel near full is held back most, and the sum gets
+there sooner than screening did.
+
+`colours steady overlap lights strength surface room segment spot walls mounted end cove housing corner grey-wall
+stand-in stand-in-warm stand-in-fade stand-in-facing dim-room own-glow game-fog glow quiet` held on 1.21.11 and 26.3
+NeoForge and on 1.21.1 NeoForge with Sable 2.0.6 and its Veil 4.3.2, the lone lights' readings as before; the hall
+within 2 of 1.21.11's on both, `overlap` 243 239 230 on 1.21.1.
+
+Not played: Fabric, 26.1.2 and 26.2, Sodium or a shader pack. Not timed; other clients ran beside these.

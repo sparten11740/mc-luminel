@@ -1,7 +1,9 @@
 // The check of how lights of many colours mix: a closed hall with a strip of its own colour on every surface, and the
 // line where two of them balance.
 import { must, send } from "../blockpilot.mjs";
-import { fillBlocks, over, photograph, pos, SETTLE, SPOT, STILL, SURFACE } from "./pad.mjs";
+import {
+  fillBlocks, layPad, LIT, over, photograph, pos, read, SETTLE, SPOT, STILL, SURFACE,
+} from "./pad.mjs";
 import { expect } from "./run.mjs";
 
 // The hall: how far east and south of the player's start its centre lies, clear of the closed room, how far its floor
@@ -25,10 +27,10 @@ const HALL_SPOT_OFF = 1;
 const HALL_EYE = 2;
 const TURN = "10t";
 // The least of its own strip's saturation the six surfaces must keep on average with all six lit, and each of them
-// (0.53 and the west wall 0.26; screened into one another, 0.45 and 0.18), and the least a channel must stay below
-// 255.
-const COLOUR_KEPT = 0.5;
-const COLOUR_KEPT_EACH = 0.22;
+// (0.47 and the west wall 0.10; screened into one another, dimmer, 0.45 and 0.18), and the least a channel must stay
+// below 255.
+const COLOUR_KEPT = 0.44;
+const COLOUR_KEPT_EACH = 0.07;
 const HEADROOM = 5;
 // The balance line: how far each way from the wall's middle it is read, how far apart and how far round each sample,
 // in blocks; the saturation under which a sample is pale, the least width of the pale band in blocks (added, the two
@@ -40,6 +42,14 @@ const BALANCE_SPOT = 0.1;
 const PALE = 0.3;
 const PALE_BAND = 2;
 const STEEPEST = 0.33;
+// The steady check: a magenta light and a cyan so far either side of the pad's centre, this high over it and of this
+// reach, in blocks, so the two share the pad's blue between them; the intensities the cyan is brought up through; and
+// the most a channel may fall, 0-255 (its red fell 42 while one factor scaled every channel).
+const STEADY_OFF = 0.75;
+const STEADY_HEIGHT = 1.5;
+const STEADY_REACH = 4;
+const STEADY_PHASES = [0.25, 0.5, 0.75, 1];
+const STEADY_FALL = 2;
 // The game light level of the block the floor's strip stands in for so that the stand-in shader draws the hall, and
 // how long that light may take to be worked out.
 const STAND_IN_LEVEL = 1;
@@ -181,7 +191,31 @@ function checkColours(node, start) {
       + `a block apart ${balance.filter((_, at) => at % 4 === 0).map((share) => share.toFixed(2)).join(" ")}`);
 }
 
+/** A light's step for the steady check: so far east of the pad's centre, of that colour and intensity. */
+function besideCentre(verb, name, centre, east, colour, intensity) {
+  return `luminel:light ${verb} ${name} ${pos([centre[0] + east, centre[1] + STEADY_HEIGHT, centre[2]])} `
+    + `colour=${colour} reach=${STEADY_REACH} intensity=${intensity}`;
+}
+
+function checkSteady(node, start) {
+  const centre = layPad(node, start);
+  const spots = { pad: centre };
+  const alone = read(node, besideCentre("add", "steady", centre, -STEADY_OFF, "ff00ff", 1), spots).pad;
+  const pulsed = STEADY_PHASES.map((intensity, at) =>
+    read(node, besideCentre(at ? "move" : "add", "pulse", centre, STEADY_OFF, "00ffff", intensity), spots).pad);
+  const rows = [alone, ...pulsed];
+  const fell = Math.max(...rows.slice(1).flatMap((row, at) =>
+    ["r", "g", "b"].map((channel) => rows[at][channel] - row[channel])));
+  const colour = (region) => [region.r, region.g, region.b].map(Math.round).join(" ");
+  expect(alone.r - Math.min(...pulsed.map((row) => row.r)) <= STEADY_FALL && fell <= STEADY_FALL
+    && pulsed.at(-1).g - alone.g >= LIT,
+    "a cyan light brightening beside a steady magenta one lowers no channel of the pad between them",
+    `magenta alone ${colour(alone)}; with cyan at ${STEADY_PHASES.join(", ")}: ${pulsed.map(colour).join(", ")}`);
+}
+
 export const CHECKS = [
   { name: "colours", needs: ["drawing", "own-shading"], run: checkColours,
     about: "six strips of six colours in a closed hall keep their colours, and two run into one another seamlessly" },
+  { name: "steady", needs: ["drawing", "own-shading"], run: checkSteady,
+    about: "a light brightening beside a steady one of another colour lowers no channel between them" },
 ];
