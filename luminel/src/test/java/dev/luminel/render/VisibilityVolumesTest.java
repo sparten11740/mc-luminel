@@ -149,12 +149,14 @@ class VisibilityVolumesTest {
         }
         assertEquals(VisibilityVolumes.COLOURED, entry(volumes, light).getInt(2 * VEC4) & VisibilityVolumes.COLOURED,
             "the glass's volume, coloured");
+        assertTrue(volumes.report().contains(", 1 coloured,"), volumes.report());
         grid.setTint(103, 70, -199, GlassTints.NONE);
         for (int frame = 0; frame < 20; frame++) {
             volumes.frame(grid, List.of(light), CAMERA);
             assertFalse(volumes.waiting(light), "the glass broken, frame " + frame);
         }
         assertEquals(0, entry(volumes, light).getInt(2 * VEC4) & VisibilityVolumes.COLOURED, "no glass again");
+        assertTrue(volumes.report().contains(", 0 coloured,"), volumes.report());
     }
 
     @Test

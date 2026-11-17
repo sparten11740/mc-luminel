@@ -916,15 +916,20 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         maskUpload = true;
     }
 
-    /** What the volumes cost the CPU a frame, and how many are made, held and in ships, for the renderer's report. */
+    /**
+     * What the volumes cost the CPU a frame, and how many are made, held, shown coloured for the frame's lights and
+     * in ships, for the renderer's report.
+     */
     public String report() {
         int inShips = 0;
+        int coloured = 0;
         for (Held h : held.values()) {
             inShips += h.ship.shown == null ? 0 : 1;
+            coloured += h.lastSeen == frame && h.world.shown != null && h.world.shown.coloured() ? 1 : 0;
         }
-        return String.format(Locale.ROOT, "volumes %.3f ms avg, %.3f ms worst a frame, %d made, %d held, %d in ships,"
-            + " %d of %d round the camera masked in %.3f ms avg, %.3f ms worst a frame", cost.averageMillis(),
-            cost.mostMillis(), made, held.size(), inShips, Integer.bitCount(planesValid), planeCount,
-            maskCost.averageMillis(), maskCost.mostMillis());
+        return String.format(Locale.ROOT, "volumes %.3f ms avg, %.3f ms worst a frame, %d made, %d held, %d coloured,"
+            + " %d in ships, %d of %d round the camera masked in %.3f ms avg, %.3f ms worst a frame",
+            cost.averageMillis(), cost.mostMillis(), made, held.size(), coloured, inShips,
+            Integer.bitCount(planesValid), planeCount, maskCost.averageMillis(), maskCost.mostMillis());
     }
 }

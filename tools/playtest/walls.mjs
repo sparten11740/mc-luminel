@@ -1,6 +1,6 @@
 // The checks of lights among walls: two lights in a closed room, a wall's shadow, lights on a wall or in a block, and
 // light through stained glass, beside it and standing in behind it.
-import { must, send } from "../blockpilot.mjs";
+import { must, mustAll, send } from "../blockpilot.mjs";
 import {
   addLight, buildRoom, CAMERA_HEIGHT, change, fillBlocks, layPad, LIGHT_HEIGHT, LIT, onPad, over, photograph, pos,
   read, ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE, STILL, wallBlocks, WALL_EAST,
@@ -49,9 +49,12 @@ const ON_GLASS_WALLS = [[RED_GLASS, "glass", 0], [RED_PANE, "glass_pane", PANE_F
 // pad may read warmer (green over blue) past the pane or before it than under the same light with no block, 0-255.
 const STAND_IN_GLASS_LEVEL = 12;
 const WARM_LEFT = 8;
-// The glass placed and broken by the lit light, and how long each stands, in ticks.
+// The glass placed and broken by the lit light, and how long each stands, in ticks; the strip standing in lies a
+// sixteenth of a block off the wall's face, over light blocks of this level in its cells.
 const BLINK_BLOCKS = [RED_GLASS, "air", RED_PANE, "air"];
 const BLINK_TICKS = 10;
+const BLINK_STRIP_OFF = 1 / 16;
+const BLINK_STRIP_LEVEL = 12;
 
 function checkRoom(node, start) {
   const centre = buildRoom(node, start);
@@ -255,22 +258,61 @@ function checkGlassStandIn(node, start) {
   }
 }
 
+/** The volumes worked out so far and those shown coloured, as the status reports them. */
+function volumesOf(status) {
+  const [, made, coloured] = /(\d+) made, \d+ held, (\d+) coloured/.exec(status.pass);
+  return { made: Number(made), coloured: Number(coloured) };
+}
+
+/**
+ * Places and breaks glass by a lit light, watched from its first end, `at`: every frame must show it whole, and each
+ * change must work its volume out again, coloured while glass stands.
+ */
+function blink(node, centre, at, what) {
+  const steps = BLINK_BLOCKS.map((block) => `server fill ${wallBlocks(centre)} minecraft:${block}; `
+    + `wait ${BLINK_TICKS}t; luminel:status`);
+  const replies = mustAll(node, `luminel:status; luminel:watch start ${pos(at)}; ${steps.join("; ")}`);
+  const { rows } = must(node, "luminel:watch stop");
+  const volumes = replies.filter((reply) => reply.pass !== undefined).map(volumesOf);
+  const held = rows.filter((row) => !row.showed || row.fade < 1);
+  const remade = volumes.slice(1).every((now, step) => now.made > volumes[step].made);
+  const coloured = volumes.slice(1).map((now) => now.coloured);
+  const glassAt = BLINK_BLOCKS.map((block) => block !== "air");
+  expect(rows.length >= BLINK_TICKS && held.length === 0 && remade
+    && coloured.every((count, step) => (count > 0) === glassAt[step]),
+  `glass placed and broken by ${what} leaves it shown throughout, its volume worked out again, coloured by glass`,
+  `${rows.length} frames, ${held.length} held back or faded; volumes made ${volumes.map((v) => v.made).join(", ")}, `
+    + `coloured after each change ${coloured.join(", ")}`);
+}
+
 function checkGlassBlink(node, start) {
   const centre = layPad(node, start);
   const at = over(centre, LIGHT_HEIGHT);
-  const wall = wallBlocks(centre);
   try {
     must(node, `${addLight("lamp", at, "white", WALL_REACH)}; wait ${SETTLE}`);
-    const changes = BLINK_BLOCKS.map((block) => `server fill ${wall} minecraft:${block}; wait ${BLINK_TICKS}t`);
-    must(node, `luminel:watch start ${pos(at)}; ${changes.join("; ")}`);
-    const { rows } = must(node, "luminel:watch stop");
-    const held = rows.filter((row) => !row.showed || row.fade < 1);
-    expect(rows.length >= BLINK_BLOCKS.length * BLINK_TICKS && held.length === 0,
-      "glass placed and broken by a lit light leaves it shown throughout, its old shadow kept meanwhile",
-      `${rows.length} frames, ${held.length} held back or faded`);
+    blink(node, centre, at, "a lit light");
   } finally {
-    send(node, `?server fill ${wall} minecraft:air`);
+    send(node, `?server fill ${wallBlocks(centre)} minecraft:air`);
     send(node, "luminel:light remove lamp");
+  }
+}
+
+function checkGlassBlinkStrip(node, start) {
+  const centre = layPad(node, start);
+  const [x, y, z] = centre.map(Math.floor);
+  const lies = x + WALL_EAST - BLINK_STRIP_OFF;
+  const ends = [-ON_GLASS_HALF, ON_GLASS_HALF].map((off) => [lies, centre[1] + ON_GLASS_HIGH, centre[2] + off]);
+  const high = Math.floor(centre[1] + ON_GLASS_HIGH);
+  const cells = `${x} ${high} ${z - ON_GLASS_HALF} ${x} ${high} ${z + ON_GLASS_HALF}`;
+  try {
+    fillBlocks(node, cells, `light[level=${BLINK_STRIP_LEVEL}]`);
+    must(node, `luminel:light add strip ${ends.map(pos).join(" ")} colour=white reach=${ON_GLASS_REACH} `
+      + `facing=-1,0,0 standin=on; wait ${SETTLE}`);
+    blink(node, centre, ends[0], "a strip standing in on its face");
+  } finally {
+    send(node, `?server fill ${wallBlocks(centre)} minecraft:air`);
+    send(node, `?server fill ${cells} minecraft:air`);
+    send(node, "luminel:light remove strip");
   }
 }
 
@@ -288,5 +330,7 @@ export const CHECKS = [
   { name: "glass-stand-in", needs: ["drawing", "glass-tint", "stand-ins"], run: checkGlassStandIn,
     about: "a white light standing in behind a red pane leaves red past it, none of its block's warm light" },
   { name: "glass-blink", needs: ["drawing", "glass-tint"], run: checkGlassBlink,
-    about: "glass placed and broken by a lit light leaves it shown every frame" },
+    about: "glass placed and broken by a lit light leaves it shown every frame, its volume worked out again" },
+  { name: "glass-blink-strip", needs: ["drawing", "glass-tint", "stand-ins"], run: checkGlassBlinkStrip,
+    about: "glass placed and broken by a strip standing in on its face leaves it shown every frame, likewise" },
 ];
