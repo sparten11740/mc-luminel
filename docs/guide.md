@@ -282,7 +282,7 @@ final class LuminelHalos {
 }
 ```
 
-- Call `drawAfterLights` once, as the client starts. Your drawing is called on the render thread while
+- Call `drawAfterLights` once, as the client starts. Your drawing is called on the client's main thread while
   `drawing.called()` is true: every frame Luminel's own renderer draws, until it throws or you `remove()` it.
   Otherwise draw the halo from your own render hook.
 - `corner(x, y, z, argb)` adds a corner at a place in the world, four to a quad, colours blended between them. Quads

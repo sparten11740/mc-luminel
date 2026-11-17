@@ -15,8 +15,9 @@ public final class LitDrawing {
     }
 
     /**
-     * Whether Luminel calls the drawing in the frame being drawn: while {@link LightStatus#afterLights()} is true, and
-     * until the drawing throws, which drops it for good, or is removed. Any thread may ask, cheaply, every frame.
+     * Whether Luminel will call the drawing this frame, so a mod draws its glow in its own pass only when it will not:
+     * while {@link LightStatus#afterLights()} is true, until the drawing throws, which drops it for good, or is
+     * removed. Any thread may ask, cheaply, every frame.
      */
     public boolean called() {
         LightEngine engine = LuminelApi.anyThread();
