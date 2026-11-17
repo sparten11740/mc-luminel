@@ -215,7 +215,7 @@ public final class DepthLights implements Backend {
     private void writeBlocks(Frame frame, int count) {
         blocks.writeFrame(frameBlock.clear(), frame.target().width, frame.target().height, count,
             gpu.depthZeroToOne(), gpu.farDepth(), frame.shadows(), gameFogOn && !frame.shaderPack(), frame.modelView(),
-            frame.cameraPos(), faceShade(false), faceShade(true), tiled);
+            frame.cameraPos(), faceShade(false), faceShade(true), tiled, volumes);
         tiled.writeQuad(quadBlock.clear());
         gpu.write(Block.FRAME, frameBlock.flip());
         gpu.write(Block.LIGHTS, lightsBlock.flip());

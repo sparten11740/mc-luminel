@@ -661,6 +661,47 @@ final class VisibilityVolume {
         return (flags[cell] & SOLID) != 0 && (flags[cell] & SOURCE) == 0 ? 0 : shares[cell] & FULL | FULL << 8;
     }
 
+    /**
+     * Marks in a light's plane of {@code mask} the blocks where the volume, once worked out, may show a shadow, so
+     * that a place in any other block reads all of the light without the texture: every block that lets light through
+     * and sees less than all of it, with the blocks round it, as the shader reads the eight cells round a place, and
+     * the blocks that stop light, where a place among nothing else sees none. {@code scratch} is two arrays of at
+     * least its cells.
+     */
+    void markShadowed(ShadowMask mask, int plane, byte[][] scratch) {
+        int cells = sizeX * sizeY * sizeZ;
+        byte[] dimmed = scratch[0];
+        byte[] spread = scratch[1];
+        for (int cell = 0; cell < cells; cell++) {
+            dimmed[cell] = (byte) (flags[cell] == 0 && (shares[cell] & FULL) != FULL ? 1 : 0);
+        }
+        spread(dimmed, spread, 1, sizeX);
+        spread(spread, dimmed, sizeX, sizeY);
+        spread(dimmed, spread, sizeX * sizeY, sizeZ);
+        for (int cell = 0; cell < cells; cell++) {
+            spread[cell] |= (byte) ((flags[cell] & (SOLID | SOURCE)) == SOLID ? 1 : 0);
+        }
+        for (int row = 0; row < sizeY * sizeZ; row++) {
+            mask.mark(plane, leastX, leastY + row % sizeY, leastZ + row / sizeY, spread, row * sizeX, sizeX);
+        }
+    }
+
+    /** How many cells the volume last fitted has. */
+    int cells() {
+        return sizeX * sizeY * sizeZ;
+    }
+
+    /** Spreads each mark to the cells either side of it along one axis, its cells {@code stride} apart. */
+    private void spread(byte[] from, byte[] to, int stride, int length) {
+        int cells = sizeX * sizeY * sizeZ;
+        for (int cell = 0; cell < cells; cell++) {
+            int along = cell / stride % length;
+            int before = along > 0 ? from[cell - stride] : 0;
+            int after = along < length - 1 ? from[cell + stride] : 0;
+            to[cell] = (byte) (from[cell] | before | after);
+        }
+    }
+
     /** The share worked out for a block, by its world coordinates, once the work is done. */
     float shareAt(int x, int y, int z) {
         return (shares[index(x - leastX, y - leastY, z - leastZ)] & FULL) / (float) FULL;

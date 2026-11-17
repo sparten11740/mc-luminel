@@ -19,6 +19,11 @@ const int LUMINEL_VOLUME_ORIGIN_BIAS = 512;
 // solid cells, as an awry normal can give, sees nothing.
 const float LUMINEL_VOLUME_LEAST_OPEN = 1.0 / 64.0;
 
+// The mask's window in blocks, its layers along y a row of its rectangle, and its lights (render.ShadowMask).
+const ivec3 LUMINEL_MASK_SIZE = ivec3(64, 32, 64);
+const int LUMINEL_MASK_COLUMNS = 8;
+const int LUMINEL_MASK_LIGHTS = 32;
+
 // A light's entry, 48 bytes by std140 (render.VisibilityVolumes): its clear box's least and most corners, as places,
 // where every block sees the whole light (every place for a light without shadows), the first's w 1 while it waits
 // for its first volume (and the box empty); volume.x the volume's place from the camera's block, ten bits an axis
@@ -61,6 +66,21 @@ LuminelVolumePlace luminelVolumePlace(vec3 position, vec3 normal, mat4 viewToWor
     vec3 place = luminelGridPlace(position + normal * LUMINEL_VOLUME_LIFT, viewToWorld, cameraFraction);
     float weight = 1.0 - smoothstep(LUMINEL_SHADOWS_FADE_FROM, LUMINEL_SHADOWS_GONE_AT, length(position));
     return LuminelVolumePlace(place, weight);
+}
+
+// The first lights of the lights' block that may be shadowed at a pixel's place, a bit each by their places there,
+// from the mask, a texel a block: a light whose bit is clear is seen whole, its entry and volume unread. mask is the
+// window's least block from the camera's block and the lights whose bits hold good, rectangle its place in the
+// volumes' texture; any other light, and any at a place outside the window, may be shadowed.
+int luminelMayBeShadowed(LuminelVolumePlace at, ivec4 mask, int rectangle) {
+    ivec3 block = ivec3(floor(at.place)) - mask.xyz;
+    if (mask.w == 0 || any(lessThan(block, ivec3(0))) || any(greaterThanEqual(block, LUMINEL_MASK_SIZE))) {
+        return -1;
+    }
+    ivec2 inLayer = ivec2(block.y % LUMINEL_MASK_COLUMNS, block.y / LUMINEL_MASK_COLUMNS);
+    ivec2 corner = ivec2(rectangle & 0xFFFF, (rectangle >> 16) & 0xFFFF);
+    ivec4 bytes = ivec4(luminelMaskTexel(corner + inLayer * LUMINEL_MASK_SIZE.xz + block.xz) * 255.0 + 0.5);
+    return (bytes.r | bytes.g << 8 | bytes.b << 16 | bytes.a << 24) | ~mask.w;
 }
 
 // The share of a light seen at a cell of its volume, counted from the middle of the least, read between the eight

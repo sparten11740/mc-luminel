@@ -33,11 +33,14 @@ class LightBlocksTest {
     /** The game's light the lights hang in unless a test says otherwise: open sky, no block light. */
     private static final int OPEN_SKY = GameLight.LEVELS - 1;
 
+    /** Shadows' entries that write nothing and keep no mask. */
+    private static final LightBlocks.ShadowEntries NO_MASK = (into, light) -> { };
+
     private final LightBlocks blocks = new LightBlocks();
 
     @Test
     void theBlocksAreTheSizesTheShaderDeclares() {
-        assertEquals(176, LightBlocks.FRAME_BYTES);
+        assertEquals(192, LightBlocks.FRAME_BYTES);
         assertEquals(64, LightBlocks.LIGHT_BYTES);
         assertEquals(16 * 1024, LightBlocks.LIGHTS_BYTES);
         assertEquals(32, LightBlocks.QUAD_BYTES);
@@ -50,7 +53,8 @@ class LightBlocksTest {
     @Test
     void theFrameBlockHoldsTheScreenTheCountAndTheDepthConventions() {
         ByteBuffer block = buffer(LightBlocks.FRAME_BYTES);
-        blocks.writeFrame(block, 1920, 1080, 7, true, 0F, true, true, VIEW, CAMERA, 0.5F, 1F, new TiledLights());
+        blocks.writeFrame(block, 1920, 1080, 7, true, 0F, true, true, VIEW, CAMERA, 0.5F, 1F,
+            new TiledLights(), NO_MASK);
         assertEquals(LightBlocks.FRAME_BYTES, block.position());
         assertEquals(1920F, block.getFloat(0));
         assertEquals(1080F, block.getFloat(4));
@@ -60,7 +64,7 @@ class LightBlocksTest {
         assertEquals(1, block.getInt(20), "a light of the frame has shadows");
         assertEquals(1, block.getInt(24), "the game's fog lies over the scene");
         blocks.writeFrame(block.clear(), 1920, 1080, 7, false, 1F, false, false, VIEW, CAMERA, 0.5F, 1F,
-            new TiledLights());
+            new TiledLights(), NO_MASK);
         assertEquals(0, block.getInt(12));
         assertEquals(1F, block.getFloat(16));
         assertEquals(0, block.getInt(20), "none has");
@@ -70,7 +74,8 @@ class LightBlocksTest {
     @Test
     void theFrameBlockTakesViewSpaceBackToTheWorldFromTheCamerasBlock() {
         ByteBuffer block = buffer(LightBlocks.FRAME_BYTES);
-        blocks.writeFrame(block, 1920, 1080, 7, false, 1F, false, false, VIEW, CAMERA, 0.5F, 1F, new TiledLights());
+        blocks.writeFrame(block, 1920, 1080, 7, false, 1F, false, false, VIEW, CAMERA, 0.5F, 1F,
+            new TiledLights(), NO_MASK);
         Matrix4f viewToWorld = matrixAt(block, 32);
         Vector3f seen = VIEW.transformPosition(new Vector3f(2, 1, -4));
         assertVec(new Vector3f(2, 1, -4), viewToWorld.transformPosition(seen), "back to the world from the camera");
@@ -80,7 +85,8 @@ class LightBlocksTest {
     @Test
     void theFrameBlockPlacesTheCameraInTheGameLightGridAndShadesFaces() {
         ByteBuffer block = buffer(LightBlocks.FRAME_BYTES);
-        blocks.writeFrame(block, 1920, 1080, 7, false, 1F, false, false, VIEW, CAMERA, 0.9F, 0.8F, new TiledLights());
+        blocks.writeFrame(block, 1920, 1080, 7, false, 1F, false, false, VIEW, CAMERA, 0.9F, 0.8F,
+            new TiledLights(), NO_MASK);
         assertEquals(0.9F, block.getFloat(108), "facing down, beside where in its block the camera is");
         assertVec(new Vector3f(0F, 64F, 124F), block, 112);
         assertEquals(0.8F, block.getFloat(124), "facing up, beside the camera's block in the grid");
@@ -103,6 +109,31 @@ class LightBlocksTest {
         assertEquals(0, shadows.getInt(VisibilityVolumes.ENTRY_BYTES));
         assertEquals(LightBlocks.OPEN_CONE_COSINE, lights.getFloat(28), "a point's inner cone open all round");
         assertEquals(LightBlocks.OPEN_CONE_COSINE, lights.getFloat(60), "and its outer cone");
+    }
+
+    @Test
+    void theLightsRoundTheCameraAreWrittenInTheOrderTheShadowsEntriesPutThemIn() {
+        List<Light> written = List.of(point(20, 0, 0), point(0, 1, 0), point(1, 0, 0));
+        LightBlocks.ShadowEntries swapping = new LightBlocks.ShadowEntries() {
+            @Override
+            public void write(ByteBuffer into, DrawnLight light) {
+                into.putInt(written.indexOf(light)).position(into.position() + ENTRY_REST);
+            }
+
+            @Override
+            public void order(List<? extends DrawnLight> lights, int[] roundCamera, int count) {
+                assertEquals(2, count, "the two reaching round the camera");
+                int first = roundCamera[0];
+                roundCamera[0] = roundCamera[1];
+                roundCamera[1] = first;
+            }
+        };
+        ByteBuffer shadows = buffer(VisibilityVolumes.BLOCK_BYTES);
+        blocks.writeLights(buffer(LightBlocks.LIGHTS_BYTES), shadows, swapping, VIEW, CAMERA, written,
+            light -> OPEN_SKY, light -> 0, new TiledLights());
+        assertEquals(2, shadows.getInt(0), "the second round the camera first, as ordered");
+        assertEquals(1, shadows.getInt(VisibilityVolumes.ENTRY_BYTES));
+        assertEquals(0, shadows.getInt(2 * VisibilityVolumes.ENTRY_BYTES), "then the light its tile lists");
     }
 
     @Test
@@ -249,9 +280,9 @@ class LightBlocksTest {
         tiled.writeQuad(quad);
         assertEquals(1F, quad.getFloat(20), "a light round the camera has the quad cover the whole screen");
         ByteBuffer frame = buffer(LightBlocks.FRAME_BYTES);
-        blocks.writeFrame(frame, 1920, 1080, 3, false, 1F, false, false, VIEW, CAMERA, 0.5F, 1F, tiled);
+        blocks.writeFrame(frame, 1920, 1080, 3, false, 1F, false, false, VIEW, CAMERA, 0.5F, 1F, tiled, NO_MASK);
         assertEquals(LightBlocks.FRAME_BYTES, frame.position());
-        assertEquals(2, frame.getInt(LightBlocks.FRAME_BYTES - 8), "how many lights reach round the camera");
+        assertEquals(2, frame.getInt(LightBlocks.FRAME_BYTES - 24), "how many lights reach round the camera");
     }
 
     /** The lights' block as written, of lights that each reach round the camera, so that they keep their order. */

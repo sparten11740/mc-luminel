@@ -8,6 +8,7 @@ import dev.luminel.lights.DrawnLight;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
@@ -15,7 +16,8 @@ import org.junit.jupiter.api.Test;
 /**
  * The lights' visibility volumes as a renderer keeps them: each light's entry, none without shadows or beyond their
  * reach, a light waiting unshown for its volume, work stopping at the budget, a volume worked out again only as its
- * light moves or a block in its box changes, and volumes forgotten in time, past the most, or as the level is left.
+ * light moves or a block in its box changes, and volumes forgotten in time, past the most, or as the level is left;
+ * and the lights round the camera keeping their planes of the mask, which says where each may be shadowed.
  */
 class VisibilityVolumesTest {
     /** The camera, in the middle of a block, so the camera's block is (100, 64, -200). */
@@ -223,6 +225,36 @@ class VisibilityVolumesTest {
         volumes.clear();
         assertEquals(NONE, says(entry(volumes, light)), "forgotten with the grid it was read from");
         assertTrue(volumes.report().contains(", 0 held"), volumes.report());
+    }
+
+    @Test
+    void lightsRoundTheCameraKeepTheirPlanesAndTheMaskSaysWhereEachMayBeShadowed() {
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now);
+        DrawnLight through = new TestLight(101.5, 64.5, -199.5, 8, false);
+        DrawnLight first = new TestLight(103.5, 66.5, -197.5, 8, true);
+        DrawnLight second = new TestLight(98.5, 66.5, -197.5, 8, true);
+        OcclusionGrid grid = grid();
+        grid.set(103, 64, -198, true);
+        List<DrawnLight> lights = List.of(through, first, second);
+        volumes.frame(grid, lights, CAMERA);
+        int[] round = {0, 1, 2};
+        volumes.order(lights, round, 3);
+        assertEquals("[0, 1, 2]", Arrays.toString(round), "each takes a plane in the order first seen");
+        assertEquals(-1 << 1, volumes.maskAt(100, 64, -200), "at first only the light without shadows is known");
+        now += VisibilityVolumes.RESTED_NANOS;
+        volumes.frame(grid, lights, CAMERA);
+        volumes.order(lights, round, 3);
+        assertEquals(-1 << 3, volumes.maskAt(100, 64, -200), "once rested, none of the three is shadowed in the open");
+        assertEquals(-1 << 3 | 1 << 1, volumes.maskAt(103, 60, -198), "under the block only the light over it is");
+        List<DrawnLight> fewer = List.of(second, first);
+        volumes.frame(grid, fewer, CAMERA);
+        int[] two = {0, 1};
+        volumes.order(fewer, two, 2);
+        assertEquals("[0, 1]", Arrays.toString(two), "the last plane's light takes the place of one gone");
+        assertEquals(-1 << 2 | 1 << 1, volumes.maskAt(103, 60, -198), "its plane marked again there, the other kept");
+        volumes.frame(null, fewer, CAMERA);
+        volumes.order(fewer, two, 2);
+        assertEquals(-1, volumes.maskAt(100, 64, -200), "no mask for a frame without shadows");
     }
 
     /** A light's entry in the shadows' block. */

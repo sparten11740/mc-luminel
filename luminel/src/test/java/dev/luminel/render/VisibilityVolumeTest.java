@@ -117,6 +117,71 @@ class VisibilityVolumeTest {
         }
     }
 
+    @Test
+    void theMaskIsClearOnlyWhereEveryPlaceReadsAllOfTheLight() {
+        scatter(new Random(7), 40, -6, Y - 4, -6, 6, Y + 4, 6);
+        clear(0, Y, 0, 0, Y, 0);
+        VisibilityVolume volume = worked(point(0.5, Y + 0.5, 0.5, 8));
+        ShadowMask mask = new ShadowMask();
+        mask.follow(0, Y, 0);
+        volume.markShadowed(mask, 3, new byte[2][volume.cells()]);
+        int clear = 0;
+        int shadowed = 0;
+        for (int cell = 0; cell < volume.cells(); cell++) {
+            int x = volume.leastX + cell % volume.sizeX;
+            int y = volume.leastY + cell / volume.sizeX % volume.sizeY;
+            int z = volume.leastZ + cell / (volume.sizeX * volume.sizeY);
+            if ((mask.at(x, y, z) >> 3 & 1) != 0) {
+                shadowed++;
+                continue;
+            }
+            clear++;
+            assertEquals(0, mask.at(x, y, z), "no other light's bit");
+            assertAllSeenWithin(volume, x, y, z);
+        }
+        assertTrue(clear > 1000 && shadowed > 100, clear + " blocks clear, " + shadowed + " that may be shadowed");
+        assertEquals(-1, mask.at(40, Y, 0), "a block outside the window may be shadowed by every light");
+    }
+
+    /**
+     * Finds every place tried in a block reading all of the light, as the shader reads the eight cells round it, of
+     * the places it reads at all: those within the light's reach of 8 and the half block a lit surface is read off.
+     */
+    private static void assertAllSeenWithin(VisibilityVolume volume, int x, int y, int z) {
+        for (int corner = 0; corner < 27; corner++) {
+            double px = x + 0.01 + corner % 3 * 0.49;
+            double py = y + 0.01 + corner / 3 % 3 * 0.49;
+            double pz = z + 0.01 + corner / 9 * 0.49;
+            if (Math.sqrt(Math.pow(px - 0.5, 2) + Math.pow(py - Y - 0.5, 2) + Math.pow(pz - 0.5, 2)) <= 8.5) {
+                assertEquals(1F, read(volume, px, py, pz), 1e-6F, "the place " + px + ", " + py + ", " + pz);
+            }
+        }
+    }
+
+    /**
+     * The share the shader reads at a place within reach: between the eight cells round it, counting only those that
+     * let light through, a cell beyond the box read as the box's nearest, and none among cells that all stop light.
+     */
+    private static float read(VisibilityVolume volume, double px, double py, double pz) {
+        double cx = Math.min(Math.max(px - volume.leastX - 0.5, 0), volume.sizeX - 1);
+        double cy = Math.min(Math.max(py - volume.leastY - 0.5, 0), volume.sizeY - 1);
+        double cz = Math.min(Math.max(pz - volume.leastZ - 0.5, 0), volume.sizeZ - 1);
+        double share = 0;
+        double open = 0;
+        for (int corner = 0; corner < 8; corner++) {
+            int x = Math.min((int) cx + (corner & 1), volume.sizeX - 1);
+            int y = Math.min((int) cy + (corner >> 1 & 1), volume.sizeY - 1);
+            int z = Math.min((int) cz + (corner >> 2), volume.sizeZ - 1);
+            double weight = Math.abs(1 - (corner & 1) - (cx - (int) cx)) * Math.abs(1 - (corner >> 1 & 1)
+                - (cy - (int) cy)) * Math.abs(1 - (corner >> 2) - (cz - (int) cz));
+            float seen = volume.shareAt(volume.leastX + x, volume.leastY + y, volume.leastZ + z);
+            boolean stops = volume.solidAt(volume.leastX + x, volume.leastY + y, volume.leastZ + z) && seen == 0;
+            share += stops ? 0 : weight * seen;
+            open += stops ? 0 : weight;
+        }
+        return open > 1.0 / 64 ? (float) (share / open) : 0F;
+    }
+
     /** Sets that many random blocks solid in a box clear of the lights, given by its least and most block. */
     private void scatter(Random random, int count, int x1, int y1, int z1, int x2, int y2, int z2) {
         for (int i = 0; i < count; i++) {

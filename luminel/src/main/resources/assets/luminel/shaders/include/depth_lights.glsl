@@ -14,17 +14,18 @@
 // floats read from the ints' bits.
 
 // Rows of four ints in the frame's block, in a light's shadow entry and in a ship entry.
-#define FRAME_ROWS 11
+#define FRAME_ROWS 12
 #define SHADOW_ROWS 3
 #define SHIP_SHADOW_ROWS 6
 
 layout(std140) uniform LuminelFrame {
     // Rows, floats unless marked: 0 the screen's size in pixels, the light count (int), 1 for zero-to-one depth (int);
     // 1 the depth where nothing was drawn (1, or 0 reversed), 1 when a light has shadows, 1 when the game's fog lies
-    // over the scene (ints); 2-5 the columns of the matrix from view space to world relative to the camera; 6 the
-    // camera within its block, the dimension's down-facing shade; 7 the camera's block modulo the game light grid's
+    // over the scene, the mask's place in the volumes' texture, x | y << 16 (ints); 2-5 the columns of the matrix
+    // from view space to world relative to the camera; 6 the camera within its block, the dimension's down-facing shade; 7 the camera's block modulo the game light grid's
     // edge, the up-facing shade; 8 the tiles' rectangle of view slopes; 9 the rectangle holding every listed light;
-    // 10 the tiles' columns and rows, the lights reaching round the camera and the texel the entries start at (ints).
+    // 10 the tiles' columns and rows, the lights reaching round the camera and the texel the entries start at (ints);
+    // 11 the mask's window's least block from the camera's block and the lights whose bits hold good (ints).
     ivec4 Frame[FRAME_ROWS];
 };
 
@@ -85,6 +86,8 @@ struct Lit {
     // What the pixel showed before any light, the game's fog taken out.
     vec3 scene;
     LuminelVolumePlace volumePlace;
+    // The first lights of the lights' block that may be shadowed there, a bit each (luminelMayBeShadowed).
+    int mayBeShadowed;
     // The game's light on the surface from the grid for no light, the grid's weight there and the face's shade, read
     // once a pixel.
     vec4 fromGrid;
@@ -152,7 +155,8 @@ int listedLight(int entry) {
 float delivery(int light, Lit lit, out float distanceSquared) {
     float share = luminelShadeInConeMeasured(lit.position, lit.normal, Lights[light * 4], Lights[light * 4 + 1],
         vec4(1.0), Lights[light * 4 + 3], distanceSquared).r;
-    if (Frame[1].y != 0 && share > 0.0) {
+    if (Frame[1].y != 0 && share > 0.0
+        && (light >= LUMINEL_MASK_LIGHTS || ((lit.mayBeShadowed >> light) & 1) != 0)) {
         vec3 delivered = Lights[light * 4 + 2].rgb * share;
         float seen = luminelVolumeVisibility(lit.volumePlace, delivered, shadowOf(light));
 #ifdef LUMINEL_SHIP_SHADOWS
@@ -382,6 +386,7 @@ void main() {
     lit.normal = normalAt(pixel, position);
     lit.scene = fog.a > 0.0 ? unfogged(shown, fog) : shown;
     lit.volumePlace = luminelVolumePlace(position, lit.normal, viewToWorld, intBitsToFloat(Frame[6].xyz));
+    lit.mayBeShadowed = Frame[1].y != 0 ? luminelMayBeShadowed(lit.volumePlace, Frame[11], Frame[1].w) : 0;
     lit.hangsIn = -1.0;
     lit.surface = vec3(1.0);
     lit.nearSource = vec2(0.0, 1.0);

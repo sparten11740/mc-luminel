@@ -5,6 +5,7 @@ import dev.luminel.lights.RecentCost;
 import dev.luminel.lights.Ship;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
@@ -24,6 +25,11 @@ import org.joml.Matrix4dc;
  * it never shines through a wall; a light one of Sable's ships may shadow gets a second volume in the ship's frame
  * ({@link ShipShadows}), which a light aboard waits for too. A light is known by its object, which the registry keeps
  * the same from frame to frame.
+ *
+ * <p>The first {@link ShadowMask#LIGHTS} lights reaching round the camera each hold a plane of the mask
+ * ({@link ShadowMask}), marked from the light's volume once that has stood half a second, so that a pixel reads only
+ * the lights that may be shadowed where it lies. A plane not marked yet, or of a light a ship may shadow, counts as
+ * shadowed everywhere.
  */
 public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     /** A light's entry in the shadows' uniform block: two vec4s and an ivec4. */
@@ -67,6 +73,19 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     /** The rows of a ship entry's matrix: x, y and z of a cell. */
     private static final int MATRIX_ROWS = 3;
 
+    /**
+     * The time a frame may spend marking the mask's planes, in nanoseconds; the first plane due is always marked.
+     */
+    static final long MASK_BUDGET_NANOS = 500_000L;
+    /**
+     * How long a volume must have stood as it is before the mask's plane is marked from it, in nanoseconds, so that
+     * a light on the move, its volume worked out again every few frames, costs no plane each time.
+     */
+    static final long RESTED_NANOS = 500_000_000L;
+    /** What a plane of the mask was marked from: nothing yet, or a light that shows no shadow anywhere. */
+    private static final long UNMARKED = -1;
+    private static final long NO_SHADOW = 0;
+
     /** The clock the budget is kept by, in nanoseconds. */
     private final LongSupplier clock;
     private final Map<DrawnLight, Held> held = new IdentityHashMap<>();
@@ -77,6 +96,25 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     /** The volumes kept of lights not drawn this frame, gathered each frame. */
     private final List<Held> unseen = new ArrayList<>();
     private final RecentCost cost = new RecentCost(TIMED_FRAMES);
+    /**
+     * The mask of the lights that may be shadowed at each block round the camera, and the lights holding its planes:
+     * the first of those reaching round the camera, which {@link #order} has written first, each in its plane's
+     * place, with the volume each plane was marked from.
+     */
+    private final ShadowMask mask = new ShadowMask();
+    private final DrawnLight[] planes = new DrawnLight[ShadowMask.LIGHTS];
+    private final long[] markedFrom = new long[ShadowMask.LIGHTS];
+    /** Where in the frame's lights each plane's light is, and the lights round the camera holding no plane. */
+    private final int[] planeIndex = new int[ShadowMask.LIGHTS];
+    private final int[] otherIndex = new int[LightBlocks.MAX_LIGHTS];
+    private int planeCount;
+    /** The planes that say this frame where their lights may be shadowed, a bit each. */
+    private int planesValid;
+    /** The mask's place in the texture, or -1 while it has none, and whether it waits to be uploaded. */
+    private int maskPlace = -1;
+    private boolean maskUpload;
+    private final byte[][] maskScratch = new byte[2][0];
+    private final RecentCost maskCost = new RecentCost(TIMED_FRAMES);
     /** A ship entry's matrix on its way to the block. */
     private final Matrix4d toCells = new Matrix4d();
     private OcclusionGrid grid;
@@ -146,6 +184,9 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         boolean unshadowed;
         /** Whether the shown volume waits to be uploaded. */
         boolean upload;
+        /** Which volume worked out it holds, counted over all from 1, and when it was done, by the clock. */
+        long version;
+        long doneNanos;
 
         Kept(Held owner, boolean inShip) {
             this.owner = owner;
@@ -316,6 +357,8 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
             return;
         }
         made++;
+        k.version = made;
+        k.doneNanos = clock.getAsLong();
         VisibilityVolume v = k.volume;
         Shown worked = new Shown(-1, v.width(), v.height(), v.leastX, v.leastY, v.leastZ, v.sizeX, v.sizeY, v.sizeZ,
             v.columns, packed(v.clearLeast), packed(v.clearMost));
@@ -413,6 +456,10 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     /** Places every volume shown or waiting for a place again, tallest first, each to be uploaded again. */
     private void repack() {
         atlas.clear();
+        if (maskPlace >= 0) {
+            maskPlace = atlas.place(ShadowMask.WIDTH, ShadowMask.HEIGHT);
+            maskUpload = true;
+        }
         List<Kept> placed = new ArrayList<>();
         for (Held h : held.values()) {
             addKept(placed, h.world);
@@ -507,6 +554,10 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     private void forgetAll() {
         held.clear();
         atlas.clear();
+        Arrays.fill(planes, null);
+        planeCount = 0;
+        planesValid = 0;
+        maskPlace = -1;
     }
 
     /** Forgets every volume and the grids they were read from, as the player leaves the level. */
@@ -653,6 +704,171 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     }
 
     /**
+     * Puts the lights reaching round the camera, {@code count} of them by their places in {@code lights}, in the
+     * order their entries are to be written in: first those holding a plane of the mask, each in its plane's place,
+     * so that the shader finds a light's bit by its place in the block. A light keeps its plane while it reaches
+     * round the camera; the last takes the place of one that left. Then marks the planes due, within the budget.
+     */
+    @Override
+    public void order(List<? extends DrawnLight> lights, int[] roundCamera, int count) {
+        if (grid == null) {
+            planesValid = 0;
+            return;
+        }
+        long start = clock.getAsLong();
+        int seen = 0;
+        for (int at = 0; at < count; at++) {
+            int plane = planeOf(lights.get(roundCamera[at]));
+            seen |= plane < 0 ? 0 : 1 << plane;
+        }
+        for (int plane = planeCount - 1; plane >= 0; plane--) {
+            if ((seen >> plane & 1) == 0) {
+                leavePlane(plane);
+            }
+        }
+        int others = 0;
+        for (int at = 0; at < count; at++) {
+            others = takePlace(lights.get(roundCamera[at]), roundCamera[at], others);
+        }
+        System.arraycopy(planeIndex, 0, roundCamera, 0, planeCount);
+        System.arraycopy(otherIndex, 0, roundCamera, planeCount, others);
+        markPlanes(start);
+        maskCost.add(clock.getAsLong() - start);
+    }
+
+    /** The plane a light holds, or -1. */
+    private int planeOf(DrawnLight light) {
+        for (int plane = 0; plane < planeCount; plane++) {
+            if (planes[plane] == light) {
+                return plane;
+            }
+        }
+        return -1;
+    }
+
+    /** Gives a plane up, the last plane's light taking its place, to be marked again there. */
+    private void leavePlane(int plane) {
+        planeCount--;
+        planes[plane] = planes[planeCount];
+        markedFrom[plane] = UNMARKED;
+        planes[planeCount] = null;
+    }
+
+    /**
+     * Notes a light reaching round the camera, by its place in the frame's lights, at its plane, taking a free plane
+     * if it holds none, or else among the {@code others} written after the planes, in the order given; how many
+     * those are now.
+     */
+    private int takePlace(DrawnLight light, int index, int others) {
+        int plane = planeOf(light);
+        if (plane < 0 && planeCount < ShadowMask.LIGHTS) {
+            plane = planeCount++;
+            planes[plane] = light;
+            markedFrom[plane] = UNMARKED;
+        }
+        if (plane >= 0) {
+            planeIndex[plane] = index;
+            return others;
+        }
+        otherIndex[others] = index;
+        return others + 1;
+    }
+
+    /**
+     * Brings the mask's planes up to date from {@code start} on: the window kept round the camera, each plane marked
+     * again from its light's volume once that has changed and rested, and the planes that hold good noted.
+     */
+    private void markPlanes(long start) {
+        planesValid = 0;
+        if (planeCount == 0 || maskPlace < 0 && !placeMask()) {
+            return;
+        }
+        if (mask.follow(cameraX, cameraY, cameraZ)) {
+            Arrays.fill(markedFrom, UNMARKED);
+            maskUpload = true;
+        }
+        long deadline = start + MASK_BUDGET_NANOS;
+        boolean marked = false;
+        for (int plane = 0; plane < planeCount; plane++) {
+            long shows = shows(planes[plane]);
+            if (shows != UNMARKED && shows != markedFrom[plane] && mayMark(planes[plane], marked, deadline)) {
+                mark(plane, shows);
+                marked = true;
+            }
+            planesValid |= shows != UNMARKED && shows == markedFrom[plane] ? 1 << plane : 0;
+        }
+    }
+
+    /** Finds the mask a place in the texture, beside the volumes; whether there was room. */
+    private boolean placeMask() {
+        maskPlace = atlas.place(ShadowMask.WIDTH, ShadowMask.HEIGHT);
+        maskUpload = true;
+        return maskPlace >= 0;
+    }
+
+    /**
+     * Which volume a light's entry shows this frame, by its count; {@link #NO_SHADOW} for an entry showing no shadow
+     * anywhere; {@link #UNMARKED} for one no plane can stand for: a light waiting for its volume, or one a ship may
+     * shadow, whose ship volume the shader reads by its entry.
+     */
+    private long shows(DrawnLight light) {
+        Held h = light.shadows() ? held.get(light) : null;
+        if (h == null || h.far || h.world.unshadowed) {
+            return h != null && h.shipEntry >= 0 ? UNMARKED : NO_SHADOW;
+        }
+        return h.shipEntry >= 0 || h.world.shown == null ? UNMARKED : h.world.version;
+    }
+
+    /**
+     * Whether a light's plane may be marked now: its volume stands as its entry shows it, not being worked out again,
+     * and has rested, and the frame's budget is not spent, the first plane due marked whatever is left.
+     */
+    private boolean mayMark(DrawnLight light, boolean marked, long deadline) {
+        Held h = light.shadows() ? held.get(light) : null;
+        if (h == null || h.far || h.world.unshadowed) {
+            return true;
+        }
+        long now = clock.getAsLong();
+        return !h.world.volume.working() && now - h.world.doneNanos >= RESTED_NANOS && (!marked || now < deadline);
+    }
+
+    /** Marks a plane afresh from the volume its light shows, or leaves it empty for a light showing no shadow. */
+    private void mark(int plane, long shows) {
+        mask.clear(plane);
+        if (shows != NO_SHADOW) {
+            VisibilityVolume volume = held.get(planes[plane]).world.volume;
+            if (maskScratch[0].length < volume.cells()) {
+                maskScratch[0] = new byte[volume.cells()];
+                maskScratch[1] = new byte[volume.cells()];
+            }
+            volume.markShadowed(mask, plane, maskScratch);
+        }
+        markedFrom[plane] = shows;
+        maskUpload = true;
+    }
+
+    /**
+     * Writes the frame's row for the mask: its window's least block from the camera's block, and the planes that hold
+     * good this frame, a bit each, none for a frame without it.
+     */
+    @Override
+    public void writeMask(ByteBuffer into) {
+        into.putInt(mask.originX() - cameraX).putInt(mask.originY() - cameraY).putInt(mask.originZ() - cameraZ)
+            .putInt(planesValid);
+    }
+
+    /** The mask's place in the texture, as {@code x | y << 16}; 0 while it has none, when no plane holds good. */
+    @Override
+    public int maskPlace() {
+        return Math.max(maskPlace, 0);
+    }
+
+    /** The lights of the frame last ordered that may be shadowed at a block, a bit each by their places. */
+    int maskAt(int x, int y, int z) {
+        return mask.at(x, y, z) | ~planesValid;
+    }
+
+    /**
      * The texture's size in texels, which a renderer makes its texture at, again as it grows: a single texel until a
      * volume is first placed.
      */
@@ -670,6 +886,11 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
             upload(upload, h.world);
             upload(upload, h.ship);
         }
+        if (maskUpload && maskPlace >= 0) {
+            upload.rectangle(maskPlace & (1 << HALF_BITS) - 1, maskPlace >>> HALF_BITS, ShadowMask.WIDTH,
+                ShadowMask.HEIGHT, mask.texels());
+        }
+        maskUpload = false;
     }
 
     private static void upload(Upload upload, Kept k) {
@@ -688,6 +909,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
             h.world.upload = true;
             h.ship.upload = true;
         }
+        maskUpload = true;
     }
 
     /** What the volumes cost the CPU a frame, and how many are made, held and in ships, for the renderer's report. */
@@ -696,7 +918,9 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         for (Held h : held.values()) {
             inShips += h.ship.shown == null ? 0 : 1;
         }
-        return String.format(Locale.ROOT, "volumes %.3f ms avg, %.3f ms worst a frame, %d made, %d held, %d in ships",
-            cost.averageMillis(), cost.mostMillis(), made, held.size(), inShips);
+        return String.format(Locale.ROOT, "volumes %.3f ms avg, %.3f ms worst a frame, %d made, %d held, %d in ships,"
+            + " %d of %d round the camera masked in %.3f ms avg, %.3f ms worst a frame", cost.averageMillis(),
+            cost.mostMillis(), made, held.size(), inShips, Integer.bitCount(planesValid), planeCount,
+            maskCost.averageMillis(), maskCost.mostMillis());
     }
 }

@@ -19,6 +19,11 @@ vec4 luminelVolumeTexel(vec2 place) {
     return texture(VolumeSampler, place / vec2(textureSize(VolumeSampler, 0)));
 }
 
+// A texel of the volumes' texture as it is, where the mask lies in it (render.ShadowMask).
+vec4 luminelMaskTexel(ivec2 texel) {
+    return texelFetch(VolumeSampler, texel, 0);
+}
+
 vec4 luminelGameLightGridTexel(ivec2 texel) {
     return texelFetch(GameLightSampler, texel, 0);
 }

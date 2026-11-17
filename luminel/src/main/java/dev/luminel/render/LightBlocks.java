@@ -22,10 +22,10 @@ public final class LightBlocks {
     public static final int MAX_LIGHTS = 256;
     /**
      * The frame's block in bytes: a vec2 (8), three ints and a float (4 each), padded to a vec4's boundary (32), a
-     * mat4 (64), a vec3 and a float (16), a vec3 and a float (16), and the tiles' three rows of four
-     * ({@link TiledLights#writeFrame}).
+     * mat4 (64), a vec3 and a float (16), a vec3 and a float (16), the tiles' three rows of four
+     * ({@link TiledLights#writeFrame}), and the mask's row of four ints.
      */
-    public static final int FRAME_BYTES = 176;
+    public static final int FRAME_BYTES = 192;
     /** One light in the lights' block in bytes: four vec4s (each end, the colour, the facing). */
     public static final int LIGHT_BYTES = 64;
     /** The lights' block in bytes, room for {@link #MAX_LIGHTS}. */
@@ -53,19 +53,37 @@ public final class LightBlocks {
     public interface ShadowEntries {
         /** Writes a light's entry, from the buffer's position on. */
         void write(ByteBuffer into, DrawnLight light);
+
+        /**
+         * Puts the lights reaching round the camera, {@code count} of them by their places in {@code lights}, in the
+         * order they are to be written in; as they come unless it says otherwise.
+         */
+        default void order(List<? extends DrawnLight> lights, int[] roundCamera, int count) {
+        }
+
+        /** Writes the frame's row for the mask of the lights that may be shadowed at each block; none unless said. */
+        default void writeMask(ByteBuffer into) {
+            into.putInt(0).putInt(0).putInt(0).putInt(0);
+        }
+
+        /** The mask's place in the volumes' texture, as {@code x | y << 16}. */
+        default int maskPlace() {
+            return 0;
+        }
     }
 
     private final LightVolume volume = new LightVolume();
-    /** A light's ends and facing in view space, and a spot light's aim, as it is measured and written. */
-    private final Vector3f first = new Vector3f();
-    private final Vector3f second = new Vector3f();
+    /** A light's facing in view space, and a spot light's aim, as it is measured and written. */
     private final Vector3f facing = new Vector3f();
     private final Vector3f aim = new Vector3f();
     private final Matrix4f viewToWorld = new Matrix4f();
-    /** Whether each of the frame's lights is listed by tile, noted as it is measured, with its ends in view space. */
+    /** Whether each of the frame's lights is listed by tile, noted as it is measured. */
     private final boolean[] listed = new boolean[MAX_LIGHTS];
-    private final Vector3f[] listedFirst = vectors();
-    private final Vector3f[] listedSecond = vectors();
+    /** The frame's lights reaching round the camera, by their places among its lights. */
+    private final int[] roundCamera = new int[MAX_LIGHTS];
+    /** Each of the frame's lights' ends in view space, as measured. */
+    private final Vector3f[] viewFirst = vectors();
+    private final Vector3f[] viewSecond = vectors();
 
     private static Vector3f[] vectors() {
         Vector3f[] made = new Vector3f[MAX_LIGHTS];
@@ -77,15 +95,17 @@ public final class LightBlocks {
 
     /**
      * Writes the frame's block in rows of four: (width, height, light count, depth already 0 to 1 rather than
-     * OpenGL's -1 to 1), ({@code farDepth}, any light with shadows, the game's fog over the scene, padding), the
+     * OpenGL's -1 to 1), ({@code farDepth}, any light with shadows, the game's fog over the scene, the mask's
+     * place in the volumes' texture), the
      * inverse of {@code modelView}, (the camera's place in its block, the down face's shade), (the camera's block
-     * modulo the {@link GameLightGrid}'s edge, the up face's shade), then the tiles ({@link TiledLights#writeFrame}).
+     * modulo the {@link GameLightGrid}'s edge, the up face's shade), then the tiles ({@link TiledLights#writeFrame})
+     * and the mask's row, as {@code entries} last ordered the lights.
      */
     public void writeFrame(ByteBuffer into, int width, int height, int count, boolean depthZeroToOne,
         float farDepth, boolean shadows, boolean fogged, Matrix4fc modelView, Vec3 camera, float faceShadeDown,
-        float faceShadeUp, TiledLights tiled) {
+        float faceShadeUp, TiledLights tiled, ShadowEntries entries) {
         into.putFloat(width).putFloat(height).putInt(count).putInt(depthZeroToOne ? 1 : 0).putFloat(farDepth);
-        into.putInt(shadows ? 1 : 0).putInt(fogged ? 1 : 0).putInt(0);
+        into.putInt(shadows ? 1 : 0).putInt(fogged ? 1 : 0).putInt(entries.maskPlace());
         modelView.invert(viewToWorld);
         for (int column = 0; column < 4; column++) {
             into.putFloat(viewToWorld.get(column, 0)).putFloat(viewToWorld.get(column, 1))
@@ -96,6 +116,7 @@ public final class LightBlocks {
         into.putFloat(inGameLightGrid(camera.x)).putFloat(inGameLightGrid(camera.y)).putFloat(inGameLightGrid(camera.z))
             .putFloat(faceShadeUp);
         tiled.writeFrame(into);
+        entries.writeMask(into);
     }
 
     /** A camera coordinate's block modulo the edge of the game light grid's window, from 0 up. */
@@ -117,30 +138,38 @@ public final class LightBlocks {
         Vec3 camera, List<? extends DrawnLight> lights, ToIntFunction<? super DrawnLight> gameLight,
         ToDoubleFunction<? super DrawnLight> standInShare, TiledLights tiled) {
         tiled.clear();
+        int round = 0;
         for (int at = 0; at < lights.size(); at++) {
-            DrawnLight light = lights.get(at);
-            boolean onScreen = measure(volume, light, modelView, camera, first, second, aim);
+            boolean onScreen = measure(volume, lights.get(at), modelView, camera, viewFirst[at], viewSecond[at],
+                aim);
             listed[at] = onScreen && !volume.wholeScreen();
             if (listed[at]) {
-                listedFirst[at].set(first);
-                listedSecond[at].set(second);
                 tiled.addListed(volume);
             } else if (onScreen) {
-                writeLight(lightsInto, light, modelView, first, second, facing, marked(light, gameLight, standInShare));
-                entries.write(shadowsInto, light);
+                roundCamera[round++] = at;
                 tiled.addRoundCamera();
             }
         }
+        entries.order(lights, roundCamera, round);
+        for (int at = 0; at < round; at++) {
+            write(lightsInto, shadowsInto, entries, modelView, lights.get(roundCamera[at]), roundCamera[at],
+                marked(lights.get(roundCamera[at]), gameLight, standInShare));
+        }
         for (int at = 0; at < lights.size(); at++) {
             if (listed[at]) {
-                DrawnLight light = lights.get(at);
-                writeLight(lightsInto, light, modelView, listedFirst[at], listedSecond[at], facing,
-                    marked(light, gameLight, standInShare));
-                entries.write(shadowsInto, light);
+                write(lightsInto, shadowsInto, entries, modelView, lights.get(at), at,
+                    marked(lights.get(at), gameLight, standInShare));
             }
         }
         tiled.lay();
         return tiled.lights();
+    }
+
+    /** Writes a light, the {@code at}th of the frame's as measured, into the lights' block and the shadows'. */
+    private void write(ByteBuffer lightsInto, ByteBuffer shadowsInto, ShadowEntries entries, Matrix4fc modelView,
+        DrawnLight light, int at, int gameLightTexel) {
+        writeLight(lightsInto, light, modelView, viewFirst[at], viewSecond[at], facing, gameLightTexel);
+        entries.write(shadowsInto, light);
     }
 
     /** The game's light where a light hangs, as its lightmap texel, marked with how far the light stands in. */

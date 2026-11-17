@@ -71,8 +71,10 @@ the build: change the example and its copy together, and the guide's prose with 
   last changed), the lights' visibility volumes (a wall's shadow, a pillar's as wide as it hides, a lamp's own block and
   a strip on a wall hiding nothing, a light near a solid face shining from beyond it, the clear box, every share the
   same whether rays missing the box of solid blocks are marched or not), how they are kept (entries, the frame's budget,
-  worked out again only as a light moves or a block in its box changes, kept a while once not drawn) and where they lie
-  in their texture (shelves, reuse, growth), where a backend whose shadows count a light's own block draws a strip from
+  worked out again only as a light moves or a block in its box changes, kept a while once not drawn), where they lie
+  in their texture (shelves, reuse, growth) and the mask of where each light round the camera may be shadowed (clear
+  only where every place reads all of the light, planes kept as lights come and go), where a backend whose shadows
+  count a light's own block draws a strip from
   (`ClearOfBlocks`: half a block behind in the open or run into a corner, just short of a wall behind it, just before a
   face it lies on, nowhere when set into a block), and the pass's times, written with a full stop whatever the system's
   language, and the shader-pack contract: the texture's packing read back as the include reads it (the header, the
@@ -493,7 +495,12 @@ the build: change the example and its copy together, and the guide's prose with 
   `render/VisibilityVolumes` the volumes a renderer keeps (by the `DrawnLight` object, which stays the same while a
   light is placed), worked out again only as a light moves an eighth of a block or a block in its box changes, within a
   millisecond a frame, packed into one RGBA8 texture by `render/VisibilityAtlas`, with each light's entry for the
-  shader; for a renderer drawing ships' shadows, a light a ship may shadow has a second volume there, its ship volume,
+  shader, and `render/ShadowMask`, in the same texture, a bit for each of the first 32 lights reaching round the
+  camera at each block of a window of 64 by 32 by 64 round it, set where that light may be shadowed, so that a pixel
+  reads one texel and then only those lights' entries and volumes (a light's plane marked from its volume once that
+  has stood half a second, within half a millisecond a frame; `LightBlocks` writes those lights first, each in its
+  plane's place); for a renderer drawing ships' shadows, a light a ship may shadow has a second volume there, its ship
+  volume,
   worked out alike from the ship's grid round the light's place in the ship's plot (a light aboard at its place as
   given, so once; a light in the world turned back into the plot by the ship's pose in doubles, `render/ShipPlace`, so
   again as it moves an eighth of a block in that frame, the old one shown meanwhile), both kinds sharing the texture and
@@ -679,7 +686,7 @@ the build: change the example and its copy together, and the guide's prose with 
   its semicolon, so `at += 1;`), and keep every uniform block to arrays of two or more ints, floats, their vectors or
   float matrices:
   a lone member, or an array of structs, is warned of member by member at every link. A block is declared as rows
-  (`ivec4 Frame[11]`, `ivec4 Shadows[MAX_LIGHTS * 3]`, `ivec4 ShipShadows[MAX_SHIP_SHADOWS * 6]`) in the bytes the
+  (`ivec4 Frame[12]`, `ivec4 Shadows[MAX_LIGHTS * 3]`, `ivec4 ShipShadows[MAX_SHIP_SHADOWS * 6]`) in the bytes the
   shared code writes, floats read with `intBitsToFloat`, on every tree, as the body is one. `LightShaders` logs any
   member of any block that breaks this as a shader loads, and the `quiet` check fails on that line and on Veil's.
 - **Cost.** A frame's quads from mods are at most 8,192, in a buffer made only once a corner comes and drawn in one
@@ -696,8 +703,9 @@ the build: change the example and its copy together, and the guide's prose with 
   a frame, the grids of the ships that may shadow them within what is left of it (at least a section of each that
   waits); the lights' visibility volumes, and their ship volumes, are worked out on the CPU within a millisecond a
   frame together, again only as a light moves (in a ship's frame, for a ship volume) or a block in its box changes,
-  and the shader reads one texel a light a pixel, none inside the light's clear box, and one more for a light a ship
-  may shadow. The packs' block lights cost nothing while no pack lists a block or no backend draws; otherwise sections
+  and the shader reads one texel of the mask a pixel and then one texel for each light that may be shadowed there
+  (none inside the light's clear box), and one more for a light a ship may shadow. The packs' block lights cost
+  nothing while no pack lists a block or no backend draws; otherwise sections
   are read and lights placed within 0.3 ms a frame (a section being read, or sixteen lights being placed, may run
   past it), a section read again only as a block changes in one that holds listed blocks, a chunk arrives, or in
   turn, one a frame; at most 256 lights are kept of a section and 1,024 placed. The packs' item and entity lights
