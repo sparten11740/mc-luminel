@@ -468,6 +468,11 @@ public final class DepthLightRenderer implements DepthGpu {
         *///?}
     }
 
+    @Override
+    public int particleBatchesSwapped() {
+        return ParticleLights.takeSwapped();
+    }
+
     /** From 26.1, where the opaque particles are drawn before the lights' pass, written for them. */
     @Override
     public void particlesSeenFrom(double x, double y, double z) {

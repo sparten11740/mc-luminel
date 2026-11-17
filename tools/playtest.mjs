@@ -68,7 +68,7 @@ const NEEDS = {
     (status) => `backend ${status.backend}, shadows ${status.shadows}`),
   translucents: need((status) => status.translucents === true,
     "no second pass lights translucent geometry here", (status) => `backend ${status.backend}`),
-  particles: need((status) => status.particles === true, "the game's particles take no light here",
+  particles: need((status) => status.particles !== "off", "the game's particles take no light here",
     (status) => `backend ${status.backend}, shader pack ${status.shader_pack}`),
   "stand-ins": need((status) => Boolean(status.stand_ins), "the backend drawing has no light stand in"),
   "spot-lights": need((status) => !status.drawing || status.kinds.includes("SpotLight"),

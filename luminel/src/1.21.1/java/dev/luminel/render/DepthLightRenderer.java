@@ -407,6 +407,11 @@ public final class DepthLightRenderer implements DepthGpu {
         ParticleLights.light(pass == null ? null : () -> prepareParticles(pass));
     }
 
+    @Override
+    public int particleBatchesSwapped() {
+        return ParticleLights.takeSwapped();
+    }
+
     /** Every particle is drawn once the lights are, reading the frame's own blocks. */
     @Override
     public void particlesSeenFrom(double x, double y, double z) {

@@ -104,6 +104,8 @@ public final class DepthLights implements Backend {
     private boolean particlesOn = true;
     /** The camera the blocks the particles read were written for, while they take the lights; else null. */
     private Vec3 particleCamera;
+    /** How many batches of particles Luminel's particle shader drew in the frame before, for the status. */
+    private int particleBatches;
 
     /**
      * Draws the lights of {@code registry} through {@code gpu}; {@code nearShips} gives the ships near the camera each
@@ -211,6 +213,7 @@ public final class DepthLights implements Backend {
      * from where they were drawn, and none under a shader pack.
      */
     public void beforeLevel(Vec3 camera, boolean shaderPack) {
+        particleBatches = gpu.particleBatchesSwapped();
         if (shaderPack) {
             gpu.lightParticles(null);
             particleCamera = null;
@@ -578,6 +581,11 @@ public final class DepthLights implements Backend {
     /** Whether the game's particles take the lights outside a shader pack: on, and its particle shaders its own. */
     public boolean lightsParticles() {
         return particlesOn && particleShaders.own();
+    }
+
+    /** How many batches of particles Luminel's particle shader drew in the last frame. */
+    public int particleBatches() {
+        return particleBatches;
     }
 
     /** Whether the game's particle shaders are its own, read as the game loads its resources. */

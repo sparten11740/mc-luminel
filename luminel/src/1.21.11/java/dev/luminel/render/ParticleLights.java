@@ -16,6 +16,8 @@ public final class ParticleLights {
     private static Consumer<RenderPass> binding;
     /** The render pass the game is drawing particles in. */
     private static RenderPass drawing;
+    /** How many layers of particles have been drawn by Luminel's pipelines since last asked. */
+    private static int swapped;
 
     private ParticleLights() {
     }
@@ -41,6 +43,14 @@ public final class ParticleLights {
             return game;
         }
         binding.accept(drawing);
+        swapped++;
         return ours;
+    }
+
+    /** How many layers of particles Luminel's pipelines have drawn since last asked. */
+    static int takeSwapped() {
+        int taken = swapped;
+        swapped = 0;
+        return taken;
     }
 }

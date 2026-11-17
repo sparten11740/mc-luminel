@@ -15,6 +15,8 @@ public final class ParticleLights {
     private static Runnable preparing;
     /** The game's shader Luminel's took the place of for the batch being drawn, or null for none. */
     private static ShaderInstance replaced;
+    /** How many batches of particles have been drawn by Luminel's shader since last asked. */
+    private static int swapped;
 
     private ParticleLights() {
     }
@@ -34,6 +36,7 @@ public final class ParticleLights {
         }
         preparing.run();
         replaced = game;
+        swapped++;
         RenderSystem.setShader(() -> ours);
     }
 
@@ -44,5 +47,12 @@ public final class ParticleLights {
             replaced = null;
             RenderSystem.setShader(() -> game);
         }
+    }
+
+    /** How many batches of particles Luminel's shader has drawn since last asked. */
+    static int takeSwapped() {
+        int taken = swapped;
+        swapped = 0;
+        return taken;
     }
 }

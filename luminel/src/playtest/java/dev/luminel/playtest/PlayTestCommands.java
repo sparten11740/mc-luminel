@@ -134,9 +134,10 @@ public final class PlayTestCommands {
                 + " setting translucents nor luminel:translucents has turned it off")
             .field("shader_transparency", "whether the game's transparency by shader is on: Fabulous graphics, or"
                 + " 26.3's improved transparency")
-            .field("particles", "whether the game's particles take the lights: our renderer draws, outside a shader"
-                + " pack, no resource pack replaces the game's particle shaders and luminel:particles has not held it"
-                + " off")
+            .field("particles", "whether the game's particles take the lights: lit and how many batches of them"
+                + " Luminel's particle shader drew last frame, on with none drawn by it, or off, where our renderer"
+                + " does not draw, a shader pack is in use, a resource pack replaces the game's particle shaders or"
+                + " luminel:particles holds it off")
             .field("block_lights", "the lights resource packs give blocks: the blocks and tags listed, and while any"
                 + " is, the blocks found round the camera, the lights placed for them and what a frame spends on it")
             .field("entity_lights", "the lights resource packs give items and entities: the items, entities and tags"
@@ -369,7 +370,7 @@ public final class PlayTestCommands {
                 && client.activeBackend().capabilities().shipShadows())
             .put("translucents", client.translucentsLit())
             .put("shader_transparency", client.depthLights().shaderTransparency())
-            .put("particles", client.particlesLit())
+            .put("particles", particlesName())
             .put("block_lights", client.blockLights().report())
             .put("entity_lights", client.entityLights().report())
             .put("block_lights_read", client.lightFiles().timesRead()));
@@ -584,7 +585,7 @@ public final class PlayTestCommands {
     private Result particles(CommandContext context, Args args) {
         boolean on = args.word("setting").equals(ON);
         client.depthLights().particles(on);
-        return Result.ok(new Fields().put("setting", on ? ON : OFF).put("particles", client.particlesLit()));
+        return Result.ok(new Fields().put("setting", on ? ON : OFF).put("particles", particlesName()));
     }
 
     /** What luminel:surfacegrid answers: surfaces' colours come from the surface grid, or off the picture alone. */
@@ -692,6 +693,15 @@ public final class PlayTestCommands {
     private static Integer glowColour(Args args, String option, Integer otherwise) throws CommandException {
         String word = args.option(option);
         return word == null ? otherwise : Integer.valueOf(parsedColour(word));
+    }
+
+    /** Whether particles take the lights and how many batches Luminel's particle shader drew last frame. */
+    private String particlesName() {
+        if (!client.particlesLit()) {
+            return OFF;
+        }
+        int batches = client.depthLights().particleBatches();
+        return batches > 0 ? "lit " + batches : "on, none swapped";
     }
 
     /** Whether the lights are drawn under a shader pack: draw or skip. */

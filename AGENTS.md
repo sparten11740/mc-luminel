@@ -311,10 +311,12 @@ the build: change the example and its copy together, and the guide's prose with 
   the wall reddens it by at least 150; lying a tenth of a block over a pool's surface it reddens the water by at
   least 150, where as the frame's other quads, under the water, it keeps at most 80% of that. With Fabulous graphics
   it fails with the overlay tested against the main depth (behind glass +240). `--shots` keeps each.
-- `particles`, where the game's particles take the lights (`particles=true` in the status: our renderer outside a
+- `particles`, where the game's particles take the lights (`particles` in the status not `off`: our renderer outside a
   shader pack, the game's particle shaders its own): each kind is burst from the server at its own spot 2 blocks over
   the pad and seen level from 4 blocks west, against a black wall 14 blocks east, out of the lights' reach, its
-  colour the mean of six bursts. A red light a block before white dust, and one behind it, raise its redness by at
+  colour the mean of six bursts. The status says Luminel's particle shader drew batches while the dust is lit (on
+  1.21.1 NeoForge the hook once named the game's own overload and swapped none). A red light a block before white
+  dust, and one behind it, raise its redness by at
   least 40 (+70 to +90 before it, +44 to +63 behind it played), and one before the campfire's smoke by at least 10
   (+14 to +39, its puffs drifting off the spot; held off +0, but +23 on 26.3 with improved transparency, where the
   second pass lights it as it does rain); grey smoke beside a red light of
@@ -397,7 +399,7 @@ the build: change the example and its copy together, and the guide's prose with 
   the player's setting `translucents` does (the status's `translucents` says whether it is lit, and
   `shader_transparency` whether the game draws with Fabulous graphics or 26.3's improved transparency);
   `luminel:particles on|off`, drawing the game's particles by Luminel's particle shader or the game's own (the
-  status's `particles` says whether they take the lights);
+  status's `particles` says `lit` and how many batches that shader drew last frame, `on, none swapped`, or `off`);
   `luminel:surfacegrid on|off`, taking surfaces' colours from the surface grid or off the picture alone;
   `luminel:smooth on|off`, easing the script's lights between ticks or drawing each as
   set; `luminel:pose ship <x,y,z>|none`, having the script's lights follow, from the next frame, the pose of the Sable

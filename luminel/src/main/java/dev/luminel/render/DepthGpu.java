@@ -119,6 +119,9 @@ public interface DepthGpu {
      */
     void particlesSeenFrom(double x, double y, double z);
 
+    /** How many batches of particles Luminel's particle shader has drawn since last asked. */
+    int particleBatchesSwapped();
+
     /** What times the second pass. */
     PassClock translucentClock();
 

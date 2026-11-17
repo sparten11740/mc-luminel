@@ -91,17 +91,24 @@ const east = (spot) => [spot[0] + LIGHT_OFF, spot[1], spot[2]];
 const reddens = (from, to) => Math.round(tint(to, "r") - tint(from, "r"));
 const brightest = (colour) => Math.round(Math.max(colour.r, colour.g, colour.b));
 
-/** White dust under a red light before it and behind it, and held off. */
+/** How many batches of particles Luminel's particle shader drew last frame, as the status says. */
+function batchesSwapped(node) {
+  const particles = String(must(node, "luminel:status").particles);
+  return particles.startsWith("lit ") ? Number(particles.slice("lit ".length)) : 0;
+}
+
+/** White dust under a red light before it and behind it, and held off; the batches swapped while it is lit. */
 function dustUnderRed(node, spot) {
   face(node, spot);
   const dark = readKind(node, "", spot, DUST);
   const lit = readKind(node, light(west(spot), "red"), spot, DUST);
+  const swapped = batchesSwapped(node);
   photographKind(node, spot, DUST, "particles-dust-red");
   const heldOff = readKind(node, "luminel:particles off", spot, DUST);
   photographKind(node, spot, DUST, "particles-dust-off");
   const behind = readKind(node, `luminel:particles on; ${light(east(spot), "red")}`, spot, DUST);
   send(node, "?luminel:light remove particles");
-  return { lit: reddens(dark, lit), heldOff: reddens(dark, heldOff), behind: reddens(dark, behind) };
+  return { lit: reddens(dark, lit), heldOff: reddens(dark, heldOff), behind: reddens(dark, behind), swapped };
 }
 
 /** The campfire's smoke under a red light, and held off. */
@@ -153,10 +160,11 @@ function checkParticles(node, start) {
     const campfire = campfireUnderRed(node, spotOf(centre, 1));
     const smoke = smokeUnderStrongRed(node, spotOf(centre, 2));
     const glowing = glowingUnderBlue(node, centre);
-    expect(dust.lit >= LIT && dust.behind >= LIT && campfire.lit >= CAMPFIRE_LIT,
-      "a red light reddens white dust from before it and from behind it, and the campfire's smoke",
-      `dust +${dust.lit}, from behind +${dust.behind}, held off +${dust.heldOff}; campfire smoke +${campfire.lit},`
-        + ` held off +${campfire.heldOff}`);
+    expect(dust.swapped > 0 && dust.lit >= LIT && dust.behind >= LIT && campfire.lit >= CAMPFIRE_LIT,
+      "Luminel's particle shader draws the dust, and a red light reddens it from before it and from behind it, and"
+        + " the campfire's smoke",
+      `batches swapped ${dust.swapped}; dust +${dust.lit}, from behind +${dust.behind}, held off +${dust.heldOff};`
+        + ` campfire smoke +${campfire.lit}, held off +${campfire.heldOff}`);
     expect(smoke.reddens >= STILL && smoke.strong <= smoke.noon + STILL,
       `beside a red light of intensity ${STRONG} smoke reddens, no brighter than full daylight makes it`,
       `redness +${smoke.reddens}; brightest channel ${smoke.strong}, at noon ${smoke.noon}`);
