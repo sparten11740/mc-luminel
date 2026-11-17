@@ -532,11 +532,9 @@ public final class DepthLightRenderer implements DepthGpu {
             //?} else
             /*drawn.setUniform(block.shaderName(), uniforms.get(block));*/
         }
-        bind(drawn, ShaderContract.TILE_SAMPLER, pass.tiles());
-        bind(drawn, ShaderContract.VOLUME_SAMPLER, pass.volumes());
-        bind(drawn, ShaderContract.GAME_LIGHT_SAMPLER, pass.gameLight());
-        bind(drawn, ShaderContract.GAME_LIGHT_WITHOUT_SAMPLER,
-            pass.standIn() ? pass.gameLightWithout() : pass.gameLight());
+        for (String sampler : ShaderContract.particleSamplers()) {
+            bind(drawn, sampler, pass.particleTexture(sampler));
+        }
     }
 
     /** The hand's lightmap is drawn now, from the game's and the blocks as last written, a triangle over it all. */

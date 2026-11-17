@@ -29,6 +29,20 @@ public interface DepthGpu {
         public boolean standIn() {
             return gameLightWithout != null;
         }
+
+        /**
+         * What a sampler of {@link ShaderContract#particleSamplers} reads in this pass; the game's light for the light
+         * without stand-ins where none stands in.
+         */
+        public Texture particleTexture(String sampler) {
+            return switch (sampler) {
+                case ShaderContract.TILE_SAMPLER -> tiles;
+                case ShaderContract.VOLUME_SAMPLER -> volumes;
+                case ShaderContract.GAME_LIGHT_SAMPLER -> gameLight;
+                case ShaderContract.GAME_LIGHT_WITHOUT_SAMPLER -> standIn() ? gameLightWithout : gameLight;
+                default -> throw new IllegalArgumentException("No texture in the pass for the sampler " + sampler);
+            };
+        }
     }
 
     /** Whether this version's shader reads the ships' shadows' block ({@link ShaderContract.Block#SHIP_SHADOWS}). */
