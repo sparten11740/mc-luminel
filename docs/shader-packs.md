@@ -5,6 +5,9 @@ bloom and tone mapping like a torch's light. Luminel writes each frame's lights 
 through an include. Without this, Luminel could only paint over the pack's finished picture, so by default it draws
 nothing under a shader pack. This is version 2 of the contract.
 
+![A red and a blue light on the floor of a dark room](images/shader-pack.jpg)
+*Luminel's test pack draws a red and a blue light inside its own lighting, bloom and all.*
+
 ## Adding it to a pack
 
 1. Add one line to `shaders.properties`:
