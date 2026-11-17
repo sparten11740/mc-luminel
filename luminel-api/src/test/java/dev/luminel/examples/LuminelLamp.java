@@ -17,7 +17,7 @@ final class LuminelLamp {
             .reach(Light.reachOfLevel(14))));
     }
 
-    /** As the block entity is removed: the light goes at once. */
+    /** As the block entity is removed: the light fades out. */
     void removed() {
         light.clear();
     }

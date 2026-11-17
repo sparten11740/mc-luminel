@@ -20,7 +20,7 @@ public final class LightHandle {
         LuminelApi.engine().set(this, light);
     }
 
-    /** Takes the light away; a removed handle does nothing. */
+    /** Takes the light away, fading it out over three ticks where drawn; a removed handle does nothing. */
     public void remove() {
         LuminelApi.engine().remove(this);
     }

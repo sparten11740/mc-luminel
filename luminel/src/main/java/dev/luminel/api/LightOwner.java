@@ -28,7 +28,7 @@ public final class LightOwner {
         return new LightGroup(this);
     }
 
-    /** Takes away every light of every group of the mod; their handles are removed. */
+    /** Takes away every light of every group of the mod, as {@link LightGroup#clear()} does. */
     public void clear() {
         LuminelApi.engine().clear(this);
     }

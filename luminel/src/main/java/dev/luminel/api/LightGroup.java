@@ -126,7 +126,10 @@ public final class LightGroup {
         return LuminelApi.engine().shown(this, position);
     }
 
-    /** Takes every light away, removing their handles; does nothing before the first light, on any thread. */
+    /**
+     * Takes every light away, each fading out over three ticks where drawn, and removes their handles; does nothing
+     * before the first light, on any thread.
+     */
     public void clear() {
         if (beforeFirstLight()) {
             return;

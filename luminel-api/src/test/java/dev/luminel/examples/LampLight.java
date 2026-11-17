@@ -15,7 +15,7 @@ final class LampLight {
         light.set(List.of(PointLight.at(x, y, z).colour(0xFFAA33).reach(Light.reachOfLevel(14))));  // 0xRRGGBB, blocks
     }
 
-    /** As the block entity is removed: the light goes at once. */
+    /** As the block entity is removed: the light fades out. */
     void removed() {
         light.clear();
     }
