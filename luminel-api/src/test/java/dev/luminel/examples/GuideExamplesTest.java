@@ -22,8 +22,9 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * The guide's Java examples, held verbatim in this package so they compile against the public API alone, run against
- * the test kit: each must still hand Luminel, and pose its lights, as its section teaches.
+ * The guide's Java examples, held verbatim in this package so they compile against the public API alone, and the
+ * lamps its prose describes, run against the test kit: each must still hand Luminel, and pose its lights, as its
+ * section teaches.
  */
 @Tag("startsApi")
 class GuideExamplesTest {

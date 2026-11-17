@@ -98,7 +98,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   their colours into a full hue and an intensity by hand.
 - **Moving things**: `group.follow(PoseSource)`, `boolean pose(float partialTick, Matrix4d localToWorld)`, asked just
   before the pass, the group's lights given in the contraption's or plot's own coordinates; false hides the group, and
-  so does a pose that throws, logged once for the group, so one mod's bug never stops the frame for the others.
+  so does a pose that throws, logged once for the group, so one mod's bug never stops the frame for the others. A
+  pose reads its entity afresh each frame, as the game makes a new player on respawn (the guide's flashlight).
   Sable's ships need no pose (decided 15 November 2026): a light at a block of a ship's plot, where a block entity
   aboard has its own position, in a group without a pose, is drawn where the ship shows that block, Luminel finding
   the ship through Sable's companion API by reflection (`compat/Sable`) and placing it by the pose Sable draws it by;
