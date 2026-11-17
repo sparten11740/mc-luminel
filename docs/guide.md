@@ -257,7 +257,7 @@ final class LuminelHalos {
 
     /** Called once as the client starts, where Luminel is in use. */
     static void register(Halos halos) {
-        drawing = LuminelApi.drawAfterLights(frame -> halos.draw(frame.additiveQuads()));
+        drawing = LuminelApi.drawAfterLights(frame -> halos.draw(frame.quads()));
     }
 
     /** Whether the mod's own render hook draws the halos this frame: whenever Luminel will not call. */
@@ -290,10 +290,12 @@ final class LuminelHalos {
   Otherwise draw the halo from your own render hook.
 - `corner(x, y, z, argb)` adds a corner at a place in the world, four to a quad, colours blended between them. Quads
   show from both sides and hide behind nearer blocks. Lift one 0.002 off the face it lies on.
-- `additiveQuads()` only add light, for a halo or a glow. `quads()` blend by their alpha, pulling what lies behind
-  towards their colour, so a white floor goes darker: they suit a marker. Both go under water and glass, which tint
-  them; as they write no depth, even glass farther back covers a glow hung in mid-air. `overlayQuads()`, for a
-  placement preview or a selection box, show over water and glass.
+- `quads()` blend by their alpha, pulling what lies behind towards their colour; `additiveQuads()` only add light,
+  for a glow over dark surfaces or one you want always. Blend the fallback halo of a light that stands in: where it
+  shows, the block's own game light is still on the floor, and blending turns it the light's colour where adding
+  washes it out towards white. Both go under water and glass, which tint them; as they write no depth, even glass
+  farther back covers a glow hung in mid-air. `overlayQuads()`, for a placement preview or a selection box, show over
+  water and glass.
 - Quads are drawn back to front by their middles, so split a long one that overlaps others. Past `LitQuads.max()` a
   frame, every mod's together, the last added are dropped: add those you most want first, and ask `room(n)` before a
   shape of n quads. A placement preview asks `room(3)` and adds the faces of its block that face the camera.

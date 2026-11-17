@@ -217,6 +217,11 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   0.15 ms against 0.10 to 0.14 at the cap), so a partial order would be enough for the picture but saves nothing.
   Sorting by middles can still put a large quad over a small one that lies in front of part of it; only cutting quads
   would fix that.
+- **A halo's batch** (17 November 2026, from a consumer's readings): the fallback halo of a light that stands in is
+  blended (`quads()`), not added. Where it shows, past the cap or during a fade, nothing stands in for the block's
+  warm game light, which added colour clips channel by channel towards pink-white, as it greyed particles; blended,
+  it pulls towards the light's colour, matches a halo drawn without Luminel and keeps a crossfade flat (103.8
+  throughout). Added quads suit a glow over dark surfaces or one wanted always (docs/guide.md 7).
 - **Overlay quads** (decided 17 November 2026, at the owner's request). `quads()` go ahead of translucent blocks so
   that a halo on a face shows through water; a placement preview, a selection box or a marker wants the opposite, its
   own colour over water and glass. `LitFrame.overlayQuads()` is a second batch of the same `LitQuads`: the same

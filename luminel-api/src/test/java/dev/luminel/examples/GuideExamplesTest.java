@@ -174,7 +174,9 @@ class GuideExamplesTest {
         assertFalse(LuminelHalos.drawnInOwnPass());
         LitFrame frame = new LitFrame(new Matrix4f(), 4, 64, -2, 0.5F);
         luminel.callAfterLights(frame);
-        assertEquals(4, frame.additiveQuads().size(), "a strip each side of the lamp");
+        assertEquals(4, frame.quads().size(), "a strip each side of the lamp");
+        assertEquals(Corner.blended(0x30FFAA33), TestLuminel.corners(frame).get(0).argb(),
+            "blended, recolouring the game light the halo shows over");
         luminel.status(LuminelApi.status().afterLights(false));
         assertTrue(LuminelHalos.drawnInOwnPass(), "Luminel does not call, so the mod's own hook draws");
         LitFrame uncalled = new LitFrame(new Matrix4f(), 4, 64, -2, 0.5F);
@@ -196,11 +198,11 @@ class GuideExamplesTest {
     @Test
     void aHaloIsFullByItsLampAndGoneAtItsEdge() {
         LitFrame frame = new LitFrame(new Matrix4f(), 4, 64, -2, 0F);
-        LuminelHalos.floor(frame.additiveQuads(), 4.5, 64.5, -1.5, 0xFFAA33, 0.5F);
+        LuminelHalos.floor(frame.quads(), 4.5, 64.5, -1.5, 0xFFAA33, 0.5F);
         List<Corner> corners = TestLuminel.corners(frame);
-        assertEquals(new Corner(4, 64.5, -2, Corner.added(0x30FFAA33)), corners.get(0),
-            "the first corner half a block north-west of the lamp, adding alpha 96 at half strength");
-        assertEquals(new Corner(3, 64.5, -3, 0), corners.get(3), "the fourth at the halo's edge, adding nothing");
+        assertEquals(new Corner(4, 64.5, -2, Corner.blended(0x30FFAA33)), corners.get(0),
+            "the first corner half a block north-west of the lamp, alpha 96 at half strength");
+        assertEquals(new Corner(3, 64.5, -3, 0), corners.get(3), "the fourth at the halo's edge, clear");
     }
 
     @Test
