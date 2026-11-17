@@ -30,7 +30,7 @@ import org.junit.jupiter.api.Test;
 /**
  * The kit as a mod's test meets it: reset by each start, it holds lights by owner, group and position, runs leases and
  * flashes by the tick, shows lights as told where the status draws them, and calls the drawings after the lights
- * while the status says so, their handles saying which it calls.
+ * while the status says so, their handles saying which it calls, until it drops them.
  */
 class TestLuminelTest {
     private static final PointLight RED = PointLight.at(1, 2, 3).colour(0xFF0000);
@@ -180,6 +180,22 @@ class TestLuminelTest {
         luminel.status(LuminelApi.status().afterLights(false));
         assertFalse(kept.called(), "not called while the status says the moment is not announced");
         kept.remove();
+    }
+
+    @Test
+    void droppedDrawingsAreNoLongerCalledAsIfTheyHadThrownWhileThoseHandedOverLaterAre() {
+        List<String> called = new ArrayList<>();
+        LitDrawing dropped = LuminelApi.drawAfterLights(frame -> called.add("dropped"));
+        assertSame(luminel, luminel.dropAfterLights());
+        assertFalse(dropped.called(), "the mod's own pass takes over");
+        assertEquals(List.of("after lights"), luminel.calls(), "Luminel dropping a drawing is no call of the mod's");
+        LitDrawing later = LuminelApi.drawAfterLights(frame -> called.add("later"));
+        TestLuminel.start();
+        assertFalse(dropped.called(), "a reset hands nothing back");
+        assertTrue(later.called(), "a reset keeps the drawings");
+        luminel.callAfterLights(new LitFrame(new Matrix4f(), 0, 0, 0, 0F));
+        assertEquals(List.of("later"), called);
+        luminel.dropAfterLights();
     }
 
     @Test

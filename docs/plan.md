@@ -391,6 +391,12 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   comparing lights, flashes, handles and settings after each step and tick (16 November 2026, after an independent
   review found them drifting). It draws no frames, so a flash's ticks run from its placing, it keeps every light
   placed, and a drawing after the lights that throws is dropped as in Luminel but its failure thrown to the test.
+  `dropAfterLights()` (0.1.0-alpha.9, asked for by a consumer) drops every drawing as Luminel drops one that throws,
+  so a mod's test sees its own pass take over, which it could not stage before: its drawing's handle is its own and
+  its drawing never throws on cue; and its test classes start without the drawings of those before them, where each
+  had handed over a drawing that did nothing and removed it after. `reset()` still keeps drawings, so code handing
+  its drawing over once a JVM, as the guide teaches, and the tests already written keep working. Rejected: a frame
+  whose corners throw, which tests the mod's catch rather than Luminel's and needs a hook in `LitFrame`.
 - Maven: `publishToMavenLocal` now, the api jar with its sources and javadoc jars (both licences in each), so a mod's
   IDE shows the API's own words; the api jar attached to releases later; a public repository later still.
 

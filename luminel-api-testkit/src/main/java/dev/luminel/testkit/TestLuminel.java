@@ -92,7 +92,8 @@ public final class TestLuminel {
     /**
      * Puts the kit back as a test begins: every light and flash taken away and handle removed, as leaving a level does,
      * no calls noted, and the status and fades back to their defaults. Groups keep their settings and what was handed
-     * to {@link LuminelApi#drawAfterLights} stays, as the API hands both over only once.
+     * to {@link LuminelApi#drawAfterLights} stays, as the API hands both over only once; {@link #dropAfterLights}
+     * drops the drawings.
      */
     public void reset() {
         groups.values().forEach(this::clear);
@@ -194,6 +195,16 @@ public final class TestLuminel {
         if (first != null) {
             throw (LinkageError) first;
         }
+    }
+
+    /**
+     * Drops every drawing handed to {@link LuminelApi#drawAfterLights}, as Luminel drops one that throws: its handle's
+     * {@code called()} is false from then on, so a test can see the mod's own pass take over, or start without the
+     * drawings of tests before it.
+     */
+    public TestLuminel dropAfterLights() {
+        afterLights.clear();
+        return this;
     }
 
     /** The first failure, with a later one noted as suppressed by it. */
