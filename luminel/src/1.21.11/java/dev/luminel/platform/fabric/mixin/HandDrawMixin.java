@@ -36,6 +36,15 @@ abstract class HandDrawMixin {
     private void luminel$afterHand(CallbackInfo callback) {
         HandLight.drawing(false);
     }
+    //? if <26.2 {
+
+    /** Before 26.2 the hand's drawing ends with the one flush of renderLevel's buffers; its return is a fallback. */
+    @Inject(method = HAND_DRAWN_IN, require = 0, at = @At(value = "INVOKE", shift = At.Shift.AFTER,
+        target = "Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;endBatch()V"))
+    private void luminel$handFlushed(CallbackInfo callback) {
+        HandLight.drawing(false);
+    }
+    //?}
     //? if >=26.1 {
     /*
 
