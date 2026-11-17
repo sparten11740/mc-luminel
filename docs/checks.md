@@ -1378,3 +1378,55 @@ Not played: 26.1.2 and 26.2, and Fabric (its jars build and its nodes compile; t
 the game's own names, not NeoForge's); Sodium, Embeddium or a shader pack; a resource pack with textures larger than
 16 pixels, or one changed in play beyond the shaders' reload; biomes other than the flat world's plains, so a tinted
 block only in one tint; more than 255 sets of colours in the window.
+
+## Particles, 17 Nov 2026
+
+The particle shader (docs/plan.md 5): the game's particles take the lights in their own vertex shader. `particles`
+bursts each kind from the server at its own spot 2 blocks over the pad, seen level from 4 blocks west against a black
+wall out of the lights' reach, the mean of six bursts; redness, 0 to 255, against the same particles without the
+light, and smoke a block from a red light of intensity 3 and reach 8 by its brightest channel against noon's:
+
+| | white dust, light before it | behind it | campfire smoke | smoke, strong light: redness, brightest, noon |
+|---|---|---|---|---|
+| 1.21.11 NeoForge | +70 to +79 | +44 to +63 | +14 to +39 | +6 to +8, 11 to 13, 20 to 22 |
+| 1.21.11 NeoForge, Fabulous | +79 | +56 | +14 | +6, 11, 20 |
+| 26.3 NeoForge | +83 | +54 | +31 | +7, 13, 21 |
+| 26.3 NeoForge, improved transparency | +67 | +55 | +29 | +9, 15, 24 |
+| 1.21.1 NeoForge | +84 | +60 | +22 | +7, 13, 18 |
+| 1.21.1 NeoForge, Sable 2.0.6 | +51 | +50 | +29 | +6, 12, 18 |
+| 1.21.1 Fabric | +89 | +60 | +37 | +7, 14, 17 |
+
+Held off (`luminel:particles off`) the dust and the campfire smoke read within 3 of none, but for 26.3: there the
+game draws opaque particles before the lights' pass, which, while they were left to it, lit the dust from before it
+(+90 to +97) and not from behind (-1), and the smoke by the strong light brighter than at noon (32 against 20), so
+they now take the particle shader too, lit by the frame before's lights; and with improved transparency the second
+pass lights the campfire's smoke as it lights rain (+23 held off). Flames, end rods' and electric sparks, each
+brightening its spot by 9 to 27 by their own light, kept their blueness within 5 beside a blue light on every row.
+The campfire smoke's readings scatter as its puffs drift off the spot; the screenshots show each puff pink through.
+
+Screenshots (1.21.11, 26.3 and 1.21.1 NeoForge): white dust a block from a red light pink, held off the moon's grey
+blue; the campfire's puff pink-red, held off grey; grey smoke a block from the strong red light dark red, no flash;
+flames, end rods and sparks as they are. On 26.3 the dust lit by the first pass, held off, is a flatter, hotter pink.
+
+Cost, by a GPU timer round the game's particle draw (taken for the measurement, not kept), 16,384 white dust at the
+game's cap among the lights, 1.21.11 NeoForge, no other client running:
+
+| lights, reach 8 | lit | held off |
+|---|---|---|
+| 64, with shadows | 0.79 to 0.87 ms | 0.25 ms |
+| 64, shadows off | 0.45 ms | 0.26 ms |
+| 16, with shadows | 0.36 ms | 0.26 ms |
+| 1, with shadows | 0.18 ms | 0.22 ms |
+
+So the shader costs about 0.1 ms at the cap among 16 lights and 0.55 to 0.6 ms among 64 that each reach every
+particle, two thirds of it their shadow entries; one light is within the timer's error. The frame, bound by the
+particles' ticking (17 ms a tick) and the hidden window's 30 frames a second, read 34.5 ms lit and held off alike.
+
+On 1.21.1 NeoForge the swap first never happened: the mixin named `ParticleEngine.render` alone, which picked the
+game's own overload, which only hands on to NeoForge's; it now names NeoForge's.
+
+Held: `particles` on every row above, `quiet` with Sable (the 1.21.1 particle shader, version 330, links with the
+game's particle fragment shader, version 150, under Veil); every check on 1.21.11 NeoForge; the smoke checks, `walls`,
+`glass`, `water`, `dim-wall`, `stand-in` and `mounted` on 26.3 NeoForge (`dark-wall` too) and on 1.21.1 NeoForge with
+Sable, after the light shader's includes were split. Not played: Fabric beyond 1.21.1, 26.1.2 and 26.2, Sodium,
+Embeddium, Iris without a pack, a resource pack replacing the particle shaders, mods' own particle render types.
