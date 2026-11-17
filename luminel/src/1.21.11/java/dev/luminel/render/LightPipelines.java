@@ -8,6 +8,9 @@ import dev.luminel.Luminel;
 import dev.luminel.render.ShaderContract.Block;
 import java.util.List;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.Map;
+import java.util.Set;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 //? if <26.1 {
@@ -66,6 +69,8 @@ public final class LightPipelines {
     /*private static final BlendFunction PREMULTIPLIED =
         new BlendFunction(BlendFactor.ONE, BlendFactor.ONE_MINUS_SRC_ALPHA);
     *///?}
+    /** The samplers each pipeline drawing Luminel's shaders names, which its pass binds alone. */
+    private static final Map<RenderPipeline, Set<String>> SAMPLERS = new IdentityHashMap<>();
     /** The shaders, the vertex and the fragment shader under the same name. */
     private static final Identifier SHADER = Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "core/depth_lights");
     /** The particle vertex shader with the lights, which the game's own particle fragment shader follows. */
@@ -166,7 +171,7 @@ public final class LightPipelines {
         /*builder.withColorTargetState(translucent ? new ColorTargetState(BlendFunction.TRANSLUCENT)
             : ColorTargetState.DEFAULT);
         *///?}
-        return builder.build();
+        return named(builder.build(), ShaderContract.particleSamplers());
     }
 
     /** Names the uniform blocks and samplers a pipeline's shader reads, as its version takes them. */
@@ -189,6 +194,17 @@ public final class LightPipelines {
         *///?}
     }
 
+    /** The samplers a pipeline drawing Luminel's shaders names, which its pass binds alone. */
+    public static Set<String> samplers(RenderPipeline pipeline) {
+        return SAMPLERS.get(pipeline);
+    }
+
+    /** Notes the samplers a pipeline just built names. */
+    private static RenderPipeline named(RenderPipeline pipeline, List<String> samplers) {
+        SAMPLERS.put(pipeline, Set.copyOf(samplers));
+        return pipeline;
+    }
+
     /** The pipeline drawing the lightmap the first-person hand is drawn by ({@link HandLight}). */
     public static RenderPipeline handLight() {
         return HAND_LIGHT;
@@ -204,16 +220,17 @@ public final class LightPipelines {
             .withVertexShader(Identifier.withDefaultNamespace("core/screenquad"))
             .withFragmentShader(HAND_SHADER)
             .withShaderDefine(ShaderContract.MAX_LIGHTS_DEFINE, LightBlocks.MAX_LIGHTS);
-        read(builder, Block.LIT_POINTS.stream().map(Block::shaderName).toList(),
-            samplers(ShaderContract.handSamplers(), ShaderContract.TILE_SAMPLER));
+        List<String> samplers = samplers(ShaderContract.handSamplers(), ShaderContract.TILE_SAMPLER);
+        read(builder, Block.LIT_POINTS.stream().map(Block::shaderName).toList(), samplers);
         //? if <26.1 {
         builder.withDepthWrite(false).withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST);
         //?} else
         /*builder.withColorTargetState(ColorTargetState.DEFAULT);*/
         //? if <26.2 {
-        return builder.withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES).build();
+        return named(builder.withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES).build(),
+            samplers);
         //?} else
-        /*return builder.withPrimitiveTopology(PrimitiveTopology.TRIANGLES).build();*/
+        /*return named(builder.withPrimitiveTopology(PrimitiveTopology.TRIANGLES).build(), samplers);*/
     }
 
     /** The pipeline drawing mods' quads, faded by the game's fog or not. */
@@ -298,7 +315,7 @@ public final class LightPipelines {
         /*builder.withColorTargetState(new ColorTargetState(standIn ? Optional.empty() : Optional.of(SCREENED),
             TARGET_FORMAT, ColorTargetState.WRITE_COLOR));
         *///?}
-        return builder.build();
+        return named(builder.build(), samplers);
     }
 
     /** Coloured quads through the game's lightning shader, which fades a colour by the fog. */

@@ -20,7 +20,8 @@ import org.junit.jupiter.api.Test;
 /**
  * The pipelines of the light shader, the first pass, the second and each variant, and of the hand's lightmap, against
  * what their shaders' stages declare under each pipeline's defines: the uniform blocks, and the samplers this version
- * asks a pipeline to name ({@link ShaderDeclarations#samplersNamed}).
+ * asks a pipeline to name ({@link ShaderDeclarations#samplersNamed}); and each of Luminel's passes binding just the
+ * samplers its pipeline names.
  */
 class LightPipelinesTest {
     /** The light shader's pipelines, each a variant of it, as {@link LightPipelines} names them. */
@@ -47,6 +48,20 @@ class LightPipelinesTest {
     void theHandsPipelineNamesWhatItsShaderDeclares() throws IOException {
         RenderPipeline hand = LightPipelines.handLight();
         assertNamesWhatItsStagesAsk(hand, ShaderDeclarations.of(HAND_SHADER, defines(hand)));
+    }
+
+    /** The light shader's, the hand's and the particles' pipelines; the mods' quads' bind none of Luminel's samplers. */
+    @Test
+    void eachPassBindsTheSamplersItsPipelineNames() {
+        Set<String> luminels = new HashSet<>(ShaderContract.samplers(true));
+        luminels.add(ShaderContract.DEPTH_BEFORE_SAMPLER);
+        List<RenderPipeline> quads = List.of(LightPipelines.quads(true), LightPipelines.quads(false));
+        for (RenderPipeline pipeline : LightPipelines.all()) {
+            Set<String> named = namedSamplers(pipeline);
+            named.retainAll(luminels);
+            assertEquals(quads.contains(pipeline) ? null : named, LightPipelines.samplers(pipeline),
+                pipeline.getLocation().toString());
+        }
     }
 
     /** Holds the blocks and samplers a pipeline names to those its stages declare and ask for. */

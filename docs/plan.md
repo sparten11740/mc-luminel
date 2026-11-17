@@ -1097,7 +1097,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   pass's plain light, where the first never reached them (read from the game's source, not played). Its pipeline,
   like the hand's lightmap's, names only the samplers its shader reads before 26.2, as OpenGL drops the rest and
   warns of each named, and from 26.2 every one it declares, as Vulkan refuses a pipeline without one (from 26.2's
-  source; 26.2 asked for Vulkan started on OpenGL here, so not played).
+  source; 26.2 asked for Vulkan started on OpenGL here, so not played). Each pass binds only the samplers its
+  pipeline names (`LightPipelines.samplers`), so the second pass in a frame with a light standing in leaves the
+  stand-in grid it does not name unbound.
 - **Fabulous graphics** (17 November 2026; 1.21.1 to 26.2): the game draws translucent terrain into a target of its
   own, its depth begun as a copy of the main target's, and composites the targets by depth afterwards. The second
   pass goes into that target once the terrain is in it, reading its depth against the main target's, which stays as

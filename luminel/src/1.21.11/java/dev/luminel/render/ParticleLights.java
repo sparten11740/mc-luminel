@@ -2,7 +2,7 @@ package dev.luminel.render;
 
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.systems.RenderPass;
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 
 /**
  * The lights on the game's particles from 1.21.11: once lights are drawn, the game draws its particles by Luminel's
@@ -13,8 +13,11 @@ import java.util.function.Consumer;
  * should they not apply, particles keep the game's light alone.
  */
 public final class ParticleLights {
-    /** What gives a render pass what Luminel's particle shader reads, while the frame's particles are lit; or null. */
-    private static Consumer<RenderPass> binding;
+    /**
+     * What gives a render pass what the particle pipeline drawing in it names, while the frame's particles are lit; or
+     * null.
+     */
+    private static BiConsumer<RenderPass, RenderPipeline> binding;
     /** The render pass the game is drawing particles in. */
     private static RenderPass drawing;
     /** How many layers of particles have been drawn by Luminel's pipelines since last asked. */
@@ -28,7 +31,7 @@ public final class ParticleLights {
     }
 
     /** Has the frame's particles lit from now on by what {@code bind} gives their render pass, or unlit for null. */
-    static void light(Consumer<RenderPass> bind) {
+    static void light(BiConsumer<RenderPass, RenderPipeline> bind) {
         binding = bind;
         drawing = null;
         beforeLights = false;
@@ -53,7 +56,7 @@ public final class ParticleLights {
         if (ours == null) {
             return game;
         }
-        binding.accept(drawing);
+        binding.accept(drawing, ours);
         swapped++;
         marked |= LightPipelines.marks(ours);
         return ours;

@@ -92,8 +92,9 @@ the build: change the example and its copy together, and the guide's prose with 
   maths and the packing's layout, the light shader's pipelines, each variant, the particle shader's and the hand's
   lightmap's against what their shaders, with what they import, declare under each pipeline's defines: the blocks
   it binds and the samplers it names, from 26.2 every one declared, before only those read, as OpenGL keeps no
-  other (on 1.21.1 the core shader programs, the light shader's among them, listing exactly those), and whose
-  particle shaders are in use (a resource pack replacing one keeping them), and the packs'
+  other (on 1.21.1 the core shader programs, the light shader's among them, listing exactly those), each of those
+  passes and the particles' binding just the samplers its pipeline names, and whose particle shaders are in use (a
+  resource pack replacing one keeping them), and the packs'
   block
   lights: a file read (an entry as Bedrock writes one, reach by light level, the states a light holds for, a light
   turned with its block's facing, each mistake with its line at the cost of its light alone) and the lights placed
