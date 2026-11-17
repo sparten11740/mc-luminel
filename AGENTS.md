@@ -365,9 +365,9 @@ the build: change the example and its copy together, and the guide's prose with 
   shader pack or standing every backend down under one, as the player's setting does; and `luminel:shadows on|off`, as
   the player's setting `shadows` does; and `luminel:shipshadows on|off`, letting the blocks of Sable's ships stop light
   or holding ships' shadows off; `luminel:gamefog on|off`, fogging our renderer's lights by the game's fog or not;
-  `luminel:translucents on|off`, lighting translucent geometry by our renderer's second pass or leaving it unlit (the
-  status's `translucents` says whether it is lit, and `shader_transparency` whether the game draws with Fabulous
-  graphics or 26.3's improved transparency);
+  `luminel:translucents on|off`, lighting translucent geometry by our renderer's second pass or leaving it unlit, as
+  the player's setting `translucents` does (the status's `translucents` says whether it is lit, and
+  `shader_transparency` whether the game draws with Fabulous graphics or 26.3's improved transparency);
   `luminel:smooth on|off`, easing the script's lights between ticks or drawing each as
   set; `luminel:pose ship <x,y,z>|none`, having the script's lights follow, from the next frame, the pose of the Sable
   ship whose plot holds that place, in its plot's coordinates, as a mod's own pose may, or no pose (`ShipPose`);
@@ -481,8 +481,9 @@ the build: change the example and its copy together, and the guide's prose with 
   holds a listed item in a hand or is one dropped, with its one light, the farther reaching; `render/PackLights`
   holds the loader and both, which the client tells of ticks, frames, chunks, blocks and leaving a level;
   `client/ClientConfig` the player's settings in `config/luminel.json` (`backend`: `auto` or a backend's id;
-  `drawUnderShaderPacks`, false by default; `shadows`, true by default; `maxLights`, `auto` by default, the backend's
-  own cap, or fewer lights drawn at once; a key it does not know passed over);
+  `drawUnderShaderPacks`, false by default; `shadows`, true by default; `translucents`, true by default, false leaving
+  translucent geometry unlit by the second pass; `maxLights`, `auto` by default, the backend's own cap, or fewer
+  lights drawn at once; a key it does not know passed over);
   `render/DepthLights` our renderer, the backend `depth`, the same on every version: it keeps what the pass reads
   (the grids below, the volumes, the tiles, their textures), is told of chunks, blocks and light, runs each frame's
   sequence and frees it all when another backend takes over, through `render/DepthGpu`, the GPU calls each tree's

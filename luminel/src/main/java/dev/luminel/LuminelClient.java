@@ -121,10 +121,12 @@ public final class LuminelClient {
         selector.drawUnderShaderPacks(config.drawUnderShaderPacks());
         framePick = new FramePick(selector);
         shadows = config.shadows();
+        depthLights.translucents(config.translucents());
         this.config = config;
         Luminel.LOGGER.info("Luminel started; backends {}, best first; Iris {}; lights under shader packs {}; shadows"
-            + " {}; at most {} lights drawn; {}", selector.ids(), iris.present() ? "present" : "absent",
-            config.drawUnderShaderPacks() ? "drawn" : "not drawn", shadows ? "on" : "off",
+            + " {}; translucents {}; at most {} lights drawn; {}", selector.ids(),
+            iris.present() ? "present" : "absent", config.drawUnderShaderPacks() ? "drawn" : "not drawn",
+            shadows ? "on" : "off", config.translucents() ? "on" : "off",
             config.maxLights() == ClientConfig.BACKENDS_CAP ? "as many as the backend takes" : config.maxLights(),
             sable.describe());
         if (config.preferredBackend() != null && !selector.ids().contains(config.preferredBackend())) {
@@ -409,6 +411,11 @@ public final class LuminelClient {
     /** Turns shadows on or off from the next frame, until the game restarts, whatever the settings say. */
     public void shadows(boolean on) {
         shadows = on;
+    }
+
+    /** Whether translucent geometry is lit by a second pass: our renderer draws, outside a shader pack, with it on. */
+    public boolean translucentsLit() {
+        return active == depthLights && !shaderPackInUse && depthLights.lightsTranslucents();
     }
 
     /** Shows each frame's lights from the next frame on to what watches them, or to nothing for null. */

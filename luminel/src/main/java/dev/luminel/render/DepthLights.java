@@ -78,7 +78,7 @@ public final class DepthLights implements Backend {
     private boolean shipShadowsOn = true;
     /** Whether the lights are fogged as the game fogged the surfaces they light; the play tests hold it off. */
     private boolean gameFogOn = true;
-    /** Whether translucent geometry is lit by a second pass where the version has one; the play tests hold it off. */
+    /** Whether translucent geometry is lit by a second pass where the version has one: the setting, or a command's. */
     private boolean translucentsOn = true;
     /** The frame whose second pass is to come, from the first until it is drawn, and what it reads; null for none. */
     private Frame translucentFrame;
@@ -457,8 +457,13 @@ public final class DepthLights implements Backend {
         gameFogOn = on;
     }
 
-    /** Whether a second pass lights translucent geometry now: where the version has one and it is not held off. */
+    /** Whether translucent geometry is to be lit by a second pass: the player's setting, or a command's. */
     public boolean translucents() {
+        return translucentsOn;
+    }
+
+    /** Whether a second pass lights translucent geometry outside a shader pack: the version has one, and it is on. */
+    public boolean lightsTranslucents() {
         return translucentsOn && gpu.translucentsFollow();
     }
 
@@ -467,7 +472,7 @@ public final class DepthLights implements Backend {
         return gpu.shaderTransparency();
     }
 
-    /** Lights translucent geometry by a second pass from the next frame, or leaves it unlit, as the play tests do. */
+    /** Lights translucent geometry by a second pass from the next frame, or leaves it unlit, until restart. */
     public void translucents(boolean on) {
         translucentsOn = on;
     }

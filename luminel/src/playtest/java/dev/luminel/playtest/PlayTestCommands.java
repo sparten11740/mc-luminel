@@ -130,8 +130,8 @@ public final class PlayTestCommands {
             .field("ship_shadows", "whether the blocks of Sable's ships stop light: the backend drawing draws ships'"
                 + " shadows, and luminel:shipshadows has not held them off")
             .field("translucents", "whether a second pass lights translucent geometry drawn after the lights, as water"
-                + " and stained glass: our renderer draws, where the version has that pass, and luminel:translucents"
-                + " has not held it off")
+                + " and stained glass: our renderer draws, where the version has that pass, and neither the player's"
+                + " setting translucents nor luminel:translucents has turned it off")
             .field("shader_transparency", "whether the game's transparency by shader is on: Fabulous graphics, or"
                 + " 26.3's improved transparency")
             .field("block_lights", "the lights resource packs give blocks: the blocks and tags listed, and while any"
@@ -231,7 +231,8 @@ public final class PlayTestCommands {
             .group(HELP_GROUP)
             .keyword("setting", ON, OFF)
             .help("from the next frame has Luminel's own renderer light translucent geometry by its second pass, or"
-                + " leave it unlit, so that a check of lit water or glass can be seen to fail")
+                + " leave it unlit, as the player's setting translucents does, so that a check of lit water or glass"
+                + " can be seen to fail")
             .field("setting", "on or off, as asked")
             .field("translucents", "whether translucent geometry is lit now, as the status will say")
             .example("luminel:translucents off"));
@@ -347,7 +348,7 @@ public final class PlayTestCommands {
             .put("ship_blocks", client.depthLights().shipGrids().blocksStoppingLight())
             .put("ship_shadows", client.depthLights().shipShadows()
                 && client.activeBackend().capabilities().shipShadows())
-            .put("translucents", translucentsLit())
+            .put("translucents", client.translucentsLit())
             .put("shader_transparency", client.depthLights().shaderTransparency())
             .put("block_lights", client.blockLights().report())
             .put("entity_lights", client.entityLights().report())
@@ -556,13 +557,7 @@ public final class PlayTestCommands {
     private Result translucents(CommandContext context, Args args) {
         boolean on = args.word("setting").equals(ON);
         client.depthLights().translucents(on);
-        return Result.ok(new Fields().put("setting", on ? ON : OFF).put("translucents", translucentsLit()));
-    }
-
-    /** Whether our renderer draws, outside a shader pack, and lights translucent geometry by a second pass. */
-    private boolean translucentsLit() {
-        return client.activeBackend() == client.depthLights() && !client.shaderPackInUse()
-            && client.depthLights().translucents();
+        return Result.ok(new Fields().put("setting", on ? ON : OFF).put("translucents", client.translucentsLit()));
     }
 
     /** What luminel:entityshadows answers: how many of the nearest lights of items and entities cast shadows. */

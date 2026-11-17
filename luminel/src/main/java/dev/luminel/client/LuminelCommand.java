@@ -34,9 +34,9 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The client command {@code /luminel}, for trying the library out and debugging mods' lights: it places test lights
- * through the public API as any mod would, holds the backend, shader-pack and shadow settings until the game restarts,
- * and reports what is drawn and why. The same on every loader, each handing it its own command source type
- * ({@code S}).
+ * through the public API as any mod would, holds the backend, shader-pack, shadow and translucents settings until the
+ * game restarts, and reports what is drawn and why. The same on every loader, each handing it its own command source
+ * type ({@code S}).
  */
 public final class LuminelCommand<S> {
     /** How far off the face looked at a light is placed, in blocks, so it is not inside the surface it lights. */
@@ -54,7 +54,7 @@ public final class LuminelCommand<S> {
     /** The words of {@code shaderpacks}. */
     private static final String DRAW = "draw";
     private static final String SKIP = "skip";
-    /** The words of {@code shadows} and {@code debug}. */
+    /** The words of {@code shadows}, {@code translucents} and {@code debug}. */
     private static final String ON = "on";
     private static final String OFF = "off";
 
@@ -126,6 +126,9 @@ public final class LuminelCommand<S> {
             .then(literal("shadows")
                 .then(literal(ON).executes(context -> shadows(context, true)))
                 .then(literal(OFF).executes(context -> shadows(context, false))))
+            .then(literal("translucents")
+                .then(literal(ON).executes(context -> translucents(context, true)))
+                .then(literal(OFF).executes(context -> translucents(context, false))))
             .then(literal("status").executes(this::status))
             .then(literal("lights").executes(context -> lights(context, null))
                 .then(argument("owner", StringArgumentType.word()).suggests(owners)
@@ -276,18 +279,28 @@ public final class LuminelCommand<S> {
         return 1;
     }
 
+    /** Lights water, glass and ice by a second pass, or leaves them unlit, until the game restarts. */
+    private int translucents(CommandContext<S> context, boolean on) {
+        client.depthLights().translucents(on);
+        feedback.success(context.getSource(), Component.literal(on
+            ? "Translucents on" + (client.translucentsLit() ? "" : ", though not lit where the lights are drawn now")
+            : "Translucents off: water and glass show only the light behind them"));
+        return 1;
+    }
+
     private int status(CommandContext<S> context) {
         LightStatus status = LuminelApi.status();
         String kinds = status.kinds().stream().map(Class::getSimpleName).sorted().collect(Collectors.joining(", "));
         int backendCap = client.activeBackend().maxLights();
         String message = String.format(Locale.ROOT, "Backend %s%s, %s, at most %d lights%s (%s); %d placed"
-            + " (%d by this command), chosen in %s; Iris %s, lights under shader packs %s, shadows %s, standing in %s",
+            + " (%d by this command), chosen in %s; Iris %s, lights under shader packs %s, shadows %s, translucents %s,"
+            + " standing in %s",
             status.backend(),
             client.selector().held() == null ? "" : " (held)", status.drawing() ? "drawing" : "not drawing",
             status.maxLights(), status.maxLights() < backendCap ? " by maxLights, of " + backendCap : "", kinds,
             client.registry().count(), testLights.count(), client.registry().choiceCost(),
             client.iris().present() ? (status.shaderPack() ? "pack in use" : "no pack") : "absent",
-            client.selector().drawsUnderShaderPacks() ? "drawn" : "skipped", shadowsName(status),
+            client.selector().drawsUnderShaderPacks() ? "drawn" : "skipped", shadowsName(status), translucentsName(),
             status.standIns() ? client.depthLights().standInsSummary() : "not drawn by this backend");
         feedback.success(context.getSource(), Component.literal(message));
         String report = client.activeBackend().report();
@@ -327,5 +340,13 @@ public final class LuminelCommand<S> {
             return ON;
         }
         return client.shadows() ? "not drawn by this backend" : OFF;
+    }
+
+    /** Whether translucents are lit, or why not: off by the player, or not where the lights are drawn now. */
+    private String translucentsName() {
+        if (client.translucentsLit()) {
+            return ON;
+        }
+        return client.depthLights().translucents() ? "not lit here" : OFF;
     }
 }

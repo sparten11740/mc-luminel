@@ -14,8 +14,9 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * The player's settings in config/luminel.json: defaults written where there is no file; the backend named put first,
- * "auto" or anything unreadable leaving the version's order; lights under shader packs only if true, shadows unless
- * false, fewer lights only if given; and an older file, with settings since dropped or added, loading as if current.
+ * "auto" or anything unreadable leaving the version's order; lights under shader packs only if true, shadows and lit
+ * translucents unless false, fewer lights only if given; and an older file, with settings since dropped or added,
+ * loading as if current.
  */
 class ClientConfigTest {
     @TempDir
@@ -29,6 +30,7 @@ class ClientConfigTest {
         assertTrue(written.contains("\"backend\": \"auto\""));
         assertTrue(written.contains("\"drawUnderShaderPacks\": false"));
         assertTrue(written.contains("\"shadows\": true"));
+        assertTrue(written.contains("\"translucents\": true"));
         assertTrue(written.contains("\"maxLights\": \"auto\""));
         assertFalse(written.contains("surfaceColour"), "the surface term is no longer a setting");
     }
@@ -36,7 +38,7 @@ class ClientConfigTest {
     @Test
     void aFileStillHoldingTheSurfaceTermLoadsAsIfItDidNot() throws IOException {
         Files.writeString(folder.resolve("luminel.json"), "{\"backend\": \"veil\", \"surfaceColour\": true}");
-        assertEquals(new ClientConfig("veil", false, true, ClientConfig.BACKENDS_CAP), ClientConfig.load(folder));
+        assertEquals(new ClientConfig("veil", false, true, true, ClientConfig.BACKENDS_CAP), ClientConfig.load(folder));
         Files.writeString(folder.resolve("luminel.json"), "{\"backend\": \"auto\", \"surfaceColour\": false}");
         assertEquals(ClientConfig.DEFAULTS, ClientConfig.load(folder));
     }
@@ -70,6 +72,15 @@ class ClientConfigTest {
         assertTrue(read("{\"backend\": \"auto\", \"drawUnderShaderPacks\": true}").shadows());
         assertTrue(read("{\"shadows\": \"off\"}").shadows());
         assertTrue(read("{\"shadows\": 0}").shadows());
+    }
+
+    @Test
+    void translucentsAreLitUnlessTheFileSaysFalse() {
+        assertFalse(read("{\"translucents\": false}").translucents());
+        assertTrue(read("{\"translucents\": true}").translucents());
+        assertTrue(read("{\"shadows\": false}").translucents());
+        assertTrue(read("{\"translucents\": \"off\"}").translucents());
+        assertTrue(read("{\"translucents\": 0}").translucents());
     }
 
     @Test

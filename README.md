@@ -18,6 +18,7 @@ Settings are in `config/luminel.json`:
 - `backend`: `auto` (the default) draws with Luminel's own renderer and `none` draws nothing. On 1.21.1 without Iris,
   `veil` hands the lights to Veil 4.3 or a later 4.x.
 - `shadows`: `false` lets light through walls and costs less.
+- `translucents`: `false` leaves water, glass and ice unlit and costs less.
 - `drawUnderShaderPacks`: `false` by default, so under an Iris shader pack Luminel draws nothing and mods show their
   own fallback. `true` paints the lights over the pack's finished picture, without its fog and bloom.
 - `maxLights`: `auto` draws as many lights as the backend can, 256 with Luminel's renderer; a slow machine may want
@@ -25,7 +26,7 @@ Settings are in `config/luminel.json`:
 
 `/luminel status` shows which backend draws and what it costs. `/luminel light red` puts a test light where you look,
 `/luminel segment cyan` lays a strip on the face you look at, and `/luminel clear` removes them. `/luminel backend`,
-`shadows` and `shaderpacks` override the settings until you restart.
+`shadows`, `translucents` and `shaderpacks` override the settings until you restart.
 
 ### Coloured vanilla lights
 
