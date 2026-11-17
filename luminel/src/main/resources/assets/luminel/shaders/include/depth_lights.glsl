@@ -195,8 +195,7 @@ struct StandIn {
     vec3 shown;
     vec3 fourths;
     vec3 strongest;
-    float strongestMost;
-    float secondMost;
+    vec3 second;
 };
 
 // Adds how far a light reaches to the sums, as far as it stands in: by distance and cone alone, as the game's light
@@ -236,13 +235,9 @@ void sumStandIn(int light, inout Lit lit, inout StandIn sum, mat4 viewToWorld) {
         vec3 squared = shown * shown;
         sum.shown += shown;
         sum.fourths += squared * squared;
-        float most = luminelBrightest(shown);
-        // The next most is the lesser of this light and the strongest so far, where that is more.
-        sum.secondMost = max(sum.secondMost, min(most, sum.strongestMost));
-        if (most > sum.strongestMost) {
-            sum.strongestMost = most;
-            sum.strongest = shown;
-        }
+        // Channel by channel, the next most is the lesser of this light and the most so far, where that is more.
+        sum.second = max(sum.second, min(shown, sum.strongest));
+        sum.strongest = max(sum.strongest, shown);
     }
     if (standsIn && distanceSquared < IN_BLOCK_SQUARED && !sum.onLightsBlock) {
         sum.onLightsBlock = inLightsBlock(light, lit, viewToWorld);
@@ -297,11 +292,11 @@ vec3 standInBase(Lit lit, StandIn sum, LuminelGameLights gameLight, int nearby, 
     return luminelStandInBase(lit.scene, gameLight, lit.faceShade, sum.direct, tint);
 }
 
-// Grows a stand-in pixel's summed lights by its base as luminelHeadroomBoost grows each, held to white, where only
-// the strongest may reach white; false, the pixel left unlit, where another might too.
+// Grows a stand-in pixel's summed lights by its base as luminelHeadroomBoost grows each, held to white, where in each
+// channel only the light most in it may reach white; false, the pixel left unlit, where another might too.
 bool grownWhole(inout Lit lit, StandIn sum) {
     vec3 grow = 1.0 + LUMINEL_HEADROOM_BOOST * lit.base;
-    if (sum.secondMost * luminelBrightest(grow) > 1.0) {
+    if (any(greaterThan(sum.second * grow, vec3(1.0)))) {
         return false;
     }
     vec3 squared = grow * grow;
@@ -436,8 +431,7 @@ void main() {
     sum.shown = vec3(0.0);
     sum.fourths = vec3(0.0);
     sum.strongest = vec3(0.0);
-    sum.strongestMost = 0.0;
-    sum.secondMost = 0.0;
+    sum.second = vec3(0.0);
     bool standIns = false;
     for (int at = nearby; at < roundCamera && !standIns; at++) {
         standIns = luminelStandsIn(Lights[at * 4 + 2]);

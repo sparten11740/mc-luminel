@@ -983,22 +983,23 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   A pixel of a stand-in frame with a light standing in among its lights reads the nine blocks of both grids once, each
   block's two bytes together (`luminelStandInLight`), and a pixel of such a frame shades each of its lights once where
   it can (`addStandIns`, since 17 November): what each shows on the surface is summed before it grows by the base it is
-  screened into, which is known only once all are shaded, with the sum of the fourth powers, the strongest whole and the
-  most the next shows. The base is then set from what those standing in delivered undimmed (`luminelStandInBase`), and
-  the sums grow by it exactly as each light grows alone, as only the strongest can reach white once the next cannot;
-  where the next can too, or a light standing in lies in the block of the pixel's surface, whose face keeps its own
-  glow, each light is shaded again and grown alone. Only where the lights standing in deliver too little to replace
-  their blocks' share does it sum how far each reaches, unshaded, to recolour what is left. Before (dense stand-ins,
-  below), it shaded the lights standing in first, only until they replaced that share (`luminelStandInEnough`), kept how
-  much of its colour each of the first 16 delivered, four to a vector, for the loop adding every light, and lit a pixel
-  again from the start once a light standing in turned out to lie in its block; until the morning of 17 November it
-  summed the reach first, for every light at every pixel, a third pass over the lights that nothing read where the share
-  was replaced wholly, as on nearly every pixel of a room lit by its strips. Kept in an array indexed as the shader
-  runs, which the GPU holds in slower memory, those deliveries cost more than shading twice (16 lamps +5.6 ms against
-  +3.5). The pass of that morning's change, by its timer, standing in against not, in ms, on 1.21.11 NeoForge in one
-  session with no other client running, each reading 120 ticks after the average was begun afresh (a scratch build, not
-  committed, timing a frame every 50 ms rather than every 250), the earlier shader against it in turn, four rounds,
-  medians; the 16 lamps from a second such session, as the first's last two rounds read every variant slower:
+  screened into, which is known only once all are shaded, with the sum of the fourth powers and, channel by channel, the
+  most any one light shows and the next most. The base is then set from what those standing in delivered undimmed
+  (`luminelStandInBase`), and the sums grow by it exactly as each light grows alone, as in a channel only the light most
+  in it can reach white once the next cannot; where the next can too, or a light standing in lies in the block of the
+  pixel's surface, whose face keeps its own glow, each light is shaded again and grown alone. Only where the lights
+  standing in deliver too little to replace their blocks' share does it sum how far each reaches, unshaded, to recolour
+  what is left. Before (dense stand-ins, below), it shaded the lights standing in first, only until they replaced that
+  share (`luminelStandInEnough`), kept how much of its colour each of the first 16 delivered, four to a vector, for the
+  loop adding every light, and lit a pixel again from the start once a light standing in turned out to lie in its block;
+  until the morning of 17 November it summed the reach first, for every light at every pixel, a third pass over the
+  lights that nothing read where the share was replaced wholly, as on nearly every pixel of a room lit by its strips.
+  Kept in an array indexed as the shader runs, which the GPU holds in slower memory, those deliveries cost more than
+  shading twice (16 lamps +5.6 ms against +3.5). The pass of that morning's change, by its timer, standing in against
+  not, in ms, on 1.21.11 NeoForge in one session with no other client running, each reading 120 ticks after the average
+  was begun afresh (a scratch build, not committed, timing a frame every 50 ms rather than every 250), the earlier
+  shader against it in turn, four rounds, medians; the 16 lamps from a second such session, as the first's last two
+  rounds read every variant slower:
 
   | 1.21.11 NeoForge | not standing in | before | now |
   |---|---|---|---|
@@ -1099,18 +1100,27 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   brings, 0.85; the shading until enough, without which nothing was kept, 0.75; each light's stand-in colour, 0.92; the
   whole stand-in path, the plain path drawn unblended, 0.46. A loop of its own for the block look, before the lights,
   cost more than it spared (1.13). What landed read 0.72 of the shader before on the wall, 0.73 with shadows, 0.75 to
-  0.77 on the 8 runs and, a second client running, 0.72 and 0.74 in the strip room without and with shadows; lit three
-  times as bright, at noon, and the strip room at noon with bright strips, where more pixels must shade again, 0.73,
-  0.80 and 0.73. The frame on the wall read 0.76 of before (13.4 to 10.2 ms, six more rounds) and in the strip room with
-  shadows 0.84 (6.8 to 5.6 ms, a second client running). On the wall 6% of pixels, round the strips, shade again;
-  re-shading wherever any light might reach white, before the strongest was kept whole, cost 13%. What is left over the
-  plain path is about half as much again: the block look, 8%; each light's colour, 8% (worked out without its hue 2%
-  less, and only where the light delivers anything no less: neither kept); both grids' reads, 3%. Shots of the wall and
-  the strip room, with and without shadows, under both shaders in turn differed by at most 2 of 255, as two shots under
-  one did, but along the row where the wall meets the floor, which two shots of one shader read up to 3 apart and the
-  two shaders up to 4. Not tried: the parts of the colour that are the light's own (how like the game's light its hue
-  is, its share and strength) worked out by the CPU, the light's four vec4s having no room left; and a cap on the lights
-  whose reach is summed, which ran on 0.1% of the wall's pixels. Not timed on 26.3 or 1.21.1.
+  0.77 on the 8 runs and, a second client running, 0.72 and 0.74 in the strip room without and with shadows; at noon,
+  the wall and the strip room, where more pixels may shade again, 0.80 and 0.73. The frame on the wall read 0.76 of
+  before (13.4 to 10.2 ms, six more rounds) and in the strip room with shadows 0.84 (6.8 to 5.6 ms, a second client
+  running). Re-shading wherever any one light might reach white, as first built, sent 6% of the wall's pixels, round the
+  strips, through every light again and cost 13%; with the strongest kept whole, by its brightest channel, none did at
+  night, and 0.8% of a wall of red and green strips at noon (below). What is left over the plain path is about half as
+  much again: the block look, 8%; each light's colour, 8% (worked out without its hue 2% less, and only where the light
+  delivers anything no less: neither kept); both grids' reads, 3%. Shots of the wall and the strip room, with and
+  without shadows, under both shaders in turn differed by at most 2 of 255, as two shots under one did, but along the
+  row where the wall meets the floor, which two shots of one shader read up to 3 apart and the two shaders up to 4. Not
+  tried: the parts of the colour that are the light's own (how like the game's light its hue is, its share and strength)
+  worked out by the CPU, the light's four vec4s having no room left; and a cap on the lights whose reach is summed,
+  which ran on 0.1% of the wall's pixels. Not timed on 26.3 or 1.21.1.
+
+  Since later on 17 November the strongest and the next are kept channel by channel, as a light is held to white channel
+  by channel: a red strip beside a green one, each near white in its own channel only, no longer sends a pixel through
+  every light again. On a wall of 64 strips standing in, red and green in turn, the pixels grown whole went from 100% to
+  100% at night and from 99.2% to 100% at noon; the pass read 0.99 at night and 0.97 at noon of the strongest kept by
+  its brightest channel (the same shader twice 1.00), six readings each with another client running, and the frame
+  times, under a load of 30 to 64, could not tell them apart (0.98 and 1.00, spread 0.85 to 1.21). Shots under both,
+  night and noon, within 1 to 3 of 255, as two under one.
 - **The game's fog** (16 November 2026, every tree): the game fogs terrain and entities in their own shaders, so
   light added to the finished picture stood out of it: at noon a red pool seen from 99% of the render distance kept
   +34 of the +34 it shows near while the pad under it had gone the fog's pale blue, and through 12 blocks of water
