@@ -20,6 +20,13 @@ float luminelHandShare(int light, vec3 facing) {
     return smoothstep(LUMINEL_HAND_SHADOWED_WHOLLY, LUMINEL_HAND_SHADOWED_FROM, along);
 }
 
+// Where the player faces, level, in view space: the view's forward along the ground, or the view's up turned a quarter
+// about its x where they look straight up or down. up is the world's up in view space.
+vec3 luminelHandFacing(vec3 up) {
+    vec3 ahead = vec3(0.0, 0.0, -1.0) + up * up.z;
+    return normalize(dot(ahead, ahead) > 1e-4 ? ahead : vec3(0.0, up.z, -up.y));
+}
+
 // A texel of the hand's lightmap: gameLight, the game's own there, with the lights reaching the eye added together as
 // the light shader adds them, each dimmed by its shadows and the player's body, no channel past white; the game's
 // alone at the block light level, blockLevel, of a glowing thing.
@@ -30,9 +37,7 @@ vec4 luminelHandLight(vec4 gameLight, float blockLevel) {
     mat4 viewToWorld = mat4(intBitsToFloat(Frame[2]), intBitsToFloat(Frame[3]), intBitsToFloat(Frame[4]),
         intBitsToFloat(Frame[5]));
     vec3 eye = vec3(0.0);
-    // Where the player faces, level: the world's up in view space, (viewToWorld[0].y, [1].y, [2].y), its y and z
-    // turned a quarter about the view's x.
-    vec3 facing = normalize(vec3(0.0, viewToWorld[2].y, -viewToWorld[1].y));
+    vec3 facing = luminelHandFacing(vec3(viewToWorld[0].y, viewToWorld[1].y, viewToWorld[2].y));
     LuminelVolumePlace at = luminelVolumePlace(eye, vec3(0.0), viewToWorld, intBitsToFloat(Frame[6].xyz));
     int mayBeShadowed = Frame[1].y != 0 ? luminelMayBeShadowed(at, Frame[11], Frame[1].w) : 0;
     vec3 sum = vec3(0.0);
