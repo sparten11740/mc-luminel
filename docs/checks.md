@@ -2154,3 +2154,29 @@ The strongest and the next most kept channel by channel, with the growing decide
 glass checks of a light standing in, `colours` and `quiet`, all held on each, `quiet` with Sable's Veil reading the
 shader. Shots of a wall of red and green strips standing in, under the shader before and this in turn, read within 3
 of 255 at night and within 1 at noon, as two shots under one did.
+
+## The partial read, 17 Nov 2026
+
+A part-filled block's cell is read by how much of its open box a place's block covers (docs/plan.md 5). Before
+(3d72194), weighed by its open share, on 26.3 NeoForge: a light lying on a slab reddened the wall of the room under it
+0.1, 0.3 and 0.6 under the ceiling by 18, 19 and 3 (on a full block 2, 3, 2), and lit from under a ceiling of slabs
+that wall read +97, +124 and +153 against +116, +144 and +157 under full blocks.
+
+`partial-blocks`, redness over the same spot unlit:
+
+| | the wall under it, a light on a slab; on a full block | the wall under a ceiling lit from under it: slabs; full blocks | the wall over each floor against the bare pad |
+|---|---|---|---|
+| 1.21.11 NeoForge | 0, 0, 0; 2, 3, 1 | +113, +141, +156; +115, +144, +157 | 0 at each |
+| 26.3 NeoForge | 0, 0, 0; 2, 3, 2 | +114, +141, +156; +116, +144, +157 | 0 at each |
+| 1.21.1 NeoForge, Sable 2.0.6 | 0, 0, 0; 1, 2, 1 | +114, +142, +156; +116, +144, +158 | 0 at each |
+
+The rest of `partial-blocks` read as in the section before, and `walls`, `mounted`, the glass and stand-in checks and
+`quiet` held on every row, with `ship-light`, `ship-cabin` and `ship-roof` on 1.21.1.
+
+Cost on 1.21.11 NeoForge (load 3 to 4, another agent's client running): 16 lights of reach 8 over a floor 17 blocks
+square of slabs among pillars a block across, whose shadows have the floor read throughout, seen from 14 blocks over
+it, the frame rate and idle cap lifted, each reading 32 seconds after the floor was swapped so the pass's timer read
+it alone: the pass 2.65, 2.65 and 2.81 ms against 1.66, 1.61 and 1.67 with 3d72194's single read, and over full blocks
+1.77, 1.80 and 2.02 against 1.74, 1.77 and 1.64; frame times by `perf 5s` 3.4, 3.2 and 3.3 ms against 2.3, 2.1 and
+2.2. Over the same floor without the pillars, where nothing is shadowed and so nothing read, frame times read the
+same over slabs as over full blocks (2.2 to 2.5 ms against 2.3 to 2.5).
