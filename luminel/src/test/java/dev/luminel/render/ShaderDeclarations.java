@@ -10,15 +10,17 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The samplers and uniform blocks one of Luminel's shaders declares as a pipeline compiles it: Luminel's includes read
- * in place, comments left out, and only the lines {@code #ifdef}, {@code #ifndef} and {@code #else} keep under the
- * pipeline's defines and those the shader makes itself.
+ * The samplers and uniform blocks one of Luminel's shaders declares as a pipeline compiles it, and the samplers it
+ * reads: Luminel's includes read in place, comments left out, and only the lines {@code #ifdef}, {@code #ifndef} and
+ * {@code #else} keep under the pipeline's defines and those the shader makes itself.
  */
 final class ShaderDeclarations {
     private static final String SHADERS = "/assets/luminel/shaders/";
@@ -30,6 +32,12 @@ final class ShaderDeclarations {
     private static final Pattern IMPORTED = Pattern.compile("<(?:(\\w+):)?([\\w./]+)>");
     private static final Pattern SAMPLER = Pattern.compile("^\\s*uniform sampler2D (\\w+);", Pattern.MULTILINE);
     private static final Pattern BLOCK = Pattern.compile("^\\s*layout\\(std140\\) uniform (\\w+)", Pattern.MULTILINE);
+    /** A function's definition up to the brace opening its body: its name. */
+    private static final Pattern FUNCTION =
+        Pattern.compile("^\\s*\\w+\\s+(\\w+)\\s*\\([^)]*\\)\\s*\\{", Pattern.MULTILINE);
+    private static final Pattern WORD = Pattern.compile("\\w+");
+    /** The function a stage starts from. */
+    private static final String MAIN = "main";
 
     private final Set<String> defined;
     /** Whether each open {@code #ifdef} or {@code #ifndef} keeps its lines, innermost first. */
@@ -81,6 +89,52 @@ final class ShaderDeclarations {
     /** The uniform blocks declared. */
     Set<String> blocks() {
         return found(BLOCK);
+    }
+
+    /** The samplers declared that the code {@code main} reaches reads. */
+    Set<String> samplersRead() {
+        Set<String> read = samplers();
+        read.retainAll(wordsReached());
+        return read;
+    }
+
+    /** Every word in the bodies of {@code main} and the functions it calls, and they call, on. */
+    private Set<String> wordsReached() {
+        Map<String, String> bodies = functions();
+        Set<String> words = new HashSet<>(Set.of(MAIN));
+        Deque<String> next = new ArrayDeque<>(words);
+        while (!next.isEmpty()) {
+            Matcher word = WORD.matcher(bodies.getOrDefault(next.pop(), ""));
+            while (word.find()) {
+                if (words.add(word.group()) && bodies.containsKey(word.group())) {
+                    next.push(word.group());
+                }
+            }
+        }
+        return words;
+    }
+
+    /** The functions defined, by name, the bodies of a name's overloads together. */
+    private Map<String, String> functions() {
+        Map<String, String> bodies = new HashMap<>();
+        Matcher header = FUNCTION.matcher(compiled);
+        int from = 0;
+        while (header.find(from)) {
+            from = bodyEnd(header.end());
+            bodies.merge(header.group(1), compiled.substring(header.end(), from), String::concat);
+        }
+        return bodies;
+    }
+
+    /** Just past the brace closing the body that opens before {@code start}. */
+    private int bodyEnd(int start) {
+        int depth = 1;
+        int at = start;
+        while (depth > 0) {
+            char next = compiled.charAt(at++);
+            depth += next == '{' ? 1 : next == '}' ? -1 : 0;
+        }
+        return at;
     }
 
     private Set<String> found(Pattern declaration) {

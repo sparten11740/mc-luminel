@@ -36,8 +36,8 @@ import java.util.Optional;
 /**
  * The depth renderer's render pipelines, all made as the class loads and listed together ({@link #all}): NeoForge
  * compiles them as the game loads its shaders, so a broken shader fails at start-up; Fabric compiles them as each is
- * first drawn with. Those drawing Luminel's shaders name the blocks and samplers they read as their version takes
- * them ({@link #read}).
+ * first drawn with. Those drawing Luminel's shaders name the blocks and samplers their version asks for, as it takes
+ * them ({@link #samplers}, {@link #read}).
  */
 public final class LightPipelines {
     /** The game's own projection of the level, as its shaders name it, which the quad is drawn through. */
@@ -202,7 +202,8 @@ public final class LightPipelines {
             .withVertexShader(Identifier.withDefaultNamespace("core/screenquad"))
             .withFragmentShader(HAND_SHADER)
             .withShaderDefine(ShaderContract.MAX_LIGHTS_DEFINE, LightBlocks.MAX_LIGHTS);
-        read(builder, Block.LIT_POINTS.stream().map(Block::shaderName).toList(), ShaderContract.handSamplers());
+        read(builder, Block.LIT_POINTS.stream().map(Block::shaderName).toList(),
+            samplers(ShaderContract.handSamplers(), ShaderContract.TILE_SAMPLER));
         //? if <26.1 {
         builder.withDepthWrite(false).withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST);
         //?} else
@@ -265,6 +266,17 @@ public final class LightPipelines {
         samplers.add(ShaderContract.DEPTH_BEFORE_SAMPLER);
         return samplers;
         *///?}
+    }
+
+    /**
+     * A pipeline's samplers: those its shader reads, and from 26.2, whose Vulkan refuses a pipeline without one its
+     * shader declares, those it declares unread; OpenGL drops those from the program and warns of each named.
+     */
+    private static List<String> samplers(List<String> read, String... unread) {
+        List<String> samplers = new ArrayList<>(read);
+        //? if >=26.2
+        /*samplers.addAll(List.of(unread));*/
+        return samplers;
     }
 
     /** A pipeline of the light shader's variant the defines name, or of its plain one; unblended for the stand-ins'. */

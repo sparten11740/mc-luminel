@@ -66,11 +66,12 @@ public final class ShaderContract {
         return List.of(TILE_SAMPLER, VOLUME_SAMPLER, GAME_LIGHT_SAMPLER, GAME_LIGHT_WITHOUT_SAMPLER);
     }
 
-    /** The samplers the hand's lightmap is drawn from: the particles' and the game's lightmap ({@code HandLight}). */
+    /**
+     * The samplers the hand's lightmap is drawn from ({@code HandLight}): the particles' but the tiles, as only the
+     * lights round the camera reach the eye, and the game's lightmap.
+     */
     public static List<String> handSamplers() {
-        List<String> samplers = new ArrayList<>(particleSamplers());
-        samplers.add(LIGHTMAP_SAMPLER);
-        return samplers;
+        return List.of(VOLUME_SAMPLER, GAME_LIGHT_SAMPLER, GAME_LIGHT_WITHOUT_SAMPLER, LIGHTMAP_SAMPLER);
     }
 
     /** A uniform block the renderer fills each frame, by the name the shader gives it, with the bytes written. */

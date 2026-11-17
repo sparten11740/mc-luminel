@@ -3,7 +3,6 @@
     "fragment": "luminel:hand_light",
     "samplers": [
         { "name": "LightmapSampler" },
-        { "name": "TileSampler" },
         { "name": "VolumeSampler" },
         { "name": "GameLightSampler" },
         { "name": "GameLightWithoutSampler" }

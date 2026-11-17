@@ -15,8 +15,8 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
- * 1.21.1's core shader programs of the particles and the hand's lightmap against the shaders they name: each lists
- * exactly the samplers those declare, as the game binds only the samplers a program lists.
+ * 1.21.1's core shader programs against the shaders they name: each lists exactly the samplers those read, as the game
+ * binds only the samplers a program lists and warns of one listed that the compiled program has dropped.
  */
 class CoreShaderProgramsTest {
     private static final List<String> PROGRAMS = List.of("particle", "hand_light");
@@ -25,7 +25,7 @@ class CoreShaderProgramsTest {
     private static final String LUMINEL = "luminel:";
 
     @Test
-    void eachProgramListsTheSamplersItsShadersDeclare() throws IOException {
+    void eachProgramListsTheSamplersItsShadersRead() throws IOException {
         assumeTrue(ShaderDeclarations.programsInJson(), "core shader programs are 1.21.1's");
         for (String program : PROGRAMS) {
             JsonObject json = JsonParser.parseString(ShaderDeclarations.coreFile(program + ".json")).getAsJsonObject();
@@ -33,18 +33,18 @@ class CoreShaderProgramsTest {
             for (JsonElement sampler : json.getAsJsonArray("samplers")) {
                 listed.add(sampler.getAsJsonObject().get("name").getAsString());
             }
-            Set<String> declared = samplersOf(json.get("vertex").getAsString() + ".vsh");
-            declared.addAll(samplersOf(json.get("fragment").getAsString() + ".fsh"));
-            assertEquals(declared, listed, program);
+            Set<String> read = samplersOf(json.get("vertex").getAsString() + ".vsh");
+            read.addAll(samplersOf(json.get("fragment").getAsString() + ".fsh"));
+            assertEquals(read, listed, program);
         }
     }
 
-    /** What one of the program's shaders declares, Luminel's read from the jar and the game's as known. */
+    /** What one of the program's shaders reads, Luminel's worked out from the jar and the game's as known. */
     private static Set<String> samplersOf(String shader) throws IOException {
         if (!shader.startsWith(LUMINEL)) {
             assertNotNull(GAME_SAMPLERS.get(shader), "the game's " + shader);
             return new HashSet<>(GAME_SAMPLERS.get(shader));
         }
-        return ShaderDeclarations.of(shader.substring(LUMINEL.length()), Set.of()).samplers();
+        return ShaderDeclarations.of(shader.substring(LUMINEL.length()), Set.of()).samplersRead();
     }
 }
