@@ -130,8 +130,8 @@ float luminelStandInEnough(LuminelGameLights gameLight, float faceShade) {
 
 // How far a pixel shows past what white would under the game's light, in its farthest channel, from where it starts
 // to count as glowing by its own light, as text the game draws full-bright does, and from where wholly.
-const float LUMINEL_STAND_IN_GLOWS_FROM = 0.05;
-const float LUMINEL_STAND_IN_GLOWS = 0.15;
+const float LUMINEL_STAND_IN_GLOWS_FROM = 0.1;
+const float LUMINEL_STAND_IN_GLOWS = 0.2;
 
 // The scene at a pixel with the stand-in blocks' game light changed for their lights'. The blocks' share of the picture
 // is cut by what the lights deliver undimmed (direct, before the surface's colour, shadows counted) against that

@@ -2022,3 +2022,21 @@ client, it read 198 179 175, 115 172 247 and 90 119 183 and failed. Eight frames
 1.21.11 runs within 3, three 26.3 runs within 4), so sixteen were taken. `particles`, whose mean the readings share,
 held on 1.21.11. Other agents' clients ran throughout. `own-glow` and `stand-in-first` read faces the game's block
 light lights against the same bar from single frames and were not changed.
+
+## The glow test at a wall's foot, 17 Nov 2026
+
+Whether the test for what the game draws full-bright (docs/plan.md 5) mistakes a lit surface for a glowing one where
+our reading of the game's light falls short of what the game drew. A strip standing in, lying in the edge where a
+white concrete wall meets the floor over light blocks of level 12, reach 12; the wall 0.05, 0.15, 0.3 and 0.6 up and
+the floor 0.1, 0.2, 0.4 and 0.8 out, each the mean of eight frames, with the test and with it taken out of the dev
+client's shader: on 1.21.11 NeoForge in red, grey (808080), light blue (60C8FF) and dark blue (30648C), and on 26.3
+in the first three, every spot read within 1 either way. The same strip in the middle of its cells into an inside
+corner, in red at full and at half, on white concrete and on snow, read within 1 too. With the test starting at 0 and
+whole by 0.02, one spot of snow's corner, the north wall a quarter block from the corner and up, kept its warm light
+(green 35 to 68); starting at 0.025 it did not, so a lit surface there shows at most about 0.025 past white.
+
+A consumer's corner strip, its own block at the wall's foot, read otherwise on 26.3: the wall 0.15 up 165 46 72
+without the test and 171 49 74 with it, the floor 0.2 out 180 58 92 and 186 60 93, every other spot within 1, the
+test about 0.07 there. So the test now starts at 0.1 and is whole by 0.2. Glowing text shows past 0.32: with the test
+starting there on 26.3 `stand-in-glow-text` still read 255 255 255 throughout, and with 0.1 and 0.2 as well. No play
+check holds the corner strip's case, as no vanilla block shows it.
