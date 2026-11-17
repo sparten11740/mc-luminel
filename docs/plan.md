@@ -1827,9 +1827,10 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   light it leaves past the glass, which the game passes untinted, turns to the tinted hue, so nothing warm is left
   behind a red pane. Where its delivery is tinted, the light keeps that hue among the 16 deliveries kept, which stay
   floats (a byte a channel below -1), and is shaded again where it is drawn, four texels in all; where it delivers
-  nothing its volume is read once for the hue. Summing its reach then reads nothing more (it read the volume a third
-  time before). Glass placed or broken works the volume out again with the old one shown meanwhile, so the light is
-  never held back.
+  nothing, as a strip facing away, its volume is read once for the hue, as it is for a light standing past the sixteenth
+  at a pixel where its reach is summed. Summing its reach then reads nothing more (it read the volume a third time
+  before). Glass placed or broken works the volume out again with the old one shown meanwhile, so the light is never
+  held back.
 
   Played on 1.21.11, 26.3 and 1.21.1 NeoForge (docs/checks.md): a white light of reach 6 behind red glass or red
   panes turns the pad past them +18 redder than the open pad, keeping 0.81 to 0.82 of its red (before, +0 and 1.00);

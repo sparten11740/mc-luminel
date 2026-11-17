@@ -237,33 +237,45 @@ float keptDelivery(StandIn sum, int at) {
     return at < 12 ? sum.kept2[at - 8] : sum.kept3[at - 12];
 }
 
-// A standing-in light's hue where glass has turned it, as kept for the light shaded at `at`; its own, hue, otherwise.
-vec3 keptHue(StandIn sum, int at, vec3 hue) {
-    float kept = at < sum.shaded && at < STAND_IN_KEPT ? keptDelivery(sum, at) : 0.0;
+// Whether a light's volume holds glass, so what reaches a pixel past it may be tinted.
+bool throughGlass(int light) {
+    return (Shadows[light * SHADOW_ROWS + 2].x & LUMINEL_VOLUME_COLOURED) != 0;
+}
+
+// A standing-in light's hue at a pixel, for its reach: as kept for the light shaded at `at` where glass turned it
+// there; past those kept, read from its volume if that holds glass; else its own.
+vec3 hueReached(int light, Lit lit, StandIn sum, int at) {
+    vec3 colour = Lights[light * 4 + 2].rgb;
+    if (at >= STAND_IN_KEPT || at >= sum.shaded) {
+        return throughGlass(light) ? luminelHueAsLit(luminelHue(colour),
+            colour * seenPastBlocks(light, lit.volumePlace, lit.mayBeShadowed, vec3(1.0))) : luminelHue(colour);
+    }
+    float kept = keptDelivery(sum, at);
     if (kept >= 0.0) {
-        return hue;
+        return luminelHue(colour);
     }
     int bytes = int(-1.0 - kept + 0.5);
     return vec3(float((bytes >> 16) & 255), float((bytes >> 8) & 255), float(bytes & 255)) / 255.0;
 }
 
 // Adds how far a light reaches to the sums, as far as it stands in: by distance and cone alone, as the game's light
-// is there whatever stands between or faces; in its hue as glass turned what reaches the pixel, kept for the light
-// shaded at `at` (sum), which counts the lights standing in.
+// is there whatever stands between or faces; in its hue as glass turned what reaches the pixel (hueReached), the
+// light the `at`-th standing in, each of which was shaded first.
 void reachStandIn(int light, Lit lit, StandIn sum, inout LuminelStandInReach reach, inout int at) {
     vec4 colour = Lights[light * 4 + 2];
     if (luminelStandsIn(colour)) {
         float reached = luminelStandInReached(lit.position, Lights[light * 4], Lights[light * 4 + 1], colour,
             Lights[light * 4 + 3]);
-        luminelReachStandIn(reach, colour, keptHue(sum, at, luminelHue(colour.rgb)), reached);
+        luminelReachStandIn(reach, colour, hueReached(light, lit, sum, at), reached);
         at += 1;
     }
 }
 
-// What of a light standing in reaches a pixel past the blocks, for its hue there: what it delivers, or, where it
-// lights the surface not at all, its volume's reading if that holds glass.
-vec3 seenForHue(int light, Lit lit, vec3 delivered) {
-    if (luminelBrightest(delivered) > 0.0 || (Shadows[light * SHADOW_ROWS + 2].x & LUMINEL_VOLUME_COLOURED) == 0) {
+// What of a light standing in reaches a pixel past the blocks, for its hue there as kept (keepShaded): what it
+// delivers, or, where it lights the surface not at all and its delivery is kept, its volume's reading if that holds
+// glass.
+vec3 seenForHue(int light, Lit lit, StandIn sum, vec3 delivered) {
+    if (luminelBrightest(delivered) > 0.0 || sum.shaded >= STAND_IN_KEPT || !throughGlass(light)) {
         return delivered;
     }
     return seenPastBlocks(light, lit.volumePlace, lit.mayBeShadowed, vec3(1.0));
@@ -276,7 +288,7 @@ void shadeStandIn(int light, Lit lit, inout StandIn sum) {
         float distanceSquared;
         vec3 delivers = delivery(light, lit, distanceSquared);
         sum.direct += luminelStandInUndimmed(colour) * delivers * luminelStandInShare(colour);
-        keepShaded(sum, delivers, seenForHue(light, lit, delivers), colour.rgb);
+        keepShaded(sum, delivers, seenForHue(light, lit, sum, delivers), colour.rgb);
         sum.shaded += 1;
     }
 }
