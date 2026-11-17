@@ -114,7 +114,8 @@ export function photograph(node, scene) {
     return;
   }
   const { file } = must(node, "screenshot 1280 hud=off");
-  const kept = join(RUN.shots, `${node}-${RUN.setup.replace(":", "-")}-${scene}.png`);
+  const setup = [RUN.setup.replace(":", "-"), ...RUN.graphics].join("-");
+  const kept = join(RUN.shots, `${node}-${setup}-${scene}.png`);
   copyFileSync(file, kept);
   console.log(`    screenshot: ${kept}`);
 }

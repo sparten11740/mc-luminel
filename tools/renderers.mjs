@@ -27,6 +27,13 @@ const USER_AGENT = "luminel-tools/renderers.mjs (github.com/sparten11740/mc-lumi
 const MANIFEST = "renderers.json";
 // NeoForge's development validation layer, which crashes Sodium.
 const VALIDATION_LAYER = "enableB3DValidationLayer";
+// The graphics settings a run can ask for, each as the lines of options.txt that turn it on: Fabulous graphics is
+// the graphics mode on 1.21.1 and improved transparency from 1.21.11, which a preset would otherwise set; Vulkan is
+// there from 26.2.
+export const GRAPHICS = {
+  fabulous: { graphicsMode: "2", graphicsPreset: '"custom"', improvedTransparency: "true" },
+  vulkan: { preferredGraphicsBackend: '"vulkan"' },
+};
 
 // The mods by Modrinth project, a build per node as [version id, version, SHA-1]. Sodium's are the builds Iris
 // requires on each node, but for 26.3 NeoForge, which has a beta of Sodium and no Iris (docs/checks.md).
@@ -274,15 +281,15 @@ function manifestOf(node) {
   return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
 }
 
-/** What a run brings, as messages name it: "sodium with sable". */
-export function described(setup, others) {
-  return [setup, ...others].filter(Boolean).join(" with ");
+/** What a run brings, as messages name it: "sodium with sable", "sodium with fabulous graphics". */
+export function described(setup, others, graphics = []) {
+  return [setup, ...others, graphics.length && `${graphics.join(" and ")} graphics`].filter(Boolean).join(" with ");
 }
 
 /** What a renderer run left in a node's run folder, as {@link described} names it, or null when it left nothing. */
 export function rendererLeft(node) {
   const manifest = manifestOf(node);
-  return manifest ? described(manifest.setup, manifest.mods ?? []) : null;
+  return manifest ? described(manifest.setup, manifest.mods ?? [], manifest.graphics ?? []) : null;
 }
 
 /** Written as the run goes, so a run cut off midway is still undone. */
@@ -314,6 +321,17 @@ function copyIn(node, manifest, file, folder) {
   writeManifest(node, manifest);
   mkdirSync(folder, { recursive: true });
   cpSync(file, target, { recursive: true });
+}
+
+/**
+ * The game's options with graphics settings of GRAPHICS on, every version's keys given, as the game passes over
+ * those it does not know.
+ */
+function withGraphics(file, graphics) {
+  const set = Object.assign({}, ...graphics.map((setting) => GRAPHICS[setting]));
+  const kept = existsSync(file) ? readFileSync(file, "utf8").split("\n")
+    .filter((line) => line && !(line.slice(0, line.indexOf(":")) in set)) : [];
+  return `${[...kept, ...Object.entries(set).map(([key, value]) => `${key}:${value}`)].join("\n")}\n`;
 }
 
 /** NeoForge's client settings with the validation layer off; the one line when there are none yet. */
@@ -383,7 +401,7 @@ export function clearRenderer(node) {
  * Puts a setup (or null) and other mods into a node's run folder for its next run, refusing where mods/ already holds
  * a jar of a mod the run brings or carries. Returns what it brought, with the jars mods/ held already.
  */
-export async function prepareRenderer(node, setup, others = []) {
+export async function prepareRenderer(node, setup, others = [], graphics = []) {
   const chosen = setup ? setupOn(setup, node) : { mods: [], pack: null };
   const withOthers = otherModsOn(others, node);
   if (chosen.reason || withOthers.reason) {
@@ -398,7 +416,7 @@ export async function prepareRenderer(node, setup, others = []) {
   }
   const mods = [...chosen.mods, ...withOthers.mods];
   const files = await Promise.all(mods.map(modFile));
-  const manifest = { setup, mods: others, copied: [], settings: [] };
+  const manifest = { setup, mods: others, graphics, copied: [], settings: [] };
   const run = runDir(node);
   mkdirSync(run, { recursive: true });
   files.forEach((file) => copyIn(node, manifest, file, join(run, "mods")));
@@ -412,6 +430,10 @@ export async function prepareRenderer(node, setup, others = []) {
   if (setup && loaderOf(node) === "neoforge") {
     const settings = join(run, "config", "neoforge-client.toml");
     changeSetting(node, manifest, settings, withoutValidationLayer(settings));
+  }
+  if (graphics.length) {
+    const options = join(run, "options.txt");
+    changeSetting(node, manifest, options, withGraphics(options, graphics));
   }
   return { mods, pack: chosen.pack, beside };
 }

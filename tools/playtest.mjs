@@ -5,8 +5,8 @@
 // white concrete pad at midnight, seen from straight above, with Blockpilot's pixels.
 //
 //   node tools/playtest.mjs [--node <node> | --nodes all] [--smoke] [--keep] [--backend <id>]
-//     [--renderer <setup>] [--mods <mod,...>] [--ship-shadows off] [--game-fog off] [--shots <folder>]
-//     [--blockpilot-jar <jar>] [--list] [check...]
+//     [--renderer <setup>] [--mods <mod,...>] [--graphics <setting,...>] [--ship-shadows off] [--game-fog off]
+//     [--shots <folder>] [--blockpilot-jar <jar>] [--list] [check...]
 //
 // --node plays one node (by default the checked-in one), --nodes all every node Blockpilot has a jar for; --smoke
 // plays only the smoke checks and naming checks only those; --list names every check and what it plays. A client is
@@ -14,16 +14,19 @@
 // --keep. --backend holds the backend's pick for the run (none is the negative control), --ship-shadows off holds
 // Sable ships' shadows off, and --game-fog off draws the lights unfogged (game-fog's control). --renderer plays under
 // a setup of tools/renderers.mjs (sodium, iris:<pack>, ...) and --mods with other mods it pins (sable, create, veil),
-// put into the run folder for the run and taken out once the client has closed. --shots keeps a screenshot of each
-// lit scene in a folder. The checks play in a fresh flat world, deleted once every check held. The exit code is 0
-// when every check held or was skipped, 1 when one failed, and 2 when a game could not be started or reached.
+// put into the run folder for the run and taken out once the client has closed; --graphics sets fabulous (Fabulous
+// graphics, 26.3's improved transparency) or vulkan in the run's options.txt likewise. --shots keeps a screenshot of
+// each lit scene in a folder. The checks play in a fresh flat world, deleted once every check held. The exit code is
+// 0 when every check held or was skipped, 1 when one failed, and 2 when a game could not be started or reached.
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { answers, GameGone, launcher, must, REPLY_SECONDS, send } from "./blockpilot.mjs";
 import { checkedIn, nodeProperties, nodes, ROOT, treeProperties } from "./nodes.mjs";
-import { clearRenderer, described, otherModsOn, prepareRenderer, rendererLeft, setupOn } from "./renderers.mjs";
+import {
+  clearRenderer, described, GRAPHICS, otherModsOn, prepareRenderer, rendererLeft, setupOn,
+} from "./renderers.mjs";
 import * as colours from "./playtest/colours.mjs";
 import * as diagnostics from "./playtest/diagnostics.mjs";
 import * as lightFiles from "./playtest/light-files.mjs";
@@ -88,6 +91,7 @@ const OPTIONS = {
   backend: { type: "string", default: "auto" },
   renderer: { type: "string" },
   mods: { type: "string" },
+  graphics: { type: "string" },
   "ship-shadows": { type: "string", default: "on" },
   "game-fog": { type: "string", default: "on" },
   shots: { type: "string" },
@@ -170,6 +174,13 @@ function midnight(node) {
   }
 }
 
+/** Refuses to play a run asking for Fabulous graphics on a client that came up without them. */
+function graphicsOn(node) {
+  if (RUN.graphics.includes("fabulous") && must(node, "luminel:status").shader_transparency !== true) {
+    throw new Error("the client draws without Fabulous graphics, which the run asked for");
+  }
+}
+
 /**
  * Puts everything back as every check starts: no test lights, glow or overlay, the backend as the run asks, lights
  * drawn under a shader pack, shadows on, ships' shadows and the game's fog as the run asks, translucents lit,
@@ -226,12 +237,12 @@ function closeGame(node) {
 
 /** What the run brings, as messages name it: its setup and other mods, "sodium with sable", or plain for neither. */
 function runSetup() {
-  return described(RUN.setup === PLAIN ? null : RUN.setup, RUN.mods) || PLAIN;
+  return described(RUN.setup === PLAIN ? null : RUN.setup, RUN.mods, RUN.graphics) || PLAIN;
 }
 
-/** Whether the run brings nothing into the run folder: no renderer and no other mod. */
+/** Whether the run changes nothing in the run folder: no renderer, no other mod and no graphics setting. */
 function plainRun() {
-  return RUN.setup === PLAIN && RUN.mods.length === 0;
+  return RUN.setup === PLAIN && RUN.mods.length === 0 && RUN.graphics.length === 0;
 }
 
 /**
@@ -252,12 +263,13 @@ async function prepareRun(node) {
   }
   let prepared;
   try {
-    prepared = await prepareRenderer(node, RUN.setup === PLAIN ? null : RUN.setup, RUN.mods);
+    prepared = await prepareRenderer(node, RUN.setup === PLAIN ? null : RUN.setup, RUN.mods, RUN.graphics);
   } catch (error) {
     clearRenderer(node);
     throw new GameGone(`${runSetup()} could not be put into ${node}'s run folder: ${error.message}`);
   }
-  console.log(`  with ${[...prepared.mods, prepared.pack].filter(Boolean).map((build) => build.name).join(", ")}`
+  const brought = [...prepared.mods, prepared.pack].filter(Boolean).map((build) => build.name);
+  console.log(`  with ${[...brought, ...RUN.graphics.map((setting) => `${setting} graphics`)].join(", ")}`
     + `${prepared.beside.length ? `; beside them in run/mods: ${prepared.beside.join(", ")}` : ""}`);
   return true;
 }
@@ -288,6 +300,7 @@ async function playNode(node, chosen, clientProperties, keep, backend) {
     prepared = await prepareRun(node);
     started = reachGame(node, clientProperties);
     const startedAt = freshWorld(node);
+    graphicsOn(node);
     chosen.forEach((check) => runCheck(check, node, startedAt, backend));
     leaveWorld(node, failures.length === failedBefore);
   } catch (error) {
@@ -366,6 +379,11 @@ async function main() {
     otherModsOn(RUN.mods, node).reason]).filter(Boolean);
   if (unfit.length) {
     console.error(`${runSetup()}: ${unfit.join("; ")}. See node tools/renderers.mjs.`);
+    return 2;
+  }
+  RUN.graphics = options.graphics?.split(",") ?? [];
+  if (!RUN.graphics.every((setting) => setting in GRAPHICS)) {
+    console.error(`--graphics takes ${Object.keys(GRAPHICS).join(" or ")}, or both with a comma between`);
     return 2;
   }
   RUN.shipShadows = options["ship-shadows"];
