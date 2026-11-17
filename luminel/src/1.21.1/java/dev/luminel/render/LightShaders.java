@@ -12,12 +12,10 @@ import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL31;
 
 /**
- * The depth renderer's core shaders on 1.21.1, {@code depth_lights} and its variants, which define {@code STAND_IN} or
- * {@code TRANSLUCENT} themselves as 1.21.1's shaders take no defines from the game, and the particle shader with the
- * lights, {@code particle} ({@link ParticleLights}), and the hand's lightmap's, {@code hand_light} ({@link HandLight}).
- * Each loader's wiring registers them as the game loads its shaders;
- * each is used only if the blocks it reads fit what {@link LightBlocks} writes and it has the projection uniform
- * {@code ProjMat}, which the hand's alone draws without.
+ * Luminel's core shaders on 1.21.1, all reading the lights' uniform blocks: each loader's wiring registers them as the
+ * game loads its shaders, and each is used only if the blocks it reads fit what {@link LightBlocks} writes and it has
+ * the projection uniform {@code ProjMat}, which the hand's lightmap draws without. The game gives them no defines, so
+ * each variant of the light shader defines its own.
  *
  * <p>The blocks are bound each time the renderer draws ({@link #bindBlocks}), not once: linking a program again sets
  * every block back to binding 0, and Veil links every core shader again after loading and as its buffers go on or

@@ -34,13 +34,10 @@ import java.util.Optional;
 *///?}
 
 /**
- * The depth renderer's render pipelines. Three draw the shaders {@code core/depth_lights}: one quad screened into the
- * main colour without touching depth or alpha, or written unblended by the stand-in pipeline, and screened again over
- * translucent geometry by the shader's variant for it; on 1.21.11 two more light the items' own target likewise with
- * Fabulous graphics. Two draw mods' quads over the lit picture by the game's own shaders, three the game's particles
- * by Luminel's particle shader ({@link ParticleLights}) and one the hand's lightmap ({@link HandLight}). NeoForge
+ * The depth renderer's render pipelines, all made as the class loads and listed together ({@link #all}): NeoForge
  * compiles them as the game loads its shaders, so a broken shader fails at start-up; Fabric compiles them as each is
- * first drawn with.
+ * first drawn with. Those drawing Luminel's shaders name the blocks and samplers they read as their version takes
+ * them ({@link #read}).
  */
 public final class LightPipelines {
     /** The game's own projection of the level, as its shaders name it, which the quad is drawn through. */
