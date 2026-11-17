@@ -290,6 +290,12 @@ the build: change the example and its copy together, and the guide's prose with 
   6 lying on the floor of a pool three deep reddens the floor a block beside it, read from above, by at least 15 with
   the pass held off and by at least 15 more with it, the water lit from below (on 26.3 the floor read unlit while
   its one pass followed the water). `--shots` keeps the window and the pools, lit and with the pass held off.
+- `overlay`, where the moment after the lights is announced outside a shader pack: a red square two blocks wide at
+  full strength, as a mod's overlay quads (`LitFrame.overlayQuads`), standing a block behind a wall of white stained
+  glass leaves the glass within 5, where as the frame's other quads it reddens it by at least 40, and a block before
+  the wall reddens it by at least 150; lying a tenth of a block over a pool's surface it reddens the water by at
+  least 150, where as the frame's other quads, under the water, it keeps at most 80% of that. With Fabulous graphics
+  it fails with the overlay tested against the main depth (behind glass +240). `--shots` keeps each.
 - `timer`: one light's quad takes about 0.05 ms, within the timer's error of nothing, which is why its bar sits a little
   below zero; a timer that does not settle the GPU first reads it far lower.
 - `--backend none` holds the backend's pick to none for the run (`luminel:backend none`): the negative control, under
@@ -368,10 +374,12 @@ the build: change the example and its copy together, and the guide's prose with 
   `luminel:contraption lamps on|off`, making smooth quartz a lamp on Create's contraptions assembled from then on, lit
   or put out, and `luminel:contraption world <x,y,z> <local x,y,z>`, where Create puts a place given in the
   coordinates of the contraption nearest the first; and
-  `luminel:glow over <x,y,z> [light=<name>] [quads=<count>] [blend=alpha|add] [colour=] [above=]` and `luminel:glow
-  off`, drawing a red translucent square there as a mod draws its own glow, as quads of the frame announced after the
-  lights, giving way to the script's light named, so many squares side by side, blended over the picture or added to
-  it, in another colour if given, with a square of the colour `above` a block over each, added first; and
+  `luminel:glow over <x,y,z> [light=<name>] [quads=<count>] [blend=alpha|add|overlay] [strength=] [facing=up|west]
+  [colour=] [above=]` and `luminel:glow off`, drawing a red translucent square there as a mod draws its own glow, as
+  quads of the frame announced after the lights, giving way to the script's light named, so many squares side by
+  side, blended over the picture, added to it or drawn as overlay quads, as strong as told, lying flat or one
+  standing upright, in another colour if given, with a square of the colour `above` a block over each, added first;
+  and
   `luminel:watch start <x,y,z>` and `luminel:watch stop`, the second answering a row for each frame between
   them with the colour, intensity and fade the light at that place was handed to the backend with, how many blocks it
   was handed standing in for (`stands_in`), and the client tick and partial tick of the frame

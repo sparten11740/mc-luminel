@@ -76,6 +76,8 @@ const NEEDS = {
     "no Create here, whose contraption it builds (--mods create brings it)"),
   "shader-pack": need((status) => Boolean(status.shader_pack), "no shader pack in use",
     (status) => `iris ${status.iris}`),
+  "no-pack": need((status) => !status.shader_pack, "a shader pack's frame has no moment after its translucent blocks",
+    (status) => `shader pack ${status.shader_pack}`),
   contract: need((status) => status.available === INSIDE_PACK, "no shader pack declaring Luminel's contract",
     (status) => `shader pack ${status.shader_pack}, available ${status.available}`),
   "pack-bloom": need((status, node) => packBlooms(node), "the pack's bloom does not carry a light's pool past its edge",

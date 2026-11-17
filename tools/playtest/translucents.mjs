@@ -1,9 +1,10 @@
 // The checks of light on translucent geometry, which the game draws after the lights' first pass: stained glass and
-// water, each lit by the second pass and left as it was with that pass held off.
+// water, each lit by the second pass and left as it was with that pass held off; and of a mod's overlay quads, drawn
+// once that geometry is.
 import { must, send } from "../blockpilot.mjs";
 import {
-  addLight, change, faceTheWall, FACE_CAMERA_HIGH, fillBlocks, layPad, LIT, onFace, onPad, over,
-  photograph, pos, read, readPoints, SETTLE, SPOT, STILL, SURFACE, wallBlocks,
+  addLight, CAMERA_HEIGHT, change, faceTheWall, FACE_CAMERA_HIGH, fillBlocks, layPad, LIT, onFace, onPad, over,
+  photograph, pos, read, readPoints, SETTLE, SPOT, STILL, SURFACE, WALL_EAST, wallBlocks,
 } from "./pad.mjs";
 import { expect } from "./run.mjs";
 
@@ -33,6 +34,14 @@ const WATER_SETTLE = "40t";
 // The camera the pool is photographed from: how far south of it and how high over the pad, in blocks.
 const POOL_CAMERA_SOUTH = 7;
 const POOL_CAMERA_HIGH = 4;
+// A mod's overlay: a red square two blocks wide at full strength. Standing upright, how far east of the glass wall's
+// far face or west of its near one its middle lies; lying flat, how far over the water's surface, in blocks.
+const OVERLAY = "strength=1";
+const OVERLAY_OFF = 1;
+const OVERLAY_OVER_WATER = 0.1;
+// The least an overlay in full view reddens its spot, and the most of that a square under the water keeps.
+const OVERLAY_SHOWN = 150;
+const UNDER_WATER_KEEPS = 0.8;
 
 function checkGlass(node, start) {
   const centre = layPad(node, start);
@@ -130,9 +139,76 @@ function photographPool(node, pool, scene) {
   photograph(node, scene);
 }
 
+/** What draws the play tests' square at a place, as overlay quads or as the frame's other quads. */
+function square(at, blend, facing) {
+  return `luminel:glow over ${pos(at)} blend=${blend} facing=${facing} ${OVERLAY}`;
+}
+
+/**
+ * An upright square behind a wall of stained glass and before it, seen through the wall from the west: as overlay
+ * quads the glass hides the one behind it, as any block would, where the frame's other quads show through it.
+ */
+function overlayAtGlass(node, centre) {
+  const face = onFace(centre, FACE_CAMERA_HIGH);
+  const behind = [Math.floor(centre[0]) + WALL_EAST + 1 + OVERLAY_OFF, face[1], face[2]];
+  const before = [Math.floor(centre[0]) + WALL_EAST - OVERLAY_OFF, face[1], face[2]];
+  const points = { glass: face };
+  try {
+    faceTheWall(node, centre, "white_stained_glass");
+    const bare = readPoints(node, "luminel:glow off", points, SPOT);
+    const reads = (steps) => change(bare, readPoints(node, steps, points, SPOT), "glass", "r");
+    const hidden = reads(square(behind, "overlay", "west"));
+    photograph(node, "overlay-behind-glass");
+    const through = reads(square(behind, "alpha", "west"));
+    photograph(node, "quads-behind-glass");
+    const shown = reads(square(before, "overlay", "west"));
+    photograph(node, "overlay-before-glass");
+    return { hidden, through, shown };
+  } finally {
+    send(node, `?luminel:glow off; ?server fill ${wallBlocks(centre)} minecraft:air`);
+  }
+}
+
+/** A flat square just over a pool's surface, seen from above: as overlay quads over the water, else under it. */
+function overlayAtWater(node, centre) {
+  const pool = onPad(centre, -POOL_WEST);
+  const blocks = poolBlocks(pool);
+  const at = over(pool, WATER_SURFACE + OVERLAY_OVER_WATER);
+  const points = { water: over(at, SURFACE) };
+  try {
+    fillBlocks(node, blocks.rim, "white_concrete");
+    fillBlocks(node, blocks.water, "water");
+    must(node, `camera at ${pos(over(centre, CAMERA_HEIGHT))} look ${pos(centre)}; wait ${WATER_SETTLE}`);
+    const bare = readPoints(node, "luminel:glow off", points, SPOT);
+    const reads = (steps) => change(bare, readPoints(node, steps, points, SPOT), "water", "r");
+    const under = reads(square(at, "alpha", "up"));
+    photographPool(node, pool, "quads-under-water");
+    const overWater = reads(`camera at ${pos(over(centre, CAMERA_HEIGHT))} look ${pos(centre)}; `
+      + square(at, "overlay", "up"));
+    photographPool(node, pool, "overlay-over-water");
+    return { under, over: overWater };
+  } finally {
+    send(node, `?luminel:glow off; ?server fill ${blocks.rim} minecraft:air`);
+  }
+}
+
+function checkOverlay(node, start) {
+  const centre = layPad(node, start);
+  const glass = overlayAtGlass(node, centre);
+  const water = overlayAtWater(node, centre);
+  expect(Math.abs(glass.hidden) < STILL && glass.through >= LIT && glass.shown >= OVERLAY_SHOWN
+    && water.over >= OVERLAY_SHOWN && water.under <= UNDER_WATER_KEEPS * water.over,
+    "a mod's overlay square is hidden behind stained glass, where its other quads show through, and shows before"
+      + " it; over a pool it shows over the water, where its other quads show under it",
+    `behind glass ${glass.hidden}, as quads +${glass.through}, before it +${glass.shown}; over water `
+      + `+${water.over}, as quads +${water.under}`);
+}
+
 export const CHECKS = [
   { name: "glass", needs: ["drawing", "own-shading", "translucents"], run: checkGlass,
     about: "a red light tints stained glass, unless the pass over translucents is held off, and the pad once" },
   { name: "water", needs: ["drawing", "own-shading", "translucents"], run: checkWater,
     about: "a red light tints a pool's surface, over the floor it lights through the water" },
+  { name: "overlay", needs: ["drawing", "after-lights", "no-pack"], run: checkOverlay,
+    about: "a mod's overlay quads are hidden behind stained glass and show over water, its other quads under it" },
 ];

@@ -57,6 +57,10 @@ public final class PlayTestCommands {
     private static final String OVER = "over";
     /** The blend that adds the glow to the picture. */
     private static final String ADD = "add";
+    /** The blend that draws the glow as overlay quads. */
+    private static final String OVERLAY = "overlay";
+    /** The facing of a glow standing upright. */
+    private static final String WEST = "west";
     /** The word that has the game load its resources again. */
     private static final String RELOAD = "reload";
     /** The words that have the script's lights follow a ship's pose, or none. */
@@ -293,7 +297,11 @@ public final class PlayTestCommands {
                 + " full strength unless given")
             .option("quads", "how many such squares, side by side in a square centred at <at>; 1 unless given",
                 ArgType.NUMBER)
-            .option("blend", "alpha to blend the glow over the picture, add to add it; alpha unless given")
+            .option("blend", "alpha to blend the glow over the picture, add to add it, overlay to draw it once"
+                + " translucent blocks are (LitFrame.overlayQuads); alpha unless given")
+            .option("strength", "how much of the glow shows, from 0 to 1; 0.35 unless given", ArgType.NUMBER)
+            .option("facing", "up for squares lying flat, west for one standing upright with its middle at <at>,"
+                + " facing west and east; up unless given")
             .option("colour", "the glow's colour, a name or rrggbb; red unless given")
             .option("above", "the colour, a name or rrggbb, of a square a block above each, nearer a camera looking"
                 + " down and added first, as a mod adds its nearest first; none unless given")
@@ -636,10 +644,19 @@ public final class PlayTestCommands {
         } else {
             Position at = context.resolve(args.position("at"));
             int quads = Math.max(1, (int) args.numberOption("quads", 1));
-            glow.show(at.x(), at.y(), at.z(), args.option("light"), quads, ADD.equals(args.option("blend")),
+            glow.show(at.x(), at.y(), at.z(), args.option("light"), quads, glowLook(args),
                 glowColour(args, "colour", Glow.RED), glowColour(args, "above", null));
         }
         return Result.ok(new Fields().put("where", where).put("announced", glowDrawing.called()));
+    }
+
+    /** How a glow is drawn, as its options ask. */
+    private static Glow.Look glowLook(Args args) throws CommandException {
+        String blend = args.option("blend");
+        Glow.Blend drawnAs = ADD.equals(blend) ? Glow.Blend.ADD
+            : OVERLAY.equals(blend) ? Glow.Blend.OVERLAY : Glow.Blend.ALPHA;
+        float strength = (float) Math.clamp(args.numberOption("strength", Glow.STRENGTH), 0, 1);
+        return new Glow.Look(drawnAs, strength, WEST.equals(args.option("facing")));
     }
 
     /** The colour, rrggbb, a glow's option asks for, or {@code otherwise}. */
