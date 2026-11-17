@@ -38,11 +38,17 @@ final class ShaderDeclarations {
     private static final Pattern WORD = Pattern.compile("\\w+");
     /** The function a stage starts from. */
     private static final String MAIN = "main";
+    /** Whether a pipeline names every sampler its shaders declare, read or not, as Vulkan asks from 26.2. */
+    //? if >=26.2 {
+    /*private static final boolean EVERY_SAMPLER_NAMED = true;
+    *///?} else
+    private static final boolean EVERY_SAMPLER_NAMED = false;
 
     private final Set<String> defined;
     /** Whether each open {@code #ifdef} or {@code #ifndef} keeps its lines, innermost first. */
     private final Deque<Boolean> kept = new ArrayDeque<>();
     private final StringBuilder compiled = new StringBuilder();
+    private final Set<String> gameImports = new HashSet<>();
 
     private ShaderDeclarations(Set<String> defines) {
         defined = new HashSet<>(defines);
@@ -89,6 +95,19 @@ final class ShaderDeclarations {
     /** The uniform blocks declared. */
     Set<String> blocks() {
         return found(BLOCK);
+    }
+
+    /** The game's includes imported, by file name, whose declarations the test does not read. */
+    Set<String> gameImports() {
+        return gameImports;
+    }
+
+    /**
+     * The samplers a pipeline compiling the shader must name on this version: from 26.2, whose Vulkan refuses one
+     * without a sampler declared, read or not, every one; before, those read, the only ones an OpenGL program keeps.
+     */
+    Set<String> samplersNamed() {
+        return EVERY_SAMPLER_NAMED ? samplers() : samplersRead();
     }
 
     /** The samplers declared that the code {@code main} reaches reads. */
@@ -177,11 +196,16 @@ final class ShaderDeclarations {
         }
     }
 
-    /** Reads one of Luminel's includes in place; the game's are passed over. */
+    /** Reads one of Luminel's includes in place; the game's are noted and passed over. */
     private void include(String line) throws IOException {
         Matcher imported = IMPORTED.matcher(line);
-        if (taking() && imported.find() && "luminel".equals(imported.group(1))) {
+        if (!taking() || !imported.find()) {
+            return;
+        }
+        if ("luminel".equals(imported.group(1))) {
             read(SHADERS + "include/" + imported.group(2));
+        } else {
+            gameImports.add(imported.group(2));
         }
     }
 

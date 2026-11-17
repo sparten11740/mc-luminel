@@ -10,7 +10,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The particle vertex shader as each of Luminel's particle pipelines compiles it, against what that pipeline binds:
- * 26.3 refuses a pipeline that leaves out a sampler or block its shader declares, read or not.
+ * from 26.2 every sampler and block it declares, before 26.2 the samplers it reads
+ * ({@link ShaderDeclarations#samplersNamed}).
  */
 class ParticleShaderTest {
     private static final String SHADER = "particle.vsh";
@@ -21,7 +22,7 @@ class ParticleShaderTest {
     @Test
     void itDeclaresWhatThePipelinesDrawnAfterTheLightsBind() throws IOException {
         ShaderDeclarations declared = ShaderDeclarations.of(SHADER, ShaderDeclarations.litPointDefines());
-        assertEquals(samplers(), declared.samplers());
+        assertEquals(samplers(), declared.samplersNamed());
         assertEquals(ShaderDeclarations.litPointBlocks(), declared.blocks());
     }
 
@@ -33,7 +34,7 @@ class ParticleShaderTest {
         ShaderDeclarations declared = ShaderDeclarations.of(SHADER, defines);
         Set<String> blocks = ShaderDeclarations.litPointBlocks();
         blocks.add(ShaderContract.PARTICLE_CAMERA_BLOCK);
-        assertEquals(samplers(), declared.samplers());
+        assertEquals(samplers(), declared.samplersNamed());
         assertEquals(blocks, declared.blocks());
     }
 
