@@ -122,6 +122,16 @@ public interface DepthGpu {
     /** How many batches of particles Luminel's particle shader has drawn since last asked. */
     int particleBatchesSwapped();
 
+    /**
+     * Draws the lightmap the first-person hand is drawn by this frame, the game's with the lights reaching the eye
+     * added, from the blocks last written and the textures given, and has the game draw the hand by it; by its own
+     * again for null ({@code HandLight}).
+     */
+    void lightHand(Pass pass);
+
+    /** How often the game has taken the hand's lightmap in place of its own since last asked. */
+    int handLightmapSwaps();
+
     /** What times the second pass. */
     PassClock translucentClock();
 

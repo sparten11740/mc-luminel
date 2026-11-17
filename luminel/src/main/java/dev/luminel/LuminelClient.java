@@ -424,6 +424,11 @@ public final class LuminelClient {
         return active == depthLights && !shaderPackInUse && depthLights.lightsParticles();
     }
 
+    /** Whether the first-person hand and what it holds take the lights now. */
+    public boolean handLit() {
+        return active == depthLights && !shaderPackInUse && depthLights.lightsHand();
+    }
+
     /** Shows each frame's lights from the next frame on to what watches them, or to nothing for null. */
     public void watchFrames(FrameWatcher watching) {
         watcher = watching;

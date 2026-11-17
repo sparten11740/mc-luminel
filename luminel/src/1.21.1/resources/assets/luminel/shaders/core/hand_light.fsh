@@ -1,0 +1,21 @@
+#version 330
+
+// Draws the lightmap the first-person hand is drawn by on 1.21.1 (render.HandLight): a texel for each of the game's
+// lightmap, with the lights reaching the eye added (luminel:hand_light.glsl).
+
+#moj_import <luminel:depth_lights_room.glsl>
+#moj_import <luminel:lighting.glsl>
+#moj_import <luminel:light_inputs.glsl>
+#moj_import <luminel:occlusion.glsl>
+#moj_import <luminel:light_blocks.glsl>
+#moj_import <luminel:hand_light.glsl>
+
+// The game's lightmap this frame, a texel a block light level across and a sky light level up.
+uniform sampler2D LightmapSampler;
+
+out vec4 fragColor;
+
+void main() {
+    ivec2 texel = ivec2(gl_FragCoord.xy);
+    fragColor = luminelHandLight(texelFetch(LightmapSampler, texel, 0), float(texel.x));
+}

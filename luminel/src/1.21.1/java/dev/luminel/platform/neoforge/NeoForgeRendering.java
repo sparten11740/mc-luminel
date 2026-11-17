@@ -51,6 +51,7 @@ public final class NeoForgeRendering {
             LightShaders::translucentLoaded);
         event.registerShader(load(event, LightShaders.PARTICLES, DefaultVertexFormat.PARTICLE),
             LightShaders::particlesLoaded);
+        event.registerShader(load(event, LightShaders.HAND, LightShaders.FORMAT), LightShaders::handLoaded);
     }
 
     private static ShaderInstance load(RegisterShadersEvent event, ResourceLocation location, VertexFormat format) {

@@ -102,10 +102,14 @@ public final class DepthLights implements Backend {
     private boolean surfaceGridOn = true;
     /** Whether the game's particles take the lights; the play tests hold it off. */
     private boolean particlesOn = true;
+    /** Whether the first-person hand takes the lights; the play tests hold it off. */
+    private boolean handOn = true;
     /** The camera the blocks the particles read were written for, while they take the lights; else null. */
     private Vec3 particleCamera;
     /** How many batches of particles Luminel's particle shader drew in the frame before, for the status. */
     private int particleBatches;
+    /** How often the game took the hand's lightmap in place of its own in the frame before, for the status. */
+    private int handSwaps;
 
     /**
      * Draws the lights of {@code registry} through {@code gpu}; {@code nearShips} gives the ships near the camera each
@@ -162,6 +166,7 @@ public final class DepthLights implements Backend {
         Vec3 camera = frame.cameraPos();
         translucentFrame = null;
         gpu.lightParticles(null);
+        gpu.lightHand(null);
         particleCamera = null;
         OcclusionGrid grid = occlusion(frame, lights, level);
         long readFrom = System.nanoTime();
@@ -206,14 +211,19 @@ public final class DepthLights implements Backend {
             gpu.lightParticles(pass);
             particleCamera = camera;
         }
+        if (lightsHand() && !frame.shaderPack() && tiled.roundCamera() > 0) {
+            gpu.lightHand(pass);
+        }
     }
 
     /**
      * Before a frame's level is drawn from that camera: the particles drawn before its lights take the frame before's,
-     * from where they were drawn, and none under a shader pack.
+     * from where they were drawn, and none under a shader pack; the hand takes only this frame's.
      */
     public void beforeLevel(Vec3 camera, boolean shaderPack) {
         particleBatches = gpu.particleBatchesSwapped();
+        handSwaps = gpu.handLightmapSwaps();
+        gpu.lightHand(null);
         if (shaderPack) {
             gpu.lightParticles(null);
             particleCamera = null;
@@ -477,6 +487,7 @@ public final class DepthLights implements Backend {
         translucentFrame = null;
         translucentPass = null;
         gpu.lightParticles(null);
+        gpu.lightHand(null);
         particleCamera = null;
         shipShadows.clear();
         volumes.clear();
@@ -586,6 +597,21 @@ public final class DepthLights implements Backend {
     /** How many batches of particles Luminel's particle shader drew in the last frame. */
     public int particleBatches() {
         return particleBatches;
+    }
+
+    /** Has the first-person hand take the lights from the next frame, or leaves it in the game's light alone. */
+    public void hand(boolean on) {
+        handOn = on;
+    }
+
+    /** Whether the first-person hand and what it holds take the lights outside a shader pack. */
+    public boolean lightsHand() {
+        return handOn;
+    }
+
+    /** How often the game took the hand's lightmap in place of its own in the frame before. */
+    public int handSwaps() {
+        return handSwaps;
     }
 
     /** Whether the game's particle shaders are its own, read as the game loads its resources. */

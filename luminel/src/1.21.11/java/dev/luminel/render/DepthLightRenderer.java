@@ -48,6 +48,10 @@ public final class DepthLightRenderer implements DepthGpu {
     private static final int QUAD_VERTICES = 6;
     /** The usage of a texture to sample that is copied or written into. */
     private static final int SAMPLED_COPY_USAGE = GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING;
+    /** The usage of a texture to sample that is drawn into. */
+    private static final int DRAWN_INTO_USAGE = GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_TEXTURE_BINDING;
+    /** The vertices of the triangle the hand's lightmap is drawn with, over its whole target. */
+    private static final int TRIANGLE_VERTICES = 3;
     /** The usage of the depth's copy, which overlay quads are tested against too. */
     private static final int DEPTH_COPY_USAGE = SAMPLED_COPY_USAGE | GpuTexture.USAGE_RENDER_ATTACHMENT;
     //? if <26.3 {
@@ -109,6 +113,9 @@ public final class DepthLightRenderer implements DepthGpu {
     /** The copy of the target's depth the second pass reads, in the depth's own format; null until first taken. */
     private GpuTexture depthCopy;
     private GpuTextureView depthCopyView;
+    /** The lightmap the first-person hand is drawn by, drawn each frame lights are; null until first drawn. */
+    private GpuTexture handLightmap;
+    private GpuTextureView handLightmapView;
     /** Whether the copy holds the depth of the translucents' own target this frame, for the overlay quads. */
     private boolean translucentDepthKept;
     //? if <26.3 {
@@ -492,15 +499,7 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     private void bindParticles(RenderPass drawn, Pass pass) {
-        for (Block block : Block.PARTICLES) {
-            //? if <26.3 {
-            drawn.setUniform(block.shaderName(), uniforms.get(block).currentBuffer());
-            //?} else
-            /*drawn.setUniform(block.shaderName(), uniforms.get(block));*/
-        }
-        bind(drawn, ShaderContract.TILE_SAMPLER, pass.tiles());
-        bind(drawn, ShaderContract.VOLUME_SAMPLER, pass.volumes());
-        bind(drawn, ShaderContract.GAME_LIGHT_SAMPLER, pass.gameLight());
+        bindLights(drawn, pass);
         bind(drawn, ShaderContract.GAME_LIGHT_WITHOUT_SAMPLER,
             pass.standIn() ? pass.gameLightWithout() : pass.gameLight());
         //? if >=26.1 && <26.3 {
@@ -518,6 +517,61 @@ public final class DepthLightRenderer implements DepthGpu {
     @Override
     public int particleBatchesSwapped() {
         return ParticleLights.takeSwapped();
+    }
+
+    @Override
+    public int handLightmapSwaps() {
+        return HandLight.takeSwapped();
+    }
+
+    /** Binds the lights' blocks as last written and the pass's textures a shader adding the lights reads. */
+    private void bindLights(RenderPass drawn, Pass pass) {
+        for (Block block : Block.PARTICLES) {
+            //? if <26.3 {
+            drawn.setUniform(block.shaderName(), uniforms.get(block).currentBuffer());
+            //?} else
+            /*drawn.setUniform(block.shaderName(), uniforms.get(block));*/
+        }
+        bind(drawn, ShaderContract.TILE_SAMPLER, pass.tiles());
+        bind(drawn, ShaderContract.VOLUME_SAMPLER, pass.volumes());
+        bind(drawn, ShaderContract.GAME_LIGHT_SAMPLER, pass.gameLight());
+    }
+
+    /** The hand's lightmap is drawn now, from the game's and the blocks as last written, a triangle over it all. */
+    @Override
+    public void lightHand(Pass pass) {
+        if (pass == null) {
+            HandLight.light(null);
+            return;
+        }
+        GpuDevice device = RenderSystem.getDevice();
+        if (handLightmap == null) {
+            //? if <26.2 {
+            handLightmap = device.createTexture(() -> "Luminel hand lightmap", DRAWN_INTO_USAGE, TextureFormat.RGBA8,
+                GameLight.LEVELS, GameLight.LEVELS, 1, 1);
+            //?} else {
+            /*handLightmap = device.createTexture(() -> "Luminel hand lightmap", DRAWN_INTO_USAGE,
+                GpuFormat.RGBA8_UNORM, GameLight.LEVELS, GameLight.LEVELS, 1, 1);
+            *///?}
+            handLightmapView = device.createTextureView(handLightmap);
+        }
+        //? if <26.2 {
+        try (RenderPass drawn = device.createCommandEncoder().createRenderPass(() -> "Luminel hand light",
+            handLightmapView, OptionalInt.empty())) {
+        //?} else {
+        /*try (RenderPass drawn = device.createCommandEncoder().createRenderPass(() -> "Luminel hand light",
+            handLightmapView, Optional.empty())) {
+        *///?}
+            setPipeline(drawn, LightPipelines.handLight());
+            bindLights(drawn, pass);
+            bind(drawn, ShaderContract.LIGHTMAP_SAMPLER, lightmap(),
+                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+            //? if <26.2 {
+            drawn.draw(0, TRIANGLE_VERTICES);
+            //?} else
+            /*drawn.draw(TRIANGLE_VERTICES, 1, 0, 0);*/
+        }
+        HandLight.light(handLightmapView);
     }
 
     /** From 26.1, where the opaque particles are drawn before the lights' pass, written for them. */
@@ -712,6 +766,7 @@ public final class DepthLightRenderer implements DepthGpu {
         itemCopy.close();
         closeDepthCopy();
         closeQuads();
+        closeHandLightmap();
         //? if >=26.1 {
         /*if (particleCamera != null) {
             particleCamera.close();
@@ -723,6 +778,16 @@ public final class DepthLightRenderer implements DepthGpu {
         //?} else
         /*uniforms.values().forEach(GpuBuffer::close);*/
         uniforms.clear();
+    }
+
+    private void closeHandLightmap() {
+        HandLight.light(null);
+        if (handLightmap != null) {
+            handLightmapView.close();
+            handLightmap.close();
+            handLightmap = null;
+            handLightmapView = null;
+        }
     }
 
     private void closeDepthCopy() {

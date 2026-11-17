@@ -14,9 +14,10 @@ import org.lwjgl.opengl.GL31;
 /**
  * The depth renderer's core shaders on 1.21.1, {@code depth_lights} and its variants, which define {@code STAND_IN} or
  * {@code TRANSLUCENT} themselves as 1.21.1's shaders take no defines from the game, and the particle shader with the
- * lights, {@code particle} ({@link ParticleLights}). Each loader's wiring registers them as the game loads its shaders;
+ * lights, {@code particle} ({@link ParticleLights}), and the hand's lightmap's, {@code hand_light} ({@link HandLight}).
+ * Each loader's wiring registers them as the game loads its shaders;
  * each is used only if the blocks it reads fit what {@link LightBlocks} writes and it has the projection uniform
- * {@code ProjMat}.
+ * {@code ProjMat}, which the hand's alone draws without.
  *
  * <p>The blocks are bound each time the renderer draws ({@link #bindBlocks}), not once: linking a program again sets
  * every block back to binding 0, and Veil links every core shader again after loading and as its buffers go on or
@@ -37,7 +38,9 @@ public final class LightShaders {
         "depth_lights_translucent");
     /** The game's particle shader with the lights added to each particle's light. */
     public static final ResourceLocation PARTICLES = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID, "particle");
-    /** The blocks the particle shader reads: every block but the quad's. */
+    /** The shader drawing the lightmap the first-person hand is drawn by ({@link HandLight}). */
+    public static final ResourceLocation HAND = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID, "hand_light");
+    /** The blocks the particle shader reads, and the hand's: every block but the quad's. */
     public static final Set<Block> PARTICLE_BLOCKS = EnumSet.complementOf(EnumSet.of(Block.QUAD));
     /** The kinds of uniform Veil passes over in a block when they come as an array. */
     private static final Set<Integer> KINDS_VEIL_KNOWS = Set.of(GL11.GL_INT, GL20.GL_INT_VEC2, GL20.GL_INT_VEC3,
@@ -49,6 +52,7 @@ public final class LightShaders {
     private static ShaderInstance standIn;
     private static ShaderInstance translucent;
     private static ShaderInstance particles;
+    private static ShaderInstance hand;
     /** How many uniform buffer binding points the device has, found as the first shader loads; -1 until then. */
     private static int bindingPoints = -1;
 
@@ -80,6 +84,16 @@ public final class LightShaders {
         particles = checked(shader, PARTICLE_BLOCKS) ? shader : null;
     }
 
+    /** Takes the hand's shader as the game has loaded it, checked for the blocks it reads; it has no projection. */
+    public static void handLoaded(ShaderInstance shader) {
+        hand = fits(shader, PARTICLE_BLOCKS) ? shader : null;
+    }
+
+    /** The hand's shader, or null while it has not loaded. */
+    public static ShaderInstance hand() {
+        return hand;
+    }
+
     /** The particle shader, or null while it has not loaded. */
     public static ShaderInstance particles() {
         return particles;
@@ -97,12 +111,17 @@ public final class LightShaders {
 
     /** Whether a shader as loaded can be drawn with: those blocks fit what is written and it has the projection. */
     private static boolean checked(ShaderInstance shader, Set<Block> blocks) {
-        if (bindingPoints < 0) {
-            bindingPoints = GL11.glGetInteger(GL31.GL_MAX_UNIFORM_BUFFER_BINDINGS);
-        }
         if (shader.PROJECTION_MATRIX == null) {
             Luminel.LOGGER.error("The light shader has no projection uniform ProjMat; the lights are not drawn");
             return false;
+        }
+        return fits(shader, blocks);
+    }
+
+    /** Whether those blocks of a shader as loaded fit what is written; what Veil would warn of is only logged. */
+    private static boolean fits(ShaderInstance shader, Set<Block> blocks) {
+        if (bindingPoints < 0) {
+            bindingPoints = GL11.glGetInteger(GL31.GL_MAX_UNIFORM_BUFFER_BINDINGS);
         }
         int program = shader.getId();
         for (Block block : blocks) {

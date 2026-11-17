@@ -69,6 +69,11 @@ public final class TiledLights {
         tiles.lay();
     }
 
+    /** How many of the lights added reach round the camera, the only ones that may reach the eye. */
+    public int roundCamera() {
+        return roundCamera;
+    }
+
     /** How many lights were added, those reaching round the camera and those listed. */
     public int lights() {
         return roundCamera + listed;

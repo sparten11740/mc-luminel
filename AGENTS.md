@@ -86,8 +86,9 @@ the build: change the example and its copy together, and the guide's prose with 
   the texture's packing read back as the include reads it (the header, the
   lights to the bit, a spot light's cones, the caps of 256 lights and 32 a tile, every light reaching a position, a
   spot light's within its cone, found in its tile), the backend that writes it, and the include against the renderer's
-  maths and the packing's layout, the particle shader with what it imports declaring only the samplers and blocks its
-  pipelines bind, and whose particle shaders are in use (a resource pack replacing one keeping them), and the packs'
+  maths and the packing's layout, the particle shader and the hand's lightmap's with what they import declaring only
+  the samplers and blocks their pipelines bind, and whose particle shaders are in use (a resource pack replacing
+  one keeping them), and the packs'
   block
   lights: a file read (an entry as Bedrock writes one, reach by light level, the states a light holds for, a light
   turned with its block's facing, each mistake with its line at the cost of its light alone) and the lights placed
@@ -413,6 +414,8 @@ the build: change the example and its copy together, and the guide's prose with 
   `shader_transparency` whether the game draws with Fabulous graphics or 26.3's improved transparency);
   `luminel:particles on|off`, drawing the game's particles by Luminel's particle shader or the game's own (the
   status's `particles` says `lit` and how many batches that shader drew last frame, `on, none swapped`, or `off`);
+  `luminel:hand on|off`, drawing the first-person hand by Luminel's lightmap for it or the game's own (the status's
+  `hand` says `lit` and how often the game took that lightmap last frame, `on, none swapped`, or `off`);
   `luminel:surfacegrid on|off`, taking surfaces' colours from the surface grid or off the picture alone;
   `luminel:smooth on|off`, easing the script's lights between ticks or drawing each as
   set; `luminel:pose ship <x,y,z>|none`, having the script's lights follow, from the next frame, the pose of the Sable
@@ -653,7 +656,10 @@ the build: change the example and its copy together, and the guide's prose with 
   has (`tree_mixins` in the node's gradle.properties: 1.21.1's `mixin/LevelRendererMixin`, the moment just before the
   translucent terrain is drawn and, on Fabric, the one just after it; 26.3's `mixin/SolidPassMixin`, the moments
   inside its main render pass; every tree's `mixin/ParticleDrawMixin`, the draws of the game's particles, which
-  `render/ParticleLights` may hand Luminel's particle shader). Nothing outside `platform/` names a loader.
+  `render/ParticleLights` may hand Luminel's particle shader; every tree's `mixin/HandDrawMixin`, the start and end
+  of the game's drawing of the first-person hand and, from 26.1, the lightmap the game renderer gives out, and up to
+  1.21.11 `mixin/HandLightmapMixin`, the lightmap the light texture gives out or turns on, which `render/HandLight`
+  may swap for the hand's). Nothing outside `platform/` names a loader.
 - `luminel/src/<tree>/java/dev/luminel`: what only a range of versions has, kept thin, the same classes in each tree:
   `Backends` the backends the client starts with, the shader-pack backend first, `render/Occluders` which
   blocks stop light (a full opaque cube; 1.21.1 asks the block's place), `render/LightRules` how the light engine lets
@@ -718,7 +724,14 @@ the build: change the example and its copy together, and the guide's prose with 
   lights' pass, so they read the frame before's blocks, from where its camera was (`BEFORE_LIGHTS`, the block
   `LuminelParticleCamera`, written as the level's frame is handed over), and are marked by an alpha of 254, which the
   light shader's pass leaves alone (`luminelMarkedParticle`). `render/ParticleShaders` says whether a resource pack
-  replaces the game's particle shaders, in which case particles keep them.
+  replaces the game's particle shaders, in which case particles keep them. The first-person hand and what it holds
+  take the lights through the lightmap: once a frame's lights are drawn, `hand_light.glsl` draws a lightmap of the
+  hand's own, each texel of the game's with the lights reaching the eye added, dimmed by their shadows there and by
+  the player's body for a light behind them (`luminelHandShare`), capped at white, the texels of block light 15,
+  which the game draws glowing things at, left alone (`core/hand_light.fsh` in each tree, after the game's
+  `screenquad` vertex shader from 1.21.11 and `core/hand_light.vsh` on 1.21.1, into a 16 by 16 texture of the
+  renderer's); `render/HandLight` has the game draw the hand by it in place of its own, told by the mixins when the
+  hand is drawn, and no shader of the game's is replaced.
   A tree's fragment shader is its header: the version line, the imports in order, how its
   game reads the lightmap and fogs the level (`luminelFog`: the game's `Fog` block and its own `fog.glsl` from
   1.21.11, bound from `RenderSystem.getShaderFog()`; 1.21.1's `FogStart`, `FogEnd`, `FogColor` and `FogShape`,
@@ -844,7 +857,8 @@ the build: change the example and its copy together, and the guide's prose with 
   or stand-ins. With Fabulous graphics on 1.21.11 the items' target is copied and the quad drawn into it once more,
   a pixel it holds no item in leaving after one texel (0.03 to 0.09 ms played). Particles take the lights in their
   own vertex shader, four times a particle, from the blocks and textures the pass was drawn with, bound on the game's
-  render pass: nothing copied or drawn again. The surface grid
+  render pass: nothing copied or drawn again. The hand's lightmap is one pass of 256 pixels a frame lights are drawn,
+  each adding only the lights round the camera. The surface grid
   exists while our renderer draws lights (and half a minute after), is read within the
   game light's quarter millisecond a frame (a section cut short after a layer once the frame's time is spent), a
   state's colours worked out once, and costs a lit pixel two texels, its block's byte and that entry's face, none

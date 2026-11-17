@@ -26,8 +26,8 @@ class ParticleShaderTest {
     /** An import of one of Luminel's includes, as 1.21.11's preprocessor or 26.3's names it. */
     private static final Pattern IMPORT = Pattern.compile("^#(?:moj_import|include) <luminel:([\\w.]+)>",
         Pattern.MULTILINE);
-    private static final Pattern SAMPLER = Pattern.compile("^uniform sampler2D (\\w+);", Pattern.MULTILINE);
-    private static final Pattern BLOCK = Pattern.compile("^layout\\(std140\\) uniform (\\w+)", Pattern.MULTILINE);
+    static final Pattern SAMPLER = Pattern.compile("^uniform sampler2D (\\w+);", Pattern.MULTILINE);
+    static final Pattern BLOCK = Pattern.compile("^layout\\(std140\\) uniform (\\w+)", Pattern.MULTILINE);
     /** The game's lightmap, which the game binds for its own particle shader. */
     private static final String LIGHTMAP = "Sampler2";
 
@@ -35,7 +35,7 @@ class ParticleShaderTest {
     void itDeclaresOnlyTheSamplersThePipelineBinds() throws IOException {
         Set<String> expected = new HashSet<>(ShaderContract.particleSamplers());
         expected.add(LIGHTMAP);
-        assertEquals(expected, declared(SAMPLER));
+        assertEquals(expected, declared(SHADER, SAMPLER));
     }
 
     @Test
@@ -44,15 +44,15 @@ class ParticleShaderTest {
         Block.PARTICLES.forEach(block -> bound.add(block.shaderName()));
         bound.add(Block.SHIP_SHADOWS.shaderName());
         bound.add(ShaderContract.PARTICLE_CAMERA_BLOCK);
-        Set<String> declared = declared(BLOCK);
+        Set<String> declared = declared(SHADER, BLOCK);
         assertTrue(bound.containsAll(declared), "declared " + declared);
         Block.PARTICLES.forEach(block -> assertTrue(declared.contains(block.shaderName()), block.shaderName()));
     }
 
-    /** What the shader and the includes it imports declare, by a pattern's first group. */
-    private static Set<String> declared(Pattern declaration) throws IOException {
+    /** What a shader and the includes it imports declare, by a pattern's first group. */
+    static Set<String> declared(String shader, Pattern declaration) throws IOException {
         Set<String> names = new HashSet<>();
-        for (String source : withImports()) {
+        for (String source : withImports(shader)) {
             Matcher found = declaration.matcher(source);
             while (found.find()) {
                 names.add(found.group(1));
@@ -61,8 +61,8 @@ class ParticleShaderTest {
         return names;
     }
 
-    private static List<String> withImports() throws IOException {
-        String shader = resource(SHADER);
+    private static List<String> withImports(String path) throws IOException {
+        String shader = resource(path);
         List<String> sources = new ArrayList<>(List.of(shader));
         Matcher imported = IMPORT.matcher(shader);
         while (imported.find()) {

@@ -1,0 +1,10 @@
+{
+    "vertex": "luminel:hand_light",
+    "fragment": "luminel:hand_light",
+    "samplers": [
+        { "name": "LightmapSampler" },
+        { "name": "TileSampler" },
+        { "name": "VolumeSampler" },
+        { "name": "GameLightSampler" }
+    ]
+}

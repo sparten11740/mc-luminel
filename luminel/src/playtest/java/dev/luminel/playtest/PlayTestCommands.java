@@ -138,6 +138,9 @@ public final class PlayTestCommands {
                 + " Luminel's particle shader drew last frame, on with none drawn by it, or off, where our renderer"
                 + " does not draw, a shader pack is in use, a resource pack replaces the game's particle shaders or"
                 + " luminel:particles holds it off")
+            .field("hand", "the first-person hand and what it holds: lit and how often the game took Luminel's"
+                + " lightmap for the hand last frame, on with none taken, or off, where our renderer does not draw, a"
+                + " shader pack is in use or luminel:hand holds it off")
             .field("block_lights", "the lights resource packs give blocks: the blocks and tags listed, and while any"
                 + " is, the blocks found round the camera, the lights placed for them and what a frame spends on it")
             .field("entity_lights", "the lights resource packs give items and entities: the items, entities and tags"
@@ -248,6 +251,14 @@ public final class PlayTestCommands {
             .field("setting", "on or off, as asked")
             .field("particles", "whether particles are lit now, as the status will say")
             .example("luminel:particles off"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("hand", commands::hand)
+            .group(HELP_GROUP)
+            .keyword("setting", ON, OFF)
+            .help("from the next frame has the first-person hand and what it holds take the lights, or leaves them in"
+                + " the game's light alone, so that the check of the lit hand can be seen to fail")
+            .field("setting", "on or off, as asked")
+            .field("hand", "whether the hand is lit now, as the status will say")
+            .example("luminel:hand off"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("surfacegrid", commands::surfaceGrid)
             .group(HELP_GROUP)
             .keyword("setting", ON, OFF)
@@ -371,6 +382,7 @@ public final class PlayTestCommands {
             .put("translucents", client.translucentsLit())
             .put("shader_transparency", client.depthLights().shaderTransparency())
             .put("particles", particlesName())
+            .put("hand", handName())
             .put("block_lights", client.blockLights().report())
             .put("entity_lights", client.entityLights().report())
             .put("block_lights_read", client.lightFiles().timesRead()));
@@ -588,6 +600,13 @@ public final class PlayTestCommands {
         return Result.ok(new Fields().put("setting", on ? ON : OFF).put("particles", particlesName()));
     }
 
+    /** What luminel:hand answers: the first-person hand takes the lights, or keeps the game's light alone. */
+    private Result hand(CommandContext context, Args args) {
+        boolean on = args.word("setting").equals(ON);
+        client.depthLights().hand(on);
+        return Result.ok(new Fields().put("setting", on ? ON : OFF).put("hand", handName()));
+    }
+
     /** What luminel:surfacegrid answers: surfaces' colours come from the surface grid, or off the picture alone. */
     private Result surfaceGrid(CommandContext context, Args args) {
         boolean on = args.word("setting").equals(ON);
@@ -702,6 +721,15 @@ public final class PlayTestCommands {
         }
         int batches = client.depthLights().particleBatches();
         return batches > 0 ? "lit " + batches : "on, none swapped";
+    }
+
+    /** Whether the hand takes the lights and how often the game took Luminel's lightmap for it last frame. */
+    private String handName() {
+        if (!client.handLit()) {
+            return OFF;
+        }
+        int swaps = client.depthLights().handSwaps();
+        return swaps > 0 ? "lit " + swaps : "on, none swapped";
     }
 
     /** Whether the lights are drawn under a shader pack: draw or skip. */

@@ -56,6 +56,7 @@ public final class FabricRendering {
         context.register(LightShaders.STAND_IN, LightShaders.FORMAT, LightShaders::standInLoaded);
         context.register(LightShaders.TRANSLUCENT, LightShaders.FORMAT, LightShaders::translucentLoaded);
         context.register(LightShaders.PARTICLES, DefaultVertexFormat.PARTICLE, LightShaders::particlesLoaded);
+        context.register(LightShaders.HAND, LightShaders.FORMAT, LightShaders::handLoaded);
     }
 
     private void keepView(WorldRenderContext context) {

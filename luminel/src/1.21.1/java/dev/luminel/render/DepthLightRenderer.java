@@ -34,8 +34,8 @@ import org.lwjgl.opengl.GL31;
 public final class DepthLightRenderer implements DepthGpu {
     /** The vertices of the quad the lights are drawn with: two triangles. */
     private static final int QUAD_VERTICES = 6;
-    /** Which of the textures the game hands its shaders is the lightmap: the third, its shaders' Sampler2. */
-    private static final int LIGHTMAP_SHADER_TEXTURE = 2;
+    /** The vertices of the triangle the hand's lightmap is drawn with, over its whole target. */
+    private static final int TRIANGLE_VERTICES = 3;
     /** The bytes of a quad's corner, and where its colour's four bytes start in it. */
     private static final int CORNER_BYTES = 16;
     private static final int CORNER_COLOUR = 12;
@@ -59,6 +59,9 @@ public final class DepthLightRenderer implements DepthGpu {
     private int overlayTarget;
     /** Where the level's fog started as its translucent terrain was drawn, for the overlay quads drawn after it. */
     private float levelFogStart = Float.MAX_VALUE;
+    /** The lightmap the first-person hand is drawn by and the framebuffer holding it; 0 until first drawn. */
+    private int handLightmap;
+    private int handTarget;
     /** The copy of the main colour the shader reads, made at the main target's size; 0 until first drawn. */
     private int sceneCopy;
     private int sceneWidth;
@@ -324,10 +327,10 @@ public final class DepthLightRenderer implements DepthGpu {
      * on there as the game does, with its filtering, read back, and the third texture put back as it was.
      */
     private static int lightmapTexture() {
-        int before = RenderSystem.getShaderTexture(LIGHTMAP_SHADER_TEXTURE);
+        int before = RenderSystem.getShaderTexture(HandLight.LIGHTMAP_SHADER_TEXTURE);
         Minecraft.getInstance().gameRenderer.lightTexture().turnOnLightLayer();
-        int lightmap = RenderSystem.getShaderTexture(LIGHTMAP_SHADER_TEXTURE);
-        RenderSystem.setShaderTexture(LIGHTMAP_SHADER_TEXTURE, before);
+        int lightmap = RenderSystem.getShaderTexture(HandLight.LIGHTMAP_SHADER_TEXTURE);
+        RenderSystem.setShaderTexture(HandLight.LIGHTMAP_SHADER_TEXTURE, before);
         return lightmap;
     }
 
@@ -386,19 +389,24 @@ public final class DepthLightRenderer implements DepthGpu {
             RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE,
                 GlStateManager.DestFactor.ONE_MINUS_SRC_COLOR);
         }
-        shader.apply();
-        if (noVertices == 0) {
-            noVertices = GlStateManager._glGenVertexArrays();
-        }
-        GlStateManager._glBindVertexArray(noVertices);
-        GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, QUAD_VERTICES);
-        VertexBuffer.unbind();
-        shader.clear();
+        drawVertices(shader, QUAD_VERTICES);
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableBlend();
         RenderSystem.colorMask(true, true, true, true);
         RenderSystem.depthMask(true);
         RenderSystem.enableDepthTest();
+    }
+
+    /** Draws that many vertices as triangles by a shader that places them itself, from no vertex buffer. */
+    private void drawVertices(ShaderInstance shader, int vertices) {
+        shader.apply();
+        if (noVertices == 0) {
+            noVertices = GlStateManager._glGenVertexArrays();
+        }
+        GlStateManager._glBindVertexArray(noVertices);
+        GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, vertices);
+        VertexBuffer.unbind();
+        shader.clear();
     }
 
     /** The particle shader reads the pass's textures and the blocks as last written, bound again as particles draw. */
@@ -412,6 +420,11 @@ public final class DepthLightRenderer implements DepthGpu {
         return ParticleLights.takeSwapped();
     }
 
+    @Override
+    public int handLightmapSwaps() {
+        return HandLight.takeSwapped();
+    }
+
     /** Every particle is drawn once the lights are, reading the frame's own blocks. */
     @Override
     public void particlesSeenFrom(double x, double y, double z) {
@@ -419,11 +432,16 @@ public final class DepthLightRenderer implements DepthGpu {
 
     private void prepareParticles(Pass pass) {
         ShaderInstance shader = LightShaders.particles();
+        readLights(shader, pass);
+        shader.setSampler(ShaderContract.GAME_LIGHT_WITHOUT_SAMPLER,
+            id(pass.standIn() ? pass.gameLightWithout() : pass.gameLight()));
+    }
+
+    /** Gives a shader adding the lights the pass's textures and the blocks as last written. */
+    private void readLights(ShaderInstance shader, Pass pass) {
         shader.setSampler(ShaderContract.TILE_SAMPLER, id(pass.tiles()));
         shader.setSampler(ShaderContract.VOLUME_SAMPLER, id(pass.volumes()));
         shader.setSampler(ShaderContract.GAME_LIGHT_SAMPLER, id(pass.gameLight()));
-        shader.setSampler(ShaderContract.GAME_LIGHT_WITHOUT_SAMPLER,
-            id(pass.standIn() ? pass.gameLightWithout() : pass.gameLight()));
         for (Block block : LightShaders.PARTICLE_BLOCKS) {
             GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, LightShaders.binding(block), uniforms[block.ordinal()]);
         }
@@ -499,6 +517,50 @@ public final class DepthLightRenderer implements DepthGpu {
         return timer;
     }
 
+    /**
+     * The hand's lightmap is drawn now, from the game's and the blocks as last written, a triangle over all of it; the
+     * framebuffer, the viewport and the state are set back.
+     */
+    @Override
+    public void lightHand(Pass pass) {
+        ShaderInstance shader = LightShaders.hand();
+        if (pass == null || shader == null || !LightShaders.bindBlocks(shader, LightShaders.PARTICLE_BLOCKS)) {
+            HandLight.light(0);
+            return;
+        }
+        int bound = GlStateManager.getBoundFramebuffer();
+        int x = GlStateManager.Viewport.x();
+        int y = GlStateManager.Viewport.y();
+        int width = GlStateManager.Viewport.width();
+        int height = GlStateManager.Viewport.height();
+        shader.setSampler(ShaderContract.LIGHTMAP_SAMPLER, lightmapTexture());
+        readLights(shader, pass);
+        GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, handTarget());
+        RenderSystem.viewport(0, 0, GameLight.LEVELS, GameLight.LEVELS);
+        RenderSystem.disableDepthTest();
+        RenderSystem.depthMask(false);
+        RenderSystem.disableBlend();
+        drawVertices(shader, TRIANGLE_VERTICES);
+        RenderSystem.depthMask(true);
+        RenderSystem.enableDepthTest();
+        RenderSystem.viewport(x, y, width, height);
+        GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, bound);
+        HandLight.light(handLightmap);
+    }
+
+    /** The framebuffer holding the hand's lightmap, both made as first asked for. */
+    private int handTarget() {
+        if (handTarget == 0) {
+            handLightmap = rgba8(GameLight.LEVELS, GameLight.LEVELS, GL11.GL_LINEAR);
+            GlStateManager._bindTexture(0);
+            handTarget = GlStateManager.glGenFramebuffers();
+            GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, handTarget);
+            GlStateManager._glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D,
+                handLightmap, 0);
+        }
+        return handTarget;
+    }
+
     @Override
     public PassClock translucentClock() {
         return translucentTimer;
@@ -526,6 +588,13 @@ public final class DepthLightRenderer implements DepthGpu {
         if (overlayTarget != 0) {
             GlStateManager._glDeleteFramebuffers(overlayTarget);
             overlayTarget = 0;
+        }
+        HandLight.light(0);
+        if (handTarget != 0) {
+            GlStateManager._glDeleteFramebuffers(handTarget);
+            TextureUtil.releaseTextureId(handLightmap);
+            handTarget = 0;
+            handLightmap = 0;
         }
         attachedColour = -1;
         attachedComplete = false;

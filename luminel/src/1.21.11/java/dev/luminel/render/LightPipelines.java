@@ -37,9 +37,10 @@ import java.util.Optional;
  * The depth renderer's render pipelines. Three draw the shaders {@code core/depth_lights}: one quad screened into the
  * main colour without touching depth or alpha, or written unblended by the stand-in pipeline, and screened again over
  * translucent geometry by the shader's variant for it; on 1.21.11 two more light the items' own target likewise with
- * Fabulous graphics. Two draw mods' quads over the lit picture by the game's own shaders, and the rest the game's
- * particles by Luminel's particle shader ({@link ParticleLights}). NeoForge compiles them as the game loads its
- * shaders, so a broken shader fails at start-up; Fabric compiles them as each is first drawn with.
+ * Fabulous graphics. Two draw mods' quads over the lit picture by the game's own shaders, two the game's particles by
+ * Luminel's particle shader ({@link ParticleLights}) and one the hand's lightmap ({@link HandLight}). NeoForge compiles
+ * them as the game loads its shaders, so a broken shader fails at start-up; Fabric compiles them as each is first
+ * drawn with.
  */
 public final class LightPipelines {
     /** The game's own projection of the level, as its shaders name it, which the quad is drawn through. */
@@ -72,6 +73,8 @@ public final class LightPipelines {
     private static final Identifier SHADER = Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "core/depth_lights");
     /** The particle vertex shader with the lights, which the game's own particle fragment shader follows. */
     private static final Identifier PARTICLE_SHADER = Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "core/particle");
+    /** The fragment shader drawing the hand's lightmap from the game's. */
+    private static final Identifier HAND_SHADER = Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "core/hand_light");
 
     /** The pipeline drawing the lights, screened into the main colour. */
     private static final RenderPipeline LIGHTS = pipeline("", List.of(), ShaderContract.samplers(false));
@@ -100,6 +103,7 @@ public final class LightPipelines {
     /** The game's opaque and translucent particle pipelines with Luminel's particle shader. */
     private static final RenderPipeline OPAQUE_PARTICLES = particles(false);
     private static final RenderPipeline TRANSLUCENT_PARTICLES = particles(true);
+    private static final RenderPipeline HAND_LIGHT = makeHandLight();
 
     private LightPipelines() {
     }
@@ -112,7 +116,7 @@ public final class LightPipelines {
     /** Every pipeline, for NeoForge to register with the game. */
     public static List<RenderPipeline> all() {
         List<RenderPipeline> all = new ArrayList<>(List.of(LIGHTS, STAND_IN, TRANSLUCENTS, FOGGED_QUADS, PLAIN_QUADS,
-            OPAQUE_PARTICLES, TRANSLUCENT_PARTICLES));
+            OPAQUE_PARTICLES, TRANSLUCENT_PARTICLES, HAND_LIGHT));
         //? if <26.1
         all.addAll(List.of(ITEMS, STAND_IN_ITEMS));
         return all;
@@ -144,23 +148,7 @@ public final class LightPipelines {
             blocks.add(ShaderContract.PARTICLE_CAMERA_BLOCK);
         }
         *///?}
-        //? if <26.2 {
-        blocks.forEach(block -> builder.withUniform(block, UniformType.UNIFORM_BUFFER));
-        ShaderContract.particleSamplers().forEach(builder::withSampler);
-        //?}
-        //? if >=26.2 && <26.3 {
-        /*BindGroupLayout.Builder bindings = BindGroupLayout.builder();
-        blocks.forEach(block -> bindings.withUniform(block, UniformType.UNIFORM_BUFFER));
-        ShaderContract.particleSamplers().forEach(bindings::withSampler);
-        builder.withBindGroupLayout(bindings.build());
-        *///?}
-        //? if >=26.3 {
-        /*BindGroupLayout.Builder bindings = BindGroupLayout.builder();
-        blocks.forEach(block -> bindings.withUniform(block, UniformType.UNIFORM_BUFFER));
-        ShaderContract.particleSamplers().forEach(
-            sampler -> bindings.withUniform(sampler, UniformType.COMBINED_IMAGE_SAMPLER));
-        builder.withBindGroupLayout(bindings.build());
-        *///?}
+        read(builder, blocks, ShaderContract.particleSamplers());
         //? if <26.1 {
         if (translucent) {
             builder.withBlend(BlendFunction.TRANSLUCENT);
@@ -170,6 +158,52 @@ public final class LightPipelines {
             : ColorTargetState.DEFAULT);
         *///?}
         return builder.build();
+    }
+
+    /** Names the uniform blocks and samplers a pipeline's shader reads besides the game's, as its version does. */
+    private static void read(RenderPipeline.Builder builder, List<String> blocks, List<String> samplers) {
+        //? if <26.2 {
+        blocks.forEach(block -> builder.withUniform(block, UniformType.UNIFORM_BUFFER));
+        samplers.forEach(builder::withSampler);
+        //?}
+        //? if >=26.2 && <26.3 {
+        /*BindGroupLayout.Builder bindings = BindGroupLayout.builder();
+        blocks.forEach(block -> bindings.withUniform(block, UniformType.UNIFORM_BUFFER));
+        samplers.forEach(bindings::withSampler);
+        builder.withBindGroupLayout(bindings.build());
+        *///?}
+        //? if >=26.3 {
+        /*BindGroupLayout.Builder bindings = BindGroupLayout.builder();
+        blocks.forEach(block -> bindings.withUniform(block, UniformType.UNIFORM_BUFFER));
+        samplers.forEach(sampler -> bindings.withUniform(sampler, UniformType.COMBINED_IMAGE_SAMPLER));
+        builder.withBindGroupLayout(bindings.build());
+        *///?}
+    }
+
+    /** The pipeline drawing the lightmap the first-person hand is drawn by ({@link HandLight}). */
+    public static RenderPipeline handLight() {
+        return HAND_LIGHT;
+    }
+
+    /**
+     * Drawn as the game draws its own lightmap, a triangle over the whole of it by the game's vertex shader, unblended:
+     * Luminel's fragment shader with the lights' blocks and textures and the game's lightmap.
+     */
+    private static RenderPipeline makeHandLight() {
+        RenderPipeline.Builder builder = RenderPipeline.builder()
+            .withLocation(Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "pipeline/hand_light"))
+            .withVertexShader(Identifier.withDefaultNamespace("core/screenquad"))
+            .withFragmentShader(HAND_SHADER)
+            .withShaderDefine(ShaderContract.MAX_LIGHTS_DEFINE, LightBlocks.MAX_LIGHTS);
+        read(builder, Block.PARTICLES.stream().map(Block::shaderName).toList(), ShaderContract.handSamplers());
+        //? if <26.1 {
+        builder.withDepthWrite(false).withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST);
+        //?} else
+        /*builder.withColorTargetState(ColorTargetState.DEFAULT);*/
+        //? if <26.2 {
+        return builder.withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES).build();
+        //?} else
+        /*return builder.withPrimitiveTopology(PrimitiveTopology.TRIANGLES).build();*/
     }
 
     /** The pipeline drawing mods' quads, faded by the game's fog or not. */
