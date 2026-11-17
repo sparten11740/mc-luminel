@@ -19,7 +19,7 @@ Put any number of files in `assets/<namespace>/luminel/lights/<name>.json`, each
 {
   "format_version": 1,
   "luminel:item_lights": {
-    "minecraft:soul_torch": { "when": { "in_water": false }, "light_color": "#57D9F2" },
+    "minecraft:soul_torch": { "when": { "in_water": false }, "light_color": "#5CE5FF" },
     "#c:torches": { "light_color": "#FFB866" }
   },
   "luminel:entity_lights": {
@@ -27,7 +27,7 @@ Put any number of files in `assets/<namespace>/luminel/lights/<name>.json`, each
     "*": { "when": { "on_fire": true }, "light_color": "#FF9838", "reach": 12 }
   },
   "luminel:block_lights": {
-    "minecraft:soul_lantern": { "light_color": "#57D9F2" },
+    "minecraft:soul_lantern": { "light_color": "#5CE5FF" },
     "minecraft:wall_torch": { "light_color": "#FFB866", "at": [0.5, 0.92, 0.77], "rotate_by": "facing" },
     "minecraft:end_rod": { "light_color": "#F2E6FF", "at": [0.5, 0.5, 0.1], "to": [0.5, 0.5, 0.9],
                            "rotate_by": "facing" },
@@ -56,6 +56,9 @@ value is one light, or a list of lights of which the first that holds is taken; 
 | `rotate_by` | A property such as `facing` or `axis`: `at`, `to` and `facing` are written for the block facing north (or lying along z) and turn with it. | not turned |
 | `stand_in` | Whether the light stands in for the block's game light, in Luminel's own renderer. | `true` |
 | `light_type` | `point_light` or `static_light`, read alike. | |
+
+Standing in, the block's game light comes back in the light's colour, as bright as its brightest channel times
+`intensity`: give the colour a channel at 255 to keep the block's own brightness.
 
 A state that gives off no light and has no `reach` gets none, so an unlit redstone lamp needs no `when`. Entries
 from Bedrock's `local_lighting.json` paste in as they are.
