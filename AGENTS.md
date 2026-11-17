@@ -280,14 +280,16 @@ the build: change the example and its copy together, and the guide's prose with 
   clear glass raises the pad's red by 99 at least (0 with its light not added). `glass-stand-in`: past the pane +47
   redder and 0 warmer than the white light alone, where the stand-in light's own hue recoloured its block's leftover
   light white (+2 redder before). `glass-doorway`: a cool white light standing in keeps its hue past a doorway in red
-  glass as past one in clear glass, its redness and blueness along the doorway's line within STILL (7 to 52 apart, the
-  blue lost, while a kept hue code decoded blue 255 as 0), and with the doorway shut the red glass reddens it by
-  GLASS_REDDER. `glass-blink` (a point light) and `glass-blink-strip` (a strip standing in on the wall's face) read
-  every frame shown as glass came and went, a volume made at each change and one coloured while glass stood; the strip
-  standing in on every frame; with the grid not told of glass a volume was not made at every change nor coloured with
-  glass (made 3, 3, 3, 4, 5 and coloured 0, 0, 1, 0 for the light, 6 and 0 throughout for the strip), with a volume held
-  back while worked out again every frame held back, and with the strip told not to stand in every frame standing in for
-  none.
+  glass as past one in clear glass, its redness and blueness along the doorway's line within STILL (7 to 54 apart, the
+  blue lost, while a kept hue code decoded blue 255 as 0), past clear glass raises the pad's blue over the block's light
+  alone by DOORWAY_BLUER as it turns that light to its hue (+33 to +61 played, 0 with its light not added), and with the
+  doorway shut the red glass reddens the pad seen past the wall's top by GLASS_REDDER (read where the camera saw the
+  glass itself, it held with no light, +26). `glass-blink` (a point light) and `glass-blink-strip` (a strip standing in
+  on the wall's face) read every frame shown as glass came and went, a volume made at each change and one coloured while
+  glass stood; the strip standing in on every frame; with the grid not told of glass a volume was not made at every
+  change nor coloured with glass (made 3, 3, 3, 4, 5 and coloured 0, 0, 1, 0 for the light, 6 and 0 throughout for the
+  strip), with a volume held back while worked out again every frame held back, and with the strip told not to stand in
+  every frame standing in for none.
 - `end`: a strip shaded from its nearest point, the end, only grazed the wall (+0). `cove`: a strip lit from half a
   block over itself lit the wall brightest half a block up (+67 against +79). `housing`: +0 on the carpet and +85
   beside it; with the lift given to every surface turned the strip's way the carpet read +165. `corner`: +83, +70 and

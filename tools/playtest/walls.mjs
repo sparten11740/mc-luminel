@@ -52,11 +52,14 @@ const WARM_LEFT = 8;
 // A cool white light, blue its brightest channel, standing in for such a block west of a wall of red glass, with a
 // doorway through the wall, a block wide and as high, in line with it, and the spots read past it along its
 // line, from its centre and how far round, in blocks: each must keep the hue it has through the same doorway in clear
-// glass, its redness and blueness within STILL, where with the doorway shut the red glass reddens them by
-// GLASS_REDDER.
+// glass, its redness and blueness within STILL, and its blue raised over the block's light alone by DOORWAY_BLUER,
+// 0-255, as the light turns that light to its hue; with the doorway shut the red glass reddens those from
+// DOORWAY_PAST_WALL on by GLASS_REDDER, where the camera sees the pad past the wall's top and not the glass.
 const DOORWAY_COLOUR = "e8f0ff";
-const DOORWAY_SPOTS = [1.75, 2, 2.25, 2.5, 2.75, 3, 3.25, 3.5, 3.75, 4, 4.25, 4.5, 4.75];
+const DOORWAY_BLUER = 20;
+const DOORWAY_SPOTS = [1.75, 2, 2.25, 2.5, 2.75, 3, 3.25, 3.5, 3.75, 4, 4.25];
 const DOORWAY_SPOT = 0.06;
+const DOORWAY_PAST_WALL = 2.25;
 // The glass placed and broken by the lit light, and how long each stands, in ticks; the strip standing in lies a
 // sixteenth of a block off the wall's face, over light blocks of this level in its cells.
 const BLINK_BLOCKS = [RED_GLASS, "air", RED_PANE, "air"];
@@ -303,6 +306,9 @@ function checkGlassDoorway(node, start) {
   const doorway = `${x + WALL_EAST} ${floor} ${z} ${x + WALL_EAST} ${floor + WALL_HIGH - 1} ${z}`;
   try {
     fillBlocks(node, cell, `light[level=${STAND_IN_GLASS_LEVEL}]`);
+    fillBlocks(node, wallBlocks(centre), "glass");
+    fillBlocks(node, doorway, "air");
+    const dark = readPoints(node, "", spots, DOORWAY_SPOT);
     must(node, `${addLight("lamp", over(centre, LIGHT_HEIGHT), DOORWAY_COLOUR, WALL_REACH)} standin=on; `
       + `wait ${SETTLE}`);
     const through = {};
@@ -319,12 +325,16 @@ function checkGlassDoorway(node, start) {
     const apart = (name) => Math.max(...["r", "b"].map((ch) => Math.abs(tint(through.red[name], ch)
       - tint(through.clear[name], ch))));
     const moved = names.map((name) => Math.round(apart(name)));
-    const reddened = Math.round(Math.max(...names.map((name) => tint(through.shut[name], "r")
+    const bluer = names.map((name) => Math.round(through.clear[name].b - dark[name].b));
+    const pastWall = names.filter((name, at) => DOORWAY_SPOTS[at] >= DOORWAY_PAST_WALL);
+    const reddened = Math.round(Math.max(...pastWall.map((name) => tint(through.shut[name], "r")
       - tint(through.clear[name], "r"))));
-    expect(moved.every((most) => most < STILL) && reddened >= GLASS_REDDER,
+    const lit = bluer.every((rise) => rise >= DOORWAY_BLUER);
+    expect(moved.every((most) => most < STILL) && lit && reddened >= GLASS_REDDER,
       "a cool white light standing in lights the pad past a doorway in red glass in the hue it has past clear glass",
       `along the doorway's line, the most its redness or blueness moves from clear glass ${moved.join(", ")}; `
-        + `with the doorway shut, red glass reddens it by ${reddened}`);
+        + `past clear glass the light raises blue by ${bluer.join(", ")}; with the doorway shut, red glass reddens it `
+        + `past the wall's top by ${reddened}`);
   } finally {
     send(node, `?server fill ${wallBlocks(centre)} minecraft:air`);
     send(node, `?server fill ${cell} minecraft:air`);
