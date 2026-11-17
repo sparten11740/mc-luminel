@@ -980,19 +980,24 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   keep their light: with 324 light blocks of level 4 in the room, the floor by the camera read 182 12 12 and the far
   end 189 29 25, of the game's 38 35 28.
 
-  A pixel of a stand-in frame with a light standing in among its lights
-  reads the nine blocks of both grids once, each block's two bytes together (`luminelStandInLight`), and shades
-  those lights in turn only until what they deliver replaces the blocks' share wholly (`luminelStandInEnough`), more
-  changing nothing; only where they fall short of it does it sum how far each reaches, unshaded, to recolour what is
-  left (until 17 November it summed that first, for every light at every pixel, a third pass over the lights that
-  nothing read where the share was replaced wholly, as on nearly every pixel of a room lit by its strips; a light
-  lying in the block of a pixel's surface, which that pass also looked for, is now found as the lights are added,
-  and such a pixel lit again from the start without the lights standing in). It keeps how much of its colour each of the
-  first 16 shaded delivers, four to a vector, for the loop that adds them to the pixel, so no light is shaded twice.
-  Kept in an array indexed as the shader runs, which the GPU holds in slower memory, they cost more than shading twice
-  (16 lamps +5.6 ms against +3.5). The pass, by its timer, standing in against not, in ms, on 1.21.11 NeoForge in one
+  A pixel of a stand-in frame with a light standing in among its lights reads the nine blocks of both grids once, each
+  block's two bytes together (`luminelStandInLight`), and a pixel of such a frame shades each of its lights once where
+  it can (`addStandIns`, since 17 November): what each shows on the surface is summed before it grows by the base it is
+  screened into, which is known only once all are shaded, with the sum of the fourth powers, the strongest whole and the
+  most the next shows. The base is then set from what those standing in delivered undimmed (`luminelStandInBase`), and
+  the sums grow by it exactly as each light grows alone, as only the strongest can reach white once the next cannot;
+  where the next can too, or a light standing in lies in the block of the pixel's surface, whose face keeps its own
+  glow, each light is shaded again and grown alone. Only where the lights standing in deliver too little to replace
+  their blocks' share does it sum how far each reaches, unshaded, to recolour what is left. Before (dense stand-ins,
+  below), it shaded the lights standing in first, only until they replaced that share (`luminelStandInEnough`), kept how
+  much of its colour each of the first 16 delivered, four to a vector, for the loop adding every light, and lit a pixel
+  again from the start once a light standing in turned out to lie in its block; until the morning of 17 November it
+  summed the reach first, for every light at every pixel, a third pass over the lights that nothing read where the share
+  was replaced wholly, as on nearly every pixel of a room lit by its strips. Kept in an array indexed as the shader
+  runs, which the GPU holds in slower memory, those deliveries cost more than shading twice (16 lamps +5.6 ms against
+  +3.5). The pass of that morning's change, by its timer, standing in against not, in ms, on 1.21.11 NeoForge in one
   session with no other client running, each reading 120 ticks after the average was begun afresh (a scratch build, not
-  committed, timing a frame every 50 ms rather than every 250), the earlier shader against this in turn, four rounds,
+  committed, timing a frame every 50 ms rather than every 250), the earlier shader against it in turn, four rounds,
   medians; the 16 lamps from a second such session, as the first's last two rounds read every variant slower:
 
   | 1.21.11 NeoForge | not standing in | before | now |
@@ -1066,6 +1071,46 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   the stood-in blocks' game light too;
   the engine's rule is copied, so a mod changing how light spreads would make the second grid drift; and under a shader
   pack, Veil's backend, a pose or aboard a ship nothing is changed, the game's light drawn as it was.
+
+  Dense stand-ins (17 November, evening; 1.21.11 NeoForge). A consumer's 64 strips standing in for level-12 blocks
+  and filling the view read 14 to 24 ms of pass under load, against about 3.5 for 8 lights over the same strips as
+  runs. Played alike: a wall of light grey concrete 18 by 10 blocks, 64 strips a block long and of reach 12 in four
+  rows just off its face over light blocks of level 12, in eight colours, seen face on from 6.5 blocks, so that every
+  strip reaches round the camera and is tried at every pixel; the dev client's window (1708 by 960), the frame rate
+  and the game's idle cap lifted, shadows off. No other client ran for two of four rounds and one for the others;
+  medians, the pass by its timer and the frame by `perf 5s`, in ms:
+
+  | the wall | pass before | pass now | frame before | frame now |
+  |---|---|---|---|---|
+  | 64 strips standing in | 11.56 | 8.40 | 13.44 | 10.25 |
+  | 64 strips not standing in | 5.69 | | 7.27 | |
+  | 8 runs standing in | 2.92 | 2.19 | 4.19 | 3.54 |
+  | 8 runs not standing in | 1.36 | | 2.73 | |
+  | the backend held to none | | | 1.72 | |
+
+  So half of the 64 strips' cost is their number, every pixel shading every strip as the plain pass does too, and the
+  stand-in path doubled it. Merging strips into runs is the mod's to choose: a strip lights by its nearest point
+  whatever its length, so 8 runs give less light than 64 strips. The parts were read by the pass's timer with shader
+  variants compiled side by side and switched timed frame by timed frame, each variant's frames averaged apart, so all
+  see the same load (a scratch build, not committed; the same shader twice read 1.000 to 1.014 of itself), each left out
+  of the shader before and read against it: the 16 deliveries kept, the lights shaded twice instead, 0.82, the registers
+  they held costing more than the shading they spared, as a pixel shaded 5 strips (7.5 on average) before enough was
+  delivered and 0.1% of pixels never got there; the look for a light in the pixel's block, with the start again it
+  brings, 0.85; the shading until enough, without which nothing was kept, 0.75; each light's stand-in colour, 0.92; the
+  whole stand-in path, the plain path drawn unblended, 0.46. A loop of its own for the block look, before the lights,
+  cost more than it spared (1.13). What landed read 0.72 of the shader before on the wall, 0.73 with shadows, 0.75 to
+  0.77 on the 8 runs and, a second client running, 0.72 and 0.74 in the strip room without and with shadows; lit three
+  times as bright, at noon, and the strip room at noon with bright strips, where more pixels must shade again, 0.73,
+  0.80 and 0.73. The frame on the wall read 0.76 of before (13.4 to 10.2 ms, six more rounds) and in the strip room with
+  shadows 0.84 (6.8 to 5.6 ms, a second client running). On the wall 6% of pixels, round the strips, shade again;
+  re-shading wherever any light might reach white, before the strongest was kept whole, cost 13%. What is left over the
+  plain path is about half as much again: the block look, 8%; each light's colour, 8% (worked out without its hue 2%
+  less, and only where the light delivers anything no less: neither kept); both grids' reads, 3%. Shots of the wall and
+  the strip room, with and without shadows, under both shaders in turn differed by at most 2 of 255, as two shots under
+  one did, but along the row where the wall meets the floor, which two shots of one shader read up to 3 apart and the
+  two shaders up to 4. Not tried: the parts of the colour that are the light's own (how like the game's light its hue
+  is, its share and strength) worked out by the CPU, the light's four vec4s having no room left; and a cap on the lights
+  whose reach is summed, which ran on 0.1% of the wall's pixels. Not timed on 26.3 or 1.21.1.
 - **The game's fog** (16 November 2026, every tree): the game fogs terrain and entities in their own shaders, so
   light added to the finished picture stood out of it: at noon a red pool seen from 99% of the render distance kept
   +34 of the +34 it shows near while the pad under it had gone the fog's pale blue, and through 12 blocks of water
