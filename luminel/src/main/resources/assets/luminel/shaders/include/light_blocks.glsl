@@ -75,3 +75,13 @@ float seenPastBlocks(int light, LuminelVolumePlace at, int mayBeShadowed, vec3 l
 #endif
     return seen;
 }
+
+// One light's colour reaching a view-space position with no surface to face it, a particle's or the eye, dimmed by
+// its shadows.
+vec3 shadeAroundPastBlocks(int light, vec3 view, LuminelVolumePlace at, int mayBeShadowed, vec4 colour) {
+    vec3 lit = luminelShadeAround(view, Lights[light * 4], Lights[light * 4 + 1], colour, Lights[light * 4 + 3]);
+    if (max(max(lit.r, lit.g), lit.b) > 0.0) {
+        lit *= seenPastBlocks(light, at, mayBeShadowed, lit);
+    }
+    return lit;
+}

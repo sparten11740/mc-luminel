@@ -33,15 +33,6 @@ struct ParticleLit {
     float unrecoloured;
 };
 
-// One light's colour reaching a particle at a view-space position, from every side, dimmed by its shadows.
-vec3 particleShade(int light, vec3 view, LuminelVolumePlace at, int mayBeShadowed, vec4 colour) {
-    vec3 lit = luminelShadeAround(view, Lights[light * 4], Lights[light * 4 + 1], colour, Lights[light * 4 + 3]);
-    if (max(max(lit.r, lit.g), lit.b) > 0.0) {
-        lit *= seenPastBlocks(light, at, mayBeShadowed, lit);
-    }
-    return lit;
-}
-
 void addToParticle(vec3 lit, inout ParticleLit particle) {
     vec3 squared = lit * lit;
     particle.sum += lit;
@@ -53,13 +44,13 @@ void addToParticle(vec3 lit, inout ParticleLit particle) {
 void addParticleLight(int light, vec3 view, LuminelVolumePlace at, int mayBeShadowed, inout ParticleLit particle) {
     vec4 colour = Lights[light * 4 + 2];
     if (!luminelStandsIn(colour)) {
-        addToParticle(particleShade(light, view, at, mayBeShadowed, colour), particle);
+        addToParticle(shadeAroundPastBlocks(light, view, at, mayBeShadowed, colour), particle);
     } else {
         float reached = luminelStandInReached(view, Lights[light * 4], Lights[light * 4 + 1], colour,
             Lights[light * 4 + 3]);
         vec3 hue = colour.rgb / max(luminelBrightest(colour.rgb), 1e-4);
         particle.standsIn = particle.standsIn || reached > 0.0;
-        particle.direct += particleShade(light, view, at, mayBeShadowed, colour) * luminelStandInShare(colour);
+        particle.direct += shadeAroundPastBlocks(light, view, at, mayBeShadowed, colour) * luminelStandInShare(colour);
         particle.tint += hue * reached;
         particle.weight += reached;
         particle.like += luminelLikeGameLight(hue) * reached;
@@ -73,7 +64,7 @@ void addStandInToParticle(int light, vec3 view, LuminelVolumePlace at, int mayBe
     vec4 colour = Lights[light * 4 + 2];
     if (luminelStandsIn(colour)) {
         vec3 shown = luminelStandInColour(colour, gameHue);
-        addToParticle(particleShade(light, view, at, mayBeShadowed, vec4(shown, colour.w)), particle);
+        addToParticle(shadeAroundPastBlocks(light, view, at, mayBeShadowed, vec4(shown, colour.w)), particle);
     }
 }
 
