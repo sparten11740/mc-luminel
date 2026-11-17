@@ -35,7 +35,7 @@ public final class LevelSurfaces implements GameLightGrid.Sections {
 
     private final KeptWhileNeeded<GameLightGrid> grid = new KeptWhileNeeded<>();
     private final SurfacePalette palette = new SurfacePalette();
-    private final SurfaceColours colours = new SurfaceColours(palette);
+    private final SurfaceColours colours;
     private final BlockPos.MutableBlockPos tintAt = new BlockPos.MutableBlockPos();
     /** What reading the grid cost the last frames. */
     private final RecentCost cost = new RecentCost();
@@ -48,6 +48,11 @@ public final class LevelSurfaces implements GameLightGrid.Sections {
     /** Until when this frame reads, in nanoseconds, and whether the section being read was cut short at it. */
     private long readUntil;
     private boolean cutShort;
+
+    /** The surface grid, its colours worked out from the sprites' means it shares with the glass's tints. */
+    LevelSurfaces(SpriteMeans sprites) {
+        colours = new SurfaceColours(palette, sprites);
+    }
 
     /**
      * The grid for a frame, moved and read within {@code budgetNanos}: made if {@code needed}, kept a while after and

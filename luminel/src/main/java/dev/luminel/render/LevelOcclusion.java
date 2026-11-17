@@ -30,9 +30,16 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
     /** The grids of the ships whose blocks may shadow the frame's lights. */
     private final ShipGrids ships = new ShipGrids();
     /** The tints of the blocks that tint light, by state. */
-    private final GlassTints glass = new GlassTints();
+    private final GlassTints glass;
+    /** Where a block read from a section stands, for its glass's tint there. */
+    private final BlockPos.MutableBlockPos reading = new BlockPos.MutableBlockPos();
     /** The level the grid is read from, as last drawn. */
     private ClientLevel level;
+
+    /** The grids, glass's tints worked out from the sprites' means it shares with the surfaces' colours. */
+    LevelOcclusion(SpriteMeans sprites) {
+        glass = new GlassTints(sprites);
+    }
 
     /**
      * The grid round {@code camera} for this frame, made if {@code needed}, moved and read; null when the frame needs
@@ -84,7 +91,7 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
         boolean stopsLight = Occluders.stopsLight(state);
         if (kept != null) {
             kept.set(pos.getX(), pos.getY(), pos.getZ(), stopsLight);
-            kept.setTint(pos.getX(), pos.getY(), pos.getZ(), glass.of(state));
+            kept.setTint(pos.getX(), pos.getY(), pos.getZ(), glass.of(state, level, pos));
         }
         ships.blockChanged(pos.getX(), pos.getY(), pos.getZ(), stopsLight);
     }
@@ -140,12 +147,21 @@ public final class LevelOcclusion implements OcclusionGrid.Sections {
                 block >> SectionSlots.Z_SHIFT & SectionSlots.IN_SECTION);
             if (Occluders.stopsLight(state)) {
                 bits[block >> 6] |= 1L << block;
-            } else if (tinting) {
-                tints[block] = glass.of(state);
+            } else if (tinting && Occluders.tints(state)) {
+                tints[block] = tintOf(state, sectionX, sectionY, sectionZ, block);
                 tinted |= tints[block] != GlassTints.NONE;
             }
         }
         return tinted;
+    }
+
+    /** The tint of a block that tints light, by its section's coordinates and its number in the section. */
+    private int tintOf(BlockState state, int sectionX, int sectionY, int sectionZ, int block) {
+        int shift = SectionSlots.SECTION_SHIFT;
+        reading.set((sectionX << shift) + (block & SectionSlots.IN_SECTION), (sectionY << shift)
+            + (block >> SectionSlots.Y_SHIFT), (sectionZ << shift) + (block >> SectionSlots.Z_SHIFT
+            & SectionSlots.IN_SECTION));
+        return glass.of(state, level, reading);
     }
 
     /** The section of the level at those section coordinates, or null where none is loaded or the level ends. */

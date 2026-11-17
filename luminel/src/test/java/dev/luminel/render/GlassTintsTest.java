@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The tint of glass from its sprite's mean colour and alpha: a coloured glass keeps its full hue at about its own
- * brightness, a dark one dims, a white one changes little.
+ * brightness, a dark one dims, a white one counts as clear.
  */
 class GlassTintsTest {
     /** Vanilla stained glass's alpha: the mean of its pixels' share of the picture. */
@@ -24,12 +24,12 @@ class GlassTintsTest {
     }
 
     @Test
-    void darkGlassDimsWhereWhiteGlassBarelyDoes() {
+    void darkGlassDimsWhereWhiteGlassIsClear() {
         int black = GlassTints.tint(new float[] {25 / 255F, 25 / 255F, 25 / 255F, ALPHA, 0F});
-        int white = GlassTints.tint(new float[] {250 / 255F, 250 / 255F, 250 / 255F, ALPHA, 0F});
         assertEquals(black >> 8 & 0xFF, black & 0xFF, "a grey, no hue");
         assertTrue((black & 0xFF) < 160, "black glass dims to " + (black & 0xFF));
-        assertTrue((white & 0xFF) > 245, "white glass keeps " + (white & 0xFF));
+        assertEquals(GlassTints.NONE, GlassTints.tint(new float[] {1F, 1F, 1F, ALPHA, 0F}), "vanilla's white glass");
+        assertEquals(GlassTints.NONE, GlassTints.tint(new float[] {0.985F, 0.985F, 0.985F, ALPHA, 0F}), "near white");
     }
 
     @Test

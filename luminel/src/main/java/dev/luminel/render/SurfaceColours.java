@@ -1,18 +1,12 @@
 package dev.luminel.render;
 
-import com.mojang.blaze3d.platform.NativeImage;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
-import java.io.IOException;
-import java.io.InputStream;
 import java.util.IdentityHashMap;
 import java.util.Map;
-import java.util.Optional;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -32,17 +26,15 @@ final class SurfaceColours {
     /** The tint index of a quad the game does not tint. */
     static final int UNTINTED = -1;
     private static final int RGB = 0xFFFFFF;
-    /** What a sprite whose pixels cannot be read is kept as. */
-    static final float[] UNREADABLE = new float[0];
     /** A state without colours. */
     private static final State NONE = new State(null, UNTINTED);
 
     private final SurfacePalette palette;
     private final Map<BlockState, State> states = new IdentityHashMap<>();
-    private final Map<TextureAtlasSprite, float[]> sprites = new IdentityHashMap<>();
+    private final SpriteMeans sprites;
     private final int[] faces = new int[SurfacePalette.FACES];
-    /** The game's models when the states were worked out ({@link BlockSurfaces#models}). */
-    private Object models;
+    /** How often the game had loaded its models again when the states were worked out ({@link SpriteMeans}). */
+    private int reloads;
     /** Until when this frame may work out states not met before, in nanoseconds, and whether it has worked out one. */
     private long learnUntil;
     private boolean learnt;
@@ -71,8 +63,8 @@ final class SurfaceColours {
 
         @Override
         public void quad(Direction facing, TextureAtlasSprite sprite, int index) {
-            float[] mean = sprites.computeIfAbsent(sprite, SurfaceColours::meanOf);
-            if (mean == UNREADABLE) {
+            float[] mean = sprites.of(sprite);
+            if (mean == SpriteMeans.UNREADABLE) {
                 unreadable = true;
                 return;
             }
@@ -81,8 +73,9 @@ final class SurfaceColours {
         }
     }
 
-    SurfaceColours(SurfacePalette palette) {
+    SurfaceColours(SurfacePalette palette, SpriteMeans sprites) {
         this.palette = palette;
+        this.sprites = sprites;
     }
 
     /**
@@ -93,12 +86,11 @@ final class SurfaceColours {
         this.learnUntil = learnUntil;
         learnt = false;
         waiting = false;
-        Object now = BlockSurfaces.models();
-        boolean reloaded = models != null && now != models;
-        models = now;
+        int now = sprites.reloads();
+        boolean reloaded = now != reloads;
+        reloads = now;
         if (reloaded) {
             states.clear();
-            sprites.clear();
         }
         return reloaded;
     }
@@ -168,23 +160,5 @@ final class SurfaceColours {
             colours.quad(face, mean, false);
         }
         return new State(colours, UNTINTED);
-    }
-
-    /**
-     * A sprite's mean, from the pixels of its texture's file, every frame of an animated one; {@link #UNREADABLE} for
-     * a sprite that comes from no such file or shows nothing.
-     */
-    static float[] meanOf(TextureAtlasSprite sprite) {
-        var file = sprite.contents().name().withPath(path -> "textures/" + path + ".png");
-        Optional<Resource> resource = Minecraft.getInstance().getResourceManager().getResource(file);
-        if (resource.isEmpty()) {
-            return UNREADABLE;
-        }
-        try (InputStream stream = resource.get().open(); NativeImage image = NativeImage.read(stream)) {
-            float[] mean = FaceColours.mean(BlockSurfaces.pixels(image));
-            return mean == null ? UNREADABLE : mean;
-        } catch (IOException unreadable) {
-            return UNREADABLE;
-        }
     }
 }
