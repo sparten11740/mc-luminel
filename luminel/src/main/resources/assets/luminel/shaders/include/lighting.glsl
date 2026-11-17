@@ -321,19 +321,56 @@ float luminelStandInShare(vec4 colour) {
     return float(max(int(colour.w + 0.5) / LUMINEL_STANDS_IN - 1, 0)) / LUMINEL_STAND_IN_STEPS;
 }
 
+// The own colour of the block a pixel's surface belongs to (luminelBlockColour): its colour on the face the pixel
+// shows, how much its texture varies round that colour (the deviation of its texels over their mean), and how far the
+// colour counts, 0 for a pixel whose block has none.
+struct LuminelBlock {
+    vec3 colour;
+    float contrast;
+    float counts;
+};
+
+// How far the rounding of the picture's 8-bit steps counts against a block's texture, in steps: at 0.15 blackstone
+// keeps its pattern where the picture holds two levels of it.
+const float LUMINEL_SURFACE_ROUNDING = 0.15;
+// How many of the picture's steps a block's colour spans where half the picture's reading counts whatever the block's
+// texture: so many steps round to no contour a light would show.
+const float LUMINEL_SURFACE_FINE = 64.0;
+
+// How far the picture's reading of a surface counts against its block's own colour, at the game's light on it
+// (lightOn): by how much of what the picture shows the block's texture explains against the picture's rounding, and
+// wholly once the picture's steps are fine against the colour. Both are told by the colour's brightest channel as
+// the picture shows it, in steps.
+float luminelPictureCounts(LuminelBlock block, vec3 lightOn) {
+    vec3 shows = block.colour * lightOn * 255.0;
+    float steps = max(max(shows.r, shows.g), shows.b);
+    float varies = block.contrast * steps;
+    float masked = varies * varies / (varies * varies + LUMINEL_SURFACE_ROUNDING * LUMINEL_SURFACE_ROUNDING);
+    float fine = steps * steps / (steps * steps + LUMINEL_SURFACE_FINE * LUMINEL_SURFACE_FINE);
+    return 1.0 - (1.0 - masked) * (1.0 - fine);
+}
+
 // What each light is multiplied by on a surface, so it takes on the surface's own colour: scene (what it showed before
 // any light) over the game's light on it and the game's shading (luminelGameLightAt), against white
-// (LUMINEL_SURFACE_WHITE). Where the game's light or the pixel is too dim for a hue only its brightness counts, so a
-// dark room's walls keep their texture and the light its colour; dimmer still, the surface is a mid grey.
-vec3 luminelSurface(vec3 scene, vec3 gameLight, float shading) {
+// (LUMINEL_SURFACE_WHITE), weighed against the block's own colour as luminelPictureCounts says. A plain block in dim
+// light is its one colour, free of the contours of the picture's few dark levels; a patterned one keeps its pattern,
+// and every block the picture's detail where the light is bright. A pixel without a block's colour is a mid grey
+// until the game's light shows anything, and where that light or the pixel is too dim for a hue gives only its
+// brightness, so a dark room's walls keep their texture.
+vec3 luminelSurface(vec3 scene, vec3 gameLight, float shading, LuminelBlock block) {
+    vec3 lightOn = max(gameLight * shading, vec3(LUMINEL_SURFACE_LEAST_LIGHT));
     float light = max(max(gameLight.r, gameLight.g), gameLight.b);
-    float lit = smoothstep(LUMINEL_SURFACE_DIM, LUMINEL_SURFACE_LIT, light);
     float seen = smoothstep(LUMINEL_SURFACE_UNSEEN, LUMINEL_SURFACE_SEEN, max(max(scene.r, scene.g), scene.b))
         * smoothstep(LUMINEL_HUE_DIM, LUMINEL_HUE_LIT, light);
-    vec3 own = scene / max(gameLight * shading, vec3(LUMINEL_SURFACE_LEAST_LIGHT));
-    float brightest = max(max(own.r, own.g), own.b);
-    vec3 known = mix(vec3(brightest), own, seen) / max(brightest, LUMINEL_SURFACE_WHITE);
-    return mix(vec3(LUMINEL_SURFACE_UNKNOWN), known, lit);
+    vec3 own = scene / lightOn;
+    vec3 colour = mix(vec3(LUMINEL_SURFACE_UNKNOWN * LUMINEL_SURFACE_WHITE), block.colour, block.counts);
+    float counts = mix(smoothstep(LUMINEL_SURFACE_DIM, LUMINEL_SURFACE_LIT, light),
+        luminelPictureCounts(block, lightOn), block.counts);
+    // Too dim for a hue, the picture says only how bright the pixel is against that colour.
+    float against = max(max(own.r, own.g), own.b)
+        / max(max(max(colour.r, colour.g), colour.b), LUMINEL_SURFACE_LEAST_LIGHT);
+    vec3 known = colour + (mix(colour * against, own, seen) - colour) * counts;
+    return known / max(max(max(known.r, known.g), known.b), LUMINEL_SURFACE_WHITE);
 }
 
 // How a surface grows a light near its source, worked out once a surface (luminelOnSurface): x the gain right at the

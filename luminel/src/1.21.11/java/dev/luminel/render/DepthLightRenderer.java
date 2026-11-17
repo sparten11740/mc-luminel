@@ -412,12 +412,14 @@ public final class DepthLightRenderer implements DepthGpu {
         drawnFrom = true;
     }
 
-    /** Binds what the first pass reads a surface's colour from: the scene's copy and the game's light. */
+    /** Binds what the first pass reads a surface's colour by: the scene's copy, the game's light, the surface grid. */
     private void bindSurface(RenderPass drawn, Pass pass, GpuSampler nearest) {
         bind(drawn, ShaderContract.SCENE_SAMPLER, sceneCopyView, nearest);
         bind(drawn, ShaderContract.LIGHTMAP_SAMPLER, lightmap(),
             RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
         bind(drawn, ShaderContract.GAME_LIGHT_SAMPLER, pass.gameLight());
+        bind(drawn, ShaderContract.SURFACE_SAMPLER, pass.surfaces());
+        bind(drawn, ShaderContract.SURFACE_PALETTE_SAMPLER, pass.palette());
         if (pass.standIn()) {
             bind(drawn, ShaderContract.GAME_LIGHT_WITHOUT_SAMPLER, pass.gameLightWithout());
         }

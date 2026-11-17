@@ -247,6 +247,8 @@ public final class DepthLightRenderer implements DepthGpu {
         shader.setSampler(ShaderContract.SCENE_SAMPLER, sceneCopy);
         shader.setSampler(ShaderContract.LIGHTMAP_SAMPLER, lightmapTexture());
         shader.setSampler(ShaderContract.GAME_LIGHT_SAMPLER, id(pass.gameLight()));
+        shader.setSampler(ShaderContract.SURFACE_SAMPLER, id(pass.surfaces()));
+        shader.setSampler(ShaderContract.SURFACE_PALETTE_SAMPLER, id(pass.palette()));
         if (standIn) {
             shader.setSampler(ShaderContract.GAME_LIGHT_WITHOUT_SAMPLER, id(pass.gameLightWithout()));
         }

@@ -1328,3 +1328,48 @@ NeoForge, and with Fabulous graphics on 1.21.11.
 Not played: 26.1.2 and 26.2, 26.3 and Fabulous 1.21.1 on Fabric, Sodium or a shader pack, Vulkan; 26.3 without its
 mixin, where the overlay quads go with the others; an overlay behind particles, dropped items, clouds or weather
 with Fabulous graphics. Not timed.
+
+## A surface's colour from its block, 17 Nov 2026
+
+The surface grid (docs/plan.md 5): each block's own colour beside the game's light, so that a plain block in a dim
+room is one colour under a light where the picture's few dark levels showed as contours. `dim-wall`: the closed room's
+grey concrete west wall, a light block of level 5 at its foot, a red light of reach 8 two blocks before it, read every
+eighth of a block along two rows; the largest step of red from the slope round it, 0 to 255, with the grid and read
+off the picture alone (`--surface-grid off`), which is the picture as it was:
+
+| | default, off | default | Moody, off | Moody |
+|---|---|---|---|---|
+| 1.21.11 NeoForge | 6.0, 8.0 | 1.2, 1.0 | 11.8, 11.0 | 0.8, 0.8 |
+| 26.3 NeoForge | 8.1, 10.3 | 1.1, 1.2 | 19.5, 15.5 | 0.9, 1.2 |
+| 1.21.1 NeoForge, Sable 2.0.6 | 5.4, 5.1 | 0.9, 1.1 | 6.8, 6.3 | 1.3, 0.5 |
+
+`dim-room`'s blackstone under its strip keeps its contrast, 0.34 to 0.37 on all three against 0.30 to 0.40 by the
+game's light alone (26.3 at Moody, where the picture holds 1.6 of 255 of it, 0.34 against 0.30). A wall of nine blocks
+in the closed room (red terracotta, blackstone, leaves, grass and dirt, a bookshelf, lime wool, stone bricks, oak
+planks, with oak and spruce slabs and stone stairs before it) under a warm white lamp, a light block of level 3 on the
+floor, shot with the grid and without at both settings on all three: without, at Moody every block is one beige with
+the contours of the picture's steps over the walls and ceiling, and at the default the wool and terracotta are greyed;
+with it each is its own colour at both, the walls smooth, the bookshelf and the bricks keeping their pattern. A
+bookshelf's books are one brown at Moody, where the picture holds no hue. A stone wall in the dim-wall scene reads the
+same row with and without (59 61 61 67 73 71 79 against 59 61 61 67 72 72 79), its texture hiding the steps.
+
+A blue lamp in the closed red wool room (reach 3, 1.5 blocks up), the floor under it, 1.21.11 NeoForge: 16 4 3 by the
+game's light alone; 16 4 113 off the picture; 16 4 28 with the grid, the wool's own colour counting in the dark as in
+a lit room. In the open, ten blocks in a row under a white strip at noon and at midnight read within 2 of 255 with and
+without, black concrete at midnight 7 10 16 against 11 12 16.
+
+Cost (docs/plan.md 5): the pass in the dim-wall room on 1.21.11 NeoForge, main's shaders and these in turn, five
+rounds, 1.63 to 2.02 ms before and 1.90 to 2.24 with the grid, 0.22 to 0.28 more each round, other agents' clients
+running throughout; with no block read it costs what it did, and with only the byte read as much as with both. The
+grid's reading costs the CPU 0.01 to 0.02 ms a frame once read on all three.
+
+Held with the grid on 1.21.11 NeoForge (every check), 26.3 NeoForge and 1.21.1 NeoForge with Sable 2.0.6 and its Veil
+4.3.2: `dim-wall dim-room surface strength room grey-wall colours stand-in stand-in-warm stand-in-fade stand-in-facing
+stand-in-graze stand-in-first own-glow game-fog strip-room quiet`, the ship checks on 1.21.1, the log quiet;
+`strength` +100 against +105 (26.3 +101 and +105, 1.21.1 +101 and +106), `surface` +57 and +4, `room` +80 and +77,
+`grey-wall` +113 to +114. `strip-room` goes untimed on 26.3.
+
+Not played: 26.1.2 and 26.2, and Fabric (its jars build and its nodes compile; the model, sprite and tint calls are
+the game's own names, not NeoForge's); Sodium, Embeddium or a shader pack; a resource pack with textures larger than
+16 pixels, or one changed in play beyond the shaders' reload; biomes other than the flat world's plains, so a tinted
+block only in one tint; more than 255 sets of colours in the window.

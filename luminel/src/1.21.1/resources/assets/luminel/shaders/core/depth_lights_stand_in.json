@@ -8,7 +8,9 @@
         { "name": "GameLightSampler" },
         { "name": "GameLightWithoutSampler" },
         { "name": "VolumeSampler" },
-        { "name": "TileSampler" }
+        { "name": "TileSampler" },
+        { "name": "SurfaceSampler" },
+        { "name": "SurfacePaletteSampler" }
     ],
     "uniforms": [
         {

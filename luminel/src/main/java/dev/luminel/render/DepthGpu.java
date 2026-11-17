@@ -19,8 +19,12 @@ public interface DepthGpu {
         void close();
     }
 
-    /** The textures a pass reads besides the scene, the depth and the game's lightmap. */
-    record Pass(Texture volumes, Texture tiles, Texture gameLight, Texture gameLightWithout) {
+    /**
+     * The textures a pass reads besides the scene, the depth and the game's lightmap; surfaces and palette are the
+     * blocks' own colours ({@link LevelSurfaces}).
+     */
+    record Pass(Texture volumes, Texture tiles, Texture gameLight, Texture gameLightWithout, Texture surfaces,
+        Texture palette) {
         /** Whether the frame has a light standing in, drawn unblended by the stand-in shader. */
         public boolean standIn() {
             return gameLightWithout != null;

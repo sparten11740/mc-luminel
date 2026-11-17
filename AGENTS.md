@@ -80,7 +80,10 @@ the build: change the example and its copy together, and the guide's prose with 
   count a light's own block draws a strip from
   (`ClearOfBlocks`: half a block behind in the open or run into a corner, just short of a wall behind it, just before a
   face it lies on, nowhere when set into a block), and the pass's times, written with a full stop whatever the system's
-  language, and the shader-pack contract: the texture's packing read back as the include reads it (the header, the
+  language, the surface grid's colours (a sprite's mean over the pixels that show and its contrast, a face's colour
+  from its quads, an overlay laid over it, tints, a face without quads; the palette's entries, their texels, nearly
+  equal faces sharing one, the nearest once it is full), and the shader-pack contract:
+  the texture's packing read back as the include reads it (the header, the
   lights to the bit, a spot light's cones, the caps of 256 lights and 32 a tile, every light reaching a position, a
   spot light's within its cone, found in its tile), the backend that writes it, and the include against the renderer's
   maths and the packing's layout, and the packs' block
@@ -166,7 +169,8 @@ the build: change the example and its copy together, and the guide's prose with 
 ## Testing in the dev client
 
 - `node tools/playtest.mjs [--node <node> | --nodes all] [--smoke] [--keep] [--backend <id>] [--renderer <setup>]
-  [--mods <mod,...>] [--ship-shadows off] [--game-fog off] [--shots <folder>] [check...]` plays a node's dev client through Blockpilot
+  [--mods <mod,...>] [--ship-shadows off] [--game-fog off] [--surface-grid off] [--shots <folder>] [check...]`
+  plays a node's dev client through Blockpilot
   and says what held; `--list` names each check and what it plays, `--smoke` plays only the smoke checks, naming checks
   plays those. With no client of the node running it starts one with Blockpilot's release (`runClient
   -Pluminel.blockpilot=1.3.1`, or `--blockpilot-jar <jar>` for one built locally) and quits it at the end unless
@@ -232,6 +236,11 @@ the build: change the example and its copy together, and the guide's prose with 
   only the headroom the moonlight leaves, it kept under 80%.
 - `surface`: with each light keeping its own colour on every surface, the lime reddened at least as much as the pad and
   the black concrete's red rose as much.
+- `dim-wall`: in the closed room, a light block of level 5 at the foot of its grey concrete west wall, a red light of
+  reach 8 two blocks before the wall, the wall read every eighth of a block along two rows at default and Moody
+  brightness: red rises to 30 at least and no place steps more than 3.5 from the slope of the four round it (0.5 to
+  1.3 played). It fails under `--surface-grid off` (5.1 to 19.5), the surface's colour then read off the picture's few
+  dark levels alone, which shows as contours.
 - `game-fog`: the water's fog ends at 24 blocks with the player out of it, and blindness's runs from 1.25 to 5, so
   the pool is fogged once and not twice. It fails under `--game-fog off` (water +96 from both heights, at noon as
   much far as near).
@@ -303,7 +312,8 @@ the build: change the example and its copy together, and the guide's prose with 
   checks' control: the lights drawn over the pack's finished picture, as before the contract, fail `contract`, `fog`
   and `bloom`. `--ship-shadows off` holds the shadows of Sable's ships off for the run (`luminel:shipshadows off`): the
   ship checks' control. `--game-fog off` has our renderer draw the lights unfogged (`luminel:gamefog off`): the
-  control of `game-fog`.
+  control of `game-fog`. `--surface-grid off` has it read surfaces' colours off the picture alone
+  (`luminel:surfacegrid off`): the control of `dim-wall`.
 - `--graphics fabulous` plays with Fabulous graphics, which is improved transparency from 1.21.11 (on 26.3 the game's
   order-independent transparency), and `--graphics vulkan` on Vulkan where the version has it (from 26.2); both with
   a comma between them. The run sets them in its `options.txt`, put back with the rest once the client has closed,
@@ -368,6 +378,7 @@ the build: change the example and its copy together, and the guide's prose with 
   `luminel:translucents on|off`, lighting translucent geometry by our renderer's second pass or leaving it unlit, as
   the player's setting `translucents` does (the status's `translucents` says whether it is lit, and
   `shader_transparency` whether the game draws with Fabulous graphics or 26.3's improved transparency);
+  `luminel:surfacegrid on|off`, taking surfaces' colours from the surface grid or off the picture alone;
   `luminel:smooth on|off`, easing the script's lights between ticks or drawing each as
   set; `luminel:pose ship <x,y,z>|none`, having the script's lights follow, from the next frame, the pose of the Sable
   ship whose plot holds that place, in its plot's coordinates, as a mod's own pose may, or no pose (`ShipPose`);
@@ -501,7 +512,17 @@ the build: change the example and its copy together, and the guide's prose with 
   takes the game's light out of each lit surface's colour, and `render/LevelGameLight`, which keeps it for the level
   the player is in (made as our renderer first draws lights, kept half a minute after, read from the light engine's
   stored nibbles within a quarter of a millisecond a frame, told of chunks and of each section whose light the game
-  changes), `render/GameLight` the game's block and sky light where each light hangs, packed as the texel of the game's
+  changes), `render/LevelSurfaces` the surface grid, the own colours of the blocks round the camera, kept likewise: a
+  second grid laid out as the game light's, a byte a block naming an entry of `render/SurfacePalette` (up to 255 sets
+  of six faces' colours, a 256 by 6 RGBA8 texture, alpha the face's contrast), read from the chunks' sections in what
+  the game's light leaves of the quarter millisecond (half of it while both fill), told of chunks and of each block
+  the level changes; `render/SurfaceColours` gives each block its entry by its state, the faces' colours worked out
+  once a state by `render/FaceColours` from its model's quads and their sprites' pixels (the version's
+  `render/BlockSurfaces`), times the game's tint where the block stands, only for blocks one can run into, forgotten
+  when the game loads its models again; the shader (`luminelSurface`) weighs the picture's reading of a surface
+  against its block's colour by how much of it the block's texture explains against the picture's rounding, so a
+  plain block in dim light is one colour, free of contours, and a patterned one keeps its pattern;
+  `render/GameLight` the game's block and sky light where each light hangs, packed as the texel of the game's
   lightmap, which the shader takes surfaces beyond the grid, and those lit by a light aboard a ship, to lie in,
   `render/StandIns` the game's light without the blocks lights stand in for, a second `GameLightGrid` kept by
   `LevelGameLight` while our renderer draws and a placed light lies in a block, copied from the first's sections once
@@ -598,7 +619,8 @@ the build: change the example and its copy together, and the guide's prose with 
   `Backends` the backends the client starts with, the shader-pack backend first, `render/Occluders` which
   blocks stop light (a full opaque cube; 1.21.1 asks the block's place), `render/LightRules` how the light engine lets
   block light through blocks (what a block gives off, how much it dims, which faces stop it; 26.1 renamed the
-  dimming),
+  dimming), `render/BlockSurfaces` how the game draws a block's surface (its model's quads with their sprites and
+  tint indices, an image's pixels, the tint at a place; 26.1 moved the models and the tints),
   `render/RegisteredLightsTexture` the texture `luminel:lights` registered in the game's texture manager the first time
   it is written (an RGBA8 texture of the GPU API from 1.21.11, a plain OpenGL one on 1.21.1), `render/DebugLines` the
   debug overlay's lines (the game's gizmos from 1.21.11, gathered from `LevelFrame.beforeLevel`; its line render type
@@ -643,7 +665,8 @@ the build: change the example and its copy together, and the guide's prose with 
   The light shader is one body for every tree, in `src/main/resources/assets/luminel/shaders/include`:
   `depth_lights.glsl`, with `depth_lights_inputs.glsl` (the samplers and their texel readers), `lighting.glsl` (the
   maths packs share too), `occlusion.glsl` (the visibility volumes) and `game_light.glsl` (the game's light on a
-  surface, and stand-ins). A tree's fragment shader is its header: the version line, the imports in order, how its
+  surface, its block's own colour, and stand-ins).
+  A tree's fragment shader is its header: the version line, the imports in order, how its
   game reads the lightmap and fogs the level (`luminelFog`: the game's `Fog` block and its own `fog.glsl` from
   1.21.11, bound from `RenderSystem.getShaderFog()`; 1.21.1's `FogStart`, `FogEnd`, `FogColor` and `FogShape`,
   set from `RenderSystem`), its in and out (`src/1.21.11/resources`; on 1.21.1 `include/depth_lights_header.glsl`,
@@ -764,7 +787,10 @@ the build: change the example and its copy together, and the guide's prose with 
   copied once a frame lights are drawn. Where translucent terrain follows the pass, the depth is copied once such a
   frame too (not with Fabulous graphics up to 26.2) and the quad drawn a second time, a pixel leaving after two
   texels of depth unless something translucent was drawn there since; such a pixel is shaded as in the first pass, without the surface's colour, the game's light
-  or stand-ins. The game's light without the blocks lights stand in for exists only while a
+  or stand-ins. The surface grid exists while our renderer draws lights (and half a minute after), is read within the
+  game light's quarter millisecond a frame (a section cut short after a layer once the frame's time is spent), a
+  state's colours worked out once, and costs a lit pixel two texels, its block's byte and that entry's face, none
+  where the picture shows it bright. The game's light without the blocks lights stand in for exists only while a
   placed light told to stand in lies in a block and our renderer draws (and half a minute after), is worked out within
   a millisecond a frame, and never because a light changed colour, a frame chose other lights or a light faded: a
   light taken away keeps its blocks until its fade ends and lets them go then, the one change letting them go at once

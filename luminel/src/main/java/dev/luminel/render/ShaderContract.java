@@ -20,6 +20,10 @@ public final class ShaderContract {
     public static final String GAME_LIGHT_SAMPLER = "GameLightSampler";
     /** The game's light without the blocks lights stand in for ({@link StandIns}), laid out as the grid's texture. */
     public static final String GAME_LIGHT_WITHOUT_SAMPLER = "GameLightWithoutSampler";
+    /** Each block's entry in the surface palette, laid out as the grid's texture ({@link LevelSurfaces}). */
+    public static final String SURFACE_SAMPLER = "SurfaceSampler";
+    /** The blocks' own colours, an entry a column and a face a row ({@link SurfacePalette}). */
+    public static final String SURFACE_PALETTE_SAMPLER = "SurfacePaletteSampler";
     /** The lights' visibility volumes, read with linear filtering ({@link VisibilityVolumes}). */
     public static final String VOLUME_SAMPLER = "VolumeSampler";
     /** The texture the tiles list the lights in, a texel a tile and then a texel an entry ({@link TiledLights}). */
@@ -37,7 +41,7 @@ public final class ShaderContract {
     /** The samplers a pipeline names, the stand-in pipeline's the second grid too; the game's lightmap among them. */
     public static List<String> samplers(boolean standIn) {
         List<String> samplers = new ArrayList<>(List.of(DEPTH_SAMPLER, SCENE_SAMPLER, LIGHTMAP_SAMPLER,
-            GAME_LIGHT_SAMPLER, VOLUME_SAMPLER, TILE_SAMPLER));
+            GAME_LIGHT_SAMPLER, VOLUME_SAMPLER, TILE_SAMPLER, SURFACE_SAMPLER, SURFACE_PALETTE_SAMPLER));
         if (standIn) {
             samplers.add(GAME_LIGHT_WITHOUT_SAMPLER);
         }

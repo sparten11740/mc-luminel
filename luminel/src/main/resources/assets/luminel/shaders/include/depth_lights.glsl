@@ -103,6 +103,8 @@ struct Lit {
     vec4 fromGrid;
     float near;
     float faceShade;
+    // The own colour of the pixel's block, read as its first light is added (blockOf).
+    LuminelBlock block;
     // The game's light the last light hung in (its colour's w, below 0 before any) and luminelSurface for it, worked
     // out again only as that changes: lights crowding a pixel mostly hang in the same light.
     float hangsIn;
@@ -200,6 +202,16 @@ float distanceSquaredTo(int light, Lit lit) {
     return dot(toLight, toLight);
 }
 
+#ifndef TRANSLUCENT
+// The own colour of the block of a pixel at a view-space position, showing scene: read as its first light is added.
+LuminelBlock blockOf(vec3 position, vec3 normal, vec3 scene) {
+    mat4 viewToWorld = mat4(intBitsToFloat(Frame[2]), intBitsToFloat(Frame[3]), intBitsToFloat(Frame[4]),
+        intBitsToFloat(Frame[5]));
+    return luminelBlockColour(position, normal, scene, viewToWorld, intBitsToFloat(Frame[6].xyz),
+        intBitsToFloat(Frame[7].xyz));
+}
+#endif
+
 // Adds what a light gives a pixel's surface: colour its colour vec4, one what it delivers at distanceSquared.
 void screenIn(vec4 colour, vec3 one, float distanceSquared, inout Lit lit) {
 #ifdef TRANSLUCENT
@@ -207,11 +219,14 @@ void screenIn(vec4 colour, vec3 one, float distanceSquared, inout Lit lit) {
     vec3 grown = min(one * LUMINEL_TRANSLUCENT_STRENGTH, vec3(1.0));
 #else
     if (colour.w != lit.hangsIn) {
+        if (lit.hangsIn < 0.0) {
+            lit.block = blockOf(lit.position, lit.normal, lit.scene);
+        }
         lit.hangsIn = colour.w;
         vec3 hanging = texelFetch(LightmapSampler, luminelGameLightTexel(colour), 0).rgb;
         vec4 gameLight = luminelGameLightUnder(lit.fromGrid, lit.near, lit.faceShade, hanging,
             luminelAboardShip(colour));
-        lit.surface = luminelSurface(lit.scene, gameLight.rgb, gameLight.a);
+        lit.surface = luminelSurface(lit.scene, gameLight.rgb, gameLight.a, lit.block);
         lit.nearSource = luminelNearSource(lit.surface);
     }
     vec3 onSurface = luminelOnSurface(one, lit.surface, lit.nearSource, distanceSquared);

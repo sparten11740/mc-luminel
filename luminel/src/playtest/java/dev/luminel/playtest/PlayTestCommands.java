@@ -236,6 +236,14 @@ public final class PlayTestCommands {
             .field("setting", "on or off, as asked")
             .field("translucents", "whether translucent geometry is lit now, as the status will say")
             .example("luminel:translucents off"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("surfacegrid", commands::surfaceGrid)
+            .group(HELP_GROUP)
+            .keyword("setting", ON, OFF)
+            .help("from the next frame has Luminel's own renderer take surfaces' colours from the grid of the blocks'"
+                + " own colours where the picture is too dim to tell them, or read them off the picture alone, so"
+                + " that the check of a dim wall can be seen to fail")
+            .field("setting", "on or off, as asked")
+            .example("luminel:surfacegrid off"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("entityshadows", commands::entityShadows)
             .group(HELP_GROUP)
             .arg("most", ArgType.INT)
@@ -558,6 +566,13 @@ public final class PlayTestCommands {
         boolean on = args.word("setting").equals(ON);
         client.depthLights().translucents(on);
         return Result.ok(new Fields().put("setting", on ? ON : OFF).put("translucents", client.translucentsLit()));
+    }
+
+    /** What luminel:surfacegrid answers: surfaces' colours come from the surface grid, or off the picture alone. */
+    private Result surfaceGrid(CommandContext context, Args args) {
+        boolean on = args.word("setting").equals(ON);
+        client.depthLights().surfaceGrid(on);
+        return Result.ok(new Fields().put("setting", on ? ON : OFF));
     }
 
     /** What luminel:entityshadows answers: how many of the nearest lights of items and entities cast shadows. */

@@ -14,12 +14,16 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The game's light round the camera ({@link GameLightGrid}) kept for the level the player is in, with the stand-ins
- * read from it: made as our renderer first draws lights, read from the light engine within {@link #READ_BUDGET_NANOS}
- * a frame, and dropped half a minute after the last frame with lights or as the level changes, so lights that come and
- * go find it read already. Its window is the {@link SectionWindow}.
+ * read from it: made as our renderer first draws lights, read from the light engine within a budget a frame
+ * ({@link #READ_BUDGET_NANOS}, shared with the surface grid), and dropped half a minute after the last frame with
+ * lights or as the level changes, so lights that come and go find it read already. Its window is the
+ * {@link SectionWindow}.
  */
 public final class LevelGameLight implements GameLightGrid.Sections {
-    /** The time a frame may spend reading sections into the grid, in nanoseconds; at least a section is read. */
+    /**
+     * The time a frame may spend reading sections into the grid and the surface grid ({@link LevelSurfaces}), in
+     * nanoseconds; at least a section of each is read.
+     */
     static final long READ_BUDGET_NANOS = 250_000L;
     /** A layer of a section, in blocks: 16 by 16. */
     private static final int LAYER = SectionSlots.SECTION_BLOCKS * SectionSlots.SECTION_BLOCKS;
@@ -33,10 +37,11 @@ public final class LevelGameLight implements GameLightGrid.Sections {
     private final KeptWhileNeeded<StandIns> standIns = new KeptWhileNeeded<>();
 
     /**
-     * The grid for a frame, moved and read: made if {@code needed}, kept a while after and dropped as the level
-     * changes; null when the frame needs none, though a grid kept is still read so it is ready when one does.
+     * The grid for a frame, moved and read within {@code budgetNanos}: made if {@code needed}, kept a while after and
+     * dropped as the level changes; null when the frame needs none, though a grid kept is still read so it is ready
+     * when one does.
      */
-    public GameLightGrid frame(boolean needed, ClientLevel level, Vec3 camera) {
+    public GameLightGrid frame(boolean needed, ClientLevel level, Vec3 camera, long budgetNanos) {
         long now = System.nanoTime();
         if (level != this.level) {
             leaveLevel();
@@ -51,7 +56,7 @@ public final class LevelGameLight implements GameLightGrid.Sections {
             standIns.drop();
         } else {
             kept.follow(camera.x, camera.y, camera.z);
-            kept.update(this, READ_BUDGET_NANOS, System::nanoTime);
+            kept.update(this, budgetNanos, System::nanoTime);
         }
         return needed ? kept : null;
     }

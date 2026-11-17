@@ -36,6 +36,9 @@ public final class DepthLights implements Backend {
     private static final float OVERWORLD_UP_SHADE = 1F;
     /** What {@link #standInShare} gives for a light not placed standing in. */
     private static final float NOT_STANDING_IN = -1F;
+    /** The bytes of a grid's texture. */
+    private static final int GRID_TEXTURE_BYTES =
+        GameLightGrid.TEXTURE_WIDTH * GameLightGrid.TEXTURE_HEIGHT * GameLightGrid.TEXEL_BYTES;
 
     private final DepthGpu gpu;
     /** The registry whose lights are drawn, for the blocks they stand in for. */
@@ -48,6 +51,8 @@ public final class DepthLights implements Backend {
     private final ShipShadows shipShadows = new ShipShadows(occlusion.ships());
     /** The game's own light round the camera, and that without the blocks lights stand in for. */
     private final LevelGameLight gameLight = new LevelGameLight();
+    /** The own colours of the blocks round the camera. */
+    private final LevelSurfaces surfaces = new LevelSurfaces();
     private final VisibilityVolumes volumes = new VisibilityVolumes();
     /** The frame's lights laid out for the one quad, and what writes the blocks. */
     private final TiledLights tiled = new TiledLights();
@@ -70,6 +75,12 @@ public final class DepthLights implements Backend {
     private GameLightGrid uploadedGameLight;
     private DepthGpu.Texture withoutTexture;
     private GameLightGrid uploadedWithout;
+    /** The surface grid's texture and its palette's, and the grid last uploaded. */
+    private DepthGpu.Texture surfaceTexture;
+    private DepthGpu.Texture paletteTexture;
+    private GameLightGrid uploadedSurfaces;
+    /** Whether the surface grid's texture may hold a grid no longer kept, to be blanked before it is read. */
+    private boolean surfacesStale;
     /** The game's light without stand-in blocks this frame is drawn with, or null while no light stands in. */
     private StandIns standIns;
     /** Whether the frame last drawn could have lights stand in: it draws, and no shader pack draws the world. */
@@ -85,6 +96,8 @@ public final class DepthLights implements Backend {
     private DepthGpu.Pass translucentPass;
     /** Whether the depth has been copied for that pass. */
     private boolean depthCopied;
+    /** Whether surfaces' colours come from the surface grid too; the play tests hold it off. */
+    private boolean surfaceGridOn = true;
 
     /**
      * Draws the lights of {@code registry} through {@code gpu}; {@code nearShips} gives the ships near the camera each
@@ -141,7 +154,11 @@ public final class DepthLights implements Backend {
         Vec3 camera = frame.cameraPos();
         translucentFrame = null;
         OcclusionGrid grid = occlusion(frame, lights, level);
-        GameLightGrid lightGrid = gameLight.frame(!lights.isEmpty(), level, camera);
+        long readFrom = System.nanoTime();
+        GameLightGrid lightGrid = gameLight.frame(!lights.isEmpty(), level, camera,
+            LevelGameLight.READ_BUDGET_NANOS / (surfaces.caughtUp() ? 1 : 2));
+        GameLightGrid surfaceGrid = surfaces.frame(!lights.isEmpty() && surfaceGridOn, level, camera,
+            LevelGameLight.READ_BUDGET_NANOS - (System.nanoTime() - readFrom));
         standInsDrawn = !frame.shaderPack();
         standIns = gameLight.standIns(lightGrid != null && standInsDrawn, registry.standInBlocks(),
             registry.standInVersion(), camera);
@@ -166,10 +183,12 @@ public final class DepthLights implements Backend {
         uploadVolumes();
         uploadTiles();
         uploadGameLight(lightGrid);
+        uploadSurfaces(surfaceGrid);
         DepthGpu.Texture without = withoutFor(taken);
         gpu.clock().begin();
         gpu.copyScene(frame);
-        gpu.draw(frame, new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, without));
+        gpu.draw(frame, new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, without, surfaceTexture,
+            paletteTexture));
         awaitTranslucents(frame);
         gpu.clock().end();
     }
@@ -181,7 +200,8 @@ public final class DepthLights implements Backend {
             return;
         }
         translucentFrame = frame;
-        translucentPass = new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, null);
+        translucentPass = new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, null, surfaceTexture,
+            paletteTexture);
         depthCopied = !gpu.copiesDepthBeforeTranslucents();
         if (depthCopied) {
             gpu.copyDepth(frame);
@@ -359,6 +379,33 @@ public final class DepthLights implements Backend {
         grid.upload(withoutTexture::write);
     }
 
+    /**
+     * Uploads the surface grid's sections changed since the last frame and its palette; the texture is blanked first
+     * for a grid made anew, and for none, so it never shows another grid's colours.
+     */
+    private void uploadSurfaces(GameLightGrid grid) {
+        if (surfaceTexture == null) {
+            surfaceTexture = gridTexture("Luminel surfaces");
+            paletteTexture = gpu.texture("Luminel surface palette", SurfacePalette.TEXTURE_WIDTH,
+                SurfacePalette.TEXTURE_HEIGHT, false);
+            surfaces.palette().uploadAgain();
+            surfacesStale = true;
+        }
+        if (grid != uploadedSurfaces || surfacesStale) {
+            surfaceTexture.write(0, 0, GameLightGrid.TEXTURE_WIDTH, GameLightGrid.TEXTURE_HEIGHT,
+                ByteBuffer.allocateDirect(GRID_TEXTURE_BYTES));
+            surfacesStale = false;
+            uploadedSurfaces = grid;
+            if (grid != null) {
+                grid.uploadAllAgain();
+            }
+        }
+        surfaces.palette().upload(paletteTexture::write);
+        if (grid != null) {
+            grid.upload(surfaceTexture::write);
+        }
+    }
+
     private DepthGpu.Texture gridTexture(String label) {
         return gpu.texture(label, GameLightGrid.TEXTURE_WIDTH, GameLightGrid.TEXTURE_HEIGHT, false);
     }
@@ -373,6 +420,7 @@ public final class DepthLights implements Backend {
         String translucents = gpu.translucentClock().report();
         return pass + (translucents == null ? "" : "; " + translucents) + "; " + volumes.report()
             + (uploadedGameLight == null ? "" : "; " + uploadedGameLight.report())
+            + (uploadedSurfaces == null ? "" : "; " + surfaces.report())
             + (standIns == null ? "" : "; " + standIns.report());
     }
 
@@ -383,6 +431,11 @@ public final class DepthLights implements Backend {
         close(tileTexture);
         close(gameLightTexture);
         close(withoutTexture);
+        close(surfaceTexture);
+        close(paletteTexture);
+        surfaceTexture = null;
+        paletteTexture = null;
+        uploadedSurfaces = null;
         volumeTexture = null;
         tileTexture = null;
         gameLightTexture = null;
@@ -397,6 +450,7 @@ public final class DepthLights implements Backend {
         volumes.clear();
         occlusion.leaveLevel();
         gameLight.leaveLevel();
+        surfaces.leaveLevel();
         gpu.clock().forget();
         gpu.translucentClock().forget();
         gpu.release();
@@ -407,6 +461,8 @@ public final class DepthLights implements Backend {
     public void leaveLevel() {
         occlusion.leaveLevel();
         gameLight.leaveLevel();
+        surfaces.leaveLevel();
+        surfacesStale = true;
         shipShadows.clear();
         volumes.clear();
         uploadedGameLight = null;
@@ -420,21 +476,24 @@ public final class DepthLights implements Backend {
         }
     }
 
-    /** Notes a block's new state, as the client level changes it, for the blocks that stop light. */
+    /** Notes a block's new state, as the client level changes it, for the occlusion and surface grids. */
     public void blockChanged(BlockPos pos, BlockState state) {
         occlusion.blockChanged(pos, state);
+        surfaces.blockChanged(pos);
     }
 
     /** Notes a chunk arriving in the client level. */
     public void chunkArrived(ChunkAccess chunk) {
         occlusion.chunkArrived(chunk);
         gameLight.chunkArrived(chunk);
+        surfaces.chunkArrived(chunk);
     }
 
     /** Notes a chunk leaving the client level. */
     public void chunkLeft(ChunkAccess chunk) {
         occlusion.chunkLeft(chunk);
         gameLight.chunkLeft(chunk);
+        surfaces.chunkLeft(chunk);
     }
 
     /** Notes the game's light changing in a section of the client level, by its section coordinates. */
@@ -475,6 +534,11 @@ public final class DepthLights implements Backend {
     /** Lights translucent geometry by a second pass from the next frame, or leaves it unlit, until restart. */
     public void translucents(boolean on) {
         translucentsOn = on;
+    }
+
+    /** Takes surfaces' colours from the surface grid too from the next frame, or off the picture alone. */
+    public void surfaceGrid(boolean on) {
+        surfaceGridOn = on;
     }
 
     /** The grids of the ships whose blocks may shadow the frame's lights, as kept. */

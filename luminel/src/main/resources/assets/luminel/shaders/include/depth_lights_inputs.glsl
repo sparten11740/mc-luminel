@@ -32,6 +32,19 @@ vec4 luminelGameLightGridTexel(ivec2 texel) {
     return texelFetch(GameLightSampler, texel, 0);
 }
 
+// Each block's entry in the surface palette, laid out as the game light's grid, and the palette: an entry a column, a
+// face a row (render.LevelSurfaces, render.SurfacePalette).
+uniform sampler2D SurfaceSampler;
+uniform sampler2D SurfacePaletteSampler;
+
+vec4 luminelSurfaceGridTexel(ivec2 texel) {
+    return texelFetch(SurfaceSampler, texel, 0);
+}
+
+vec4 luminelSurfacePaletteTexel(ivec2 texel) {
+    return texelFetch(SurfacePaletteSampler, texel, 0);
+}
+
 #ifdef STAND_IN
 #define LUMINEL_STAND_IN
 // The game's light round the camera without the blocks lights stand in for, laid out as the grid's texture.

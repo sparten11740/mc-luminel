@@ -6,13 +6,15 @@
 //
 //   node tools/playtest.mjs [--node <node> | --nodes all] [--smoke] [--keep] [--backend <id>]
 //     [--renderer <setup>] [--mods <mod,...>] [--graphics <setting,...>] [--ship-shadows off] [--game-fog off]
+//     [--surface-grid off]
 //     [--shots <folder>] [--blockpilot-jar <jar>] [--list] [check...]
 //
 // --node plays one node (by default the checked-in one), --nodes all every node Blockpilot has a jar for; --smoke
 // plays only the smoke checks and naming checks only those; --list names every check and what it plays. A client is
 // started (with Blockpilot's release, or the jar --blockpilot-jar names) unless one answers, and quit at the end unless
 // --keep. --backend holds the backend's pick for the run (none is the negative control), --ship-shadows off holds
-// Sable ships' shadows off, and --game-fog off draws the lights unfogged (game-fog's control). --renderer plays under
+// Sable ships' shadows off, --game-fog off draws the lights unfogged (game-fog's control), and --surface-grid off reads
+// surfaces' colours off the picture alone (dim-wall's control). --renderer plays under
 // a setup of tools/renderers.mjs (sodium, iris:<pack>, ...) and --mods with other mods it pins (sable, create, veil),
 // put into the run folder for the run and taken out once the client has closed; --graphics sets fabulous (Fabulous
 // graphics, 26.3's improved transparency) or vulkan in the run's options.txt likewise. --shots keeps a screenshot of
@@ -96,6 +98,7 @@ const OPTIONS = {
   graphics: { type: "string" },
   "ship-shadows": { type: "string", default: "on" },
   "game-fog": { type: "string", default: "on" },
+  "surface-grid": { type: "string", default: "on" },
   shots: { type: "string" },
   "blockpilot-jar": { type: "string" },
   list: { type: "boolean" },
@@ -185,15 +188,15 @@ function graphicsOn(node) {
 
 /**
  * Puts everything back as every check starts: no test lights, glow or overlay, the backend as the run asks, lights
- * drawn under a shader pack, shadows on, ships' shadows and the game's fog as the run asks, translucents lit,
- * smoothing on, the player's own camera and the player where they joined, at midnight.
+ * drawn under a shader pack, shadows on, ships' shadows, the game's fog and the surface grid as the run asks,
+ * translucents lit, smoothing on, the player's own camera and the player where they joined, at midnight.
  */
 function backToStart(node, [x, y, z], backend) {
   send(node, "?luminel:light clear; ?luminel:glow off; ?cmd luminel debug off; ?camera reset");
   midnight(node);
   must(node, `luminel:backend ${backend}; luminel:shaderpacks draw; luminel:shadows on; `
     + `luminel:shipshadows ${RUN.shipShadows}; luminel:gamefog ${RUN.gameFog}; luminel:translucents on; `
-    + `luminel:smooth on; server tp @p ${x} ${y} ${z} 0 0; wait 5t`);
+    + `luminel:surfacegrid ${RUN.surfaceGrid}; luminel:smooth on; server tp @p ${x} ${y} ${z} 0 0; wait 5t`);
 }
 
 /** Leaves the test world, and deletes it when every check on the node held. */
@@ -390,8 +393,9 @@ async function main() {
   }
   RUN.shipShadows = options["ship-shadows"];
   RUN.gameFog = options["game-fog"];
-  if (![RUN.shipShadows, RUN.gameFog].every((setting) => ["on", "off"].includes(setting))) {
-    console.error("--ship-shadows and --game-fog take on or off");
+  RUN.surfaceGrid = options["surface-grid"];
+  if (![RUN.shipShadows, RUN.gameFog, RUN.surfaceGrid].every((setting) => ["on", "off"].includes(setting))) {
+    console.error("--ship-shadows, --game-fog and --surface-grid take on or off");
     return 2;
   }
   RUN.shots = options.shots ? resolve(options.shots) : null;

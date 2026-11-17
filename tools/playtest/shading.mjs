@@ -3,8 +3,8 @@
 import { must, send } from "../blockpilot.mjs";
 import { renderDistance } from "./packs.mjs";
 import {
-  addLight, buildRoom, CAMERA_HEIGHT, change, layPad, layPatch, LIGHT_HEIGHT, LIT, onPad, over, PAD_HALF, photograph,
-  pos, read, ROOM_CAMERA_HEIGHT, STILL, tint,
+  addLight, buildRoom, CAMERA_HEIGHT, change, fillBlocks, layPad, layPatch, LIGHT_HEIGHT, LIT, onPad, over, PAD_HALF,
+  photograph, pos, read, readPoints, ROOM_CAMERA_HEIGHT, ROOM_HALF, STILL, SURFACE, tint,
 } from "./pad.mjs";
 import { expect } from "./run.mjs";
 
@@ -42,6 +42,22 @@ const NOON_KEEPS = 0.5;
 const GLOW_HEIGHT = 0.02;
 const GLOW_SQUARES = 4;
 const GLOW_LIT = 15;
+
+// The dim wall check: the level of the light block at the foot of the closed room's west wall, which the game's light
+// falls away from along the wall; the red light's reach; the heights over the floor the wall is read along, each the
+// middle of a row of blocks; how far north and south of the room's middle, how far apart and how far round each
+// place, in blocks; and the game's brightness settings it is played at.
+const DIM_WALL_LEVEL = 5;
+const DIM_WALL_REACH = 8;
+const DIM_WALL_HEIGHTS = [1.5, 2.5];
+const DIM_WALL_HALF = 3;
+const DIM_WALL_APART = 1 / 8;
+const DIM_WALL_SPOT = 1 / 40;
+const DIM_WALL_BRIGHTNESS = { default: 0.5, Moody: 0 };
+// The least red the light must show on the wall, and the most its red may step between two places beyond its slope
+// either side of them: read off the picture alone, its rounding divided by the game's light, it stepped 5 to 19.
+const DIM_WALL_LIT = 30;
+const DIM_WALL_STEP = 3.5;
 
 function checkOverlap(node, start) {
   const centre = layPad(node, start);
@@ -90,6 +106,53 @@ function checkSurface(node, start) {
       + " surface's own colour",
     `redness: pad ${Math.round(tint(before.pad, "r"))} +${pad}, lime wool ${Math.round(tint(before.lime, "r"))} `
       + `+${lime}; red: pad +${padRed}, black concrete ${Math.round(before.black.r)} +${blackRed}`);
+}
+
+/**
+ * The places the dim wall is read at along each height, by name, a row a height, none on a whole coordinate, which
+ * Blockpilot takes for the middle of a block.
+ */
+function dimWallSpots(x, y, z) {
+  const count = Math.round(2 * DIM_WALL_HALF / DIM_WALL_APART);
+  return DIM_WALL_HEIGHTS.map((height, row) => Object.fromEntries(Array.from({ length: count }, (_, at) =>
+    [`w${row}_${at}`, [x, y + height, z + 0.5 - DIM_WALL_HALF + (at + 0.5) * DIM_WALL_APART]])));
+}
+
+/** The largest step of red between neighbouring places of a row beyond the middle slope of the four round them. */
+function largestStep(reading, spots) {
+  const reds = Object.keys(spots).map((name) => reading[name].r);
+  const slopes = reds.slice(1).map((red, at) => red - reds[at]);
+  const steps = slopes.slice(2, -2).map((slope, at) => {
+    const round = [slopes[at], slopes[at + 1], slopes[at + 3], slopes[at + 4]].sort((a, b) => a - b);
+    return Math.abs(slope - (round[1] + round[2]) / 2);
+  });
+  return { step: Math.max(...steps), most: Math.max(...reds) };
+}
+
+function checkDimWall(node, start) {
+  const centre = buildRoom(node, start);
+  const [x, y, z] = centre.map(Math.floor);
+  const face = x - ROOM_HALF;
+  const lamp = `${face} ${y} ${z - DIM_WALL_HALF} ${face} ${y} ${z - DIM_WALL_HALF}`;
+  const rows = dimWallSpots(face + SURFACE, y, z);
+  try {
+    fillBlocks(node, lamp, `light[level=${DIM_WALL_LEVEL}]`);
+    must(node, `luminel:light clear; camera at ${pos([x + 2, y + 2, z + 0.5])} look ${pos([face, y + 2, z + 0.5])}; `
+      + `luminel:light add red ${pos([face + 2, y + 2, z + 0.5])} colour=ff0000 reach=${DIM_WALL_REACH}`);
+    for (const [brightness, gamma] of Object.entries(DIM_WALL_BRIGHTNESS)) {
+      must(node, `option gamma ${gamma}`);
+      const read = rows.map((spots) => largestStep(readPoints(node, "", spots, DIM_WALL_SPOT), spots));
+      photograph(node, `dim-wall-${brightness.toLowerCase()}`);
+      expect(read.every(({ step, most }) => most >= DIM_WALL_LIT && step <= DIM_WALL_STEP),
+        `at ${brightness} brightness, a plain grey wall in a dim room reads smooth under a red light, no contours`,
+        read.map(({ step, most }, row) => `${DIM_WALL_HEIGHTS[row]} blocks up: red up to ${Math.round(most)}, `
+          + `largest step ${step.toFixed(1)}`).join("; "));
+    }
+  } finally {
+    send(node, "?option reset");
+    send(node, "?luminel:light clear");
+    send(node, `?server fill ${lamp} minecraft:air`);
+  }
 }
 
 /** What shows a red pool under a light over the pad's centre, and what takes it away again. */
@@ -191,6 +254,8 @@ export const CHECKS = [
     about: "a lone light keeps its strength on a surface the night already lights, as on a dark room's floor" },
   { name: "surface", needs: ["drawing", "own-shading"], run: checkSurface,
     about: "light takes on a surface's own colour: less on lime wool, little on black, all of it on the white pad" },
+  { name: "dim-wall", needs: ["drawing", "own-shading"], run: checkDimWall,
+    about: "a plain grey wall in a dim room reads smooth under a light, free of the picture's rounding contours" },
   { name: "game-fog", needs: ["drawing", "own-shading"], run: checkGameFog,
     about: "the game's own fog thins a pool with the surface under it: water, blindness, the render distance's edge" },
   { name: "glow-fog", needs: ["drawing", "after-lights", "own-shading"], run: checkGlowFog,

@@ -447,7 +447,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   surface is taken for a mid grey (0.4 of white); that light too dim to show colours (from 0.2 to 0.35; a closed room
   at night reads 0.1, moonlight 0.49), where a surface gives only its brightness, so a lamp in a dark room keeps its
   own colour on walls as dark as they are (until 16 November 2026 it kept its strength there too, see the dim room
-  below); and a pixel too dark for its hue to be more than 8-bit rounding (0.04 to 0.08) gives only its
+  below; since 17 November a block's own colour is known in any light, see the surface grid below, and these gates
+  hold only for what is no such block);
+  and a pixel too dark for its hue to be more than 8-bit rounding (0.04 to 0.08) gives only its
   brightness. Beyond the grid's 48 blocks, fading in from 40, and for a light aboard one of Sable's ships,
   whose blocks the game lights by their plot's light, a surface is taken to lie in the light that light hangs in
   (`render.GameLight`; the grid is read once a pixel, and each light takes its own from that), as the whole term did
@@ -776,6 +778,64 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   the grid where they read one or two: the pass in that room on 1.21.11 NeoForge, by its timer, before and after in
   turn, three rounds, read 1.77 and 1.88 ms at level 0 and 2.02 and 2.07 at level 4 (medians), within the rounds'
   spread, another client running beside, the first read still made then.
+
+  A surface's colour comes from the world where the picture cannot give it (17 November 2026, every tree): the
+  surface grid. Those contours were the picture's rounding: grey concrete at 5 to 10 of 255 is a step of a tenth to a
+  fifth of its colour each time the game's light crosses one, and a prototype that read a face's light more exactly,
+  or the picture round the pixel, cost three times the pass and did not smooth it, while a hardcoded colour did. So
+  the client keeps each block's own colour beside the game's light (`render.LevelSurfaces`: a second grid laid out as
+  the game light's, a byte a block, in the same window, read from the chunks' sections in what the game's light
+  leaves of its quarter millisecond, half of it while both fill, told of chunks and of every block the level
+  changes). The byte names an entry of a palette (`render.SurfacePalette`, a 256 by 6 RGBA8 texture): six colours, a
+  face each, so a log's ends and a grass block's top are their own, each the mean of its quads' sprites as the game
+  draws them (`render.FaceColours`: a sprite's pixels read from its texture's file, weighted by their alpha, an
+  overlay laid over the quad under it by what it covers, tinted quads times the game's tint where the block stands,
+  so grass and leaves are their biome's; the tint is asked once for each four by four columns, as the game blends
+  every column's from the biomes round it, which is most of what a first reading costs),
+  kept to six bits a channel, with the face's contrast in alpha (the
+  deviation of its texels' brightest channels over their mean, in 15 steps up to 0.5). A state's colours are worked
+  out once (`render.SurfaceColours`, within the frame's budget, a section with a state still to come read again, and
+  one taking longer than the frame has, but a tenth of a millisecond at least, cut short after a layer and read
+  again),
+  only for blocks one can run into, as a plant or a torch shares its cell with whoever stands in it, and forgotten
+  when the game loads its models again; a state whose sprites come from no file takes its map colour. Past 255
+  entries a face takes the nearest, and a full palette is cleared, the grid read again, at most every five minutes.
+  The shader finds a pixel's block a thirty-second of a block behind its surface and reads two texels, the byte and
+  the entry's face (`luminelBlockColour`), as the pixel's first light is added, and not for a pixel the picture shows
+  bright (its brightest channel from 0.4 to 0.6 of white, where the block's colour gives way to the reading). It
+  then weighs the picture's reading against the block's colour (`luminelSurface`, `luminelPictureCounts`), both told
+  in the picture's 8-bit steps by the colour's brightest channel as the game's light shows it: the reading counts by
+  t^2 / (t^2 + 0.15^2), t the face's contrast times those steps, what the texture itself varies by against the
+  rounding; and what that leaves out counts again as the steps grow many, half of it where the colour spans 64 of
+  them, as a step so small shows no contour and the picture knows what the grid does not (an entity's shadow on the
+  floor, someone standing in a slab's cell). Plain concrete (contrast 0.01) is its one colour
+  in a dim room, and blackstone (0.38) keeps the picture's pattern down to two levels of it: at 0.29 of a step, the
+  deviation of rounding itself, 26.3 at Moody kept 0.29 to 0.30 of blackstone's contrast of 0.36, under `dim-room`'s
+  bar. Stone (0.09), planks and bricks (0.14 to 0.21) read off the picture in that room much as before, their
+  texture hiding its steps. In the open, at noon and at midnight, ten blocks under a white light read within 2 of 255
+  with the grid and without (black concrete at midnight 7 10 16 against 11 12 16). The colour's hue counts in the
+  dark too, where the picture's did not: a lamp in a dark room shows on lime wool as lime and barely on a wall of its
+  opposite colour, as in a lit room, where it kept its own colour before (the blue lamp in the red wool room leaves
+  its floor 16 4 28 of 255 where it read 16 4 113; that decision of 16 November, a lamp's own colour on any wall of
+  a dark room, is given up for walls that keep their colours). A pixel in no block with a colour
+  (an entity, a block entity, a plant, anything beyond the grid's 48 blocks or aboard a ship) is read as before; one
+  standing in a slab's or a stair's cell, and a decal thinner than a thirty-second of a block (redstone dust, glow
+  lichen), takes that block's colour as far as the picture is too dim to say otherwise. The `dim-wall` play test
+  reads the grey concrete wall of the closed room every eighth of a block under a red light: the largest step from
+  the slope round it 0.5 to 1.3 of 255 at the default and the Moody brightness, 5.1 to 19.5 read off the picture
+  alone (`--surface-grid off`); `dim-room`'s blackstone keeps its contrast (0.34 to 0.37 under the strip, 0.30
+  to 0.40 alone). The pass in that room on 1.21.11 NeoForge (one light, every pixel of the view lit and reading the grid), by
+  its timer at the dev client's window, main's shaders and these in turn, five rounds, other agents' clients running
+  throughout: 1.63 to 2.02 ms before and 1.90 to 2.24 with the grid, 0.22 to 0.28 more each round, about an eighth
+  of the pass, and more than two texels should cost. Shaders cut short in turn put it on the read: with no block
+  read the pass costs what it did (2.00 to 2.02 against 2.01 to 2.12), with the byte read and the palette not, as
+  much as with both (2.31 to 2.38 against 2.31 to 2.40); taking the weighing down from three channels to one, and
+  the grid's divisions to shifts, saved nothing that showed. Why one read costs so is not found. The grid
+  costs the CPU 0.01 to 0.02 ms a frame once read (0.06 to 0.09 at worst); in the first frames a light is drawn after
+  a world is joined, as it fills, about half a millisecond a frame, and one frame of 2 ms as the first states' sprites
+  are read (10 ms with three clients starting at once). Not timed on 26.3, whose device has no GPU timer here, nor on
+  1.21.1 beyond `strip-room`, which read 3.2 to 3.3 ms with neither, 4.4 to 4.7 standing in and 4.3 to 5.5 with
+  shadows too, three clients playing at once.
 
   Under saturated strips standing in, what stays uncoloured in a closed room is the game's own least light, which no
   block gives: a red strip's pool on a stone wall reads 99 7 7 at the default brightness, 88 3 3 at Moody and
