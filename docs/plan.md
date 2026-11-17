@@ -447,14 +447,17 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   moment, in a translucent batch of its own, with shields' patterns (and banners' on 1.21.1): they kept the warm game
   light, lit on 1.21.11 only by the second pass at 0.4 and on 1.21.1 not at all, as the depth for that pass was copied
   after them. `LevelFrame.atOpaque` now ends those batches before the lights, in a frame that may draw; 26.x draws its
-  items cutout among the solid features, and Fabric's 1.21.11 moment came after them already. Truly translucent block
-  items (stained glass) stay with the second pass. With Fabulous graphics 1.21.11 draws items into a target of their
-  own, its depth begun as the opaque terrain's and composited by depth once the level is drawn (1.21.1's keeps them in
-  the main target, as 26.x does its cutout items): there the first pass is drawn a second time, by the shader's `ITEMS`
-  variant, into that target from a copy of its colour, lighting only the pixels it holds whole, so the items are lit as
-  surfaces, stand-ins and all, and its alpha is left as the game drew it for the game's composite. It costs the copy and
-  a texel a pixel, 0.03 to 0.09 ms on the dev client under other agents' load (docs/checks.md). Rejected: a mixin moving
-  the moment to just before the translucent terrain, which would light the block outline and the gizmos too; the second
+  items cutout among the solid features, and Fabric's 1.21.11 moment came after them already. On 1.21.11 truly
+  translucent block items (stained glass) have a batch of their own and stay with the second pass; on 1.21.1 without
+  Fabulous graphics the game puts them in the items' batch, so the first pass lights them too, as surfaces. Either way
+  that batch is drawn before the translucent terrain and writes depth, so the game hides the water or glass behind a
+  glass item as before (`glass-item`). With Fabulous graphics 1.21.11 draws items into a target of their own, its depth
+  begun as the opaque terrain's and composited by depth once the level is drawn (1.21.1's keeps them in the main target,
+  as 26.x does its cutout items): there the first pass is drawn a second time, by the shader's `ITEMS` variant, into
+  that target from a copy of its colour, lighting only the pixels it holds whole, so the items are lit as surfaces,
+  stand-ins and all, and its alpha is left as the game drew it for the game's composite. It costs the copy and a texel a
+  pixel, 0.03 to 0.09 ms on the dev client under other agents' load (docs/checks.md). Rejected: a mixin moving the
+  moment to just before the translucent terrain, which would light the block outline and the gizmos too; the second
   pass's `TRANSLUCENT` variant over the items' target, which would light them at 0.4 without stand-ins, the warm game
   light kept; a mixin drawing items into the main target with Fabulous graphics, changing the game's composite.
 - **Shading**: additive (the light's own colour, but for some of a strongly coloured surface's, below). The scene and

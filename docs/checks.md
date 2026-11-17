@@ -1522,7 +1522,18 @@ sixteenth of a block proud of its back, and the line is the top border's undersi
 below it, lit as a face turned to the light is; the border's other inner faces, turned across or away from the run,
 read paler. The depth-built normal gives those faces their own facing, so there is nothing to fix.
 
+`glass-item` asks whether glass items, drawn before the lights on 1.21.1 in the items' batch, now hide what lies
+behind them: white stained glass in invisible frames, before water held by a barrier in the frame's block and before
+a block of light blue stained glass, the middles read by the game alone and with a red light drawn twelve blocks
+off. Before water and before glass: 23 25 45 and 29 31 51 both ways on 1.21.1 NeoForge with Sable, 21 23 48 and 27
+29 53 on 1.21.11, 21 23 49 and 27 29 55 on 26.3. The screenshots on 1.21.1 and 1.21.11 show the water and the glass
+block cut away behind each item by the game itself: the items' batch writes depth and is drawn before the
+translucent terrain, with Luminel or without. Under a red light a block before them,
+on 1.21.1 the glass items read 100 35 55 and 106 40 60, lit by the first pass as surfaces, the water and the glass
+block beside them by the second. A dropped glass item spins and was not read; it takes the same batch.
+
 Held: `stand-in-item glass water overlay stand-in quiet` on 1.21.11 NeoForge with Fabulous graphics; `stand-in-item
 glass water overlay quiet` on 1.21.1 NeoForge with Sable and Fabulous graphics; the smoke checks on 1.21.11 and 26.3
-NeoForge without. Not played: Fabric, 26.1.2 and 26.2 with Fabulous graphics; items partly transparent, whose
-partly covered pixels the pass leaves to the game; cost at a real 1080p window.
+NeoForge without; `glass-item` on 1.21.1 with Sable, 1.21.11 and 26.3 NeoForge. Not played: Fabric, 26.1.2 and
+26.2 with Fabulous graphics; items partly transparent, whose partly covered pixels the pass leaves to the game; cost
+at a real 1080p window.

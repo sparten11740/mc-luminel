@@ -280,7 +280,10 @@ the build: change the example and its copy together, and the guide's prose with 
   and its green kept 0.47 to 0.50 under red against the wall's 0.46 to 0.49; drawn after the lights' first pass, as
   the game draws items on 1.21.1 and NeoForge's 1.21.11, it read -2 and 1.03 there (the second pass alone) and +0 and
   0.99 on 1.21.1. With Fabulous graphics 1.21.11 draws items into a target of their own, which the pass lights
-  again (+27 to +28, 0.48 to 0.49), where they read +0 and 1.00 unlit.
+  again (+27 to +28, 0.48 to 0.49), where they read +0 and 1.00 unlit. `glass-item`: stained glass in invisible
+  frames before water and before stained glass reads the same with a light drawn elsewhere as by the game alone,
+  the water and glass behind it hidden by its depth as the game hides them (on 1.21.1 the items' batch, ended before
+  the lights, holds glass items too).
 - `dim-room`: the blackstone's contrast 0.32 to 0.39 against 0.37, where a light keeping its own colour on every
   surface of a dim room read 0.02 to 0.15; 11 to 13.6 of 255, at most 1.1 brighter a level down, where it read 47 at
   level 0 and 21 to 33 at level 6 before.
