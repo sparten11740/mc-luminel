@@ -2090,3 +2090,47 @@ The upper edge alike (252 49 67 with, 218 34 54 without, 250 47 63 held to none)
 the same with the test and without; the edge rows are the strip's own faces, which the own face's step misses as their
 normal is the neighbouring face's, and which the test keeps as the game drew them. The jar and the mod's config files
 were taken out of the run folder afterwards.
+
+## Slabs, stairs, snow, doors and trapdoors by their shapes, 17 Nov 2026
+
+Slabs, stairs, snow, doors and trapdoors stop our light by their shapes (docs/plan.md 5). Before, on 1.21.11 NeoForge:
+a red light of reach 6 a block under a ceiling of bottom slabs reddened the walls of the room over it by 33 from the
+floor up, one under top slabs by 22, a closed oak door let through what an open one did, and a closed trapdoor lit the
+dark room's ceiling over it +59. The face rule tried first (c6b693b) put a wall in snow one layer deep, or beside closed
+bottom trapdoors, dark from the layer's top to half a block up; it was reverted.
+
+`partial-blocks` (AGENTS.md, Testing), redness over the same spot unlit:
+
+| | over slabs, stairs; shadows off | a light on a slab: over; under, 0.6 and 0.1 below the ceiling | a 32nd under the trapdoor: over, under; over, shadows off | door closed, open; closed, shadows off | standing in past the closed door: redder, warmer (the light block's alone) | rails: over air, moved; past leaves | wall over each floor, against the bare pad |
+|---|---|---|---|---|---|---|---|
+| 1.21.11 NeoForge | 0, -3; +90, +57 | +129; 3, 18 | -2, +78; +117 | 0, +74; +87 | +34, 0 (35) | +95, +62, 0; +73, -2 | 0 at each |
+| 26.3 NeoForge | 0, -3; +90, +57 | +129; 3, 18 | -2, +77; +117 | 0, +74; +87 | +40, 0 (36) | +96, +62, 0; +73, -1 | 0 at each |
+| 1.21.1 NeoForge, Sable 2.0.6 | 0, 0; +90, +60 | +128; 3, 18 | +1, +79; +120 | 0, +74; +87 | +39, 0 (29) | +96, +62, 0; +73, -1 | 0 at each |
+
+The floors were snow one, four and seven layers deep, bottom slabs, dirt paths and closed bottom trapdoors, the wall
+read 0.1, 0.25 and 0.4 over each top, lit +136 at least over the bare pad; slab tops and stair treads beside a light
+read as with shadows off on every row (lit +43 to +123). The 18 under a slab carrying a light is its cell, lit and half
+open, blended into the wall within half a block of it, as the rule leaves it.
+
+Each part seen failing on its fault, on 26.3 NeoForge: with shadows off the leaks came back (above); with part-filled
+cells closed, as 47a58ce had them, the wall over snow one layer deep read -136, -143 and -41 against the bare pad, and
+over closed trapdoors likewise; with blocks that stop a player but not light counted solid, the pad past the leaves
+read 70 darker. A threshold closing cells at least half filled held every part, the light on a slab reading 0 at 0.1
+below the ceiling: no scene was found where it reads otherwise.
+
+The shots: the room over the slab floor dark round the light under it; the wall over each floor lit down to it; the
+closed door from past it, the pad dark and the floor of the door's own block past its plate faintly red; the slab tops
+and stair treads lit evenly.
+
+`walls`, `mounted`, the six glass checks, the eleven stand-in checks and `quiet` held on every row as before (`walls`
++71 before the wall and 0 behind it, `mounted` +89 and +83, past red glass +18 with 0.82 of its red kept), and on
+1.21.1 with Sable `ship-light`, `ship-cabin` and `ship-roof` held.
+
+Cost on 1.21.11 NeoForge, another agent's client running (load 5 to 10), so rough: a volume of reach 8 over a floor, a
+wall and a pillar, warm in Java, 0.23 to 0.25 ms over slabs and 0.22 to 0.23 over stairs against 0.17 to 0.19 over full
+blocks; in game, 16 lights of reach 8 over a floor 17 blocks square swapped under them, the 16 volumes made again in
+3.6 to 5.0 ms of work over slabs against 3.1 to 4.5 over full blocks (the status's average over the 64 frames round the
+change, held to the millisecond a frame); frame times by `perf 5s`, the frame rate and idle cap lifted, alternated
+three times, 5.2, 5.9 and 4.3 ms over slabs against 6.2, 6.3 and 4.5 over full blocks.
+
+Not played: Fabric, 26.1.2 and 26.2; Veil's lights, whose occlusion keeps its own rule; a ship with slabs in its hull.
