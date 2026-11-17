@@ -20,8 +20,8 @@ public final class Occluders {
         return fullCube(state) || LightRules.dims(state) >= DIMS_WHOLLY;
     }
 
-    /** Whether a block in that state hides what is behind it and fills its whole cube, as Veil's grid counts it. */
-    public static boolean fullCube(BlockState state) {
+    /** Whether a block in that state hides what is behind it and fills its whole cube. */
+    private static boolean fullCube(BlockState state) {
         return state.canOcclude() && state.isSolidRender();
     }
 
