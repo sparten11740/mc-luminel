@@ -358,7 +358,8 @@ final class LuminelHalos {
 - Luminel calls your drawing on the render thread while `drawing.called()` is true: every frame its own renderer
   draws, an answer that holds for the whole frame. With no backend, under Veil, where a shader pack draws the lights,
   or once your drawing has thrown (Luminel logs it and stops calling), there is no call: draw the halo from your own
-  render hook, as before. `drawing.remove()` stops the calls.
+  render hook, as before. `drawing.remove()` stops the calls. Call `drawAfterLights` once, as the client starts: each
+  call registers another drawing.
 - `frame.quads().corner(x, y, z, argb)` adds a corner at a place in the world, four to a quad. Colours blend between
   corners, so alpha 0 at the outer two gives a soft edge. `frame.additiveQuads()` only adds light. Both sides of a
   quad show, nearer blocks hide it, and the game's fog fades it as it fades Luminel's light. Lift a quad a little off
