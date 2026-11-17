@@ -1537,3 +1537,43 @@ glass water overlay quiet` on 1.21.1 NeoForge with Sable and Fabulous graphics; 
 NeoForge without; `glass-item` on 1.21.1 with Sable, 1.21.11 and 26.3 NeoForge. Not played: Fabric, 26.1.2 and
 26.2 with Fabulous graphics; items partly transparent, whose partly covered pixels the pass leaves to the game; cost
 at a real 1080p window.
+
+## The hand, 17 Nov 2026
+
+The first-person hand takes the lights through a lightmap of its own (docs/plan.md 5). `hand` stands the player on
+the pad looking north with white wool in hand, through their own camera, and reads the wool's top where it shows in
+the frame; redness, 0 to 255, against the wool without a light, each light of reach 3:
+
+| | red light at the eye | `luminel:hand off` | 1.5 blocks before the player | 1.5 behind | 5 before, short of the eye |
+|---|---|---|---|---|---|
+| 1.21.11 NeoForge | +93 | +0 | +61 | +0 | +0 |
+| 1.21.11 NeoForge, Fabulous | +94 to +95 | +0 | +62 | +0 | +0 |
+| 26.3 NeoForge | +92 to +93 | +0 | +61 | +0 | +0 |
+| 1.21.1 NeoForge, Sable 2.0.6 | +129 to +130 | +0 | +92 | +0 | +0 |
+
+The status said the game took the hand's lightmap once a frame on 1.21.11 and twice on 26.3 and 1.21.1 (on 1.21.1
+the game turns its lightmap on once more as the hand starts). Before the player's body shadowed the hand, lit from
+every side, the light behind read +62 (+89 on 1.21.1), and the light at the eye +95 (+124) on 1.21.11 Fabric with
+Fabulous graphics, 26.1.2 NeoForge, 26.2 Fabric, 26.3 NeoForge with improved transparency and 1.21.1 Fabric, none
+played again since.
+
+In a light block of level 15 at the eye, the full block light the game draws glowing things at, the wool's luma
+rose from 48 to 185 to 188 (78 to 232 on 1.21.1) and a blue light at the eye moved its blueness by 0 on every row.
+That control shows what a player sees and little of the rule: the lightmap is all but white there, so the cap at
+white alone would hold it within a few levels. `quiet` held on 1.21.1 with Sable, and before on 1.21.1 Fabric.
+
+Screenshots (every row): the wool pink-red by the light at the eye and by the one before the player, the moon's grey
+blue by the one behind and held off, white in the light block with the blue light on. On 1.21.11 NeoForge, before
+the body's shadow, by a red light of reach 4 at the eye: the bare arm red, an enchanted diamond sword dark with its
+glint as it was, a map's paper red, and the moon's grey held off.
+
+Cost on 1.21.11 NeoForge, before the body's shadow (a few operations more a light in each of the 256 texels, not
+measured again), the pass's timer put round the hand's pass alone (for the measurement, not kept), two rounds,
+other agents' clients running: 0.02 to 0.05 ms more than the timer reads round nothing (0.01 to 0.1 ms), the same
+among 1, 16, 64 and 256 lights round the player, so within the timer's error; the call took the processor 0.03 to
+0.07 ms a frame, 0.003 ms each when drawn a hundred times a frame, so most of it is the first pass's set-up. A frame
+with no light reaching round the camera draws none.
+
+Not played: the hand under Sodium, Embeddium and Iris without a pack, beside Veil's backend (where it stands down),
+a mod's own item renderer, an item whose model gives light emission below 15, a camera that is not the player's own,
+where the hand takes the light at the camera, and Fabric since the body's shadow.
