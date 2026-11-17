@@ -1,0 +1,176 @@
+// The check of light on the game's particles: white dust and campfire smoke take a red light from either side, smoke
+// under a strong one stays no brighter than full daylight makes it, and particles glowing by their own light keep it.
+// Each kind is burst from the server at its own spot over the pad and seen from the west, against a black wall too
+// far east for the lights to reach.
+import { must, send } from "../blockpilot.mjs";
+import {
+  fillBlocks, layPad, LIGHT_REACH, LIT, onPad, over, photograph, pos, SETTLE, SPOT, STILL, tint,
+} from "./pad.mjs";
+import { expect } from "./run.mjs";
+
+// The spots the kinds are burst at: how far east of the pad's centre and how high over the pad, in blocks, and how far
+// apart north to south, past a light's reach from its neighbours' lights.
+const SPOTS_EAST = -2;
+const SPOTS_HIGH = 2;
+const SPOTS_APART = 3.5;
+// The camera, this far west of a spot at its height, looking at it; a light, this far from a spot, between them or
+// beyond it.
+const CAMERA_OFF = 4;
+const LIGHT_OFF = 1;
+// The black wall behind the spots: how far east of them, how high and how far north and south of their middle.
+const WALL_EAST = 14;
+const WALL_HIGH = 8;
+const WALL_HALF = 14;
+// A burst: how far its particles spread each way, and how many bursts' readings a spot's colour is the mean of.
+const SPREAD = 0.12;
+const BURSTS = 6;
+// Each kind as the particle command names it, with how many particles a burst holds and how many ticks after it the
+// spot is read, within the particles' lives: the white dust is opaque, the campfire's smoke translucent, the smoke a
+// grey that rises fast; the last three glow by their own light, an electric spark for two or three ticks.
+const DUST = { name: "dust", particle: "minecraft:dust{color:[1.0,1.0,1.0],scale:4.0}", count: 6, read: 4 };
+const CAMPFIRE = { name: "campfire", particle: "minecraft:campfire_cosy_smoke", count: 2, read: 4 };
+const SMOKE = { name: "smoke", particle: "minecraft:smoke", count: 40, read: 2 };
+const GLOWING = [
+  { name: "flame", particle: "minecraft:flame", count: 24, read: 2 },
+  { name: "end-rod", particle: "minecraft:end_rod", count: 24, read: 2 },
+  { name: "electric-spark", particle: "minecraft:electric_spark", count: 48, read: 1 },
+];
+// The least a glowing kind brightens its spot by its own light at midnight, so it is seen to be there, and the least
+// the campfire's grey smoke, which lets the wall show through, reddens by the red light, 0-255. Held off, the
+// campfire's smoke still reddens on 26.3 with improved transparency, where the second pass lights it as it does rain.
+const GLOW_SEEN = 5;
+const CAMPFIRE_LIT = 10;
+// The strong light at the smoke: its reach and intensity.
+const STRONG_REACH = 8;
+const STRONG = 3;
+// The time of day at which the game's light is full daylight.
+const NOON = 6000;
+const MIDNIGHT = 18000;
+const DAYLIGHT_SETTLE = "40t";
+
+/** The spot a kind is burst at, by its place in the row. */
+function spotOf(centre, index) {
+  return over(onPad(centre, SPOTS_EAST, (index - 2.5) * SPOTS_APART), SPOTS_HIGH);
+}
+
+/** A light by the check's name at a place, of a colour, reach and intensity. */
+function light(at, colour, reach = LIGHT_REACH, intensity = 1) {
+  return `luminel:light add particles ${pos(at)} colour=${colour} reach=${reach} intensity=${intensity}`;
+}
+
+/** The steps bursting a kind at a spot and waiting until it is read. */
+function burst(spot, kind) {
+  const spread = `${SPREAD} ${SPREAD} ${SPREAD}`;
+  return `server particle ${kind.particle} ${spot.join(" ")} ${spread} 0 ${kind.count} force; wait ${kind.read}t`;
+}
+
+/** Runs steps, if any, then reads a spot's mean colour over bursts of a kind, each read soon after it is burst. */
+function readKind(node, steps, spot, kind) {
+  if (steps) {
+    must(node, `${steps}; wait ${SETTLE}`);
+  }
+  const reads = Array.from({ length: BURSTS },
+    () => must(node, `${burst(spot, kind)}; pixels spot=@${pos(spot)} r=${SPOT}`).spot);
+  const mean = (channel) => reads.reduce((sum, read) => sum + read[channel], 0) / reads.length;
+  return { r: mean("r"), g: mean("g"), b: mean("b") };
+}
+
+/** Keeps a screenshot of a kind just burst at its spot. */
+function photographKind(node, spot, kind, scene) {
+  must(node, burst(spot, kind));
+  photograph(node, scene);
+}
+
+/** Turns the camera to a spot from the west, level with it. */
+function face(node, spot) {
+  must(node, `camera at ${pos([spot[0] - CAMERA_OFF, spot[1], spot[2]])} look ${pos(spot)}; wait ${SETTLE}`);
+}
+
+const west = (spot) => [spot[0] - LIGHT_OFF, spot[1], spot[2]];
+const east = (spot) => [spot[0] + LIGHT_OFF, spot[1], spot[2]];
+const reddens = (from, to) => Math.round(tint(to, "r") - tint(from, "r"));
+const brightest = (colour) => Math.round(Math.max(colour.r, colour.g, colour.b));
+
+/** White dust under a red light before it and behind it, and held off. */
+function dustUnderRed(node, spot) {
+  face(node, spot);
+  const dark = readKind(node, "", spot, DUST);
+  const lit = readKind(node, light(west(spot), "red"), spot, DUST);
+  photographKind(node, spot, DUST, "particles-dust-red");
+  const heldOff = readKind(node, "luminel:particles off", spot, DUST);
+  photographKind(node, spot, DUST, "particles-dust-off");
+  const behind = readKind(node, `luminel:particles on; ${light(east(spot), "red")}`, spot, DUST);
+  send(node, "?luminel:light remove particles");
+  return { lit: reddens(dark, lit), heldOff: reddens(dark, heldOff), behind: reddens(dark, behind) };
+}
+
+/** The campfire's smoke under a red light, and held off. */
+function campfireUnderRed(node, spot) {
+  face(node, spot);
+  const dark = readKind(node, "", spot, CAMPFIRE);
+  const lit = readKind(node, light(west(spot), "red"), spot, CAMPFIRE);
+  photographKind(node, spot, CAMPFIRE, "particles-campfire-red");
+  const heldOff = readKind(node, "luminel:particles off", spot, CAMPFIRE);
+  photographKind(node, spot, CAMPFIRE, "particles-campfire-off");
+  send(node, "?luminel:particles on; ?luminel:light remove particles");
+  return { lit: reddens(dark, lit), heldOff: reddens(dark, heldOff) };
+}
+
+/** Grey smoke at noon, then at midnight without a light and beside a strong red one. */
+function smokeUnderStrongRed(node, spot) {
+  face(node, spot);
+  const noon = readKind(node, `server time set ${NOON}; wait ${DAYLIGHT_SETTLE}`, spot, SMOKE);
+  const dark = readKind(node, `server time set ${MIDNIGHT}; wait ${DAYLIGHT_SETTLE}`, spot, SMOKE);
+  const strong = readKind(node, light(west(spot), "red", STRONG_REACH, STRONG), spot, SMOKE);
+  photographKind(node, spot, SMOKE, "particles-smoke-red");
+  send(node, "?luminel:light remove particles");
+  return { noon: brightest(noon), strong: brightest(strong), reddens: reddens(dark, strong) };
+}
+
+/** How much each glowing kind brightens its spot and how much its blueness moves under a blue light, by its name. */
+function glowingUnderBlue(node, centre) {
+  return GLOWING.map((kind, index) => {
+    const spot = spotOf(centre, 3 + index);
+    face(node, spot);
+    const empty = must(node, `pixels spot=@${pos(spot)} r=${SPOT}`).spot;
+    const dark = readKind(node, "", spot, kind);
+    const lit = readKind(node, light(west(spot), "blue"), spot, kind);
+    photographKind(node, spot, kind, `particles-${kind.name}-blue`);
+    send(node, "?luminel:light remove particles");
+    return { name: kind.name, seen: brightest(dark) - brightest(empty),
+      moved: Math.round(tint(lit, "b") - tint(dark, "b")) };
+  });
+}
+
+function checkParticles(node, start) {
+  const centre = layPad(node, start);
+  const [x, y] = spotOf(centre, 0).map(Math.floor);
+  const z = Math.floor(centre[2]);
+  const wall = `${x + WALL_EAST} ${y - SPOTS_HIGH} ${z - WALL_HALF} ${x + WALL_EAST} ${y + WALL_HIGH} ${z + WALL_HALF}`;
+  try {
+    fillBlocks(node, wall, "black_concrete");
+    const dust = dustUnderRed(node, spotOf(centre, 0));
+    const campfire = campfireUnderRed(node, spotOf(centre, 1));
+    const smoke = smokeUnderStrongRed(node, spotOf(centre, 2));
+    const glowing = glowingUnderBlue(node, centre);
+    expect(dust.lit >= LIT && dust.behind >= LIT && campfire.lit >= CAMPFIRE_LIT,
+      "a red light reddens white dust from before it and from behind it, and the campfire's smoke",
+      `dust +${dust.lit}, from behind +${dust.behind}, held off +${dust.heldOff}; campfire smoke +${campfire.lit},`
+        + ` held off +${campfire.heldOff}`);
+    expect(smoke.reddens >= STILL && smoke.strong <= smoke.noon + STILL,
+      `beside a red light of intensity ${STRONG} smoke reddens, no brighter than full daylight makes it`,
+      `redness +${smoke.reddens}; brightest channel ${smoke.strong}, at noon ${smoke.noon}`);
+    expect(glowing.every((kind) => kind.seen >= GLOW_SEEN && Math.abs(kind.moved) <= STILL),
+      "particles glowing by their own light keep it beside a blue light",
+      glowing.map((kind) => `${kind.name} brightens its spot ${kind.seen}, blueness ${kind.moved}`).join("; "));
+  } finally {
+    send(node, `?luminel:particles on; ?luminel:light remove particles; ?server time set ${MIDNIGHT}; `
+      + `?server fill ${wall} minecraft:air`);
+  }
+}
+
+export const CHECKS = [
+  { name: "particles", needs: ["drawing", "particles"], run: checkParticles,
+    about: "white dust and campfire smoke redden by a red light, smoke no brighter than daylight, glowing ones keep"
+      + " their own light" },
+];

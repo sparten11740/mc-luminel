@@ -311,6 +311,18 @@ the build: change the example and its copy together, and the guide's prose with 
   the wall reddens it by at least 150; lying a tenth of a block over a pool's surface it reddens the water by at
   least 150, where as the frame's other quads, under the water, it keeps at most 80% of that. With Fabulous graphics
   it fails with the overlay tested against the main depth (behind glass +240). `--shots` keeps each.
+- `particles`, where the game's particles take the lights (`particles=true` in the status: our renderer outside a
+  shader pack, the game's particle shaders its own): each kind is burst from the server at its own spot 2 blocks over
+  the pad and seen level from 4 blocks west, against a black wall 14 blocks east, out of the lights' reach, its
+  colour the mean of six bursts. A red light a block before white dust, and one behind it, raise its redness by at
+  least 40 (+70 to +90 before it, +44 to +63 behind it played), and one before the campfire's smoke by at least 10
+  (+14 to +39, its puffs drifting off the spot; held off +0, but +23 on 26.3 with improved transparency, where the
+  second pass lights it as it does rain); grey smoke beside a red light of
+  intensity 3 and reach 8 reddens (+6 to +8) and its brightest channel stays within 5 of the smoke's at noon (11 to 13
+  against 20 to 21; left to 26.3's first pass, lit as a surface, it read 32); flames, end rods' and electric sparks,
+  each seen to brighten its spot by at least 5, keep their blueness within 5 beside a blue light. On 26.3 white dust
+  lit from behind read -1 while the first pass lit the opaque particles. `--shots` keeps each lit, and the dust and
+  campfire smoke held off.
 - `timer`: one light's quad takes about 0.05 ms, within the timer's error of nothing, which is why its bar sits a little
   below zero; a timer that does not settle the GPU first reads it far lower.
 - `--backend none` holds the backend's pick to none for the run (`luminel:backend none`): the negative control, under

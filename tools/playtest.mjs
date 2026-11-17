@@ -34,6 +34,7 @@ import * as diagnostics from "./playtest/diagnostics.mjs";
 import * as lightFiles from "./playtest/light-files.mjs";
 import * as lights from "./playtest/lights.mjs";
 import * as packs from "./playtest/packs.mjs";
+import * as particles from "./playtest/particles.mjs";
 import * as ranking from "./playtest/ranking.mjs";
 import {
   expect, failures, INSIDE_PACK, noBackend, packBlooms, PLAIN, RUN, skip, skipped, WORLD_SECONDS,
@@ -50,8 +51,8 @@ import * as walls from "./playtest/walls.mjs";
  * Every check in the order they play: each `{name, about, run, smoke, needs}`, run with the node, where the player
  * starts and luminel:status as it starts. A smoke check plays on every node; needs are named in {@link NEEDS}.
  */
-const CHECKS = [start, packs, lights, shading, colours, ranking, walls, translucents, strips, standIns, lightFiles,
-  ships, diagnostics].flatMap((topic) => topic.CHECKS);
+const CHECKS = [start, packs, lights, shading, colours, ranking, walls, translucents, particles, strips, standIns,
+  lightFiles, ships, diagnostics].flatMap((topic) => topic.CHECKS);
 
 /** A need judged from luminel:status, skipping the check with why and what was seen where it is not met. */
 function need(met, why, seen = () => "") {
@@ -67,6 +68,8 @@ const NEEDS = {
     (status) => `backend ${status.backend}, shadows ${status.shadows}`),
   translucents: need((status) => status.translucents === true,
     "no second pass lights translucent geometry here", (status) => `backend ${status.backend}`),
+  particles: need((status) => status.particles === true, "the game's particles take no light here",
+    (status) => `backend ${status.backend}, shader pack ${status.shader_pack}`),
   "stand-ins": need((status) => Boolean(status.stand_ins), "the backend drawing has no light stand in"),
   "spot-lights": need((status) => !status.drawing || status.kinds.includes("SpotLight"),
     "the backend drawing draws no spot lights", (status) => `backend ${status.backend}, kinds ${status.kinds}`),
@@ -189,14 +192,15 @@ function graphicsOn(node) {
 /**
  * Puts everything back as every check starts: no test lights, glow or overlay, the backend as the run asks, lights
  * drawn under a shader pack, shadows on, ships' shadows, the game's fog and the surface grid as the run asks,
- * translucents lit, smoothing on, the player's own camera and the player where they joined, at midnight.
+ * translucents and particles lit, smoothing on, the player's own camera and the player where they joined, at midnight.
  */
 function backToStart(node, [x, y, z], backend) {
   send(node, "?luminel:light clear; ?luminel:glow off; ?cmd luminel debug off; ?camera reset");
   midnight(node);
   must(node, `luminel:backend ${backend}; luminel:shaderpacks draw; luminel:shadows on; `
     + `luminel:shipshadows ${RUN.shipShadows}; luminel:gamefog ${RUN.gameFog}; luminel:translucents on; `
-    + `luminel:surfacegrid ${RUN.surfaceGrid}; luminel:smooth on; server tp @p ${x} ${y} ${z} 0 0; wait 5t`);
+    + `luminel:particles on; luminel:surfacegrid ${RUN.surfaceGrid}; luminel:smooth on; `
+    + `server tp @p ${x} ${y} ${z} 0 0; wait 5t`);
 }
 
 /** Leaves the test world, and deletes it when every check on the node held. */
