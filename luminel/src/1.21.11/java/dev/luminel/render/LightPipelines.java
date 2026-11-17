@@ -37,10 +37,10 @@ import java.util.Optional;
  * The depth renderer's render pipelines. Three draw the shaders {@code core/depth_lights}: one quad screened into the
  * main colour without touching depth or alpha, or written unblended by the stand-in pipeline, and screened again over
  * translucent geometry by the shader's variant for it; on 1.21.11 two more light the items' own target likewise with
- * Fabulous graphics. Two draw mods' quads over the lit picture by the game's own shaders, two the game's particles by
- * Luminel's particle shader ({@link ParticleLights}) and one the hand's lightmap ({@link HandLight}). NeoForge compiles
- * them as the game loads its shaders, so a broken shader fails at start-up; Fabric compiles them as each is first
- * drawn with.
+ * Fabulous graphics. Two draw mods' quads over the lit picture by the game's own shaders, three the game's particles
+ * by Luminel's particle shader ({@link ParticleLights}) and one the hand's lightmap ({@link HandLight}). NeoForge
+ * compiles them as the game loads its shaders, so a broken shader fails at start-up; Fabric compiles them as each is
+ * first drawn with.
  */
 public final class LightPipelines {
     /** The game's own projection of the level, as its shaders name it, which the quad is drawn through. */
@@ -100,9 +100,13 @@ public final class LightPipelines {
      */
     private static final RenderPipeline FOGGED_QUADS = makeQuads(true);
     private static final RenderPipeline PLAIN_QUADS = makeQuads(false);
-    /** The game's opaque and translucent particle pipelines with Luminel's particle shader. */
-    private static final RenderPipeline OPAQUE_PARTICLES = particles(false);
-    private static final RenderPipeline TRANSLUCENT_PARTICLES = particles(true);
+    /**
+     * The game's opaque and translucent particle pipelines with Luminel's particle shader, and its opaque one for
+     * particles drawn before the frame's lights.
+     */
+    private static final RenderPipeline OPAQUE_PARTICLES = particles(false, false);
+    private static final RenderPipeline TRANSLUCENT_PARTICLES = particles(true, false);
+    private static final RenderPipeline PARTICLES_BEFORE_LIGHTS = particles(false, true);
     private static final RenderPipeline HAND_LIGHT = makeHandLight();
 
     private LightPipelines() {
@@ -116,38 +120,39 @@ public final class LightPipelines {
     /** Every pipeline, for NeoForge to register with the game. */
     public static List<RenderPipeline> all() {
         List<RenderPipeline> all = new ArrayList<>(List.of(LIGHTS, STAND_IN, TRANSLUCENTS, FOGGED_QUADS, PLAIN_QUADS,
-            OPAQUE_PARTICLES, TRANSLUCENT_PARTICLES, HAND_LIGHT));
+            OPAQUE_PARTICLES, TRANSLUCENT_PARTICLES, PARTICLES_BEFORE_LIGHTS, HAND_LIGHT));
         //? if <26.1
         all.addAll(List.of(ITEMS, STAND_IN_ITEMS));
         return all;
     }
 
-    /** The pipeline drawing a layer of particles with the lights in place of the game's, or null for one it keeps. */
-    public static RenderPipeline particles(RenderPipeline game) {
+    /**
+     * The pipeline drawing a layer of particles with the lights in place of the game's, or null for one it keeps: an
+     * opaque layer drawn before the frame's lights by those of the frame before.
+     */
+    public static RenderPipeline particles(RenderPipeline game, boolean beforeLights) {
         if (game == RenderPipelines.OPAQUE_PARTICLE) {
-            return OPAQUE_PARTICLES;
+            return beforeLights ? PARTICLES_BEFORE_LIGHTS : OPAQUE_PARTICLES;
         }
         return game == RenderPipelines.TRANSLUCENT_PARTICLE ? TRANSLUCENT_PARTICLES : null;
     }
 
     /**
      * The game's particle pipeline, opaque or translucent, with Luminel's particle vertex shader and what it reads: the
-     * lights' blocks and textures, and from 26.1, where the opaque particles are drawn before the lights' pass, the
-     * camera against the frame before's.
+     * lights' blocks and textures, and for opaque particles drawn before the lights' pass, as from 26.1 or under Iris
+     * without a pack, the camera against the frame before's.
      */
-    private static RenderPipeline particles(boolean translucent) {
+    private static RenderPipeline particles(boolean translucent, boolean beforeLights) {
         RenderPipeline.Builder builder = RenderPipeline.builder(RenderPipelines.PARTICLE_SNIPPET)
-            .withLocation(Identifier.fromNamespaceAndPath(Luminel.MOD_ID,
-                "pipeline/" + (translucent ? "translucent" : "opaque") + "_particle"))
+            .withLocation(Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "pipeline/"
+                + (translucent ? "translucent" : "opaque") + "_particle" + (beforeLights ? "_before_lights" : "")))
             .withVertexShader(PARTICLE_SHADER)
             .withShaderDefine(ShaderContract.MAX_LIGHTS_DEFINE, LightBlocks.MAX_LIGHTS);
         List<String> blocks = new ArrayList<>(Block.PARTICLES.stream().map(Block::shaderName).toList());
-        //? if >=26.1 {
-        /*if (!translucent) {
+        if (beforeLights) {
             builder.withShaderDefine(ShaderContract.BEFORE_LIGHTS_DEFINE);
             blocks.add(ShaderContract.PARTICLE_CAMERA_BLOCK);
         }
-        *///?}
         read(builder, blocks, ShaderContract.particleSamplers());
         //? if <26.1 {
         if (translucent) {

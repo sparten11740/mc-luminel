@@ -114,8 +114,8 @@ public interface DepthGpu {
     void lightParticles(Pass pass);
 
     /**
-     * Where this frame's camera is from the one the blocks were last written for, in blocks, for the particles a
-     * version draws before the lights' pass, which read the frame before's blocks.
+     * Where this frame's camera is from the one the blocks were last written for, in blocks, for the particles drawn
+     * before the lights' pass, which read the frame before's blocks.
      */
     void particlesSeenFrom(double x, double y, double z);
 

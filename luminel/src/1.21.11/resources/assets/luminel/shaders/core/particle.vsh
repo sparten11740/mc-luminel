@@ -4,9 +4,9 @@
 
 // The game's particle vertex shader with Luminel's lights added to each particle's light (luminel:particle_light.glsl),
 // which the game's own particle fragment shader follows in Luminel's particle pipelines (render.ParticleLights). The
-// pipeline defines MAX_LIGHTS, and BEFORE_LIGHTS for the opaque particles 26.1 on draw before the lights' pass; on 26.3
-// Stonecutter renames the imports to #include. No import may stand inside a `//? if` block here: the game expands an
-// import even in a comment.
+// pipeline defines MAX_LIGHTS, and BEFORE_LIGHTS for opaque particles drawn before the lights' pass (from 26.1, or
+// under Iris without a pack); on 26.3 Stonecutter renames the imports to #include. No import may stand inside
+// a `//? if` block here: the game expands an import even in a comment.
 
 #define LUMINEL_STAND_IN
 

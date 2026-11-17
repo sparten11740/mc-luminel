@@ -15,8 +15,7 @@ import com.mojang.blaze3d.textures.GpuTextureView;
 import dev.luminel.backend.Frame;
 import dev.luminel.render.ShaderContract.Block;
 import java.nio.ByteBuffer;
-//? if >=26.1
-/*import java.nio.ByteOrder;*/
+import java.nio.ByteOrder;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.OptionalDouble;
@@ -90,15 +89,13 @@ public final class DepthLightRenderer implements DepthGpu {
     /** The game's uniform block of the model-view matrix, as its shaders name it. */
     private static final String TRANSFORMS_UNIFORM = "DynamicTransforms";
 
-    //? if >=26.1 {
-    /*/^* The camera the opaque particles are drawn from as that block is written. ^/
+    /** The camera the opaque particles drawn before the lights are drawn from as that block is written. */
     private final ByteBuffer particleCameraBytes = ByteBuffer.allocateDirect(ShaderContract.PARTICLE_CAMERA_BYTES)
         .order(ByteOrder.nativeOrder());
-    *///?}
-    //? if >=26.1 && <26.3 {
-    /*/^* The block of the camera the opaque particles are drawn from, three deep; null until first written. ^/
+    //? if <26.3 {
+    /** The block of the camera the opaque particles are drawn from, three deep; null until first written. */
     private MappableRingBuffer particleCamera;
-    *///?}
+    //?}
     //? if >=26.3 {
     /*/^* The block of the camera the opaque particles are drawn from; null until first written. ^/
     private GpuBuffer particleCamera;
@@ -502,11 +499,11 @@ public final class DepthLightRenderer implements DepthGpu {
         bindLights(drawn, pass);
         bind(drawn, ShaderContract.GAME_LIGHT_WITHOUT_SAMPLER,
             pass.standIn() ? pass.gameLightWithout() : pass.gameLight());
-        //? if >=26.1 && <26.3 {
-        /*if (particleCamera != null) {
+        //? if <26.3 {
+        if (particleCamera != null) {
             drawn.setUniform(ShaderContract.PARTICLE_CAMERA_BLOCK, particleCamera.currentBuffer());
         }
-        *///?}
+        //?}
         //? if >=26.3 {
         /*if (particleCamera != null) {
             drawn.setUniform(ShaderContract.PARTICLE_CAMERA_BLOCK, particleCamera);
@@ -574,26 +571,25 @@ public final class DepthLightRenderer implements DepthGpu {
         HandLight.light(handLightmapView);
     }
 
-    /** From 26.1, where the opaque particles are drawn before the lights' pass, written for them. */
+    /** Written for the opaque particles drawn before the lights' pass, which then take the frame before's lights. */
     @Override
     public void particlesSeenFrom(double x, double y, double z) {
-        //? if >=26.1 {
-        /*ByteBuffer camera = particleCameraBytes.clear().putFloat((float) x).putFloat((float) y).putFloat((float) z)
+        ParticleLights.beforeLights();
+        ByteBuffer camera = particleCameraBytes.clear().putFloat((float) x).putFloat((float) y).putFloat((float) z)
             .putFloat(0F).flip();
-        *///?}
-        //? if >=26.1 && <26.3 {
-        /*if (particleCamera == null) {
+        //? if <26.3 {
+        if (particleCamera == null) {
             particleCamera = new MappableRingBuffer(() -> "Luminel particle camera", UNIFORM_USAGE,
                 ShaderContract.PARTICLE_CAMERA_BYTES);
         }
         particleCamera.rotate();
-        *///?}
-        //? if >=26.1 && <26.2 {
-        /*try (GpuBuffer.MappedView view = RenderSystem.getDevice().createCommandEncoder()
+        //?}
+        //? if <26.2 {
+        try (GpuBuffer.MappedView view = RenderSystem.getDevice().createCommandEncoder()
             .mapBuffer(particleCamera.currentBuffer(), false, true)) {
             view.data().put(camera);
         }
-        *///?}
+        //?}
         //? if >=26.2 && <26.3 {
         /*try (GpuBufferSlice.MappedView view = particleCamera.currentBuffer().map(false, true)) {
             view.data().put(camera);
@@ -767,12 +763,10 @@ public final class DepthLightRenderer implements DepthGpu {
         closeDepthCopy();
         closeQuads();
         closeHandLightmap();
-        //? if >=26.1 {
-        /*if (particleCamera != null) {
+        if (particleCamera != null) {
             particleCamera.close();
             particleCamera = null;
         }
-        *///?}
         //? if <26.3 {
         uniforms.values().forEach(MappableRingBuffer::close);
         //?} else

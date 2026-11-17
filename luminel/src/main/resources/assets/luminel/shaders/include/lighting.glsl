@@ -239,8 +239,8 @@ vec3 luminelShadeInConeMeasured(vec3 position, vec3 normal, vec4 first, vec4 sec
         * luminelConeShare(position, first, second, facing);
 }
 
-// The alpha Luminel's particle shader gives an opaque particle the game draws before the lights' pass, as from 26.1,
-// which that pass then leaves alone: 254 of 255, where the game's opaque geometry writes 255.
+// The alpha Luminel's particle shader gives an opaque particle drawn before the lights' pass, as from 26.1 or under
+// Iris without a pack, which that pass then leaves alone: 254 of 255, where the game's opaque geometry writes 255.
 const float LUMINEL_PARTICLE_MARK = 254.0 / 255.0;
 
 // Whether a pixel's alpha says Luminel's particle shader has lit it already.

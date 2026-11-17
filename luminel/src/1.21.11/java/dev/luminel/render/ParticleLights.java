@@ -7,7 +7,8 @@ import java.util.function.Consumer;
 /**
  * The lights on the game's particles from 1.21.11: once lights are drawn, the game draws its particles by Luminel's
  * particle pipelines ({@link LightPipelines#particles}) in place of its own, each given the blocks and textures the
- * lights were drawn with; from 26.1 the opaque particles, drawn before the lights' pass, those of the frame before.
+ * lights were drawn with; opaque particles drawn before the lights' pass, as from 26.1 or under Iris without a pack,
+ * those of the frame before.
  * The loaders' mixins hand over the render pass each layer of particles is drawn in and the pipeline it is drawn by;
  * should they not apply, particles keep the game's light alone.
  */
@@ -18,6 +19,8 @@ public final class ParticleLights {
     private static RenderPass drawing;
     /** How many layers of particles have been drawn by Luminel's pipelines since last asked. */
     private static int swapped;
+    /** Whether the frame's lights are still to be drawn, so the blocks bound are the frame before's. */
+    private static boolean beforeLights;
 
     private ParticleLights() {
     }
@@ -26,6 +29,12 @@ public final class ParticleLights {
     static void light(Consumer<RenderPass> bind) {
         binding = bind;
         drawing = null;
+        beforeLights = false;
+    }
+
+    /** Notes that a frame is begun whose lights are still to be drawn, the frame before's lighting its particles. */
+    static void beforeLights() {
+        beforeLights = true;
     }
 
     /** Notes the render pass the game draws a group of particles in. */
@@ -38,7 +47,7 @@ public final class ParticleLights {
      * lit, the render pass they are drawn in given what it reads.
      */
     public static RenderPipeline pipeline(RenderPipeline game) {
-        RenderPipeline ours = binding == null || drawing == null ? null : LightPipelines.particles(game);
+        RenderPipeline ours = binding == null || drawing == null ? null : LightPipelines.particles(game, beforeLights);
         if (ours == null) {
             return game;
         }

@@ -1073,7 +1073,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   reddish smoke, not a red flash. glow is how far the particle's own block light stands above that of its block in
   the game light's grid, a sixteenth of a level being all of it: flames, lava, end rods' and electric sparks, which
   raise their own light, partly or wholly as they age, keep their colour. From 26.1 the game draws opaque particles,
-  and block and item bits with opaque sprites, among its solid features before the first pass. Left to that pass, lit
+  and block and item bits with opaque sprites, among its solid features before the first pass, and so does Iris
+  without a shader pack on 1.21.11, whose mixed particle order draws them among the main pass's. Left to that pass, lit
   as surfaces facing the camera, a light behind white dust left it dark (-1 against +90 before it) and smoke by a
   strong red light read brighter than at noon (32 against 20, docs/checks.md). So they take Luminel's pipeline too,
   lit by the frame before's blocks and textures, still bound, from where that frame's camera was (the camera's offset
