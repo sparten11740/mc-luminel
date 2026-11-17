@@ -155,6 +155,8 @@ final class LuminelStrip {
 - `group.smooth(false)` turns off the easing, for a chase or a strobe.
 - `group.add(light)` returns a handle to one light, dead once the light is gone (`removed()`). Don't mix `add` and
   `set` in one group.
+- Groups are cheap and need no disposing of: Luminel lets a cleared group go once you do. One dropped with lights
+  still placed keeps them until its lease runs out.
 
 ## 4. Spot lights
 
@@ -212,7 +214,8 @@ final class Flashlight implements PoseSource {
 
 Anything that moves between ticks works like the flashlight: give its lights in its own coordinates and have the
 group follow a pose. An entity's pose translates to its position between `xo` and `getX()` by the partial tick and
-returns `!entity.isRemoved()`.
+returns `!entity.isRemoved()`. A torch in the hand or on the ground needs no Java: a light file lights items
+(section 13).
 
 Projectiles and particles share one group with `shadows(false)`, so their lights never wait for a shadow. Each `add`s
 its light as it spawns, moves it each tick with `handle.set(...)` and `remove()`s it as it goes.
