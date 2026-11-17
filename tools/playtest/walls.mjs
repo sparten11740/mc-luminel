@@ -3,7 +3,7 @@
 import { must, mustAll, send } from "../blockpilot.mjs";
 import {
   addLight, buildRoom, CAMERA_HEIGHT, change, fillBlocks, layPad, LIGHT_HEIGHT, LIT, onPad, over, photograph, pos,
-  read, ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE, STILL, wallBlocks, WALL_EAST,
+  read, readPoints, ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE, STILL, SURFACE, tint, wallBlocks, WALL_EAST, WALL_HIGH,
 } from "./pad.mjs";
 import { expect, RUN } from "./run.mjs";
 
@@ -49,6 +49,14 @@ const ON_GLASS_WALLS = [[RED_GLASS, "glass", 0], [RED_PANE, "glass_pane", PANE_F
 // pad may read warmer (green over blue) past the pane or before it than under the same light with no block, 0-255.
 const STAND_IN_GLASS_LEVEL = 12;
 const WARM_LEFT = 8;
+// A cool white light, blue its brightest channel, standing in for such a block west of a wall of red glass, with a
+// doorway through the wall, a block wide and as high, in line with it, and the spots read past it along its
+// line, from its centre and how far round, in blocks: each must keep the hue it has through the same doorway in clear
+// glass, its redness and blueness within STILL, where with the doorway shut the red glass reddens them by
+// GLASS_REDDER.
+const DOORWAY_COLOUR = "e8f0ff";
+const DOORWAY_SPOTS = [1.75, 2, 2.25, 2.5, 2.75, 3, 3.25, 3.5, 3.75, 4, 4.25, 4.5, 4.75];
+const DOORWAY_SPOT = 0.06;
 // The glass placed and broken by the lit light, and how long each stands, in ticks; the strip standing in lies a
 // sixteenth of a block off the wall's face, over light blocks of this level in its cells.
 const BLINK_BLOCKS = [RED_GLASS, "air", RED_PANE, "air"];
@@ -285,6 +293,44 @@ function blink(node, centre, at, what) {
     + `coloured after each change ${coloured.join(", ")}`);
 }
 
+function checkGlassDoorway(node, start) {
+  const centre = layPad(node, start);
+  const spots = Object.fromEntries(DOORWAY_SPOTS.map((off, at) => [`p${at}`, over(onPad(centre, off), SURFACE)]));
+  const [x, y, z] = over(centre, LIGHT_HEIGHT).map(Math.floor);
+  const cell = `${x} ${y} ${z} ${x} ${y} ${z}`;
+  const floor = Math.floor(centre[1]);
+  const doorway = `${x + WALL_EAST} ${floor} ${z} ${x + WALL_EAST} ${floor + WALL_HIGH - 1} ${z}`;
+  try {
+    fillBlocks(node, cell, `light[level=${STAND_IN_GLASS_LEVEL}]`);
+    must(node, `${addLight("lamp", over(centre, LIGHT_HEIGHT), DOORWAY_COLOUR, WALL_REACH)} standin=on; `
+      + `wait ${SETTLE}`);
+    const through = {};
+    const walls = [["clear", "glass", true], ["red", RED_GLASS, true], ["shut", RED_GLASS, false]];
+    for (const [name, block, door] of walls) {
+      fillBlocks(node, wallBlocks(centre), block);
+      if (door) {
+        fillBlocks(node, doorway, "air");
+      }
+      through[name] = readPoints(node, "", spots, DOORWAY_SPOT);
+      photograph(node, `glass-doorway-${name}`);
+    }
+    const names = Object.keys(spots);
+    const apart = (name) => Math.max(...["r", "b"].map((ch) => Math.abs(tint(through.red[name], ch)
+      - tint(through.clear[name], ch))));
+    const moved = names.map((name) => Math.round(apart(name)));
+    const reddened = Math.round(Math.max(...names.map((name) => tint(through.shut[name], "r")
+      - tint(through.clear[name], "r"))));
+    expect(moved.every((most) => most < STILL) && reddened >= GLASS_REDDER,
+      "a cool white light standing in lights the pad past a doorway in red glass in the hue it has past clear glass",
+      `along the doorway's line, the most its redness or blueness moves from clear glass ${moved.join(", ")}; `
+        + `with the doorway shut, red glass reddens it by ${reddened}`);
+  } finally {
+    send(node, `?server fill ${wallBlocks(centre)} minecraft:air`);
+    send(node, `?server fill ${cell} minecraft:air`);
+    send(node, "luminel:light remove lamp");
+  }
+}
+
 function checkGlassBlink(node, start) {
   const centre = layPad(node, start);
   const at = over(centre, LIGHT_HEIGHT);
@@ -329,6 +375,8 @@ export const CHECKS = [
     about: "a white strip lying on red glass or a pane, facing away, lights the room before it white" },
   { name: "glass-stand-in", needs: ["drawing", "glass-tint", "stand-ins"], run: checkGlassStandIn,
     about: "a white light standing in behind a red pane leaves red past it, none of its block's warm light" },
+  { name: "glass-doorway", needs: ["drawing", "glass-tint", "stand-ins"], run: checkGlassDoorway,
+    about: "a cool white light standing in keeps its hue past a doorway in red glass, as past one in clear glass" },
   { name: "glass-blink", needs: ["drawing", "glass-tint"], run: checkGlassBlink,
     about: "glass placed and broken by a lit light leaves it shown every frame, its volume worked out again" },
   { name: "glass-blink-strip", needs: ["drawing", "glass-tint", "stand-ins"], run: checkGlassBlinkStrip,
