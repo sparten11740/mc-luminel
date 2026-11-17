@@ -348,7 +348,11 @@ the build: change the example and its copy together, and the guide's prose with 
   least 40 too (+61, +92) and one as far behind them by none (+0), their body shadowing the hand (lit from every
   side, it read +62); one 5 blocks before them, whose reach ends short of the eye, by none though the pad before
   them reddens; in a light block of level 15 at the eye, the full block light the game draws glowing things at, the
-  wool brightens by at least 40 and a blue light at the eye moves its blueness by none. `--shots` keeps each, with
+  wool brightens by at least 40 and a blue light at the eye moves its blueness by none. Last, a light-blue light
+  (4090ff) at the eye in a light block of level 12 there, standing in for it, keeps the wool's red share within 0.05
+  of the light's alone without the block (0.221 against 0.221 from 1.21.11, 100,161,191; 0.229 against 0.229 on
+  1.21.1) and under its share lit plainly in the block (0.330, near white, as the hand read standing in before it took
+  its blocks over). `--shots` keeps each, with
   the HUD, as the game hides the hand with it.
 - `timer`: one light's quad takes about 0.05 ms, within the timer's error of nothing, which is why its bar sits a little
   below zero; a timer that does not settle the GPU first reads it far lower.
