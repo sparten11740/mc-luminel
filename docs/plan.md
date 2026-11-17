@@ -717,10 +717,14 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   keep their light: with 324 light blocks of level 4 in the room, the floor by the camera read 182 12 12 and the far
   end 189 29 25, of the game's 38 35 28.
 
-  A pixel of a stand-in frame sums how far the lights standing in reach first, unshaded; one any of them reaches
+  A pixel of a stand-in frame with a light standing in among its lights
   reads the nine blocks of both grids once, each block's two bytes together (`luminelStandInLight`), and shades
   those lights in turn only until what they deliver replaces the blocks' share wholly (`luminelStandInEnough`), more
-  changing nothing, keeping how much of its colour each of the first 16 shaded delivers, four to a vector, for the
+  changing nothing; only where they fall short of it does it sum how far each reaches, unshaded, to recolour what is
+  left (until 17 November it summed that first, for every light at every pixel, a third pass over the lights that
+  nothing read where the share was replaced wholly, as on nearly every pixel of a room lit by its strips; a light
+  lying in the block of a pixel's surface, which that pass also looked for, is now found as the lights are added,
+  and such a pixel lit again from the start without the lights standing in). It keeps how much of its colour each of the first 16 shaded delivers, four to a vector, for the
   loop that adds them to the pixel, so no light is shaded twice. Kept in an array indexed as the shader runs, which
   the GPU holds in slower memory, they cost more than shading twice (16 lamps +5.6 ms against +3.5). The pass, by its
   timer, standing in against not, in ms, on 1.21.11 NeoForge in one session with no other client running, each
@@ -1185,6 +1189,40 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   again once it is. Ranking the lights that hold a volume higher was not done: the choice is made in `lights/`, which
   knows nothing of a renderer's volumes, a light drawn last frame already counts half as much again, and a light that
   comes back now finds its volume kept.
+
+  A closed room full of strips (17 November; 1.21.11 NeoForge, by the pass's timer, shader variants switched from a
+  file while the client ran and read in turn, three to five rounds, the median given; two or three other clients ran
+  throughout and the load stood at 200 to 330, so only readings of the same rounds compare, and those within about
+  half a millisecond). The room: 11 by 9 by 4 inside, 23 segment lights of reach 12 along its walls, ceiling, floor
+  and corners, standing in for 105 light blocks, the camera inside, so every light reaches every pixel; the CPU's
+  parts came to under 0.1 ms a frame, and changing every light's colour every tick worked no volume out again. At
+  1708 by 960, shadows off, the pass took 8.2 to 8.7 ms with the strips standing in and 2.8 with the same strips not:
+  the stand-in shader's own work was two thirds of it. Cut short part by part: summing every light's reach at every
+  pixel about 2 ms, the two grids and the base about 1.9, each stand-in light's colour 0.7, the lights kept 0.4.
+  Shadows added 1.5 to 2 ms in the empty room, where every pixel lies in every light's clear box and no volume is
+  read: each light's entry and box test, 23 times a pixel. With two pillars in the room they added 2.4.
+
+  What landed. The mask (`render.ShadowMask`): the lights reaching round the camera, the first 32, each hold a bit
+  in a texel a block over a window of 64 by 32 by 64 blocks round the camera, kept in the volumes' texture, set where
+  the light's volume may show a shadow (a block that sees less than all of it, with the blocks round it, as the
+  shader reads eight cells; and the blocks that stop light). A pixel reads one texel and then only the entries and
+  volumes of the lights whose bit is set, so the picture is the same. A plane is marked from its volume once that has
+  stood half a second, within half a millisecond a frame, and a light keeps its plane while it reaches round the
+  camera, the lights written in the planes' order. And the reach summed only where the lights standing in fall short
+  (above). At 1920 by 1080 in the empty room, shadows on, five rounds: 13.2 ms before (11.8 to 14.6), 11.9 with the
+  mask (11.2 to 12.6), 9.9 with both (8.7 to 10.4); before, with shadows off, 10.8. With the two pillars the mask
+  spared nothing that could be told from the scatter (12.6 against 12.7): a third to a half of the lights are still
+  flagged at most pixels, each pillar's wedge from each of 23 lights being a few blocks wide once grown a block.
+  Shots under the old and the new shader differed by no more than two shots under the old (the player's model and the
+  game's flicker move).
+
+  Tried and not kept, each against the shader before it in the same rounds: every stand-in light measured once and
+  kept for the adding, sharing the way to its nearest point (13.2 ms against 9.8: sixteen more floats kept and picked
+  by place cost more than the passes they spared, and less with them in globals, 12.5); twice as many kept (9.0
+  against 8.2); the look for a light in the pixel's block only within two blocks, the grid's texels found by shifts,
+  nothing kept at all (9.6 to 9.9 against 9.6). So on this GPU a stand-in light costs by how often it is gone
+  through and by what is kept between passes, not by its arithmetic. Not done: the strips' own shading, which is
+  what is left (the same strips not standing in 2.3 to 3 ms, standing in and shadowed 2.7 times that).
 
   The CPU's share of a frame (16 November, a flight recording of 40 seconds, 1.21.11 NeoForge, Sable absent): 256
   lights by four owners round the camera, 64 still, 64 segments in four groups turning by their poses, 64 points
