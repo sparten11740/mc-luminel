@@ -83,7 +83,9 @@ public final class LightPipelines {
         ShaderContract.samplers(true));
     /** The pipeline of the second pass, screened into the translucent geometry drawn since the first. */
     private static final RenderPipeline TRANSLUCENTS = pipeline("_translucent",
-        List.of(ShaderContract.TRANSLUCENT_DEFINE), translucentSamplers());
+        List.of(ShaderContract.TRANSLUCENT_DEFINE), samplers(ShaderContract.translucentSamplers(),
+            ShaderContract.SCENE_SAMPLER, ShaderContract.LIGHTMAP_SAMPLER, ShaderContract.GAME_LIGHT_SAMPLER,
+            ShaderContract.SURFACE_SAMPLER, ShaderContract.SURFACE_PALETTE_SAMPLER));
     //? if <26.1 {
     /** The pipelines lighting the items in their own target with Fabulous graphics, plain and standing in. */
     private static final RenderPipeline ITEMS = pipeline("_items", List.of(ShaderContract.ITEMS_DEFINE),
@@ -256,17 +258,6 @@ public final class LightPipelines {
         return standIn ? STAND_IN_ITEMS : ITEMS;
     }
     //?}
-
-    /** The second pass's samplers; 26.3 refuses a pipeline that leaves out one its shader declares, read or not. */
-    private static List<String> translucentSamplers() {
-        //? if <26.3 {
-        return ShaderContract.translucentSamplers();
-        //?} else {
-        /*List<String> samplers = new ArrayList<>(ShaderContract.samplers(false));
-        samplers.add(ShaderContract.DEPTH_BEFORE_SAMPLER);
-        return samplers;
-        *///?}
-    }
 
     /**
      * A pipeline's samplers: those its shader reads, and from 26.2, whose Vulkan refuses a pipeline without one its

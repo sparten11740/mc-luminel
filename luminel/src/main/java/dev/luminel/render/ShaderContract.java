@@ -56,7 +56,7 @@ public final class ShaderContract {
         return samplers;
     }
 
-    /** The samplers the pipeline of the pass over translucents names: no scene nor game light, the depth twice. */
+    /** The samplers the pass over translucents reads: no scene nor game light, the depth twice. */
     public static List<String> translucentSamplers() {
         return List.of(DEPTH_SAMPLER, DEPTH_BEFORE_SAMPLER, VOLUME_SAMPLER, TILE_SAMPLER);
     }

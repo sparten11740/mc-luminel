@@ -1080,7 +1080,10 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   the first pass's shading less its surface reads on what is translucent. What it does not do: only the nearest
   translucent layer is lit; stained glass takes the light's colour, not its own; clouds and weather stay unlit; on
   1.21.11 NeoForge banners, shields and translucent items, drawn between the two moments, take the second
-  pass's plain light, where the first never reached them (read from the game's source, not played).
+  pass's plain light, where the first never reached them (read from the game's source, not played). Its pipeline,
+  like the hand's lightmap's, names only the samplers its shader reads before 26.2, as OpenGL drops the rest and
+  warns of each named, and from 26.2 every one it declares, as Vulkan refuses a pipeline without one (from 26.2's
+  source; 26.2 asked for Vulkan started on OpenGL here, so not played).
 - **Fabulous graphics** (17 November 2026; 1.21.1 to 26.2): the game draws translucent terrain into a target of its
   own, its depth begun as a copy of the main target's, and composites the targets by depth afterwards. The second
   pass goes into that target once the terrain is in it, reading its depth against the main target's, which stays as

@@ -75,8 +75,8 @@ public final class DepthLightRenderer implements DepthGpu {
     /^* Whether a main target of another colour format has been logged, which is done once. ^/
     private boolean warnedFormat;
     *///?}
-    /** Whether a pass binds the samplers its shader declares and does not read, as 26.3's pipelines ask. */
-    //? if <26.3 {
+    /** Whether a pass binds the samplers its shader declares and does not read, as pipelines name them from 26.2. */
+    //? if <26.2 {
     private static final boolean BINDS_UNREAD_SAMPLERS = false;
     //?} else
     /*private static final boolean BINDS_UNREAD_SAMPLERS = true;*/
