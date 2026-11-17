@@ -1200,6 +1200,70 @@ windows were covered and ran at 30 frames a second.
 Not played: Fabulous on 1.21.1 and from 26.1; a mod's own translucent geometry; banners, shields and translucent
 items on 1.21.11 NeoForge, which by the game's order now take the second pass's light; 26.x under Vulkan.
 
+## Translucents on 26.3 and with Fabulous graphics, 17 Nov 2026
+
+26.3 now lights the opaque world at the end of its main pass's solid part and its translucents by the second pass
+(docs/plan.md 5, 26.3), and with Fabulous graphics up to 26.2 the second pass goes into the translucent target.
+`glass` and `water` as above; `water` gained a reading the consumer brought: a red strip of reach 6 lying on the floor
+of a pool three deep, the floor a block beside it read from above, lit and with `luminel:translucents off`. Redness.
+
+| | Glass, held off | Glass | Water, held off | Water | Sunk strip, held off | Sunk strip |
+|---|---|---|---|---|---|---|
+| 26.3 NeoForge, before | +123 (no second pass) | +123 | +72 | +73 | not read | not read |
+| 26.3 NeoForge | 0 | +50 | +26 | +76 | +24 | +55 |
+| 26.3 NeoForge, improved transparency | 0 | +50 | +26 | +77 | +25 | +57 |
+| 26.3 NeoForge, Vulkan | 0 | +50 | +27 | +77 | not read | not read |
+| 26.3 Fabric | 0 | +50 | +26 | +76 | not read | not read |
+| 26.3 Fabric, improved transparency | 0 | +50 | +27 | +77 | not read | not read |
+| 1.21.11 NeoForge, Fancy | 0 | +50 | +26 | +76 | +25 | +56 |
+| 1.21.11 NeoForge, Fabulous | 0 | +52 | +26 | +88 | not read | not read |
+| 1.21.11 Fabric, 26.1.2 and 26.2 NeoForge, Fabulous | 0 | +52 | +26 | +88 | not read | not read |
+| 1.21.1 NeoForge, Fabulous | 0 | +52 | +26 | +89 | not read | not read |
+| 1.21.1 Fabric, Fabulous | 0 | +52 | +25 | +88 | not read | not read |
+| 1.21.1 NeoForge, Embeddium, Fabulous | 0 | +52 | +26 | +89 | +26 | +64 |
+
+Before, 26.3's glass read +123 because its one pass lit the glass as a surface, at full strength, and the consumer's
+pool read unlit from above (36,42,100 beside a red strip and beside a white one alike): the pass saw the water's
+depth, never the floor's. Held off, a Fabulous picture is the picture as it was before: translucents unlit. `lights`
+and `walls` read the same on every row (+88 and +70 to +75; west +71, east +33, 0 behind the wall). Sodium: 26.3
+Fabric and NeoForge (glass +50, water +76 to +77, so the mixin's three places apply beside it) and 1.21.11 NeoForge
+with Fabulous (as above).
+
+Every check held or was skipped on 26.3 NeoForge, 1.21.11 NeoForge and, with Sable 2.0.6 and its Veil, 1.21.1
+NeoForge (`quiet` among them; skipped: the shader-pack checks, `contraption`, the ship checks without Sable, and
+`timer` and `strip-room` on 26.3, untimed on OpenGL); 26.3 Fabric played the smoke checks, `walls`, `glow`, `moves`
+and `fades`.
+
+Screenshots, at night, the pool and the window of the checks. 26.3 before and after: the window dimmer and like the
+other versions', the pad seen through its lower panes lit as the pad beside it; the pool's floor and inner walls
+lit under the water, where before only its surface was. 1.21.11 with Fabulous, held off and lit: the pool dark blue
+with a faint pink floor, then pink across its surface; the window lit shows a red sheen round the lamp. With
+improved transparency on 26.3 in rain, a red light of reach 8 over a pad: the streaks of rain within its reach show
+faintly pink, as the game composites rain's depth with the translucents', and so does the player's own model seen
+from outside, which that mode draws with them.
+
+Cost on 26.3, on Vulkan (MoltenVK), where the passes are timed, the frame rate unlimited (about 260 frames a
+second), the grid of reach-8 lights seen from 48 blocks up, in ms; other agents' clients ran throughout, so rough,
+two rounds each:
+
+| lights | 1 | 16 | 64 | 256 |
+|---|---|---|---|---|
+| first pass with the depth's copy, classic | 0.31 to 0.43 | 0.31 to 0.49 | 0.72 to 0.95 | 1.7 to 1.9 |
+| first pass, second held off | not read | 0.30 to 0.42 | 0.59 to 0.73 | not read |
+| second pass, dry | 0.06 to 0.08 | 0.07 to 0.10 | 0.14 to 0.15 | 0.22 to 0.35 |
+| second pass, glass across the view | not read | 0.13 | 0.17 | 0.57 |
+| improved transparency, first and second, dry | 0.21 to 0.38, 0.04 to 0.08 | 0.41, 0.06 to 0.09 | 0.70 to 1.3, 0.10 to 0.15 | 1.5, 0.07 |
+
+Closing the main pass and opening it again is in neither timer, so it was read from the frame time: 3.6 to 4.0 ms
+a frame with no light (the pass left whole), 3.6 to 4.3 with one light placed out of the view (closed and opened
+once, nothing drawn), 3.6 to 3.9 with one light in view and 3.7 to 4.1 with 16 (twice, both passes drawn). So the
+two splits cost less than these readings scatter, some tenths of a millisecond at most. On OpenGL 26.3 has no GPU
+timer here and its windows ran at 30 frames a second, so nothing was read there.
+
+Not played: 26.3 with the mixin failing to apply (the old path, kept); rain on 26.3 with classic transparency
+beside a light; a mod's translucent block entity on 26.3, now drawn between the two passes; Sodium with Fabulous
+on 1.21.1 or Fabric; Fabulous on Vulkan (26.2); the sunk strip on the rows marked so.
+
 ## Lights added up to a knee, 17 Nov 2026
 
 docs/plan.md 5: the plain sum, each channel eased only past three quarters full. On 1.21.11 NeoForge, the white pad
