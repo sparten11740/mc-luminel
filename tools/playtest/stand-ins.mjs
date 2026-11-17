@@ -33,14 +33,14 @@ const BEHIND_SMOOTH = 8;
 const BEHIND_PINK = 0.3;
 // The askew camera, west and north of the wall's middle, in blocks.
 const BEHIND_ASKEW = [1.5, 3.5];
-// A cyan strip along the edge of the room's south wall, laid white, and a plank ceiling so high over the floor, so
-// far from both, in blocks, facing down and out of the edge: its colour, its cells' light level and reach, and the
-// intensity it is dimmed to, as a strip whose pieces are mostly dark.
+// A cyan strip along the edge of the room's south wall, laid white, and a plank ceiling so high over the floor, a
+// sixteenth of a block from both, as a corner strip lies, facing down and out of the edge: its colour, its cells'
+// light level and reach, and the intensity it is dimmed to, as a strip whose pieces are mostly dark.
 const GRAZE_COLOUR = "24a89c";
 const GRAZE_LEVEL = 9;
 const GRAZE_DIM = 0.2;
 const GRAZE_CEILING = 3;
-const GRAZE_OFF = 0.1;
+const GRAZE_OFF = 1 / 16;
 // How far under its line the wall is read, in blocks; how far its red over green, each above its reading in the
 // dark, may lie from the colour's own; and the least share of the game light's brightest channel it must keep.
 const GRAZE_UNDER = [0.6, 1.3, 2];

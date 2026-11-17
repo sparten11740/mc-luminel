@@ -958,7 +958,7 @@ running the timer read 0.5 to 0.8 ms for one light and for 64 alike, fogged or n
 ## A wall a dim stand-in strip grazes, 17 Nov 2026
 
 A cyan strip (24A89C, reach 9) along the edge of a white concrete wall and a plank ceiling in the closed room, a
-tenth of a block from both, facing down and out of the edge, standing in for light blocks of level 9 in its cells:
+tenth of a block from both (a sixteenth below), facing down and out of the edge, standing in for light blocks of level 9 in its cells:
 the wall 0.6, 1.3 and 2 blocks under its line, with its red over green, each above the wall's reading in the dark
 (15 15 15), where the colour's own is 0.21 (`stand-in-graze`). On 26.3 NeoForge, by the game's light alone 91 81 57,
 98 87 61 and 87 78 55, by the strip's intensity:
@@ -986,6 +986,11 @@ cove dim-room block-lights quiet` held on 1.21.11 NeoForge, 26.3 NeoForge and 1.
 its Veil 4.3.2, the log quiet, their readings as before: `stand-in-fade` red 107 107 154 154 178 a tick apart,
 `stand-in-facing` pink 0.5 within 3. With all three clients playing at once, `own-glow` on 1.21.1 read the pad
 beside the sea lantern before the light without its block was worked out (-16); played alone it held (+71, +91).
+
+With the strip a sixteenth of a block from both faces, as a corner strip lies, where the check now plays it, at 0.2
+and at full: 26.3 NeoForge 34 102 96 and 35 106 100, 1.21.11 NeoForge 35 104 99 and 35 107 101, 1.3 under, 0.21 to
+0.22 at all three heights; at full it read 0.21 there with the old hold too, and with soul lanterns, glow lichen or
+end rods for the light blocks (26.3).
 
 Not played: Fabric, 26.1.2 and 26.2; Sodium or a shader pack; a light dimmer than a 64th of full strength, which
 lets the game light's own hue back; cost, which the change does not touch. `stand-in-graze` was seen to fail before
