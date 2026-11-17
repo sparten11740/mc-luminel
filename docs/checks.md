@@ -1027,3 +1027,26 @@ the readings the same.
 
 Not played: Fabric, 26.1.2 and 26.2, Sodium or a shader pack. The pass's time with 64 lights
 (`timer`, 1.21.11, other clients on the GPU) read 0.29 and 0.38 ms before and 0.30 and 0.50 ms after, taken in turn.
+
+## A stand-in light's own block from its first frame, 17 Nov 2026
+
+`stand-in-first`: a lit candle cake on the pad, a red point light of reach 6 a quarter block over its icing, in the
+cake's block, standing in, placed and removed every four ticks, eight times; the icing and the pad 1.5 blocks east
+read every tick. Before, on 1.21.11 NeoForge (three ticks each way), the icing's red, 101 by the game's light alone,
+read 102 132 185 placed then 185 129 101 removed while the second grid was being read whole, and 120 to 137 for one
+tick on five of the seven placements after. Now:
+
+| | the icing, every tick of eight rounds | the pad beside, a round |
+|---|---|---|
+| 1.21.11 NeoForge | 100 to 103 | 63 75 97 107 107 79 72 62 |
+| 26.3 NeoForge | 98 to 100 | 62 74 94 106 106 82 72 62 |
+| 1.21.1 NeoForge with Sable | 100 to 101 | 63 82 97 116 116 100 79 65 |
+
+The pad beside the cake fades in and out over its three ticks as any light's does. The screenshot showed the cake as
+the game lights it in a red pool. `stand-in-first own-glow stand-in stand-in-warm stand-in-fade stand-in-facing
+stand-in-graze housing corner cove dim-room game-fog quiet` held on all three, 1.21.1 with Sable 2.0.6 and its Veil
+4.3.2, the log quiet: `stand-in-fade` red 106 135 154 171 177 on 1.21.11, 105 118 152 170 176 on 26.3 and 105 123
+144 168 on 1.21.1.
+
+Not played: Fabric, 26.1.2 and 26.2; Sodium or a shader pack; a light resting after two moves in a second, which
+the unit test covers; cost. The machine was under other agents' clients and builds throughout (load 85 to 175).

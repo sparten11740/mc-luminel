@@ -41,8 +41,9 @@ public final class LightBlocks {
      */
     static final int ABOARD_SHIP = GameLight.LEVELS * GameLight.LEVELS;
     /**
-     * Added to the colour's w too for each {@link #STAND_IN_STEPS}th of how far a light stands in for its blocks' game
-     * light; the shader's {@code LUMINEL_STANDS_IN}.
+     * Added to the colour's w too, once for a light placed standing in and once more for each
+     * {@link #STAND_IN_STEPS}th of how far it stands in for its blocks' game light; the shader's
+     * {@code LUMINEL_STANDS_IN}.
      */
     static final int STANDS_IN = 2 * ABOARD_SHIP;
     /** The steps a light's share of standing in for its block's game light is written in, as the shader's. */
@@ -107,10 +108,10 @@ public final class LightBlocks {
      * for the lights with anything within reach in front of the camera, at most {@link #MAX_LIGHTS}, laid out in
      * {@code tiled}: those reaching round the camera first; how many it wrote. A light is four vec4s in view space:
      * (one end, reach), (other end, inner cone's cosine), (colour times intensity and fade, the lightmap texel from
-     * {@code gameLight}, plus {@link #ABOARD_SHIP} aboard a ship and {@link #STANDS_IN} for each step of
-     * {@code standInShare}), (facing, zero for every way, outer cone's cosine); both cosines are
-     * {@link #OPEN_CONE_COSINE} without a cone. Ends are taken relative to {@code camera} in doubles first, so a light
-     * far out keeps its place.
+     * {@code gameLight}, plus {@link #ABOARD_SHIP} aboard a ship and, unless {@code standInShare} is negative, as for
+     * a light not placed standing in, {@link #STANDS_IN} and as much again for each step of it), (facing, zero for
+     * every way, outer cone's cosine); both cosines are {@link #OPEN_CONE_COSINE} without a cone. Ends are taken
+     * relative to {@code camera} in doubles first, so a light far out keeps its place.
      */
     public int writeLights(ByteBuffer lightsInto, ByteBuffer shadowsInto, ShadowEntries entries, Matrix4fc modelView,
         Vec3 camera, List<? extends DrawnLight> lights, ToIntFunction<? super DrawnLight> gameLight,
@@ -145,8 +146,9 @@ public final class LightBlocks {
     /** The game's light where a light hangs, as its lightmap texel, marked with how far the light stands in. */
     private static int marked(DrawnLight light, ToIntFunction<? super DrawnLight> gameLight,
         ToDoubleFunction<? super DrawnLight> standInShare) {
-        return gameLight.applyAsInt(light)
-            + STANDS_IN * (int) Math.round(standInShare.applyAsDouble(light) * STAND_IN_STEPS);
+        double share = standInShare.applyAsDouble(light);
+        int marks = share < 0 ? 0 : 1 + (int) Math.round(share * STAND_IN_STEPS);
+        return gameLight.applyAsInt(light) + STANDS_IN * marks;
     }
 
     /**

@@ -93,6 +93,8 @@ final class PlacedLight implements DrawnLight {
      */
     private long[] standsFor = BlockCells.NONE;
     private long[] standingFor = BlockCells.NONE;
+    /** Whether it was last placed to stand in, which it stays as it fades out. */
+    boolean placedStandingIn;
     /** The ends its blocks were last worked out for, so that a light set where it was works nothing out. */
     private final double[] stoodAt = new double[6];
     /** The client tick its blocks last changed at, once placed; far back before that. */
@@ -395,6 +397,11 @@ final class PlacedLight implements DrawnLight {
     @Override
     public long[] standInBlocks() {
         return standingFor;
+    }
+
+    @Override
+    public boolean placedStandingIn() {
+        return placedStandingIn;
     }
 
     @Override

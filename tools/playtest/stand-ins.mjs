@@ -69,6 +69,17 @@ const OWN_GLOW_BLOCKS = [["glowstone", -1, 0], ["sea_lantern", 1, 2]];
 const OWN_GLOW_REACH = 15;
 const OWN_GLOW_BESIDE = 1;
 const BESIDE_BLUER = 30;
+// The first-frames check's lit candle cake, a low block giving off light: how high its icing lies and how far over
+// it, in its own block, a red light hangs, the light's reach, where on the icing it is read (off the candle) and how
+// far round, in blocks; how many ticks it is sampled once placed and once removed, and how often it is placed again.
+const CAKE = "candle_cake[lit=true]";
+const CAKE_HIGH = 0.5;
+const CAKE_LIGHT_OVER = 0.25;
+const CAKE_REACH = 6;
+const CAKE_READ_OFF = 0.25;
+const CAKE_SPOT = 0.1;
+const FIRST_SAMPLES = 4;
+const FIRST_ROUNDS = 8;
 
 /** The cells of the strip lying on the pad, as a fill takes them, its first end and both ends as luminel:light does. */
 function standInStrip(centre) {
@@ -395,6 +406,54 @@ function checkOwnGlow(node, start) {
   }
 }
 
+/**
+ * The red of the icing and of the pad beside the cake, a tick apart, over a light placed afresh and then removed, each
+ * for FIRST_SAMPLES ticks.
+ */
+function redsPlacedAfresh(node, light, points) {
+  const regions = Object.entries(points).map(([name, at]) => `${name}=@${pos(at)}`).join(" ");
+  const sample = `sample pixels ${regions} r=${CAKE_SPOT} every 1t x${FIRST_SAMPLES}`;
+  const replies = send(node, `${light}; ${sample}; luminel:light remove cake; ${sample}`);
+  const failed = replies.find((reply) => reply.ok === false);
+  if (failed) {
+    throw new Error(`sampling the cake: ${failed.err} ${failed.arg ?? ""}`);
+  }
+  const rows = [...replies[1].rows, ...replies[3].rows];
+  return Object.fromEntries(Object.keys(points).map((name) => [name, rows.map((row) => Math.round(row[name].r))]));
+}
+
+function checkStandInFirst(node, start) {
+  const centre = layPad(node, start);
+  const [x, y, z] = centre.map(Math.floor);
+  const icing = [x + 0.5 - CAKE_READ_OFF, y + CAKE_HIGH + SURFACE, z + 0.5 - CAKE_READ_OFF];
+  const points = { icing, beside: over(onPad(centre, 1.5), SURFACE) };
+  const light = `luminel:light add cake ${pos([x + 0.5, y + CAKE_HIGH + CAKE_LIGHT_OVER, z + 0.5])} colour=ff0000 `
+    + `reach=${CAKE_REACH} standin=on`;
+  try {
+    must(node, `server setblock ${x} ${y} ${z} minecraft:${CAKE}`);
+    const alone = readPoints(node, `wait ${STAND_IN_SETTLE}`, points, CAKE_SPOT);
+    const rounds = Array.from({ length: FIRST_ROUNDS }, () => redsPlacedAfresh(node, light, points));
+    const steady = readPoints(node, `${light}; wait ${STAND_IN_SETTLE}`, points, CAKE_SPOT);
+    photograph(node, "stand-in-first");
+    const told = (name) => rounds.map((round) => round[name].join(" ")).join("; ");
+    const most = Math.max(...rounds.flatMap((round) => round.icing));
+    const [red, redder] = [Math.round(steady.icing.r), change(alone, steady, "beside", "r")];
+    expect(most <= red + STILL && Math.abs(red - alone.icing.r) <= STILL && redder >= LIT,
+      "a light standing in, placed afresh in a glowing block, never lights that block's own faces",
+      `the icing's red ${Math.round(alone.icing.r)} by the game's light alone, ${red} with the light settled, the pad `
+      + `beside it redness +${redder}; a tick apart, placed and removed every ${FIRST_SAMPLES} ticks, `
+      + told("icing"));
+    const [dark, lit] = [alone.beside.r, steady.beside.r];
+    const beside = rounds.flatMap((round) => round.beside);
+    expect(beside.every((seen) => seen >= dark - STILL && seen <= lit + STILL),
+      "as it fades in and out, the pad beside its block never reads past what it reads without it and settled",
+      `red ${Math.round(dark)} without it, ${Math.round(lit)} settled, a tick apart ${told("beside")}`);
+  } finally {
+    send(node, "?luminel:light remove cake");
+    send(node, `?server setblock ${x} ${y} ${z} minecraft:air`);
+  }
+}
+
 export const CHECKS = [
   { name: "stand-in", needs: ["drawing", "stand-ins"], run: checkStandIn,
     about: "a light standing in for its blocks' game light shows in its own colour, not pale over their warm white" },
@@ -410,4 +469,6 @@ export const CHECKS = [
     about: "a dim room's blackstone keeps its texture under a strip, and reads no brighter the dimmer the room" },
   { name: "own-glow", needs: ["drawing", "stand-ins"], run: checkOwnGlow,
     about: "a glowing block's light standing in leaves the block's own faces as the game lights them" },
+  { name: "stand-in-first", needs: ["drawing", "stand-ins"], run: checkStandInFirst,
+    about: "a light standing in never lights its own block's faces, from the first frame it is placed" },
 ];

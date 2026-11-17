@@ -307,9 +307,9 @@ bool luminelAboardShip(vec4 colour) {
     return int(colour.w + 0.5) / LUMINEL_ABOARD_SHIP % 2 == 1;
 }
 
-// What a light standing in for its block's own game light (Light.standingIn) adds to its colour's w, past a ship's
-// mark, for each of LUMINEL_STAND_IN_STEPS of how far it stands in, 0 to 1: how far it has taken over its blocks'
-// game light times its fade (render.LightBlocks).
+// What a light placed standing in for its block's own game light (Light.standingIn) adds to its colour's w, past a
+// ship's mark, and once more for each of LUMINEL_STAND_IN_STEPS of how far it stands in, 0 to 1: how far it has taken
+// over its blocks' game light times its fade (render.LightBlocks).
 const int LUMINEL_STANDS_IN = 2 * LUMINEL_ABOARD_SHIP;
 const float LUMINEL_STAND_IN_STEPS = 255.0;
 
@@ -318,7 +318,7 @@ bool luminelStandsIn(vec4 colour) {
 }
 
 float luminelStandInShare(vec4 colour) {
-    return float(int(colour.w + 0.5) / LUMINEL_STANDS_IN) / LUMINEL_STAND_IN_STEPS;
+    return float(max(int(colour.w + 0.5) / LUMINEL_STANDS_IN - 1, 0)) / LUMINEL_STAND_IN_STEPS;
 }
 
 // What each light is multiplied by on a surface, so it takes on the surface's own colour: scene (what it showed before

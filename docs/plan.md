@@ -633,6 +633,22 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   It costs a pixel of a stand-in frame two matrix products, and each stand-in light until one is found a 3-by-3
   product and six comparisons; not timed (`own-glow`).
 
+  From a light's first frame (17 November 2026, every tree). The colour's w marked a light as standing in only by its
+  share, how far it had taken its blocks over times its fade, so at a share of 0 the shader took it for a light not
+  standing in and it lit its own block: on every frame before the grid showed the light without its blocks (all of
+  them while the second grid is read whole, the first in half a minute), on those of a light resting after two moves,
+  and without the second grid the plain shader drew the frame. A mod that clears a group and sets it again as things
+  switch saw its block flash. The mark is now one step for a light placed standing in
+  (`DrawnLight.placedStandingIn`, kept through its fade) and one more for each step of the share, so
+  `luminelStandsIn`, by which a face tells its own block's light, holds from the first frame to the last, and the
+  share scales only the recolouring and the light taken out, as before; a frame with such a light and no second grid
+  yet is drawn by the stand-in shader with the first grid in its place, which changes nothing but those faces. On
+  1.21.11 NeoForge a lit candle cake with a red light a quarter block over its icing, standing in, placed and removed
+  every few ticks: the icing's red, 101 by the game's light alone, read 132 and 185 on the light's first ticks and
+  185 and 129 as it faded while the second grid was read, and 120 to 137 for a tick on five of seven later
+  placements; now 100 to 103 throughout (`stand-in-first`). A light told to stand in in a block giving off no light
+  leaves that block's faces alone too.
+
   A dim room keeps its textures (16 November 2026, every tree). Below 0.2 of the game's light a light kept its own
   colour and strength, as on white, so that a lamp in a dark room lit its walls whatever they are made of; but block
   light of level 7 and less reads below that, so a basement lit by strips at a low glow lost every texture to a flat

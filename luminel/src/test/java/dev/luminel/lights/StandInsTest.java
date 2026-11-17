@@ -2,6 +2,7 @@ package dev.luminel.lights;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.luminel.api.LightGroup;
@@ -20,7 +21,8 @@ import org.junit.jupiter.api.Test;
  * The blocks placed lights stand in for: those a light lies in or touches, not one a stretch merely ends against; only
  * for a light told to, not a flash, one following a pose or one in a ship's plot; the count of changes still while the
  * same blocks are stood in for; a light taken away keeping its blocks until its fade ends; and a light whose blocks
- * change twice in a second standing in for none until it has rested.
+ * change twice in a second standing in for none until it has rested, yet placed standing in all the while and as it
+ * fades.
  */
 class StandInsTest {
     private static final PointLight LAMP = PointLight.at(1.5, 2.5, 3.5).standingIn(true);
@@ -188,5 +190,27 @@ class StandInsTest {
         }
         lamp.set(LAMP.movedTo(7.5, 2.5, 3.5));
         assertEquals(Set.of(BlockCells.of(7, 2, 3)), blocks(), "moved once more after its rest");
+    }
+
+    @Test
+    void aLightPlacedStandingInStaysSoWhileItRestsAndFades() {
+        group.add(PointLight.at(9.5, 2.5, 3.5));
+        LightHandle lamp = group.add(LAMP);
+        lamp.set(LAMP.movedTo(5.5, 2.5, 3.5));
+        registry.tick();
+        lamp.set(LAMP.movedTo(6.5, 2.5, 3.5));
+        TestEngine.tickAndFrame(registry, 8);
+        TestEngine.tickAndFrame(registry, 8);
+        List<? extends DrawnLight> drawn = TestEngine.tickAndFrame(registry, 8);
+        assertEquals(0, lightAt(drawn, 6.5).standInBlocks().length, "resting, it stands in for no block");
+        assertTrue(lightAt(drawn, 6.5).placedStandingIn(), "yet was placed standing in");
+        assertFalse(lightAt(drawn, 9.5).placedStandingIn(), "the light not told to was not");
+        lamp.remove();
+        DrawnLight fading = lightAt(TestEngine.tickAndFrame(registry, 8), 6.5);
+        assertTrue(fading.fade() < 1 && fading.placedStandingIn(), "and stays so as it fades out");
+    }
+
+    private static DrawnLight lightAt(List<? extends DrawnLight> drawn, double x) {
+        return drawn.stream().filter(light -> light.x1() == x).findFirst().orElseThrow();
     }
 }

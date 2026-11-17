@@ -382,9 +382,10 @@ final class NeonLamp {
 *End rods under a pink light: pale over their warm game light (left), and in its own colour standing in for it
 (right).*
 
-The light stands in for the light-giving blocks it lies in or touches, in the picture only. Recolouring is free, but
-a light that moves to other blocks more than once a second stands in for none until it settles. Only Luminel's own
-renderer stands lights in (`status().standIns()`), and not in posed groups, aboard ships or for flashes.
+The light stands in for the light-giving blocks it lies in or touches, in the picture only, and never lights the
+faces of the block it lies in, which keep the glow the game gives them. Recolouring is free, but a light that moves
+to other blocks more than once a second stands in for none until it settles. Only Luminel's own renderer stands
+lights in (`status().standIns()`), and not in posed groups, aboard ships or for flashes.
 
 ## 10. Shader packs
 

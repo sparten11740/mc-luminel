@@ -33,6 +33,8 @@ public final class DepthLights implements Backend {
     /** How the overworld shades a block's face facing down and facing up, taken while no level is loaded. */
     private static final float OVERWORLD_DOWN_SHADE = 0.5F;
     private static final float OVERWORLD_UP_SHADE = 1F;
+    /** What {@link #standInShare} gives for a light not placed standing in. */
+    private static final float NOT_STANDING_IN = -1F;
 
     private final DepthGpu gpu;
     /** The registry whose lights are drawn, for the blocks they stand in for. */
@@ -152,15 +154,24 @@ public final class DepthLights implements Backend {
         uploadVolumes();
         uploadTiles();
         uploadGameLight(lightGrid);
+        DepthGpu.Texture without = withoutFor(taken);
+        gpu.clock().begin();
+        gpu.copyScene(frame);
+        gpu.draw(frame, new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, without));
+        gpu.clock().end();
+    }
+
+    /**
+     * The second grid's texture for a frame's lights: null with no light placed standing in, and the first grid's
+     * until the second is read, so such a light leaves its own block's faces alone from its first frame.
+     */
+    private DepthGpu.Texture withoutFor(List<? extends DrawnLight> lights) {
         GameLightGrid without = standIns == null ? null : standIns.grid();
         if (without != null) {
             uploadWithout(without);
+            return withoutTexture;
         }
-        gpu.clock().begin();
-        gpu.copyScene(frame);
-        gpu.draw(frame, new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture,
-            without == null ? null : withoutTexture));
-        gpu.clock().end();
+        return standInsDrawn && lights.stream().anyMatch(DrawnLight::placedStandingIn) ? gameLightTexture : null;
     }
 
     /**
@@ -178,9 +189,13 @@ public final class DepthLights implements Backend {
 
     /**
      * How far a light stands in for its blocks' game light, from 0 to 1: how far it has taken them over
-     * ({@link StandIns#takenOver}) times its fade, so their light comes back as it fades out.
+     * ({@link StandIns#takenOver}) times its fade, so their light comes back as it fades out; negative for a light
+     * not placed standing in.
      */
     private float standInShare(DrawnLight light) {
+        if (!light.placedStandingIn()) {
+            return NOT_STANDING_IN;
+        }
         long[] blocks = light.standInBlocks();
         if (blocks.length == 0 || standIns == null || standIns.grid() == null) {
             return 0F;

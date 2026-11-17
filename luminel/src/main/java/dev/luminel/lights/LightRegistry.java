@@ -365,6 +365,7 @@ public final class LightRegistry implements LightEngine {
     private void standIn(PlacedLight placed) {
         boolean stands = placed.light().standsIn() && !placed.group.followsPose()
             && !ships.inPlotGrid(placed.middleX(), placed.middleZ());
+        placed.placedStandingIn = stands;
         if (placed.standIn(stands, ticks, standIns)) {
             restless.add(placed);
         } else {

@@ -234,7 +234,10 @@ the build: change the example and its copy together, and the guide's prose with 
   (0.11, and 29 askew). `stand-in-graze`: the wall under a cyan strip dimmed to 0.2 reads red over green 0.21, its
   colour's own, where a light under a quarter of full strength left part of the game light warm (0.52 to 0.58).
   `own-glow`: tops within 5, where their own light and each other's lit their glow (76 and 94);
-  the pad beside each +71 to +102.
+  the pad beside each +71 to +102. `stand-in-first`: a lit candle cake's icing under a red light standing in, in
+  the cake's block, placed and removed every four ticks, reads within 5 of its 101 on every tick, where a light
+  marked as standing in only by how far it had taken over lit it on its first ticks and through its fade (132, 185,
+  129); the pad beside the cake never past what it reads without the light and settled.
 - `dim-room`: the blackstone's contrast 0.32 to 0.39 against 0.37, where a light keeping its own colour on every
   surface of a dim room read 0.02 to 0.15; 11 to 13.6 of 255, at most 1.1 brighter a level down, where it read 47 at
   level 0 and 21 to 33 at level 6 before.
@@ -569,8 +572,10 @@ the build: change the example and its copy together, and the guide's prose with 
   it reads the second grid, takes the stood-in blocks' share of the pixel out as far as the stand-in lights deliver
   as much, turns the rest to their hue (`luminelStandInBase`, `luminelStandInColour`) and writes the finished colour
   unblended; each light stands in as far as its colour's w says (`luminelStandInShare`), and a face of a block a
-  light standing in lies in, the pixel stepped back into its surface (`luminelInFaceBlock`), keeps its own glow,
-  which no light standing in changes or adds to. Without a shader pack the game's fog is taken out of the scene's
+  light placed standing in lies in (`luminelStandsIn`, `DrawnLight.placedStandingIn`: from its first frame to the
+  end of its fade, whatever it has taken over), the pixel stepped back into its surface (`luminelInFaceBlock`),
+  keeps its own glow, which no light standing in changes or adds to. Without a shader pack the game's fog is taken
+  out of the scene's
   copy first and what the lights change is let through the fog as the surface was, a pixel the fog hides taking
   none. The body is written for
   Veil, which reads every core shader of 1.21.1's, writes it out again and links it (see Rules). 1.21.1 has Veil too:

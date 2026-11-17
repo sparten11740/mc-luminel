@@ -77,6 +77,14 @@ public interface DrawnLight {
         return BlockCells.NONE;
     }
 
+    /**
+     * Whether it was placed to stand in for its blocks' game light, taken over yet or not: it then leaves the faces of
+     * the block it lies in to that block's own glow.
+     */
+    default boolean placedStandingIn() {
+        return false;
+    }
+
     /** The ship it lies aboard, given in that ship's plot whether a pose places it or not; null otherwise. */
     default Ship ship() {
         return null;
