@@ -4,8 +4,8 @@
 import { must, send } from "../blockpilot.mjs";
 import {
   buildRoom, change, FACE_CAMERA_HIGH, faceTheWall, FADE_BETWEEN, FADE_GONE_BY, FADE_SAMPLES, fillBlocks, layPad,
-  layPatch, LIT, onFace, onPad, over, photograph, pos, read, readPoints, ROOM_CAMERA_HEIGHT, ROOM_HALF, SPOT, STILL,
-  STRIP_BLOCK_LIGHT, SURFACE, tint, wallBlocks, WALL_EAST,
+  layPatch, LIT, onFace, onPad, over, photograph, pos, read, readPoints, readSteady, ROOM_CAMERA_HEIGHT, ROOM_HALF,
+  SPOT, STILL, STRIP_BLOCK_LIGHT, SURFACE, tint, wallBlocks, WALL_EAST,
 } from "./pad.mjs";
 import { expect } from "./run.mjs";
 
@@ -392,14 +392,15 @@ function checkStandInOwnFace(node, start) {
   const moved = (from, to) => Math.max(...["r", "g", "b"].map((channel) =>
     Math.abs(Math.round(to.face[channel] - from.face[channel]))));
   try {
-    const dark = read(node, "", spots);
+    const dark = readSteady(node, "", spots);
     fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
     must(node, `server setblock ${x} ${y} ${z} minecraft:white_carpet`);
-    const alone = read(node, `wait ${STAND_IN_SETTLE}`, spots);
-    const full = read(node, `luminel:light add strip ${ends} colour=${STAND_IN_COLOUR} reach=${STRIP_BLOCK_LIGHT} `
-      + `facing=0,1,0 standin=on; wait ${STAND_IN_SETTLE}`, spots);
+    const alone = readSteady(node, `wait ${STAND_IN_SETTLE}`, spots);
+    const full = readSteady(node, `luminel:light add strip ${ends} colour=${STAND_IN_COLOUR} `
+      + `reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 standin=on; wait ${STAND_IN_SETTLE}`, spots);
     const placed = must(node, "luminel:lights").rows.find((row) => row.name === "strip");
-    const half = read(node, `luminel:light move strip ${ends} intensity=${DIM_SHARE}; wait ${STAND_IN_SETTLE}`, spots);
+    const half = readSteady(node, `luminel:light move strip ${ends} intensity=${DIM_SHARE}; wait ${STAND_IN_SETTLE}`,
+      spots);
     photograph(node, "stand-in-own-face");
     const channel = ["r", "g", "b"].reduce((most, one) =>
       full.beside[one] - dark.beside[one] > full.beside[most] - dark.beside[most] ? one : most);

@@ -4,7 +4,7 @@
 // far east for the lights to reach.
 import { must, mustAll, send } from "../blockpilot.mjs";
 import {
-  fillBlocks, layPad, LIGHT_REACH, onPad, over, photograph, pos, SETTLE, SPOT, STILL, tint,
+  fillBlocks, layPad, LIGHT_REACH, meanOf, onPad, over, photograph, pos, SETTLE, SPOT, STILL, tint,
 } from "./pad.mjs";
 import { expect } from "./run.mjs";
 
@@ -95,10 +95,6 @@ function burst(spot, kind) {
 
 /** The pixels step reading a spot. */
 const readSpot = (spot) => `pixels spot=@${pos(spot)} r=${SPOT}`;
-
-/** The mean of several readings. */
-const meanOf = (reads) => Object.fromEntries(["r", "g", "b"].map((channel) => [channel,
-  reads.reduce((sum, read) => sum + read[channel], 0) / reads.length]));
 
 /** Runs steps, if any, then reads a spot's mean colour over bursts of a kind, each read soon after it is burst. */
 function readKind(node, steps, spot, kind) {

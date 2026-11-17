@@ -2000,3 +2000,25 @@ glass +50 and +50, water +77 and +77, the sunk strip +56 and +56, the wool +96 a
 83 standing in, and `glass-stand-in`, `particles` and `quiet` as before.
 
 Not played: 26.2 under Vulkan, whose source refuses a pipeline without a sampler its shader declares; Fabric; 26.1.2.
+
+## `stand-in-own-face` made steady, 17 Nov 2026
+
+On a freshly started 1.21.11 client the carpet's top read 196 175 171 by the game's light alone and 200 181 176 at
+half, 6 apart against the bar of 5. The cause is the game's own light, not the first frames: its lightmap's block
+light flickers a little every tick (`LightTexture`'s flicker, its block factor). Forty frames two ticks apart of the
+carpet's top by the game's light alone read r 197 to 200, g 178 to 181, b 174 to 177, and as many with the strip
+standing in at half read g 174 to 183, their means within 1.5 of each other; the pad lit by the strip alone held
+within 2. Each reading is now the mean of sixteen frames five ticks apart (`readSteady` in tools/playtest/pad.mjs).
+
+Freshly started clients, one run each, the carpet's top by the game's light alone, at full and at half:
+
+| | runs | readings | most apart |
+|---|---|---|---|
+| 1.21.11 NeoForge | 5 | 197 178 173, 198 179 175, 199 180 176; 198 179 175, 196 177 172, 197 177 173; 197 178 174, 198 179 175, 199 180 175; 197 178 173, 198 179 175, 197 178 173; 198 179 175, 198 179 174, 198 179 175 | 3 |
+| 26.3 NeoForge | 3 | 198 181 178, 197 180 178, 199 182 179; 197 180 178, 198 181 179, 200 183 179; 198 181 178, 198 181 178, 198 181 178 | 3 |
+
+With the 32nd step taken out of the shader (`luminelInOwnBlock` by a sixteenth's step alone), on a fresh 1.21.11
+client, it read 198 179 175, 115 172 247 and 90 119 183 and failed. Eight frames four ticks apart held too (five
+1.21.11 runs within 3, three 26.3 runs within 4), so sixteen were taken. `particles`, whose mean the readings share,
+held on 1.21.11. Other agents' clients ran throughout. `own-glow` and `stand-in-first` read faces the game's block
+light lights against the same bar from single frames and were not changed.

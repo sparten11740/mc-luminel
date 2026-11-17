@@ -28,6 +28,9 @@ export const SETTLE = "20t";
 export const FADE_SAMPLES = 8;
 export const FADE_GONE_BY = 6;
 export const FADE_BETWEEN = [0.15, 0.85];
+// A steady reading (readSteady): how many frames, and how far apart, as the game's block light flickers each tick.
+const STEADY_FRAMES = 16;
+const STEADY_EVERY = "5t";
 // The game's light a strip block gives off at full glow, given as light blocks in a strip's cells.
 export const STRIP_BLOCK_LIGHT = 12;
 
@@ -90,6 +93,21 @@ export function read(node, steps, spots) {
 export function readPoints(node, steps, points, radius) {
   const regions = Object.entries(points).map(([name, at]) => `${name}=@${pos(at)}`).join(" ");
   return must(node, `${steps ? `${steps}; ` : ""}wait ${SETTLE}; pixels ${regions} r=${radius}`);
+}
+
+/** The mean of several readings of a spot. */
+export const meanOf = (reads) => Object.fromEntries(["r", "g", "b"].map((channel) => [channel,
+  reads.reduce((sum, read) => sum + read[channel], 0) / reads.length]));
+
+/**
+ * read with each spot the mean of STEADY_FRAMES frames STEADY_EVERY apart: for a surface the game's block light lights,
+ * which flickers by a few of 255 from tick to tick.
+ */
+export function readSteady(node, steps, spots) {
+  const regions = Object.entries(spots).map(([name, at]) => `${name}=@${pos(over(at, SURFACE))}`).join(" ");
+  const { rows } = must(node, `${steps ? `${steps}; ` : ""}wait ${SETTLE}; sample pixels ${regions} r=${SPOT} `
+    + `every ${STEADY_EVERY} x${STEADY_FRAMES}`);
+  return Object.fromEntries(Object.keys(spots).map((name) => [name, meanOf(rows.map((row) => row[name]))]));
 }
 
 /** How much a spot shows a channel ("r" or "b") over the mean of the other two, 0-255. */
