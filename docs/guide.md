@@ -336,9 +336,11 @@ of its block's light level. It stands in for the light-giving blocks it lies in 
 light levels and mob spawning stay the game's. It recolours all their light, leaving its own block's faces their
 glow. The block's light level sets how bright that light is and how far it spreads, so give the colour at full
 brightness for the steady look; a darker colour or lower intensity dims it, as for a pulsing lamp. What it lights
-takes its colour as under a real lamp: under a red one a diamond sword goes dark. A light that changes blocks more
-than once a second stands in for none until it settles. Only Luminel's own renderer stands lights in
-(`status().standIns()`), and not in posed groups, aboard ships or for flashes.
+takes its colour as under a real lamp: under a red one a diamond sword goes dark. Art drawn full-bright, as glowing
+sign text, keeps its look where it shows brighter than a white block beside it; dimmer art, and an item in a glow
+item frame, take the colour like any surface. A light that changes blocks more than once a second stands in for none
+until it settles. Only Luminel's own renderer stands lights in (`status().standIns()`), and not in posed groups,
+aboard ships or for flashes.
 
 ![End rods under a pink strip](images/stand-in.jpg)
 *End rods under a pink strip: pale over their warm game light (left), pink standing in for it (right).*

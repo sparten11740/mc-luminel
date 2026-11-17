@@ -1,5 +1,6 @@
 // The checks of lights standing in for their blocks' game light: in their own colour, warm white, fading, facing
-// away from a wall, dim along a wall they graze, in a dim room and over a glowing block's own faces.
+// away from a wall, dim along a wall they graze, in a dim room, over a glowing block's own faces and beside text the
+// game draws full-bright.
 import { must, send } from "../blockpilot.mjs";
 import {
   buildRoom, change, FACE_CAMERA_HIGH, faceTheWall, FADE_BETWEEN, FADE_GONE_BY, FADE_SAMPLES, fillBlocks, layPad,
@@ -105,6 +106,19 @@ const FRAME_WHITE = "ffffff";
 const FRAME_RED = "ff2030";
 const FRAME_TINT_SHARE = 0.5;
 const FRAME_GREEN_KEPT = 0.1;
+// The glow-text check's oak sign, standing this far south of the strip's cells and facing them, each line glowing
+// white full blocks, which the game draws full-bright; how high over the pad its text's middle lies, how far east of
+// that its wood is read, each spot so far round, and the camera's distance north of it, in blocks.
+const SIGN_SOUTH = 2;
+const SIGN_LINE = "███";
+const SIGN_TEXT_HIGH = 0.9;
+const SIGN_WOOD_EAST = 0.3;
+const SIGN_SPOT = 0.02;
+const SIGN_CAMERA_OFF = 1.7;
+// The strip's red at full and at half strength, and the least it takes off the wood's green standing in, 0-255.
+const SIGN_RED = "ff0000";
+const SIGN_RED_HALF = "800000";
+const SIGN_GREEN_LESS = 20;
 
 /** The cells of the strip lying on the pad, as a fill takes them, its first end and both ends as luminel:light does. */
 function standInStrip(centre) {
@@ -602,6 +616,42 @@ function checkStandInItem(node, start) {
   }
 }
 
+function checkStandInGlowText(node, start) {
+  const centre = layPad(node, start);
+  const [x, y, z] = centre.map(Math.floor);
+  const { cells, ends } = standInStrip(centre);
+  const sign = `${x} ${y} ${z + SIGN_SOUTH}`;
+  const text = [x + 0.5, y + SIGN_TEXT_HIGH, z + SIGN_SOUTH + 0.5];
+  const points = { text, wood: [text[0] + SIGN_WOOD_EAST, text[1], text[2]] };
+  const lines = Array(4).fill(`"${SIGN_LINE}"`).join(",");
+  const shown = (seen) => ["r", "g", "b"].map((channel) => Math.round(seen[channel])).join(" ");
+  const moved = (from, to) => Math.max(...["r", "g", "b"].map((channel) =>
+    Math.abs(Math.round(to.text[channel] - from.text[channel]))));
+  try {
+    fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
+    must(node, `server setblock ${sign} minecraft:oak_sign[rotation=8]{front_text:{has_glowing_text:1b,`
+      + `color:"white",messages:[${lines}]}}`);
+    must(node, `camera at ${pos([text[0], text[1], text[2] - SIGN_CAMERA_OFF])} look ${pos(text)}`);
+    const alone = readPoints(node, `wait ${STAND_IN_SETTLE}`, points, SIGN_SPOT);
+    const full = readPoints(node, `luminel:light add strip ${ends} colour=${SIGN_RED} reach=${STRIP_BLOCK_LIGHT} `
+      + `facing=0,1,0 standin=on; wait ${STAND_IN_SETTLE}`, points, SIGN_SPOT);
+    const placed = must(node, "luminel:lights").rows.find((row) => row.name === "strip");
+    const half = readPoints(node, `luminel:light move strip ${ends} colour=${SIGN_RED_HALF}; wait ${STAND_IN_SETTLE}`,
+      points, SIGN_SPOT);
+    photograph(node, "stand-in-glow-text");
+    expect(placed.stands_in_for === 2 * STAND_IN_HALF + 1 && alone.wood.g - full.wood.g >= SIGN_GREEN_LESS,
+      "a red strip standing in takes its blocks' warm light off the wood of a sign beside it",
+      `${placed.stands_in_for} blocks; the wood ${shown(alone.wood)} by the game's light alone, `
+        + `${shown(full.wood)} at full`);
+    expect(moved(alone, full) <= STILL && moved(alone, half) <= STILL,
+      "the sign's glowing text, drawn full-bright, keeps its own light beside the strip at full strength and at half",
+      `${shown(alone.text)} by the game's light alone, ${shown(full.text)} at full, ${shown(half.text)} at half`);
+  } finally {
+    send(node, `?server setblock ${sign} minecraft:air`);
+    send(node, `?server fill ${cells} minecraft:air`);
+  }
+}
+
 export const CHECKS = [
   { name: "stand-in", needs: ["drawing", "stand-ins"], run: checkStandIn,
     about: "a light standing in for its blocks' game light shows in its own colour, not pale over their warm white" },
@@ -619,6 +669,8 @@ export const CHECKS = [
     about: "the face of the block a light standing in lies in keeps the game's light, however thin, however dim" },
   { name: "stand-in-item", needs: ["drawing", "stand-ins"], run: checkStandInItem,
     about: "an item in a frame under a light standing in takes it as the wall beside it does, no darker under white" },
+  { name: "stand-in-glow-text", needs: ["drawing", "stand-ins"], run: checkStandInGlowText,
+    about: "a sign's glowing text beside a light standing in keeps its full-bright light, however dim the light" },
   { name: "dim-room", needs: ["drawing", "own-shading"], run: checkDimRoom,
     about: "a dim room's blackstone keeps its texture under a strip, and reads no brighter the dimmer the room" },
   { name: "own-glow", needs: ["drawing", "stand-ins"], run: checkOwnGlow,

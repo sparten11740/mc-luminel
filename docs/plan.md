@@ -829,6 +829,19 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   light alone, 115 172 247 at full and 90 118 183 at half before, and now 196 177 173, 196 177 172 and 197 178 174
   (within 2 on 26.3 and 1.21.1 too); the pad beside dims to 0.50 to 0.53 of its lift either way.
 
+  What the game draws full-bright keeps its light while it shows brighter than white would (17 November 2026, every
+  tree). Glowing sign text is drawn at full light whatever block it lies in, but a light standing in took its blocks'
+  share out of it as out of any surface: white glow-ink text two blocks from a red strip over light blocks of level
+  12 read 247 96 174 at full and 166 97 174 at half against 252 252 252 on 1.21.11 NeoForge, a sign on a wall
+  likewise, and 26.3 alike (1.21.1 draws the text after the light). The test the thin model's face set aside serves
+  here, where the text never dims: a pixel showing past what white would under the game's light there, by 0.05 and
+  wholly by 0.15 in its farthest channel, keeps its picture under the lights instead of the relit one
+  (`luminelStandInBase`), and reads 255 252 252 and 254 252 252. Glowstone's face is lit as before. What full-bright
+  drawing shows no brighter than that is still relit, as a lit surface would be: an item in a glow item frame, drawn
+  full-bright but shaded as items are, about half (a diamond sword's blade 38 108 97 read 38 51 69 at full and
+  27 52 69 at half), and dark full-bright art. Telling those apart needs a mark from the game's own item, entity and
+  text pipelines, which Luminel does not change.
+
   A glowing block's own faces keep its own glow (16 November 2026, every tree). The game lights such a block's faces
   by its own light in the air before them, so its stand-in light took that share out and recoloured it, so did every
   other stand-in light in reach, their hues mixed, and those its faces turned towards lit them besides: under the

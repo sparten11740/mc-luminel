@@ -128,11 +128,17 @@ float luminelStandInEnough(LuminelGameLights gameLight, float faceShade) {
     return brightest <= LUMINEL_SURFACE_LEAST_LIGHT ? 0.0 : brightest * faceShade;
 }
 
+// How far a pixel shows past what white would under the game's light, in its farthest channel, from where it starts
+// to count as glowing by its own light, as text the game draws full-bright does, and from where wholly.
+const float LUMINEL_STAND_IN_GLOWS_FROM = 0.05;
+const float LUMINEL_STAND_IN_GLOWS = 0.15;
+
 // The scene at a pixel with the stand-in blocks' game light changed for their lights'. The blocks' share of the picture
 // is cut by what the lights deliver undimmed (direct, before the surface's colour, shadows counted) against that
 // share, so a light as strong as its block's game light replaces it and a weaker one takes out only what it gives
 // back. The rest of the share turns from warm white to tint's colour as far as its w says (luminelStandInTint), so
-// the block's light round corners is the light's colour too, as dim as the light.
+// the block's light round corners is the light's colour too, as dim as the light. A pixel brighter than the game's
+// light explains glows by its own and is kept.
 vec3 luminelStandInBase(vec3 scene, LuminelGameLights gameLight, float faceShade, vec3 direct, vec4 tint) {
     vec3 share = max(gameLight.whole - gameLight.rest, vec3(0.0));
     float brightest = luminelBrightest(share);
@@ -143,7 +149,10 @@ vec3 luminelStandInBase(vec3 scene, LuminelGameLights gameLight, float faceShade
     float replaced = clamp(luminelBrightest(direct) / (brightest * faceShade), 0.0, 1.0);
     vec3 warm = max(share / brightest, vec3(LUMINEL_STAND_IN_LEAST_HUE));
     vec3 recolour = mix(vec3(1.0), tint.rgb / warm, tint.a);
-    return clamp(scene - blocksPart + blocksPart * (1.0 - replaced) * recolour, 0.0, 1.0);
+    vec3 relit = clamp(scene - blocksPart + blocksPart * (1.0 - replaced) * recolour, 0.0, 1.0);
+    float glows = smoothstep(LUMINEL_STAND_IN_GLOWS_FROM, LUMINEL_STAND_IN_GLOWS,
+        luminelBrightest(scene - gameLight.whole * faceShade));
+    return mix(relit, scene, glows);
 }
 
 #endif

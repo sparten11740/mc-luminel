@@ -1902,3 +1902,45 @@ Every frame was shown and every other check held on every row (`walls`, `mounted
 played the earlier `glass-doorway`, which failed by its raw channels (above); the cool white one then held twice.
 Not played: a quiet GPU for the kept hue codes' cost against `hueAt` (a consumer's own measurement of a backlit
 window found no cost to read); Fabric, 26.1.2 and 26.2.
+
+## Full-bright drawing beside a light standing in, 17 Nov 2026
+
+Whether a light standing in relights what the game draws at full brightness (docs/plan.md 5). A red strip (FF0000,
+reach 12, facing up) standing in for light blocks of level 12, at midnight on 1.21.11 NeoForge; each spot read against
+`luminel:backend none`, at full strength, at half (800000) and not standing in, before the change:
+
+| | none | full | half | not standing in |
+|---|---|---|---|---|
+| White glow-ink text, oak sign two blocks south of the cells, facing them | 252 252 252 | 255 121 186 | 190 121 185 | 255 252 252 |
+| The same on a wall sign a block over a run of cells at the wall's foot | 252 252 252 | 178 124 184 | 152 124 185 | 253 252 252 |
+| A diamond sword's blade in a glow item frame beside it | 38 108 97 | 38 51 68 | 27 52 69 | 55 108 97 |
+| White concrete in another glow item frame | 101 104 105 | 101 43 72 | 71 43 73 | 133 104 105 |
+| Glowstone's face in the sign's place (control) | 138 106 69 | 250 106 69 | 209 106 69 | 250 106 69 |
+
+Now a pixel brighter than white would show under the game's light keeps its picture as the base the lights are
+screened into: the standing sign's text reads 255 252 252 and 254 252 252, the wall sign's 253 252 252 and 252 252 252.
+The glow frames' items are drawn full-bright but shaded to about half, no brighter than the wall beside them, and read
+as before (the blade 38 51 69 and 27 52 69, the concrete 102 42 71 and 70 43 73); glowstone reads as before.
+
+`stand-in-glow-text` plays the standing sign; the text by the game's light alone, at full and at half, and the
+sign's wood alone and at full:
+
+| | text, now | text, the test taken out | wood |
+|---|---|---|---|
+| 1.21.11 NeoForge | 252 252 252; 255 252 252; 254 252 252 | 247 96 174; 166 97 174 | 105 75 46; 204 29 31 |
+| 26.3 NeoForge | 255 255 255; 255 255 255; 255 255 255 | 255 96 175; 169 95 174 | 114 84 52; 220 32 36 |
+| 1.21.1 NeoForge, Sable 2.0.6 | 252 252 252 three times | the same | 107 83 50; 215 32 31 |
+
+The test was taken out of the dev client's shader and the resources loaded again. 1.21.1 draws the sign's text after
+the light, so nothing lights it there either way. The screenshots show the text pink under the strip before and white
+now, the wood and the pad red either way.
+
+Played after, each held: on 1.21.11 every stand-in check, `own-glow`, `stand-in-first`, `dim-room`, `colours` (the
+stand-in shader's surfaces 0 apart), `strip-room` (2.2 times the strips with neither), `block-lights`, `dark-wall`,
+`dim-wall`, `particles`, `hand` and `quiet`; on 26.3 `stand-in` and `stand-in-own-face`; on 1.21.1 with Sable
+`stand-in`, `stand-in-dim`, `stand-in-own-face`, `stand-in-item`, `own-glow`, `stand-in-first` and `quiet`. Other
+agents' clients ran throughout.
+
+Not played: Fabric, 26.1.2 and 26.2; under Sodium or Iris; a consumer's own full-bright art; text in darker dyes.
+An item in a glow item frame, and full-bright art no brighter than white under the game's light, still take the
+light standing in as a lit surface does.

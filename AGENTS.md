@@ -315,7 +315,10 @@ the build: change the example and its copy together, and the guide's prose with 
   and its green kept 0.47 to 0.50 under red against the wall's 0.46 to 0.49; drawn after the lights' first pass, as
   the game draws items on 1.21.1 and NeoForge's 1.21.11, it read -2 and 1.03 there (the second pass alone) and +0 and
   0.99 on 1.21.1. With Fabulous graphics 1.21.11 draws items into a target of their own, which the pass lights
-  again (+27 to +28, 0.48 to 0.49), where they read +0 and 1.00 unlit.
+  again (+27 to +28, 0.48 to 0.49), where they read +0 and 1.00 unlit. `stand-in-glow-text`: white glow-ink text two
+  blocks from a red strip standing in keeps within 3 of the game's light alone at full and at half, the sign's wood
+  losing green 75 to 29; relit as any surface, the text read 247 96 174 and 166 97 174 against 252 252 252 (1.21.1
+  draws the text after the light, so it holds there either way).
 - `dim-room`: the blackstone's contrast 0.32 to 0.39 against 0.37, where a light keeping its own colour on every
   surface of a dim room read 0.02 to 0.15; 11 to 13.6 of 255, at most 1.1 brighter a level down, where it read 47 at
   level 0 and 21 to 33 at level 6 before.
@@ -820,7 +823,9 @@ the build: change the example and its copy together, and the guide's prose with 
   face of a block a light placed standing in lies in (`luminelStandsIn`, `DrawnLight.placedStandingIn`: from its
   first frame to the end of its fade, whatever it has taken over), the pixel stepped back into its surface (a
   sixteenth, or a 32nd for a thin model whose light lies behind its face, `luminelInOwnBlock`),
-  keeps its own glow, which no light standing in changes or adds to. Without a shader pack the game's fog is taken
+  keeps its own glow, which no light standing in changes or adds to; a pixel brighter than white would show under the
+  game's light there, as text the game draws full-bright, keeps its picture (`LUMINEL_STAND_IN_GLOWS`). Without a
+  shader pack the game's fog is taken
   out of the scene's
   copy first and what the lights change is let through the fog as the surface was, a pixel the fog hides taking
   none. With `TRANSLUCENT`, the second pass, it lights only a pixel whose depth lies nearer than the copy's
