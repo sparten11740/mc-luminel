@@ -338,9 +338,10 @@ of its block's light level, as `Light.reachOfLevel(12)` for level 12, and it sta
 *End rods under a pink strip: pale over their warm game light (left), pink standing in for it (right).*
 
 It stands in for the light-giving blocks it lies in or touches, in the picture only: light levels and mob spawning
-stay the game's. Even dimmed it recolours all their light, leaving its own block's faces their glow. Recolouring is
-free; a light that changes blocks more than once a second stands in for none until it settles. Only Luminel's own
-renderer stands lights in (`status().standIns()`), and not in posed groups, aboard ships or for flashes.
+stay the game's. Even dimmed it recolours all their light, leaving its own block's faces their glow. What it lights
+takes its colour as under a real lamp: under a red one a diamond sword goes dark. Recolouring is free; a light that
+changes blocks more than once a second stands in for none until it settles. Only Luminel's own renderer stands lights
+in (`status().standIns()`), and not in posed groups, aboard ships or for flashes.
 
 ## 10. Shader packs
 
