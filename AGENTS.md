@@ -189,11 +189,12 @@ the build: change the example and its copy together, and the guide's prose with 
   on a machine: the GPU is shared.
 - `tools/playtest.mjs` is the harness: the options, the client's start and quit, the world, and each check's start.
   `tools/playtest/` holds the checks by topic (`start`, `packs`, `lights`, `shading`, `colours`, `ranking`, `walls`,
-  `strips`, `stand-ins`, `light-files`, `ships`, `diagnostics`), each module listing its checks in play order with their
-  constants beside them; `pad.mjs` is the pad, wall and room they share, `run.mjs` the run's options and outcomes. A
-  check is `{name, about, run, smoke, needs}`: `about` is its one description, which `--list` prints, and `needs` names
-  what it requires (`drawing`, `own-shading`, `shadows`, `glass-tint`, `stand-ins`, `spot-lights`, `after-lights`,
-  `sable`, `create`, `shader-pack`, `contract`, `pack-bloom`), judged from one `luminel:status` read as it starts.
+  `translucents`, `particles`, `hand`, `strips`, `stand-ins`, `light-files`, `ships`, `diagnostics`), each module
+  listing its checks in play order with their constants beside them; `pad.mjs` is the pad, wall and room they share,
+  `run.mjs` the run's options and outcomes. A check is `{name, about, run, smoke, needs}`: `about` is its one
+  description, which `--list` prints, and `needs` names what it requires (`drawing`, `own-shading`, `shadows`,
+  `glass-tint`, `translucents`, `particles`, `hand`, `stand-ins`, `spot-lights`, `after-lights`, `sable`, `create`,
+  `shader-pack`, `no-pack`, `contract`, `pack-bloom`), judged from one `luminel:status` read as it starts.
   The first unmet need skips the check, saying why, but for a backend drawing: its absence fails a plain run, where
   every tree's renderer draws. Adding a check is adding it to its topic's module.
 - The checks of light read the picture on a white concrete pad at midnight, the daylight cycle off, from a camera ten
