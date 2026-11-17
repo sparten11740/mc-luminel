@@ -38,9 +38,9 @@ In `fabric.mod.json`:
 "breaks": { "luminel": ["<0.1.0-alpha.10", ">=0.2.0-"] }
 ```
 
-Start the range at the version you compiled against, as `LuminelApi.atLeast` can't tell alphas apart, and end it
-before 0.2, which may change the API (NeoForge sorts `0.2.0-alpha.1` before `0.2`, hence `0.2-alpha`). Fabric never
-enforces `suggests`, so `breaks` holds both bounds.
+Start the range at the version you compiled against: `LuminelApi.atLeast` can't tell alphas apart. End it before
+0.2, which may change the API. On NeoForge that bound is `0.2-alpha`, as `0.2.0-alpha.1` sorts before `0.2`. Fabric
+never enforces `suggests`, so `breaks` holds both bounds.
 
 Luminel's classes exist only where it is installed, so ask the loader first (`ModList.get().isLoaded("luminel")` or
 `FabricLoader.getInstance().isModLoaded("luminel")`) and keep every call to Luminel in classes reached only after that:
@@ -303,8 +303,8 @@ When Luminel's light and each batch go on:
 | Improved transparency, 26.3 | the opaque world, then water, glass and rain | between the two | after all three |
 | A shader pack, with `drawUnderShaderPacks` | the pack's finished picture | after it | right after `quads()` |
 
-The opaque world is solid blocks, entities and block entities. Your own pass takes Luminel's light too where it
-draws before the light goes on, or after translucent terrain while writing depth, so draw unlit markers as
+The opaque world is solid blocks, entities and block entities. Anything your mod draws itself before the light goes on
+is lit too, and so is anything drawn after water and glass that writes depth. Draw markers that must stay unlit as
 `overlayQuads()`.
 
 ## 8. Shadows, fog, water and glass
@@ -323,8 +323,8 @@ its shadow, a few frames for a long reach. Shadows end 48 blocks from the camera
 Luminel's own renderer fogs its light and quads by the game's fog, except under a shader pack. It lights water,
 stained glass and ice faintly from either side, the nearest layer only, unless the player sets `"translucents":
 false`. It lights particles and the player's hand too, never brighter than full daylight makes them, but flames and
-sparks keep their own glow. A mod's particles take the light where the game's particle shader (1.21.1) or its opaque
-or translucent particle pipeline (1.21.11 on) draws them.
+sparks keep their own glow. Your mod's particles are lit too, as long as the game draws them with its own particle
+shader or pipelines.
 
 ![A pool and a stained-glass window at night](images/translucents.jpg)
 *A light sunk in a pool and one by a window, with `translucents` off (left) and on (right).*
