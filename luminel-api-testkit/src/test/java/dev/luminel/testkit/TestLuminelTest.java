@@ -18,6 +18,7 @@ import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import dev.luminel.api.PoseSource;
 import dev.luminel.api.SegmentLight;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -214,6 +215,26 @@ class TestLuminelTest {
         luminel.callAfterLights(frame);
         assertEquals(1, frame.quads().size(), "the quad left short is dropped, as in Luminel");
         assertEquals(1F, frame.quads().corners().getFloat(2 * 16), "the third corner, a block east of the camera");
+    }
+
+    @Test
+    void theOverlayQuadsADrawingAddsAreReadBackApart() {
+        LitDrawing drawing = LuminelApi.drawAfterLights(frame -> {
+            frame.overlayQuads().corner(8, 71, -2, 0x8000FF00);
+            frame.quads().corner(4, 70, -2, 0xFFFF0000);
+            frame.overlayQuads().corner(6, 71, -2, 0x8000FF00);
+            frame.overlayQuads().corner(6, 71, -1, 0x8000FF00);
+            frame.overlayQuads().corner(7, 71, -1, 0x8000FF00);
+            frame.overlayQuads().corner(7, 71, -2, 0x8000FF00);
+        });
+        LitFrame frame = new LitFrame(new Matrix4f(), 4, 70, -2, 0.5F);
+        luminel.callAfterLights(frame);
+        drawing.remove();
+        ByteBuffer overlay = frame.overlayQuads().corners();
+        assertEquals(4 * 16, overlay.remaining(), "one whole quad, apart from those of quads()");
+        assertEquals(4F, overlay.getFloat(0), "its first corner, four blocks east of the camera");
+        assertEquals(2F, overlay.getFloat(16), "its second, as a corner of quads() between takes none of its place");
+        assertEquals(128, overlay.get(13) & 0xFF, "green times its alpha");
     }
 
     @Test

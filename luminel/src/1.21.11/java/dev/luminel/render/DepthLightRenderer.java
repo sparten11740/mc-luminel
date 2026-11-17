@@ -46,6 +46,8 @@ public final class DepthLightRenderer implements DepthGpu {
     private static final int QUAD_VERTICES = 6;
     /** The usage of a texture to sample that is copied or written into. */
     private static final int SAMPLED_COPY_USAGE = GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING;
+    /** The usage of the depth's copy, which overlay quads are tested against too. */
+    private static final int DEPTH_COPY_USAGE = SAMPLED_COPY_USAGE | GpuTexture.USAGE_RENDER_ATTACHMENT;
     //? if <26.3 {
     /** The usage of the uniform blocks' buffers: a uniform buffer written by mapping it. */
     private static final int UNIFORM_USAGE = GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_MAP_WRITE;
@@ -84,11 +86,15 @@ public final class DepthLightRenderer implements DepthGpu {
 
     /** Mods' quads, three deep as the uniform blocks are before 26.3; null until first drawn. */
     private MappableRingBuffer quadVertices;
+    /** Mods' overlay quads, in a buffer of their own, as a buffer is written once a frame. */
+    private MappableRingBuffer overlayVertices;
     private GpuTexture sceneCopy;
     private GpuTextureView sceneCopyView;
     /** The copy of the target's depth the second pass reads, in the depth's own format; null until first taken. */
     private GpuTexture depthCopy;
     private GpuTextureView depthCopyView;
+    /** Whether the copy holds the depth of the translucents' own target this frame, for the overlay quads. */
+    private boolean translucentDepthKept;
     //? if <26.3 {
     /** Whether the blocks' buffers were drawn from since they were written, and so rotate before the next write. */
     private boolean drawnFrom;
@@ -274,6 +280,14 @@ public final class DepthLightRenderer implements DepthGpu {
     }
     *///?}
 
+    @Override
+    public boolean translucentsComposited() {
+        //? if <26.3
+        return shaderTransparency();
+        //? if >=26.3
+        /*return false;*/
+    }
+
     /**
      * The target the game draws translucent terrain into with Fabulous graphics, its depth begun as a copy of the
      * main target's; null where that terrain goes into the main target, as always on 26.3.
@@ -303,13 +317,31 @@ public final class DepthLightRenderer implements DepthGpu {
             return;
         }
         //?}
-        GpuTexture depth = frame.target().getDepthTexture();
+        translucentDepthKept = false;
+        copyDepth(frame.target().getDepthTexture());
+    }
+
+    /**
+     * Their own target is the game's only while the level is drawn, so its depth, which holds the main target's and
+     * theirs, is copied for the overlay quads drawn after.
+     */
+    @Override
+    public void keepTranslucentDepth(Frame frame) {
+        RenderTarget own = translucentsComposited() ? translucentTarget() : null;
+        if (own != null && drawnInto(own) && sameSize(own, frame.target())) {
+            copyDepth(own.getDepthTexture());
+            translucentDepthKept = true;
+        }
+    }
+
+    private void copyDepth(GpuTexture depth) {
         GpuDevice device = RenderSystem.getDevice();
         int width = depth.getWidth(0);
         int height = depth.getHeight(0);
-        if (depthCopy == null || depthCopy.getWidth(0) != width || depthCopy.getHeight(0) != height) {
+        if (depthCopy == null || depthCopy.getWidth(0) != width || depthCopy.getHeight(0) != height
+            || depthCopy.getFormat() != depth.getFormat()) {
             closeDepthCopy();
-            depthCopy = device.createTexture(() -> "Luminel depth copy", SAMPLED_COPY_USAGE, depth.getFormat(), width,
+            depthCopy = device.createTexture(() -> "Luminel depth copy", DEPTH_COPY_USAGE, depth.getFormat(), width,
                 height, 1, 1);
             depthCopyView = device.createTextureView(depthCopy);
         }
@@ -393,12 +425,23 @@ public final class DepthLightRenderer implements DepthGpu {
 
     /**
      * Drawn in a pass of their own onto the target's colour against its depth, through the game's projection, fog
-     * and its block for the model-view matrix, as the game draws its own coloured quads.
+     * and its block for the model-view matrix, as the game draws its own coloured quads; overlay quads against the
+     * depth kept of the translucents' own target where they have one.
      */
     @Override
-    public void drawQuads(Frame frame, ByteBuffer corners, int quads, boolean fogged) {
+    public void drawQuads(Frame frame, ByteBuffer corners, int quads, boolean fogged, boolean overlay) {
         int indexCount = quads * QUAD_INDICES;
-        GpuBuffer vertices = quadVertices(corners);
+        MappableRingBuffer ring = quadVertices(overlay ? overlayVertices : quadVertices, corners);
+        if (overlay) {
+            overlayVertices = ring;
+        } else {
+            quadVertices = ring;
+        }
+        GpuBuffer vertices = written(ring, corners);
+        GpuTextureView depth = overlay && translucentDepthKept ? depthCopyView : frame.target().getDepthTextureView();
+        if (overlay) {
+            translucentDepthKept = false;
+        }
         //? if <26.2 {
         GpuBufferSlice transforms = RenderSystem.getDynamicUniforms().writeTransform(frame.modelView(),
             new Vector4f(1F, 1F, 1F, 1F), new Vector3f(), new Matrix4f());
@@ -408,7 +451,7 @@ public final class DepthLightRenderer implements DepthGpu {
         RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
         *///?}
         GpuBuffer indexBuffer = indices.getBuffer(indexCount);
-        try (RenderPass drawn = quadsPass(frame.target())) {
+        try (RenderPass drawn = quadsPass(frame.target(), depth)) {
             setPipeline(drawn, LightPipelines.quads(fogged));
             RenderSystem.bindDefaultUniforms(drawn);
             drawn.setUniform(TRANSFORMS_UNIFORM, transforms);
@@ -421,30 +464,43 @@ public final class DepthLightRenderer implements DepthGpu {
             drawn.drawIndexed(indexCount, 1, 0, 0, 0);
             *///?}
         }
-        quadVertices.rotate();
+        ring.rotate();
     }
 
-    /** A pass onto the target's colour and depth, clearing neither. */
-    private static RenderPass quadsPass(RenderTarget target) {
+    private static boolean sameSize(RenderTarget one, RenderTarget other) {
+        GpuTexture depth = one.getDepthTexture();
+        GpuTexture colour = other.getColorTexture();
+        return depth.getWidth(0) == colour.getWidth(0) && depth.getHeight(0) == colour.getHeight(0);
+    }
+
+    /** A pass onto the target's colour against a depth of its size, clearing neither. */
+    private static RenderPass quadsPass(RenderTarget target, GpuTextureView depth) {
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         //? if <26.2 {
         return encoder.createRenderPass(() -> "Luminel lit quads", target.getColorTextureView(), OptionalInt.empty(),
-            target.getDepthTextureView(), OptionalDouble.empty());
+            depth, OptionalDouble.empty());
         //?} else {
         /*return encoder.createRenderPass(() -> "Luminel lit quads", target.getColorTextureView(), Optional.empty(),
-            target.getDepthTextureView(), OptionalDouble.empty());
+            depth, OptionalDouble.empty());
         *///?}
     }
 
-    /** Writes the quads' corners into the buffer this frame draws from, made again larger if they outgrow it. */
-    private GpuBuffer quadVertices(ByteBuffer corners) {
-        if (quadVertices == null || quadVertices.size() < corners.remaining()) {
-            int room = quadVertices == null ? FIRST_QUADS_BYTES : quadVertices.size();
-            closeQuads();
-            quadVertices = new MappableRingBuffer(() -> "Luminel lit quads", QUADS_USAGE,
-                Math.max(room, Integer.highestOneBit(corners.remaining() - 1) * 2));
+    /** A buffer with room for the quads' corners: that one, or one made in its place larger if they outgrow it. */
+    private static MappableRingBuffer quadVertices(MappableRingBuffer ring, ByteBuffer corners) {
+        if (ring != null && ring.size() >= corners.remaining()) {
+            return ring;
         }
-        GpuBuffer vertices = quadVertices.currentBuffer();
+        int room = ring == null ? FIRST_QUADS_BYTES : ring.size();
+        if (ring != null) {
+            ring.close();
+        }
+        return new MappableRingBuffer(() -> "Luminel lit quads", QUADS_USAGE,
+            Math.max(room, Integer.highestOneBit(corners.remaining() - 1) * 2));
+    }
+
+    /** Writes the quads' corners into the buffer this frame draws from. */
+    private static GpuBuffer written(MappableRingBuffer ring, ByteBuffer corners) {
+        GpuBuffer vertices = ring.currentBuffer();
         //? if <26.2 {
         try (GpuBuffer.MappedView view = RenderSystem.getDevice().createCommandEncoder().mapBuffer(vertices, false,
             true)) {
@@ -462,6 +518,10 @@ public final class DepthLightRenderer implements DepthGpu {
         if (quadVertices != null) {
             quadVertices.close();
             quadVertices = null;
+        }
+        if (overlayVertices != null) {
+            overlayVertices.close();
+            overlayVertices = null;
         }
     }
 
@@ -531,6 +591,7 @@ public final class DepthLightRenderer implements DepthGpu {
             depthCopyView.close();
             depthCopyView = null;
         }
+        translucentDepthKept = false;
         if (depthCopy != null) {
             depthCopy.close();
             depthCopy = null;

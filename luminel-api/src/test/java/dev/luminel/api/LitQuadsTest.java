@@ -13,7 +13,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * A frame's quads as a mod adds them and Luminel reads them: corners from the camera, colours times their alpha, one
- * count for both views, a quad left short dropped as its mod's call ends, the cap, and who may add when.
+ * count for both views, the overlay quads apart under the same cap, a quad left short dropped as its mod's call ends,
+ * the cap, and who may add when.
  */
 class LitQuadsTest {
     private static final int CORNER_BYTES = 16;
@@ -136,6 +137,70 @@ class LitQuadsTest {
         }
         assertEquals(LitQuads.max(), quads.size());
         assertEquals(LitQuads.max() * QUAD_BYTES, quads.corners().remaining());
+    }
+
+    @Test
+    void overlayQuadsAreKeptApartAndCountedWithTheOthers() {
+        quad(frame.quads(), 100, 0xFFFF0000);
+        quad(frame.overlayQuads(), 105, 0x800000FF);
+        quad(frame.additiveQuads(), 110, 0xFF00FF00);
+        assertEquals(3, frame.overlayQuads().size());
+        assertEquals(3, frame.quads().size());
+        ByteBuffer overlay = frame.overlayQuads().corners();
+        assertEquals(QUAD_BYTES, overlay.remaining());
+        assertEquals(5F, overlay.getFloat(0));
+        assertEquals(128, colour(overlay, 0)[2]);
+        assertEquals(128, colour(overlay, 0)[3], "blended by its alpha, as quads() are");
+        ByteBuffer others = frame.quads().corners();
+        assertEquals(2 * QUAD_BYTES, others.remaining());
+        assertEquals(10F, others.getFloat(QUAD_BYTES));
+    }
+
+    @Test
+    void anOverlayQuadAndAnotherAreBegunSideBySide() {
+        frame.quads().corner(100, 64, -20, 0xFFFFFFFF);
+        quad(frame.overlayQuads(), 105, 0xFFFFFFFF);
+        assertEquals(1, frame.quads().size());
+        assertEquals(0, frame.quads().corners().remaining(), "the quad begun first still wants three corners");
+        assertEquals(QUAD_BYTES, frame.overlayQuads().corners().remaining());
+    }
+
+    @Test
+    void theThreeBatchesShareOneCap() {
+        for (int at = 0; at < LitQuads.max() - 2; at++) {
+            quad(frame.quads(), 100, 0xFFFFFFFF);
+        }
+        quad(frame.additiveQuads(), 100, 0xFFFFFFFF);
+        quad(frame.overlayQuads(), 100, 0xFFFFFFFF);
+        assertEquals(LitQuads.max(), frame.overlayQuads().size());
+        assertFalse(frame.overlayQuads().corner(100, 64, -20, 0xFFFFFFFF));
+        assertFalse(frame.quads().corner(100, 64, -20, 0xFFFFFFFF));
+        assertFalse(frame.additiveQuads().corner(100, 64, -20, 0xFFFFFFFF));
+        assertEquals(QUAD_BYTES, frame.overlayQuads().corners().remaining());
+        assertEquals((LitQuads.max() - 1) * QUAD_BYTES, frame.quads().corners().remaining());
+    }
+
+    @Test
+    void aQuadBegunTakesTheLastRoomFromTheOtherBatch() {
+        for (int at = 0; at < LitQuads.max() - 1; at++) {
+            quad(frame.overlayQuads(), 100, 0xFFFFFFFF);
+        }
+        assertTrue(frame.quads().corner(100, 64, -20, 0xFFFFFFFF));
+        assertFalse(frame.overlayQuads().corner(100, 64, -20, 0xFFFFFFFF), "the last quad's room is taken");
+        assertEquals(LitQuads.max() - 1, frame.quads().size());
+    }
+
+    @Test
+    void anOverlayQuadACallLeavesShortGivesItsRoomBack() {
+        for (int at = 0; at < LitQuads.max() - 1; at++) {
+            quad(frame.quads(), 100, 0xFFFFFFFF);
+        }
+        frame.call(called -> called.overlayQuads().corner(100, 64, -20, 0xFFFF0000));
+        frame.call(called -> quad(called.overlayQuads(), 110, 0xFF0000FF));
+        assertEquals(LitQuads.max(), frame.quads().size());
+        ByteBuffer overlay = frame.overlayQuads().corners();
+        assertEquals(QUAD_BYTES, overlay.remaining());
+        assertEquals(10F, overlay.getFloat(0), "the second mod's quad is its own");
     }
 
     @Test

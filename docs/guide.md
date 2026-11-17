@@ -15,7 +15,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("dev.luminel:luminel-api:0.1.0-alpha.7")
+    compileOnly("dev.luminel:luminel-api:0.1.0-alpha.8")
 }
 ```
 
@@ -29,13 +29,13 @@ Declare Luminel optional, on the client only:
 [[dependencies.mymod]]
 modId = "luminel"
 type = "optional"
-versionRange = "[0.1.0-alpha.7,0.2-alpha)"
+versionRange = "[0.1.0-alpha.8,0.2-alpha)"
 ordering = "NONE"
 side = "CLIENT"
 ```
 
 ```json
-"suggests": { "luminel": ">=0.1.0-alpha.7 <0.2.0-" }, "breaks": { "luminel": ">=0.2.0-" }
+"suggests": { "luminel": ">=0.1.0-alpha.8 <0.2.0-" }, "breaks": { "luminel": ">=0.2.0-" }
 ```
 
 While Luminel is 0.x a minor version may change the API, so the range ends before the next minor; from 1.0 nothing
@@ -366,13 +366,18 @@ final class LuminelHalos {
   the face it lies on (0.002 will do).
 - Quads go ahead of water and stained glass and write no depth, so a glow hung in mid-air shows behind such glass
   farther back.
+- Which batch: a halo on a face goes in `quads()`, so water or glass in front of it tints it as it tints the face. A
+  placement preview, a selection box or a marker goes in `frame.overlayQuads()`, the same quads drawn after water and
+  stained glass: it shows over them in its own colour, and a window nearer than it hides it, as a block would. All
+  three batches share the one cap. On 26.3, should Luminel's mixin not apply, overlay quads are drawn with `quads()`.
 - Quads are drawn back to front, so add the ones you most want first: a frame draws at most `LitQuads.max()`, every
   mod's together, and past that `corner` answers false and the last added are dropped. A quad left short of four
   corners when your call returns is dropped. The order goes by each quad's middle, so a long beam beside a small glow
   may sort wrongly; split a long quad into shorter ones if they overlap.
 - For anything quads cannot draw, use your own code in the same call: the model-view matrix is the level's view
   (`frame.view()`), and places are given less the camera's (`frame.cameraX()`).
-- In a test, make a `LitFrame`, hand it to your drawing and read `frame.quads().size()` and `corners()`.
+- In a test, make a `LitFrame`, hand it to your drawing and read `frame.quads().size()` and `corners()`;
+  `frame.overlayQuads().corners()` holds the overlay quads.
 
 ## 8. Shadows
 

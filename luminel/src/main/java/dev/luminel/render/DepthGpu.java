@@ -57,9 +57,23 @@ public interface DepthGpu {
     /**
      * Draws mods' quads over the lit picture, {@code quads} of them, each four corners of 16 bytes as
      * {@code LitQuads.corners} gives them: blended ONE, ONE_MINUS_SRC_ALPHA, tested against the scene's depth without
-     * writing it, seen from both sides, and faded by the game's fog if {@code fogged}.
+     * writing it, seen from both sides, and faded by the game's fog if {@code fogged}. Overlay quads are tested
+     * against the depth of the translucent geometry too, which is its own target's, kept by
+     * {@link #keepTranslucentDepth}, where {@link #translucentsComposited}.
      */
-    void drawQuads(Frame frame, ByteBuffer corners, int quads, boolean fogged);
+    void drawQuads(Frame frame, ByteBuffer corners, int quads, boolean fogged, boolean overlay);
+
+    /**
+     * Whether translucent geometry is drawn into a target of its own that the game composites onto the main one once
+     * the level is drawn, as with Fabulous graphics before 26.3: the main target's depth never holds it.
+     */
+    boolean translucentsComposited();
+
+    /**
+     * Once the translucent terrain is in its own target, in a frame whose overlay quads are drawn once the level is:
+     * keeps that target's depth for them, where it would not last until then.
+     */
+    void keepTranslucentDepth(Frame frame);
 
     /**
      * Whether the game's transparency by shader is on: Fabulous graphics, which draw translucent geometry into

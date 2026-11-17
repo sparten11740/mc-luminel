@@ -44,11 +44,15 @@ public final class LevelFrame {
         }
     }
 
-    /** Once the whole level is drawn: draws the lights over a shader pack's finished picture, while one is in use. */
+    /**
+     * Once the whole level is drawn: draws the lights over a shader pack's finished picture, while one is in use, and
+     * the overlay quads that wait for the level.
+     */
     public static void afterLevel(LuminelClient client, Matrix4fc modelView, Vec3 cameraPos, Frustum cullFrustum) {
         if (client.shaderPackInUse()) {
             client.drawFrame(frame(modelView, cameraPos, cullFrustum));
         }
+        client.afterLevel();
     }
 
     private static Frame frame(Matrix4fc modelView, Vec3 cameraPos, Frustum cullFrustum) {

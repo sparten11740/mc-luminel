@@ -55,6 +55,10 @@ public final class DepthLightRenderer implements DepthGpu {
     /** The id of the colour texture the framebuffer last held, and whether it is complete with it. */
     private int attachedColour = -1;
     private boolean attachedComplete;
+    /** The framebuffer overlay quads go into with Fabulous graphics: the main colour over the translucents' depth. */
+    private int overlayTarget;
+    /** Where the level's fog started as its translucent terrain was drawn, for the overlay quads drawn after it. */
+    private float levelFogStart = Float.MAX_VALUE;
     /** The copy of the main colour the shader reads, made at the main target's size; 0 until first drawn. */
     private int sceneCopy;
     private int sceneWidth;
@@ -159,6 +163,20 @@ public final class DepthLightRenderer implements DepthGpu {
     @Override
     public boolean shaderTransparency() {
         return Minecraft.useShaderTransparency();
+    }
+
+    @Override
+    public boolean translucentsComposited() {
+        return shaderTransparency();
+    }
+
+    /**
+     * Their own target is the game's from frame to frame, so its depth needs no keeping; the fog's start is kept in
+     * its place, which the game puts out of reach before the level's end.
+     */
+    @Override
+    public void keepTranslucentDepth(Frame frame) {
+        levelFogStart = RenderSystem.getShaderFogStart();
     }
 
     /** Not while the second pass's shader is missing. */
@@ -383,10 +401,12 @@ public final class DepthLightRenderer implements DepthGpu {
 
     /**
      * Drawn into whatever the game draws the level into now, by the game's lightning shader, which fades a colour by
-     * the fog, or its plain position-colour shader; the state is set back to the game's defaults.
+     * the fog, or its plain position-colour shader; the state is set back to the game's defaults. Overlay quads with
+     * Fabulous graphics go into the main colour against the depth of the translucents' own target, which holds the
+     * main target's and theirs.
      */
     @Override
-    public void drawQuads(Frame frame, ByteBuffer corners, int quads, boolean fogged) {
+    public void drawQuads(Frame frame, ByteBuffer corners, int quads, boolean fogged, boolean overlay) {
         BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS,
             DefaultVertexFormat.POSITION_COLOR);
         for (int at = 0; at < quads * QUAD_CORNERS * CORNER_BYTES; at += CORNER_BYTES) {
@@ -398,6 +418,12 @@ public final class DepthLightRenderer implements DepthGpu {
         }
         RenderSystem.setShader(fogged ? GameRenderer::getRendertypeLightningShader
             : GameRenderer::getPositionColorShader);
+        int bound = GlStateManager.getBoundFramebuffer();
+        float fogStart = RenderSystem.getShaderFogStart();
+        if (overlay && shaderTransparency()) {
+            bindOverTranslucents(frame.target(), bound);
+            RenderSystem.setShaderFogStart(levelFogStart);
+        }
         RenderSystem.enableBlend();
         RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
         RenderSystem.enableDepthTest();
@@ -411,6 +437,30 @@ public final class DepthLightRenderer implements DepthGpu {
         RenderSystem.depthMask(true);
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableBlend();
+        RenderSystem.setShaderFogStart(fogStart);
+        GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, bound);
+    }
+
+    /**
+     * Binds a framebuffer of the main colour over the depth of the translucents' own target, attached every frame as
+     * a resize makes both anew; the framebuffer bound before stays where that target is missing or does not fit.
+     */
+    private void bindOverTranslucents(RenderTarget target, int bound) {
+        RenderTarget own = Minecraft.getInstance().levelRenderer.getTranslucentTarget();
+        if (own == null || !own.useDepth || own.width != target.width || own.height != target.height) {
+            return;
+        }
+        if (overlayTarget == 0) {
+            overlayTarget = GlStateManager.glGenFramebuffers();
+        }
+        GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, overlayTarget);
+        GlStateManager._glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D,
+            target.getColorTextureId(), 0);
+        GlStateManager._glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL11.GL_TEXTURE_2D,
+            own.getDepthTextureId(), 0);
+        if (GlStateManager.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER) != GL30.GL_FRAMEBUFFER_COMPLETE) {
+            GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, bound);
+        }
     }
 
     @Override
@@ -441,6 +491,10 @@ public final class DepthLightRenderer implements DepthGpu {
         if (lightTarget != 0) {
             GlStateManager._glDeleteFramebuffers(lightTarget);
             lightTarget = 0;
+        }
+        if (overlayTarget != 0) {
+            GlStateManager._glDeleteFramebuffers(overlayTarget);
+            overlayTarget = 0;
         }
         attachedColour = -1;
         attachedComplete = false;

@@ -3,17 +3,20 @@ package dev.luminel.api;
 import java.nio.ByteBuffer;
 
 /**
- * Coloured quads a mod draws over Luminel's light, from {@link LitFrame#quads} or {@link LitFrame#additiveQuads}:
- * flat, unlit, untextured, seen from both sides, hidden behind what the world shows nearer and faded by the game's
- * fog. Luminel draws every mod's together once each has been called, back to front; past {@link #max()} the last
- * added are dropped, so a mod adds first those it most wants. Both of a frame's hold the same quads, so a quad's
- * corners may come from either.
+ * Coloured quads a mod draws over Luminel's light, from {@link LitFrame#quads}, {@link LitFrame#additiveQuads} or
+ * {@link LitFrame#overlayQuads}: flat, unlit, untextured, seen from both sides, hidden behind what the world shows
+ * nearer and faded by the game's fog. Luminel draws every mod's together once each has been called, back to front;
+ * past {@link #max()} the last added are dropped, so a mod adds first those it most wants. A frame's {@code quads}
+ * and {@code additiveQuads} hold the same quads, so a quad's corners may come from either; its {@code overlayQuads}
+ * hold their own.
  */
 public final class LitQuads {
+    private final QuadBudget budget;
     private final QuadBatch batch;
     private final boolean additive;
 
-    LitQuads(QuadBatch batch, boolean additive) {
+    LitQuads(QuadBudget budget, QuadBatch batch, boolean additive) {
+        this.budget = budget;
         this.batch = batch;
         this.additive = additive;
     }
@@ -28,20 +31,24 @@ public final class LitQuads {
         return batch.corner(x, y, z, argb, additive);
     }
 
-    /** The most quads a frame draws, every mod's together. Read at run time. */
+    /**
+     * The most quads a frame draws, every mod's together, {@code quads}, {@code additiveQuads} and
+     * {@code overlayQuads} counted as one. Read at run time.
+     */
     public static int max() {
-        return QuadBatch.MAX_QUADS;
+        return QuadBudget.MAX_QUADS;
     }
 
-    /** The whole quads the frame holds so far, every mod's. */
+    /** The whole quads the frame holds so far, every mod's, its overlay quads among them: what {@link #max()} caps. */
     public int size() {
-        return batch.quads();
+        return budget.quads();
     }
 
     /**
-     * Luminel's side and a mod's tests: the whole quads' corners as added, read-only, 16 bytes each in the machine's
-     * byte order: x, y, z from the camera as floats, then red, green, blue and alpha as bytes, the colour times its
-     * alpha, the alpha 0 for a quad that adds.
+     * Luminel's side and a mod's tests: the corners of these quads as added ({@code overlayQuads} its own, the other
+     * two the same), whole quads only, read-only, 16 bytes each in the machine's byte order: x, y, z from the camera
+     * as floats, then red, green, blue and alpha as bytes, the colour times its alpha, the alpha 0 for a quad that
+     * adds.
      */
     public ByteBuffer corners() {
         return batch.corners();

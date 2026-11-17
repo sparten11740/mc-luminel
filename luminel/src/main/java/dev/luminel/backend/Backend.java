@@ -55,10 +55,33 @@ public interface Backend {
     }
 
     /**
-     * Draws the quads mods added once its light was on the picture ({@code LitFrame.quads}), {@code quads} of them as
-     * {@code LitQuads.corners} gives them; asked only of a backend laying its light {@link Capabilities#ontoPicture}.
+     * Draws the quads mods added once its light was on the picture, {@code quads} of them as {@code LitQuads.corners}
+     * gives them: those of {@code LitFrame.quads}, or its overlay quads, hidden by the translucent geometry before
+     * them too; asked only of a backend laying its light {@link Capabilities#ontoPicture}.
      */
-    default void drawQuads(Frame frame, ByteBuffer corners, int quads) {
+    default void drawQuads(Frame frame, ByteBuffer corners, int quads, boolean overlay) {
+    }
+
+    /** When a frame's overlay quads ({@code LitFrame.overlayQuads}) are drawn. */
+    enum OverlayMoment {
+        /** Right after the frame's other quads, where no later moment is handed over. */
+        WITH_QUADS,
+        /** Once the translucent terrain is on the main target. */
+        AFTER_TRANSLUCENTS,
+        /** Once the level is drawn, where translucent geometry is composited onto the main target only then. */
+        AFTER_LEVEL
+    }
+
+    /**
+     * Once the translucent terrain is drawn, in a frame whose overlay quads wait for the level
+     * ({@link OverlayMoment#AFTER_LEVEL}): keeps the depth that hides them, where it is gone by then.
+     */
+    default void keepOverlayDepth(Frame frame) {
+    }
+
+    /** When it draws the overlay quads of a frame it has drawn. */
+    default OverlayMoment overlayMoment(Frame frame) {
+        return OverlayMoment.WITH_QUADS;
     }
 
     /**

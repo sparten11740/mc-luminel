@@ -4,12 +4,11 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
 /**
- * A frame's quads, every mod's in one buffer in the order added, as {@link LitQuads} adds them; Luminel draws them
- * back to front. A quad counts once its fourth corner is in; one left short when a mod's call ends is dropped.
+ * One batch of a frame's quads, every mod's in one buffer in the order added, as {@link LitQuads} adds them; Luminel
+ * draws them back to front. A quad counts once its fourth corner is in; one left short when a mod's call ends is
+ * dropped.
  */
 final class QuadBatch {
-    /** The most quads a frame draws, every mod's together: 512 KB of corners. */
-    static final int MAX_QUADS = 8192;
     /** The bytes of a corner: x, y and z as floats, then red, green, blue and alpha. */
     private static final int CORNER_BYTES = 16;
     /** Where a corner's colour starts, after its three floats. */
@@ -24,8 +23,7 @@ final class QuadBatch {
     private final double cameraX;
     private final double cameraY;
     private final double cameraZ;
-    /** The thread the frame was made on, the client's main thread in the game. */
-    private final Thread thread = Thread.currentThread();
+    private final QuadBudget budget;
     /** The corners of the quads so far and of the one being added; null until the first corner. */
     private ByteBuffer corners;
     private int quads;
@@ -33,11 +31,9 @@ final class QuadBatch {
     private int cornersIn;
     /** Whether the quad being added came past the most a frame draws, so its corners are dropped. */
     private boolean dropping;
-    /** Whether Luminel has handed the frame to a mod's call, and whether one is running now. */
-    private boolean called;
-    private boolean inCall;
 
-    QuadBatch(double cameraX, double cameraY, double cameraZ) {
+    QuadBatch(QuadBudget budget, double cameraX, double cameraY, double cameraZ) {
+        this.budget = budget;
         this.cameraX = cameraX;
         this.cameraY = cameraY;
         this.cameraZ = cameraZ;
@@ -47,7 +43,7 @@ final class QuadBatch {
     boolean corner(double x, double y, double z, int argb, boolean additive) {
         check(x, y, z);
         if (cornersIn == 0) {
-            dropping = quads == MAX_QUADS;
+            dropping = !budget.begin();
         }
         if (!dropping) {
             put(x, y, z, argb, additive);
@@ -55,19 +51,13 @@ final class QuadBatch {
         cornersIn = (cornersIn + 1) % QUAD_CORNERS;
         if (cornersIn == 0 && !dropping) {
             quads++;
+            budget.finish();
         }
         return !dropping;
     }
 
     private void check(double x, double y, double z) {
-        if (Thread.currentThread() != thread) {
-            throw new IllegalStateException("Quads are added on the thread their frame was made on, the client's main"
-                + " thread, not " + Thread.currentThread().getName());
-        }
-        if (called && !inCall) {
-            throw new IllegalStateException("Quads are added within the call the frame was handed in, which has"
-                + " returned");
-        }
+        budget.check();
         if (!Double.isFinite(x + y + z)) {
             throw new IllegalArgumentException("A corner lies at a place in the world, not " + x + ", " + y + ", " + z);
         }
@@ -101,21 +91,12 @@ final class QuadBatch {
         corners = grown;
     }
 
-    /** A mod's call begins: its first corner starts a quad. */
-    void beginCall() {
-        called = true;
-        inCall = true;
-        cornersIn = 0;
-    }
-
-    /** A mod's call has returned or thrown: a quad it left short is dropped. */
+    /** A mod's call has returned or thrown: a quad it left short is dropped, the next corner starting one. */
     void endCall() {
-        inCall = false;
+        if (cornersIn != 0 && !dropping) {
+            budget.abandon();
+        }
         cornersIn = 0;
-    }
-
-    int quads() {
-        return quads;
     }
 
     /** The whole quads' corners, read-only, in the byte order the GPU reads. */

@@ -233,10 +233,27 @@ public final class DepthLights implements Backend {
 
     /** Back to front, fogged as the lights are: by the game's fog, unless a shader pack draws the world. */
     @Override
-    public void drawQuads(Frame frame, ByteBuffer corners, int quads) {
+    public void drawQuads(Frame frame, ByteBuffer corners, int quads, boolean overlay) {
         if (gpu.ready(frame)) {
-            gpu.drawQuads(frame, quadOrder.backToFront(corners, quads), quads, gameFogOn && !frame.shaderPack());
+            gpu.drawQuads(frame, quadOrder.backToFront(corners, quads), quads, gameFogOn && !frame.shaderPack(),
+                overlay);
         }
+    }
+
+    @Override
+    public void keepOverlayDepth(Frame frame) {
+        if (gpu.ready(frame)) {
+            gpu.keepTranslucentDepth(frame);
+        }
+    }
+
+    /** After the translucent geometry wherever the version hands that moment over; a shader pack's frame has none. */
+    @Override
+    public OverlayMoment overlayMoment(Frame frame) {
+        if (frame.shaderPack() || !gpu.translucentsFollow()) {
+            return OverlayMoment.WITH_QUADS;
+        }
+        return gpu.translucentsComposited() ? OverlayMoment.AFTER_LEVEL : OverlayMoment.AFTER_TRANSLUCENTS;
     }
 
     /**

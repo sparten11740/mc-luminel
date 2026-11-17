@@ -216,6 +216,26 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   0.15 ms against 0.10 to 0.14 at the cap), so a partial order would be enough for the picture but saves nothing.
   Sorting by middles can still put a large quad over a small one that lies in front of part of it; only cutting quads
   would fix that.
+- **Overlay quads** (decided 17 November 2026, at the owner's request). `quads()` go ahead of translucent blocks so
+  that a halo on a face shows through water; a placement preview, a selection box or a marker wants the opposite, its
+  own colour over water and glass. `LitFrame.overlayQuads()` is a second batch of the same `LitQuads`: the same
+  shader, blend, depth test without write, fog and sort, drawn once the translucent terrain is, after our second
+  pass. The three batches share the one cap of 8,192 (`QuadBudget`: a quad takes its room with its first corner and
+  gives it back if left short), so a mod's order still says which quads it loses; each batch keeps its own corners,
+  and `size()` counts the frame's. The moment (`Backend.OverlayMoment`): after the translucent terrain on 1.21.1 to
+  26.2 with Fast or Fancy graphics and on 26.3 with either transparency, where that terrain is in the main target's
+  depth by then, so a window nearer than an overlay hides it as in vanilla. With Fabulous graphics before 26.3 the
+  translucents lie in a target of their own until the level's end, so the overlay quads wait for the level's end and
+  are tested against that target's depth, which began as a copy of the main one's and so holds both: from 1.21.11
+  the target is the game's only while the level is drawn, so its depth is copied once the terrain is in it (one copy
+  a frame with overlay quads, none otherwise); on 1.21.1 it lasts, and a framebuffer of the main colour over that
+  depth is drawn into, the fog's start kept from the same moment as the game puts it out of reach before the level's
+  end. Tested against the main depth there, an overlay behind a window showed in front of it (+240 against 0,
+  docs/checks.md). Where no moment after the translucents is handed over (26.3 without its mixin, a shader pack's
+  frame) they are drawn right after `quads()`. What it does not do: with Fabulous graphics particles, dropped items,
+  clouds and weather, in targets of their own, do not hide an overlay behind them; no additive overlay, no lines, no
+  writing of depth (it would cut later translucents). Rejected: a cap of its own, which hides which batch loses
+  quads; drawing after the GUI.
 - **Flashes** (decided 15 November 2026): `group.flash(light, ticks)` lights a light for a moment with no handle, for
   muzzle flashes, sparks and spells' impacts: drawn at full strength at once (the one light that does not fade in),
   it stays its ticks from the first frame that draws it, then fades out over three as a removed light does (counted
@@ -321,7 +341,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   lights both ways, and `GroupSettings.defaults()`, the one place a group's defaults are held, which the engine and
   the test kit both start from. 0.1.0-alpha.6 adds the quads a mod draws at the moment after the lights (`LitQuads`,
   section 3). 0.1.0-alpha.7 adds a handle for each drawing after the lights (`LitDrawing`, section 3), keeping the
-  call that returned none, deprecated.
+  call that returned none, deprecated. 0.1.0-alpha.8 adds the quads drawn once translucent blocks are
+  (`LitFrame.overlayQuads`, section 3).
 - A compatibility gate (decided 15 November 2026): `luminel-api/api/luminel-api.api` holds the API's public and
   protected signatures, read from the compiled classes by the toolchain's javap with constants' values, a sealed
   class with what it permits and deprecations marked (javap's verbose text alone says them), each class's members

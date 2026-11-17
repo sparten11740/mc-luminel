@@ -7,9 +7,9 @@ import org.joml.Matrix4fc;
 
 /**
  * The frame Luminel has just laid its light on, handed to {@link LuminelApi#drawAfterLights}: what is drawn now lies
- * over the light, unlit by it: quads through {@link #quads()}, or anything by the mod's own code, the game's
- * model-view matrix holding {@link #view()} meanwhile, as while block entities are drawn. A mod may make one for its
- * own tests, and read back the quads its drawing added.
+ * over the light, unlit by it: quads through {@link #quads()} and {@link #overlayQuads()}, or anything by the mod's
+ * own code, the game's model-view matrix holding {@link #view()} meanwhile, as while block entities are drawn. A mod
+ * may make one for its own tests, and read back the quads its drawing added.
  */
 public final class LitFrame {
     private final Matrix4fc view;
@@ -17,9 +17,12 @@ public final class LitFrame {
     private final double cameraY;
     private final double cameraZ;
     private final float partialTick;
+    private final QuadBudget budget = new QuadBudget();
     private final QuadBatch batch;
+    private final QuadBatch overlayBatch;
     private final LitQuads quads;
     private final LitQuads additiveQuads;
+    private final LitQuads overlayQuads;
 
     /** A frame seen through a copy of {@code view}. */
     public LitFrame(Matrix4fc view, double cameraX, double cameraY, double cameraZ, float partialTick) {
@@ -28,9 +31,11 @@ public final class LitFrame {
         this.cameraY = cameraY;
         this.cameraZ = cameraZ;
         this.partialTick = partialTick;
-        batch = new QuadBatch(cameraX, cameraY, cameraZ);
-        quads = new LitQuads(batch, false);
-        additiveQuads = new LitQuads(batch, true);
+        batch = new QuadBatch(budget, cameraX, cameraY, cameraZ);
+        overlayBatch = new QuadBatch(budget, cameraX, cameraY, cameraZ);
+        quads = new LitQuads(budget, batch, false);
+        additiveQuads = new LitQuads(budget, batch, true);
+        overlayQuads = new LitQuads(budget, overlayBatch, false);
     }
 
     /** The level's view: takes a place in the world, less the camera's, into view space. */
@@ -72,13 +77,26 @@ public final class LitFrame {
         return additiveQuads;
     }
 
+    /**
+     * Quads blended over the picture as {@link #quads()} are, but drawn once translucent blocks are: a placement
+     * preview, a selection box or a marker shows over water and stained glass, and stays hidden behind those nearer
+     * than it, as behind any block, with Fabulous graphics too. Where the game hands Luminel no moment after its
+     * translucent blocks (26.3, should Luminel's mixin there not apply) they are drawn right after {@code quads()},
+     * so under water farther forward.
+     */
+    public LitQuads overlayQuads() {
+        return overlayQuads;
+    }
+
     /** Hands the frame to one mod's drawing, whose quads start afresh; one it leaves short is dropped. */
     void call(Consumer<LitFrame> drawing) {
-        batch.beginCall();
+        budget.beginCall();
         try {
             drawing.accept(this);
         } finally {
             batch.endCall();
+            overlayBatch.endCall();
+            budget.endCall();
         }
     }
 }

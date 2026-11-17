@@ -47,7 +47,8 @@ the build: change the example and its copy together, and the guide's prose with 
   chosen, as a mod's renderer asks), the moment after the lights as mods are told of it (in the order handed over,
   one that throws dropped and its handle saying so, one removed no longer called, a quad it left short taking no
   corner of the next mod's), mods' quads as drawn (back to front, a quad's corners together, quads as far off in the
-  order added, the cap still keeping the first added), the frame's pick of a backend
+  order added, the cap still keeping the first added, the overlay quads among themselves), the frame's pick of a
+  backend
   (made before the level, kept as the frame is drawn), leases, ranking (the best found without ranking them all, as a
   full sort ranks them),
   each owner's cap (past 4,096 its farthest set aside whatever order they came in, a light placed later in play if
@@ -102,8 +103,9 @@ the build: change the example and its copy together, and the guide's prose with 
   hold a compile-time constant, or the dump is missing. Its
   `checkApiSources`, part of the build, refuses Minecraft, loader and Stonecutter names in the API's sources, and its
   unit tests (`luminel-api/src/test`, JUnit) check the lights and the status as values, a frame's quads as a mod
-  adds them (corners from the camera, colours times their alpha, one count for both views, a quad left short dropped
-  as its call ends, the cap, who may add when), the API before and as Luminel
+  adds them (corners from the camera, colours times their alpha, one count for both views, the overlay quads apart
+  under the same cap, a quad left short dropped as its call ends, the cap, who may add when), the API before and as
+  Luminel
   starts, a group given lights both by `add` and by `set` logged once for its mod, its version against the library's,
   the Java examples of the README and the guide (`docs/guide.md`), held
   verbatim in `src/test`'s `dev.luminel.examples`, outside the API's package, so they compile against its public types
@@ -396,8 +398,10 @@ the build: change the example and its copy together, and the guide's prose with 
   and `SpotLight` are the lights; `PoseSource` is the one interface consumers implement;
   `LitFrame` is the frame a mod is handed once the lights are on the picture (`LuminelApi.drawAfterLights`, whose
   `LitDrawing` says whether Luminel calls it this frame), to draw its own glow over them, as the coloured quads its
-  `LitQuads` take (`quads()`, `additiveQuads()`), every mod's kept in one `QuadBatch` for the frame and drawn back to
-  front (`render/QuadOrder`), each mod called through an `OwnCall`, so a quad it leaves short is dropped;
+  `LitQuads` take (`quads()`, `additiveQuads()`, and `overlayQuads()`, drawn once the translucent terrain is, or
+  once the level is with Fabulous graphics, against the depth of that terrain too), every mod's kept in a `QuadBatch`
+  for the frame, the overlay quads in one of their own, under one `QuadBudget`, and drawn back to front
+  (`render/QuadOrder`), each mod called through an `OwnCall`, so a quad it leaves short is dropped;
   `LightEngine` is Luminel's
   side, behind every call, and `PendingLights` keeps the calls made before Luminel starts. `lights/` is the engine
   behind it: `LightRegistry` holds the owners' groups with their lights, priorities, poses and leases, each light a

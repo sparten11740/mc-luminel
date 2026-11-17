@@ -3,7 +3,6 @@ package dev.luminel;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.luminel.api.LightStatus;
 import dev.luminel.api.LitFrame;
-import dev.luminel.api.LitQuads;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.backend.Backend;
 import dev.luminel.backend.BackendSelector;
@@ -27,6 +26,7 @@ import dev.luminel.render.DepthLights;
 import dev.luminel.render.LevelBlockLights;
 import dev.luminel.render.LevelEntityLights;
 import dev.luminel.render.PackLights;
+import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -49,6 +49,8 @@ import org.joml.Matrix4fStack;
 public final class LuminelClient {
     /** Blocks across a chunk. */
     private static final int CHUNK_BLOCKS = 16;
+    /** The bytes of a quad as {@code LitQuads.corners} gives it: four corners of 16. */
+    private static final int QUAD_BYTES = 64;
 
     private final List<Backend> backends;
     private final BackendSelector selector;
@@ -72,6 +74,11 @@ public final class LuminelClient {
     private int drawnLights;
     /** How many quads mods added to the last frame announced. */
     private int drawnQuads;
+    /** The frame whose overlay quads wait for a later moment, with their corners; null while none do. */
+    private Frame overlayFrame;
+    private ByteBuffer overlayCorners;
+    /** Whether the waiting overlay quads go on once the translucent terrain is drawn, not once the level is. */
+    private boolean overlayAfterTranslucents;
     /** Whether a shader pack was in use when last noted. */
     private boolean shaderPackInUse;
     /** Whether the pack in use declares Luminel's contract; the shader-pack backend reads this, not Iris. */
@@ -157,6 +164,7 @@ public final class LuminelClient {
         registry.leaveLevel();
         sable.leaveLevel();
         backends.forEach(Backend::leaveLevel);
+        overlayFrame = null;
     }
 
     /**
@@ -181,6 +189,7 @@ public final class LuminelClient {
             drawWithActive(frame);
         }
         drawnQuads = 0;
+        overlayFrame = null;
         if (active.capabilities().ontoPicture() && registry.announces()) {
             announce(frame);
         }
@@ -194,9 +203,9 @@ public final class LuminelClient {
         return registry.count() > 0 || drawnLights > 0 || registry.announces();
     }
 
-    /** Whether the backend that lit the opaque world waits to light this frame's translucent terrain. */
+    /** Whether anything waits for this frame's translucent terrain: the backend to light it, or overlay quads. */
     public boolean awaitsTranslucents() {
-        return active.awaitsTranslucents();
+        return active.awaitsTranslucents() || overlayFrame != null && overlayAfterTranslucents;
     }
 
     /** Just before the translucent terrain is drawn, where the version's wiring hands that moment over. */
@@ -204,37 +213,78 @@ public final class LuminelClient {
         active.beforeTranslucents();
     }
 
-    /** Once the translucent terrain is on the main target: has the backend that lit the opaque world light it. */
+    /**
+     * Once the translucent terrain is on the main target: has the backend that lit the opaque world light it, then
+     * draws the overlay quads waiting for this moment.
+     */
     public void afterTranslucents() {
         active.drawTranslucents();
+        if (overlayAfterTranslucents) {
+            drawOverlayQuads();
+        } else if (overlayFrame != null) {
+            active.keepOverlayDepth(overlayFrame);
+        }
+    }
+
+    /** Once the whole level is drawn: draws the overlay quads still waiting, as with Fabulous graphics. */
+    public void afterLevel() {
+        drawOverlayQuads();
     }
 
     /**
      * Tells the mods drawing after the lights ({@code LuminelApi.drawAfterLights}) that the light is drawn, then draws
-     * the quads they added; the level's view is on the model-view stack meanwhile, as the game has taken it off where
-     * the lights are drawn after the level.
+     * the quads they added, the overlay quads now or at the later moment the backend names.
      */
     private void announce(Frame frame) {
         Vec3 camera = frame.cameraPos();
-        float partialTick = (float) partialTick();
+        LitFrame lit = new LitFrame(frame.modelView(), camera.x, camera.y, camera.z, (float) partialTick());
+        Frame drawn = frame.drawnWith(false, shaderPackInUse);
+        withLevelView(drawn, () -> announce(drawn, lit));
+        drawnQuads = lit.quads().size();
+        overlayCorners = lit.overlayQuads().corners();
+        if (!overlayCorners.hasRemaining()) {
+            return;
+        }
+        overlayFrame = drawn;
+        Backend.OverlayMoment moment = active.overlayMoment(drawn);
+        overlayAfterTranslucents = moment == Backend.OverlayMoment.AFTER_TRANSLUCENTS;
+        if (moment == Backend.OverlayMoment.WITH_QUADS) {
+            drawOverlayQuads();
+        }
+    }
+
+    private void announce(Frame frame, LitFrame lit) {
+        registry.announce(lit);
+        ByteBuffer corners = lit.quads().corners();
+        if (corners.hasRemaining()) {
+            active.drawQuads(frame, corners, corners.remaining() / QUAD_BYTES, false);
+        }
+    }
+
+    /** Draws the overlay quads that wait, if any do, over what has been drawn since they were added. */
+    private void drawOverlayQuads() {
+        Frame frame = overlayFrame;
+        overlayFrame = null;
+        if (frame != null) {
+            withLevelView(frame, () -> active.drawQuads(frame, overlayCorners, overlayCorners.remaining() / QUAD_BYTES,
+                true));
+        }
+    }
+
+    /**
+     * Runs that with the level's view on the model-view stack, as the game has taken it off where the lights are drawn
+     * after the level.
+     */
+    private static void withLevelView(Frame frame, Runnable drawing) {
         Matrix4fStack modelView = RenderSystem.getModelViewStack();
         modelView.pushMatrix();
         modelView.set(frame.modelView());
         applyModelView();
         try {
-            LitFrame lit = new LitFrame(frame.modelView(), camera.x, camera.y, camera.z, partialTick);
-            registry.announce(lit);
-            drawQuads(frame, lit.quads());
+            drawing.run();
         } finally {
             modelView.popMatrix();
             applyModelView();
-        }
-    }
-
-    private void drawQuads(Frame frame, LitQuads quads) {
-        drawnQuads = quads.size();
-        if (drawnQuads > 0) {
-            active.drawQuads(frame.drawnWith(false, shaderPackInUse), quads.corners(), drawnQuads);
         }
     }
 

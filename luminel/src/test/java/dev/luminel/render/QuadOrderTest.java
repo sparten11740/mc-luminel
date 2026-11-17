@@ -57,6 +57,20 @@ class QuadOrderTest {
     }
 
     @Test
+    void overlayQuadsAreSortedAmongThemselves() {
+        square(frame.overlayQuads(), 2, 1);
+        square(frame.quads(), 9, 7);
+        square(frame.overlayQuads(), 6, 2);
+        square(frame.overlayQuads(), 4, 3);
+        ByteBuffer overlay = frame.overlayQuads().corners();
+        ByteBuffer drawn = order.backToFront(overlay, overlay.remaining() / QUAD_BYTES);
+        assertEquals(3 * QUAD_BYTES, drawn.remaining());
+        assertEquals(2, tag(drawn, 0), "the farthest first");
+        assertEquals(3, tag(drawn, 4));
+        assertEquals(1, tag(drawn, 8), "the nearest last, none of quads() among them");
+    }
+
+    @Test
     void aMixedBatchStaysGroupedByQuad() {
         int[] downs = {3, 9, 1, 6, 4};
         for (int quad = 0; quad < downs.length; quad++) {
