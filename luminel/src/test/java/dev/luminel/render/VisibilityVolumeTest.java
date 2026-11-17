@@ -239,6 +239,24 @@ class VisibilityVolumeTest {
     }
 
     @Test
+    void aLampNearTwoFacesShinesThroughTheNearestOpenOne() {
+        fill(3, Y, 0, 3, Y, 0);
+        fill(2, Y, 0, 2, Y, 0);
+        VisibilityVolume volume = worked(point(3.1, Y + 0.5, 0.2, 8));
+        assertEquals(1F, volume.shareAt(3, Y, -3), CLOSE, "past the open face, a tenth of a block farther");
+        assertEquals(0F, volume.shareAt(4, Y, 0), CLOSE, "past the lamp's far side, which it no longer shines from");
+    }
+
+    @Test
+    void aFacingLightLiftedIntoGlassBesideAFloorShinesFromBeforeTheGlass() {
+        fill(-8, Y - 1, -8, 10, Y - 1, 8);
+        glaze(3, Y, -8, 3, Y + 8, 8, RED_GLASS);
+        VisibilityVolume volume = worked(new TestLight(2.7, Y + 0.05, -2, 2.7, Y + 0.05, 2, 8, 1, 0, 0));
+        assertEquals(WHITE, volume.tintSeenAt(0, Y + 1, 0), "the room it lies in");
+        assertEquals(RED_GLASS & WHITE, volume.tintSeenAt(6, Y + 1, 0), "through the glass it faces");
+    }
+
+    @Test
     void aLightNearASolidFaceLightsSlantedCellsBeforeIt() {
         fill(3, Y - 8, -8, 3, Y + 8, 8);
         VisibilityVolume volume = worked(point(3.1, Y + 0.5, 0.5, 8));
