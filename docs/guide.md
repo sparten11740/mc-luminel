@@ -235,9 +235,11 @@ Where Luminel draws nothing, your mod keeps its own glow. `LuminelApi.drawing()`
 and `handle.shown()` or `group.shown(index)` how strongly a light is drawn this frame, from 0 to 1 (0 past the cap,
 waiting for its shadow, or of a kind the backend doesn't draw).
 
-Draw your halo at `1 - shown()`, so it fades out as the light fades in, and over the light: Luminel reads each
-surface's colour from the picture, so a glow already there makes the light flare. With `drawAfterLights`, Luminel
-calls you once the light is on the picture, with a frame that draws coloured quads:
+A fallback halo goes at `1 - shown()`: it shows past the cap and fades out as the light fades in, so over a light
+drawn whole there is nothing to draw. A glow you want always, round a crystal say, ignores `shown()`. Draw either over
+the light: Luminel reads each surface's colour from the picture, so a glow already there makes the light flare. With
+`drawAfterLights`, Luminel calls you once the light is on the picture, after your renderers have run, so they can
+queue what they drew for your drawing to draw:
 
 ```java
 /** Draws a mod's halos over Luminel's light, never under it. */
@@ -254,7 +256,7 @@ final class LuminelHalos {
 
     /** Called once as the client starts, where Luminel is in use. */
     static void register(Halos halos) {
-        drawing = LuminelApi.drawAfterLights(frame -> halos.draw(frame.quads()));
+        drawing = LuminelApi.drawAfterLights(frame -> halos.draw(frame.additiveQuads()));
     }
 
     /** Whether the mod's own render hook draws the halos this frame: whenever Luminel will not call. */
@@ -287,9 +289,10 @@ final class LuminelHalos {
   Otherwise draw the halo from your own render hook.
 - `corner(x, y, z, argb)` adds a corner at a place in the world, four to a quad, colours blended between them. Quads
   show from both sides and hide behind nearer blocks. Lift one 0.002 off the face it lies on.
-- `quads()` go under water and glass, which tint them; as they write no depth, even glass farther back covers a glow
-  hung in mid-air. `additiveQuads()` only add light. `overlayQuads()`, for a placement preview or a selection box,
-  show over water and glass.
+- `additiveQuads()` only add light, for a halo or a glow. `quads()` blend by their alpha, pulling what lies behind
+  towards their colour, so a white floor goes darker: they suit a marker. Both go under water and glass, which tint
+  them; as they write no depth, even glass farther back covers a glow hung in mid-air. `overlayQuads()`, for a
+  placement preview or a selection box, show over water and glass.
 - Quads are drawn back to front by their middles, so split a long one that overlaps others. Past `LitQuads.max()` a
   frame, every mod's together, the last added are dropped: add those you most want first, and ask `room(n)` before a
   shape of n quads. A placement preview asks `room(3)` and adds the faces of its block that face the camera.
@@ -305,8 +308,7 @@ When Luminel's light and each batch go on:
 
 The opaque world is solid blocks, entities and block entities. Your own pass takes Luminel's light too where it
 draws before the light goes on, or after translucent terrain while writing depth, so draw unlit markers as
-`overlayQuads()`. If Luminel's hook into 26.3's main pass fails, everything goes on as that pass ends, over water and
-glass.
+`overlayQuads()`.
 
 ## 8. Shadows, fog, water and glass
 
