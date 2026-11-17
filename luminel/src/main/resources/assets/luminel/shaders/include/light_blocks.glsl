@@ -92,15 +92,15 @@ vec3 seenPastBlocks(int light, LuminelVolumePlace at, int mayBeShadowed, vec3 li
     return seen;
 }
 
-// The least brightest channel of a light's colour as delivered whose hue is taken: less has none to tell.
-const float LUMINEL_HUE_LEAST = 1e-5;
-
-// A standing-in light's hue where it lights a place, full in its brightest channel: that of its colour as delivered
-// there (lit), as glass on the way turns it, so the game light its blocks give past that glass, which passes it
-// untinted, is recoloured as the light shows there; hue, its own, where it delivers nothing.
-vec3 luminelHueAsLit(vec3 hue, vec3 lit) {
-    float brightest = max(max(lit.r, lit.g), lit.b);
-    return brightest > LUMINEL_HUE_LEAST ? lit / brightest : hue;
+// A standing-in light's hue at a place, full in its brightest channel: its own, turned by any glass on the way, so
+// the game light its blocks give past that glass, which passes it untinted, is recoloured as the light shows there.
+vec3 hueAt(int light, vec3 hue, LuminelVolumePlace at, int mayBeShadowed) {
+    if ((Shadows[light * SHADOW_ROWS + 2].x & LUMINEL_VOLUME_COLOURED) == 0) {
+        return hue;
+    }
+    vec3 turned = hue * seenPastBlocks(light, at, mayBeShadowed, vec3(1.0));
+    float brightest = max(max(turned.r, turned.g), turned.b);
+    return brightest > LUMINEL_FAINTEST ? turned / brightest : hue;
 }
 
 // One light's colour reaching a view-space position with no surface to face it, a particle's or the eye, dimmed by

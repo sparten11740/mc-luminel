@@ -940,11 +940,10 @@ the build: change the example and its copy together, and the guide's prose with 
   waits); the lights' visibility volumes, and their ship volumes, are worked out on the CPU within a millisecond a
   frame together, again only as a light moves (in a ship's frame, for a ship volume) or a block in its box changes,
   and the shader reads one texel of the mask a pixel and then one texel for each light that may be shadowed there
-  (none inside the light's clear box), two for a light whose volume holds glass (and for one standing in there two
-  more where glass has tinted what it delivers, as it is shaded again, or where it delivers nothing or stands past
-  the sixteenth at a pixel, for its hue), and one more for a light a ship may shadow; a box without glass reads no
-  tint. The packs' block lights cost nothing while no pack lists a block or no backend
-  draws; otherwise sections
+  (none inside the light's clear box), two for a light whose volume holds glass (and for one standing in there up to
+  six: shaded again where glass has tinted what it delivers, and read once more for its hue where its reach is
+  summed), and one more for a light a ship may shadow; a box without glass reads no tint. The packs' block lights cost
+  nothing while no pack lists a block or no backend draws; otherwise sections
   are read and lights placed within 0.3 ms a frame (a section being read, or sixteen lights being placed, may run
   past it), a section read again only as a block changes in one that holds listed blocks, a chunk arrives, or in
   turn, one a frame; at most 256 lights are kept of a section and 1,024 placed. The packs' item and entity lights
