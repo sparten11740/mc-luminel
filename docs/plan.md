@@ -900,8 +900,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   of the pass, and more than two texels should cost. Shaders cut short in turn put it on the read: with no block
   read the pass costs what it did (2.00 to 2.02 against 2.01 to 2.12), with the byte read and the palette not, as
   much as with both (2.31 to 2.38 against 2.31 to 2.40); taking the weighing down from three channels to one, and
-  the grid's divisions to shifts, saved nothing that showed. Why one read costs so was found later (below, the second look): the place's arithmetic and the
-  weighing, not the texels. The grid
+  the grid's divisions to shifts, saved nothing that showed. A second look (below) ruled the texels out; what does
+  cost was not found. The grid
   costs the CPU 0.01 to 0.02 ms a frame once read (0.06 to 0.09 at worst); in the first frames a light is drawn after
   a world is joined, as it fills, about half a millisecond a frame, and one frame of 2 ms as the first states' sprites
   are read (10 ms with three clients starting at once). Not timed on 26.3, whose device has no GPU timer here, nor on
@@ -971,11 +971,10 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   itself, with the lookup left out but the weighing kept, on a constant colour, 0.96; the palette's texel costs
   nothing (the grid blanked, so no pixel reads it, read 1.00), and reading the byte from the game light's own
   texture read the same within the rounds' spread (shaders loaded in turn), so one fetch serving both is not
-  expected to save anything. It is the place's arithmetic and the weighing, which a
-  shader reading no block folds away, each about half. A block's place by shifts and masks (1.02), the block read
-  before the lights' loop (1.02), each of the nine blocks' levels decoded once (0.97 and 1.01 in two runs) and the
-  lightmap read once a face from the corners' blended levels, which is not the game's own way (no change by a
-  switch as the shader ran, not compiled apart), saved nothing.
+  expected to save anything. Where the rest goes was not found; none of these saved anything: a block's place by
+  shifts and masks (1.02), the block read before the lights' loop (1.02), each of the nine blocks' levels decoded
+  once (0.97 and 1.01 in two runs) and the lightmap read once a face from the corners' blended levels, which is not
+  the game's own way (no change by a switch as the shader ran, not compiled apart).
   In the strip room, standing in, the second grid's nine texels with all they feed cost at most 2% (the first
   grid's bytes used for both: 0.98), both grids and the base 4%, the reach summed where the lights fall short
   nothing (1.00), a light's stand-in colour 2%; the same room shaded by the plain path alone read 0.84. So packing

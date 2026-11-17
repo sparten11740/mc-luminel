@@ -1608,10 +1608,10 @@ sections above describe, the plain game's from them.
 
 Held off, the glass read 0 and the water +26 on every row that played them, and `glass-item` saw the same picture
 with a light drawn and without on each, Complementary's too. Glowing particles kept their colour within 6 of held off
-everywhere but one round of end rods by a red light under Sodium with Fabulous graphics (10; 4 played again). At full block light the
-wool read 48 to 185 or 186 luma (78 to 232 on 1.21.1) and its blueness moved 0. The status said the hand's lightmap
-was taken once a frame on 1.21.11 and twice on 26.3 and 1.21.1, and one batch of particles was swapped. `quiet` held
-everywhere.
+everywhere but one round of end rods by a red light under Sodium with Fabulous graphics (10; 4 played again). At
+full block light the wool read 48 to 185 or 186 luma (78 to 232 on 1.21.1) and its blueness moved 0. The status said
+the hand's lightmap was taken once a frame on 1.21.11 and twice on 26.3 and 1.21.1, and one batch of particles was
+swapped. `quiet` held everywhere.
 
 Iris without a pack draws the opaque particles among the main pass's features on 1.21.11, before the lights, as 26.x
 does; Sodium and Embeddium change only how particles' vertices are written. So the dust took the frame before's
