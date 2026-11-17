@@ -27,7 +27,7 @@ import java.util.function.Consumer;
 
 /**
  * Luminel for a mod's unit tests, without the game: {@link #start()} starts the API with this kit in Luminel's place.
- * It keeps the mod's lights as Luminel would, by owner, group and position, with handles, settings, leases and
+ * It keeps the mod's lights as Luminel would, by owner, group and index, with handles, settings, leases and
  * flashes, runs leases and flashes down as the test ticks, and answers the status and {@code shown()} as the test sets
  * them.
  *
@@ -132,12 +132,12 @@ public final class TestLuminel {
         return this;
     }
 
-    /** Shows the group's light at that position, as its {@code set} counts, at that fade until it is removed. */
-    public TestLuminel shown(LightGroup group, int position, float fade) {
+    /** Shows the group's light at that index, as its {@code set} counts, at that fade until it is removed. */
+    public TestLuminel shown(LightGroup group, int index, float fade) {
         KeptGroup kept = groups.get(Objects.requireNonNull(group, "group"));
-        Placed placed = kept == null ? null : kept.at(position);
+        Placed placed = kept == null ? null : kept.at(index);
         if (placed == null) {
-            throw new IllegalArgumentException("The group has no light at position " + position);
+            throw new IllegalArgumentException("The group has no light at index " + index);
         }
         placed.fade = checked(fade);
         return this;
@@ -224,7 +224,7 @@ public final class TestLuminel {
         return groups(owner).stream().flatMap(group -> lights(group).stream()).toList();
     }
 
-    /** The group's lights now, by position, as its {@code set} and {@code shown(position)} count them; no flashes. */
+    /** The group's lights now, by index, as its {@code set} and {@code shown(index)} count them; no flashes. */
     public List<Light> lights(LightGroup group) {
         KeptGroup kept = groups.get(group);
         return kept == null ? List.of() : kept.lights.stream().map(placed -> placed.light).toList();
@@ -342,9 +342,9 @@ public final class TestLuminel {
         }
 
         @Override
-        public float shown(LightGroup group, int position) {
+        public float shown(LightGroup group, int index) {
             KeptGroup kept = groups.get(group);
-            return kept == null ? 0F : fade(kept.at(position));
+            return kept == null ? 0F : fade(kept.at(index));
         }
 
         @Override

@@ -28,7 +28,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * The kit as a mod's test meets it: reset by each start, it holds lights by owner, group and position, runs leases and
+ * The kit as a mod's test meets it: reset by each start, it holds lights by owner, group and index, runs leases and
  * flashes by the tick, shows lights as told where the status draws them, and calls the drawings after the lights
  * while the status says so, their handles saying which it calls, until it drops them.
  */

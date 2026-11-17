@@ -24,11 +24,11 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   `group.add(light)` a `LightHandle` with `set(light)`, `light()`, `remove()` and `removed()`. `owner.clear()` and
   `group.clear()` take lights away together. Leaving a level clears every light; its handles go dead.
 - **A group's lights at once**: `group.set(List<? extends Light>)` makes the group's lights exactly those given, matched
-  by position with the group's lights in the order they were placed (a `List` since 16 November 2026, as a `HashSet`
+  by index with the group's lights in the order they were placed (a `List` since 16 November 2026, as a `HashSet`
   need not keep its order from one call to the next; `set(Collection)` stays, deprecated, a minor version): a light
-  moved, recoloured or dimmed keeps its place and fade, only positions added fade in and those dropped fade out, and an
+  moved, recoloured or dimmed keeps its place and fade, only indices added fade in and those dropped fade out, and an
   empty list clears the group. Setting a group's lights says it is alive, so it starts the group's lease over (decided
-  after a consumer's test the same night). It returns nothing (decided 15 November 2026): the positions are the
+  after a consumer's test the same night). It returns nothing (decided 15 November 2026): the indices are the
   identity, so a mod keeps no handles, a group cleared by its lease or by leaving a level takes the lights again as new
   at the next call, and a call makes no list of handles each tick. A consumer's own bookkeeping of handles, added,
   re-added and removed by index, becomes `group.set(lights);`. A group is given its lights one way, by `add` or by
@@ -69,7 +69,7 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   can be opened, so the integrated server's thread is always refused. Calls before Luminel starts are buffered, at most
   4096 lights and as many groups' settings (`PendingLights.MOST_KEPT`), past which calls are let go and the log says so
   once; on a server, where Luminel never starts, they are never drawn, and the bound keeps what a mod calling there
-  every tick leaves small. Changes between two passes are drawn together. A `set` is a write at each position, with no
+  every tick leaves small. Changes between two passes are drawn together. A `set` is a write at each index, with no
   scan of the group or the owner: 4,096 lamps, each a group setting its one light every tick, built afresh as the
   guide's lamp builds it, took 0.23 to 0.32 ms a tick in the calls alone (the median of 200 ticks, `SetCostTest`, on an
   M1 Max with a load average over 100 from other builds, 16 November 2026), 60 to 80 ns a lamp, the same light or a
@@ -127,11 +127,11 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   resource packs on contraptions, which Luminel could place itself, reading each contraption's blocks and transform
   by reflection as it reads Sable's ships; left until asked for.
 - **Whether a light was drawn** (decided 15 November 2026, after a consumer's test): `handle.drawn()` and
-  `group.drawn(position)` say whether a light is drawn, false past the cap, while a backend holds it back (a light with
+  `group.drawn(index)` say whether a light is drawn, false past the cap, while a backend holds it back (a light with
   shadows waiting for its first visibility volume, `Backend.showed`), where nothing draws and before Luminel starts, so
-  a mod keeps its fallback for each light missing rather than for all or none. The group answers by position, as `set`
+  a mod keeps its fallback for each light missing rather than for all or none. The group answers by index, as `set`
   matches, since lights given at once have no handles; no count or share is offered, as a mod asks of the lights it
-  cares about and nothing need be counted each frame. `handle.shown()` and `group.shown(position)` (decided 16 November
+  cares about and nothing need be counted each frame. `handle.shown()` and `group.shown(index)` (decided 16 November
   2026, by a panel on API stability, mod authors and engine cost) give the fade the light is drawn at, from 0 to 1, and
   0 wherever it is not drawn, so a mod cross-fades its fallback, drawing it at `1 - shown`, rather than switching it as
   the light comes and goes. `drawn()` is exactly `shown() > 0`, so a light taking its place on a frame with no time
@@ -265,7 +265,7 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   it stays its ticks from the first frame that draws it, then fades out over three as a removed light does (counted
   from the first frame that saw it until 16 November 2026, when a short flash with shadows was found to run out while
   its backend held it back for its first shadow; a flash waits so at most a second). It belongs
-  to its group (pose, priority, shadows, clearing, lease) but holds no position among its lights, so `set` leaves it
+  to its group (pose, priority, shadows, clearing, lease) but holds no index among its lights, so `set` leaves it
   be; before Luminel starts it is let go. Flicker and pulse on a light can come later, worked out in `Selection`.
 - **Smoothing between ticks** (decided 16 November 2026, by a panel on API stability, mod authors and engine cost):
   `group.smooth(boolean)`, on for every group, its default held by the registry's `Group` alone and no public
@@ -391,7 +391,7 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   alone and on no test framework, so a mod unit-tests its Luminel code without the game. `TestLuminel.start()` starts
   the API with the kit's engine in Luminel's place the first time in a JVM, the API starting once, and resets the kit
   on every later call, so a mod calls it before each test and its test classes share the JVM; the thread that first
-  calls it is the client's main thread from then on. The kit holds lights by owner, group and position with their
+  calls it is the client's main thread from then on. The kit holds lights by owner, group and index with their
   handles, settings (Luminel's defaults where none were given), leases and flashes, run down by `tick()`, notes each
   call, and answers the status and each light's fade as the test sets them: Luminel's own renderer drawing every light
   whole until told otherwise, and 0 for a light whose kind the status does not draw. A reset does what leaving a level

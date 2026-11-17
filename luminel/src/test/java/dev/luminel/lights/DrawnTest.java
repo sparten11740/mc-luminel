@@ -119,7 +119,7 @@ class DrawnTest {
             .filter(light -> light.flashTicks > 0).findFirst().orElseThrow();
         assertEquals(1F, flash.shownThisFrame(0F), CLOSE);
         assertEquals(1F / 3, lamps.shown(0), CLOSE, "the group's light fades in");
-        assertEquals(0F, lamps.shown(1), "the flash holds no position");
+        assertEquals(0F, lamps.shown(1), "the flash holds no index");
     }
 
     @Test

@@ -26,9 +26,9 @@ final class Group {
     final LightOwner owner;
     /** Its number among its owner's groups, from 1 in the order made, by which the reports tell them apart. */
     final int number;
-    /** The group's lights still placed, in the order they were placed, which is their position for its set. */
+    /** The group's lights still placed, in the order they were placed, which is their index for its set. */
     final List<PlacedLight> lights = new ArrayList<>();
-    /** The group's flashes still lit, apart from its lights, as they hold no position among them. */
+    /** The group's flashes still lit, apart from its lights, as they hold no index among them. */
     final List<PlacedLight> flashes = new ArrayList<>();
     /** Its lights and flashes in play, not set aside ({@link InPlay}), in no order. */
     final List<PlacedLight> playing = new ArrayList<>();

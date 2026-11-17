@@ -236,8 +236,8 @@ class KitContractTest {
         }
 
         @Override
-        public float shown(LightGroup group, int position) {
-            return registry.shown(group, position);
+        public float shown(LightGroup group, int index) {
+            return registry.shown(group, index);
         }
 
         @Override

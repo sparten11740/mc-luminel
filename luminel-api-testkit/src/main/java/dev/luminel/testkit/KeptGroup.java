@@ -10,12 +10,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * What the kit holds of a group: lights by position, flashes, settings (Luminel's defaults where not given) and lease.
+ * What the kit holds of a group: lights by index, flashes, settings (Luminel's defaults where not given) and lease.
  * Its set and lease copy Luminel's registry, which a test in Luminel's build holds it to.
  */
 final class KeptGroup {
     final LightOwner owner;
-    /** The group's lights in the order placed, which is their position for its set and shown. */
+    /** The group's lights in the order placed, which is their index for its set and shown. */
     final List<Placed> lights = new ArrayList<>();
     final List<Placed> flashes = new ArrayList<>();
     LightPriority priority;
@@ -65,7 +65,7 @@ final class KeptGroup {
     }
 
     /**
-     * Gives each position its light and places those beyond, starting the lease over, as the group's set does; the
+     * Gives each index its light and places those beyond, starting the lease over, as the group's set does; the
      * lights beyond those given are taken away and returned.
      */
     List<Placed> set(List<? extends Light> given) {
@@ -82,9 +82,9 @@ final class KeptGroup {
         return beyond;
     }
 
-    /** The light at that position, or null where the group has none. */
-    Placed at(int position) {
-        return position >= 0 && position < lights.size() ? lights.get(position) : null;
+    /** The light at that index, or null where the group has none. */
+    Placed at(int index) {
+        return index >= 0 && index < lights.size() ? lights.get(index) : null;
     }
 
     /** Takes the settings given, keeping those they do not give. */

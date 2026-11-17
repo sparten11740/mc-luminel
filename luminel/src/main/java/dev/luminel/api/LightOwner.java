@@ -37,7 +37,7 @@ public final class LightOwner {
     void logMixingOnce() {
         if (mixingLogged.compareAndSet(false, true)) {
             LuminelApi.LOG.log(System.Logger.Level.WARNING, modId + " gives a group of its lights both one by one, by"
-                + " add, and all at once, by set: set takes the places of the lights added, by position, so their"
+                + " add, and all at once, by set: set takes the places of the lights added, by index, so their"
                 + " handles draw the lights set or are removed. A group is given its lights one way.");
         }
     }

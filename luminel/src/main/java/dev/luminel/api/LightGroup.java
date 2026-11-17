@@ -46,8 +46,8 @@ public final class LightGroup {
     }
 
     /**
-     * Places a light and gives its handle. It takes the group's next position, the positions {@link #set(List)} counts
-     * by, so give a group its lights by handles or by {@code set}, not both (the log says so once for the mod). Past
+     * Places a light and gives its handle. It takes the group's next index, the indices {@link #set(List)} counts by,
+     * so give a group its lights by handles or by {@code set}, not both (the log says so once for the mod). Past
      * 4096 of a mod's lights, those farthest from the camera are kept but not drawn until the camera nears them; past
      * 65,536 a light is not placed, its handle comes back removed, nothing is thrown and the log says so once.
      */
@@ -60,10 +60,10 @@ public final class LightGroup {
     }
 
     /**
-     * Makes the group's lights exactly these: each replaces the light at the same position, counted in the order the
+     * Makes the group's lights exactly these: each replaces the light at the same index, counted in the order the
      * group's lights were placed (by {@link #add} or by this), as {@link LightHandle#set} would, without fading, eased
-     * while the group is {@link #smooth}. New positions fade in and those past the list's end fade out, so an
-     * empty list clears the group; handles at kept positions stay live. It starts the lease over, as {@link #renew()}
+     * while the group is {@link #smooth}. Lights at new indices fade in and those past the list's end fade out, so an
+     * empty list clears the group; handles at kept indices stay live. It starts the lease over, as {@link #renew()}
      * does. Give a group its lights this way or by handles, not both.
      *
      * <p>It costs well under a microsecond a light, so give the whole list every tick without comparing lights first:
@@ -77,7 +77,7 @@ public final class LightGroup {
     /**
      * Makes the group's lights exactly these, in the collection's order, as {@link #set(List)} does.
      *
-     * @deprecated Lights are matched by position, which an unordered collection such as a {@code HashSet} need not
+     * @deprecated Lights are matched by index, which an unordered collection such as a {@code HashSet} need not
      *     keep between calls: use {@link #set(List)}.
      */
     @Deprecated(since = "0.1.0-alpha.4", forRemoval = true)
@@ -98,7 +98,7 @@ public final class LightGroup {
      * Lights a light for a moment, with no handle: a muzzle flash, a spark, a spell's impact. It is drawn whole at once
      * (with shadows, once its shadow is worked out), stays that many client ticks from the first frame that draws it,
      * then fades out over three ticks. It takes the group's pose, priority and shadows and goes sooner if the group is
-     * cleared, its lease runs out or the level is left; it holds no position, so {@link #set(List)} leaves it be, but
+     * cleared, its lease runs out or the level is left; it holds no index, so {@link #set(List)} leaves it be, but
      * counts against the mod's lights. Before Luminel starts it is let go. Fewer than one tick is refused.
      */
     public void flash(Light light, int ticks) {
@@ -110,20 +110,20 @@ public final class LightGroup {
     }
 
     /**
-     * Whether the group's light at that position, counted from 0 as {@link #set(List)} counts, is drawn in this frame,
-     * {@code shown(position) > 0}, as {@link LightHandle#drawn()} says; false where the group has no light. A mod
+     * Whether the group's light at that index, counted from 0 as {@link #set(List)} counts, is drawn in this frame,
+     * {@code shown(index) > 0}, as {@link LightHandle#drawn()} says; false where the group has no light. A mod
      * setting its lights without handles keeps a fallback for each light that is not.
      */
-    public boolean drawn(int position) {
-        return shown(position) > 0;
+    public boolean drawn(int index) {
+        return shown(index) > 0;
     }
 
     /**
-     * The fade of the group's light at that position in this frame, from 0 to 1, as {@link LightHandle#shown()} says;
+     * The fade of the group's light at that index in this frame, from 0 to 1, as {@link LightHandle#shown()} says;
      * 0 where it is not drawn or the group has no light there.
      */
-    public float shown(int position) {
-        return LuminelApi.engine().shown(this, position);
+    public float shown(int index) {
+        return LuminelApi.engine().shown(this, index);
     }
 
     /**
@@ -178,7 +178,7 @@ public final class LightGroup {
 
     /**
      * Sets whether the group's lights' colour and intensity are eased between client ticks, from the last light set at
-     * each position in one tick to the last set in the next, so at most a tick behind. On by default, throughout a
+     * each index in one tick to the last set in the next, so at most a tick behind. On by default, throughout a
      * major version. Place, facing, cone and reach are never eased, added and removed lights still fade, and lights are
      * ranked at the cap as set. Off, each light is drawn exactly as set from the next frame, for a chase or a strobe.
      * A light moving between ticks follows a pose ({@link #follow}).

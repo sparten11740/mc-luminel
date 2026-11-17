@@ -20,8 +20,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * A group's lights given all at once, matched by position: a light recoloured keeps its place and fade, only positions
- * added or dropped fade in or out; a handle at a kept position stays live, one past the end is removed; an empty list
+ * A group's lights given all at once, matched by index: a light recoloured keeps its place and fade, only indices
+ * added or dropped fade in or out; a handle at a kept index stays live, one past the end is removed; an empty list
  * clears the group; and the deprecated set matches a collection in its order.
  */
 class GroupSetTest {
@@ -67,7 +67,7 @@ class GroupSetTest {
         strip.set(List.of(PointLight.at(1, 0, 0).colour(0x3366FF), PointLight.at(3, 0, 0), PointLight.at(4, 0, 0)));
         Map<Double, Float> fades = fadesByX(TestEngine.tickAndFrame(registry, 8));
         assertEquals(1F, fades.get(1.0), CLOSE, "kept");
-        assertEquals(1F, fades.get(3.0), CLOSE, "the second position moved, kept");
+        assertEquals(1F, fades.get(3.0), CLOSE, "the second index moved, kept");
         assertEquals(1F / 3, fades.get(4.0), CLOSE, "added, fading in");
         strip.set(List.of(PointLight.at(1, 0, 0)));
         fades = fadesByX(TestEngine.tickAndFrame(registry, 8));

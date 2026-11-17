@@ -222,10 +222,10 @@ public final class LightRegistry implements LightEngine {
     }
 
     @Override
-    public float shown(LightGroup group, int position) {
+    public float shown(LightGroup group, int index) {
         Group kept = groups.get(group);
-        boolean held = kept != null && position >= 0 && position < kept.lights.size();
-        return held ? kept.lights.get(position).shownThisFrame(fadeStepToNow()) : 0F;
+        boolean held = kept != null && index >= 0 && index < kept.lights.size();
+        return held ? kept.lights.get(index).shownThisFrame(fadeStepToNow()) : 0F;
     }
 
     /**

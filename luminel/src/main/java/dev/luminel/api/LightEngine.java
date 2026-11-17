@@ -19,7 +19,7 @@ public interface LightEngine {
     /** Replaces the light of the handle; nothing happens if it is removed. */
     void set(LightHandle handle, Light light);
 
-    /** Makes the group's lights exactly these, matched by position in placing order, and starts its lease over. */
+    /** Makes the group's lights exactly these, matched by index in placing order, and starts its lease over. */
     void set(LightGroup group, List<? extends Light> lights);
 
     /** Lights a light with no handle, whole, for that many ticks from the first frame drawing it, then fades it out. */
@@ -37,8 +37,8 @@ public interface LightEngine {
      */
     float shown(LightHandle handle);
 
-    /** The fade the group's light at that position, in the order placed, is drawn at in the frame being drawn, or 0. */
-    float shown(LightGroup group, int position);
+    /** The fade the group's light at that index, in the order placed, is drawn at in the frame being drawn, or 0. */
+    float shown(LightGroup group, int index);
 
     /** Whether the light of the handle is gone: removed, cleared, its lease run out or its level left. */
     boolean removed(LightHandle handle);

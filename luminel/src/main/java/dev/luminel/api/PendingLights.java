@@ -60,7 +60,7 @@ final class PendingLights implements LightEngine {
         }
     }
 
-    /** Matches the lights by position with those kept for the group; positions added past the bound are let go. */
+    /** Matches the lights by index with those kept for the group; lights added past the bound are let go. */
     @Override
     public synchronized void set(LightGroup group, List<? extends Light> given) {
         if (forwarded(engine -> engine.set(group, given))) {
@@ -106,10 +106,10 @@ final class PendingLights implements LightEngine {
 
     /** Nothing is drawn before Luminel starts. */
     @Override
-    public synchronized float shown(LightGroup group, int position) {
+    public synchronized float shown(LightGroup group, int index) {
         if (handedTo != null) {
             LuminelApi.checkThread();
-            return handedTo.shown(group, position);
+            return handedTo.shown(group, index);
         }
         return 0F;
     }
