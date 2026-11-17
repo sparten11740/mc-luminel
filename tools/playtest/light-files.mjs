@@ -64,23 +64,29 @@ function blueOverRed(region) {
   return Math.round(region.b - region.r);
 }
 
-/** The checks' own pack's folder in the run folder; refused where a pack of its name there is not theirs. */
-function testPackFolder(node) {
-  const folder = join(runDir(node), "resourcepacks", TEST_PACK);
+/** A pack of the checks' own, by its folder in the run folder; refused where a pack of its name there is not theirs. */
+export function testPackFolder(node, name = TEST_PACK, description = TEST_PACK_DESCRIPTION) {
+  const folder = join(runDir(node), "resourcepacks", name);
   const meta = join(folder, "pack.mcmeta");
-  if (existsSync(folder) && !(existsSync(meta) && readFileSync(meta, "utf8").includes(TEST_PACK_DESCRIPTION))) {
+  if (existsSync(folder) && !(existsSync(meta) && readFileSync(meta, "utf8").includes(description))) {
     throw new Error(`${folder} is not the checks' own pack, and they would replace it and then delete it: move it `
       + "out of the run folder first");
   }
   return folder;
 }
 
+/** Writes a pack's pack.mcmeta into its folder, for every version the nodes play. */
+export function writePackMeta(folder, description) {
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, "pack.mcmeta"), JSON.stringify({ pack: { description,
+    pack_format: 34, supported_formats: [34, 999], min_format: 34, max_format: 999 } }));
+}
+
 /** Writes the checks' pack into its folder with a light file of that name and text. */
 function writePack(folder, file, text) {
   const lights = join(folder, "assets", "luminel_test", "luminel", "lights");
   mkdirSync(lights, { recursive: true });
-  writeFileSync(join(folder, "pack.mcmeta"), JSON.stringify({ pack: { description: TEST_PACK_DESCRIPTION,
-    pack_format: 34, supported_formats: [34, 999], min_format: 34, max_format: 999 } }));
+  writePackMeta(folder, TEST_PACK_DESCRIPTION);
   writeFileSync(join(lights, file), text);
 }
 
@@ -124,7 +130,7 @@ function movingLightsPlaced(node, count) {
 }
 
 /** Runs a step that has the game load its resources, and waits until the packs' lights are read again. */
-function loadingResources(node, step) {
+export function loadingResources(node, step) {
   const before = must(node, "luminel:status").block_lights_read;
   must(node, step);
   for (let tries = 0; tries < RELOAD_TRIES; tries++) {

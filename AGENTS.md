@@ -248,6 +248,10 @@ the build: change the example and its copy together, and the guide's prose with 
   only the headroom the moonlight leaves, it kept under 80%.
 - `surface`: with each light keeping its own colour on every surface, the lime reddened at least as much as the pad and
   the black concrete's red rose as much.
+- `alpha`: a resource pack gives white concrete a yellow texture whose alpha is 254, the mark of a particle lit
+  already, taking the pad's blue from 97 to 104 down to 0: a red light reddens it by at least 40 (+95 on 1.21.11 and
+  1.21.1), where a pass leaving every such pixel alone read +0. Skipped from 26.1, where such a block is translucent
+  terrain.
 - `dim-wall`: in the closed room, a light block of level 5 at the foot of its grey concrete west wall, a red light of
   reach 8 two blocks before the wall, the wall read every eighth of a block along two rows at default and Moody
   brightness: red rises to 30 at least and no place steps more than 3.5 from the slope of the four round it (0.5 to

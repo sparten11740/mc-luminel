@@ -1,12 +1,16 @@
 // The checks of how Luminel's renderer shades light on a surface: overlapping lights' headroom, a light's strength on
 // a lit surface, the surface's own colour, and the game's fog over it.
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { crc32, deflateSync } from "node:zlib";
 import { must, send } from "../blockpilot.mjs";
+import { loadingResources, testPackFolder, writePackMeta } from "./light-files.mjs";
 import { renderDistance } from "./packs.mjs";
 import {
   addLight, buildRoom, CAMERA_HEIGHT, change, fillBlocks, layPad, layPatch, LIGHT_HEIGHT, LIT, onPad, over, PAD_HALF,
   photograph, pos, read, readPoints, ROOM_CAMERA_HEIGHT, ROOM_HALF, STILL, SURFACE, tint,
 } from "./pad.mjs";
-import { expect } from "./run.mjs";
+import { expect, skip } from "./run.mjs";
 
 // How many warm lights hang together, enough that adding them would clip every channel, and the least a channel must
 // stay below 255 under them.
@@ -64,6 +68,15 @@ const DARK_WALL_LIT = 70;
 // either side of them: read off the picture alone, its rounding divided by the game's light, it stepped 5 to 19.
 const DIM_WALL_LIT = 30;
 const DIM_WALL_STEP = 3.5;
+// The alpha check's pack, giving white concrete a yellow texture whose alpha is 254 of 255, as a cutout entity's texel
+// or a pack's may be, and the share of the pad's blue that texture must leave, showing the pack in use.
+const ALPHA_PACK = "luminel-test-alpha";
+const ALPHA_PACK_DESCRIPTION = "Luminel's play tests: white concrete at alpha 254";
+const ALPHA_TEXEL = [255, 255, 0, 254];
+const ALPHA_TEXTURE_SIDE = 16;
+const ALPHA_BLUE_KEPT = 0.5;
+// From 26.1 the game draws a block whose texture's alpha falls short of 255 as translucent terrain.
+const LAYERS_BY_TEXTURE = 26;
 
 /**
  * A blue lamp in a closed room of red wool, east of the start: how much bluer the floor under it turns, and its
@@ -140,6 +153,64 @@ function checkSurface(node, start) {
       + " surface's own colour",
     `redness: pad ${Math.round(tint(before.pad, "r"))} +${pad}, lime wool ${Math.round(tint(before.lime, "r"))} `
       + `+${lime}; red: pad +${padRed}, black concrete ${Math.round(before.black.r)} +${blackRed}`);
+}
+
+/** A chunk of a PNG file: its length, type, data and checksum. */
+function pngChunk(type, data) {
+  const body = Buffer.concat([Buffer.from(type), data]);
+  const framed = Buffer.alloc(body.length + 8);
+  framed.writeUInt32BE(data.length, 0);
+  body.copy(framed, 4);
+  framed.writeUInt32BE(crc32(body), body.length + 4);
+  return framed;
+}
+
+/** A PNG image of that side, every pixel the texel given as red, green, blue and alpha. */
+function plainPng(side, texel) {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(side, 0);
+  header.writeUInt32BE(side, 4);
+  header.set([8, 6], 8);
+  const row = Buffer.from([0, ...Array(side).fill(texel).flat()]);
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), pngChunk("IHDR", header),
+    pngChunk("IDAT", deflateSync(Buffer.concat(Array(side).fill(row)))), pngChunk("IEND", Buffer.alloc(0))]);
+}
+
+/** Writes the alpha check's pack into its folder. */
+function writeAlphaPack(folder) {
+  const textures = join(folder, "assets", "minecraft", "textures", "block");
+  mkdirSync(textures, { recursive: true });
+  writePackMeta(folder, ALPHA_PACK_DESCRIPTION);
+  writeFileSync(join(textures, "white_concrete.png"), plainPng(ALPHA_TEXTURE_SIDE, ALPHA_TEXEL));
+}
+
+/**
+ * The pad given a texture whose alpha is 254, which Luminel's particle shader marks particles with: lit as any other
+ * surface, in a frame drawing no such particle.
+ */
+function checkAlpha(node, start) {
+  if (Number(node.split(".")[0]) >= LAYERS_BY_TEXTURE) {
+    skip("alpha", "from 26.1 a block whose texture's alpha is under 255 is translucent terrain");
+    return;
+  }
+  const centre = layPad(node, start);
+  const spots = { pad: centre };
+  const pack = testPackFolder(node, ALPHA_PACK, ALPHA_PACK_DESCRIPTION);
+  writeAlphaPack(pack);
+  try {
+    const plain = read(node, "", spots);
+    loadingResources(node, `luminel:packs on ${ALPHA_PACK}`);
+    const before = read(node, "", spots);
+    expect(before.pad.b <= ALPHA_BLUE_KEPT * plain.pad.b, "the alpha check's pack yellows the pad",
+      `blue ${Math.round(plain.pad.b)} without it, ${Math.round(before.pad.b)} with it`);
+    const lit = read(node, addLight("alpha", over(spots.pad, LIGHT_HEIGHT), "red"), spots);
+    const redder = change(before, lit, "pad", "r");
+    expect(redder >= LIT, "a red light lights a surface whose texture's alpha is 254", `redness +${redder}`);
+  } finally {
+    send(node, "?luminel:light remove alpha");
+    loadingResources(node, `luminel:packs off ${ALPHA_PACK}`);
+    rmSync(pack, { recursive: true, force: true });
+  }
 }
 
 /**
@@ -288,6 +359,9 @@ export const CHECKS = [
     about: "a lone light keeps its strength on a surface the night already lights, as on a dark room's floor" },
   { name: "surface", needs: ["drawing", "own-shading"], run: checkSurface,
     about: "light takes on a surface's own colour: less on lime wool, little on black, all of it on the white pad" },
+  { name: "alpha", needs: ["drawing", "own-shading"], run: checkAlpha,
+    about: "a surface whose texture's alpha is 254, the mark of a particle lit already, is lit where no such particle "
+      + "was drawn" },
   { name: "dim-wall", needs: ["drawing", "own-shading"], run: checkDimWall,
     about: "a plain grey wall in a dim room reads smooth under a light, free of the picture's rounding contours" },
   { name: "dark-wall", needs: ["drawing", "own-shading"], run: checkDarkWall,
