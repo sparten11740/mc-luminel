@@ -1,7 +1,7 @@
 // The stand-in maths, the same on every version: the game's light with and without the blocks lights stand in for
-// (render.StandIns), and how those lights take their blocks' warm share of it over, turning the rest to their colour,
-// for the light shader's stand-in variant and the particle shader alike. Imported after game_light_grid.glsl, with
-// LUMINEL_STAND_IN defined and luminelGameLightWithoutTexel with it (light_inputs.glsl).
+// (render.StandIns), and how those lights take their blocks' warm share of it over, giving the rest back in their
+// colour, for the light shader's stand-in variant and the particle and hand shaders alike. Imported after
+// game_light_grid.glsl, with LUMINEL_STAND_IN defined and luminelGameLightWithoutTexel with it (light_inputs.glsl).
 #ifdef LUMINEL_STAND_IN
 // How far a stand-in light recolours its block's game light: this times its falloff, held to 1, so wholly out to three
 // quarters of its reach with 8, fading to the game's own colour at the reach.

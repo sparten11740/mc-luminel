@@ -148,7 +148,7 @@ public final class LightPipelines {
                 + (translucent ? "translucent" : "opaque") + "_particle" + (beforeLights ? "_before_lights" : "")))
             .withVertexShader(PARTICLE_SHADER)
             .withShaderDefine(ShaderContract.MAX_LIGHTS_DEFINE, LightBlocks.MAX_LIGHTS);
-        List<String> blocks = new ArrayList<>(Block.PARTICLES.stream().map(Block::shaderName).toList());
+        List<String> blocks = new ArrayList<>(Block.LIT_POINTS.stream().map(Block::shaderName).toList());
         if (beforeLights) {
             builder.withShaderDefine(ShaderContract.BEFORE_LIGHTS_DEFINE);
             blocks.add(ShaderContract.PARTICLE_CAMERA_BLOCK);
@@ -200,7 +200,7 @@ public final class LightPipelines {
             .withVertexShader(Identifier.withDefaultNamespace("core/screenquad"))
             .withFragmentShader(HAND_SHADER)
             .withShaderDefine(ShaderContract.MAX_LIGHTS_DEFINE, LightBlocks.MAX_LIGHTS);
-        read(builder, Block.PARTICLES.stream().map(Block::shaderName).toList(), ShaderContract.handSamplers());
+        read(builder, Block.LIT_POINTS.stream().map(Block::shaderName).toList(), ShaderContract.handSamplers());
         //? if <26.1 {
         builder.withDepthWrite(false).withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST);
         //?} else

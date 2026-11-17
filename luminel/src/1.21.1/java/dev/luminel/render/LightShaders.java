@@ -40,8 +40,8 @@ public final class LightShaders {
     public static final ResourceLocation PARTICLES = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID, "particle");
     /** The shader drawing the lightmap the first-person hand is drawn by ({@link HandLight}). */
     public static final ResourceLocation HAND = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID, "hand_light");
-    /** The blocks the particle shader reads, and the hand's: every block but the quad's. */
-    public static final Set<Block> PARTICLE_BLOCKS = EnumSet.complementOf(EnumSet.of(Block.QUAD));
+    /** The blocks the shaders lighting points read, the particles' and the hand's: every block but the quad's. */
+    public static final Set<Block> LIT_POINT_BLOCKS = EnumSet.complementOf(EnumSet.of(Block.QUAD));
     /** The kinds of uniform Veil passes over in a block when they come as an array. */
     private static final Set<Integer> KINDS_VEIL_KNOWS = Set.of(GL11.GL_INT, GL20.GL_INT_VEC2, GL20.GL_INT_VEC3,
         GL20.GL_INT_VEC4, GL11.GL_FLOAT, GL20.GL_FLOAT_VEC2, GL20.GL_FLOAT_VEC3, GL20.GL_FLOAT_VEC4, GL20.GL_FLOAT_MAT2,
@@ -81,12 +81,12 @@ public final class LightShaders {
 
     /** Takes the particle shader as the game has loaded it, checked for the blocks it reads. */
     public static void particlesLoaded(ShaderInstance shader) {
-        particles = checked(shader, PARTICLE_BLOCKS) ? shader : null;
+        particles = checked(shader, LIT_POINT_BLOCKS) ? shader : null;
     }
 
     /** Takes the hand's shader as the game has loaded it, checked for the blocks it reads; it has no projection. */
     public static void handLoaded(ShaderInstance shader) {
-        hand = fits(shader, PARTICLE_BLOCKS) ? shader : null;
+        hand = fits(shader, LIT_POINT_BLOCKS) ? shader : null;
     }
 
     /** The hand's shader, or null while it has not loaded. */

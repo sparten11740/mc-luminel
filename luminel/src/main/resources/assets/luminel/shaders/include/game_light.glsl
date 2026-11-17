@@ -101,7 +101,7 @@ vec4 luminelGameLightAt(vec3 viewPosition, vec3 worldNormal, vec3 gridPlace, vec
     if (near <= 0.0 || aboardShip) {
         return vec4(hanging, shade);
     }
-    vec3 place = gridPlace + cameraInGrid + float(LUMINEL_GAME_LIGHT_WINDOW * 4);
+    vec3 place = luminelInGrid(gridPlace, cameraInGrid);
     vec4 onFace = luminelGameLightOnFace(place, worldNormal);
     return vec4(mix(hanging, onFace.rgb / onFace.a, near), shade * mix(1.0, onFace.a, near));
 }
@@ -135,8 +135,7 @@ LuminelBlock luminelBlockColour(vec3 position, vec3 normal, vec3 scene, mat4 vie
         return LuminelBlock(vec3(0.0), 0.0, 0.0);
     }
     vec3 inside = position + normalize(position) * LUMINEL_SURFACE_BLOCK_ON - normal * LUMINEL_SURFACE_BLOCK_STEP;
-    vec3 place = luminelGridPlace(inside, viewToWorld, cameraFraction) + cameraInGrid
-        + float(LUMINEL_GAME_LIGHT_WINDOW * 4);
+    vec3 place = luminelInGrid(luminelGridPlace(inside, viewToWorld, cameraFraction), cameraInGrid);
     ivec3 texel = luminelGameLightPlace(ivec3(floor(place)));
     int entry = int(luminelGameLightLane(luminelSurfaceGridTexel(texel.xy), texel.z));
     if (entry == 0) {
@@ -196,7 +195,7 @@ LuminelGameLights luminelStandInLight(vec3 viewPosition, vec3 worldNormal, vec3 
     if (near <= 0.0) {
         return LuminelGameLights(vec4(vec3(0.0), shade), vec3(1.0), vec3(1.0));
     }
-    vec3 place = gridPlace + cameraInGrid + float(LUMINEL_GAME_LIGHT_WINDOW * 4);
+    vec3 place = luminelInGrid(gridPlace, cameraInGrid);
     ivec3 face;
     ivec3 across;
     ivec3 down;

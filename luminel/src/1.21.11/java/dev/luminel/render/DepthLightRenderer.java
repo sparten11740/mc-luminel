@@ -521,7 +521,7 @@ public final class DepthLightRenderer implements DepthGpu {
 
     /** Binds the lights' blocks as last written and the pass's textures a shader adding the lights reads. */
     private void bindLights(RenderPass drawn, Pass pass) {
-        for (Block block : Block.PARTICLES) {
+        for (Block block : Block.LIT_POINTS) {
             //? if <26.3 {
             drawn.setUniform(block.shaderName(), uniforms.get(block).currentBuffer());
             //?} else

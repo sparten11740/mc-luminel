@@ -1,6 +1,5 @@
-// The samplers every shader of Luminel's lights reads on every version, the light shader's and the particles'
-// (render.ShaderContract), and the texel readers occlusion.glsl and game_light_grid.glsl use; imported after
-// lighting.glsl and before them.
+// The samplers every shader of Luminel's lights reads on every version (render.ShaderContract), and the texel readers
+// occlusion.glsl and game_light_grid.glsl use; imported after lighting.glsl and before them.
 
 // A texel a tile, then a texel an entry (render.TiledLights).
 uniform sampler2D TileSampler;
@@ -23,8 +22,8 @@ vec4 luminelGameLightGridTexel(ivec2 texel) {
     return texelFetch(GameLightSampler, texel, 0);
 }
 
-// The light shader's stand-in variant, and the particle shader, which defines LUMINEL_STAND_IN itself, read the game's
-// light round the camera without the blocks lights stand in for too, laid out as the grid's texture.
+// The light shader's stand-in variant, and the particle and hand shaders, which define LUMINEL_STAND_IN themselves,
+// read the game's light round the camera without the blocks lights stand in for too, laid out as the grid's texture.
 #ifdef STAND_IN
 #define LUMINEL_STAND_IN
 #endif

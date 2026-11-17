@@ -86,8 +86,11 @@ public final class ShaderContract {
 
         /** The blocks of a shader that reads no ships' shadows. */
         public static final List<Block> WITHOUT_SHIPS = List.of(FRAME, LIGHTS, QUAD, SHADOWS);
-        /** The blocks the particle shader reads where it reads no ships' shadows: all but the quad's. */
-        public static final List<Block> PARTICLES = List.of(FRAME, LIGHTS, SHADOWS);
+        /**
+         * The blocks the shaders lighting points read, a particle's vertices and the hand's lightmap, where they read
+         * no ships' shadows: all but the quad's.
+         */
+        public static final List<Block> LIT_POINTS = List.of(FRAME, LIGHTS, SHADOWS);
 
         private final String shaderName;
         private final int bytes;

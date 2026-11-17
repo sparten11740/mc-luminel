@@ -25,7 +25,7 @@ class HandShaderTest {
     @Test
     void itDeclaresOnlyTheBlocksThePipelineBinds() throws IOException {
         Set<String> bound = new HashSet<>();
-        Block.PARTICLES.forEach(block -> bound.add(block.shaderName()));
+        Block.LIT_POINTS.forEach(block -> bound.add(block.shaderName()));
         Set<String> declared = ParticleShaderTest.declared(SHADER, ParticleShaderTest.BLOCK);
         declared.remove(Block.SHIP_SHADOWS.shaderName());
         assertEquals(bound, declared);

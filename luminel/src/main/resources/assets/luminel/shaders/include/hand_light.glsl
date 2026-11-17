@@ -27,10 +27,8 @@ vec3 luminelHandFacing(vec3 up) {
     return normalize(dot(ahead, ahead) > 1e-4 ? ahead : vec3(0.0, up.z, -up.y));
 }
 
-// A texel of the hand's lightmap: gameLight, the game's own there, with the lights reaching the eye added together as
-// the light shader adds them, each dimmed by its shadows and the player's body, no channel past white, and the share
-// of the blocks lights stand in for turned to their colour as on a particle; the game's alone at the block light
-// level, blockLevel, of a glowing thing.
+// A texel of the hand's lightmap: gameLight, the game's own, with the lights reaching the eye added as to a particle,
+// each dimmed by the player's body too; the game's alone at the block light level (blockLevel) of a glowing thing.
 vec4 luminelHandLight(vec4 gameLight, float blockLevel) {
     if (blockLevel >= LUMINEL_HAND_GLOWS_AT) {
         return gameLight;
@@ -42,17 +40,16 @@ vec4 luminelHandLight(vec4 gameLight, float blockLevel) {
     vec3 facing = luminelHandFacing(vec3(viewToWorld[0].y, viewToWorld[1].y, viewToWorld[2].y));
     LuminelVolumePlace at = luminelVolumePlace(eye, vec3(0.0), viewToWorld, cameraFraction);
     int mayBeShadowed = Frame[1].y != 0 ? luminelMayBeShadowed(at, Frame[11], Frame[1].w) : 0;
-    ivec3 inGrid = ivec3(floor(cameraFraction + intBitsToFloat(Frame[7].xyz) + float(LUMINEL_GAME_LIGHT_WINDOW * 4)));
-    ParticleLit hand = ParticleLit(vec3(0.0), vec3(0.0), gameLight.rgb, inGrid, false, gameLight.rgb, vec4(0.0),
-        vec3(0.0));
+    ivec3 inGrid = ivec3(floor(luminelInGrid(cameraFraction, intBitsToFloat(Frame[7].xyz))));
+    LitPoint hand = LitPoint(vec3(0.0), vec3(0.0), gameLight.rgb, inGrid, false, gameLight.rgb, vec4(0.0), vec3(0.0));
     LuminelStandInReach reach = luminelNoStandInReach();
     // Only the lights reaching round the camera, the first in the block, reach the eye.
     for (int light = 0; light < Frame[10].z; light++) {
-        addParticleLight(light, eye, at, mayBeShadowed, luminelHandShare(light, facing), hand, reach);
+        addLightToPoint(light, eye, at, mayBeShadowed, luminelHandShare(light, facing), hand, reach);
     }
     vec3 base = gameLight.rgb;
     if (hand.standsIn) {
-        base = particleStandInBase(hand, reach);
+        base = pointStandInBase(hand, reach);
     }
     return vec4(min(base + luminelTogether(hand.sum, hand.fourths), vec3(1.0)), gameLight.a);
 }

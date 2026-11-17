@@ -1,5 +1,5 @@
-// The uniform blocks every shader of Luminel's lights reads on every version, the light shader's and the particles',
-// as render.LightBlocks and render.VisibilityVolumes write them, and what reads a light out of them. Imported after
+// The uniform blocks every shader of Luminel's lights reads on every version, as render.LightBlocks and
+// render.VisibilityVolumes write them, and what reads a light out of them. Imported after
 // light_inputs.glsl and occlusion.glsl, with MAX_LIGHTS defined, and LUMINEL_SHIP_SHADOWS with MAX_SHIP_SHADOWS where a
 // version reads Sable's ships' shadows.
 

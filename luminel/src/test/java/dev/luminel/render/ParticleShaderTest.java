@@ -41,12 +41,12 @@ class ParticleShaderTest {
     @Test
     void itDeclaresOnlyTheBlocksThePipelineBinds() throws IOException {
         Set<String> bound = new HashSet<>();
-        Block.PARTICLES.forEach(block -> bound.add(block.shaderName()));
+        Block.LIT_POINTS.forEach(block -> bound.add(block.shaderName()));
         bound.add(Block.SHIP_SHADOWS.shaderName());
         bound.add(ShaderContract.PARTICLE_CAMERA_BLOCK);
         Set<String> declared = declared(SHADER, BLOCK);
         assertTrue(bound.containsAll(declared), "declared " + declared);
-        Block.PARTICLES.forEach(block -> assertTrue(declared.contains(block.shaderName()), block.shaderName()));
+        Block.LIT_POINTS.forEach(block -> assertTrue(declared.contains(block.shaderName()), block.shaderName()));
     }
 
     /** What a shader and the includes it imports declare, by a pattern's first group. */

@@ -38,6 +38,12 @@ float luminelGameLightByte(ivec3 block) {
     return luminelGameLightLane(luminelGameLightGridTexel(place.xy), place.z);
 }
 
+// A place in the grid's blocks, kept positive: place from the camera's block along the world's axes, as
+// luminelGridPlace gives it, cameraInGrid that block modulo the grid's edge.
+vec3 luminelInGrid(vec3 place, vec3 cameraInGrid) {
+    return place + cameraInGrid + float(LUMINEL_GAME_LIGHT_WINDOW * 4);
+}
+
 // A block's byte as its block and sky light levels.
 vec2 luminelGameLightLevels(float code) {
     float blockLevel = floor(code / 16.0);

@@ -441,7 +441,7 @@ public final class DepthLightRenderer implements DepthGpu {
         shader.setSampler(ShaderContract.GAME_LIGHT_SAMPLER, id(pass.gameLight()));
         shader.setSampler(ShaderContract.GAME_LIGHT_WITHOUT_SAMPLER,
             id(pass.standIn() ? pass.gameLightWithout() : pass.gameLight()));
-        for (Block block : LightShaders.PARTICLE_BLOCKS) {
+        for (Block block : LightShaders.LIT_POINT_BLOCKS) {
             GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, LightShaders.binding(block), uniforms[block.ordinal()]);
         }
         GlStateManager._glBindBuffer(GL31.GL_UNIFORM_BUFFER, 0);
@@ -523,7 +523,7 @@ public final class DepthLightRenderer implements DepthGpu {
     @Override
     public void lightHand(Pass pass) {
         ShaderInstance shader = LightShaders.hand();
-        if (pass == null || shader == null || !LightShaders.bindBlocks(shader, LightShaders.PARTICLE_BLOCKS)) {
+        if (pass == null || shader == null || !LightShaders.bindBlocks(shader, LightShaders.LIT_POINT_BLOCKS)) {
             HandLight.light(0);
             return;
         }

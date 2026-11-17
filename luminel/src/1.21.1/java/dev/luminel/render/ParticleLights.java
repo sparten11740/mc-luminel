@@ -31,7 +31,7 @@ public final class ParticleLights {
         ShaderInstance ours = LightShaders.particles();
         ShaderInstance game = RenderSystem.getShader();
         if (preparing == null || ours == null || game != GameRenderer.getParticleShader()
-            || !LightShaders.bindBlocks(ours, LightShaders.PARTICLE_BLOCKS)) {
+            || !LightShaders.bindBlocks(ours, LightShaders.LIT_POINT_BLOCKS)) {
             return;
         }
         preparing.run();
