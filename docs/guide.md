@@ -33,12 +33,17 @@ ordering = "NONE"
 side = "CLIENT"
 ```
 
+In `fabric.mod.json`:
+
 ```json
-"suggests": { "luminel": ">=0.1.0-alpha.8 <0.2.0-" }, "breaks": { "luminel": ">=0.2.0-" }
+"suggests": { "luminel": ">=0.1.0-alpha.8 <0.2.0-" },
+"breaks": { "luminel": ["<0.1.0-alpha.8", ">=0.2.0-"] }
 ```
 
-While Luminel is 0.x a minor version may change the API, so the range ends before the next minor. The lower bound is
-the version you compiled against, unless you check `LuminelApi.atLeast(major, minor)` before calling anything newer.
+The lower bound is the version you compiled against: alphas add calls, and `LuminelApi.atLeast(major, minor)` can't
+tell them apart. While Luminel is 0.x a minor version may change the API, so the range ends before 0.2. NeoForge
+sorts `0.2.0-alpha.1` before `0.2`, hence `0.2-alpha`, below every 0.2 build. Fabric never enforces `suggests`, so
+`breaks` holds both bounds: it breaks on either range in its list.
 
 Luminel's classes exist only where it is installed, so ask the loader first (`ModList.get().isLoaded("luminel")` or
 `FabricLoader.getInstance().isModLoaded("luminel")`) and keep every call to Luminel in classes reached only after that:

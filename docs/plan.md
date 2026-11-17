@@ -327,26 +327,28 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   that reads it, so the API's limits and defaults (`Light.MAX_REACH`, the `DEFAULT_*` values, `SpotLight.MAX_ANGLE`
   and the default cone) are set through a call (`Light.atRunTime`), and a mod reads those of the Luminel installed: the
   reach may rise to 64 under a mod compiled at 32. Mods compiled against an earlier alpha keep the values they inlined.
-- Consumers declare it optional, NeoForge `type="optional"` with a `versionRange`, Fabric `suggests` with `breaks`
-  past the range, and pin the range (decided 16 November 2026): during 0.x, when a minor version may change the API,
-  to the minor they compiled against, `[0.1.0-alpha,0.2-alpha)`, and `suggests` `>=0.1.0- <0.2.0-` with `breaks`
-  `>=0.2.0-`, for 0.1; from 1.0, when nothing public changes within a major version, to the major,
-  `[1.0.0-alpha,2-alpha)` and `>=1.0.0- <2.0.0-`. Each bound sits below its version's first alpha, as Maven and
-  Fabric both put a version's alphas before it: `[0.1.0-alpha,0.2)` would take 0.2's alphas, whose API may differ
-  (checked against Maven's `VersionRange`). The ranges documented until then ran to 1, which let a 0.x minor change
-  the API under a mod that had declared it. The lower bound is the version the mod compiled against, and every change
-  to the API raises the version, an alpha number while in alphas (the owner, 16 November 2026: the API changed all
-  night under 0.1.0-alpha.0, so a range from it admitted jars without what a consumer called); apiDump refuses to
-  write a changed API under the version the dump already names. 0.1.0-alpha.1 is the API as of that morning.
-  0.1.0-alpha.2 adds the moment after the lights (section 3). 0.1.0-alpha.3 changes no API, only the dump's text,
-  which now records sealed classes and deprecations. 0.1.0-alpha.4 reads the limits and defaults at run time, hands a
-  group's settings over as one value and sets a group's lights from a list. 0.1.0-alpha.5 changes only Luminel's own
-  side, `LightEngine`: `hasLights`, so that a group emptied by its owner, its lease or the level is not logged as given
-  lights both ways, and `GroupSettings.defaults()`, the one place a group's defaults are held, which the engine and
-  the test kit both start from. 0.1.0-alpha.6 adds the quads a mod draws at the moment after the lights (`LitQuads`,
-  section 3). 0.1.0-alpha.7 adds a handle for each drawing after the lights (`LitDrawing`, section 3), keeping the
-  call that returned none, deprecated. 0.1.0-alpha.8 adds the quads drawn once translucent blocks are
-  (`LitFrame.overlayQuads`, section 3).
+- Consumers declare it optional, NeoForge `type="optional"` with a `versionRange`, Fabric `suggests` with `breaks` on
+  either side of the range, and pin the range (decided 16 November 2026): during 0.x, when a minor version may change
+  the API, to the minor they compiled against, `[0.1.0-alpha,0.2-alpha)`, and `suggests` `>=0.1.0- <0.2.0-` with
+  `breaks` `["<0.1.0-alpha.N", ">=0.2.0-"]`, for 0.1; from 1.0, when nothing public changes within a major version, to
+  the major, `[1.0.0-alpha,2-alpha)` and `>=1.0.0- <2.0.0-`. Fabric never enforces `suggests`, so with `breaks` past the
+  range alone an older alpha loaded and drew nothing (a consumer, 17 November 2026); a list in `breaks` breaks on any of
+  its ranges (Fabric Loader's `ModDependencyImpl.matches`, checked against 0.16.14). Each bound sits below its version's
+  first alpha, as Maven and Fabric both put a version's alphas before it: `[0.1.0-alpha,0.2)` would take 0.2's alphas,
+  whose API may differ (checked against Maven's `VersionRange`). The ranges documented until then ran to 1, which let a
+  0.x minor change the API under a mod that had declared it. The lower bound is the version the mod compiled against,
+  and every change to the API raises the version, an alpha number while in alphas (the owner, 16 November 2026: the API
+  changed all night under 0.1.0-alpha.0, so a range from it admitted jars without what a consumer called); apiDump
+  refuses to write a changed API under the version the dump already names. 0.1.0-alpha.1 is the API as of that morning.
+  0.1.0-alpha.2 adds the moment after the lights (section 3). 0.1.0-alpha.3 changes no API, only the dump's text, which
+  now records sealed classes and deprecations. 0.1.0-alpha.4 reads the limits and defaults at run time, hands a group's
+  settings over as one value and sets a group's lights from a list. 0.1.0-alpha.5 changes only Luminel's own side,
+  `LightEngine`: `hasLights`, so that a group emptied by its owner, its lease or the level is not logged as given lights
+  both ways, and `GroupSettings.defaults()`, the one place a group's defaults are held, which the engine and the test
+  kit both start from. 0.1.0-alpha.6 adds the quads a mod draws at the moment after the lights (`LitQuads`, section 3).
+  0.1.0-alpha.7 adds a handle for each drawing after the lights (`LitDrawing`, section 3), keeping the call that
+  returned none, deprecated. 0.1.0-alpha.8 adds the quads drawn once translucent blocks are (`LitFrame.overlayQuads`,
+  section 3).
 - A compatibility gate (decided 15 November 2026): `luminel-api/api/luminel-api.api` holds the API's public and
   protected signatures, read from the compiled classes by the toolchain's javap with constants' values, a sealed
   class with what it permits and deprecations marked (javap's verbose text alone says them), each class's members
