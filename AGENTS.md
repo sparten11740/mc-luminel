@@ -216,7 +216,9 @@ the build: change the example and its copy together, and the guide's prose with 
   1.21.11, crossing 88 81 82 88. Drawn under the light instead, as a mod's renderer would without the moment, it
   flashed to 108 (played before the glow moved to the frame's quads, which cannot draw there). It then reads the
   glow blended (`blend=alpha`), which dims the pad's blue, and added (`blend=add`), which dims no channel (on 1.21.11
-  the pad 60,62,97, blended 128,51,69, added 149,73,103).
+  the pad 60,62,97, blended 128,51,69, added 149,73,103). Last, two glows overlapping, a blue square a block over a
+  red one, added nearest first, then the colours swapped: drawn back to front the pad reads bluer by 61 with the blue
+  above (on 1.21.11 82,26,133 against 112,26,102); drawn in the order added it read -61.
 - `fog` and `bloom` play with the test pack (`--renderer iris:luminel-test`) and the patched packs
   (`iris:photon+luminel`, `iris:makeup+luminel`); the far look is 190 blocks at 12 chunks. `bloom` is skipped where
   `tools/renderers.mjs` says the pack's bloom never carries a pool past its edge (Photon's is faint, MakeUp's takes only
@@ -357,9 +359,10 @@ the build: change the example and its copy together, and the guide's prose with 
   `luminel:contraption lamps on|off`, making smooth quartz a lamp on Create's contraptions assembled from then on, lit
   or put out, and `luminel:contraption world <x,y,z> <local x,y,z>`, where Create puts a place given in the
   coordinates of the contraption nearest the first; and
-  `luminel:glow over <x,y,z> [light=<name>] [quads=<count>] [blend=alpha|add]` and `luminel:glow off`, drawing a red
-  translucent square there as a mod draws its own glow, as quads of the frame announced after the lights, giving way
-  to the script's light named, so many squares side by side, blended over the picture or added to it; and
+  `luminel:glow over <x,y,z> [light=<name>] [quads=<count>] [blend=alpha|add] [colour=] [above=]` and `luminel:glow
+  off`, drawing a red translucent square there as a mod draws its own glow, as quads of the frame announced after the
+  lights, giving way to the script's light named, so many squares side by side, blended over the picture or added to
+  it, in another colour if given, with a square of the colour `above` a block over each, added first; and
   `luminel:watch start <x,y,z>` and `luminel:watch stop`, the second answering a row for each frame between
   them with the colour, intensity and fade the light at that place was handed to the backend with, how many blocks it
   was handed standing in for (`stands_in`), and the client tick and partial tick of the frame

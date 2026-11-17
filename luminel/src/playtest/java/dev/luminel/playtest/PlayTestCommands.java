@@ -292,6 +292,9 @@ public final class PlayTestCommands {
             .option("quads", "how many such squares, side by side in a square centred at <at>; 1 unless given",
                 ArgType.NUMBER)
             .option("blend", "alpha to blend the glow over the picture, add to add it; alpha unless given")
+            .option("colour", "the glow's colour, a name or rrggbb; red unless given")
+            .option("above", "the colour, a name or rrggbb, of a square a block above each, nearer a camera looking"
+                + " down and added first, as a mod adds its nearest first; none unless given")
             .help("from the next frame draws a red translucent square two blocks wide flat at <at>, as a mod draws"
                 + " its own glow: over Luminel's light, as quads of the frame the API announces (LitFrame.quads); off"
                 + " draws it no longer")
@@ -414,6 +417,11 @@ public final class PlayTestCommands {
         if (word == null) {
             return before == null ? Light.DEFAULT_COLOUR : before.colour();
         }
+        return parsedColour(word);
+    }
+
+    /** A colour named or given as rrggbb. */
+    private static int parsedColour(String word) throws CommandException {
         int rgb = Colours.parse(word);
         if (rgb < 0) {
             throw new CommandException("bad_colour", word);
@@ -625,9 +633,16 @@ public final class PlayTestCommands {
         } else {
             Position at = context.resolve(args.position("at"));
             int quads = Math.max(1, (int) args.numberOption("quads", 1));
-            glow.show(at.x(), at.y(), at.z(), args.option("light"), quads, ADD.equals(args.option("blend")));
+            glow.show(at.x(), at.y(), at.z(), args.option("light"), quads, ADD.equals(args.option("blend")),
+                glowColour(args, "colour", Glow.RED), glowColour(args, "above", null));
         }
         return Result.ok(new Fields().put("where", where).put("announced", glowDrawing.called()));
+    }
+
+    /** The colour, rrggbb, a glow's option asks for, or {@code otherwise}. */
+    private static Integer glowColour(Args args, String option, Integer otherwise) throws CommandException {
+        String word = args.option(option);
+        return word == null ? otherwise : Integer.valueOf(parsedColour(word));
     }
 
     /** Whether the lights are drawn under a shader pack: draw or skip. */

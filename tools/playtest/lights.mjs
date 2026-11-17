@@ -14,6 +14,10 @@ const MOVE_OFF = 3;
 const GLOW_HEIGHT = 0.02;
 const GLOW_SEEN = 20;
 const GLOW_OVER = 6;
+// How much bluer (its blue less its red) the pad must read under a blue glow above a red than under a red above a blue,
+// each added nearest first: drawn back to front, the alpha squared of the 510 between them (+62), and as much redder
+// drawn in the order added.
+const GLOW_NEARER_ON_TOP = 40;
 // How long frames are watched once a light is recoloured: the keyframe, the tick eased over and a frame after it.
 const WATCH = "5t";
 // The share of the way between colours a part-way frame lies within, and how far it may stray from its partial tick.
@@ -101,6 +105,12 @@ function checkGlow(node, start) {
     `glow +${Math.round(glow)} (${quads} quad), light +${Math.round(over.light)}, crossing `
     + `${over.samples.map(Math.round).join(" ")}`);
   glowAdded(node, centre);
+  glowsOverlapping(node, centre);
+}
+
+/** A colour read, as its red, green and blue rounded. */
+function rgb(seen) {
+  return ["r", "g", "b"].map((channel) => Math.round(seen[channel])).join(",");
 }
 
 /** The glow blended over the pad dims its blue; added to it, it dims no channel. */
@@ -110,11 +120,22 @@ function glowAdded(node, centre) {
   const blended = read(node, glow, { lit: centre }).lit;
   const added = read(node, `${glow} blend=add`, { lit: centre }).lit;
   must(node, "luminel:glow off");
-  const colour = (seen) => ["r", "g", "b"].map((channel) => Math.round(seen[channel])).join(",");
   expect(blended.b <= bare.b - STILL && ["r", "g", "b"].every((channel) => added[channel] >= bare[channel] - 1)
     && added.r >= bare.r + GLOW_SEEN,
     "a glow added to the picture reddens the pad and dims none of its channels, where blended over it dims its blue",
-    `pad ${colour(bare)}, blended ${colour(blended)}, added ${colour(added)}`);
+    `pad ${rgb(bare)}, blended ${rgb(blended)}, added ${rgb(added)}`);
+}
+
+/** Two blended glows overlapping, the nearer added first as a mod adds them: the nearer covers the farther. */
+function glowsOverlapping(node, centre) {
+  const glow = `luminel:glow over ${pos(over(centre, GLOW_HEIGHT))}`;
+  const blueAbove = read(node, `${glow} colour=ff0000 above=0000ff`, { lit: centre }).lit;
+  photograph(node, "glows-overlapping");
+  const redAbove = read(node, `${glow} colour=0000ff above=ff0000`, { lit: centre }).lit;
+  must(node, "luminel:glow off");
+  const bluer = (blueAbove.b - blueAbove.r) - (redAbove.b - redAbove.r);
+  expect(bluer >= GLOW_NEARER_ON_TOP, "of two glows overlapping, the nearer covers the farther, though added first",
+    `blue above red ${rgb(blueAbove)}, red above blue ${rgb(redAbove)}: bluer by ${Math.round(bluer)}`);
 }
 
 /** How far a colour, rrggbb, lies from red to blue: its blue over its red and blue together, 0 red to 1 blue. */
@@ -213,7 +234,8 @@ export const CHECKS = [
     about: "a light moved lights where it is now and no longer where it was" },
   { name: "fades", needs: ["drawing"], run: checkFades, about: "a removed light fades out over a few ticks, no pop" },
   { name: "glow", needs: ["drawing", "after-lights"], run: checkGlow,
-    about: "a mod's glow drawn as quads from the announced moment crosses with its light without a flash" },
+    about: "a mod's glow drawn as quads from the announced moment crosses with its light without a flash, and the "
+      + "nearer of two covers the farther" },
   { name: "smooth", needs: ["drawing"], run: checkSmooth,
     about: "a light recoloured is eased over the tick, frame by frame, unless its group is not smooth" },
   { name: "segment", needs: ["drawing", "own-shading"], run: checkSegment,

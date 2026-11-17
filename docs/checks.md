@@ -1072,6 +1072,35 @@ there, by the game's position-colour shader); lava, powder snow; a clean cost, w
 front.
 
 
+## Quads back to front, 17 Nov 2026
+
+Mods' quads are drawn back to front (docs/plan.md 3). `glow` now also lays a square a block over its own, added first
+as a mod adds its nearest: pure blue over pure red, then the colours swapped. The pad under them, red green blue,
+from the camera ten blocks up:
+
+| | Blue above red | Red above blue | Bluer, blue less red |
+| --- | --- | --- | --- |
+| 1.21.11 NeoForge | 82,26,133 | 112,26,102 | +61 |
+| 26.3 NeoForge | 82,26,134 | 112,26,103 | +61 |
+| 1.21.1 NeoForge | 83,26,130 | 114,26,99 | +62 |
+| 1.21.11, drawn in the order added | 112,26,102 | 82,26,133 | -61 |
+
+The difference is the squares' alpha squared times the 510 between pure blue and pure red, +62 either way round. The
+shots show the nearer blue square's rim round a purple overlap on 1.21.11 and 1.21.1. The rest of `glow` and
+`glow-fog` read as before: on 1.21.11 and 26.3 the glow +88, the light +88, water +56 and +33, blindness +68, +44 and
+0, noon +82 near and +0 from 248 blocks; on 1.21.1 +88, +88, +61, +28, +75, +44, 0, +82 and +22 from 186.
+
+The sort's cost on the processor, by `System.nanoTime` over runs of 100 frames, the glow's squares added row by row
+and seen from 48 blocks up, on 1.21.11 NeoForge at about 30 frames a second with other agents' clients running:
+
+| quads | 256 | 8,192 |
+| --- | --- | --- |
+| radix sort, as landed, ms | 0.011 | 0.20 |
+| `Arrays.sort` over the same keys, ms | 0.014 | 0.38 |
+| upload and draw, ms | 0.022 | 0.045 to 0.057 |
+
+Not played: Fabric, Sodium, a shader pack; overlapping quads of two mods' calls.
+
 ## Lights of many colours, added up, 17 Nov 2026
 
 `colours` (docs/plan.md 5): the hall of white concrete under six strips, each surface read a block from its own strip,
