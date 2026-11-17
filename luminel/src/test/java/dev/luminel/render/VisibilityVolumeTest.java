@@ -355,7 +355,7 @@ class VisibilityVolumeTest {
         assertEquals(0F, volume.shareAt(3, Y + 2, 2), CLOSE, "the slab's open half, over it");
         assertEquals(0F, volume.shareAt(3, Y + 3, 2), CLOSE, "the room over it");
         assertEquals(0F, volume.shareAt(0, Y + 4, 0), CLOSE, "straight over the light");
-        assertEquals(0.5F, volume.openAt(3, Y + 2, 2), CLOSE, "the slab's cell lets in what it leaves open");
+        assertEquals(0xF0 | 0xF8 << 8 | 0xF0 << 16, volume.openBoxAt(3, Y + 2, 2), "the slab's open box, its top half");
     }
 
     @Test
@@ -445,13 +445,27 @@ class VisibilityVolumeTest {
     }
 
     @Test
-    void aSlabsCellIsReadByWhatItLeavesOpen() {
+    void aPlaceUnderASlabReadsNoneOfItsOpenHalf() {
         shape(-8, Y, -8, 8, Y, 8, bottomSlab);
         VisibilityVolume under = worked(point(0.5, Y - 1.5, 0.5, 8));
-        assertEquals(0.55F / 0.775F, read(under, 2.5, Y - 0.05, 0.5), CLOSE,
-            "a wall's top just under the floor, the slab's dark open half weighed by half");
+        assertEquals(1F, read(under, 2.5, Y - 0.05, 0.5), CLOSE, "a wall's top just under the floor, lit from under it");
         VisibilityVolume over = worked(point(0.5, Y + 2.5, 0.5, 8));
         assertEquals(1F, read(over, 2.5, Y + 1, 0.5), CLOSE, "the slab's top, half a block off it");
+        assertEquals(0F, read(over, 2.5, Y - 0.05, 0.5), CLOSE, "just under the floor, none from over it");
+        VisibilityVolume lying = worked(point(0.5, Y + 0.55, 0.5, 8));
+        assertEquals(0F, read(lying, 2.5, Y - 0.1, 0.5), CLOSE, "nor from a light lying on it");
+    }
+
+    @Test
+    void aPartialVolumesTexelHoldsACellsShareAndOpenBox() {
+        shape(3, Y, 0, 3, Y, 0, stairs);
+        fill(-3, Y, 0, -3, Y, 0);
+        VisibilityVolume volume = worked(point(0.5, Y + 0.5, 0.5, 8));
+        assertTrue(volume.partial());
+        assertEquals(0x70 | 0xF8 << 8 | 0xF0 << 16, shapes.openBox(stairs), "the stairs' open quarter, west and up");
+        assertEquals(255 | shapes.openBox(stairs) << 8, texel(volume, 3, Y, 0), "the stairs, all of the light seen");
+        assertEquals(255 | BlockShapes.WHOLE_BOX << 8, texel(volume, 1, Y, 0), "open air, its whole block open");
+        assertEquals(0, texel(volume, -3, Y, 0), "a solid block, nothing open");
     }
 
     @Test
@@ -531,27 +545,46 @@ class VisibilityVolumeTest {
     }
 
     /**
-     * The share the shader reads at a place within reach: between the eight cells round it, counting only those that
-     * let light through, a cell beyond the box read as the box's nearest, and none among cells that all stop light.
+     * The share the shader reads at a place within reach: between the eight cells round it, each weighed by how much of
+     * its open box the block-wide footprint round the place covers (the whole block for open air, none for a cell that
+     * stops light), the place held within the box's cells' middles, and none among cells that all stop light.
      */
     private static float read(VisibilityVolume volume, double px, double py, double pz) {
-        double cx = Math.min(Math.max(px - volume.leastX - 0.5, 0), volume.sizeX - 1);
-        double cy = Math.min(Math.max(py - volume.leastY - 0.5, 0), volume.sizeY - 1);
-        double cz = Math.min(Math.max(pz - volume.leastZ - 0.5, 0), volume.sizeZ - 1);
+        double[] at = {held(px - volume.leastX, volume.sizeX), held(py - volume.leastY, volume.sizeY),
+            held(pz - volume.leastZ, volume.sizeZ)};
+        int[] size = {volume.sizeX, volume.sizeY, volume.sizeZ};
         double share = 0;
         double open = 0;
         for (int corner = 0; corner < 8; corner++) {
-            int x = Math.min((int) cx + (corner & 1), volume.sizeX - 1);
-            int y = Math.min((int) cy + (corner >> 1 & 1), volume.sizeY - 1);
-            int z = Math.min((int) cz + (corner >> 2), volume.sizeZ - 1);
-            double weight = Math.abs(1 - (corner & 1) - (cx - (int) cx)) * Math.abs(1 - (corner >> 1 & 1)
-                - (cy - (int) cy)) * Math.abs(1 - (corner >> 2) - (cz - (int) cz));
-            float seen = volume.shareAt(volume.leastX + x, volume.leastY + y, volume.leastZ + z);
-            float lets = volume.openAt(volume.leastX + x, volume.leastY + y, volume.leastZ + z);
-            share += weight * lets * seen;
-            open += weight * lets;
+            int[] near = new int[3];
+            int[] cell = new int[3];
+            for (int axis = 0; axis < 3; axis++) {
+                near[axis] = (int) Math.floor(at[axis] - 0.5) + (corner >> axis & 1);
+                cell[axis] = Math.min(near[axis], size[axis] - 1);
+            }
+            int box = volume.openBoxAt(volume.leastX + cell[0], volume.leastY + cell[1], volume.leastZ + cell[2]);
+            double weight = box == 0 ? 0 : covered(at, near, box);
+            share += weight * volume.shareAt(volume.leastX + cell[0], volume.leastY + cell[1], volume.leastZ + cell[2]);
+            open += weight;
         }
         return open > 1.0 / 64 ? (float) (share / open) : 0F;
+    }
+
+    /** A place along an axis, in cells from the box's least corner, held between its first and last cells' middles. */
+    private static double held(double at, int size) {
+        return Math.min(Math.max(at, 0.5), size - 0.5);
+    }
+
+    /** How much of an open box, packed a byte an axis, at a cell, the block-wide footprint round a place covers. */
+    private static double covered(double[] at, int[] cell, int box) {
+        double covered = 1;
+        for (int axis = 0; axis < 3; axis++) {
+            int bytes = box >> 8 * axis & 0xFF;
+            double low = cell[axis] + (bytes & 15) / 16.0;
+            double high = cell[axis] + ((bytes >> 4) + 1) / 16.0;
+            covered *= Math.max(0, Math.min(at[axis] + 0.5, high) - Math.max(at[axis] - 0.5, low));
+        }
+        return covered;
     }
 
     /** Sets that many random blocks solid in a box clear of the lights, given by its least and most block. */

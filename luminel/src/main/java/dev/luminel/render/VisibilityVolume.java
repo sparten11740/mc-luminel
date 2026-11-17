@@ -26,8 +26,11 @@ import java.util.function.LongSupplier;
  * own side of it.
  *
  * <p>A block stopping light only in part ({@link BlockShapes}), a snow layer, a slab, stairs or a closed door, stops a
- * ray only where the ray crosses its shape. Its cell's share is seen from the middle of its open part, and its texel
- * lets light in by the share of the block left open, so the eight cells round a place weigh it by that.
+ * ray only where the ray crosses its shape, and its cell's share is seen from the middle of its open part. A box
+ * holding one is {@link #partial}: each texel holds one cell, its share and then the box its open part fills, so the
+ * shader weighs each of the eight cells round a place by how much of that box the block round the place covers, and a
+ * place past a slab's solid half reads nothing of its open half. A partial box holding glass too keeps the boxes in a
+ * second layer of texels under the colours.
  */
 final class VisibilityVolume {
     /** How far before a facing light's stretch it shines from, in blocks: the shader's LUMINEL_FACING_LIFT. */
@@ -193,7 +196,12 @@ final class VisibilityVolume {
     }
 
     int height() {
-        return rows * sizeY;
+        return rows * sizeY * (coloured && shaped ? 2 : 1);
+    }
+
+    /** Whether the box holds a block stopping light only in part, so its texels hold each cell's open box. */
+    boolean partial() {
+        return shaped;
     }
 
     /** Whether work has begun and not yet finished. */
@@ -1026,10 +1034,11 @@ final class VisibilityVolume {
         }
         texels.clear().limit(bytes);
         int rowBytes = width() * TEXEL_BYTES;
+        int boxesBytes = coloured && shaped ? rows * sizeY * rowBytes : 0;
         for (int z = 0; z < sizeZ; z++) {
             int sliceStart = z / columns * sizeY * rowBytes + z % columns * sizeX * TEXEL_BYTES;
             for (int y = 0; y < sizeY; y++) {
-                writeRow(z, y, sliceStart + y * rowBytes);
+                writeRow(z, y, sliceStart + y * rowBytes, boxesBytes);
             }
         }
     }
@@ -1039,14 +1048,20 @@ final class VisibilityVolume {
         if (closed(flags[cell])) {
             return 0;
         }
-        int share = times(shares[cell] & FULL, openOf(cell));
+        int share = shares[cell] & FULL;
         int seen = seenTints[cell];
-        return times(share, seen >> 16) | times(share, seen >> 8) << 8 | times(share, seen) << 16 | openOf(cell) << 24;
+        return times(share, seen >> 16) | times(share, seen >> 8) << 8 | times(share, seen) << 16 | FULL << 24;
     }
 
-    /** How much of a cell's block lets light in, 0 to 255: all of it, or the open share of a part-filled block's. */
-    private int openOf(int cell) {
-        return (flags[cell] & SHAPED) != 0 ? named.openShare(cellShapes[cell] & 0xFF) : FULL;
+    /**
+     * The box a cell's open part fills, packed as {@link BlockShapes#openBox} packs one: none for a cell letting no
+     * light in, a part-filled block's own, and the whole block for any other.
+     */
+    private int openBoxOf(int cell) {
+        if (closed(flags[cell])) {
+            return 0;
+        }
+        return (flags[cell] & SHAPED) != 0 ? named.openBox(cellShapes[cell] & 0xFF) : BlockShapes.WHOLE_BOX;
     }
 
     /** A share times a channel's byte, as a byte. */
@@ -1054,21 +1069,35 @@ final class VisibilityVolume {
         return (share * (channel & FULL) + FULL / 2) / FULL;
     }
 
-    private void writeRow(int z, int y, int start) {
+    /** Writes a row of a slice's texels from {@code start}, and its cells' open boxes {@code boxes} bytes after. */
+    private void writeRow(int z, int y, int start, int boxes) {
         int cell = (z * sizeY + y) * sizeX;
         int above = z + 1 < sizeZ ? sizeX * sizeY : 0;
         for (int x = 0; x < sizeX; x++, cell++) {
-            int texel = coloured ? colouredTexel(cell) : layer(cell) | layer(cell + above) << 16;
-            texels.putInt(start + x * TEXEL_BYTES, texel);
+            texels.putInt(start + x * TEXEL_BYTES, texelOf(cell, above));
+            if (boxes > 0) {
+                texels.putInt(start + boxes + x * TEXEL_BYTES, openBoxOf(cell) << Byte.SIZE);
+            }
         }
     }
 
     /**
-     * A cell's two bytes of a texel: its share times how much of it lets light in, then how much does
-     * ({@link #openOf}), none where it lets none in.
+     * A cell's texel: in a coloured box its colour; in a partial one its share, then its open box; in any other its two
+     * bytes and those of the cell {@code above} it in the next slice.
      */
+    private int texelOf(int cell, int above) {
+        if (coloured) {
+            return colouredTexel(cell);
+        }
+        if (shaped) {
+            return closed(flags[cell]) ? 0 : shares[cell] & FULL | openBoxOf(cell) << Byte.SIZE;
+        }
+        return layer(cell) | layer(cell + above) << 16;
+    }
+
+    /** A cell's two bytes of a texel: its share where it lets light through, then whether it does. */
     private int layer(int cell) {
-        return closed(flags[cell]) ? 0 : times(shares[cell] & FULL, openOf(cell)) | openOf(cell) << 8;
+        return closed(flags[cell]) ? 0 : shares[cell] & FULL | FULL << 8;
     }
 
     /**
@@ -1135,10 +1164,9 @@ final class VisibilityVolume {
         return (flags[index(x - leastX, y - leastY, z - leastZ)] & SOLID) != 0;
     }
 
-    /** How much a block, by its world coordinates, lets light in as the texels hold it, 0 to 1, once worked out. */
-    float openAt(int x, int y, int z) {
-        int cell = index(x - leastX, y - leastY, z - leastZ);
-        return closed(flags[cell]) ? 0F : openOf(cell) / (float) FULL;
+    /** The box a block's open part fills, by its world coordinates, as the texels hold it ({@link #openBoxOf}). */
+    int openBoxAt(int x, int y, int z) {
+        return openBoxOf(index(x - leastX, y - leastY, z - leastZ));
     }
 
     /** What each channel of the light keeps through glass on the way to a block, 0xRRGGBB, once the work is done. */

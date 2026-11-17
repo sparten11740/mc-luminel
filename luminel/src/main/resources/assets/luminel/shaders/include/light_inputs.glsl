@@ -3,7 +3,8 @@
 
 // A texel a tile, then a texel an entry (render.TiledLights).
 uniform sampler2D TileSampler;
-// The lights' visibility volumes, two slices of cells a texel, filtered linearly (render.VisibilityVolumes).
+// The lights' visibility volumes, two slices of cells a texel, or one cell, filtered linearly
+// (render.VisibilityVolumes).
 uniform sampler2D VolumeSampler;
 // The game's light round the camera, a byte a block (render.GameLightGrid).
 uniform sampler2D GameLightSampler;
@@ -13,8 +14,8 @@ vec4 luminelVolumeTexel(vec2 place) {
     return texture(VolumeSampler, place / vec2(textureSize(VolumeSampler, 0)));
 }
 
-// A texel of the volumes' texture as it is, where the mask lies in it (render.ShadowMask).
-vec4 luminelMaskTexel(ivec2 texel) {
+// A texel of the volumes' texture as it is: a cell of a volume holding open boxes, or the mask (render.ShadowMask).
+vec4 luminelVolumeTexelAt(ivec2 texel) {
     return texelFetch(VolumeSampler, texel, 0);
 }
 

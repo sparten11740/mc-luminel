@@ -9,8 +9,8 @@ import java.util.Map;
 /**
  * The shapes of the blocks that stop light only in part, as the occlusion grids hold them, a byte a block naming one
  * ({@link #NONE} for none): a snow layer's height, a slab's half, a stair's steps, a door's or trapdoor's plate. Each
- * is its boxes in sixteenths of a block, the share of its block left open, and a point in that open part, from which
- * the block's share of a light is worked out. A shape is named once, the first time a block shows it.
+ * is its boxes in sixteenths of a block, the box its open part fills, and a point in that open part, from which the
+ * block's share of a light is worked out. A shape is named once, the first time a block shows it.
  */
 final class BlockShapes {
     /** No shape: a block that lets light through, or stops it whole. */
@@ -21,13 +21,18 @@ final class BlockShapes {
     private static final int MOST = 255;
     /** A block's edge in sixteenths, the step of the boxes and of the points sampled for the open part. */
     private static final int SIXTEENTHS = 16;
-    /** The most a byte holds, standing for a whole block left open. */
-    private static final int FULL = 255;
+    /** A nibble's bits, as an open box packs each end of each axis. */
+    private static final int NIBBLE = 4;
+    /**
+     * The open box of a block filled by nothing: from 0 to 16 sixteenths along each axis, packed as
+     * {@link #openBox} packs one.
+     */
+    static final int WHOLE_BOX = 0xF0F0F0;
 
     /** Each shape's boxes, by its name less one. */
     private final List<byte[]> boxes = new ArrayList<>();
-    /** Each shape's open share, 1 to 255, and its open point in blocks from its block's least corner, x, y, z. */
-    private final List<Integer> openShares = new ArrayList<>();
+    /** Each shape's open box ({@link #openBox}), and its open point in blocks from its block's least corner, x, y, z. */
+    private final List<Integer> openBoxes = new ArrayList<>();
     private final List<double[]> openPoints = new ArrayList<>();
     /** The names of the shapes seen, by their boxes. */
     private final Map<String, Integer> names = new HashMap<>();
@@ -47,7 +52,7 @@ final class BlockShapes {
             return NONE;
         }
         boxes.add(shape.clone());
-        openShares.add(Math.max(1, Math.round(open * (float) FULL / (SIXTEENTHS * SIXTEENTHS * SIXTEENTHS))));
+        openBoxes.add(openBoxOf(shape));
         openPoints.add(openPoint(shape));
         names.put(key, boxes.size());
         return boxes.size();
@@ -58,9 +63,12 @@ final class BlockShapes {
         return boxes.get(name - 1);
     }
 
-    /** The share of a shape's block left open, 1 to 255. */
-    int openShare(int name) {
-        return openShares.get(name - 1);
+    /**
+     * The box a shape's open part fills, the least and most sixteenth of its open cubes along each axis: along x its
+     * least in the low nibble and its most, less one, in the high one, then y in the next byte and z in the third.
+     */
+    int openBox(int name) {
+        return openBoxes.get(name - 1);
     }
 
     /** A point in a shape's open part, in blocks from its block's least corner: x, y, z. */
@@ -83,6 +91,24 @@ final class BlockShapes {
         return x > shape[box] / (double) SIXTEENTHS && x < shape[box + 3] / (double) SIXTEENTHS
             && y > shape[box + 1] / (double) SIXTEENTHS && y < shape[box + 4] / (double) SIXTEENTHS
             && z > shape[box + 2] / (double) SIXTEENTHS && z < shape[box + 5] / (double) SIXTEENTHS;
+    }
+
+    /** The box a shape's open sixteenth cubes fill, packed as {@link #openBox} gives it. */
+    private static int openBoxOf(byte[] shape) {
+        int[] least = {SIXTEENTHS, SIXTEENTHS, SIXTEENTHS};
+        int[] most = {0, 0, 0};
+        for (int at = 0; at < SIXTEENTHS * SIXTEENTHS * SIXTEENTHS; at++) {
+            int[] cube = {at % SIXTEENTHS, at / SIXTEENTHS % SIXTEENTHS, at / (SIXTEENTHS * SIXTEENTHS)};
+            if (!inside(shape, sample(cube[0]), sample(cube[1]), sample(cube[2]))) {
+                Arrays.setAll(least, axis -> Math.min(least[axis], cube[axis]));
+                Arrays.setAll(most, axis -> Math.max(most[axis], cube[axis]));
+            }
+        }
+        int packed = 0;
+        for (int axis = 0; axis < 3; axis++) {
+            packed |= (least[axis] | most[axis] << NIBBLE) << axis * Byte.SIZE;
+        }
+        return packed;
     }
 
     /** How many of a block's sixteenth cubes a shape leaves open, by their middles. */

@@ -78,8 +78,9 @@ the build: change the example and its copy together, and the guide's prose with 
   or not; glass tinting what lies beyond it, once for a run of like glass, never the room a strip lying on it faces,
   the clear box and the mask stopping at it; slabs, stairs, snow, doors and trapdoors stopping a ray only where it
   crosses their shapes, a light lying on a slab lighting the room it lies in and not the one under it, one inside a
-  shape shining from the open side nearest it, a part-filled cell seen from its open part and read by its open share,
-  so a wall over snow reads as over bare ground), the shapes' names, open shares and open points, glass's tint from
+  shape shining from the open side nearest it, a part-filled cell seen from its open part and its texel holding the
+  box that part fills, read by how much of it a place's block covers, so a wall over snow reads as over bare ground
+  and none under a slab its open half), the shapes' names, open boxes and open points, glass's tint from
   its sprite, how they are kept (entries, the frame's
   budget, worked out again only as a light moves or a block in its box changes, the old one shown meanwhile, glass
   placed or broken among them, kept a while once not drawn), where they lie
@@ -700,9 +701,12 @@ the build: change the example and its copy together, and the guide's prose with 
   a ray tinted once for each run of like glass it crosses, as the game draws no face between, and the glass's own
   cells letting no place read past them, so a pane lit from one side shows that side's light on it (bit 30 of its
   entry's place); a block that stops light only in part stops a ray only where the ray crosses its shape's boxes, its
-  cell's share is seen from the middle of its open part and its texel lets light in by its open share, so a light
-  lying on a slab shines up and not through it, and a wall over snow reads the light down to the snow; a light within
-  a shape shines from just past the nearest face of its box that leads out; and
+  cell's share is seen from the middle of its open part, and a volume holding one is partial (bit 31 of its entry's
+  place, 1 in a ship entry's third int): a texel a cell, its share and then the box its open part fills, a coloured
+  one's boxes in a second layer under its colours, so the shader weighs each of the eight cells round a place by how
+  much of its open box the block round the place covers; a light lying on a slab shines up and not through it, a wall
+  over snow reads the light down to the snow, and no place under a slab reads its open half; a light within a shape
+  shines from just past the nearest face of its box that leads out; and
   `render/VisibilityVolumes` the volumes a renderer keeps (by the `DrawnLight` object, which stays the same while a
   light is placed), worked out again only as a light moves an eighth of a block or a block in its box changes, within a
   millisecond a frame, packed into one RGBA8 texture by `render/VisibilityAtlas`, with each light's entry for the
@@ -949,8 +953,9 @@ the build: change the example and its copy together, and the guide's prose with 
   again and links it, then looks up every uniform the program has. So the 1.21.1 shaders, with what they import from
   the shared tree, the light shader's body among it, declare no function without its body (Veil's writer throws on
   one, so the shared includes declare none: the readers they call are defined before them), use no while loop
-  (written out without its semicolons) and no increment as a statement of its own (`at++;` is written out without
-  its semicolon, so `at += 1;`), and keep every uniform block to arrays of two or more ints, floats, their vectors or
+  (written out without its semicolons), no increment as a statement of its own (`at++;` is written out without
+  its semicolon, so `at += 1;`), no `?:` inside another expression (written out without its brackets, so `a * (b ?
+  c : d)` becomes `a * b ? c : d`), and keep every uniform block to arrays of two or more ints, floats, their vectors or
   float matrices:
   a lone member, or an array of structs, is warned of member by member at every link. A block is declared as rows
   (`ivec4 Frame[12]`, `ivec4 Shadows[MAX_LIGHTS * 3]`, `ivec4 ShipShadows[MAX_SHIP_SHADOWS * 6]`) in the bytes the
@@ -986,7 +991,8 @@ the build: change the example and its copy together, and the guide's prose with 
   (none inside the light's clear box), two for a light whose volume holds glass (and for one standing in there up to
   six: shaded again where glass has tinted what it delivers, and read once more for its hue where its reach is
   summed), and one more for a light a ship may shadow; a box without glass reads no tint, and slabs, stairs, snow,
-  doors and trapdoors cost the march a test against their boxes where a ray crosses one, and the shader nothing. The
+  doors and trapdoors cost the march a test against their boxes where a ray crosses one, and a light whose volume
+  holds them eight texels where one would do, there alone. The
   packs' block lights cost
   nothing while no pack lists a block or no backend draws; otherwise sections
   are read and lights placed within 0.3 ms a frame (a section being read, or sixteen lights being placed, may run
