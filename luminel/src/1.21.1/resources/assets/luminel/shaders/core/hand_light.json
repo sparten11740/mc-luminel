@@ -5,6 +5,7 @@
         { "name": "LightmapSampler" },
         { "name": "TileSampler" },
         { "name": "VolumeSampler" },
-        { "name": "GameLightSampler" }
+        { "name": "GameLightSampler" },
+        { "name": "GameLightWithoutSampler" }
     ]
 }

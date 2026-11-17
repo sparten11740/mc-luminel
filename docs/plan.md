@@ -1151,24 +1151,27 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   (`luminelTogether`), each by its falloff, facing and cone from every side and dimmed by its shadows at the eye, as a
   particle's, and by the player's body (`luminelHandShare`): seen from their back, 0.3 blocks behind the eye, a light
   before, beside or over them reaches the hand whole, and one behind them fades out to none within 45 degrees of
-  straight behind, as the body would shadow it. The game then draws the hand by that lightmap in place of its own
-  (`HandLight`): each loader's `HandDrawMixin` marks the hand's drawing in the game renderer (up to 26.1 from the hand's
-  first call to the flush of the level's buffers that draws it, renderLevel's last but the 3D crosshair), and the
-  lightmap the game asks for meanwhile is swapped (26.1 on in the same mixin, at `GameRenderer.lightmap`; before, each
-  loader's `HandLightmapMixin` at the light texture), none required. No shader of the game's is replaced, so every
-  render type the hand draws by takes it, a mod's own item renderer too, as far as it reads the lightmap: the arm,
-  items, held blocks, a map; the glint, which reads none, is as it was, and the spyglass's and other overlays are the
-  HUD's. The texels of block light 15 keep the game's light: the game draws what glows at full block light, and the
-  lightmap is all but white there. Capped at white, the hand is never brighter than full daylight makes it. One colour
-  for the whole hand, as the game's own light on it is, shaded by the game's own two fixed lights. Weighed and dropped:
-  the lights added a vertex by its normal in the shaders the hand draws by, as particles take them, which would shade a
-  held block's faces apart: on 1.21.1 that is a copy of each entity and item core shader the hand draws by (kept
-  Veil-safe), swapped at every draw inside the hand's, from 1.21.11 the entity and item pipelines, and a mod's own
-  render type would stay unlit; and one colour worked out on the CPU, which still needs the lightmap, built on the GPU
-  from 1.21.2, to add it to. A light standing in for its blocks' game light adds to the hand as any other, those blocks'
-  light kept. Cost: one pass of 256 pixels a frame lights are drawn (docs/checks.md). The status's `hand` counts how
-  often the game took that lightmap last frame (`lit N`), which the `hand` check requires; `luminel:hand off` leaves the
-  hand in the game's light, its control.
+  straight behind, as the body would shadow it. Lights standing in for their blocks' game light do as on a particle
+  (`particle_light.glsl`): each texel's share of those blocks' warm light, read from the second grid at the eye's block,
+  is taken out as far as the lights deliver as much and the rest turned to their hue, the body's shadow dimming only
+  what the lights deliver, so beside a light-blue run standing in the held item is blue, not lavender. The game then
+  draws the hand by that lightmap in place of its own (`HandLight`): each loader's `HandDrawMixin` marks the hand's
+  drawing in the game renderer (up to 26.1 from the hand's first call to the flush of the level's buffers that draws it,
+  renderLevel's last but the 3D crosshair), and the lightmap the game asks for meanwhile is swapped (26.1 on in the same
+  mixin, at `GameRenderer.lightmap`; before, each loader's `HandLightmapMixin` at the light texture), none required. No
+  shader of the game's is replaced, so every render type the hand draws by takes it, a mod's own item renderer too, as
+  far as it reads the lightmap: the arm, items, held blocks, a map; the glint, which reads none, is as it was, and the
+  spyglass's and other overlays are the HUD's. The texels of block light 15 keep the game's light: the game draws what
+  glows at full block light, and the lightmap is all but white there. Capped at white, the hand is never brighter than
+  full daylight makes it. One colour for the whole hand, as the game's own light on it is, shaded by the game's own two
+  fixed lights. Weighed and dropped: the lights added a vertex by its normal in the shaders the hand draws by, as
+  particles take them, which would shade a held block's faces apart: on 1.21.1 that is a copy of each entity and item
+  core shader the hand draws by (kept Veil-safe), swapped at every draw inside the hand's, from 1.21.11 the entity and
+  item pipelines, and a mod's own render type would stay unlit; and one colour worked out on the CPU, which still needs
+  the lightmap, built on the GPU from 1.21.2, to add it to. Cost: one pass of 256 pixels in a frame a light reaches
+  round the camera, none in any other (docs/checks.md). The status's `hand` counts how often the game took that lightmap
+  last frame (`lit N`), which the `hand` check requires; `luminel:hand off` leaves the hand in the game's light, its
+  control.
 - **Line lights** (16 November 2026, every tree, through the shared maths): a segment's strength falls from the
   nearest point of its stretch, as a point's does, so a segment of no length is a point, a strip's core is as bright
   however long the strip, and reach means what the API says; but how squarely a surface faces it is taken from the

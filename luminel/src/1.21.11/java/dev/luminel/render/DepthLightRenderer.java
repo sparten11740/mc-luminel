@@ -110,7 +110,7 @@ public final class DepthLightRenderer implements DepthGpu {
     /** The copy of the target's depth the second pass reads, in the depth's own format; null until first taken. */
     private GpuTexture depthCopy;
     private GpuTextureView depthCopyView;
-    /** The lightmap the first-person hand is drawn by, drawn each frame lights are; null until first drawn. */
+    /** The lightmap the first-person hand is drawn by in a frame a light reaches round the camera; null till then. */
     private GpuTexture handLightmap;
     private GpuTextureView handLightmapView;
     /** Whether the copy holds the depth of the translucents' own target this frame, for the overlay quads. */
@@ -497,8 +497,6 @@ public final class DepthLightRenderer implements DepthGpu {
 
     private void bindParticles(RenderPass drawn, Pass pass) {
         bindLights(drawn, pass);
-        bind(drawn, ShaderContract.GAME_LIGHT_WITHOUT_SAMPLER,
-            pass.standIn() ? pass.gameLightWithout() : pass.gameLight());
         //? if <26.3 {
         if (particleCamera != null) {
             drawn.setUniform(ShaderContract.PARTICLE_CAMERA_BLOCK, particleCamera.currentBuffer());
@@ -532,6 +530,8 @@ public final class DepthLightRenderer implements DepthGpu {
         bind(drawn, ShaderContract.TILE_SAMPLER, pass.tiles());
         bind(drawn, ShaderContract.VOLUME_SAMPLER, pass.volumes());
         bind(drawn, ShaderContract.GAME_LIGHT_SAMPLER, pass.gameLight());
+        bind(drawn, ShaderContract.GAME_LIGHT_WITHOUT_SAMPLER,
+            pass.standIn() ? pass.gameLightWithout() : pass.gameLight());
     }
 
     /** The hand's lightmap is drawn now, from the game's and the blocks as last written, a triangle over it all. */

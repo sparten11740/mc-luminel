@@ -15,12 +15,10 @@ import org.junit.jupiter.api.Test;
 class HandShaderTest {
     private static final String SHADER = "/assets/luminel/shaders/core/hand_light.fsh";
 
-    /** But for the second grid of the game's light, declared only where a shader defines LUMINEL_STAND_IN. */
     @Test
     void itDeclaresOnlyTheSamplersThePipelineBinds() throws IOException {
-        Set<String> declared = ParticleShaderTest.declared(SHADER, ParticleShaderTest.SAMPLER);
-        declared.remove(ShaderContract.GAME_LIGHT_WITHOUT_SAMPLER);
-        assertEquals(new HashSet<>(ShaderContract.handSamplers()), declared);
+        assertEquals(new HashSet<>(ShaderContract.handSamplers()),
+            ParticleShaderTest.declared(SHADER, ParticleShaderTest.SAMPLER));
     }
 
     /** But for the ships' shadows, which only 1.21.1's shader defines in, and binds. */

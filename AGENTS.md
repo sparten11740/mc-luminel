@@ -737,9 +737,12 @@ the build: change the example and its copy together, and the guide's prose with 
   `LuminelParticleCamera`, written as the level's frame is handed over), and are marked by an alpha of 254, which the
   light shader's pass leaves alone (`luminelMarkedParticle`). `render/ParticleShaders` says whether a resource pack
   replaces the game's particle shaders, in which case particles keep them. The first-person hand and what it holds
-  take the lights through the lightmap: once a frame's lights are drawn, `hand_light.glsl` draws a lightmap of the
+  take the lights through the lightmap: once a frame's lights are drawn and one reaches round the camera,
+  `hand_light.glsl` draws a lightmap of the
   hand's own, each texel of the game's with the lights reaching the eye added, dimmed by their shadows there and by
-  the player's body for a light behind them (`luminelHandShare`), capped at white, the texels of block light 15,
+  the player's body for a light behind them (`luminelHandShare`), lights standing in for their blocks' game light
+  taking those blocks' share of each texel over as on a particle (`particle_light.glsl`, `stand_in.glsl`, the second
+  grid read at the eye's block), capped at white, the texels of block light 15,
   which the game draws glowing things at, left alone (`core/hand_light.fsh` in each tree, after the game's
   `screenquad` vertex shader from 1.21.11 and `core/hand_light.vsh` on 1.21.1, into a 16 by 16 texture of the
   renderer's); `render/HandLight` has the game draw the hand by it in place of its own, told by the mixins when the
@@ -870,8 +873,8 @@ the build: change the example and its copy together, and the guide's prose with 
   or stand-ins. With Fabulous graphics on 1.21.11 the items' target is copied and the quad drawn into it once more,
   a pixel it holds no item in leaving after one texel (0.03 to 0.09 ms played). Particles take the lights in their
   own vertex shader, four times a particle, from the blocks and textures the pass was drawn with, bound on the game's
-  render pass: nothing copied or drawn again. The hand's lightmap is one pass of 256 pixels a frame lights are drawn,
-  each adding only the lights round the camera. The surface grid
+  render pass: nothing copied or drawn again. The hand's lightmap is one pass of 256 pixels in a frame a light
+  reaches round the camera, each adding only those lights. The surface grid
   exists while our renderer draws lights (and half a minute after), is read within the
   game light's quarter millisecond a frame (a section cut short after a layer once the frame's time is spent), a
   state's colours worked out once, and costs a lit pixel two texels, its block's byte and that entry's face, none

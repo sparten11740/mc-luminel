@@ -431,10 +431,7 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     private void prepareParticles(Pass pass) {
-        ShaderInstance shader = LightShaders.particles();
-        readLights(shader, pass);
-        shader.setSampler(ShaderContract.GAME_LIGHT_WITHOUT_SAMPLER,
-            id(pass.standIn() ? pass.gameLightWithout() : pass.gameLight()));
+        readLights(LightShaders.particles(), pass);
     }
 
     /** Gives a shader adding the lights the pass's textures and the blocks as last written. */
@@ -442,6 +439,8 @@ public final class DepthLightRenderer implements DepthGpu {
         shader.setSampler(ShaderContract.TILE_SAMPLER, id(pass.tiles()));
         shader.setSampler(ShaderContract.VOLUME_SAMPLER, id(pass.volumes()));
         shader.setSampler(ShaderContract.GAME_LIGHT_SAMPLER, id(pass.gameLight()));
+        shader.setSampler(ShaderContract.GAME_LIGHT_WITHOUT_SAMPLER,
+            id(pass.standIn() ? pass.gameLightWithout() : pass.gameLight()));
         for (Block block : LightShaders.PARTICLE_BLOCKS) {
             GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, LightShaders.binding(block), uniforms[block.ordinal()]);
         }

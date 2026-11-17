@@ -6,14 +6,25 @@
 // with the lights reaching the eye added (luminel:hand_light.glsl), after the game's vertex shader for a triangle over
 // the whole target. The pipeline defines MAX_LIGHTS; on 26.3 Stonecutter renames the imports to #include.
 
+#define LUMINEL_STAND_IN
+
 #moj_import <luminel:lighting.glsl>
 #moj_import <luminel:light_inputs.glsl>
 #moj_import <luminel:occlusion.glsl>
+#moj_import <luminel:game_light_grid.glsl>
+#moj_import <luminel:stand_in.glsl>
 #moj_import <luminel:light_blocks.glsl>
-#moj_import <luminel:hand_light.glsl>
 
 // The game's lightmap this frame, a texel a block light level across and a sky light level up.
 uniform sampler2D LightmapSampler;
+
+// The game's lightmap at block and sky light levels, as particle_light.glsl reads it.
+vec3 luminelLightmapColour(vec2 levels) {
+    return texelFetch(LightmapSampler, ivec2(levels), 0).rgb;
+}
+
+#moj_import <luminel:particle_light.glsl>
+#moj_import <luminel:hand_light.glsl>
 
 //? if <26.3 {
 out vec4 fragColor;
