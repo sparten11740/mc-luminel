@@ -57,4 +57,17 @@ public final class PassTimes {
             finished.averageMillis(),
             finished.mostMillis(), finished.frames());
     }
+
+    /**
+     * The debug screen's few words on the pass and on Luminel's own work on the processor each frame, given in
+     * milliseconds: the pass's average and worst on the GPU, or that it goes untimed, then the processor's average.
+     */
+    public String summary(double cpuMillis) {
+        String cpu = String.format(Locale.ROOT, "%.2f ms CPU", cpuMillis);
+        if (finished.frames() == 0) {
+            return untimed ? name + " untimed, " + cpu : cpu;
+        }
+        return String.format(Locale.ROOT, "%s %.2f ms GPU (worst %.2f), %s", name, finished.averageMillis(),
+            finished.mostMillis(), cpu);
+    }
 }

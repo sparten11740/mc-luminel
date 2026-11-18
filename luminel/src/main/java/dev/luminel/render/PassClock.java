@@ -19,4 +19,7 @@ public interface PassClock {
      * or null when nothing is timed yet.
      */
     String report();
+
+    /** The pass's times the report is made of. */
+    PassTimes times();
 }

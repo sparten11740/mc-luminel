@@ -85,6 +85,11 @@ public final class PassTimer implements PassClock {
         return times.report();
     }
 
+    @Override
+    public PassTimes times() {
+        return times;
+    }
+
     private void collect() {
         while (!pending.isEmpty()) {
             int query = pending.peekFirst();

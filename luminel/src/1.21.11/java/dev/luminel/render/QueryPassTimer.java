@@ -113,5 +113,10 @@ public final class QueryPassTimer implements PassClock {
     public String report() {
         return times.report();
     }
+
+    @Override
+    public PassTimes times() {
+        return times;
+    }
 }
 //?}

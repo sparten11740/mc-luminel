@@ -478,6 +478,18 @@ public final class DepthLights implements Backend {
             + (standIns == null ? "" : "; " + standIns.report());
     }
 
+    /**
+     * The pass's average and worst time on the GPU, and what choosing the lights, the volumes, the game's light, the
+     * surfaces and the stand-ins cost the processor a frame of late, for the debug screen.
+     */
+    @Override
+    public String debugSummary() {
+        double cpu = registry.choiceCost().averageMillis() + volumes.frameMillis()
+            + (uploadedGameLight == null ? 0 : uploadedGameLight.frameMillis())
+            + (uploadedSurfaces == null ? 0 : surfaces.frameMillis()) + (standIns == null ? 0 : standIns.frameMillis());
+        return gpu.clock().times().summary(cpu);
+    }
+
     /** Frees the textures, the grids and the volumes as another backend takes over; all are made again when drawn. */
     @Override
     public void release() {

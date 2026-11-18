@@ -993,6 +993,11 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         maskUpload = true;
     }
 
+    /** What working out, packing and marking the volumes cost the processor a frame of late, in milliseconds. */
+    public double frameMillis() {
+        return cost.averageMillis() + maskCost.averageMillis();
+    }
+
     /**
      * What the volumes cost the CPU a frame, and how many are made, held, shown coloured for the frame's lights and
      * in ships, and left to work on, for the renderer's report.

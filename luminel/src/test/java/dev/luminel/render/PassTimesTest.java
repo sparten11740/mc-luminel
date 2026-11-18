@@ -7,7 +7,10 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** The pass's times as the status shows them, which scripts read: written with a full stop in any language. */
+/**
+ * The pass's times as the status shows them, which scripts read, and as the debug screen sums them up: written with a
+ * full stop in any language.
+ */
 class PassTimesTest {
     /** A language that writes a decimal comma. */
     private static final Locale COMMA_LOCALE = Locale.GERMANY;
@@ -31,6 +34,22 @@ class PassTimesTest {
         times.add(354_000);
         times.add(1_250_000);
         assertEquals("pass 0.802 ms avg, 1.250 ms worst, over 2 frames", times.report());
+    }
+
+    @Test
+    void theDebugScreenSaysThePassOnTheGpuAndLuminelsWorkOnTheProcessorWithAFullStop() {
+        PassTimes times = new PassTimes(PassTimes.PASS);
+        assertEquals("0.42 ms CPU", times.summary(0.4249), "nothing timed yet, the processor's work alone");
+        times.add(1_605_000);
+        times.add(3_203_000);
+        assertEquals("pass 2.40 ms GPU (worst 3.20), 0.42 ms CPU", times.summary(0.4249));
+    }
+
+    @Test
+    void theDebugScreenSaysThePassGoesUntimedWhereNoGpuTimerIsToBeHad() {
+        PassTimes times = new PassTimes(PassTimes.PASS);
+        times.untimed();
+        assertEquals("pass untimed, 1.05 ms CPU", times.summary(1.0451));
     }
 
     @Test

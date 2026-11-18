@@ -134,6 +134,11 @@ public final class LevelSurfaces implements GameLightGrid.Sections {
         }
     }
 
+    /** What reading the surfaces' sections cost the processor a frame of late, in milliseconds. */
+    public double frameMillis() {
+        return cost.averageMillis();
+    }
+
     /** What reading the grid cost the CPU a frame, and the sections read, for the renderer's report. */
     public String report() {
         GameLightGrid kept = grid.get();

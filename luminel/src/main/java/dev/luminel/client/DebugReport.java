@@ -61,11 +61,14 @@ public final class DebugReport {
         return lines;
     }
 
-    /** The debug screen's line: the backend, the lights it drew of those placed, and the head of its report. */
+    /**
+     * The debug screen's line: the backend, the lights it drew of those placed, and what it costs
+     * ({@link dev.luminel.backend.Backend#debugSummary}).
+     */
     public static String debugScreenLine(LuminelClient client) {
-        String report = client.activeBackend().report();
+        String summary = client.activeBackend().debugSummary();
         return String.format(Locale.ROOT, "Luminel: %s, %d of %d lights drawn%s", client.activeBackend().id(),
-            client.drawnLights(), client.registry().count(), report == null ? "" : ", " + report.split("[,;:]", 2)[0]);
+            client.drawnLights(), client.registry().count(), summary == null ? "" : ", " + summary);
     }
 
     /** A light's line: whose it is, what and where, and whether it was drawn or why not, coloured by that. */

@@ -97,6 +97,12 @@ public interface Backend {
         return null;
     }
 
+    /** A few words on what the backend costs for the debug screen: by default its report's first part, or null. */
+    default String debugSummary() {
+        String report = report();
+        return report == null ? null : report.split("[,;:]", 2)[0];
+    }
+
     /** Forgets what it keeps of the level the player has left, as our renderer's shadow volumes and grids. */
     default void leaveLevel() {
     }

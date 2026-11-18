@@ -241,6 +241,11 @@ public final class StandIns {
         grid.chunkLeft(chunkX, chunkZ);
     }
 
+    /** What the stand-ins' looking, working out and reading cost the processor a frame of late, in milliseconds. */
+    public double frameMillis() {
+        return cost.averageMillis();
+    }
+
     /** What standing in holds and costs, for the renderer's report. */
     public String report() {
         return String.format(Locale.ROOT, "stand-ins for %d blocks in %d clusters, %d blocks dimmer, worked out %d"

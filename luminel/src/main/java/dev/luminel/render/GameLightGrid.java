@@ -152,6 +152,11 @@ public final class GameLightGrid extends SectionSlots {
         cost.addToLast(System.nanoTime() - started);
     }
 
+    /** What reading the grid's sections cost the processor a frame of late, in milliseconds. */
+    public double frameMillis() {
+        return cost.averageMillis();
+    }
+
     /** What reading and uploading cost the CPU a frame, and the sections read, for the renderer's report. */
     public String report() {
         return String.format(Locale.ROOT, "game light %.3f ms avg, %.3f ms worst a frame, %d of %d sections read",
