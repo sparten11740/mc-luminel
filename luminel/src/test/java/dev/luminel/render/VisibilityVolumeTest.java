@@ -55,6 +55,11 @@ class VisibilityVolumeTest {
     private static final int SIXTEENTHS = 16;
     /** The shaders' include reading the volumes, as the shader is built from it. */
     private static final String OCCLUSION = shaderSource("/assets/luminel/shaders/include/occlusion.glsl");
+    private static final String STAND_IN = shaderSource("/assets/luminel/shaders/include/stand_in.glsl");
+    /** The least light a surface counts as lit by, LUMINEL_SURFACE_LEAST_LIGHT. */
+    private static final double LEAST_LIGHT = 1 / 255.0;
+    /** The least a channel of the stand-in blocks' light counts against its brightest, as the shader has it. */
+    private static final double STAND_IN_LEAST_HUE = 0.3;
     /**
      * As the include gives them: the mask's bit marking a wrapping cell within a block, how near a wrapping cell's
      * middle the four sides' mean takes over, in cells, and a third-layer texel for a cell kept by one share.
@@ -744,6 +749,46 @@ class VisibilityVolumeTest {
     }
 
     @Test
+    void standingInBehindALecternTheBlocksLightGoesAsFarAsTheShadowedLightReplacesIt() {
+        fill(-8, Y - 1, -8, 8, Y - 1, 8);
+        fill(-1, Y + 3, 1, 0, Y + 3, 1);
+        shape(0, Y, 0, 0, Y, 0, lectern);
+        double high = Y + 3 - 1 / 32.0;
+        VisibilityVolume volume = worked(new TestLight(0, high, 1.5, 1, high, 1.5, 12, 0, -1, 0));
+        double[] whole = {0.55, 0.5, 0.38};
+        double[] rest = {0.05, 0.05, 0.08};
+        double block = whole[0] - rest[0];
+        double strongerThanItsBlock = 1.2;
+        double[] red = {1, 0, 0, 1};
+        double lift = 0.5 - 1 / 64.0;
+        for (double behind : new double[] {0.05, 0.2, 0.45, 0.8}) {
+            double seen = shaderRead(volume, new double[] {0.5, Y + lift, -behind}, true)[0];
+            double[] direct = {strongerThanItsBlock * block * seen, 0, 0};
+            double[] base = standInBase(whole, whole, rest, 1, direct, red);
+            double replaced = Math.min(1, strongerThanItsBlock * seen);
+            String at = behind + " behind, " + seen + " of the light seen";
+            assertEquals(rest[0] + block * (1 - replaced), base[0], 1e-9,
+                "at " + at + ", the block's light left as far as the shadowed light does not replace it");
+            assertEquals(rest[1], base[1], 1e-9, "at " + at + ", what is left of it in the light's colour");
+            if (seen * strongerThanItsBlock >= 1) {
+                assertArrayEquals(rest, base, 1e-9, "at " + at + ", the block's light gone, as with the block away");
+            }
+        }
+        assertTrue(shaderRead(volume, new double[] {0.5, Y + lift, -0.05}, true)[0] * strongerThanItsBlock < 1,
+            "the floor just behind keeps some of the block's light, which the game floods round the lectern");
+        for (String line : new String[] {
+            "vec3 blocksPart = scene * clamp(share / max(gameLight.whole, vec3(LUMINEL_SURFACE_LEAST_LIGHT)), 0.0, "
+                + "1.0);",
+            "float replaced = clamp(luminelBrightest(direct) / (brightest * faceShade), 0.0, 1.0);",
+            "vec3 warm = max(share / brightest, vec3(LUMINEL_STAND_IN_LEAST_HUE));",
+            "vec3 recolour = mix(vec3(1.0), tint.rgb / warm, tint.a);",
+            "vec3 relit = clamp(scene - blocksPart + blocksPart * (1.0 - replaced) * recolour, 0.0, 1.0);",
+            "const float LUMINEL_STAND_IN_LEAST_HUE = " + STAND_IN_LEAST_HUE + ";"}) {
+            assertTrue(STAND_IN.contains(line), "the stand-in base as standInBase here has it: " + line);
+        }
+    }
+
+    @Test
     void theShadersSideShareIsTheOneThisTestReadsBy() {
         int from = OCCLUSION.indexOf("float luminelSideShare(vec4 sides, vec2 away) {");
         assertTrue(from >= 0, "luminelSideShare in the occlusion include");
@@ -1190,6 +1235,29 @@ class VisibilityVolumeTest {
             others |= number == 13 ? 0 : 1 << number - (number > 13 ? 1 : 0);
         }
         return others;
+    }
+
+    /**
+     * The stand-in base as stand_in.glsl's luminelStandInBase gives it for a pixel that does not glow: the scene with
+     * its blocks' share of the game's light (whole less rest) cut by what the lights deliver, shadows counted, against
+     * that share, and what is left turned to tint's colour (rgb) as far as its fourth says.
+     */
+    private static double[] standInBase(double[] scene, double[] whole, double[] rest, double faceShade,
+        double[] direct, double[] tint) {
+        double[] share = new double[3];
+        Arrays.setAll(share, channel -> Math.max(whole[channel] - rest[channel], 0));
+        double brightest = Arrays.stream(share).max().orElseThrow();
+        if (brightest <= LEAST_LIGHT) {
+            return scene.clone();
+        }
+        double replaced = Math.clamp(Arrays.stream(direct).max().orElseThrow() / (brightest * faceShade), 0, 1);
+        double[] relit = new double[3];
+        for (int c = 0; c < 3; c++) {
+            double blocksPart = scene[c] * Math.clamp(share[c] / Math.max(whole[c], LEAST_LIGHT), 0, 1);
+            double recolour = 1 + (tint[c] / Math.max(share[c] / brightest, STAND_IN_LEAST_HUE) - 1) * tint[3];
+            relit[c] = Math.clamp(scene[c] - blocksPart + blocksPart * (1 - replaced) * recolour, 0, 1);
+        }
+        return relit;
     }
 
     /** A shader source file on the class path, as text. */
