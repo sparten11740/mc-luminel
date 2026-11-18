@@ -89,7 +89,8 @@ the build: change the example and its copy together, and the guide's prose with 
   in its open part, fewer than the most kept, and a lectern's on its mirror planes, the shapes whose open part wraps a
   core (a lectern, an end portal frame with its eye, a piston head) and their points on each side (an empty half's
   its open points), a lectern's shadow behind it by its share on that side, its lit side unshadowed, alike either way,
-  a strip standing in there taking its block's light out as far as its shadowed light replaces it, the board over its
+  a strip standing in there taking its block's light out as far as its shadowed light replaces it (the stand-in base
+  held to the shader's text line for line), the board over its
   post read where pixels read it, by its sides' share, the shader's side share the one the test reads by, a volume
   too tall for a third layer reading its wrapping cells by one share, the texels written within the budget as in one
   go, the shader's cube of eight cells, and the known

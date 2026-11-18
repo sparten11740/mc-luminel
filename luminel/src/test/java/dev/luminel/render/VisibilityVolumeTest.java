@@ -55,11 +55,16 @@ class VisibilityVolumeTest {
     private static final int SIXTEENTHS = 16;
     /** The shaders' include reading the volumes, as the shader is built from it. */
     private static final String OCCLUSION = shaderSource("/assets/luminel/shaders/include/occlusion.glsl");
+    /** The shaders' stand-in maths and lighting maths, whose text the stand-in base's pin holds to. */
     private static final String STAND_IN = shaderSource("/assets/luminel/shaders/include/stand_in.glsl");
-    /** The least light a surface counts as lit by, LUMINEL_SURFACE_LEAST_LIGHT. */
+    private static final String LIGHTING = shaderSource("/assets/luminel/shaders/include/lighting.glsl");
+    /** The least light a surface counts as lit by, LUMINEL_SURFACE_LEAST_LIGHT, as pinned. */
     private static final double LEAST_LIGHT = 1 / 255.0;
-    /** The least a channel of the stand-in blocks' light counts against its brightest, as the shader has it. */
+    /** The least a channel of the stand-in blocks' light counts against its brightest, as pinned. */
     private static final double STAND_IN_LEAST_HUE = 0.3;
+    /** How far past white under the game's light a pixel starts to glow by its own light, and wholly, as pinned. */
+    private static final double STAND_IN_GLOWS_FROM = 0.1;
+    private static final double STAND_IN_GLOWS = 0.2;
     /**
      * As the include gives them: the mask's bit marking a wrapping cell within a block, how near a wrapping cell's
      * middle the four sides' mean takes over, in cells, and a third-layer texel for a cell kept by one share.
@@ -776,16 +781,43 @@ class VisibilityVolumeTest {
         }
         assertTrue(shaderRead(volume, new double[] {0.5, Y + lift, -0.05}, true)[0] * strongerThanItsBlock < 1,
             "the floor just behind keeps some of the block's light, which the game floods round the lectern");
-        for (String line : new String[] {
-            "vec3 blocksPart = scene * clamp(share / max(gameLight.whole, vec3(LUMINEL_SURFACE_LEAST_LIGHT)), 0.0, "
+    }
+
+    @Test
+    void theStandInBaseThisTestReadsByIsTheShadersLineForLine() {
+        String head = "vec3 luminelStandInBase(vec3 scene, LuminelGameLights gameLight, float faceShade, vec3 direct, "
+            + "vec4 tint) {";
+        int from = STAND_IN.indexOf(head);
+        assertTrue(from >= 0, "luminelStandInBase in the stand-in include");
+        assertEquals(String.join("\n", head,
+            "    vec3 share = max(gameLight.whole - gameLight.rest, vec3(0.0));",
+            "    float brightest = luminelBrightest(share);",
+            "    if (brightest <= LUMINEL_SURFACE_LEAST_LIGHT) {",
+            "        return scene;",
+            "    }",
+            "    vec3 blocksPart = scene * clamp(share / max(gameLight.whole, vec3(LUMINEL_SURFACE_LEAST_LIGHT)), 0.0, "
                 + "1.0);",
-            "float replaced = clamp(luminelBrightest(direct) / (brightest * faceShade), 0.0, 1.0);",
-            "vec3 warm = max(share / brightest, vec3(LUMINEL_STAND_IN_LEAST_HUE));",
-            "vec3 recolour = mix(vec3(1.0), tint.rgb / warm, tint.a);",
-            "vec3 relit = clamp(scene - blocksPart + blocksPart * (1.0 - replaced) * recolour, 0.0, 1.0);",
-            "const float LUMINEL_STAND_IN_LEAST_HUE = " + STAND_IN_LEAST_HUE + ";"}) {
-            assertTrue(STAND_IN.contains(line), "the stand-in base as standInBase here has it: " + line);
+            "    float replaced = clamp(luminelBrightest(direct) / (brightest * faceShade), 0.0, 1.0);",
+            "    vec3 warm = max(share / brightest, vec3(LUMINEL_STAND_IN_LEAST_HUE));",
+            "    vec3 recolour = mix(vec3(1.0), tint.rgb / warm, tint.a);",
+            "    vec3 relit = clamp(scene - blocksPart + blocksPart * (1.0 - replaced) * recolour, 0.0, 1.0);",
+            "    float glows = smoothstep(LUMINEL_STAND_IN_GLOWS_FROM, LUMINEL_STAND_IN_GLOWS,",
+            "        luminelBrightest(scene - gameLight.whole * faceShade));",
+            "    return mix(relit, scene, glows);",
+            "}"), STAND_IN.substring(from, STAND_IN.indexOf("\n}", from) + 2),
+            "the shader's stand-in base as standInBase here has it: change both together");
+        for (String held : new String[] {"    return max(max(colour.r, colour.g), colour.b);",
+            "const float LUMINEL_STAND_IN_LEAST_HUE = " + STAND_IN_LEAST_HUE + ";",
+            "const float LUMINEL_STAND_IN_GLOWS_FROM = " + STAND_IN_GLOWS_FROM + ";",
+            "const float LUMINEL_STAND_IN_GLOWS = " + STAND_IN_GLOWS + ";"}) {
+            assertTrue(STAND_IN.contains(held), "the stand-in include as standInBase reads it: " + held);
         }
+        assertTrue(LIGHTING.contains("const float LUMINEL_SURFACE_LEAST_LIGHT = 1.0 / 255.0;"),
+            "the least light a surface counts as lit by, as LEAST_LIGHT here");
+        double[] whole = {0.4, 0.35, 0.3};
+        double[] scene = {0.9, 0.9, 0.9};
+        assertArrayEquals(scene, standInBase(scene, whole, new double[3], 1, new double[3], new double[] {1, 0, 0, 1}),
+            1e-9, "a pixel far brighter than white would be under the game's light glows by its own and is kept");
     }
 
     @Test
@@ -1269,9 +1301,10 @@ class VisibilityVolumeTest {
     }
 
     /**
-     * The stand-in base as stand_in.glsl's luminelStandInBase gives it for a pixel that does not glow: the scene with
-     * its blocks' share of the game's light (whole less rest) cut by what the lights deliver, shadows counted, against
-     * that share, and what is left turned to tint's colour (rgb) as far as its fourth says.
+     * A pin of the stand-in base: stand_in.glsl's luminelStandInBase written out line for line, held to the shader's
+     * text, so a change to the shader's algebra fails here until this follows. The scene with its blocks' share of the
+     * game's light (whole less rest) cut by what the lights deliver, shadows counted, against that share, what is left
+     * turned to tint's colour (rgb) as far as its fourth says, and a pixel glowing by its own light kept.
      */
     private static double[] standInBase(double[] scene, double[] whole, double[] rest, double faceShade,
         double[] direct, double[] tint) {
@@ -1282,13 +1315,25 @@ class VisibilityVolumeTest {
             return scene.clone();
         }
         double replaced = Math.clamp(Arrays.stream(direct).max().orElseThrow() / (brightest * faceShade), 0, 1);
+        double past = Double.NEGATIVE_INFINITY;
+        for (int c = 0; c < 3; c++) {
+            past = Math.max(past, scene[c] - whole[c] * faceShade);
+        }
+        double glows = smoothstep(STAND_IN_GLOWS_FROM, STAND_IN_GLOWS, past);
         double[] relit = new double[3];
         for (int c = 0; c < 3; c++) {
             double blocksPart = scene[c] * Math.clamp(share[c] / Math.max(whole[c], LEAST_LIGHT), 0, 1);
             double recolour = 1 + (tint[c] / Math.max(share[c] / brightest, STAND_IN_LEAST_HUE) - 1) * tint[3];
-            relit[c] = Math.clamp(scene[c] - blocksPart + blocksPart * (1 - replaced) * recolour, 0, 1);
+            relit[c] = mix(Math.clamp(scene[c] - blocksPart + blocksPart * (1 - replaced) * recolour, 0, 1), scene[c],
+                glows);
         }
         return relit;
+    }
+
+    /** GLSL's smoothstep: 0 below an edge, 1 past the other, a smooth step between. */
+    private static double smoothstep(double from, double to, double x) {
+        double t = Math.clamp((x - from) / (to - from), 0, 1);
+        return t * t * (3 - 2 * t);
     }
 
     /** A shader source file on the class path, as text. */
