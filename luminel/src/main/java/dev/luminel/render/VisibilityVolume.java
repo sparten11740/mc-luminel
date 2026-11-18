@@ -7,7 +7,6 @@ import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.function.IntPredicate;
 import java.util.function.LongSupplier;
 
 /**
@@ -167,8 +166,15 @@ final class VisibilityVolume {
     private int written;
     /** Whether the box holds a block that stops light only in part, whose shape rays must look for. */
     private boolean shaped;
-    /** Whether the box holds a block whose open part wraps its shape ({@link BlockShapes#wraps}). */
+    /**
+     * Whether the box holds a block whose open part wraps its shape ({@link BlockShapes#wraps}), so its cells keep
+     * their shares by side; not where a third layer would make the rectangle taller than the texture can grow, its
+     * wrapping cells then read by their one share.
+     */
     private boolean wrapping;
+    /** In a wrapping box, while its texels are written, whether a wrapping cell lies within a block of each cell. */
+    private byte[] wrappingNear = NO_SHAPES;
+    private byte[] spreadScratch = NO_SHAPES;
     /** In a wrapping box, each wrapping cell's share on each side, {@link BlockShapes#SIDES} bytes a cell. */
     private byte[] sideShares = NO_SHAPES;
     /** The shapes the grid names blocks' shapes by, as the work began. */
@@ -441,6 +447,9 @@ final class VisibilityVolume {
         }
         if (!shaped) {
             cellShapes = NO_SHAPES;
+        }
+        if (wrapping && rows * sizeY * WRAPPING_LAYERS > VisibilityAtlas.MOST_EDGE) {
+            wrapping = false;
         }
         raysTested = boxTest && !(withinInWay(fromX, fromY, fromZ)
             && withinInWay(fromX + alongX, fromY + alongY, fromZ + alongZ));
@@ -1172,6 +1181,9 @@ final class VisibilityVolume {
         if (shaped && meetsUp.length < cells()) {
             meetsUp = new byte[cells()];
         }
+        if (wrapping) {
+            markWrappingNear();
+        }
     }
 
     /** Does one step of writing the texels: a cell's meetings, the first {@code meetings} steps, then a row. */
@@ -1254,7 +1266,7 @@ final class VisibilityVolume {
      */
     private int pairMask(int x, int y, int z) {
         int own = index(x, y, z);
-        int near = wrapping && anyBetween(x - 1, y - 1, z - 1, AROUND, this::wraps) ? WRAPPING_NEAR : 0;
+        int near = wrapping && wrappingNear[own] != 0 ? WRAPPING_NEAR : 0;
         if (closed(flags[own]) || !shapeBetween(x - 1, y - 1, z - 1, AROUND)) {
             return ALL_NEIGHBOURS | near;
         }
@@ -1288,21 +1300,13 @@ final class VisibilityVolume {
      * held within this one.
      */
     private boolean shapeBetween(int x, int y, int z, int[] step) {
-        return anyBetween(x, y, z, step, cell -> (flags[cell] & SHAPED) != 0);
-    }
-
-    /**
-     * Whether the box from a cell to the one so many steps away along each axis, held within this one, holds a cell
-     * {@code test} takes.
-     */
-    private boolean anyBetween(int x, int y, int z, int[] step, IntPredicate test) {
         int[] from = {Math.max(Math.min(x, x + step[0]), 0), Math.max(Math.min(y, y + step[1]), 0),
             Math.max(Math.min(z, z + step[2]), 0)};
         int[] to = {Math.min(Math.max(x, x + step[0]), sizeX - 1), Math.min(Math.max(y, y + step[1]), sizeY - 1),
             Math.min(Math.max(z, z + step[2]), sizeZ - 1)};
         for (int cz = from[2]; cz <= to[2]; cz++) {
             for (int cy = from[1]; cy <= to[1]; cy++) {
-                if (rowAny(index(from[0], cy, cz), to[0] - from[0], test)) {
+                if (rowShaped(index(from[0], cy, cz), to[0] - from[0])) {
                     return true;
                 }
             }
@@ -1310,10 +1314,10 @@ final class VisibilityVolume {
         return false;
     }
 
-    /** Whether a cell or any of the next {@code more} along x is one {@code test} takes. */
-    private static boolean rowAny(int cell, int more, IntPredicate test) {
+    /** Whether a cell or any of the next {@code more} along x is filled in part. */
+    private boolean rowShaped(int cell, int more) {
         for (int at = cell; at <= cell + more; at++) {
-            if (test.test(at)) {
+            if ((flags[at] & SHAPED) != 0) {
                 return true;
             }
         }
@@ -1430,6 +1434,22 @@ final class VisibilityVolume {
     /** How many cells the volume last fitted has. */
     int cells() {
         return sizeX * sizeY * sizeZ;
+    }
+
+    /** Marks each cell a wrapping cell lies within a block of, spreading the wrapping cells along each axis in turn. */
+    private void markWrappingNear() {
+        int cells = cells();
+        if (wrappingNear.length < cells) {
+            wrappingNear = new byte[cells];
+            spreadScratch = new byte[cells];
+        }
+        for (int cell = 0; cell < cells; cell++) {
+            wrappingNear[cell] = (byte) (wraps(cell) ? 1 : 0);
+        }
+        spread(wrappingNear, spreadScratch, 1, sizeX);
+        spread(spreadScratch, wrappingNear, sizeX, sizeY);
+        spread(wrappingNear, spreadScratch, sizeX * sizeY, sizeZ);
+        System.arraycopy(spreadScratch, 0, wrappingNear, 0, cells);
     }
 
     /** Spreads each mark to the cells either side of it along one axis, its cells {@code stride} apart. */

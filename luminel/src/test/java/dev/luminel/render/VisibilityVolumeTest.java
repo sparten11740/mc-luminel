@@ -715,20 +715,51 @@ class VisibilityVolumeTest {
         assertEquals(0F, south.sideShareAt(0, Y, 0, 2), CLOSE, "its north side, the post between it and the strip");
         assertEquals(1F, south.sideShareAt(0, Y, 0, 3), CLOSE, "its south side, under the strip");
         double lift = 0.5 - 1 / 64.0;
+        double open = shapes.openShare(lectern) / 255.0;
         double[] behind = {0.05, 0.2, 0.4, 0.6};
-        double[] shadowed = {0.640, 0.773, 0.929, 1};
         for (int at = 0; at < behind.length; at++) {
             double fromSouth = shaderRead(south, new double[] {0.5, Y + lift, -behind[at]}, true)[0];
-            assertEquals(shadowed[at], fromSouth, 0.005, "the floor " + behind[at] + " north of the lectern");
+            double lectern = Math.max(0.5 - behind[at], 0);
+            assertEquals((1 - lectern) / (1 - lectern + lectern * open), fromSouth, 1e-3, "the floor " + behind[at]
+                + " north of the lectern: the cell north of it, lit, and its own, weighed by the filter, by how open"
+                + " it is and by its north side's share, none");
             assertEquals(fromSouth, shaderRead(north, new double[] {0.5, Y + lift, 1 + behind[at]}, true)[0], 1e-4,
                 "its mirror image from a strip north");
         }
         assertEquals(1, shaderRead(south, new double[] {0.5, Y + lift, 1.2}, true)[0], 1e-4,
             "the floor between the lectern and the strip, unshadowed");
-        assertEquals(0.559, shaderRead(south, new double[] {0.5, Y + 2 / 16.0 + lift, 0.1}, true)[0], 0.005,
-            "the lectern's base behind its post");
+        double up = 2 / 16.0 + lift - 0.5;
+        double litAround = 0.4 * (1 - up) + up;
+        assertEquals(litAround / (litAround + 0.6 * (1 - up) * open),
+            shaderRead(south, new double[] {0.5, Y + 2 / 16.0 + lift, 0.1}, true)[0], 1e-3,
+            "the lectern's base behind its post: the lectern's cell read by its north side, none");
         assertEquals(1, shaderRead(south, new double[] {0.5, Y + 2 / 16.0 + lift, 0.9}, true)[0], 1e-4,
             "and before it");
+    }
+
+    @Test
+    void theShadersSideShareIsTheOneThisTestReadsBy() {
+        int from = OCCLUSION.indexOf("float luminelSideShare(vec4 sides, vec2 away) {");
+        assertTrue(from >= 0, "luminelSideShare in the occlusion include");
+        assertEquals(String.join("\n", "float luminelSideShare(vec4 sides, vec2 away) {",
+            "    float alongX = mix(sides.y, sides.x, float(away.x < 0.0));",
+            "    float alongZ = mix(sides.w, sides.z, float(away.y < 0.0));",
+            "    float apart = abs(away.x) + abs(away.y);",
+            "    float blend = (abs(away.x) * alongX + abs(away.y) * alongZ) / max(apart, 1e-6);",
+            "    return mix(dot(sides, vec4(0.25)), blend, min(apart / LUMINEL_SIDES_FADE, 1.0));",
+            "}"), OCCLUSION.substring(from, OCCLUSION.indexOf("\n}", from) + 2),
+            "the shader's side share as sideShare here reads it: change both together");
+    }
+
+    @Test
+    void aVolumeWhoseThirdLayerWouldOutgrowTheTextureReadsItsWrappingCellsByTheirOneShare() {
+        fill(-8, Y - 1, -8, 8, Y - 1, 8);
+        shape(0, Y, 0, 0, Y, 0, lectern);
+        VisibilityVolume volume = worked(new TestLight(0.5, Y + 2, 0.5, 0.5, Y + 200, 0.5, 16, 0, 0, 0));
+        assertEquals(6, volume.rows, "a tall box, its slices in six rows");
+        assertTrue(volume.rows * volume.sizeY * 3 > VisibilityAtlas.MOST_EDGE, "three layers past the texture's edge");
+        assertTrue(volume.partial() && !volume.wrapsAt(0, Y, 0), "partial, its lectern read by its one share");
+        assertEquals(volume.rows * volume.sizeY * 2, volume.height(), "two layers, within the texture");
     }
 
     @Test
@@ -741,6 +772,10 @@ class VisibilityVolumeTest {
             assertTrue(shapes.wraps(shapes.nameOf(shape.getValue())), shape.getKey() + " kept by side");
             assertSidePointsOnTheirSides(shape.getKey(), shape.getValue());
         }
+        byte[] halfEmpty = {0, 0, 0, 8, 16, 16, 10, 0, 6, 14, 16, 10};
+        assertTrue(shapes.wraps(shapes.nameOf(halfEmpty)), "a post in an open half beside a solid one wraps");
+        assertArrayEquals(shapes.openPoints(shapes.nameOf(halfEmpty)), shapes.sidePoints(shapes.nameOf(halfEmpty), 0),
+            "its solid half's side seen from its open points, as none of that half is open");
         for (byte[] shape : List.of(new byte[] {0, 0, 0, 16, 13, 16}, new byte[] {0, 0, 0, 16, 8, 16},
             new byte[] {0, 0, 0, 16, 8, 16, 8, 8, 0, 16, 16, 8}, new byte[] {0, 0, 0, 16, 16, 12},
             new byte[] {0, 0, 13, 16, 16, 16, 0, 12, 11, 16, 16, 13, 0, 0, 11, 16, 4, 13},

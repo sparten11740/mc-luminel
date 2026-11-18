@@ -87,15 +87,16 @@ the build: change the example and its copy together, and the guide's prose with 
   the old blend where a place's own cell reaches all eight, a place within a solid cell reading every open one round
   it, an open doorway without a seam, the wall under a shelf of slabs reading none of them, every shape's open points
   in its open part, fewer than the most kept, and a lectern's on its mirror planes, the shapes whose open part wraps a
-  core (a lectern, an end portal frame with its eye, a piston head) and their points on each side, a lectern's shadow
-  behind it by its share on that side, its lit side unshadowed, alike either way, the texels written within the budget
-  as in one go, the shader's cube of eight cells, and the known limits pinned: a band behind a low step, a step where a
-  cell is reached only round a corner, and a gap between solid blocks meeting along an edge shut beside a part-filled
-  block), the shapes' names, open quarters, open shares and open points, glass's tint from its sprite, how
-  they are kept (entries, the frame's budget, worked out again only as a light moves or a block in its box changes,
-  a change outside its box looked at once, the old one shown meanwhile and uploaded whole as the texture is made again
-  or the volumes packed again while the next is written, glass placed or broken among them, kept a while once not
-  drawn), where they lie
+  core (a lectern, an end portal frame with its eye, a piston head) and their points on each side (an empty half's
+  its open points), a lectern's shadow behind it by its share on that side, its lit side unshadowed, alike either way,
+  the shader's side share the one the test reads by, a volume too tall for a third layer reading its wrapping cells
+  by one share, the texels written within the budget as in one go, the shader's cube of eight cells, and the known
+  limits pinned: a band behind a low step, a step where a cell is reached only round a corner, and a gap between solid
+  blocks meeting along an edge shut beside a part-filled block), the shapes' names, open quarters, open shares and open
+  points, glass's tint from its sprite, how they are kept (entries, the frame's budget, worked out again only as a light
+  moves or a block in its box changes, a change outside its box looked at once, the old one shown meanwhile and uploaded
+  whole as the texture is made again or the volumes packed again while the next is written, glass placed or broken among
+  them, kept a while once not drawn), where they lie
   in their texture (shelves, reuse, growth) and the mask of where each light round the camera may be shadowed (clear
   only where every place reads all of the light, planes kept as lights come and go), where a backend whose shadows
   count a light's own block draws a strip from

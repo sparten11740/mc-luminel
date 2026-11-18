@@ -196,10 +196,13 @@ final class BlockShapes {
 
     /**
      * The open points among the sixteenth cubes {@code among} takes: the middle of those open, or where that falls
-     * within the shape, the open ones nearest it.
+     * within the shape, the open ones nearest it; the shape's open points where none of them is open.
      */
     private static double[][] pointsAmong(byte[] shape, IntPredicate among) {
         double[] mean = meanOpen(shape, among);
+        if (Double.isNaN(mean[0])) {
+            return openPointsOf(shape);
+        }
         return within(shape, mean) ? nearestOpen(shape, mean, among) : new double[][] {mean};
     }
 
