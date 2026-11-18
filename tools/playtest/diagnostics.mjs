@@ -1,8 +1,10 @@
-// The checks of what the game reports of Luminel: the pass's timer, what a room full of strips costs, and a log with
-// nothing against its shaders.
+// The checks of what the game reports of Luminel: the pass's timer, what a room full of strips costs, the copies of the
+// main target freed while nothing is lit, and a log with nothing against its shaders.
 import { must, send } from "../blockpilot.mjs";
-import { buildRoom, fillBlocks, onPad, over, photograph, pos, ROOM_HALF, ROOM_HEIGHT, STRIP_BLOCK_LIGHT }
-  from "./pad.mjs";
+import {
+  addLight, buildRoom, change, fillBlocks, layPad, LIGHT_HEIGHT, LIT, onPad, over, photograph, pos, read, ROOM_HALF,
+  ROOM_HEIGHT, STRIP_BLOCK_LIGHT,
+} from "./pad.mjs";
 import { expect, logLines, skip } from "./run.mjs";
 
 // The timer check's grid round the player at eye height, as docs/plan.md 5 measures cost: spacing and reach, how many
@@ -151,6 +153,29 @@ function checkStripRoom(node, start) {
   }
 }
 
+// How long the pad is left unlit before the copies must be freed: the five seconds they are kept, and two more.
+const COPIES_IDLE = "140t";
+
+function checkCopies(node, start) {
+  const centre = layPad(node, start);
+  const spots = { under: centre };
+  try {
+    const before = read(node, "?luminel:light clear", spots);
+    const lit = read(node, addLight("copies", over(centre, LIGHT_HEIGHT), "red"), spots);
+    const held = must(node, "luminel:status").copies;
+    const freed = must(node, `luminel:light remove copies; wait ${COPIES_IDLE}; luminel:status`).copies;
+    const again = read(node, addLight("copies", over(centre, LIGHT_HEIGHT), "red"), spots);
+    const remade = must(node, "luminel:status").copies;
+    const [first, second] = [change(before, lit, "under", "r"), change(before, again, "under", "r")];
+    expect(held === true && freed === false && remade === true && first >= LIT && second >= LIT,
+      "the copies of the main target are freed once nothing has been lit a while, and made again as a light is",
+      `held ${held}, unlit ${COPIES_IDLE} ${freed ? "held" : "freed"}, lit again ${remade}; `
+        + `tint +${first}, then +${second}`);
+  } finally {
+    send(node, "?luminel:light clear");
+  }
+}
+
 // Played last, so that it reads the whole run's log.
 function checkQuiet(node) {
   const complaints = logLines(node).filter((entry) => SHADER_COMPLAINTS.some((complaint) => complaint.test(entry)));
@@ -163,5 +188,7 @@ export const CHECKS = [
     about: "the pass's timer reads above zero, and more for more lights" },
   { name: "strip-room", needs: ["drawing", "own-shading", "shadows", "stand-ins"], run: checkStripRoom,
     about: "a closed room full of strips standing in, with shadows, costs few times what it costs with neither" },
+  { name: "copies", needs: ["drawing", "own-shading"], run: checkCopies,
+    about: "the copies of the main target are freed five seconds after the last lit frame and made again by the next" },
   { name: "quiet", smoke: true, run: checkQuiet, about: "the log holds nothing against Luminel's shaders" },
 ];

@@ -20,6 +20,11 @@ final class FreedWhenIdle {
         lastLit = now;
     }
 
+    /** Whether it is held: made for a lit frame and not freed since. */
+    boolean held() {
+        return held;
+    }
+
     /** Whether it is to be freed at {@code now}, an unlit frame's time: held, and nothing lit for longer than kept. */
     boolean freeNow(long now) {
         if (held && now - lastLit > keptNanos) {

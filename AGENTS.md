@@ -484,6 +484,8 @@ the build: change the example and its copy together, and the guide's prose with 
   the HUD, as the game hides the hand with it.
 - `timer`: one light's quad takes about 0.05 ms, within the timer's error of nothing, which is why its bar sits a little
   below zero; a timer that does not settle the GPU first reads it far lower.
+- `copies`: the status says the copies are held while a light is lit, freed seven seconds after it is taken away, and
+  held again once a light is lit, which tints the pad as the first did.
 - `--backend none` holds the backend's pick to none for the run (`luminel:backend none`): the negative control, under
   which the checks of light fail wherever a renderer could draw. Under the test pack `--backend depth` is the inside
   checks' control: the lights drawn over the pack's finished picture, as before the contract, fail `contract`, `fog`
@@ -541,7 +543,8 @@ the build: change the example and its copy together, and the guide's prose with 
   told once each frame's light is on the picture, `standing_in`, how many such lights
   stand in for how many blocks, how many are out of range (none of their blocks in the grid of the game's light round
   the camera, in a loaded chunk and among the nearest 256 stood in for) and how many stand in for none, `worked_out`,
-  how often the game's light without a cluster of such blocks has been worked out, `sable`, whether Sable's ships are
+  how often the game's light without a cluster of such blocks has been worked out, `copies`, whether our renderer
+  holds its copies of the main target (freed five seconds after the last lit frame), `sable`, whether Sable's ships are
   read, `ships`, how many the last frame saw near the camera, `ship_grids`, how many ships'
   grids are kept, `ship_blocks`, the blocks that stop light they hold, and `ship_shadows`, whether the blocks of ships
   stop light); `luminel:light add|move <name> <x,y,z> [<x,y,z>] [colour=] [reach=] [intensity=] [facing=] [aim=]

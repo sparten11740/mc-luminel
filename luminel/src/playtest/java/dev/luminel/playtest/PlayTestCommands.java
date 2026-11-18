@@ -125,6 +125,8 @@ public final class PlayTestCommands {
             .field("standing_in", "the lights told to stand in, the blocks they stand in for, how many of them are"
                 + " out of range and how many stand in for none")
             .field("worked_out", "how often the game's light without a cluster of such blocks has been worked out")
+            .field("copies", "whether Luminel's own renderer holds its copies of the main target, which it frees five"
+                + " seconds after the last lit frame")
             .field("sable", "whether Sable's ships are read: Sable installed beside a companion Luminel reads, and"
                 + " reading them has not failed")
             .field("ships", "how many of Sable's ships the last frame saw near the camera, at most "
@@ -393,6 +395,7 @@ public final class PlayTestCommands {
             .put("after_lights", status.afterLights())
             .put("standing_in", client.depthLights().standInsSummary())
             .put("worked_out", kept == null ? 0 : kept.workedOut())
+            .put("copies", client.depthLights().holdsCopies())
             .put("sable", client.sable().on())
             .put("ships", client.sable().near().size())
             .put("ship_grids", client.depthLights().shipGrids().count())

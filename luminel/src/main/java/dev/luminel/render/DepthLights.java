@@ -706,6 +706,11 @@ public final class DepthLights implements Backend {
         return drawn != null && drawn.inRange(blocks);
     }
 
+    /** Whether it holds its copies of the main target, which it frees a few seconds after the last lit frame. */
+    public boolean holdsCopies() {
+        return copies.held();
+    }
+
     /** What the lights told to stand in do now, for the status ({@link StandIns#summary}). */
     public String standInsSummary() {
         return StandIns.summary(standInsNow(), registry.standInLights());
