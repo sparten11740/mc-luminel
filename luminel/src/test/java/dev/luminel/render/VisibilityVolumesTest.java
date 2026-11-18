@@ -172,6 +172,27 @@ class VisibilityVolumesTest {
     }
 
     @Test
+    void aLightNotDrawnOfLateGivesUpItsWorkAndHasItsVolumeWorkedOutAgainOnceDrawn() {
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now += step);
+        TestLight light = new TestLight(100.5, 70.5, -199.5, 8, true);
+        OcclusionGrid grid = grid();
+        List<Rectangle> uploads = new ArrayList<>();
+        volumes.frame(grid, List.of(light), CAMERA);
+        volumes.upload(keeping(uploads));
+        light.x += VisibilityVolumes.MOVE_TOLERANCE * 2;
+        step = SLOW_STEP;
+        volumes.frame(grid, List.of(light), CAMERA);
+        volumes.upload(keeping(uploads));
+        assertEquals(1, uploads.size(), "moved, its volume begun again but not done");
+        step = 0;
+        now += VisibilityVolumes.SPARE_KEPT_NANOS + 1;
+        volumes.frame(grid, List.of(), CAMERA);
+        volumes.frame(grid, List.of(light), CAMERA);
+        volumes.upload(keeping(uploads));
+        assertEquals(2, uploads.size(), "drawn again, worked out again from the start and shown");
+    }
+
+    @Test
     void aChangeOutsideAVolumesBoxIsLookedAtOnceAndNotAgain() {
         OcclusionGrid grid = grid();
         VisibilityVolume volume = new VisibilityVolume();

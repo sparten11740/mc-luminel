@@ -89,7 +89,8 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     static final long RESTED_NANOS = 500_000_000L;
     /**
      * How long since a volume was last worked out it keeps a spare buffer for its next texels, in nanoseconds: a light
-     * moving works its volume out again each eighth of a block, and one at rest needs none.
+     * moving works its volume out again each eighth of a block, and one at rest needs none; and how long a light not
+     * drawn keeps the work under way on its volume.
      */
     static final long SPARE_KEPT_NANOS = 2_000_000_000L;
     /** What a plane of the mask was marked from: nothing yet, or a light that shows no shadow anywhere. */
@@ -534,6 +535,10 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
             if (h.lastSeen == frame) {
                 continue;
             }
+            if (frameStart - h.lastSeenNanos > SPARE_KEPT_NANOS) {
+                dropWork(h.world);
+                dropWork(h.ship);
+            }
             if (frameStart - h.lastSeenNanos > KeptWhileNeeded.NANOS) {
                 release(h.world);
                 release(h.ship);
@@ -545,6 +550,18 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         if (unseen.size() > MOST_UNSEEN) {
             unseen.sort(Comparator.comparingLong((Held h) -> h.lastSeen));
             forget(unseen.subList(0, unseen.size() - MOST_UNSEEN));
+        }
+    }
+
+    /**
+     * Gives up the work under way on a volume whose light has not been drawn of late, letting its buffer go: it is
+     * worked out again once its light is drawn, the volume shown until then as it was.
+     */
+    private static void dropWork(Kept k) {
+        if (k.volume.working()) {
+            k.volume.stop();
+            k.volume.letSpareGo();
+            k.readFrom = null;
         }
     }
 
