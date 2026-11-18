@@ -726,6 +726,12 @@ class VisibilityVolumeTest {
             assertEquals(fromSouth, shaderRead(north, new double[] {0.5, Y + lift, 1 + behind[at]}, true)[0], 1e-4,
                 "its mirror image from a strip north");
         }
+        double seen = seenPastBoxes(new double[] {0.5, Y + 1e-3, -0.2}, new double[] {0.05, high, 1.5},
+            new double[] {0.95, high, 1.5}, new byte[] {0, 0, 0, 16, 2, 16, 4, 2, 4, 12, 14, 12}, Y);
+        assertTrue(seen < 0.05, "the floor 0.2 behind the lectern sees almost none of the strip past its real boxes: "
+            + seen);
+        assertTrue(shaderRead(south, new double[] {0.5, Y + lift, -0.2}, true)[0] <= 0.85,
+            "so a read half a block over it keeps a shadow, however the volume counts it");
         assertEquals(1, shaderRead(south, new double[] {0.5, Y + lift, 1.2}, true)[0], 1e-4,
             "the floor between the lectern and the strip, unshadowed");
         double up = 2 / 16.0 + lift - 0.5;
@@ -776,6 +782,42 @@ class VisibilityVolumeTest {
         double apart = Math.abs(awayX) + Math.abs(awayZ);
         double blend = (Math.abs(awayX) * alongX + Math.abs(awayZ) * alongZ) / Math.max(apart, 1e-6);
         return mix((sides[0] + sides[1] + sides[2] + sides[3]) * 0.25, blend, Math.min(apart / SIDES_FADE, 1.0));
+    }
+
+    /**
+     * The share of a stretch of light seen from a point past a shape's boxes in the block at the origin and height
+     * {@code y}, by rays to 64 points along it, each stopped where it crosses a box.
+     */
+    private static double seenPastBoxes(double[] from, double[] start, double[] end, byte[] shape, int y) {
+        int seen = 0;
+        for (int along = 0; along < 64; along++) {
+            double t = (along + 0.5) / 64;
+            double[] to = {start[0] + (end[0] - start[0]) * t, start[1] + (end[1] - start[1]) * t,
+                start[2] + (end[2] - start[2]) * t};
+            seen += crossesAnyBox(from, to, shape, y) ? 0 : 1;
+        }
+        return seen / 64.0;
+    }
+
+    /** Whether the segment between two points crosses a box of a shape in the block at the origin and height y. */
+    private static boolean crossesAnyBox(double[] from, double[] to, byte[] shape, int y) {
+        for (int box = 0; box < shape.length; box += 6) {
+            double enter = 0;
+            double leave = 1;
+            for (int axis = 0; axis < 3; axis++) {
+                double low = shape[box + axis] / 16.0 + (axis == 1 ? y : 0);
+                double high = shape[box + axis + 3] / 16.0 + (axis == 1 ? y : 0);
+                double way = to[axis] - from[axis];
+                double first = way == 0 ? (from[axis] > low && from[axis] < high ? 0 : 2) : (low - from[axis]) / way;
+                double second = way == 0 ? (from[axis] > low && from[axis] < high ? 1 : -1) : (high - from[axis]) / way;
+                enter = Math.max(enter, Math.min(first, second));
+                leave = Math.min(leave, Math.max(first, second));
+            }
+            if (enter < leave) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** GLSL's mix: from a to b by t. */
