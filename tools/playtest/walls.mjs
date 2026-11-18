@@ -73,8 +73,8 @@ const BLINK_STRIP_LEVEL = 12;
 // those on the lower room's, so far under the ceiling, read from cameras so far east of the pad's centre and so high;
 // a block against the lower room's west wall under its spots, so high, which keeps the light's clear box off that
 // wall, and one a block east of the wall and north of them, so high, whose shadow beside them marks their blocks as
-// shadowed, so they read the light's volume; a light lying on a slab, and on a full block, and one a 32nd under the
-// trapdoor; in blocks.
+// shadowed, so they read the light's volume; a light lying on a slab, on a closed trapdoor, and on a full block, and
+// one a 32nd under the trapdoor; in blocks.
 const PART_HALF = 2;
 const PART_CEILING = 3;
 const PART_LIGHT_HIGH = 2;
@@ -87,18 +87,24 @@ const PART_CAMERAS = { above: 5.5, below: 1.3 };
 const PART_POST_HIGH = 1;
 const PART_BEAM_HIGH = 2;
 const PART_ON_SLAB = 3.55;
+const PART_ON_TRAPDOOR = PART_CEILING + 3 / 16 + 0.05;
+// The radius the wall is read over under the trapdoors, in blocks: short of the ceiling, so no spot takes in the room
+// over it seen through the trapdoors' holes.
+const PART_UNDER_HOLES = 0.08;
 const PART_ON_FULL = 4.05;
 const PART_UNDER_HATCH = PART_CEILING - 1 / 32;
 const CEILINGS = { slabs: "smooth_quartz_slab[type=bottom]", stairs: "smooth_quartz_stairs[facing=east,half=bottom]",
   full: "white_concrete" };
 const HATCH = "oak_trapdoor[facing=north,half=bottom,open=false]";
-// A door in the wall east of the pad's centre, the light so far west of the wall's face and so high, the spot so far
-// east of its other face, and the camera so far east of that face and so high, as the wall hides the pad by it from
-// over the pad's centre; the light block a light standing in there stands in for, and the least it must redden what
-// the game's light leaves past the closed door over that light alone, 0-255; in blocks.
+// A door in the wall east of the pad's centre, its plate along the wall's west face, the light so far west of that face
+// and so high, the spot so far east of the wall's other face, one on the pad within the door's block so far east of
+// the west face, past the plate, and the camera so far east of the east face and so high, as the wall hides the pad by
+// it from over the pad's centre; the light block a light standing in there stands in for, and the least it must redden
+// what the game's light leaves past the closed door over that light alone, 0-255; in blocks.
 const DOOR_LIGHT_WEST = 0.5;
 const DOOR_LIGHT_HIGH = 1.8;
 const DOOR_SPOT_EAST = 0.75;
+const DOOR_SPOT_WITHIN = 0.3;
 const DOOR_CAMERA = [4, 3];
 const DOOR_LEVEL = 12;
 const DOOR_REDDER = 10;
@@ -364,9 +370,12 @@ function buildPartRooms(node, centre) {
     lower: { spots: lower, camera: camera(PART_CAMERAS.below) } };
 }
 
-/** Reads the lower room's west wall under its ceiling, after the steps given: its spots' redness over another's. */
-function readLower(node, rooms, steps, before) {
-  const seen = readPoints(node, `${steps ? `${steps}; ` : ""}${rooms.lower.camera}`, rooms.lower.spots, SPOT);
+/**
+ * Reads the lower room's west wall under its ceiling, after the steps given, over spots of that radius: its spots'
+ * redness over another's.
+ */
+function readLower(node, rooms, steps, before, radius = SPOT) {
+  const seen = readPoints(node, `${steps ? `${steps}; ` : ""}${rooms.lower.camera}`, rooms.lower.spots, radius);
   return before ? Object.keys(rooms.lower.spots).map((name) => change(before, seen, name, "r")) : seen;
 }
 
@@ -411,6 +420,11 @@ function checkPartialRooms(node, centre) {
     unlit.lower);
   const onSlab = { above: readWall(node, rooms.above, `luminel:light move lamp ${pos(over(centre, PART_ON_SLAB))}`),
     lower: readLower(node, rooms, "", unlit.lower) };
+  setCeiling(node, centre, HATCH);
+  const unlitTrapdoors = readLower(node, rooms, "luminel:light remove lamp", null, PART_UNDER_HOLES);
+  const onTrapdoor = readLower(node, rooms, `${under}; luminel:light move lamp ${pos(over(centre, PART_ON_TRAPDOOR))}`,
+    unlitTrapdoors, PART_UNDER_HOLES);
+  photograph(node, "partial-trapdoor-ceiling");
   setCeiling(node, centre, CEILINGS.slabs, HATCH);
   must(node, `luminel:light move lamp ${pos(over(centre, PART_UNDER_HATCH))}`);
   const hatch = { above: readWall(node, rooms.above), below: readWall(node, rooms.below) };
@@ -427,6 +441,11 @@ function checkPartialRooms(node, centre) {
     "a light lying on a slab lights the room it lies in, and the room under it as little as on a full block",
     `the wall over the floor +${lying}; the wall under it ${PART_UNDER_CEILING.join(", ")} under the ceiling, `
       + `on the slab ${onSlab.lower.join(", ")}, on a full block ${onFull.join(", ")}`);
+  const plates = onTrapdoor.map((rise, at) => rise - onFull[at]);
+  expect(plates.every((leak) => Math.abs(leak) < STILL),
+    "a light lying on a ceiling of closed trapdoors lights the room under it as little as on a full block",
+    `the wall under it ${PART_UNDER_CEILING.join(", ")} under the ceiling, on the trapdoors ${onTrapdoor.join(", ")}, `
+      + `on a full block ${onFull.join(", ")}`);
   const bands = underSlabs.map((rise, at) => rise - underFull[at]);
   expect(underFull.every((rise) => rise >= LIT) && bands.every((band) => Math.abs(band) < STILL),
     "the wall's top under a ceiling of slabs, lit from under it, reads as under a full one: no dark band",
@@ -459,7 +478,8 @@ function checkPartialDoor(node, centre) {
   const face = Math.floor(centre[0]) + WALL_EAST;
   const at = [face - DOOR_LIGHT_WEST, centre[1] + DOOR_LIGHT_HIGH, centre[2]];
   const cell = at.map(Math.floor).join(" ");
-  const spots = { past: [face + 1 + DOOR_SPOT_EAST, centre[1], centre[2]] };
+  const spots = { past: [face + 1 + DOOR_SPOT_EAST, centre[1], centre[2]],
+    within: [face + DOOR_SPOT_WITHIN, centre[1], centre[2]] };
   const light = addLight("lamp", at, "red", PART_REACH);
   fillBlocks(node, wallBlocks(centre), "gray_concrete");
   setDoor(node, centre, false);
@@ -481,6 +501,10 @@ function checkPartialDoor(node, centre) {
   expect(Math.abs(shut) < STILL && through >= LIT && passed >= LIT,
     "a closed door keeps a light off the pad past it, an open one lets it by, as shadows off does the closed one",
     `past the closed door ${shut}, the open one +${passed}; closed with shadows off +${through}`);
+  const [within, withinOpen] = [closed, leaking].map((seen) => change(dark, seen, "within", "r"));
+  expect(Math.abs(within) < STILL && withinOpen >= LIT,
+    "the pad within a closed door's block, past its plate, takes nothing of a light before the plate",
+    `${DOOR_SPOT_WITHIN} past the wall's face ${within}; with shadows off +${withinOpen}`);
   const hue = change(game, standing, "past", "r");
   const [gameWarm, standingWarm] = [warmer(dark, game, "past"), warmer(dark, standing, "past")];
   expect(hue >= DOOR_REDDER && gameWarm >= WARM_LEFT && standingWarm < WARM_LEFT,

@@ -79,8 +79,9 @@ the build: change the example and its copy together, and the guide's prose with 
   the clear box and the mask stopping at it; slabs, stairs, snow, doors and trapdoors stopping a ray only where it
   crosses their shapes, a light lying on a slab lighting the room it lies in and not the one under it, one inside a
   shape shining from the open side nearest it, a part-filled cell seen from its open part and its texel naming the
-  box that part fills, read by how much of it a place's block covers, so a wall over snow reads as over bare ground
-  and none under a slab its open half; the texels read as the shader reads them giving that, plain and coloured, the
+  box that part fills, read by how much of it a place's block covers and never across a face either open box falls
+  short of, so a wall over snow reads as over bare ground and no place under a slab or a trapdoor or within a door's
+  block reads the open part past it; the texels read as the shader reads them giving that, plain and coloured, the
   fast boxes' one filtered read among them, and the old blend of eight cells where no block is filled in part), the
   shapes' names, open boxes and open points, glass's tint from
   its sprite, how they are kept (entries, the frame's
@@ -311,7 +312,11 @@ the build: change the example and its copy together, and the guide's prose with 
   lights it (+74; +87 closed with shadows off), read from east of the wall, which hides that pad from over the pad's
   centre; standing in for a light block, the game's light past the closed door reads +41 redder and no warmer than dark
   (its own 37 warmer). A strip standing in a 32nd over rails lights the pad beside them as over air (+96, +62), and a
-  light past leaves as past none (+73, -1; -70 with blocks that stop a player counted solid). The tops of a row of
+  light past leaves as past none (+73, -1; -70 with blocks that stop a player counted solid). A light lying on a
+  ceiling of closed trapdoors lights the lower room's wall as little as on a full block (0, 0, 0, read over spots of
+  0.08 that keep off the room over it seen through the trapdoors' holes; 41, 5, 0 with the block-wide footprint read
+  across the plate, as 13b6e4e had it), and the pad within the closed door's block, 0.3 past the wall's face, takes
+  none of the light before the plate (0; 9 on 13b6e4e; +85 with shadows off). The tops of a row of
   slabs and stair treads beside a light read as with shadows off (0). The `walls` wall over snow one, four and seven
   layers deep, bottom slabs, paths and closed bottom trapdoors reads as over the bare pad 0.1, 0.25 and 0.4 over each
   top (0; with part-filled cells closed, as 47a58ce had them, -136, -143 and -41 over a snow layer). A threshold
@@ -712,10 +717,11 @@ the build: change the example and its copy together, and the guide's prose with 
   second layer, a texel a cell naming the box its open part fills in the palette after it (none, the whole
   block, then each shape's) and, for that cell as the least of a place's eight, the box of places whose blocks cover
   only open parts of those eight (`fastBox`); there the shader takes the first layer's one filtered read, and
-  elsewhere weighs each of the eight by how much of its open box the block round the place covers, which within the
-  fast box is the same, the tests holding it so; a light lying on a slab shines up and not through it, a wall over
-  snow reads the light down to the snow, and no place under a slab reads its open half; a light within a shape shines
-  from just past the nearest face of its box that leads out; and
+  elsewhere weighs each of the eight by how much of its open box the block round the place covers, none across a face
+  its open box or the place's own cell's falls short of, which within the fast box is the same, the tests holding it
+  so; a light lying on a slab or a trapdoor shines up and not through it, a wall over snow reads the light down to the
+  snow, and no place under a slab or a trapdoor or within a door's block reads the open part past it; a light within a
+  shape shines from just past the nearest face of its box that leads out; and
   `render/VisibilityVolumes` the volumes a renderer keeps (by the `DrawnLight` object, which stays the same while a
   light is placed), worked out again only as a light moves an eighth of a block or a block in its box changes, within a
   millisecond a frame, packed into one RGBA8 texture by `render/VisibilityAtlas`, with each light's entry for the

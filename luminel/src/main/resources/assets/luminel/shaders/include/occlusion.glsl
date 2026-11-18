@@ -161,9 +161,11 @@ vec3 luminelOpenBox(ivec3 cell, ivec3 size, int columns, ivec2 corner, int layer
 
 // The share of each channel of a light at a cell of a volume holding open boxes, counted from the middle of the least:
 // within the fast box of the least of the eight cells round it, the first layer's filtered read; elsewhere each of the
-// eight weighed by how much of its open box the block-wide footprint round the place covers, so a place past a slab's
-// solid half reads nothing of its open half; sizeAndColumns and rectangle as an entry has them, coloured for a volume
-// holding a colour a cell, whose first layer holds the shares.
+// eight weighed by how much of its open box the block-wide footprint round the place covers, and not at all across a
+// face that its open box or that of the place's own cell falls short of, so no place reads the open part past a
+// slab's half, a trapdoor or a door's plate (a place within a cell letting no light in, as an awry normal can give,
+// reads its neighbours as before); sizeAndColumns and rectangle as an entry has them, coloured for a volume holding a
+// colour a cell, whose first layer holds the shares.
 vec3 luminelVolumePartial(vec3 cell, int sizeAndColumns, int rectangle, bool coloured) {
     ivec3 size = (ivec3(sizeAndColumns) >> ivec3(0, 8, 16)) & 255;
     int columns = (sizeAndColumns >> 24) & 255;
@@ -178,6 +180,16 @@ vec3 luminelVolumePartial(vec3 cell, int sizeAndColumns, int rectangle, bool col
         }
         return vec3(luminelVolumeShare(cell, sizeAndColumns, rectangle));
     }
+    ivec3 own = ivec3(floor(at));
+    vec3 ownBox = luminelOpenBox(own, size, columns, corner, layerRows);
+    ivec3 ownLowEnd = luminelBoxLow(ownBox);
+    ivec3 ownHighEnd = luminelBoxHigh(ownBox);
+    ivec3 ownLow = ivec3(equal(ownLowEnd, ivec3(0)));
+    ivec3 ownHigh = ivec3(equal(ownHighEnd, ivec3(16)));
+    if (ownHighEnd.x <= ownLowEnd.x) {
+        ownLow = ivec3(1);
+        ownHigh = ivec3(1);
+    }
     vec3 seen = vec3(0.0);
     float open = 0.0;
     for (int which = 0; which < 8; which++) {
@@ -189,6 +201,13 @@ vec3 luminelVolumePartial(vec3 cell, int sizeAndColumns, int rectangle, bool col
         vec3 to = vec3(near) + vec3(high) / 16.0;
         float weight = luminelOverlap(at.x, from.x, to.x) * luminelOverlap(at.y, from.y, to.y)
             * luminelOverlap(at.z, from.z, to.z);
+        ivec3 below = ivec3(lessThan(near, own));
+        ivec3 above = ivec3(greaterThan(near, own));
+        ivec3 cut = below * (1 - ivec3(equal(high, ivec3(16))) * ownLow)
+            + above * (1 - ivec3(equal(low, ivec3(0))) * ownHigh);
+        if (cut.x + cut.y + cut.z > 0) {
+            weight = 0.0;
+        }
         vec4 shares = luminelVolumeTexelAt(luminelVolumeCellTexel(near, size, columns, corner, 0));
         vec3 share = vec3(shares.r);
         if (coloured) {

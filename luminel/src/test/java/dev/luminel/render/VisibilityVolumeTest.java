@@ -22,8 +22,9 @@ import org.junit.jupiter.api.Test;
  * tinting what lies beyond it, never the room a light lying on it faces, and never a place's reading beside a pane;
  * slabs, stairs, snow layers, doors and trapdoors stopping light only where a ray crosses their shapes, a light lying
  * on a slab shining up and not through it, one inside a shape shining from the open side nearest it, and a part-filled
- * cell seen from its open part and read by how much of its open box a place's block covers, so a wall over snow
- * reads as over the bare ground; the texels read as the shader reads them giving the same, the fast boxes' filtered
+ * cell seen from its open part and read by how much of its open box a place's block covers, never across a face
+ * either open box falls short of, so a wall over snow reads as over the bare ground and none under a trapdoor or beside
+ * a door's plate reads past it; the texels read as the shader reads them giving the same, the fast boxes' filtered
  * read among them, and the old blend of eight cells where no block is filled in part.
  */
 class VisibilityVolumeTest {
@@ -466,6 +467,28 @@ class VisibilityVolumeTest {
     }
 
     @Test
+    void aThinFloorKeepsALightOverItFromTheRoomUnder() {
+        shape(-8, Y, -8, 8, Y, 8, trapdoor);
+        VisibilityVolume volume = worked(point(0.5, Y + 0.5, 0.5, 8));
+        for (double under = 0.05; under < 0.5; under += 0.1) {
+            assertEquals(0, shaderRead(volume, new double[] {2.5, Y - under, 0.5}, true)[0], CLOSE,
+                "a wall " + under + " under the trapdoors");
+        }
+    }
+
+    @Test
+    void aDoorsPlateKeepsALightPastItFromThePlacesWithinItsBlock() {
+        fill(3, Y - 1, -8, 3, Y + 4, 8);
+        clear(3, Y, 0, 3, Y + 1, 0);
+        shape(3, Y, 0, 3, Y + 1, 0, doorClosed);
+        VisibilityVolume volume = worked(point(0.5, Y + 0.5, 0.5, 8));
+        for (double past = 0.2; past < 0.85; past += 0.1) {
+            assertEquals(0, shaderRead(volume, new double[] {3 + past, Y + 0.5, 0.5}, true)[0], CLOSE,
+                "within the door's block " + past + " in");
+        }
+    }
+
+    @Test
     void aPartialVolumesSecondLayerNamesEachCellsOpenBoxAndFastBox() {
         shape(3, Y, 0, 3, Y, 0, stairs);
         fill(-3, Y, 0, -3, Y, 0);
@@ -613,9 +636,13 @@ class VisibilityVolumeTest {
             held(place[2] - volume.leastZ, volume.sizeZ)};
     }
 
-    /** The least of the eight cells round a place in cells. */
+    /** The least of the eight cells round a place in cells, and the place's own cell. */
     private static int[] leastOf(double[] at) {
         return new int[] {(int) Math.floor(at[0] - 0.5), (int) Math.floor(at[1] - 0.5), (int) Math.floor(at[2] - 0.5)};
+    }
+
+    private static int[] ownOf(double[] at) {
+        return new int[] {(int) Math.floor(at[0]), (int) Math.floor(at[1]), (int) Math.floor(at[2])};
     }
 
     /** Whether a place lies in the fast box of the least of its eight cells, as the shader asks it. */
@@ -644,7 +671,7 @@ class VisibilityVolumeTest {
     /**
      * What the shader reads at a place from the volume's texels, red, green and blue: within the fast box of the least
      * of its eight cells, if {@code fast}, the first layer's filtered read; elsewhere the eight cells read apart, each
-     * by its open box from the palette.
+     * by its open box from the palette and the face rule.
      */
     private static double[] shaderRead(VisibilityVolume volume, double[] place, boolean fast) {
         double[] at = cellsOf(volume, place);
@@ -652,11 +679,14 @@ class VisibilityVolumeTest {
             return filteredRead(volume, at);
         }
         int[] least = leastOf(at);
+        int[] own = ownOf(at);
+        int ownBox = paletteBox(volume, cellTexel(volume, own, 1) & 0xFF);
         double[] seen = new double[3];
         double open = 0;
         for (int corner = 0; corner < 8; corner++) {
             int[] near = {least[0] + (corner & 1), least[1] + (corner >> 1 & 1), least[2] + (corner >> 2)};
-            double weight = covered(at, near, paletteBox(volume, cellTexel(volume, near, 1) & 0xFF));
+            int box = paletteBox(volume, cellTexel(volume, near, 1) & 0xFF);
+            double weight = cutOff(near, own, box, ownBox) ? 0 : covered(at, near, box);
             int shares = cellTexel(volume, near, 0);
             for (int channel = 0; channel < 3; channel++) {
                 seen[channel] += weight * (shares >> (volume.coloured ? 8 * channel : 0) & 0xFF) / 255.0;
@@ -707,17 +737,40 @@ class VisibilityVolumeTest {
     }
 
     /**
+     * Whether a cell counts for nothing at a place by the face rule: along an axis it lies off the place's own cell,
+     * its open box or the own cell's falls short of the face between them, unless the own cell lets no light in.
+     */
+    private static boolean cutOff(int[] near, int[] own, int box, int ownBox) {
+        boolean ownClosed = high(ownBox, 0) <= low(ownBox, 0);
+        for (int axis = 0; axis < 3; axis++) {
+            if (near[axis] == own[axis]) {
+                continue;
+            }
+            boolean below = near[axis] < own[axis];
+            boolean reaches = below ? high(box, axis) == 16 : low(box, axis) == 0;
+            boolean ownReaches = ownClosed || (below ? low(ownBox, axis) == 0 : high(ownBox, axis) == 16);
+            if (!reaches || !ownReaches) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * What the cells as the volume worked them out give at a place, red, green and blue: each of the eight weighed by
-     * how much of its open box the block-wide footprint round the place covers.
+     * how much of its open box the block-wide footprint round the place covers, none by the face rule.
      */
     private static double[] weighedRead(VisibilityVolume volume, double[] place) {
         double[] at = cellsOf(volume, place);
         int[] least = leastOf(at);
+        int[] own = ownOf(at);
+        int ownBox = boxOf(volume, own);
         double[] seen = new double[3];
         double open = 0;
         for (int corner = 0; corner < 8; corner++) {
             int[] near = {least[0] + (corner & 1), least[1] + (corner >> 1 & 1), least[2] + (corner >> 2)};
-            double weight = covered(at, near, boxOf(volume, near));
+            int box = boxOf(volume, near);
+            double weight = cutOff(near, own, box, ownBox) ? 0 : covered(at, near, box);
             double[] channels = channelsOf(volume, near);
             Arrays.setAll(seen, channel -> seen[channel] + weight * channels[channel]);
             open += weight;
@@ -810,9 +863,9 @@ class VisibilityVolumeTest {
 
     /**
      * The share the shader reads at a place within reach of a volume holding no glass: between the eight cells round
-     * it, each weighed by how much of its open box the block-wide footprint round the place covers (the whole block
-     * for open air, none for a cell that stops light), the place held within the box's cells' middles, and none among
-     * cells that all stop light.
+     * it, each weighed by how much of its open box the block-wide footprint round the place covers, none by the face
+     * rule (the whole block for open air, none for a cell that stops light), the place held within the box's cells'
+     * middles, and none among cells that all stop light.
      */
     private static float read(VisibilityVolume volume, double px, double py, double pz) {
         return (float) weighedRead(volume, new double[] {px, py, pz})[0];

@@ -1967,8 +1967,12 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   (`luminelVolumePartial`), which for open air is the blend's own weight and for a solid block none. A place past a
   slab's solid half so reads nothing of its open half: 0, 0 and 0 under a slab carrying a light, +114 against +116 under
   a ceiling of slabs lit from under it, and a wall over snow, slabs, paths and trapdoors as over the bare pad. A thin
-  plate still lets the footprint across it, so the floor of a closed door's block past its plate takes a little of the
-  light behind it, as if from under the door.
+  plate still let the footprint across it: a light lying on a ceiling of closed trapdoors reddened the wall of the room
+  under it 0.1 under the ceiling by 41, and the pad within a closed door's block, 0.3 past its plate, by 9. So a cell
+  counts for nothing across a face its open box falls short of, or the place's own cell's does (a cell letting no
+  light in, where only an awry normal puts a place, reaching every face): 0 and 0 since. Open air's box reaches every
+  face, so that is the old blend, and a slab's open half falls short of its lower face, which keeps a place under it
+  from it as the overlap alone did.
 
   A threshold closing cells at least half filled held every floor of `partial-blocks` too: once a place is past its
   cell's middle the filter reads the cell above, so only a block whose top lies under its cell's middle bands, and a

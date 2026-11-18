@@ -31,8 +31,9 @@ import java.util.function.LongSupplier;
  * holding one is {@link #partial}: its rectangle holds the texels as any other box's, the block open, then a second
  * layer, a cell a texel, naming the box its open part fills in the palette of boxes after it, and for that cell as the
  * least of a place's eight, the box of places the first layer's filtered read gets right ({@link #fastBox}). Outside
- * that, the shader weighs each of the eight cells by how much of its open box the block round the place covers, so a
- * place past a slab's solid half reads nothing of its open half.
+ * that, the shader weighs each of the eight cells by how much of its open box the block round the place covers, none
+ * across a face either cell's open box falls short of, so no place under a slab, a trapdoor or beside a door's plate
+ * reads the open part past it.
  */
 final class VisibilityVolume {
     /** How far before a facing light's stretch it shines from, in blocks: the shader's LUMINEL_FACING_LIFT. */
