@@ -105,6 +105,13 @@ const DOOR_LIGHT_WEST = 0.5;
 const DOOR_LIGHT_HIGH = 1.8;
 const DOOR_SPOT_EAST = 0.75;
 const DOOR_SPOT_WITHIN = 0.3;
+// The spot within the closed door's block so wide; with the door open, the pad read at these places off its block's
+// east face, so far south of the block's north edge, along which the open door's plate lies, each spot so wide, where
+// a seam is the step across the face less the slope either side of it; in blocks.
+const DOOR_WITHIN_SPOT = 0.08;
+const DOOR_SEAM_OFF = [-0.18, -0.06, 0.06, 0.18];
+const DOOR_SEAM_ALONG = 0.24;
+const DOOR_SEAM_SPOT = 0.03;
 const DOOR_CAMERA = [4, 3];
 const DOOR_LEVEL = 12;
 const DOOR_REDDER = 10;
@@ -137,6 +144,83 @@ const FLOOR_WEST = 3;
 const FLOOR_LIGHT = [2, 1.5];
 const OVER_FLOOR = [0.1, 0.25, 0.4];
 const FLOOR_SPOT = 0.05;
+// Low steps: a row of each block, so long either side of the pad's centre, a red strip facing every way so far west of
+// the row's west face and so high, under a slab's top, its reach and intensity; the pad read so far east of the row's
+// east face, and once so far west of its west face, each spot so wide; the camera so far east of the row's east face
+// and so high; the most a slab row may raise each spot past it, as a share of what it raises with shadows off, a
+// byte more for the picture's rounding: the known limit, a band behind a step lower than the cell a place is read in
+// (docs/plan.md 5), a little over the level 2cce437 holds, which counting the slab's cell whole passes; in blocks.
+const STEPS = ["white_concrete", "smooth_quartz_slab[type=bottom]", "snow[layers=7]", "dirt_path"];
+const STEP_HALF = 2;
+const STEP_LIGHT = [0.5, 0.45];
+const STEP_REACH = 6;
+const STEP_INTENSITY = 5;
+const STEP_PAST = [0.05, 0.15, 0.3, 0.45, 0.8];
+const STEP_BEFORE = 1.5;
+const STEP_SPOT = 0.04;
+const STEP_CAMERA = [0.5, 6];
+const STEP_BAND = [0.35, 0.27, 0.15, 0.06, 0];
+// A shelf: bottom slabs one deep against the `walls` wall, so high, and a red strip facing up a 32nd over the pad so
+// far west of the wall's face, so long; the wall under the shelf read at these heights and these places along it, each
+// spot so wide, from a camera so far west of the face and so high; the most the light the shelf leaves on it may
+// differ from what it leaves with the shelf taken away, 0-255; in blocks.
+const SHELF_HIGH = 2;
+const SHELF_LIGHT_WEST = 2;
+const SHELF_LIGHT_HALF = 2.5;
+const SHELF_HEIGHTS = [1.55, 1.65, 1.75, 1.85, 1.95];
+const SHELF_ALONG = [-0.4, -0.2, 0, 0.2, 0.4];
+const SHELF_SPOT = 0.03;
+const SHELF_CAMERA = [3, 1.2];
+const SHELF_SAME = 3;
+// The shelf's end against a side wall, the shelf running so far north of the pad's centre to it, a red light so far
+// west of the shelf's face, so high, under its top, and so far north of the pad's centre; the side wall read so far
+// under the shelf at these places off the shelf's face, west of it negative, each spot so wide, from a camera so far
+// north of the side wall and so high; the most the read may step across the face beyond its slope either side, as a
+// share of what it reads under the shelf, and a byte: the known limit, a cell reached only round a corner
+// (docs/plan.md 5), a little over the level the reach holds; in blocks.
+const SHELF_END_NORTH = 3;
+const SHELF_END_LIGHT = [1.5, 1.3, 1.5];
+const SHELF_END_UNDER = 0.05;
+const SHELF_END_OFF = [-0.18, -0.06, 0.06, 0.18];
+const SHELF_END_SPOT = 0.03;
+const SHELF_END_CAMERA = [2.5, 1.8];
+const SHELF_END_STEP = 0.25;
+// A lectern facing east lit by a red strip facing up a 32nd over the pad, in turn in the block east, north and south of
+// it, along it; the face of its post towards the strip read at these heights over the pad and places along it, each
+// spot so wide, from a camera so far out from the lectern's middle and so high; the post's half width; the least share
+// of what the post takes with shadows off it must take on each side: the lectern's block seen alike from round its
+// post; in blocks.
+const LECTERN_LIT_SIDES = { east: [1, 0], north: [0, -1], south: [0, 1] };
+const LECTERN_LIT_SPOTS = [[0.35, 0.4], [0.5, 0.4], [0.65, 0.4], [0.35, 0.6], [0.5, 0.6], [0.65, 0.6]];
+const LECTERN_LIT_SPOT = 0.03;
+const LECTERN_LIT_CAMERA = [2, 0.5];
+const LECTERN_POST_HALF = 4 / 16;
+const LECTERN_LIT_SHARE = 0.88;
+// Mirrors: outer corners of stairs either side of the pad's centre, so far east of it and so far north and south, a
+// block so far east, so high and so far north and south whose shadow edge falls beside each, a light on the plane
+// between them so far east and so high, the pad read beside each at these places east of the pad's centre, so far
+// into its block's span; a lectern so far east, facing east so that its model is its own mirror image, a light so far
+// east of the centre, so high and so far north for the pad north of it and its mirror image south for the pad south,
+// and one as high over the plane between, the pad read so far past its block's north and south faces at these places
+// east of the centre, and a block of red glass so far west, on that plane; each spot so wide; each camera so high over
+// the spots' middle, on the plane; the least the brightest of the stairs' spots, in and by the shadow, must rise, and
+// the most a pair of theirs may differ, 0-255; in blocks.
+const MIRROR_STAIRS = ["smooth_quartz_stairs[facing=east,half=bottom,shape=outer_left]",
+  "smooth_quartz_stairs[facing=east,half=bottom,shape=outer_right]"];
+const MIRROR_STAIRS_AT = [2, 2];
+const MIRROR_EDGE = [3, 1, 1];
+const MIRROR_STAIRS_LIGHT = [3.5, 3.5];
+const MIRROR_STAIRS_SPOTS = [3.05, 3.15, 3.25];
+const MIRROR_STAIRS_INTO = 0.55;
+const MIRROR_LECTERN = 2;
+const MIRROR_LECTERN_LIGHT = [3, 2.5, 1.5];
+const MIRROR_LECTERN_SPOTS = [2.15, 2.3, 2.45];
+const MIRROR_PAST = 0.05;
+const MIRROR_GLASS_WEST = 2;
+const MIRROR_SPOT = 0.04;
+const MIRROR_CAMERA = 10;
+const MIRROR_STAIRS_LIT = 10;
+const MIRROR_STAIRS_SAME = 3;
 // What each part leaves cleared as it ends: the blocks so far round the pad's centre, from the pad up so high.
 const PAD_CLEAR = 6;
 const PAD_CLEAR_HIGH = 7;
@@ -490,8 +574,21 @@ function checkPartialDoor(node, centre) {
   photograph(node, "partial-door");
   const leaking = read(node, "luminel:shadows off", spots);
   must(node, "luminel:shadows on");
+  const withinSpot = { within: over(spots.within, SURFACE) };
+  const withinRead = [
+    readPoints(node, "luminel:light remove lamp", withinSpot, DOOR_WITHIN_SPOT),
+    readPoints(node, light, withinSpot, DOOR_WITHIN_SPOT),
+    readPoints(node, "luminel:shadows off", withinSpot, DOOR_WITHIN_SPOT)];
+  must(node, "luminel:shadows on");
   setDoor(node, centre, true);
   const open = read(node, "", spots);
+  const seamZ = Math.floor(centre[2]) + DOOR_SEAM_ALONG;
+  const seamSpots = Object.fromEntries(DOOR_SEAM_OFF.map((off, at) => [`s${at}`,
+    [face + 1 + off, centre[1] + SURFACE, seamZ]]));
+  const seamLit = readPoints(node, "", seamSpots, DOOR_SEAM_SPOT);
+  photograph(node, "partial-door-open");
+  const seamDark = readPoints(node, "luminel:light remove lamp", seamSpots, DOOR_SEAM_SPOT);
+  must(node, light);
   setDoor(node, centre, false);
   must(node, "luminel:light remove lamp");
   fillBlocks(node, `${cell} ${cell}`, `light[level=${DOOR_LEVEL}]`);
@@ -501,10 +598,15 @@ function checkPartialDoor(node, centre) {
   expect(Math.abs(shut) < STILL && through >= LIT && passed >= LIT,
     "a closed door keeps a light off the pad past it, an open one lets it by, as shadows off does the closed one",
     `past the closed door ${shut}, the open one +${passed}; closed with shadows off +${through}`);
-  const [within, withinOpen] = [closed, leaking].map((seen) => change(dark, seen, "within", "r"));
+  const [within, withinOpen] = withinRead.slice(1).map((seen) => change(withinRead[0], seen, "within", "r"));
   expect(Math.abs(within) < STILL && withinOpen >= LIT,
     "the pad within a closed door's block, past its plate, takes nothing of a light before the plate",
     `${DOOR_SPOT_WITHIN} past the wall's face ${within}; with shadows off +${withinOpen}`);
+  const seam = Object.keys(seamSpots).map((name) => change(seamDark, seamLit, name, "r"));
+  const step = seam[2] - seam[1] - (seam[1] - seam[0] + seam[3] - seam[2]) / 2;
+  expect(seam.every((rise) => rise >= LIT) && Math.abs(step) < STILL,
+    "the pad through an open doorway steps across the door's block's face no more than either side: no seam",
+    `${DOOR_SEAM_OFF.join(", ")} off the face +${seam.join(", +")}, a step of ${Math.round(step)} beyond the slope`);
   const hue = change(game, standing, "past", "r");
   const [gameWarm, standingWarm] = [warmer(dark, game, "past"), warmer(dark, standing, "past")];
   expect(hue >= DOOR_REDDER && gameWarm >= WARM_LEFT && standingWarm < WARM_LEFT,
@@ -608,9 +710,217 @@ function checkPartialFloors(node, centre) {
       + FLOORS.map(([block], at) => `over ${block} ${gaps[at].join(", ")}`).join("; "));
 }
 
+function checkPartialSteps(node, centre) {
+  const [x, y, z] = centre.map(Math.floor);
+  const row = `${x} ${y} ${z - STEP_HALF} ${x} ${y} ${z + STEP_HALF}`;
+  const spots = Object.fromEntries(STEP_PAST.map((past, at) => [`p${at}`, [x + 1 + past, y + SURFACE, centre[2]]]));
+  spots.before = [x - STEP_BEFORE, y + SURFACE, centre[2]];
+  const ends = [-1, 1].map((side) => [x - STEP_LIGHT[0], y + STEP_LIGHT[1], centre[2] + side * (STEP_HALF + 0.5)]);
+  const strip = `luminel:light add steps ${ends.map(pos).join(" ")} colour=red reach=${STEP_REACH} `
+    + `intensity=${STEP_INTENSITY}`;
+  must(node, `camera at ${pos([x + 1 + STEP_CAMERA[0], y + STEP_CAMERA[1], centre[2] + 0.01])} `
+    + `look ${pos([x + 1 + STEP_PAST[2], y, centre[2]])}`);
+  const rises = {};
+  let open = null;
+  for (const block of STEPS) {
+    fillBlocks(node, row, block);
+    const dark = readPoints(node, "luminel:light clear", spots, STEP_SPOT);
+    const lit = readPoints(node, strip, spots, STEP_SPOT);
+    rises[block] = Object.keys(spots).map((name) => change(dark, lit, name, "r"));
+    if (!open) {
+      const unshadowed = readPoints(node, "luminel:shadows off", spots, STEP_SPOT);
+      open = Object.keys(spots).map((name) => change(dark, unshadowed, name, "r"));
+      must(node, "luminel:shadows on");
+    }
+    photograph(node, `partial-step-${block.split("[")[0]}`);
+  }
+  const behind = (block) => rises[block].slice(0, -1);
+  const [full, slab, snow, path] = STEPS.map(behind);
+  const bars = STEP_BAND.map((band, at) => Math.ceil(band * open[at]) + 1);
+  const dark = [full, snow, path].flat().every((rise) => Math.abs(rise) < STILL);
+  const banded = slab.every((rise, at) => rise <= bars[at]);
+  expect(rises[STEPS[0]].at(-1) >= LIT && open[0] >= LIT && dark && banded,
+    "the pad behind a full block, snow 7 or a path lit by a light lower than a slab before it reads dark, and behind a"
+      + " slab no brighter than the known band",
+    `${STEP_PAST.join(", ")} past the row: behind a full block ${full.join(", ")}, snow 7 ${snow.join(", ")}, a path `
+      + `${path.join(", ")}; behind a slab ${slab.join(", ")} against at most ${bars.join(", ")}; before the row `
+      + `+${rises[STEPS[0]].at(-1)}, with shadows off +${open.slice(0, -1).join(", +")}`);
+}
+
+function checkPartialShelf(node, centre) {
+  const face = Math.floor(centre[0]) + WALL_EAST;
+  const [y, z] = [Math.floor(centre[1]), Math.floor(centre[2])];
+  fillBlocks(node, wallBlocks(centre), "stone");
+  const shelf = `${face - 1} ${y + SHELF_HIGH} ${z - WALL_HALF} ${face - 1} ${y + SHELF_HIGH} ${z + WALL_HALF}`;
+  const spots = Object.fromEntries(SHELF_HEIGHTS.flatMap((high, row) => SHELF_ALONG.map((along, at) =>
+    [`h${row}a${at}`, [face - SURFACE, centre[1] + high, centre[2] + along]])));
+  const ends = [-1, 1].map((side) => [face - SHELF_LIGHT_WEST, centre[1] + 1 / 32,
+    centre[2] + side * SHELF_LIGHT_HALF]);
+  const strip = `luminel:light add shelf ${ends.map(pos).join(" ")} colour=red reach=${PART_REACH} facing=0,1,0`;
+  must(node, `camera at ${pos([face - SHELF_CAMERA[0], centre[1] + SHELF_CAMERA[1], centre[2]])} `
+    + `look ${pos([face, centre[1] + (SHELF_HEIGHTS[0] + SHELF_HEIGHTS.at(-1)) / 2, centre[2]])}`);
+  const meanRise = () => {
+    const dark = readPoints(node, "luminel:light clear", spots, SHELF_SPOT);
+    const lit = readPoints(node, strip, spots, SHELF_SPOT);
+    const rises = Object.keys(spots).map((name) => change(dark, lit, name, "r"));
+    return Math.round(rises.reduce((sum, rise) => sum + rise, 0) / rises.length);
+  };
+  fillBlocks(node, shelf, CEILINGS.slabs);
+  const under = meanRise();
+  photograph(node, "partial-shelf");
+  send(node, `?server fill ${shelf} minecraft:air`);
+  const bare = meanRise();
+  expect(bare >= LIT && Math.abs(under - bare) <= SHELF_SAME,
+    "the wall under a shelf of slabs, lit from a strip on the floor before it, takes the light it takes without them",
+    `the light added to the wall ${SHELF_HEIGHTS[0]} to ${SHELF_HEIGHTS.at(-1)} over the pad: under the shelf `
+      + `+${under}, without it +${bare}`);
+}
+
+function checkPartialShelfEnd(node, centre) {
+  const face = Math.floor(centre[0]) + WALL_EAST;
+  const edge = face - 1;
+  const [y, z] = [Math.floor(centre[1]), Math.floor(centre[2])];
+  fillBlocks(node, wallBlocks(centre), "stone");
+  fillBlocks(node, `${edge - SHELF_END_NORTH} ${y} ${z + 1} ${edge} ${y + WALL_HIGH - 1} ${z + 1}`, "stone");
+  fillBlocks(node, `${edge} ${y + SHELF_HIGH} ${z - SHELF_END_NORTH} ${edge} ${y + SHELF_HIGH} ${z}`, CEILINGS.slabs);
+  const spots = Object.fromEntries(SHELF_END_OFF.map((off, at) => [`s${at}`,
+    [edge + off, centre[1] + SHELF_HIGH - SHELF_END_UNDER, z + 1 - SURFACE]]));
+  const light = addLight("end", [edge - SHELF_END_LIGHT[0], centre[1] + SHELF_END_LIGHT[1],
+    centre[2] - SHELF_END_LIGHT[2]], "red", PART_REACH);
+  must(node, `camera at ${pos([edge, centre[1] + SHELF_END_CAMERA[1], z + 1 - SHELF_END_CAMERA[0]])} `
+    + `look ${pos([edge, centre[1] + SHELF_HIGH - SHELF_END_UNDER, z + 1])}`);
+  const dark = readPoints(node, "luminel:light clear", spots, SHELF_END_SPOT);
+  const lit = readPoints(node, light, spots, SHELF_END_SPOT);
+  photograph(node, "partial-shelf-end");
+  const reads = Object.keys(spots).map((name) => change(dark, lit, name, "r"));
+  const step = reads[2] - reads[1] - (reads[1] - reads[0] + reads[3] - reads[2]) / 2;
+  const most = Math.ceil(SHELF_END_STEP * reads[2]) + 1;
+  expect(reads[2] >= LIT && Math.abs(step) <= most,
+    "the side wall under a shelf's end steps across the shelf's face no more than the known limit",
+    `${SHELF_END_OFF.join(", ")} off the face +${reads.join(", +")}, a step of ${Math.round(step)} beyond the slope `
+      + `against at most ${most}`);
+}
+
+/**
+ * Lights a lectern's post from a strip on the floor in the block on one side of it and reads the post's face towards
+ * it: what each spot rises by, and what it rises by with shadows off.
+ */
+function lecternSide(node, centre, middle, side) {
+  const [dx, dz] = LECTERN_LIT_SIDES[side];
+  const at = (out, along, high) => [middle[0] + dx * out + Math.abs(dz) * along, centre[1] + high,
+    middle[1] + dz * out + Math.abs(dx) * along];
+  const spots = Object.fromEntries(LECTERN_LIT_SPOTS.map(([high, along], index) => [`p${index}`,
+    at(LECTERN_POST_HALF + SURFACE, along - 0.5, high)]));
+  const ends = [-0.45, 0.45].map((along) => at(1, along, 1 / 32));
+  const strip = `luminel:light add lit ${ends.map(pos).join(" ")} colour=red reach=${PART_REACH} facing=0,1,0`;
+  const [out, high] = LECTERN_LIT_CAMERA;
+  must(node, `camera at ${pos(at(out, 0, high))} look ${pos(at(LECTERN_POST_HALF, 0, high))}`);
+  const dark = readPoints(node, "luminel:light clear", spots, LECTERN_LIT_SPOT);
+  const lit = readPoints(node, strip, spots, LECTERN_LIT_SPOT);
+  photograph(node, `partial-lectern-lit-${side}`);
+  const open = readPoints(node, "luminel:shadows off", spots, LECTERN_LIT_SPOT);
+  must(node, "luminel:shadows on");
+  return [lit, open].map((seen) => Object.keys(spots).map((name) => change(dark, seen, name, "r")));
+}
+
+function checkPartialLecternLit(node, centre) {
+  const [x, y, z] = centre.map(Math.floor);
+  const at = x + MIRROR_LECTERN;
+  fillBlocks(node, `${at} ${y} ${z} ${at} ${y} ${z}`, "lectern[facing=east]");
+  const sides = Object.keys(LECTERN_LIT_SIDES).map((side) => [side, lecternSide(node, centre, [at + 0.5, z + 0.5],
+    side)]);
+  const shares = sides.map(([, [rises, opens]]) => Math.min(...rises.map((rise, index) => rise
+    / Math.max(opens[index], 1))));
+  expect(sides.every(([, [, opens]]) => opens.every((rise) => rise >= LIT)) && Math.min(...shares) >= LECTERN_LIT_SHARE,
+    "a lectern's post beside a strip on the floor against it, east, north or south, takes the light as with shadows "
+      + "off, its block seen alike from round the post",
+    sides.map(([side, [rises, opens]], index) => `${side} +${rises.join(", +")}, with shadows off +${opens.join(", +")}`
+      + `, at least ${shares[index].toFixed(2)} of it`).join("; "));
+}
+
+/** The mirror image of a place across the plane through the middle of the pad's centre block along z. */
+function mirrored(centre, at) {
+  return [at[0], at[1], 2 * (Math.floor(centre[2]) + 0.5) - at[2]];
+}
+
+/**
+ * Reads spots lit by a light at a place, and their mirror images across that plane lit by one at its mirror image,
+ * each against them dark: the most a pair's rises differ by, the most any rises, and each pair's rises.
+ */
+function mirrorPairs(node, centre, lightAt, spots) {
+  const images = Object.fromEntries(Object.entries(spots).map(([name, at]) => [name, mirrored(centre, at)]));
+  const light = (at) => addLight("mirror", at, "red", PART_REACH);
+  const darkSpots = readPoints(node, "luminel:light clear", spots, MIRROR_SPOT);
+  const darkImages = readPoints(node, "", images, MIRROR_SPOT);
+  const litSpots = readPoints(node, light(lightAt), spots, MIRROR_SPOT);
+  const litImages = readPoints(node, `luminel:light clear; ${light(mirrored(centre, lightAt))}`, images, MIRROR_SPOT);
+  const rises = Object.keys(spots).map((name) => [change(darkSpots, litSpots, name, "r"),
+    change(darkImages, litImages, name, "r")]);
+  return { most: Math.max(...rises.map(([a, b]) => Math.abs(a - b))), lit: Math.max(...rises.flat()), rises };
+}
+
+/** Puts the camera over the middle of spots east of the pad's centre, on the plane between their mirror images. */
+function overSpots(node, centre, spots) {
+  const middle = [centre[0] - 0.5 + (spots[0] + spots.at(-1)) / 2, centre[1], centre[2]];
+  must(node, `camera at ${pos(over(middle, MIRROR_CAMERA))} look ${pos([middle[0] + 0.01, middle[1], middle[2]])}`);
+}
+
+function checkPartialMirrors(node, centre) {
+  const [x, y, z] = centre.map(Math.floor);
+  overSpots(node, centre, MIRROR_STAIRS_SPOTS);
+  const [east, off] = MIRROR_STAIRS_AT;
+  send(node, `?server setblock ${x + east} ${y} ${z - off} minecraft:${MIRROR_STAIRS[0]}; `
+    + `?server setblock ${x + east} ${y} ${z + off} minecraft:${MIRROR_STAIRS[1]}`);
+  const shapes = [-off, off].map((side) => must(node, `block ${x + east},${y},${z + side}`).props.shape);
+  const outer = shapes.join() === "outer_left,outer_right";
+  if (!outer) {
+    console.log(`    the stairs set are ${shapes.join(" and ")}: this version's setblock shapes stairs by their`
+      + " neighbours, so the mirrored stairs are left to the versions that keep the state given");
+  }
+  const [edgeEast, edgeHigh, edgeOff] = MIRROR_EDGE;
+  for (const side of [-edgeOff, edgeOff]) {
+    const block = `${x + edgeEast} ${y + edgeHigh} ${z + side}`;
+    fillBlocks(node, `${block} ${block}`, "stone");
+  }
+  const stairLight = [x + MIRROR_STAIRS_LIGHT[0], y + MIRROR_STAIRS_LIGHT[1], centre[2]];
+  const stairSpots = Object.fromEntries(MIRROR_STAIRS_SPOTS.map((east, at) => [`s${at}`,
+    [x + east, y + SURFACE, z - off + MIRROR_STAIRS_INTO]]));
+  const stairs = mirrorPairs(node, centre, stairLight, stairSpots);
+  photograph(node, "partial-mirrored-stairs");
+  send(node, `?server fill ${x + east} ${y} ${z - off} ${x + east} ${y} ${z + off} minecraft:air; `
+    + `?server fill ${x + edgeEast} ${y + edgeHigh} ${z - edgeOff} ${x + edgeEast} ${y + edgeHigh} ${z + edgeOff} `
+    + "minecraft:air");
+  fillBlocks(node, `${x + MIRROR_LECTERN} ${y} ${z} ${x + MIRROR_LECTERN} ${y} ${z}`, "lectern[facing=east]");
+  overSpots(node, centre, MIRROR_LECTERN_SPOTS);
+  const [lecternEast, lecternHigh, lecternNorth] = MIRROR_LECTERN_LIGHT;
+  const lecternLight = [x + lecternEast, y + lecternHigh, centre[2] - lecternNorth];
+  const overLectern = [lecternLight[0], lecternLight[1], centre[2]];
+  const lecternSpots = Object.fromEntries(MIRROR_LECTERN_SPOTS.map((east, at) => [`l${at}`,
+    [x + east, y + SURFACE, z - MIRROR_PAST]]));
+  const lectern = mirrorPairs(node, centre, lecternLight, lecternSpots);
+  const overhead = mirrorPairs(node, centre, overLectern, lecternSpots);
+  photograph(node, "partial-lectern");
+  fillBlocks(node, `${x - MIRROR_GLASS_WEST} ${y} ${z} ${x - MIRROR_GLASS_WEST} ${y} ${z}`, RED_GLASS);
+  const coloured = mirrorPairs(node, centre, overLectern, lecternSpots);
+  const tinted = volumesOf(must(node, "luminel:status")).coloured;
+  expect(!outer || stairs.lit >= MIRROR_STAIRS_LIT && stairs.most <= MIRROR_STAIRS_SAME,
+    "the pad beside an outer corner of stairs reads as beside its mirror image under a mirrored shadow edge",
+    `the pairs ${stairs.rises.map(([a, b]) => `+${a} and +${b}`).join(", ")}`);
+  expect(lectern.lit >= LIT && lectern.most < STILL,
+    "the pad north of a lectern lit from the north reads as south of it lit from the south",
+    `the pairs ${lectern.rises.map(([a, b]) => `+${a} and +${b}`).join(", ")}`);
+  expect(overhead.lit >= LIT && overhead.most < STILL,
+    "the pad north of a lectern reads as south of it, lit from over it",
+    `the pairs ${overhead.rises.map(([a, b]) => `+${a} and +${b}`).join(", ")}`);
+  expect(tinted >= 1 && coloured.lit >= LIT && coloured.most < STILL,
+    "with red glass in its volume, both coloured and partial, the pad north of the lectern still reads as south",
+    `${tinted} volumes coloured; the pairs ${coloured.rises.map(([a, b]) => `+${a} and +${b}`).join(", ")}`);
+}
+
 function checkPartialBlocks(node, start) {
   const centre = layPad(node, start);
-  const parts = [checkPartialRooms, checkPartialDoor, checkPartialRails, checkPartialTreads, checkPartialFloors];
+  const parts = [checkPartialRooms, checkPartialDoor, checkPartialRails, checkPartialTreads, checkPartialFloors,
+    checkPartialSteps, checkPartialShelf, checkPartialShelfEnd, checkPartialLecternLit, checkPartialMirrors];
   for (const part of parts) {
     try {
       part(node, centre);
