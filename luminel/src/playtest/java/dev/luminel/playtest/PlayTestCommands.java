@@ -104,6 +104,8 @@ public final class PlayTestCommands {
             .field("test", "the lights placed by luminel:light and luminel:grid")
             .field("drawn", "the lights the last frame handed its backend, fading ones among them")
             .field("quads", "the quads mods added to the last frame after its lights, every mod's together")
+            .field("fps", "the frames the game drew in the last second, which its frame-rate limit for a client"
+                + " without input cuts")
             .field("choose_ms", "what choosing each frame's lights cost the processor of late, in ms a frame")
             .field("choose_most_ms", "the longest a frame's choice of its lights took of late, in ms")
             .field("pass", "what the backend's pass costs, as its report says, or none")
@@ -363,6 +365,7 @@ public final class PlayTestCommands {
             .put("test", lights.lights().size())
             .put("drawn", client.drawnLights())
             .put("quads", client.drawnQuads())
+            .put("fps", Minecraft.getInstance().getFps())
             .put("choose_ms", client.registry().choiceCost().averageMillis())
             .put("choose_most_ms", client.registry().choiceCost().mostMillis())
             .put("pass", pass, "pass=\"" + pass + "\"")

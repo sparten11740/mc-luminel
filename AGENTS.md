@@ -513,7 +513,7 @@ the build: change the example and its copy together, and the guide's prose with 
   of light it draws, `available`, the backend that would draw were the pick not held, `held`, `max`, the most drawn at
   once, the backend's cap or the player's `maxLights` where lower, `lights` placed by every owner, `test` placed by
   the script, `drawn` handed to the backend last frame, `quads`, those mods added to the last frame after its lights,
-  `choose_ms` and `choose_most_ms`, what choosing each frame's
+  `fps`, the frames the game drew in the last second, `choose_ms` and `choose_most_ms`, what choosing each frame's
   lights cost the processor on average and at most over 240 frames, `pass`, the backend's report of
   its cost, `iris`, `shader_pack`, `under_packs`, `draw` or `skip`, `shadows`, whether solid blocks stop light,
   `stand_ins`, whether lights told to stand in for their blocks' game light do, `after_lights`, whether mods are

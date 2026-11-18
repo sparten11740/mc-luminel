@@ -87,7 +87,8 @@ function placeStrips(strips, standIn, colour) {
 /** What the status says of the pass once the strips, placed afresh, have settled. */
 function stripsPass(node, strips, standIn) {
   send(node, "?luminel:light clear");
-  return must(node, `wait 5t; ${placeStrips(strips, standIn)}; wait ${STRIPS_SETTLE}; luminel:status`).pass;
+  const status = must(node, `wait 5t; ${placeStrips(strips, standIn)}; wait ${STRIPS_SETTLE}; luminel:status`);
+  return `${status.pass}; ${status.fps} fps`;
 }
 
 /** The pass's average GPU time in ms as a status says it, or null while untimed. */

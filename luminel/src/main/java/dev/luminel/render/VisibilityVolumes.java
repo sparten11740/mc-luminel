@@ -133,6 +133,8 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     /** When the frame being brought up to date began, by the clock. */
     private long frameStart;
     private long made;
+    /** How many volumes the last frame left to work on, begun or not. */
+    private int atWork;
     /** Whether an entry written this frame names a partial volume. */
     private boolean partialWritten;
 
@@ -295,6 +297,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         for (int at = 0; at < due.size() && (at == 0 || clock.getAsLong() < deadline); at++) {
             work(due.get(at), deadline);
         }
+        atWork = (int) due.stream().filter(Kept::outOfDate).count();
         forgetUnseen();
     }
 
@@ -936,7 +939,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
 
     /**
      * What the volumes cost the CPU a frame, and how many are made, held, shown coloured for the frame's lights and
-     * in ships, for the renderer's report.
+     * in ships, and left to work on, for the renderer's report.
      */
     public String report() {
         int inShips = 0;
@@ -946,8 +949,8 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
             coloured += h.lastSeen == frame && h.world.shown != null && h.world.shown.coloured() ? 1 : 0;
         }
         return String.format(Locale.ROOT, "volumes %.3f ms avg, %.3f ms worst a frame, %d made, %d held, %d coloured,"
-            + " %d in ships, %d of %d round the camera masked in %.3f ms avg, %.3f ms worst a frame",
+            + " %d in ships, %d of %d round the camera masked in %.3f ms avg, %.3f ms worst a frame, %d at work",
             cost.averageMillis(), cost.mostMillis(), made, held.size(), coloured, inShips,
-            Integer.bitCount(planesValid), planeCount, maskCost.averageMillis(), maskCost.mostMillis());
+            Integer.bitCount(planesValid), planeCount, maskCost.averageMillis(), maskCost.mostMillis(), atWork);
     }
 }
