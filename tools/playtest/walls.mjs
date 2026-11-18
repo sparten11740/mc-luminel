@@ -6,7 +6,7 @@ import {
   photograph, pos, read, readPoints, ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE, SPOT, STILL, SURFACE, tint, wallBlocks,
   WALL_EAST, WALL_HALF, WALL_HIGH,
 } from "./pad.mjs";
-import { expect, RUN } from "./run.mjs";
+import { expect, RUN, skip } from "./run.mjs";
 
 // The room's red light west of its centre and blue east, beyond each other's reach, and its control spot south,
 // past both reaches yet in the picture, in blocks.
@@ -873,10 +873,6 @@ function checkPartialMirrors(node, centre) {
     + `?server setblock ${x + east} ${y} ${z + off} minecraft:${MIRROR_STAIRS[1]}`);
   const shapes = [-off, off].map((side) => must(node, `block ${x + east},${y},${z + side}`).props.shape);
   const outer = shapes.join() === "outer_left,outer_right";
-  if (!outer) {
-    console.log(`    the stairs set are ${shapes.join(" and ")}: this version's setblock shapes stairs by their`
-      + " neighbours, so the mirrored stairs are left to the versions that keep the state given");
-  }
   const [edgeEast, edgeHigh, edgeOff] = MIRROR_EDGE;
   for (const side of [-edgeOff, edgeOff]) {
     const block = `${x + edgeEast} ${y + edgeHigh} ${z + side}`;
@@ -903,9 +899,14 @@ function checkPartialMirrors(node, centre) {
   fillBlocks(node, `${x - MIRROR_GLASS_WEST} ${y} ${z} ${x - MIRROR_GLASS_WEST} ${y} ${z}`, RED_GLASS);
   const coloured = mirrorPairs(node, centre, overLectern, lecternSpots);
   const tinted = volumesOf(must(node, "luminel:status")).coloured;
-  expect(!outer || stairs.lit >= MIRROR_STAIRS_LIT && stairs.most <= MIRROR_STAIRS_SAME,
-    "the pad beside an outer corner of stairs reads as beside its mirror image under a mirrored shadow edge",
-    `the pairs ${stairs.rises.map(([a, b]) => `+${a} and +${b}`).join(", ")}`);
+  if (outer) {
+    expect(stairs.lit >= MIRROR_STAIRS_LIT && stairs.most <= MIRROR_STAIRS_SAME,
+      "the pad beside an outer corner of stairs reads as beside its mirror image under a mirrored shadow edge",
+      `the pairs ${stairs.rises.map(([a, b]) => `+${a} and +${b}`).join(", ")}`);
+  } else {
+    skip("partial-blocks mirrored stairs", "this version's setblock shapes stairs by their neighbours",
+      `set as ${shapes.join(" and ")}`);
+  }
   expect(lectern.lit >= LIT && lectern.most < STILL,
     "the pad north of a lectern lit from the north reads as south of it lit from the south",
     `the pairs ${lectern.rises.map(([a, b]) => `+${a} and +${b}`).join(", ")}`);
