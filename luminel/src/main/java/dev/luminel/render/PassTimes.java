@@ -59,11 +59,13 @@ public final class PassTimes {
     }
 
     /**
-     * The debug screen's few words on the pass and on Luminel's own work on the processor each frame, given in
-     * milliseconds: the pass's average and worst on the GPU, or that it goes untimed, then the processor's average.
+     * The debug screen's few words on the pass and on Luminel's processor time each frame: the pass's average and worst
+     * on the GPU, or that it goes untimed; then handing a lit frame to the GPU (the uploads, the copies and the passes'
+     * calls, {@code draw}), where a driver making the CPU wait shows; then Luminel's own work, given in milliseconds.
      */
-    public String summary(double cpuMillis) {
-        String cpu = String.format(Locale.ROOT, "%.2f ms CPU", cpuMillis);
+    public String summary(RecentCost draw, double workMillis) {
+        String cpu = String.format(Locale.ROOT, "draw %.2f ms CPU (worst %.2f), %.2f ms CPU work", draw.averageMillis(),
+            draw.mostMillis(), workMillis);
         if (finished.frames() == 0) {
             return untimed ? name + " untimed, " + cpu : cpu;
         }

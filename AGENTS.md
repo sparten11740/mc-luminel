@@ -808,7 +808,8 @@ the build: change the example and its copy together, and the guide's prose with 
   `render/DebugLines`; `client/` the `/luminel` command, the same for every loader's command source, its test lights
   and their grid (`LightGrid`), and `DebugReport` what `/luminel lights [owner]` and `/luminel owners` answer and the
   debug screen's line (the backend, the lights drawn of those placed, and its `Backend.debugSummary`: for our renderer
-  the pass's average and worst on the GPU, or untimed, and what its work costs the processor a frame);
+  the pass's average and worst on the GPU, or untimed, the processor's time handing a lit frame to the GPU, `draw`,
+  average and worst, where a driver that waits shows, and what its work costs the processor a frame);
   `LuminelClient` what starts on a client, made by `LuminelClient.start` from what the loader says of other mods and
   its config folder, with Iris, Sable, the version's backends and the player's settings, handed to the play tests'
   commands by name where Blockpilot is loaded (`PlayTests`) and kept in `StartedClient` for the loaders' mixins: it

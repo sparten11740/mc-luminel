@@ -7,6 +7,7 @@ import dev.luminel.backend.Frame;
 import dev.luminel.lights.DrawnLight;
 import dev.luminel.lights.LightKind;
 import dev.luminel.lights.LightRegistry;
+import dev.luminel.lights.RecentCost;
 import dev.luminel.lights.Ship;
 import dev.luminel.render.ShaderContract.Block;
 import java.nio.ByteBuffer;
@@ -43,6 +44,11 @@ public final class DepthLights implements Backend {
         GameLightGrid.TEXTURE_WIDTH * GameLightGrid.TEXTURE_HEIGHT * GameLightGrid.TEXEL_BYTES;
 
     private final DepthGpu gpu;
+    /**
+     * What handing each lit frame to the GPU cost the processor: the uploads, the copies and the passes' calls, where a
+     * driver that makes the CPU wait for the GPU shows.
+     */
+    private final RecentCost drawCost = new RecentCost();
     /** The registry whose lights are drawn, for the blocks they stand in for. */
     private final LightRegistry registry;
     /** The ships of Sable's near the camera this frame, nearest first. */
@@ -191,8 +197,7 @@ public final class DepthLights implements Backend {
         standIns = gameLight.standIns(lightGrid != null && standInsDrawn, registry.standInBlocks(),
             registry.standInVersion(), camera);
         if (lights.isEmpty()) {
-            gpu.clock().forget();
-            gpu.translucentClock().forget();
+            forgetTimes();
             return;
         }
         if (!gpu.ready(frame)) {
@@ -203,10 +208,10 @@ public final class DepthLights implements Backend {
         int count = blocks.writeLights(lightsBlock.clear(), shadowsBlock.clear(), volumes, frame.modelView(), camera,
             taken, GameLight::texelOf, this::standInShare, tiled);
         if (count == 0) {
-            gpu.clock().forget();
-            gpu.translucentClock().forget();
+            forgetTimes();
             return;
         }
+        long drawFrom = System.nanoTime();
         writeBlocks(frame, count, markedParticles);
         uploadVolumes();
         uploadTiles();
@@ -228,6 +233,14 @@ public final class DepthLights implements Backend {
             gpu.lightHand(pass);
             handLightmapDrawn = true;
         }
+        drawCost.add(System.nanoTime() - drawFrom);
+    }
+
+    /** Forgets the passes' times and the draw's, while nothing is drawn, so none is reported of a pass that stopped. */
+    private void forgetTimes() {
+        gpu.clock().forget();
+        gpu.translucentClock().forget();
+        drawCost.clear();
     }
 
     /**
@@ -272,7 +285,9 @@ public final class DepthLights implements Backend {
     @Override
     public void beforeTranslucents() {
         if (translucentFrame != null && !depthCopied && gpu.ready(translucentFrame)) {
+            long copyFrom = System.nanoTime();
             gpu.copyDepth(translucentFrame);
+            drawCost.addToLast(System.nanoTime() - copyFrom);
             depthCopied = true;
         }
     }
@@ -288,9 +303,11 @@ public final class DepthLights implements Backend {
         Frame frame = translucentFrame;
         translucentFrame = null;
         if (frame != null && depthCopied && gpu.ready(frame)) {
+            long drawFrom = System.nanoTime();
             gpu.translucentClock().begin();
             gpu.drawTranslucents(frame, translucentPass);
             gpu.translucentClock().end();
+            drawCost.addToLast(System.nanoTime() - drawFrom);
         }
     }
 
@@ -479,22 +496,22 @@ public final class DepthLights implements Backend {
         String pass = gpu.clock().report();
         String translucents = gpu.translucentClock().report();
         return (pass == null ? PassTimes.PASS + " not timed yet" : pass)
-            + (translucents == null ? "" : "; " + translucents) + "; " + volumes.report()
+            + (translucents == null ? "" : "; " + translucents) + "; draw " + drawCost + "; " + volumes.report()
             + (uploadedGameLight == null ? "" : "; " + uploadedGameLight.report())
             + (uploadedSurfaces == null ? "" : "; " + surfaces.report())
             + (standIns == null ? "" : "; " + standIns.report());
     }
 
     /**
-     * The pass's average and worst time on the GPU, and what choosing the lights, the volumes, the game's light, the
-     * surfaces and the stand-ins cost the processor a frame of late, for the debug screen.
+     * The pass's average and worst time on the GPU, what handing a lit frame to the GPU cost the processor, and what
+     * choosing the lights, the volumes, the game's light, the surfaces and the stand-ins cost it, for the debug screen.
      */
     @Override
     public String debugSummary() {
-        double cpu = registry.choiceCost().averageMillis() + volumes.frameMillis()
+        double work = registry.choiceCost().averageMillis() + volumes.frameMillis()
             + (uploadedGameLight == null ? 0 : uploadedGameLight.frameMillis())
             + (uploadedSurfaces == null ? 0 : surfaces.frameMillis()) + (standIns == null ? 0 : standIns.frameMillis());
-        return gpu.clock().times().summary(cpu);
+        return gpu.clock().times().summary(drawCost, work);
     }
 
     /** Frees the textures, the grids and the volumes as another backend takes over; all are made again when drawn. */
@@ -527,8 +544,7 @@ public final class DepthLights implements Backend {
         occlusion.leaveLevel();
         gameLight.leaveLevel();
         surfaces.leaveLevel();
-        gpu.clock().forget();
-        gpu.translucentClock().forget();
+        forgetTimes();
         gpu.release();
     }
 

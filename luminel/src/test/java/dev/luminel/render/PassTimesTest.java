@@ -2,6 +2,7 @@ package dev.luminel.render;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import dev.luminel.lights.RecentCost;
 import java.util.Locale;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,19 +38,25 @@ class PassTimesTest {
     }
 
     @Test
-    void theDebugScreenSaysThePassOnTheGpuAndLuminelsWorkOnTheProcessorWithAFullStop() {
+    void theDebugScreenSaysThePassOnTheGpuTheDrawAndLuminelsWorkOnTheProcessorWithAFullStop() {
         PassTimes times = new PassTimes(PassTimes.PASS);
-        assertEquals("0.42 ms CPU", times.summary(0.4249), "nothing timed yet, the processor's work alone");
+        RecentCost draw = new RecentCost();
+        draw.add(250_000);
+        draw.add(511_000);
+        assertEquals("draw 0.38 ms CPU (worst 0.51), 0.42 ms CPU work", times.summary(draw, 0.4249),
+            "nothing timed on the GPU yet, the processor's alone");
         times.add(1_605_000);
         times.add(3_203_000);
-        assertEquals("pass 2.40 ms GPU (worst 3.20), 0.42 ms CPU", times.summary(0.4249));
+        assertEquals("pass 2.40 ms GPU (worst 3.20), draw 0.38 ms CPU (worst 0.51), 0.42 ms CPU work",
+            times.summary(draw, 0.4249));
     }
 
     @Test
     void theDebugScreenSaysThePassGoesUntimedWhereNoGpuTimerIsToBeHad() {
         PassTimes times = new PassTimes(PassTimes.PASS);
         times.untimed();
-        assertEquals("pass untimed, 1.05 ms CPU", times.summary(1.0451));
+        assertEquals("pass untimed, draw 0.00 ms CPU (worst 0.00), 1.05 ms CPU work",
+            times.summary(new RecentCost(), 1.0451));
     }
 
     @Test
