@@ -57,6 +57,10 @@ public final class DepthLightRenderer implements DepthGpu {
     private boolean attachedComplete;
     /** The framebuffer overlay quads go into with Fabulous graphics: the main colour over the translucents' depth. */
     private int overlayTarget;
+    /** The ids of the textures it last held, and whether it is complete with them, checked as they change. */
+    private int overlayColour = -1;
+    private int overlayDepth = -1;
+    private boolean overlayComplete;
     /** Where the level's fog started as its translucent terrain was drawn, for the overlay quads drawn after it. */
     private float levelFogStart = Float.MAX_VALUE;
     /** The lightmap the first-person hand is drawn by and the framebuffer holding it; 0 until first drawn. */
@@ -526,12 +530,20 @@ public final class DepthLightRenderer implements DepthGpu {
         if (overlayTarget == 0) {
             overlayTarget = GlStateManager.glGenFramebuffers();
         }
+        int colour = target.getColorTextureId();
+        int depth = own.getDepthTextureId();
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, overlayTarget);
         GlStateManager._glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D,
-            target.getColorTextureId(), 0);
+            colour, 0);
         GlStateManager._glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL11.GL_TEXTURE_2D,
-            own.getDepthTextureId(), 0);
-        if (GlStateManager.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER) != GL30.GL_FRAMEBUFFER_COMPLETE) {
+            depth, 0);
+        if (colour != overlayColour || depth != overlayDepth) {
+            overlayColour = colour;
+            overlayDepth = depth;
+            overlayComplete = GlStateManager.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER)
+                == GL30.GL_FRAMEBUFFER_COMPLETE;
+        }
+        if (!overlayComplete) {
             GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, bound);
         }
     }
@@ -613,6 +625,8 @@ public final class DepthLightRenderer implements DepthGpu {
         if (overlayTarget != 0) {
             GlStateManager._glDeleteFramebuffers(overlayTarget);
             overlayTarget = 0;
+            overlayColour = -1;
+            overlayDepth = -1;
         }
         HandLight.light(0);
         if (handTarget != 0) {
