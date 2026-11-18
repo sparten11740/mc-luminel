@@ -395,6 +395,10 @@ the build: change the example and its copy together, and the guide's prose with 
 - `block-lights`: blue over red -7 to 92; a mistake in the pack's file is logged with the pack and line 6. `--shots`
   keeps fourteen of vanilla's glowing blocks with the built-in pack off and on, and `entity-lights` a night scene: the
   player with a torch, a blaze, a magma cube, a burning zombie, an allay, a glow squid in a pool and dropped items.
+- `block-shapes` walks every block state through the shapes the grids name (`luminel:shapes`): 29,671 states and 58
+  shapes on 1.21.11, 35,723 and 58 on 26.3, 26,684 and 54 on 1.21.1, at most 16 open points of the cap of 32. With
+  every block's collision shape stopping light it fails: fences, walls, gates and anvils wrapping theirs, a brewing
+  stand and a bell stopping light.
 - `level-change` held before the level fixes too: no frame is drawn in the new level before its first tick here, the
   case `LevelChangeTest` plays.
 - `ship-light`: without the placement of lights aboard, the light lies 20 million blocks out and nothing is drawn (+0).
@@ -532,6 +536,9 @@ the build: change the example and its copy together, and the guide's prose with 
   not given), `luminel:light remove <name>` and `luminel:light clear`;
   `luminel:lights`, a row for each, with `stands_in_for`, how many blocks a light told to stand in stands in for, and
   `in_range`, whether it is within range of standing in;
+  `luminel:shapes`, every block state walked through the shapes the grids name: how many states and shapes, the most
+  open points a shape keeps against the cap, a row for each block whose open part wraps its shape, and why a brewing
+  stand and a bell let light through whole;
   `luminel:grid <count> [spacing] [reach]` round the player, up to 16,384; and `luminel:backend
   auto|none|<id>`, holding the pick from the next frame; and `luminel:shaderpacks draw|skip`, drawing the lights under a
   shader pack or standing every backend down under one, as the player's setting does; and `luminel:shadows on|off`, as
@@ -948,7 +955,8 @@ the build: change the example and its copy together, and the guide's prose with 
   and `WatchedFrames`, the frames `luminel:watch` records. A
   source set of its own (`luminel/playtest.gradle.kts`) that every build compiles against Blockpilot's API and the dev
   client runs as part of the mod, but the jar never holds.
-  `ResourcePacks` turns the game's resource packs on and off for `luminel:packs`.
+  `ResourcePacks` turns the game's resource packs on and off for `luminel:packs`. `src/playtest/java/dev/luminel/render`
+  holds `ShapeCensus`, the walk `luminel:shapes` answers, beside the package-private shape classes it reads.
   `tools/playtest.mjs` drives them (see Testing in the dev client).
 
 - `luminel-packs/src/main/java/dev/luminel/packs`: Luminel for Shader Packs. `LuminelPacks` is what starts on a

@@ -2305,3 +2305,20 @@ build in two sessions, there and back; ranges over both, in ms:
 |---|---|---|---|---|
 | fcdbf1b, one share round a wrapping cell | 2.04 to 2.12 | 2.62 to 2.81 | 1.54 to 1.69 | 2.13 to 2.42 |
 | a share for each side | 2.19 to 2.22 | 2.78 to 2.84 | 1.59 to 1.66 | 2.11 to 2.17 |
+
+## Every block state's shape, 18 Nov 2026
+
+`block-shapes` walks every block state the game registers through the shapes the occlusion grids name
+(`luminel:shapes`), in a fresh grid's shapes:
+
+| | states | shapes | most open points (cap 32) | wrapping their shape | a brewing stand; a bell |
+|---|---|---|---|---|---|
+| 1.21.11 NeoForge | 29,671 | 58 | 16 | lectern 16 of 16, end portal frame 4 of 8 (eye=true), piston head 24 of 24 | pass whole; pass whole |
+| 1.21.11 Fabric | 29,671 | 58 | 16 | the same | pass whole; pass whole |
+| 26.3 NeoForge | 35,723 | 58 | 16 | the same | pass whole; pass whole |
+| 1.21.1 NeoForge | 26,684 | 54 | 16 | the same | pass whole; pass whole |
+
+A brewing stand occludes nothing, so the light engine asks no shape of it; a bell occludes, but asks none either; both
+dim light by none. With every block's collision shape stopping light (on 1.21.11 NeoForge) the check failed: fences,
+walls, closed gates and anvils wrapping theirs, a brewing stand and a bell stopping light, 255 shapes named, at most 24
+points.

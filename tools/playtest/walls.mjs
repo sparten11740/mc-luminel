@@ -224,6 +224,18 @@ const LECTERN_LIT_SHARE = 0.88;
 // east of the centre, and a block of red glass so far west, on that plane; each spot so wide; each camera so high over
 // the spots' middle, on the plane; the least the brightest of the stairs' spots, in and by the shadow, must rise, and
 // the most a pair of theirs may differ, 0-255; in blocks.
+// The blocks whose open part wraps their shape, as the walk of every block state must find them: how many of each
+// one's states wrap, of how many, and the property values only those share. A lectern's post, in every state; an end
+// portal frame's eye, only where it holds one; a piston head's arm, in every state, short or not, as the block clips
+// it.
+const WRAPPING_BLOCKS = {
+  "minecraft:end_portal_frame": [4, 8, "eye=true"],
+  "minecraft:lectern": [16, 16, ""],
+  "minecraft:piston_head": [24, 24, ""],
+};
+// The blocks the walk must find letting light through whole, with the start of the reason it gives: a brewing stand
+// occludes nothing and a bell takes no shape for light, so neither dims light at all.
+const PASSING_BLOCKS = { brewing_stand: "passes whole: it occludes nothing", bell: "passes whole: it occludes, but" };
 const MIRROR_STAIRS = ["smooth_quartz_stairs[facing=east,half=bottom,shape=outer_left]",
   "smooth_quartz_stairs[facing=east,half=bottom,shape=outer_right]"];
 const MIRROR_STAIRS_AT = [2, 2];
@@ -1114,6 +1126,21 @@ function checkGlassBlinkStrip(node, start) {
   }
 }
 
+function checkBlockShapes(node) {
+  const census = must(node, "luminel:shapes", 120);
+  const rows = census.rows ?? [];
+  const found = Object.fromEntries(rows.map((row) => [row.block, [row.wrapping, row.states, row.by]]));
+  expect(JSON.stringify(found) === JSON.stringify(WRAPPING_BLOCKS),
+    "of every block state, those whose open part wraps their shape are a lectern's, an end portal frame's with its eye"
+      + " and a piston head's", rows.map((row) => `${row.block} ${row.wrapping} of ${row.states}`
+      + `${row.by ? ` (${row.by})` : ""}`).join(", "));
+  expect(census.most_points < census.cap, "no shape keeps as many open points as the cap",
+    `${census.most_points} at most, of ${census.cap}, among ${census.shapes} shapes of ${census.states} states`);
+  const passing = Object.entries(PASSING_BLOCKS).map(([block, why]) => [block, census[block], why]);
+  expect(passing.every(([, said, why]) => said.startsWith(why)), "a brewing stand and a bell let light through whole",
+    passing.map(([block, said]) => `${block}: ${said}`).join("; "));
+}
+
 export const CHECKS = [
   { name: "room", needs: ["drawing"], run: checkRoom,
     about: "a red and a blue light in a closed room tint the floor, each its own" },
@@ -1133,6 +1160,8 @@ export const CHECKS = [
     about: "glass placed and broken by a lit light leaves it shown every frame, its volume worked out again" },
   { name: "glass-blink-strip", needs: ["drawing", "glass-tint", "stand-ins"], run: checkGlassBlinkStrip,
     about: "glass placed and broken by a strip standing in on its face leaves it shown every frame, likewise" },
+  { name: "block-shapes", needs: [], run: checkBlockShapes,
+    about: "every block state walked: only a lectern, an eyed end portal frame and a piston head wrap their shape" },
   { name: "partial-blocks", needs: ["drawing", "shadows", "stand-ins"], run: checkPartialBlocks,
     about: "slabs, stairs, closed doors and trapdoors keep a light from the room past them, the open side lit" },
 ];

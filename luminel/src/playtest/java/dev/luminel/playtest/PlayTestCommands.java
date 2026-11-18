@@ -24,12 +24,14 @@ import dev.luminel.client.Colours;
 import dev.luminel.client.LightGrid;
 import dev.luminel.compat.Sable;
 import dev.luminel.render.MovingLights;
+import dev.luminel.render.ShapeCensus;
 import dev.luminel.render.StandIns;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -186,6 +188,17 @@ public final class PlayTestCommands {
             .help("the script's lights placed, a row each by name: kind, ends, colour, reach, intensity, facing, and"
                 + " for a light told to stand in how many blocks' game light it stands in for")
             .field("count", "the script's lights placed now"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("shapes", (context, args) -> commands.shapes())
+            .group(HELP_GROUP)
+            .help("walks every block state the game registers through the shapes Luminel's grids name, a row for each"
+                + " block whose open part wraps its shape: how many of its states do, of how many, and the property"
+                + " values only those share")
+            .field("states", "the block states walked")
+            .field("shapes", "the shapes named among them")
+            .field("most_points", "the most open points any shape keeps, its own or on a side")
+            .field("cap", "the most a shape may keep, past which it would lose its mirror symmetry")
+            .field("brewing_stand", "why a brewing stand lets light through whole, or what stops it")
+            .field("bell", "why a bell lets light through whole, or what stops it"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("grid", commands::grid)
             .group(HELP_GROUP)
             .form(form -> form.arg("count", ArgType.INT)
@@ -519,6 +532,18 @@ public final class PlayTestCommands {
         List<Row> rows = new ArrayList<>();
         placed.forEach((name, light) -> rows.add(Row.of(name, standIn(name, describe(name, light)))));
         return Result.ok(new Fields().put("count", placed.size())).withRows(rows);
+    }
+
+    /** What luminel:shapes answers, once every block state is walked. */
+    private Result shapes() {
+        ShapeCensus.Census census = ShapeCensus.walk();
+        List<Row> rows = census.wrapping().stream().map(block -> Row.of(block.block(), new Fields()
+            .put("block", block.block()).put("wrapping", block.wrapping()).put("states", block.states())
+            .put("by", block.by()))).toList();
+        return Result.ok(new Fields().put("states", census.states()).put("shapes", census.shapes())
+            .put("most_points", census.mostPoints()).put("cap", census.cap())
+            .put("brewing_stand", ShapeCensus.whyItPasses(Blocks.BREWING_STAND))
+            .put("bell", ShapeCensus.whyItPasses(Blocks.BELL))).withRows(rows);
     }
 
     /** A light's fields with how many blocks' game light it stands in for now, for a light told to stand in. */
