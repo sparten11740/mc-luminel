@@ -2220,3 +2220,37 @@ sessions, there and back; ranges over both, in ms.
 
 In a closed room 17 blocks square with 16 such lights, nothing to shadow, slabs and full blocks timed alike with every
 read (frames 2.8 to 3.2 ms).
+
+## The reach read, 18 Nov 2026
+
+A partial volume's place reads the cells round it that its own cell reaches, by faces where both open parts touch the
+same quarter; a shape whose open middle lies within it is seen from the open cubes nearest that middle (docs/plan.md
+5). `partial-blocks`, redness over the same spot unlit, on the commit's code and parts:
+
+| | the doorway's step across the face | behind a slab, 0.05 to 0.8 past it | the shelf's end, its step | the lectern's post, least share of shadows off: east, north, south | mirrored stairs | the lectern lit from over it |
+|---|---|---|---|---|---|---|
+| 1.21.11 NeoForge | 2 | 13, 9, 4, 1, 0 | 3 | 0.95, 0.95, 0.95 | +17 and +17, +12 and +12, +9 and +9 | +58 and +58, +163 and +163, +153 and +153 |
+| 26.3 NeoForge | 0 | 13, 9, 4, 1, 0 | 17 | 0.95, 0.95, 0.95 | +17 and +17, +13 and +12, +9 and +9 | +58 and +58, +163 and +163, +153 and +153 |
+| 1.21.1 NeoForge, Sable 2.0.6 | 1 | 13, 9, 4, 1, 0 | 4 | 0.95, 0.95, 0.95 | left out | +58 and +59, +160 and +160, +152 and +151 |
+
+The shelf's end's step moves from run to run, each side of the face reading +78 and +73 or +71 and +66: 3 to 17 over the
+runs of this round on the three nodes, against at most 19 to 21. The same parts on 1.21.11 NeoForge on ef56ef1 failed
+the doorway (a step of -15), the mirrored stairs (0 and 13, 0 and 9, 0 and 6) and the lectern lit from over it (58 and
+69, 162 and 170, 152 and 167), and stepped by 0 at the shelf's end. A lectern's open point at the middle of its open
+part, within the post, left the post 0.82 of its light on every side; one on the post's north side left it 0.82 from the
+south and the pad north of the lectern lit from the north 65, 148 and 146 against 51, 138 and 129 south of it lit from
+the south. With every shape's cell counted whole the band behind a slab read 21, 15, 7, 2 and 0, past its bound.
+1.21.1's setblock shapes stairs by their neighbours, so the mirrored stairs are left out there. The round's other
+checks, `walls`, `mounted`, the glass and stand-in checks, `water`, `overlay`, `particles`, `hand` and `quiet`, with
+`ship-light`, `ship-cabin` and `ship-roof` on 1.21.1, held on every row on the commit's code (`walls` on 1.21.11 in a run of its own, Blockpilot having
+interrupted it in the round).
+
+The pillar scene of the section before, on 1.21.11 NeoForge, no other client running (load 2.3 to 6; 19 and falling as
+the first session began), each build played in two sessions, there and back; ranges over both, in ms:
+
+| | slabs: pass | slabs: frame | full blocks: pass | full blocks: frame |
+|---|---|---|---|---|
+| 3d72194's single read | 1.48 to 1.58 | 2.18 to 2.24 | 1.54 to 1.60 | 2.22 to 2.25 |
+| main, 2cce437 | 2.09 to 2.14 | 2.69 to 2.77 | 1.52 to 1.60 | 2.07 to 2.15 |
+| the reach read, its eight cells tested in a loop | 2.36 to 2.40 | 2.99 to 3.06 | 1.60 to 1.65 | 2.09 to 2.18 |
+| the reach read, as committed | 2.09 to 2.12 | 2.69 to 2.73 | 1.58 to 1.65 | 2.08 to 2.15 |
