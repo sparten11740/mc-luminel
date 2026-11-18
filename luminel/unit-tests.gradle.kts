@@ -4,6 +4,12 @@ val testSources = file(extra["testSources"]!!)
 val startsApi = testSources.walk().filter { it.extension == "java" && "@Tag(\"startsApi\")" in it.readText() }
     .map { it.relativeTo(testSources).path.removeSuffix(".java").replace(File.separatorChar, '.') }.toList()
 val testSet = the<SourceSetContainer>()["test"]
+// The 1.21.1 tree's sources, which DriverQuestionsTest reads as text on every node, as only that tree compiles them.
+val oldTree = rootProject.file("luminel/src/1.21.1/java")
+tasks.withType<Test>().configureEach {
+    systemProperty("luminel.oldTree", oldTree.absolutePath)
+    inputs.dir(oldTree).withPathSensitivity(PathSensitivity.RELATIVE)
+}
 
 val startsApiTest = tasks.register<Test>("startsApiTest") {
     description = "Runs the unit tests that start the API themselves, each class in a JVM of its own."

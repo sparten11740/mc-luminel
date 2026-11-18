@@ -52,6 +52,11 @@ public final class DepthLightRenderer implements DepthGpu {
     private int noVertices;
     /** The framebuffer drawn into, holding only the main colour texture; 0 until first drawn. */
     private int lightTarget;
+    /**
+     * The framebuffer the game had bound as the moment being drawn began, asked of the driver once, in {@link #ready},
+     * as each question makes the CPU wait for the driver's thread on NVIDIA's threaded driver.
+     */
+    private int momentBound;
     /** The id of the colour texture the framebuffer last held, and whether it is complete with it. */
     private int attachedColour = -1;
     private boolean attachedComplete;
@@ -115,8 +120,10 @@ public final class DepthLightRenderer implements DepthGpu {
         return false;
     }
 
+    /** Notes which framebuffer the game has bound as the moment about to be drawn begins, to bind it back after. */
     @Override
     public boolean ready(Frame frame) {
+        momentBound = GlStateManager.getBoundFramebuffer();
         return LightShaders.lights(DepthGpu.VolumeRead.PLAIN) != null && frame.target().useDepth
             && attach(frame.target());
     }
@@ -156,7 +163,7 @@ public final class DepthLightRenderer implements DepthGpu {
         RenderTarget target = frame.target();
         sceneCopy = sceneCopies.next(SceneCopy::new);
         sceneCopy.sizeTo(target.width, target.height);
-        int bound = GlStateManager.getBoundFramebuffer();
+        int bound = momentBound;
         GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, target.frameBufferId);
         GlStateManager._bindTexture(sceneCopy.id);
         GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, sceneCopy.width, sceneCopy.height);
@@ -237,7 +244,7 @@ public final class DepthLightRenderer implements DepthGpu {
             depthHeight = target.height;
             depthCopy = depthLike(depth, depthWidth, depthHeight);
         }
-        int bound = GlStateManager.getBoundFramebuffer();
+        int bound = momentBound;
         GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, target.frameBufferId);
         GlStateManager._bindTexture(depthCopy);
         GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, depthWidth, depthHeight);
@@ -321,7 +328,7 @@ public final class DepthLightRenderer implements DepthGpu {
         shader.setSampler(ShaderContract.TILE_SAMPLER, id(pass.tiles()));
         shader.PROJECTION_MATRIX.set(RenderSystem.getProjectionMatrix());
         setFog(shader);
-        int bound = GlStateManager.getBoundFramebuffer();
+        int bound = momentBound;
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, lightTarget);
         for (Block block : Block.values()) {
             GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, LightShaders.binding(block), uniforms[block.ordinal()]);
@@ -368,7 +375,7 @@ public final class DepthLightRenderer implements DepthGpu {
             lightTarget = GlStateManager.glGenFramebuffers();
         }
         int colour = target.getColorTextureId();
-        int bound = GlStateManager.getBoundFramebuffer();
+        int bound = momentBound;
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, lightTarget);
         GlStateManager._glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D,
             colour, 0);
@@ -382,7 +389,7 @@ public final class DepthLightRenderer implements DepthGpu {
 
     /** Has the light framebuffer hold a colour texture of the main one's size and format. */
     private void attachColour(int colour) {
-        int bound = GlStateManager.getBoundFramebuffer();
+        int bound = momentBound;
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, lightTarget);
         GlStateManager._glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D,
             colour, 0);
@@ -495,7 +502,7 @@ public final class DepthLightRenderer implements DepthGpu {
         }
         RenderSystem.setShader(fogged ? GameRenderer::getRendertypeLightningShader
             : GameRenderer::getPositionColorShader);
-        int bound = GlStateManager.getBoundFramebuffer();
+        int bound = momentBound;
         float fogStart = RenderSystem.getShaderFogStart();
         if (overlay && shaderTransparency()) {
             bindOverTranslucents(frame.target(), bound);
@@ -564,7 +571,7 @@ public final class DepthLightRenderer implements DepthGpu {
             HandLight.light(0);
             return;
         }
-        int bound = GlStateManager.getBoundFramebuffer();
+        int bound = momentBound;
         int x = GlStateManager.Viewport.x();
         int y = GlStateManager.Viewport.y();
         int width = GlStateManager.Viewport.width();
