@@ -187,11 +187,15 @@ const SHELF_END_OFF = [-0.18, -0.06, 0.06, 0.18];
 const SHELF_END_SPOT = 0.03;
 const SHELF_END_CAMERA = [2.5, 1.8];
 const SHELF_END_STEP = 0.18;
+// How far a share of the light with shadows off read in game may lie from what the volume mirror (VisibilityVolumeTest)
+// predicts for its place: the pad 0.2 behind a lectern read 0.78 to 0.79 on 26.3, 1.21.11 and 1.21.1 against its
+// 0.773, and a floor 0.45 behind one 0.97 against 0.965.
+const PREDICTED_WITHIN = 0.03;
 // A lectern facing east lit by a red strip facing up a 32nd over the pad, in turn in the block east, north and south of
 // it, along it; the face of its post towards the strip read at these heights over the pad and places along it, each
-// spot so wide, from a camera so far out from the lectern's middle and so high; the post's half width; the least share
-// of what the post takes with shadows off it must take on each side: the lectern's block seen alike from round its
-// post; in blocks.
+// spot so wide, from a camera so far out from the lectern's middle and so high; the post's half width; the share of
+// what the post takes with shadows off the mirror predicts on each side, all of it, its side toward the strip seeing
+// the strip whole over the base; in blocks.
 const LECTERN_LIT_SIDES = { east: [1, 0], north: [0, -1], south: [0, 1] };
 const LECTERN_LIT_SPOTS = [[0.35, 0.4], [0.5, 0.4], [0.65, 0.4], [0.35, 0.6], [0.5, 0.6], [0.65, 0.6]];
 const LECTERN_LIT_SPOT = 0.03;
@@ -200,10 +204,11 @@ const LECTERN_POST_HALF = 4 / 16;
 // A lectern facing north lit by a red strip facing down, a block across, so high over the pad, over the block south of
 // it and in turn over the block north; the pad read so near and so far past the lectern on the other side, from a
 // camera so high over the lectern, and the top of its base so far in from its edge on the lit side, from a camera so
-// far out and so high; each spot so wide; the most share of the light with shadows off the near spot may take, the post
-// between it and the strip, a little over what ef56ef1 left it with a strip south (0.77 here, 0.95 with one share round
-// the post); the least the far spot and the base's lit edge must take; and the most the two ways may differ by; in
-// blocks.
+// far out and so high; each spot so wide; the share of the light with shadows off the mirror predicts for the near
+// spot, where the read takes the lectern's cell by its side behind the post, which sees none of the strip, three
+// tenths of the filter's weight times its open share against the lit cell beyond, (1 - 0.3) / (1 - 0.3 + 0.3 * 0.686);
+// and for the far spot, past the lectern's cell, and the base's lit edge, all of it; the mirror reads the two ways
+// alike; in blocks.
 const BEHIND_HIGH = 3 - 1 / 32;
 const BEHIND_NEAR = 0.2;
 const BEHIND_FAR = 0.6;
@@ -211,10 +216,9 @@ const BEHIND_CAMERA = 10;
 const BEHIND_EDGE = 0.05;
 const BEHIND_EDGE_CAMERA = [2.5, 0.6];
 const BEHIND_SPOT = 0.04;
-const BEHIND_NEAR_SHARE = 0.85;
-const BEHIND_LIT_SHARE = 0.95;
-const BEHIND_SAME = 0.05;
-const LECTERN_LIT_SHARE = 0.88;
+const BEHIND_NEAR_PREDICTED = 0.773;
+const BEHIND_LIT_PREDICTED = 1;
+const LECTERN_LIT_PREDICTED = 1;
 // Mirrors: outer corners of stairs either side of the pad's centre, so far east of it and so far north and south, a
 // block so far east, so high and so far north and south whose shadow edge falls beside each, a light on the plane
 // between them so far east and so high, the pad read beside each at these places east of the pad's centre, so far
@@ -864,7 +868,8 @@ function checkPartialLecternLit(node, centre) {
     side)]);
   const shares = sides.map(([, [rises, opens]]) => Math.min(...rises.map((rise, index) => rise
     / Math.max(opens[index], 1))));
-  expect(sides.every(([, [, opens]]) => opens.every((rise) => rise >= LIT)) && Math.min(...shares) >= LECTERN_LIT_SHARE,
+  expect(sides.every(([, [, opens]]) => opens.every((rise) => rise >= LIT))
+    && Math.min(...shares) >= LECTERN_LIT_PREDICTED - PREDICTED_WITHIN,
     "a lectern's post beside a strip on the floor against it, east, north or south, takes the light as with shadows "
       + "off, its block seen alike from round the post",
     sides.map(([side, [rises, opens]], index) => `${side} +${rises.join(", +")}, with shadows off +${opens.join(", +")}`
@@ -915,9 +920,10 @@ function checkPartialLecternBehind(node, centre) {
   const ways = { south: behindLectern(node, centre, at, 1), north: behindLectern(node, centre, at, -1) };
   const lit = (spots) => spots.every((spot) => spot.unshadowed >= LIT);
   const held = Object.values(ways).every(({ near, far, edge }) => lit([near, far, edge])
-    && near.share <= BEHIND_NEAR_SHARE && far.share >= BEHIND_LIT_SHARE && edge.share >= BEHIND_LIT_SHARE);
+    && Math.abs(near.share - BEHIND_NEAR_PREDICTED) <= PREDICTED_WITHIN
+    && [far, edge].every((spot) => spot.share >= BEHIND_LIT_PREDICTED - PREDICTED_WITHIN));
   const told = (spot) => `+${spot.rise} of +${spot.unshadowed}, ${spot.share.toFixed(2)}`;
-  expect(held && Math.abs(ways.south.near.share - ways.north.near.share) <= BEHIND_SAME,
+  expect(held && Math.abs(ways.south.near.share - ways.north.near.share) <= PREDICTED_WITHIN,
     "the pad just past a lectern from a strip over its far side lies in its post's shadow, and its base's lit edge"
       + " takes the light as with shadows off, alike either way",
     Object.entries(ways).map(([way, { near, far, edge }]) => `from the ${way}: the pad ${BEHIND_NEAR} past it `
