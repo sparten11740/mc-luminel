@@ -5,6 +5,7 @@
 
 #define LUMINEL_STAND_IN
 #define PARTIAL_VOLUMES
+#define WRAPPING_VOLUMES
 
 #moj_import <luminel:depth_lights_room.glsl>
 #moj_import <luminel:lighting.glsl>

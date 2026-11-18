@@ -37,6 +37,11 @@ public final class ShaderContract {
      * drawn is drawn by it, and any other by the shader without that code, which costs every shadowed pixel.
      */
     public static final String PARTIAL_DEFINE = "PARTIAL_VOLUMES";
+    /**
+     * The define, beside {@link #PARTIAL_DEFINE}, of the shader reading the side shares of cells whose open part wraps
+     * their shape ({@link BlockShapes#wraps}): a frame drawing a volume holding one is drawn by it, any other without.
+     */
+    public static final String WRAPPING_DEFINE = "WRAPPING_VOLUMES";
     /** The define of the shader lighting the items in a target of their own, where it holds them whole. */
     public static final String ITEMS_DEFINE = "ITEMS";
     /** The define of the particle shader for particles drawn before the lights' pass, by the frame before's blocks. */

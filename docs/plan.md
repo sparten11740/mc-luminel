@@ -1982,7 +1982,13 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   floor beside it now takes all its light with shadows off on each side (0.95 with one share). The code reading the
   sides costs every pixel the partial read serves, a lectern in sight or not: over slabs among pillars the pass took
   2.19 to 2.22 ms against 2.04 to 2.12 on fcdbf1b, frames 2.78 to 2.84 against 2.62 to 2.81, played there and back on
-  1.21.11 NeoForge, and over full blocks alike (1.59 to 1.66 against 1.54 to 1.69).
+  1.21.11 NeoForge, and over full blocks alike (1.59 to 1.66 against 1.54 to 1.69). So that code is in the pass only in
+  a frame drawing a volume whose cells keep shares by side (`WRAPPING_VOLUMES`, beside `PARTIAL_VOLUMES`, a third
+  variant of each pipeline and of 1.21.1's core shaders); a frame drawing slabs, stairs and the like alone runs
+  without it. Its first build left a function every partial frame calls inside the new define, so a frame with partial
+  volumes and no wrapping one failed to compile and the client crashed at start, which no unit test caught: a test now
+  preprocesses every core shader under every set of defines its pipelines and headers choose among and holds each
+  call of Luminel's functions, by name and number of arguments, to a definition above it.
 
   A known limit: a wrapping block's top reads its sides' share. A lectern's board is read half a block off its face,
   mostly in the cell over the lectern, and where that place takes the lectern's cell, about a sixteenth of its weight

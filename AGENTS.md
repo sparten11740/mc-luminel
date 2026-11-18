@@ -116,8 +116,10 @@ the build: change the example and its copy together, and the guide's prose with 
   lightmap's against what their shaders, with what they import, declare under each pipeline's defines: the blocks
   it binds and the samplers it names, from 26.2 every one declared, before only those read, as OpenGL keeps no
   other (on 1.21.1 the core shader programs, the light shader's among them, listing exactly those), each of those
-  passes and the particles' binding just the samplers its pipeline names, and whose particle shaders are in use (a
-  resource pack replacing one keeping them), and the packs'
+  passes and the particles' binding just the samplers its pipeline names, every core shader under every set of the
+  defines its pipelines and headers choose among calling only functions of Luminel's it defines above, by name and
+  number of arguments, and whose particle shaders are in use (a resource pack replacing one keeping them), and the
+  packs'
   block
   lights: a file read (an entry as Bedrock writes one, reach by light level, the states a light holds for, a light
   turned with its block's facing, each mistake with its line at the cost of its light alone) and the lights placed
@@ -857,8 +859,8 @@ the build: change the example and its copy together, and the guide's prose with 
   GPU API to `com.mojang.renderpearl` made as renames (`luminel/stonecutter.gradle.kts`, which also has the shaders'
   headers take `//? if`): `render/DepthLightRenderer` is `DepthGpu` on the game's GPU API, `render/LightPipelines`
   its pipelines (the lights screened into the main colour, `STAND_IN`, written unblended, `TRANSLUCENT`, screened in
-  again by the second pass, each with a `PARTIAL_VOLUMES` variant for a frame drawing a partial volume, and two for
-  mods' quads,
+  again by the second pass, each with a `PARTIAL_VOLUMES` variant for a frame drawing a partial volume and a
+  `WRAPPING_VOLUMES` one for a frame drawing a volume whose cells keep shares by side, and two for mods' quads,
   by the game's lightning shader, which fades a colour by the fog, or its position-colour shader, unfogged), and
   `render/QueryPassTimer` and `render/TimestampPassTimer` the pass's clock before and from 26.2. The pass goes on
   after the opaque terrain and entities, and the second pass follows the translucent terrain (NeoForge
@@ -872,10 +874,10 @@ the build: change the example and its copy together, and the guide's prose with 
   the game's own projection buffer, view bobbing included; depth is reversed from 26.2 and zero-to-one where the device says. Fabric's wiring takes the
   after-level moment, where the lights go under a shader pack, from `platform/fabric/mixin/GameRendererMixin`.
   `src/1.21.1` predates that API: its `render/DepthLightRenderer` is `DepthGpu` in plain OpenGL, with three core
-  shaders and their `_partial` variants from `render/LightShaders` (registered as the game loads its shaders, their
-  blocks checked against what is written), the uniform blocks in GL buffers bound by hand each time it draws, a
-  framebuffer of its own holding only the main colour, so the depth it reads is not attached to what it draws into,
-  the game's lightmap taken from the
+  shaders and their `_partial` and `_wrapping` variants from `render/LightShaders` (registered as the game loads its
+  shaders, their blocks checked against what is written), the uniform blocks in GL buffers bound by hand each time it
+  draws, a framebuffer of its own holding only the main colour, so the depth it reads is not attached to what it draws
+  into, the game's lightmap taken from the
   shaders' third texture, and the quad blended ONE, ONE_MINUS_SRC_COLOR; it alone draws the shadows of Sable's ships
   (`LuminelShipShadows`, a fifth block). Its wiring hands over the opaque world after block entities (NeoForge's
   `AFTER_BLOCK_ENTITIES`, Fabric's `BEFORE_DEBUG_RENDER`) and the whole level after the level (NeoForge's
@@ -915,7 +917,7 @@ the build: change the example and its copy together, and the guide's prose with 
   1.21.11, bound from `RenderSystem.getShaderFog()`; 1.21.1's `FogStart`, `FogEnd`, `FogColor` and `FogShape`,
   set from `RenderSystem`), its in and out (`src/1.21.11/resources`; on 1.21.1 `include/depth_lights_header.glsl`,
   imported by `core/depth_lights.fsh`, `core/depth_lights_stand_in.fsh` and `core/depth_lights_translucent.fsh`
-  and their `_partial` variants,
+  and their `_partial` and `_wrapping` variants,
   with `depth_lights_room.glsl` for the
   blocks' room and `LUMINEL_SHIP_SHADOWS`). The body lights each pixel from its depth: it tries the lights round the
   camera and those its tile lists, takes its normal from its neighbours, multiplies each light by the surface's own
@@ -1066,7 +1068,8 @@ the build: change the example and its copy together, and the guide's prose with 
   holds them two texels a place where its own cell reaches the other seven (three in a coloured volume) and five
   (nine) where it does not, there alone, its rectangle twice as tall, 8 bytes a cell (three times, 12, holding a
   lectern, an end portal frame's eye or a piston head, whose places within a block read 8 more); the code reading them
-  is in the pass only in a frame drawing such a volume (`ShaderContract.PARTIAL_DEFINE`), as it costs every shadowed
+  is in the pass only in a frame drawing such a volume (`ShaderContract.PARTIAL_DEFINE`), and that reading the shares
+  by side only in one drawing a volume holding them (`ShaderContract.WRAPPING_DEFINE`), as it costs every shadowed
   pixel. The
   packs' block lights cost
   nothing while no pack lists a block or no backend draws; otherwise sections

@@ -320,8 +320,17 @@ class VisibilityVolumesTest {
         assertFalse(volumes.partialWritten(), "a frame writing no entry yet");
         entry(volumes, light);
         assertTrue(volumes.partialWritten(), "a slab in the box, its volume written");
+        assertEquals(DepthGpu.VolumeRead.PARTIAL, volumes.read(), "read as partial, no cell keeping side shares");
         volumes.frame(grid, List.of(light), CAMERA);
         assertFalse(volumes.partialWritten(), "a new frame, nothing written yet");
+        assertEquals(DepthGpu.VolumeRead.PLAIN, volumes.read());
+        grid.setShape(103, 70, -199, grid.shapes().nameOf(new byte[] {0, 0, 0, 16, 2, 16, 4, 2, 4, 12, 14, 12}));
+        for (int frame = 0; frame < 20; frame++) {
+            volumes.frame(grid, List.of(light), CAMERA);
+        }
+        entry(volumes, light);
+        assertTrue(volumes.wrappingWritten(), "a lectern in the box, its volume written keeps side shares");
+        assertEquals(DepthGpu.VolumeRead.WRAPPING, volumes.read(), "read by the shader reading side shares");
     }
 
     @Test

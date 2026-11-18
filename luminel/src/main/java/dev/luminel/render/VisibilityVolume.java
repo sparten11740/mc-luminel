@@ -258,6 +258,11 @@ final class VisibilityVolume {
         return shaped;
     }
 
+    /** Whether the box's cells keep side shares, in a third layer, for a block whose open part wraps its shape. */
+    boolean wrapping() {
+        return wrapping;
+    }
+
     /** Whether work has begun and not yet finished. */
     boolean working() {
         return next >= 0;

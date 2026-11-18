@@ -111,7 +111,8 @@ public final class DepthLightRenderer implements DepthGpu {
 
     @Override
     public boolean ready(Frame frame) {
-        return LightShaders.lights(false) != null && frame.target().useDepth && attach(frame.target());
+        return LightShaders.lights(DepthGpu.VolumeRead.PLAIN) != null && frame.target().useDepth
+            && attach(frame.target());
     }
 
     @Override
@@ -185,7 +186,7 @@ public final class DepthLightRenderer implements DepthGpu {
     /** Not while the second pass's shader is missing. */
     @Override
     public boolean translucentsFollow() {
-        return LightShaders.translucent(false) != null;
+        return LightShaders.translucent(DepthGpu.VolumeRead.PLAIN) != null;
     }
 
     /** As late as that, so that the particles NeoForge draws before the translucent terrain are left alone. */
@@ -245,8 +246,8 @@ public final class DepthLightRenderer implements DepthGpu {
 
     @Override
     public void draw(Frame frame, Pass pass) {
-        boolean standIn = pass.standIn() && LightShaders.standIn(false) != null;
-        ShaderInstance shader = standIn ? LightShaders.standIn(pass.partial()) : LightShaders.lights(pass.partial());
+        boolean standIn = pass.standIn() && LightShaders.standIn(DepthGpu.VolumeRead.PLAIN) != null;
+        ShaderInstance shader = standIn ? LightShaders.standIn(pass.reads()) : LightShaders.lights(pass.reads());
         shader.setSampler(ShaderContract.SCENE_SAMPLER, sceneCopy);
         shader.setSampler(ShaderContract.LIGHTMAP_SAMPLER, lightmapTexture());
         shader.setSampler(ShaderContract.GAME_LIGHT_SAMPLER, id(pass.gameLight()));
@@ -264,7 +265,7 @@ public final class DepthLightRenderer implements DepthGpu {
      */
     @Override
     public void drawTranslucents(Frame frame, Pass pass) {
-        ShaderInstance shader = LightShaders.translucent(pass.partial());
+        ShaderInstance shader = LightShaders.translucent(pass.reads());
         if (shader == null) {
             return;
         }

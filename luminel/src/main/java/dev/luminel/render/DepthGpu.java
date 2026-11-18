@@ -20,12 +20,21 @@ public interface DepthGpu {
     }
 
     /**
+     * How a frame's pass reads the lights' volumes, by the most any volume written asks of it: plain; partial, a
+     * volume holding a block filled in part ({@link ShaderContract#PARTIAL_DEFINE}); or wrapping too, a cell of one
+     * keeping its share by side ({@link ShaderContract#WRAPPING_DEFINE}). Each is drawn by the shader holding that code
+     * alone.
+     */
+    enum VolumeRead {
+        PLAIN, PARTIAL, WRAPPING
+    }
+
+    /**
      * The textures a pass reads besides the scene, the depth and the game's lightmap; surfaces and palette are the
-     * blocks' own colours ({@link LevelSurfaces}); and whether a light's volume is partial, so the pass is drawn
-     * by the shader reading them ({@link ShaderContract#PARTIAL_DEFINE}).
+     * blocks' own colours ({@link LevelSurfaces}); and how it reads the lights' volumes.
      */
     record Pass(Texture volumes, Texture tiles, Texture gameLight, Texture gameLightWithout, Texture surfaces,
-        Texture palette, boolean partial) {
+        Texture palette, VolumeRead reads) {
         /** Whether the frame has a light standing in, drawn unblended by the stand-in shader. */
         public boolean standIn() {
             return gameLightWithout != null;

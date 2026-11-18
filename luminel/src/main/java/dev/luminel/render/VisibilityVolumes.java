@@ -143,6 +143,8 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     private int atWork;
     /** Whether an entry written this frame names a partial volume. */
     private boolean partialWritten;
+    /** Whether an entry written this frame names a volume whose cells keep side shares. */
+    private boolean wrappingWritten;
 
     /** Volumes kept within the budget by the system's clock. */
     public VisibilityVolumes() {
@@ -165,11 +167,11 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
      * and whether it is partial.
      */
     private record Shown(int place, int width, int height, int leastX, int leastY, int leastZ, int sizeX, int sizeY,
-        int sizeZ, int columns, int clearLeast, int clearMost, boolean coloured, boolean partial) {
+        int sizeZ, int columns, int clearLeast, int clearMost, boolean coloured, boolean partial, boolean wrapping) {
         /** The same volume at another place in the texture. */
         Shown at(int moved) {
             return new Shown(moved, width, height, leastX, leastY, leastZ, sizeX, sizeY, sizeZ, columns, clearLeast,
-                clearMost, coloured, partial);
+                clearMost, coloured, partial, wrapping);
         }
 
         /** Its size in cells, a byte an axis, with its slices a row in the top byte, as an entry packs them. */
@@ -268,6 +270,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     public void frame(OcclusionGrid grid, ShipShadows ships, List<? extends DrawnLight> lights, Vec3 camera) {
         frame++;
         partialWritten = false;
+        wrappingWritten = false;
         long start = clock.getAsLong();
         frameStart = start;
         if (grid != this.grid) {
@@ -381,7 +384,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         k.doneNanos = clock.getAsLong();
         VisibilityVolume v = k.volume;
         Shown worked = new Shown(-1, v.width(), v.height(), v.leastX, v.leastY, v.leastZ, v.sizeX, v.sizeY, v.sizeZ,
-            v.columns, packed(v.clearLeast), packed(v.clearMost), v.coloured, v.partial());
+            v.columns, packed(v.clearLeast), packed(v.clearMost), v.coloured, v.partial(), v.wrapping());
         if (k.shown != null && k.shown.width() == v.width() && k.shown.height() == v.height()) {
             show(k, worked.at(k.shown.place()));
             return;
@@ -670,6 +673,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         into.putInt(offX + ORIGIN_BIAS | offY + ORIGIN_BIAS << ORIGIN_BITS | offZ + ORIGIN_BIAS << 2 * ORIGIN_BITS
             | (v.coloured() ? COLOURED : 0) | (v.partial() ? PARTIAL : 0));
         partialWritten |= v.partial();
+        wrappingWritten |= v.wrapping();
         into.putInt(v.packedSize());
         into.putInt(v.place()).putInt(shipEntry);
     }
@@ -734,6 +738,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         into.putFloat(0F);
         into.putInt(v.packedSize()).putInt(v.place()).putInt(v.partial() ? 1 : 0).putInt(0);
         partialWritten |= v.partial();
+        wrappingWritten |= v.wrapping();
     }
 
     /**
@@ -742,6 +747,22 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
      */
     public boolean partialWritten() {
         return partialWritten;
+    }
+
+    /**
+     * Whether an entry written since the frame was brought up to date names a volume whose cells keep side shares, so
+     * the frame is drawn by the shader reading them too ({@link ShaderContract#WRAPPING_DEFINE}).
+     */
+    public boolean wrappingWritten() {
+        return wrappingWritten;
+    }
+
+    /** How the frame's pass reads the volumes, by the entries written since it was brought up to date. */
+    public DepthGpu.VolumeRead read() {
+        if (wrappingWritten) {
+            return DepthGpu.VolumeRead.WRAPPING;
+        }
+        return partialWritten ? DepthGpu.VolumeRead.PARTIAL : DepthGpu.VolumeRead.PLAIN;
     }
 
     /** Writes a cell of a clear box, packed a byte an axis, plus {@code within} of a cell. */

@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -36,6 +37,8 @@ final class ShaderDeclarations {
     private static final Pattern FUNCTION =
         Pattern.compile("^\\s*\\w+\\s+(\\w+)\\s*\\([^)]*\\)\\s*\\{", Pattern.MULTILINE);
     private static final Pattern WORD = Pattern.compile("\\w+");
+    /** A call of one of Luminel's functions, or its definition's name: the name. */
+    private static final Pattern LUMINEL_CALL = Pattern.compile("\\b(luminel\\w*)\\s*\\(");
     /** The function a stage starts from. */
     private static final String MAIN = "main";
     /** Whether a pipeline names every sampler its shaders declare, read or not, as Vulkan asks from 26.2. */
@@ -62,6 +65,11 @@ final class ShaderDeclarations {
         return declarations;
     }
 
+    /** Whether a shader under {@code core/} is there, by its file name. */
+    static boolean exists(String shader) {
+        return ShaderDeclarations.class.getResource(SHADERS + "core/" + shader) != null;
+    }
+
     /** Whether this version defines its core shaders' programs by JSON files, as 1.21.1 does, not by pipelines. */
     static boolean programsInJson() {
         return ShaderDeclarations.class.getResource(SHADERS + "core/particle.json") != null;
@@ -85,6 +93,45 @@ final class ShaderDeclarations {
     /** A file under {@code core/}, as the jar holds it. */
     static String coreFile(String name) throws IOException {
         return resource(SHADERS + "core/" + name);
+    }
+
+    /**
+     * Luminel's functions the compiled text calls before defining them, or never defines, each of which a compiler
+     * refuses, by name and how many arguments the call gives, so an overload of another arity does not stand in: the
+     * shaders declare no function ahead of its body, as Veil's writer cannot take one.
+     */
+    Set<String> calledUndefined() {
+        Set<Integer> headers = new HashSet<>();
+        Matcher header = FUNCTION.matcher(compiled);
+        while (header.find()) {
+            headers.add(header.start(1));
+        }
+        Set<String> defined = new HashSet<>();
+        Set<String> undefined = new TreeSet<>();
+        Matcher call = LUMINEL_CALL.matcher(compiled);
+        while (call.find()) {
+            String named = call.group(1) + "/" + arguments(call.end());
+            if (headers.contains(call.start(1))) {
+                defined.add(named);
+            } else if (!defined.contains(named)) {
+                undefined.add(named);
+            }
+        }
+        return undefined;
+    }
+
+    /** How many arguments, or parameters, the brackets opening just before {@code start} hold. */
+    private int arguments(int start) {
+        int depth = 1;
+        int commas = 0;
+        boolean any = false;
+        for (int at = start; depth > 0; at++) {
+            char next = compiled.charAt(at);
+            depth += next == '(' || next == '[' ? 1 : next == ')' || next == ']' ? -1 : 0;
+            commas += depth == 1 && next == ',' ? 1 : 0;
+            any |= depth > 0 && !Character.isWhitespace(next);
+        }
+        return any ? commas + 1 : 0;
     }
 
     /** The samplers declared. */

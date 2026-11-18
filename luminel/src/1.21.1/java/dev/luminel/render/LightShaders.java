@@ -41,6 +41,13 @@ public final class LightShaders {
         "depth_lights_stand_in_partial");
     public static final ResourceLocation PARTIAL_TRANSLUCENT = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
         "depth_lights_translucent_partial");
+    /** The three above reading side shares too, for a frame drawing a volume whose cells keep them. */
+    public static final ResourceLocation WRAPPING_LIGHTS = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
+        "depth_lights_wrapping");
+    public static final ResourceLocation WRAPPING_STAND_IN = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
+        "depth_lights_stand_in_wrapping");
+    public static final ResourceLocation WRAPPING_TRANSLUCENT = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
+        "depth_lights_translucent_wrapping");
     /** The game's particle shader with the lights added to each particle's light. */
     public static final ResourceLocation PARTICLES = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID, "particle");
     /** The shader drawing the lightmap the first-person hand is drawn by ({@link HandLight}). */
@@ -59,6 +66,9 @@ public final class LightShaders {
     private static ShaderInstance partialLights;
     private static ShaderInstance partialStandIn;
     private static ShaderInstance partialTranslucent;
+    private static ShaderInstance wrappingLights;
+    private static ShaderInstance wrappingStandIn;
+    private static ShaderInstance wrappingTranslucent;
     private static ShaderInstance particles;
     private static ShaderInstance hand;
     /** How many uniform buffer binding points the device has, found as the first shader loads; -1 until then. */
@@ -102,6 +112,21 @@ public final class LightShaders {
         partialTranslucent = checkedPartial(shader);
     }
 
+    /** Takes the lights' shader reading side shares as the game has loaded it, checked as the lights' is. */
+    public static void wrappingLightsLoaded(ShaderInstance shader) {
+        wrappingLights = checkedPartial(shader);
+    }
+
+    /** Takes the stand-in shader reading side shares as the game has loaded it, checked as the lights' is. */
+    public static void wrappingStandInLoaded(ShaderInstance shader) {
+        wrappingStandIn = checkedPartial(shader);
+    }
+
+    /** Takes the translucent pass's shader reading side shares as the game has loaded it, checked likewise. */
+    public static void wrappingTranslucentLoaded(ShaderInstance shader) {
+        wrappingTranslucent = checkedPartial(shader);
+    }
+
     /**
      * A shader reading partial volumes if it passes the check, or null, logged: frames drawing such a volume then take
      * the plain shader, which reads blocks filled in part from any place round them.
@@ -136,16 +161,25 @@ public final class LightShaders {
     }
 
     /**
-     * The translucent pass's shader, reading partial volumes if asked and it has loaded, or null while the plain one
-     * has not.
+     * The translucent pass's shader, reading the volumes as asked where that one has loaded, else the next plainer, or
+     * null while the plain one has not.
      */
-    public static ShaderInstance translucent(boolean partial) {
-        return partial && partialTranslucent != null ? partialTranslucent : translucent;
+    public static ShaderInstance translucent(DepthGpu.VolumeRead reads) {
+        return picked(reads, translucent, partialTranslucent, wrappingTranslucent);
     }
 
-    /** The stand-in shader, reading partial volumes if asked and it has loaded, or null while the plain one has not. */
-    public static ShaderInstance standIn(boolean partial) {
-        return partial && partialStandIn != null ? partialStandIn : standIn;
+    /** The stand-in shader, reading the volumes as asked where that one has loaded, else the next plainer. */
+    public static ShaderInstance standIn(DepthGpu.VolumeRead reads) {
+        return picked(reads, standIn, partialStandIn, wrappingStandIn);
+    }
+
+    /** Of one shader's three, the one reading the volumes as asked if it has loaded, else the next plainer. */
+    private static ShaderInstance picked(DepthGpu.VolumeRead reads, ShaderInstance plain, ShaderInstance partial,
+        ShaderInstance wrapping) {
+        if (reads == DepthGpu.VolumeRead.WRAPPING && wrapping != null) {
+            return wrapping;
+        }
+        return reads != DepthGpu.VolumeRead.PLAIN && partial != null ? partial : plain;
     }
 
     /** Whether a shader as loaded can be drawn with: those blocks fit what is written and it has the projection. */
@@ -190,9 +224,9 @@ public final class LightShaders {
         return true;
     }
 
-    /** The lights' shader, reading partial volumes if asked and it has loaded, or null while the plain one has not. */
-    public static ShaderInstance lights(boolean partial) {
-        return partial && partialLights != null ? partialLights : lights;
+    /** The lights' shader, reading the volumes as asked where that one has loaded, else the next plainer. */
+    public static ShaderInstance lights(DepthGpu.VolumeRead reads) {
+        return picked(reads, lights, partialLights, wrappingLights);
     }
 
     /**

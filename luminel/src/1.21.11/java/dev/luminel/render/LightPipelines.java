@@ -79,8 +79,9 @@ public final class LightPipelines {
     private static final Identifier HAND_SHADER = Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "core/hand_light");
 
     /**
-     * The pipelines of the light shader, each with a variant reading partial volumes for a frame drawing
-     * one ({@link ShaderContract#PARTIAL_DEFINE}). The pipelines drawing the lights, screened into the main colour.
+     * The pipelines of the light shader, each with a variant reading partial volumes for a frame drawing one
+     * ({@link ShaderContract#PARTIAL_DEFINE}) and one reading side shares too ({@link ShaderContract#WRAPPING_DEFINE}).
+     * The pipelines drawing the lights, screened into the main colour.
      */
     private static final Variants LIGHTS = variants("", List.of(), ShaderContract.samplers(false));
     /**
@@ -119,9 +120,9 @@ public final class LightPipelines {
     private LightPipelines() {
     }
 
-    /** The pipeline drawing the lights of a frame without stand-ins, with a partial volume drawn or not. */
-    public static RenderPipeline lights(boolean partial) {
-        return LIGHTS.pick(partial);
+    /** The pipeline drawing the lights of a frame without stand-ins, reading the volumes as the frame asks. */
+    public static RenderPipeline lights(DepthGpu.VolumeRead reads) {
+        return LIGHTS.pick(reads);
     }
 
     /** Every pipeline, for NeoForge to register with the game. */
@@ -131,7 +132,7 @@ public final class LightPipelines {
         List<Variants> variants = new ArrayList<>(List.of(LIGHTS, STAND_IN, TRANSLUCENTS));
         //? if <26.1
         variants.addAll(List.of(ITEMS, STAND_IN_ITEMS));
-        variants.forEach(each -> all.addAll(List.of(each.plain(), each.partial())));
+        variants.forEach(each -> all.addAll(List.of(each.plain(), each.partial(), each.wrapping())));
         return all;
     }
 
@@ -162,7 +163,8 @@ public final class LightPipelines {
                 + (translucent ? "translucent" : "opaque") + "_particle" + (beforeLights ? "_before_lights" : "")))
             .withVertexShader(PARTICLE_SHADER)
             .withShaderDefine(ShaderContract.MAX_LIGHTS_DEFINE, LightBlocks.MAX_LIGHTS)
-            .withShaderDefine(ShaderContract.PARTIAL_DEFINE);
+            .withShaderDefine(ShaderContract.PARTIAL_DEFINE)
+            .withShaderDefine(ShaderContract.WRAPPING_DEFINE);
         List<String> blocks = new ArrayList<>(Block.LIT_POINTS.stream().map(Block::shaderName).toList());
         if (beforeLights) {
             builder.withShaderDefine(ShaderContract.BEFORE_LIGHTS_DEFINE);
@@ -226,7 +228,8 @@ public final class LightPipelines {
             .withVertexShader(Identifier.withDefaultNamespace("core/screenquad"))
             .withFragmentShader(HAND_SHADER)
             .withShaderDefine(ShaderContract.MAX_LIGHTS_DEFINE, LightBlocks.MAX_LIGHTS)
-            .withShaderDefine(ShaderContract.PARTIAL_DEFINE);
+            .withShaderDefine(ShaderContract.PARTIAL_DEFINE)
+            .withShaderDefine(ShaderContract.WRAPPING_DEFINE);
         List<String> samplers = samplers(ShaderContract.handSamplers(), ShaderContract.TILE_SAMPLER);
         read(builder, Block.LIT_POINTS.stream().map(Block::shaderName).toList(), samplers);
         //? if <26.1 {
@@ -266,20 +269,20 @@ public final class LightPipelines {
         return builder.build();
     }
 
-    /** The pipeline for a frame with a light standing in for its block's game light, a partial volume drawn or not. */
-    public static RenderPipeline standIn(boolean partial) {
-        return STAND_IN.pick(partial);
+    /** The pipeline for a frame with a light standing in for its block's game light, reading volumes as it asks. */
+    public static RenderPipeline standIn(DepthGpu.VolumeRead reads) {
+        return STAND_IN.pick(reads);
     }
 
-    /** The pipeline of the second pass, over translucent geometry, with a partial volume drawn or not. */
-    public static RenderPipeline translucents(boolean partial) {
-        return TRANSLUCENTS.pick(partial);
+    /** The pipeline of the second pass, over translucent geometry, reading the volumes as the frame asks. */
+    public static RenderPipeline translucents(DepthGpu.VolumeRead reads) {
+        return TRANSLUCENTS.pick(reads);
     }
     //? if <26.1 {
 
     /** The pipeline lighting the items in their own target, for a frame with a light standing in or not. */
-    public static RenderPipeline items(boolean standIn, boolean partial) {
-        return (standIn ? STAND_IN_ITEMS : ITEMS).pick(partial);
+    public static RenderPipeline items(boolean standIn, DepthGpu.VolumeRead reads) {
+        return (standIn ? STAND_IN_ITEMS : ITEMS).pick(reads);
     }
     //?}
 
@@ -294,19 +297,29 @@ public final class LightPipelines {
         return samplers;
     }
 
-    /** A pipeline of the light shader and its variant reading partial volumes. */
-    private record Variants(RenderPipeline plain, RenderPipeline partial) {
-        /** The one for a frame with a partial volume drawn or without. */
-        RenderPipeline pick(boolean partialDrawn) {
-            return partialDrawn ? partial : plain;
+    /** A pipeline of the light shader, its variant reading partial volumes, and that reading side shares too. */
+    private record Variants(RenderPipeline plain, RenderPipeline partial, RenderPipeline wrapping) {
+        /** The one for a frame reading the volumes so. */
+        RenderPipeline pick(DepthGpu.VolumeRead reads) {
+            return switch (reads) {
+                case PLAIN -> plain;
+                case PARTIAL -> partial;
+                case WRAPPING -> wrapping;
+            };
         }
     }
 
-    /** The pipelines of the light shader's variant the defines name, without and with the partial volumes' define. */
+    /**
+     * The pipelines of the light shader's variant the defines name: plain, with the partial volumes' define, and with
+     * the side shares' beside it.
+     */
     private static Variants variants(String suffix, List<String> defines, List<String> samplers) {
         List<String> partial = new ArrayList<>(defines);
         partial.add(ShaderContract.PARTIAL_DEFINE);
-        return new Variants(pipeline(suffix, defines, samplers), pipeline(suffix + "_partial", partial, samplers));
+        List<String> wrapping = new ArrayList<>(partial);
+        wrapping.add(ShaderContract.WRAPPING_DEFINE);
+        return new Variants(pipeline(suffix, defines, samplers), pipeline(suffix + "_partial", partial, samplers),
+            pipeline(suffix + "_wrapping", wrapping, samplers));
     }
 
     /** A pipeline of the light shader's variant the defines name, or of its plain one; unblended for the stand-ins'. */

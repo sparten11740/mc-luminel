@@ -36,10 +36,10 @@ class LightPipelinesTest {
     void eachVariantNamesWhatItsShaderDeclares() throws IOException {
         List<RenderPipeline> variants = LightPipelines.all().stream()
             .filter(pipeline -> pipeline.getLocation().getPath().startsWith(VARIANTS)).toList();
-        for (boolean partial : new boolean[] {false, true}) {
-            assertTrue(variants.containsAll(List.of(LightPipelines.lights(partial), LightPipelines.standIn(partial),
-                LightPipelines.translucents(partial))), "the first pass, its stand-in variant and the second pass are"
-                + " found, " + (partial ? "reading partial volumes" : "plain"));
+        for (DepthGpu.VolumeRead reads : DepthGpu.VolumeRead.values()) {
+            assertTrue(variants.containsAll(List.of(LightPipelines.lights(reads), LightPipelines.standIn(reads),
+                LightPipelines.translucents(reads))), "the first pass, its stand-in variant and the second pass are"
+                + " found, reading volumes " + reads);
         }
         for (RenderPipeline variant : variants) {
             assertNamesWhatItsStagesAsk(variant, ShaderDeclarations.of(SHADER + ".vsh", defines(variant)),

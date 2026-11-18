@@ -1,0 +1,51 @@
+package dev.luminel.render;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Every shader of Luminel's under every set of the defines its pipelines and headers choose among calls only functions
+ * of Luminel's it has defined above, so each variant compiles: a pass reading partial volumes alone, wrapping ones too,
+ * neither, standing in, translucent, the items' target, the particles drawn before the lights.
+ */
+class ShaderCallsTest {
+    /** The shaders under core/ in some tree; each this tree holds is read. */
+    private static final List<String> SHADERS = List.of("depth_lights.fsh", "depth_lights.vsh",
+        "depth_lights_partial.fsh", "depth_lights_wrapping.fsh", "depth_lights_stand_in.fsh",
+        "depth_lights_stand_in_partial.fsh", "depth_lights_stand_in_wrapping.fsh", "depth_lights_translucent.fsh",
+        "depth_lights_translucent_partial.fsh", "depth_lights_translucent_wrapping.fsh", "hand_light.fsh",
+        "hand_light.vsh", "particle.vsh");
+    /** The defines a pipeline or a header may give the shaders, every subset of them tried. */
+    private static final List<String> DEFINES = List.of(ShaderContract.PARTIAL_DEFINE, ShaderContract.WRAPPING_DEFINE,
+        ShaderContract.STAND_IN_DEFINE, ShaderContract.TRANSLUCENT_DEFINE, ShaderContract.ITEMS_DEFINE,
+        ShaderContract.BEFORE_LIGHTS_DEFINE);
+
+    @Test
+    void everyFunctionCalledIsDefinedAboveItUnderEveryDefines() throws IOException {
+        int read = 0;
+        for (String shader : SHADERS) {
+            for (int subset = 0; ShaderDeclarations.exists(shader) && subset < 1 << DEFINES.size(); subset++) {
+                Set<String> defines = definesOf(subset);
+                assertEquals(Set.of(), ShaderDeclarations.of(shader, defines).calledUndefined(),
+                    shader + " under " + defines + " calls these before it defines them");
+                read++;
+            }
+        }
+        assertTrue(read >= 4 << DEFINES.size(), "the light shader, the hand's and the particles' read: " + read);
+    }
+
+    /** The defines of a subset, a bit each in {@link #DEFINES}' order, and those every shader lighting points has. */
+    private static Set<String> definesOf(int subset) {
+        Set<String> defines = new HashSet<>(ShaderDeclarations.litPointDefines());
+        for (int at = 0; at < DEFINES.size(); at++) {
+            defines.addAll((subset >> at & 1) == 0 ? Set.of() : Set.of(DEFINES.get(at)));
+        }
+        return defines;
+    }
+}
