@@ -197,6 +197,23 @@ const LECTERN_LIT_SPOTS = [[0.35, 0.4], [0.5, 0.4], [0.65, 0.4], [0.35, 0.6], [0
 const LECTERN_LIT_SPOT = 0.03;
 const LECTERN_LIT_CAMERA = [2, 0.5];
 const LECTERN_POST_HALF = 4 / 16;
+// A lectern facing north lit by a red strip facing down, a block across, so high over the pad, over the block south of
+// it and in turn over the block north; the pad read so near and so far past the lectern on the other side, from a
+// camera so high over the lectern, and the top of its base so far in from its edge on the lit side, from a camera so
+// far out and so high; each spot so wide; the most share of the light with shadows off the near spot may take, the post
+// between it and the strip, a little over what ef56ef1 left it with a strip south (0.77 here, 0.95 with one share round
+// the post); the least the far spot and the base's lit edge must take; and the most the two ways may differ by; in
+// blocks.
+const BEHIND_HIGH = 3 - 1 / 32;
+const BEHIND_NEAR = 0.2;
+const BEHIND_FAR = 0.6;
+const BEHIND_CAMERA = 10;
+const BEHIND_EDGE = 0.05;
+const BEHIND_EDGE_CAMERA = [2.5, 0.6];
+const BEHIND_SPOT = 0.04;
+const BEHIND_NEAR_SHARE = 0.85;
+const BEHIND_LIT_SHARE = 0.95;
+const BEHIND_SAME = 0.05;
 const LECTERN_LIT_SHARE = 0.88;
 // Mirrors: outer corners of stairs either side of the pad's centre, so far east of it and so far north and south, a
 // block so far east, so high and so far north and south whose shadow edge falls beside each, a light on the plane
@@ -842,6 +859,58 @@ function checkPartialLecternLit(node, centre) {
       + `, at least ${shares[index].toFixed(2)} of it`).join("; "));
 }
 
+/**
+ * Lights a lectern from a strip over the block on one side of it, south (1) or north (-1), and reads the pad past it on
+ * the other side, near and far, from over it, and the top of its base by its edge on the lit side, from that side:
+ * what each takes of the light it takes with shadows off, and what each rises by.
+ */
+function behindLectern(node, centre, at, side) {
+  const middle = Math.floor(centre[2]) + 0.5;
+  const ends = [0.05, 0.95].map((along) => [at + along, centre[1] + BEHIND_HIGH, middle + side]);
+  const strip = `luminel:light add behind ${ends.map(pos).join(" ")} colour=red reach=${PART_REACH} facing=0,-1,0`;
+  const floor = {
+    near: [at + 0.5, centre[1] + SURFACE, middle - side * (0.5 + BEHIND_NEAR)],
+    far: [at + 0.5, centre[1] + SURFACE, middle - side * (0.5 + BEHIND_FAR)],
+  };
+  const edge = { edge: [at + 0.5, centre[1] + 2 / 16 + SURFACE, middle + side * (0.5 - BEHIND_EDGE)] };
+  must(node, `camera at ${pos([at + 0.5, centre[1] + BEHIND_CAMERA, middle])} look ${pos([at + 0.5, centre[1],
+    middle + 0.01])}`);
+  const over = shadowedAndOpen(node, strip, floor);
+  const [out, high] = BEHIND_EDGE_CAMERA;
+  must(node, `camera at ${pos([at + 0.5, centre[1] + high, middle + side * out])} look ${pos(edge.edge)}`);
+  const beside = shadowedAndOpen(node, strip, edge);
+  photograph(node, `partial-lectern-behind-${side > 0 ? "south" : "north"}`);
+  return { ...over, edge: beside.near };
+}
+
+/** Reads spots dark, lit, then lit with shadows off: each spot's rise, its rise with shadows off, their share. */
+function shadowedAndOpen(node, light, spots) {
+  const dark = readPoints(node, "luminel:light clear", spots, BEHIND_SPOT);
+  const lit = readPoints(node, light, spots, BEHIND_SPOT);
+  const open = readPoints(node, "luminel:shadows off", spots, BEHIND_SPOT);
+  must(node, "luminel:shadows on");
+  const read = (name) => {
+    const [rise, unshadowed] = [lit, open].map((seen) => change(dark, seen, name, "r"));
+    return { rise, unshadowed, share: rise / Math.max(unshadowed, 1) };
+  };
+  return Object.fromEntries(Object.keys(spots).map((name) => [name === "edge" ? "near" : name, read(name)]));
+}
+
+function checkPartialLecternBehind(node, centre) {
+  const [x, y, z] = centre.map(Math.floor);
+  const at = x + MIRROR_LECTERN;
+  fillBlocks(node, `${at} ${y} ${z} ${at} ${y} ${z}`, "lectern[facing=north]");
+  const ways = { south: behindLectern(node, centre, at, 1), north: behindLectern(node, centre, at, -1) };
+  const held = Object.values(ways).every(({ near, far, edge }) => far.unshadowed >= LIT
+    && near.share <= BEHIND_NEAR_SHARE && far.share >= BEHIND_LIT_SHARE && edge.share >= BEHIND_LIT_SHARE);
+  const told = (spot) => `+${spot.rise} of +${spot.unshadowed}, ${spot.share.toFixed(2)}`;
+  expect(held && Math.abs(ways.south.near.share - ways.north.near.share) <= BEHIND_SAME,
+    "the pad just past a lectern from a strip over its far side lies in its post's shadow, and its base's lit edge"
+      + " takes the light as with shadows off, alike either way",
+    Object.entries(ways).map(([way, { near, far, edge }]) => `from the ${way}: the pad ${BEHIND_NEAR} past it `
+      + `${told(near)}, ${BEHIND_FAR} past it ${told(far)}; the base's lit edge ${told(edge)}`).join("; "));
+}
+
 /** The mirror image of a place across the plane through the middle of the pad's centre block along z. */
 function mirrored(centre, at) {
   return [at[0], at[1], 2 * (Math.floor(centre[2]) + 0.5) - at[2]];
@@ -927,7 +996,8 @@ function checkPartialMirrors(node, centre) {
 function checkPartialBlocks(node, start) {
   const centre = layPad(node, start);
   const parts = [checkPartialRooms, checkPartialDoor, checkPartialRails, checkPartialTreads, checkPartialFloors,
-    checkPartialSteps, checkPartialShelf, checkPartialShelfEnd, checkPartialLecternLit, checkPartialMirrors];
+    checkPartialSteps, checkPartialShelf, checkPartialShelfEnd, checkPartialLecternLit, checkPartialLecternBehind,
+    checkPartialMirrors];
   for (const part of parts) {
     try {
       part(node, centre);
