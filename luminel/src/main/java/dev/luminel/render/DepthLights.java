@@ -37,6 +37,8 @@ public final class DepthLights implements Backend {
     private static final float OVERWORLD_UP_SHADE = 1F;
     /** What {@link #standInShare} gives for a light not placed standing in. */
     private static final float NOT_STANDING_IN = -1F;
+    /** How long the renderer goes unlit before it frees its copies of the main target, in nanoseconds. */
+    private static final long COPIES_KEPT_NANOS = 5_000_000_000L;
     /** How many tiles' textures the frames write in turn: as many as frames the GPU may have in hand at once. */
     private static final int TILE_TEXTURES = 3;
     /** The bytes of a grid's texture. */
@@ -49,6 +51,8 @@ public final class DepthLights implements Backend {
      * driver that makes the CPU wait for the GPU shows.
      */
     private final RecentCost drawCost = new RecentCost();
+    /** When the copies of the main target, a frame's size each, are freed: a few seconds after the last lit frame. */
+    private final FreedWhenIdle copies = new FreedWhenIdle(COPIES_KEPT_NANOS);
     /** The registry whose lights are drawn, for the blocks they stand in for. */
     private final LightRegistry registry;
     /** The ships of Sable's near the camera this frame, nearest first. */
@@ -212,6 +216,7 @@ public final class DepthLights implements Backend {
             return;
         }
         long drawFrom = System.nanoTime();
+        copies.lit(drawFrom);
         writeBlocks(frame, count, markedParticles);
         uploadVolumes();
         uploadTiles();
@@ -236,11 +241,17 @@ public final class DepthLights implements Backend {
         drawCost.add(System.nanoTime() - drawFrom);
     }
 
-    /** Forgets the passes' times and the draw's, while nothing is drawn, so none is reported of a pass that stopped. */
+    /**
+     * Forgets the passes' times and the draw's, while nothing is drawn, so none is reported of a pass that stopped; and
+     * frees the copies of the main target once nothing has been drawn for a few seconds.
+     */
     private void forgetTimes() {
         gpu.clock().forget();
         gpu.translucentClock().forget();
         drawCost.clear();
+        if (copies.freeNow(System.nanoTime())) {
+            gpu.releaseCopies();
+        }
     }
 
     /**

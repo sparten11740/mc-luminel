@@ -772,11 +772,7 @@ public final class DepthLightRenderer implements DepthGpu {
 
     @Override
     public void release() {
-        sceneCopies.clear(ColourCopy::close);
-        sceneCopy = null;
-        //? if <26.1
-        itemCopy.close();
-        closeDepthCopy();
+        releaseCopies();
         closeQuads();
         closeHandLightmap();
         if (particleCamera != null) {
@@ -798,6 +794,15 @@ public final class DepthLightRenderer implements DepthGpu {
             handLightmap = null;
             handLightmapView = null;
         }
+    }
+
+    @Override
+    public void releaseCopies() {
+        sceneCopies.clear(ColourCopy::close);
+        sceneCopy = null;
+        //? if <26.1
+        itemCopy.close();
+        closeDepthCopy();
     }
 
     private void closeDepthCopy() {

@@ -176,4 +176,7 @@ public interface DepthGpu {
 
     /** Frees the copies of the scene and the depth and whatever else it keeps on the GPU, made again when drawn. */
     void release();
+
+    /** Frees its copies of the main target alone, a frame's size each, while nothing has been lit for a while. */
+    void releaseCopies();
 }
