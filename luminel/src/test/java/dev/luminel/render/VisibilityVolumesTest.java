@@ -2,6 +2,8 @@ package dev.luminel.render;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.luminel.lights.DrawnLight;
@@ -138,6 +140,28 @@ class VisibilityVolumesTest {
         volumes.frame(grid, List.of(light), CAMERA);
         volumes.upload(counting);
         assertEquals(3, uploads.size(), "one in its box has it worked out again");
+    }
+
+    @Test
+    void aVolumeWorkedOutAgainAndAgainWritesIntoItsSpareBufferUntilItRests() {
+        OcclusionGrid grid = grid();
+        VisibilityVolume volume = new VisibilityVolume();
+        TestLight light = new TestLight(100.5, 70.5, -199.5, 8, true);
+        List<ByteBuffer> shown = new ArrayList<>();
+        for (int round = 0; round < 4; round++) {
+            if (round == 3) {
+                volume.letSpareGo();
+            }
+            assertTrue(volume.fit(light));
+            volume.begin(grid, false);
+            assertTrue(volume.advance(Long.MAX_VALUE, () -> now));
+            shown.add(volume.texels);
+            light.x += VisibilityVolumes.MOVE_TOLERANCE * 2;
+        }
+        assertNotSame(shown.get(0), shown.get(1), "the second written apart from the first, still shown meanwhile");
+        assertSame(shown.get(0), shown.get(2), "the third into the first's buffer, kept as the spare");
+        assertTrue(shown.subList(0, 3).stream().noneMatch(buffer -> buffer == shown.get(3)),
+            "a fourth, once the volume rested and let its spare go, into one made anew");
     }
 
     @Test

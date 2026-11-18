@@ -140,8 +140,8 @@ final class VisibilityVolume {
      */
     ByteBuffer texels;
     /**
-     * The buffer the next volume's texels are written into while they are, which takes the place of {@link #texels}
-     * once whole, the old one let go.
+     * The buffer the next volume's texels are written into, which takes the place of {@link #texels} once whole, the
+     * old one kept as the next spare until the volume rests ({@link #letSpareGo}).
      */
     private ByteBuffer writing;
     /** Whether the box holds a block that tints light, so the texels hold a colour a cell. */
@@ -252,6 +252,13 @@ final class VisibilityVolume {
     /** Whether work has begun and not yet finished. */
     boolean working() {
         return next >= 0;
+    }
+
+    /** Lets the spare buffer go, as a volume at rest needs only the texels it shows; one is made as it next works. */
+    void letSpareGo() {
+        if (!working()) {
+            writing = null;
+        }
     }
 
     /** Gives up the work under way, as for a light now in another ship's frame; the texels kept stay as they are. */
@@ -1149,8 +1156,9 @@ final class VisibilityVolume {
                 return false;
             }
         }
-        texels = writing;
-        writing = null;
+        ByteBuffer whole = writing;
+        writing = texels;
+        texels = whole;
         return true;
     }
 

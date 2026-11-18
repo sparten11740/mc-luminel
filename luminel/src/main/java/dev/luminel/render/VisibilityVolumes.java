@@ -87,6 +87,11 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
      * a light on the move, its volume worked out again every few frames, costs no plane each time.
      */
     static final long RESTED_NANOS = 500_000_000L;
+    /**
+     * How long since a volume was last worked out it keeps a spare buffer for its next texels, in nanoseconds: a light
+     * moving works its volume out again each eighth of a block, and one at rest needs none.
+     */
+    static final long SPARE_KEPT_NANOS = 2_000_000_000L;
     /** What a plane of the mask was marked from: nothing yet, or a light that shows no shadow anywhere. */
     private static final long UNMARKED = -1;
     private static final long NO_SHADOW = 0;
@@ -522,6 +527,8 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         Iterator<Held> all = held.values().iterator();
         while (all.hasNext()) {
             Held h = all.next();
+            letSpareGoAtRest(h.world);
+            letSpareGoAtRest(h.ship);
             if (h.lastSeen == frame) {
                 continue;
             }
@@ -536,6 +543,13 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         if (unseen.size() > MOST_UNSEEN) {
             unseen.sort(Comparator.comparingLong((Held h) -> h.lastSeen));
             forget(unseen.subList(0, unseen.size() - MOST_UNSEEN));
+        }
+    }
+
+    /** Lets a volume's spare buffer go once it has rested {@link #SPARE_KEPT_NANOS} since it was last worked out. */
+    private void letSpareGoAtRest(Kept k) {
+        if (k.doneNanos != 0 && frameStart - k.doneNanos > SPARE_KEPT_NANOS) {
+            k.volume.letSpareGo();
         }
     }
 
