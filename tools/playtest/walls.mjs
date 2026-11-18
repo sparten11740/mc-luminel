@@ -201,14 +201,16 @@ const LECTERN_LIT_SPOTS = [[0.35, 0.4], [0.5, 0.4], [0.65, 0.4], [0.35, 0.6], [0
 const LECTERN_LIT_SPOT = 0.03;
 const LECTERN_LIT_CAMERA = [2, 0.5];
 const LECTERN_POST_HALF = 4 / 16;
-// A lectern facing north lit by a red strip facing down, a block across, so high over the pad, over the block south of
-// it and in turn over the block north; the pad read so near and so far past the lectern on the other side, from a
-// camera so high over the lectern, and the top of its base so far in from its edge on the lit side, from a camera so
-// far out and so high; each spot so wide; the share of the light with shadows off the mirror predicts for the near
-// spot, where the read takes the lectern's cell by its side behind the post, which sees none of the strip, three
-// tenths of the filter's weight times its open share against the lit cell beyond, (1 - 0.3) / (1 - 0.3 + 0.3 * 0.686);
-// and for the far spot, past the lectern's cell, and the base's lit edge, all of it; the mirror reads the two ways
-// alike; in blocks.
+// A lectern turned to each facing, the axis it faces along (x as [1, 0], z as [0, 1]), lit by a red strip facing down,
+// a block across, so high over the pad, over the block on either side of it along that axis, in turn; the pad read so
+// near and so far past the lectern on the other side, from a camera so high over the lectern, and the top of its base
+// so far in from its edge on the lit side, from a camera so far out and so high; each spot so wide; the share of the
+// light with shadows off the mirror predicts for the near spot, where the read takes the lectern's cell by its side
+// behind the post, which sees none of the strip, three tenths of the filter's weight times its open share against the
+// lit cell beyond, (1 - 0.3) / (1 - 0.3 + 0.3 * 0.686); and for the far spot, past the lectern's cell, and the base's
+// lit edge, all of it; the mirror reads every way alike, the lectern's shape the same whichever way it faces; in
+// blocks.
+const BEHIND_FACINGS = { north: [0, 1], east: [1, 0], south: [0, 1], west: [1, 0] };
 const BEHIND_HIGH = 3 - 1 / 32;
 const BEHIND_NEAR = 0.2;
 const BEHIND_FAR = 0.6;
@@ -877,26 +879,26 @@ function checkPartialLecternLit(node, centre) {
 }
 
 /**
- * Lights a lectern from a strip over the block on one side of it, south (1) or north (-1), and reads the pad past it on
- * the other side, near and far, from over it, and the top of its base by its edge on the lit side, from that side:
- * what each takes of the light it takes with shadows off, and what each rises by.
+ * Lights a lectern from a strip over the block on one side of it along an axis, the more (1) or the less (-1), and
+ * reads the pad past it on the other side, near and far, from over it, and the top of its base by its edge on the lit
+ * side, from that side: what each takes of the light it takes with shadows off, and what each rises by.
  */
-function behindLectern(node, centre, at, side) {
-  const middle = Math.floor(centre[2]) + 0.5;
-  const ends = [0.05, 0.95].map((along) => [at + along, centre[1] + BEHIND_HIGH, middle + side]);
+function behindLectern(node, centre, at, axis, side) {
+  const middle = [at + 0.5, Math.floor(centre[2]) + 0.5];
+  const place = (along, across, high) => [middle[0] + axis[0] * along + axis[1] * across, centre[1] + high,
+    middle[1] + axis[1] * along + axis[0] * across];
+  const ends = [-0.45, 0.45].map((across) => place(side, across, BEHIND_HIGH));
   const strip = `luminel:light add behind ${ends.map(pos).join(" ")} colour=red reach=${PART_REACH} facing=0,-1,0`;
   const floor = {
-    near: [at + 0.5, centre[1] + SURFACE, middle - side * (0.5 + BEHIND_NEAR)],
-    far: [at + 0.5, centre[1] + SURFACE, middle - side * (0.5 + BEHIND_FAR)],
+    near: place(-side * (0.5 + BEHIND_NEAR), 0, SURFACE),
+    far: place(-side * (0.5 + BEHIND_FAR), 0, SURFACE),
   };
-  const edge = { edge: [at + 0.5, centre[1] + 2 / 16 + SURFACE, middle + side * (0.5 - BEHIND_EDGE)] };
-  must(node, `camera at ${pos([at + 0.5, centre[1] + BEHIND_CAMERA, middle])} look ${pos([at + 0.5, centre[1],
-    middle + 0.01])}`);
+  const edge = { edge: place(side * (0.5 - BEHIND_EDGE), 0, 2 / 16 + SURFACE) };
+  must(node, `camera at ${pos(place(0, 0, BEHIND_CAMERA))} look ${pos(place(0.01, 0, 0))}`);
   const over = shadowedAndOpen(node, strip, floor);
   const [out, high] = BEHIND_EDGE_CAMERA;
-  must(node, `camera at ${pos([at + 0.5, centre[1] + high, middle + side * out])} look ${pos(edge.edge)}`);
+  must(node, `camera at ${pos(place(side * out, 0, high))} look ${pos(edge.edge)}`);
   const beside = shadowedAndOpen(node, strip, edge);
-  photograph(node, `partial-lectern-behind-${side > 0 ? "south" : "north"}`);
   return { ...over, edge: beside.near };
 }
 
@@ -913,20 +915,30 @@ function shadowedAndOpen(node, light, spots) {
   return Object.fromEntries(Object.keys(spots).map((name) => [name === "edge" ? "near" : name, read(name)]));
 }
 
+/** The compass side a strip lies on, by the axis it lies along and the side along it. */
+const sideName = (axis, side) => (axis[0] ? (side > 0 ? "east" : "west") : (side > 0 ? "south" : "north"));
+
 function checkPartialLecternBehind(node, centre) {
   const [x, y, z] = centre.map(Math.floor);
   const at = x + MIRROR_LECTERN;
-  fillBlocks(node, `${at} ${y} ${z} ${at} ${y} ${z}`, "lectern[facing=north]");
-  const ways = { south: behindLectern(node, centre, at, 1), north: behindLectern(node, centre, at, -1) };
+  const ways = {};
+  for (const [facing, axis] of Object.entries(BEHIND_FACINGS)) {
+    fillBlocks(node, `${at} ${y} ${z} ${at} ${y} ${z}`, `lectern[facing=${facing}]`);
+    for (const side of [1, -1]) {
+      ways[`facing ${facing}, from the ${sideName(axis, side)}`] = behindLectern(node, centre, at, axis, side);
+      photograph(node, `partial-lectern-behind-${facing}-${sideName(axis, side)}`);
+    }
+  }
   const lit = (spots) => spots.every((spot) => spot.unshadowed >= LIT);
   const held = Object.values(ways).every(({ near, far, edge }) => lit([near, far, edge])
     && Math.abs(near.share - BEHIND_NEAR_PREDICTED) <= PREDICTED_WITHIN
     && [far, edge].every((spot) => spot.share >= BEHIND_LIT_PREDICTED - PREDICTED_WITHIN));
+  const nears = Object.values(ways).map(({ near }) => near.share);
   const told = (spot) => `+${spot.rise} of +${spot.unshadowed}, ${spot.share.toFixed(2)}`;
-  expect(held && Math.abs(ways.south.near.share - ways.north.near.share) <= PREDICTED_WITHIN,
+  expect(held && Math.max(...nears) - Math.min(...nears) <= PREDICTED_WITHIN,
     "the pad just past a lectern from a strip over its far side lies in its post's shadow, and its base's lit edge"
-      + " takes the light as with shadows off, alike either way",
-    Object.entries(ways).map(([way, { near, far, edge }]) => `from the ${way}: the pad ${BEHIND_NEAR} past it `
+      + " takes the light as with shadows off, alike whichever way it faces and is lit",
+    Object.entries(ways).map(([way, { near, far, edge }]) => `${way}: the pad ${BEHIND_NEAR} past it `
       + `${told(near)}, ${BEHIND_FAR} past it ${told(far)}; the base's lit edge ${told(edge)}`).join("; "));
 }
 
