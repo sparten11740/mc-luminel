@@ -193,6 +193,37 @@ class VisibilityVolumesTest {
     }
 
     @Test
+    void aLightBackFromGivingUpItsWorkKeepsItsPlaneUnmarkedUntilItsVolumeIsWorkedOutAgain() {
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now += step);
+        TestLight light = new TestLight(103.5, 66.5, -197.5, 8, true);
+        OcclusionGrid grid = grid();
+        grid.set(103, 64, -198, true);
+        int[] planes = {0, 0};
+        volumes.frame(grid, List.of(light), CAMERA);
+        volumes.order(List.of(light), planes, 1);
+        now += VisibilityVolumes.RESTED_NANOS;
+        volumes.frame(grid, List.of(light), CAMERA);
+        volumes.order(List.of(light), planes, 1);
+        assertEquals(0, volumes.maskAt(100, 64, -200) >> planes[0] & 1, "marked: no shadow in the open");
+        light.x += VisibilityVolumes.MOVE_TOLERANCE * 2;
+        step = SLOW_STEP;
+        volumes.frame(grid, List.of(light), CAMERA);
+        step = 0;
+        now += VisibilityVolumes.SPARE_KEPT_NANOS + 1;
+        volumes.frame(grid, List.of(), CAMERA);
+        volumes.order(List.of(), planes, 0);
+        TestLight newcomer = new TestLight(98.5, 66.5, -197.5, 8, true);
+        step = 2 * VisibilityVolumes.BUDGET_NANOS;
+        volumes.frame(grid, List.of(newcomer, light), CAMERA);
+        int[] round = {0, 1};
+        volumes.order(List.of(newcomer, light), round, 2);
+        int plane = round[0] == 1 ? 0 : 1;
+        assertEquals(1, round[plane], "the light holds a plane");
+        assertEquals(1, volumes.maskAt(100, 64, -200) >> plane & 1,
+            "back, its work given up and not yet begun again, its plane not marked from the half-done volume");
+    }
+
+    @Test
     void aChangeOutsideAVolumesBoxIsLookedAtOnceAndNotAgain() {
         OcclusionGrid grid = grid();
         VisibilityVolume volume = new VisibilityVolume();

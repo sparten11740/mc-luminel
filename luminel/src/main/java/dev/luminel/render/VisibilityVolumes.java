@@ -878,8 +878,9 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     }
 
     /**
-     * Whether a light's plane may be marked now: its volume stands as its entry shows it, not being worked out again,
-     * and has rested, and the frame's budget is not spent, the first plane due marked whatever is left.
+     * Whether a light's plane may be marked now: its volume stands as its entry shows it, not being worked out again
+     * nor left half done by work given up, and has rested, and the frame's budget is not spent, the first plane due
+     * marked whatever is left.
      */
     private boolean mayMark(DrawnLight light, boolean marked, long deadline) {
         Held h = light.shadows() ? held.get(light) : null;
@@ -887,7 +888,8 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
             return true;
         }
         long now = clock.getAsLong();
-        return !h.world.volume.working() && now - h.world.doneNanos >= RESTED_NANOS && (!marked || now < deadline);
+        return !h.world.volume.working() && h.world.readFrom == h.world.grid && now - h.world.doneNanos >= RESTED_NANOS
+            && (!marked || now < deadline);
     }
 
     /** Marks a plane afresh from the volume its light shows, or leaves it empty for a light showing no shadow. */
