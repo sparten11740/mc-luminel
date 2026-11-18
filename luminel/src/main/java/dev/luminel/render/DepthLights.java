@@ -36,6 +36,8 @@ public final class DepthLights implements Backend {
     private static final float OVERWORLD_UP_SHADE = 1F;
     /** What {@link #standInShare} gives for a light not placed standing in. */
     private static final float NOT_STANDING_IN = -1F;
+    /** How many tiles' textures the frames write in turn: as many as frames the GPU may have in hand at once. */
+    private static final int TILE_TEXTURES = 3;
     /** The bytes of a grid's texture. */
     private static final int GRID_TEXTURE_BYTES =
         GameLightGrid.TEXTURE_WIDTH * GameLightGrid.TEXTURE_HEIGHT * GameLightGrid.TEXEL_BYTES;
@@ -73,6 +75,11 @@ public final class DepthLights implements Backend {
     private DepthGpu.Texture volumeTexture;
     private int volumeWidth;
     private int volumeHeight;
+    /**
+     * The tiles' textures, written every frame, three in turn as the uniform blocks are, so a frame never writes the
+     * one an earlier frame's pass may still read; and this frame's.
+     */
+    private final FrameRing<DepthGpu.Texture> tileTextures = new FrameRing<>(TILE_TEXTURES);
     private DepthGpu.Texture tileTexture;
     /** The two grids' textures, and the grid last uploaded into each, so that a grid made anew is uploaded whole. */
     private DepthGpu.Texture gameLightTexture;
@@ -397,11 +404,10 @@ public final class DepthLights implements Backend {
         volumes.upload(volumeTexture::write);
     }
 
-    /** Writes the rows this frame's tiles and their lists take into the tiles' texture. */
+    /** Writes the rows this frame's tiles and their lists take into the next of the tiles' textures. */
     private void uploadTiles() {
-        if (tileTexture == null) {
-            tileTexture = gpu.texture("Luminel light tiles", TiledLights.WIDTH, TiledLights.HEIGHT, false);
-        }
+        tileTexture = tileTextures.next(() -> gpu.texture("Luminel light tiles", TiledLights.WIDTH,
+            TiledLights.HEIGHT, false));
         int rows = tiled.writeTexture(tileTexels.clear());
         tileTexture.write(0, 0, TiledLights.WIDTH, rows, tileTexels.flip());
     }
@@ -495,7 +501,7 @@ public final class DepthLights implements Backend {
     @Override
     public void release() {
         close(volumeTexture);
-        close(tileTexture);
+        tileTextures.clear(DepthLights::close);
         close(gameLightTexture);
         close(withoutTexture);
         close(surfaceTexture);
