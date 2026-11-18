@@ -138,7 +138,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     /** When the frame being brought up to date began, by the clock. */
     private long frameStart;
     private long made;
-    /** How many volumes the last frame left to work on, begun or not. */
+    /** How many volumes the last frame left due: those the budget did not reach, and those it left unfinished. */
     private int atWork;
     /** Whether an entry written this frame names a partial volume. */
     private boolean partialWritten;
@@ -299,10 +299,12 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         due.sort(Comparator.comparing((Kept k) -> k.shown != null).thenComparing(k -> !k.inShip || k.owner.aboard)
             .thenComparingDouble(k -> k.owner.distance));
         long deadline = start + BUDGET_NANOS;
-        for (int at = 0; at < due.size() && (at == 0 || clock.getAsLong() < deadline); at++) {
-            work(due.get(at), deadline);
+        int reached = 0;
+        while (reached < due.size() && (reached == 0 || clock.getAsLong() < deadline)) {
+            work(due.get(reached), deadline);
+            reached++;
         }
-        atWork = (int) due.stream().filter(Kept::outOfDate).count();
+        atWork = due.size() - reached + (int) due.subList(0, reached).stream().filter(Kept::outOfDate).count();
         forgetUnseen();
     }
 

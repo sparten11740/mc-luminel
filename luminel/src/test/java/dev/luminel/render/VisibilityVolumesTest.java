@@ -12,6 +12,8 @@ import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
@@ -101,6 +103,7 @@ class VisibilityVolumesTest {
         for (DrawnLight light : lights) {
             assertEquals(says(entry(volumes, light)).equals(WAITING), volumes.waiting(light), "held back as it waits");
         }
+        assertTrue(atWork(volumes) >= waiting, "every one waiting left to work on: " + volumes.report());
         for (int frame = 0; frame < lights.size(); frame++) {
             volumes.frame(grid, lights, CAMERA);
         }
@@ -108,6 +111,10 @@ class VisibilityVolumesTest {
             assertEquals(SHOWN, says(entry(volumes, light)), "every one shown in later frames");
             assertFalse(volumes.waiting(light));
         }
+        assertEquals(0, atWork(volumes), "none left to work on");
+        grid.set(103, 64, -199, true);
+        volumes.frame(grid, lights, CAMERA);
+        assertTrue(atWork(volumes) > 0, "a block changed in their boxes, those the budget did not reach left due");
     }
 
     @Test
@@ -449,6 +456,13 @@ class VisibilityVolumesTest {
         assertEquals(0, mismatches(uploads, first), before + " frames before the far light came");
         return (int) uploads.subList(already, uploads.size()).stream()
             .filter(r -> r.width() == SMALL_WIDTH && r.height() == SMALL_HEIGHT).count();
+    }
+
+    /** How many volumes the last frame left to work on, as the report says. */
+    private static int atWork(VisibilityVolumes volumes) {
+        Matcher found = Pattern.compile("(\\d+) at work").matcher(volumes.report());
+        assertTrue(found.find(), volumes.report());
+        return Integer.parseInt(found.group(1));
     }
 
     /** A light's entry in the shadows' block. */
