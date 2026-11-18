@@ -2242,8 +2242,8 @@ south and the pad north of the lectern lit from the north 65, 148 and 146 agains
 the south. With every shape's cell counted whole the band behind a slab read 21, 15, 7, 2 and 0, past its bound.
 1.21.1's setblock shapes stairs by their neighbours, so the mirrored stairs are left out there. The round's other
 checks, `walls`, `mounted`, the glass and stand-in checks, `water`, `overlay`, `particles`, `hand` and `quiet`, with
-`ship-light`, `ship-cabin` and `ship-roof` on 1.21.1, held on every row on the commit's code (`walls` on 1.21.11 in a run of its own, Blockpilot having
-interrupted it in the round).
+`ship-light`, `ship-cabin` and `ship-roof` on 1.21.1, held on every row on the commit's code (`walls` on 1.21.11 in a
+run of its own, Blockpilot having interrupted it in the round).
 
 The pillar scene of the section before, on 1.21.11 NeoForge, no other client running (load 2.3 to 6; 19 and falling as
 the first session began), each build played in two sessions, there and back; ranges over both, in ms:
@@ -2254,3 +2254,28 @@ the first session began), each build played in two sessions, there and back; ran
 | main, 2cce437 | 2.09 to 2.14 | 2.69 to 2.77 | 1.52 to 1.60 | 2.07 to 2.15 |
 | the reach read, its eight cells tested in a loop | 2.36 to 2.40 | 2.99 to 3.06 | 1.60 to 1.65 | 2.09 to 2.18 |
 | the reach read, as committed | 2.09 to 2.12 | 2.69 to 2.73 | 1.58 to 1.65 | 2.08 to 2.15 |
+
+## The shelf's end read steady, 18 Nov 2026
+
+A volume's next texels are written into a buffer of their own; the shelf's end in `partial-blocks` stands against walls
+of light grey concrete, one model, where stone's texture turns four ways by the block's place; the mirrored stairs are
+skipped only on 1.21.1 where both read straight, and a fill naming a block's state is checked for each property named
+(docs/plan.md 5). The side wall 0.05 under the shelf, before the face and under it, and its step beyond the slope:
+
+| | before the face | under the shelf | step |
+|---|---|---|---|
+| 1.21.11 NeoForge, five fresh worlds | +72, +66 each time | +71, +67 each time | 10 each time |
+| 26.3 NeoForge | +72, +66 | +71, +67 | 10 |
+| 1.21.11 NeoForge | +72, +66 | +71, +67 | 10 |
+| 1.21.1 NeoForge, Sable 2.0.6 | +72, +66 | +71, +68 | 10 |
+
+With stone walls the same spots read +78 and +73 or +71 and +66 on each side by where the pad lay, steps of 3 to 17 over
+the round before. The mirrored stairs, set as the outer corners asked, read +17 and +17, +12 and +12 (+13 and +12 on
+26.3) and +9 and +9; 1.21.1 skipped them, set as straight and straight. Every other check of the round held on every
+row (`partial-blocks`, `walls`, `mounted`, the glass and stand-in checks, `water`, `overlay`, `particles`, `hand`,
+`colours`, `dim-wall`, `grey-wall`, `quiet`, and on 1.21.1 `ship-light`, `ship-cabin` and `ship-roof`), but
+`strip-room` on 1.21.11 and 26.3: played last in the long round it found 11 and 9 of its 16 strips masked, the volumes
+at work 1.06 and 1.08 ms a frame, and two volumes made as the strips changed colour. Main (f65c7ad) failed it the same
+way in the same round on 1.21.11 (11 of 16, 1.06 ms), and both passed it played alone or after `colours`, `dim-wall` and
+`grey-wall` (16 of 16, 0.01 ms), as did c5f08d8 and 3d72194 alone: a fault of long sessions older than this change, to
+be looked into.
