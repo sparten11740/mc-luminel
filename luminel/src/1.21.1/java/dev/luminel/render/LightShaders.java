@@ -18,8 +18,9 @@ import org.lwjgl.opengl.GL31;
  * each variant of the light shader defines its own.
  *
  * <p>The blocks are bound each time the renderer draws ({@link #bindBlocks}), not once: linking a program again sets
- * every block back to binding 0, and Veil links every core shader again after loading and as its buffers go on or
- * off. Veil then warns of every block member that is not an array of a kind it knows, which
+ * every block back to binding 0, and Veil compiles every core shader again after loading and as its buffers go on or
+ * off, into a program of its own. The blocks' indices are asked of each program once, as the driver's answer makes
+ * the CPU wait for it. Veil then warns of every block member that is not an array of a kind it knows, which
  * {@link #logWhatVeilWarnsOf} logs for the play tests to fail on.
  */
 public final class LightShaders {
@@ -71,6 +72,8 @@ public final class LightShaders {
     private static ShaderInstance wrappingTranslucent;
     private static ShaderInstance particles;
     private static ShaderInstance hand;
+    /** Each shader's blocks' indices in the program it draws with, asked again only as it names another. */
+    private static final KeptPerProgram<int[]> BLOCK_INDICES = new KeptPerProgram<>();
     /** How many uniform buffer binding points the device has, found as the first shader loads; -1 until then. */
     private static int bindingPoints = -1;
 
@@ -214,14 +217,24 @@ public final class LightShaders {
     /** Binds those blocks of a shader to the renderer's binding points before it draws; false if one is missing. */
     public static boolean bindBlocks(ShaderInstance shader, Set<Block> blocks) {
         int program = shader.getId();
+        int[] indices = BLOCK_INDICES.get(shader, program, LightShaders::blockIndices);
         for (Block block : blocks) {
-            int index = GL31.glGetUniformBlockIndex(program, block.shaderName());
+            int index = indices[block.ordinal()];
             if (index == GL31.GL_INVALID_INDEX) {
                 return false;
             }
             GL31.glUniformBlockBinding(program, index, binding(block));
         }
         return true;
+    }
+
+    /** Every block's index in a program, by the block's ordinal, {@code GL_INVALID_INDEX} for one it lacks. */
+    private static int[] blockIndices(int program) {
+        int[] indices = new int[Block.values().length];
+        for (Block block : Block.values()) {
+            indices[block.ordinal()] = GL31.glGetUniformBlockIndex(program, block.shaderName());
+        }
+        return indices;
     }
 
     /** The lights' shader, reading the volumes as asked where that one has loaded, else the next plainer. */

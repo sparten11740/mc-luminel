@@ -884,8 +884,9 @@ the build: change the example and its copy together, and the guide's prose with 
   `src/1.21.1` predates that API: its `render/DepthLightRenderer` is `DepthGpu` in plain OpenGL, with three core
   shaders and their `_partial` and `_wrapping` variants from `render/LightShaders` (registered as the game loads its
   shaders, their blocks checked against what is written), the uniform blocks in GL buffers bound by hand each time it
-  draws, a framebuffer of its own holding only the main colour, so the depth it reads is not attached to what it draws
-  into, the game's lightmap taken from the
+  draws, their indices asked of each program once (`render/KeptPerProgram`, as Veil gives a shader a new program each
+  time it compiles it again), a framebuffer of its own holding only the main colour, so the depth it reads is not
+  attached to what it draws into, the game's lightmap taken from the
   shaders' third texture, and the quad blended ONE, ONE_MINUS_SRC_COLOR; it alone draws the shadows of Sable's ships
   (`LuminelShipShadows`, a fifth block). Its wiring hands over the opaque world after block entities (NeoForge's
   `AFTER_BLOCK_ENTITIES`, Fabric's `BEFORE_DEBUG_RENDER`) and the whole level after the level (NeoForge's
