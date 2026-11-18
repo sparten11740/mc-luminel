@@ -169,7 +169,11 @@ export function fillBlocks(node, corners, block) {
   }
 }
 
-/** Whether a block as Blockpilot reads it is the one named, `id[key=value,...]`: its id and each property named. */
+/**
+ * Whether a block as Blockpilot reads it is the one named, `id[key=value,...]`: its id and each property named. A fill
+ * naming a property 1.21.1 works out from the block's neighbours, as a stair's shape, so fails its check there; none
+ * does.
+ */
 export function holds(laid, block) {
   const [id, state = ""] = block.replace("]", "").split("[");
   const named = state.split(",").filter(Boolean).map((pair) => pair.split("="));
