@@ -53,16 +53,30 @@ class VisibilityVolumeTest {
     private static final int TEXEL_FULL = 255;
     /** A block's sixteenth cubes along an edge. */
     private static final int SIXTEENTHS = 16;
+    /** The shaders' include reading the volumes, as the shader is built from it. */
+    private static final String OCCLUSION = shaderSource("/assets/luminel/shaders/include/occlusion.glsl");
     /**
-     * The shader's mask bit marking a wrapping cell within a block, third-layer texel for a cell kept by one share, and
-     * how near a wrapping cell's middle the four sides' mean takes over, in cells.
+     * As the include gives them: the mask's bit marking a wrapping cell within a block, how near a wrapping cell's
+     * middle the four sides' mean takes over, in cells, and a third-layer texel for a cell kept by one share.
      */
-    private static final int WRAPPING_NEAR = 1 << 26;
+    private static final int WRAPPING_NEAR = 1 << Integer.parseInt(inShader(
+        "const int LUMINEL_WRAPPING_NEAR = 1 << (\\d+);")[0]);
+    private static final double SIDES_FADE = Double.parseDouble(inShader(
+        "const float LUMINEL_SIDES_FADE = ([0-9.]+);")[0]);
     private static final int ONE_SHARE = -1;
-    private static final double SIDES_FADE = 0.25;
-    /** The shaders' include reading the volumes, and its cube of eight cells as bits among a cell's neighbours. */
-    private static final String OCCLUSION_INCLUDE = "/assets/luminel/shaders/include/occlusion.glsl";
-    private static final int EIGHT_CELLS = shaderConstant("LUMINEL_EIGHT_CELLS");
+    /**
+     * The include's cube of eight cells as bits among a cell's neighbours, the steps along y and z of the shift that
+     * moves it to a place's least cell, and how it takes out the place's own bit: the bits kept below it, then the
+     * shift down and up of those above.
+     */
+    private static final int EIGHT_CELLS = Integer.parseInt(inShader("const int LUMINEL_EIGHT_CELLS = (\\d+);")[0]);
+    private static final int[] EIGHT_SHIFT = Arrays.stream(inShader(
+        "int eight = LUMINEL_EIGHT_CELLS << \\(from\\.x \\+ (\\d+) \\* from\\.y \\+ (\\d+) \\* from\\.z\\);"))
+        .mapToInt(Integer::parseInt).toArray();
+    private static final String[] OWN_OUT = inShader(
+        "int others = \\(eight & 0x([0-9A-F]+)\\) \\| \\(\\(eight >> (\\d+)\\) << (\\d+)\\);");
+    private static final int[] OWN_TAKEN_OUT = {Integer.parseInt(OWN_OUT[0], 16), Integer.parseInt(OWN_OUT[1]),
+        Integer.parseInt(OWN_OUT[2])};
 
     /** The shapes the tests' grids name blocks' shapes by, and the names of those the tests place. */
     private final BlockShapes shapes = new BlockShapes();
@@ -1046,8 +1060,8 @@ class VisibilityVolumeTest {
      * shader's cube of eight shifted by the number of the least, {@code from} its own cell's least neighbour.
      */
     private static int othersOf(int[] from) {
-        int eight = EIGHT_CELLS << from[0] + 3 * from[1] + 9 * from[2];
-        return eight & 0x1FFF | eight >> 14 << 13;
+        int eight = EIGHT_CELLS << from[0] + EIGHT_SHIFT[0] * from[1] + EIGHT_SHIFT[1] * from[2];
+        return eight & OWN_TAKEN_OUT[0] | eight >> OWN_TAKEN_OUT[1] << OWN_TAKEN_OUT[2];
     }
 
     /** The same bits found cell by cell. */
@@ -1061,16 +1075,22 @@ class VisibilityVolumeTest {
         return others;
     }
 
-    /** A constant int of the shaders' occlusion include, as it declares it. */
-    private static int shaderConstant(String name) {
-        try (InputStream in = VisibilityVolumeTest.class.getResourceAsStream(OCCLUSION_INCLUDE)) {
-            Matcher found = Pattern.compile("const int " + name + " = (\\d+);")
-                .matcher(new String(in.readAllBytes(), StandardCharsets.UTF_8));
-            assertTrue(found.find(), name + " in " + OCCLUSION_INCLUDE);
-            return Integer.parseInt(found.group(1));
+    /** A shader source file on the class path, as text. */
+    private static String shaderSource(String path) {
+        try (InputStream in = VisibilityVolumeTest.class.getResourceAsStream(path)) {
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    /** What a pattern's groups find in the occlusion include, which must hold it. */
+    private static String[] inShader(String pattern) {
+        Matcher found = Pattern.compile(pattern).matcher(OCCLUSION);
+        assertTrue(found.find(), pattern + " in the occlusion include");
+        String[] groups = new String[found.groupCount()];
+        Arrays.setAll(groups, group -> found.group(group + 1));
+        return groups;
     }
 
     /** Whether a cell's mask holds the neighbour so many steps away along x, y and z; the cell itself, always. */
