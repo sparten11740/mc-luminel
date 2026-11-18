@@ -1950,7 +1950,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   So a block stops light by its shape (`ShapedBlocks`, worked out once a state): the shape the game's light engine asks
   of slabs, stairs, snow, paths, lecterns and the like, and a door's or trapdoor's collision shape, so a closed one
   stops light and an open one lets it by, though the game's own light passes both. A shape is named once
-  (`BlockShapes`): its boxes in sixteenths, the box its open part fills, and the middle of that open part. The grids
+  (`BlockShapes`): its boxes in sixteenths, the largest box its open part holds (an outer corner of stairs, its open
+  part an L, one half of it), and the middle of that open part. The grids
   keep a byte a block naming the shape for the sections holding such blocks (4 KB a section; ships' grids too, within
   their 2 MB, a section past it letting light through its shapes). The march tests a ray against the boxes of each such
   block it crosses, and a part-filled cell's share is seen from the middle of its open part. A light within a shape

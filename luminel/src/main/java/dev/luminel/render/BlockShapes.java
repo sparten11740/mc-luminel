@@ -5,12 +5,13 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 
 /**
  * The shapes of the blocks that stop light only in part, as the occlusion grids hold them, a byte a block naming one
  * ({@link #NONE} for none): a snow layer's height, a slab's half, a stair's steps, a door's or trapdoor's plate. Each
- * is its boxes in sixteenths of a block, the box its open part fills, and a point in that open part, from which the
- * block's share of a light is worked out. A shape is named once, the first time a block shows it.
+ * is its boxes in sixteenths of a block, the largest box its open part holds, and a point in that open part, from
+ * which the block's share of a light is worked out. A shape is named once, the first time a block shows it.
  */
 final class BlockShapes {
     /** No shape: a block that lets light through, or stops it whole. */
@@ -23,6 +24,11 @@ final class BlockShapes {
     private static final int SIXTEENTHS = 16;
     /** A nibble's bits, as an open box packs each end of each axis. */
     private static final int NIBBLE = 4;
+    /**
+     * The most boxes a shape's largest open box is looked for among, pairs of its ends along each axis; a shape of more
+     * boxes, which no vanilla block has, keeps the box its open part fills.
+     */
+    private static final int MOST_CANDIDATES = 1 << 16;
     /**
      * The open box of a block filled by nothing: from 0 to 16 sixteenths along each axis, packed as
      * {@link #openBox} packs one.
@@ -66,8 +72,8 @@ final class BlockShapes {
     }
 
     /**
-     * The box a shape's open part fills, the least and most sixteenth of its open cubes along each axis: along x its
-     * least in the low nibble and its most, less one, in the high one, then y in the next byte and z in the third.
+     * The largest box a shape's open part holds, its least and most sixteenth along each axis: along x its least in the
+     * low nibble and its most, less one, in the high one, then y in the next byte and z in the third.
      */
     int openBox(int name) {
         return openBoxes.get(name - 1);
@@ -95,8 +101,34 @@ final class BlockShapes {
             && z > shape[box + 2] / (double) SIXTEENTHS && z < shape[box + 5] / (double) SIXTEENTHS;
     }
 
-    /** The box a shape's open sixteenth cubes fill, packed as {@link #openBox} gives it. */
+    /**
+     * The largest box a shape's open part holds, packed as {@link #openBox} gives it: of the boxes whose ends lie on
+     * the block's faces or its boxes', the one of most volume meeting none of its boxes, the first found of equals.
+     */
     private static int openBoxOf(byte[] shape) {
+        int[][] ends = {endsAlong(shape, 0), endsAlong(shape, 1), endsAlong(shape, 2)};
+        int candidates = 1;
+        for (int[] along : ends) {
+            candidates *= along.length * along.length;
+        }
+        if (candidates > MOST_CANDIDATES) {
+            return filledBoxOf(shape);
+        }
+        int[] box = new int[BOX_BYTES];
+        int[] best = new int[BOX_BYTES];
+        int bestVolume = 0;
+        for (int pick = 0; pick < candidates; pick++) {
+            int volume = candidate(ends, pick, box);
+            if (volume > bestVolume && !meets(shape, box)) {
+                bestVolume = volume;
+                System.arraycopy(box, 0, best, 0, BOX_BYTES);
+            }
+        }
+        return packed(best[0], best[1], best[2], best[3] - 1, best[4] - 1, best[5] - 1);
+    }
+
+    /** The box a shape's open sixteenth cubes fill, packed as {@link #openBox} gives it. */
+    private static int filledBoxOf(byte[] shape) {
         int[] least = {SIXTEENTHS, SIXTEENTHS, SIXTEENTHS};
         int[] most = {0, 0, 0};
         for (int at = 0; at < SIXTEENTHS * SIXTEENTHS * SIXTEENTHS; at++) {
@@ -106,11 +138,54 @@ final class BlockShapes {
                 Arrays.setAll(most, axis -> Math.max(most[axis], cube[axis]));
             }
         }
-        int packed = 0;
-        for (int axis = 0; axis < 3; axis++) {
-            packed |= (least[axis] | most[axis] << NIBBLE) << axis * Byte.SIZE;
+        return packed(least[0], least[1], least[2], most[0], most[1], most[2]);
+    }
+
+    /** A box packed as {@link #openBox} gives it, from its least and most sixteenth cube along each axis. */
+    private static int packed(int leastX, int leastY, int leastZ, int mostX, int mostY, int mostZ) {
+        return (leastX | mostX << NIBBLE) | (leastY | mostY << NIBBLE) << Byte.SIZE
+            | (leastZ | mostZ << NIBBLE) << 2 * Byte.SIZE;
+    }
+
+    /** The places along an axis, in sixteenths, where a box of the shape or the block itself ends, each once. */
+    private static int[] endsAlong(byte[] shape, int axis) {
+        TreeSet<Integer> ends = new TreeSet<>(List.of(0, SIXTEENTHS));
+        for (int box = 0; box < shape.length; box += BOX_BYTES) {
+            ends.add((int) shape[box + axis]);
+            ends.add((int) shape[box + axis + 3]);
         }
-        return packed;
+        return ends.stream().mapToInt(Integer::intValue).toArray();
+    }
+
+    /**
+     * Fills {@code box} with the candidate box numbered {@code pick}, a pair of ends along each axis; its volume in
+     * cubic sixteenths, 0 where an end does not lie past the other.
+     */
+    private static int candidate(int[][] ends, int pick, int[] box) {
+        int volume = 1;
+        int rest = pick;
+        for (int axis = 0; axis < 3; axis++) {
+            int count = ends[axis].length;
+            box[axis] = ends[axis][rest % count];
+            box[axis + 3] = ends[axis][rest / count % count];
+            rest /= count * count;
+            volume *= Math.max(0, box[axis + 3] - box[axis]);
+        }
+        return volume;
+    }
+
+    /** Whether a box, in sixteenths, least corner then most, meets the inside of any of the shape's boxes. */
+    private static boolean meets(byte[] shape, int[] box) {
+        for (int at = 0; at < shape.length; at += BOX_BYTES) {
+            boolean apart = false;
+            for (int axis = 0; axis < 3; axis++) {
+                apart |= shape[at + axis + 3] <= box[axis] || shape[at + axis] >= box[axis + 3];
+            }
+            if (!apart) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** How many of a block's sixteenth cubes a shape leaves open, by their middles. */

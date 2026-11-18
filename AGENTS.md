@@ -79,11 +79,11 @@ the build: change the example and its copy together, and the guide's prose with 
   the clear box and the mask stopping at it; slabs, stairs, snow, doors and trapdoors stopping a ray only where it
   crosses their shapes, a light lying on a slab lighting the room it lies in and not the one under it, one inside a
   shape shining from the open side nearest it, a part-filled cell seen from its open part and its texel naming the
-  box that part fills, read by how much of it a place's block covers and never across a face either open box falls
-  short of, so a wall over snow reads as over bare ground and no place under a slab or a trapdoor or within a door's
-  block reads the open part past it; the texels read as the shader reads them giving that, plain and coloured, the
-  fast boxes' one filtered read among them, and the old blend of eight cells where no block is filled in part), the
-  shapes' names, open boxes and open points, glass's tint from
+  largest box that part holds, read by how much of it a place's block covers and never across a face either open box
+  falls short of, so a wall over snow reads as over bare ground and no place under a slab or a trapdoor or within a
+  door's block reads the open part past it; the texels read as the shader reads them giving that, plain and coloured,
+  the fast boxes' one filtered read among them, and the old blend of eight cells where no block is filled in part),
+  the shapes' names, largest open boxes and open points, glass's tint from
   its sprite, how they are kept (entries, the frame's
   budget, worked out again only as a light moves or a block in its box changes, the old one shown meanwhile, glass
   placed or broken among them, kept a while once not drawn), where they lie
@@ -714,7 +714,7 @@ the build: change the example and its copy together, and the guide's prose with 
   entry's place); a block that stops light only in part stops a ray only where the ray crosses its shape's boxes, its
   cell's share is seen from the middle of its open part, and a volume holding one is partial (bit 31 of its entry's
   place, 1 in a ship entry's third int): its rectangle holds its texels as any volume's, the block open, then a
-  second layer, a texel a cell naming the box its open part fills in the palette after it (none, the whole
+  second layer, a texel a cell naming the largest box its open part holds in the palette after it (none, the whole
   block, then each shape's) and, for that cell as the least of a place's eight, the box of places whose blocks cover
   only open parts of those eight (`fastBox`); there the shader takes the first layer's one filtered read, and
   elsewhere weighs each of the eight by how much of its open box the block round the place covers, none across a face

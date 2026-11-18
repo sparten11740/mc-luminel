@@ -489,6 +489,12 @@ class VisibilityVolumeTest {
     }
 
     @Test
+    void anOuterCornerOfStairsHoldsTheLargestBoxOfItsOpenPart() {
+        assertEquals(0x70 | 0xF8 << 8 | 0xF0 << 16, shapes.openBox(outerStairs), "the open half west, up");
+        assertEquals(0xF0 | 0x70 << 8 | 0xF0 << 16, shapes.openBox(topSlab), "a top slab's open half under it");
+    }
+
+    @Test
     void aPartialVolumesSecondLayerNamesEachCellsOpenBoxAndFastBox() {
         shape(3, Y, 0, 3, Y, 0, stairs);
         fill(-3, Y, 0, -3, Y, 0);
