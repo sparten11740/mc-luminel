@@ -901,7 +901,8 @@ function checkPartialLecternBehind(node, centre) {
   const at = x + MIRROR_LECTERN;
   fillBlocks(node, `${at} ${y} ${z} ${at} ${y} ${z}`, "lectern[facing=north]");
   const ways = { south: behindLectern(node, centre, at, 1), north: behindLectern(node, centre, at, -1) };
-  const held = Object.values(ways).every(({ near, far, edge }) => far.unshadowed >= LIT
+  const lit = (spots) => spots.every((spot) => spot.unshadowed >= LIT);
+  const held = Object.values(ways).every(({ near, far, edge }) => lit([near, far, edge])
     && near.share <= BEHIND_NEAR_SHARE && far.share >= BEHIND_LIT_SHARE && edge.share >= BEHIND_LIT_SHARE);
   const told = (spot) => `+${spot.rise} of +${spot.unshadowed}, ${spot.share.toFixed(2)}`;
   expect(held && Math.abs(ways.south.near.share - ways.north.near.share) <= BEHIND_SAME,
