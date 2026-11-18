@@ -7,8 +7,6 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.TextureFormat;
 import dev.luminel.Luminel;
-import java.util.ArrayDeque;
-import java.util.Deque;
 import java.util.OptionalLong;
 import org.lwjgl.opengl.GL11C;
 
@@ -27,7 +25,7 @@ public final class QueryPassTimer implements PassClock {
     private final PassTimes times;
     private boolean gaveUp;
     /** The queries whose results the GPU has not given back yet, oldest first. */
-    private final Deque<GpuQuery> pending = new ArrayDeque<>();
+    private final PendingQueries<GpuQuery> pending = new PendingQueries<>();
     private GpuQuery open;
     /** When the next frame may be timed, by {@link System#nanoTime()}. */
     private long nextTimed;
@@ -66,27 +64,26 @@ public final class QueryPassTimer implements PassClock {
     public void end() {
         if (open != null) {
             RenderSystem.getDevice().createCommandEncoder().timerQueryEnd(open);
-            pending.addLast(open);
+            pending.add(open);
             open = null;
         }
+        pending.frame();
         collect();
     }
 
     @Override
     public void forget() {
-        while (!pending.isEmpty()) {
-            pending.pollFirst().close();
-        }
+        pending.clear(GpuQuery::close);
         times.clear();
     }
 
     private void collect() {
-        while (!pending.isEmpty()) {
-            OptionalLong nanos = timeOf(pending.peekFirst());
+        for (GpuQuery query = pending.oldestToAsk(); query != null; query = pending.oldestToAsk()) {
+            OptionalLong nanos = timeOf(query);
             if (nanos.isEmpty()) {
                 return;
             }
-            pending.pollFirst().close();
+            pending.removeOldest().close();
             times.add(nanos.getAsLong());
         }
     }

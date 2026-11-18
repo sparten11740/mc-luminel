@@ -25,7 +25,7 @@ public final class PassTimer implements PassClock {
 
     private final PassTimes times;
     /** The queries whose results the GPU has not given back yet, oldest first. */
-    private final Deque<Integer> pending = new ArrayDeque<>();
+    private final PendingQueries<Integer> pending = new PendingQueries<>();
     /** Queries read and free to use again, so a query object is not made and deleted every frame. */
     private final Deque<Integer> spare = new ArrayDeque<>();
     /** The query timing the pass being drawn, or 0 when none is. */
@@ -72,17 +72,16 @@ public final class PassTimer implements PassClock {
     public void end() {
         if (open != 0) {
             GL15.glEndQuery(GL33.GL_TIME_ELAPSED);
-            pending.addLast(open);
+            pending.add(open);
             open = 0;
         }
+        pending.frame();
         collect();
     }
 
     @Override
     public void forget() {
-        while (!pending.isEmpty()) {
-            spare.addLast(pending.pollFirst());
-        }
+        pending.clear(spare::addLast);
         times.clear();
     }
 
@@ -97,13 +96,12 @@ public final class PassTimer implements PassClock {
     }
 
     private void collect() {
-        while (!pending.isEmpty()) {
-            int query = pending.peekFirst();
+        for (Integer query = pending.oldestToAsk(); query != null; query = pending.oldestToAsk()) {
             if (GL15.glGetQueryObjecti(query, GL15.GL_QUERY_RESULT_AVAILABLE) == 0) {
                 return;
             }
             times.add(GL33.glGetQueryObjecti64(query, GL15.GL_QUERY_RESULT));
-            spare.addLast(pending.pollFirst());
+            spare.addLast(pending.removeOldest());
         }
     }
 
