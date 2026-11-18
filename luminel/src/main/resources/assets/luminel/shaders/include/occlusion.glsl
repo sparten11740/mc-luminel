@@ -35,9 +35,9 @@ const int LUMINEL_MASK_LIGHTS = 32;
 // axis, and its slices a row in the top byte; z its rectangle's place in the texture, 16 bits an axis. A texel holds
 // two slices along z: red a cell's share where it lets light through, else 0, green 1 where it does, blue and alpha the
 // same for the next cell up. In a coloured volume a texel holds one cell: the share of each channel that reaches it,
-// alpha 1 where it lets light through, which a block of glass does not. In a partial volume a texel holds one cell:
-// red its share, then the box its open part fills, a byte an axis (luminelOpenBox); a coloured one keeps its colours as
-// a coloured volume's and the boxes, in the alpha's place, as many rows further down.
+// alpha 1 where it lets light through, which a block of glass does not. A partial volume's rectangle holds its texels
+// as another volume's, then a second layer, a texel a cell: red the cell's entry in the palette of open boxes after
+// it, a texel an entry (luminelOpenBox), and green, blue and alpha the fast box of places round it (luminelInFastBox).
 struct LuminelShadow {
     vec4 clearLeast;
     vec4 clearMost;
@@ -126,42 +126,73 @@ float luminelOverlap(float at, float low, float high) {
     return max(0.0, min(at + 0.5, high) - max(at - 0.5, low));
 }
 
-// How much of a cell's open part, its box decoded from a texel's green, blue and alpha (a byte an axis: its least
-// sixteenth in the low nibble, its most less one in the high one), the footprint round a place in cells covers; the
-// cell's least corner at least; none for a cell letting no light in, whose box bytes are all 0.
-float luminelOpenBox(vec3 boxBytes, ivec3 least, vec3 at) {
-    ivec3 bytes = ivec3(boxBytes * 255.0 + 0.5);
-    if (bytes.x == 0 && bytes.y == 0 && bytes.z == 0) {
-        return 0.0;
-    }
-    vec3 low = vec3(least) + vec3(bytes & 15) / 16.0;
-    vec3 high = vec3(least) + vec3((bytes >> 4) + 1) / 16.0;
-    return luminelOverlap(at.x, low.x, high.x) * luminelOverlap(at.y, low.y, high.y)
-        * luminelOverlap(at.z, low.z, high.z);
+// A box's ends along each axis in sixteenths, decoded from a texel's three bytes (a byte an axis: its least sixteenth
+// in the low nibble, its most less one in the high one): the least, then the most.
+ivec3 luminelBoxLow(vec3 boxBytes) {
+    return ivec3(boxBytes * 255.0 + 0.5) & 15;
+}
+
+ivec3 luminelBoxHigh(vec3 boxBytes) {
+    return (ivec3(boxBytes * 255.0 + 0.5) >> 4) + 1;
+}
+
+// Whether a place, rel past the middle of the least of its eight cells along each axis in cells, lies in that cell's
+// fast box (render.VisibilityVolume.fastBox), where the filtered read of the first layer gives what the weighing by
+// open boxes does.
+bool luminelInFastBox(vec3 boxBytes, vec3 rel) {
+    vec3 low = vec3(luminelBoxLow(boxBytes)) / 16.0;
+    vec3 high = vec3(luminelBoxHigh(boxBytes)) / 16.0;
+    return all(greaterThanEqual(rel, low)) && all(lessThanEqual(rel, high));
+}
+
+// A cell's texel in one layer of a volume's rectangle, layer rows apart, the cell held within the volume.
+ivec2 luminelVolumeCellTexel(ivec3 cell, ivec3 size, int columns, ivec2 corner, int layer) {
+    ivec3 held = min(cell, size - 1);
+    return corner + ivec2(held.z % columns * size.x, held.z / columns * size.y + layer) + held.xy;
+}
+
+// The open box of a cell of a partial volume, its entry's bytes from the palette after the second layer.
+vec3 luminelOpenBox(ivec3 cell, ivec3 size, int columns, ivec2 corner, int layerRows) {
+    int entry = int(luminelVolumeTexelAt(luminelVolumeCellTexel(cell, size, columns, corner, layerRows)).r * 255.0
+        + 0.5);
+    int width = columns * size.x;
+    return luminelVolumeTexelAt(corner + ivec2(entry % width, 2 * layerRows + entry / width)).rgb;
 }
 
 // The share of each channel of a light at a cell of a volume holding open boxes, counted from the middle of the least:
-// each of the eight cells round it weighed by how much of its open box the block-wide footprint round the place
-// covers, so a place past a slab's solid half reads nothing of its open half, and a place over a snow layer reads the
-// snow's cell; sizeAndColumns and rectangle as an entry has them, coloured for a volume holding a colour a cell.
+// within the fast box of the least of the eight cells round it, the first layer's filtered read; elsewhere each of the
+// eight weighed by how much of its open box the block-wide footprint round the place covers, so a place past a slab's
+// solid half reads nothing of its open half; sizeAndColumns and rectangle as an entry has them, coloured for a volume
+// holding a colour a cell, whose first layer holds the shares.
 vec3 luminelVolumePartial(vec3 cell, int sizeAndColumns, int rectangle, bool coloured) {
     ivec3 size = (ivec3(sizeAndColumns) >> ivec3(0, 8, 16)) & 255;
     int columns = (sizeAndColumns >> 24) & 255;
     ivec2 corner = ivec2(rectangle & 0xFFFF, (rectangle >> 16) & 0xFFFF);
-    int boxRows = coloured ? (size.z + columns - 1) / columns * size.y : 0;
+    int layerRows = (size.z + columns - 1) / columns * size.y;
     vec3 at = clamp(cell, vec3(0.0), vec3(size - 1)) + 0.5;
     ivec3 least = ivec3(floor(at - 0.5));
+    vec4 fast = luminelVolumeTexelAt(luminelVolumeCellTexel(least, size, columns, corner, layerRows));
+    if (luminelInFastBox(fast.gba, at - vec3(least) - 0.5)) {
+        if (coloured) {
+            return luminelVolumeColour(cell, sizeAndColumns, rectangle);
+        }
+        return vec3(luminelVolumeShare(cell, sizeAndColumns, rectangle));
+    }
     vec3 seen = vec3(0.0);
     float open = 0.0;
     for (int which = 0; which < 8; which++) {
         ivec3 near = least + ivec3(which & 1, (which >> 1) & 1, which >> 2);
-        ivec3 held = min(near, size - 1);
-        ivec2 texel = corner + ivec2(held.z % columns * size.x, held.z / columns * size.y) + held.xy;
-        vec4 boxTexel = luminelVolumeTexelAt(texel + ivec2(0, boxRows));
-        float weight = luminelOpenBox(boxTexel.gba, near, at);
-        vec3 share = vec3(boxTexel.r);
+        vec3 box = luminelOpenBox(near, size, columns, corner, layerRows);
+        ivec3 low = luminelBoxLow(box);
+        ivec3 high = luminelBoxHigh(box);
+        vec3 from = vec3(near) + vec3(low) / 16.0;
+        vec3 to = vec3(near) + vec3(high) / 16.0;
+        float weight = luminelOverlap(at.x, from.x, to.x) * luminelOverlap(at.y, from.y, to.y)
+            * luminelOverlap(at.z, from.z, to.z);
+        vec4 shares = luminelVolumeTexelAt(luminelVolumeCellTexel(near, size, columns, corner, 0));
+        vec3 share = vec3(shares.r);
         if (coloured) {
-            share = luminelVolumeTexelAt(texel).rgb;
+            share = shares.rgb;
         }
         seen += weight * share;
         open += weight;

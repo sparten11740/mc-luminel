@@ -43,8 +43,9 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     /** The ships' shadows' uniform block, room for {@link #MOST_SHIP_ENTRIES}: 12 KB. */
     public static final int SHIP_BLOCK_BYTES = SHIP_ENTRY_BYTES * MOST_SHIP_ENTRIES;
     /**
-     * How far past a clear cell's middle, in cells, a place still counts as within the clear box: an 8-bit filter gives
-     * the cell beyond nothing there, so a float's rounding past a middle leaves the place clear.
+     * How far past a clear cell's middle, in cells, a place still counts as within the clear box: there an 8-bit filter
+     * gives the cell beyond nothing and the weighing by open boxes a 256th at most, so a float's rounding past a middle
+     * leaves the place clear.
      */
     static final float NO_SHARE = 1F / 256;
     /** A clear box's corner far enough out to hold every place, or none. */

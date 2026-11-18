@@ -1,5 +1,6 @@
 package dev.luminel.render;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -21,7 +22,9 @@ import org.junit.jupiter.api.Test;
  * tinting what lies beyond it, never the room a light lying on it faces, and never a place's reading beside a pane;
  * slabs, stairs, snow layers, doors and trapdoors stopping light only where a ray crosses their shapes, a light lying
  * on a slab shining up and not through it, one inside a shape shining from the open side nearest it, and a part-filled
- * cell seen from its open part and read by its open share, so a wall over snow reads as over the bare ground.
+ * cell seen from its open part and read by how much of its open box a place's block covers, so a wall over snow
+ * reads as over the bare ground; the texels read as the shader reads them giving the same, the fast boxes' filtered
+ * read among them, and the old blend of eight cells where no block is filled in part.
  */
 class VisibilityVolumeTest {
     /** The height the tests' lights hang at, in the middle of a section. */
@@ -47,6 +50,11 @@ class VisibilityVolumeTest {
     private final int snow = shapes.nameOf(new byte[] {0, 0, 0, 16, 2, 16});
     private final int deepSnow = shapes.nameOf(new byte[] {0, 0, 0, 16, 14, 16});
     private final int trapdoor = shapes.nameOf(new byte[] {0, 0, 0, 16, 3, 16});
+    /** Stairs turned round an outer corner: a bottom half and the north-east upper quarter. */
+    private final int outerStairs = shapes.nameOf(new byte[] {0, 0, 0, 16, 8, 16, 8, 8, 0, 16, 16, 8});
+    /** The shapes the random scenes scatter. */
+    private final int[] kinds = {bottomSlab, topSlab, stairs, doorClosed, doorOpen, snow, deepSnow, trapdoor,
+        outerStairs};
 
     private final Set<Long> solid = new HashSet<>();
     private final Map<Long, Integer> glass = new HashMap<>();
@@ -448,7 +456,8 @@ class VisibilityVolumeTest {
     void aPlaceUnderASlabReadsNoneOfItsOpenHalf() {
         shape(-8, Y, -8, 8, Y, 8, bottomSlab);
         VisibilityVolume under = worked(point(0.5, Y - 1.5, 0.5, 8));
-        assertEquals(1F, read(under, 2.5, Y - 0.05, 0.5), CLOSE, "a wall's top just under the floor, lit from under it");
+        assertEquals(1F, read(under, 2.5, Y - 0.05, 0.5), CLOSE,
+            "a wall's top just under the floor, lit from under it");
         VisibilityVolume over = worked(point(0.5, Y + 2.5, 0.5, 8));
         assertEquals(1F, read(over, 2.5, Y + 1, 0.5), CLOSE, "the slab's top, half a block off it");
         assertEquals(0F, read(over, 2.5, Y - 0.05, 0.5), CLOSE, "just under the floor, none from over it");
@@ -457,15 +466,63 @@ class VisibilityVolumeTest {
     }
 
     @Test
-    void aPartialVolumesTexelHoldsACellsShareAndOpenBox() {
+    void aPartialVolumesSecondLayerNamesEachCellsOpenBoxAndFastBox() {
         shape(3, Y, 0, 3, Y, 0, stairs);
         fill(-3, Y, 0, -3, Y, 0);
         VisibilityVolume volume = worked(point(0.5, Y + 0.5, 0.5, 8));
         assertTrue(volume.partial());
         assertEquals(0x70 | 0xF8 << 8 | 0xF0 << 16, shapes.openBox(stairs), "the stairs' open quarter, west and up");
-        assertEquals(255 | shapes.openBox(stairs) << 8, texel(volume, 3, Y, 0), "the stairs, all of the light seen");
-        assertEquals(255 | BlockShapes.WHOLE_BOX << 8, texel(volume, 1, Y, 0), "open air, its whole block open");
-        assertEquals(0, texel(volume, -3, Y, 0), "a solid block, nothing open");
+        assertEquals(shapes.openBox(stairs), paletteBox(volume, texel(volume, 3, Y, 0, 1) & 0xFF), "the stairs");
+        assertEquals(BlockShapes.WHOLE_BOX, paletteBox(volume, texel(volume, 1, Y, 0, 1) & 0xFF), "open air");
+        assertEquals(BlockShapes.NO_BOX, paletteBox(volume, texel(volume, -3, Y, 0, 1) & 0xFF), "a solid block");
+        assertEquals(255 | 255 << 8, texel(volume, 3, Y, 0, 0) & 0xFFFF, "in the first layer, the stairs as open air");
+        assertEquals(0x70 | 0xF8 << 8 | 0xF0 << 16, texel(volume, 2, Y, -1, 1) >>> 8,
+            "places round the stairs read as open air only west of their block and over their lower half");
+        assertEquals(BlockShapes.WHOLE_BOX, texel(volume, 0, Y + 2, 0, 1) >>> 8, "every place far from them does");
+    }
+
+    @Test
+    void theTexelsReadAsTheShaderReadsThemGiveTheBlendOfOpenBoxes() {
+        Random random = new Random(20261119L);
+        for (int scene = 0; scene < 8; scene++) {
+            scatterShapes(random, scene % 2 == 1);
+            VisibilityVolume volume = worked(point(0.5, Y + 0.5, 0.5, 8));
+            assertEquals(scene % 2 == 1, volume.coloured, "scene " + scene + " coloured");
+            int fast = 0;
+            for (int place = 0; place < 4000; place++) {
+                double[] p = {-5 + random.nextDouble() * 11, Y - 5 + random.nextDouble() * 11,
+                    -5 + random.nextDouble() * 11};
+                double[] weighed = weighedRead(volume, p);
+                String where = "scene " + scene + " at " + Arrays.toString(p);
+                assertArrayEquals(weighed, shaderRead(volume, p, false), 1e-4, where + ", eight read apart");
+                assertArrayEquals(weighed, shaderRead(volume, p, true), 1e-4, where + ", the fast box allowed");
+                fast += inFastBox(volume, p) ? 1 : 0;
+            }
+            assertTrue(fast > 1000, fast + " places in fast boxes");
+        }
+    }
+
+    @Test
+    void whereNoBlockIsFilledInPartTheShaderReadsTheOldBlendOfEightCells() {
+        Random random = new Random(20261120L);
+        for (int scene = 0; scene < 6; scene++) {
+            solid.clear();
+            glass.clear();
+            shaped.clear();
+            scatter(random, 40, -8, Y - 6, -8, 8, Y + 6, 8);
+            if (scene % 2 == 1) {
+                scatterGlass(random, 20, -8, Y - 6, -8, 8, Y + 6, 8);
+            }
+            shape(-8, Y - 8, -8, -8, Y - 8, -8, bottomSlab);
+            VisibilityVolume volume = worked(point(0.5, Y + 0.5, 0.5, 8));
+            assertTrue(volume.partial());
+            for (int place = 0; place < 3000; place++) {
+                double[] p = {-5 + random.nextDouble() * 11, Y - 5 + random.nextDouble() * 11,
+                    -5 + random.nextDouble() * 11};
+                assertArrayEquals(oldBlend(volume, p), shaderRead(volume, p, false), 1e-4,
+                    "scene " + scene + " at " + Arrays.toString(p));
+            }
+        }
     }
 
     @Test
@@ -522,11 +579,218 @@ class VisibilityVolumeTest {
 
     /** A block's texel in a coloured volume's texture, a cell a texel, as the shader reads it: red the lowest byte. */
     private static int texel(VisibilityVolume volume, int x, int y, int z) {
-        int cellZ = z - volume.leastZ;
-        int column = cellZ % volume.columns * volume.sizeX + x - volume.leastX;
-        int row = cellZ / volume.columns * volume.sizeY + y - volume.leastY;
+        return texel(volume, x, y, z, 0);
+    }
+
+    /** A block's texel in a layer of a volume's rectangle, as the shader reads it unfiltered. */
+    private static int texel(VisibilityVolume volume, int x, int y, int z, int layer) {
+        return cellTexel(volume, new int[] {x - volume.leastX, y - volume.leastY, z - volume.leastZ}, layer);
+    }
+
+    /** A cell's texel in a layer of a volume's rectangle, the cell held within the volume, as the shader reads it. */
+    private static int cellTexel(VisibilityVolume volume, int[] cell, int layer) {
+        int x = Math.min(cell[0], volume.sizeX - 1);
+        int y = Math.min(cell[1], volume.sizeY - 1);
+        int z = Math.min(cell[2], volume.sizeZ - 1);
+        return texelAt(volume, z % volume.columns * volume.sizeX + x,
+            z / volume.columns * volume.sizeY + y + layer * volume.rows * volume.sizeY);
+    }
+
+    /** The texel at a column and row of a volume's rectangle. */
+    private static int texelAt(VisibilityVolume volume, int column, int row) {
         return volume.texels.duplicate().order(ByteOrder.LITTLE_ENDIAN)
             .getInt((row * volume.width() + column) * VisibilityVolume.TEXEL_BYTES);
+    }
+
+    /** An entry of a partial volume's palette of open boxes, from the rows after its second layer. */
+    private static int paletteBox(VisibilityVolume volume, int entry) {
+        return texelAt(volume, entry % volume.width(), 2 * volume.rows * volume.sizeY + entry / volume.width());
+    }
+
+    /** A place within reach in cells from the box's least corner, held within its first and last cells' middles. */
+    private static double[] cellsOf(VisibilityVolume volume, double[] place) {
+        return new double[] {held(place[0] - volume.leastX, volume.sizeX), held(place[1] - volume.leastY, volume.sizeY),
+            held(place[2] - volume.leastZ, volume.sizeZ)};
+    }
+
+    /** The least of the eight cells round a place in cells. */
+    private static int[] leastOf(double[] at) {
+        return new int[] {(int) Math.floor(at[0] - 0.5), (int) Math.floor(at[1] - 0.5), (int) Math.floor(at[2] - 0.5)};
+    }
+
+    /** Whether a place lies in the fast box of the least of its eight cells, as the shader asks it. */
+    private static boolean inFastBox(VisibilityVolume volume, double[] place) {
+        double[] at = cellsOf(volume, place);
+        int[] least = leastOf(at);
+        int box = cellTexel(volume, least, 1) >>> 8;
+        for (int axis = 0; axis < 3; axis++) {
+            double past = at[axis] - least[axis] - 0.5;
+            if (past < low(box, axis) / 16.0 || past > high(box, axis) / 16.0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** A packed box's least and most sixteenth along an axis. */
+    private static int low(int box, int axis) {
+        return box >> 8 * axis & 15;
+    }
+
+    private static int high(int box, int axis) {
+        return (box >> 8 * axis + 4 & 15) + 1;
+    }
+
+    /**
+     * What the shader reads at a place from the volume's texels, red, green and blue: within the fast box of the least
+     * of its eight cells, if {@code fast}, the first layer's filtered read; elsewhere the eight cells read apart, each
+     * by its open box from the palette.
+     */
+    private static double[] shaderRead(VisibilityVolume volume, double[] place, boolean fast) {
+        double[] at = cellsOf(volume, place);
+        if (fast && inFastBox(volume, place)) {
+            return filteredRead(volume, at);
+        }
+        int[] least = leastOf(at);
+        double[] seen = new double[3];
+        double open = 0;
+        for (int corner = 0; corner < 8; corner++) {
+            int[] near = {least[0] + (corner & 1), least[1] + (corner >> 1 & 1), least[2] + (corner >> 2)};
+            double weight = covered(at, near, paletteBox(volume, cellTexel(volume, near, 1) & 0xFF));
+            int shares = cellTexel(volume, near, 0);
+            for (int channel = 0; channel < 3; channel++) {
+                seen[channel] += weight * (shares >> (volume.coloured ? 8 * channel : 0) & 0xFF) / 255.0;
+            }
+            open += weight;
+        }
+        return normalised(seen, open);
+    }
+
+    /**
+     * The first layer's filtered read at a place in cells, as the shader's luminelVolumeShare or luminelVolumeColour:
+     * across x and y within a slice by the filter's weights, then between that slice's and the next.
+     */
+    private static double[] filteredRead(VisibilityVolume volume, double[] at) {
+        double[] inside = {at[0] - 0.5, at[1] - 0.5, at[2] - 0.5};
+        int slice = (int) inside[2];
+        double up = inside[2] - slice;
+        double[] below = sliceRead(volume, inside, slice);
+        double[] above = volume.coloured ? sliceRead(volume, inside, Math.min(slice + 1, volume.sizeZ - 1)) : below;
+        double[] seen = new double[3];
+        if (volume.coloured) {
+            Arrays.setAll(seen, channel -> below[channel] * (1 - up) + above[channel] * up);
+            return normalised(seen, below[3] * (1 - up) + above[3] * up);
+        }
+        Arrays.fill(seen, below[0] * (1 - up) + below[2] * up);
+        return normalised(seen, below[1] * (1 - up) + below[3] * up);
+    }
+
+    /** A slice's four bytes at a place, between the four texels round it by the filter's weights. */
+    private static double[] sliceRead(VisibilityVolume volume, double[] inside, int slice) {
+        int x = (int) Math.floor(inside[0]);
+        int y = (int) Math.floor(inside[1]);
+        double[] read = new double[4];
+        for (int corner = 0; corner < 4; corner++) {
+            double weight = (corner % 2 == 0 ? 1 - (inside[0] - x) : inside[0] - x)
+                * (corner / 2 == 0 ? 1 - (inside[1] - y) : inside[1] - y);
+            int texel = weight > 0 ? cellTexel(volume, new int[] {x + corner % 2, y + corner / 2, slice}, 0) : 0;
+            Arrays.setAll(read, b -> read[b] + weight * (texel >> 8 * b & 0xFF) / 255.0);
+        }
+        return read;
+    }
+
+    /** Each channel of what the cells round a place let through over how open they are, none among closed cells. */
+    private static double[] normalised(double[] seen, double open) {
+        double[] share = new double[3];
+        Arrays.setAll(share, channel -> open > 1.0 / 64 ? seen[channel] / open : 0);
+        return share;
+    }
+
+    /**
+     * What the cells as the volume worked them out give at a place, red, green and blue: each of the eight weighed by
+     * how much of its open box the block-wide footprint round the place covers.
+     */
+    private static double[] weighedRead(VisibilityVolume volume, double[] place) {
+        double[] at = cellsOf(volume, place);
+        int[] least = leastOf(at);
+        double[] seen = new double[3];
+        double open = 0;
+        for (int corner = 0; corner < 8; corner++) {
+            int[] near = {least[0] + (corner & 1), least[1] + (corner >> 1 & 1), least[2] + (corner >> 2)};
+            double weight = covered(at, near, boxOf(volume, near));
+            double[] channels = channelsOf(volume, near);
+            Arrays.setAll(seen, channel -> seen[channel] + weight * channels[channel]);
+            open += weight;
+        }
+        return normalised(seen, open);
+    }
+
+    /**
+     * The old blend of the eight cells round a place, red, green and blue: by the filter's weights alone, a cell
+     * counting whole unless it lets no light in.
+     */
+    private static double[] oldBlend(VisibilityVolume volume, double[] place) {
+        double[] at = cellsOf(volume, place);
+        int[] least = leastOf(at);
+        double[] seen = new double[3];
+        double open = 0;
+        for (int corner = 0; corner < 8; corner++) {
+            int[] near = {least[0] + (corner & 1), least[1] + (corner >> 1 & 1), least[2] + (corner >> 2)};
+            double weight = boxOf(volume, near) == BlockShapes.NO_BOX ? 0 : tent(at, near);
+            double[] channels = channelsOf(volume, near);
+            Arrays.setAll(seen, channel -> seen[channel] + weight * channels[channel]);
+            open += weight;
+        }
+        return normalised(seen, open);
+    }
+
+    /** The filter's weight of a cell at a place, both in cells. */
+    private static double tent(double[] at, int[] cell) {
+        double weight = 1;
+        for (int axis = 0; axis < 3; axis++) {
+            weight *= Math.max(0, 1 - Math.abs(at[axis] - cell[axis] - 0.5));
+        }
+        return weight;
+    }
+
+    /** A cell's open box as the volume holds it, the cell held within the volume. */
+    private static int boxOf(VisibilityVolume volume, int[] cell) {
+        return volume.openBoxAt(volume.leastX + Math.min(cell[0], volume.sizeX - 1),
+            volume.leastY + Math.min(cell[1], volume.sizeY - 1), volume.leastZ + Math.min(cell[2], volume.sizeZ - 1));
+    }
+
+    /** What a cell lets through of each channel, its share times the tint seen there, a byte each as texels hold. */
+    private static double[] channelsOf(VisibilityVolume volume, int[] cell) {
+        int x = volume.leastX + Math.min(cell[0], volume.sizeX - 1);
+        int y = volume.leastY + Math.min(cell[1], volume.sizeY - 1);
+        int z = volume.leastZ + Math.min(cell[2], volume.sizeZ - 1);
+        int share = Math.round(volume.shareAt(x, y, z) * 255);
+        int tint = volume.tintSeenAt(x, y, z);
+        double[] channels = new double[3];
+        Arrays.setAll(channels, c -> volume.coloured ? (share * (tint >> 16 - 8 * c & 0xFF) + 127) / 255 / 255.0
+            : share / 255.0);
+        return channels;
+    }
+
+    /** Scatters solid blocks and blocks of every shape, glass too if asked, round a light at the box's middle. */
+    private void scatterShapes(Random random, boolean withGlass) {
+        solid.clear();
+        glass.clear();
+        shaped.clear();
+        scatter(random, 30, -8, Y - 6, -8, 8, Y + 6, 8);
+        if (withGlass) {
+            scatterGlass(random, 20, -8, Y - 6, -8, 8, Y + 6, 8);
+        }
+        for (int i = 0; i < 80; i++) {
+            int x = -8 + random.nextInt(17);
+            int y = Y - 6 + random.nextInt(13);
+            int z = -8 + random.nextInt(17);
+            glass.remove(key(x, y, z));
+            shape(x, y, z, x, y, z, kinds[i % kinds.length]);
+        }
+        clear(0, Y, 0, 0, Y, 0);
+        glass.remove(key(0, Y, 0));
+        shaped.remove(key(0, Y, 0));
     }
 
     /**
@@ -545,29 +809,13 @@ class VisibilityVolumeTest {
     }
 
     /**
-     * The share the shader reads at a place within reach: between the eight cells round it, each weighed by how much of
-     * its open box the block-wide footprint round the place covers (the whole block for open air, none for a cell that
-     * stops light), the place held within the box's cells' middles, and none among cells that all stop light.
+     * The share the shader reads at a place within reach of a volume holding no glass: between the eight cells round
+     * it, each weighed by how much of its open box the block-wide footprint round the place covers (the whole block
+     * for open air, none for a cell that stops light), the place held within the box's cells' middles, and none among
+     * cells that all stop light.
      */
     private static float read(VisibilityVolume volume, double px, double py, double pz) {
-        double[] at = {held(px - volume.leastX, volume.sizeX), held(py - volume.leastY, volume.sizeY),
-            held(pz - volume.leastZ, volume.sizeZ)};
-        int[] size = {volume.sizeX, volume.sizeY, volume.sizeZ};
-        double share = 0;
-        double open = 0;
-        for (int corner = 0; corner < 8; corner++) {
-            int[] near = new int[3];
-            int[] cell = new int[3];
-            for (int axis = 0; axis < 3; axis++) {
-                near[axis] = (int) Math.floor(at[axis] - 0.5) + (corner >> axis & 1);
-                cell[axis] = Math.min(near[axis], size[axis] - 1);
-            }
-            int box = volume.openBoxAt(volume.leastX + cell[0], volume.leastY + cell[1], volume.leastZ + cell[2]);
-            double weight = box == 0 ? 0 : covered(at, near, box);
-            share += weight * volume.shareAt(volume.leastX + cell[0], volume.leastY + cell[1], volume.leastZ + cell[2]);
-            open += weight;
-        }
-        return open > 1.0 / 64 ? (float) (share / open) : 0F;
+        return (float) weighedRead(volume, new double[] {px, py, pz})[0];
     }
 
     /** A place along an axis, in cells from the box's least corner, held between its first and last cells' middles. */

@@ -1987,6 +1987,21 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   against 1.61 to 1.67 with 3d72194's single read, and 1.77 to 2.02 over full blocks; frame times 3.2 to 3.4 ms against
   2.1 to 2.3. Where nothing round a part-filled block is shadowed nothing is read, as before, and a volume holding none
   reads as before.
+
+  The eight texels were read at every place of a volume holding any such block, and one slab, path, snow layer, door
+  or trapdoor anywhere in its box makes a volume partial, which in villages and snow is nearly every one. So a partial
+  volume keeps the first layer as any other's, the block open, and a second, a texel a cell: the entry of its open box
+  in a palette of the volume's boxes in the rows after it (none, the whole block, then each shape's), and, for that
+  cell as the least of a place's eight, its fast box (`VisibilityVolume.fastBox`), the places, to a sixteenth, whose
+  block-wide footprint covers only open parts of those eight cells. There the old filtered read of the first layer
+  gives what the weighing does, so the shader reads one texel to tell and one to read, and the eight apart, three
+  texels each, only outside it; the tests read both from the texels as the shader does, at random places in random
+  scenes, plain and coloured, and the old blend wherever nothing is filled in part. A shape's top read half a block
+  over it lies on its fast box's end, so rounding sends some of those places the long way; counting a place a 512th past
+  the end in saved 0.05 ms of the pass over slabs and was left out, the read then no longer exact. Reading two cells a
+  texel on the long way was not needed. A partial volume is so two layers tall and a row or so (a plain one was one, a
+  coloured one two), and an empty box (0x0F0F0F) marks a closed cell, where the box 0 also meant a cell open in its
+  least sixteenth.
 - **Under shader packs**: switched off by default, a setting draws them anyway (the owner, 15 November 2026). Drawn,
   the lights can only go over the pack's finished picture (NeoForge `AfterLevel`; Fabric through one game-renderer
   mixin after the level is rendered), its translucents lit too, but untouched by the pack's grading, bloom, fog and

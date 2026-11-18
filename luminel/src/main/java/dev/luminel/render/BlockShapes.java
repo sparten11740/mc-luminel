@@ -17,8 +17,8 @@ final class BlockShapes {
     static final int NONE = 0;
     /** A box's bytes: its least corner and its most, x, y and z, in sixteenths of a block. */
     static final int BOX_BYTES = 6;
-    /** The most shapes named; a block of a shape past them lets light through. */
-    private static final int MOST = 255;
+    /** The most shapes named, so that a byte holds each with a box for none and one for the whole block beside them. */
+    static final int MOST = 254;
     /** A block's edge in sixteenths, the step of the boxes and of the points sampled for the open part. */
     private static final int SIXTEENTHS = 16;
     /** A nibble's bits, as an open box packs each end of each axis. */
@@ -28,10 +28,12 @@ final class BlockShapes {
      * {@link #openBox} packs one.
      */
     static final int WHOLE_BOX = 0xF0F0F0;
+    /** A box holding nothing, from the last sixteenth to the first along each axis, packed as {@link #openBox} does. */
+    static final int NO_BOX = 0x0F0F0F;
 
     /** Each shape's boxes, by its name less one. */
     private final List<byte[]> boxes = new ArrayList<>();
-    /** Each shape's open box ({@link #openBox}), and its open point in blocks from its block's least corner, x, y, z. */
+    /** Each shape's open box ({@link #openBox}), and its open point in blocks from its block's least corner. */
     private final List<Integer> openBoxes = new ArrayList<>();
     private final List<double[]> openPoints = new ArrayList<>();
     /** The names of the shapes seen, by their boxes. */

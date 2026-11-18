@@ -3,6 +3,7 @@ package dev.luminel.render;
 import dev.luminel.lights.DrawnLight;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.Arrays;
 import java.util.function.LongSupplier;
 
 /**
@@ -27,10 +28,11 @@ import java.util.function.LongSupplier;
  *
  * <p>A block stopping light only in part ({@link BlockShapes}), a snow layer, a slab, stairs or a closed door, stops a
  * ray only where the ray crosses its shape, and its cell's share is seen from the middle of its open part. A box
- * holding one is {@link #partial}: each texel holds one cell, its share and then the box its open part fills, so the
- * shader weighs each of the eight cells round a place by how much of that box the block round the place covers, and a
- * place past a slab's solid half reads nothing of its open half. A partial box holding glass too keeps the boxes in a
- * second layer of texels under the colours.
+ * holding one is {@link #partial}: its rectangle holds the texels as any other box's, the block open, then a second
+ * layer, a cell a texel, naming the box its open part fills in the palette of boxes after it, and for that cell as the
+ * least of a place's eight, the box of places the first layer's filtered read gets right ({@link #fastBox}). Outside
+ * that, the shader weighs each of the eight cells by how much of its open box the block round the place covers, so a
+ * place past a slab's solid half reads nothing of its open half.
  */
 final class VisibilityVolume {
     /** How far before a facing light's stretch it shines from, in blocks: the shader's LUMINEL_FACING_LIFT. */
@@ -68,6 +70,14 @@ final class VisibilityVolume {
     private static final byte GLASS = 8;
     /** Cell flag: the cell's block stops light only in part, by its shape ({@link BlockShapes}). */
     private static final byte SHAPED = 16;
+    /** The layers of a partial box's rectangle before its palette: its texels, then its cells' boxes. */
+    private static final int PARTIAL_LAYERS = 2;
+    /** A nibble's bits and its most, as boxes pack the ends of an axis in sixteenths. */
+    private static final int NIBBLE = 4;
+    private static final int NIBBLE_MOST = 15;
+    /** The palette's first entries: a cell letting no light in, then a cell open throughout. */
+    private static final int CLOSED_ENTRY = 0;
+    private static final int WHOLE_ENTRY = 1;
     /** A ray's part within a shape's box shorter than this, a share of the ray, grazes it and passes. */
     private static final double GRAZE = 1e-6;
     /** A block's edge in sixteenths, as shapes' boxes are held. */
@@ -124,6 +134,13 @@ final class VisibilityVolume {
     private int[] seenTints = NO_TINTS;
     /** In a box holding blocks that stop light only in part, each cell's block's shape's name ({@link BlockShapes}). */
     private byte[] cellShapes = NO_SHAPES;
+    /** A partial box's palette: each entry's open box, by its place, and each shape's place by its name, 0 for none. */
+    private final int[] palette = new int[BlockShapes.MOST + WHOLE_ENTRY + 1];
+    private final int[] paletteOf = new int[BlockShapes.MOST + 1];
+    private int paletteSize;
+    /** A fast box's least and most sixteenth along each axis as it is narrowed, kept to spare a cell's allocation. */
+    private final int[] fastLeast = new int[3];
+    private final int[] fastMost = new int[3];
     /** Whether the box holds a block that stops light only in part, whose shape rays must look for. */
     private boolean shaped;
     /** The shapes the grid names blocks' shapes by, as the work began. */
@@ -196,10 +213,10 @@ final class VisibilityVolume {
     }
 
     int height() {
-        return rows * sizeY * (coloured && shaped ? 2 : 1);
+        return shaped ? rows * sizeY * PARTIAL_LAYERS + (paletteSize + width() - 1) / width() : rows * sizeY;
     }
 
-    /** Whether the box holds a block stopping light only in part, so its texels hold each cell's open box. */
+    /** Whether the box holds a block stopping light only in part, so its rectangle holds a second layer and palette. */
     boolean partial() {
         return shaped;
     }
@@ -381,6 +398,10 @@ final class VisibilityVolume {
         anyInWay = false;
         coloured = false;
         shaped = false;
+        Arrays.fill(paletteOf, 0);
+        palette[CLOSED_ENTRY] = BlockShapes.NO_BOX;
+        palette[WHOLE_ENTRY] = BlockShapes.WHOLE_BOX;
+        paletteSize = WHOLE_ENTRY + 1;
         readBlocks(grid);
         if (!coloured) {
             blockTints = NO_TINTS;
@@ -583,6 +604,10 @@ final class VisibilityVolume {
         flags[cell] = SHAPED;
         cellShapes[cell] = (byte) shape;
         shaped = true;
+        if (paletteOf[shape] == 0) {
+            paletteOf[shape] = paletteSize;
+            palette[paletteSize++] = named.openBox(shape);
+        }
     }
 
     /** Grows the box round the cells in the way to hold a row's, from its first to its last along x. */
@@ -1034,12 +1059,15 @@ final class VisibilityVolume {
         }
         texels.clear().limit(bytes);
         int rowBytes = width() * TEXEL_BYTES;
-        int boxesBytes = coloured && shaped ? rows * sizeY * rowBytes : 0;
+        int layerBytes = shaped ? rows * sizeY * rowBytes : 0;
         for (int z = 0; z < sizeZ; z++) {
             int sliceStart = z / columns * sizeY * rowBytes + z % columns * sizeX * TEXEL_BYTES;
             for (int y = 0; y < sizeY; y++) {
-                writeRow(z, y, sliceStart + y * rowBytes, boxesBytes);
+                writeRow(z, y, sliceStart + y * rowBytes, layerBytes);
             }
+        }
+        for (int entry = 0; shaped && entry < paletteSize; entry++) {
+            texels.putInt(PARTIAL_LAYERS * layerBytes + entry * TEXEL_BYTES, palette[entry]);
         }
     }
 
@@ -1054,14 +1082,14 @@ final class VisibilityVolume {
     }
 
     /**
-     * The box a cell's open part fills, packed as {@link BlockShapes#openBox} packs one: none for a cell letting no
-     * light in, a part-filled block's own, and the whole block for any other.
+     * A cell's entry in the palette of open boxes: none for a cell letting no light in, a part-filled block's shape's,
+     * and the whole block for any other.
      */
-    private int openBoxOf(int cell) {
+    private int entryOf(int cell) {
         if (closed(flags[cell])) {
-            return 0;
+            return CLOSED_ENTRY;
         }
-        return (flags[cell] & SHAPED) != 0 ? named.openBox(cellShapes[cell] & 0xFF) : BlockShapes.WHOLE_BOX;
+        return (flags[cell] & SHAPED) != 0 ? paletteOf[cellShapes[cell] & 0xFF] : WHOLE_ENTRY;
     }
 
     /** A share times a channel's byte, as a byte. */
@@ -1069,30 +1097,65 @@ final class VisibilityVolume {
         return (share * (channel & FULL) + FULL / 2) / FULL;
     }
 
-    /** Writes a row of a slice's texels from {@code start}, and its cells' open boxes {@code boxes} bytes after. */
-    private void writeRow(int z, int y, int start, int boxes) {
+    /**
+     * Writes a row of a slice's texels from {@code start}, and in a partial box, {@code layer} bytes on, its cells'
+     * entries in the palette, then their fast boxes.
+     */
+    private void writeRow(int z, int y, int start, int layer) {
         int cell = (z * sizeY + y) * sizeX;
         int above = z + 1 < sizeZ ? sizeX * sizeY : 0;
         for (int x = 0; x < sizeX; x++, cell++) {
-            texels.putInt(start + x * TEXEL_BYTES, texelOf(cell, above));
-            if (boxes > 0) {
-                texels.putInt(start + boxes + x * TEXEL_BYTES, openBoxOf(cell) << Byte.SIZE);
+            int at = start + x * TEXEL_BYTES;
+            texels.putInt(at, coloured ? colouredTexel(cell) : layer(cell) | layer(cell + above) << 16);
+            if (layer > 0) {
+                texels.putInt(at + layer, entryOf(cell) | fastBox(x, y, z) << Byte.SIZE);
             }
         }
     }
 
     /**
-     * A cell's texel: in a coloured box its colour; in a partial one its share, then its open box; in any other its two
-     * bytes and those of the cell {@code above} it in the next slice.
+     * For a cell as the least of the eight round a place, the places, a sixteenth an axis from that cell's middle,
+     * whose blocks cover only open parts of those eight cells, so the filtered read gives what weighing each by its
+     * open box does: along each axis its least sixteenth in the low nibble and its most less one in the high, x, y, z
+     * a byte each; {@link BlockShapes#NO_BOX} where no place does.
      */
-    private int texelOf(int cell, int above) {
-        if (coloured) {
-            return colouredTexel(cell);
+    private int fastBox(int x, int y, int z) {
+        Arrays.fill(fastLeast, 0);
+        Arrays.fill(fastMost, NIBBLE_MOST);
+        for (int corner = 0; corner < 8; corner++) {
+            int cell = index(Math.min(x + (corner & 1), sizeX - 1), Math.min(y + (corner >> 1 & 1), sizeY - 1),
+                Math.min(z + (corner >> 2), sizeZ - 1));
+            boolean shapedCell = (flags[cell] & SHAPED) != 0;
+            if (shapedCell && !narrowFast(fastLeast, fastMost, named.openBox(cellShapes[cell] & 0xFF), corner)) {
+                return BlockShapes.NO_BOX;
+            }
         }
-        if (shaped) {
-            return closed(flags[cell]) ? 0 : shares[cell] & FULL | openBoxOf(cell) << Byte.SIZE;
+        int packed = 0;
+        for (int axis = 0; axis < 3; axis++) {
+            packed |= (fastLeast[axis] | fastMost[axis] << NIBBLE) << axis * Byte.SIZE;
         }
-        return layer(cell) | layer(cell + above) << 16;
+        return packed;
+    }
+
+    /**
+     * Narrows a fast box to the places whose blocks cover only the open box of one of the eight cells, the corner
+     * numbered by its steps from the least, x the lowest bit; false where no place's does.
+     */
+    private static boolean narrowFast(int[] least, int[] most, int openBox, int corner) {
+        for (int axis = 0; axis < 3; axis++) {
+            int low = openBox >> axis * Byte.SIZE & NIBBLE_MOST;
+            int high = (openBox >> axis * Byte.SIZE + NIBBLE & NIBBLE_MOST) + 1;
+            boolean upper = (corner >> axis & 1) != 0;
+            if (low == 0 && high == NIBBLE_MOST + 1) {
+                continue;
+            }
+            if (upper ? low > 0 : high <= NIBBLE_MOST) {
+                return false;
+            }
+            least[axis] = upper ? least[axis] : Math.max(least[axis], low);
+            most[axis] = upper ? Math.min(most[axis], high - 1) : most[axis];
+        }
+        return true;
     }
 
     /** A cell's two bytes of a texel: its share where it lets light through, then whether it does. */
@@ -1164,9 +1227,9 @@ final class VisibilityVolume {
         return (flags[index(x - leastX, y - leastY, z - leastZ)] & SOLID) != 0;
     }
 
-    /** The box a block's open part fills, by its world coordinates, as the texels hold it ({@link #openBoxOf}). */
+    /** The box a block's open part fills, by its world coordinates, as the palette holds it ({@link #entryOf}). */
     int openBoxAt(int x, int y, int z) {
-        return openBoxOf(index(x - leastX, y - leastY, z - leastZ));
+        return palette[entryOf(index(x - leastX, y - leastY, z - leastZ))];
     }
 
     /** What each channel of the light keeps through glass on the way to a block, 0xRRGGBB, once the work is done. */
