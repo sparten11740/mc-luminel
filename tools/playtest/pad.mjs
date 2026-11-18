@@ -163,10 +163,17 @@ export function addLight(name, at, colour, reach = LIGHT_REACH) {
 export function fillBlocks(node, corners, block) {
   send(node, `?server fill ${corners} minecraft:${block}`);
   const [x, y, z] = corners.split(" ");
-  const laid = must(node, `block ${x},${y},${z}`).id;
-  if (laid !== block.split("[")[0]) {
-    throw new Error(`the block at ${x},${y},${z} is ${laid}, not ${block}`);
+  const laid = must(node, `block ${x},${y},${z}`);
+  if (!holds(laid, block)) {
+    throw new Error(`the block at ${x},${y},${z} is ${laid.id} ${JSON.stringify(laid.props ?? {})}, not ${block}`);
   }
+}
+
+/** Whether a block as Blockpilot reads it is the one named, `id[key=value,...]`: its id and each property named. */
+export function holds(laid, block) {
+  const [id, state = ""] = block.replace("]", "").split("[");
+  const named = state.split(",").filter(Boolean).map((pair) => pair.split("="));
+  return laid.id === id && named.every(([key, value]) => laid.props?.[key] === value);
 }
 
 /** The corners of the wall east of the pad's centre, as a fill takes them: x y z x y z. */

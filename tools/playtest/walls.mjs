@@ -2,7 +2,7 @@
 // light through stained glass, beside it and standing in behind it, and past slabs, stairs, doors and trapdoors.
 import { must, mustAll, send } from "../blockpilot.mjs";
 import {
-  addLight, buildRoom, CAMERA_HEIGHT, change, faceTheWall, fillBlocks, layPad, LIGHT_HEIGHT, LIT, onPad, over,
+  addLight, buildRoom, CAMERA_HEIGHT, change, faceTheWall, fillBlocks, holds, layPad, LIGHT_HEIGHT, LIT, onPad, over,
   photograph, pos, read, readPoints, ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE, SPOT, STILL, SURFACE, tint, wallBlocks,
   WALL_EAST, WALL_HALF, WALL_HIGH,
 } from "./pad.mjs";
@@ -172,19 +172,21 @@ const SHELF_ALONG = [-0.4, -0.2, 0, 0.2, 0.4];
 const SHELF_SPOT = 0.03;
 const SHELF_CAMERA = [3, 1.2];
 const SHELF_SAME = 3;
-// The shelf's end against a side wall, the shelf running so far north of the pad's centre to it, a red light so far
-// west of the shelf's face, so high, under its top, and so far north of the pad's centre; the side wall read so far
-// under the shelf at these places off the shelf's face, west of it negative, each spot so wide, from a camera so far
-// north of the side wall and so high; the most the read may step across the face beyond its slope either side, as a
-// share of what it reads under the shelf, and a byte: the known limit, a cell reached only round a corner
-// (docs/plan.md 5), a little over the level the reach holds; in blocks.
+// The shelf's end against a side wall of a block of one model, its texture alike on every block where stone's turns by
+// the block's place, so the spots read the same wherever the pad lies; the shelf running so far north of the pad's
+// centre to it, a red light so far west of the shelf's face, so high, under its top, and so far north of the pad's
+// centre; the side wall read so far under the shelf at these places off the shelf's face, west of it negative, each
+// spot so wide, from a camera so far north of the side wall and so high; the most the read may step across the face
+// beyond its slope either side, as a share of what it reads under the shelf, and a byte: the known limit, a cell
+// reached only round a corner (docs/plan.md 5), a little over the level the reach holds; in blocks.
+const SHELF_END_WALL = "light_gray_concrete";
 const SHELF_END_NORTH = 3;
 const SHELF_END_LIGHT = [1.5, 1.3, 1.5];
 const SHELF_END_UNDER = 0.05;
 const SHELF_END_OFF = [-0.18, -0.06, 0.06, 0.18];
 const SHELF_END_SPOT = 0.03;
 const SHELF_END_CAMERA = [2.5, 1.8];
-const SHELF_END_STEP = 0.25;
+const SHELF_END_STEP = 0.18;
 // A lectern facing east lit by a red strip facing up a 32nd over the pad, in turn in the block east, north and south of
 // it, along it; the face of its post towards the strip read at these heights over the pad and places along it, each
 // spot so wide, from a camera so far out from the lectern's middle and so high; the post's half width; the least share
@@ -208,6 +210,8 @@ const LECTERN_LIT_SHARE = 0.88;
 const MIRROR_STAIRS = ["smooth_quartz_stairs[facing=east,half=bottom,shape=outer_left]",
   "smooth_quartz_stairs[facing=east,half=bottom,shape=outer_right]"];
 const MIRROR_STAIRS_AT = [2, 2];
+// The version whose setblock shapes stairs by their neighbours, setting both of the mirrored stairs straight.
+const RESHAPING_STAIRS = "1.21.1-";
 const MIRROR_EDGE = [3, 1, 1];
 const MIRROR_STAIRS_LIGHT = [3.5, 3.5];
 const MIRROR_STAIRS_SPOTS = [3.05, 3.15, 3.25];
@@ -780,8 +784,8 @@ function checkPartialShelfEnd(node, centre) {
   const face = Math.floor(centre[0]) + WALL_EAST;
   const edge = face - 1;
   const [y, z] = [Math.floor(centre[1]), Math.floor(centre[2])];
-  fillBlocks(node, wallBlocks(centre), "stone");
-  fillBlocks(node, `${edge - SHELF_END_NORTH} ${y} ${z + 1} ${edge} ${y + WALL_HIGH - 1} ${z + 1}`, "stone");
+  fillBlocks(node, wallBlocks(centre), SHELF_END_WALL);
+  fillBlocks(node, `${edge - SHELF_END_NORTH} ${y} ${z + 1} ${edge} ${y + WALL_HIGH - 1} ${z + 1}`, SHELF_END_WALL);
   fillBlocks(node, `${edge} ${y + SHELF_HIGH} ${z - SHELF_END_NORTH} ${edge} ${y + SHELF_HIGH} ${z}`, CEILINGS.slabs);
   const spots = Object.fromEntries(SHELF_END_OFF.map((off, at) => [`s${at}`,
     [edge + off, centre[1] + SHELF_HIGH - SHELF_END_UNDER, z + 1 - SURFACE]]));
@@ -871,8 +875,10 @@ function checkPartialMirrors(node, centre) {
   const [east, off] = MIRROR_STAIRS_AT;
   send(node, `?server setblock ${x + east} ${y} ${z - off} minecraft:${MIRROR_STAIRS[0]}; `
     + `?server setblock ${x + east} ${y} ${z + off} minecraft:${MIRROR_STAIRS[1]}`);
-  const shapes = [-off, off].map((side) => must(node, `block ${x + east},${y},${z + side}`).props.shape);
-  const outer = shapes.join() === "outer_left,outer_right";
+  const set = [-off, off].map((side) => must(node, `block ${x + east},${y},${z + side}`));
+  const shapes = set.map((block) => `${block.id} ${block.props?.shape}`);
+  const outer = set.every((block, at) => holds(block, MIRROR_STAIRS[at]));
+  const reshaped = node.startsWith(RESHAPING_STAIRS) && set.every((block) => block.props?.shape === "straight");
   const [edgeEast, edgeHigh, edgeOff] = MIRROR_EDGE;
   for (const side of [-edgeOff, edgeOff]) {
     const block = `${x + edgeEast} ${y + edgeHigh} ${z + side}`;
@@ -899,13 +905,13 @@ function checkPartialMirrors(node, centre) {
   fillBlocks(node, `${x - MIRROR_GLASS_WEST} ${y} ${z} ${x - MIRROR_GLASS_WEST} ${y} ${z}`, RED_GLASS);
   const coloured = mirrorPairs(node, centre, overLectern, lecternSpots);
   const tinted = volumesOf(must(node, "luminel:status")).coloured;
-  if (outer) {
-    expect(stairs.lit >= MIRROR_STAIRS_LIT && stairs.most <= MIRROR_STAIRS_SAME,
-      "the pad beside an outer corner of stairs reads as beside its mirror image under a mirrored shadow edge",
-      `the pairs ${stairs.rises.map(([a, b]) => `+${a} and +${b}`).join(", ")}`);
-  } else {
+  if (reshaped) {
     skip("partial-blocks mirrored stairs", "this version's setblock shapes stairs by their neighbours",
       `set as ${shapes.join(" and ")}`);
+  } else {
+    expect(outer && stairs.lit >= MIRROR_STAIRS_LIT && stairs.most <= MIRROR_STAIRS_SAME,
+      "the pad beside an outer corner of stairs reads as beside its mirror image under a mirrored shadow edge",
+      `set as ${shapes.join(" and ")}; the pairs ${stairs.rises.map(([a, b]) => `+${a} and +${b}`).join(", ")}`);
   }
   expect(lectern.lit >= LIT && lectern.most < STILL,
     "the pad north of a lectern lit from the north reads as south of it lit from the south",

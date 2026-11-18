@@ -2046,7 +2046,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   shadow a little there. Shutting the gap in plain volumes too would put the second layer in every volume, doubling
   every volume's room in the atlas, for a leak the old blend has always had.
 
-  A cell reached only round a corner steps the read at the face between two cells that reach each other. Where a shelf
+  A cell reached only round a corner darkens a band beside the face between two cells that reach each other. Where a
+  shelf
   of bottom slabs ends against a side wall, the air under the shelf reaches the slab's cell over it only straight up,
   through the slab, and not at all, while the air before the shelf reaches it up and over (B to D to C):
 
@@ -2055,17 +2056,22 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
              [ B  air ][ A  air                   ]   side wall behind, the shelf's face between B and A
 
   so the side wall, read just under the shelf with a light under its top before it, counts the slab's dark cell from
-  before the face and not from under it: 0.873 against 1 at 0.05 under the shelf, 0.933 at 0.25 and 0.987 at 0.45, a
-  step of 13% fading over half a block, where with every cell reached it reads 0.873 either side; a free-standing closed
-  door's plate end and a slab ceiling's or a balcony's edge beside a wall do the same. In `partial-blocks` the side wall
-  steps by 3 to 17 beyond its slope there from run to run on the three nodes, where ef56ef1 stepped by 0 on 1.21.11
-  NeoForge: this is a regression against main, traded for what the reach buys against ef56ef1, the seam at an open
+  before the face and not from under it: 0.05 under the shelf it reads 0.873 at the face against 1 under the shelf,
+  rising to 0.901, 0.927 and 0.953 at 0.1, 0.2 and 0.3 before it and to 1 half a block before it (0.933 at the face
+  0.25 under), where with every cell reached it reads 0.873 either side; a free-standing closed door's plate end and a
+  slab ceiling's or a balcony's edge beside a wall do the same. In a replay of 50ad99b on 26.3 by a mod using Luminel,
+  the side wall 1.9 blocks up read 39 to 43 of red out to 0.3 past the shelf's edge against 50 to 51 under it, a band
+  about 10 lower. In `partial-blocks`, whose walls there are light grey concrete, the side wall 0.05 under the shelf
+  reads +72 and +66 before the face and +71 and +67 under it, a step of 10 beyond its slope, alike in five fresh worlds
+  on 1.21.11 and on 26.3 and 1.21.1 (+68 there); with stone walls, whose texture turns four ways by the block's place,
+  each side read +78 and +73 or +71 and +66 by where the pad lay, steps of 3 to 17, and ef56ef1 stepped by 0 in one
+  such run. This is a regression against main, traded for what the reach buys against ef56ef1, the seam at an open
   doorway gone (a step of -15 on ef56ef1, 2 now), mirrored stairs alike under a shadow edge (0 against 13 on ef56ef1, 17
   and 17 now) and the pad either side of a lectern lit from over it too (58 against 69, 58 and 58), and the read outside
   the one filtered texel down from 27 texels chained three deep to 5. The cure, blending a place's reach toward its
   neighbour's, is a smoothing, not a model: it needs every cell's mask round a place where the read now needs one, and a
-  flag per block for the one read, which no longer fits beside the 26 bits. `partial-blocks` bounds the step at a
-  quarter of the wall's reading.
+  flag per block for the one read, which no longer fits beside the 26 bits. `partial-blocks` bounds the step at 0.18
+  of the wall's reading and a byte.
 
   And a step lower than the cell a place is read in leaves a band behind it from a light below its top: with a strip
   facing every way a 32nd over the floor before a row of bottom slabs, the slab's cell, its open half seeing over the

@@ -332,18 +332,19 @@ the build: change the example and its copy together, and the guide's prose with 
   up on the pad two blocks before it, takes as much light as without the shelf (+70 against +69; +60 with the cells
   joined within the eight a place reads, which read the slabs round through the room). Where the shelf ends against a
   side wall, lit from a light under its top before it, the side wall just under the shelf steps across the shelf's face
-  no more than a quarter of its reading and a byte: the known limit of a cell reached only round a corner. A lectern's
-  post beside a strip on the floor in the block east, north or south of it takes at least 0.88 of what it takes with
-  shadows off on each side (0.95 on each; 0.82 with its open point within the post, and from the south with it on the
-  post's north side). The pad beside an outer corner of stairs under a block's shadow edge reads as beside its mirror
-  image within 3 (+17, +12, +9 on both; 0 against 13 on ef56ef1; 1.21.1's setblock shapes stairs by their neighbours, so
-  there they are left out), and the pad north of a lectern facing east as south of it, lit from over the plane between,
-  red glass in the volume too, and lit from the north as south of it from the south. The tops of a row of slabs and
-  stair treads beside a light read as with shadows off (0). The `walls` wall over snow one, four and seven layers deep,
-  bottom slabs, paths and closed bottom trapdoors reads as over the bare pad 0.1, 0.25 and 0.4 over each top (0; with
-  part-filled cells closed, as 47a58ce had them, -136, -143 and -41 over a snow layer). A threshold closing cells at
-  least half filled held those floors: the filter reads the cell above once a place is past its cell's middle, so only a
-  block whose top lies under the middle can band.
+  no more than 0.18 of its reading and a byte: the known limit of a cell reached only round a corner (10, alike in five
+  fresh worlds, its walls light grey concrete: stone's texture turns by the block's place, so its spots read 3 to 17 by
+  where the pad lay). A lectern's post beside a strip on the floor in the block east, north or south of it takes at
+  least 0.88 of what it takes with shadows off on each side (0.95 on each; 0.82 with its open point within the post, and
+  from the south with it on the post's north side). The pad beside an outer corner of stairs under a block's shadow edge
+  reads as beside its mirror image within 3 (+17, +12, +9 on both; 0 against 13 on ef56ef1), set as the outer corners
+  asked, or skipped on 1.21.1 where its setblock sets both straight, and the pad north of a lectern facing east as south
+  of it, lit from over the plane between, red glass in the volume too, and lit from the north as south of it from the
+  south. The tops of a row of slabs and stair treads beside a light read as with shadows off (0). The `walls` wall over
+  snow one, four and seven layers deep, bottom slabs, paths and closed bottom trapdoors reads as over the bare pad 0.1,
+  0.25 and 0.4 over each top (0; with part-filled cells closed, as 47a58ce had them, -136, -143 and -41 over a snow
+  layer). A threshold closing cells at least half filled held those floors: the filter reads the cell above once a place
+  is past its cell's middle, so only a block whose top lies under the middle can band.
 - `end`: a strip shaded from its nearest point, the end, only grazed the wall (+0). `cove`: a strip lit from half a
   block over itself lit the wall brightest half a block up (+67 against +79). `housing`: +0 on the carpet and +85
   beside it; with the lift given to every surface turned the strip's way the carpet read +165. `corner`: +83, +70 and
