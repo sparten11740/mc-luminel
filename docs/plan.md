@@ -1988,7 +1988,11 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   without it. Its first build left a function every partial frame calls inside the new define, so a frame with partial
   volumes and no wrapping one failed to compile and the client crashed at start, which no unit test caught: a test now
   preprocesses every core shader under every set of defines its pipelines and headers choose among and holds each
-  call of Luminel's functions, by name and number of arguments, to a definition above it.
+  call of Luminel's functions, by name and number of arguments, to a definition above it. A place within a block of a
+  wrapping cell read the side texels of all eight cells round it, for every light that may shadow it; as wrapping
+  cells are few and seldom side by side, each cell's mask now names, in its last five bits, the one wrapping cell
+  within a block of it by its step, or many where two or more are, worked out as the volume is written, and the read
+  takes that cell's sides alone: exact, as only a wrapping cell's sides change the read.
 
   A known limit: a wrapping block's top reads its sides' share. A lectern's board is read half a block off its face,
   mostly in the cell over the lectern, and where that place takes the lectern's cell, about a sixteenth of its weight

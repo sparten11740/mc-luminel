@@ -89,6 +89,8 @@ the build: change the example and its copy together, and the guide's prose with 
   in its open part, fewer than the most kept, and a lectern's on its mirror planes, the shapes whose open part wraps a
   core (a lectern, an end portal frame with its eye, a piston head) and their points on each side (an empty half's
   its open points), a lectern's shadow behind it by its share on that side, its lit side unshadowed, alike either way,
+  each cell's mask naming the one wrapping cell within a block of it, or many (lecterns side by side, a lectern beside a
+  piston head, read as the oracle says),
   a strip standing in there taking its block's light out as far as its shadowed light replaces it (the stand-in base
   held to the shader's text line for line), the board over its post read where pixels read it, its places from the
   game's own lectern model, by its sides' share, the shader's side share the one the test reads by, a volume too tall
@@ -774,8 +776,9 @@ the build: change the example and its copy together, and the guide's prose with 
   and no place under a slab or a trapdoor or past a door's plate reads beyond it; a cell whose open part wraps its
   shape (`BlockShapes.wraps`) keeps its share for each side of x and z too, in a third layer, which a place within a
   block of one (bit 26 of its own cell's mask) reads by the side it lies on, toward the four's mean within a quarter
-  block of its middle (`luminelSideShare`); a light within a shape shines from just past the nearest face of its box
-  that leads out; and
+  block of its middle (`luminelSideShare`), the mask's bits 27 to 31 naming that cell by its step, or many where two or
+  more lie within a block, so a place reads only that cell's sides; a light within a shape shines from just past the
+  nearest face of its box that leads out; and
   `render/VisibilityVolumes` the volumes a renderer keeps (by the `DrawnLight` object, which stays the same while a
   light is placed), worked out again only as a light moves an eighth of a block or a block in its box changes, within a
   millisecond a frame, packed into one RGBA8 texture by `render/VisibilityAtlas`, with each light's entry for the

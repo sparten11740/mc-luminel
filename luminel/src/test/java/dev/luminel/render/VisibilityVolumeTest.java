@@ -75,6 +75,11 @@ class VisibilityVolumeTest {
      */
     private static final int WRAPPING_NEAR = 1 << Integer.parseInt(inShader(
         "const int LUMINEL_WRAPPING_NEAR = 1 << (\\d+);")[0]);
+    /** Where a mask names its one wrapping cell, and the name for many, as the shader reads them. */
+    private static final int WRAPPING_SHIFT = Integer.parseInt(inShader(
+        "const int LUMINEL_WRAPPING_SHIFT = (\\d+);")[0]);
+    private static final int WRAPPING_MANY = Integer.parseInt(inShader(
+        "const int LUMINEL_WRAPPING_MANY = (\\d+);")[0]);
     private static final double SIDES_FADE = Double.parseDouble(inShader(
         "const float LUMINEL_SIDES_FADE = ([0-9.]+);")[0]);
     private static final int ONE_SHARE = -1;
@@ -112,6 +117,8 @@ class VisibilityVolumeTest {
     private final int doorSouth = shapes.nameOf(new byte[] {0, 0, 13, 16, 16, 16});
     /** A lectern's base and post, and a dirt path. */
     private final int lectern = shapes.nameOf(new byte[] {0, 0, 0, 16, 2, 16, 4, 2, 4, 12, 14, 12});
+    /** A piston head facing north, whose open part wraps its arm. */
+    private final int piston = shapes.nameOf(new byte[] {0, 0, 0, 16, 16, 4, 6, 6, 4, 10, 10, 16});
     private final int path = shapes.nameOf(new byte[] {0, 0, 0, 16, 15, 16});
     /** The shapes the random scenes scatter. */
     private final int[] kinds = {bottomSlab, topSlab, stairs, doorClosed, doorOpen, snow, deepSnow, trapdoor,
@@ -758,6 +765,40 @@ class VisibilityVolumeTest {
     }
 
     @Test
+    void eachCellsMaskNamesTheOneWrappingCellWithinABlockOrMany() {
+        fill(-8, Y - 1, -8, 8, Y - 1, 8);
+        shape(0, Y, 0, 0, Y, 0, lectern);
+        shape(4, Y, 0, 4, Y, 0, lectern);
+        shape(5, Y, 0, 5, Y, 0, lectern);
+        shape(-4, Y, 0, -4, Y, 0, lectern);
+        shape(-4, Y, 1, -4, Y, 1, piston);
+        VisibilityVolume volume = worked(point(0.5, Y + 2.5, 0.5, 8));
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                int mask = cellTexel(volume, cellOf(volume, dx, Y + 1, dz), 1);
+                boolean near = Math.abs(dx) <= 1 && Math.abs(dz) <= 1;
+                assertEquals(near, (mask & WRAPPING_NEAR) != 0, "a cell " + dx + ", 1, " + dz + " from a lectern");
+                assertEquals(near ? -dx + 1 + 9 * (-dz + 1) : 0, near ? mask >>> WRAPPING_SHIFT : 0,
+                    "named by its step to the lectern, from " + dx + ", 1, " + dz);
+            }
+        }
+        for (int[] between : new int[][] {{4, 0}, {5, 0}, {4, 1}, {-4, 0}, {-4, 1}, {-5, 1}}) {
+            int mask = cellTexel(volume, cellOf(volume, between[0], Y, between[1]), 1);
+            assertEquals(WRAPPING_MANY, mask >>> WRAPPING_SHIFT, "a cell within a block of two wrapping cells, at "
+                + Arrays.toString(between) + ", names many");
+        }
+        for (double x = -5.9; x < 6.9; x += 0.3) {
+            for (double z = -1.4; z < 2.4; z += 0.3) {
+                for (double up : new double[] {0.2, 0.6, 0.95}) {
+                    double[] p = {x, Y + up, z};
+                    assertArrayEquals(expectedRead(volume, p), shaderRead(volume, p, true), 1e-4,
+                        "at " + Arrays.toString(p) + ", by the one wrapping cell named, or each of many");
+                }
+            }
+        }
+    }
+
+    @Test
     void standingInBehindALecternTheBlocksLightGoesAsFarAsTheShadowedLightReplacesIt() {
         fill(-8, Y - 1, -8, 8, Y - 1, 8);
         fill(-1, Y + 3, 1, 0, Y + 3, 1);
@@ -864,9 +905,13 @@ class VisibilityVolumeTest {
         }
         assertTrue(OCCLUSION.contains("ivec3 near = min(least + step + ivec3(0, 0, up), size - 1);")
             && OCCLUSION.contains("luminelVolumeCellTexel(near, size, columns, corner, 2 * layerRows)")
-            && OCCLUSION.contains("float side = luminelSideShare(sides, at.xz - vec2(near.xz) - 0.5);"),
-            "the shader reads a wrapping cell's sides from the third layer, from its middle held within the box, as"
-                + " shaderRead here does");
+            && OCCLUSION.contains("float side = luminelSideShare(sides, at.xz - vec2(near.xz) - 0.5);")
+            && OCCLUSION.contains("int named = (mask >> LUMINEL_WRAPPING_SHIFT) & 31;")
+            && OCCLUSION.contains("ivec3 wrapped = own + ivec3(named % 3, (named / 3) % 3, named / 9) - 1;")
+            && OCCLUSION.contains("if (wrappingNear && (named == LUMINEL_WRAPPING_MANY "
+                + "|| least + step + ivec3(0, 0, up) == wrapped)) {"),
+            "the shader reads a wrapping cell's sides from the third layer, from its middle held within the box, the"
+                + " one cell its own cell's mask names or each of many, as shaderRead here does");
         assertEquals(0.5, Double.parseDouble(inShader("const float LUMINEL_SIDES_WHOLE = 1.0 - ([0-9.]+) / 255.0;")[0]),
             "a third layer's byte read as whole half a level short of 255, so only a texel of 255s is one share, as"
                 + " ONE_SHARE here");
@@ -1268,7 +1313,10 @@ class VisibilityVolumeTest {
             double open = (texel >> (volume.coloured ? 24 : 8) & TEXEL_FULL) / 255.0;
             double[] channels = new double[3];
             Arrays.setAll(channels, c -> (texel >> (volume.coloured ? 8 * c : 0) & TEXEL_FULL) / 255.0);
-            int sides = (mask & WRAPPING_NEAR) != 0 ? cellTexel(volume, near, 2) : ONE_SHARE;
+            int named = mask >>> WRAPPING_SHIFT & WRAPPING_MANY;
+            int[] wrapped = {own[0] + named % 3 - 1, own[1] + named / 3 % 3 - 1, own[2] + named / 9 - 1};
+            boolean read = (mask & WRAPPING_NEAR) != 0 && (named == WRAPPING_MANY || Arrays.equals(near, wrapped));
+            int sides = read ? cellTexel(volume, near, 2) : ONE_SHARE;
             if (sides != ONE_SHARE) {
                 double side = sideShare(sideBytes(sides), at, near, volume);
                 Arrays.setAll(channels, c -> side * (volume.coloured ? channels[c] : open));
@@ -1363,6 +1411,11 @@ class VisibilityVolumeTest {
     private static double smoothstep(double from, double to, double x) {
         double t = Math.clamp((x - from) / (to - from), 0, 1);
         return t * t * (3 - 2 * t);
+    }
+
+    /** A block's cell in a volume, by its world coordinates. */
+    private static int[] cellOf(VisibilityVolume volume, int x, int y, int z) {
+        return new int[] {x - volume.leastX, y - volume.leastY, z - volume.leastZ};
     }
 
     /** A shader source file, or any other text file, on the class path, as text. */

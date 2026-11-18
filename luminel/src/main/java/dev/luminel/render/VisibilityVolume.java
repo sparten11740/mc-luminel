@@ -89,6 +89,15 @@ final class VisibilityVolume {
     private static final int ALL_NEIGHBOURS = (1 << NEIGHBOURS.length) - 1;
     /** A mask's bit past its neighbours': a cell round this one or this one wraps its shape, read by its sides. */
     private static final int WRAPPING_NEAR = 1 << NEIGHBOURS.length;
+    /**
+     * Where a mask's last bits begin, past {@link #WRAPPING_NEAR}: which cell round this one, or this one, wraps its
+     * shape, by its step from this one numbered x fastest (13 for this one), or {@link #WRAPPING_MANY} where two or
+     * more do, so the shader reads only that cell by its sides.
+     */
+    private static final int WRAPPING_SHIFT = NEIGHBOURS.length + 1;
+    private static final int WRAPPING_MANY = 31;
+    /** The cells round one and the cell itself, a block a side. */
+    private static final int AROUND_CELLS = 27;
     /** The steps from a cell's least neighbour to its greatest, along each axis. */
     private static final int[] AROUND = {2, 2, 2};
     /** The one point a cell's share is seen from, unless its block is filled in part: its middle. */
@@ -173,11 +182,11 @@ final class VisibilityVolume {
      */
     private boolean wrapping;
     /**
-     * In a wrapping box, while its texels are written, whether a wrapping cell lies within a block of each cell, and
-     * the scratch spreading them; kept for the next box as large until the volume rests ({@link #letSpareGo}).
+     * In a wrapping box, while its texels are written, which wrapping cell lies within a block of each cell: none (0),
+     * the one by its step numbered as {@link #WRAPPING_SHIFT} says plus one, or {@link #WRAPPING_MANY} plus one; kept
+     * for the next box as large until the volume rests ({@link #letSpareGo}).
      */
     private byte[] wrappingNear = NO_SHAPES;
-    private byte[] spreadScratch = NO_SHAPES;
     /** In a wrapping box, each wrapping cell's share on each side, {@link BlockShapes#SIDES} bytes a cell. */
     private byte[] sideShares = NO_SHAPES;
     /** The shapes the grid names blocks' shapes by, as the work began. */
@@ -276,7 +285,6 @@ final class VisibilityVolume {
         if (!working()) {
             writing = null;
             wrappingNear = NO_SHAPES;
-            spreadScratch = NO_SHAPES;
         }
     }
 
@@ -1279,7 +1287,7 @@ final class VisibilityVolume {
      */
     private int pairMask(int x, int y, int z) {
         int own = index(x, y, z);
-        int near = wrapping && wrappingNear[own] != 0 ? WRAPPING_NEAR : 0;
+        int near = wrapping && wrappingNear[own] != 0 ? WRAPPING_NEAR | wrappingNear[own] - 1 << WRAPPING_SHIFT : 0;
         if (closed(flags[own]) || !shapeBetween(x - 1, y - 1, z - 1, AROUND)) {
             return ALL_NEIGHBOURS | near;
         }
@@ -1449,20 +1457,34 @@ final class VisibilityVolume {
         return sizeX * sizeY * sizeZ;
     }
 
-    /** Marks each cell a wrapping cell lies within a block of, spreading the wrapping cells along each axis in turn. */
+    /** Marks each cell with the wrapping cell that lies within a block of it, as {@link #wrappingNear} holds it. */
     private void markWrappingNear() {
         int cells = cells();
         if (wrappingNear.length < cells) {
             wrappingNear = new byte[cells];
-            spreadScratch = new byte[cells];
         }
+        Arrays.fill(wrappingNear, 0, cells, (byte) 0);
         for (int cell = 0; cell < cells; cell++) {
-            wrappingNear[cell] = (byte) (wraps(cell) ? 1 : 0);
+            if (wraps(cell)) {
+                markAround(cell);
+            }
         }
-        spread(wrappingNear, spreadScratch, 1, sizeX);
-        spread(spreadScratch, wrappingNear, sizeX, sizeY);
-        spread(wrappingNear, spreadScratch, sizeX * sizeY, sizeZ);
-        System.arraycopy(spreadScratch, 0, wrappingNear, 0, cells);
+    }
+
+    /** Marks each cell within a block of a wrapping cell with it, or with {@link #WRAPPING_MANY} if marked already. */
+    private void markAround(int wrapped) {
+        int x = wrapped % sizeX;
+        int y = wrapped / sizeX % sizeY;
+        int z = wrapped / (sizeX * sizeY);
+        for (int step = 0; step < AROUND_CELLS; step++) {
+            int nx = x - (step % 3 - 1);
+            int ny = y - (step / 3 % 3 - 1);
+            int nz = z - (step / 9 - 1);
+            if (nx >= 0 && ny >= 0 && nz >= 0 && nx < sizeX && ny < sizeY && nz < sizeZ) {
+                int cell = index(nx, ny, nz);
+                wrappingNear[cell] = (byte) (wrappingNear[cell] == 0 ? step + 1 : WRAPPING_MANY + 1);
+            }
+        }
     }
 
     /** Spreads each mark to the cells either side of it along one axis, its cells {@code stride} apart. */

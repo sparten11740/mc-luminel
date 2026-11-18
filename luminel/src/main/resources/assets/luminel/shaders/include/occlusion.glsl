@@ -142,6 +142,10 @@ const int LUMINEL_EIGHT_CELLS = 13851;
 // A cell mask's bit past its 26 neighbours': a cell round this one, or this one, wraps its shape, as round a
 // lectern's post, and keeps its share for each side in a third layer (render.VisibilityVolume.WRAPPING_NEAR).
 const int LUMINEL_WRAPPING_NEAR = 1 << 26;
+// Where a cell mask's last bits begin: which cell round it, or itself, wraps its shape, by its step from it numbered x
+// fastest (13 for itself), or LUMINEL_WRAPPING_MANY where two or more do (render.VisibilityVolume.WRAPPING_SHIFT).
+const int LUMINEL_WRAPPING_SHIFT = 27;
+const int LUMINEL_WRAPPING_MANY = 31;
 // A third layer's byte at or past which a cell keeps no share for each side, all four whole: its one share is read.
 const float LUMINEL_SIDES_WHOLE = 1.0 - 0.5 / 255.0;
 // How far from a wrapping cell's middle along x and z together, in cells, a place reads its sides alone; nearer, the
@@ -190,6 +194,8 @@ vec3 luminelVolumePartial(vec3 cell, int sizeAndColumns, int rectangle, bool col
     bool wrappingNear = false;
 #ifdef WRAPPING_VOLUMES
     wrappingNear = (mask & LUMINEL_WRAPPING_NEAR) != 0;
+    int named = (mask >> LUMINEL_WRAPPING_SHIFT) & 31;
+    ivec3 wrapped = own + ivec3(named % 3, (named / 3) % 3, named / 9) - 1;
 #endif
     if (!wrappingNear && (mask & others) == others) {
         if (coloured) {
@@ -226,7 +232,7 @@ vec3 luminelVolumePartial(vec3 cell, int sizeAndColumns, int rectangle, bool col
             }
 #ifdef WRAPPING_VOLUMES
             ivec3 near = min(least + step + ivec3(0, 0, up), size - 1);
-            if (wrappingNear) {
+            if (wrappingNear && (named == LUMINEL_WRAPPING_MANY || least + step + ivec3(0, 0, up) == wrapped)) {
                 vec4 sides = luminelVolumeTexelAt(luminelVolumeCellTexel(near, size, columns, corner, 2 * layerRows));
                 if (any(lessThan(sides, vec4(LUMINEL_SIDES_WHOLE)))) {
                     float side = luminelSideShare(sides, at.xz - vec2(near.xz) - 0.5);
