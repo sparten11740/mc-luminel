@@ -86,13 +86,13 @@ the build: change the example and its copy together, and the guide's prose with 
   coloured, anywhere in the box and past it, either side of every cell's middle alike, the filtered read among them,
   the old blend where a place's own cell reaches all eight, a place within a solid cell reading every open one round
   it, an open doorway without a seam, the wall under a shelf of slabs reading none of them, every shape's open points
-  in its open part and a lectern's on its mirror planes, the texels written within the budget as in one go, and the
-  known limits pinned: a band behind a low step, a step where a cell is reached only round a corner, and a gap between
-  solid blocks meeting along an edge shut beside a part-filled block), the shapes' names, open quarters, open shares
-  and open points, glass's tint from its sprite, how they are kept (entries, the frame's budget, worked out again only
-  as a light moves or a block in its box changes, the old one shown meanwhile and uploaded whole as the texture is made
-  again or the volumes packed again while the next is written, glass placed or broken among them, kept a while once
-  not drawn), where they lie
+  in its open part, fewer than the most kept, and a lectern's on its mirror planes, the texels written within the
+  budget as in one go, the shader's cube of eight cells, and the known limits pinned: a band behind a low step, a step
+  where a cell is reached only round a corner, and a gap between solid blocks meeting along an edge shut beside a
+  part-filled block), the shapes' names, open quarters, open shares and open points, glass's tint from its sprite, how
+  they are kept (entries, the frame's budget, worked out again only as a light moves or a block in its box changes,
+  the old one shown meanwhile and uploaded whole as the texture is made again or the volumes packed again while the
+  next is written, glass placed or broken among them, kept a while once not drawn), where they lie
   in their texture (shelves, reuse, growth) and the mask of where each light round the camera may be shadowed (clear
   only where every place reads all of the light, planes kept as lights come and go), where a backend whose shadows
   count a light's own block draws a strip from

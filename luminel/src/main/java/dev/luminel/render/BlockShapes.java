@@ -32,8 +32,11 @@ final class BlockShapes {
     private static final int CUBES = SIXTEENTHS * SIXTEENTHS * SIXTEENTHS;
     /** How much farther than the nearest, in squared blocks, an open cube's middle may lie and count as as near. */
     private static final double TIED = 1e-9;
-    /** The most open points a shape keeps. */
-    private static final int MOST_POINTS = 32;
+    /**
+     * The most open points a shape keeps, the first by number; no vanilla shape has as many, which would cost it its
+     * mirror symmetry.
+     */
+    static final int MOST_POINTS = 32;
 
     /** Each shape's boxes, by its name less one. */
     private final List<byte[]> boxes = new ArrayList<>();

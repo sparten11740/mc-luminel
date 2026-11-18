@@ -5,7 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.luminel.lights.DrawnLight;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -14,6 +18,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -30,7 +36,8 @@ import org.junit.jupiter.api.Test;
  * middle alike, the old blend where no block is filled in part, a place within a solid cell reading every open one
  * round it, and the known limits: a low step before a light under its top leaves a band behind it, a cell reached only
  * round a corner steps at the face between two cells that reach each other, and a gap between two solid blocks meeting
- * along an edge, which the old blend reads through, is shut beside a block filled in part.
+ * along an edge, which the old blend reads through, is shut beside a block filled in part; and the shader's cube of
+ * eight cells.
  */
 class VisibilityVolumeTest {
     /** The height the tests' lights hang at, in the middle of a section. */
@@ -46,6 +53,9 @@ class VisibilityVolumeTest {
     private static final int TEXEL_FULL = 255;
     /** A block's sixteenth cubes along an edge. */
     private static final int SIXTEENTHS = 16;
+    /** The shaders' include reading the volumes, and its cube of eight cells as bits among a cell's neighbours. */
+    private static final String OCCLUSION_INCLUDE = "/assets/luminel/shaders/include/occlusion.glsl";
+    private static final int EIGHT_CELLS = shaderConstant("LUMINEL_EIGHT_CELLS");
 
     /** The shapes the tests' grids name blocks' shapes by, and the names of those the tests place. */
     private final BlockShapes shapes = new BlockShapes();
@@ -543,6 +553,8 @@ class VisibilityVolumeTest {
             }
         }
         for (byte[] shape : boxes) {
+            assertTrue(shapes.openPoints(shapes.nameOf(shape)).length < BlockShapes.MOST_POINTS,
+                "the open points of " + Arrays.toString(shape) + " short of the most kept, so none is cut");
             for (double[] point : shapes.openPoints(shapes.nameOf(shape))) {
                 assertTrue(!within(shape, point), "an open point of " + Arrays.toString(shape) + " within it: "
                     + Arrays.toString(point));
@@ -660,6 +672,15 @@ class VisibilityVolumeTest {
         assertArrayEquals(expectedRead(beside, p), shaderRead(beside, p, true), 1e-4, "beside a slab, shut");
         assertTrue(Math.abs(oldBlend(beside, p)[0] - shaderRead(beside, p, true)[0]) > 0.01,
             "where the old blend reads otherwise");
+    }
+
+    @Test
+    void theShadersCubeOfEightShiftedByItsLeastCellsNumberHoldsThePlacesOtherSevenCells() {
+        for (int corner = 0; corner < 8; corner++) {
+            int[] from = {corner & 1, corner >> 1 & 1, corner >> 2};
+            assertEquals(othersCellByCell(from), othersOf(from), "from " + Arrays.toString(from));
+            assertEquals(7, Integer.bitCount(othersOf(from)), "seven cells but the place's own");
+        }
     }
 
     @Test
@@ -922,14 +943,40 @@ class VisibilityVolumeTest {
         double[] at = cellsOf(volume, place);
         int[] least = leastOf(at);
         int[] own = ownOf(at);
-        int mask = cellTexel(volume, own, 1);
+        int others = othersOf(new int[] {least[0] - own[0] + 1, least[1] - own[1] + 1, least[2] - own[2] + 1});
+        return (cellTexel(volume, own, 1) & others) == others;
+    }
+
+    /**
+     * The bits of a place's eight cells but its own among its own cell's neighbours, as the shader finds them: the
+     * shader's cube of eight shifted by the number of the least, {@code from} its own cell's least neighbour.
+     */
+    private static int othersOf(int[] from) {
+        int eight = EIGHT_CELLS << from[0] + 3 * from[1] + 9 * from[2];
+        return eight & 0x1FFF | eight >> 14 << 13;
+    }
+
+    /** The same bits found cell by cell. */
+    private static int othersCellByCell(int[] from) {
+        int others = 0;
         for (int corner = 0; corner < 8; corner++) {
-            int[] near = {least[0] + (corner & 1), least[1] + (corner >> 1 & 1), least[2] + (corner >> 2)};
-            if (!reaches(mask, near[0] - own[0], near[1] - own[1], near[2] - own[2])) {
-                return false;
-            }
+            int[] away = {from[0] - 1 + (corner & 1), from[1] - 1 + (corner >> 1 & 1), from[2] - 1 + (corner >> 2)};
+            int number = away[0] + 1 + 3 * (away[1] + 1) + 9 * (away[2] + 1);
+            others |= number == 13 ? 0 : 1 << number - (number > 13 ? 1 : 0);
         }
-        return true;
+        return others;
+    }
+
+    /** A constant int of the shaders' occlusion include, as it declares it. */
+    private static int shaderConstant(String name) {
+        try (InputStream in = VisibilityVolumeTest.class.getResourceAsStream(OCCLUSION_INCLUDE)) {
+            Matcher found = Pattern.compile("const int " + name + " = (\\d+);")
+                .matcher(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+            assertTrue(found.find(), name + " in " + OCCLUSION_INCLUDE);
+            return Integer.parseInt(found.group(1));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /** Whether a cell's mask holds the neighbour so many steps away along x, y and z; the cell itself, always. */
