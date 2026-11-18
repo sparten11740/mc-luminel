@@ -4,6 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import dev.luminel.lights.DrawnLight;
 import java.io.IOException;
 import java.io.InputStream;
@@ -923,17 +927,42 @@ class VisibilityVolumeTest {
 
     /**
      * Where the shader reads the volume for a point so far along the top of a lectern's board facing north, from its
-     * north edge to its south: the model's top face, sixteenths from y 16, z 3 to 16, turned 22.5 degrees about x
-     * round the block's middle, raised so high toward the north, then half a block less a 64th along its normal.
+     * north edge to its south: the top face of the turned box of the game's own model (facing north unturned, as its
+     * blockstate has it), turned about x round its origin by its angle, right-handed as the game bakes it, then half a
+     * block less a 64th along that face's turned normal.
      */
     private static double[] boardPlace(double along) {
-        double turn = Math.toRadians(22.5);
-        double y = 8;
-        double z = -5 + 13 * along;
-        double[] normal = {0, Math.cos(turn), -Math.sin(turn)};
+        JsonObject board = null;
+        for (JsonElement element : modelOf("lectern").getAsJsonArray("elements")) {
+            board = element.getAsJsonObject().has("rotation") ? element.getAsJsonObject() : board;
+        }
+        JsonObject turn = board.getAsJsonObject("rotation");
+        assertEquals("x", turn.get("axis").getAsString(), "the lectern's board turned about x");
+        JsonObject north = JsonParser.parseString(shaderSource("/assets/minecraft/blockstates/lectern.json"))
+            .getAsJsonObject().getAsJsonObject("variants").getAsJsonObject("facing=north");
+        assertTrue(!north.has("y") && !north.has("x"), "a lectern facing north drawn as its model stands");
+        double angle = Math.toRadians(turn.get("angle").getAsDouble());
+        double[] origin = sixteenths(turn.getAsJsonArray("origin"));
+        double[] from = sixteenths(board.getAsJsonArray("from"));
+        double[] to = sixteenths(board.getAsJsonArray("to"));
+        double y = to[1] - origin[1];
+        double z = from[2] + (to[2] - from[2]) * along - origin[2];
         double lift = 0.5 - 1 / 64.0;
-        return new double[] {0.5, Y + (8 + y * Math.cos(turn) + z * Math.sin(turn)) / 16 + lift * normal[1],
-            (8 - y * Math.sin(turn) + z * Math.cos(turn)) / 16 + lift * normal[2]};
+        return new double[] {0.5,
+            Y + origin[1] + y * Math.cos(angle) - z * Math.sin(angle) + lift * Math.cos(angle),
+            origin[2] + y * Math.sin(angle) + z * Math.cos(angle) + lift * Math.sin(angle)};
+    }
+
+    /** A block model of the game's own, by its name under models/block. */
+    private static JsonObject modelOf(String name) {
+        return JsonParser.parseString(shaderSource("/assets/minecraft/models/block/" + name + ".json"))
+            .getAsJsonObject();
+    }
+
+    /** A model's three numbers in sixteenths of a block, in blocks. */
+    private static double[] sixteenths(JsonArray numbers) {
+        return new double[] {numbers.get(0).getAsDouble() / 16, numbers.get(1).getAsDouble() / 16,
+            numbers.get(2).getAsDouble() / 16};
     }
 
     /** GLSL's mix: from a to b by t. */
@@ -1336,7 +1365,7 @@ class VisibilityVolumeTest {
         return t * t * (3 - 2 * t);
     }
 
-    /** A shader source file on the class path, as text. */
+    /** A shader source file, or any other text file, on the class path, as text. */
     private static String shaderSource(String path) {
         try (InputStream in = VisibilityVolumeTest.class.getResourceAsStream(path)) {
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
