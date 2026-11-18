@@ -2180,3 +2180,23 @@ it alone: the pass 2.65, 2.65 and 2.81 ms against 1.66, 1.61 and 1.67 with 3d721
 1.77, 1.80 and 2.02 against 1.74, 1.77 and 1.64; frame times by `perf 5s` 3.4, 3.2 and 3.3 ms against 2.3, 2.1 and
 2.2. Over the same floor without the pillars, where nothing is shadowed and so nothing read, frame times read the
 same over slabs as over full blocks (2.2 to 2.5 ms against 2.3 to 2.5).
+
+## Plates and the fast box, 18 Nov 2026
+
+A part-filled cell counts for nothing across a face its open box, or the place's own cell's, falls short of; a
+partial volume reads its eight cells apart only outside a cell's fast box; an outer corner of stairs holds the
+largest box of its open part (docs/plan.md 5). On 13b6e4e, a light lying on a ceiling of closed oak trapdoors
+reddened the lower room's wall 0.1, 0.3 and 0.6 under the ceiling by 41, 5 and 0 (on a full block 2, 3, 1), read over
+spots of 0.08 that keep off the room over it seen through the trapdoors' holes, and the pad within the closed door's
+block, 0.3 past the wall's face, by 9 (+85 with shadows off), on 1.21.11 NeoForge.
+
+`partial-blocks`, redness over the same spot unlit:
+
+| | a light on the trapdoors; on a full block | the pad within the closed door's block; shadows off | a light on a slab, the wall under it | the wall over each floor against the bare pad |
+|---|---|---|---|---|
+| 1.21.11 NeoForge | 0, 0, 0; 2, 3, 1 | 0; +85 | 0, 0, 0 | 0 at each |
+| 26.3 NeoForge | 0, 0, 0; 2, 3, 2 | 0; +85 | 0, 0, 0 | 0 at each |
+| 1.21.1 NeoForge, Sable 2.0.6 | 0, 0, 0; 1, 2, 1 | 0; +86 | 0, 0, 0 | 0 at each |
+
+The rest of `partial-blocks` read within a point of the section before; `walls`, `mounted`, the glass and stand-in
+checks and `quiet` held on every row, with `ship-light`, `ship-cabin` and `ship-roof` on 1.21.1 (43, 43 and 47 held).
