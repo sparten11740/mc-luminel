@@ -2279,3 +2279,29 @@ at work 1.06 and 1.08 ms a frame, and two volumes made as the strips changed col
 way in the same round on 1.21.11 (11 of 16, 1.06 ms), and both passed it played alone or after `colours`, `dim-wall` and
 `grey-wall` (16 of 16, 0.01 ms), as did c5f08d8 and 3d72194 alone: a fault of long sessions older than this change, to
 be looked into.
+
+## A lectern's sides, 18 Nov 2026
+
+A cell whose open part wraps its shape, as round a lectern's post, keeps its share for each side of x and z, which a
+place within a block of it reads by the side it lies on (docs/plan.md 5). `partial-blocks`' lectern facing north under
+a red strip facing down a block across, 3 over the block on its far side; each reading the share of what the spot takes
+with shadows off:
+
+| | the pad 0.2 past it, from the south; from the north | 0.6 past it | the base's lit edge | a post beside a strip on the floor, each side |
+|---|---|---|---|---|
+| 1.21.11 NeoForge | 0.79; 0.79 | 1.00 | 1.00 | 1.00 |
+| 26.3 NeoForge | 0.78; 0.79 | 1.00 | 1.00 | 1.00 |
+| 1.21.1 NeoForge, Sable 2.0.6 | 0.78; 0.78 | 1.00 | 1.00 | 1.00 |
+| fcdbf1b, one share round the post, 1.21.11 | 0.95; 0.95 | 1.00 | 0.90; 0.91 | 0.95 |
+| ef56ef1, one open cube north of the post, 1.21.11 | 0.77; 1.00 | 1.00 | 1.00 | 1.00 |
+
+The rest of `partial-blocks` read as before (the shelf's end a step of 10 on every row); the round's other checks held
+on every row, with `ship-light`, `ship-cabin` and `ship-roof` on 1.21.1.
+
+The pillar scene of the cost sections before, on 1.21.11 NeoForge, no other client running (load 2.7 to 3.9), each
+build in two sessions, there and back; ranges over both, in ms:
+
+| | slabs: pass | slabs: frame | full blocks: pass | full blocks: frame |
+|---|---|---|---|---|
+| fcdbf1b, one share round a wrapping cell | 2.04 to 2.12 | 2.62 to 2.81 | 1.54 to 1.69 | 2.13 to 2.42 |
+| a share for each side | 2.19 to 2.22 | 2.78 to 2.84 | 1.59 to 1.66 | 2.11 to 2.17 |
