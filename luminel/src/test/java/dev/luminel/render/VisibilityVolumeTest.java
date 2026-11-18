@@ -749,6 +749,38 @@ class VisibilityVolumeTest {
             "    return mix(dot(sides, vec4(0.25)), blend, min(apart / LUMINEL_SIDES_FADE, 1.0));",
             "}"), OCCLUSION.substring(from, OCCLUSION.indexOf("\n}", from) + 2),
             "the shader's side share as sideShare here reads it: change both together");
+        Random random = new Random(20261121L);
+        VisibilityVolume volume = worked(point(0.5, Y + 0.5, 0.5, 8));
+        for (int sample = 0; sample < 2000; sample++) {
+            double[] sides = {random.nextDouble(), random.nextDouble(), random.nextDouble(), random.nextDouble()};
+            int[] cell = {random.nextInt(volume.sizeX), random.nextInt(volume.sizeY), random.nextInt(volume.sizeZ)};
+            double[] at = {cell[0] + random.nextDouble() * 2 - 0.5, cell[1] + 0.5,
+                cell[2] + random.nextDouble() * 2 - 0.5};
+            assertEquals(asTheShaderWrites(sides, at[0] - cell[0] - 0.5, at[2] - cell[2] - 0.5),
+                sideShare(sides, at, cell, volume), 1e-9, "sideShare as the shader's lines, at " + Arrays.toString(at));
+        }
+        assertTrue(OCCLUSION.contains("ivec3 near = min(least + step + ivec3(0, 0, up), size - 1);")
+            && OCCLUSION.contains("luminelVolumeCellTexel(near, size, columns, corner, 2 * layerRows)")
+            && OCCLUSION.contains("float side = luminelSideShare(sides, at.xz - vec2(near.xz) - 0.5);"),
+            "the shader reads a wrapping cell's sides from the third layer, from its middle held within the box, as"
+                + " shaderRead here does");
+        double whole = Double.parseDouble(inShader("const float LUMINEL_SIDES_WHOLE = 1.0 - ([0-9.]+) / 255.0;")[0]);
+        assertTrue(whole > 0 && whole < 1, "a third layer's texel taken as one share only where every byte is 255,"
+            + " as ONE_SHARE here: " + whole);
+    }
+
+    /** The shader's luminelSideShare, line for line, its mix, abs, max, dot and min as GLSL's. */
+    private static double asTheShaderWrites(double[] sides, double awayX, double awayZ) {
+        double alongX = mix(sides[1], sides[0], awayX < 0.0 ? 1 : 0);
+        double alongZ = mix(sides[3], sides[2], awayZ < 0.0 ? 1 : 0);
+        double apart = Math.abs(awayX) + Math.abs(awayZ);
+        double blend = (Math.abs(awayX) * alongX + Math.abs(awayZ) * alongZ) / Math.max(apart, 1e-6);
+        return mix((sides[0] + sides[1] + sides[2] + sides[3]) * 0.25, blend, Math.min(apart / SIDES_FADE, 1.0));
+    }
+
+    /** GLSL's mix: from a to b by t. */
+    private static double mix(double a, double b, double t) {
+        return a * (1 - t) + b * t;
     }
 
     @Test

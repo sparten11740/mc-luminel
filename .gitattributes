@@ -1,0 +1,3 @@
+*.glsl text eol=lf
+*.fsh text eol=lf
+*.vsh text eol=lf
