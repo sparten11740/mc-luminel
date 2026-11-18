@@ -1,10 +1,12 @@
 package dev.luminel.render;
 
+import dev.luminel.Luminel;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.function.IntPredicate;
 
 /**
@@ -52,6 +54,18 @@ final class BlockShapes {
     private final List<double[][][]> sidePoints = new ArrayList<>();
     /** The names of the shapes seen, by their boxes. */
     private final Map<String, Integer> names = new HashMap<>();
+    /** Where the warning goes that the last name is taken. */
+    private final Consumer<String> warn;
+
+    /** Shapes named as blocks show them, warning in the log once the last name is taken. */
+    BlockShapes() {
+        this(Luminel.LOGGER::warn);
+    }
+
+    /** Shapes named as blocks show them, the warning that the last name is taken given to {@code warn}. */
+    BlockShapes(Consumer<String> warn) {
+        this.warn = warn;
+    }
 
     /**
      * The name of the shape of those boxes, in sixteenths, six bytes a box ({@link #BOX_BYTES}), named now if new;
@@ -73,6 +87,10 @@ final class BlockShapes {
         openPoints.add(openPointsOf(shape));
         sidePoints.add(within(shape, meanOpen(shape, all -> true)) ? sidePointsOf(shape) : null);
         names.put(key, boxes.size());
+        if (boxes.size() == MOST) {
+            warn.accept("Luminel has named the most block shapes it can, " + MOST
+                + ": blocks of shapes it meets from now on in this level cast no shadow");
+        }
         return boxes.size();
     }
 

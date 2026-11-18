@@ -95,8 +95,9 @@ the build: change the example and its copy together, and the guide's prose with 
   for a third layer reading its wrapping cells by one share, the texels written within the budget as in one go, the
   shader's cube of eight cells, and the known
   limits pinned: a band behind a low step, a step where a cell is reached only round a corner, and a gap between solid
-  blocks meeting along an edge shut beside a part-filled block), the shapes' names, open quarters, open shares and open
-  points, glass's tint from its sprite, how they are kept (entries, the frame's budget, worked out again only as a light
+  blocks meeting along an edge shut beside a part-filled block), the shapes' names (the last of 255 told once, none
+  after), open quarters, open shares and open points, glass's tint from its sprite, how they are kept (entries, the
+  frame's budget, worked out again only as a light
   moves or a block in its box changes, a change outside its box looked at once, the old one shown meanwhile and uploaded
   whole as the texture is made again or the volumes packed again while the next is written, glass placed or broken among
   them, kept a while once not drawn), where they lie
@@ -730,8 +731,9 @@ the build: change the example and its copy together, and the guide's prose with 
   when it last changed, with the name of each block's shape for the sections holding blocks that stop light only in
   part, a byte a block (`render/ShapedBlocks`: the shape the game's light engine asks of slabs, stairs, snow and the
   like, and a door's or trapdoor's collision shape, so a closed one stops light and an open one lets it by, named in
-  `render/BlockShapes` once each, as its boxes in sixteenths, the share of its block left open and a point in that open
-  part), and each block's tint for the few sections holding glass (`render/GlassTints`, the most
+  `render/BlockShapes` once each, at most 255 a level, the log warning once the last is taken that blocks of shapes met
+  after cast no shadow, as its boxes in sixteenths, the share of its block left open and a point in that open part),
+  and each block's tint for the few sections holding glass (`render/GlassTints`, the most
   opaque of the block's sprites times the game's tint where it stands: its hue by twice its alpha, at its brightness
   by its alpha, near-white counting as clear; every section read again as the game loads its models again; the
   sprites' means shared with the surfaces' colours, `render/SpriteMeans`),
