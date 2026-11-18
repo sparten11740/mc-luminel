@@ -53,6 +53,13 @@ class VisibilityVolumeTest {
     private static final int TEXEL_FULL = 255;
     /** A block's sixteenth cubes along an edge. */
     private static final int SIXTEENTHS = 16;
+    /**
+     * The shader's mask bit marking a wrapping cell within a block, third-layer texel for a cell kept by one share, and
+     * how near a wrapping cell's middle the four sides' mean takes over, in cells.
+     */
+    private static final int WRAPPING_NEAR = 1 << 26;
+    private static final int ONE_SHARE = -1;
+    private static final double SIDES_FADE = 0.25;
     /** The shaders' include reading the volumes, and its cube of eight cells as bits among a cell's neighbours. */
     private static final String OCCLUSION_INCLUDE = "/assets/luminel/shaders/include/occlusion.glsl";
     private static final int EIGHT_CELLS = shaderConstant("LUMINEL_EIGHT_CELLS");
@@ -684,6 +691,64 @@ class VisibilityVolumeTest {
     }
 
     @Test
+    void aLecternCastsItsShadowBehindItByTheShareOnThatSideAndReadsAsItsMirrorImage() {
+        fill(-8, Y - 1, -8, 8, Y - 1, 8);
+        shape(0, Y, 0, 0, Y, 0, lectern);
+        double high = Y + 3 - 1 / 32.0;
+        VisibilityVolume south = worked(new TestLight(0.05, high, 1.5, 0.95, high, 1.5, 8, 0, -1, 0));
+        VisibilityVolume north = worked(new TestLight(0.05, high, -0.5, 0.95, high, -0.5, 8, 0, -1, 0));
+        assertTrue(south.wrapsAt(0, Y, 0), "the lectern keeps its share by side");
+        assertEquals(0F, south.sideShareAt(0, Y, 0, 2), CLOSE, "its north side, the post between it and the strip");
+        assertEquals(1F, south.sideShareAt(0, Y, 0, 3), CLOSE, "its south side, under the strip");
+        double lift = 0.5 - 1 / 64.0;
+        double[] behind = {0.05, 0.2, 0.4, 0.6};
+        double[] shadowed = {0.640, 0.773, 0.929, 1};
+        for (int at = 0; at < behind.length; at++) {
+            double fromSouth = shaderRead(south, new double[] {0.5, Y + lift, -behind[at]}, true)[0];
+            assertEquals(shadowed[at], fromSouth, 0.005, "the floor " + behind[at] + " north of the lectern");
+            assertEquals(fromSouth, shaderRead(north, new double[] {0.5, Y + lift, 1 + behind[at]}, true)[0], 1e-4,
+                "its mirror image from a strip north");
+        }
+        assertEquals(1, shaderRead(south, new double[] {0.5, Y + lift, 1.2}, true)[0], 1e-4,
+            "the floor between the lectern and the strip, unshadowed");
+        assertEquals(0.559, shaderRead(south, new double[] {0.5, Y + 2 / 16.0 + lift, 0.1}, true)[0], 0.005,
+            "the lectern's base behind its post");
+        assertEquals(1, shaderRead(south, new double[] {0.5, Y + 2 / 16.0 + lift, 0.9}, true)[0], 1e-4,
+            "and before it");
+    }
+
+    @Test
+    void theVanillaShapesWhoseOpenPartWrapsACoreAreTheLecternTheEyedFrameAndThePistonHead() {
+        Map<String, byte[]> cored = Map.of("lectern", new byte[] {0, 0, 0, 16, 2, 16, 4, 2, 4, 12, 14, 12},
+            "end portal frame with an eye", new byte[] {0, 0, 0, 16, 13, 16, 4, 13, 4, 12, 16, 12},
+            "piston head", new byte[] {0, 0, 0, 16, 16, 4, 6, 6, 4, 10, 10, 16});
+        for (Map.Entry<String, byte[]> shape : cored.entrySet()) {
+            assertTrue(within(shape.getValue(), meanOfOpen(shape.getValue())), shape.getKey() + " wraps its core");
+            assertTrue(shapes.wraps(shapes.nameOf(shape.getValue())), shape.getKey() + " kept by side");
+            assertSidePointsOnTheirSides(shape.getKey(), shape.getValue());
+        }
+        for (byte[] shape : List.of(new byte[] {0, 0, 0, 16, 13, 16}, new byte[] {0, 0, 0, 16, 8, 16},
+            new byte[] {0, 0, 0, 16, 8, 16, 8, 8, 0, 16, 16, 8}, new byte[] {0, 0, 0, 16, 16, 12},
+            new byte[] {0, 0, 13, 16, 16, 16, 0, 12, 11, 16, 16, 13, 0, 0, 11, 16, 4, 13},
+            new byte[] {0, 0, 0, 16, 2, 16, 0, 0, 0, 2, 16, 16, 14, 0, 0, 16, 16, 16, 0, 0, 0, 16, 16, 2, 0, 0, 14, 16,
+                16, 16})) {
+            assertTrue(!within(shape, meanOfOpen(shape)), Arrays.toString(shape) + " has its open part on a side");
+            assertTrue(!shapes.wraps(shapes.nameOf(shape)), Arrays.toString(shape) + " kept by one share");
+        }
+    }
+
+    /** Asserts that a wrapping shape's points on each side lie in its open part, in that half of the block. */
+    private void assertSidePointsOnTheirSides(String name, byte[] shape) {
+        for (int side = 0; side < BlockShapes.SIDES; side++) {
+            int axis = side < 2 ? 0 : 2;
+            for (double[] point : shapes.sidePoints(shapes.nameOf(shape), side)) {
+                assertTrue(!within(shape, point) && point[axis] > 0.5 == (side % 2 == 1),
+                    name + "'s point on side " + side + " in its open part on that side: " + Arrays.toString(point));
+            }
+        }
+    }
+
+    @Test
     void aCellReachedOnlyRoundACornerStepsAtTheFaceBetweenTwoCellsThatReachEachOther() {
         fill(-8, Y - 1, -8, 8, Y - 1, 8);
         fill(3, Y, -8, 3, Y + 4, 8);
@@ -933,9 +998,37 @@ class VisibilityVolumeTest {
             int lower = cellTexel(volume, new int[] {near[0], near[1], least[2]}, 0);
             int texel = volume.coloured ? cellTexel(volume, near, 0) : lower >>> 16 * (corner >> 2);
             double open = (texel >> (volume.coloured ? 24 : 8) & TEXEL_FULL) / 255.0;
-            addCorner(sums, reached ? tent(at, near) : 0, texel, open, volume.coloured);
+            double[] channels = new double[3];
+            Arrays.setAll(channels, c -> (texel >> (volume.coloured ? 8 * c : 0) & TEXEL_FULL) / 255.0);
+            int sides = (mask & WRAPPING_NEAR) != 0 ? cellTexel(volume, near, 2) : ONE_SHARE;
+            if (sides != ONE_SHARE) {
+                double side = sideShare(sideBytes(sides), at, near, volume);
+                Arrays.setAll(channels, c -> side * (volume.coloured ? channels[c] : open));
+            }
+            double weight = reached ? tent(at, near) : 0;
+            Arrays.setAll(sums, c -> sums[c] + weight * (c < 3 ? channels[c] : open));
         }
         return normalised(Arrays.copyOf(sums, 3), sums[3]);
+    }
+
+    /** A third-layer texel's four side shares, 0 to 1, less x, more x, less z, more z. */
+    private static double[] sideBytes(int sides) {
+        return new double[] {(sides & TEXEL_FULL) / 255.0, (sides >> 8 & TEXEL_FULL) / 255.0,
+            (sides >> 16 & TEXEL_FULL) / 255.0, (sides >>> 24) / 255.0};
+    }
+
+    /**
+     * A wrapping cell's share at a place in cells, as the shader's luminelSideShare: the side along each of x and z
+     * the place lies on, weighed by how far along it, toward the four's mean within a quarter cell of the middle.
+     */
+    private static double sideShare(double[] sides, double[] at, int[] cell, VisibilityVolume volume) {
+        double awayX = at[0] - Math.min(cell[0], volume.sizeX - 1) - 0.5;
+        double awayZ = at[2] - Math.min(cell[2], volume.sizeZ - 1) - 0.5;
+        double apart = Math.abs(awayX) + Math.abs(awayZ);
+        double blend = (Math.abs(awayX) * sides[awayX < 0 ? 0 : 1] + Math.abs(awayZ) * sides[awayZ < 0 ? 2 : 3])
+            / Math.max(apart, 1e-6);
+        double mean = Arrays.stream(sides).average().orElse(0);
+        return mean + (blend - mean) * Math.min(apart / SIDES_FADE, 1);
     }
 
     /** Whether a place's own cell in a partial volume reaches every other of the eight round it, as its mask says. */
@@ -944,7 +1037,8 @@ class VisibilityVolumeTest {
         int[] least = leastOf(at);
         int[] own = ownOf(at);
         int others = othersOf(new int[] {least[0] - own[0] + 1, least[1] - own[1] + 1, least[2] - own[2] + 1});
-        return (cellTexel(volume, own, 1) & others) == others;
+        int mask = cellTexel(volume, own, 1);
+        return (mask & WRAPPING_NEAR) == 0 && (mask & others) == others;
     }
 
     /**
@@ -983,14 +1077,6 @@ class VisibilityVolumeTest {
     private static boolean reaches(int mask, int dx, int dy, int dz) {
         int number = dx + 1 + 3 * (dy + 1) + 9 * (dz + 1);
         return number == 13 || (mask >> number - (number > 13 ? 1 : 0) & 1) != 0;
-    }
-
-    /** Adds a corner's channels, read from its texel's bytes, and how open it is to sums, each times its weight. */
-    private static void addCorner(double[] sums, double weight, int texel, double open, boolean coloured) {
-        for (int channel = 0; channel < 3; channel++) {
-            sums[channel] += weight * (texel >> (coloured ? 8 * channel : 0) & TEXEL_FULL) / 255.0;
-        }
-        sums[3] += weight * open;
     }
 
     /**
@@ -1045,6 +1131,7 @@ class VisibilityVolumeTest {
         int[] least = leastOf(at);
         int[] own = blockAt(volume, ownOf(at));
         boolean ownOpen = opennessOf(own) > 0;
+        boolean wrappingNear = wrappingRound(volume, own);
         double[] seen = new double[3];
         double open = 0;
         for (int corner = 0; corner < 8; corner++) {
@@ -1055,13 +1142,52 @@ class VisibilityVolumeTest {
             boolean reached = !ownOpen || past || !shapeAmong(own, block) || pathFrom(own, block);
             double weight = reached ? tent(at, near) : 0;
             int openness = opennessOf(block);
-            int[] channels = channelBytes(volume, block, openness);
+            double[] channels = wrappingNear ? byOwnSides(volume, block, at, near, openness) : null;
+            if (channels == null) {
+                int[] bytes = channelBytes(volume, block, openness);
+                channels = new double[] {bytes[0] / 255.0, bytes[1] / 255.0, bytes[2] / 255.0};
+            }
             for (int channel = 0; channel < 3; channel++) {
-                seen[channel] += weight * channels[channel] / 255.0;
+                seen[channel] += weight * channels[channel];
             }
             open += weight * openness / 255.0;
         }
         return normalised(seen, open);
+    }
+
+    /** Whether a block within a block of another, within the volume's box, keeps its share by side. */
+    private static boolean wrappingRound(VisibilityVolume volume, int[] block) {
+        for (int around = 0; around < 27; around++) {
+            int[] at = {block[0] + around % 3 - 1, block[1] + around / 3 % 3 - 1, block[2] + around / 9 - 1};
+            boolean inBox = at[0] >= volume.leastX && at[1] >= volume.leastY && at[2] >= volume.leastZ
+                && at[0] < volume.leastX + volume.sizeX && at[1] < volume.leastY + volume.sizeY
+                && at[2] < volume.leastZ + volume.sizeZ;
+            if (inBox && volume.wrapsAt(at[0], at[1], at[2])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * A block's channels at a place, 0 to 1, from its shares on each side where it keeps them and they are not all
+     * whole: the side share times how open it is, and in a coloured volume times its tint; null for any other.
+     */
+    private static double[] byOwnSides(VisibilityVolume volume, int[] block, double[] at, int[] near, int openness) {
+        if (!volume.wrapsAt(block[0], block[1], block[2])) {
+            return null;
+        }
+        double[] sides = new double[BlockShapes.SIDES];
+        Arrays.setAll(sides, side -> Math.round(volume.sideShareAt(block[0], block[1], block[2], side) * 255) / 255.0);
+        if (Arrays.stream(sides).allMatch(side -> side == 1)) {
+            return null;
+        }
+        double side = sideShare(sides, at, near, volume);
+        int tint = volume.tintSeenAt(block[0], block[1], block[2]);
+        double[] channels = new double[3];
+        Arrays.setAll(channels, c -> side * (volume.coloured
+            ? (openness * (tint >> 16 - 8 * c & TEXEL_FULL) + 127) / 255 / 255.0 : openness / 255.0));
+        return channels;
     }
 
     /** Whether a block filled in part lies in the box two blocks span. */
@@ -1155,6 +1281,21 @@ class VisibilityVolumeTest {
     }
 
     /** Whether a point, in blocks from a block's least corner, lies within a box of a shape, its faces left out. */
+    /** The mean of the middles of a shape's open sixteenth cubes, in blocks. */
+    private static double[] meanOfOpen(byte[] shape) {
+        double[] sum = new double[3];
+        int count = 0;
+        for (int at = 0; at < SIXTEENTHS * SIXTEENTHS * SIXTEENTHS; at++) {
+            double[] middle = {(at % SIXTEENTHS + 0.5) / SIXTEENTHS, (at / SIXTEENTHS % SIXTEENTHS + 0.5) / SIXTEENTHS,
+                (at / (SIXTEENTHS * SIXTEENTHS) + 0.5) / SIXTEENTHS};
+            if (!within(shape, middle)) {
+                Arrays.setAll(sum, axis -> sum[axis] + middle[axis]);
+                count++;
+            }
+        }
+        return new double[] {sum[0] / count, sum[1] / count, sum[2] / count};
+    }
+
     private static boolean within(byte[] shape, double[] point) {
         for (int box = 0; box < shape.length; box += 6) {
             boolean in = true;

@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.IntPredicate;
 import java.util.function.LongSupplier;
 
 /**
@@ -35,7 +36,8 @@ import java.util.function.LongSupplier;
  * holds which of its 26 neighbours it reaches ({@link #pairMask}), stepping from cell to cell along each axis no more
  * than once, through faces where both open parts touch the same quarter; the shader counts only the cells round a
  * place that its own cell reaches, so no place under a slab, a trapdoor or past a door's plate reads the open part
- * beyond it.
+ * beyond it. A cell whose open part wraps its shape, as round a lectern's post, keeps its share for each side too, in a
+ * third layer, which a place within a block of it reads by the side it lies on.
  */
 final class VisibilityVolume {
     /** How far before a facing light's stretch it shines from, in blocks: the shader's LUMINEL_FACING_LIFT. */
@@ -75,6 +77,10 @@ final class VisibilityVolume {
     private static final byte SHAPED = 16;
     /** The layers of a partial box's rectangle: its texels, then each cell's neighbours it reaches. */
     private static final int PARTIAL_LAYERS = 2;
+    /** The layers of a wrapping box's rectangle: a partial box's, then each wrapping cell's share on each side. */
+    private static final int WRAPPING_LAYERS = 3;
+    /** A third layer's texel for a cell keeping no share for each side, read as its one share: every byte whole. */
+    private static final int ONE_SHARE = -1;
     /**
      * A cell's 26 neighbours, by their step along x, y and z, numbered x fastest with the cell itself left out, and
      * the orders of the axes a path to each may step along; every neighbour reached, as for a cell letting no light in.
@@ -82,6 +88,8 @@ final class VisibilityVolume {
     private static final int[][] NEIGHBOURS = neighbours();
     private static final int[][][] PATHS = paths();
     private static final int ALL_NEIGHBOURS = (1 << NEIGHBOURS.length) - 1;
+    /** A mask's bit past its neighbours': a cell round this one or this one wraps its shape, read by its sides. */
+    private static final int WRAPPING_NEAR = 1 << NEIGHBOURS.length;
     /** The steps from a cell's least neighbour to its greatest, along each axis. */
     private static final int[] AROUND = {2, 2, 2};
     /** The one point a cell's share is seen from, unless its block is filled in part: its middle. */
@@ -156,6 +164,10 @@ final class VisibilityVolume {
     private int written;
     /** Whether the box holds a block that stops light only in part, whose shape rays must look for. */
     private boolean shaped;
+    /** Whether the box holds a block whose open part wraps its shape ({@link BlockShapes#wraps}). */
+    private boolean wrapping;
+    /** In a wrapping box, each wrapping cell's share on each side, {@link BlockShapes#SIDES} bytes a cell. */
+    private byte[] sideShares = NO_SHAPES;
     /** The shapes the grid names blocks' shapes by, as the work began. */
     private BlockShapes named;
     /** Where the rays of the cell being worked out start, in blocks from the box's corner, and their way. */
@@ -226,7 +238,7 @@ final class VisibilityVolume {
     }
 
     int height() {
-        return rows * sizeY * (shaped ? PARTIAL_LAYERS : 1);
+        return rows * sizeY * (wrapping ? WRAPPING_LAYERS : shaped ? PARTIAL_LAYERS : 1);
     }
 
     /** Whether the box holds a block stopping light only in part, so its rectangle holds a second layer. */
@@ -411,6 +423,7 @@ final class VisibilityVolume {
         anyInWay = false;
         coloured = false;
         shaped = false;
+        wrapping = false;
         readBlocks(grid);
         if (!coloured) {
             blockTints = NO_TINTS;
@@ -495,6 +508,41 @@ final class VisibilityVolume {
         if (coloured && rays > 0) {
             seenTints[cell] = packed(red / rays, green / rays, blue / rays);
         }
+        if (wraps(cell)) {
+            workOutSides(cell, x, y, z);
+        }
+    }
+
+    /** Works out a wrapping cell's share on each side, the mean over its open points on that side within the reach. */
+    private void workOutSides(int cell, int x, int y, int z) {
+        for (int side = 0; side < BlockShapes.SIDES; side++) {
+            float total = 0;
+            int within = 0;
+            for (double[] open : named.sidePoints(cellShapes[cell] & 0xFF, side)) {
+                startX = x + open[0];
+                startY = y + open[1];
+                startZ = z + open[2];
+                float share = share(x, y, z);
+                total += Math.max(share, 0);
+                within += share < 0 ? 0 : 1;
+            }
+            sideShares[cell * BlockShapes.SIDES + side] = (byte) Math.round(within == 0 ? 0 : total / within * FULL);
+        }
+    }
+
+    /** Whether a cell's block wraps its shape and the light does not shine from it, so its share is kept by side. */
+    private boolean wraps(int cell) {
+        return wrapping && (flags[cell] & (SHAPED | SOURCE)) == SHAPED && named.wraps(cellShapes[cell] & 0xFF);
+    }
+
+    /** A cell's third-layer texel: its share on each side, a byte each in {@link BlockShapes#SIDES}' order. */
+    private int sidesTexel(int cell) {
+        if (!wraps(cell)) {
+            return ONE_SHARE;
+        }
+        int at = cell * BlockShapes.SIDES;
+        return sideShares[at] & FULL | (sideShares[at + 1] & FULL) << 8 | (sideShares[at + 2] & FULL) << 16
+            | (sideShares[at + 3] & FULL) << 24;
     }
 
     /**
@@ -559,7 +607,8 @@ final class VisibilityVolume {
      */
     private boolean clearCell(int cell) {
         byte flag = flags[cell];
-        return (flag & (SOURCE | BEYOND)) != 0 || marched(flag) && (shares[cell] & FULL) == FULL && !tinted(cell);
+        return (flag & (SOURCE | BEYOND)) != 0
+            || marched(flag) && (shares[cell] & FULL) == FULL && !tinted(cell) && sidesTexel(cell) == ONE_SHARE;
     }
 
     /** Whether the light reaches a cell tinted by glass on the way. */
@@ -630,6 +679,10 @@ final class VisibilityVolume {
         flags[cell] = SHAPED;
         cellShapes[cell] = (byte) shape;
         shaped = true;
+        if (named.wraps(shape) && sideShares.length < cells() * BlockShapes.SIDES) {
+            sideShares = new byte[cells() * BlockShapes.SIDES];
+        }
+        wrapping |= named.wraps(shape);
     }
 
     /** Grows the box round the cells in the way to hold a row's, from its first to its last along x. */
@@ -1131,7 +1184,7 @@ final class VisibilityVolume {
      */
     private int colouredTexel(int cell) {
         int open = openness(cell);
-        int share = times(shares[cell] & FULL, open);
+        int share = times(sidesTexel(cell) == ONE_SHARE ? shares[cell] & FULL : FULL, open);
         int seen = seenTints[cell];
         return times(share, seen >> 16) | times(share, seen >> 8) << 8 | times(share, seen) << 16 | open << 24;
     }
@@ -1162,6 +1215,9 @@ final class VisibilityVolume {
             if (layer > 0) {
                 writing.putInt(at + layer, pairMask(x, y, z));
             }
+            if (wrapping) {
+                writing.putInt(at + 2 * layer, sidesTexel(cell));
+            }
         }
     }
 
@@ -1188,10 +1244,11 @@ final class VisibilityVolume {
      */
     private int pairMask(int x, int y, int z) {
         int own = index(x, y, z);
+        int near = wrapping && anyBetween(x - 1, y - 1, z - 1, AROUND, this::wraps) ? WRAPPING_NEAR : 0;
         if (closed(flags[own]) || !shapeBetween(x - 1, y - 1, z - 1, AROUND)) {
-            return ALL_NEIGHBOURS;
+            return ALL_NEIGHBOURS | near;
         }
-        int mask = 0;
+        int mask = near;
         for (int neighbour = 0; neighbour < NEIGHBOURS.length; neighbour++) {
             mask |= reaches(x, y, z, neighbour) ? 1 << neighbour : 0;
         }
@@ -1221,13 +1278,21 @@ final class VisibilityVolume {
      * held within this one.
      */
     private boolean shapeBetween(int x, int y, int z, int[] step) {
+        return anyBetween(x, y, z, step, cell -> (flags[cell] & SHAPED) != 0);
+    }
+
+    /**
+     * Whether the box from a cell to the one so many steps away along each axis, held within this one, holds a cell
+     * {@code test} takes.
+     */
+    private boolean anyBetween(int x, int y, int z, int[] step, IntPredicate test) {
         int[] from = {Math.max(Math.min(x, x + step[0]), 0), Math.max(Math.min(y, y + step[1]), 0),
             Math.max(Math.min(z, z + step[2]), 0)};
         int[] to = {Math.min(Math.max(x, x + step[0]), sizeX - 1), Math.min(Math.max(y, y + step[1]), sizeY - 1),
             Math.min(Math.max(z, z + step[2]), sizeZ - 1)};
         for (int cz = from[2]; cz <= to[2]; cz++) {
             for (int cy = from[1]; cy <= to[1]; cy++) {
-                if (rowShaped(index(from[0], cy, cz), to[0] - from[0])) {
+                if (rowAny(index(from[0], cy, cz), to[0] - from[0], test)) {
                     return true;
                 }
             }
@@ -1235,10 +1300,10 @@ final class VisibilityVolume {
         return false;
     }
 
-    /** Whether a cell or any of the next {@code more} along x is filled in part. */
-    private boolean rowShaped(int cell, int more) {
+    /** Whether a cell or any of the next {@code more} along x is one {@code test} takes. */
+    private static boolean rowAny(int cell, int more, IntPredicate test) {
         for (int at = cell; at <= cell + more; at++) {
-            if ((flags[at] & SHAPED) != 0) {
+            if (test.test(at)) {
                 return true;
             }
         }
@@ -1338,7 +1403,8 @@ final class VisibilityVolume {
         byte[] dimmed = scratch[0];
         byte[] spread = scratch[1];
         for (int cell = 0; cell < cells; cell++) {
-            dimmed[cell] = (byte) (marched(flags[cell]) && ((shares[cell] & FULL) != FULL || tinted(cell)) ? 1 : 0);
+            dimmed[cell] = (byte) (marched(flags[cell]) && ((shares[cell] & FULL) != FULL || tinted(cell)
+                || sidesTexel(cell) != ONE_SHARE) ? 1 : 0);
         }
         spread(dimmed, spread, 1, sizeX);
         spread(spread, dimmed, sizeX, sizeY);
@@ -1370,6 +1436,16 @@ final class VisibilityVolume {
     /** The share worked out for a block, by its world coordinates, once the work is done. */
     float shareAt(int x, int y, int z) {
         return (shares[index(x - leastX, y - leastY, z - leastZ)] & FULL) / (float) FULL;
+    }
+
+    /** A wrapping block's share on one side ({@link BlockShapes#SIDES}), by its world coordinates, once worked out. */
+    float sideShareAt(int x, int y, int z, int side) {
+        return (sideShares[index(x - leastX, y - leastY, z - leastZ) * BlockShapes.SIDES + side] & FULL) / (float) FULL;
+    }
+
+    /** Whether a block, by its world coordinates, keeps a share for each side, as the work read it. */
+    boolean wrapsAt(int x, int y, int z) {
+        return wraps(index(x - leastX, y - leastY, z - leastZ));
     }
 
     /** Whether a block, by its world coordinates, stops light as the work read it. */

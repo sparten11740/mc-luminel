@@ -5,13 +5,14 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.IntPredicate;
 
 /**
  * The shapes of the blocks that stop light only in part, as the occlusion grids hold them, a byte a block naming one
  * ({@link #NONE} for none): a snow layer's height, a slab's half, a stair's steps, a door's or trapdoor's plate. Each
  * is its boxes in sixteenths of a block, the quarters of each face of the block its open part touches, how much of the
- * block is open, and the points in that open part from which the block's share of a light is worked out. A shape is
- * named once, the first time a block shows it.
+ * block is open, and the points in that open part from which the block's share of a light is worked out, and those on
+ * each side for one whose open part wraps it. A shape is named once, the first time a block shows it.
  */
 final class BlockShapes {
     /** No shape: a block that lets light through, or stops it whole. */
@@ -37,6 +38,8 @@ final class BlockShapes {
      * mirror symmetry.
      */
     static final int MOST_POINTS = 32;
+    /** The sides a wrapping shape's share is kept for ({@link #sidePoints}): less x, more x, less z, more z. */
+    static final int SIDES = 4;
 
     /** Each shape's boxes, by its name less one. */
     private final List<byte[]> boxes = new ArrayList<>();
@@ -45,6 +48,8 @@ final class BlockShapes {
     private final List<Integer> openShares = new ArrayList<>();
     /** Each shape's open points in blocks from its block's least corner ({@link #openPoints}). */
     private final List<double[][]> openPoints = new ArrayList<>();
+    /** Each wrapping shape's open points on each side ({@link #sidePoints}), null for any other. */
+    private final List<double[][][]> sidePoints = new ArrayList<>();
     /** The names of the shapes seen, by their boxes. */
     private final Map<String, Integer> names = new HashMap<>();
 
@@ -66,6 +71,7 @@ final class BlockShapes {
         openQuarters.add(openQuartersOf(shape));
         openShares.add(Math.max(1, (open * FULL + CUBES / 2) / CUBES));
         openPoints.add(openPointsOf(shape));
+        sidePoints.add(within(shape, meanOpen(shape, all -> true)) ? sidePointsOf(shape) : null);
         names.put(key, boxes.size());
         return boxes.size();
     }
@@ -98,6 +104,23 @@ final class BlockShapes {
      */
     double[][] openPoints(int name) {
         return openPoints.get(name - 1);
+    }
+
+    /**
+     * Whether a shape's open part wraps it, the middle of that part lying within it, as round a lectern's post, an end
+     * portal frame's eye or a piston head's arm: then its block's share is kept for each side too.
+     */
+    boolean wraps(int name) {
+        return sidePoints.get(name - 1) != null;
+    }
+
+    /**
+     * The points a wrapping shape's share on one side ({@link #SIDES}) is the mean over, in blocks from its block's
+     * least corner: the middle of its open part in that half of the block, or where that falls within the shape, the
+     * open sixteenth cubes of that half nearest it.
+     */
+    double[][] sidePoints(int name, int side) {
+        return sidePoints.get(name - 1)[side];
     }
 
     /** Whether a point, in blocks from the block's least corner, lies within a box of the shape. */
@@ -157,34 +180,71 @@ final class BlockShapes {
 
     /** A shape's open points, as {@link #openPoints} gives them. */
     private static double[][] openPointsOf(byte[] shape) {
+        return pointsAmong(shape, all -> true);
+    }
+
+    /** A wrapping shape's open points on each side, as {@link #sidePoints} gives them. */
+    private static double[][][] sidePointsOf(byte[] shape) {
+        double[][][] sides = new double[SIDES][][];
+        for (int side = 0; side < SIDES; side++) {
+            int axis = side < 2 ? 0 : 2;
+            boolean more = side % 2 == 1;
+            sides[side] = pointsAmong(shape, at -> along(at, axis) >= SIXTEENTHS / 2 == more);
+        }
+        return sides;
+    }
+
+    /**
+     * The open points among the sixteenth cubes {@code among} takes: the middle of those open, or where that falls
+     * within the shape, the open ones nearest it.
+     */
+    private static double[][] pointsAmong(byte[] shape, IntPredicate among) {
+        double[] mean = meanOpen(shape, among);
+        return within(shape, mean) ? nearestOpen(shape, mean, among) : new double[][] {mean};
+    }
+
+    /** The mean of the middles of the open sixteenth cubes {@code among} takes, in blocks. */
+    private static double[] meanOpen(byte[] shape, IntPredicate among) {
         double[] sum = new double[3];
         int count = 0;
         for (int at = 0; at < CUBES; at++) {
             double[] middle = middleOf(at);
-            if (!inside(shape, middle[0], middle[1], middle[2])) {
+            if (among.test(at) && !within(shape, middle)) {
                 Arrays.setAll(sum, axis -> sum[axis] + middle[axis]);
                 count++;
             }
         }
-        double[] mean = {sum[0] / count, sum[1] / count, sum[2] / count};
-        return inside(shape, mean[0], mean[1], mean[2]) ? nearestOpen(shape, mean) : new double[][] {mean};
+        return new double[] {sum[0] / count, sum[1] / count, sum[2] / count};
     }
 
-    /** The middles of the open sixteenth cubes nearest a point, at most {@link #MOST_POINTS}, the first by number. */
-    private static double[][] nearestOpen(byte[] shape, double[] point) {
+    /**
+     * The middles of the open sixteenth cubes {@code among} takes nearest a point, at most {@link #MOST_POINTS}, the
+     * first by number.
+     */
+    private static double[][] nearestOpen(byte[] shape, double[] point, IntPredicate among) {
         double best = Double.MAX_VALUE;
         for (int at = 0; at < CUBES; at++) {
             double[] middle = middleOf(at);
-            best = inside(shape, middle[0], middle[1], middle[2]) ? best : Math.min(best, squared(middle, point));
+            best = !among.test(at) || within(shape, middle) ? best : Math.min(best, squared(middle, point));
         }
         List<double[]> nearest = new ArrayList<>();
         for (int at = 0; at < CUBES && nearest.size() < MOST_POINTS; at++) {
             double[] middle = middleOf(at);
-            if (squared(middle, point) <= best + TIED && !inside(shape, middle[0], middle[1], middle[2])) {
+            if (among.test(at) && squared(middle, point) <= best + TIED && !within(shape, middle)) {
                 nearest.add(middle);
             }
         }
         return nearest.toArray(double[][]::new);
+    }
+
+    /** Whether a point, in blocks, lies within a shape. */
+    private static boolean within(byte[] shape, double[] point) {
+        return inside(shape, point[0], point[1], point[2]);
+    }
+
+    /** A sixteenth cube's place along an axis, 0 to 15, by its number. */
+    private static int along(int at, int axis) {
+        return axis == 0 ? at % SIXTEENTHS : axis == 1 ? at / SIXTEENTHS % SIXTEENTHS : at / (SIXTEENTHS * SIXTEENTHS);
     }
 
     /** The middle of a block's sixteenth cube by its number, x fastest. */

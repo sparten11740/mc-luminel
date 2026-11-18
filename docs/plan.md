@@ -1951,17 +1951,38 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   of slabs, stairs, snow, paths, lecterns and the like, and a door's or trapdoor's collision shape, so a closed one
   stops light and an open one lets it by, though the game's own light passes both. A shape is named once
   (`BlockShapes`): its boxes in sixteenths, the quarters of the block's faces its open part touches, how much of the
-  block is open, and the middle of that open part, or where that falls within the shape, as round a lectern's post or
-  an end portal frame's eye, the middles of the open cubes nearest it, the block's share the mean over them, so it is
-  seen alike from every side and never from within the shape: a lectern's post, lit from a strip on the floor in the
-  block east, north or south of it, takes 0.95 of what it takes with shadows off on each side in `partial-blocks`, where
-  with the one point within the post it took 0.82, and with it on the post's north side 0.82 from the south. The grids
-  keep a byte a block naming the shape for the sections holding such blocks (4 KB a section; ships' grids too, within
-  their 2 MB, a section past it letting light through its shapes). The march tests a ray against the boxes of each such
-  block it crosses, and a part-filled cell's share is seen from the middle of its open part. A light within a shape
-  shines from just past the nearest face of its box that leads out into the open, in its cell or the next. Stand-ins
-  need nothing new: past a closed door the game's light, which the door passes, is turned to the hue of a light standing
-  in, as its reach is summed whatever stands between.
+  block is open, and the middle of that open part, or where that falls within the shape, the middles of the open cubes
+  nearest it, the block's share the mean over them, so it is seen alike from every side and never from within the shape
+  (with the one point within a lectern's post, its post took 0.82 of its light with shadows off on every side, and with
+  it on the post's north side 0.82 from the south). The grids keep a byte a block naming the shape for the sections
+  holding such blocks (4 KB a section; ships' grids too, within their 2 MB, a section past it letting light through its
+  shapes). The march tests a ray against the boxes of each such block it crosses, and a part-filled cell's share is seen
+  from the middle of its open part. A light within a shape shines from just past the nearest face of its box that leads
+  out into the open, in its cell or the next. Stand-ins need nothing new: past a closed door the game's light, which the
+  door passes, is turned to the hue of a light standing in, as its reach is summed whatever stands between.
+
+  A shape whose open part wraps it, its middle within the shape, keeps a share for each side of x and z too
+  (`BlockShapes.wraps`, `sidePoints`), each from its open part in that half of the block: of the vanilla shapes the
+  light engine asks of, the lectern's post, an end portal frame's eye and a piston head's arm (a brewing stand or a bell
+  stops no light here). One share round the core lost the shadow the core casts on the floor behind it and darkened its
+  lit side: in a replay of 50ad99b on 26.3 by a mod using Luminel, with a red strip a block south of a lectern, the
+  floor 0.2 north of it took as much light as open floor (63.6 of about 64; ef56ef1 36.7, 13b6e4e 30.8), the base behind
+  the post 49.8 (24.5, 7.5) and its lit edge 69.0 against ef56ef1's 87.2. The volume of a light holding such a block has
+  a third layer, a texel a cell, its four side shares, every byte whole for any other cell; a place within a block of
+  one, as bit 26 of its own cell's mask says, leaves the one filtered read and reads it by the side it lies on, along x
+  and z by how far it lies along each, toward the four's mean within a quarter block of its middle so the read goes on
+  smoothly over it (`luminelSideShare`); a coloured one holds its tint alone, times the side's share. With a strip
+  facing down a block across, 3 over the block south of a lectern, in Java the floor 0.05, 0.2 and 0.4 north of it reads
+  0.640, 0.773 and 0.929 of the light against 0.910, 0.943 and 0.982 with one share (the lectern's 0.749), the base
+  behind the post 0.559 against 0.889, the floor between it and the strip 1 against 0.943, and a strip north gives the
+  mirror image; ef56ef1's 0.715, 0.762 and 0.911 came from one open cube north of the post, the first by number. In
+  `partial-blocks` the floor 0.2 behind takes 0.78 to 0.79 of what it takes with shadows off on 26.3, 1.21.11 and
+  1.21.1, alike from a strip south and one north, and the base's lit edge all of it, where with one share they took 0.95
+  and 0.90 to 0.91, and ef56ef1 0.77 from the south but 1.00 from the north; a lectern's post lit from a strip on the
+  floor beside it now takes all its light with shadows off on each side (0.95 with one share). The code reading the
+  sides costs every pixel the partial read serves, a lectern in sight or not: over slabs among pillars the pass took
+  2.19 to 2.22 ms against 2.04 to 2.12 on fcdbf1b, frames 2.78 to 2.84 against 2.62 to 2.81, played there and back on
+  1.21.11 NeoForge, and over full blocks alike (1.59 to 1.66 against 1.54 to 1.69).
 
   The shader's eight-cell blend weighed a part-filled cell first by the share of its block left open (3d72194), which
   left a place within half a block of the block, past its solid side, still reading it: a light lying on a slab reddened

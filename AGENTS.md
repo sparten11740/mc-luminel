@@ -86,10 +86,12 @@ the build: change the example and its copy together, and the guide's prose with 
   coloured, anywhere in the box and past it, either side of every cell's middle alike, the filtered read among them,
   the old blend where a place's own cell reaches all eight, a place within a solid cell reading every open one round
   it, an open doorway without a seam, the wall under a shelf of slabs reading none of them, every shape's open points
-  in its open part, fewer than the most kept, and a lectern's on its mirror planes, the texels written within the
-  budget as in one go, the shader's cube of eight cells, and the known limits pinned: a band behind a low step, a step
-  where a cell is reached only round a corner, and a gap between solid blocks meeting along an edge shut beside a
-  part-filled block), the shapes' names, open quarters, open shares and open points, glass's tint from its sprite, how
+  in its open part, fewer than the most kept, and a lectern's on its mirror planes, the shapes whose open part wraps a
+  core (a lectern, an end portal frame with its eye, a piston head) and their points on each side, a lectern's shadow
+  behind it by its share on that side, its lit side unshadowed, alike either way, the texels written within the budget
+  as in one go, the shader's cube of eight cells, and the known limits pinned: a band behind a low step, a step where a
+  cell is reached only round a corner, and a gap between solid blocks meeting along an edge shut beside a part-filled
+  block), the shapes' names, open quarters, open shares and open points, glass's tint from its sprite, how
   they are kept (entries, the frame's budget, worked out again only as a light moves or a block in its box changes,
   the old one shown meanwhile and uploaded whole as the texture is made again or the volumes packed again while the
   next is written, glass placed or broken among them, kept a while once not drawn), where they lie
@@ -744,8 +746,11 @@ the build: change the example and its copy together, and the guide's prose with 
   the shader takes the first layer's one filtered read, and elsewhere the eight by the same weights, counting only
   those reached (all of them for a place within a cell letting no light in), the tests holding the two the same; a
   light lying on a slab or a trapdoor shines up and not through it, a wall over snow reads the light down to the snow,
-  and no place under a slab or a trapdoor or past a door's plate reads beyond it; a light within a shape shines from
-  just past the nearest face of its box that leads out; and
+  and no place under a slab or a trapdoor or past a door's plate reads beyond it; a cell whose open part wraps its
+  shape (`BlockShapes.wraps`) keeps its share for each side of x and z too, in a third layer, which a place within a
+  block of one (bit 26 of its own cell's mask) reads by the side it lies on, toward the four's mean within a quarter
+  block of its middle (`luminelSideShare`); a light within a shape shines from just past the nearest face of its box
+  that leads out; and
   `render/VisibilityVolumes` the volumes a renderer keeps (by the `DrawnLight` object, which stays the same while a
   light is placed), worked out again only as a light moves an eighth of a block or a block in its box changes, within a
   millisecond a frame, packed into one RGBA8 texture by `render/VisibilityAtlas`, with each light's entry for the
@@ -1035,8 +1040,10 @@ the build: change the example and its copy together, and the guide's prose with 
   summed), and one more for a light a ship may shadow; a box without glass reads no tint, and slabs, stairs, snow,
   doors and trapdoors cost the march a test against their boxes where a ray crosses one, and a light whose volume
   holds them two texels a place where its own cell reaches the other seven (three in a coloured volume) and five
-  (nine) where it does not, there alone, its rectangle twice as tall, 8 bytes a cell; the code reading them is in the
-  pass only in a frame drawing such a volume (`ShaderContract.PARTIAL_DEFINE`), as it costs every shadowed pixel. The
+  (nine) where it does not, there alone, its rectangle twice as tall, 8 bytes a cell (three times, 12, holding a
+  lectern, an end portal frame's eye or a piston head, whose places within a block read 8 more); the code reading them
+  is in the pass only in a frame drawing such a volume (`ShaderContract.PARTIAL_DEFINE`), as it costs every shadowed
+  pixel. The
   packs' block lights cost
   nothing while no pack lists a block or no backend draws; otherwise sections
   are read and lights placed within 0.3 ms a frame (a section being read, or sixteen lights being placed, may run

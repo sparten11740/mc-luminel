@@ -41,7 +41,9 @@ const int LUMINEL_MASK_LIGHTS = 32;
 // same for the next cell up. In a coloured volume a texel holds one cell: the share of each channel that reaches it,
 // alpha 1 where it lets light through, which a block of glass does not. A partial cell's green or alpha is how much of
 // it is open, its share times that. A partial volume's rectangle holds a second layer, a texel a cell, the neighbours
-// it reaches, a bit each from red's lowest (luminelReaches).
+// it reaches, a bit each from red's lowest (luminelReaches), and where a block wraps its shape a third, each such
+// cell's shares on its sides (luminelSideShare), every byte whole for any other; there a coloured cell holds its tint
+// alone.
 struct LuminelShadow {
     vec4 clearLeast;
     vec4 clearMost;
@@ -136,6 +138,26 @@ ivec2 luminelVolumeCellTexel(ivec3 cell, ivec3 size, int columns, ivec2 corner, 
 // shifted by its least cell's number for any other.
 const int LUMINEL_EIGHT_CELLS = 13851;
 
+// A cell mask's bit past its 26 neighbours': a cell round this one, or this one, wraps its shape, as round a
+// lectern's post, and keeps its share for each side in a third layer (render.VisibilityVolume.WRAPPING_NEAR).
+const int LUMINEL_WRAPPING_NEAR = 1 << 26;
+// A third layer's byte at or past which a cell keeps no share for each side, all four whole: its one share is read.
+const float LUMINEL_SIDES_WHOLE = 1.0 - 0.5 / 255.0;
+// How far from a wrapping cell's middle along x and z together, in cells, a place reads its sides alone; nearer, the
+// sides' mean takes over, so the read goes on smoothly over the middle.
+const float LUMINEL_SIDES_FADE = 0.25;
+
+// A wrapping cell's share at a place so far from its middle along x and z, in cells, from its shares on the less and
+// more x and z sides: each axis's side the place lies on, weighed by how far it lies along it, toward the four's mean
+// within LUMINEL_SIDES_FADE of the middle.
+float luminelSideShare(vec4 sides, vec2 away) {
+    float alongX = mix(sides.y, sides.x, float(away.x < 0.0));
+    float alongZ = mix(sides.w, sides.z, float(away.y < 0.0));
+    float apart = abs(away.x) + abs(away.y);
+    float blend = (abs(away.x) * alongX + abs(away.y) * alongZ) / max(apart, 1e-6);
+    return mix(dot(sides, vec4(0.25)), blend, min(apart / LUMINEL_SIDES_FADE, 1.0));
+}
+
 // Whether a cell's mask of the neighbours it reaches (render.VisibilityVolume.pairMask) holds the one a step along
 // each axis away, x fastest, the cell itself left out of the count.
 bool luminelReaches(int mask, ivec3 step) {
@@ -163,7 +185,8 @@ vec3 luminelVolumePartial(vec3 cell, int sizeAndColumns, int rectangle, bool col
     ivec3 from = least - own + 1;
     int eight = LUMINEL_EIGHT_CELLS << (from.x + 3 * from.y + 9 * from.z);
     int others = (eight & 0x1FFF) | ((eight >> 14) << 13);
-    if ((mask & others) == others) {
+    bool wrappingNear = (mask & LUMINEL_WRAPPING_NEAR) != 0;
+    if (!wrappingNear && (mask & others) == others) {
         if (coloured) {
             return luminelVolumeColour(cell, sizeAndColumns, rectangle);
         }
@@ -195,6 +218,14 @@ vec3 luminelVolumePartial(vec3 cell, int sizeAndColumns, int rectangle, bool col
             if (coloured && up == 1) {
                 share = upper.rgb;
                 openness = upper.a;
+            }
+            ivec3 near = min(least + step + ivec3(0, 0, up), size - 1);
+            if (wrappingNear) {
+                vec4 sides = luminelVolumeTexelAt(luminelVolumeCellTexel(near, size, columns, corner, 2 * layerRows));
+                if (any(lessThan(sides, vec4(LUMINEL_SIDES_WHOLE)))) {
+                    float side = luminelSideShare(sides, at.xz - vec2(near.xz) - 0.5);
+                    share = side * mix(vec3(openness), share, float(coloured));
+                }
             }
             ivec3 away = least + step + ivec3(0, 0, up) - own;
             float weight = tent.x * tent.y * mix(1.0 - past.z, past.z, float(up));
