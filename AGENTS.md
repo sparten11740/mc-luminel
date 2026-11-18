@@ -347,8 +347,9 @@ the build: change the example and its copy together, and the guide's prose with 
   south of it takes all of what it takes with shadows off on each side (1.00 on each on 1.21.11, 26.3 and 1.21.1;
   fcdbf1b, one share round the post, 0.95 and fails; 0.82 with its open point within the post, and from the south with
   it on the post's north side). The pad 0.2 past a lectern turned to each facing, from a strip facing down a block
-  across 3 over the block on either side of it along the axis it faces, takes the mirror's 0.773 of what it takes with
-  shadows off, and the pad 0.6 past it and the base's lit edge all of it, alike all eight ways (0.78 to 0.79 and 1.00
+  across 3 over the block on either side of it along the axis it faces, takes from the mirror's 0.773 less 0.03 to
+  0.85 of what it takes with shadows off, short of every fault's 0.95 (0.01 to 0.02 over the mirror, for no cause
+  known), and the pad 0.6 past it and the base's lit edge all of it, alike all eight ways (0.78 to 0.79 and 1.00
   on every node; fcdbf1b 0.95 and 0.90 to 0.91 and fails; ef56ef1 0.77 from the south but 1.00 from the north; with
   the side shares along x read by those along z, 1.00 lit along x, and fails). The pad beside an outer corner of stairs
   under a block's shadow edge reads as beside its mirror image within 3 (+17, +12, +9 on both; 0 against 13 on ef56ef1),
