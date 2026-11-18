@@ -17,9 +17,10 @@
 // surfaces' colours off the picture alone (dim-wall's control). --renderer plays under
 // a setup of tools/renderers.mjs (sodium, iris:<pack>, ...) and --mods with other mods it pins (sable, create, veil),
 // put into the run folder for the run and taken out once the client has closed; --graphics sets fabulous (Fabulous
-// graphics, 26.3's improved transparency) or vulkan in the run's options.txt likewise. --shots keeps a screenshot of
-// each lit scene in a folder. The checks play in a fresh flat world, deleted once every check held. The exit code is
-// 0 when every check held or was skipped, 1 when one failed, and 2 when a game could not be started or reached.
+// graphics, 26.3's improved transparency) or vulkan in the run's options.txt likewise, where every run holds off the
+// game's frame cap for a window no one plays. --shots keeps a screenshot of each lit scene in a folder. The checks
+// play in a fresh flat world, deleted once every check held. The exit code is 0 when every check held or was skipped,
+// 1 when one failed, and 2 when a game could not be started or reached.
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
 import { basename, resolve } from "node:path";
@@ -255,27 +256,24 @@ function runSetup() {
   return described(RUN.setup === PLAIN ? null : RUN.setup, RUN.mods, RUN.graphics) || PLAIN;
 }
 
-/** Whether the run changes nothing in the run folder: no renderer, no other mod and no graphics setting. */
+/** Whether the run brings nothing to the run folder but its options: no renderer, no other mod, no graphics setting. */
 function plainRun() {
   return RUN.setup === PLAIN && RUN.mods.length === 0 && RUN.graphics.length === 0;
 }
 
 /**
- * Readies a node's run folder: takes out what an earlier run left and puts this run's renderer and mods in; whether
- * it did. A client already running is played on only when it was started under just what the run brings.
+ * Readies a node's run folder: takes out what an earlier run left and puts this run's options, renderer and mods in;
+ * whether it did. A client already running is played on only when it was started under just what the run brings.
  */
 async function prepareRun(node) {
   if (answers(node)) {
-    if ((rendererLeft(node) ?? PLAIN) !== runSetup()) {
-      throw new GameGone(`${node}'s dev client runs already, under ${rendererLeft(node) ?? "no renderer"}: close it, `
+    if ((rendererLeft(node) || PLAIN) !== runSetup()) {
+      throw new GameGone(`${node}'s dev client runs already, under ${rendererLeft(node) || "no renderer"}: close it, `
         + `so that the run starts one under ${runSetup()}`);
     }
     return false;
   }
   clearRenderer(node);
-  if (plainRun()) {
-    return false;
-  }
   let prepared;
   try {
     prepared = await prepareRenderer(node, RUN.setup === PLAIN ? null : RUN.setup, RUN.mods, RUN.graphics);
@@ -284,15 +282,18 @@ async function prepareRun(node) {
     throw new GameGone(`${runSetup()} could not be put into ${node}'s run folder: ${error.message}`);
   }
   const brought = [...prepared.mods, prepared.pack].filter(Boolean).map((build) => build.name);
-  console.log(`  with ${[...brought, ...RUN.graphics.map((setting) => `${setting} graphics`)].join(", ")}`
-    + `${prepared.beside.length ? `; beside them in run/mods: ${prepared.beside.join(", ")}` : ""}`);
+  if (!plainRun()) {
+    console.log(`  with ${[...brought, ...RUN.graphics.map((setting) => `${setting} graphics`)].join(", ")}`
+      + `${prepared.beside.length ? `; beside them in run/mods: ${prepared.beside.join(", ")}` : ""}`);
+  }
   return true;
 }
 
 /** Takes the run's renderer out once the client has closed, or, while it is kept running, says how to later. */
 function finishRun(node, kept) {
   if (kept) {
-    console.log(`  ${runSetup()} stays in ${node}'s run folder while its client runs: once it is closed, `
+    const left = plainRun() ? "the run's options stay" : `${runSetup()} stays`;
+    console.log(`  ${left} in ${node}'s run folder while its client runs: once it is closed, `
       + `node tools/renderers.mjs --clear ${node}, or the next play test, takes it out`);
     return;
   }

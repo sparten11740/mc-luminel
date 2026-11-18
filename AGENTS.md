@@ -493,7 +493,9 @@ the build: change the example and its copy together, and the guide's prose with 
 - `--graphics fabulous` plays with Fabulous graphics, which is improved transparency from 1.21.11 (on 26.3 the game's
   order-independent transparency), and `--graphics vulkan` on Vulkan where the version has it (from 26.2); both with
   a comma between them. The run sets them in its `options.txt`, put back with the rest once the client has closed,
-  and refuses to play where the status's `shader_transparency` does not say Fabulous is on.
+  and refuses to play where the status's `shader_transparency` does not say Fabulous is on. Every run sets
+  `inactivityFpsLimit:"minimized"` there too, put back likewise, so the game's cap on frames for a window no one plays
+  (30 a second after a minute without real input, 10 after ten) never slows a long run.
 - `--renderer <setup>` plays under a renderer or shader pack as players run them: `sodium`, `embeddium` (1.21.1
   NeoForge), `iris`, Iris with its shaders off, or `iris:<pack>` with `complementary`, `bsl`, `photon`, `sildurs` or
   `makeup`, or `luminel-test`, the test pack kept in `testpacks/luminel-test` (CC0): vanilla-like lighting with

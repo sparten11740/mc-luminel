@@ -27,6 +27,9 @@ const USER_AGENT = "luminel-tools/renderers.mjs (github.com/sparten11740/mc-lumi
 const MANIFEST = "renderers.json";
 // NeoForge's development validation layer, which crashes Sodium.
 const VALIDATION_LAYER = "enableB3DValidationLayer";
+// The options every play run sets in options.txt: the game's cap on frames while no one plays the window (30 a second
+// after a minute without real input, 10 after ten) held off, so a long run's frames come as its first did.
+const PLAY_OPTIONS = { inactivityFpsLimit: '"minimized"' };
 // The graphics settings a run can ask for, each as the lines of options.txt that turn it on: Fabulous graphics is
 // the graphics mode on 1.21.1 and improved transparency from 1.21.11, which a preset would otherwise set; Vulkan is
 // there from 26.2.
@@ -324,11 +327,11 @@ function copyIn(node, manifest, file, folder) {
 }
 
 /**
- * The game's options with graphics settings of GRAPHICS on, every version's keys given, as the game passes over
- * those it does not know.
+ * The game's options with every run's PLAY_OPTIONS and the graphics settings of GRAPHICS on, every version's keys
+ * given, as the game passes over those it does not know.
  */
-function withGraphics(file, graphics) {
-  const set = Object.assign({}, ...graphics.map((setting) => GRAPHICS[setting]));
+function withOptions(file, graphics) {
+  const set = Object.assign({ ...PLAY_OPTIONS }, ...graphics.map((setting) => GRAPHICS[setting]));
   const kept = existsSync(file) ? readFileSync(file, "utf8").split("\n")
     .filter((line) => line && !(line.slice(0, line.indexOf(":")) in set)) : [];
   return `${[...kept, ...Object.entries(set).map(([key, value]) => `${key}:${value}`)].join("\n")}\n`;
@@ -433,10 +436,8 @@ export async function prepareRenderer(node, setup, others = [], graphics = []) {
     const settings = join(run, "config", "neoforge-client.toml");
     changeSetting(node, manifest, settings, withoutValidationLayer(settings));
   }
-  if (graphics.length) {
-    const options = join(run, "options.txt");
-    changeSetting(node, manifest, options, withGraphics(options, graphics));
-  }
+  const options = join(run, "options.txt");
+  changeSetting(node, manifest, options, withOptions(options, graphics));
   return { mods, pack: chosen.pack, beside };
 }
 
