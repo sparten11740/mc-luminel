@@ -126,8 +126,13 @@ final class VisibilityVolume {
      */
     final int[] clearLeast = new int[3];
     final int[] clearMost = new int[3];
-    /** The texels once worked out, its rectangle's rows one after another, or null before. */
+    /**
+     * The texels of the volume last worked out, its rectangle's rows one after another, or null before: what is
+     * uploaded, left as it is while the next volume's are written.
+     */
     ByteBuffer texels;
+    /** The buffer the next volume's texels are written into, which takes the place of {@link #texels} once whole. */
+    private ByteBuffer writing;
     /** Whether the box holds a block that tints light, so the texels hold a colour a cell. */
     boolean coloured;
 
@@ -144,7 +149,7 @@ final class VisibilityVolume {
     private byte[] cellShapes = NO_SHAPES;
     /**
      * While a partial box's texels are written, whether each cell's open part meets its neighbour's a step up along x,
-     * y and z, a bit each; let go once they are.
+     * y and z, a bit each; kept for the next box as large.
      */
     private byte[] meetsUp = NO_SHAPES;
     /** How many steps of writing the texels are done: each cell's meetings in a partial box, then each row. */
@@ -1088,18 +1093,20 @@ final class VisibilityVolume {
                 return false;
             }
         }
-        meetsUp = NO_SHAPES;
+        ByteBuffer whole = writing;
+        writing = texels;
+        texels = whole;
         return true;
     }
 
-    /** Readies the buffer the texels are written into, and in a partial box the cells' meetings. */
+    /** Readies the buffer the next texels are written into, and in a partial box the cells' meetings. */
     private void startTexels() {
         int bytes = width() * height() * TEXEL_BYTES;
-        if (texels == null || texels.capacity() < bytes) {
-            texels = ByteBuffer.allocateDirect(bytes).order(ByteOrder.LITTLE_ENDIAN);
+        if (writing == null || writing.capacity() < bytes) {
+            writing = ByteBuffer.allocateDirect(bytes).order(ByteOrder.LITTLE_ENDIAN);
         }
-        texels.clear().limit(bytes);
-        if (shaped) {
+        writing.clear().limit(bytes);
+        if (shaped && meetsUp.length < cells()) {
             meetsUp = new byte[cells()];
         }
     }
@@ -1151,9 +1158,9 @@ final class VisibilityVolume {
         int above = z + 1 < sizeZ ? sizeX * sizeY : 0;
         for (int x = 0; x < sizeX; x++, cell++) {
             int at = start + x * TEXEL_BYTES;
-            texels.putInt(at, coloured ? colouredTexel(cell) : layer(cell) | layer(cell + above) << 16);
+            writing.putInt(at, coloured ? colouredTexel(cell) : layer(cell) | layer(cell + above) << 16);
             if (layer > 0) {
-                texels.putInt(at + layer, pairMask(x, y, z));
+                writing.putInt(at + layer, pairMask(x, y, z));
             }
         }
     }

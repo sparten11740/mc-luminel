@@ -34,8 +34,18 @@ class VisibilityVolumesTest {
     /** The reach whose volume is the largest worked out, 65 cells across, and how many of those fill the texture. */
     private static final float LARGEST_REACH = 32;
     private static final int FILLING_THE_TEXTURE = 49;
+    /** How far the clock moves a reading where a volume's work is to run over several frames, in nanoseconds. */
+    private static final long SLOW_STEP = 100_000;
+    /** A bottom slab's boxes, in sixteenths. */
+    private static final byte[] SLAB = {0, 0, 0, 16, 8, 16};
+    /** A reach-8 volume's rectangle's width, its height and a partial one's height, in texels. */
+    private static final int SMALL_WIDTH = 85;
+    private static final int SMALL_HEIGHT = 68;
+    private static final int SMALL_PARTIAL_HEIGHT = 136;
     /** A clock reading the tests move by hand, in nanoseconds. */
     private long now;
+    /** How far the clock moves a reading, in nanoseconds, for the tests that change it. */
+    private long step;
 
     @Test
     void anEntrySaysWhereTheVolumeLiesFromTheCamerasBlockAndHowLargeItIs() {
@@ -157,6 +167,42 @@ class VisibilityVolumesTest {
         }
         assertEquals(0, entry(volumes, light).getInt(2 * VEC4) & VisibilityVolumes.COLOURED, "no glass again");
         assertTrue(volumes.report().contains(", 0 coloured,"), volumes.report());
+    }
+
+    @Test
+    void aVolumeShownWhileItsNextIsWrittenGoesUpWholeAsTheTextureIsMadeAgain() {
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now += step);
+        TestLight light = new TestLight(100.5, 70.5, -199.5, 8, true);
+        OcclusionGrid grid = grid();
+        List<Rectangle> uploads = new ArrayList<>();
+        volumes.frame(grid, List.of(light), CAMERA);
+        volumes.upload(keeping(uploads));
+        byte[] first = uploads.get(0).texels();
+        grid.setShape(103, 70, -199, grid.shapes().nameOf(SLAB));
+        step = SLOW_STEP;
+        int frames = 0;
+        while (uploads.get(uploads.size() - 1).height() == SMALL_HEIGHT && frames < 100) {
+            volumes.frame(grid, List.of(light), CAMERA);
+            volumes.uploadAllAgain();
+            volumes.upload(keeping(uploads));
+            frames++;
+        }
+        assertEquals(SMALL_PARTIAL_HEIGHT, uploads.get(uploads.size() - 1).height(), "the slab's volume shown at last");
+        assertTrue(frames > 3, "worked out over several frames, " + frames);
+        assertEquals(0, mismatches(uploads, first), "each upload of the old volume its texels as first uploaded");
+    }
+
+    @Test
+    void aVolumeShownWhileItsNextIsWrittenGoesUpWholeAsTheVolumesArePackedAgain() {
+        int packedMidWork = 0;
+        for (int before = 0; before < 100; before++) {
+            int uploaded = packedAgainAfter(before);
+            if (uploaded < 0) {
+                break;
+            }
+            packedMidWork += uploaded;
+        }
+        assertTrue(packedMidWork > 0, "the old volume uploaded again, packed again while its next was made");
     }
 
     @Test
@@ -305,6 +351,64 @@ class VisibilityVolumesTest {
         volumes.frame(null, fewer, CAMERA);
         volumes.order(fewer, two, 2);
         assertEquals(-1, volumes.maskAt(100, 64, -200), "no mask for a frame without shadows");
+    }
+
+    /** A rectangle as uploaded: its size in texels and its bytes. */
+    private record Rectangle(int width, int height, byte[] texels) {
+    }
+
+    /** An upload keeping each rectangle of a reach-8 volume it is handed. */
+    private static VisibilityVolumes.Upload keeping(List<Rectangle> uploads) {
+        return (x, y, width, height, texels) -> uploads.add(rectangle(width, height, texels));
+    }
+
+    private static Rectangle rectangle(int width, int height, ByteBuffer texels) {
+        byte[] bytes = new byte[texels.remaining()];
+        texels.duplicate().get(bytes);
+        return new Rectangle(width, height, bytes);
+    }
+
+    /** How many uploads of a reach-8 volume's old, plain rectangle differ from its texels as first uploaded. */
+    private static long mismatches(List<Rectangle> uploads, byte[] first) {
+        return uploads.stream().filter(r -> r.width() == SMALL_WIDTH && r.height() == SMALL_HEIGHT)
+            .filter(r -> !Arrays.equals(r.texels(), first)).count();
+    }
+
+    /**
+     * Has a reach-8 light's volume worked out again over frames, a slab put in its box, and after {@code before}
+     * frames a far light of the largest reach come whose volume finds no room, so every volume is packed again: how
+     * many times its old volume was uploaded from then on, each checked whole, or -1 once its new one came first.
+     */
+    private int packedAgainAfter(int before) {
+        step = 0;
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now += step);
+        TestLight small = new TestLight(100.5, 70.5, -199.5, 8, true);
+        TestLight filling = new TestLight(50.5, 64.5, -199.5, LARGEST_REACH, true);
+        TestLight late = new TestLight(50.5, 64.5, -190.5, LARGEST_REACH, true);
+        OcclusionGrid grid = grid();
+        List<Rectangle> uploads = new ArrayList<>();
+        volumes.frame(grid, List.of(small, filling), CAMERA);
+        volumes.upload(keeping(uploads));
+        byte[] first = uploads.stream().filter(r -> r.width() == SMALL_WIDTH).findFirst().orElseThrow().texels();
+        grid.setShape(103, 70, -199, grid.shapes().nameOf(SLAB));
+        step = SLOW_STEP;
+        for (int frame = 0; frame < before; frame++) {
+            volumes.frame(grid, List.of(small, filling), CAMERA);
+            volumes.upload(keeping(uploads));
+        }
+        assertEquals(0, mismatches(uploads, first), "before the far light came");
+        if (uploads.stream().anyMatch(r -> r.height() == SMALL_PARTIAL_HEIGHT)) {
+            return -1;
+        }
+        int already = uploads.size();
+        for (int frame = 0; frame < 5000 && uploads.stream().noneMatch(r -> r.height() == SMALL_PARTIAL_HEIGHT);
+            frame++) {
+            volumes.frame(grid, List.of(small, filling, late), CAMERA);
+            volumes.upload(keeping(uploads));
+        }
+        assertEquals(0, mismatches(uploads, first), before + " frames before the far light came");
+        return (int) uploads.subList(already, uploads.size()).stream()
+            .filter(r -> r.width() == SMALL_WIDTH && r.height() == SMALL_HEIGHT).count();
     }
 
     /** A light's entry in the shadows' block. */

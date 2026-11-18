@@ -2036,7 +2036,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   volumes before it grows. Working out the masks, skipped for a cell with no part-filled block round it, is done within
   the frame's millisecond with the march, a step at a time: over a field of snow or slabs, warm in Java, a volume of
   reach 8 takes 0.47 to 0.64 ms with them against 0.24 to 0.37 without, and one of reach 16 3.2 to 3.3 ms against 1.9
-  to 2.0, spread over frames.
+  to 2.0, spread over frames. The texels are written into a buffer of their own, which takes the place of the shown
+  volume's only once whole, so the shown volume, uploaded again as the texture grows or the volumes are packed again,
+  stays whole meanwhile; a volume worked out more than once keeps both buffers, twice its rectangle's bytes.
 
   Three limits are known and pinned by tests, not fixed. A gap between two solid blocks meeting along an edge, which
   the old blend reads through as open air, is shut where a part-filled block lies beside it, the two open cells across
