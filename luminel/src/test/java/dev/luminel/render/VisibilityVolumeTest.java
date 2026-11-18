@@ -789,6 +789,22 @@ class VisibilityVolumeTest {
     }
 
     @Test
+    void theBoardOverALecternsPostReadsItsSideSharesWherePixelsReadIt() {
+        fill(-8, Y - 1, -8, 8, Y - 1, 8);
+        shape(0, Y, 0, 0, Y, 0, lectern);
+        double high = Y + 3 - 1 / 32.0;
+        VisibilityVolume south = worked(new TestLight(0.05, high, 1.5, 0.95, high, 1.5, 8, 0, -1, 0));
+        for (double along = 0.1; along < 0.95; along += 0.2) {
+            double[] board = boardPlace(along);
+            assertArrayEquals(expectedRead(south, board), shaderRead(south, board, true), 1e-4,
+                "the board " + along + " of the way from its north edge, as the shares say");
+            assertTrue(shaderRead(south, board, true)[0] >= 0.94, "the board " + along + " of the way from its north"
+                + " edge sees the strip but where its place reads the lectern's cell by its north side, about a"
+                + " sixteenth of its weight there: " + shaderRead(south, board, true)[0]);
+        }
+    }
+
+    @Test
     void theShadersSideShareIsTheOneThisTestReadsBy() {
         int from = OCCLUSION.indexOf("float luminelSideShare(vec4 sides, vec2 away) {");
         assertTrue(from >= 0, "luminelSideShare in the occlusion include");
@@ -871,6 +887,21 @@ class VisibilityVolumeTest {
             leave = Math.min(leave, Math.max(first, second));
         }
         return enter < leave;
+    }
+
+    /**
+     * Where the shader reads the volume for a point so far along the top of a lectern's board facing north, from its
+     * north edge to its south: the model's top face, sixteenths from y 16, z 3 to 16, turned 22.5 degrees about x
+     * round the block's middle, raised so high toward the north, then half a block less a 64th along its normal.
+     */
+    private static double[] boardPlace(double along) {
+        double turn = Math.toRadians(22.5);
+        double y = 8;
+        double z = -5 + 13 * along;
+        double[] normal = {0, Math.cos(turn), -Math.sin(turn)};
+        double lift = 0.5 - 1 / 64.0;
+        return new double[] {0.5, Y + (8 + y * Math.cos(turn) + z * Math.sin(turn)) / 16 + lift * normal[1],
+            (8 - y * Math.sin(turn) + z * Math.cos(turn)) / 16 + lift * normal[2]};
     }
 
     /** GLSL's mix: from a to b by t. */

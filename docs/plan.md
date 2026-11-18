@@ -1984,6 +1984,17 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   2.19 to 2.22 ms against 2.04 to 2.12 on fcdbf1b, frames 2.78 to 2.84 against 2.62 to 2.81, played there and back on
   1.21.11 NeoForge, and over full blocks alike (1.59 to 1.66 against 1.54 to 1.69).
 
+  A known limit: a wrapping block's top reads its sides' share. A lectern's board is read half a block off its face,
+  mostly in the cell over the lectern, and where that place takes the lectern's cell, about a sixteenth of its weight
+  at the board's north edge, it reads it by the side it lies on, behind the post. From the strip south of it, in Java
+  the board reads 0.948, 0.954, 0.973, 1 and 1 of the light at 0.1, 0.3, 0.5, 0.7 and 0.9 of the way from its north
+  edge. Under a strip standing in, which takes its block's light out as far as its shadowed light replaces it, a mod's
+  replay on 26.3 read the board's north edge from straight above at 142.4 in red against 145.9 with one share round
+  the post (127.1 and 128.1 with no light drawn, about 147.5 with shadows off), 2.4% darker, 2.3% at a quarter of the
+  way, the same from 0.55 on, and its south edge 228.5 against 219.0. Too little beside a lit strip for the share over
+  the core in a fourth layer, which read 1 along the whole board in Java: another branch and more reads near lecterns,
+  shelved on `work-fourth-layer`.
+
   The shader's eight-cell blend weighed a part-filled cell first by the share of its block left open (3d72194), which
   left a place within half a block of the block, past its solid side, still reading it: a light lying on a slab reddened
   the wall of the room under the floor 0.1 and 0.3 under its ceiling by 18 and 19, and lit from under the ceiling, the
