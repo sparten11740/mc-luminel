@@ -1994,6 +1994,21 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   within a block of it by its step, or many where two or more are, worked out as the volume is written, and the read
   takes that cell's sides alone: exact, as only a wrapping cell's sides change the read.
 
+  Even so, near a lectern the read left the fast path: in a room of 16 lecterns and 16 brewing stands under a light
+  each, 52.5% of the floor's places, counted for each volume they lie in, lie within a block of a lectern, where
+  50ad99b read every one by the first layer's one filtered fetch. Now such a place keeps that fetch (or its eight read
+  apart, where its own cell does not reach them all) and adds what the named cell changes once read by its side, its
+  weight times its side's share less its first layer's (`luminelSidesCorrection`), nothing where that cell is not among
+  its eight; one loop of as many cells as the mask names, one, none or all eight, so the compiler keeps one copy of its
+  body. Timed provisionally on 1.21.11 NeoForge's pass timer while the machine was loaded by other work (short sessions
+  in rounds, the builds' order turned each round, three readings a session; n=9 each), the room's pass took 3.87 ms
+  (3.60 to 4.41) against 3.14 (2.96 to 3.56) on 50ad99b, where before this the wrapping read took 5.64 (4.69 to 6.84,
+  an earlier set, n=6); a row of 16 lecterns side by side, every place naming many, 3.02 (2.96 to 3.40) against 2.22
+  (2.13 to 2.66); slabs among pillars 2.05 against 1.97, full blocks 1.71 against 1.70. Most of what is left lies in the
+  wrapping code being there at all: with its branch compiled but never taken the room took 3.67 (3.44 to 4.11); the
+  marks for the shadow mask and the clear box, the third layer's larger texture and the reads of the side texels were
+  each ruled out by builds without them. An open item, to be confirmed on a quiet machine.
+
   A known limit: a wrapping block's top reads its sides' share. A lectern's board is read half a block off its face,
   mostly in the cell over the lectern, and where that place takes the lectern's cell, about a sixteenth of its weight
   at the board's north edge, it reads it by the side it lies on, behind the post. From the strip south of it, in Java

@@ -97,34 +97,37 @@ int luminelMayBeShadowed(LuminelVolumePlace at, ivec4 mask, int rectangle) {
     return (bytes.r | bytes.g << 8 | bytes.b << 16 | bytes.a << 24) | ~mask.w;
 }
 
-// The share of a light seen at a cell of its volume, counted from the middle of the least, read between the eight
-// cells round it, counting only those letting light through; sizeAndColumns and rectangle as an entry has them.
-float luminelVolumeShare(vec3 cell, int sizeAndColumns, int rectangle) {
+// The first layer's filtered read at a cell, counted from the middle of the least: what each channel of the eight cells
+// round it gives, then how open they are, by the filter's weights; one texel of two slices, or two in a coloured
+// volume, a texel a cell; sizeAndColumns and rectangle as an entry has them.
+vec4 luminelVolumeFiltered(vec3 cell, int sizeAndColumns, int rectangle, bool coloured) {
     ivec3 size = (ivec3(sizeAndColumns) >> ivec3(0, 8, 16)) & 255;
     int columns = (sizeAndColumns >> 24) & 255;
     vec3 inside = clamp(cell, vec3(0.0), vec3(size - 1));
     vec2 corner = vec2(float(rectangle & 0xFFFF), float((rectangle >> 16) & 0xFFFF));
     int slice = int(inside.z);
+    float up = inside.z - float(slice);
     vec2 sliceCorner = corner + vec2(float(slice % columns * size.x), float(slice / columns * size.y));
     vec4 pair = luminelVolumeTexel(sliceCorner + inside.xy + 0.5);
-    float up = inside.z - float(slice);
-    float open = mix(pair.g, pair.a, up);
-    return open > LUMINEL_VOLUME_LEAST_OPEN ? mix(pair.r, pair.b, up) / open : 0.0;
+    if (coloured) {
+        int above = min(slice + 1, size.z - 1);
+        vec2 aboveCorner = corner + vec2(float(above % columns * size.x), float(above / columns * size.y));
+        return mix(pair, luminelVolumeTexel(aboveCorner + inside.xy + 0.5), up);
+    }
+    return vec4(vec3(mix(pair.r, pair.b, up)), mix(pair.g, pair.a, up));
+}
+
+// The share of a light seen at a cell of its volume, counted from the middle of the least, read between the eight
+// cells round it, counting only those letting light through; sizeAndColumns and rectangle as an entry has them.
+float luminelVolumeShare(vec3 cell, int sizeAndColumns, int rectangle) {
+    vec4 read = luminelVolumeFiltered(cell, sizeAndColumns, rectangle, false);
+    return read.a > LUMINEL_VOLUME_LEAST_OPEN ? read.r / read.a : 0.0;
 }
 
 // luminelVolumeShare for a coloured volume: the share of each channel, read from two slices, a texel a cell.
 vec3 luminelVolumeColour(vec3 cell, int sizeAndColumns, int rectangle) {
-    ivec3 size = (ivec3(sizeAndColumns) >> ivec3(0, 8, 16)) & 255;
-    int columns = (sizeAndColumns >> 24) & 255;
-    vec3 inside = clamp(cell, vec3(0.0), vec3(size - 1));
-    vec2 corner = vec2(float(rectangle & 0xFFFF), float((rectangle >> 16) & 0xFFFF));
-    int slice = int(inside.z);
-    int above = min(slice + 1, size.z - 1);
-    vec2 sliceCorner = corner + vec2(float(slice % columns * size.x), float(slice / columns * size.y));
-    vec2 aboveCorner = corner + vec2(float(above % columns * size.x), float(above / columns * size.y));
-    vec4 both = mix(luminelVolumeTexel(sliceCorner + inside.xy + 0.5), luminelVolumeTexel(aboveCorner + inside.xy
-        + 0.5), inside.z - float(slice));
-    return both.a > LUMINEL_VOLUME_LEAST_OPEN ? both.rgb / both.a : vec3(0.0);
+    vec4 read = luminelVolumeFiltered(cell, sizeAndColumns, rectangle, true);
+    return read.a > LUMINEL_VOLUME_LEAST_OPEN ? read.rgb / read.a : vec3(0.0);
 }
 
 #ifdef PARTIAL_VOLUMES
@@ -137,6 +140,13 @@ ivec2 luminelVolumeCellTexel(ivec3 cell, ivec3 size, int columns, ivec2 corner, 
 // A cube of eight cells as bits among a cell and its 26 neighbours, numbered x fastest, the cube at the first of them;
 // shifted by its least cell's number for any other.
 const int LUMINEL_EIGHT_CELLS = 13851;
+
+// Whether a cell's mask of the neighbours it reaches (render.VisibilityVolume.pairMask) holds the one a step along
+// each axis away, x fastest, the cell itself left out of the count.
+bool luminelReaches(int mask, ivec3 step) {
+    int number = (step.x + 1) + 3 * (step.y + 1) + 9 * (step.z + 1);
+    return ((mask >> (number - int(number > 13))) & 1) != 0;
+}
 
 #ifdef WRAPPING_VOLUMES
 // A cell mask's bit past its 26 neighbours': a cell round this one, or this one, wraps its shape, as round a
@@ -162,47 +172,65 @@ float luminelSideShare(vec4 sides, vec2 away) {
     float blend = (abs(away.x) * alongX + abs(away.y) * alongZ) / max(apart, 1e-6);
     return mix(dot(sides, vec4(0.25)), blend, min(apart / LUMINEL_SIDES_FADE, 1.0));
 }
-#endif
 
-// Whether a cell's mask of the neighbours it reaches (render.VisibilityVolume.pairMask) holds the one a step along
-// each axis away, x fastest, the cell itself left out of the count.
-bool luminelReaches(int mask, ivec3 step) {
-    int number = (step.x + 1) + 3 * (step.y + 1) + 9 * (step.z + 1);
-    return ((mask >> (number - int(number > 13))) & 1) != 0;
+
+// What one wrapping cell among the eight round a place, a step from the least, adds to the read of a partial volume
+// once read by the side the place lies on (luminelSideShare) instead of by its first layer: its side's share times how
+// open it is, or in a coloured volume times its tint, less what its first layer gave; nothing for a cell its sides
+// leave whole or the place's own cell does not reach.
+vec3 luminelSideCorrection(vec3 at, ivec3 least, ivec3 step, ivec3 own, int mask, ivec3 size, int columns,
+    ivec2 corner, bool coloured) {
+    ivec3 near = min(least + step, size - 1);
+    int layerRows = (size.z + columns - 1) / columns * size.y;
+    vec4 sides = luminelVolumeTexelAt(luminelVolumeCellTexel(near, size, columns, corner, 2 * layerRows));
+    ivec3 away = least + step - own;
+    if (!any(lessThan(sides, vec4(LUMINEL_SIDES_WHOLE))) || away != ivec3(0) && !luminelReaches(mask, away)) {
+        return vec3(0.0);
+    }
+    vec3 past = at - vec3(least) - 0.5;
+    vec2 tent = mix(1.0 - past.xy, past.xy, vec2(step.xy));
+    float weight = tent.x * tent.y * mix(1.0 - past.z, past.z, float(step.z));
+    float side = luminelSideShare(sides, at.xz - vec2(near.xz) - 0.5);
+    ivec3 texel = least + ivec3(step.xy, step.z * int(coloured));
+    vec4 first = luminelVolumeTexelAt(luminelVolumeCellTexel(texel, size, columns, corner, 0));
+    vec3 given = vec3(mix(first.r, first.b, float(step.z)));
+    vec3 bySide = vec3(side * mix(first.g, first.a, float(step.z)));
+    if (coloured) {
+        given = first.rgb;
+        bySide = side * first.rgb;
+    }
+    return weight * (bySide - given);
 }
 
-// The share of each channel of a light at a cell of a partial volume, counted from the middle of the least: where the
-// place's own cell reaches every other of the eight round it, the first layer's filtered read; elsewhere the eight by
-// the same weights, from four texels of two slices (eight in a coloured volume), counting only those the own cell
-// reaches, so no place under a slab or a trapdoor or past a door's plate reads the open part beyond it; a cell letting
-// no light in reaches all; sizeAndColumns and rectangle as an entry has them, coloured for a volume holding a colour a
-// cell.
-vec3 luminelVolumePartial(vec3 cell, int sizeAndColumns, int rectangle, bool coloured) {
-    ivec3 size = (ivec3(sizeAndColumns) >> ivec3(0, 8, 16)) & 255;
-    int columns = (sizeAndColumns >> 24) & 255;
-    ivec2 corner = ivec2(rectangle & 0xFFFF, (rectangle >> 16) & 0xFFFF);
-    vec3 at = clamp(cell, vec3(0.0), vec3(size - 1)) + 0.5;
-    ivec3 least = ivec3(floor(at - 0.5));
-    ivec3 own = min(ivec3(floor(at)), size - 1);
-    int layerRows = (size.z + columns - 1) / columns * size.y;
-    ivec4 bytes = ivec4(luminelVolumeTexelAt(luminelVolumeCellTexel(own, size, columns, corner, layerRows)) * 255.0
-        + 0.5);
-    int mask = bytes.r | (bytes.g << 8) | (bytes.b << 16) | (bytes.a << 24);
-    ivec3 from = least - own + 1;
-    int eight = LUMINEL_EIGHT_CELLS << (from.x + 3 * from.y + 9 * from.z);
-    int others = (eight & 0x1FFF) | ((eight >> 14) << 13);
-    bool wrappingNear = false;
-#ifdef WRAPPING_VOLUMES
-    wrappingNear = (mask & LUMINEL_WRAPPING_NEAR) != 0;
+// What the wrapping cells among the eight round a place, counted from the middle of the least, add to the read of a
+// partial volume (luminelSideCorrection): the one the own cell's mask names, if among them, or each of the eight where
+// it names many, one body for both, its count read from the mask so the loop stays one copy.
+vec3 luminelSidesCorrection(vec3 at, ivec3 least, ivec3 own, int mask, ivec3 size, int columns, ivec2 corner,
+    bool coloured) {
     int named = (mask >> LUMINEL_WRAPPING_SHIFT) & 31;
-    ivec3 wrapped = own + ivec3(named % 3, (named / 3) % 3, named / 9) - 1;
-#endif
-    if (!wrappingNear && (mask & others) == others) {
-        if (coloured) {
-            return luminelVolumeColour(cell, sizeAndColumns, rectangle);
-        }
-        return vec3(luminelVolumeShare(cell, sizeAndColumns, rectangle));
+    ivec3 one = own + ivec3(named % 3, (named / 3) % 3, named / 9) - 1 - least;
+    int count = 1;
+    if (named == LUMINEL_WRAPPING_MANY) {
+        count = 8;
+    } else if (any(lessThan(one, ivec3(0))) || any(greaterThan(one, ivec3(1)))) {
+        count = 0;
     }
+    vec3 change = vec3(0.0);
+    for (int which = 0; which < count; which++) {
+        ivec3 step = one;
+        if (count == 8) {
+            step = ivec3(which & 1, (which >> 1) & 1, which >> 2);
+        }
+        change += luminelSideCorrection(at, least, step, own, mask, size, columns, corner, coloured);
+    }
+    return change;
+}
+#endif
+
+// The eight cells round a place in a partial volume, counted from the middle of the least, read apart: what each
+// channel of those its own cell reaches gives by the filter's weights, then how open they are.
+vec4 luminelVolumeApart(vec3 at, ivec3 least, ivec3 own, int mask, ivec3 size, int columns, ivec2 corner,
+    bool coloured) {
     vec3 past = at - vec3(least) - 0.5;
     vec3 seen = vec3(0.0);
     float open = 0.0;
@@ -230,16 +258,6 @@ vec3 luminelVolumePartial(vec3 cell, int sizeAndColumns, int rectangle, bool col
                 share = upper.rgb;
                 openness = upper.a;
             }
-#ifdef WRAPPING_VOLUMES
-            ivec3 near = min(least + step + ivec3(0, 0, up), size - 1);
-            if (wrappingNear && (named == LUMINEL_WRAPPING_MANY || least + step + ivec3(0, 0, up) == wrapped)) {
-                vec4 sides = luminelVolumeTexelAt(luminelVolumeCellTexel(near, size, columns, corner, 2 * layerRows));
-                if (any(lessThan(sides, vec4(LUMINEL_SIDES_WHOLE)))) {
-                    float side = luminelSideShare(sides, at.xz - vec2(near.xz) - 0.5);
-                    share = side * mix(vec3(openness), share, float(coloured));
-                }
-            }
-#endif
             ivec3 away = least + step + ivec3(0, 0, up) - own;
             float weight = tent.x * tent.y * mix(1.0 - past.z, past.z, float(up));
             if (away != ivec3(0) && !luminelReaches(mask, away)) {
@@ -249,7 +267,43 @@ vec3 luminelVolumePartial(vec3 cell, int sizeAndColumns, int rectangle, bool col
             open += weight * openness;
         }
     }
-    return open > LUMINEL_VOLUME_LEAST_OPEN ? seen / open : vec3(0.0);
+    return vec4(seen, open);
+}
+
+// The share of each channel of a light at a cell of a partial volume, counted from the middle of the least: where the
+// place's own cell reaches every other of the eight round it, the first layer's filtered read; elsewhere the eight by
+// the same weights, from four texels of two slices (eight in a coloured volume), counting only those the own cell
+// reaches, so no place under a slab or a trapdoor or past a door's plate reads the open part beyond it; a cell letting
+// no light in reaches all; near a cell wrapping its shape, either read with that cell's share taken by the side the
+// place lies on (luminelSidesCorrection); sizeAndColumns and rectangle as an entry has them, coloured for a volume
+// holding a colour a cell.
+vec3 luminelVolumePartial(vec3 cell, int sizeAndColumns, int rectangle, bool coloured) {
+    ivec3 size = (ivec3(sizeAndColumns) >> ivec3(0, 8, 16)) & 255;
+    int columns = (sizeAndColumns >> 24) & 255;
+    ivec2 corner = ivec2(rectangle & 0xFFFF, (rectangle >> 16) & 0xFFFF);
+    vec3 at = clamp(cell, vec3(0.0), vec3(size - 1)) + 0.5;
+    ivec3 least = ivec3(floor(at - 0.5));
+    ivec3 own = min(ivec3(floor(at)), size - 1);
+    int layerRows = (size.z + columns - 1) / columns * size.y;
+    ivec4 bytes = ivec4(luminelVolumeTexelAt(luminelVolumeCellTexel(own, size, columns, corner, layerRows)) * 255.0
+        + 0.5);
+    int mask = bytes.r | (bytes.g << 8) | (bytes.b << 16) | (bytes.a << 24);
+    ivec3 from = least - own + 1;
+    int eight = LUMINEL_EIGHT_CELLS << (from.x + 3 * from.y + 9 * from.z);
+    int others = (eight & 0x1FFF) | ((eight >> 14) << 13);
+    bool reachesAll = (mask & others) == others;
+    vec4 read = vec4(0.0);
+    if (reachesAll) {
+        read = luminelVolumeFiltered(cell, sizeAndColumns, rectangle, coloured);
+    } else {
+        read = luminelVolumeApart(at, least, own, mask, size, columns, corner, coloured);
+    }
+#ifdef WRAPPING_VOLUMES
+    if ((mask & LUMINEL_WRAPPING_NEAR) != 0) {
+        read.rgb += luminelSidesCorrection(at, least, own, mask, size, columns, corner, coloured);
+    }
+#endif
+    return read.a > LUMINEL_VOLUME_LEAST_OPEN ? read.rgb / read.a : vec3(0.0);
 }
 #endif
 

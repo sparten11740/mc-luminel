@@ -799,6 +799,23 @@ class VisibilityVolumeTest {
     }
 
     @Test
+    void aWrappingCellAtTheBoxsFarEdgeIsReadFromItsOwnMiddleByPlacesPastIt() {
+        fill(-8, Y - 1, -8, 8, Y - 1, 8);
+        shape(8, Y, 0, 8, Y, 0, lectern);
+        shape(8, Y, 8, 8, Y, 8, lectern);
+        VisibilityVolume volume = worked(point(0.5, Y + 0.5, 0.5, 8));
+        assertEquals(8, volume.leastX + volume.sizeX - 1, "the lectern in the box's last cell along x");
+        assertTrue(volume.wrapsAt(8, Y, 0) && volume.wrapsAt(8, Y, 8), "both keep side shares");
+        for (double x : new double[] {8.2, 8.5, 8.8, 9.3}) {
+            for (double z : new double[] {0.2, 0.5, 0.9, 8.4, 8.9, 9.4}) {
+                double[] p = {x, Y + 0.6, z};
+                assertArrayEquals(expectedRead(volume, p), shaderRead(volume, p, true), 1e-4,
+                    "at " + Arrays.toString(p) + ", the cell held at the edge read from its own middle");
+            }
+        }
+    }
+
+    @Test
     void standingInBehindALecternTheBlocksLightGoesAsFarAsTheShadowedLightReplacesIt() {
         fill(-8, Y - 1, -8, 8, Y - 1, 8);
         fill(-1, Y + 3, 1, 0, Y + 3, 1);
@@ -903,13 +920,13 @@ class VisibilityVolumeTest {
             assertEquals(asTheShaderWrites(sides, at[0] - cell[0] - 0.5, at[2] - cell[2] - 0.5),
                 sideShare(sides, at, cell, volume), 1e-9, "sideShare as the shader's lines, at " + Arrays.toString(at));
         }
-        assertTrue(OCCLUSION.contains("ivec3 near = min(least + step + ivec3(0, 0, up), size - 1);")
+        assertTrue(OCCLUSION.contains("ivec3 near = min(least + step, size - 1);")
             && OCCLUSION.contains("luminelVolumeCellTexel(near, size, columns, corner, 2 * layerRows)")
             && OCCLUSION.contains("float side = luminelSideShare(sides, at.xz - vec2(near.xz) - 0.5);")
             && OCCLUSION.contains("int named = (mask >> LUMINEL_WRAPPING_SHIFT) & 31;")
-            && OCCLUSION.contains("ivec3 wrapped = own + ivec3(named % 3, (named / 3) % 3, named / 9) - 1;")
-            && OCCLUSION.contains("if (wrappingNear && (named == LUMINEL_WRAPPING_MANY "
-                + "|| least + step + ivec3(0, 0, up) == wrapped)) {"),
+            && OCCLUSION.contains("ivec3 one = own + ivec3(named % 3, (named / 3) % 3, named / 9) - 1 - least;")
+            && OCCLUSION.contains("} else if (any(lessThan(one, ivec3(0))) || any(greaterThan(one, ivec3(1)))) {")
+            && OCCLUSION.contains("for (int which = 0; which < count; which++) {"),
             "the shader reads a wrapping cell's sides from the third layer, from its middle held within the box, the"
                 + " one cell its own cell's mask names or each of many, as shaderRead here does");
         assertEquals(0.5, Double.parseDouble(inShader("const float LUMINEL_SIDES_WHOLE = 1.0 - ([0-9.]+) / 255.0;")[0]),

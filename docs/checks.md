@@ -2324,3 +2324,25 @@ Every count is short of the 255 shapes the grids can name. A brewing stand occlu
 no shape of it; a bell occludes, but asks none either; both dim light by none. With every block's collision shape
 stopping light (on 1.21.11 NeoForge) the check failed: fences, walls, closed gates and anvils wrapping theirs, a brewing
 stand and a bell stopping light, 255 shapes named, at most 24 points.
+
+## The wrapping read's cost, provisional, 18 Nov 2026
+
+Provisional: the machine was loaded by other work throughout (load 3 to 15, at times 47), to be confirmed on a quiet
+one. 1.21.11 NeoForge's pass timer, vsync off, the frame cap 260 and held off for an idle window; short sessions, a
+fresh client and world each, in rounds, the builds' order turned each round; three readings a session in a room of 16
+lecterns and 16 brewing stands, a light over each 3 up, reach 8, three over a row of 16 lecterns side by side lit from
+either side at an angle, two over each floor of the pillar scene. Medians in ms, ranges in brackets; n=9 a scene in the
+room and the row, 6 on each floor (round 3's 50ad99b, never and onebody sessions overlapped another client):
+
+| | the room | the row | slabs | full blocks |
+|---|---|---|---|---|
+| 50ad99b | 3.14 (2.96 to 3.56) | 2.22 (2.13 to 2.66) | 1.97 | 1.70 |
+| the branch compiled, never taken | 3.67 (3.44 to 4.11) | 2.50 | 2.00 | 1.74 |
+| the corner corrected, its many case unrolled | 3.97 (3.75 to 4.49) | 3.01 | 2.02 | 1.71 |
+| the same, its many case left out | 3.92 (3.73 to 4.45) | 2.50, uncorrected | 2.01 | 1.74 |
+| one loop of as many cells as the mask names (this build) | 3.87 (3.60 to 4.41) | 3.02 (2.96 to 3.40) | 2.05 | 1.71 |
+
+An earlier set, two rounds, n=6 in the room: 50ad99b 3.38, fcdbf1b 3.56, main before it 5.64 (4.69 to 6.84), every
+corner read by its sides 4.86 to 4.94. Another, n=6 to 12: the branch never taken with the marks for the shadow mask
+and the clear box dropped 3.66, and with two layers and no side data 3.57, as never taken (3.66): neither the marks nor
+the third layer's texture cost the room anything measurable.

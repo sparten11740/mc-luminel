@@ -777,7 +777,9 @@ the build: change the example and its copy together, and the guide's prose with 
   shape (`BlockShapes.wraps`) keeps its share for each side of x and z too, in a third layer, which a place within a
   block of one (bit 26 of its own cell's mask) reads by the side it lies on, toward the four's mean within a quarter
   block of its middle (`luminelSideShare`), the mask's bits 27 to 31 naming that cell by its step, or many where two or
-  more lie within a block, so a place reads only that cell's sides; a light within a shape shines from just past the
+  more lie within a block, so a place reads only that cell's sides, the filtered read (or the eight read apart) kept
+  and that cell's share in it swapped for its side's (`luminelSidesCorrection`), in one loop of as many cells as the
+  mask names; a light within a shape shines from just past the
   nearest face of its box that leads out; and
   `render/VisibilityVolumes` the volumes a renderer keeps (by the `DrawnLight` object, which stays the same while a
   light is placed), worked out again only as a light moves an eighth of a block or a block in its box changes, within a
@@ -1070,7 +1072,8 @@ the build: change the example and its copy together, and the guide's prose with 
   doors and trapdoors cost the march a test against their boxes where a ray crosses one, and a light whose volume
   holds them two texels a place where its own cell reaches the other seven (three in a coloured volume) and five
   (nine) where it does not, there alone, its rectangle twice as tall, 8 bytes a cell (three times, 12, holding a
-  lectern, an end portal frame's eye or a piston head, whose places within a block read 8 more); the code reading them
+  lectern, an end portal frame's eye or a piston head, whose places keep their reads and read 2 more where the one such
+  cell their own cell's mask names lies among their eight, 16 where it names many); the code reading them
   is in the pass only in a frame drawing such a volume (`ShaderContract.PARTIAL_DEFINE`), and that reading the shares
   by side only in one drawing a volume holding them (`ShaderContract.WRAPPING_DEFINE`), as it costs every shadowed
   pixel. The
