@@ -422,8 +422,9 @@ the build: change the example and its copy together, and the guide's prose with 
   inside: each holds a plane of the mask (`16 of 16 round the camera masked` in the status), five changes of colour
   work no volume out again, and the pass with them standing in and shadowed takes at most 3.3 times what it takes
   with neither, read back to back (2.7 to 2.8 played; 3.7 to 4.0 before the mask, and before a pixel summed the
-  lights' reach only where they fall short of their blocks' light). A timing check: played again when the GPU is
-  busier in one reading than the next.
+  lights' reach only where they fall short of their blocks' light). Each reading waits until the status says no
+  volume is at work, looked at a second apart and at most 30 times, the frames a second and the count told where it
+  gives up, and 160 ticks more. A timing check: played again when the GPU is busier in one reading than the next.
 - `glass` and `water`, where a second pass lights translucent geometry (`translucents=true` in the status: our
   renderer outside a shader pack; skipped otherwise): a red light of reach 4 hung 1.5 blocks
   before a wall of white stained glass raises the glass's redness by at least 40 and the pad's under it as much as

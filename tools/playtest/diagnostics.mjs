@@ -44,13 +44,16 @@ function checkTimer(node, start) {
 }
 
 // The strip room: how far off the ceiling and the floor its strips lie and their reach, that of their blocks' light
-// level, in blocks; how long its lights are left before the pass is read, the mask marked half a second after the
-// volumes are worked out and the timer taking a frame every quarter of a second; how many times as long as the same
-// strips not standing in, without shadows, the pass may take with them standing in and shadowed (2.7 to 2.8 played,
-// 3.7 to 4.0 before the mask and with every light's reach summed at every pixel); and the colours the strips are set
-// to, a tick each.
+// level, in blocks; how often, and at most how many times, the status is looked at until no volume is at work, which
+// takes the longer the fewer frames the client draws; how long its lights are left after that before the pass is read,
+// the mask marked half a second after the volumes are worked out and the timer taking a frame every quarter of a
+// second; how many times as long as the same strips not standing in, without shadows, the pass may take with them
+// standing in and shadowed (2.7 to 2.8 played, 3.7 to 4.0 before the mask and with every light's reach summed at every
+// pixel); and the colours the strips are set to, a tick each.
 const STRIPS_OFF = 1 / 32;
 const STRIPS_REACH = 12;
+const STRIPS_LOOK = "20t";
+const STRIPS_LOOKS = 30;
 const STRIPS_SETTLE = "160t";
 const STRIPS_TIMES = 3.3;
 const STRIPS_COLOURS = ["ff3030", "30ff30", "ffb030", "ff40ff", "60c8ff"];
@@ -84,11 +87,24 @@ function placeStrips(strips, standIn, colour) {
     + `colour=${colour ?? STRIPS_COLOURS[at % STRIPS_COLOURS.length]} standin=${standIn}`).join("; ");
 }
 
-/** What the status says of the pass once the strips, placed afresh, have settled. */
+/** How many volumes a status's pass says are at work. */
+const atWork = (pass) => Number(/(\d+) at work/.exec(pass)?.[1] ?? 0);
+
+/**
+ * What the status says of the pass once the strips, placed afresh, have settled: no volume at work, then left a
+ * while; with how many were still at work where the looks ran out, and the frames a second either way.
+ */
 function stripsPass(node, strips, standIn) {
   send(node, "?luminel:light clear");
-  const status = must(node, `wait 5t; ${placeStrips(strips, standIn)}; wait ${STRIPS_SETTLE}; luminel:status`);
-  return `${status.pass}; ${status.fps} fps`;
+  must(node, `wait 5t; ${placeStrips(strips, standIn)}`);
+  let looked = must(node, `wait ${STRIPS_LOOK}; luminel:status`);
+  for (let look = 1; look < STRIPS_LOOKS && atWork(looked.pass) > 0; look++) {
+    looked = must(node, `wait ${STRIPS_LOOK}; luminel:status`);
+  }
+  const working = atWork(looked.pass);
+  const status = must(node, `wait ${STRIPS_SETTLE}; luminel:status`);
+  return `${status.pass}; ${status.fps} fps`
+    + `${working > 0 ? `; ${working} still at work after ${STRIPS_LOOKS} looks at ${looked.fps} fps` : ""}`;
 }
 
 /** The pass's average GPU time in ms as a status says it, or null while untimed. */
