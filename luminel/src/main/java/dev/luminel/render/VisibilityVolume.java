@@ -139,7 +139,10 @@ final class VisibilityVolume {
      * uploaded, left as it is while the next volume's are written.
      */
     ByteBuffer texels;
-    /** The buffer the next volume's texels are written into, which takes the place of {@link #texels} once whole. */
+    /**
+     * The buffer the next volume's texels are written into while they are, which takes the place of {@link #texels}
+     * once whole, the old one let go.
+     */
     private ByteBuffer writing;
     /** Whether the box holds a block that tints light, so the texels hold a colour a cell. */
     boolean coloured;
@@ -1146,9 +1149,8 @@ final class VisibilityVolume {
                 return false;
             }
         }
-        ByteBuffer whole = writing;
-        writing = texels;
-        texels = whole;
+        texels = writing;
+        writing = null;
         return true;
     }
 
