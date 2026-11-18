@@ -33,7 +33,7 @@ public final class ShaderContract {
     /** The define of the shader for the second pass, over translucent geometry drawn since the first. */
     public static final String TRANSLUCENT_DEFINE = "TRANSLUCENT";
     /**
-     * The define of the shader reading the open boxes of partial volumes ({@link VisibilityVolumes}): a frame with one
+     * The define of the shader reading partial volumes ({@link VisibilityVolumes}): a frame with one
      * drawn is drawn by it, and any other by the shader without that code, which costs every shadowed pixel.
      */
     public static final String PARTIAL_DEFINE = "PARTIAL_VOLUMES";

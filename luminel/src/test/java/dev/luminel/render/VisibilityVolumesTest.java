@@ -17,8 +17,8 @@ import org.junit.jupiter.api.Test;
  * The lights' visibility volumes as a renderer keeps them: each light's entry, none without shadows or beyond their
  * reach, a light waiting unshown for its volume, work stopping at the budget, a volume worked out again only as its
  * light moves or a block in its box changes, the old one shown meanwhile, glass placed or broken among them, and
- * volumes forgotten in time, past the most, or as the level is left; a frame saying whether it wrote a volume holding
- * open boxes; and the lights round the camera keeping their planes of the mask, which says where each may be shadowed.
+ * volumes forgotten in time, past the most, or as the level is left; a frame saying whether it wrote a partial volume;
+ * and the lights round the camera keeping their planes of the mask, which says where each may be shadowed.
  */
 class VisibilityVolumesTest {
     /** The camera, in the middle of a block, so the camera's block is (100, 64, -200). */
@@ -160,7 +160,7 @@ class VisibilityVolumesTest {
     }
 
     @Test
-    void aFrameSaysWhetherItWroteAPartialVolumeSoThePassReadsItsOpenBoxes() {
+    void aFrameSaysWhetherItWroteAPartialVolumeSoThePassReadsIt() {
         TestLight light = new TestLight(100.5, 70.5, -199.5, 8, true);
         OcclusionGrid grid = grid();
         VisibilityVolumes volumes = new VisibilityVolumes(() -> now += CLOCK_STEP);

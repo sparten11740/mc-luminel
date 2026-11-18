@@ -34,7 +34,7 @@ public final class LightShaders {
     /** The shader of the second pass, screened into the translucent geometry drawn since the first. */
     public static final ResourceLocation TRANSLUCENT = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
         "depth_lights_translucent");
-    /** The three above reading partial volumes' open boxes, for a frame drawing one ({@link ShaderContract}). */
+    /** The three above reading partial volumes, for a frame drawing one ({@link ShaderContract}). */
     public static final ResourceLocation PARTIAL_LIGHTS = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
         "depth_lights_partial");
     public static final ResourceLocation PARTIAL_STAND_IN = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
@@ -89,17 +89,30 @@ public final class LightShaders {
 
     /** Takes the lights' shader reading partial volumes as the game has loaded it, checked as the lights' is. */
     public static void partialLightsLoaded(ShaderInstance shader) {
-        partialLights = checked(shader, EnumSet.allOf(Block.class)) ? shader : null;
+        partialLights = checkedPartial(shader);
     }
 
     /** Takes the stand-in shader reading partial volumes as the game has loaded it, checked as the lights' is. */
     public static void partialStandInLoaded(ShaderInstance shader) {
-        partialStandIn = checked(shader, EnumSet.allOf(Block.class)) ? shader : null;
+        partialStandIn = checkedPartial(shader);
     }
 
     /** Takes the translucent pass's shader reading partial volumes as the game has loaded it, checked likewise. */
     public static void partialTranslucentLoaded(ShaderInstance shader) {
-        partialTranslucent = checked(shader, EnumSet.allOf(Block.class)) ? shader : null;
+        partialTranslucent = checkedPartial(shader);
+    }
+
+    /**
+     * A shader reading partial volumes if it passes the check, or null, logged: frames drawing such a volume then take
+     * the plain shader, which reads blocks filled in part from any place round them.
+     */
+    private static ShaderInstance checkedPartial(ShaderInstance shader) {
+        if (checked(shader, EnumSet.allOf(Block.class))) {
+            return shader;
+        }
+        Luminel.LOGGER.error("The light shader {} reading blocks filled in part failed its check; the plain one is"
+            + " drawn in its place, reading them from any place round them", shader.getName());
+        return null;
     }
 
     /** Takes the particle shader as the game has loaded it, checked for the blocks it reads. */

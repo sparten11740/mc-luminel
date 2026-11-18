@@ -43,8 +43,8 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     /** The ships' shadows' uniform block, room for {@link #MOST_SHIP_ENTRIES}: 12 KB. */
     public static final int SHIP_BLOCK_BYTES = SHIP_ENTRY_BYTES * MOST_SHIP_ENTRIES;
     /**
-     * How far past a clear cell's middle, in cells, a place still counts as within the clear box: there an 8-bit filter
-     * gives the cell beyond nothing and the weighing by open boxes a 256th at most, so a float's rounding past a middle
+     * How far past a clear cell's middle, in cells, a place still counts as within the clear box: an 8-bit filter gives
+     * the cell beyond nothing there, and the eight read apart a 256th at most, so a float's rounding past a middle
      * leaves the place clear.
      */
     static final float NO_SHARE = 1F / 256;
@@ -66,7 +66,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     private static final int ORIGIN_BITS = 10;
     /** The bit of an entry's place that says its volume holds a colour a cell ({@link VisibilityVolume#coloured}). */
     static final int COLOURED = 1 << 3 * ORIGIN_BITS;
-    /** The bit of an entry's place that says its volume holds open boxes ({@link VisibilityVolume#partial}). */
+    /** The bit of an entry's place that says its volume is partial ({@link VisibilityVolume#partial}). */
     static final int PARTIAL = COLOURED << 1;
     /** How far each byte of an entry's packed sizes and cells is shifted, and a byte's bits. */
     private static final int BYTE_BITS = 8;
@@ -133,7 +133,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     /** When the frame being brought up to date began, by the clock. */
     private long frameStart;
     private long made;
-    /** Whether an entry written this frame names a volume holding open boxes. */
+    /** Whether an entry written this frame names a partial volume. */
     private boolean partialWritten;
 
     /** Volumes kept within the budget by the system's clock. */
@@ -154,7 +154,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     /**
      * A volume as the shader sees it: its rectangle's place ({@code x | y << 16}) and size, its box's least block, size
      * in cells and slices a row, its clear box's corners packed a byte an axis, and whether it holds a colour a cell
-     * and whether it holds open boxes.
+     * and whether it is partial.
      */
     private record Shown(int place, int width, int height, int leastX, int leastY, int leastZ, int sizeX, int sizeY,
         int sizeZ, int columns, int clearLeast, int clearMost, boolean coloured, boolean partial) {
@@ -602,7 +602,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
      * waits for its first volume; a light drawn without shadows has a box holding every place, one waiting a box
      * holding none. Then an ivec4: the volume's place from the camera's block, ten bits an axis less
      * {@link #ORIGIN_BIAS}, {@link #COLOURED} for a volume holding a colour a cell and {@link #PARTIAL} for one holding
-     * open boxes; its size in cells, a byte an
+     * blocks filled in part; its size in cells, a byte an
      * axis, slices a row in the top byte; its rectangle's place, {@code x | y << 16}; and its ship entry's number from
      * 1, 0 for none.
      */
@@ -673,7 +673,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
      * place from the camera's block to its ship volume's cells ({@link #placeToCells}); two vec4s, the least and most
      * corner of its clear box in those cells, the least's w 1 while a light aboard waits for its first ship volume (a
      * box then holding none); then an ivec4 of the volume's size and rectangle's place, packed as in its
-     * {@code LuminelShadow}, 1 for a volume holding open boxes, and a zero.
+     * {@code LuminelShadow}, 1 for a partial volume, and a zero.
      */
     private void writeShipEntry(ByteBuffer into, Held h) {
         Shown v = h.ship.shown;
@@ -701,7 +701,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     }
 
     /**
-     * Whether an entry written since the frame was brought up to date names a volume holding open boxes, so the frame
+     * Whether an entry written since the frame was brought up to date names a partial volume, so the frame
      * is drawn by the shader that reads them ({@link ShaderContract#PARTIAL_DEFINE}).
      */
     public boolean partialWritten() {

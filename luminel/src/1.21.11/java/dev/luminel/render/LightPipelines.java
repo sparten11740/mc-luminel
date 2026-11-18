@@ -79,7 +79,7 @@ public final class LightPipelines {
     private static final Identifier HAND_SHADER = Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "core/hand_light");
 
     /**
-     * The pipelines of the light shader, each with a variant reading partial volumes' open boxes for a frame drawing
+     * The pipelines of the light shader, each with a variant reading partial volumes for a frame drawing
      * one ({@link ShaderContract#PARTIAL_DEFINE}). The pipelines drawing the lights, screened into the main colour.
      */
     private static final Variants LIGHTS = variants("", List.of(), ShaderContract.samplers(false));
@@ -294,7 +294,7 @@ public final class LightPipelines {
         return samplers;
     }
 
-    /** A pipeline of the light shader and its variant reading partial volumes' open boxes. */
+    /** A pipeline of the light shader and its variant reading partial volumes. */
     private record Variants(RenderPipeline plain, RenderPipeline partial) {
         /** The one for a frame with a partial volume drawn or without. */
         RenderPipeline pick(boolean partialDrawn) {

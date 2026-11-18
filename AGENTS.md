@@ -78,12 +78,18 @@ the build: change the example and its copy together, and the guide's prose with 
   or not; glass tinting what lies beyond it, once for a run of like glass, never the room a strip lying on it faces,
   the clear box and the mask stopping at it; slabs, stairs, snow, doors and trapdoors stopping a ray only where it
   crosses their shapes, a light lying on a slab lighting the room it lies in and not the one under it, one inside a
-  shape shining from the open side nearest it, a part-filled cell seen from its open part and its texel naming the
-  largest box that part holds, read by how much of it a place's block covers and never across a face either open box
-  falls short of, so a wall over snow reads as over bare ground and no place under a slab or a trapdoor or within a
-  door's block reads the open part past it; the texels read as the shader reads them giving that, plain and coloured,
-  the fast boxes' one filtered read among them, and the old blend of eight cells where no block is filled in part),
-  the shapes' names, largest open boxes and open points, glass's tint from
+  shape shining from the open side nearest it, a part-filled cell seen from its open part, weighed by how much of it
+  is open and read only by places whose own cell reaches it, stepping along each axis at most once through faces where
+  both open parts touch the same quarter, so a wall over snow reads as over bare ground, no place under a slab or a
+  trapdoor or past a door's plate reads beyond it, and a bottom slab beside a top slab, meeting it along a line, stays
+  apart; the texels read as the shader reads them giving what an oracle worked out from the shapes says, plain and
+  coloured, anywhere in the box and past it, either side of every cell's middle alike, the filtered read among them,
+  the old blend where a place's own cell reaches all eight, a place within a solid cell reading every open one round
+  it, an open doorway without a seam, the wall under a shelf of slabs reading none of them, every shape's open points
+  in its open part and a lectern's on its mirror planes, the texels written within the budget as in one go, and the
+  known limits pinned: a band behind a low step, a step where a cell is reached only round a
+  corner, and a gap between solid blocks meeting along an edge shut beside a part-filled block), the shapes' names,
+  open quarters, open shares and open points, glass's tint from
   its sprite, how they are kept (entries, the frame's
   budget, worked out again only as a light moves or a block in its box changes, the old one shown meanwhile, glass
   placed or broken among them, kept a while once not drawn), where they lie
@@ -713,15 +719,16 @@ the build: change the example and its copy together, and the guide's prose with 
   cells letting no place read past them, so a pane lit from one side shows that side's light on it (bit 30 of its
   entry's place); a block that stops light only in part stops a ray only where the ray crosses its shape's boxes, its
   cell's share is seen from the middle of its open part, and a volume holding one is partial (bit 31 of its entry's
-  place, 1 in a ship entry's third int): its rectangle holds its texels as any volume's, the block open, then a
-  second layer, a texel a cell naming the largest box its open part holds in the palette after it (none, the whole
-  block, then each shape's) and, for that cell as the least of a place's eight, the box of places whose blocks cover
-  only open parts of those eight (`fastBox`); there the shader takes the first layer's one filtered read, and
-  elsewhere weighs each of the eight by how much of its open box the block round the place covers, none across a face
-  its open box or the place's own cell's falls short of, which within the fast box is the same, the tests holding it
-  so; a light lying on a slab or a trapdoor shines up and not through it, a wall over snow reads the light down to the
-  snow, and no place under a slab or a trapdoor or within a door's block reads the open part past it; a light within a
-  shape shines from just past the nearest face of its box that leads out; and
+  place, 1 in a ship entry's third int): each cell's texel weighs it by how much of it is open (a slab half), and a
+  second layer holds, for each cell, which of its 26 neighbours it reaches (`pairMask`), by a path stepping along each
+  axis at most once through faces where both open parts touch the same quarter (`BlockShapes.openQuarters`), every
+  neighbour whose box with it holds no part-filled block reached, as the old blend reads it, so the answer is the
+  pair's alone, whichever eight cells a place reads; where a place's own cell reaches the other seven,
+  the shader takes the first layer's one filtered read, and elsewhere the eight by the same weights, counting only
+  those reached (all of them for a place within a cell letting no light in), the tests holding the two the same; a
+  light lying on a slab or a trapdoor shines up and not through it, a wall over snow reads the light down to the snow,
+  and no place under a slab or a trapdoor or past a door's plate reads beyond it; a light within a shape shines from
+  just past the nearest face of its box that leads out; and
   `render/VisibilityVolumes` the volumes a renderer keeps (by the `DrawnLight` object, which stays the same while a
   light is placed), worked out again only as a light moves an eighth of a block or a block in its box changes, within a
   millisecond a frame, packed into one RGBA8 texture by `render/VisibilityAtlas`, with each light's entry for the
@@ -1010,10 +1017,9 @@ the build: change the example and its copy together, and the guide's prose with 
   six: shaded again where glass has tinted what it delivers, and read once more for its hue where its reach is
   summed), and one more for a light a ship may shadow; a box without glass reads no tint, and slabs, stairs, snow,
   doors and trapdoors cost the march a test against their boxes where a ray crosses one, and a light whose volume
-  holds them a texel more where a place lies in its fast box and three for each of the eight cells round it where it
-  does not, there alone, its rectangle twice as tall and a row or so for its palette; the code reading them is in the
-  pass only in a frame drawing such a volume (`ShaderContract.PARTIAL_DEFINE`), as it costs every shadowed pixel.
-  The
+  holds them two texels a place where its own cell reaches the other seven (three in a coloured volume) and five
+  (nine) where it does not, there alone, its rectangle twice as tall, 8 bytes a cell; the code reading them is in the
+  pass only in a frame drawing such a volume (`ShaderContract.PARTIAL_DEFINE`), as it costs every shadowed pixel. The
   packs' block lights cost
   nothing while no pack lists a block or no backend draws; otherwise sections
   are read and lights placed within 0.3 ms a frame (a section being read, or sixteen lights being placed, may run

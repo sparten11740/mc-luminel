@@ -1950,8 +1950,12 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   So a block stops light by its shape (`ShapedBlocks`, worked out once a state): the shape the game's light engine asks
   of slabs, stairs, snow, paths, lecterns and the like, and a door's or trapdoor's collision shape, so a closed one
   stops light and an open one lets it by, though the game's own light passes both. A shape is named once
-  (`BlockShapes`): its boxes in sixteenths, the largest box its open part holds (an outer corner of stairs, its open
-  part an L, one half of it), and the middle of that open part. The grids
+  (`BlockShapes`): its boxes in sixteenths, the quarters of the block's faces its open part touches, how much of the
+  block is open, and the middle of that open part, or where that falls within the shape, as round a lectern's post or
+  an end portal frame's eye, the middles of the open cubes nearest it, the block's share the mean over them, so it is
+  seen alike from every side and never from within the shape: a lectern's post, lit from a strip on the floor in the
+  block east, north or south of it, takes 0.95 of what it takes with shadows off on each side in `partial-blocks`, where
+  with the one point within the post it took 0.82, and with it on the post's north side 0.82 from the south. The grids
   keep a byte a block naming the shape for the sections holding such blocks (4 KB a section; ships' grids too, within
   their 2 MB, a section past it letting light through its shapes). The march tests a ray against the boxes of each such
   block it crosses, and a part-filled cell's share is seen from the middle of its open part. A light within a shape
@@ -1975,11 +1979,12 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   face, so that is the old blend, and a slab's open half falls short of its lower face, which keeps a place under it
   from it as the overlap alone did.
 
-  A threshold closing cells at least half filled held every floor of `partial-blocks` too: once a place is past its
+  The open boxes and the face rule were then put aside for a simpler model (below). A threshold closing cells at least
+  half filled held every floor of `partial-blocks` too: once a place is past its
   cell's middle the filter reads the cell above, so only a block whose top lies under its cell's middle bands, and a
   closed half-filled cell bands nothing. The check does not prove such a threshold wrong. The shape rule was kept, as
   the owner chose, for the rays it stops at the real boxes (a slab stopping a ray through its solid half, a light inside
-  a shape shining out of its nearest face) and the open boxes the blend now reads.
+  a shape shining out of its nearest face) and the open parts the read now follows.
 
   Played on 1.21.11, 26.3 and 1.21.1 NeoForge, Sable's ships too (docs/checks.md). Its cost, on 1.21.11 NeoForge under
   load (another agent's client, load 5 to 10): a volume of reach 8 over a floor, a wall and a pillar, warm in Java, 0.23
@@ -1994,19 +1999,86 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   reads as before.
 
   The eight texels were read at every place of a volume holding any such block, and one slab, path, snow layer, door
-  or trapdoor anywhere in its box makes a volume partial, which in villages and snow is nearly every one. So a partial
-  volume keeps the first layer as any other's, the block open, and a second, a texel a cell: the entry of its open box
-  in a palette of the volume's boxes in the rows after it (none, the whole block, then each shape's), and, for that
-  cell as the least of a place's eight, its fast box (`VisibilityVolume.fastBox`), the places, to a sixteenth, whose
-  block-wide footprint covers only open parts of those eight cells. There the old filtered read of the first layer
-  gives what the weighing does, so the shader reads one texel to tell and one to read, and the eight apart, three
-  texels each, only outside it; the tests read both from the texels as the shader does, at random places in random
-  scenes, plain and coloured, and the old blend wherever nothing is filled in part. A shape's top read half a block
-  over it lies on its fast box's end, so rounding sends some of those places the long way; counting a place a 512th past
-  the end in saved 0.05 ms of the pass over slabs and was left out, the read then no longer exact. Reading two cells a
-  texel on the long way was not needed. A partial volume is so two layers tall and a row or so (a plain one was one, a
-  coloured one two), and an empty box (0x0F0F0F) marks a closed cell, where the box 0 also meant a cell open in its
-  least sixteenth.
+  or trapdoor anywhere in its box makes a volume partial, which in villages and snow is nearly every one. A fast box a
+  cell (515f200) let the old filtered read serve where the weighing gave the same, but the read had grown to 27
+  texels chained three deep where the fast box failed, a shape's top lay on that box's edge, and a review found two
+  faults in the picture: the face rule, keyed on the place's own cell, stepped across an open door's face (-15 beyond
+  the slope in `partial-blocks` on ef56ef1), where the cell beside the wall was cut from the door's side and not from
+  the next; and the largest open box
+  (38c1315) kept one arm of an outer corner's L by the order it was found in, mirrored stairs reading differently,
+  and a lectern a sliver.
+
+  So the read is now the old blend's eight cells by its own weights, each times how much of the cell is open (a byte,
+  a slab's 128), counting only the cells the place's own cell reaches. A cell reaches a neighbour, of its 26, by a
+  path stepping from cell to cell along each axis at most once, each step through a face where both open parts touch
+  the same quarter of it (`BlockShapes.openQuarters`, four bits a face), and reaches every neighbour letting no light
+  in, which weighs nothing, and, as the old blend reads them, every neighbour whose box with it holds no part-filled
+  block; a cell letting no light in, where only an awry normal puts a place, reaches all. Each
+  cell's second-layer texel holds its 26 bits (`VisibilityVolume.pairMask`). Where the place's own cell reaches the
+  other seven of its eight, the shader takes the first layer's one filtered read, the hardware weighing each cell by
+  how open it is, and elsewhere reads four texels of two slices (eight in a coloured volume). The open door's cell,
+  the next and the cell beside the wall reach each other, so its doorway has no seam; an outer corner's L and a
+  lectern touch every face but their floor, so mirrored builds read alike; the tops of snow, slabs and paths reach the
+  air over them and take the one read; and the plates, a slab's underside and the band under a ceiling of slabs hold
+  as before, the open part touching no quarter of that face.
+
+  A first form of this, never pushed, labelled the cells joined within the eight a place reads, any path among them. A
+  review found that the labels then hung on which eight were read, and a face read half a block off at a whole block
+  lies exactly where that choice flips with rounding: under a one-deep shelf of bottom slabs against a wall, the slab
+  cell joined the wall's cell round through the room in one choice and not the other, so the wall under a lit shelf,
+  lit from a strip on the floor before it, read darker than without the shelf (+60 against +69 in `partial-blocks` on
+  1.21.11 NeoForge, where this model reads +70) and could speckle. The reach of a pair depends on the pair alone, and
+  the volumes are now read a 64th short of half a block off a surface (`LUMINEL_VOLUME_LIFT`), so a place off a face or
+  a half block's top lies within a cell, never on an edge. Faces were joined wherever both open parts touched them at
+  all, so a bottom slab beside a top slab, their open halves meeting along a line, joined and let half the light across;
+  the quarters keep them apart. A partial volume is two layers tall, 8 bytes a cell where 13b6e4e's was 4, as a coloured
+  one was: in snow or a village, where nearly every volume holds a part-filled block, the atlas holds half as many
+  volumes before it grows. Working out the masks, skipped for a cell with no part-filled block round it, is done within
+  the frame's millisecond with the march, a step at a time: over a field of snow or slabs, warm in Java, a volume of
+  reach 8 takes 0.47 to 0.64 ms with them against 0.24 to 0.37 without, and one of reach 16 3.2 to 3.3 ms against 1.9
+  to 2.0, spread over frames.
+
+  Three limits are known and pinned by tests, not fixed. A gap between two solid blocks meeting along an edge, which
+  the old blend reads through as open air, is shut where a part-filled block lies beside it, the two open cells across
+  it reaching each other only through the solid ones, so a slab or a door at the foot of a diagonal wall changes its
+  shadow a little there. Shutting the gap in plain volumes too would put the second layer in every volume, doubling
+  every volume's room in the atlas, for a leak the old blend has always had.
+
+  A cell reached only round a corner steps the read at the face between two cells that reach each other. Where a shelf
+  of bottom slabs ends against a side wall, the air under the shelf reaches the slab's cell over it only straight up,
+  through the slab, and not at all, while the air before the shelf reaches it up and over (B to D to C):
+
+             before      under the shelf
+      up     [ D  air ][ C  slab, dark from below ]
+             [ B  air ][ A  air                   ]   side wall behind, the shelf's face between B and A
+
+  so the side wall, read just under the shelf with a light under its top before it, counts the slab's dark cell from
+  before the face and not from under it: 0.873 against 1 at 0.05 under the shelf, 0.933 at 0.25 and 0.987 at 0.45, a
+  step of 13% fading over half a block, where with every cell reached it reads 0.873 either side; a free-standing closed
+  door's plate end and a slab ceiling's or a balcony's edge beside a wall do the same. In `partial-blocks` the side wall
+  steps by 3 to 17 beyond its slope there from run to run on the three nodes, where ef56ef1 stepped by 0 on 1.21.11
+  NeoForge: this is a regression against main, traded for what the reach buys against ef56ef1, the seam at an open
+  doorway gone (a step of -15 on ef56ef1, 2 now), mirrored stairs alike under a shadow edge (0 against 13 on ef56ef1, 17
+  and 17 now) and the pad either side of a lectern lit from over it too (58 against 69, 58 and 58), and the read outside
+  the one filtered texel down from 27 texels chained three deep to 5. The cure, blending a place's reach toward its
+  neighbour's, is a smoothing, not a model: it needs every cell's mask round a place where the read now needs one, and a
+  flag per block for the one read, which no longer fits beside the 26 bits. `partial-blocks` bounds the step at a
+  quarter of the wall's reading.
+
+  And a step lower than the cell a place is read in leaves a band behind it from a light below its top: with a strip
+  facing every way a 32nd over the floor before a row of bottom slabs, the slab's cell, its open half seeing over the
+  step, is lit and the floor's cell behind it dark, and a floor place, read half a block over the floor, takes the
+  slab's cell at the filter's weight times its half: 0.29, 0.21, 0.11, 0.03 and 0 of the light at 0.05, 0.15, 0.3, 0.45
+  and 0.8 past the row (0.45 to 0 counting the slab's cell whole). In game it reads 13, 9, 4, 1 and 0 there, and
+  ef56ef1 the same, the box model's block-wide footprint, half a block over the floor, spanning the slab's open half.
+  Behind snow seven deep, a path or a full block the floor reads dark. The band would go only by joining across a face
+  where the open parts touch it at the height of the surface itself, not of the place half a block over it: a join
+  for each pixel by its normal, eight corners joined anew per pixel, which was turned down as more than the band is
+  worth. `partial-blocks` bounds it at 0.35, 0.27, 0.15 and 0.06 of what the spots take with shadows off, a guard
+  against it growing, not a sign that it is right. A strip facing up a 32nd over the floor shadows from half a block
+  over it (`VisibilityVolume.FACING_LIFT`), so steps lower than that do not shade it: it lights the wall behind a row of
+  bottom slabs two deep as if they were not there (241 red against 238 bare), the price of not shadowing the face a
+  strip lies on, and the game's own light floods over slabs too; snow seven deep and paths do shade it.
 
   The partial read's code cost every shadowed pixel, a partial volume drawn or not: on 1.21.11 NeoForge, another
   agent's client running (load 4 to 6), the pillar scene over full blocks took the pass 1.85 to 1.96 ms with it in the
@@ -2018,6 +2090,14 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   to 2.55 and 2.02 to 2.35; over slabs among pillars the pass 2.04 to 2.12 ms against 2.13 to 2.26 and 1.52 to 1.73,
   frame times 2.66 to 2.70 against 2.70 to 2.77 and 2.00 to 2.38, where 13b6e4e's eight texels a place took 3.23 to
   3.49. In a closed room 17 blocks square over slabs, nothing to shadow, every read times alike.
+
+  The reach read costs what main's fast box did. Played there and back on 1.21.11 NeoForge (load 2.3 to 6, 19 and
+  falling as the first began, no other client), over slabs among pillars the pass took 2.09 to 2.12 ms and frames 2.69
+  to 2.73, against 2.09 to 2.14 and 2.69 to 2.77 on main (2cce437) and 1.48 to 1.58 and 2.18 to 2.24 with 3d72194's
+  single read; over full blocks, where no partial volume is drawn, the pass took 1.52 to 1.65 ms with each. Testing a
+  place's eight cells against its own cell's mask one by one, in a loop, took the pass over slabs to 2.36 to 2.40 ms
+  (frames 2.99 to 3.06): the seven bits a place needs are now one mask, the eight cells' bits shifted by the number of
+  the least among its own cell's neighbours (`LUMINEL_EIGHT_CELLS`), tested at once.
 - **Under shader packs**: switched off by default, a setting draws them anyway (the owner, 15 November 2026). Drawn,
   the lights can only go over the pack's finished picture (NeoForge `AfterLevel`; Fabric through one game-renderer
   mixin after the level is rendered), its translucents lit too, but untouched by the pack's grading, bloom, fog and

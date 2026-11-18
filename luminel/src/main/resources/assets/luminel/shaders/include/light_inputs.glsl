@@ -14,7 +14,8 @@ vec4 luminelVolumeTexel(vec2 place) {
     return texture(VolumeSampler, place / vec2(textureSize(VolumeSampler, 0)));
 }
 
-// A texel of the volumes' texture as it is: a cell of a volume holding open boxes, or the mask (render.ShadowMask).
+// A texel of the volumes' texture as it is: a cell of a volume, its reach in a partial one, or the mask
+// (render.ShadowMask).
 vec4 luminelVolumeTexelAt(ivec2 texel) {
     return texelFetch(VolumeSampler, texel, 0);
 }

@@ -4,6 +4,9 @@ import dev.luminel.lights.DrawnLight;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.function.LongSupplier;
 
 /**
@@ -17,23 +20,22 @@ import java.util.function.LongSupplier;
  * a lamp shines all round. The work can stop at any cell and go on in a later frame ({@link #advance}).
  *
  * <p>Each RGBA8 texel holds two neighbouring slices along z, so one filtered read gives the shader the eight cells
- * round a place: red a cell's share where it lets light through and 0 where it stops it, green 1 where it lets light
- * through, and blue and alpha the same for the cell above (the last slice's own again). Red over green is then the
- * share among the cells that let light through; a lamp's own block counts as letting its light through.
+ * round a place: green how much of a cell lets light through, 1 for open air and 0 for a block that stops it, red its
+ * share times that, and blue and alpha the same for the cell above (the last slice's own again). Red over green is
+ * then the share among the cells round a place, each weighed by how open it is; a lamp's own block counts as open.
  *
  * <p>A box holding a block that tints light ({@link GlassTints}) is {@link #coloured}: each ray keeps what each channel
  * of the light keeps through the glass it crosses, and each texel holds one cell, its share of each channel and then
- * 1 where it lets light in. No light gets into a block of glass there, so a place beside a pane reads the cells on its
- * own side of it.
+ * how open it is, each channel times that. No light gets into a block of glass there, so a place beside a pane reads
+ * the cells on its own side of it.
  *
  * <p>A block stopping light only in part ({@link BlockShapes}), a snow layer, a slab, stairs or a closed door, stops a
- * ray only where the ray crosses its shape, and its cell's share is seen from the middle of its open part. A box
- * holding one is {@link #partial}: its rectangle holds the texels as any other box's, the block open, then a second
- * layer, a cell a texel, naming the box its open part fills in the palette of boxes after it, and for that cell as the
- * least of a place's eight, the box of places the first layer's filtered read gets right ({@link #fastBox}). Outside
- * that, the shader weighs each of the eight cells by how much of its open box the block round the place covers, none
- * across a face either cell's open box falls short of, so no place under a slab, a trapdoor or beside a door's plate
- * reads the open part past it.
+ * ray only where the ray crosses its shape, its cell's share is seen from the middle of its open part and weighed by
+ * how much of the block is open. A box holding one is {@link #partial}: a second layer of texels, a cell a texel,
+ * holds which of its 26 neighbours it reaches ({@link #pairMask}), stepping from cell to cell along each axis no more
+ * than once, through faces where both open parts touch the same quarter; the shader counts only the cells round a
+ * place that its own cell reaches, so no place under a slab, a trapdoor or past a door's plate reads the open part
+ * beyond it.
  */
 final class VisibilityVolume {
     /** How far before a facing light's stretch it shines from, in blocks: the shader's LUMINEL_FACING_LIFT. */
@@ -71,14 +73,19 @@ final class VisibilityVolume {
     private static final byte GLASS = 8;
     /** Cell flag: the cell's block stops light only in part, by its shape ({@link BlockShapes}). */
     private static final byte SHAPED = 16;
-    /** The layers of a partial box's rectangle before its palette: its texels, then its cells' boxes. */
+    /** The layers of a partial box's rectangle: its texels, then each cell's neighbours it reaches. */
     private static final int PARTIAL_LAYERS = 2;
-    /** A nibble's bits and its most, as boxes pack the ends of an axis in sixteenths. */
-    private static final int NIBBLE = 4;
-    private static final int NIBBLE_MOST = 15;
-    /** The palette's first entries: a cell letting no light in, then a cell open throughout. */
-    private static final int CLOSED_ENTRY = 0;
-    private static final int WHOLE_ENTRY = 1;
+    /**
+     * A cell's 26 neighbours, by their step along x, y and z, numbered x fastest with the cell itself left out, and
+     * the orders of the axes a path to each may step along; every neighbour reached, as for a cell letting no light in.
+     */
+    private static final int[][] NEIGHBOURS = neighbours();
+    private static final int[][][] PATHS = paths();
+    private static final int ALL_NEIGHBOURS = (1 << NEIGHBOURS.length) - 1;
+    /** The steps from a cell's least neighbour to its greatest, along each axis. */
+    private static final int[] AROUND = {2, 2, 2};
+    /** The one point a cell's share is seen from, unless its block is filled in part: its middle. */
+    private static final double[][] MIDDLE = {{0.5, 0.5, 0.5}};
     /** A ray's part within a shape's box shorter than this, a share of the ray, grazes it and passes. */
     private static final double GRAZE = 1e-6;
     /** A block's edge in sixteenths, as shapes' boxes are held. */
@@ -135,13 +142,13 @@ final class VisibilityVolume {
     private int[] seenTints = NO_TINTS;
     /** In a box holding blocks that stop light only in part, each cell's block's shape's name ({@link BlockShapes}). */
     private byte[] cellShapes = NO_SHAPES;
-    /** A partial box's palette: each entry's open box, by its place, and each shape's place by its name, 0 for none. */
-    private final int[] palette = new int[BlockShapes.MOST + WHOLE_ENTRY + 1];
-    private final int[] paletteOf = new int[BlockShapes.MOST + 1];
-    private int paletteSize;
-    /** A fast box's least and most sixteenth along each axis as it is narrowed, kept to spare a cell's allocation. */
-    private final int[] fastLeast = new int[3];
-    private final int[] fastMost = new int[3];
+    /**
+     * While a partial box's texels are written, whether each cell's open part meets its neighbour's a step up along x,
+     * y and z, a bit each; let go once they are.
+     */
+    private byte[] meetsUp = NO_SHAPES;
+    /** How many steps of writing the texels are done: each cell's meetings in a partial box, then each row. */
+    private int written;
     /** Whether the box holds a block that stops light only in part, whose shape rays must look for. */
     private boolean shaped;
     /** The shapes the grid names blocks' shapes by, as the work began. */
@@ -214,10 +221,10 @@ final class VisibilityVolume {
     }
 
     int height() {
-        return shaped ? rows * sizeY * PARTIAL_LAYERS + (paletteSize + width() - 1) / width() : rows * sizeY;
+        return rows * sizeY * (shaped ? PARTIAL_LAYERS : 1);
     }
 
-    /** Whether the box holds a block stopping light only in part, so its rectangle holds a second layer and palette. */
+    /** Whether the box holds a block stopping light only in part, so its rectangle holds a second layer. */
     boolean partial() {
         return shaped;
     }
@@ -399,10 +406,6 @@ final class VisibilityVolume {
         anyInWay = false;
         coloured = false;
         shaped = false;
-        Arrays.fill(paletteOf, 0);
-        palette[CLOSED_ENTRY] = BlockShapes.NO_BOX;
-        palette[WHOLE_ENTRY] = BlockShapes.WHOLE_BOX;
-        paletteSize = WHOLE_ENTRY + 1;
         readBlocks(grid);
         if (!coloured) {
             blockTints = NO_TINTS;
@@ -416,6 +419,7 @@ final class VisibilityVolume {
         anySource = false;
         findSources();
         next = 0;
+        written = 0;
     }
 
     /**
@@ -433,7 +437,9 @@ final class VisibilityVolume {
                 return false;
             }
         }
-        writeTexels();
+        if (!writeTexels(deadline, clock)) {
+            return false;
+        }
         findClearBox();
         next = -1;
         return true;
@@ -460,15 +466,29 @@ final class VisibilityVolume {
         int x = cell % sizeX;
         int y = cell / sizeX % sizeY;
         int z = cell / (sizeX * sizeY);
-        double[] open = (flag & SHAPED) != 0 ? named.openPoint(cellShapes[cell] & 0xFF) : null;
-        startX = x + (open == null ? 0.5 : open[0]);
-        startY = y + (open == null ? 0.5 : open[1]);
-        startZ = z + (open == null ? 0.5 : open[2]);
-        float share = share(x, y, z);
-        shares[cell] = (byte) Math.round(Math.max(share, 0) * FULL);
-        flags[cell] |= share < 0 ? BEYOND : 0;
-        if (coloured && clearRays > 0) {
-            seenTints[cell] = packed(seenRed / clearRays, seenGreen / clearRays, seenBlue / clearRays);
+        double[][] points = (flag & SHAPED) != 0 ? named.openPoints(cellShapes[cell] & 0xFF) : MIDDLE;
+        float total = 0;
+        int within = 0;
+        float red = 0;
+        float green = 0;
+        float blue = 0;
+        int rays = 0;
+        for (double[] open : points) {
+            startX = x + open[0];
+            startY = y + open[1];
+            startZ = z + open[2];
+            float share = share(x, y, z);
+            total += Math.max(share, 0);
+            within += share < 0 ? 0 : 1;
+            red += seenRed;
+            green += seenGreen;
+            blue += seenBlue;
+            rays += clearRays;
+        }
+        shares[cell] = (byte) Math.round(within == 0 ? 0 : total / within * FULL);
+        flags[cell] |= within == 0 ? BEYOND : 0;
+        if (coloured && rays > 0) {
+            seenTints[cell] = packed(red / rays, green / rays, blue / rays);
         }
     }
 
@@ -605,10 +625,6 @@ final class VisibilityVolume {
         flags[cell] = SHAPED;
         cellShapes[cell] = (byte) shape;
         shaped = true;
-        if (paletteOf[shape] == 0) {
-            paletteOf[shape] = paletteSize;
-            palette[paletteSize++] = named.openBox(shape);
-        }
     }
 
     /** Grows the box round the cells in the way to hold a row's, from its first to its last along x. */
@@ -1052,45 +1068,73 @@ final class VisibilityVolume {
         return within <= until;
     }
 
-    /** Writes the shares worked out into the texels, slice by slice in rows. */
-    private void writeTexels() {
+    /**
+     * Writes the shares worked out into the texels, slice by slice in rows, until {@code deadline}; true once all are
+     * written.
+     */
+    private boolean writeTexels(long deadline, LongSupplier clock) {
+        int meetings = shaped ? cells() : 0;
+        int steps = meetings + sizeY * sizeZ;
+        if (written == 0) {
+            startTexels();
+        }
+        while (written < steps) {
+            int stop = Math.min(steps, written + (written < meetings ? CELLS_BETWEEN_CHECKS
+                : Math.max(1, CELLS_BETWEEN_CHECKS / sizeX)));
+            for (; written < stop; written++) {
+                writeStep(written, meetings);
+            }
+            if (written < steps && clock.getAsLong() >= deadline) {
+                return false;
+            }
+        }
+        meetsUp = NO_SHAPES;
+        return true;
+    }
+
+    /** Readies the buffer the texels are written into, and in a partial box the cells' meetings. */
+    private void startTexels() {
         int bytes = width() * height() * TEXEL_BYTES;
         if (texels == null || texels.capacity() < bytes) {
             texels = ByteBuffer.allocateDirect(bytes).order(ByteOrder.LITTLE_ENDIAN);
         }
         texels.clear().limit(bytes);
-        int rowBytes = width() * TEXEL_BYTES;
-        int layerBytes = shaped ? rows * sizeY * rowBytes : 0;
-        for (int z = 0; z < sizeZ; z++) {
-            int sliceStart = z / columns * sizeY * rowBytes + z % columns * sizeX * TEXEL_BYTES;
-            for (int y = 0; y < sizeY; y++) {
-                writeRow(z, y, sliceStart + y * rowBytes, layerBytes);
-            }
-        }
-        for (int entry = 0; shaped && entry < paletteSize; entry++) {
-            texels.putInt(PARTIAL_LAYERS * layerBytes + entry * TEXEL_BYTES, palette[entry]);
+        if (shaped) {
+            meetsUp = new byte[cells()];
         }
     }
 
-    /** A cell's texel in a coloured box: the share of each channel that reaches it, then whether it lets light in. */
-    private int colouredTexel(int cell) {
-        if (closed(flags[cell])) {
-            return 0;
+    /** Does one step of writing the texels: a cell's meetings, the first {@code meetings} steps, then a row. */
+    private void writeStep(int step, int meetings) {
+        if (step < meetings) {
+            meetsUp[step] = (byte) meetings(step);
+            return;
         }
-        int share = shares[cell] & FULL;
-        int seen = seenTints[cell];
-        return times(share, seen >> 16) | times(share, seen >> 8) << 8 | times(share, seen) << 16 | FULL << 24;
+        int row = step - meetings;
+        int z = row / sizeY;
+        int y = row % sizeY;
+        int rowBytes = width() * TEXEL_BYTES;
+        int sliceStart = z / columns * sizeY * rowBytes + z % columns * sizeX * TEXEL_BYTES;
+        writeRow(z, y, sliceStart + y * rowBytes, shaped ? rows * sizeY * rowBytes : 0);
     }
 
     /**
-     * A cell's entry in the palette of open boxes: none for a cell letting no light in, a part-filled block's shape's,
-     * and the whole block for any other.
+     * A cell's texel in a coloured box: the share of each channel that reaches it, then how open it is, each channel
+     * times that.
      */
-    private int entryOf(int cell) {
+    private int colouredTexel(int cell) {
+        int open = openness(cell);
+        int share = times(shares[cell] & FULL, open);
+        int seen = seenTints[cell];
+        return times(share, seen >> 16) | times(share, seen >> 8) << 8 | times(share, seen) << 16 | open << 24;
+    }
+
+    /** How much of a cell lets light through, a byte: none for one letting no light in, a part-filled block's share. */
+    private int openness(int cell) {
         if (closed(flags[cell])) {
-            return CLOSED_ENTRY;
+            return 0;
         }
-        return (flags[cell] & SHAPED) != 0 ? paletteOf[cellShapes[cell] & 0xFF] : WHOLE_ENTRY;
+        return (flags[cell] & SHAPED) != 0 ? named.openShare(cellShapes[cell] & 0xFF) : FULL;
     }
 
     /** A share times a channel's byte, as a byte. */
@@ -1099,8 +1143,8 @@ final class VisibilityVolume {
     }
 
     /**
-     * Writes a row of a slice's texels from {@code start}, and in a partial box, {@code layer} bytes on, its cells'
-     * entries in the palette, then their fast boxes.
+     * Writes a row of a slice's texels from {@code start}, and in a partial box its cells' neighbours they reach
+     * {@code layer} bytes on.
      */
     private void writeRow(int z, int y, int start, int layer) {
         int cell = (z * sizeY + y) * sizeX;
@@ -1109,59 +1153,157 @@ final class VisibilityVolume {
             int at = start + x * TEXEL_BYTES;
             texels.putInt(at, coloured ? colouredTexel(cell) : layer(cell) | layer(cell + above) << 16);
             if (layer > 0) {
-                texels.putInt(at + layer, entryOf(cell) | fastBox(x, y, z) << Byte.SIZE);
+                texels.putInt(at + layer, pairMask(x, y, z));
             }
         }
     }
 
-    /**
-     * For a cell as the least of the eight round a place, the places, a sixteenth an axis from that cell's middle,
-     * whose blocks cover only open parts of those eight cells, so the filtered read gives what weighing each by its
-     * open box does: along each axis its least sixteenth in the low nibble and its most less one in the high, x, y, z
-     * a byte each; {@link BlockShapes#NO_BOX} where no place does.
-     */
-    private int fastBox(int x, int y, int z) {
-        Arrays.fill(fastLeast, 0);
-        Arrays.fill(fastMost, NIBBLE_MOST);
-        for (int corner = 0; corner < 8; corner++) {
-            int cell = index(Math.min(x + (corner & 1), sizeX - 1), Math.min(y + (corner >> 1 & 1), sizeY - 1),
-                Math.min(z + (corner >> 2), sizeZ - 1));
-            boolean shapedCell = (flags[cell] & SHAPED) != 0;
-            if (shapedCell && !narrowFast(fastLeast, fastMost, named.openBox(cellShapes[cell] & 0xFF), corner)) {
-                return BlockShapes.NO_BOX;
-            }
-        }
-        int packed = 0;
+    /** Whether a cell's open part meets its neighbour's a step up along each axis, a bit each ({@link #meetsUp}). */
+    private int meetings(int cell) {
+        int quarters = openQuarters(cell);
+        int meets = 0;
         for (int axis = 0; axis < 3; axis++) {
-            packed |= (fastLeast[axis] | fastMost[axis] << NIBBLE) << axis * Byte.SIZE;
+            boolean inside = cell / stride(axis) % size(axis) + 1 < size(axis);
+            int above = inside ? openQuarters(cell + stride(axis)) : 0;
+            int faceUp = quarters >> (2 * axis + 1) * BlockShapes.QUARTERS;
+            int faceDown = above >> 2 * axis * BlockShapes.QUARTERS;
+            meets |= (faceUp & faceDown & (1 << BlockShapes.QUARTERS) - 1) != 0 ? 1 << axis : 0;
         }
-        return packed;
+        return meets;
     }
 
     /**
-     * Narrows a fast box to the places whose blocks cover only the open box of one of the eight cells, the corner
-     * numbered by its steps from the least, x the lowest bit; false where no place's does.
+     * Which of a cell's 26 neighbours it reaches, a bit each in {@link #NEIGHBOURS}' order: those it joins by a path
+     * stepping from cell to cell along each axis at most once, each step through a face where both open parts meet;
+     * those letting no light in or past the box's edge too, as the shader weighs them nothing; and, as the old blend
+     * reads them, every one whose box with the cell holds no block filled in part, and every one from a cell letting no
+     * light in, which a place lies in only by an awry normal.
      */
-    private static boolean narrowFast(int[] least, int[] most, int openBox, int corner) {
-        for (int axis = 0; axis < 3; axis++) {
-            int low = openBox >> axis * Byte.SIZE & NIBBLE_MOST;
-            int high = (openBox >> axis * Byte.SIZE + NIBBLE & NIBBLE_MOST) + 1;
-            boolean upper = (corner >> axis & 1) != 0;
-            if (low == 0 && high == NIBBLE_MOST + 1) {
-                continue;
+    private int pairMask(int x, int y, int z) {
+        int own = index(x, y, z);
+        if (closed(flags[own]) || !shapeBetween(x - 1, y - 1, z - 1, AROUND)) {
+            return ALL_NEIGHBOURS;
+        }
+        int mask = 0;
+        for (int neighbour = 0; neighbour < NEIGHBOURS.length; neighbour++) {
+            mask |= reaches(x, y, z, neighbour) ? 1 << neighbour : 0;
+        }
+        return mask;
+    }
+
+    /** Whether a cell reaches a neighbour, numbered as in {@link #NEIGHBOURS}, as {@link #pairMask} says. */
+    private boolean reaches(int x, int y, int z, int neighbour) {
+        int[] step = NEIGHBOURS[neighbour];
+        int nx = x + step[0];
+        int ny = y + step[1];
+        int nz = z + step[2];
+        boolean outside = nx < 0 || ny < 0 || nz < 0 || nx >= sizeX || ny >= sizeY || nz >= sizeZ;
+        if (outside || closed(flags[index(nx, ny, nz)]) || !shapeBetween(x, y, z, step)) {
+            return true;
+        }
+        for (int[] path : PATHS[neighbour]) {
+            if (follows(index(x, y, z), step, path)) {
+                return true;
             }
-            if (upper ? low > 0 : high <= NIBBLE_MOST) {
+        }
+        return false;
+    }
+
+    /**
+     * Whether the box from a cell to the one so many steps away along each axis holds a block filled in part, the box
+     * held within this one.
+     */
+    private boolean shapeBetween(int x, int y, int z, int[] step) {
+        int[] from = {Math.max(Math.min(x, x + step[0]), 0), Math.max(Math.min(y, y + step[1]), 0),
+            Math.max(Math.min(z, z + step[2]), 0)};
+        int[] to = {Math.min(Math.max(x, x + step[0]), sizeX - 1), Math.min(Math.max(y, y + step[1]), sizeY - 1),
+            Math.min(Math.max(z, z + step[2]), sizeZ - 1)};
+        for (int cz = from[2]; cz <= to[2]; cz++) {
+            for (int cy = from[1]; cy <= to[1]; cy++) {
+                if (rowShaped(index(from[0], cy, cz), to[0] - from[0])) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Whether a cell or any of the next {@code more} along x is filled in part. */
+    private boolean rowShaped(int cell, int more) {
+        for (int at = cell; at <= cell + more; at++) {
+            if ((flags[at] & SHAPED) != 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether a path from a cell, stepping along the axes in that order, passes every face between its cells. */
+    private boolean follows(int from, int[] step, int[] path) {
+        int cell = from;
+        for (int axis : path) {
+            int next = cell + step[axis] * stride(axis);
+            if ((meetsUp[Math.min(cell, next)] >> axis & 1) == 0) {
                 return false;
             }
-            least[axis] = upper ? least[axis] : Math.max(least[axis], low);
-            most[axis] = upper ? Math.min(most[axis], high - 1) : most[axis];
+            cell = next;
         }
         return true;
     }
 
-    /** A cell's two bytes of a texel: its share where it lets light through, then whether it does. */
+    /** How far apart in the cells' order two cells a step apart along an axis are. */
+    private int stride(int axis) {
+        return axis == 0 ? 1 : axis == 1 ? sizeX : sizeX * sizeY;
+    }
+
+    /** The box's size in cells along an axis. */
+    private int size(int axis) {
+        return axis == 0 ? sizeX : axis == 1 ? sizeY : sizeZ;
+    }
+
+    /**
+     * The quarters of a cell's faces its open part touches ({@link BlockShapes#openQuarters}): all of open air's, none
+     * of a cell letting no light in.
+     */
+    private int openQuarters(int cell) {
+        if (closed(flags[cell])) {
+            return 0;
+        }
+        return (flags[cell] & SHAPED) != 0 ? named.openQuarters(cellShapes[cell] & 0xFF) : BlockShapes.ALL_QUARTERS;
+    }
+
+    /** A cell's 26 neighbours by their steps along x, y and z, x fastest, the cell itself left out. */
+    private static int[][] neighbours() {
+        int[][] steps = new int[26][];
+        int at = 0;
+        for (int number = 0; number < 27; number++) {
+            int[] step = {number % 3 - 1, number / 3 % 3 - 1, number / 9 - 1};
+            steps[at] = step;
+            at += number == 13 ? 0 : 1;
+        }
+        return steps;
+    }
+
+    /** For each neighbour, every order of the axes it lies a step along, each once. */
+    private static int[][][] paths() {
+        int[][] orders = {{0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}};
+        int[][][] paths = new int[NEIGHBOURS.length][][];
+        for (int neighbour = 0; neighbour < NEIGHBOURS.length; neighbour++) {
+            int[] step = NEIGHBOURS[neighbour];
+            Set<List<Integer>> kept = new LinkedHashSet<>();
+            for (int[] order : orders) {
+                kept.add(Arrays.stream(order).filter(axis -> step[axis] != 0).boxed().toList());
+            }
+            paths[neighbour] = kept.stream().map(path -> path.stream().mapToInt(Integer::intValue).toArray())
+                .toArray(int[][]::new);
+        }
+        return paths;
+    }
+
+    /** A cell's two bytes of a texel: its share times how open it is, then how open it is. */
     private int layer(int cell) {
-        return closed(flags[cell]) ? 0 : shares[cell] & FULL | FULL << 8;
+        int open = openness(cell);
+        return times(shares[cell] & FULL, open) | open << 8;
     }
 
     /**
@@ -1226,11 +1368,6 @@ final class VisibilityVolume {
     /** Whether a block, by its world coordinates, stops light as the work read it. */
     boolean solidAt(int x, int y, int z) {
         return (flags[index(x - leastX, y - leastY, z - leastZ)] & SOLID) != 0;
-    }
-
-    /** The box a block's open part fills, by its world coordinates, as the palette holds it ({@link #entryOf}). */
-    int openBoxAt(int x, int y, int z) {
-        return palette[entryOf(index(x - leastX, y - leastY, z - leastZ))];
     }
 
     /** What each channel of the light keeps through glass on the way to a block, 0xRRGGBB, once the work is done. */
