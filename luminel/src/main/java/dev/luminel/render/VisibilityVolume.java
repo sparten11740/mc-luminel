@@ -172,9 +172,11 @@ final class VisibilityVolume {
      * wrapping cells then read by their one share.
      */
     private boolean wrapping;
-    /** In a wrapping box, while its texels are written, whether a wrapping cell lies within a block of each cell. */
+    /**
+     * In a wrapping box, while its texels are written, whether a wrapping cell lies within a block of each cell; let go
+     * once they are.
+     */
     private byte[] wrappingNear = NO_SHAPES;
-    private byte[] spreadScratch = NO_SHAPES;
     /** In a wrapping box, each wrapping cell's share on each side, {@link BlockShapes#SIDES} bytes a cell. */
     private byte[] sideShares = NO_SHAPES;
     /** The shapes the grid names blocks' shapes by, as the work began. */
@@ -1168,6 +1170,7 @@ final class VisibilityVolume {
         ByteBuffer whole = writing;
         writing = texels;
         texels = whole;
+        wrappingNear = NO_SHAPES;
         return true;
     }
 
@@ -1439,10 +1442,8 @@ final class VisibilityVolume {
     /** Marks each cell a wrapping cell lies within a block of, spreading the wrapping cells along each axis in turn. */
     private void markWrappingNear() {
         int cells = cells();
-        if (wrappingNear.length < cells) {
-            wrappingNear = new byte[cells];
-            spreadScratch = new byte[cells];
-        }
+        wrappingNear = new byte[cells];
+        byte[] spreadScratch = new byte[cells];
         for (int cell = 0; cell < cells; cell++) {
             wrappingNear[cell] = (byte) (wraps(cell) ? 1 : 0);
         }
