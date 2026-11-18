@@ -173,10 +173,11 @@ final class VisibilityVolume {
      */
     private boolean wrapping;
     /**
-     * In a wrapping box, while its texels are written, whether a wrapping cell lies within a block of each cell; let go
-     * once they are.
+     * In a wrapping box, while its texels are written, whether a wrapping cell lies within a block of each cell, and
+     * the scratch spreading them; kept for the next box as large until the volume rests ({@link #letSpareGo}).
      */
     private byte[] wrappingNear = NO_SHAPES;
+    private byte[] spreadScratch = NO_SHAPES;
     /** In a wrapping box, each wrapping cell's share on each side, {@link BlockShapes#SIDES} bytes a cell. */
     private byte[] sideShares = NO_SHAPES;
     /** The shapes the grid names blocks' shapes by, as the work began. */
@@ -262,10 +263,15 @@ final class VisibilityVolume {
         return next >= 0;
     }
 
-    /** Lets the spare buffer go, as a volume at rest needs only the texels it shows; one is made as it next works. */
+    /**
+     * Lets the spare buffer go, and the wrapping marks, as a volume at rest needs only the texels it shows; they are
+     * made again as it next works.
+     */
     void letSpareGo() {
         if (!working()) {
             writing = null;
+            wrappingNear = NO_SHAPES;
+            spreadScratch = NO_SHAPES;
         }
     }
 
@@ -1170,7 +1176,6 @@ final class VisibilityVolume {
         ByteBuffer whole = writing;
         writing = texels;
         texels = whole;
-        wrappingNear = NO_SHAPES;
         return true;
     }
 
@@ -1442,8 +1447,10 @@ final class VisibilityVolume {
     /** Marks each cell a wrapping cell lies within a block of, spreading the wrapping cells along each axis in turn. */
     private void markWrappingNear() {
         int cells = cells();
-        wrappingNear = new byte[cells];
-        byte[] spreadScratch = new byte[cells];
+        if (wrappingNear.length < cells) {
+            wrappingNear = new byte[cells];
+            spreadScratch = new byte[cells];
+        }
         for (int cell = 0; cell < cells; cell++) {
             wrappingNear[cell] = (byte) (wraps(cell) ? 1 : 0);
         }
