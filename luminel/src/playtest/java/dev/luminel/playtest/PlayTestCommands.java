@@ -195,6 +195,7 @@ public final class PlayTestCommands {
                 + " values only those share")
             .field("states", "the block states walked")
             .field("shapes", "the shapes named among them")
+            .field("most_shapes", "the most shapes the grids can name, past which a block's shape lets light through")
             .field("most_points", "the most open points any shape keeps, its own or on a side")
             .field("cap", "the most a shape may keep, past which it would lose its mirror symmetry")
             .field("brewing_stand", "why a brewing stand lets light through whole, or what stops it")
@@ -541,6 +542,7 @@ public final class PlayTestCommands {
             .put("block", block.block()).put("wrapping", block.wrapping()).put("states", block.states())
             .put("by", block.by()))).toList();
         return Result.ok(new Fields().put("states", census.states()).put("shapes", census.shapes())
+            .put("most_shapes", census.mostShapes())
             .put("most_points", census.mostPoints()).put("cap", census.cap())
             .put("brewing_stand", ShapeCensus.whyItPasses(Blocks.BREWING_STAND))
             .put("bell", ShapeCensus.whyItPasses(Blocks.BELL))).withRows(rows);

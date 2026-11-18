@@ -22,8 +22,11 @@ public final class ShapeCensus {
     public record Wrapping(String block, int wrapping, int states, String by) {
     }
 
-    /** What the walk found: states walked, shapes named, the most points a shape keeps and the cap, wrapping blocks. */
-    public record Census(int states, int shapes, int mostPoints, int cap, List<Wrapping> wrapping) {
+    /**
+     * What the walk found: states walked, shapes named and the most that can be, the most points a shape keeps and the
+     * cap, wrapping blocks.
+     */
+    public record Census(int states, int shapes, int mostShapes, int mostPoints, int cap, List<Wrapping> wrapping) {
     }
 
     private ShapeCensus() {
@@ -50,7 +53,7 @@ public final class ShapeCensus {
         }
         List<Wrapping> wrapping = new ArrayList<>();
         wraps.forEach((id, wrapped) -> wrapping.add(wrappingOf(id, wrapped)));
-        return new Census(states.size(), named.size(), most, BlockShapes.MOST_POINTS, wrapping);
+        return new Census(states.size(), named.size(), BlockShapes.MOST, most, BlockShapes.MOST_POINTS, wrapping);
     }
 
     /**

@@ -20,7 +20,7 @@ final class BlockShapes {
     /** A box's bytes: its least corner and its most, x, y and z, in sixteenths of a block. */
     static final int BOX_BYTES = 6;
     /** The most shapes named; a block of a shape past them lets light through. */
-    private static final int MOST = 255;
+    static final int MOST = 255;
     /** Every quarter of every face of a block, as {@link #openQuarters} gives those an open part touches. */
     static final int ALL_QUARTERS = 0xFFFFFF;
     /** The quarters of a face, and the bits they take of {@link #openQuarters} for each face. */

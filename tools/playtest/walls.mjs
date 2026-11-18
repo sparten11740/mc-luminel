@@ -230,10 +230,12 @@ const LECTERN_LIT_PREDICTED = 1;
 // east of the centre, and a block of red glass so far west, on that plane; each spot so wide; each camera so high over
 // the spots' middle, on the plane; the least the brightest of the stairs' spots, in and by the shadow, must rise, and
 // the most a pair of theirs may differ, 0-255; in blocks.
-// The blocks whose open part wraps their shape, as the walk of every block state must find them: how many of each
+// The game's own blocks whose open part wraps their shape, as the walk of every block state must find them, others'
+// told as found: how many of each
 // one's states wrap, of how many, and the property values only those share. A lectern's post, in every state; an end
 // portal frame's eye, only where it holds one; a piston head's arm, in every state, short or not, as the block clips
 // it.
+const GAME_NAMESPACE = "minecraft:";
 const WRAPPING_BLOCKS = {
   "minecraft:end_portal_frame": [4, 8, "eye=true"],
   "minecraft:lectern": [16, 16, ""],
@@ -1147,13 +1149,18 @@ function checkGlassBlinkStrip(node, start) {
 function checkBlockShapes(node) {
   const census = must(node, "luminel:shapes", 120);
   const rows = census.rows ?? [];
-  const found = Object.fromEntries(rows.map((row) => [row.block, [row.wrapping, row.states, row.by]]));
+  const told = (row) => `${row.block} ${row.wrapping} of ${row.states}${row.by ? ` (${row.by})` : ""}`;
+  const game = rows.filter((row) => row.block.startsWith(GAME_NAMESPACE));
+  const found = Object.fromEntries(game.map((row) => [row.block, [row.wrapping, row.states, row.by]]));
+  const others = rows.filter((row) => !row.block.startsWith(GAME_NAMESPACE));
   expect(JSON.stringify(found) === JSON.stringify(WRAPPING_BLOCKS),
-    "of every block state, those whose open part wraps their shape are a lectern's, an end portal frame's with its eye"
-      + " and a piston head's", rows.map((row) => `${row.block} ${row.wrapping} of ${row.states}`
-      + `${row.by ? ` (${row.by})` : ""}`).join(", "));
-  expect(census.most_points < census.cap, "no shape keeps as many open points as the cap",
-    `${census.most_points} at most, of ${census.cap}, among ${census.shapes} shapes of ${census.states} states`);
+    "of every block state of the game's own, those whose open part wraps their shape are a lectern's, an end portal"
+      + " frame's with its eye and a piston head's", game.map(told).join(", ")
+      + (others.length ? `; of other mods' ${others.map(told).join(", ")}` : ""));
+  expect(census.shapes < census.most_shapes && census.most_points < census.cap,
+    "every shape is named, short of the most the grids can name, and none keeps as many open points as the cap",
+    `${census.shapes} shapes of at most ${census.most_shapes}, of ${census.states} states; ${census.most_points} open`
+      + ` points at most, of ${census.cap}`);
   const passing = Object.entries(PASSING_BLOCKS).map(([block, why]) => [block, census[block], why]);
   expect(passing.every(([, said, why]) => said.startsWith(why)), "a brewing stand and a bell let light through whole",
     passing.map(([block, said]) => `${block}: ${said}`).join("; "));

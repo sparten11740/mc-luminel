@@ -2317,8 +2317,10 @@ build in two sessions, there and back; ranges over both, in ms:
 | 1.21.11 Fabric | 29,671 | 58 | 16 | the same | pass whole; pass whole |
 | 26.3 NeoForge | 35,723 | 58 | 16 | the same | pass whole; pass whole |
 | 1.21.1 NeoForge | 26,684 | 54 | 16 | the same | pass whole; pass whole |
+| 1.21.1 NeoForge, Create 6.0.10 | 58,073 | 66 | 16 | the same, and Create's lectern controller 16 of 16 | pass whole; pass whole |
+| 1.21.1 NeoForge, Sable 2.0.6 | 26,684 | 54 | 16 | the same | pass whole; pass whole |
 
-A brewing stand occludes nothing, so the light engine asks no shape of it; a bell occludes, but asks none either; both
-dim light by none. With every block's collision shape stopping light (on 1.21.11 NeoForge) the check failed: fences,
-walls, closed gates and anvils wrapping theirs, a brewing stand and a bell stopping light, 255 shapes named, at most 24
-points.
+Every count is short of the 255 shapes the grids can name. A brewing stand occludes nothing, so the light engine asks
+no shape of it; a bell occludes, but asks none either; both dim light by none. With every block's collision shape
+stopping light (on 1.21.11 NeoForge) the check failed: fences, walls, closed gates and anvils wrapping theirs, a brewing
+stand and a bell stopping light, 255 shapes named, at most 24 points.
