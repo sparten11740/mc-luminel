@@ -156,6 +156,28 @@ class EntityLightFileTest {
     }
 
     @Test
+    void whetherAnyPackListsALightIsAnsweredWithoutAllocatingAsItIsAskedEveryFrame() {
+        LightFile file = TestBlockLights.read("{\"format_version\": 1,"
+            + " \"luminel:entity_lights\": {\"minecraft:blaze\": {\"light_color\": \"#FF8000\", \"reach\": 10}}}");
+        EntityLightRules listing = new EntityLightRules(List.of(file), Map.of());
+        assertTrue(EntityLightRules.NONE.none(), "no pack, no light");
+        assertFalse(listing.none(), "a pack listing a blaze");
+        com.sun.management.ThreadMXBean threads =
+            (com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean();
+        long thread = Thread.currentThread().threadId();
+        boolean any = false;
+        for (int frame = 0; frame < 1000; frame++) {
+            any |= listing.none() || EntityLightRules.NONE.none();
+        }
+        long before = threads.getThreadAllocatedBytes(thread);
+        for (int frame = 0; frame < 100_000; frame++) {
+            any |= listing.none() || EntityLightRules.NONE.none();
+        }
+        long allocated = threads.getThreadAllocatedBytes(thread) - before;
+        assertTrue(any && allocated < 10_000, "a hundred thousand frames' asking allocated " + allocated + " bytes");
+    }
+
+    @Test
     void whatAFileListedAlreadyKeepsItsLight() {
         Map<String, List<EntityLightRule>> items = new LinkedHashMap<>();
         items.put("minecraft:torch", List.of(item("{\"light_color\": \"#FF0000\"}")));

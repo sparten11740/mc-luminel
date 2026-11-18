@@ -60,6 +60,8 @@ public final class EntityLightRules {
     /** Each item and entity type asked about, with the lights it may give, the first that holds being its light. */
     private final Map<Item, Given[]> items = new IdentityHashMap<>();
     private final Map<EntityType<?>, Given[]> types = new IdentityHashMap<>();
+    /** Whether no pack lists an item or an entity, worked out once, as it is asked every frame. */
+    private final boolean none;
 
     /** The lights of those files, the first asked first, and those LambDynamicLights' files list of each kind. */
     EntityLightRules(List<LightFile> lightFiles, Map<Kind, Map<String, List<EntityLightRule>>> dynamicLightsFiles) {
@@ -67,11 +69,12 @@ public final class EntityLightRules {
             files.put(kind, new ListedLights<>(lightFiles.stream().map(file -> file.moving.get(kind)).toList()));
             dynamicLights.put(kind, new ListedLights<>(List.of(dynamicLightsFiles.getOrDefault(kind, Map.of()))));
         }
+        none = Stream.concat(files.values().stream(), dynamicLights.values().stream()).allMatch(ListedLights::none);
     }
 
     /** Whether no pack lists an item or an entity. */
     public boolean none() {
-        return Stream.concat(files.values().stream(), dynamicLights.values().stream()).allMatch(ListedLights::none);
+        return none;
     }
 
     /** How many items and tags, and how many entities and tags, the packs list. */
