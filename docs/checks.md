@@ -2346,3 +2346,21 @@ An earlier set, two rounds, n=6 in the room: 50ad99b 3.38, fcdbf1b 3.56, main be
 corner read by its sides 4.86 to 4.94. Another, n=6 to 12: the branch never taken with the marks for the shadow mask
 and the clear box dropped 3.66, and with two layers and no side data 3.57, as never taken (3.66): neither the marks nor
 the third layer's texture cost the room anything measurable.
+
+## The pass's timer waits for nothing in play, 18 Nov 2026
+
+c8f287a9 (`PassTiming`: no glFinish or wake-up clear but on macOS, and there only while the times are read), 1.21.1,
+1.21.11 and 26.3 NeoForge on macOS. Played on 08fd42b6, the same rule before its report was kept whole: lights, colours,
+glass, strip-room, hand, particles, timer and quiet held on 1.21.1 and 1.21.11, as did colours, hand, particles and
+quiet on 26.3. Three steps were cut short by Blockpilot's "interrupted" (input to the focused window, not ours) and
+played again. Played alone, partial-blocks then failed on 1.21.1 and 1.21.11: our renderer's report was null while the
+pass had no times, as on macOS it has none 30 seconds after the last read, and the check reads the volumes' counts out
+of it. On c8f287a9, which keeps the report whole ("pass not timed yet"), lights, partial-blocks, glass, timer and quiet
+held on 1.21.1 (mirrored stairs skipped there, as ever) and 1.21.11, and lights, partial-blocks, glass and quiet on
+26.3. The timer check, its frames timed on a settled GPU as the status reads it: 1 light 0.11 and 0.35 ms, 64 lights
+1.29 and 1.21 (1.21.1, 1.21.11).
+
+26.3's strip-room failed twice late in the full round ("every strip reaching round the camera has the mask say where
+it may be shadowed"; 343 volumes made before the five colours, 344 after) and held played alone (19 and 19, mask
+held): the known late-session flake, not this change, which leaves 26.x's timer alone. The wait for the volumes to
+settle before strip-room reads them (still to land) is to make it hold in a full round.
