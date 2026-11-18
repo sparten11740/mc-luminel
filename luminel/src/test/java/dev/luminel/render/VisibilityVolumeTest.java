@@ -770,9 +770,9 @@ class VisibilityVolumeTest {
             && OCCLUSION.contains("float side = luminelSideShare(sides, at.xz - vec2(near.xz) - 0.5);"),
             "the shader reads a wrapping cell's sides from the third layer, from its middle held within the box, as"
                 + " shaderRead here does");
-        double whole = Double.parseDouble(inShader("const float LUMINEL_SIDES_WHOLE = 1.0 - ([0-9.]+) / 255.0;")[0]);
-        assertTrue(whole > 0 && whole < 1, "a third layer's texel taken as one share only where every byte is 255,"
-            + " as ONE_SHARE here: " + whole);
+        assertEquals(0.5, Double.parseDouble(inShader("const float LUMINEL_SIDES_WHOLE = 1.0 - ([0-9.]+) / 255.0;")[0]),
+            "a third layer's byte read as whole half a level short of 255, so only a texel of 255s is one share, as"
+                + " ONE_SHARE here");
     }
 
     /** The shader's luminelSideShare, line for line, its mix, abs, max, dot and min as GLSL's. */
@@ -802,22 +802,30 @@ class VisibilityVolumeTest {
     /** Whether the segment between two points crosses a box of a shape in the block at the origin and height y. */
     private static boolean crossesAnyBox(double[] from, double[] to, byte[] shape, int y) {
         for (int box = 0; box < shape.length; box += 6) {
-            double enter = 0;
-            double leave = 1;
-            for (int axis = 0; axis < 3; axis++) {
-                double low = shape[box + axis] / 16.0 + (axis == 1 ? y : 0);
-                double high = shape[box + axis + 3] / 16.0 + (axis == 1 ? y : 0);
-                double way = to[axis] - from[axis];
-                double first = way == 0 ? (from[axis] > low && from[axis] < high ? 0 : 2) : (low - from[axis]) / way;
-                double second = way == 0 ? (from[axis] > low && from[axis] < high ? 1 : -1) : (high - from[axis]) / way;
-                enter = Math.max(enter, Math.min(first, second));
-                leave = Math.min(leave, Math.max(first, second));
-            }
-            if (enter < leave) {
+            if (crossesBox(from, to, shape, box, y)) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** Whether the segment between two points crosses one box of a shape, by the box's three slabs in turn. */
+    private static boolean crossesBox(double[] from, double[] to, byte[] shape, int box, int y) {
+        double enter = 0;
+        double leave = 1;
+        for (int axis = 0; axis < 3; axis++) {
+            double low = shape[box + axis] / 16.0 + (axis == 1 ? y : 0);
+            double high = shape[box + axis + 3] / 16.0 + (axis == 1 ? y : 0);
+            double way = to[axis] - from[axis];
+            if (way == 0 && (from[axis] <= low || from[axis] >= high)) {
+                return false;
+            }
+            double first = way == 0 ? 0 : (low - from[axis]) / way;
+            double second = way == 0 ? 1 : (high - from[axis]) / way;
+            enter = Math.max(enter, Math.min(first, second));
+            leave = Math.min(leave, Math.max(first, second));
+        }
+        return enter < leave;
     }
 
     /** GLSL's mix: from a to b by t. */
