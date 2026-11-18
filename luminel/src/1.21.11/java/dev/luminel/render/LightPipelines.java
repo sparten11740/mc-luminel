@@ -230,7 +230,8 @@ public final class LightPipelines {
             .withShaderDefine(ShaderContract.MAX_LIGHTS_DEFINE, LightBlocks.MAX_LIGHTS)
             .withShaderDefine(ShaderContract.PARTIAL_DEFINE)
             .withShaderDefine(ShaderContract.WRAPPING_DEFINE);
-        List<String> samplers = samplers(ShaderContract.handSamplers(), ShaderContract.TILE_SAMPLER);
+        List<String> samplers = samplers(ShaderContract.handSamplers(), ShaderContract.TILE_SAMPLER,
+            ShaderContract.GAME_LIGHT_SAMPLER);
         read(builder, Block.LIT_POINTS.stream().map(Block::shaderName).toList(), samplers);
         //? if <26.1 {
         builder.withDepthWrite(false).withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST);

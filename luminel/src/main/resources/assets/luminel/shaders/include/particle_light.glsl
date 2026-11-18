@@ -45,7 +45,7 @@ void addToPoint(vec3 lit, inout LitPoint point) {
 // its first light standing in is added.
 void readStandIn(inout LitPoint point, vec3 view) {
     if (!point.standsIn) {
-        vec3 rest = luminelLightmapColour(luminelGameLightLevels(luminelGameLightBytes(point.inGrid).y));
+        vec3 rest = luminelLightmapColour(luminelGameLightLevels(luminelGameLightWithoutByte(point.inGrid)));
         point.rest = mix(point.whole, min(rest, point.whole), luminelGameLightNear(view));
         point.gameHue = luminelStandInGameHue(LuminelGameLights(vec4(0.0), point.whole, point.rest));
         point.standsIn = true;

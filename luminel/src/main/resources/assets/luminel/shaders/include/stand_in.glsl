@@ -25,6 +25,12 @@ vec2 luminelGameLightBytes(ivec3 block) {
         luminelGameLightLane(luminelGameLightWithoutTexel(place.xy), place.z));
 }
 
+// A block's byte in the second grid alone: a point lit from every side (particle_light.glsl) needs no other.
+float luminelGameLightWithoutByte(ivec3 block) {
+    ivec3 place = luminelGameLightPlace(block);
+    return luminelGameLightLane(luminelGameLightWithoutTexel(place.xy), place.z);
+}
+
 // How far a light standing in recolours its blocks' game light at a position, whatever stands between or faces: by
 // its falloff and cone, as far as it stands in, however dim (luminelStandInTint gives that light back at its strength).
 float luminelStandInReached(vec3 position, vec4 first, vec4 second, vec4 colour, vec4 facing) {
