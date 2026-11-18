@@ -10,6 +10,12 @@ import java.nio.ByteBuffer;
  * every version.
  */
 public interface DepthGpu {
+    /**
+     * How many copies of the main colour a tree's renderer takes in turn, so a frame never copies into the one the last
+     * frame's pass may still be reading: each a texture at the main target's size, 8.3 MB at 1080p, 14.7 MB at 1440p.
+     */
+    int SCENE_COPIES = 2;
+
     /** An RGBA8 texture of the renderer's, clamped to its edges. */
     interface Texture {
         /** Writes a rectangle of texels, its rows one after another. */

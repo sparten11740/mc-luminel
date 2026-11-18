@@ -100,7 +100,12 @@ public final class DepthLightRenderer implements DepthGpu {
     private MappableRingBuffer quadVertices;
     /** Mods' overlay quads, in a buffer of their own, as a buffer is written once a frame. */
     private MappableRingBuffer overlayVertices;
-    private final ColourCopy sceneCopy = new ColourCopy("Luminel scene copy");
+    /**
+     * The copies of the main colour the passes read, two taken in turn, so a frame never copies into the one the last
+     * frame's pass may still read; and this frame's.
+     */
+    private final FrameRing<ColourCopy> sceneCopies = new FrameRing<>(DepthGpu.SCENE_COPIES);
+    private ColourCopy sceneCopy;
     //? if <26.1
     private final ColourCopy itemCopy = new ColourCopy("Luminel item copy");
     /** The copy of the target's depth the second pass reads, in the depth's own format; null until first taken. */
@@ -291,6 +296,7 @@ public final class DepthLightRenderer implements DepthGpu {
 
     @Override
     public void copyScene(Frame frame) {
+        sceneCopy = sceneCopies.next(() -> new ColourCopy("Luminel scene copy"));
         sceneCopy.take(frame.target().getColorTexture());
     }
 
@@ -766,7 +772,8 @@ public final class DepthLightRenderer implements DepthGpu {
 
     @Override
     public void release() {
-        sceneCopy.close();
+        sceneCopies.clear(ColourCopy::close);
+        sceneCopy = null;
         //? if <26.1
         itemCopy.close();
         closeDepthCopy();

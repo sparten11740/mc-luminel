@@ -62,10 +62,12 @@ public final class DepthLightRenderer implements DepthGpu {
     /** The lightmap the first-person hand is drawn by and the framebuffer holding it; 0 until first drawn. */
     private int handLightmap;
     private int handTarget;
-    /** The copy of the main colour the shader reads, made at the main target's size; 0 until first drawn. */
-    private int sceneCopy;
-    private int sceneWidth;
-    private int sceneHeight;
+    /**
+     * The copies of the main colour the shader reads, two taken in turn, so a frame never copies into the one the last
+     * frame's pass may still read; and this frame's.
+     */
+    private final FrameRing<SceneCopy> sceneCopies = new FrameRing<>(DepthGpu.SCENE_COPIES);
+    private SceneCopy sceneCopy;
     /** The copy of the main depth the second pass reads; 0 until first taken. */
     private int depthCopy;
     /** The depth texture it was made for, with its size, in whose own format it is kept. */
@@ -145,22 +147,40 @@ public final class DepthLightRenderer implements DepthGpu {
         GlStateManager._glBindBuffer(GL31.GL_UNIFORM_BUFFER, 0);
     }
 
-    /** The copy is remade at the target's size. */
     @Override
     public void copyScene(Frame frame) {
         RenderTarget target = frame.target();
-        if (sceneCopy == 0 || sceneWidth != target.width || sceneHeight != target.height) {
-            releaseSceneCopy();
-            sceneWidth = target.width;
-            sceneHeight = target.height;
-            sceneCopy = rgba8(sceneWidth, sceneHeight, GL11.GL_NEAREST);
-        }
+        sceneCopy = sceneCopies.next(SceneCopy::new);
+        sceneCopy.sizeTo(target.width, target.height);
         int bound = GlStateManager.getBoundFramebuffer();
         GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, target.frameBufferId);
-        GlStateManager._bindTexture(sceneCopy);
-        GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, sceneWidth, sceneHeight);
+        GlStateManager._bindTexture(sceneCopy.id);
+        GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, sceneCopy.width, sceneCopy.height);
         GlStateManager._bindTexture(0);
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, bound);
+    }
+
+    /** A copy of the main colour for the shader to read, remade at the target's size; 0 until first taken. */
+    private static final class SceneCopy {
+        private int id;
+        private int width;
+        private int height;
+
+        void sizeTo(int targetWidth, int targetHeight) {
+            if (id == 0 || width != targetWidth || height != targetHeight) {
+                release();
+                width = targetWidth;
+                height = targetHeight;
+                id = rgba8(width, height, GL11.GL_NEAREST);
+            }
+        }
+
+        void release() {
+            if (id != 0) {
+                TextureUtil.releaseTextureId(id);
+                id = 0;
+            }
+        }
     }
 
     /** With Fabulous graphics. */
@@ -248,7 +268,7 @@ public final class DepthLightRenderer implements DepthGpu {
     public void draw(Frame frame, Pass pass) {
         boolean standIn = pass.standIn() && LightShaders.standIn(DepthGpu.VolumeRead.PLAIN) != null;
         ShaderInstance shader = standIn ? LightShaders.standIn(pass.reads()) : LightShaders.lights(pass.reads());
-        shader.setSampler(ShaderContract.SCENE_SAMPLER, sceneCopy);
+        shader.setSampler(ShaderContract.SCENE_SAMPLER, sceneCopy.id);
         shader.setSampler(ShaderContract.LIGHTMAP_SAMPLER, lightmapTexture());
         shader.setSampler(ShaderContract.GAME_LIGHT_SAMPLER, id(pass.gameLight()));
         shader.setSampler(ShaderContract.SURFACE_SAMPLER, id(pass.surfaces()));
@@ -573,7 +593,8 @@ public final class DepthLightRenderer implements DepthGpu {
     /** Frees the framebuffer too, which would otherwise keep the main colour texture alive past a resize. */
     @Override
     public void release() {
-        releaseSceneCopy();
+        sceneCopies.clear(SceneCopy::release);
+        sceneCopy = null;
         releaseDepthCopy();
         for (int at = 0; at < uniforms.length; at++) {
             if (uniforms[at] != 0) {
@@ -611,10 +632,4 @@ public final class DepthLightRenderer implements DepthGpu {
         }
     }
 
-    private void releaseSceneCopy() {
-        if (sceneCopy != 0) {
-            TextureUtil.releaseTextureId(sceneCopy);
-            sceneCopy = 0;
-        }
-    }
 }
