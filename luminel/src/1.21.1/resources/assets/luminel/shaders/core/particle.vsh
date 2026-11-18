@@ -4,6 +4,7 @@
 // (luminel:particle_light.glsl), which the game's own particle fragment shader follows (render.ParticleLights).
 
 #define LUMINEL_STAND_IN
+#define PARTIAL_VOLUMES
 
 #moj_import <fog.glsl>
 #moj_import <luminel:depth_lights_room.glsl>

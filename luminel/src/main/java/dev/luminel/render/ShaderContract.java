@@ -32,6 +32,11 @@ public final class ShaderContract {
     public static final String STAND_IN_DEFINE = "STAND_IN";
     /** The define of the shader for the second pass, over translucent geometry drawn since the first. */
     public static final String TRANSLUCENT_DEFINE = "TRANSLUCENT";
+    /**
+     * The define of the shader reading the open boxes of partial volumes ({@link VisibilityVolumes}): a frame with one
+     * drawn is drawn by it, and any other by the shader without that code, which costs every shadowed pixel.
+     */
+    public static final String PARTIAL_DEFINE = "PARTIAL_VOLUMES";
     /** The define of the shader lighting the items in a target of their own, where it holds them whole. */
     public static final String ITEMS_DEFINE = "ITEMS";
     /** The define of the particle shader for particles drawn before the lights' pass, by the frame before's blocks. */

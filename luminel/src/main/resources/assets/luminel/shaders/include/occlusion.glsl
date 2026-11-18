@@ -16,7 +16,9 @@ const float LUMINEL_VOLUME_LIFT = 0.5;
 // What a volume's place from the camera's block is shifted by to fit ten bits an axis.
 const int LUMINEL_VOLUME_ORIGIN_BIAS = 512;
 // The bit of an entry's place set for a volume holding a colour a cell, its box holding glass, and the one set for a
-// volume holding open boxes, its box holding blocks filled in part (the sign bit).
+// volume holding open boxes, its box holding blocks filled in part (the sign bit), read only by a shader defining
+// PARTIAL_VOLUMES (render.ShaderContract), which a frame drawing such a volume is drawn with; without it, such a volume
+// reads as one whose part-filled cells are open air.
 const int LUMINEL_VOLUME_COLOURED = 1 << 30;
 const int LUMINEL_VOLUME_PARTIAL = -2147483647 - 1;
 // The least share of the cells round a place that must let light through for it to count as open; a place among
@@ -121,6 +123,7 @@ vec3 luminelVolumeColour(vec3 cell, int sizeAndColumns, int rectangle) {
     return both.a > LUMINEL_VOLUME_LEAST_OPEN ? both.rgb / both.a : vec3(0.0);
 }
 
+#ifdef PARTIAL_VOLUMES
 // How much of an open stretch of a cell, from low to high, in cells, the block-wide footprint round a place covers.
 float luminelOverlap(float at, float low, float high) {
     return max(0.0, min(at + 0.5, high) - max(at - 0.5, low));
@@ -218,6 +221,7 @@ vec3 luminelVolumePartial(vec3 cell, int sizeAndColumns, int rectangle, bool col
     }
     return open > LUMINEL_VOLUME_LEAST_OPEN ? seen / open : vec3(0.0);
 }
+#endif
 
 // How much of each channel of one light reaches a pixel past the blocks, 0 to 1, lit what luminelShade gave: all of a
 // light too faint to show, past shadows' reach or inside its clear box; none while its volume is not ready; through
@@ -236,10 +240,13 @@ vec3 luminelVolumeVisibility(LuminelVolumePlace at, vec3 lit, LuminelShadow shad
     ivec3 origin = ((ivec3(entry.x) >> ivec3(0, 10, 20)) & 1023) - LUMINEL_VOLUME_ORIGIN_BIAS;
     vec3 cell = at.place - vec3(origin) - 0.5;
     bool coloured = (entry.x & LUMINEL_VOLUME_COLOURED) != 0;
-    vec3 seen = vec3(0.0);
+#ifdef PARTIAL_VOLUMES
     if ((entry.x & LUMINEL_VOLUME_PARTIAL) != 0) {
-        seen = luminelVolumePartial(cell, entry.y, entry.z, coloured);
-    } else if (coloured) {
+        return mix(vec3(1.0), luminelVolumePartial(cell, entry.y, entry.z, coloured), at.weight);
+    }
+#endif
+    vec3 seen = vec3(0.0);
+    if (coloured) {
         seen = luminelVolumeColour(cell, entry.y, entry.z);
     } else {
         seen = vec3(luminelVolumeShare(cell, entry.y, entry.z));
@@ -261,11 +268,10 @@ float luminelShipVisibility(LuminelVolumePlace at, vec3 lit, LuminelShipShadow s
     if (ship.clearLeast.w > 0.5) {
         return 1.0 - at.weight;
     }
-    float seen = 0.0;
+#ifdef PARTIAL_VOLUMES
     if (ship.volume.z != 0) {
-        seen = luminelVolumePartial(cell, ship.volume.x, ship.volume.y, false).r;
-    } else {
-        seen = luminelVolumeShare(cell, ship.volume.x, ship.volume.y);
+        return mix(1.0, luminelVolumePartial(cell, ship.volume.x, ship.volume.y, false).r, at.weight);
     }
-    return mix(1.0, seen, at.weight);
+#endif
+    return mix(1.0, luminelVolumeShare(cell, ship.volume.x, ship.volume.y), at.weight);
 }

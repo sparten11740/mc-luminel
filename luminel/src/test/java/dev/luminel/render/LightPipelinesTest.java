@@ -36,8 +36,11 @@ class LightPipelinesTest {
     void eachVariantNamesWhatItsShaderDeclares() throws IOException {
         List<RenderPipeline> variants = LightPipelines.all().stream()
             .filter(pipeline -> pipeline.getLocation().getPath().startsWith(VARIANTS)).toList();
-        assertTrue(variants.containsAll(List.of(LightPipelines.lights(), LightPipelines.standIn(),
-            LightPipelines.translucents())), "the first pass, its stand-in variant and the second pass are found");
+        for (boolean partial : new boolean[] {false, true}) {
+            assertTrue(variants.containsAll(List.of(LightPipelines.lights(partial), LightPipelines.standIn(partial),
+                LightPipelines.translucents(partial))), "the first pass, its stand-in variant and the second pass are"
+                + " found, " + (partial ? "reading partial volumes" : "plain"));
+        }
         for (RenderPipeline variant : variants) {
             assertNamesWhatItsStagesAsk(variant, ShaderDeclarations.of(SHADER + ".vsh", defines(variant)),
                 ShaderDeclarations.of(SHADER + ".fsh", defines(variant)));
@@ -50,7 +53,7 @@ class LightPipelinesTest {
         assertNamesWhatItsStagesAsk(hand, ShaderDeclarations.of(HAND_SHADER, defines(hand)));
     }
 
-    /** The light shader's, the hand's and the particles' pipelines; the mods' quads' bind none of Luminel's samplers. */
+    /** The light shader's, the hand's and the particles' pipelines; mods' quads bind none of Luminel's samplers. */
     @Test
     void eachPassBindsTheSamplersItsPipelineNames() {
         Set<String> luminels = new HashSet<>(ShaderContract.samplers(true));

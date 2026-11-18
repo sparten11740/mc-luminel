@@ -2200,3 +2200,23 @@ block, 0.3 past the wall's face, by 9 (+85 with shadows off), on 1.21.11 NeoForg
 
 The rest of `partial-blocks` read within a point of the section before; `walls`, `mounted`, the glass and stand-in
 checks and `quiet` held on every row, with `ship-light`, `ship-cabin` and `ship-roof` on 1.21.1 (43, 43 and 47 held).
+
+## The partial read's cost, 18 Nov 2026
+
+On 1.21.11 NeoForge, another agent's client running (load 3.5 to 6), the frame rate and idle cap lifted: 16 red lights
+of reach 8 over a floor 17 blocks square among pillars a block across, whose shadows have the floor read throughout,
+seen from 14 blocks over it; the floor swapped between bottom slabs and full blocks three times a session, each reading
+32 seconds after the swap so the pass's timer read it alone, frame times by `perf 5s`. Each build was played in two
+sessions, there and back; ranges over both, in ms.
+
+| | slabs: pass | slabs: frame | full blocks: pass | full blocks: frame |
+|---|---|---|---|---|
+| 3d72194's single read | 1.52 to 1.73 | 2.00 to 2.38 | 1.56 to 1.74 | 2.02 to 2.35 |
+| 13b6e4e, eight texels a place | 2.65 to 2.84 | 3.23 to 3.49 | 1.78 to 1.92 | 2.33 to 2.48 |
+| ef56ef1, the fast box | 2.13 to 2.26 | 2.70 to 2.77 | 1.91 to 1.96 | 2.45 to 2.55 |
+| ef56ef1 with a 512th of slack | 2.09 to 2.14 | 2.67 to 2.72 | 1.85 to 1.95 | 2.46 to 2.74 |
+| ef56ef1 without the partial read in the shader | 1.56 to 1.58 | 2.07 to 2.09 | 1.57 to 1.58 | 2.09 to 2.10 |
+| the variant, read only in a frame drawing a partial volume | 2.04 to 2.12 | 2.66 to 2.70 | 1.51 to 1.61 | 2.10 to 2.12 |
+
+In a closed room 17 blocks square with 16 such lights, nothing to shadow, slabs and full blocks timed alike with every
+read (frames 2.8 to 3.2 ms).

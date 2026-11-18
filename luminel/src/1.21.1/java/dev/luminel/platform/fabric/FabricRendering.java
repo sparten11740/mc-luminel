@@ -55,6 +55,10 @@ public final class FabricRendering {
         context.register(LightShaders.LIGHTS, LightShaders.FORMAT, LightShaders::lightsLoaded);
         context.register(LightShaders.STAND_IN, LightShaders.FORMAT, LightShaders::standInLoaded);
         context.register(LightShaders.TRANSLUCENT, LightShaders.FORMAT, LightShaders::translucentLoaded);
+        context.register(LightShaders.PARTIAL_LIGHTS, LightShaders.FORMAT, LightShaders::partialLightsLoaded);
+        context.register(LightShaders.PARTIAL_STAND_IN, LightShaders.FORMAT, LightShaders::partialStandInLoaded);
+        context.register(LightShaders.PARTIAL_TRANSLUCENT, LightShaders.FORMAT,
+            LightShaders::partialTranslucentLoaded);
         context.register(LightShaders.PARTICLES, DefaultVertexFormat.PARTICLE, LightShaders::particlesLoaded);
         context.register(LightShaders.HAND, LightShaders.FORMAT, LightShaders::handLoaded);
     }

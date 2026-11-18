@@ -49,6 +49,12 @@ public final class NeoForgeRendering {
         event.registerShader(load(event, LightShaders.STAND_IN, LightShaders.FORMAT), LightShaders::standInLoaded);
         event.registerShader(load(event, LightShaders.TRANSLUCENT, LightShaders.FORMAT),
             LightShaders::translucentLoaded);
+        event.registerShader(load(event, LightShaders.PARTIAL_LIGHTS, LightShaders.FORMAT),
+            LightShaders::partialLightsLoaded);
+        event.registerShader(load(event, LightShaders.PARTIAL_STAND_IN, LightShaders.FORMAT),
+            LightShaders::partialStandInLoaded);
+        event.registerShader(load(event, LightShaders.PARTIAL_TRANSLUCENT, LightShaders.FORMAT),
+            LightShaders::partialTranslucentLoaded);
         event.registerShader(load(event, LightShaders.PARTICLES, DefaultVertexFormat.PARTICLE),
             LightShaders::particlesLoaded);
         event.registerShader(load(event, LightShaders.HAND, LightShaders.FORMAT), LightShaders::handLoaded);

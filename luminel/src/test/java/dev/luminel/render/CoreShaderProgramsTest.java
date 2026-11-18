@@ -20,7 +20,8 @@ import org.junit.jupiter.api.Test;
  */
 class CoreShaderProgramsTest {
     private static final List<String> PROGRAMS = List.of("particle", "hand_light", "depth_lights",
-        "depth_lights_stand_in", "depth_lights_translucent");
+        "depth_lights_stand_in", "depth_lights_translucent", "depth_lights_partial", "depth_lights_stand_in_partial",
+        "depth_lights_translucent_partial");
     /** The samplers of the game's own shaders a program names: the particles' sprites. */
     private static final Map<String, Set<String>> GAME_SAMPLERS = Map.of("particle.fsh", Set.of("Sampler0"));
     private static final String LUMINEL = "luminel:";

@@ -133,6 +133,8 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     /** When the frame being brought up to date began, by the clock. */
     private long frameStart;
     private long made;
+    /** Whether an entry written this frame names a volume holding open boxes. */
+    private boolean partialWritten;
 
     /** Volumes kept within the budget by the system's clock. */
     public VisibilityVolumes() {
@@ -257,6 +259,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
      */
     public void frame(OcclusionGrid grid, ShipShadows ships, List<? extends DrawnLight> lights, Vec3 camera) {
         frame++;
+        partialWritten = false;
         long start = clock.getAsLong();
         frameStart = start;
         if (grid != this.grid) {
@@ -630,6 +633,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         into.putFloat(0F);
         into.putInt(offX + ORIGIN_BIAS | offY + ORIGIN_BIAS << ORIGIN_BITS | offZ + ORIGIN_BIAS << 2 * ORIGIN_BITS
             | (v.coloured() ? COLOURED : 0) | (v.partial() ? PARTIAL : 0));
+        partialWritten |= v.partial();
         into.putInt(v.packedSize());
         into.putInt(v.place()).putInt(shipEntry);
     }
@@ -693,6 +697,15 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         putCell(into, v.clearMost(), NO_SHARE);
         into.putFloat(0F);
         into.putInt(v.packedSize()).putInt(v.place()).putInt(v.partial() ? 1 : 0).putInt(0);
+        partialWritten |= v.partial();
+    }
+
+    /**
+     * Whether an entry written since the frame was brought up to date names a volume holding open boxes, so the frame
+     * is drawn by the shader that reads them ({@link ShaderContract#PARTIAL_DEFINE}).
+     */
+    public boolean partialWritten() {
+        return partialWritten;
     }
 
     /** Writes a cell of a clear box, packed a byte an axis, plus {@code within} of a cell. */

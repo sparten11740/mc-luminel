@@ -207,7 +207,7 @@ public final class DepthLights implements Backend {
         uploadSurfaces(surfaceGrid);
         DepthGpu.Texture without = withoutFor(taken);
         DepthGpu.Pass pass = new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, without, surfaceTexture,
-            paletteTexture);
+            paletteTexture, volumes.partialWritten());
         gpu.clock().begin();
         gpu.copyScene(frame);
         gpu.draw(frame, pass);
@@ -250,7 +250,7 @@ public final class DepthLights implements Backend {
         }
         translucentFrame = frame;
         translucentPass = new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, null, surfaceTexture,
-            paletteTexture);
+            paletteTexture, volumes.partialWritten());
         depthCopied = !gpu.copiesDepthBeforeTranslucents();
         if (depthCopied) {
             gpu.copyDepth(frame);

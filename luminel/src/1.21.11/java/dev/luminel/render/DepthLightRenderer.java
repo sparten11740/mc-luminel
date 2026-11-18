@@ -392,8 +392,9 @@ public final class DepthLightRenderer implements DepthGpu {
 
     @Override
     public void draw(Frame frame, Pass pass) {
-        draw(frame.target(), pass, pass.standIn() ? LightPipelines.standIn() : LightPipelines.lights(), null,
-            sceneCopy.view);
+        RenderPipeline pipeline = pass.standIn() ? LightPipelines.standIn(pass.partial())
+            : LightPipelines.lights(pass.partial());
+        draw(frame.target(), pass, pipeline, null, sceneCopy.view);
         //? if <26.1
         drawItems(frame, pass);
     }
@@ -407,7 +408,8 @@ public final class DepthLightRenderer implements DepthGpu {
     private void drawItems(Frame frame, Pass pass) {
         RenderTarget items = shaderTransparency() ? Minecraft.getInstance().levelRenderer.getItemEntityTarget() : null;
         if (items != null && drawnInto(items) && sameSize(items, frame.target())) {
-            draw(items, pass, LightPipelines.items(pass.standIn()), null, itemCopy.take(items.getColorTexture()));
+            draw(items, pass, LightPipelines.items(pass.standIn(), pass.partial()), null,
+                itemCopy.take(items.getColorTexture()));
         }
     }
     //?}
@@ -417,9 +419,10 @@ public final class DepthLightRenderer implements DepthGpu {
     public void drawTranslucents(Frame frame, Pass pass) {
         RenderTarget own = translucentTarget();
         if (own == null) {
-            draw(frame.target(), pass, LightPipelines.translucents(), depthCopyView, sceneCopy.view);
+            draw(frame.target(), pass, LightPipelines.translucents(pass.partial()), depthCopyView, sceneCopy.view);
         } else if (drawnInto(own)) {
-            draw(own, pass, LightPipelines.translucents(), frame.target().getDepthTextureView(), sceneCopy.view);
+            draw(own, pass, LightPipelines.translucents(pass.partial()), frame.target().getDepthTextureView(),
+                sceneCopy.view);
         }
     }
 

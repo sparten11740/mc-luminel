@@ -2007,6 +2007,17 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   texel on the long way was not needed. A partial volume is so two layers tall and a row or so (a plain one was one, a
   coloured one two), and an empty box (0x0F0F0F) marks a closed cell, where the box 0 also meant a cell open in its
   least sixteenth.
+
+  The partial read's code cost every shadowed pixel, a partial volume drawn or not: on 1.21.11 NeoForge, another
+  agent's client running (load 4 to 6), the pillar scene over full blocks took the pass 1.85 to 1.96 ms with it in the
+  shader and 1.56 to 1.58 without. So the light shader has a variant reading partial volumes
+  (`ShaderContract.PARTIAL_DEFINE`), and the pass is drawn by it only in a frame that wrote a partial volume's entry
+  (`VisibilityVolumes.partialWritten`); the particles and the hand, cheap, always read them. Played there and back
+  (docs/checks.md), over full blocks the pass took 1.51 to 1.61 ms with the variant against 1.91 to 1.96 with the read
+  always in the shader (ef56ef1) and 1.56 to 1.74 with 3d72194's single read, frame times 2.10 to 2.12 ms against 2.45
+  to 2.55 and 2.02 to 2.35; over slabs among pillars the pass 2.04 to 2.12 ms against 2.13 to 2.26 and 1.52 to 1.73,
+  frame times 2.66 to 2.70 against 2.70 to 2.77 and 2.00 to 2.38, where 13b6e4e's eight texels a place took 3.23 to
+  3.49. In a closed room 17 blocks square over slabs, nothing to shadow, every read times alike.
 - **Under shader packs**: switched off by default, a setting draws them anyway (the owner, 15 November 2026). Drawn,
   the lights can only go over the pack's finished picture (NeoForge `AfterLevel`; Fabric through one game-renderer
   mixin after the level is rendered), its translucents lit too, but untouched by the pack's grading, bloom, fog and

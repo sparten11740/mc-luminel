@@ -4,6 +4,7 @@
 // lightmap, with the lights reaching the eye added (luminel:hand_light.glsl).
 
 #define LUMINEL_STAND_IN
+#define PARTIAL_VOLUMES
 
 #moj_import <luminel:depth_lights_room.glsl>
 #moj_import <luminel:lighting.glsl>

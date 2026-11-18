@@ -78,24 +78,27 @@ public final class LightPipelines {
     /** The fragment shader drawing the hand's lightmap from the game's. */
     private static final Identifier HAND_SHADER = Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "core/hand_light");
 
-    /** The pipeline drawing the lights, screened into the main colour. */
-    private static final RenderPipeline LIGHTS = pipeline("", List.of(), ShaderContract.samplers(false));
     /**
-     * The pipeline for a frame with a light standing in for its block's game light: unblended, as its shader takes that
-     * game light out of the scene, which no blend can darken.
+     * The pipelines of the light shader, each with a variant reading partial volumes' open boxes for a frame drawing
+     * one ({@link ShaderContract#PARTIAL_DEFINE}). The pipelines drawing the lights, screened into the main colour.
      */
-    private static final RenderPipeline STAND_IN = pipeline("_stand_in", List.of(ShaderContract.STAND_IN_DEFINE),
+    private static final Variants LIGHTS = variants("", List.of(), ShaderContract.samplers(false));
+    /**
+     * The pipelines for a frame with a light standing in for its block's game light: unblended, as their shader takes
+     * that game light out of the scene, which no blend can darken.
+     */
+    private static final Variants STAND_IN = variants("_stand_in", List.of(ShaderContract.STAND_IN_DEFINE),
         ShaderContract.samplers(true));
-    /** The pipeline of the second pass, screened into the translucent geometry drawn since the first. */
-    private static final RenderPipeline TRANSLUCENTS = pipeline("_translucent",
+    /** The pipelines of the second pass, screened into the translucent geometry drawn since the first. */
+    private static final Variants TRANSLUCENTS = variants("_translucent",
         List.of(ShaderContract.TRANSLUCENT_DEFINE), samplers(ShaderContract.translucentSamplers(),
             ShaderContract.SCENE_SAMPLER, ShaderContract.LIGHTMAP_SAMPLER, ShaderContract.GAME_LIGHT_SAMPLER,
             ShaderContract.SURFACE_SAMPLER, ShaderContract.SURFACE_PALETTE_SAMPLER));
     //? if <26.1 {
     /** The pipelines lighting the items in their own target with Fabulous graphics, plain and standing in. */
-    private static final RenderPipeline ITEMS = pipeline("_items", List.of(ShaderContract.ITEMS_DEFINE),
+    private static final Variants ITEMS = variants("_items", List.of(ShaderContract.ITEMS_DEFINE),
         ShaderContract.samplers(false));
-    private static final RenderPipeline STAND_IN_ITEMS = pipeline("_stand_in_items",
+    private static final Variants STAND_IN_ITEMS = variants("_stand_in_items",
         List.of(ShaderContract.STAND_IN_DEFINE, ShaderContract.ITEMS_DEFINE), ShaderContract.samplers(true));
     //?}
     /**
@@ -116,17 +119,19 @@ public final class LightPipelines {
     private LightPipelines() {
     }
 
-    /** The pipeline drawing the lights of a frame without stand-ins. */
-    public static RenderPipeline lights() {
-        return LIGHTS;
+    /** The pipeline drawing the lights of a frame without stand-ins, with a partial volume drawn or not. */
+    public static RenderPipeline lights(boolean partial) {
+        return LIGHTS.pick(partial);
     }
 
     /** Every pipeline, for NeoForge to register with the game. */
     public static List<RenderPipeline> all() {
-        List<RenderPipeline> all = new ArrayList<>(List.of(LIGHTS, STAND_IN, TRANSLUCENTS, FOGGED_QUADS, PLAIN_QUADS,
-            OPAQUE_PARTICLES, TRANSLUCENT_PARTICLES, PARTICLES_BEFORE_LIGHTS, HAND_LIGHT));
+        List<RenderPipeline> all = new ArrayList<>(List.of(FOGGED_QUADS, PLAIN_QUADS, OPAQUE_PARTICLES,
+            TRANSLUCENT_PARTICLES, PARTICLES_BEFORE_LIGHTS, HAND_LIGHT));
+        List<Variants> variants = new ArrayList<>(List.of(LIGHTS, STAND_IN, TRANSLUCENTS));
         //? if <26.1
-        all.addAll(List.of(ITEMS, STAND_IN_ITEMS));
+        variants.addAll(List.of(ITEMS, STAND_IN_ITEMS));
+        variants.forEach(each -> all.addAll(List.of(each.plain(), each.partial())));
         return all;
     }
 
@@ -156,7 +161,8 @@ public final class LightPipelines {
             .withLocation(Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "pipeline/"
                 + (translucent ? "translucent" : "opaque") + "_particle" + (beforeLights ? "_before_lights" : "")))
             .withVertexShader(PARTICLE_SHADER)
-            .withShaderDefine(ShaderContract.MAX_LIGHTS_DEFINE, LightBlocks.MAX_LIGHTS);
+            .withShaderDefine(ShaderContract.MAX_LIGHTS_DEFINE, LightBlocks.MAX_LIGHTS)
+            .withShaderDefine(ShaderContract.PARTIAL_DEFINE);
         List<String> blocks = new ArrayList<>(Block.LIT_POINTS.stream().map(Block::shaderName).toList());
         if (beforeLights) {
             builder.withShaderDefine(ShaderContract.BEFORE_LIGHTS_DEFINE);
@@ -219,7 +225,8 @@ public final class LightPipelines {
             .withLocation(Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "pipeline/hand_light"))
             .withVertexShader(Identifier.withDefaultNamespace("core/screenquad"))
             .withFragmentShader(HAND_SHADER)
-            .withShaderDefine(ShaderContract.MAX_LIGHTS_DEFINE, LightBlocks.MAX_LIGHTS);
+            .withShaderDefine(ShaderContract.MAX_LIGHTS_DEFINE, LightBlocks.MAX_LIGHTS)
+            .withShaderDefine(ShaderContract.PARTIAL_DEFINE);
         List<String> samplers = samplers(ShaderContract.handSamplers(), ShaderContract.TILE_SAMPLER);
         read(builder, Block.LIT_POINTS.stream().map(Block::shaderName).toList(), samplers);
         //? if <26.1 {
@@ -259,20 +266,20 @@ public final class LightPipelines {
         return builder.build();
     }
 
-    /** The pipeline for a frame with a light standing in for its block's game light. */
-    public static RenderPipeline standIn() {
-        return STAND_IN;
+    /** The pipeline for a frame with a light standing in for its block's game light, a partial volume drawn or not. */
+    public static RenderPipeline standIn(boolean partial) {
+        return STAND_IN.pick(partial);
     }
 
-    /** The pipeline of the second pass, over translucent geometry. */
-    public static RenderPipeline translucents() {
-        return TRANSLUCENTS;
+    /** The pipeline of the second pass, over translucent geometry, with a partial volume drawn or not. */
+    public static RenderPipeline translucents(boolean partial) {
+        return TRANSLUCENTS.pick(partial);
     }
     //? if <26.1 {
 
     /** The pipeline lighting the items in their own target, for a frame with a light standing in or not. */
-    public static RenderPipeline items(boolean standIn) {
-        return standIn ? STAND_IN_ITEMS : ITEMS;
+    public static RenderPipeline items(boolean standIn, boolean partial) {
+        return (standIn ? STAND_IN_ITEMS : ITEMS).pick(partial);
     }
     //?}
 
@@ -285,6 +292,21 @@ public final class LightPipelines {
         //? if >=26.2
         /*samplers.addAll(List.of(unread));*/
         return samplers;
+    }
+
+    /** A pipeline of the light shader and its variant reading partial volumes' open boxes. */
+    private record Variants(RenderPipeline plain, RenderPipeline partial) {
+        /** The one for a frame with a partial volume drawn or without. */
+        RenderPipeline pick(boolean partialDrawn) {
+            return partialDrawn ? partial : plain;
+        }
+    }
+
+    /** The pipelines of the light shader's variant the defines name, without and with the partial volumes' define. */
+    private static Variants variants(String suffix, List<String> defines, List<String> samplers) {
+        List<String> partial = new ArrayList<>(defines);
+        partial.add(ShaderContract.PARTIAL_DEFINE);
+        return new Variants(pipeline(suffix, defines, samplers), pipeline(suffix + "_partial", partial, samplers));
     }
 
     /** A pipeline of the light shader's variant the defines name, or of its plain one; unblended for the stand-ins'. */

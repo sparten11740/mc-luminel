@@ -34,6 +34,13 @@ public final class LightShaders {
     /** The shader of the second pass, screened into the translucent geometry drawn since the first. */
     public static final ResourceLocation TRANSLUCENT = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
         "depth_lights_translucent");
+    /** The three above reading partial volumes' open boxes, for a frame drawing one ({@link ShaderContract}). */
+    public static final ResourceLocation PARTIAL_LIGHTS = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
+        "depth_lights_partial");
+    public static final ResourceLocation PARTIAL_STAND_IN = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
+        "depth_lights_stand_in_partial");
+    public static final ResourceLocation PARTIAL_TRANSLUCENT = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
+        "depth_lights_translucent_partial");
     /** The game's particle shader with the lights added to each particle's light. */
     public static final ResourceLocation PARTICLES = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID, "particle");
     /** The shader drawing the lightmap the first-person hand is drawn by ({@link HandLight}). */
@@ -49,6 +56,9 @@ public final class LightShaders {
     private static ShaderInstance lights;
     private static ShaderInstance standIn;
     private static ShaderInstance translucent;
+    private static ShaderInstance partialLights;
+    private static ShaderInstance partialStandIn;
+    private static ShaderInstance partialTranslucent;
     private static ShaderInstance particles;
     private static ShaderInstance hand;
     /** How many uniform buffer binding points the device has, found as the first shader loads; -1 until then. */
@@ -77,6 +87,21 @@ public final class LightShaders {
         translucent = checked(shader, EnumSet.allOf(Block.class)) ? shader : null;
     }
 
+    /** Takes the lights' shader reading partial volumes as the game has loaded it, checked as the lights' is. */
+    public static void partialLightsLoaded(ShaderInstance shader) {
+        partialLights = checked(shader, EnumSet.allOf(Block.class)) ? shader : null;
+    }
+
+    /** Takes the stand-in shader reading partial volumes as the game has loaded it, checked as the lights' is. */
+    public static void partialStandInLoaded(ShaderInstance shader) {
+        partialStandIn = checked(shader, EnumSet.allOf(Block.class)) ? shader : null;
+    }
+
+    /** Takes the translucent pass's shader reading partial volumes as the game has loaded it, checked likewise. */
+    public static void partialTranslucentLoaded(ShaderInstance shader) {
+        partialTranslucent = checked(shader, EnumSet.allOf(Block.class)) ? shader : null;
+    }
+
     /** Takes the particle shader as the game has loaded it, checked for the blocks it reads. */
     public static void particlesLoaded(ShaderInstance shader) {
         particles = checked(shader, LIT_POINT_BLOCKS) ? shader : null;
@@ -97,14 +122,17 @@ public final class LightShaders {
         return particles;
     }
 
-    /** The translucent pass's shader, or null while it has not loaded. */
-    public static ShaderInstance translucent() {
-        return translucent;
+    /**
+     * The translucent pass's shader, reading partial volumes if asked and it has loaded, or null while the plain one
+     * has not.
+     */
+    public static ShaderInstance translucent(boolean partial) {
+        return partial && partialTranslucent != null ? partialTranslucent : translucent;
     }
 
-    /** The stand-in shader, or null while it has not loaded. */
-    public static ShaderInstance standIn() {
-        return standIn;
+    /** The stand-in shader, reading partial volumes if asked and it has loaded, or null while the plain one has not. */
+    public static ShaderInstance standIn(boolean partial) {
+        return partial && partialStandIn != null ? partialStandIn : standIn;
     }
 
     /** Whether a shader as loaded can be drawn with: those blocks fit what is written and it has the projection. */
@@ -149,9 +177,9 @@ public final class LightShaders {
         return true;
     }
 
-    /** The lights' shader, or null while it has not loaded. */
-    public static ShaderInstance lights() {
-        return lights;
+    /** The lights' shader, reading partial volumes if asked and it has loaded, or null while the plain one has not. */
+    public static ShaderInstance lights(boolean partial) {
+        return partial && partialLights != null ? partialLights : lights;
     }
 
     /**

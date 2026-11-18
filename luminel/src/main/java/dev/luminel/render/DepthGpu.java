@@ -21,10 +21,11 @@ public interface DepthGpu {
 
     /**
      * The textures a pass reads besides the scene, the depth and the game's lightmap; surfaces and palette are the
-     * blocks' own colours ({@link LevelSurfaces}).
+     * blocks' own colours ({@link LevelSurfaces}); and whether a light's volume holds open boxes, so the pass is drawn
+     * by the shader reading them ({@link ShaderContract#PARTIAL_DEFINE}).
      */
     record Pass(Texture volumes, Texture tiles, Texture gameLight, Texture gameLightWithout, Texture surfaces,
-        Texture palette) {
+        Texture palette, boolean partial) {
         /** Whether the frame has a light standing in, drawn unblended by the stand-in shader. */
         public boolean standIn() {
             return gameLightWithout != null;

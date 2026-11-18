@@ -17,8 +17,8 @@ import org.junit.jupiter.api.Test;
  * The lights' visibility volumes as a renderer keeps them: each light's entry, none without shadows or beyond their
  * reach, a light waiting unshown for its volume, work stopping at the budget, a volume worked out again only as its
  * light moves or a block in its box changes, the old one shown meanwhile, glass placed or broken among them, and
- * volumes forgotten in time, past the most, or as the level is left; and the lights round the camera keeping their
- * planes of the mask, which says where each may be shadowed.
+ * volumes forgotten in time, past the most, or as the level is left; a frame saying whether it wrote a volume holding
+ * open boxes; and the lights round the camera keeping their planes of the mask, which says where each may be shadowed.
  */
 class VisibilityVolumesTest {
     /** The camera, in the middle of a block, so the camera's block is (100, 64, -200). */
@@ -157,6 +157,26 @@ class VisibilityVolumesTest {
         }
         assertEquals(0, entry(volumes, light).getInt(2 * VEC4) & VisibilityVolumes.COLOURED, "no glass again");
         assertTrue(volumes.report().contains(", 0 coloured,"), volumes.report());
+    }
+
+    @Test
+    void aFrameSaysWhetherItWroteAPartialVolumeSoThePassReadsItsOpenBoxes() {
+        TestLight light = new TestLight(100.5, 70.5, -199.5, 8, true);
+        OcclusionGrid grid = grid();
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now += CLOCK_STEP);
+        for (int frame = 0; frame < 20 && !SHOWN.equals(says(entry(volumes, light))); frame++) {
+            volumes.frame(grid, List.of(light), CAMERA);
+        }
+        assertFalse(volumes.partialWritten(), "no block filled in part, none written");
+        grid.setShape(103, 70, -199, grid.shapes().nameOf(new byte[] {0, 0, 0, 16, 8, 16}));
+        for (int frame = 0; frame < 20; frame++) {
+            volumes.frame(grid, List.of(light), CAMERA);
+        }
+        assertFalse(volumes.partialWritten(), "a frame writing no entry yet");
+        entry(volumes, light);
+        assertTrue(volumes.partialWritten(), "a slab in the box, its volume written");
+        volumes.frame(grid, List.of(light), CAMERA);
+        assertFalse(volumes.partialWritten(), "a new frame, nothing written yet");
     }
 
     @Test
