@@ -6,6 +6,7 @@ import dev.luminel.lights.DrawnLight;
 import dev.luminel.lights.Inspection;
 import dev.luminel.lights.LightRegistry;
 import dev.luminel.lights.LightState;
+import dev.luminel.render.PassTiming;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -66,6 +67,7 @@ public final class DebugReport {
      * ({@link dev.luminel.backend.Backend#debugSummary}).
      */
     public static String debugScreenLine(LuminelClient client) {
+        PassTiming.GAME.read(System.nanoTime());
         String summary = client.activeBackend().debugSummary();
         return String.format(Locale.ROOT, "Luminel: %s, %d of %d lights drawn%s", client.activeBackend().id(),
             client.drawnLights(), client.registry().count(), summary == null ? "" : ", " + summary);

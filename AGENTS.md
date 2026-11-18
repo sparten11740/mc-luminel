@@ -796,7 +796,9 @@ the build: change the example and its copy together, and the guide's prose with 
   the millisecond (volumes missing first, then lights in the world's ship volumes, then the nearest), a light aboard not
   shown until its ship volume is ready, and its entry in a fifth block, at most 128 a frame, the nearest lights',
   holding a matrix composed each frame in doubles from the ship's pose that takes a place from the camera's block to the
-  ship volume's cells; `render/PassTimes` the pass's GPU times the status reports, and for the shader-pack contract
+  ship volume's cells; `render/PassTimes` the pass's GPU times the status reports, and `render/PassTiming` when they
+  are taken (a plain timer query, the GPU never made to wait, but on macOS's OpenGL, whose queries misread a busy or
+  idle GPU: there only while the status or the debug screen reads them, on a settled GPU); for the shader-pack contract
   `render/ShaderPackBackend` (`shaderpack`, available while the pack in use declares the contract: it draws nothing
   itself, but writes each frame's lights, before the level is drawn, into the texture the pack reads),
   `render/ShaderPackLights`, what the texture holds (RGBA8, a word a texel: header, lights, tiles), `render/LightTiles`

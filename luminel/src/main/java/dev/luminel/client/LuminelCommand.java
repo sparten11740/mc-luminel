@@ -19,6 +19,7 @@ import dev.luminel.api.SegmentLight;
 import dev.luminel.backend.BackendSelector;
 import dev.luminel.lights.Inspection;
 import dev.luminel.lights.LightState;
+import dev.luminel.render.PassTiming;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
@@ -306,6 +307,7 @@ public final class LuminelCommand<S> {
             particlesName(), handName(),
             status.standIns() ? client.depthLights().standInsSummary() : "not drawn by this backend");
         feedback.success(context.getSource(), Component.literal(message));
+        PassTiming.GAME.read(System.nanoTime());
         String report = client.activeBackend().report();
         if (report != null) {
             feedback.success(context.getSource(), Component.literal(report));

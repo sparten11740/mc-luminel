@@ -1405,7 +1405,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   which every target guarantees) and fades. Budgets at 1080p, by the GPU timer: 16 lights within 0.3 ms, 64 within 1 ms,
   256 within 3 ms. Measured (15 November, M1 Max, macOS OpenGL, the dev client's window about 1708 pixels wide, by the
   pass's timer, which times a frame every quarter of a second on a settled GPU (`render.PassTimer`), its average over
-  the frames timed; `/luminel grid` lights of reach 8 four blocks apart at eye height on a superflat world, seen from 48
+  the frames timed; the GPU is settled only on macOS's OpenGL and only while the times are read, as a player must
+  never pay for the measurement (`render.PassTiming`, 18 November); `/luminel grid` lights of reach 8 four blocks
+  apart at eye height on a superflat world, seen from 48
   blocks straight above, every light on screen and none round the camera; "round the camera": `grid 32 1`, 32 lights a
   block apart round the eye, looking 45 degrees down). macOS runs the GPU only as fast as its load asks, so the same
   pass takes up to three times as long at the game's usual vsync and 120 frames a second (about 105 here) as with the

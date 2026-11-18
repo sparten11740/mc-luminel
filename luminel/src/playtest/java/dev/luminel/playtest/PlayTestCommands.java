@@ -24,6 +24,7 @@ import dev.luminel.client.Colours;
 import dev.luminel.client.LightGrid;
 import dev.luminel.compat.Sable;
 import dev.luminel.render.MovingLights;
+import dev.luminel.render.PassTiming;
 import dev.luminel.render.ShapeCensus;
 import dev.luminel.render.StandIns;
 import java.util.ArrayList;
@@ -365,6 +366,7 @@ public final class PlayTestCommands {
     /** What luminel:status answers. */
     private Result status() {
         LightStatus status = LuminelApi.status();
+        PassTiming.GAME.read(System.nanoTime());
         String report = client.activeBackend().report();
         String pass = report == null ? "none" : report;
         StandIns kept = client.depthLights().standInsKept();

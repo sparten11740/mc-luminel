@@ -14,12 +14,12 @@ import org.lwjgl.opengl.GL11C;
 
 /**
  * Times the light pass on the GPU before 26.2 with a timer query round it, into the {@link PassTimes} the status
- * reads, as 1.21.1's {@code PassTimer} does: a frame every quarter of a second, the GPU first settled and woken with a
- * pixel to clear, since on macOS's OpenGL a query begun on a busy or an idle GPU misreads the pass. If another mod has
- * a timer query open, it gives up for good.
+ * reads, as 1.21.1's {@code PassTimer} does: a frame every quarter of a second, when and as {@link PassTiming} says,
+ * on macOS's OpenGL, which misreads a query begun on a busy or an idle GPU, the GPU first settled and woken with a
+ * pixel to clear. If another mod has a timer query open, it gives up for good.
  */
 public final class QueryPassTimer implements PassClock {
-    /** How long after one timed frame the next may be timed, in nanoseconds: waiting for the GPU costs the frame. */
+    /** How long after one timed frame the next may be timed, in nanoseconds. */
     private static final long TIMED_EVERY_NANOS = 250_000_000L;
     /** The wake-up texture's usage; from 26.1 the command encoder clears only a texture it may copy into. */
     private static final int WAKE_UP_USAGE = GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_COPY_DST;
@@ -42,12 +42,18 @@ public final class QueryPassTimer implements PassClock {
     @Override
     public void begin() {
         long now = System.nanoTime();
+        if (!PassTiming.GAME.times(now)) {
+            forget();
+            return;
+        }
         if (gaveUp || now - nextTimed < 0) {
             return;
         }
         nextTimed = now + TIMED_EVERY_NANOS;
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-        settle(encoder);
+        if (PassTiming.GAME.settles(now)) {
+            settle(encoder);
+        }
         try {
             open = encoder.timerQueryBegin();
         } catch (IllegalStateException e) {

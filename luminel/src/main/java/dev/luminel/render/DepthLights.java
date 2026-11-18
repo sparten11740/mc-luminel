@@ -464,15 +464,16 @@ public final class DepthLights implements Backend {
         return gpu.texture(label, GameLightGrid.TEXTURE_WIDTH, GameLightGrid.TEXTURE_HEIGHT, false);
     }
 
-    /** The pass's times on the GPU, once any are timed, and what the volumes and the grids cost the CPU. */
+    /**
+     * The pass's times on the GPU, or that none are timed yet (on macOS the pass is timed only while read), and what
+     * the volumes and the grids cost the CPU.
+     */
     @Override
     public String report() {
         String pass = gpu.clock().report();
-        if (pass == null) {
-            return null;
-        }
         String translucents = gpu.translucentClock().report();
-        return pass + (translucents == null ? "" : "; " + translucents) + "; " + volumes.report()
+        return (pass == null ? PassTimes.PASS + " not timed yet" : pass)
+            + (translucents == null ? "" : "; " + translucents) + "; " + volumes.report()
             + (uploadedGameLight == null ? "" : "; " + uploadedGameLight.report())
             + (uploadedSurfaces == null ? "" : "; " + surfaces.report())
             + (standIns == null ? "" : "; " + standIns.report());

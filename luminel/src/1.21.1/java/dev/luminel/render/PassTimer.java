@@ -14,13 +14,13 @@ import org.lwjgl.opengl.GL33;
  * Times the light pass on the GPU with OpenGL's timer queries, each read once the GPU has finished it, never waited
  * for, into the {@link PassTimes} the status reads.
  *
- * <p>Only a frame every quarter of a second is timed, as that frame first waits for the GPU to finish everything sent
- * before the pass and then has it clear one pixel: on macOS's OpenGL a query begun on a busy GPU does not bracket the
- * pass, and one begun on an idle GPU counts its waking. Timer queries run one at a time per context, so if another mod
- * has one open the timer gives up for good.
+ * <p>A frame every quarter of a second is timed, when and as {@link PassTiming} says: on macOS's OpenGL, where a query
+ * begun on a busy GPU does not bracket the pass and one begun on an idle GPU counts its waking, the frame first waits
+ * for the GPU and has it clear one pixel, and only while the times are read. Timer queries run one at a time per
+ * context, so if another mod has one open the timer gives up for good.
  */
 public final class PassTimer implements PassClock {
-    /** How long after one timed frame the next may be timed, in nanoseconds: waiting for the GPU costs the frame. */
+    /** How long after one timed frame the next may be timed, in nanoseconds. */
     private static final long TIMED_EVERY_NANOS = 250_000_000L;
 
     private final PassTimes times;
@@ -47,6 +47,10 @@ public final class PassTimer implements PassClock {
             return;
         }
         long now = System.nanoTime();
+        if (!PassTiming.GAME.times(now)) {
+            forget();
+            return;
+        }
         if (now - nextTimed < 0) {
             return;
         }
@@ -57,7 +61,9 @@ public final class PassTimer implements PassClock {
             Luminel.LOGGER.warn("Another timer query was open; the light pass goes untimed");
             return;
         }
-        settle();
+        if (PassTiming.GAME.settles(now)) {
+            settle();
+        }
         open = spare.isEmpty() ? GL15.glGenQueries() : spare.pollFirst();
         GL15.glBeginQuery(GL33.GL_TIME_ELAPSED, open);
     }
