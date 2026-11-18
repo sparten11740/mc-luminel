@@ -305,14 +305,14 @@ final class VisibilityVolume {
 
     /**
      * Whether a block of the box has changed in the grid since the work began, asked of a volume worked out. The box is
-     * read only once a section it touches has changed, and one found as it was counts from now, so a section read
-     * again, or changed outside the box, costs no volume.
+     * read only once a section it touches has changed, and a grid found as it was there counts from now, so a section
+     * read again, or a change outside the box, costs no volume and is not looked at again.
      */
     boolean stale(Occupancy grid) {
-        if (grid.changes() == gridMark || !anySectionChanged(grid)) {
+        if (grid.changes() == gridMark) {
             return false;
         }
-        if (blocksChanged(grid)) {
+        if (anySectionChanged(grid) && blocksChanged(grid)) {
             return true;
         }
         gridMark = grid.changes();

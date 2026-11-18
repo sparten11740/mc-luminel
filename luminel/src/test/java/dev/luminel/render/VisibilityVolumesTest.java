@@ -141,6 +141,22 @@ class VisibilityVolumesTest {
     }
 
     @Test
+    void aChangeOutsideAVolumesBoxIsLookedAtOnceAndNotAgain() {
+        OcclusionGrid grid = grid();
+        VisibilityVolume volume = new VisibilityVolume();
+        assertTrue(volume.fit(new TestLight(100.5, 70.5, -199.5, 8, true)));
+        volume.begin(grid, false);
+        assertTrue(volume.advance(Long.MAX_VALUE, () -> now));
+        assertFalse(volume.mayBeStale(grid), "worked out from the grid as it is");
+        grid.set(130, 70, -199, true);
+        assertTrue(volume.mayBeStale(grid), "the grid changed, in a section its box does not touch");
+        assertFalse(volume.stale(grid), "but not in its box");
+        assertFalse(volume.mayBeStale(grid), "and that change is not looked at again");
+        grid.set(103, 70, -199, true);
+        assertTrue(volume.stale(grid), "one in its box is");
+    }
+
+    @Test
     void glassInTheBoxColoursTheVolumeAndItsLightStaysShownWhileItIsWorkedOutAgain() {
         TestLight light = new TestLight(100.5, 70.5, -199.5, 8, true);
         OcclusionGrid grid = grid();
