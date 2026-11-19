@@ -397,7 +397,12 @@ the build: change the example and its copy together, and the guide's prose with 
   again (+27 to +28, 0.48 to 0.49), where they read +0 and 1.00 unlit. `stand-in-glow-text`: white glow-ink text two
   blocks from a red strip standing in keeps within 3 of the game's light alone at full and at half, the sign's wood
   losing green 75 to 29; relit as any surface, the text read 247 96 174 and 166 97 174 against 252 252 252 (1.21.1
-  draws the text after the light, so it holds there either way).
+  draws the text after the light, so it holds there either way). `stand-in-provenance`: a red run and a cyan run
+  standing in for light blocks of level 12 at either end of a stone wall's south side, its back, turned from both,
+  read near each end: red-led by 9 to 11 at the red end and cyan-led by 26 to 32 at the cyan end; then red just south
+  of the wall and cyan three blocks north, turned away, the north face cyan-led by 42 to 50. With every reaching
+  light's hue weighed alike, as before the game light's own source was counted, both ends read cyan-led (-10, -11)
+  and the north face -11.
 - `dim-room`: the blackstone's contrast 0.32 to 0.39 against 0.37, where a light keeping its own colour on every
   surface of a dim room read 0.02 to 0.15; 11 to 13.6 of 255, at most 1.1 brighter a level down, where it read 47 at
   level 0 and 21 to 33 at level 6 before.

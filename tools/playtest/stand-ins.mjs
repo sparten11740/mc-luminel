@@ -1,6 +1,6 @@
 // The checks of lights standing in for their blocks' game light: in their own colour, warm white, fading, facing
-// away from a wall, dim along a wall they graze, in a dim room, over a glowing block's own faces and beside text the
-// game draws full-bright.
+// away from a wall, dim along a wall they graze, in a dim room, over a glowing block's own faces, beside text the
+// game draws full-bright, and the hue of the nearest light's blocks where their game light is left.
 import { must, send } from "../blockpilot.mjs";
 import {
   buildRoom, change, FACE_CAMERA_HIGH, faceTheWall, FADE_BETWEEN, FADE_GONE_BY, FADE_SAMPLES, fillBlocks, layPad,
@@ -119,6 +119,23 @@ const SIGN_CAMERA_OFF = 1.7;
 const SIGN_RED = "ff0000";
 const SIGN_RED_HALF = "800000";
 const SIGN_GREEN_LESS = 20;
+
+// The provenance check: a stone wall this far north of the pad's centre, its half length and height, in blocks; two
+// runs of strip standing in for light blocks of STRIP_BLOCK_LIGHT, red and cyan, each this long; how far west and east
+// of the centre the wall's back is read, the camera's distance north of the wall, and how high both are; the least
+// each end of the back leads by its nearer run's hue (its red less the mean of its green and blue, or that the other
+// way), past a reading's flicker; and the least the face in cyan's room leads by cyan, there far the nearer, 0-255.
+const SOURCE_WALL_NORTH = 2;
+const SOURCE_WALL_HALF = 6;
+const SOURCE_WALL_HIGH = 3;
+const SOURCE_RUN = 3;
+const SOURCE_RED = "ff3030";
+const SOURCE_CYAN = "30ffff";
+const SOURCE_READ_OFF = 5;
+const SOURCE_CAMERA_NORTH = 6;
+const SOURCE_HIGH = 1;
+const SOURCE_LEADS = STILL;
+const SOURCE_ROOM_LEADS = 30;
 
 /** The cells of the strip lying on the pad, as a fill takes them, its first end and both ends as luminel:light does. */
 function standInStrip(centre) {
@@ -653,6 +670,61 @@ function checkStandInGlowText(node, start) {
   }
 }
 
+/** How far a reading leads by red over the mean of its green and blue, 0-255: below 0 where cyan leads. */
+const redLead = (reading) => Math.round(reading.r - (reading.g + reading.b) / 2);
+
+/** A run of strip lying on the pad from x along x, SOURCE_RUN long, at z: its cells and its ends. */
+function sourceRun([x, y, z]) {
+  return {
+    cells: `${x} ${y} ${z} ${x + SOURCE_RUN - 1} ${y} ${z}`,
+    ends: `${pos([x, y + STAND_IN_OVER, z + 0.5])} ${pos([x + SOURCE_RUN, y + STAND_IN_OVER, z + 0.5])}`,
+  };
+}
+
+/** Lays two runs standing in, red and cyan, facing as given, and reads the points once settled. */
+function readRuns(node, red, cyan, facings, points) {
+  [red, cyan].forEach((run) => fillBlocks(node, run.cells, `light[level=${STRIP_BLOCK_LIGHT}]`));
+  const lights = [[red, SOURCE_RED, facings[0]], [cyan, SOURCE_CYAN, facings[1]]].map(([run, colour, facing], at) =>
+    `luminel:light add source${at} ${run.ends} reach=${STRIP_BLOCK_LIGHT} facing=${facing} standin=on `
+      + `colour=${colour}`);
+  return readPoints(node, `${lights.join("; ")}; wait ${STAND_IN_SETTLE}`, points, SPOT);
+}
+
+function checkStandInProvenance(node, start) {
+  const centre = layPad(node, start);
+  const [x, y, z] = centre.map(Math.floor);
+  const wallZ = z - SOURCE_WALL_NORTH;
+  const wall = `${x - SOURCE_WALL_HALF} ${y} ${wallZ} ${x + SOURCE_WALL_HALF} ${y + SOURCE_WALL_HIGH - 1} ${wallZ}`;
+  const back = (east) => [x + 0.5 + east, y + SOURCE_HIGH, wallZ - SURFACE];
+  const runs = [];
+  try {
+    fillBlocks(node, wall, "stone");
+    must(node, `camera at ${pos([x + 0.5, y + SOURCE_HIGH + 0.5, wallZ - SOURCE_CAMERA_NORTH])} `
+      + `look ${pos([x + 0.5, y + SOURCE_HIGH, wallZ])}; wait 5t`);
+    // Both runs south of the wall, red at its west end and cyan at its east: its back, turned from both, is lit only
+    // by their blocks' game light round its ends.
+    runs.push(sourceRun([x - SOURCE_WALL_HALF, y, z]), sourceRun([x + SOURCE_WALL_HALF - SOURCE_RUN + 1, y, z]));
+    const ends = readRuns(node, runs[0], runs[1], ["0,1,0", "0,1,0"],
+      { west: back(-SOURCE_READ_OFF), east: back(SOURCE_READ_OFF) });
+    photograph(node, "stand-in-provenance");
+    send(node, "?luminel:light clear");
+    runs.splice(0).forEach((run) => send(node, `?server fill ${run.cells} minecraft:air`));
+    // Red just south of the wall, cyan a little farther north of it, turned away: the wall's north face is cyan's room.
+    runs.push(sourceRun([x - 1, y, wallZ + 1]), sourceRun([x - 1, y, wallZ - SOURCE_WALL_NORTH - 1]));
+    const shared = readRuns(node, runs[0], runs[1], ["0,1,0", "0,0,-1"], { face: back(0) });
+    expect(redLead(ends.west) >= SOURCE_LEADS && -redLead(ends.east) >= SOURCE_LEADS,
+      "the back of a wall turned from two runs standing in takes the hue of the nearer run's blocks at each end",
+      `west lead red ${redLead(ends.west)}, east lead red ${redLead(ends.east)}`);
+    expect(-redLead(shared.face) >= SOURCE_ROOM_LEADS,
+      "a wall between two runs standing in takes, on each side, the hue of that side's run, not the hidden one's",
+      `the face in cyan's room lead red ${redLead(shared.face)}`);
+  } finally {
+    send(node, "?luminel:light clear");
+    runs.forEach((run) => send(node, `?server fill ${run.cells} minecraft:air`));
+    send(node, `?server fill ${wall} minecraft:air`);
+  }
+}
+
 export const CHECKS = [
   { name: "stand-in", needs: ["drawing", "stand-ins"], run: checkStandIn,
     about: "a light standing in for its blocks' game light shows in its own colour, not pale over their warm white" },
@@ -676,6 +748,8 @@ export const CHECKS = [
     about: "a dim room's blackstone keeps its texture under a strip, and reads no brighter the dimmer the room" },
   { name: "own-glow", needs: ["drawing", "stand-ins"], run: checkOwnGlow,
     about: "a glowing block's light standing in leaves the block's own faces as the game lights them" },
+  { name: "stand-in-provenance", needs: ["drawing", "stand-ins", "shadows"], run: checkStandInProvenance,
+    about: "where their game light is left, a surface takes the hue of the nearer run's blocks, not the runs' mix" },
   { name: "stand-in-first", needs: ["drawing", "stand-ins"], run: checkStandInFirst,
     about: "a light standing in never lights its own block's faces, from the first frame it is placed" },
 ];

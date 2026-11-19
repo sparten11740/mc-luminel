@@ -39,6 +39,26 @@ float luminelStandInReached(vec3 position, vec4 first, vec4 second, vec4 colour,
         * luminelStandInShare(colour) * luminelConeShare(position, first, second, facing);
 }
 
+// How much more a light's hue counts, among the lights standing in at a place, for each light level more of the game's
+// light its blocks give there: the game's light comes from its brightest source, so the nearest wins, blending over
+// about a block where two give alike.
+const float LUMINEL_STAND_IN_PROVENANCE = 2.0;
+// The most light levels a place's game light counts as coming from one light, so the weights stay finite.
+const float LUMINEL_STAND_IN_MOST_LEVELS = 32.0;
+// How many light levels the game's light from a light hidden at a place loses on its way round to it, as against one
+// seen there: four blocks of detour.
+const float LUMINEL_STAND_IN_HIDDEN_LEVELS = 4.0;
+
+// How far the game's light at a position comes from a standing-in light's blocks, to weigh its hue against the others':
+// its reach is its blocks' light level (Light.reachOfLevel), falling a level a block, so its blocks give about its
+// reach less its distance there, less a detour where blocks hide it (seen, its share seen there); none past its reach,
+// where it recolours nothing either.
+float luminelStandInProvenance(vec3 position, vec4 first, vec4 second, float seen) {
+    vec3 toLight = luminelNearestOnStretch(position, first.xyz, second.xyz) - position;
+    float levels = clamp(first.w - length(toLight), 0.0, LUMINEL_STAND_IN_MOST_LEVELS);
+    return exp2(LUMINEL_STAND_IN_PROVENANCE * (levels - (1.0 - seen) * LUMINEL_STAND_IN_HIDDEN_LEVELS));
+}
+
 float luminelBrightest(vec3 colour) {
     return max(max(colour.r, colour.g), colour.b);
 }
@@ -80,27 +100,32 @@ vec3 luminelStandInHue(vec3 hue, float like, vec4 gameHue) {
 }
 
 // How far the lights standing in reach a place, summed as each is added: their hues, each by its strength times how
-// far it reaches, those weights, how far the hues are the game's block light's, how far they reach, and the share of
-// their blocks' game light none recolours.
+// far it reaches times how far the game's light there is its blocks', those hue weights, how far the hues are the
+// game's block light's, the strengths times how far each reaches, how far they reach, and the share of their blocks'
+// game light none recolours.
 struct LuminelStandInReach {
     vec3 tint;
-    float weight;
+    float hueWeight;
     float like;
+    float weight;
     float reached;
     float unrecoloured;
 };
 
 LuminelStandInReach luminelNoStandInReach() {
-    return LuminelStandInReach(vec3(0.0), 0.0, 0.0, 0.0, 1.0);
+    return LuminelStandInReach(vec3(0.0), 0.0, 0.0, 0.0, 0.0, 1.0);
 }
 
 // Adds a light standing in to the sums: colour its colour vec4, hue its hue at the place (luminelHue, turned by any
-// glass), reached how far it reaches there (luminelStandInReached).
-void luminelReachStandIn(inout LuminelStandInReach sum, vec4 colour, vec3 hue, float reached) {
+// glass), reached how far it reaches there (luminelStandInReached), provenance how far the game's light there is its
+// blocks' (luminelStandInProvenance).
+void luminelReachStandIn(inout LuminelStandInReach sum, vec4 colour, vec3 hue, float reached, float provenance) {
     float weight = luminelStandInStrength(colour) * reached;
-    sum.tint += hue * weight;
+    float hueWeight = weight * provenance;
+    sum.tint += hue * hueWeight;
+    sum.hueWeight += hueWeight;
+    sum.like += luminelLikeGameLight(hue) * hueWeight;
     sum.weight += weight;
-    sum.like += luminelLikeGameLight(hue) * weight;
     sum.reached += reached;
     sum.unrecoloured *= 1.0 - reached;
 }
@@ -109,14 +134,14 @@ void luminelReachStandIn(inout LuminelStandInReach sum, vec4 colour, vec3 hue, f
 const vec4 LUMINEL_NO_TINT = vec4(1.0, 1.0, 1.0, 0.0);
 
 // The colour the lights summed turn what is left of their blocks' share to (xyz) and how far (w), for
-// luminelStandInBase: their hues at their strength by how far each reaches, so a dimmed light gives that share back
-// as much dimmer.
+// luminelStandInBase: the hue of the lights whose blocks give the game's light there, at their strength by how far
+// each reaches, so a dimmed light gives that share back as much dimmer.
 vec4 luminelStandInTint(LuminelStandInReach sum, vec4 gameHue) {
     if (sum.reached <= 0.0) {
         return LUMINEL_NO_TINT;
     }
-    float weight = max(sum.weight, 1e-6);
-    return vec4(luminelStandInHue(sum.tint / weight, sum.like / weight, gameHue) * (sum.weight / sum.reached),
+    float hueWeight = max(sum.hueWeight, 1e-6);
+    return vec4(luminelStandInHue(sum.tint / hueWeight, sum.like / hueWeight, gameHue) * (sum.weight / sum.reached),
         1.0 - sum.unrecoloured);
 }
 

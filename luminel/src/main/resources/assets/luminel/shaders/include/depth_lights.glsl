@@ -205,8 +205,9 @@ void reachStandIn(int light, Lit lit, inout LuminelStandInReach reach) {
     if (luminelStandsIn(colour)) {
         float reached = luminelStandInReached(lit.position, Lights[light * 4], Lights[light * 4 + 1], colour,
             Lights[light * 4 + 3]);
+        float seen = luminelBrightest(seenPastBlocks(light, lit.volumePlace, lit.mayBeShadowed, vec3(1.0)));
         luminelReachStandIn(reach, colour, hueAt(light, luminelHue(colour.rgb), lit.volumePlace, lit.mayBeShadowed),
-            reached);
+            reached, luminelStandInProvenance(lit.position, Lights[light * 4], Lights[light * 4 + 1], seen));
     }
 }
 
