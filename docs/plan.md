@@ -1060,6 +1060,21 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   misled here too: the plain path taken by such a switch inside the stand-in shader read no cheaper than the
   stand-in path. Not done: any of it on a quiet GPU, on 26.3 or timed on 1.21.1.
 
+  A third look (19 November, 1.21.11 NeoForge, no other client, the pass's timer on a settled GPU, 53 frames a
+  reading, each begun with no light so the average starts afresh, two rounds) found the stand-in path's cost to be
+  the shading itself, not a loop done twice. The scene was a player's lag scene copied with Luminel's own lights:
+  four pieces of strip in a run, standing in for light blocks of level 5, colour ff6080, reach 5, seen from 2.2 up.
+  The pass read 1.58 to 1.70 ms standing in against 1.03 to 1.15 not, and each scratch shader, never committed,
+  against it: the first grid's bytes taken for both 1.39 and 1.40 (the second grid's reads with all they feed, 0.19);
+  never summing how far the lights reach no change (1.56 and 1.58); never growing the lights again 1.28 and 1.30,
+  but only because grownWhole was then never called, so the compiler dropped the summed shading of every light
+  standing in, the surface grid's reads and `luminelSurface` among it: shading them again only on a face of a light's
+  own block, the sums still grown, read 1.57 and 1.64, as main. So no duplicate is there to take away. Keeping a
+  third strongest light, so that two past white grow from the sums (within 1/255 of each grown alone, bit for bit
+  where one is), changes nothing here, where that case does not come up, and was shelved; packing both grids into one
+  texture could take at most the fetch half of the 0.19, as the looks above found for the strip room, and was not
+  built.
+
   The figures first given here (+0.35 to +0.58, +0.46 to +0.76, +0.88 to +1.23) were read 10 s after each change
   from the timer's average over its last 120 timed frames, a quarter of a second apart, so each still held 20 s of
   the frames before it. The picture is the earlier one's within 1 of 255 on every pixel of the four scenes, shot at
