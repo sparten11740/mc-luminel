@@ -71,12 +71,8 @@ public final class DepthLightRenderer implements DepthGpu {
     /** The lightmap the first-person hand is drawn by and the framebuffer holding it; 0 until first drawn. */
     private int handLightmap;
     private int handTarget;
-    /**
-     * The copies of the main colour the shader reads, two taken in turn, so a frame never copies into the one the last
-     * frame's pass may still read; and this frame's.
-     */
-    private final FrameRing<SceneCopy> sceneCopies = new FrameRing<>(DepthGpu.SCENE_COPIES);
-    private SceneCopy sceneCopy;
+    /** The copy of the main colour the shader reads. */
+    private final SceneCopy sceneCopy = new SceneCopy();
     /** The copy of the main depth the second pass reads; 0 until first taken. */
     private int depthCopy;
     /** The depth texture it was made for, with its size, in whose own format it is kept. */
@@ -161,7 +157,6 @@ public final class DepthLightRenderer implements DepthGpu {
     @Override
     public void copyScene(Frame frame) {
         RenderTarget target = frame.target();
-        sceneCopy = sceneCopies.next(SceneCopy::new);
         sceneCopy.sizeTo(target.width, target.height);
         int bound = momentBound;
         GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, target.frameBufferId);
@@ -646,8 +641,7 @@ public final class DepthLightRenderer implements DepthGpu {
 
     @Override
     public void releaseCopies() {
-        sceneCopies.clear(SceneCopy::release);
-        sceneCopy = null;
+        sceneCopy.release();
         releaseDepthCopy();
     }
 
