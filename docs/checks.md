@@ -2364,3 +2364,46 @@ held on 1.21.1 (mirrored stairs skipped there, as ever) and 1.21.11, and lights,
 it may be shadowed"; 343 volumes made before the five colours, 344 after) and held played alone (19 and 19, mask
 held): the known late-session flake, not this change, which leaves 26.x's timer alone. The wait for the volumes to
 settle before strip-room reads them (still to land) is to make it hold in a full round.
+
+## The CPU stops waiting for the GPU, 18 and 19 Nov 2026
+
+A player's lag beside a few bright strips, on an RTX 2080 Ti, came down to the processor waiting for the GPU, which
+NVIDIA's threaded driver turns into hitches. What was found and changed, each played on 1.21.1, 1.21.11 and 26.3
+NeoForge on macOS (lights, colours, glass, partial-blocks, strip-room, hand, particles, timer where timed, and quiet;
+1.21.1's mirrored stairs skipped there, as ever), the other sessions' clients running beside some of the plays:
+
+- c8f287a9: no glFinish or wake-up clear before a timed pass but on macOS, and there only while the times are read.
+- e5926f39 (1.21.1): each shader's program asked for its blocks' indices once, not every draw (the particle shader
+  asked every batch); 47391db1: the bound framebuffer asked once a moment, not six to nine times a lit frame
+  (`DriverQuestionsTest` holds where the driver may be asked); 7d471f5b: the overlay framebuffer checked only as its
+  textures change (played with Fabulous graphics too: lights, glass, overlay and quiet held).
+- f0b5995b: the tiles' texture written three in turn. 1.21.11, alone on the machine, a red strip standing in at level
+  12 and four of them, uncapped, the window 1708 by 960, by a temporary probe of processor time on top: writing the
+  tiles 0.61 to 0.68 ms a frame, then 0.006 to 0.008 (four strips 0.95 to 1.02, then 0.006); the whole draw 0.98 to
+  1.04 ms, then 0.22 to 0.26; the frame 2.02 ms, then 1.66 (four strips 2.61, then 2.17). 1.21.1 waits the same way:
+  the tiles 0.57 to 0.69 ms, then 0.007 to 0.013, beside another client.
+- 6cae2f63: the scene's copy taken two in turn, and f554b05a: one again, as it bought nothing. Quiet rounds on
+  1.21.11 and 1.21.1 (no ring, the tiles' ring, both rings; two rounds alternating, no other client): the copy's call
+  0.090 to 0.092 ms with two copies against 0.090 to 0.096 with one on 1.21.11, 0.140 to 0.145 against 0.125 to 0.143
+  on 1.21.1, and the frame no quicker (1.90 and 1.60 ms against 1.69 and 1.59 on 1.21.11, 1.69 and 1.71 against 1.48
+  and 1.51 on 1.21.1). The same rounds hold the tiles' ring: their upload 0.63 ms a frame without it, 0.006 with it
+  (1.21.11; four strips 0.92), and 0.72, then 0.005 to 0.007 (1.21.1; four strips 1.09); the whole draw 0.99, then
+  0.23 (1.21.11), and 1.02, then 0.21 (1.21.1).
+- 6612b12b: a timer's query asked whether it is done three frames on; d8f56f14: the F3 line and the status give the
+  draw's processor time (`draw`), where a waiting driver shows.
+- 26.3, bisected after another session read 0.7 ms more at a low glow: the lag scene at level 5, one strip and four,
+  two rounds alternating 3df14ffa, e5926f39, f0b5995b, 6cae2f63 and d8f56f14: one strip 4.07, 4.10, 4.07, 4.04 and
+  4.02 ms, four strips 5.04, 5.07, 5.08, 4.95 and 4.92, all within a build's own spread; the other session's own second
+  A/B then read the same or quicker, and it withdrew the 0.7 ms.
+- 99b84b00: the copies of the main target freed five seconds after the last lit frame; a8e70694's `copies` check held
+  on all three (held, freed after 140 ticks, held again, the pad +88 both times).
+- 834f0e1f: strip-room waits for no volume at work; with every run's frame cap held off (252cd1db), 26.3's strip-room
+  held in a full round (282 volumes before the colours, 282 after).
+- A moving light (a strip of reach 12 by a wall, moved a quarter block every tick) against the same light still, by
+  the probe: the frame 1.35 and 1.34 ms against 1.32 and 1.31 on 1.21.11, 1.22 and 1.19 against 1.17 and 1.14 on
+  1.21.1; the volumes' upload 0.001 ms a frame either way, its worst in ten seconds 0.045 to 0.112 ms moving against
+  0.015 to 0.027 still (1.21.11) and 0.27 to 0.44 against 0.03 to 0.04 (1.21.1): no wait worth a ring or staging.
+- The first lit frame after the copies were freed (a light lit for three seconds after seven dark, five times), by a
+  temporary probe: 2.97 to 4.00 ms, its draw 0.96 to 1.33 ms, on 1.21.11, and 2.46 to 3.10 ms, its draw 0.60 to 0.87,
+  on 1.21.1, where a lit frame otherwise takes about 1 ms and its draw 0.21 to 0.26: some 2 to 3 ms once, though that
+  frame is also the light's first, its volume and tiles new, so not all of it is the copies' making.
