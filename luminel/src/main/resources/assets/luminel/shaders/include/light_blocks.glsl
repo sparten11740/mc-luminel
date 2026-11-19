@@ -93,12 +93,13 @@ vec3 seenPastBlocks(int light, LuminelVolumePlace at, int mayBeShadowed, vec3 li
 }
 
 // A standing-in light's hue at a place, full in its brightest channel: its own, turned by any glass on the way, so
-// the game light its blocks give past that glass, which passes it untinted, is recoloured as the light shows there.
-vec3 hueAt(int light, vec3 hue, LuminelVolumePlace at, int mayBeShadowed) {
+// the game light its blocks give past that glass, which passes it untinted, is recoloured as the light shows there;
+// seen what of white the light's volume lets reach the place (seenPastBlocks).
+vec3 hueAt(int light, vec3 hue, vec3 seen) {
     if ((Shadows[light * SHADOW_ROWS + 2].x & LUMINEL_VOLUME_COLOURED) == 0) {
         return hue;
     }
-    vec3 turned = hue * seenPastBlocks(light, at, mayBeShadowed, vec3(1.0));
+    vec3 turned = hue * seen;
     float brightest = max(max(turned.r, turned.g), turned.b);
     return brightest > LUMINEL_FAINTEST ? turned / brightest : hue;
 }
