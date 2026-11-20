@@ -35,6 +35,9 @@ and vanilla's other glowing blocks light in their own colour, and lights the wor
 blaze, a glow squid or a dropped lantern. Turn it on under Options, Resource Packs. Any pack can do the same for any
 block, item or entity: [docs/light-files.md](docs/light-files.md).
 
+![Vanilla's glowing blocks lighting a white floor at night](docs/images/block-lights.jpg)
+*Torches, lanterns, froglights and other glowing blocks with the pack on.*
+
 ### Shader packs
 
 A pack that supports Luminel draws the lights itself, inside its own lighting. For Photon v1.4 and MakeUp Ultra Fast
@@ -43,6 +46,9 @@ A pack that supports Luminel draws the lights itself, inside its own lighting. F
 one call: [docs/shader-packs.md](docs/shader-packs.md).
 
 ## For mod developers
+
+![A corridor lit by orange and cyan strips](docs/images/strips.jpg)
+*Four strips along a corridor's edges, each one segment light.*
 
 Compile against the API jar, the same for every version and loader. It isn't published yet: put it in your local
 Maven repository with `./gradlew :luminel-api:publishToMavenLocal` in Luminel's sources, and add `mavenLocal()` to
