@@ -545,7 +545,10 @@ the build: change the example and its copy together, and the guide's prose with 
 - `--backend none` holds the backend's pick to none for the run (`luminel:backend none`): the negative control, under
   which the checks of light fail wherever a renderer could draw. Under the test pack `--backend depth` is the inside
   checks' control: the lights drawn over the pack's finished picture, as before the contract, fail `contract`, `fog`
-  and `bloom`. `--ship-shadows off` holds the shadows of Sable's ships off for the run (`luminel:shipshadows off`): the
+  and `bloom`. A backend held that draws only a while into a world, as Veil's ten seconds in, is waited for once the
+  world is joined, 20 seconds at most; without that `lights` read its red light before Veil drew (+0) and failed under
+  `--backend veil`.
+  `--ship-shadows off` holds the shadows of Sable's ships off for the run (`luminel:shipshadows off`): the
   ship checks' control. `--game-fog off` has our renderer draw the lights unfogged (`luminel:gamefog off`): the
   control of `game-fog`. `--surface-grid off` has it read surfaces' colours off the picture alone
   (`luminel:surfacegrid off`): the control of `dim-wall`.

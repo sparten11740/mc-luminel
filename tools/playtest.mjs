@@ -120,6 +120,8 @@ const WORLD = "luminel-test";
 // How long a client may take to start, and to close once told to quit, in seconds.
 const START_SECONDS = 600;
 const QUIT_SECONDS = 60;
+// How long a backend the run holds may take to draw once the world is joined, in seconds: Veil's draws ten seconds in.
+const HELD_SECONDS = 20;
 // Midnight in ticks, and what 26.3 answers when the clock shows it already.
 const MIDNIGHT = 18000;
 const ALREADY_SET = "is already set to";
@@ -192,6 +194,18 @@ function midnight(node) {
 function graphicsOn(node) {
   if (RUN.graphics.includes("fabulous") && must(node, "luminel:status").shader_transparency !== true) {
     throw new Error("the client draws without Fabulous graphics, which the run asked for");
+  }
+}
+
+/** Holds the backend the run asks for and waits, at most HELD_SECONDS, until it draws. */
+function awaitHeld(node, backend) {
+  if (backend === "auto" || backend === "none") {
+    return;
+  }
+  must(node, `luminel:backend ${backend}`);
+  const deadline = Date.now() + HELD_SECONDS * 1000;
+  while (must(node, "luminel:status").backend !== backend && Date.now() < deadline) {
+    must(node, "wait 20t");
   }
 }
 
@@ -317,6 +331,7 @@ async function playNode(node, chosen, clientProperties, keep, backend) {
     started = reachGame(node, clientProperties);
     const startedAt = freshWorld(node);
     graphicsOn(node);
+    awaitHeld(node, backend);
     chosen.forEach((check) => runCheck(check, node, startedAt, backend));
     leaveWorld(node, failures.length === failedBefore);
   } catch (error) {
