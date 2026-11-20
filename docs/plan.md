@@ -1101,7 +1101,11 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   third strongest light, so that two past white grow from the sums (within 1/255 of each grown alone, bit for bit
   where one is), changes nothing here, where that case does not come up, and was shelved; packing both grids into one
   texture could take at most the fetch half of the 0.19, as the looks above found for the strip room, and was not
-  built.
+  built. A probe then built the packing's read (19 November, `probe-standin-packed`, never pushed: the stand-in pass
+  taking both bytes from one fetch, as one texture holding both grids would): at most 0.11 ms off the lag scene's
+  1.6 ms pass, so packing stays shelved. Cutting the scene's and the depth's copies to the lights' quad is parked: the
+  rectangle would have to be worked out with the game's projection, view bobbing in it, which only the game's buffer
+  holds, and the copies' cost does not show on this Mac's timer.
 
   The figures first given here (+0.35 to +0.58, +0.46 to +0.76, +0.88 to +1.23) were read 10 s after each change
   from the timer's average over its last 120 timed frames, a quarter of a second apart, so each still held 20 s of

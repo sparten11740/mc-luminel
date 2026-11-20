@@ -100,8 +100,10 @@ The block entity makes one at its first client tick where `LuminelCheck.lightsIn
 - Set lights every client tick, never from a renderer: the game skips renderers out of view, but their light still
   falls in view. `set` renews the lease; Luminel eases colour and intensity between ticks, so animate from the tick.
 - `set(List.of())` switches the lamp off. `Light.reachOfLevel(0)` throws, so check a level read from the block state.
-- Colour is `0xRRGGBB`, reach in blocks up to 32. `standingIn(true)` replaces the block's own game light, which would
-  turn the light pale (section 9); leave it out for a block that gives none.
+- Colour is `0xRRGGBB`, reach in blocks up to 32. Luminel draws a light at 60% of its colour, so several meet short of
+  white, and it fades fast: halfway to its reach it keeps about a tenth of its strength, so a wall takes the colour of
+  the light nearest it. `standingIn(true)` replaces the block's own game light, which would turn the light pale
+  (section 9); leave it out for a block that gives none.
 
 ## 3. Strips and other groups of lights
 
