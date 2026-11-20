@@ -638,6 +638,13 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   No RGBA16F light buffer until every tree has a float colour format. The spike's falloff was too steep;
   it now falls by the distance as a share of the reach, tuned by screenshots, so a light keeps 45% of its strength
   halfway to its reach and a longer reach lights its middle more strongly.
+- **A light standing in gives back on a surface what it takes out** (20 November 2026, every tree): the stand-in pass
+  cut its blocks' share of the picture by what the lights deliver against it, linearly, and screened the lights back
+  over what was left, grown by the headroom boost, so a light short of its blocks' light gave back (1 + b)(1 - b) of
+  what it took, b what was left: up to 19 of 255 darker than the game's light alone, hidden while every light
+  delivered past its blocks'. The share taken out on a surface is now what the lights give back screened in
+  (`luminelStandInScreenedReplaced`, a quadratic in it); particles and the hand, which add their lights as they are,
+  take it out linearly (`luminelStandInReplaced`).
 - **Lights of many colours** (17 November 2026, at the owner's request, every tree): screened into one another, six
   coloured strips left a closed room pastel. A consumer measured each wall at 0.55 to 0.84 of full saturation under
   its own strip and 0.28 to 0.39 under all six; the hall of the `colours` check reads the same way. Three ways of

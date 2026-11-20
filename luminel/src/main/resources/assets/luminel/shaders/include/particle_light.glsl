@@ -78,10 +78,11 @@ void addLightToPoint(int light, vec3 view, LuminelVolumePlace at, int mayBeShado
 vec3 pointStandInBase(LitPoint point, LuminelStandInReach reach) {
     LuminelGameLights gameLight = LuminelGameLights(vec4(0.0), point.whole, point.rest);
     vec4 tint = LUMINEL_NO_TINT;
-    if (luminelBrightest(point.direct) < luminelStandInEnough(gameLight, 1.0)) {
+    float replaced = luminelStandInReplaced(gameLight, 1.0, point.direct);
+    if (replaced < 1.0) {
         tint = luminelStandInTint(reach, point.gameHue);
     }
-    return luminelStandInBase(point.whole, gameLight, 1.0, point.direct, tint);
+    return luminelStandInBase(point.whole, gameLight, 1.0, replaced, tint);
 }
 
 // A place from the camera the lights' blocks were written for, along the world's axes, in that frame's view space: for

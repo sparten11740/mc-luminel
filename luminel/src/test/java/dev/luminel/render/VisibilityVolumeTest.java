@@ -69,6 +69,8 @@ class VisibilityVolumeTest {
     /** How far past white under the game's light a pixel starts to glow by its own light, and wholly, as pinned. */
     private static final double STAND_IN_GLOWS_FROM = 0.1;
     private static final double STAND_IN_GLOWS = 0.2;
+    /** How much a light on a surface grows by the headroom it had filled, LUMINEL_HEADROOM_BOOST, as pinned. */
+    private static final double HEADROOM_BOOST = 1;
     /**
      * As the include gives them: the mask's bit marking a wrapping cell within a block, how near a wrapping cell's
      * middle the four sides' mean takes over, in cells, and a third-layer texel for a cell kept by one share.
@@ -830,9 +832,8 @@ class VisibilityVolumeTest {
         double lift = 0.5 - 1 / 64.0;
         for (double behind : new double[] {0.05, 0.2, 0.45, 0.8}) {
             double seen = shaderRead(volume, new double[] {0.5, Y + lift, -behind}, true)[0];
-            double[] direct = {strongerThanItsBlock * block * seen, 0, 0};
-            double[] base = standInBase(whole, whole, rest, 1, direct, red);
             double replaced = Math.min(1, strongerThanItsBlock * seen);
+            double[] base = standInBase(whole, whole, rest, 1, replaced, red);
             String at = behind + " behind, " + seen + " of the light seen";
             assertEquals(rest[0] + block * (1 - replaced), base[0], 1e-9,
                 "at " + at + ", the block's light left as far as the shadowed light does not replace it");
@@ -847,8 +848,8 @@ class VisibilityVolumeTest {
 
     @Test
     void theStandInBaseThisTestReadsByIsTheShadersLineForLine() {
-        String head = "vec3 luminelStandInBase(vec3 scene, LuminelGameLights gameLight, float faceShade, vec3 direct, "
-            + "vec4 tint) {";
+        String head = "vec3 luminelStandInBase(vec3 scene, LuminelGameLights gameLight, float faceShade, "
+            + "float replaced, vec4 tint) {";
         int from = STAND_IN.indexOf(head);
         assertTrue(from >= 0, "luminelStandInBase in the stand-in include");
         assertEquals(String.join("\n", head,
@@ -859,7 +860,6 @@ class VisibilityVolumeTest {
             "    }",
             "    vec3 blocksPart = scene * clamp(share / max(gameLight.whole, vec3(LUMINEL_SURFACE_LEAST_LIGHT)), 0.0, "
                 + "1.0);",
-            "    float replaced = clamp(luminelBrightest(direct) / (brightest * faceShade), 0.0, 1.0);",
             "    vec3 warm = max(share / brightest, vec3(LUMINEL_STAND_IN_LEAST_HUE));",
             "    vec3 recolour = mix(vec3(1.0), tint.rgb / warm, tint.a);",
             "    vec3 relit = clamp(scene - blocksPart + blocksPart * (1.0 - replaced) * recolour, 0.0, 1.0);",
@@ -878,8 +878,60 @@ class VisibilityVolumeTest {
             "the least light a surface counts as lit by, as LEAST_LIGHT here");
         double[] whole = {0.4, 0.35, 0.3};
         double[] scene = {0.9, 0.9, 0.9};
-        assertArrayEquals(scene, standInBase(scene, whole, new double[3], 1, new double[3], new double[] {1, 0, 0, 1}),
+        assertArrayEquals(scene, standInBase(scene, whole, new double[3], 1, 0, new double[] {1, 0, 0, 1}),
             1e-9, "a pixel far brighter than white would be under the game's light glows by its own and is kept");
+    }
+
+    @Test
+    void theScreenedReplacedThisTestReadsByIsTheShadersLineForLine() {
+        String head = "float luminelStandInScreenedReplaced(vec3 scene, LuminelGameLights gameLight, float faceShade, "
+            + "vec3 direct) {";
+        int from = STAND_IN.indexOf(head);
+        assertTrue(from >= 0, "luminelStandInScreenedReplaced in the stand-in include");
+        assertEquals(String.join("\n", head,
+            "    vec3 share = max(gameLight.whole - gameLight.rest, vec3(0.0));",
+            "    float brightest = luminelBrightest(share);",
+            "    if (brightest <= LUMINEL_SURFACE_LEAST_LIGHT) {",
+            "        return 1.0;",
+            "    }",
+            "    vec3 brightestChannel = step(vec3(brightest), share);",
+            "    float s = luminelBrightest(scene * brightestChannel);",
+            "    float p = luminelBrightest(scene * clamp(share / max(gameLight.whole, "
+                + "vec3(LUMINEL_SURFACE_LEAST_LIGHT)), 0.0, 1.0)",
+            "        * brightestChannel);",
+            "    float d = luminelBrightest(direct) / (brightest * faceShade);",
+            "    float b = LUMINEL_HEADROOM_BOOST;",
+            "    float linear = 1.0 - d * p * (1.0 - b + 2.0 * b * s);",
+            "    float constant = d * (1.0 + b * s) * (1.0 - s);",
+            "    float root = sqrt(linear * linear + 4.0 * d * b * p * p * constant);",
+            "    return clamp(2.0 * constant / max(linear + root, 1e-6), 0.0, 1.0);",
+            "}"), STAND_IN.substring(from, STAND_IN.indexOf("\n}", from) + 2),
+            "the shader's screened share replaced as screenedReplaced here has it: change both together");
+        assertTrue(LIGHTING.contains("const float LUMINEL_HEADROOM_BOOST = " + HEADROOM_BOOST + ";"),
+            "the headroom boost as HEADROOM_BOOST here");
+    }
+
+    @Test
+    void onASurfaceALightStandingInGivesBackWhatItTakesOutWithinAByte() {
+        double[] rest = {0.2, 0.22, 0.3};
+        for (double surface : new double[] {0.4, 0.6, 0.8, 1}) {
+            for (double block : new double[] {0.2, 0.4, 0.6}) {
+                for (double delivered : new double[] {0.25, 0.5, 0.75, 1}) {
+                    double[] whole = {rest[0] + block, rest[1] + 0.9 * block, rest[2] + 0.7 * block};
+                    double[] scene = {surface * whole[0], surface * whole[1], surface * whole[2]};
+                    double[] direct = {delivered * block, 0.9 * delivered * block, 0.7 * delivered * block};
+                    double replaced = screenedReplaced(scene, whole, rest, 1, direct);
+                    double left = standInBase(scene, whole, rest, 1, replaced, new double[] {1, 1, 1, 0})[0];
+                    double given = delivered * block * surface;
+                    double shown = left + given * (1 + HEADROOM_BOOST * left) * (1 - left);
+                    String at = "a surface of " + surface + ", its blocks' share " + block + ", the light giving "
+                        + delivered + " of it";
+                    assertEquals(scene[0], shown, 1 / 255.0,
+                        at + ": what it gives back screened in is what it takes out");
+                    assertTrue(replaced < 1, at + ": short of its blocks' light, it replaces part of it");
+                }
+            }
+        }
     }
 
     @Test
@@ -1401,14 +1453,13 @@ class VisibilityVolumeTest {
      * turned to tint's colour (rgb) as far as its fourth says, and a pixel glowing by its own light kept.
      */
     private static double[] standInBase(double[] scene, double[] whole, double[] rest, double faceShade,
-        double[] direct, double[] tint) {
+        double replaced, double[] tint) {
         double[] share = new double[3];
         Arrays.setAll(share, channel -> Math.max(whole[channel] - rest[channel], 0));
         double brightest = Arrays.stream(share).max().orElseThrow();
         if (brightest <= LEAST_LIGHT) {
             return scene.clone();
         }
-        double replaced = Math.clamp(Arrays.stream(direct).max().orElseThrow() / (brightest * faceShade), 0, 1);
         double past = Double.NEGATIVE_INFINITY;
         for (int c = 0; c < 3; c++) {
             past = Math.max(past, scene[c] - whole[c] * faceShade);
@@ -1422,6 +1473,33 @@ class VisibilityVolumeTest {
                 glows);
         }
         return relit;
+    }
+
+    /**
+     * A pin of stand_in.glsl's luminelStandInScreenedReplaced, held to the shader's text: how far the lights standing
+     * in replace their blocks' share where what they give back is screened over what is left and grown by the headroom.
+     */
+    private static double screenedReplaced(double[] scene, double[] whole, double[] rest, double faceShade,
+        double[] direct) {
+        double[] share = new double[3];
+        Arrays.setAll(share, channel -> Math.max(whole[channel] - rest[channel], 0));
+        double brightest = Arrays.stream(share).max().orElseThrow();
+        if (brightest <= LEAST_LIGHT) {
+            return 1;
+        }
+        double s = 0;
+        double p = 0;
+        for (int c = 0; c < 3; c++) {
+            double channel = share[c] >= brightest ? 1 : 0;
+            s = Math.max(s, scene[c] * channel);
+            p = Math.max(p, scene[c] * Math.clamp(share[c] / Math.max(whole[c], LEAST_LIGHT), 0, 1) * channel);
+        }
+        double d = Arrays.stream(direct).max().orElseThrow() / (brightest * faceShade);
+        double b = HEADROOM_BOOST;
+        double linear = 1 - d * p * (1 - b + 2 * b * s);
+        double constant = d * (1 + b * s) * (1 - s);
+        double root = Math.sqrt(linear * linear + 4 * d * b * p * p * constant);
+        return Math.clamp(2 * constant / Math.max(linear + root, 1e-6), 0, 1);
     }
 
     /** GLSL's smoothstep: 0 below an edge, 1 past the other, a smooth step between. */

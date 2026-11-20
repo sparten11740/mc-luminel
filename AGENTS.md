@@ -946,8 +946,10 @@ the build: change the example and its copy together, and the guide's prose with 
   source, `luminelOnSurface`), grows it by the headroom the surface had filled (`LUMINEL_HEADROOM_BOOST`), dims it by
   its visibility volume read half a block off the surface, and adds the lights up, each channel past
   three quarters full easing into the headroom left (`luminelTogether`). With `STAND_IN`
-  it reads the second grid, takes the stood-in blocks' share of the pixel out as far as the stand-in lights deliver
-  as much undimmed, gives the rest back in their hue at their strength (`luminelStandInBase`, `luminelStandInTint`,
+  it reads the second grid, takes the stood-in blocks' share of the pixel out as far as the stand-in lights give as
+  much back screened over what is left (`luminelStandInScreenedReplaced`; particles and the hand, which add their
+  lights as they are, as far as the lights deliver as much undimmed, `luminelStandInReplaced`), gives the rest back in
+  their hue at their strength (`luminelStandInBase`, `luminelStandInTint`,
   `luminelStandInColour`) and writes the finished colour unblended; each light stands in as far as its colour's w
   says (`luminelStandInShare`), which holds its strength without its fade too (`luminelStandInStrength`), and a
   face of a block a light placed standing in lies in (`luminelStandsIn`, `DrawnLight.placedStandingIn`: from its

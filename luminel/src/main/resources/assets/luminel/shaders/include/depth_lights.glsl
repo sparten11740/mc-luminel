@@ -280,7 +280,8 @@ LuminelGameLights readStandInLight(inout Lit lit, mat4 viewToWorld) {
 vec3 standInBase(Lit lit, StandIn sum, LuminelGameLights gameLight, int nearby, int roundCamera, int entry,
     int lastEntry) {
     vec4 tint = LUMINEL_NO_TINT;
-    if (luminelBrightest(sum.direct) < luminelStandInEnough(gameLight, lit.faceShade)) {
+    float replaced = luminelStandInScreenedReplaced(lit.scene, gameLight, lit.faceShade, sum.direct);
+    if (replaced < 1.0) {
         LuminelStandInReach reach = luminelNoStandInReach();
         for (int at = nearby; at < roundCamera; at++) {
             reachStandIn(at, lit, reach);
@@ -290,7 +291,7 @@ vec3 standInBase(Lit lit, StandIn sum, LuminelGameLights gameLight, int nearby, 
         }
         tint = luminelStandInTint(reach, sum.gameHue);
     }
-    return luminelStandInBase(lit.scene, gameLight, lit.faceShade, sum.direct, tint);
+    return luminelStandInBase(lit.scene, gameLight, lit.faceShade, replaced, tint);
 }
 
 // Grows a stand-in pixel's summed lights by its base as luminelHeadroomBoost grows each, held to white, where in each
