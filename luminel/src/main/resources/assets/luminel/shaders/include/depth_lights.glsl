@@ -112,10 +112,10 @@ vec3 toNearest(int light, Lit lit) {
     return toStart + along * luminelAlongStretch(toStart, along, dot(along, along));
 }
 
-// How much of each channel of its colour a light delivers to a pixel before the surface's colour: its shading and
-// cone, dimmed by its shadows and turned by glass, read only where it gives something; distanceSquared is given the
-// squared distance to its stretch.
-vec3 delivery(int light, Lit lit, out float distanceSquared) {
+// How much of each channel of its colour, colour at the pixel (colourAt), a light delivers to a pixel before the
+// surface's colour: its shading and cone, dimmed by its shadows and turned by glass, read only where it gives
+// something; distanceSquared is given the squared distance to its stretch.
+vec3 delivery(int light, Lit lit, vec3 colour, out float distanceSquared) {
 #ifdef TRANSLUCENT
     // Light passes through a translucent surface, so it is lit from behind as from before.
     vec3 normal = dot(lit.normal, toNearest(light, lit)) < 0.0 ? -lit.normal : lit.normal;
@@ -127,7 +127,7 @@ vec3 delivery(int light, Lit lit, out float distanceSquared) {
     if (share <= 0.0) {
         return vec3(0.0);
     }
-    return share * seenPastBlocks(light, lit.volumePlace, lit.mayBeShadowed, Lights[light * 4 + 2].rgb * share);
+    return share * seenPastBlocks(light, lit.volumePlace, lit.mayBeShadowed, colour * share);
 }
 
 #ifdef STAND_IN
@@ -148,7 +148,8 @@ vec3 deliverySeen(int light, Lit lit, out float distanceSquared, out vec3 seen) 
 
 // The light a light delivers to a pixel before the surface's colour (delivery).
 vec3 delivered(int light, Lit lit, out float distanceSquared) {
-    return Lights[light * 4 + 2].rgb * delivery(light, lit, distanceSquared);
+    vec3 colour = colourAt(light, lit.position).rgb;
+    return colour * delivery(light, lit, colour, distanceSquared);
 }
 
 #ifndef TRANSLUCENT
@@ -242,7 +243,7 @@ bool inLightsBlock(int light, Lit lit, mat4 viewToWorld) {
 // its undimmed delivery to the direct sum and how far it reaches to the reach sums, and noting whether it lies in the
 // block of the pixel's surface.
 void sumStandIn(int light, inout Lit lit, inout StandIn sum, mat4 viewToWorld) {
-    vec4 colour = Lights[light * 4 + 2];
+    vec4 colour = colourAt(light, lit.position);
     float distanceSquared;
     vec3 seen;
     vec3 delivers = deliverySeen(light, lit, distanceSquared, seen);
@@ -270,13 +271,13 @@ void sumStandIn(int light, inout Lit lit, inout StandIn sum, mat4 viewToWorld) {
 // Adds a light to a stand-in pixel grown by its base, as the plain path does; one standing in gives nothing on a face
 // of a block a light standing in lies in.
 void growStandIn(int light, inout Lit lit, StandIn sum) {
-    vec4 colour = Lights[light * 4 + 2];
+    vec4 colour = colourAt(light, lit.position);
     float distanceSquared = 0.0;
     vec3 one = vec3(0.0);
     if (!luminelStandsIn(colour)) {
-        one = delivered(light, lit, distanceSquared);
+        one = colour.rgb * delivery(light, lit, colour.rgb, distanceSquared);
     } else if (!sum.onLightsBlock) {
-        one = luminelStandInColour(colour, sum.gameHue) * delivery(light, lit, distanceSquared);
+        one = luminelStandInColour(colour, sum.gameHue) * delivery(light, lit, colour.rgb, distanceSquared);
     }
     addLight(light, one, distanceSquared, lit);
 }

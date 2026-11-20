@@ -177,6 +177,12 @@ final class PendingLights implements LightEngine {
         return LightStatus.none();
     }
 
+    /** No level is open before Luminel starts, on the client's first tick; the engine's once it has. */
+    @Override
+    public synchronized Object level() {
+        return handedTo == null ? null : handedTo.level();
+    }
+
     /** Kept until Luminel starts, within the bound, or handed straight to the engine once it has. */
     @Override
     public synchronized void afterLights(Consumer<LitFrame> drawing) {

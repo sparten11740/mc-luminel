@@ -35,7 +35,8 @@ import org.lwjgl.opengl.GL11;
  * Each frame's lights become Veil's, those kept from the last frame changed rather than made again: a light facing
  * every way as point lights ({@link StretchPoints}), a light facing one way as an area light of no width, as Veil's
  * point lights know no facing, and a spot light as Veil's own from 4.4 ({@link Spots}), before that as an area light
- * no wider than a point.
+ * no wider than a point. A segment whose colour runs gives each point the colour there, and its area light the
+ * middle's, as one of Veil's lights has one colour.
  *
  * <p>Veil's occlusion counts the block the light lies in, where ours never does, so a point inside a solid block is
  * drawn without it and an area light lies only as far behind its strip as {@link ClearOfBlocks} finds clear. Veil's
@@ -55,6 +56,8 @@ final class VeilLights {
      * shader: the surface a strip lies on then lies before the light, where Veil would leave a dark seam along it.
      */
     private static final double AREA_BEHIND = 0.5;
+    /** The share of the way along a stretch its middle lies at. */
+    private static final double MIDDLE = 0.5;
     /**
      * The nearest behind a facing light its area light may lie, in blocks: a thirty-second before it, for a strip lying
      * on a block's face itself, whose plane is the block's edge.
@@ -94,6 +97,8 @@ final class VeilLights {
     private final List<LightRenderHandle<AreaLightData>> areas = new ArrayList<>();
     /** Where the point being placed goes, x, y and z; reused every frame. */
     private final double[] at = new double[3];
+    /** Scratch for a light's colour at a point of its stretch, red, green and blue from 0 to 1. */
+    private final float[] colour = new float[3];
     /** An area light's own axes in the world, and its turn from them; reused every frame. */
     private final Vector3f along = new Vector3f();
     private final Vector3f across = new Vector3f();
@@ -178,7 +183,8 @@ final class VeilLights {
             PointLightData point = kept(points, first + index, PointLightData::new);
             point.setPosition(at[0], at[1], at[2]).setRadius(light.reach())
                 .setOcclusionEnabled(occluded && !stopsLight(at[0], at[1], at[2]));
-            shine(point, light, brightness);
+            light.colourAlong(StretchPoints.share(index, count), colour);
+            shine(point, colour, brightness);
         }
         return first + count;
     }
@@ -216,7 +222,8 @@ final class VeilLights {
         float length = orient(area.getOrientationMutable(), light);
         area.setSize(length / 2, 0).setAngle(FACING_ANGLE).setDistance((float) radius)
             .setOcclusionEnabled(occluded && clear);
-        shine(area, light, (float) (brightness(light) * Math.pow(radius / light.reach(), 3)));
+        light.colourAlong(MIDDLE, colour);
+        shine(area, colour, (float) (brightness(light) * Math.pow(radius / light.reach(), 3)));
         // Last: on Veil 4.3 only setting the position marks the light changed, its orientation included.
         area.getPositionMutable().set((light.x1() + light.x2()) / 2 - light.facingX() * behind,
             (light.y1() + light.y2()) / 2 - light.facingY() * behind,
@@ -270,6 +277,12 @@ final class VeilLights {
     /** Gives one of Veil's lights the light's colour, and that brightness. */
     private static void shine(LightData data, DrawnLight light, float brightness) {
         data.setColor(light.red(), light.green(), light.blue());
+        data.setBrightness(brightness);
+    }
+
+    /** Gives one of Veil's lights a colour, red, green and blue from 0 to 1, and that brightness. */
+    private static void shine(LightData data, float[] rgb, float brightness) {
+        data.setColor(rgb[0], rgb[1], rgb[2]);
         data.setBrightness(brightness);
     }
 

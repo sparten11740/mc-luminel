@@ -50,15 +50,33 @@ class StretchPointsTest {
         assertTrue(4.01 / (count - 1) <= 8 * StretchPoints.SPACING_OF_REACH);
     }
 
+    @Test
+    void eachPointOfAStretchWhoseColourRunsTakesTheColourWhereItLies() {
+        Stretch segment = new Stretch(0, 64, 0, 6, 64, 0, 8, 0x0000FF);
+        int count = StretchPoints.count(segment);
+        float[] colour = new float[3];
+        segment.colourAlong(StretchPoints.share(0, count), colour);
+        assertArrayEquals(new float[] {1F, 1F, 1F}, colour, "white at the first end");
+        segment.colourAlong(StretchPoints.share(1, count), colour);
+        assertArrayEquals(new float[] {0.5F, 0.5F, 1F}, colour, "half way to blue at the middle");
+        segment.colourAlong(StretchPoints.share(2, count), colour);
+        assertArrayEquals(new float[] {0F, 0F, 1F}, colour, "blue at the second end");
+    }
+
     private static double[] placed(DrawnLight light, int index, int count) {
         double[] at = new double[3];
         StretchPoints.place(light, index, count, at);
         return at;
     }
 
-    /** A white light along a stretch, facing every way, fully faded in. */
-    private record Stretch(double x1, double y1, double z1, double x2, double y2, double z2, float reach)
-        implements DrawnLight {
+    /** A light along a stretch, white at its first end, facing every way, fully faded in. */
+    private record Stretch(double x1, double y1, double z1, double x2, double y2, double z2, float reach,
+        int endColour) implements DrawnLight {
+        /** White throughout. */
+        Stretch(double x1, double y1, double z1, double x2, double y2, double z2, float reach) {
+            this(x1, y1, z1, x2, y2, z2, reach, 0xFFFFFF);
+        }
+
         @Override
         public int colour() {
             return 0xFFFFFF;

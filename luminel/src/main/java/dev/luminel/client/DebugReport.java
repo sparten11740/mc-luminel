@@ -76,9 +76,10 @@ public final class DebugReport {
     /** A light's line: whose it is, what and where, and whether it was drawn or why not, coloured by that. */
     private static MutableComponent lightLine(LuminelClient client, Inspection.LightRow row) {
         DrawnLight light = row.light();
-        String text = String.format(Locale.ROOT, "%s #%d %s %s, %06x, reach %.1f, %.1f away: %s", row.owner(),
-            row.group(), row.kind(), where(light), light.colour(), light.reach(), row.distance(),
-            outcome(client, row));
+        String colours = String.format(Locale.ROOT, "%06x", light.colour())
+            + (light.coloursRun() ? String.format(Locale.ROOT, " to %06x", light.endColour()) : "");
+        String text = String.format(Locale.ROOT, "%s #%d %s %s, %s, reach %.1f, %.1f away: %s", row.owner(),
+            row.group(), row.kind(), where(light), colours, light.reach(), row.distance(), outcome(client, row));
         return Component.literal(text).withColor(row.state().look().rgb());
     }
 

@@ -57,7 +57,7 @@ void readStandIn(inout LitPoint point, vec3 view) {
 // in the colour it has there (luminelStandInColour), and how far it reaches goes to reach.
 void addLightToPoint(int light, vec3 view, LuminelVolumePlace at, int mayBeShadowed, float share,
     inout LitPoint point, inout LuminelStandInReach reach) {
-    vec4 colour = Lights[light * 4 + 2];
+    vec4 colour = colourAt(light, view);
     if (!luminelStandsIn(colour)) {
         addToPoint(shadeAroundPastBlocks(light, view, at, mayBeShadowed, vec4(colour.rgb * share, colour.w)), point);
     } else {

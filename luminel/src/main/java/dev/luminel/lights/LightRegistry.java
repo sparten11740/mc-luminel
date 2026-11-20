@@ -21,6 +21,7 @@ import java.util.WeakHashMap;
 import java.util.function.Consumer;
 import java.util.function.DoubleSupplier;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 /**
  * The engine behind the API: every owner's groups and their lights, each light placed by its handle. Each tick it runs
@@ -63,6 +64,8 @@ public final class LightRegistry implements LightEngine {
     private final Ships ships;
     /** How far the frame being drawn falls between two ticks, by the game's timer, for a mod asking what is shown. */
     private final DoubleSupplier partialTick;
+    /** The level the client is in now, or null, which groups made for a level are compared with. */
+    private final Supplier<?> level;
     /** Lights of smooth groups on their way to a new colour or intensity, so a tick keyframes only these. */
     private final List<PlacedLight> easing = new ArrayList<>();
     /** The blocks the placed lights stand in for, and the lights left standing in for nothing until they rest. */
@@ -91,11 +94,15 @@ public final class LightRegistry implements LightEngine {
     private int lastMaxLights;
     private Set<Class<? extends Light>> lastKinds = Set.of();
 
-    /** A registry placing lights given in a ship's plot aboard that ship, and reading the frame's partial tick. */
-    public LightRegistry(Ships ships, DoubleSupplier partialTick) {
+    /**
+     * A registry placing lights given in a ship's plot aboard that ship, reading the frame's partial tick and the level
+     * the client is in.
+     */
+    public LightRegistry(Ships ships, DoubleSupplier partialTick, Supplier<?> level) {
         selection = new Selection(ships);
         this.ships = ships;
         this.partialTick = partialTick;
+        this.level = level;
     }
 
     /**
@@ -301,6 +308,11 @@ public final class LightRegistry implements LightEngine {
     @Override
     public LightStatus status() {
         return status;
+    }
+
+    @Override
+    public Object level() {
+        return level.get();
     }
 
     @Override

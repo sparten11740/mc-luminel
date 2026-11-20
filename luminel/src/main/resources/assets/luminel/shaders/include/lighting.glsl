@@ -6,9 +6,11 @@
 // A light is four vec4s in every version's uniform block:
 //   [0] xyz one end of its stretch; w its reach in blocks from the stretch's nearest point;
 //   [1] xyz the other end (the first again for a point or spot light); w the cosine of a spot light's inner
-//       half-angle, else LUMINEL_OPEN_CONE;
-//   [2] rgb colour times intensity and fade; w the game's light where it hangs, block light * LUMINEL_LIGHT_LEVELS
-//       + sky light, plus LUMINEL_ABOARD_SHIP aboard a Sable ship, plus LUMINEL_STANDS_IN for each step it stands in;
+//       half-angle, else LUMINEL_OPEN_CONE, but for a segment whose colour runs from one end to the other its other
+//       end's colour (luminelColourAlong);
+//   [2] rgb colour (such a segment's brighter end's) times intensity and fade; w the game's light where it hangs,
+//       block light * LUMINEL_LIGHT_LEVELS + sky light, plus LUMINEL_ABOARD_SHIP aboard a Sable ship, plus
+//       LUMINEL_STANDS_IN for each step it stands in;
 //   [3] xyz its unit facing (a spot light's aim), zero facing every way; w the cosine of a spot light's outer
 //       half-angle, else LUMINEL_OPEN_CONE.
 // The quad the lights are drawn with is two vec4s in a block of its own (render.LightVolume, render.TiledLights):
@@ -160,6 +162,31 @@ float luminelConeShare(vec3 position, vec4 first, vec4 second, vec4 facing) {
     return smoothstep(facing.w, max(second.w, facing.w + LUMINEL_CONE_LEAST_FADE), along);
 }
 // </shared with luminel.glsl>
+
+// The bits of a segment's second w marking its colour as running from one end to the other, which make that w 2 or
+// more as a float, past any cosine, and the bit marking the colour written as its second end's (render.LightBlocks).
+const int LUMINEL_COLOURS_RUN = 0x40000000;
+const int LUMINEL_SECOND_BRIGHTER = 0x01000000;
+// The least second w of a segment whose colour runs, as a float: none of a cone's cosines reaches it.
+const float LUMINEL_COLOURS_RUN_FROM = 1.5;
+
+// A light's colour vec4 at a position, from its four vec4s' first three: for a segment whose colour runs, the colour
+// at the stretch's point nearest the position, mixed straight between its ends, the brighter written in colour and the
+// other in second.w's low bytes against that one's brightest channel; for any other, colour as it is.
+vec4 luminelColourAlong(vec3 position, vec4 first, vec4 second, vec4 colour) {
+    if (second.w < LUMINEL_COLOURS_RUN_FROM) {
+        return colour;
+    }
+    int bits = floatBitsToInt(second.w);
+    vec3 other = vec3(ivec3(bits >> 16, bits >> 8, bits) & 255) / 255.0
+        * max(max(colour.r, colour.g), colour.b);
+    vec3 along = second.xyz - first.xyz;
+    float share = luminelAlongStretch(first.xyz - position, along, dot(along, along));
+    bool secondBrighter = (bits & LUMINEL_SECOND_BRIGHTER) != 0;
+    vec3 start = secondBrighter ? other : colour.rgb;
+    vec3 end = secondBrighter ? colour.rgb : other;
+    return vec4(mix(start, end, share), colour.w);
+}
 
 // The clip-space position of vertex `vertex` of the lights' quad, from its two vec4s and the scene's projection: the
 // rectangle's corner set up in view space and projected, so view bobbing moves the quad with the lights; the screen's
@@ -318,16 +345,19 @@ bool luminelAboardShip(vec4 colour) {
 
 // What a light placed standing in for its block's own game light (Light.standingIn) adds to its colour's w, past a
 // ship's mark: once, once more for each step of how far it stands in (how far it has taken over its blocks' game light
-// times its fade), and LUMINEL_STAND_IN_STEPS + 1 times for each step of its strength (render.LightBlocks).
+// times its fade), and LUMINEL_STAND_IN_STEPS + 1 times for each step of its fade (render.LightBlocks).
 const int LUMINEL_STANDS_IN = 2 * LUMINEL_ABOARD_SHIP;
 const int LUMINEL_STAND_IN_STEPS = 63;
-const int LUMINEL_STAND_IN_STRENGTH_STEPS = 255;
+const int LUMINEL_STAND_IN_FADE_STEPS = 255;
+// How bright a light is drawn against its colour and intensity (render.LightBlocks.BRIGHTNESS), which its strength for
+// standing in is not.
+const float LUMINEL_BRIGHTNESS = 0.6;
 
 bool luminelStandsIn(vec4 colour) {
     return colour.w > float(LUMINEL_STANDS_IN) - 0.5;
 }
 
-// A standing-in light's marks past the first: its share's steps and its strength's.
+// A standing-in light's marks past the first: its share's steps and its fade's.
 int luminelStandInMarks(vec4 colour) {
     return max(int(colour.w + 0.5) / LUMINEL_STANDS_IN - 1, 0);
 }
@@ -338,10 +368,15 @@ float luminelStandInShare(vec4 colour) {
     return float(marks - marks / steps * steps) / float(LUMINEL_STAND_IN_STEPS);
 }
 
-// A standing-in light's strength, 0 to 1: its colour times intensity in its brightest channel, without its fade, which
-// its share carries, held to 1.
+// A standing-in light's strength at a place, 0 to 1, colour its colour vec4 there (luminelColourAlong): its colour
+// times intensity in its brightest channel, without its fade, which its share carries, held to 1. Its colour carries
+// its fade and LUMINEL_BRIGHTNESS too, so these are taken out again. The fade is kept in 255 steps where the colour
+// carries it exactly, so a light just fading in is off by a step's share of its fade (a fifth at 0.01), unseen there.
 float luminelStandInStrength(vec4 colour) {
-    return float(luminelStandInMarks(colour) / (LUMINEL_STAND_IN_STEPS + 1)) / float(LUMINEL_STAND_IN_STRENGTH_STEPS);
+    float fade = float(luminelStandInMarks(colour) / (LUMINEL_STAND_IN_STEPS + 1))
+        / float(LUMINEL_STAND_IN_FADE_STEPS);
+    float shown = max(fade, 1.0 / float(LUMINEL_STAND_IN_FADE_STEPS)) * LUMINEL_BRIGHTNESS;
+    return min(max(max(colour.r, colour.g), colour.b) / shown, 1.0);
 }
 
 // The own colour of the block a pixel's surface belongs to (luminelBlockColour): its colour on the face the pixel

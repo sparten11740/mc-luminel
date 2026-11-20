@@ -69,7 +69,8 @@ the build: change the example and its copy together, and the guide's prose with 
   million blocks out taken through the ship entry's float matrix within a thousandth of a cell; as the ship moves, the
   ship volume of a light aboard kept and that of a light in the world worked out again, the old one moving with the hull
   meanwhile; the nearest 128 lights taking the ship entries), the hand-over as Luminel starts, groups' shadows, the
-  uniform blocks every renderer writes, the grid of blocks that stop light (its addressing, rows read at once, window,
+  uniform blocks every renderer writes (a segment's colour running, its bits pinned and read back as the shader reads
+  them, and a standing-in light's fade), the grid of blocks that stop light (its addressing, rows read at once, window,
   reading budget, slots reused as the camera moves, bits flipped, chunks arriving and leaving, each slot noting when it
   last changed, tints and shapes kept only for sections holding glass or slabs), the lights' visibility volumes (a
   wall's shadow, a
@@ -112,10 +113,11 @@ the build: change the example and its copy together, and the guide's prose with 
   from its quads, an overlay laid over it, tints, a face without quads; the palette's entries, their texels, nearly
   equal faces sharing one, the nearest once it is full), and the shader-pack contract:
   the texture's packing read back as the include reads it (the header, the
-  lights to the bit, a spot light's cones, the caps of 256 lights and 32 a tile, every light reaching a position, a
-  spot light's within its cone, found in its tile), the backend that writes it, and the include against the renderer's
-  maths and the packing's layout, the light shader's pipelines, each variant, the particle shader's and the hand's
-  lightmap's against what their shaders, with what they import, declare under each pipeline's defines: the blocks
+  lights to the bit, a spot light's cones, a segment's colour at its other end, the caps of 256 lights and 32 a tile,
+  every light reaching a position, a spot light's within its cone, found in its tile), the backend that writes it,
+  and the include against the renderer's maths and the packing's layout, the light shader's pipelines, each
+  variant, the particle shader's and the hand's lightmap's against what their shaders, with what they import, declare
+  under each pipeline's defines: the blocks
   it binds and the samplers it names, from 26.2 every one declared, before only those read, as OpenGL keeps no
   other (on 1.21.1 the core shader programs, the light shader's among them, listing exactly those), each of those
   passes and the particles' binding just the samplers its pipeline names, every core shader under every set of the
@@ -143,12 +145,14 @@ the build: change the example and its copy together, and the guide's prose with 
   hold a compile-time constant, or the dump is missing (`luminel-api/api-dump.gradle.kts`, which the test kit applies
   too). Its
   `checkApiSources`, part of the build, refuses Minecraft, loader and Stonecutter names in the API's sources, and its
-  unit tests (`luminel-api/src/test`, JUnit) check the lights and the status as values, a frame's quads as a mod
+  unit tests (`luminel-api/src/test`, JUnit) check the lights and the status as values (a segment's colours at both
+  ends among them, its equality, and standing in by level), a frame's quads as a mod
   adds them (corners from the camera, colours times their alpha, one count for both views, the overlay quads apart
   under the same cap, a quad left short dropped as its call ends, every quad of a call that throws, the cap and the
   room under it, who may add when), the API before and as
   Luminel
-  starts, a group given lights both by `add` and by `set` logged once for its mod, its version against the library's,
+  starts, a group given lights both by `add` and by `set` logged once for its mod, a group made for a level placing
+  lights there alone and none once left (one for another level logged once), its version against the library's,
   the Java examples of the README and the guide (`docs/guide.md`), held
   verbatim in `src/test`'s `dev.luminel.examples`, outside the API's package, so they compile against its public types
   alone, beside stand-ins for the few classes of Minecraft's they name, and run (the guide's against the test kit),

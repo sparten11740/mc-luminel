@@ -7,6 +7,7 @@ import dev.luminel.api.LightGroup;
 import dev.luminel.api.LightHandle;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
+import dev.luminel.api.SegmentLight;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -62,6 +63,25 @@ class SmoothTest {
     }
 
     @Test
+    void eachEndOfARunningColourIsEasedOnItsOwn() {
+        LightGroup strip = LuminelApi.owner("mymod").group();
+        SegmentLight run = SegmentLight.between(-2, 0, 1, 2, 0, 1);
+        strip.set(List.of(run.colours(RED, BLUE)));
+        for (int tick = 0; tick < SETTLE_TICKS; tick++) {
+            TestEngine.tickAndFrame(registry, 8);
+        }
+        strip.set(List.of(run.colours(RED, RED)));
+        registry.tick();
+        DrawnLight drawn = drawnSegment(0.5F);
+        assertEquals(String.format("%06x", RED), String.format("%06x", drawn.colour()), "the first end stays");
+        assertEquals(String.format("%06x", HALF_RED_HALF_BLUE), String.format("%06x", drawn.endColour()),
+            "the second half way from blue to red");
+        assertEquals(String.format("%06x", RED), String.format("%06x", drawnSegment(1F).endColour()),
+            "and there as the tick ends");
+        assertFalse(drawnSegment(1F).coloursRun(), "one colour again");
+    }
+
+    @Test
     void aLightsPlaceAndReachAreDrawnAsSetFromTheNextFrame() {
         lamps.set(List.of(PointLight.at(5, 0, 0).colour(BLUE).reach(3)));
         DrawnLight drawn = frame(0.5F);
@@ -108,6 +128,12 @@ class SmoothTest {
         assertDrawn(RED, 1F, frame(0.5F), "the change waits for the tick's keyframe");
         registry.tick();
         assertDrawn(HALF_RED_HALF_BLUE, 1F, frame(0.5F), "eased");
+    }
+
+    /** The segment drawn at that partial tick, seen from the origin. */
+    private DrawnLight drawnSegment(float partialTick) {
+        return TestEngine.frame(registry, 8, partialTick).stream().filter(light -> light.x1() != light.x2())
+            .findFirst().orElseThrow();
     }
 
     /** The one light drawn at that partial tick, seen from the origin. */

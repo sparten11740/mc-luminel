@@ -33,7 +33,12 @@ final class Shine {
     }
 
     Shine colour(int rgb) {
-        return new Shine(rgb & RGB, intensity, reach, facingX, facingY, facingZ, standsIn);
+        return new Shine(rgb(rgb), intensity, reach, facingX, facingY, facingZ, standsIn);
+    }
+
+    /** A colour as kept, 0xRRGGBB, whatever was above those bits dropped. */
+    static int rgb(int value) {
+        return value & RGB;
     }
 
     Shine intensity(float value) {
@@ -88,8 +93,14 @@ final class Shine {
 
     @Override
     public String toString() {
+        return toString(colour);
+    }
+
+    /** As {@link #toString()}, for a light whose colour runs to {@code endColour} along it, unless that is the same. */
+    String toString(int endColour) {
+        String colours = String.format("#%06X", colour) + (endColour == colour ? "" : String.format(" to #%06X",
+            endColour));
         String facing = faces() ? ", facing " + facingX + " " + facingY + " " + facingZ : "";
-        return String.format("#%06X", colour) + ", intensity " + intensity + ", reach " + reach + facing
-            + (standsIn ? ", standing in" : "");
+        return colours + ", intensity " + intensity + ", reach " + reach + facing + (standsIn ? ", standing in" : "");
     }
 }

@@ -82,10 +82,13 @@ vec3 luminelHue(vec3 colour) {
     return colour / max(luminelBrightest(colour), 1e-4);
 }
 
-// A standing-in light's colour as at full strength or past it, its fade kept: what it delivers so replaces its blocks'
-// share of the game's light as far as it would undimmed (luminelStandInBase).
+// The least strength a standing-in light's colour is divided by to take it to full strength: a byte's.
+const float LUMINEL_STAND_IN_LEAST_STRENGTH = 1.0 / 255.0;
+
+// A standing-in light's colour at a place as at full strength or past it, its fade kept: what it delivers so replaces
+// its blocks' share of the game's light as far as it would undimmed (luminelStandInBase).
 vec3 luminelStandInUndimmed(vec4 colour) {
-    return colour.rgb / max(luminelStandInStrength(colour), 1.0 / float(LUMINEL_STAND_IN_STRENGTH_STEPS));
+    return colour.rgb / max(luminelStandInStrength(colour), LUMINEL_STAND_IN_LEAST_STRENGTH);
 }
 
 // The hue of the game's own block light as a lamp shows it on white a block off in the dark, a warm white.

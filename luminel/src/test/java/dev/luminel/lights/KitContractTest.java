@@ -2,6 +2,7 @@ package dev.luminel.lights;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -18,6 +19,7 @@ import dev.luminel.api.LitFrame;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import dev.luminel.api.PoseSource;
+import dev.luminel.api.SegmentLight;
 import dev.luminel.testkit.KitEngines;
 import dev.luminel.testkit.TestLuminel;
 import java.util.ArrayList;
@@ -51,6 +53,8 @@ class KitContractTest {
     private final List<LightHandle> handles = new ArrayList<>();
     private LightRegistry registry;
     private TestLuminel kit;
+    /** The level the client is in, as the registry reads it; the kit is told of each change. */
+    private Object clientLevel;
 
     @BeforeAll
     static void startTheApiWithBoth() {
@@ -59,7 +63,8 @@ class KitContractTest {
 
     @BeforeEach
     void freshEngines() {
-        registry = new LightRegistry(Ships.NONE, () -> 0);
+        clientLevel = null;
+        registry = new LightRegistry(Ships.NONE, () -> 0, () -> clientLevel);
         kit = KitEngines.apart();
         BOTH.registry = registry;
         BOTH.kit = KitEngines.engineOf(kit);
@@ -105,6 +110,48 @@ class KitContractTest {
         strip.set(lights(50, 2));
         handles.add(lamps.add(light(9)));
         tickAndCompare(LATER_LEASE_TICKS, "lit after leaving, the later lease run out");
+    }
+
+    @Test
+    void aGroupMadeForALevelPlacesLightsInItAloneInBoth() {
+        Object first = new Object();
+        LightGroup early = compared(owner.group(first));
+        early.set(lights(5, 1));
+        frameAndCompare("made between levels: nothing placed yet");
+        enter(first);
+        early.set(lights(5, 1));
+        LightGroup inFirst = compared(owner.group(first));
+        LightGroup anywhere = compared(owner.group());
+        LightGroup inOther = compared(owner.group(new Object()));
+        SegmentLight run = SegmentLight.between(0, 0, 0, 4, 0, 0);
+        inFirst.set(List.of(run.colours(0xFF0000, 0x0000FF), light(1)));
+        handles.add(inFirst.add(light(2)));
+        anywhere.set(List.of(run.colours(0x00FF00, 0xFFFF00)));
+        inOther.set(lights(10, 2));
+        handles.add(inOther.add(light(12)));
+        frameAndCompare("placed in the first level");
+        leave();
+        inFirst.set(lights(20, 2));
+        handles.add(inFirst.add(light(22)));
+        inFirst.flash(light(23), FLASH_TICKS);
+        anywhere.set(lights(30, 1));
+        frameAndCompare("the first level left: its group places nothing, the other again");
+        enter(first);
+        inFirst.set(lights(40, 1));
+        frameAndCompare("back in the same object, the group stays left");
+    }
+
+    /** Has the client enter that level, for both. */
+    private void enter(Object level) {
+        clientLevel = level;
+        kit.enterLevel(level);
+    }
+
+    /** Has the client leave its level, for both, as Luminel sees it leave. */
+    private void leave() {
+        clientLevel = null;
+        registry.leaveLevel();
+        kit.leaveLevel();
     }
 
     @Test
@@ -279,6 +326,13 @@ class KitContractTest {
         @Override
         public LightStatus status() {
             return registry.status();
+        }
+
+        @Override
+        public Object level() {
+            Object level = registry.level();
+            assertSame(level, kit.level(), "the client's level");
+            return level;
         }
 
         @Override

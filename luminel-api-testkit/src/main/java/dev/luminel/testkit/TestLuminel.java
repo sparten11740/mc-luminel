@@ -30,8 +30,8 @@ import java.util.function.Consumer;
 /**
  * Luminel for a mod's unit tests, without the game: {@link #start()} starts the API with this kit in Luminel's place.
  * It keeps the mod's lights as Luminel would, by owner, group and index, with handles, settings, leases and
- * flashes, runs leases and flashes down as the test ticks, and answers the status and {@code shown()} as the test sets
- * them.
+ * flashes, runs leases and flashes down as the test ticks, and answers the status, {@code shown()} and the level the
+ * client is in as the test sets them.
  *
  * <p>The API starts once in a JVM, so call {@code start()} before each test: the first call starts it, later ones reset
  * the one kit every test class shares. The thread that first calls it is the client's main thread from then on, so
@@ -67,6 +67,8 @@ public final class TestLuminel {
     private volatile LightStatus status = OWN_RENDERER;
     /** The fade of every light not shown at one of its own. */
     private float shownByDefault = 1F;
+    /** The level the client is in, which groups made for a level are compared with; null outside one. */
+    private volatile Object level;
 
     private TestLuminel() {
     }
@@ -98,15 +100,40 @@ public final class TestLuminel {
 
     /**
      * Puts the kit back as a test begins: every light and flash taken away and handle removed, as leaving a level does,
-     * no calls noted, and the status and fades back to their defaults. Groups keep their settings and what was handed
-     * to {@link LuminelApi#drawAfterLights} stays, as the API hands both over only once; {@link #dropAfterLights}
-     * drops the drawings.
+     * the client in no level, no calls noted, and the status and fades back to their defaults. Groups keep their
+     * settings and what was handed to {@link LuminelApi#drawAfterLights} stays, as the API hands both over only once;
+     * {@link #dropAfterLights} drops the drawings.
      */
     public void reset() {
         groups.values().forEach(this::clear);
         calls.clear();
         status = OWN_RENDERER;
         shownByDefault = 1F;
+        level = null;
+    }
+
+    /**
+     * Has the client enter that level, any object standing for the game's, which a group made for a level
+     * ({@code owner.group(level)}) is compared with by identity; the client first leaves another it was in
+     * ({@link #leaveLevel}). It starts in none.
+     */
+    public TestLuminel enterLevel(Object entered) {
+        Objects.requireNonNull(entered, "level");
+        if (level != null && level != entered) {
+            leaveLevel();
+        }
+        level = entered;
+        return this;
+    }
+
+    /**
+     * Has the client leave the level it is in, as Luminel sees it leave: every light and flash taken away and handle
+     * removed, and a group made for that level places none from then on.
+     */
+    public TestLuminel leaveLevel() {
+        groups.values().forEach(this::clear);
+        level = null;
+        return this;
     }
 
     /**
@@ -446,6 +473,11 @@ public final class TestLuminel {
         @Override
         public LightStatus status() {
             return status;
+        }
+
+        @Override
+        public Object level() {
+            return level;
         }
 
         @Override

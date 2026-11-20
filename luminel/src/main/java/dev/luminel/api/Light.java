@@ -54,7 +54,10 @@ public abstract sealed class Light permits PointLight, SegmentLight, SpotLight {
         return level;
     }
 
-    /** The colour as it looks on a block, 0xRRGGBB. */
+    /**
+     * The colour as it looks on a block, 0xRRGGBB; for a segment whose colour runs along it, its first end's
+     * ({@link SegmentLight#startColour()}).
+     */
     public int colour() {
         return shine.colour;
     }
@@ -115,6 +118,13 @@ public abstract sealed class Light permits PointLight, SegmentLight, SpotLight {
      * more than once a second stands in for nothing until it rests.
      */
     public abstract Light standingIn(boolean standsIn);
+
+    /**
+     * The same light standing in ({@link #standingIn}) for blocks of that light level, from 1 to 15, reaching as far
+     * as their light does ({@link #reachOfLevel}); other levels are refused. Give the colour at full brightness and dim
+     * the light by {@link #intensity(float)}: standing in measures its strength by both, so a darker colour dims it.
+     */
+    public abstract Light standingInFor(int level);
 
     /** Whether the light stands in for the game light of the blocks it lies in ({@link #standingIn}). */
     public boolean standsIn() {

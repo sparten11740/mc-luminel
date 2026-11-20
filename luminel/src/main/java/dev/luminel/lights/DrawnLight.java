@@ -23,8 +23,18 @@ public interface DrawnLight {
 
     double z2();
 
-    /** The colour, 0xRRGGBB. */
+    /** The colour, 0xRRGGBB: at the first end, for a light whose colour runs along its stretch. */
     int colour();
+
+    /** The colour at the second end, 0xRRGGBB: the first end's unless the colour runs along the stretch. */
+    default int endColour() {
+        return colour();
+    }
+
+    /** Whether its colour runs from one end of its stretch to the other. */
+    default boolean coloursRun() {
+        return endColour() != colour();
+    }
 
     /** How strong the light is, from 0 to 1, before its fade. */
     float intensity();
@@ -123,16 +133,44 @@ public interface DrawnLight {
 
     /** The colour's red, from 0 to 1. */
     default float red() {
-        return (colour() >> 16 & 0xFF) / 255F;
+        return red(colour());
     }
 
     /** The colour's green, from 0 to 1. */
     default float green() {
-        return (colour() >> 8 & 0xFF) / 255F;
+        return green(colour());
     }
 
     /** The colour's blue, from 0 to 1. */
     default float blue() {
-        return (colour() & 0xFF) / 255F;
+        return blue(colour());
+    }
+
+    /** A 0xRRGGBB colour's red, from 0 to 1. */
+    static float red(int rgb) {
+        return (rgb >> 16 & 0xFF) / 255F;
+    }
+
+    /** A 0xRRGGBB colour's green, from 0 to 1. */
+    static float green(int rgb) {
+        return (rgb >> 8 & 0xFF) / 255F;
+    }
+
+    /** A 0xRRGGBB colour's blue, from 0 to 1. */
+    static float blue(int rgb) {
+        return (rgb & 0xFF) / 255F;
+    }
+
+    /**
+     * The colour at the point of its stretch {@code along} of the way from the first end to the second, 0 to 1, each
+     * channel mixed straight between the ends', from 0 to 1: red, green and blue into {@code into}.
+     */
+    default void colourAlong(double along, float[] into) {
+        int start = colour();
+        int end = endColour();
+        float share = (float) Math.min(Math.max(along, 0), 1);
+        into[0] = red(start) + (red(end) - red(start)) * share;
+        into[1] = green(start) + (green(end) - green(start)) * share;
+        into[2] = blue(start) + (blue(end) - blue(start)) * share;
     }
 }

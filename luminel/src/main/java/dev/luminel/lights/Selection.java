@@ -123,7 +123,8 @@ final class Selection {
         }
         light.look(view);
         double favour = light.drawn ? DRAWN_FAVOUR : 1;
-        light.contribution = luminance(set.colour()) * set.intensity() * set.reach() * set.reach()
+        light.contribution = Math.max(luminance(set.colour()), luminance(LightKind.of(set).endColour(set)))
+            * set.intensity() * set.reach() * set.reach()
             / Math.max(light.distanceSquared, NEAREST_SQUARED) * favour;
         light.gathered = candidates.size();
         candidates.add(light);

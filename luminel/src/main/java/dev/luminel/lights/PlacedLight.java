@@ -11,7 +11,8 @@ import org.joml.Vector3d;
  * its group's coordinates and in the world this frame, the ship it lies aboard, and how it stands in the frame's
  * choice. It goes on being drawn where it was last placed while it fades out.
  *
- * <p>In a smooth group its colour and intensity ease between the last two ticks' keyframes, so at most a tick behind;
+ * <p>In a smooth group its colour (each end's, for a segment whose colour runs) and intensity ease between the last two
+ * ticks' keyframes, so at most a tick behind;
  * its ends, cone, facing and reach are never eased, so a light moved is never swept across. Out of a smooth group all
  * of it is drawn as last set from the next frame.
  */
@@ -32,14 +33,22 @@ final class PlacedLight implements DrawnLight {
     final LightHandle handle;
     final Group group;
     private Light light;
-    /** The keyframe before and the latest, eased between each frame; out of a smooth group, both as last set. */
+    /**
+     * The keyframe before and the latest, eased between each frame; out of a smooth group, both as last set. The
+     * colours are the first end's and the second's.
+     */
     private int fromColour;
+    private int fromEndColour;
     private float fromIntensity;
     private int toColour;
+    private int toEndColour;
     private float toIntensity;
-    /** The colour and intensity drawn this frame, eased from the keyframe before to the latest. */
+    /** The colours and intensity drawn this frame, eased from the keyframe before to the latest. */
     private int colour;
+    private int endColour;
     private float intensity;
+    /** Its kind, as last set. */
+    private LightKind kind;
     /** The two ends in the group's own coordinates (the world's, unless it follows a pose): x, y, z, then x, y, z. */
     private final double[] local = new double[6];
     /** The cone round its facing: inner and outer angles, in radians. */
@@ -132,7 +141,7 @@ final class PlacedLight implements DrawnLight {
     /** Takes the light as last set, with its ends and cone. */
     private void take(Light given) {
         light = given;
-        LightKind kind = LightKind.of(given);
+        kind = LightKind.of(given);
         double wasX = middleX();
         double wasZ = middleZ();
         kind.ends(given, local);
@@ -144,37 +153,46 @@ final class PlacedLight implements DrawnLight {
     /** A client tick in a smooth group: the latest keyframe becomes the one before, the light as set the latest. */
     void keyframe() {
         fromColour = toColour;
+        fromEndColour = toEndColour;
         fromIntensity = toIntensity;
         toColour = light.colour();
+        toEndColour = kind.endColour(light);
         toIntensity = light.intensity();
     }
 
-    /** Whether its keyframes are both the colour and intensity as last set, so that a keyframe would change nothing. */
+    /** Whether its keyframes are both the colours and intensity as last set, so a keyframe would change nothing. */
     boolean steady() {
-        return fromColour == toColour && toColour == light.colour() && fromIntensity == toIntensity
+        return fromColour == toColour && toColour == light.colour() && fromEndColour == toEndColour
+            && toEndColour == kind.endColour(light) && fromIntensity == toIntensity
             && toIntensity == light.intensity();
     }
 
-    /** Draws the colour and intensity as last set from now on, with nothing to ease from, as out of a smooth group. */
+    /** Draws the colours and intensity as last set from now on, with nothing to ease from, as out of a smooth group. */
     void snap() {
         fromColour = toColour = colour = light.colour();
+        fromEndColour = toEndColour = endColour = kind.endColour(light);
         fromIntensity = toIntensity = intensity = light.intensity();
     }
 
-    /** Eases the colour and intensity drawn this frame {@code progress} of the way from the keyframe before, 0 to 1. */
+    /** Eases the colours and intensity drawn this frame {@code progress} of the way from the keyframe before. */
     private void ease(float progress) {
         intensity = fromIntensity + (toIntensity - fromIntensity) * progress;
-        if (fromColour == toColour) {
-            colour = toColour;
-            return;
+        colour = eased(fromColour, toColour, progress);
+        endColour = eased(fromEndColour, toEndColour, progress);
+    }
+
+    /** A 0xRRGGBB colour {@code progress} of the way from one to another, 0 to 1, each channel rounded. */
+    private static int eased(int fromRgb, int toRgb, float progress) {
+        if (fromRgb == toRgb) {
+            return toRgb;
         }
         int mixed = 0;
         for (int shift = 0; shift <= TOP_CHANNEL_SHIFT; shift += CHANNEL_WIDTH) {
-            int from = fromColour >> shift & CHANNEL_BITS;
-            int to = toColour >> shift & CHANNEL_BITS;
+            int from = fromRgb >> shift & CHANNEL_BITS;
+            int to = toRgb >> shift & CHANNEL_BITS;
             mixed |= Math.round(from + (to - from) * progress) << shift;
         }
-        colour = mixed;
+        return mixed;
     }
 
     Light light() {
@@ -342,6 +360,11 @@ final class PlacedLight implements DrawnLight {
     @Override
     public int colour() {
         return colour;
+    }
+
+    @Override
+    public int endColour() {
+        return endColour;
     }
 
     @Override

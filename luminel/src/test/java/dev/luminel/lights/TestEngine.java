@@ -34,7 +34,7 @@ final class TestEngine implements LightEngine {
     /** How far the frame being drawn falls between two ticks, as the game's timer would say. */
     private static float timerReading;
 
-    private LightRegistry registry = new LightRegistry(Ships.NONE, TestEngine::timer);
+    private LightRegistry registry = new LightRegistry(Ships.NONE, TestEngine::timer, TestEngine::clientLevel);
 
     /** A fresh registry behind the API, with no ships, which is started with this engine if it is not yet. */
     static LightRegistry freshRegistry() {
@@ -47,7 +47,7 @@ final class TestEngine implements LightEngine {
             started = true;
             LuminelApi.start(ENGINE);
         }
-        ENGINE.registry = new LightRegistry(ships, TestEngine::timer);
+        ENGINE.registry = new LightRegistry(ships, TestEngine::timer, TestEngine::clientLevel);
         timerReading = 0F;
         return ENGINE.registry;
     }
@@ -60,6 +60,11 @@ final class TestEngine implements LightEngine {
     /** The game's timer the registries read: how far the frame being drawn falls between two ticks. */
     static double timer() {
         return timerReading;
+    }
+
+    /** The level the client is in, which the registries read: none, as no test here makes a group for one. */
+    static Object clientLevel() {
+        return null;
     }
 
     /** Moves the game's timer to a frame that far between two ticks, as it moves before the frame is drawn. */
@@ -186,5 +191,10 @@ final class TestEngine implements LightEngine {
     @Override
     public LightStatus status() {
         return registry.status();
+    }
+
+    @Override
+    public Object level() {
+        return registry.level();
     }
 }

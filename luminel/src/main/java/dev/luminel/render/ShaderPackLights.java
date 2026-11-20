@@ -19,13 +19,16 @@ public final class ShaderPackLights {
     /** The header's first word: the bytes L, M, N, L, red to alpha. */
     public static final int MAGIC = 0x4C4E4D4C;
     /** The contract's version, which says what the texture holds; the layout only grows within one texture name. */
-    public static final int CONTRACT = 2;
+    public static final int CONTRACT = 3;
     /** Texels a row of the texture. */
     public static final int WIDTH = 256;
     /** Words the header takes, some kept for later versions. */
     public static final int HEADER_WORDS = 32;
-    /** Words a light takes: each end, its reach, intensity, colour, fade and facing, and its two cones. */
-    public static final int LIGHT_WORDS = 17;
+    /**
+     * Words a light takes: each end, its reach, intensity, colour, fade and facing, its two cones, and its second end's
+     * colour.
+     */
+    public static final int LIGHT_WORDS = 20;
     /** The most lights the texture holds, as many as Luminel's own pass draws; a light's number fits a byte. */
     public static final int MAX_LIGHTS = LightBlocks.MAX_LIGHTS;
     /** The tile grid's columns. */
@@ -92,6 +95,11 @@ public final class ShaderPackLights {
     public static final int LIGHT_OUTER_CONE = 15;
     /** A light's word holding the cosine of a spot light's inner cone's half-angle, -1 for any other light. */
     public static final int LIGHT_INNER_CONE = 16;
+    /**
+     * A light's first word of its colour at its second end, linear red, green and blue: its colour's again but for a
+     * segment whose colour runs from one end to the other.
+     */
+    public static final int LIGHT_END_COLOUR = 17;
 
     /** Below this an sRGB channel is on the straight part of its curve, which it leaves divided by its slope there. */
     private static final float SRGB_LINEAR_BELOW = 0.04045F;
@@ -162,7 +170,7 @@ public final class ShaderPackLights {
         words.put(AT_FRAME, frame);
     }
 
-    /** One light's words from {@code at}: its ends relative to the camera, its reach, intensity, colour and cones. */
+    /** One light's words from {@code at}: its ends relative to the camera, reach, intensity, colours and cones. */
     private static void writeLight(Words words, int at, DrawnLight light, Vec3 camera) {
         words.putFloats(at + LIGHT_FIRST, (float) (light.x1() - camera.x), (float) (light.y1() - camera.y),
             (float) (light.z1() - camera.z));
@@ -175,6 +183,9 @@ public final class ShaderPackLights {
         words.putFloats(at + LIGHT_FACING, (float) light.facingX(), (float) light.facingY(), (float) light.facingZ());
         words.putFloat(at + LIGHT_OUTER_CONE, LightBlocks.coneCosine(light, light.coneOuter()));
         words.putFloat(at + LIGHT_INNER_CONE, LightBlocks.coneCosine(light, light.coneInner()));
+        int end = light.endColour();
+        words.putFloats(at + LIGHT_END_COLOUR, linear(DrawnLight.red(end)), linear(DrawnLight.green(end)),
+            linear(DrawnLight.blue(end)));
     }
 
     /** Every tile's words: its count, then its lights' numbers, a byte each, four to a word. */

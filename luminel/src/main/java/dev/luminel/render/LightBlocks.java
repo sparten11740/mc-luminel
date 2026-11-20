@@ -42,6 +42,18 @@ public final class LightBlocks {
     /** The cosine written for both cones of a light without one; the shader's {@code LUMINEL_OPEN_CONE}. */
     static final float OPEN_CONE_COSINE = -1F;
     /**
+     * The bit of a segment's second w, its inner cone's place, marking its colour as running from one end to the
+     * other: as a float that w is then 2 or more, never a denormal and past any cone's cosine. The shader's
+     * {@code LUMINEL_COLOURS_RUN}.
+     */
+    static final int COLOURS_RUN = 0x40000000;
+    /** Another, set where the colour written is the second end's, the brighter; {@code LUMINEL_SECOND_BRIGHTER}. */
+    static final int SECOND_BRIGHTER = 0x01000000;
+    /** The bits of one channel of a 0xRRGGBB colour, how far apart each channel's bits lie, and red's place. */
+    private static final int CHANNEL_BITS = 0xFF;
+    private static final int CHANNEL_WIDTH = 8;
+    private static final int TOP_CHANNEL_SHIFT = 16;
+    /**
      * Added to the lightmap texel in a light's colour w, past every texel (16 by 16), for a light aboard one of Sable's
      * ships: the shader then takes the surfaces it lights to lie in the light where it hangs, the plot's light being
      * outside the grid round the camera.
@@ -49,17 +61,18 @@ public final class LightBlocks {
     static final int ABOARD_SHIP = GameLight.LEVELS * GameLight.LEVELS;
     /**
      * Added to the colour's w too for a light placed standing in: once, once more for each step of how far it stands
-     * in for its blocks' game light, and {@code STAND_IN_STEPS + 1} times for each step of its strength; the shader's
+     * in for its blocks' game light, and {@code STAND_IN_STEPS + 1} times for each step of its fade; the shader's
      * {@code LUMINEL_STANDS_IN}.
      */
     static final int STANDS_IN = 2 * ABOARD_SHIP;
     /** The steps a light's share of standing in for its block's game light is written in, as the shader's. */
     static final int STAND_IN_STEPS = 63;
     /**
-     * The steps a standing-in light's strength is written in, as the shader's: its colour times intensity in its
-     * brightest channel, without its fade, held to 1. Its blocks' game light is given back at that strength.
+     * The steps a standing-in light's fade is written in, as the shader's, which takes its strength at a place, its
+     * colour there times intensity in its brightest channel, from its colour written over that fade and
+     * {@link #BRIGHTNESS}. Its blocks' game light is given back at that strength.
      */
-    static final int STAND_IN_STRENGTH_STEPS = 255;
+    static final int STAND_IN_FADE_STEPS = 255;
     /** A bit of what the scene holds, in the frame's block: its fog; the shader's {@code LUMINEL_SCENE_FOGGED}. */
     static final int SCENE_FOGGED = 1;
     /**
@@ -150,8 +163,9 @@ public final class LightBlocks {
      * (one end, reach), (other end, inner cone's cosine), (colour times intensity and fade, the lightmap texel from
      * {@code gameLight}, plus {@link #ABOARD_SHIP} aboard a ship and, unless {@code standInShare} is negative, as for
      * a light not placed standing in, {@link #STANDS_IN} times its marks for standing in), (facing, zero for
-     * every way, outer cone's cosine); both cosines are {@link #OPEN_CONE_COSINE} without a cone. Ends are taken
-     * relative to {@code camera} in doubles first, so a light far out keeps its place.
+     * every way, outer cone's cosine); both cosines are {@link #OPEN_CONE_COSINE} without a cone. A segment whose
+     * colour runs has its brighter end's colour written, and the other end in its second w ({@link #runningColours}).
+     * Ends are taken relative to {@code camera} in doubles first, so a light far out keeps its place.
      */
     public int writeLights(ByteBuffer lightsInto, ByteBuffer shadowsInto, ShadowEntries entries, Matrix4fc modelView,
         Vec3 camera, List<? extends DrawnLight> lights, ToIntFunction<? super DrawnLight> gameLight,
@@ -193,7 +207,7 @@ public final class LightBlocks {
 
     /**
      * The game's light where a light hangs, as its lightmap texel, marked with how far the light stands in and its
-     * strength (see {@link #STANDS_IN}).
+     * fade (see {@link #STANDS_IN}).
      */
     private static int marked(DrawnLight light, ToIntFunction<? super DrawnLight> gameLight,
         ToDoubleFunction<? super DrawnLight> standInShare) {
@@ -201,10 +215,33 @@ public final class LightBlocks {
         if (share < 0) {
             return gameLight.applyAsInt(light);
         }
-        float strength = Math.min(1F, Math.max(light.red(), Math.max(light.green(), light.blue())) * light.intensity());
+        float fade = Math.min(Math.max(light.fade(), 0F), 1F);
         int marks = 1 + (int) Math.round(share * STAND_IN_STEPS)
-            + (STAND_IN_STEPS + 1) * Math.round(strength * STAND_IN_STRENGTH_STEPS);
+            + (STAND_IN_STEPS + 1) * Math.round(fade * STAND_IN_FADE_STEPS);
         return gameLight.applyAsInt(light) + STANDS_IN * marks;
+    }
+
+    /**
+     * A segment's second w, as bits, for a colour running from {@code start} to {@code end}, 0xRRGGBB: {@link
+     * #COLOURS_RUN}, {@link #SECOND_BRIGHTER} where the second end is the brighter in its brightest channel, whose
+     * colour is written, and the other end in the low 24 bits, each channel against that brightest, as fine as its own.
+     */
+    static int runningColours(int start, int end) {
+        boolean secondBrighter = brightest(end) > brightest(start);
+        int brighter = brightest(secondBrighter ? end : start);
+        int other = secondBrighter ? start : end;
+        int against = 0;
+        for (int shift = 0; shift <= TOP_CHANNEL_SHIFT; shift += CHANNEL_WIDTH) {
+            against |= Math.round((other >> shift & CHANNEL_BITS) * (float) CHANNEL_BITS / Math.max(brighter, 1))
+                << shift;
+        }
+        return COLOURS_RUN | (secondBrighter ? SECOND_BRIGHTER : 0) | against;
+    }
+
+    /** A 0xRRGGBB colour's brightest channel, from 0 to 255. */
+    private static int brightest(int rgb) {
+        return Math.max(rgb >> TOP_CHANNEL_SHIFT & CHANNEL_BITS,
+            Math.max(rgb >> CHANNEL_WIDTH & CHANNEL_BITS, rgb & CHANNEL_BITS));
     }
 
     /**
@@ -230,9 +267,17 @@ public final class LightBlocks {
     private static void writeLight(ByteBuffer into, DrawnLight light, Matrix4fc modelView, Vector3f first,
         Vector3f second, Vector3f facing, int gameLightTexel) {
         putVec4(into, first, light.reach());
-        putVec4(into, second, coneCosine(light, light.coneInner()));
+        int colour = light.colour();
+        if (light.coloursRun()) {
+            int running = runningColours(colour, light.endColour());
+            colour = (running & SECOND_BRIGHTER) != 0 ? light.endColour() : colour;
+            putVec4(into, second, Float.intBitsToFloat(running));
+        } else {
+            putVec4(into, second, coneCosine(light, light.coneInner()));
+        }
         float strength = light.intensity() * light.fade() * BRIGHTNESS;
-        into.putFloat(light.red() * strength).putFloat(light.green() * strength).putFloat(light.blue() * strength)
+        into.putFloat(DrawnLight.red(colour) * strength).putFloat(DrawnLight.green(colour) * strength)
+            .putFloat(DrawnLight.blue(colour) * strength)
             .putFloat(gameLightTexel + (light.ship() == null ? 0 : ABOARD_SHIP));
         modelView.transformDirection(facing.set(light.facingX(), light.facingY(), light.facingZ()));
         putVec4(into, facing, coneCosine(light, light.coneOuter()));

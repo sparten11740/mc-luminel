@@ -48,12 +48,33 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   status's kinds), approximately where it must (Veil draws a segment as points half its reach apart, and before 4.4 a
   spot as an area light no wider than a point), and is handed only those; the shader-pack backend draws spots too,
   their cones in the contract's texture from its version 2.
+  A segment's colour may run from one end to the other (20 November 2026, asked for by the first consumer, whose
+  strips were cut into four-block pieces of one colour each, a step showing on the wall at each cut):
+  `SegmentLight.colours(start, end)`, a place taking the colour of the stretch's point nearest it, mixed straight
+  between the ends, `colour(rgb)` setting both and `colour()` answering the first's for code reading one. Standing in,
+  each place stands in at the strength of the colour there, so a chase's dark tail looks as a dark strip would; the
+  brighter end ranks the light at the cap. Each end eases on its own, and both are part of the light's value, so a
+  change at one end alone is never taken as no change. Two ends only: a rainbow is still cut into pieces, now each a
+  gradient, so one runs into the next.
   Area lights not before a backend draws them well.
 - **Fields**: position in world blocks as doubles (Sable plots lie 2e7 blocks out); colour `0xRRGGBB` as it looks on
   a block; intensity 0 to 1, apart from colour so dimming keeps the hue; reach in blocks, a hard cutoff, clamped to
   32; an optional facing normal, so a strip on a wall does not light the room behind it. Light levels are not the
-  unit (`reachOfLevel(int)` converts). Values are immutable final classes built fluently
+  unit (`reachOfLevel(int)` converts), and `standingInFor(level)` (20 November 2026) is a light standing in at the
+  reach of its blocks' level, the colour given at full brightness and dimmed by intensity, as standing in measures
+  its strength by both. Values are immutable final classes built fluently
   (`PointLight.at(x, y, z).colour(0xFFAA33).intensity(0.8F).reach(9)`), not records, so fields can be added later.
+- **Groups tied to a level** (20 November 2026, asked for by the first consumer, which checked on every call that
+  its block's level was the client's and cleared its groups itself as the player left): `owner.group(level)` makes a
+  group whose lights belong to that level, typed `Object` as the API names nothing of the game's and compared by
+  identity, held weakly so a group a mod keeps keeps no level alive. Luminel clears it as it clears every light on
+  leaving a level, and the group itself places nothing while the client is not in its level (`LightEngine.level()`,
+  the client's level now): for good from the first call that finds the client in another level, so a block entity of
+  the old level ticking once more never lights the new one, but only until the client enters it while the client is
+  in none, as between levels, so a group made then lights once its level opens (the first consumer's review). One
+  made for another object, such as an integrated server's level, places nothing and is logged once for the mod, as it
+  is made or once the client is in a level, so the mistake shows. The test kit enters and leaves levels (`enterLevel`,
+  `leaveLevel`).
 - **Threading**: the client's main thread only, for whatever places, changes, reads back or takes away lights or gives a
   group its settings; making an owner or a group and reading the status place nothing and may be done on any thread at
   any time (one rule, decided 15 November 2026: owners and groups were bound to the main thread too, so a mod making its
@@ -381,7 +402,11 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   `TestLuminel.corners`, first published under alpha.9's coordinates, so a machine holding the earlier alpha.9 kit
   failed to compile against it with no clue why (17 November 2026): a new public symbol in the kit raises it too.
   0.1.0-alpha.11 changes no API but how every light looks, the falloff and brightness the owner chose (section 5, 19
-  November 2026), so that a jar of either look says which it is.
+  November 2026), so that a jar of either look says which it is. 0.1.0-alpha.12 adds a segment's colour running
+  from one end to the other (`SegmentLight.colours`), standing in for blocks of a light level (`Light.standingInFor`)
+  and groups tied to a level (`LightOwner.group(Object)`, with `LightEngine.level()` on Luminel's side and the kit's
+  `enterLevel` and `leaveLevel`): three additions the first consumer asked for and reviewed as one release, so one
+  version (20 November 2026).
 - A compatibility gate (decided 15 November 2026): `luminel-api/api/luminel-api.api` holds the API's public and
   protected signatures, read from the compiled classes by the toolchain's javap with constants' values, a sealed
   class with what it permits and deprecations marked (javap's verbose text alone says them), each class's members
@@ -843,6 +868,21 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   | 1.21.1 NeoForge, Sable 2.0.6 | 0.93, 1.04 | 0.91, 1.02 | 0.52, 0.53 | 0.52, 0.54 |
 
   of what it lifts it at full (`stand-in-dim`).
+
+  A segment whose colour runs (20 November 2026) is packed in the light's four vec4s as they were, as a fifth would
+  make the lights' block 20 KB at 256 lights, past the 16 KB every GPU allows. Its colour holds the brighter end's
+  colour (by its brightest channel), and its second w, a cone's cosine no segment uses, the other end's bytes against
+  that brightest channel, never coarser than the colour's own bytes, with two bits above them: one marking the colour
+  as running, which makes the w 2 to 32 as a float, past any cosine and never a denormal a GPU might flush to 0, and
+  one saying which end is written (`LightBlocks.runningColours`, `luminelColourAlong`). The brighter end is the one
+  written as the shader knows neither the light's intensity nor its fade apart from its colour, so the other end must
+  be kept against something not black. Every shader reads a light's colour at its place (`colourAt`), a light of one
+  colour costing a compare. The colour's w now carries the light's fade, in 255 steps, where it carried its strength
+  (`LightBlocks.STAND_IN_FADE_STEPS`), and the shader takes the strength at a place from the colour there over that
+  fade and the brightness lights are drawn at (`LUMINEL_BRIGHTNESS`, 0.6): the same at full fade as the strength was,
+  within a step of 255 while fading, and following the colour along a running segment, for the undimmed delivery, the
+  replaced share and the weights of the reach alike. Veil's points each take the colour where they lie; a strip
+  facing one way is one of Veil's area lights, which has one colour, so it takes its middle's.
 
   A thin model's face keeps its own light too (17 November 2026, every tree). A consumer mod's strip is a bar a
   sixteenth of a block thick against its block's far side, its light along the bar's middle, a 32nd off that side,
@@ -2245,6 +2285,10 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   renderer's quads hold it. `spot` played on 1.21.11 NeoForge under the test pack, Photon and MakeUp, and on 1.21.1
   under the test pack: +187, +135, +127 and +184 under the spot; beside it 18, 0, 0 and 17, the test pack's bloom of
   the pool, where the point gave +109, +85, +104 and +108; with the test pack's include reading no cone, beside +109.
+  A segment's colour running (20 November 2026): version 3 adds each light's colour at its other end, linear, in words
+  17 to 19, so a light takes 20 words and the texture 41 rows; the include mixes it in by the stretch's nearest point
+  where the header says 3 or more, and reads it only for a stretch, while a version 2 include, stepping by the header's
+  words a light, draws such a segment in its first end's colour.
 - **Veil**: on 1.21.1, with Veil 4.3 up to 5 installed and Iris not installed at all (Veil adds no buffers whenever the
   mod id iris is loaded, pack or not), Veil's light renderer is a backend too: point lights, a segment as points half
   its reach apart, a facing light as an area light half a block behind it, or nearer where a solid block stands behind

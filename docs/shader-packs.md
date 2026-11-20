@@ -3,7 +3,7 @@
 A shader pack can light its world with Luminel's lights itself, so they pass through the pack's own lighting, fog,
 bloom and tone mapping like a torch's light. Luminel writes each frame's lights into a texture and the pack reads them
 through an include. Without this, Luminel could only paint over the pack's finished picture, so by default it draws
-nothing under a shader pack. This is version 2 of the contract.
+nothing under a shader pack. This is version 3 of the contract.
 
 ![A red and a blue light on the floor of a dark room](images/shader-pack.jpg)
 *Luminel's test pack draws a red and a blue light inside its own lighting, bloom and all.*
@@ -45,7 +45,7 @@ pixel tests at most 32 lights; define `LUMINEL_MOST_LIGHTS_A_PIXEL` lower before
 
 When the pack's `luminelLights` names `luminel:lights`, Luminel writes the texture before the level is drawn each
 frame, its own pass stays off, and mods are told light is drawn. Every kind of light reaches the pack, spot lights
-with their cones, but no shadows.
+with their cones and segments with their colour running from one end to the other, but no shadows.
 
 ## The texture
 
@@ -57,20 +57,22 @@ counts unsigned integers. Only the header sits at fixed places:
 | Word | Contents |
 |---|---|
 | 0 | magic, `0x4C4E4D4C` |
-| 1 | contract version, 2 |
+| 1 | contract version, 3 |
 | 2 | number of lights, at most 256 |
-| 3, 4 | first word of the lights, and words per light (17) |
+| 3, 4 | first word of the lights, and words per light (20) |
 | 5, 6, 7 | first word of the tiles, words per tile (9), and most lights per tile (32) |
 | 8, 9 | the tile grid's columns and rows |
 | 10 to 13 | the grid's rectangle in view slopes: least x, least y, most x, most y |
 | 14 to 25 | the view: a rotation (three columns) and a translation, from camera-relative positions to view space |
 | 26 | frame number |
 
-A light is 17 words, in Luminel's ranking order: one end (0 to 2), reach (3), the other end (4 to 6, the same as the
+A light is 20 words, in Luminel's ranking order: one end (0 to 2), reach (3), the other end (4 to 6, the same as the
 first for a point or spot light), intensity (7, as Luminel draws it: the light's own times 0.6), linear colour (8 to
-10), fade (11), the unit vector it faces, or zero (12 to 14), and the cosines of a spot light's outer and inner
-half-angles (15, 16), -1 for any other light. A spot light shines from its first end along the way it faces. Positions
-are relative to the camera, in world axes and blocks.
+10), fade (11), the unit vector it faces, or zero (12 to 14), the cosines of a spot light's outer and inner
+half-angles (15, 16), -1 for any other light, and the linear colour at the other end (17 to 19). A spot light shines
+from its first end along the way it faces. A segment's colour may run from one end to the other: a position takes the
+colour of the segment's point nearest it, mixed straight between the two ends' (the same for every other light).
+Positions are relative to the camera, in world axes and blocks.
 
 A tile is a count followed by up to 32 light indices, a byte each, four to a word, low byte first. To find a
 position's tile, transform `playerPos` by the header's view, divide `xy` by `max(-z, 1e-4)`, and place the result in
@@ -98,5 +100,6 @@ for personal use and MakeUp is LGPL 3.0; the copy stays on the player's machine.
 ## Not yet
 
 Shadows and a compile-time `#define LUMINEL` are not part of the contract yet. A change that would break existing
-packs will use a new texture name; `luminel:lights` only ever grows. The version 2 include reads version 1 textures
-too, while a version 1 include draws a spot light without its cone.
+packs will use a new texture name; `luminel:lights` only ever grows. The version 3 include reads version 1 and 2
+textures too, while a version 2 include draws a segment in its first end's colour and a version 1 include draws a spot
+light without its cone.

@@ -6,6 +6,7 @@ import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightPriority;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
+import dev.luminel.api.SegmentLight;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -107,6 +108,17 @@ class RankingTest {
         owner.group().add(PointLight.at(-3, 0, 0).colour(0x202020));
         owner.group().add(PointLight.at(3, 0, 0).colour(0xFFFFFF));
         assertEquals(Set.of(3.0), xs(TestEngine.frame(registry, 1, 0F)));
+    }
+
+    @Test
+    void aSegmentWhoseColourRunsRanksByItsBrighterEnd() {
+        owner.group().add(SegmentLight.between(-3, 0, -1, -3, 0, 1).colours(0x202020, 0xFFFFFF));
+        owner.group().add(PointLight.at(3, 0, 0).colour(0xC0C0C0));
+        assertEquals(Set.of(-3.0), xs(TestEngine.frame(registry, 1, 0F)), "white at one end wins over light grey");
+        LightRegistry darker = TestEngine.freshRegistry();
+        owner.group().add(SegmentLight.between(-3, 0, -1, -3, 0, 1).colours(0x202020, 0x808080));
+        owner.group().add(PointLight.at(3, 0, 0).colour(0xC0C0C0));
+        assertEquals(Set.of(3.0), xs(TestEngine.frame(darker, 1, 0F)), "mid grey at its brighter end loses");
     }
 
     @Test

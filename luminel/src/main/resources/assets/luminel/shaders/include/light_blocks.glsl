@@ -73,6 +73,12 @@ bool luminelMarkedParticle(vec4 seen) {
     return (Frame[1].z & LUMINEL_SCENE_MARKED) != 0 && abs(seen.a - LUMINEL_PARTICLE_MARK) < 0.5 / 255.0;
 }
 
+// A light's colour vec4 at a view-space position: at the nearest point of a segment whose colour runs, else as written
+// (luminelColourAlong).
+vec4 colourAt(int light, vec3 position) {
+    return luminelColourAlong(position, Lights[light * 4], Lights[light * 4 + 1], Lights[light * 4 + 2]);
+}
+
 // The light a tile's entry names, by its place in the lights' block.
 int listedLight(int entry) {
     return luminelListedLight(texelFetch(TileSampler, luminelTileTexel(entry), 0));

@@ -72,6 +72,11 @@ public class MovedLight implements DrawnLight {
     }
 
     @Override
+    public int endColour() {
+        return light.endColour();
+    }
+
+    @Override
     public float intensity() {
         return light.intensity();
     }

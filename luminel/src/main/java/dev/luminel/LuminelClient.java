@@ -114,7 +114,7 @@ public final class LuminelClient {
         iris = Iris.of(mods);
         sable = Sable.of(mods);
         packLights = new PackLights(mods::loaded);
-        registry = new LightRegistry(sable, LuminelClient::partialTick);
+        registry = new LightRegistry(sable, LuminelClient::partialTick, () -> Minecraft.getInstance().level);
         depthLights = new DepthLights(new DepthLightRenderer(), registry, sable::near);
         backends = Backends.make(mods, () -> packDeclaresContract, depthLights);
         selector = new BackendSelector(backends, config.preferredBackend());

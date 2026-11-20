@@ -1,6 +1,8 @@
-version 0.1.0-alpha.11
+version 0.1.0-alpha.12
 public final class dev.luminel.testkit.TestLuminel {
   public dev.luminel.testkit.TestLuminel dropAfterLights();
+  public dev.luminel.testkit.TestLuminel enterLevel(java.lang.Object);
+  public dev.luminel.testkit.TestLuminel leaveLevel();
   public dev.luminel.testkit.TestLuminel shown(dev.luminel.api.LightGroup, int, float);
   public dev.luminel.testkit.TestLuminel shown(dev.luminel.api.LightHandle, float);
   public dev.luminel.testkit.TestLuminel shown(float);

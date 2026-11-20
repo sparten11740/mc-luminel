@@ -1,6 +1,7 @@
 package dev.luminel.api;
 
 import dev.luminel.api.LightEngine.GroupSettings;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -15,9 +16,18 @@ import java.util.Objects;
  * <p>A group may be made, and given settings, on any thread until its first light, so a field made off the client's
  * main thread may hold {@code owner.group().lease(20)}; clearing or renewing it before then does nothing. Its lights,
  * and its settings and clearing after, belong to the client's main thread.
+ *
+ * <p>A group made for a level ({@link LightOwner#group(Object)}) places lights only while the client is in it, every
+ * call placing or clearing its lights doing nothing otherwise; once the client is in another level, for good.
  */
 public final class LightGroup {
     private final LightOwner owner;
+    /** The level its lights belong to, held weakly so a group kept by a mod keeps no level alive; null for any. */
+    private final WeakReference<Object> level;
+    /** Whether the client has been seen in another level than the group's, after which it places no light. */
+    private volatile boolean levelLeft;
+    /** Whether the client has been seen in the group's level, so that its leaving it is no mistake of the mod's. */
+    private volatile boolean levelSeen;
     /** Guards the settings, which may be given on any thread until the first light. */
     private final Object lock = new Object();
     /**
@@ -31,8 +41,10 @@ public final class LightGroup {
     private boolean added;
     private boolean setSome;
 
-    LightGroup(LightOwner owner) {
+    /** A group of the owner's, its lights belonging to that level, or to whichever the client is in for null. */
+    LightGroup(LightOwner owner, Object level) {
         this.owner = owner;
+        this.level = level == null ? null : new WeakReference<>(level);
     }
 
     /** A way a call places the group's lights: one by one, all at once, clearing them all, or a flash. */
@@ -49,13 +61,16 @@ public final class LightGroup {
      * Places a light and gives its handle. It takes the group's next index, the indices {@link #set(List)} counts by,
      * so give a group its lights by handles or by {@code set}, not both (the log says so once for the mod). Past
      * 4096 of a mod's lights, those farthest from the camera are kept but not drawn until the camera nears them; past
-     * 65,536 a light is not placed, its handle comes back removed, nothing is thrown and the log says so once.
+     * 65,536 a light is not placed, its handle comes back removed, nothing is thrown and the log says so once; so it
+     * comes back from a group whose level the client has left.
      */
     public LightHandle add(Light light) {
         Objects.requireNonNull(light, "light");
         LightEngine engine = placing(Way.ADD);
         LightHandle handle = new LightHandle();
-        engine.add(this, handle, light);
+        if (engine != null) {
+            engine.add(this, handle, light);
+        }
         return handle;
     }
 
@@ -68,7 +83,8 @@ public final class LightGroup {
      *
      * <p>It costs well under a microsecond a light, so give the whole list every tick without comparing lights first:
      * an unchanged light changes nothing. A group cleared meanwhile, by its lease or by leaving the level, takes the
-     * lights again as new. A list holding null is refused, changing nothing.
+     * lights again as new, but for one made for that level, which takes none. A list holding null is refused, changing
+     * nothing.
      */
     public void set(List<? extends Light> lights) {
         setInOrder(lights);
@@ -91,7 +107,10 @@ public final class LightGroup {
         for (Light light : lights) {
             inOrder.add(Objects.requireNonNull(light, "a light of those given"));
         }
-        placing(inOrder.isEmpty() ? Way.CLEAR : Way.SET).set(this, inOrder);
+        LightEngine engine = placing(inOrder.isEmpty() ? Way.CLEAR : Way.SET);
+        if (engine != null) {
+            engine.set(this, inOrder);
+        }
     }
 
     /**
@@ -106,7 +125,10 @@ public final class LightGroup {
         if (ticks < 1) {
             throw new IllegalArgumentException("A flash lasts at least one tick, not " + ticks);
         }
-        placing(Way.FLASH).flash(this, light, ticks);
+        LightEngine engine = placing(Way.FLASH);
+        if (engine != null) {
+            engine.flash(this, light, ticks);
+        }
     }
 
     /**
@@ -134,7 +156,10 @@ public final class LightGroup {
         if (beforeFirstLight()) {
             return;
         }
-        placing(Way.CLEAR).clear(this);
+        LightEngine engine = placing(Way.CLEAR);
+        if (engine != null) {
+            engine.clear(this);
+        }
     }
 
     /** Sets how the group's lights rank when there are more than can be drawn; groups start {@code NORMAL}. */
@@ -224,11 +249,15 @@ public final class LightGroup {
     }
 
     /**
-     * The engine for a call placing lights, its thread checked: the first such call hands it the settings given before,
-     * and a group given lights by both add and set since it last had none is logged once for its owner.
+     * The engine for a call placing lights, its thread checked, or null for a group whose level the client is not in:
+     * the first such call hands it the settings given before, and a group given lights by both add and set since it
+     * last had none is logged once for its owner.
      */
     private LightEngine placing(Way way) {
         LightEngine engine = LuminelApi.engine();
+        if (outOfLevel(engine)) {
+            return null;
+        }
         boolean mixed;
         synchronized (lock) {
             if (!handedOver) {
@@ -250,6 +279,26 @@ public final class LightGroup {
             owner.logMixingOnce();
         }
         return engine;
+    }
+
+    /**
+     * Whether the group was made for a level the client is not in now. Once the client is seen in another, or the
+     * level is forgotten, it stays so though the client come back to the object; while the client is in none, as
+     * between levels, it is so only until the client enters the group's. A group never seen in its level is logged
+     * once for its mod as it is left.
+     */
+    private boolean outOfLevel(LightEngine engine) {
+        if (level == null || levelLeft) {
+            return levelLeft;
+        }
+        Object own = level.get();
+        Object now = engine.level();
+        levelSeen |= own != null && own == now;
+        levelLeft = own == null || now != null && now != own;
+        if (levelLeft && !levelSeen) {
+            owner.logOtherLevelOnce(own);
+        }
+        return levelLeft || own != now;
     }
 
     @Override
