@@ -74,12 +74,15 @@ vec3 luminelNormal(vec3 centre, vec3 left, vec3 right, vec3 below, vec3 above) {
 // 0.05 blocks. Measured on walls seen askew, the 99.9th percentile of the tilt was 1.06 times this at 20 blocks.
 const float LUMINEL_DEPTH_TILT = 5.96e-8 / 0.1;
 // The cosine deficits (1 - cos) within which a rebuilt normal is taken wholly for the world axis nearest it, 3
-// degrees, and past which not at all, 10 degrees, near the camera; and the shares of the depth's tilt they grow to
-// farther off, half as much again and five times, so the noise's 99.9th percentile is always taken wholly.
+// degrees, and past which not at all, 10 degrees, near the camera; the shares of the depth's tilt they grow to
+// farther off, half as much again and five times, so the noise's 99.9th percentile is always taken wholly; and the
+// most they grow to, 15 and 25 degrees, so a free surface far off keeps its normal.
 const float LUMINEL_FACE_NORMAL_WHOLLY = 0.0013705;
 const float LUMINEL_FACE_NORMAL_NONE = 0.0151922;
 const float LUMINEL_FACE_TILT_WHOLLY = 1.5;
 const float LUMINEL_FACE_TILT_NONE = 5.0;
+const float LUMINEL_FACE_NORMAL_WHOLLY_MOST = 0.0340742;
+const float LUMINEL_FACE_NORMAL_NONE_MOST = 0.0936922;
 
 // A rebuilt view-space normal turned to the world axis nearest it, the more the nearer it lies: wholly within the
 // depth's noise there and not past a free surface's turn, so a block's face loses the hatching the depth's steps put in
@@ -91,9 +94,10 @@ vec3 luminelFaceNormal(vec3 normal, float reach, mat3 viewToWorld) {
     vec3 extent = abs(worldNormal);
     float nearest = max(max(extent.x, extent.y), extent.z);
     float tilt = LUMINEL_DEPTH_TILT * reach;
-    float wholly = max(LUMINEL_FACE_NORMAL_WHOLLY, 0.5 * tilt * tilt * LUMINEL_FACE_TILT_WHOLLY
-        * LUMINEL_FACE_TILT_WHOLLY);
-    float none = max(LUMINEL_FACE_NORMAL_NONE, 0.5 * tilt * tilt * LUMINEL_FACE_TILT_NONE * LUMINEL_FACE_TILT_NONE);
+    float wholly = clamp(0.5 * tilt * tilt * LUMINEL_FACE_TILT_WHOLLY * LUMINEL_FACE_TILT_WHOLLY,
+        LUMINEL_FACE_NORMAL_WHOLLY, LUMINEL_FACE_NORMAL_WHOLLY_MOST);
+    float none = clamp(0.5 * tilt * tilt * LUMINEL_FACE_TILT_NONE * LUMINEL_FACE_TILT_NONE, LUMINEL_FACE_NORMAL_NONE,
+        LUMINEL_FACE_NORMAL_NONE_MOST);
     vec3 axis = step(vec3(nearest), extent) * sign(worldNormal);
     return normalize(mix(normal, axis * viewToWorld, 1.0 - smoothstep(wholly, none, 1.0 - nearest)));
 }

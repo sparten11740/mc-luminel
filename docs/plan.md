@@ -1499,7 +1499,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   a binary hatching. The axis is taken wholly within 3 degrees and not past 10, smoothly between, those bounds growing
   farther off to 1.5 and 5 times the most one step of the depth tilts a normal there (2^-24 over twice the near
   plane, times the distance over a pixel's angle; the measured 99.9th percentile was 1.06 times it at 20 blocks), so a
-  wall at 40 blocks is taken wholly. Within the surface grid's 48 blocks only a pixel in a block with colours may be
+  wall at 40 blocks is taken wholly, though never past 15 and 25 degrees, so a free surface far off keeps its own.
+  Within the surface grid's 48 blocks only a pixel in a block with colours may be
   taken so (`luminelMayBeBlockFace`, its byte found a 16th along the view ray, which needs no normal, so the read
   waits on nothing: 0.1 ms in the strip room standing in, as the angle alone): an entity in the air, as a ship's block
   drawn where the world holds air, keeps its normal. A

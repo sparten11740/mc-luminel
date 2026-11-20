@@ -1030,7 +1030,8 @@ the build: change the example and its copy together, and the guide's prose with 
   blocks' room and `LUMINEL_SHIP_SHADOWS`). The body lights each pixel from its depth: it tries the lights round the
   camera and those its tile lists, takes its normal from its neighbours (`luminelNormal`) and turns it to the world
   axis nearest it where it lies within the depth's noise of one (`luminelFaceNormal`: wholly within 3 degrees and not
-  past 10, those growing farther off to 1.5 and 5 times the most a 24-bit depth's step tilts it; within 48 blocks
+  past 10, those growing farther off to 1.5 and 5 times the most a 24-bit depth's step tilts it, at most to 15 and
+  25 degrees; within 48 blocks
   only in a block with surface colours, `luminelMayBeBlockFace`, found along the view ray), so a block's face shows no
   hatching where a light grazes it and an entity in the air keeps its own, multiplies each light by the surface's own
   colour (the scene's copy divided by the game's light on the surface, `luminelSurface`, grown near the light's
