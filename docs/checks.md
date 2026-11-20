@@ -2542,3 +2542,11 @@ reading was taken against the lower room unlit under slabs, and there the wall's
 26.3 Fabric, under the bar. The full ceiling now reads its own room unlit first, as the
 trapdoors did: on 1.21.1 Fabric (8d881c0c) and 1.21.11 NeoForge (d43e9a84) a full block reads 0, 0, 0 and lit from
 under it +63, +78, +87, the same as slabs, and every other reading of the check stands.
+
+## The other nodes, Veil and Create on the owner's look, 20 Nov 2026
+
+`contraption`, played on 1.21.1 NeoForge with Create 6.0.10 on d43e9a84, failed: its lamp at reach 3, hung 1.5 over
+the arm's end as the pad's light hangs over the pad, lit the arm's end +15 against a bar of 23, as the falloff of 19
+November leaves a light of reach 3 0.15 of its old strength 1.5 under it. By the same rule as the pad's light, its
+reach goes from 3 to 6, which keeps 0.59 of the old strength there: the arm's end +60, and 0 where it was once the
+arm has turned 4.6 blocks away.

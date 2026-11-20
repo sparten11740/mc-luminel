@@ -472,7 +472,9 @@ the build: change the example and its copy together, and the guide's prose with 
   (before the falloff, the pad outside the cabin +17, under the table +146), and `ship-roof` with a ship volume not
   worked out again as the ship moves (+17 once the table had gone).
 - `contraption` lights its lamp as the guide has mods light theirs: from Create's movement behaviour for the block,
-  ticked on the client, a leased group following a pose built from the contraption's transform.
+  ticked on the client, a leased group following a pose built from the contraption's transform. The lamp reaches 6,
+  as the pad's light hung as high: the arm's end +60, and 0 where it was once the arm has turned (+15 at reach 3,
+  which the falloff of 19 November left under the bar).
 - `strip-room`: sixteen strips of reach 12 over light blocks along the walls of the `room` check's room, the camera
   inside: each holds a plane of the mask (`16 of 16 round the camera masked` in the status), five changes of colour
   work no volume out again, and the pass with them standing in and shadowed takes at most 3.3 times what it takes

@@ -26,7 +26,8 @@ final class ContraptionLamps implements InvocationHandler {
     /** How far over the middle of its block a lamp's light hangs, in blocks: 1.5 over the block's top. */
     private static final double LIGHT_OVER = 2;
     private static final int LIGHT_COLOUR = 0xFF0000;
-    private static final float LIGHT_REACH = 3;
+    /** How far a lamp's light reaches, in blocks: as far as the pad's light, which hangs as high over the pad. */
+    private static final float LIGHT_REACH = 6;
     /** How many ticks a lamp's light outlasts the last tick of its contraption. */
     private static final int LEASE_TICKS = 20;
 
