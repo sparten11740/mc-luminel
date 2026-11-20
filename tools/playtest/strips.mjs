@@ -1,5 +1,5 @@
 // The checks of how Luminel's renderer shades strips: the wall a strip ends at, a cove, a strip's housing, corners,
-// and a strip on a grey wall.
+// a strip on a grey wall, and a strip whose colour runs from one end to the other.
 import { must, send } from "../blockpilot.mjs";
 import {
   change, faceTheWall, fillBlocks, layPad, LIT, onFace, onPad, over, photograph, pos, readPoints, SETTLE, SPOT, STILL,
@@ -51,6 +51,23 @@ const GREY_STRIP_HALF = 2;
 const GREY_STRIP_REACH = 12;
 const GREY_SPOT_OVER = 0.35;
 const GREY_LIT = 53;
+// A strip hung before the wall's face, its colour running from red at its north end to blue at its south end: how far
+// before the face and how high over the pad, its half length and reach, and how far apart the spots read along the
+// face at its height lie, from end to end (each a hundredth on, as Blockpilot takes a whole coordinate for a block's
+// centre), in blocks.
+const GRADIENT_START = "ff0000";
+const GRADIENT_END = "0000ff";
+const GRADIENT_OFF = 0.5;
+const GRADIENT_HIGH = 1.5;
+const GRADIENT_HALF = 2.5;
+const GRADIENT_REACH = 4;
+const GRADIENT_STEP = 0.5;
+// The least the wall at each end leads by that end's colour (red less blue, or blue less red), and the least the
+// middle rises in each, 0-255; how far the middle's lead may lie from none, as a share of the lesser end's; and how
+// many times an even share of the change from end to end, past a flicker, one step along may take.
+const GRADIENT_LEADS = LIT;
+const GRADIENT_MIDDLE = 0.25;
+const GRADIENT_STEPPED = 2;
 
 /** A step adding a red strip between two points, facing up, of that reach. */
 function addStrip(name, from, to, reach, more = "") {
@@ -194,6 +211,39 @@ function checkGreyWall(node, start) {
   }
 }
 
+function checkGradient(node, start) {
+  const centre = layPad(node, start);
+  const face = Math.floor(centre[0]) + WALL_EAST;
+  const [x, y, z] = [face - GRADIENT_OFF, centre[1] + GRADIENT_HIGH, centre[2]];
+  const steps = Math.round(2 * GRADIENT_HALF / GRADIENT_STEP);
+  const spots = Object.fromEntries(Array.from({ length: steps + 1 },
+    (unused, at) => [`s${at}`, [face - SURFACE, y, z - GRADIENT_HALF + at * GRADIENT_STEP + SURFACE]]));
+  const strip = `luminel:light add gradient ${pos([x, y, z - GRADIENT_HALF])} ${pos([x, y, z + GRADIENT_HALF])} `
+    + `colour=${GRADIENT_START} endcolour=${GRADIENT_END} reach=${GRADIENT_REACH}`;
+  try {
+    faceTheWall(node, centre);
+    const dark = readPoints(node, "", spots, FACE_SPOT);
+    const lit = readPoints(node, strip, spots, FACE_SPOT);
+    photograph(node, "gradient");
+    const rise = (name, channel) => lit[name][channel] - dark[name][channel];
+    const leads = Object.keys(spots).map((name) => Math.round(rise(name, "r") - rise(name, "b")));
+    const middle = `s${steps / 2}`;
+    const [first, last, between] = [leads[0], leads.at(-1), leads[steps / 2]];
+    const along = leads.slice(1).map((lead, at) => leads[at] - lead);
+    const even = (first - last) / steps;
+    const told = `red less blue along the wall from the red end, a step of ${GRADIENT_STEP}: ${leads.join(" ")}`;
+    expect(first >= GRADIENT_LEADS && -last >= GRADIENT_LEADS,
+      "a strip whose colour runs from red to blue lights the wall red by its red end and blue by its blue end", told);
+    expect(Math.abs(between) <= GRADIENT_MIDDLE * Math.min(first, -last) && rise(middle, "r") >= GRADIENT_LEADS
+      && rise(middle, "b") >= GRADIENT_LEADS, "and the wall by its middle in both, mixed",
+      `the middle +${Math.round(rise(middle, "r"))} red, +${Math.round(rise(middle, "b"))} blue; ${told}`);
+    expect(along.every((step) => step >= -STILL && step <= GRADIENT_STEPPED * even + STILL),
+      "its colour changes along the wall without a step", `steps ${along.join(" ")}, an even one ${even.toFixed(1)}`);
+  } finally {
+    send(node, `?server fill ${wallBlocks(centre)} minecraft:air`);
+  }
+}
+
 export const CHECKS = [
   { name: "end", needs: ["drawing", "own-shading"], run: checkEnd,
     about: "a strip lying on the pad lights the wall it ends at" },
@@ -205,4 +255,6 @@ export const CHECKS = [
     about: "a strip flush in a corner lights both surfaces beside it brightest at the strip" },
   { name: "grey-wall", needs: ["drawing", "own-shading"], run: checkGreyWall,
     about: "a strip on a grey wall, its blocks giving off the game's light, lights the wall by it in its colour" },
+  { name: "gradient", needs: ["drawing"], run: checkGradient,
+    about: "a strip whose colour runs from red to blue lights a wall red, mixed and blue along it, without a step" },
 ];

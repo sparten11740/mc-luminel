@@ -162,6 +162,8 @@ public final class PlayTestCommands {
             .form(form -> form.keyword("op", "remove").arg("name", ArgType.WORD))
             .form(form -> form.keyword("op", "clear"))
             .option("colour", "a name (" + String.join(", ", Colours.names()) + ") or rrggbb; white unless given")
+            .option("endcolour", "a segment's colour at <to>, a name or rrggbb, its colour running from <at>'s; the"
+                + " same as colour unless given")
             .option("reach", "how far the light reaches, in blocks; " + Light.DEFAULT_REACH + " unless given",
                 ArgType.NUMBER)
             .option("intensity", "how bright, from 0 to 1; 1 unless given", ArgType.NUMBER)
@@ -180,6 +182,7 @@ public final class PlayTestCommands {
             .field("kind", "point, segment or spot")
             .field("at", "the point, the segment's first end or the spot")
             .field("to", "the segment's other end")
+            .field("end_colour", "the segment's colour at its other end, where its colour runs from the first's")
             .field("cone", "the spot's inner and outer cones, in degrees from its aim")
             .field("stands_in_for", "for a light told to stand in, how many blocks' game light it stands in for now")
             .field("in_range", "for a light told to stand in, whether it lies near enough the camera to stand in: in"
@@ -334,7 +337,7 @@ public final class PlayTestCommands {
             .group(HELP_GROUP)
             .form(form -> form.keyword("op", "start").arg("at", ArgType.POSITION))
             .form(form -> form.keyword("op", "stop"))
-            .help("from the next frame records, frame by frame, the colour, intensity and fade the light whose first"
+            .help("from the next frame records, frame by frame, the colours, intensity and fade the light whose first"
                 + " end lies at <at> is handed to the backend with, how many blocks it is handed standing in for,"
                 + " whether the backend showed it in the frame before rather than holding it back, and the client tick"
                 + " and partial tick the frame falls at; stop ends it and answers a row a frame, as its light was eased"
@@ -440,8 +443,7 @@ public final class PlayTestCommands {
         Position at = context.resolve(args.position("at"));
         Position to = args.has("to") ? context.resolve(args.position("to")) : null;
         try {
-            Light light = shapeOf(at, to, args, before);
-            light = light.colour(colour(args, before))
+            Light light = coloured(shapeOf(at, to, args, before), args, before)
                 .reach((float) args.numberOption("reach", before == null ? Light.DEFAULT_REACH : before.reach()))
                 .intensity((float) args.numberOption("intensity",
                     before == null ? Light.DEFAULT_INTENSITY : before.intensity()));
@@ -477,6 +479,25 @@ public final class PlayTestCommands {
         } catch (NumberFormatException | ArrayIndexOutOfBoundsException e) {
             throw new CommandException("bad_cone", cone);
         }
+    }
+
+    /**
+     * The light in the colour a call asks for, or the one {@code before} had, or white; a segment's colour running to
+     * the end colour asked for, or to its colour, or as {@code before}'s ran while neither is asked for.
+     */
+    private static Light coloured(Light light, Args args, Light before) throws CommandException {
+        int colour = colour(args, before);
+        if (!(light instanceof SegmentLight segment)) {
+            return light.colour(colour);
+        }
+        String end = args.option("endcolour");
+        int endColour = colour;
+        if (end != null) {
+            endColour = parsedColour(end);
+        } else if (args.option("colour") == null && before instanceof SegmentLight earlier) {
+            endColour = earlier.endColour();
+        }
+        return segment.colours(colour, endColour);
     }
 
     /** The colour a call asks for, or the one {@code before} had, or white. */
@@ -790,8 +811,11 @@ public final class PlayTestCommands {
             case SpotLight spot -> fields.put("kind", "spot").put("at", List.of(spot.x(), spot.y(), spot.z()))
                 .put("cone", List.of((double) spot.innerAngle(), (double) spot.outerAngle()));
         }
-        fields.put("colour", String.format("%06x", light.colour()))
-            .put("reach", (double) light.reach())
+        fields.put("colour", String.format("%06x", light.colour()));
+        if (light instanceof SegmentLight segment && segment.endColour() != segment.startColour()) {
+            fields.put("end_colour", String.format("%06x", segment.endColour()));
+        }
+        fields.put("reach", (double) light.reach())
             .put("intensity", (double) light.intensity());
         if (light.hasFacing()) {
             fields.put("facing", List.of(light.facingX(), light.facingY(), light.facingZ()));

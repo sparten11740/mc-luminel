@@ -398,6 +398,13 @@ the build: change the example and its copy together, and the guide's prose with 
   carpet read +165. `corner`: +49, +39 and +11 from the edge out; a strip lifted along its facing lit both surfaces
   brightest a quarter of a block out (+70, +84, +31). `grey-wall`: +67; light only multiplied by the wall's own colour,
   which the strip's game light lets the renderer know, raised it by 43 against a bar of 90.
+- `gradient`: a segment of reach 4 hung half a block before the `walls` wall, 1.5 over the pad, running from red at
+  its north end to blue at its south end over 5 blocks, the face read every half block at its height (a hundredth on,
+  as Blockpilot takes a whole coordinate for a block's centre): red less blue +81 to +82 by the red end, falling 18 to
+  22 a step to -82 to -84 by the blue end, the middle +55 red and +55 or +56 blue (1.21.11, 26.3, 1.21.1 with Sable);
+  under the test pack 190 to -148, steps 19 to 63. With the end colour left unread it reads red throughout (82 to 111)
+  and fails. Under `--backend veil` it runs 34 to -35 without a step but fails on brightness alone, the middle +15 red
+  and +16 blue, as Veil's light runs dimmer.
 - `stand-in`: the pad beside the strip reads blueness +16 and red 186 lit plainly, against -9 and 177 by the game's
   light alone; standing in, blueness 83 and red 108. `stand-in-warm`: red over blue +20 against +16, where the strip's
   own hue screened over the moonlit pad read cooler (-2 against +16), and a light at par giving back less than it took
@@ -436,6 +443,14 @@ the build: change the example and its copy together, and the guide's prose with 
   reach 12 judged by its own channel, as a red light standing in for warm light at 0.6 reads darker (8.9 against 9.8
   at level 6); 7.2 to 9.2 of 255, at most 0.3 brighter a level down, where it read 47 at level 0 and 21 to 33 at level
   6 before.
+- `gradient-stands-in`: the `stand-in` strip over its five light blocks of level 12, standing in, red to blue: red
+  less blue 44, -43 and -129 a block south of its red end, middle and blue end, and 23, -47 and -118 three blocks south
+  on 1.21.11 (41, -46, -132 and 20, -51, -122 on 26.3; 47, -35, -116 and 26, -38, -101 on 1.21.1 with Sable); the
+  moonlight casts every spot blue, so the middle is held to the ends' mean, within 0.15 of their span. Then light blue
+  to a quarter of it: each end reads within STILL of a strip of that end's one colour standing in, within 2 played (the
+  dark end a block south 70 85 137 against 69 84 135 on 1.21.11), as a chase's dark tail looks as a dark strip would.
+  With the strength standing in taken from the brighter end the dark end read 101 150 217 against 69 84 135, and with
+  the end colour left unread red less blue 47, 53 and 46 (1.21.11); both fail.
 - `block-lights`: blue over red -7 to 92; a mistake in the pack's file is logged with the pack and line 6. `--shots`
   keeps fourteen of vanilla's glowing blocks with the built-in pack off and on, and `entity-lights` a night scene: the
   player with a torch, a blaze, a magma cube, a burning zombie, an allay, a glow squid in a pool and dropped items.
@@ -585,10 +600,11 @@ the build: change the example and its copy together, and the guide's prose with 
   holds its copies of the main target (freed five seconds after the last lit frame), `sable`, whether Sable's ships are
   read, `ships`, how many the last frame saw near the camera, `ship_grids`, how many ships'
   grids are kept, `ship_blocks`, the blocks that stop light they hold, and `ship_shadows`, whether the blocks of ships
-  stop light); `luminel:light add|move <name> <x,y,z> [<x,y,z>] [colour=] [reach=] [intensity=] [facing=] [aim=]
-  [cone=] [standin=on|off]`, a point, a segment or, given an aim or a cone (`cone=inner,outer` in degrees), a spot by a
-  name the script chooses, standing in for the game light of the blocks it lies in if told to (`move` keeps what it is
-  not given), `luminel:light remove <name>` and `luminel:light clear`;
+  stop light); `luminel:light add|move <name> <x,y,z> [<x,y,z>] [colour=] [endcolour=] [reach=] [intensity=]
+  [facing=] [aim=] [cone=] [standin=on|off]`, a point, a segment, its colour running to `endcolour` at its second end
+  if given, or, given an aim or a cone (`cone=inner,outer` in degrees), a spot by a name the script chooses, standing
+  in for the game light of the blocks it lies in if told to (`move` keeps what it is not given),
+  `luminel:light remove <name>` and `luminel:light clear`;
   `luminel:lights`, a row for each, with `stands_in_for`, how many blocks a light told to stand in stands in for, and
   `in_range`, whether it is within range of standing in;
   `luminel:shapes`, every block state walked through the shapes the grids name: how many states and shapes against
@@ -620,7 +636,7 @@ the build: change the example and its copy together, and the guide's prose with 
   standing upright, in another colour if given, with a square of the colour `above` a block over each, added first;
   and
   `luminel:watch start <x,y,z>` and `luminel:watch stop`, the second answering a row for each frame between
-  them with the colour, intensity and fade the light at that place was handed to the backend with, how many blocks it
+  them with the colours, intensity and fade the light at that place was handed to the backend with, how many blocks it
   was handed standing in for (`stands_in`), whether the backend showed it the frame before (`showed`), and the client
   tick and partial tick of the frame (`LuminelClient.watchFrames`); and `luminel:packs on|off <pack>`, turning the
   resource packs whose id holds that on or off as the resource pack screen does, and `luminel:packs reload`, loading the

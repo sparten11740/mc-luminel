@@ -1,6 +1,7 @@
 // The checks of lights standing in for their blocks' game light: in their own colour, warm white, fading, facing
 // away from a wall, dim along a wall they graze, in a dim room, over a glowing block's own faces, beside text the
-// game draws full-bright, and the hue of the nearest light's blocks where their game light is left.
+// game draws full-bright, the hue of the nearest light's blocks where their game light is left, and a strip whose
+// colour runs from one end to the other.
 import { must, send } from "../blockpilot.mjs";
 import {
   buildRoom, change, FACE_CAMERA_HIGH, faceTheWall, FADE_BETWEEN, FADE_GONE_BY, FADE_SAMPLES, fillBlocks, layPad,
@@ -121,6 +122,20 @@ const SIGN_CAMERA_OFF = 1.7;
 const SIGN_RED = "ff0000";
 const SIGN_RED_HALF = "800000";
 const SIGN_GREEN_LESS = 20;
+
+// The light-blue strip on the pad standing in with its colour running from end to end: red to blue, then light blue
+// to this share of it, a chase's tail; the spots beside it, at its first end, its middle and just past its second end
+// (each a hundredth east, as Blockpilot takes a whole coordinate for a block's centre), so many blocks south of it.
+const GRADIENT_RED = "ff3030";
+const GRADIENT_BLUE = "3030ff";
+const GRADIENT_TAIL = 0.25;
+const GRADIENT_SOUTH = [1, 3];
+// The least the ends' spots lie apart in their lead (red less blue), 0-255, the moonlight casting all of them blue;
+// and how far the middle's lead may lie from the ends' mean, as a share of that. Each end of the tail must read within
+// this, in every channel, of a strip of that end's one colour standing in.
+const GRADIENT_APART = 60;
+const GRADIENT_MIDDLE = 0.15;
+const GRADIENT_AS_ONE = STILL;
 
 // The provenance check: a stone wall this far north of the pad's centre, its half length and height, in blocks; two
 // runs of strip standing in for light blocks of STRIP_BLOCK_LIGHT, red and cyan, each this long; how far west and east
@@ -735,6 +750,58 @@ function checkStandInProvenance(node, start) {
   }
 }
 
+/** The spots beside the strip on the pad, at its first end, middle and second end, each distance south of it. */
+function alongStrip(centre) {
+  const spots = {};
+  for (const south of GRADIENT_SOUTH) {
+    spots[`first${south}`] = onPad(centre, -STAND_IN_HALF - 0.5 + SURFACE, south);
+    spots[`middle${south}`] = onPad(centre, 0, south);
+    spots[`second${south}`] = onPad(centre, STAND_IN_HALF + 0.5 + SURFACE, south);
+  }
+  return spots;
+}
+
+function checkGradientStandsIn(node, start) {
+  const centre = layPad(node, start);
+  const { cells, ends } = standInStrip(centre);
+  const spots = alongStrip(centre);
+  const lead = (seen) => Math.round(seen.r - seen.b);
+  const shown = (seen) => ["r", "g", "b"].map((channel) => Math.round(seen[channel])).join(" ");
+  const strip = (colours) => `luminel:light move strip ${ends} ${colours}; wait ${STAND_IN_SETTLE}`;
+  const tail = scaled(STAND_IN_COLOUR, GRADIENT_TAIL);
+  try {
+    fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
+    must(node, `luminel:light add strip ${ends} colour=${GRADIENT_RED} endcolour=${GRADIENT_BLUE} `
+      + `reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 standin=on`);
+    const running = readSteady(node, `wait ${STAND_IN_SETTLE}`, spots);
+    photograph(node, "gradient-stands-in");
+    const placed = must(node, "luminel:lights").rows.find((row) => row.name === "strip");
+    expect(placed.stands_in_for === 2 * STAND_IN_HALF + 1, "a strip whose colour runs stands in for its blocks",
+      `${placed.stands_in_for} blocks; ${must(node, "luminel:status").standing_in}`);
+    for (const south of GRADIENT_SOUTH) {
+      const [first, middle, second] = ["first", "middle", "second"].map((end) => lead(running[`${end}${south}`]));
+      expect(first - second >= GRADIENT_APART
+        && Math.abs(middle - (first + second) / 2) <= GRADIENT_MIDDLE * (first - second),
+        `standing in, a strip running red to blue turns its blocks' light ${south} south of it red, mixed and blue`
+        + " along it", `red less blue ${first} by the red end, ${middle} by the middle, ${second} by the blue end`);
+    }
+    const tailing = readSteady(node, strip(`colour=${STAND_IN_COLOUR} endcolour=${tail}`), spots);
+    const bright = readSteady(node, strip(`colour=${STAND_IN_COLOUR}`), spots);
+    const dark = readSteady(node, strip(`colour=${tail}`), spots);
+    const apart = (one, other) => Math.max(...["r", "g", "b"].map((channel) => Math.abs(one[channel]
+      - other[channel])));
+    for (const south of GRADIENT_SOUTH) {
+      const [head, end] = [`first${south}`, `second${south}`];
+      expect(apart(tailing[head], bright[head]) <= GRADIENT_AS_ONE && apart(tailing[end], dark[end]) <= GRADIENT_AS_ONE,
+        `standing in, a strip running from light blue to a quarter of it reads ${south} south of each end as a strip`
+        + " of that end's one colour", `by the bright end ${shown(tailing[head])} against ${shown(bright[head])}, by `
+        + `the dark end ${shown(tailing[end])} against ${shown(dark[end])}`);
+    }
+  } finally {
+    send(node, `?server fill ${cells} minecraft:air`);
+  }
+}
+
 export const CHECKS = [
   { name: "stand-in", needs: ["drawing", "stand-ins"], run: checkStandIn,
     about: "a light standing in for its blocks' game light shows in its own colour, not pale over their warm white" },
@@ -760,6 +827,9 @@ export const CHECKS = [
     about: "a glowing block's light standing in leaves the block's own faces as the game lights them" },
   { name: "stand-in-provenance", needs: ["drawing", "stand-ins", "shadows"], run: checkStandInProvenance,
     about: "where their game light is left, a surface takes the hue of the nearer run's blocks, not the runs' mix" },
+  { name: "gradient-stands-in", needs: ["drawing", "stand-ins"], run: checkGradientStandsIn,
+    about: "a strip whose colour runs, standing in, turns its blocks' light to the colour by each part of it, a"
+      + " chase's dark tail as a dark strip would" },
   { name: "stand-in-first", needs: ["drawing", "stand-ins"], run: checkStandInFirst,
     about: "a light standing in never lights its own block's faces, from the first frame it is placed" },
 ];

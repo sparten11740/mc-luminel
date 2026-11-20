@@ -63,6 +63,7 @@ final class WatchedFrames implements LuminelClient.FrameWatcher {
             .put("tick", game.level == null ? -1 : game.level.getGameTime())
             .put("partial", (double) partialTick)
             .put("colour", String.format("%06x", light.colour()))
+            .put("end_colour", String.format("%06x", light.endColour()))
             .put("intensity", (double) light.intensity())
             .put("fade", (double) light.fade())
             .put("stands_in", light.standInBlocks().length);
