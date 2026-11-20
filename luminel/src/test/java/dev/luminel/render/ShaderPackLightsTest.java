@@ -84,7 +84,7 @@ class ShaderPackLightsTest {
         assertBits(-3F, pack.floatAt(at + 2));
         assertBits(6F, pack.floatAt(at + 3));
         assertBits(-7.5F, pack.floatAt(at + 6));
-        assertBits(0.75F, pack.floatAt(at + 7));
+        assertBits(0.75F * LightBlocks.BRIGHTNESS, pack.floatAt(at + 7));
         assertBits(1F, pack.floatAt(at + 8));
         assertEquals(0.2158605F, pack.floatAt(at + 9), 1e-6F, "the colour's green with the sRGB curve taken off");
         assertBits(0F, pack.floatAt(at + 10));

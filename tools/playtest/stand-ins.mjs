@@ -58,10 +58,11 @@ const DIM_WITHIN = 0.15;
 // light lies inside the bars of its own thin model, and the carpet's top, in blocks.
 const OWN_FACE_OVER = 1 / 32;
 const CARPET_TOP = 1 / 16;
-// The dim room's red strip, facing down: its height over the floor, half length and reach, in blocks.
+// The dim room's red strip, facing down: its height over the floor, half length and reach, in blocks (12, keeping 0.56
+// of the strength 6 gave the blackstone before the falloff of 19 November).
 const DIM_ROOM_STRIP_HIGH = 2;
 const DIM_ROOM_STRIP_HALF = 2;
-const DIM_ROOM_REACH = 6;
+const DIM_ROOM_REACH = 12;
 // The game light levels its cells give off in turn, at each brightness setting (the option's gamma).
 const DIM_ROOM_LEVELS = [0, 2, 4, 6];
 const DIM_ROOM_BRIGHTNESS = { default: 0.5, Moody: 0 };
@@ -82,12 +83,13 @@ const OWN_GLOW_REACH = 15;
 const OWN_GLOW_BESIDE = 1;
 const BESIDE_BLUER = 30;
 // The first-frames check's lit candle cake, a low block giving off light: how high its icing lies and how far over
-// it, in its own block, a red light hangs, the light's reach, where on the icing it is read (off the candle) and how
-// far round, in blocks; how many ticks it is sampled once placed and once removed, and how often it is placed again.
+// it, in its own block, a red light hangs, the light's reach (12, keeping 0.56 of the strength 6 gave the pad beside
+// before the falloff of 19 November), where on the icing it is read (off the candle) and how far round, in blocks; how
+// many ticks it is sampled once placed and once removed, and how often it is placed again.
 const CAKE = "candle_cake[lit=true]";
 const CAKE_HIGH = 0.5;
 const CAKE_LIGHT_OVER = 0.25;
-const CAKE_REACH = 6;
+const CAKE_REACH = 12;
 const CAKE_READ_OFF = 0.25;
 const CAKE_SPOT = 0.1;
 const FIRST_SAMPLES = 4;
@@ -444,12 +446,17 @@ function texelSpots(at) {
     [`t${column}_${row}`, [x + east, y, z + south]])));
 }
 
-/** A texture's contrast in a reading of its texels: their brightnesses' deviation over their mean, and that mean. */
+/**
+ * A texture's contrast in a reading of its texels: their brightnesses' deviation over their mean, that mean, and their
+ * mean red.
+ */
 function contrast(reading, spots) {
-  const lumas = Object.keys(spots).map((name) => reading[name].luma);
+  const names = Object.keys(spots);
+  const lumas = names.map((name) => reading[name].luma);
   const mean = lumas.reduce((sum, luma) => sum + luma, 0) / lumas.length;
   const deviation = Math.sqrt(lumas.reduce((sum, luma) => sum + (luma - mean) ** 2, 0) / lumas.length);
-  return { mean, contrast: deviation / mean };
+  const red = names.reduce((sum, name) => sum + reading[name].r, 0) / names.length;
+  return { mean, contrast: deviation / mean, red };
 }
 
 /** The dim room at one game light level: the blackstone's texels and the white floor alone and under the strip. */
@@ -464,10 +471,13 @@ function dimRoomAt(node, level, strip, spots) {
   return { level, alone: contrast(alone, spots.texels), under: contrast(under, spots.texels), whiteAlone, whiteUnder };
 }
 
-/** Whether the blackstone kept its texture at every level, and read no brighter under the strip at a lower level. */
+/**
+ * Whether the blackstone kept its texture at every level, lit by the strip in its own red (in brightness a red light
+ * standing in for warm game light may read darker), and read no brighter under the strip at a lower level.
+ */
 function dimRoomHeld(rows, best) {
   const kept = rows.every(({ alone, under }) => under.contrast >= TEXTURE_KEPT[0] * best
-    && under.contrast <= TEXTURE_KEPT[1] * best && under.mean > alone.mean);
+    && under.contrast <= TEXTURE_KEPT[1] * best && under.red > alone.red);
   const falling = rows.every((row, at) => at === 0 || rows[at - 1].under.mean <= row.under.mean + DIM_ROOM_RISE);
   return kept && falling;
 }
@@ -495,7 +505,7 @@ function checkDimRoom(node, start) {
         + "a strip over it, and reads no brighter the dimmer the game's light",
         rows.map(({ level, alone, under }) => `level ${level}: contrast ${alone.contrast.toFixed(2)} alone, `
           + `${under.contrast.toFixed(2)} under the strip, brightness ${alone.mean.toFixed(1)}, `
-          + `${under.mean.toFixed(1)}`).join("; "));
+          + `${under.mean.toFixed(1)}, red ${alone.red.toFixed(1)}, ${under.red.toFixed(1)}`).join("; "));
       if (brightness === DIM_ROOM_WHITE_AT.brightness) {
         const { whiteAlone, whiteUnder } = rows.find(({ level }) => level === DIM_ROOM_WHITE_AT.level);
         const redder = Math.round(tint(whiteUnder, "r") - tint(whiteAlone, "r"));

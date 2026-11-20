@@ -22,7 +22,7 @@ function checkInWorld(node) {
 /** A light of that colour over the pad's centre tints its spot, not one past its reach, and nothing once removed. */
 function lightsAndGoes(node, colour, centre) {
   const channel = colour === "red" ? "r" : "b";
-  const spots = { lit: centre, control: onPad(centre, CONTROL_OFF) };
+  const spots = { lit: centre, control: onPad(centre, 0, CONTROL_OFF) };
   const before = read(node, "", spots);
   const lit = read(node, addLight(colour, over(centre, LIGHT_HEIGHT), colour), spots);
   tellStatus(node);

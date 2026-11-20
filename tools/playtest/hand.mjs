@@ -11,7 +11,7 @@ const WOOL = "0.8,0.8,0.9,0.87";
 // A light this far behind the player or before them, south or north of the eye, within its reach; one this far north
 // over the pad, whose reach ends short of the eye.
 const NEAR = 1.5;
-const BEYOND = 5;
+const BEYOND = 7;
 // The wait once the wool is in hand, the hand raising it over some ticks, and once a light block's light has spread.
 const RAISED = "30t";
 // A light-blue light at the eye standing in for a light block there: the block's level, the light's colour, the wait

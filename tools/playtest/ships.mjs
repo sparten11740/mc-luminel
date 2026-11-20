@@ -26,18 +26,20 @@ const CABIN_TURN = 45;
 // How far the floor's tint under the light posed by the ship may stray from that under the light given in the plot,
 // as a share of it. Posed but not known to be aboard, it was lit as a light in the open world (+77 against +196).
 const CABIN_POSED_LIKE = 0.1;
-// The table: its top's half width and legs' height, its light's height over it and reach, the spot past its edge,
-// how far west it is moved, and the camera looking under it, east of the light and over the pad, in blocks.
+// The table: its top's half width and legs' height, its light's height over it and reach (32, keeping 0.55 to 0.63 of
+// the strength 16 gave the spots before the falloff of 19 November), the spot past its edge, just past its shadow, how
+// far west it is moved, and the camera looking under it, east of the light and over the pad, in blocks.
 const TABLE_HALF = 2;
 const TABLE_LEGS = 2;
 const TABLE_LIGHT = 2;
-const TABLE_REACH = 16;
+const TABLE_REACH = 32;
 const TABLE_EDGE = 7.5;
 const TABLE_MOVE = 4;
 const TABLE_CAMERA_EAST = 9.5;
 const TABLE_CAMERA_HEIGHT = 1.2;
-// The least the pad past the table's edge reddens, near the end of the light's reach.
-const EDGE_LIT = 20;
+// The least the pad past the table's edge reddens: 20 before the falloff of 19 November, times the 0.63 of its strength
+// the light keeps there.
+const EDGE_LIT = 13;
 // The arm a bearing turns: its smooth quartz's distance from the axis and height, in blocks; the motor's rpm (0.3
 // degrees a tick each) and run, about a quarter turn; the bearing's mode never placing blocks back, so the arm rests.
 const ARM = 3;

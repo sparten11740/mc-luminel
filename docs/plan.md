@@ -380,6 +380,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   section 3). 0.1.0-alpha.9 adds `LitQuads.room` (section 3). 0.1.0-alpha.10 changes no API but holds the test kit's
   `TestLuminel.corners`, first published under alpha.9's coordinates, so a machine holding the earlier alpha.9 kit
   failed to compile against it with no clue why (17 November 2026): a new public symbol in the kit raises it too.
+  0.1.0-alpha.11 changes no API but how every light looks, the falloff and brightness the owner chose (section 5, 19
+  November 2026), so that a jar of either look says which it is.
 - A compatibility gate (decided 15 November 2026): `luminel-api/api/luminel-api.api` holds the API's public and
   protected signatures, read from the compiled classes by the toolchain's javap with constants' values, a sealed
   class with what it permits and deprecations marked (javap's verbose text alone says them), each class's members
@@ -645,6 +647,25 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   delivered past its blocks'. The share taken out on a surface is now what the lights give back screened in, channel
   by channel (`luminelStandInScreenedReplaced`, a quadratic in it); particles and the hand, which add their lights as
   they are, take it out linearly (`luminelStandInReplaced`).
+- **Falloff and brightness, the owner's choice** (19 November 2026, every tree, no setting): in a room with three runs
+  standing in, red, cyan and orange, every wall read one cream where the owner expected each to take its nearest
+  run's colour. The falloff at 1 counted a far light nearly as much as a near one, and at full brightness the walls
+  ran into the headroom's white. From a grid of stills of falloffs and brightnesses he chose the one fading fastest at
+  60%: `LUMINEL_DISTANCE_FALLOFF` 16, a light keeping 11% of its strength halfway to its reach, and each light drawn
+  at 0.6 of its colour and intensity (`LightBlocks.BRIGHTNESS`, the shader-pack texture's intensity too, and Veil's
+  lights, still matched to ours halfway to the reach, handed 0.9 times their intensity where it was 3.6, and so 0.87 of
+  ours a quarter of the way), its strength for standing in unscaled, so a light replaces only
+  part of its blocks' game light and what is left takes the hue of the nearest light's blocks
+  (`luminelStandInProvenance`). A light standing in recolours that leftover as far as 8 times its falloff, so now
+  wholly out to about half its reach where it was three quarters; the stills were drawn so. What it costs: every light
+  is dimmer; the play checks' standard light, reach 3 at 1.5 over the pad, tinted it +13 where it gave +88, so the
+  checks' lights reach far enough to keep 0.55 to 0.6 of their old strength where they are read, and a bar that sat on
+  a reading is the old one times the share the falloff leaves there (docs/checks.md, 19 November). `owners-room` plays
+  the owner's room: on the look before, its walls read cream and it fails. Lights standing in cost more, as a light
+  replaces only part of its blocks' share on more pixels, where the pass sums every light's reach a second time: by the
+  pass's timer on 1.21.11 the strip room standing in 3.05 ms against 4.0 (3.29 with the stand-in fixes alone), the lag
+  scene's four strips 1.6 against 1.95 (1.75); lights not standing in cost the same. The owner chose the look for how
+  it looks; that second pass is the next to make cheaper.
 - **Lights of many colours** (17 November 2026, at the owner's request, every tree): screened into one another, six
   coloured strips left a closed room pastel. A consumer measured each wall at 0.55 to 0.84 of full saturation under
   its own strip and 0.28 to 0.39 under all six; the hall of the `colours` check reads the same way. Three ways of

@@ -8,31 +8,35 @@ import {
 } from "./pad.mjs";
 import { expect, RUN, skip } from "./run.mjs";
 
-// The room's red light west of its centre and blue east, beyond each other's reach, and its control spot south,
-// past both reaches yet in the picture, in blocks.
-const ROOM_LIGHT_OFF = 2.5;
-const ROOM_CONTROL_OFF = 2;
+// The room's red light west of its centre and blue east, beyond each other's reach, their reach, short of the pad's
+// lights' so the room holds a spot past both, and its control spot south, past both reaches yet on the floor, in
+// blocks.
+const ROOM_LIGHT_OFF = 3;
+const ROOM_REACH = 5;
+const ROOM_CONTROL_OFF = 4;
 // The light beside the wall, over the pad's centre half a block from its face: its reach, and how far west and east of
 // it the spots either side of the wall lie, in blocks.
-const WALL_REACH = 6;
+const WALL_REACH = 16;
 const WALL_SPOT_OFF = 2.5;
 // The least the spot east of the wall rises with nothing stopping the light: it reads dimmer than the western spot at
-// the same distance (+34 against +75 on 1.21.11 NeoForge, with or without the grid), so it is held below LIT.
-const EAST_LIT = 20;
+// the same distance (+34 against +75 on 1.21.11 NeoForge, with or without the grid), so it is held below LIT: 20 before
+// the falloff of 19 November times the share of its strength the light keeps there (0.78 at reach 16 of reach 6).
+const EAST_LIT = 15;
 // A strip on the wall's western face, facing out: its height over the pad, half length and reach, in blocks.
 const STRIP_HEIGHT = 2;
 const STRIP_HALF = 2;
-const MOUNTED_REACH = 4;
+const MOUNTED_REACH = 8;
 // A lamp block of white concrete with a light inside: how far west of the centre it stands, and the spot beside it
 // east of its centre, in blocks.
 const LAMP_WEST = 3;
 const LAMP_SPOT_EAST = 1;
 // Glass: the wall's blocks, the white light hung where `walls` hangs its own; how much redder than the open pad the
-// spot past red glass reads and the share of the open pad's rise in red it keeps; the share of every channel's rise
-// clear glass keeps; the windows photographed and the camera east of the wall, its place from the pad's centre.
+// spot past red glass reads (10 before the falloff of 19 November, times the light's share there as EAST_LIT) and the
+// share of the open pad's rise in red it keeps; the share of every channel's rise clear glass keeps; the windows
+// photographed and the camera east of the wall, its place from the pad's centre.
 const RED_GLASS = "red_stained_glass";
 const RED_PANE = "red_stained_glass_pane";
-const GLASS_REDDER = 10;
+const GLASS_REDDER = 8;
 const GLASS_KEEPS_RED = 0.7;
 const CLEAR_KEEPS = 0.9;
 const WINDOWS = ["red", "blue", "green"];
@@ -54,10 +58,11 @@ const WARM_LEFT = 8;
 // doorway through the wall, a block wide and as high, in line with it, and the spots read past it along its
 // line, from its centre and how far round, in blocks: each must keep the hue it has through the same doorway in clear
 // glass, its redness and blueness within STILL, and its blue raised over the block's light alone by DOORWAY_BLUER,
-// 0-255, as the light turns that light to its hue; with the doorway shut the red glass reddens those from
-// DOORWAY_PAST_WALL on by GLASS_REDDER, where the camera sees the pad past the wall's top and not the glass.
+// 0-255, as the light turns that light to its hue (20 before the falloff of 19 November, times the share of its
+// strength a light keeps at the nearest spot, 0.68 at reach 16 of reach 6); with the doorway shut the red glass reddens
+// those from DOORWAY_PAST_WALL on by GLASS_REDDER, where the camera sees the pad past the wall's top and not the glass.
 const DOORWAY_COLOUR = "e8f0ff";
-const DOORWAY_BLUER = 20;
+const DOORWAY_BLUER = 14;
 const DOORWAY_SPOTS = [1.75, 2, 2.25, 2.5, 2.75, 3, 3.25, 3.5, 3.75, 4, 4.25];
 const DOORWAY_SPOT = 0.06;
 const DOORWAY_PAST_WALL = 2.25;
@@ -78,7 +83,7 @@ const BLINK_STRIP_LEVEL = 12;
 const PART_HALF = 2;
 const PART_CEILING = 3;
 const PART_LIGHT_HIGH = 2;
-const PART_REACH = 8;
+const PART_REACH = 16;
 const PART_ABOVE = 3.7;
 const PART_UNDER_CEILING = [0.1, 0.3, 0.6];
 const PART_BELOW = PART_CEILING - PART_UNDER_CEILING[0];
@@ -99,8 +104,9 @@ const HATCH = "oak_trapdoor[facing=north,half=bottom,open=false]";
 // A door in the wall east of the pad's centre, its plate along the wall's west face, the light so far west of that face
 // and so high, the spot so far east of the wall's other face, one on the pad within the door's block so far east of
 // the west face, past the plate, and the camera so far east of the east face and so high, as the wall hides the pad by
-// it from over the pad's centre; the light block a light standing in there stands in for, and the least it must redden
-// what the game's light leaves past the closed door over that light alone, 0-255; in blocks.
+// it from over the pad's centre; the light block a light standing in there stands in for, how long its light without
+// that block may take to be worked out, and the least it must redden what the game's light leaves past the closed door
+// over that light alone, 0-255; in blocks.
 const DOOR_LIGHT_WEST = 0.5;
 const DOOR_LIGHT_HIGH = 1.8;
 const DOOR_SPOT_EAST = 0.75;
@@ -114,13 +120,14 @@ const DOOR_SEAM_ALONG = 0.24;
 const DOOR_SEAM_SPOT = 0.03;
 const DOOR_CAMERA = [4, 3];
 const DOOR_LEVEL = 12;
+const DOOR_STAND_IN_SETTLE = "80t";
 const DOOR_REDDER = 10;
 // A strip lying a 32nd over a row of rails, facing up and standing in, so far west of the pad's centre, its half length
 // and reach, and the spots beside it, so far east of it; and leaves, which stop a player but not light, so far west of
 // it, a light hung so high over the strip's middle, and the spot past the leaves, so far west, in blocks.
 const RAILS_WEST = 4;
 const RAILS_HALF = 2.5;
-const RAILS_REACH = 8;
+const RAILS_REACH = 16;
 const RAILS_SPOTS = [0.9, 1.4];
 const LEAVES = "oak_leaves[persistent=true]";
 const LEAVES_WEST = 1;
@@ -153,7 +160,7 @@ const FLOOR_SPOT = 0.05;
 const STEPS = ["white_concrete", "smooth_quartz_slab[type=bottom]", "snow[layers=7]", "dirt_path"];
 const STEP_HALF = 2;
 const STEP_LIGHT = [0.5, 0.45];
-const STEP_REACH = 6;
+const STEP_REACH = 12;
 const STEP_INTENSITY = 5;
 const STEP_PAST = [0.05, 0.15, 0.3, 0.45, 0.8];
 const STEP_BEFORE = 1.5;
@@ -189,7 +196,8 @@ const SHELF_END_CAMERA = [2.5, 1.8];
 const SHELF_END_STEP = 0.18;
 // How far a share of the light with shadows off read in game may lie from what the volume mirror (VisibilityVolumeTest)
 // predicts for its place: the pad 0.2 behind a lectern read 0.78 to 0.79 on 26.3, 1.21.11 and 1.21.1 against its
-// 0.773, and a floor 0.45 behind one 0.97 against 0.965.
+// 0.773, and a floor 0.45 behind one 0.97 against 0.965. Shares read alike may lie as far apart, and a byte of their
+// readings more for the picture's rounding.
 const PREDICTED_WITHIN = 0.03;
 // A lectern facing east lit by a red strip facing up a 32nd over the pad, in turn in the block east, north and south of
 // it, along it; the face of its post towards the strip read at these heights over the pad and places along it, each
@@ -234,8 +242,9 @@ const LECTERN_LIT_PREDICTED = 1;
 // east of the centre, so high and so far north for the pad north of it and its mirror image south for the pad south,
 // and one as high over the plane between, the pad read so far past its block's north and south faces at these places
 // east of the centre, and a block of red glass so far west, on that plane; each spot so wide; each camera so high over
-// the spots' middle, on the plane; the least the brightest of the stairs' spots, in and by the shadow, must rise, and
-// the most a pair of theirs may differ, 0-255; in blocks.
+// the spots' middle, on the plane; the least the brightest of the stairs' spots, in and by the shadow, must rise (10
+// before the falloff of 19 November, times the 0.59 of its strength the light keeps there at reach 16 of 8), and the
+// most a pair of theirs may differ, 0-255; in blocks.
 // The game's own blocks whose open part wraps their shape, as the walk of every block state must find them, others'
 // told as found: how many of each
 // one's states wrap, of how many, and the property values only those share. A lectern's post, in every state; an end
@@ -266,7 +275,7 @@ const MIRROR_PAST = 0.05;
 const MIRROR_GLASS_WEST = 2;
 const MIRROR_SPOT = 0.04;
 const MIRROR_CAMERA = 10;
-const MIRROR_STAIRS_LIT = 10;
+const MIRROR_STAIRS_LIT = 6;
 const MIRROR_STAIRS_SAME = 3;
 // What each part leaves cleared as it ends: the blocks so far round the pad's centre, from the pad up so high.
 const PAD_CLEAR = 6;
@@ -278,8 +287,8 @@ function checkRoom(node, start) {
     control: onPad(centre, 0, ROOM_CONTROL_OFF) };
   must(node, `camera at ${pos(over(centre, ROOM_CAMERA_HEIGHT))} look ${pos(centre)}; wait ${SETTLE}`);
   const before = read(node, "", spots);
-  const lit = read(node, `${addLight("red", over(spots.red, LIGHT_HEIGHT), "red")}; `
-    + addLight("blue", over(spots.blue, LIGHT_HEIGHT), "blue"), spots);
+  const lit = read(node, `${addLight("red", over(spots.red, LIGHT_HEIGHT), "red", ROOM_REACH)}; `
+    + addLight("blue", over(spots.blue, LIGHT_HEIGHT), "blue", ROOM_REACH), spots);
   const [red, blue] = [change(before, lit, "red", "r"), change(before, lit, "blue", "b")];
   const control = [change(before, lit, "control", "r"), change(before, lit, "control", "b")];
   if (RUN.shots) {
@@ -640,7 +649,7 @@ function checkPartialDoor(node, centre) {
   must(node, "luminel:light remove lamp");
   fillBlocks(node, `${cell} ${cell}`, `light[level=${DOOR_LEVEL}]`);
   const game = read(node, "", spots);
-  const standing = read(node, `${light} standin=on`, spots);
+  const standing = read(node, `${light} standin=on; wait ${DOOR_STAND_IN_SETTLE}`, spots);
   const [shut, through, passed] = [closed, leaking, open].map((seen) => change(dark, seen, "past", "r"));
   expect(Math.abs(shut) < STILL && through >= LIT && passed >= LIT,
     "a closed door keeps a light off the pad past it, an open one lets it by, as shadows off does the closed one",
@@ -942,8 +951,9 @@ function checkPartialLecternBehind(node, centre) {
     && near.share >= BEHIND_NEAR_PREDICTED - PREDICTED_WITHIN && near.share <= BEHIND_NEAR_MOST
     && [far, edge].every((spot) => spot.share >= BEHIND_LIT_PREDICTED - PREDICTED_WITHIN));
   const nears = Object.values(ways).map(({ near }) => near.share);
+  const rounding = 1 / Math.min(...Object.values(ways).map(({ near }) => near.unshadowed));
   const told = (spot) => `+${spot.rise} of +${spot.unshadowed}, ${spot.share.toFixed(2)}`;
-  expect(held && Math.max(...nears) - Math.min(...nears) <= PREDICTED_WITHIN,
+  expect(held && Math.max(...nears) - Math.min(...nears) <= PREDICTED_WITHIN + rounding,
     "the pad just past a lectern from a strip over its far side lies in its post's shadow, and its base's lit edge"
       + " takes the light as with shadows off, alike whichever way it faces and is lit",
     Object.entries(ways).map(([way, { near, far, edge }]) => `${way}: the pad ${BEHIND_NEAR} past it `

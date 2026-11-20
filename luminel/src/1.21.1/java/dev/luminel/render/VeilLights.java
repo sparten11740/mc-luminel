@@ -72,9 +72,8 @@ final class VeilLights {
     /** The least a spot light fades over inside its outer cone, in radians: Veil divides by it. */
     private static final float LEAST_FADE = 1e-3F;
     /**
-     * How far from a light, as a share of its reach, Veil's light is as bright as ours: half way, as far as the
-     * checks' pad lies under their lights. Veil's falls off as the cube of what is left of its reach, so nearer it
-     * reads brighter.
+     * How far from a light, as a share of its reach, Veil's light is as bright as ours: half way. Veil's falls off as
+     * the cube of what is left of its reach, so nearer it reads a little dimmer (0.87 of ours a quarter of the way).
      */
     private static final double MATCHED_AT = 0.5;
     /** How much brighter a light is handed to Veil than its intensity for it to read as ours at {@link #MATCHED_AT}. */
@@ -274,15 +273,18 @@ final class VeilLights {
         data.setBrightness(brightness);
     }
 
-    /** How bright a light is handed to Veil: its intensity and fade, times {@link #MATCHED} and {@link #GAIN}. */
+    /**
+     * How bright a light is handed to Veil: its intensity and fade, times {@link #MATCHED}, {@link #GAIN} and the
+     * brightness our renderer draws lights at ({@link LightBlocks#BRIGHTNESS}).
+     */
     private static float brightness(DrawnLight light) {
-        return (float) (light.intensity() * light.fade() * MATCHED * GAIN);
+        return (float) (light.intensity() * light.fade() * MATCHED * GAIN * LightBlocks.BRIGHTNESS);
     }
 
     /** Our renderer's falloff ({@code luminelFalloff}), at a distance as a share of the reach. */
     private static double falloff(double distance) {
         double share = square(distance);
-        return share < 1 ? square(1 - share) / (1 + share) : 0;
+        return share < 1 ? square(1 - share) / (1 + LightBlocks.DISTANCE_FALLOFF * share) : 0;
     }
 
     /** Veil's falloff ({@code attenuate_no_cusp}), at a distance as a share of the radius. */

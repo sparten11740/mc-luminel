@@ -3,8 +3,8 @@
 // colour, for the light shader's stand-in variant and the particle and hand shaders alike. Imported after
 // game_light_grid.glsl, with LUMINEL_STAND_IN defined and luminelGameLightWithoutTexel with it (light_inputs.glsl).
 #ifdef LUMINEL_STAND_IN
-// How far a stand-in light recolours its block's game light: this times its falloff, held to 1, so wholly out to three
-// quarters of its reach with 8, fading to the game's own colour at the reach.
+// How far a stand-in light recolours its block's game light: this times its falloff, held to 1, so wholly out to about
+// half its reach with 8, a sixth of it at three quarters, fading to the game's own colour at the reach.
 const float LUMINEL_STAND_IN_REACHED = 8.0;
 // The least a channel of the stand-in blocks' game light counts against its brightest when its warm hue is taken out:
 // the lightmap's block light is weak in blue, and a channel cannot be grown from nothing.

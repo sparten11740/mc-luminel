@@ -10,16 +10,19 @@ const PAD_NORTH = 24;
 export const PAD_HALF = 8;
 // The camera's height over the pad's centre, looking straight down, in blocks.
 export const CAMERA_HEIGHT = 10;
-// A test light's height over the pad and its reach, in blocks.
+// A test light's height over the pad and its reach, in blocks (at reach 3 the falloff of 19 November leaves the pad
+// under it little more than the flicker).
 export const LIGHT_HEIGHT = 1.5;
-export const LIGHT_REACH = 3;
-// How far from a light's spot its control spot lies, past its reach, in blocks.
-export const CONTROL_OFF = 5;
+export const LIGHT_REACH = 6;
+// How far south of a light's spot its control spot lies, past its reach where that meets the pad, in blocks: south, as
+// the camera looking straight down sees only 7 blocks east and west of its centre.
+export const CONTROL_OFF = 7;
 // A spot's radius, and how far over a surface it is named (Blockpilot takes whole coordinates for a block's centre).
 export const SPOT = 0.3;
 export const SURFACE = 0.01;
-// The least a light raises its colour's tint at its spot, and the most a spot it should leave be may move, 0-255.
-export const LIT = 40;
+// The least a light raises its colour's tint at its spot (40 before the falloff of 19 November, times the 0.59 of its
+// strength the light keeps there at reach 6 against 3), and the most a spot it should leave be may move, 0-255.
+export const LIT = 23;
 export const STILL = 5;
 // The wait before reading: a light fades over three ticks and the uniforms go through a three-deep ring.
 export const SETTLE = "20t";

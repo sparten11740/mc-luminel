@@ -2407,3 +2407,108 @@ NeoForge on macOS (lights, colours, glass, partial-blocks, strip-room, hand, par
   temporary probe: 2.97 to 4.00 ms, its draw 0.96 to 1.33 ms, on 1.21.11, and 2.46 to 3.10 ms, its draw 0.60 to 0.87,
   on 1.21.1, where a lit frame otherwise takes about 1 ms and its draw 0.21 to 0.26: some 2 to 3 ms once, though that
   frame is also the light's first, its volume and tiles new, so not all of it is the copies' making.
+
+## The falloff and brightness the owner chose, 19 and 20 Nov 2026
+
+Every light keeps about a tenth of its strength halfway to its reach and is drawn at 0.6 of its colour and intensity
+(docs/plan.md 5). On 1.21.11 NeoForge with the pad's light at reach 6, 37 checks failed, all on strength or geometry.
+Nearly every tint read about a sixth of before at the old reaches. They were re-derived by one rule, from the falloff's
+model, (1 - s)² / (1 + 16 s) at 0.6 against (1 - s)² / (1 + s) before, s the distance squared over the reach squared,
+never from what a check read:
+
+- A scene whose light fell short reaches further, so that it keeps 0.55 to 0.6 of its old strength where it is read:
+  the pad's standard light 3 to 6 (0.59 under it), the walls' and glass checks' 6 to 16, `mounted` 4 to 8,
+  `partial-blocks` 8 to 16 (its rails 8 to 16, its low steps 6 to 12), `dim-wall` 8 to 16, `glass` 4 to 8, the pools 5
+  and 6 to 16, `dim-room` 6 to 12, `stand-in-first`'s cake 6 to 12, `spot` 6 to 12, `ship-roof`'s table 16 to 32,
+  `segment` hung 0.5 over the pad rather than 1 (its reach held short of its ends' neighbours), and `steady` 4 to 16,
+  where its pad nears the knee again. `cove`'s intensity goes from 0.4 to 0.67, drawing it as 0.4 drew before.
+- A bar that sat on a reading is the old one times the model's share at its place: `LIT` 40 to 23 (0.59), `walls`'
+  east spot 20 to 15 (0.78), `glass-tint`'s and `glass-doorway`'s redness 10 to 8, `glass-doorway`'s blue 20 to 14
+  (0.68 at its nearest spot), `spot`'s point beside 20 to 15 (0.76), `dark-wall` 70 to 41 (0.59), `grey-wall` 90 to 53
+  (0.59, the most a light keeps by its source), the water's 15 and 15 to 10 and 9 (0.70 and 0.61), the mirrored
+  stairs' 10 to 6 (0.59), the noon fog's 20 to 12 (0.59), `ship-roof`'s edge 20 to 13 (0.63), and the item and entity
+  lights' 40 to 10 (0.25, their reach held by the far spot).
+- Geometry: the pad's control spot lies 7 blocks south, past reach 6, where 7 east was off the picture (the camera
+  straight down sees 7 blocks east and west of its centre); `room` keeps reach 5 with its lights 3 either side and its
+  control 4 south, as no spot of the room lies past both at 6; `hand`'s far light hangs 7 before the player, past reach
+  6; `bloom` lights its pool with a light of its own, reach 3 hung 0.5 over the pad, read 3.5 off, past its reach.
+- Where a check's meaning changed: `colours` reads its balance line with the two strips at reach 16, at which the
+  green's share along the line turns about as fast as it did at 8 before (1.13 times; at 8 it turns 2.9 times as fast,
+  and the pale band read 1.25 blocks, as narrow as the strongest light setting the colour had made it); `dim-room`
+  judges the blackstone lit by its red, the light's own channel, as a red light standing in for warm game light at 0.6
+  reads darker by its luma (8.9 against 9.8 at level 6, at reach 12 too).
+- `stand-in-warm` failed on this look alone, its pad 5 of 255 under its blocks' light (171 159 156 against 176 162
+  160): a light at par gave back less than it took out, as the stand-in pass took the share out linearly and screened
+  the light back in. With that fixed (ea312f2e, ac602e6d) it reads 182 167 162, red 20 over blue against 16, on its
+  bar as before.
+- `owners-room` is new: the owner's room as in his stills, three runs on the `colours` hall's floor standing in, red
+  1.5 blocks from the west wall, cyan along the middle and orange 1.5 from the east wall; each of the west, back and
+  east walls must lean to its nearest run's hue by 0.05 and read no paler than 0.3. First built with the runs along the
+  walls under the ceiling, each wall read under its own run, it failed on this look too: there the wall lies behind
+  its run's facing, and the west wall read 122,82,67, between red and orange. On the floor it reads 100,49,48 at a
+  saturation of 0.52, 77,131,121 at 0.41 and 100,74,32 at 0.68; on 9c285746, before the falloff, 206,171,163 at 0.21,
+  221,238,226 at 0.07 and 206,210,136 at 0.35, the cream the owner saw, and it fails.
+
+A side of the falloff: a light standing in recolours what is left of its blocks' game light as far as 8 times its
+falloff, held to 1, so wholly out to about half its reach now, against three quarters before, a sixth of it at three
+quarters. The stills the owner chose from were drawn so, and it stays.
+
+Played on the look with the stand-in fixes under it (ac602e6d and the look), a full round a node:
+
+- 1.21.11 NeoForge: every check held (8 skipped, no pack, Sable or Create). The pad's standard light +52 red and +42
+  blue under it, 0 past its reach; `segment` 43, 61, 43; `spot` +53 under, 0 beside, the point beside +22; `room` +44
+  and +40, 0 between; `walls` +50 and +29, 0 behind the wall, +29 with shadows off; `mounted` +55 and +56;
+  `glass-tint` +16 redder, 0.81 kept; `dim-wall` red to 37 to 40, steps 0.8 to 1.2; `dark-wall` +52; the strips'
+  `end` +31, `cove` +63 and +33, `grey-wall` +67; the water +60 over +24, the deep pool +42 over +15; the hand +82 at
+  the eye and +36 before; `colours` 0.75 kept on average, the west wall 0.40, the balance band 3 blocks, at most 0.24 a
+  block; `steady` red 159 throughout; `strip-room` 2.04 times.
+- 26.3 NeoForge: every check held but the lectern's eight ways, whose near shares read 0.77 to 0.80 of what they take
+  with shadows off, 0.032 apart against 0.03, as readings of +43 and +44 of +55 and +56 round by a byte. Shares read
+  alike are now held within 0.03 and a byte of their readings. Played alone then, `partial-blocks` failed the door's
+  stand-in, 13 redder and 26 warmer than dark, its light without the block not yet worked out 20 ticks on in a fresh
+  client; waiting 80 ticks, as the stand-in checks do, it held whole (42 redder, 0 warmer).
+- 1.21.1 NeoForge with Sable 2.0.6 and its Veil: every check held (6 skipped), the log quiet. The pad +52 and +44;
+  `owners-room` 97,48,47, 77,128,117 and 97,73,32, leading by 0.10, 0.64 and 0.15; the hand +122 at the eye and
+  +54 before; `ship-light` +52 on the deck, 0 off it; `ship-cabin` +77 on the floor, 0 outside; `ship-roof` 0 under
+  the table, +23 past its edge, +70 once it has gone; `strip-room` 1.29 times; the timer 0.155 ms for one light and
+  1.362 for 64.
+- 1.21.11 NeoForge with the test pack (`--renderer iris:luminel-test`): every check held but `bloom` (52 skipped,
+  the pack shading the lights itself), the pack's red pool +127 near and 0 from 190 blocks, the spot +130 under and 1
+  beside against the point's +73. `bloom` read +1 3.5 blocks off a pool of +149 lit by a light of reach 3 over the
+  pad: where a light keeps a tenth of its strength halfway to its reach, its middle bright enough to bloom is too small
+  to carry past the reach, and no height or reach of 2 to 3 read more than +4 (+136 under one of reach 2). A red strip
+  lying on the pad, reach 2, does: +26 2.5 off its middle (+187 under it), and drawn over the pack's picture
+  (`--backend depth`) 0, `contract` and `fog` failing beside it (the pool +53 near and +50 far, unfogged).
+
+Controls, on 1.21.11 NeoForge. Under `--backend none` every check of light that plays there failed, 39 of them, every
+tint +0 or near it, `colours` among them once each surface lit alone must read no paler than 0.3 and the pale band
+fall short of the whole line: with nothing drawn it passed before, every share kept whole and the band 9.25 blocks
+wide. The checks needing shadows, glass, translucents, the hand or stand-ins skip there and hold their own controls in
+the round: shadows off past the walls, slabs, doors and lecterns, translucents off over the window and pools, the hand
+held off, `owners-room` on 9c285746. `dim-wall` under `--surface-grid off` steps 4.2 to 9.3 against at most 3.5, and
+`game-fog` under `--game-fog off` reads the pool +57 from both heights in the water, 17 past blindness's end and +21
+far against +20 near at noon.
+
+Cost, on 1.21.11 NeoForge by the pass's timer, two rounds taking 9c285746 and this look in turn (each round a fresh
+client for the `timer` and `strip-room` checks, and another for the lag scene of the third look above: pieces of strip
+in a run standing in for light blocks of level 5, ff6080, reach 5, seen from 2.2 up, its readings begun with no light
+and read 300 ticks on; Preset's client up throughout, load 4 to 5), in ms:
+
+| | `timer`: 1 light, 64 | `strip-room`: neither, standing in, with shadows | lag scene: 1 strip, 4 |
+|---|---|---|---|
+| 9c285746 | 0.29 and 0.31, 0.74 and 0.77 | 2.18 and 2.19, 3.05 and 3.05, 3.22 and 3.23 | 1.21 and 1.23, 1.59 to 1.62 |
+| the stand-in fixes alone, ac602e6d | 0.32, 0.78 | 2.06, 3.29, 3.56 | 1.38 and 1.43, 1.69 to 1.88 |
+| this look on them | 0.27 to 0.30, 0.57 to 0.75 | 2.09 to 2.13, 3.99 to 4.03, 4.44 to 4.54 | 1.36 to 1.48, 1.91 to 1.98 |
+
+The fixes' rounds were played against this look in two more rounds; the first fix round's `strip-room` read 4.75 ms
+with nothing standing in, twice either other build's, and is left out. Lights not standing in cost the same. The
+stand-in scenes cost more: strip-room standing in about 1 ms, a quarter of it the fixes' (3.05 to 3.29) and the rest
+the look's (to 4.0), with shadows 1.25 (3.22, 3.56, 4.5); the lag scene's one strip 0.2, all of it the fixes', and its
+four strips 0.35, about half each. A light now replaces only part of its blocks' share on more pixels, by the screened
+cut at par and by the look's 0.6 everywhere, and there the pass sums how far every light reaches, a second loop over
+the lights, to recolour what is left.
+
+A breathing light by a wall, with a steady one farther off: a red run standing in for light blocks of level 12 at a
+white wall's foot, its intensity stepped 1, 0.7, 0.4, 0.2 and back, a cyan run standing in likewise 6 blocks off. The
+wall a block over the red run read 111,62,89 at full and 65,53,80 at 0.2, the same back up (112,62,89): red moved 46,
+green and blue 9, so what is left of the blocks' light dims with the red run and does not swing to the cyan run's hue.

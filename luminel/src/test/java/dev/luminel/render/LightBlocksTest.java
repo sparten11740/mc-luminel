@@ -169,15 +169,26 @@ class LightBlocksTest {
 
     @Test
     void theStandInMarksAreTheShadersSteps() throws IOException {
-        String lighting;
-        try (InputStream in = getClass().getResourceAsStream("/assets/luminel/shaders/include/lighting.glsl")) {
-            assertNotNull(in, "lighting.glsl is in the jar");
-            lighting = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-        }
+        String lighting = lightingGlsl();
         assertTrue(lighting.contains("const int LUMINEL_STANDS_IN = 2 * LUMINEL_ABOARD_SHIP;"));
         assertTrue(lighting.contains("const int LUMINEL_STAND_IN_STEPS = " + LightBlocks.STAND_IN_STEPS + ";"));
         assertTrue(lighting.contains("const int LUMINEL_STAND_IN_STRENGTH_STEPS = "
             + LightBlocks.STAND_IN_STRENGTH_STEPS + ";"));
+    }
+
+    /** The shader's lighting maths as the jar holds it. */
+    private String lightingGlsl() throws IOException {
+        try (InputStream in = getClass().getResourceAsStream("/assets/luminel/shaders/include/lighting.glsl")) {
+            assertNotNull(in, "lighting.glsl is in the jar");
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
+
+    @Test
+    void theFalloffIsTheShaders() throws IOException {
+        String lighting = lightingGlsl();
+        assertTrue(lighting.contains("const float LUMINEL_DISTANCE_FALLOFF = " + LightBlocks.DISTANCE_FALLOFF + ";"),
+            "the falloff Veil's lights are matched to is the shader's");
     }
 
     @Test
@@ -230,11 +241,12 @@ class LightBlocksTest {
     }
 
     @Test
-    void theColourCarriesTheIntensityAndFade() {
+    void theColourCarriesTheIntensityFadeAndBrightness() {
         Light dimmed = new Light(CAMERA.x, CAMERA.y, CAMERA.z, CAMERA.x, CAMERA.y, CAMERA.z, 0xFF8000, 0.5F, 8F,
             new Vector3f(), 0.5F);
         ByteBuffer block = lightsRoundTheCamera(List.of(dimmed));
-        assertVec(new Vector3f(0.25F, 0x80 / 255F * 0.25F, 0F), block, 32);
+        float strength = 0.25F * LightBlocks.BRIGHTNESS;
+        assertVec(new Vector3f(strength, 0x80 / 255F * strength, 0F), block, 32);
     }
 
     @Test

@@ -67,10 +67,10 @@ counts unsigned integers. Only the header sits at fixed places:
 | 26 | frame number |
 
 A light is 17 words, in Luminel's ranking order: one end (0 to 2), reach (3), the other end (4 to 6, the same as the
-first for a point or spot light), intensity (7), linear colour (8 to 10), fade (11), the unit vector it faces, or zero
-(12 to 14), and the cosines of a spot light's outer and inner half-angles (15, 16), -1 for any other light. A spot
-light shines from its first end along the way it faces. Positions are relative to the camera, in world axes and
-blocks.
+first for a point or spot light), intensity (7, as Luminel draws it: the light's own times 0.6), linear colour (8 to
+10), fade (11), the unit vector it faces, or zero (12 to 14), and the cosines of a spot light's outer and inner
+half-angles (15, 16), -1 for any other light. A spot light shines from its first end along the way it faces. Positions
+are relative to the camera, in world axes and blocks.
 
 A tile is a count followed by up to 32 light indices, a byte each, four to a word, low byte first. To find a
 position's tile, transform `playerPos` by the header's view, divide `xy` by `max(-z, 1e-4)`, and place the result in

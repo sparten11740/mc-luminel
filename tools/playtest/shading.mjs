@@ -36,10 +36,11 @@ const BLIND_HEIGHTS = [2, 3, 10];
 const BLIND_KEEPS = [0.5, 0.85];
 // Noon, when the fog at the render distance's edge is pale; the share of that distance the pad is read from, where
 // the fog hides about 70% and the camera is under the clouds at 12 or 16 chunks; the least the pool must tint the pad
-// near by, and the most of that it keeps far off.
+// near by (20 before the falloff of 19 November, times the 0.59 of its strength the light keeps there), and the most
+// of that it keeps far off.
 const NOON = 6000;
 const NOON_SHARE = 0.97;
-const NOON_LIT = 20;
+const NOON_LIT = 12;
 const NOON_KEEPS = 0.5;
 // A mod's glow: its height over the pad, how many squares of two blocks it is, wide enough to read from far off, and
 // the least it must redden the pad seen near, for its fading to be read.
@@ -48,22 +49,24 @@ const GLOW_SQUARES = 4;
 const GLOW_LIT = 15;
 
 // The dim wall check: the level of the light block at the foot of the closed room's west wall, which the game's light
-// falls away from along the wall; the red light's reach; the heights over the floor the wall is read along, each the
-// middle of a row of blocks; how far north and south of the room's middle, how far apart and how far round each
-// place, in blocks; and the game's brightness settings it is played at.
+// falls away from along the wall; the red light's reach (16, keeping 0.56 of the strength 8 gave the wall before the
+// falloff of 19 November); the heights over the floor the wall is read along, each the middle of a row of blocks; how
+// far north and south of the room's middle, how far apart and how far round each place, in blocks; and the game's
+// brightness settings it is played at.
 const DIM_WALL_LEVEL = 5;
-const DIM_WALL_REACH = 8;
+const DIM_WALL_REACH = 16;
 const DIM_WALL_HEIGHTS = [1.5, 2.5];
 const DIM_WALL_HALF = 3;
 const DIM_WALL_APART = 1 / 8;
 const DIM_WALL_SPOT = 1 / 40;
 const DIM_WALL_BRIGHTNESS = { default: 0.5, Moody: 0 };
 // The dark wall check's closed room of red wool: how far east of the start, its half width and height inside, in
-// blocks, and the least a blue lamp must turn its floor bluer: with the wool's hue taken in the dark it read +25.
+// blocks, and the least a blue lamp must turn its floor bluer: 70 before the falloff of 19 November, times the share of
+// its strength the standard light keeps at the floor (0.59); with the wool's hue taken in the dark it read +25 then.
 const DARK_WALL_EAST = 30;
 const DARK_WALL_HALF = 4;
 const DARK_WALL_HEIGHT = 5;
-const DARK_WALL_LIT = 70;
+const DARK_WALL_LIT = 41;
 // The least red the light must show on the wall, and the most its red may step between two places beyond its slope
 // either side of them: read off the picture alone, its rounding divided by the game's light, it stepped 5 to 19.
 const DIM_WALL_LIT = 30;

@@ -16,11 +16,12 @@ const END_LENGTH = 4;
 const END_REACH = 4;
 const END_SPOT_HIGH = 1.1;
 // A cove strip along the wall's foot: half length, distance from the face, reach and intensity (the wall short of
-// 255); the heights of the spots on the wall over it, in blocks, and how much more the lower must redden.
+// 255: 0.4 before 19 November, its colour drawn at 0.6 since); the heights of the spots on the wall over it, in blocks,
+// and how much more the lower must redden.
 const COVE_HALF = 2;
 const COVE_OFF = 0.5;
 const COVE_REACH = 4;
-const COVE_INTENSITY = 0.4;
+const COVE_INTENSITY = 0.67;
 const COVE_LOW = 0.15;
 const COVE_HIGH = 0.6;
 const COVE_BRIGHTER = 5;
@@ -43,12 +44,13 @@ const CORNER_BRIGHTER = 5;
 const CORNER_WIDE = 3;
 const CORNER_CAMERA_OFF = 2.5;
 // A strip on the wall's face, its cells giving off a strip block's light: height, half length, reach and the spot
-// over it, in blocks, and the least it must redden a grey wall (multiplied by the wall's colour alone it gave +43).
+// over it, in blocks, and the least it must redden a grey wall: 90 before 19 November, when multiplied by the wall's
+// colour alone it gave +43, both times the 0.59 of its strength a light keeps there since.
 const GREY_STRIP_HIGH = 1.5;
 const GREY_STRIP_HALF = 2;
 const GREY_STRIP_REACH = 12;
 const GREY_SPOT_OVER = 0.35;
-const GREY_LIT = 90;
+const GREY_LIT = 53;
 
 /** A step adding a red strip between two points, facing up, of that reach. */
 function addStrip(name, from, to, reach, more = "") {

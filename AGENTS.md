@@ -231,8 +231,11 @@ the build: change the example and its copy together, and the guide's prose with 
   blocks over its centre looking straight down, so no sky is in it: Blockpilot's `pixels name=@x,y,z r=0.3` gives a
   spot's mean colour, and a light's tint there is its channel over the mean of the other two (redness r - (g+b)/2).
   Each change waits 20 ticks before the picture is read, at least ten frames, as a light fades over three ticks and the
-  renderer's uniforms go through a three-deep ring. A light hangs 1.5 blocks over the pad with a reach of 3, and must
-  raise its tint by at least 40 where it falls and move a spot past its reach by less than 5.
+  renderer's uniforms go through a three-deep ring. A light hangs 1.5 blocks over the pad with a reach of 6, and must
+  raise its tint by at least 23 where it falls and move a spot 7 blocks south, past its reach, by less than 5 (the
+  camera sees only 7 blocks east and west of its centre). Since the falloff of 19 November (docs/plan.md 5) a scene's
+  light reaches far enough to keep 0.55 to 0.6 of the strength it had before where it is read, and a bar that sits on a
+  reading is the old one times the share the falloff leaves there (docs/checks.md, 19 November).
 - The smoke checks play on every node. Where no backend is available under a renderer or shader pack, `lights` expects
   `drawing=false` and nothing drawn. `packs` expects nothing drawn by default under a pack and the light drawn after
   `luminel:shaderpacks draw`; under a pack declaring the contract the backend `shaderpack` draws either way. Every other
@@ -243,22 +246,33 @@ the build: change the example and its copy together, and the guide's prose with 
 - The readings and controls below are what `--list` cannot say; each threshold sits with its constant in its module.
 - `smooth` reads frames through `luminel:watch`, as Blockpilot's `pixels` reads only the last frame before a tick. At a
   cap of ten frames a second the first round showed no frame part-way, the second two.
-- `spot` fails under `--backend none` and without the cone. Under a pack whose bloom carries a pool past its edge (the
-  test pack's) the spot beside may keep a quarter of what the point gave it (+18 of +109). Under `--backend veil` it
-  fails on its control alone, the point beside +14 (ours +24), as Veil's light runs dimmer past half its reach; the
-  spot under +89 with Veil 4.4's own spot lights and +77 with 4.3's area lights, 0 beside and aimed sideways.
+- `spot` (reach 12) fails under `--backend none` and without the cone: the spot under +53, 0 beside, the point beside
+  +22 on 1.21.11. Under a pack whose bloom carries a pool past its edge (the test pack's) the spot beside may keep a
+  quarter of what the point gave it (+1 of +73; +18 of +109 at reach 6 before the falloff of 19 November). Under
+  `--backend veil`, played at reach 6 before the falloff, it failed on its control alone, the point beside +14 (ours
+  +24), as Veil's light ran dimmer past half its reach; the spot under +89 with Veil 4.4's own spot lights and +77 with
+  4.3's area lights, 0 beside and aimed sideways.
 - `sight` fails where a backend is not handed the frustum the game culled by; `overlap` (every channel at most 250)
   where a renderer still adds.
 - `colours`: a closed hall of white concrete, 11 by 9 and 4 high, with a strip of reach 8 on each wall, the floor and
-  the ceiling, each a colour of its own. Read a block from its own strip, the surfaces keep 0.47 of that strip's
-  saturation on average with all six lit and the west wall, the least, 0.10 (screened into one another, a quarter
-  dimmer, 0.45 and 0.18). The floor's strip then stands in for a light block of level 1, so the stand-in shader draws
-  the hall, and every surface reads within 5 of that. Last, the magenta and the green strip alone, read every quarter
-  block along the north wall: the band paler than 0.3 is 2.5 blocks wide and the saturation changes at most 0.26 over
-  a block; with the strongest light setting the colour (fd89b1d) the band was 1.25 wide, a seam, and it fails.
-- `steady`: a magenta light and a cyan 0.75 blocks either side of the pad's centre; as the cyan comes up from a
-  quarter to full, the pad between them loses no channel (red 174 throughout). With the strongest light setting the
-  colour, and with one factor scaling the whole sum (ad8c8bf), its red fell to 133.
+  the ceiling, each a colour of its own. Read a block from its own strip, the surfaces keep 0.75 of that strip's
+  saturation on average with all six lit and the west wall, the least, 0.40 (0.47 and 0.10 before the falloff of 19
+  November; screened into one another, a quarter dimmer, 0.45 and 0.18). The floor's strip then stands in for a light
+  block of level 1, so the stand-in shader draws the hall, and every surface reads within 5 of that. Last, the magenta
+  and the green strip alone, at reach 16, read every quarter block along the north wall: the band paler than 0.3 is 3
+  blocks wide and the saturation changes at most 0.24 over a block; at reach 8 the falloff of 19 November narrowed the
+  band to 1.25 blocks, and with the strongest light setting the colour (fd89b1d, at the falloff before) it was 1.25
+  wide, a seam, and it fails.
+- `steady`: a magenta light and a cyan of reach 16 0.75 blocks either side of the pad's centre; as the cyan comes up
+  from a quarter to full, the pad between them loses no channel (red 159 throughout). With the strongest light setting
+  the colour, and with one factor scaling the whole sum (ad8c8bf), its red fell from 174 to 133 at reach 4 before the
+  falloff of 19 November.
+- `owners-room`: the owner's room as in the stills he chose the falloff and brightness from (docs/plan.md 5): in the
+  `colours` hall three runs on the floor, red 1.5 blocks from the west wall, cyan along the middle and orange 1.5 from
+  the east wall, standing in for light blocks of level 12 at reach 12; the west, back and east walls, read a block up,
+  each lean toward their nearest run's hue by at least 0.05 and read no paler than 0.3 (on 1.21.11 100,49,48 at 0.52,
+  77,131,121 at 0.41 and 100,74,32 at 0.68). On 9c285746, before the falloff, the walls read cream (206,171,163 at
+  0.21, 221,238,226 at 0.07, 206,210,136 at 0.35), and it fails.
 - `glow`: the glow is one quad of the announced frame (`LitFrame.quads`, `quads=1` in the status): +88 and +88 on
   1.21.11, crossing 88 81 82 88. Drawn under the light instead, as a mod's renderer would without the moment, it
   flashed to 108 (played before the glow moved to the frame's quads, which cannot draw there). It then reads the
@@ -267,145 +281,157 @@ the build: change the example and its copy together, and the guide's prose with 
   red one, added nearest first, then the colours swapped: drawn back to front the pad reads bluer by 61 with the blue
   above (on 1.21.11 82,26,133 against 112,26,102); drawn in the order added it read -61.
 - `fog` and `bloom` play with the test pack (`--renderer iris:luminel-test`) and the patched packs
-  (`iris:photon+luminel`, `iris:makeup+luminel`); the far look is 190 blocks at 12 chunks. `bloom` is skipped where
+  (`iris:photon+luminel`, `iris:makeup+luminel`); the far look is 190 blocks at 12 chunks (the test pack's pool +127
+  near, 0 far). `bloom` lights a red strip lying on the pad, reach 2, whose bright line blooms where a point's pool,
+  bright over a fifth of its reach since the falloff of 19 November, did not past its reach (+1 of +149), and reads
+  the pad 2.5 off its middle (+26 under the test pack, 0 drawn over its picture). It is skipped where
   `tools/renderers.mjs` says the pack's bloom never carries a pool past its edge (Photon's is faint, MakeUp's takes only
   what is nearly white). Both fail with the lights drawn over the pack's picture (`--backend depth`), which neither fog
   nor bloom touches.
 - `debug` reads the client commands' answers from the log's `[CHAT]` lines, as Blockpilot's message log hears only
   what the server sends; `--shots` keeps the overlay over the capped grid and over a light of each kind.
-- `strength`: the moonlit pad keeps 91% of what the dark room's floor gets (+100 against +110); screened alone, filling
+- `strength`: the moonlit pad keeps 92% of what the dark room's floor gets (+59 against +64); screened alone, filling
   only the headroom the moonlight leaves, it kept under 80%.
 - `surface`: with each light keeping its own colour on every surface, the lime reddened at least as much as the pad and
   the black concrete's red rose as much.
 - `alpha`: a resource pack gives white concrete a yellow texture whose alpha is 254, the mark of a particle lit
-  already, taking the pad's blue from 97 to 104 down to 0: a red light reddens it by at least 40 (+95 on 1.21.11 and
-  1.21.1), where a pass leaving every such pixel alone read +0. Skipped from 26.1, where such a block is translucent
+  already, taking the pad's blue from 97 to 104 down to 0: a red light reddens it by at least 23 (+56 on 1.21.11),
+  where a pass leaving every such pixel alone read +0. Skipped from 26.1, where such a block is translucent
   terrain.
 - `dim-wall`: in the closed room, a light block of level 5 at the foot of its grey concrete west wall, a red light of
-  reach 8 two blocks before the wall, the wall read every eighth of a block along two rows at default and Moody
-  brightness: red rises to 30 at least and no place steps more than 3.5 from the slope of the four round it (0.5 to
-  1.3 played). It fails under `--surface-grid off` (5.1 to 19.5), the surface's colour then read off the picture's few
-  dark levels alone, which shows as contours.
-- `dark-wall`: a blue lamp (reach 3, 1.5 blocks up) in a closed room of red wool turns the floor under it bluer by 70
-  at least (+89 played, 29 31 113): in a dark room a lamp keeps its own colour on a wall of any other, the block's
-  colour counting as a grey until the game's light shows hues. With the wool's hue taken in the dark it read +25.
+  reach 16 two blocks before the wall, the wall read every eighth of a block along two rows at default and Moody
+  brightness: red rises to 30 at least (37 to 40) and no place steps more than 3.5 from the slope of the four round it
+  (0.8 to 1.2 played). It fails under `--surface-grid off` (4.2 to 9.3; 5.1 to 19.5 at reach 8 before the falloff), the
+  surface's colour then read off the picture's few dark levels alone, which shows as contours.
+- `dark-wall`: a blue lamp (reach 6, 1.5 blocks up) in a closed room of red wool turns the floor under it bluer by 41
+  at least (+52 played, 24 20 68): in a dark room a lamp keeps its own colour on a wall of any other, the block's
+  colour counting as a grey until the game's light shows hues. With the wool's hue taken in the dark it read +25 at
+  reach 3 before the falloff of 19 November, against a bar of 70.
 - `game-fog`: the water's fog ends at 24 blocks with the player out of it, and blindness's runs from 1.25 to 5, so
-  the pool is fogged once and not twice. It fails under `--game-fog off` (water +96 from both heights, at noon as
+  the pool is fogged once and not twice. It fails under `--game-fog off` (water +57 from both heights, at noon as
   much far as near).
 - `glow-fog`: a mod's glow, four squares drawn as the frame's quads, through the same water, blindness and noon fog as
   `game-fog`'s pool, by the same bars; it fails under `--game-fog off` too, the quads then drawn unfogged (on 1.21.11
   at noon +93 far against +83 near, where fogged it reads +29 against +82).
 - `walls` and `mounted` are skipped where `shadows=false` (a pack drawing the lights itself, `--backend none`). The spot
-  east of the wall reads dimmer for no fault of the light's (+34 against +75 on 1.21.11), so it is held to 20. Shadows
-  counting a light's own block, as Veil's own march does, leave `mounted` dark. Under `--backend veil` both play with
-  Veil's occlusion: `walls` west +103 and east +38 without the wall and east 0 with it (ours +71, +33, 0), `mounted`
-  +43 under the strip and +148 beside the lamp (ours +87, +79), where Veil's occlusion as it comes read +0 and +0.
+  east of the wall reads dimmer for no fault of the light's (+29 against +50 on 1.21.11, reach 16), so it is held to
+  15. `mounted` (reach 8) reads +55 under the strip and +56 beside the lamp. Shadows counting a light's own block, as
+  Veil's own march does, leave `mounted` dark. Under `--backend veil` both played with Veil's occlusion, before the
+  falloff of 19 November at reach 6 and 4: `walls` west +103 and east +38 without the wall and east 0 with it (ours
+  +71, +33, 0), `mounted` +43 under the strip and +148 beside the lamp (ours +87, +79), where Veil's occlusion as it
+  comes read +0 and +0.
 - `glass-tint`, `glass-strip`, `glass-stand-in`, `glass-doorway`, `glass-blink` and `glass-blink-strip` need our
   renderer with shadows (the volumes carry the tint; Veil's lights pass glass as it is). `glass-tint` reads the `walls`
-  pad with a white light: past red glass and red panes +18 redder than the open pad, 0.81 of its red kept, where it read
+  pad with a white light: past red glass and red panes +16 redder than the open pad, 0.81 of its red kept, where it read
   +0 and 1.00 before the tint; tinted glass stops it (+37 past it before), and with `luminel:shadows off` red glass
   tints nothing. `glass-strip`: a strip lying on red glass or a red pane reads as on clear glass to the bit, and on
-  clear glass raises the pad's red by 99 at least (0 with its light not added). `glass-stand-in`: past the pane +47
-  redder and 0 warmer than the white light alone, where the stand-in light's own hue recoloured its block's leftover
+  clear glass raises the pad's red by 33 at least (0 with its light not added). `glass-stand-in`: past the pane +49
+  redder and -1 warmer than the white light alone, where the stand-in light's own hue recoloured its block's leftover
   light white (+2 redder before). `glass-doorway`: a cool white light standing in keeps its hue past a doorway in red
   glass as past one in clear glass, its redness and blueness along the doorway's line within STILL (7 to 54 apart, the
   blue lost, while a kept hue code decoded blue 255 as 0), past clear glass raises the pad's blue over the block's light
-  alone by DOORWAY_BLUER as it turns that light to its hue (+33 to +61 played, 0 with its light not added), and with the
-  doorway shut the red glass reddens the pad seen past the wall's top by GLASS_REDDER (read where the camera saw the
-  glass itself, it held with no light, +26). `glass-blink` (a point light) and `glass-blink-strip` (a strip standing in
-  on the wall's face) read every frame shown as glass came and went, a volume made at each change and one coloured while
-  glass stood; the strip standing in on every frame; with the grid not told of glass a volume was not made at every
-  change nor coloured with glass (made 3, 3, 3, 4, 5 and coloured 0, 0, 1, 0 for the light, 6 and 0 throughout for the
-  strip), with a volume held back while worked out again every frame held back, and with the strip told not to stand in
-  every frame standing in for none.
+  alone by DOORWAY_BLUER as it turns that light to its hue (+45 to +63 played, 0 with its light not added), and with the
+  doorway shut the red glass reddens the pad seen past the wall's top by GLASS_REDDER (+55; read where the camera saw
+  the glass itself, it held with no light, +26). `glass-blink` (a point light) and `glass-blink-strip` (a strip standing
+  in on the wall's face) read every frame shown as glass came and went, a volume made at each change and one coloured
+  while glass stood; the strip standing in on every frame; with the grid not told of glass a volume was not made at
+  every change nor coloured with glass (made 3, 3, 3, 4, 5 and coloured 0, 0, 1, 0 for the light, 6 and 0 throughout for
+  the strip), with a volume held back while worked out again every frame held back, and with the strip told not to stand
+  in every frame standing in for none.
 - `partial-blocks` needs our renderer's shadows and stand-ins. A closed room on the pad under an open one, the ceiling
-  between them bottom slabs, stairs or slabs round a closed trapdoor, a red light of reach 8 under it: the upper room's
-  wall just over the floor moves less than 5 (0 and -3; +90 and +57 with shadows off); a light lying on a slab lights
-  that wall (+129) and the lower room's wall 0.1, 0.3 and 0.6 under the ceiling as little as on a full block (0, 0, 0
-  against 2, 3, 2; 18, 19 and 3 with a cell weighed by its open share, as 3d72194 had it), and lit from under it,
-  that wall reads within 5 under slabs as under full blocks (+114, +141, +156 against +116, +144, +157; +97 and +124
+  between them bottom slabs, stairs or slabs round a closed trapdoor, a red light of reach 16 under it (its lights reach
+  16, the low steps' 12, keeping 0.55 to 0.6 of what 8 and 6 gave before the falloff of 19 November, from before which
+  each fault's reading is): the upper room's
+  wall just over the floor moves less than 5 (0 and -3; +50 and +31 with shadows off); a light lying on a slab lights
+  that wall (+71) and the lower room's wall 0.1, 0.3 and 0.6 under the ceiling as little as on a full block (0, 0, 0
+  against 2, 3, 1; 18, 19 and 3 with a cell weighed by its open share, as 3d72194 had it), and lit from under it,
+  that wall reads within 5 under slabs as under full blocks (+63, +78, +87 against +65, +81, +88; +97 and +124
   at 0.1 and 0.3 with the open share), a block beside the wall keeping the light's clear box off it and another's
-  shadow marking its blocks; a light a 32nd under the trapdoor lights the room under it (+89) and not the one over it
-  (-2; +117 with shadows off). A closed door in the `walls` wall leaves the pad past it unlit (0) and an open one
-  lights it (+74; +87 closed with shadows off), read from east of the wall, which hides that pad from over the pad's
-  centre; standing in for a light block, the game's light past the closed door reads +41 redder and no warmer than dark
-  (its own 37 warmer). A strip standing in a 32nd over rails lights the pad beside them as over air (+96, +62), and a
-  light past leaves as past none (+73, -1; -70 with blocks that stop a player counted solid). A light lying on a
+  shadow marking its blocks; a light a 32nd under the trapdoor lights the room under it (+46) and not the one over it
+  (-2; +64 with shadows off). A closed door in the `walls` wall leaves the pad past it unlit (0) and an open one
+  lights it (+41; +48 closed with shadows off), read from east of the wall, which hides that pad from over the pad's
+  centre; standing in for a light block, the game's light past the closed door reads +35 redder and no warmer than dark
+  (its own 35 warmer). A strip standing in a 32nd over rails lights the pad beside them as over air (+56, +36), and a
+  light past leaves as past none (+40, 0; -70 with blocks that stop a player counted solid). A light lying on a
   ceiling of closed trapdoors lights the lower room's wall as little as on a full block (0, 0, 0, read over spots of
   0.08 that keep off the room over it seen through the trapdoors' holes; 41, 5, 0 with the block-wide footprint read
   across the plate, as 13b6e4e had it), and the pad within the closed door's block, 0.3 past the wall's face, takes
-  none of the light before the plate (0 over a spot of 0.08, +127 with shadows off; 9 on 13b6e4e over a wider one,
+  none of the light before the plate (0 over a spot of 0.08, +72 with shadows off; 9 on 13b6e4e over a wider one,
   against +85). With the door open the pad through the doorway, read 0.18 and 0.06 either side of the door's block's
-  face, steps across it no more than its slope either side (2; -15 on ef56ef1, whose face rule cut the cell beside the
+  face, steps across it no more than its slope either side (1; -15 on ef56ef1, whose face rule cut the cell beside the
   wall from the door's side alone). Behind a full block, snow seven deep and a path, lit by a strip facing every way
-  under a slab's top 0.5 west of the row, the pad reads dark (0); behind a slab the known band, 13, 9, 4, 1 and 0 at
+  under a slab's top 0.5 west of the row, the pad reads dark (0); behind a slab the known band, 7, 5, 3, 1 and 0 at
   0.05 to 0.8 past it, bounded by 0.35, 0.27, 0.15, 0.06 and 0 of what the spots take with shadows off and a byte (21
   and 15 with the slab's cell counted whole). The `walls` wall under a shelf of slabs one deep, lit from a strip facing
-  up on the pad two blocks before it, takes as much light as without the shelf (+70 against +69; +60 with the cells
+  up on the pad two blocks before it, takes as much light as without the shelf (+39 against +38; +60 with the cells
   joined within the eight a place reads, which read the slabs round through the room). Where the shelf ends against a
   side wall, lit from a light under its top before it, the side wall just under the shelf steps across the shelf's face
-  no more than 0.18 of its reading and a byte: the known limit of a cell reached only round a corner (10, alike in five
-  fresh worlds, its walls light grey concrete: stone's texture turns by the block's place, so its spots read 3 to 17 by
-  where the pad lay). The lectern's readings are held to what the volume mirror predicts for their places, within
-  0.03, the mirror's agreement with the game. A lectern's post beside a strip on the floor in the block east, north or
-  south of it takes all of what it takes with shadows off on each side (1.00 on each on 1.21.11, 26.3 and 1.21.1;
-  fcdbf1b, one share round the post, 0.95 and fails; 0.82 with its open point within the post, and from the south with
-  it on the post's north side). The pad 0.2 past a lectern turned to each facing, from a strip facing down a block
-  across 3 over the block on either side of it along the axis it faces, takes from the mirror's 0.773 less 0.03 to
-  0.85 of what it takes with shadows off, short of every fault's 0.95 (0.01 to 0.02 over the mirror, for no cause
-  known), and the pad 0.6 past it and the base's lit edge all of it, alike all eight ways (0.78 to 0.79 and 1.00
-  on every node; fcdbf1b 0.95 and 0.90 to 0.91 and fails; ef56ef1 0.77 from the south but 1.00 from the north; with
-  the side shares along x read by those along z, 1.00 lit along x, and fails). The pad beside an outer corner of stairs
-  under a block's shadow edge reads as beside its mirror image within 3 (+17, +12, +9 on both; 0 against 13 on ef56ef1),
-  set as the outer corners asked, or skipped on 1.21.1 where its setblock sets both straight, and the pad north of a
-  lectern facing east as south of it, lit from over the plane between, red glass in the volume too, and lit from the
-  north as south of it from the south. The tops of a row of slabs and stair treads beside a light read as with shadows
-  off (0). The `walls` wall over snow one, four and seven layers deep, bottom slabs, paths and closed bottom trapdoors
-  reads as over the bare pad 0.1, 0.25 and 0.4 over each top (0; with part-filled cells closed, as 47a58ce had them,
-  -136, -143 and -41 over a snow layer). A threshold closing cells at least half filled held those floors: the filter
-  reads the cell above once a place is past its cell's middle, so only a block whose top lies under the middle can band.
-- `end`: a strip shaded from its nearest point, the end, only grazed the wall (+0). `cove`: a strip lit from half a
-  block over itself lit the wall brightest half a block up (+67 against +79). `housing`: +0 on the carpet and +85
-  beside it; with the lift given to every surface turned the strip's way the carpet read +165. `corner`: +83, +70 and
-  +30 from the edge out; a strip lifted along its facing lit both surfaces brightest a quarter of a block out (+70,
-  +84, +31). `grey-wall`: light only multiplied by the wall's own colour, which the strip's game light lets the renderer
-  know, raised it by 43.
-- `stand-in`: the pad beside the strip reads blueness +21 to +24 and red 192 to 198 over the game's light alone;
-  standing in, blueness +74 to +84 and red 106 (against 168 to 177). `stand-in-warm`: red over blue +24 against +15,
-  where the strip's own hue screened over the moonlit pad read cooler (-2 against +16). `stand-in-fade`: letting the
-  blocks go at once put their warm light back at once under the fading blue, redder than either. `stand-in-facing`:
-  neighbours within 3 and pink 0.5 played, where pixels the strip's facing let go kept the warm game light in streaks
-  (0.11, and 29 askew). `stand-in-graze`: the wall under a cyan strip dimmed to 0.2 reads red over green 0.21, its
-  colour's own, where a light under a quarter of full strength left part of the game light warm (0.52 to 0.58).
-  `stand-in-dim`: the light-blue strip at half strength, by colour and by intensity, lifts the pad 1 and 3 blocks off
-  by 0.52 to 0.54 of its lift at full over the pad without its blocks, where giving their light back at full read 0.91
-  to 1.07. `stand-in-own-face`: a white carpet among the strip's light blocks, the strip lying inside it a 32nd over
-  the pad, keeps its top within 3 of the game's light alone at full and at half, the pad beside dimming to 0.50 to
-  0.53 of its lift; found by a sixteenth's step alone the top read 115 172 247 and 90 118 183 against 199 181 176.
-  The stand-in checks read what the game's light alone lights as the mean of sixteen frames (`readSteady`,
-  `readPointsSteady`): its block light flickers each tick, by up to 5 of 255 on the carpet, and single frames once
-  read 6 apart; `stand-in-fade` and `stand-in-first` still sample a tick apart, against steady readings.
-  `own-glow`: tops within 5, where their own light and each other's lit their glow (76 and 94);
-  the pad beside each +71 to +102. `stand-in-first`: a lit candle cake's icing under a red light standing in, in
-  the cake's block, placed and removed every four ticks, reads within 5 of its 101 on every tick, where a light
-  marked as standing in only by how far it had taken over lit it on its first ticks and through its fade (132, 185,
-  129); the pad beside the cake never past what it reads without the light and settled. `stand-in-item`: a diamond
-  sword in a frame over a run standing in, the item's blueness under white +22 to +28 against the wall's +24 to +32
-  and its green kept 0.47 to 0.50 under red against the wall's 0.46 to 0.49; drawn after the lights' first pass, as
-  the game draws items on 1.21.1 and NeoForge's 1.21.11, it read -2 and 1.03 there (the second pass alone) and +0 and
-  0.99 on 1.21.1. With Fabulous graphics 1.21.11 draws items into a target of their own, which the pass lights
-  again (+27 to +28, 0.48 to 0.49), where they read +0 and 1.00 unlit. `stand-in-glow-text`: white glow-ink text two
-  blocks from a red strip standing in keeps within 3 of the game's light alone at full and at half, the sign's wood
-  losing green 75 to 29; relit as any surface, the text read 247 96 174 and 166 97 174 against 252 252 252 (1.21.1
-  draws the text after the light, so it holds there either way). `stand-in-provenance`: a red run and a cyan run
-  standing in for light blocks of level 12 at either end of a stone wall's south side, its back, turned from both,
-  read near each end: red-led by 9 to 11 at the red end and cyan-led by 26 to 32 at the cyan end; then red just south
-  of the wall and cyan three blocks north, turned away, the north face cyan-led by 42 to 50. With every reaching
-  light's hue weighed alike, as before the game light's own source was counted, both ends read cyan-led (-10, -11)
-  and the north face -11.
-- `dim-room`: the blackstone's contrast 0.32 to 0.39 against 0.37, where a light keeping its own colour on every
-  surface of a dim room read 0.02 to 0.15; 11 to 13.6 of 255, at most 1.1 brighter a level down, where it read 47 at
-  level 0 and 21 to 33 at level 6 before.
+  no more than 0.18 of its reading and a byte: the known limit of a cell reached only round a corner (4 on 1.21.11, at
+  most 9; 10 before the falloff, alike in five fresh worlds, its walls light grey concrete: stone's texture turns by the
+  block's place, so its spots read 3 to 17 by where the pad lay). The lectern's readings are held to what the volume
+  mirror predicts for their places, within 0.03, the mirror's agreement with the game. A lectern's post beside a strip
+  on the floor in the block east, north or south of it takes all of what it takes with shadows off on each side (1.00 on
+  each on 1.21.11, 26.3 and 1.21.1; fcdbf1b, one share round the post, 0.95 and fails; 0.82 with its open point within
+  the post, and from the south with it on the post's north side). The pad 0.2 past a lectern turned to each facing, from
+  a strip facing down a block across 3 over the block on either side of it along the axis it faces, takes from the
+  mirror's 0.773 less 0.03 to 0.85 of what it takes with shadows off, short of every fault's 0.95 (0.01 to 0.02 over the
+  mirror, for no cause known), and the pad 0.6 past it and the base's lit edge all of it, alike all eight ways (0.77 to
+  0.79 and 1.00 on every node; fcdbf1b 0.95 and 0.90 to 0.91 and fails; ef56ef1 0.77 from the south but 1.00 from the
+  north; with the side shares along x read by those along z, 1.00 lit along x, and fails). The pad beside an outer
+  corner of stairs under a block's shadow edge reads as beside its mirror image within 3 (+10, +7, +5 on both, at least
+  6 asked; 0 against 13 on ef56ef1), set as the outer corners asked, or skipped on 1.21.1 where its setblock sets both
+  straight, and the pad north of a lectern facing east as south of it, lit from over the plane between, red glass in the
+  volume too, and lit from the north as south of it from the south. The tops of a row of slabs and stair treads beside a
+  light read as with shadows off (0). The `walls` wall over snow one, four and seven layers deep, bottom slabs, paths
+  and closed bottom trapdoors reads as over the bare pad 0.1, 0.25 and 0.4 over each top (0; with part-filled cells
+  closed, as 47a58ce had them, -136, -143 and -41 over a snow layer). A threshold closing cells at least half filled
+  held those floors: the filter reads the cell above once a place is past its cell's middle, so only a block whose top
+  lies under the middle can band.
+- The strips' faults below were read before the falloff of 19 November. `end`: +31 over the strip's end; a strip
+  shaded from its nearest point, the end, only grazed the wall (+0). `cove`: +63 low and +33 high, its intensity 0.67
+  drawing it as 0.4 did; a strip lit from half a block over itself lit the wall brightest half a block up (+67 against
+  +79). `housing`: +0 on the carpet and +37 beside it; with the lift given to every surface turned the strip's way the
+  carpet read +165. `corner`: +49, +39 and +11 from the edge out; a strip lifted along its facing lit both surfaces
+  brightest a quarter of a block out (+70, +84, +31). `grey-wall`: +67; light only multiplied by the wall's own colour,
+  which the strip's game light lets the renderer know, raised it by 43 against a bar of 90.
+- `stand-in`: the pad beside the strip reads blueness +16 and red 186 lit plainly, against -9 and 177 by the game's
+  light alone; standing in, blueness 83 and red 108. `stand-in-warm`: red over blue +20 against +16, where the strip's
+  own hue screened over the moonlit pad read cooler (-2 against +16), and a light at par giving back less than it took
+  out, before ea312f2e, read +14 and 5 dimmer. `stand-in-fade`:
+  letting the blocks go at once put their warm light back at once under the fading blue, redder than either.
+  `stand-in-facing`: neighbours within 3 and pink 0.5 played, where pixels the strip's facing let go kept the warm game
+  light in streaks (0.11, and 29 askew). `stand-in-graze`: the wall under a cyan strip dimmed to 0.2 reads red over
+  green 0.21, its colour's own, where a light under a quarter of full strength left part of the game light warm (0.52 to
+  0.58). `stand-in-dim`: the light-blue strip at half strength, by colour and by intensity, lifts the pad 1 and 3 blocks
+  off by 0.52 to 0.54 of its lift at full over the pad without its blocks, where giving their light back at full read
+  0.91 to 1.07. `stand-in-own-face`: a white carpet among the strip's light blocks, the strip lying inside it a 32nd
+  over the pad, keeps its top within 3 of the game's light alone at full and at half, the pad beside dimming to 0.50 to
+  0.53 of its lift; found by a sixteenth's step alone the top read 115 172 247 and 90 118 183 against 199 181 176. The
+  stand-in checks read what the game's light alone lights as the mean of sixteen frames (`readSteady`,
+  `readPointsSteady`): its block light flickers each tick, by up to 5 of 255 on the carpet, and single frames once read
+  6 apart; `stand-in-fade` and `stand-in-first` still sample a tick apart, against steady readings. `own-glow`: tops
+  within 5, where their own light and each other's lit their glow (76 and 94); the pad beside each +71 to +102.
+  `stand-in-first`: a lit candle cake's icing under a red light standing in, in the cake's block, placed and removed
+  every four ticks, reads within 5 of its 101 on every tick, where a light marked as standing in only by how far it had
+  taken over lit it on its first ticks and through its fade (132, 185, 129); the pad beside the cake never past what it
+  reads without the light and settled. `stand-in-item`: a diamond sword in a frame over a run standing in, the item's
+  blueness under white +22 to +28 against the wall's +24 to +32 and its green kept 0.47 to 0.50 under red against the
+  wall's 0.46 to 0.49; drawn after the lights' first pass, as the game draws items on 1.21.1 and NeoForge's 1.21.11, it
+  read -2 and 1.03 there (the second pass alone) and +0 and 0.99 on 1.21.1. With Fabulous graphics 1.21.11 draws items
+  into a target of their own, which the pass lights again (+27 to +28, 0.48 to 0.49), where they read +0 and 1.00 unlit.
+  `stand-in-glow-text`: white glow-ink text two blocks from a red strip standing in keeps within 3 of the game's light
+  alone at full and at half, the sign's wood losing green 75 to 29; relit as any surface, the text read 247 96 174 and
+  166 97 174 against 252 252 252 (1.21.1 draws the text after the light, so it holds there either way).
+  `stand-in-provenance`: a red run and a cyan run standing in for light blocks of level 12 at either end of a stone
+  wall's south side, its back, turned from both, read near each end: red-led by 9 to 11 at the red end and cyan-led by
+  26 to 32 at the cyan end; then red just south of the wall and cyan three blocks north, turned away, the north face
+  cyan-led by 42 to 50. With every reaching light's hue weighed alike, as before the game light's own source was
+  counted, both ends read cyan-led (-10, -11) and the north face -11.
+- `dim-room`: the blackstone's contrast 0.32 to 0.37 against 0.35 to 0.37, where a light keeping its own colour on
+  every surface of a dim room read 0.02 to 0.15; its red raised to 18.9 to 21.7 from 2.5 to 13.0, the strip's red at
+  reach 12 judged by its own channel, as a red light standing in for warm light at 0.6 reads darker (8.9 against 9.8
+  at level 6); 7.2 to 9.2 of 255, at most 0.3 brighter a level down, where it read 47 at level 0 and 21 to 33 at level
+  6 before.
 - `block-lights`: blue over red -7 to 92; a mistake in the pack's file is logged with the pack and line 6. `--shots`
   keeps fourteen of vanilla's glowing blocks with the built-in pack off and on, and `entity-lights` a night scene: the
   player with a torch, a blaze, a magma cube, a burning zombie, an allay, a glow squid in a pool and dropped items.
@@ -418,27 +444,31 @@ the build: change the example and its copy together, and the guide's prose with 
 - `level-change` held before the level fixes too: no frame is drawn in the new level before its first tick here, the
   case `LevelChangeTest` plays.
 - `ship-light`: without the placement of lights aboard, the light lies 20 million blocks out and nothing is drawn (+0).
-  `ship-cabin`: the floor +196 under the light posed by the ship and given in its plot, +77 while a posed light was not
-  known to be aboard. Both ship-shadow checks fail under `--ship-shadows off` (the pad outside the cabin +17, under the
-  table +146), and `ship-roof` with a ship volume not worked out again as the ship moves (+17 once the table has gone).
+  `ship-cabin`: the floor +77 under the light posed by the ship and given in its plot (+196 before the falloff of 19
+  November, when a posed light not known to be aboard read +77). `ship-roof`: the pad under the table 0, past its edge
+  +23 at reach 32, under the light +70 once the table has gone. Both ship-shadow checks fail under `--ship-shadows off`
+  (before the falloff, the pad outside the cabin +17, under the table +146), and `ship-roof` with a ship volume not
+  worked out again as the ship moves (+17 once the table had gone).
 - `contraption` lights its lamp as the guide has mods light theirs: from Create's movement behaviour for the block,
   ticked on the client, a leased group following a pose built from the contraption's transform.
 - `strip-room`: sixteen strips of reach 12 over light blocks along the walls of the `room` check's room, the camera
   inside: each holds a plane of the mask (`16 of 16 round the camera masked` in the status), five changes of colour
   work no volume out again, and the pass with them standing in and shadowed takes at most 3.3 times what it takes
-  with neither, read back to back (2.7 to 2.8 played; 3.7 to 4.0 before the mask, and before a pixel summed the
-  lights' reach only where they fall short of their blocks' light). Each reading waits until the status says no
-  volume is at work, looked at a second apart and at most 30 times, the frames a second and the count told where it
-  gives up, and 160 ticks more. A timing check: played again when the GPU is busier in one reading than the next.
+  with neither, read back to back (2.1 on 1.21.11 and 1.3 on 1.21.1 played; 2.7 to 2.8 before the falloff of 19
+  November; 3.7 to 4.0 before the mask, and before a pixel summed the lights' reach only where they fall short of their
+  blocks' light). Each reading waits until the status says no volume is at work, looked at a second apart and at most 30
+  times, the frames a second and the count told where it gives up, and 160 ticks more. A timing check: played again when
+  the GPU is busier in one reading than the next.
 - `glass` and `water`, where a second pass lights translucent geometry (`translucents=true` in the status: our
-  renderer outside a shader pack; skipped otherwise): a red light of reach 4 hung 1.5 blocks
-  before a wall of white stained glass raises the glass's redness by at least 40 and the pad's under it as much as
-  with `luminel:translucents off`, which leaves the glass within 5 (so no opaque surface is lit twice); and one of
-  reach 5 over a pool one deep in a rim of white concrete reddens the water by at least 15 more than with the pass
-  held off, when it still reddens by at least 15, the floor's light seen through the water; and a red strip of reach
-  6 lying on the floor of a pool three deep reddens the floor a block beside it, read from above, by at least 15 with
-  the pass held off and by at least 15 more with it, the water lit from below (on 26.3 the floor read unlit while
-  its one pass followed the water). `--shots` keeps the window and the pools, lit and with the pass held off.
+  renderer outside a shader pack; skipped otherwise): a red light of reach 8 hung 1.5 blocks
+  before a wall of white stained glass raises the glass's redness by at least 23 (+28) and the pad's under it as much
+  as with `luminel:translucents off`, which leaves the glass within 5 (so no opaque surface is lit twice); and one of
+  reach 16 over a pool one deep in a rim of white concrete reddens the water by at least 10 more than with the pass
+  held off (+60 against +24), when it still reddens by at least 9, the floor's light seen through the water; and a red
+  strip of reach 16 lying on the floor of a pool three deep reddens the floor a block beside it, read from above, by at
+  least 9 with the pass held off and by at least 10 more with it (+15, +42), the water lit from below (on 26.3 the floor
+  read unlit while its one pass followed the water). `--shots` keeps the window and the pools, lit and with the pass
+  held off.
 - `overlay`, where the moment after the lights is announced outside a shader pack: a red square two blocks wide at
   full strength, as a mod's overlay quads (`LitFrame.overlayQuads`), standing a block behind a wall of white stained
   glass leaves the glass within 5, where as the frame's other quads it reddens it by at least 40, and a block before
@@ -475,18 +505,17 @@ the build: change the example and its copy together, and the guide's prose with 
 - `hand`, where the first-person hand takes the lights (`hand` not `off` in the status: our renderer outside a
   shader pack): the player stands on the pad looking north with white wool in hand, seen through their own camera,
   the wool's top read where it shows in the frame (x 0.8 to 0.9, y 0.8 to 0.87). A red light at the eye raises its
-  redness by at least 40 (+92 to +95 from 1.21.11, +129 to +130 on 1.21.1), the status saying the game took the hand's
-  lightmap (`hand=lit 1` or more), and by none with `luminel:hand off`; one 1.5 blocks before the player by at
-  least 40 too (+61, +92) and one as far behind them by none (+0), their body shadowing the hand (lit from every
-  side, it read +62); one 5 blocks before them, whose reach ends short of the eye, by none though the pad before
-  them reddens. Last, a light-blue light
+  redness by at least 23 (+82 on 1.21.11), the status saying the game took the hand's lightmap (`hand=lit 1` or more),
+  and by none with `luminel:hand off`; one 1.5 blocks before the player by at least 23 too (+36) and one as far behind
+  them by none (+0), their body shadowing the hand (lit from every side, it read +62 before the falloff of 19
+  November); one 7 blocks before them, whose reach of 6 ends short of the eye, by none though the pad before them
+  reddens. Last, a light-blue light
   (4090ff) at the eye told to stand in with no light block there lights the wool as it does plainly, within 5 a
   channel (left unlit, 44,44,78 against 83,134,159 on 1.21.11, while a point added a light standing in only where
   one reached it); in a light block of level 12 there, standing in for it, it keeps the wool's red share within 0.05
-  of the light's alone without the block (0.221 against 0.221 from 1.21.11, 100,161,191; 0.229 against 0.229 on
-  1.21.1) and under its share lit plainly in the block (0.330, near white, as the hand read standing in before it took
-  its blocks over). `--shots` keeps each, with
-  the HUD, as the game hides the hand with it.
+  of the light's alone without the block (0.209 against 0.207 on 1.21.11, 80,119,186; 0.221 against 0.221 before the
+  falloff of 19 November) and under its share lit plainly in the block (0.330, near white, as the hand read standing in
+  before it took its blocks over). `--shots` keeps each, with the HUD, as the game hides the hand with it.
 - `timer`: one light's quad takes about 0.05 ms, within the timer's error of nothing, which is why its bar sits a little
   below zero; a timer that does not settle the GPU first reads it far lower.
 - `copies`: the status says the copies are held while a light is lit, freed seven seconds after it is taken away, and
@@ -973,7 +1002,7 @@ the build: change the example and its copy together, and the guide's prose with 
   lights, a segment as points half its reach apart, dimmed by their overlap; a spot light as Veil's own spot light from
   4.4, in a class of its own, `VeilLights.Spots`, which 4.3 never loads, and before as an area light no wider than a
   point, its angle the outer cone; a facing light as an area light; each one of Veil's lights, the light's reach its
-  radius, as bright as ours half way to the reach, brighter nearer and dimmer farther), Veil's buffers held on from
+  radius, as bright as ours half way to the reach and a little dimmer nearer), Veil's buffers held on from
   the first light drawn until another backend takes over. Its shadows are Veil's own occlusion
   (`setOcclusionEnabled`, a ray marched per pixel through Veil's own grid of the blocks round the camera, 64 a side),
   for the lights with shadows while the player has them on, so the client keeps no grid for it; Veil's march counts

@@ -169,7 +169,7 @@ public final class ShaderPackLights {
         words.putFloat(at + LIGHT_REACH, light.reach());
         words.putFloats(at + LIGHT_SECOND, (float) (light.x2() - camera.x), (float) (light.y2() - camera.y),
             (float) (light.z2() - camera.z));
-        words.putFloat(at + LIGHT_INTENSITY, light.intensity());
+        words.putFloat(at + LIGHT_INTENSITY, light.intensity() * LightBlocks.BRIGHTNESS);
         words.putFloats(at + LIGHT_COLOUR, linear(light.red()), linear(light.green()), linear(light.blue()));
         words.putFloat(at + LIGHT_FADE, light.fade());
         words.putFloats(at + LIGHT_FACING, (float) light.facingX(), (float) light.facingY(), (float) light.facingZ());

@@ -13,9 +13,14 @@ const CHUNK = 16;
 // closed in; and the most of its near tint the pool may keep there (drawn over the pack's picture it keeps it whole).
 const FOG_SHARE = 0.99;
 const FOGGED_KEEPS = 0.5;
-// How far east of a red light's spot the bloom check reads, past its reach (it lights 2.6 blocks round its spot), and
-// the least the pack's bloom must raise that spot's redness.
-const BLOOM_OFF = 3;
+// The bloom check's red strip, lying on the pad along x, so that its bright line blooms past its reach where the bright
+// middle of a light falling off as fast as since 19 November is too small to: its height over the pad, half length
+// and reach; how far south of its middle the check reads, past that reach; and the least the pack's bloom must raise
+// that spot's redness. In blocks.
+const BLOOM_HEIGHT = 1 / 32;
+const BLOOM_HALF = 3;
+const BLOOM_REACH = 2;
+const BLOOM_OFF = 2.5;
 const SPILLED = 8;
 
 /** Under a pack declaring the contract the pack draws the lights itself, by default and asked to draw over packs. */
@@ -52,7 +57,7 @@ function checkPacks(node, start) {
 
 function checkContract(node, start) {
   const centre = layPad(node, start);
-  const spots = { lit: centre, control: onPad(centre, CONTROL_OFF) };
+  const spots = { lit: centre, control: onPad(centre, 0, CONTROL_OFF) };
   const before = read(node, "", spots);
   const lit = read(node, addLight("red", over(centre, LIGHT_HEIGHT), "red"), spots);
   const status = must(node, "luminel:status");
@@ -87,13 +92,15 @@ function checkFog(node, start) {
 
 function checkBloom(node, start) {
   const centre = layPad(node, start);
-  const spots = { lit: centre, beside: onPad(centre, BLOOM_OFF) };
+  const spots = { lit: centre, beside: onPad(centre, 0, BLOOM_OFF) };
+  const ends = [-BLOOM_HALF, BLOOM_HALF].map((east) => pos(over(onPad(centre, east), BLOOM_HEIGHT)));
   const before = read(node, "", spots);
-  const lit = read(node, addLight("red", over(centre, LIGHT_HEIGHT), "red"), spots);
-  const [pool, spill] = [change(before, lit, "lit", "r"), change(before, lit, "beside", "r")];
-  expect(pool >= LIT && spill >= SPILLED,
-    "a red pool blooms through the pack: the pad beside it, past the light's reach, turns red",
-    `pool +${pool}, ${BLOOM_OFF} blocks off +${spill}`);
+  const lit = read(node, `luminel:light add red ${ends.join(" ")} colour=red reach=${BLOOM_REACH} facing=0,1,0`,
+    spots);
+  const [strip, spill] = [change(before, lit, "lit", "r"), change(before, lit, "beside", "r")];
+  expect(strip >= LIT && spill >= SPILLED,
+    "a red strip blooms through the pack: the pad beside it, past the light's reach, turns red",
+    `under the strip +${strip}, ${BLOOM_OFF} blocks off +${spill}`);
 }
 
 export const CHECKS = [
@@ -104,5 +111,5 @@ export const CHECKS = [
   { name: "fog", needs: ["contract"], run: checkFog,
     about: "inside a pack, a far red pool is thinned by the pack's fog" },
   { name: "bloom", needs: ["contract", "pack-bloom"], run: checkBloom,
-    about: "inside a pack, a red pool blooms onto the pad beside it" },
+    about: "inside a pack, a red strip's light blooms onto the pad beside it" },
 ];

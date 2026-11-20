@@ -32,6 +32,13 @@ public final class LightBlocks {
     public static final int LIGHTS_BYTES = LIGHT_BYTES * MAX_LIGHTS;
     /** The quad's block in bytes: two vec4s (its rectangle, where it is set up). */
     public static final int QUAD_BYTES = 32;
+    /**
+     * How bright a light is drawn against its colour and intensity, so a room's walls keep their nearest light's colour
+     * short of white; its strength for standing in is not scaled, so it replaces only part of its blocks' game light.
+     */
+    public static final float BRIGHTNESS = 0.6F;
+    /** How tightly a light's strength gathers about its source within its reach: the shader's falloff constant. */
+    public static final float DISTANCE_FALLOFF = 16F;
     /** The cosine written for both cones of a light without one; the shader's {@code LUMINEL_OPEN_CONE}. */
     static final float OPEN_CONE_COSINE = -1F;
     /**
@@ -224,7 +231,7 @@ public final class LightBlocks {
         Vector3f second, Vector3f facing, int gameLightTexel) {
         putVec4(into, first, light.reach());
         putVec4(into, second, coneCosine(light, light.coneInner()));
-        float strength = light.intensity() * light.fade();
+        float strength = light.intensity() * light.fade() * BRIGHTNESS;
         into.putFloat(light.red() * strength).putFloat(light.green() * strength).putFloat(light.blue() * strength)
             .putFloat(gameLightTexel + (light.ship() == null ? 0 : ABOARD_SHIP));
         modelView.transformDirection(facing.set(light.facingX(), light.facingY(), light.facingZ()));

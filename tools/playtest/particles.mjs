@@ -9,7 +9,7 @@ import {
 import { expect } from "./run.mjs";
 
 // The spots the kinds are burst at: how far east of the pad's centre and how high over the pad, in blocks, and how far
-// apart north to south, past a light's reach from its neighbours' lights.
+// apart north to south, where a light gives its neighbours' spots under a tenth of what it gives its own.
 const SPOTS_EAST = -2;
 const SPOTS_HIGH = 2;
 const SPOTS_APART = 3.5;
@@ -51,8 +51,9 @@ const GLOW_MOVES = 8;
 const DUST_LIT = 20;
 const CAMPFIRE_LIT = 12;
 const SMOKE_REDDENS = 6;
-// The strong light at the smoke: its reach and intensity.
-const STRONG_REACH = 8;
+// The strong light at the smoke: its reach (16, keeping 0.59 of the strength 8 gave the smoke before the falloff of
+// 19 November) and intensity.
+const STRONG_REACH = 16;
 const STRONG = 3;
 // The strip standing in for the game's light of its light blocks: their level, the strip's colour and reach, how many
 // blocks it runs through north to south, how far west of the smoke it lies, in blocks, and the wait for it to take its

@@ -33,17 +33,18 @@ const SMOOTH_BLUE = "0000ff";
 // A segment light's half length, height over the pad and reach, too short for a point at its middle to reach the pad
 // under its ends; and how far past its end and beside its middle its control spots lie, in blocks.
 const SEGMENT_HALF = 3;
-const SEGMENT_HEIGHT = 1;
+const SEGMENT_HEIGHT = 0.5;
 const SEGMENT_REACH = 2.5;
 const SEGMENT_BEYOND = 3;
 const SEGMENT_BESIDE = 4;
 // The spot light's height and reach, in blocks, and its cones in degrees, a disc about two blocks across; the spot
-// beside, within its reach some 40 degrees off its aim, and the least a light without a cone must tint it there.
+// beside, within its reach some 40 degrees off its aim, and the least a light without a cone must tint it there: 20
+// before the falloff of 19 November times the share of its strength a point keeps there (0.76 at reach 12 of reach 6).
 const SPOT_HEIGHT = 3;
-const SPOT_REACH = 6;
+const SPOT_REACH = 12;
 const SPOT_CONE = [10, 20];
 const SPOT_BESIDE = 2.5;
-const BESIDE_LIT = 20;
+const BESIDE_LIT = 15;
 // Under a pack whose bloom carries a pool past its edge, the most of the point light's tint beside that the spot light
 // may leave there: its pool's bloom.
 const SPOT_BLOOM_SHARE = 0.25;

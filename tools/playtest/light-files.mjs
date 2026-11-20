@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { must, REPLY_SECONDS, send } from "../blockpilot.mjs";
 import { runDir } from "../nodes.mjs";
 import {
-  CAMERA_HEIGHT, change, layPad, LIT, onPad, over, photograph, pos, read, SETTLE, STILL,
+  CAMERA_HEIGHT, change, layPad, onPad, over, photograph, pos, read, SETTLE, STILL,
 } from "./pad.mjs";
 import { expect, logMark, loggedSince, RUN, WORLD_SECONDS } from "./run.mjs";
 
@@ -26,10 +26,12 @@ const RELOAD_TRIES = 60;
 const FOUND_SETTLE = "80t";
 // What the entity-lights pack lists, an item lit blue and an entity red, of a reach leaving the far spot dark; how
 // far east of the thing lit the pad is read; how far east the armour stand is moved, in blocks; and the tag the
-// checks' entities carry.
+// checks' entities carry. The least each light must tint its spot is LIT's 40 before the falloff of 19 November times
+// the least share of its strength a light keeps there since (0.25, the held item's), as the far spot holds the reach.
 const LISTED_ITEM = "stick";
 const LISTED_ENTITY = "armor_stand";
 const MOVING_REACH = 5;
+const MOVING_LIT = 10;
 const MOVING_SPOT_EAST = 1.2;
 const ENTITY_MOVE = 7;
 const TEST_TAG = "luminel_test";
@@ -291,26 +293,27 @@ function checkEntityLights(node, start) {
     expect(movingLightsPlaced(node, 1), "a pack listing an item, the one the player holds is given a light",
       must(node, "luminel:status").entity_lights);
     const held = read(node, "", spots);
-    expect(change(off, held, "beside", "b") >= LIT && Math.abs(change(off, held, "moved", "b")) <= STILL,
+    expect(change(off, held, "beside", "b") >= MOVING_LIT && Math.abs(change(off, held, "moved", "b")) <= STILL,
       "a listed item in the player's hand lights the pad round them in its colour, and not past its reach",
       `blueness ${change(off, held, "beside", "b")} beside, ${change(off, held, "moved", "b")} far off`);
     const other = read(node, `${holds("mainhand", "air")}; ${holds("offhand", LISTED_ITEM)}`, spots);
-    expect(change(off, other, "beside", "b") >= LIT, "held in the other hand, it lights the pad as well",
+    expect(change(off, other, "beside", "b") >= MOVING_LIT, "held in the other hand, it lights the pad as well",
       `blueness ${change(off, other, "beside", "b")}`);
     must(node, `${holds("offhand", "air")}; server tp @p ${home} 0 0`);
     expect(movingLightsPlaced(node, 0), "the item put away, its light is taken away",
       must(node, "luminel:status").entity_lights);
     const stand = read(node, summon(centre, LISTED_ENTITY, [0, 0, 0], "NoGravity:1b,Invisible:1b"), spots);
-    expect(change(off, stand, "beside", "r") >= LIT && Math.abs(change(off, stand, "moved", "r")) <= STILL,
+    expect(change(off, stand, "beside", "r") >= MOVING_LIT && Math.abs(change(off, stand, "moved", "r")) <= STILL,
       "a listed entity lights the pad round it in its colour",
       `redness ${change(off, stand, "beside", "r")} beside, ${change(off, stand, "moved", "r")} far off`);
     const moved = read(node, `server tp @e[tag=${TEST_TAG}] ${Number(x) + ENTITY_MOVE} ${y} ${z}`, spots);
-    expect(change(off, moved, "moved", "r") >= LIT && Math.abs(change(off, moved, "beside", "r")) <= STILL,
+    expect(change(off, moved, "moved", "r") >= MOVING_LIT && Math.abs(change(off, moved, "beside", "r")) <= STILL,
       "moved, its light goes with it", `redness ${change(off, moved, "moved", "r")} where it is now, `
       + `${change(off, moved, "beside", "r")} where it was`);
     must(node, `server kill @e[tag=${TEST_TAG}]`);
     const dropped = read(node, summon(centre, "item", [0, 0.2, 0], droppedItem(LISTED_ITEM)), spots);
-    expect(change(off, dropped, "beside", "b") >= LIT, "a listed item dropped on the pad lights it in its colour",
+    expect(change(off, dropped, "beside", "b") >= MOVING_LIT,
+      "a listed item dropped on the pad lights it in its colour",
       `blueness ${change(off, dropped, "beside", "b")}`);
     must(node, `luminel:packs off ${TEST_PACK}`);
     expect(movingLightsPlaced(node, 0), "with the packs off again, no light is placed",

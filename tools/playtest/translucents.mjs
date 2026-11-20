@@ -10,7 +10,7 @@ import { expect } from "./run.mjs";
 
 // The light before the glass wall: how far west of its face it hangs and its reach, in blocks.
 const GLASS_LIGHT_OFF = 1.5;
-const GLASS_REACH = 4;
+const GLASS_REACH = 8;
 // The pool: a square of water one deep in a rim of white concrete on the pad, its half width inside the rim, how far
 // west of the pad's centre it lies, and how high over the pad its surface is, in blocks.
 const POOL_HALF = 2;
@@ -18,16 +18,18 @@ const POOL_WEST = 3;
 const WATER_SURFACE = 8 / 9;
 // The light over the pool: its height over the pad and its reach, in blocks, so the floor under the water is lit too.
 const POOL_LIGHT_HEIGHT = 2.5;
-const POOL_REACH = 5;
-// The least the water's surface adds to the redness the lit floor shows through it, and the least that floor shows.
-const WATER_LIT = 15;
-const FLOOR_LIT = 15;
+const POOL_REACH = 16;
+// The least the water's surface adds to the redness the lit floor shows through it, and the least that floor shows: 15
+// and 15 before the falloff of 19 November, times the least share of its strength a light keeps there (the pool's
+// surface 0.70, the deep pool's floor 0.61, at reach 16 of 5 and 6).
+const WATER_LIT = 10;
+const FLOOR_LIT = 9;
 // The deep pool: its depth in blocks, and the strip lying on its floor, facing up: half its length, how far over the
 // floor it lies, its reach, and how far beside it the floor is read.
 const DEEP = 3;
 const SUNK_HALF = 1;
 const SUNK_OVER = 1 / 16;
-const SUNK_REACH = 6;
+const SUNK_REACH = 16;
 const SUNK_BESIDE = 1;
 // How long laid water takes to lie still.
 const WATER_SETTLE = "40t";

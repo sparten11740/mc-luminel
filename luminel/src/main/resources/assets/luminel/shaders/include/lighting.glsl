@@ -18,8 +18,9 @@
 
 // <shared with luminel.glsl>
 // How tightly light gathers about its source within its reach, against the distance squared as a share of the reach
-// squared: 0 leaves only the smooth window; 1 leaves 45% of the strength halfway to the reach.
-const float LUMINEL_DISTANCE_FALLOFF = 1.0;
+// squared: 0 leaves only the smooth window; 16 leaves 11% of the strength halfway to the reach, so a wall takes its
+// nearest light's colour rather than every light's in reach alike.
+const float LUMINEL_DISTANCE_FALLOFF = 16.0;
 // How far behind a facing light a surface fades out, in blocks: the wall a strip lies on is lit, the room behind not.
 const float LUMINEL_BEHIND_FADE = 0.5;
 // How far a facing light shines from off a surface turned its way, in blocks along the normal, so a wall or corner
