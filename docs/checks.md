@@ -2451,7 +2451,8 @@ never from what a check read:
 
 A side of the falloff: a light standing in recolours what is left of its blocks' game light as far as 8 times its
 falloff, held to 1, so wholly out to about half its reach now, against three quarters before, a sixth of it at three
-quarters. The stills the owner chose from were drawn so, and it stays.
+quarters. The stills the owner chose from were drawn so. It stayed until 20 November, when it went as no knob to
+tune: past it the leftover came back warm, a band before the dark (below, the hall).
 
 Played on the look with the stand-in fixes under it (ac602e6d and the look), a full round a node:
 
@@ -2578,3 +2579,31 @@ Veil's backend on 1.21.1 NeoForge, d43e9a84, `--backend veil`, against our rende
 on brightness alone as before, the middle +15 red and +16 blue. `lights` failed on its red light under `--backend veil`
 (+0, the status naming backend none) until the harness waited for the held backend to draw: Veil's draws only ten
 seconds into a world. Not played under Veil: the checks of glass, stand-ins and partial blocks, which it does not draw.
+
+## A light standing in recolours all of its blocks' light, 20 Nov 2026
+
+What is left of a light's blocks' game light is now recoloured wholly wherever those blocks may give light, and given
+back at the strength of whose light it is (docs/plan.md 5). `hall` is new: a closed hall of white concrete, 16 by 16
+inside and 5 high, sixteen light blocks of level 12 along its north wall at floor level and a cyan strip (40e0ff, reach
+12) through them standing in, its floor's middle line read every half block. Standing in, 7 and 9 blocks off that
+wall:
+
+| | game's light alone | standing in | red less blue, 1 to 12.5 blocks off |
+|---|---|---|---|
+| 1.21.11 NeoForge, d43e9a84 | 88,69,49; 62,49,38 | 53,79,79; 55,52,44 | -118, rising to 13 at 9.5, 1 at 12.5 |
+| 1.21.11 NeoForge | 88,69,49; 62,49,38 | 37,82,90; 31,58,63 | -117, rising steadily to -3 at 12, 1 at 12.5 |
+| 26.3 NeoForge | 87,79,59; 61,57,48 | 36,81,90; 30,57,63 | -118 to -3 at 12, -1 at 12.5 |
+| 1.21.1 NeoForge with Sable | 82,68,51; 56,46,37 | 36,76,84; 29,53,57 | -116 to -2 at 12, -1 at 12.5 |
+
+From 13 blocks on, past the blocks' light and the strip's reach, every node reads the game's light alone to the byte
+(19 to 21 a channel). On d43e9a84 `hall` fails at 9 blocks and on the band, 14 warmer than the dark at 9.5. The half
+block at 12.5, past the strip's reach, where the game's smooth lighting spreads the blocks' last level and no light
+reaches, reads 1 against the dark's -1 on 1.21.11 with or without the change, so the band is judged within the reach.
+
+The stand-in checks with `colours`, `owners-room`, the glass and partial-blocks checks that stand in, `particles`,
+`hand`, `block-lights` and `quiet` held on 1.21.11 NeoForge, 26.3 NeoForge and 1.21.1 NeoForge with Sable (its
+mirrored stairs left out), the log quiet. On 1.21.11 d43e9a84 played the same round beside it: every steady reading
+within 2 of it (the blackstone's contrast under the strip at level 4 0.39 against 0.36), samples a tick apart,
+particles' and frame counts moving with the tick they fall on. No bar moved: every spot those checks read lies within
+half its light's reach, where the leftover was recoloured wholly before too. `strip-room` was not played, a timing
+check on a busy GPU.
