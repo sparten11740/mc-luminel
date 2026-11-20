@@ -162,25 +162,25 @@ float luminelStandInReplaced(LuminelGameLights gameLight, float faceShade, vec3 
 }
 
 // luminelStandInReplaced where what the lights give back is screened over what is left of the scene and grown by the
-// headroom boost, as on a surface (luminelHeadroomBoost): the share r taken out in the share's brightest channel is
-// what the lights give back over the rest, r = d (1 + b l)(1 - l), l = s - p r, with d their delivery against the
-// share, s the scene there, p the blocks' part of it and b the boost, solved as a quadratic in r.
-float luminelStandInScreenedReplaced(vec3 scene, LuminelGameLights gameLight, float faceShade, vec3 direct) {
+// headroom boost, as on a surface (luminelHeadroomBoost), channel by channel: the share r taken out is what the lights
+// give back over the rest, r = d (1 + b l)(1 - l), l = s - p r, with d their delivery against the share in its
+// brightest channel, s the scene, p the blocks' part of it and b the boost, solved as a quadratic in r; 1 in a channel
+// with no share. Where d far outgives the share the linear term turns negative and the stable form subtracts, losing
+// little, as 4ac grows with d as that term's square does; r there passes 1 and is held.
+vec3 luminelStandInScreenedReplaced(vec3 scene, LuminelGameLights gameLight, float faceShade, vec3 direct) {
     vec3 share = max(gameLight.whole - gameLight.rest, vec3(0.0));
     float brightest = luminelBrightest(share);
     if (brightest <= LUMINEL_SURFACE_LEAST_LIGHT) {
-        return 1.0;
+        return vec3(1.0);
     }
-    vec3 brightestChannel = step(vec3(brightest), share);
-    float s = luminelBrightest(scene * brightestChannel);
-    float p = luminelBrightest(scene * clamp(share / max(gameLight.whole, vec3(LUMINEL_SURFACE_LEAST_LIGHT)), 0.0, 1.0)
-        * brightestChannel);
+    vec3 p = scene * clamp(share / max(gameLight.whole, vec3(LUMINEL_SURFACE_LEAST_LIGHT)), 0.0, 1.0);
     float d = luminelBrightest(direct) / (brightest * faceShade);
     float b = LUMINEL_HEADROOM_BOOST;
-    float linear = 1.0 - d * p * (1.0 - b + 2.0 * b * s);
-    float constant = d * (1.0 + b * s) * (1.0 - s);
-    float root = sqrt(linear * linear + 4.0 * d * b * p * p * constant);
-    return clamp(2.0 * constant / max(linear + root, 1e-6), 0.0, 1.0);
+    vec3 linear = 1.0 - d * p * (1.0 - b + 2.0 * b * scene);
+    vec3 constant = d * (1.0 + b * scene) * (1.0 - scene);
+    vec3 root = sqrt(linear * linear + 4.0 * d * b * p * p * constant);
+    vec3 replaced = clamp(2.0 * constant / max(linear + root, vec3(1e-6)), 0.0, 1.0);
+    return mix(vec3(1.0), replaced, step(vec3(LUMINEL_SURFACE_LEAST_LIGHT), share));
 }
 
 // How far a pixel shows past what white would under the game's light, in its farthest channel, from where it starts
@@ -194,7 +194,7 @@ const float LUMINEL_STAND_IN_GLOWS = 0.2;
 // share turns from warm white to tint's colour as far as its w says (luminelStandInTint), so the block's light round
 // corners is the light's colour too, as dim as the light. A pixel brighter than the game's light explains glows by
 // its own and is kept.
-vec3 luminelStandInBase(vec3 scene, LuminelGameLights gameLight, float faceShade, float replaced, vec4 tint) {
+vec3 luminelStandInBase(vec3 scene, LuminelGameLights gameLight, float faceShade, vec3 replaced, vec4 tint) {
     vec3 share = max(gameLight.whole - gameLight.rest, vec3(0.0));
     float brightest = luminelBrightest(share);
     if (brightest <= LUMINEL_SURFACE_LEAST_LIGHT) {

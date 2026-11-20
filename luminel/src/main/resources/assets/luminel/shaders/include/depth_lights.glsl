@@ -280,8 +280,8 @@ LuminelGameLights readStandInLight(inout Lit lit, mat4 viewToWorld) {
 vec3 standInBase(Lit lit, StandIn sum, LuminelGameLights gameLight, int nearby, int roundCamera, int entry,
     int lastEntry) {
     vec4 tint = LUMINEL_NO_TINT;
-    float replaced = luminelStandInScreenedReplaced(lit.scene, gameLight, lit.faceShade, sum.direct);
-    if (replaced < 1.0) {
+    vec3 replaced = luminelStandInScreenedReplaced(lit.scene, gameLight, lit.faceShade, sum.direct);
+    if (min(min(replaced.r, replaced.g), replaced.b) < 1.0) {
         LuminelStandInReach reach = luminelNoStandInReach();
         for (int at = nearby; at < roundCamera; at++) {
             reachStandIn(at, lit, reach);

@@ -82,7 +82,7 @@ vec3 pointStandInBase(LitPoint point, LuminelStandInReach reach) {
     if (replaced < 1.0) {
         tint = luminelStandInTint(reach, point.gameHue);
     }
-    return luminelStandInBase(point.whole, gameLight, 1.0, replaced, tint);
+    return luminelStandInBase(point.whole, gameLight, 1.0, vec3(replaced), tint);
 }
 
 // A place from the camera the lights' blocks were written for, along the world's axes, in that frame's view space: for
