@@ -2531,3 +2531,14 @@ timer on 1.21.11, two rounds taking 444d9b1b and this in turn (Preset's client u
 Strip-room with shadows takes back 0.3 of the 1.2 ms the look and the stand-in fixes added, standing in 0.1, the lag
 scene's one strip 0.1 of its 0.2; its four strips are within their spread. Where the rest of the rise goes is still to
 be found.
+
+## A full ceiling read against its own room, 20 Nov 2026
+
+On 1.21.1 Fabric `partial-blocks` failed three times, alike on a replay: a light lying on a full block lit the lower
+room's wall 6, 8, 4 at 0.1, 0.3 and 0.6 under the ceiling, against 0, 0, 0 on a slab or on trapdoors, and lit from
+under the ceiling the wall read +69, +86, +92 under full blocks against +63, +78, +87 under slabs. Every full-block
+reading was taken against the lower room unlit under slabs, and there the wall's top is moonlit, unlit by Luminel:
+23 23 34 under slabs against 7 8 8 under full blocks. The same offset read 2, 3, 1 on 1.21.11 Fabric and 2, 3, 2 on
+26.3 Fabric, under the bar. The full ceiling now reads its own room unlit first, as the
+trapdoors did: on 1.21.1 Fabric (8d881c0c) and 1.21.11 NeoForge (d43e9a84) a full block reads 0, 0, 0 and lit from
+under it +63, +78, +87, the same as slabs, and every other reading of the check stands.

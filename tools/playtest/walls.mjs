@@ -552,9 +552,10 @@ function checkPartialRooms(node, centre) {
   const stairsLeaking = readWall(node, rooms.above, "luminel:shadows off");
   must(node, "luminel:shadows on");
   setCeiling(node, centre, CEILINGS.full);
-  const underFull = readLower(node, rooms, `luminel:light move lamp ${pos(over(centre, PART_LIGHT_HIGH))}`,
-    unlit.lower);
-  const onFull = readLower(node, rooms, `luminel:light move lamp ${pos(over(centre, PART_ON_FULL))}`, unlit.lower);
+  // Unlit under its own ceiling: under slabs the lower wall's top is moonlit, under full blocks it is dark.
+  const unlitFull = readLower(node, rooms, "luminel:light remove lamp");
+  const underFull = readLower(node, rooms, under, unlitFull);
+  const onFull = readLower(node, rooms, `luminel:light move lamp ${pos(over(centre, PART_ON_FULL))}`, unlitFull);
   setCeiling(node, centre, CEILINGS.slabs);
   const underSlabs = readLower(node, rooms, `luminel:light move lamp ${pos(over(centre, PART_LIGHT_HIGH))}`,
     unlit.lower);

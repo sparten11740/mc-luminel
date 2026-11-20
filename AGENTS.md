@@ -348,11 +348,14 @@ the build: change the example and its copy together, and the guide's prose with 
   each fault's reading is): the upper room's
   wall just over the floor moves less than 5 (0 and -3; +50 and +31 with shadows off); a light lying on a slab lights
   that wall (+71) and the lower room's wall 0.1, 0.3 and 0.6 under the ceiling as little as on a full block (0, 0, 0
-  against 2, 3, 1; 18, 19 and 3 with a cell weighed by its open share, as 3d72194 had it), and lit from under it,
-  that wall reads within 5 under slabs as under full blocks (+63, +78, +87 against +65, +81, +88; +97 and +124
-  at 0.1 and 0.3 with the open share), a block beside the wall keeping the light's clear box off it and another's
-  shadow marking its blocks; a light a 32nd under the trapdoor lights the room under it (+46) and not the one over it
-  (-2; +64 with shadows off). A closed door in the `walls` wall leaves the pad past it unlit (0) and an open one
+  against 0, 0, 0; 18, 19 and 3 with a cell weighed by its open share, as 3d72194 had it), and lit from under it,
+  that wall reads within 5 under slabs as under full blocks (+63, +78, +87 against the same; +97 and +124
+  at 0.1 and 0.3 with the open share), each ceiling's readings against its own room unlit, as the wall's top under
+  slabs is moonlit (23 23 34 against 7 8 8 under full blocks on 1.21.1 Fabric: read against the slabs' unlit room, a
+  full block read 6, 8, 4 there and 2, 3, 1 on 1.21.11), a block beside the wall keeping the light's clear box off
+  it and another's shadow marking its blocks; a light a 32nd under the trapdoor lights the room under it (+46) and
+  not the one over it (-2; +64 with shadows off).
+  A closed door in the `walls` wall leaves the pad past it unlit (0) and an open one
   lights it (+41; +48 closed with shadows off), read from east of the wall, which hides that pad from over the pad's
   centre; standing in for a light block, the game's light past the closed door reads +35 redder and no warmer than dark
   (its own 35 warmer). A strip standing in a 32nd over rails lights the pad beside them as over air (+56, +36), and a
