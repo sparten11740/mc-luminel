@@ -4,7 +4,9 @@
 // game_light_grid.glsl, with LUMINEL_STAND_IN defined and luminelGameLightWithoutTexel with it (light_inputs.glsl).
 #ifdef LUMINEL_STAND_IN
 // How far a stand-in light recolours its block's game light: this times its falloff, held to 1, so wholly out to about
-// half its reach with 8, a sixth of it at three quarters, fading to the game's own colour at the reach.
+// half its reach with 8, a sixth of it at three quarters, fading to the game's own colour at the reach. It follows
+// LUMINEL_DISTANCE_FALLOFF, as in the stills the owner chose that from (docs/plan.md 5), so a room's far corners show
+// the warm game light: change it only with a fresh picture for him.
 const float LUMINEL_STAND_IN_REACHED = 8.0;
 // The least a channel of the stand-in blocks' game light counts against its brightest when its warm hue is taken out:
 // the lightmap's block light is weak in blue, and a channel cannot be grown from nothing.
@@ -31,12 +33,19 @@ float luminelGameLightWithoutByte(ivec3 block) {
     return luminelGameLightLane(luminelGameLightWithoutTexel(place.xy), place.z);
 }
 
-// How far a light standing in recolours its blocks' game light at a position, whatever stands between or faces: by
-// its falloff and cone, as far as it stands in, however dim (luminelStandInTint gives that light back at its strength).
+// How far a light standing in recolours its blocks' game light at a position distanceSquared from its stretch,
+// whatever stands between or faces: by its falloff and cone, as far as it stands in, however dim
+// (luminelStandInTint gives that light back at its strength).
+float luminelStandInReachedAt(vec3 position, float distanceSquared, vec4 first, vec4 second, vec4 colour,
+    vec4 facing) {
+    return min(1.0, LUMINEL_STAND_IN_REACHED * luminelFalloff(distanceSquared, first.w))
+        * luminelStandInShare(colour) * luminelConeShare(position, first, second, facing);
+}
+
+// luminelStandInReachedAt, the distance found from the position.
 float luminelStandInReached(vec3 position, vec4 first, vec4 second, vec4 colour, vec4 facing) {
     vec3 toLight = luminelNearestOnStretch(position, first.xyz, second.xyz) - position;
-    return min(1.0, LUMINEL_STAND_IN_REACHED * luminelFalloff(dot(toLight, toLight), first.w))
-        * luminelStandInShare(colour) * luminelConeShare(position, first, second, facing);
+    return luminelStandInReachedAt(position, dot(toLight, toLight), first, second, colour, facing);
 }
 
 // How much more a light's hue counts, among the lights standing in at a place, for each light level more of the game's
@@ -53,10 +62,15 @@ const float LUMINEL_STAND_IN_HIDDEN_LEVELS = 4.0;
 // its reach is its blocks' light level (Light.reachOfLevel), falling a level a block, so its blocks give about its
 // reach less its distance there, less a detour where blocks hide it (seen, its share seen there); none past its reach,
 // where it recolours nothing either.
+float luminelStandInProvenanceAt(float distanceSquared, float reach, float seen) {
+    float levels = clamp(reach - sqrt(distanceSquared), 0.0, LUMINEL_STAND_IN_MOST_LEVELS);
+    return exp2(LUMINEL_STAND_IN_PROVENANCE * (levels - (1.0 - seen) * LUMINEL_STAND_IN_HIDDEN_LEVELS));
+}
+
+// luminelStandInProvenanceAt, the distance found from the position.
 float luminelStandInProvenance(vec3 position, vec4 first, vec4 second, float seen) {
     vec3 toLight = luminelNearestOnStretch(position, first.xyz, second.xyz) - position;
-    float levels = clamp(first.w - length(toLight), 0.0, LUMINEL_STAND_IN_MOST_LEVELS);
-    return exp2(LUMINEL_STAND_IN_PROVENANCE * (levels - (1.0 - seen) * LUMINEL_STAND_IN_HIDDEN_LEVELS));
+    return luminelStandInProvenanceAt(dot(toLight, toLight), first.w, seen);
 }
 
 float luminelBrightest(vec3 colour) {
@@ -181,6 +195,18 @@ vec3 luminelStandInScreenedReplaced(vec3 scene, LuminelGameLights gameLight, flo
     vec3 root = sqrt(linear * linear + 4.0 * d * b * p * p * constant);
     vec3 replaced = clamp(2.0 * constant / max(linear + root, vec3(1e-6)), 0.0, 1.0);
     return mix(vec3(1.0), replaced, step(vec3(LUMINEL_SURFACE_LEAST_LIGHT), share));
+}
+
+// The least of the stand-in blocks' share of a pixel, in its brightest channel, that the lights may leave and have it
+// recoloured (luminelStandInTint): turned by at most 1 / LUMINEL_STAND_IN_LEAST_HUE, less moves no channel a byte.
+const float LUMINEL_STAND_IN_LEFT_LEAST = LUMINEL_SURFACE_LEAST_LIGHT * LUMINEL_STAND_IN_LEAST_HUE;
+
+// What the lights leave of the stand-in blocks' share of a pixel, replacing it as far as replaced says, in its
+// brightest channel (luminelStandInBase).
+float luminelStandInLeft(vec3 scene, LuminelGameLights gameLight, vec3 replaced) {
+    vec3 share = max(gameLight.whole - gameLight.rest, vec3(0.0));
+    return luminelBrightest(scene * clamp(share / max(gameLight.whole, vec3(LUMINEL_SURFACE_LEAST_LIGHT)), 0.0, 1.0)
+        * (1.0 - replaced));
 }
 
 // How far a pixel shows past what white would under the game's light, in its farthest channel, from where it starts

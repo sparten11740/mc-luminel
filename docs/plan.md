@@ -665,7 +665,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   replaces only part of its blocks' share on more pixels, where the pass sums every light's reach a second time: by the
   pass's timer on 1.21.11 the strip room standing in 3.05 ms against 4.0 (3.29 with the stand-in fixes alone), the lag
   scene's four strips 1.6 against 1.95 (1.75); lights not standing in cost the same. The owner chose the look for how
-  it looks; that second pass is the next to make cheaper.
+  it looks. Summing the reach as each light is shaded (20 November) took back 0.3 ms of the strip room's 1.2 with
+  shadows and 0.1 standing in, and the lag scene's four strips none past their spread (docs/checks.md).
 - **Lights of many colours** (17 November 2026, at the owner's request, every tree): screened into one another, six
   coloured strips left a closed room pastel. A consumer measured each wall at 0.55 to 0.84 of full saturation under
   its own strip and 0.28 to 0.39 under all six; the hall of the `colours` check reads the same way. Three ways of
@@ -1015,11 +1016,14 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   most any one light shows and the next most. The base is then set from what those standing in delivered undimmed
   (`luminelStandInBase`), and the sums grow by it exactly as each light grows alone, as in a channel only the light most
   in it can reach white once the next cannot; where the next can too, or a light standing in lies in the block of the
-  pixel's surface, whose face keeps its own glow, each light is shaded again and grown alone. Only where the lights
-  standing in deliver too little to replace their blocks' share does it sum how far each reaches, unshaded, to recolour
-  what is left. Before (dense stand-ins, below), it shaded the lights standing in first, only until they replaced that
-  share (`luminelStandInEnough`), kept how much of its colour each of the first 16 delivered, four to a vector, for the
-  loop adding every light, and lit a pixel again from the start once a light standing in turned out to lie in its block;
+  pixel's surface, whose face keeps its own glow, each light is shaded again and grown alone. How far each light
+  standing in reaches, to recolour what its blocks' share is left, is summed in the same loop (since 20 November,
+  reusing the distance and the volume's read its shading took), and used only where more than a byte is left. Before the
+  look of 19 November left a light short of its blocks' share on most pixels it was summed in a second loop, only where
+  the lights delivered too little to replace that share. Before (dense stand-ins, below), it shaded the lights standing
+  in first, only until they replaced that share (`luminelStandInEnough`), kept how much of its colour each of the first
+  16 delivered, four to a vector, for the loop adding every light, and lit a pixel again from the start once a light
+  standing in turned out to lie in its block;
   until the morning of 17 November it summed the reach first, for every light at every pixel, a third pass over the
   lights that nothing read where the share was replaced wholly, as on nearly every pixel of a room lit by its strips.
   Kept in an array indexed as the shader runs, which the GPU holds in slower memory, those deliveries cost more than

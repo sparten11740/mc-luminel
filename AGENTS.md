@@ -1114,9 +1114,10 @@ the build: change the example and its copy together, and the guide's prose with 
   frame together, again only as a light moves (in a ship's frame, for a ship volume) or a block in its box changes,
   and the shader reads one texel of the mask a pixel and then one texel for each light that may be shadowed there
   (none inside the light's clear box), two for a light whose volume holds glass (and for one standing in there up to
-  six: shaded again where glass has tinted what it delivers, and read once more for its hue where its reach is
-  summed), and one more for a light a ship may shadow; a box without glass reads no tint, and slabs, stairs, snow,
-  doors and trapdoors cost the march a test against their boxes where a ray crosses one, and a light whose volume
+  six: shaded again where glass has tinted what it delivers, and read once more for its hue where its reach is summed
+  and it gives the surface nothing), and one more for a light a ship may shadow; a box without glass reads no tint, and
+  slabs, stairs, snow, doors and trapdoors cost the march a test against their boxes where a ray crosses one, and a
+  light whose volume
   holds them two texels a place where its own cell reaches the other seven (three in a coloured volume) and five
   (nine) where it does not, there alone, its rectangle twice as tall, 8 bytes a cell (three times, 12, holding a
   lectern, an end portal frame's eye or a piston head, whose places keep their reads and read 2 more where the one such

@@ -62,6 +62,8 @@ class VisibilityVolumeTest {
     /** The shaders' stand-in maths and lighting maths, whose text the stand-in base's pin holds to. */
     private static final String STAND_IN = shaderSource("/assets/luminel/shaders/include/stand_in.glsl");
     private static final String LIGHTING = shaderSource("/assets/luminel/shaders/include/lighting.glsl");
+    /** The light shader's body, whose stand-in pass reads the volumes for what its lights recolour. */
+    private static final String DEPTH_LIGHTS = shaderSource("/assets/luminel/shaders/include/depth_lights.glsl");
     /** The least light a surface counts as lit by, LUMINEL_SURFACE_LEAST_LIGHT, as pinned. */
     private static final double LEAST_LIGHT = 1 / 255.0;
     /** The least a channel of the stand-in blocks' light counts against its brightest, as pinned. */
@@ -880,6 +882,19 @@ class VisibilityVolumeTest {
         double[] scene = {0.9, 0.9, 0.9};
         assertArrayEquals(scene, standInBase(scene, whole, new double[3], 1, new double[3], new double[] {1, 0, 0, 1}),
             1e-9, "a pixel far brighter than white would be under the game's light glows by its own and is kept");
+    }
+
+    @Test
+    void theStandInPassReadsALightsVolumeForWhiteWhereItSumsItsReach() {
+        String white = "seenPastBlocks(light, lit.volumePlace, lit.mayBeShadowed, vec3(1.0))";
+        for (String head : new String[] {"vec3 deliverySeen(", "void reachStandIn("}) {
+            int from = DEPTH_LIGHTS.indexOf(head);
+            assertTrue(from >= 0, head + " in the light shader's body");
+            String body = DEPTH_LIGHTS.substring(from, DEPTH_LIGHTS.indexOf("\n}", from));
+            assertTrue(body.contains(white), head + " reads the volume for white");
+            assertEquals(body.indexOf("seenPastBlocks("), body.lastIndexOf("seenPastBlocks("),
+                head + " reads it once, so never for the light's colour, which a faint light would read as seen");
+        }
     }
 
     @Test

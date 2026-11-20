@@ -2512,3 +2512,22 @@ A breathing light by a wall, with a steady one farther off: a red run standing i
 white wall's foot, its intensity stepped 1, 0.7, 0.4, 0.2 and back, a cyan run standing in likewise 6 blocks off. The
 wall a block over the red run read 111,62,89 at full and 65,53,80 at 0.2, the same back up (112,62,89): red moved 46,
 green and blue 9, so what is left of the blocks' light dims with the red run and does not swing to the cyan run's hue.
+
+## The reach sums in the shading loop, 20 Nov 2026
+
+A light standing in now sums how far it reaches as it is shaded, reusing its distance and its volume's read for white,
+and the rest of its blocks' share is recoloured only where more than a byte is left (docs/plan.md 5). The stand-in
+checks with colours, `owners-room`, the glass and partial-blocks checks that stand in, particles, hand, strip-room and
+quiet held on 1.21.11 NeoForge, every reading within 3 of 444d9b1b's round but counters and particles, and on 26.3
+NeoForge and 1.21.1 NeoForge with Sable, whose Veil parses the shaders (strip-room untimed on 26.3, the mirrored
+stairs left out on 1.21.1). By the pass's
+timer on 1.21.11, two rounds taking 444d9b1b and this in turn (Preset's client up, load 4 to 7), in ms:
+
+| | `strip-room`: neither, standing in, with shadows | lag scene: 1 strip, 4 |
+|---|---|---|
+| 444d9b1b | 2.10 and 2.15, 4.03 and 4.04, 4.42 and 4.45 | 1.49 and 1.51, 1.96 to 2.00 |
+| this | 2.08 and 2.09, 3.94 and 3.94, 4.12 and 4.18 | 1.35 and 1.41, 1.89 to 2.01 |
+
+Strip-room with shadows takes back 0.3 of the 1.2 ms the look and the stand-in fixes added, standing in 0.1, the lag
+scene's one strip 0.1 of its 0.2; its four strips are within their spread. Where the rest of the rise goes is still to
+be found.

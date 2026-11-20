@@ -336,8 +336,9 @@ shader or pipelines.
 
 A lamp block's own game light turns a coloured light over it pale, so section 2's lamp stands in for it, at the reach
 of its block's light level. It stands in for the light-giving blocks it lies in or touches, in the picture only:
-light levels and mob spawning stay the game's. It recolours all their light, leaving its own block's faces their
-glow. The block's light level sets how bright that light is and how far it spreads, so give the colour at full
+light levels and mob spawning stay the game's. It recolours their light wholly out to about half its reach, fading
+to the game's warm colour at the reach, so a room's far corners keep some of that warm light; its own block's faces
+keep their glow. The block's light level sets how bright that light is and how far it spreads, so give the colour at full
 brightness for the steady look; a darker colour or lower intensity dims it, as for a pulsing lamp. What it lights
 takes its colour as under a real lamp: under a red one a diamond sword goes dark. Art drawn full-bright, as glowing
 sign text, keeps its look where it shows brighter than a white block beside it; dimmer art, and an item in a glow
