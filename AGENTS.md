@@ -93,7 +93,9 @@ the build: change the example and its copy together, and the guide's prose with 
   each cell's mask naming the one wrapping cell within a block of it, or many (lecterns side by side, a lectern beside a
   piston head, read as the oracle says),
   a strip standing in there taking its block's light out as far as its shadowed light replaces it (the stand-in base
-  held to the shader's text line for line), the board over its post read where pixels read it, its places from the
+  held to the shader's text line for line), what is left of that light recoloured wholly out to the light's last
+  level and given back at the strength of whose light it is (the reach and its sums held likewise), the board over
+  its post read where pixels read it, its places from the
   game's own lectern model, by its sides' share, the shader's side share the one the test reads by, a volume too tall
   for a third layer reading its wrapping cells by one share, the texels written within the budget as in one go, the
   shader's cube of eight cells, and the known
@@ -447,6 +449,15 @@ the build: change the example and its copy together, and the guide's prose with 
   reach 12 judged by its own channel, as a red light standing in for warm light at 0.6 reads darker (8.9 against 9.8
   at level 6); 7.2 to 9.2 of 255, at most 0.3 brighter a level down, where it read 47 at level 0 and 21 to 33 at level
   6 before.
+- `hall`: a closed hall of white concrete, 16 by 16 inside and 5 high, sixteen light blocks of level 12 along its
+  north wall at floor level and a cyan strip (40e0ff, reach 12) through them standing in, the floor's middle line read
+  every half block from 1 to 15 blocks off that wall from under the ceiling, its field of view 110: 7 and 9 blocks off
+  37,82,90 and 31,58,63 on 1.21.11 (88,69,49 and 62,49,38 by the game's light alone), 36,81,90 and 30,57,63 on 26.3,
+  36,76,84 and 29,53,57 on 1.21.1 with Sable; red less blue rising steadily from -116 to -118 a block off to -2 or -3
+  at 12, and from 13 within 0 of the game's light alone. On 1.21.11 the half block past the strip's reach, 12.5 off,
+  reads 2 warmer than the dark, the game's smooth lighting spreading its blocks' last level where no light reaches, so
+  the band is judged within the reach. Recoloured only as far as 8 times the falloff, before 20 November, the floor
+  read 55,52,44 9 blocks off on 1.21.11 and red less blue rose to 13 at 9.5, a band 14 warmer than the dark.
 - `gradient-stands-in`: the `stand-in` strip over its five light blocks of level 12, standing in, red to blue: red
   less blue 44, -43 and -129 a block south of its red end, middle and blue end, and 23, -47 and -118 three blocks south
   on 1.21.11 (41, -46, -132 and 20, -51, -122 on 26.3; 47, -35, -116 and 26, -38, -101 on 1.21.1 with Sable); the
@@ -1007,8 +1018,9 @@ the build: change the example and its copy together, and the guide's prose with 
   it reads the second grid, takes the stood-in blocks' share of the pixel out as far as the stand-in lights give as
   much back screened over what is left (`luminelStandInScreenedReplaced`; particles and the hand, which add their
   lights as they are, as far as the lights deliver as much undimmed, `luminelStandInReplaced`), gives the rest back in
-  their hue at their strength (`luminelStandInBase`, `luminelStandInTint`,
-  `luminelStandInColour`) and writes the finished colour unblended; each light stands in as far as its colour's w
+  their hue at their strength out to the light's reach, its blocks' level (`luminelStandInBase`, `luminelStandInTint`,
+  `luminelStandInColour`; no knob to tune, as stopping short leaves a warm band before the dark, `hall`) and writes
+  the finished colour unblended; each light stands in as far as its colour's w
   says (`luminelStandInShare`), which holds its strength without its fade too (`luminelStandInStrength`), and a
   face of a block a light placed standing in lies in (`luminelStandsIn`, `DrawnLight.placedStandingIn`: from its
   first frame to the end of its fade, whatever it has taken over), the pixel stepped back into its surface (a

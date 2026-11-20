@@ -665,6 +665,25 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   No RGBA16F light buffer until every tree has a float colour format. The spike's falloff was too steep;
   it now falls by the distance as a share of the reach, tuned by screenshots, so a light keeps 45% of its strength
   halfway to its reach and a longer reach lights its middle more strongly.
+- **A light standing in recolours all of its blocks' game light** (20 November 2026, every tree): what is left of the
+  blocks' share was turned to the lights' hue only as far as 8 times each light's falloff, held to 1, which since the
+  falloff of 19 November ends about half way to the reach, so past it the leftover came back warm. In a closed hall of
+  white concrete at midnight, 16 light blocks of level 12 along its north wall and a cyan strip (40E0FF, reach 12)
+  through them standing in, the floor on its middle line read 53,79,79 and 55,52,44 7 and 9 blocks out, against
+  88,69,49 and 62,49,38 by the game's light alone, its red less blue rising to 13 at 9.5 blocks and falling back to -1
+  in the dark: a warm brown band, as if the lamp had a warm halo. What is left is the game light of exactly the blocks
+  the light stands in for, its own wherever it lies, so it is now recoloured wholly wherever those blocks may give
+  light, the light's reach being their level, fading over the last level (`luminelStandInReachedAt`), times the cone
+  and how far the light stands in as before. Whose light it is, among several, is weighed by provenance as before, and
+  the strength it comes back at is weighed alike (strength times reach times provenance, over reach times provenance),
+  so a dim light's leftover is not lit by a bright light farther off whose blocks reach too. Provenance's detour round
+  what hides a light weighs whose light it is but does not hold the recolouring back, which would leave a warm rim
+  wherever the game's light finds a shorter way round. The leftover keeps its brightest channel and takes the hue; the
+  light's own falloff is unchanged. The same floor now reads 37,82,90 and 31,58,63, red less blue rising steadily to
+  the dark's; past the light's reach the game's smooth lighting spreads its blocks' last level half a block on, where
+  no light reaches, a byte or two warm (`hall`). The stills the owner chose the look of 19 November from were drawn with
+  the leftover warm in the far corners; it is now the lights' colour, dim. How far it is recoloured is no knob to tune:
+  the leftover is the light's own out to its reach, and any cut-off short of that brings the band back.
 - **A light standing in gives back on a surface what it takes out** (20 November 2026, every tree): the stand-in pass
   cut its blocks' share of the picture by what the lights deliver against it, linearly, and screened the lights back
   over what was left, grown by the headroom boost, so a light short of its blocks' light gave back (1 + b)(1 - b) of
@@ -681,8 +700,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   lights, still matched to ours halfway to the reach, handed 0.9 times their intensity where it was 3.6, and so 0.87 of
   ours a quarter of the way), its strength for standing in unscaled, so a light replaces only
   part of its blocks' game light and what is left takes the hue of the nearest light's blocks
-  (`luminelStandInProvenance`). A light standing in recolours that leftover as far as 8 times its falloff, so now
-  wholly out to about half its reach where it was three quarters; the stills were drawn so. What it costs: every light
+  (`luminelStandInProvenance`). A light standing in recoloured that leftover as far as 8 times its falloff, wholly
+  out to about half its reach where it had been three quarters; the stills were drawn so (since 20 November it
+  recolours all of it, above). What it costs: every light
   is dimmer; the play checks' standard light, reach 3 at 1.5 over the pad, tinted it +13 where it gave +88, so the
   checks' lights reach far enough to keep 0.55 to 0.6 of their old strength where they are read, and a bar that sat on
   a reading is the old one times the share the falloff leaves there (docs/checks.md, 19 November). `owners-room` plays
@@ -756,7 +776,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   the first: the blocks' share of a pixel is the scene times (with - without) / with. As far as the stand-in lights'
   own light there, facing, cone and shadow counted, is as strong as that share of the game's light, the share is
   taken out, and the lights are screened into the lowered base; what is left of it is turned from the lightmap's warm
-  hue to the lights' hue (weighted by distance falloff alone, whole to three quarters of the reach) at the brightness
+  hue to the lights' hue (weighted by distance falloff alone, whole to three quarters of the reach; since 20 November
+  whole wherever their blocks' light reaches, above) at the brightness
   it had (at the light's strength since 17 November, below), so the lamp's game light round corners, on faces turned
   away and in the light's shadow is its colour too, and at full strength no pixel is darker than the game drew it in
   its brightest channel. The screen blend cannot lower what it

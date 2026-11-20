@@ -1,7 +1,7 @@
 // The checks of lights standing in for their blocks' game light: in their own colour, warm white, fading, facing
 // away from a wall, dim along a wall they graze, in a dim room, over a glowing block's own faces, beside text the
-// game draws full-bright, the hue of the nearest light's blocks where their game light is left, and a strip whose
-// colour runs from one end to the other.
+// game draws full-bright, the hue of the nearest light's blocks where their game light is left, a hall's floor out to
+// where that light ends, and a strip whose colour runs from one end to the other.
 import { must, send } from "../blockpilot.mjs";
 import {
   buildRoom, change, FACE_CAMERA_HIGH, faceTheWall, FADE_BETWEEN, FADE_GONE_BY, FADE_SAMPLES, fillBlocks, layPad,
@@ -153,6 +153,32 @@ const SOURCE_CAMERA_NORTH = 6;
 const SOURCE_HIGH = 1;
 const SOURCE_LEADS = STILL;
 const SOURCE_ROOM_LEADS = 30;
+
+// The hall check: a closed hall of white concrete, the middle of its floor so far east and south of the start (west of
+// the closed room, clear of every other check's), its inside so wide, deep and high, in blocks; light blocks of
+// STRIP_BLOCK_LIGHT along its north wall at floor level, and a cyan strip through their middles, as far reaching,
+// standing in for them.
+const HALL_AWAY = [-32, 24];
+const HALL_WIDE = 16;
+const HALL_DEEP = 16;
+const HALL_HIGH = 5;
+const HALL_COLOUR = "40e0ff";
+// The floor along its middle line, read every half block from a block off the lit wall to one off the far wall, from a
+// camera this far under the ceiling looking straight down at the line's middle, with a field of view wide enough to
+// see the whole line, in degrees.
+const HALL_FROM = 1;
+const HALL_STEP = 0.5;
+const HALL_CAMERA_UNDER = 0.2;
+const HALL_FOV = 110;
+// Where its blocks' game light is left past the strip's own light, in blocks from the wall, the floor must read in
+// the strip's hue, its green and blue each over its red by more than a reading's flicker; no place within the strip's
+// reach may read warmer (red less blue) than the floor on both sides of it by more than this, 0-255 (past it the
+// game's smooth lighting spreads its blocks' last level half a block on, where no light reaches); and from here on,
+// past the blocks' game light and the strip's reach, the floor must read as the game's light alone.
+const HALL_HUED_AT = [7, 9];
+const HALL_LEADS = STILL;
+const HALL_BAND = 2;
+const HALL_PAST = 13;
 
 /** The cells of the strip lying on the pad, as a fill takes them, its first end and both ends as luminel:light does. */
 function standInStrip(centre) {
@@ -750,6 +776,89 @@ function checkStandInProvenance(node, start) {
   }
 }
 
+/**
+ * Builds the hall: the box a fill takes, the cells of its light blocks, the strip's ends as luminel:light takes them
+ * and how far from the lit wall its reach ends, the camera and where it looks, and the points of its floor's middle
+ * line by name with their distances from the lit wall.
+ */
+function buildStandInHall(node, start) {
+  const [x, y, z] = start.map(Math.floor);
+  const [west, north] = [x + HALL_AWAY[0] - HALL_WIDE / 2, z + HALL_AWAY[1] - HALL_DEEP / 2];
+  const [east, south] = [west + HALL_WIDE - 1, north + HALL_DEEP - 1];
+  const box = `${west - 1} ${y - 1} ${north - 1} ${east + 1} ${y + HALL_HIGH} ${south + 1}`;
+  send(node, `?server fill ${box} minecraft:white_concrete hollow`);
+  const laid = must(node, `block ${west},${y + HALL_HIGH},${north}`).id;
+  if (laid !== "white_concrete") {
+    throw new Error(`the hall's ceiling is ${laid}, not white concrete`);
+  }
+  const middle = west + HALL_WIDE / 2 + 0.5;
+  const looked = [middle, y + SURFACE, north + HALL_DEEP / 2 + SURFACE];
+  const count = Math.round((HALL_DEEP - 1 - HALL_FROM) / HALL_STEP) + 1;
+  const offs = Array.from({ length: count }, (_, at) => HALL_FROM + at * HALL_STEP);
+  return {
+    box,
+    cells: `${west} ${y} ${north} ${east} ${y} ${north}`,
+    ends: `${pos([west + 0.5, y + 0.5, north + 0.5])} ${pos([east + 0.5, y + 0.5, north + 0.5])}`,
+    reachEnds: 0.5 + STRIP_BLOCK_LIGHT,
+    camera: `camera at ${pos([middle, y + HALL_HIGH - HALL_CAMERA_UNDER, looked[2]])} `
+      + `look ${pos([looked[0] + 0.001, looked[1], looked[2]])}`,
+    offs,
+    points: Object.fromEntries(offs.map((off, at) => [`p${at}`, [middle, y + SURFACE, north + off + SURFACE]])),
+  };
+}
+
+/** How far each place along a line reads warmer than the floor on both sides of it: than the coolest on each side. */
+function warmerThanBothSides(warmths) {
+  return warmths.map((warmth, at) => (at === 0 || at === warmths.length - 1 ? -Infinity
+    : warmth - Math.max(Math.min(...warmths.slice(0, at)), Math.min(...warmths.slice(at + 1)))));
+}
+
+function checkHall(node, start) {
+  const hall = buildStandInHall(node, start);
+  const names = Object.keys(hall.points);
+  const at = (off) => names[hall.offs.indexOf(off)];
+  const shown = (seen) => ["r", "g", "b"].map((channel) => Math.round(seen[channel])).join(",");
+  const past = names.filter((_, place) => hall.offs[place] >= HALL_PAST);
+  try {
+    must(node, `option fov ${HALL_FOV}; ${hall.camera}`);
+    fillBlocks(node, hall.cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
+    const alone = readPointsSteady(node, `wait ${STAND_IN_SETTLE}`, hall.points, SPOT);
+    const standing = readPointsSteady(node, `luminel:light add hall ${hall.ends} colour=${HALL_COLOUR} `
+      + `reach=${STRIP_BLOCK_LIGHT} standin=on; wait ${STAND_IN_SETTLE}`, hall.points, SPOT);
+    photograph(node, "hall");
+    const placed = must(node, "luminel:lights").rows.find((row) => row.name === "hall");
+    const farthest = at(HALL_HUED_AT.at(-1));
+    expect(placed.stands_in_for === HALL_WIDE && alone[farthest].r - alone[past[0]].r > STILL,
+      "the hall's strip stands in for each of its light blocks, whose game light reaches the floor "
+        + `${HALL_HUED_AT.at(-1)} blocks off`, `${placed.stands_in_for} blocks; by the game's light alone `
+        + `${shown(alone[farthest])} there, ${shown(alone[past[0]])} ${HALL_PAST} blocks off`);
+    for (const off of HALL_HUED_AT) {
+      const seen = standing[at(off)];
+      expect(seen.g - seen.r >= HALL_LEADS && seen.b - seen.r >= HALL_LEADS,
+        `standing in, the floor ${off} blocks from the lit wall, where its blocks' game light is left, reads in the `
+          + "strip's cyan, not warm", `${shown(alone[at(off)])} by the game's light alone, ${shown(seen)} standing in`);
+    }
+    const warmths = names.map((name) => Math.round(standing[name].r - standing[name].b));
+    const humps = warmerThanBothSides(warmths).map((hump, place) => (hall.offs[place] < hall.reachEnds ? hump
+      : -Infinity));
+    const most = humps.indexOf(Math.max(...humps));
+    expect(humps[most] <= HALL_BAND,
+      "standing in, no place along the floor in the strip's reach reads warmer than the floor on both sides of it: no"
+        + " warm band",
+      `${humps[most]} warmer ${hall.offs[most]} blocks from the lit wall; red less blue every ${HALL_STEP} from `
+        + `${HALL_FROM}: ${warmths.join(" ")}`);
+    const moved = Math.max(...past.flatMap((name) => ["r", "g", "b"].map((channel) =>
+      Math.abs(Math.round(standing[name][channel] - alone[name][channel])))));
+    expect(moved <= STILL, "past its blocks' game light and its reach, the floor reads as the game's light alone",
+      `${HALL_PAST} blocks off and on, a channel moved at most ${moved}: `
+        + past.map((name) => `${shown(alone[name])} against ${shown(standing[name])}`).join(", "));
+  } finally {
+    send(node, "?luminel:light remove hall");
+    send(node, "?option reset");
+    send(node, `?server fill ${hall.box} minecraft:air`);
+  }
+}
+
 /** The spots beside the strip on the pad, at its first end, middle and second end, each distance south of it. */
 function alongStrip(centre) {
   const spots = {};
@@ -827,6 +936,9 @@ export const CHECKS = [
     about: "a glowing block's light standing in leaves the block's own faces as the game lights them" },
   { name: "stand-in-provenance", needs: ["drawing", "stand-ins", "shadows"], run: checkStandInProvenance,
     about: "where their game light is left, a surface takes the hue of the nearer run's blocks, not the runs' mix" },
+  { name: "hall", needs: ["drawing", "stand-ins"], run: checkHall,
+    about: "a hall's floor takes a lamp row's hue wherever its blocks' game light is left, no warm band before the"
+      + " dark" },
   { name: "gradient-stands-in", needs: ["drawing", "stand-ins"], run: checkGradientStandsIn,
     about: "a strip whose colour runs, standing in, turns its blocks' light to the colour by each part of it, a"
       + " chase's dark tail as a dark strip would" },

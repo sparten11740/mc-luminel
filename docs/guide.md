@@ -348,9 +348,10 @@ shader or pipelines.
 
 A lamp block's own game light turns a coloured light over it pale, so section 2's lamp stands in for it with
 `standingInFor(level)`, at the reach of its block's light level. It stands in for the light-giving blocks it lies in
-or touches, in the picture only: light levels and mob spawning stay the game's. It recolours their light wholly out
-to about half its reach, fading to the game's warm colour at the reach, so a room's far corners keep some of that
-warm light; its own block's faces keep their glow. The block's light level sets how bright that light is and how far
+or touches, in the picture only: light levels and mob spawning stay the game's. Their light takes the lamp's colour
+as far as the lamp's reach, so a room's far corners are lit dimly in its colour; at the reach of the block's level
+that is all of it. Its own block's faces keep their glow. The block's light level sets how bright that light is and
+how far
 it spreads, so give the colour at full brightness for the steady look; a darker colour or lower intensity dims it,
 as for a pulsing lamp. A run whose colour changes along it stands in by the colour of each part, so a chase's dark
 tail looks as a dark lamp would. What it lights takes its colour as under a real lamp: under a red one a diamond

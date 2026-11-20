@@ -74,6 +74,12 @@ class VisibilityVolumeTest {
     /** How much a light on a surface grows by the headroom it had filled, LUMINEL_HEADROOM_BOOST, as pinned. */
     private static final double HEADROOM_BOOST = 1;
     /**
+     * How much more a light standing in counts for each light level more its blocks give a place, and the most levels
+     * counted, LUMINEL_STAND_IN_PROVENANCE and LUMINEL_STAND_IN_MOST_LEVELS, as pinned.
+     */
+    private static final double STAND_IN_PROVENANCE = 2.0;
+    private static final double STAND_IN_MOST_LEVELS = 32.0;
+    /**
      * As the include gives them: the mask's bit marking a wrapping cell within a block, how near a wrapping cell's
      * middle the four sides' mean takes over, in cells, and a third-layer texel for a cell kept by one share.
      */
@@ -924,6 +930,52 @@ class VisibilityVolumeTest {
     }
 
     @Test
+    void theStandInReachThisTestReadsByIsTheShadersLineForLine() {
+        String reached = "float luminelStandInReachedAt(vec3 position, float distanceSquared, vec4 first, vec4 second, "
+            + "vec4 colour,";
+        assertEquals(String.join("\n", reached,
+            "    vec4 facing) {",
+            "    return clamp(first.w - sqrt(distanceSquared), 0.0, 1.0) * luminelStandInShare(colour)",
+            "        * luminelConeShare(position, first, second, facing);",
+            "}"), function(STAND_IN, reached), "the shader's reach as standInReached here has it: change both");
+        String summed = "void luminelReachStandIn(inout LuminelStandInReach sum, vec4 colour, vec3 hue, float reached, "
+            + "float provenance) {";
+        assertEquals(String.join("\n", summed,
+            "    float weight = reached * provenance;",
+            "    float hueWeight = luminelStandInStrength(colour) * weight;",
+            "    sum.tint += hue * hueWeight;",
+            "    sum.hueWeight += hueWeight;",
+            "    sum.like += luminelLikeGameLight(hue) * hueWeight;",
+            "    sum.weight += weight;",
+            "    sum.unrecoloured *= 1.0 - reached;",
+            "}"), function(STAND_IN, summed), "the shader's reach sums as tintStrength here has them");
+        for (String held : new String[] {
+            "    float levels = clamp(reach - sqrt(distanceSquared), 0.0, LUMINEL_STAND_IN_MOST_LEVELS);",
+            "    return exp2(LUMINEL_STAND_IN_PROVENANCE * (levels - (1.0 - seen) * LUMINEL_STAND_IN_HIDDEN_LEVELS));",
+            "const float LUMINEL_STAND_IN_PROVENANCE = " + STAND_IN_PROVENANCE + ";",
+            "const float LUMINEL_STAND_IN_MOST_LEVELS = " + STAND_IN_MOST_LEVELS + ";",
+            "    if (sum.weight <= 0.0) {",
+            " * (sum.hueWeight / sum.weight),"}) {
+            assertTrue(STAND_IN.contains(held), "the stand-in include as tintStrength reads it: " + held);
+        }
+    }
+
+    @Test
+    void aLightStandingInRecoloursAllOfItsBlocksLightAtTheStrengthOfWhoseLightItIs() {
+        double reach = 12;
+        for (double distance = 0; distance <= reach - 1; distance += 0.5) {
+            assertEquals(1, standInReached(distance, reach), 1e-9,
+                distance + " blocks off, where its blocks' light is left, it is recoloured wholly");
+        }
+        assertEquals(0.5, standInReached(reach - 0.5, reach), 1e-9, "fading over the last level");
+        assertEquals(0, standInReached(reach, reach), 1e-9, "and none past its reach, where its blocks give none");
+        double dim = 0.2;
+        assertEquals(dim, tintStrength(new double[][] {{dim, 1}, {1, 8}}, reach), 1e-3,
+            "a block off a dim light, a bright one eight blocks off reaching too, what is left of the game's light"
+                + " there, the dim light's blocks' far the most, comes back at the dim light's strength");
+    }
+
+    @Test
     void onASurfaceALightStandingInGivesBackWhatItTakesOutInEveryChannelWithinAByte() {
         double[] rest = {0.2, 0.22, 0.3};
         double[] warm = {1, 0.9, 0.7};
@@ -1527,6 +1579,35 @@ class VisibilityVolumeTest {
             replaced[c] = share[c] >= LEAST_LIGHT ? Math.clamp(2 * constant / Math.max(linear + root, 1e-6), 0, 1) : 1;
         }
         return replaced;
+    }
+
+    /** A pin of luminelStandInReachedAt for a light standing in whole, in no cone: how far it recolours there. */
+    private static double standInReached(double distance, double reach) {
+        return Math.clamp(reach - distance, 0, 1);
+    }
+
+    /**
+     * The strength luminelStandInTint gives what is left of the blocks' light back at, from lights standing in, each
+     * {strength, distance} and seen whole, all of one reach: their strengths weighed by how far each reaches times how
+     * far the game's light there is its blocks' (luminelStandInProvenanceAt).
+     */
+    private static double tintStrength(double[][] lights, double reach) {
+        double hueWeight = 0;
+        double weight = 0;
+        for (double[] light : lights) {
+            double levels = Math.clamp(reach - light[1], 0, STAND_IN_MOST_LEVELS);
+            double one = standInReached(light[1], reach) * Math.pow(2, STAND_IN_PROVENANCE * levels);
+            hueWeight += light[0] * one;
+            weight += one;
+        }
+        return hueWeight / weight;
+    }
+
+    /** A function's text in a shader source, from its first line, as given, to its closing brace. */
+    private static String function(String source, String head) {
+        int from = source.indexOf(head);
+        assertTrue(from >= 0, head + " in the shader source");
+        return source.substring(from, source.indexOf("\n}", from) + 2);
     }
 
     /** GLSL's smoothstep: 0 below an edge, 1 past the other, a smooth step between. */
