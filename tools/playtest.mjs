@@ -197,15 +197,23 @@ function graphicsOn(node) {
   }
 }
 
-/** Holds the backend the run asks for and waits, at most HELD_SECONDS, until it draws. */
+/**
+ * Holds the backend the run asks for and waits, at most HELD_SECONDS, until it draws; refuses to play under another,
+ * whose readings would pass for the held one's.
+ */
 function awaitHeld(node, backend) {
   if (backend === "auto" || backend === "none") {
     return;
   }
   must(node, `luminel:backend ${backend}`);
   const deadline = Date.now() + HELD_SECONDS * 1000;
-  while (must(node, "luminel:status").backend !== backend && Date.now() < deadline) {
+  let drawing = must(node, "luminel:status").backend;
+  while (drawing !== backend && Date.now() < deadline) {
     must(node, "wait 20t");
+    drawing = must(node, "luminel:status").backend;
+  }
+  if (drawing !== backend) {
+    throw new Error(`the backend ${backend} did not draw within ${HELD_SECONDS} s; ${drawing} drew instead`);
   }
 }
 
