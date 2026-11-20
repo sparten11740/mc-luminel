@@ -49,7 +49,7 @@ Maven repository with `./gradlew :luminel-api:publishToMavenLocal` in Luminel's 
 your repositories ([guide, section 1](docs/guide.md#1-depending-on-luminel)).
 
 ```kotlin
-dependencies { compileOnly("dev.luminel:luminel-api:0.1.0-alpha.11") }
+dependencies { compileOnly("dev.luminel:luminel-api:0.1.0-alpha.12") }
 ```
 
 Don't bundle or shade it: Luminel's jar carries the same classes. Declare Luminel an optional client dependency,

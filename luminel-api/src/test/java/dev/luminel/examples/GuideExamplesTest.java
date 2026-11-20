@@ -11,6 +11,7 @@ import dev.luminel.api.LitQuads;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
 import dev.luminel.api.PoseSource;
+import dev.luminel.api.SegmentLight;
 import dev.luminel.testkit.TestLuminel;
 import dev.luminel.testkit.TestLuminel.Corner;
 import java.io.IOException;
@@ -45,6 +46,7 @@ class GuideExamplesTest {
         LuminelCheck.clientStarted(true);
         Minecraft.getInstance().level = new Level();
         Minecraft.getInstance().player = null;
+        luminel.enterLevel(Minecraft.getInstance().level);
     }
 
     @Test
@@ -99,15 +101,29 @@ class GuideExamplesTest {
 
     @Test
     void theStripSetsOneLightARunEachTickAndAsksByPlace() {
-        LuminelStrip strip = new LuminelStrip();
-        List<LuminelStrip.Run> runs = List.of(new LuminelStrip.Run(0, 65, 0, 4, 65, 0, 0xFF2010, 1F),
-            new LuminelStrip.Run(4, 65, 0, 4, 65, 6, 0xFF2010, 0.5F));
+        LuminelStrip strip = new LuminelStrip(Minecraft.getInstance().level);
+        List<LuminelStrip.Run> runs = List.of(new LuminelStrip.Run(0, 65, 0, 4, 65, 0, 0xFF2010, 0x1020FF, 1F),
+            new LuminelStrip.Run(4, 65, 0, 4, 65, 6, 0xFF2010, 0xFF2010, 0.5F));
         strip.tick(runs, 0, -1, 0);
+        assertEquals(SegmentLight.between(0, 65, 0, 4, 65, 0).colours(0xFF2010, 0x1020FF).reach(6).facing(0, -1, 0),
+            luminel.lights(mymod).get(0), "the first run red at its first end, blue at its second");
         strip.tick(runs.subList(0, 1), 0, -1, 0);
         assertEquals(List.of("lease 20", "set 2 lights", "set 1 lights"), luminel.calls());
         assertTrue(strip.drawn(0));
         assertFalse(strip.drawn(1), "the second run is gone");
         strip.removed();
+    }
+
+    @Test
+    void theStripGoesWithItsLevelAndLightsNoOther() {
+        LuminelStrip strip = new LuminelStrip(Minecraft.getInstance().level);
+        List<LuminelStrip.Run> runs = List.of(new LuminelStrip.Run(0, 65, 0, 4, 65, 0, 0xFF2010, 0x1020FF, 1F));
+        strip.tick(runs, 0, -1, 0);
+        luminel.leaveLevel();
+        Minecraft.getInstance().level = new Level();
+        luminel.enterLevel(Minecraft.getInstance().level);
+        strip.tick(runs, 0, -1, 0);
+        assertEquals(List.of(), luminel.lights(mymod), "a last tick from the old level lights nothing in the next");
     }
 
     @Test

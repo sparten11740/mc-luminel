@@ -13,7 +13,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("dev.luminel:luminel-api:0.1.0-alpha.11")
+    compileOnly("dev.luminel:luminel-api:0.1.0-alpha.12")
 }
 ```
 
@@ -26,7 +26,7 @@ the client only:
 [[dependencies.mymod]]
 modId = "luminel"
 type = "optional"
-versionRange = "[0.1.0-alpha.11,0.2-alpha)"
+versionRange = "[0.1.0-alpha.12,0.2-alpha)"
 ordering = "NONE"
 side = "CLIENT"
 ```
@@ -34,8 +34,8 @@ side = "CLIENT"
 In `fabric.mod.json`:
 
 ```json
-"suggests": { "luminel": ">=0.1.0-alpha.11 <0.2.0-" },
-"breaks": { "luminel": ["<0.1.0-alpha.11", ">=0.2.0-"] }
+"suggests": { "luminel": ">=0.1.0-alpha.12 <0.2.0-" },
+"breaks": { "luminel": ["<0.1.0-alpha.12", ">=0.2.0-"] }
 ```
 
 Start the range at the version you compiled against: `LuminelApi.atLeast` can't tell alphas apart. End it before
@@ -79,7 +79,7 @@ final class LuminelLamp {
     /** Each client tick, on screen or not: a light in the middle of the block, standing in for its game light. */
     void tick(BlockPos pos) {
         light.set(List.of(PointLight.at(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5).colour(0xFFAA33)
-            .reach(Light.reachOfLevel(14)).standingIn(true)));
+            .standingInFor(14)));
     }
 
     /** As the block entity is removed: the light fades out. */
@@ -102,8 +102,8 @@ The block entity makes one at its first client tick where `LuminelCheck.lightsIn
 - `set(List.of())` switches the lamp off. `Light.reachOfLevel(0)` throws, so check a level read from the block state.
 - Colour is `0xRRGGBB`, reach in blocks up to 32. Luminel draws a light at 60% of its colour, so several meet short of
   white, and it fades fast: halfway to its reach it keeps about a tenth of its strength, so a wall takes the colour of
-  the light nearest it. `standingIn(true)` replaces the block's own game light, which would turn the light pale
-  (section 9); leave it out for a block that gives none.
+  the light nearest it. `standingInFor(14)` replaces the block's own game light of level 14, which would turn the
+  light pale (section 9), and reaches as far; for a block that gives none, give `reach(...)` instead.
 
 ## 3. Strips and other groups of lights
 
@@ -115,10 +115,16 @@ final class LuminelStrip {
     /** How far the light reaches from the strip, in blocks. */
     private static final float REACH = 6;
 
-    private final LightGroup strip = LuminelApi.owner("mymod").group().lease(20);
+    private final LightGroup strip;
 
-    /** One straight run: its ends, its colour at full brightness and its brightness from 0 to 1. */
-    record Run(double x1, double y1, double z1, double x2, double y2, double z2, int colour, float brightness) {
+    /** The strip's lights belong to its level: Luminel clears them as the player leaves it, for good. */
+    LuminelStrip(Level level) {
+        strip = LuminelApi.owner("mymod").group(level).lease(20);
+    }
+
+    /** One straight run: its ends, its colour at each end at full brightness, and its brightness from 0 to 1. */
+    record Run(double x1, double y1, double z1, double x2, double y2, double z2, int startColour, int endColour,
+        float brightness) {
     }
 
     /** Each client tick: one light per run, facing out of the surface the strip lies on. */
@@ -126,7 +132,8 @@ final class LuminelStrip {
         List<Light> lights = new ArrayList<>(runs.size());
         for (Run run : runs) {
             lights.add(SegmentLight.between(run.x1(), run.y1(), run.z1(), run.x2(), run.y2(), run.z2())
-                .colour(run.colour()).intensity(run.brightness()).reach(REACH).facing(nx, ny, nz));
+                .colours(run.startColour(), run.endColour()).intensity(run.brightness()).reach(REACH)
+                .facing(nx, ny, nz));
         }
         strip.set(lights);
     }
@@ -146,6 +153,11 @@ final class LuminelStrip {
 ![A corridor lit by orange and cyan strips](images/strips.jpg)
 *Four segment lights, each a quarter block out of its corner.*
 
+- A run's colour runs from its first end's to its second's, each place taking the colour of the run's point nearest
+  it; `colour(rgb)` gives a run one. Cut a rainbow or a chase into short runs, each with the colours at its own two
+  ends, and no step shows between them. Veil draws a run facing one way in its middle's colour.
+- `group(level)` ties the strip to its level, `getLevel()` of its block entity: leaving the level clears it, and a
+  last tick from the old level lights nothing in the next.
 - Lights are matched by index: keep the order stable and one that moves or changes colour won't fade.
 - Put the line at or just over the surface; `facing` keeps light off what lies behind it. In a corner, face it along
   the sum of the two normals, a quarter block out that way.
@@ -334,17 +346,18 @@ shader or pipelines.
 
 ## 9. Coloured lamps that give off game light
 
-A lamp block's own game light turns a coloured light over it pale, so section 2's lamp stands in for it, at the reach
-of its block's light level. It stands in for the light-giving blocks it lies in or touches, in the picture only:
-light levels and mob spawning stay the game's. It recolours their light wholly out to about half its reach, fading
-to the game's warm colour at the reach, so a room's far corners keep some of that warm light; its own block's faces
-keep their glow. The block's light level sets how bright that light is and how far it spreads, so give the colour at full
-brightness for the steady look; a darker colour or lower intensity dims it, as for a pulsing lamp. What it lights
-takes its colour as under a real lamp: under a red one a diamond sword goes dark. Art drawn full-bright, as glowing
-sign text, keeps its look where it shows brighter than a white block beside it; dimmer art, and an item in a glow
-item frame, take the colour like any surface. A light that changes blocks more than once a second stands in for none
-until it settles. Only Luminel's own renderer stands lights in (`status().standIns()`), and not in posed groups,
-aboard ships or for flashes.
+A lamp block's own game light turns a coloured light over it pale, so section 2's lamp stands in for it with
+`standingInFor(level)`, at the reach of its block's light level. It stands in for the light-giving blocks it lies in
+or touches, in the picture only: light levels and mob spawning stay the game's. It recolours their light wholly out
+to about half its reach, fading to the game's warm colour at the reach, so a room's far corners keep some of that
+warm light; its own block's faces keep their glow. The block's light level sets how bright that light is and how far
+it spreads, so give the colour at full brightness for the steady look; a darker colour or lower intensity dims it,
+as for a pulsing lamp. A run whose colour changes along it stands in by the colour of each part, so a chase's dark
+tail looks as a dark lamp would. What it lights takes its colour as under a real lamp: under a red one a diamond
+sword goes dark. Art drawn full-bright, as glowing sign text, keeps its look where it shows brighter than a white
+block beside it; dimmer art, and an item in a glow item frame, take the colour like any surface. A light that
+changes blocks more than once a second stands in for none until it settles. Only Luminel's own renderer stands
+lights in (`status().standIns()`), and not in posed groups, aboard ships or for flashes.
 
 ![End rods under a pink strip](images/stand-in.jpg)
 *End rods under a pink strip: pale over their warm game light (left), pink standing in for it (right).*
@@ -359,7 +372,9 @@ true`. Pack authors: [shader-packs.md](shader-packs.md).
 
 Place, change and remove lights on the client's main thread; owners and groups can be made anywhere. Off it a call
 throws once Luminel has started, so hand a packet's work to `Minecraft.getInstance().execute(...)`. Leaving a level
-removes every light; the next `set` places them again.
+removes every light; the next `set` places them again, unless the group was made for that level (`group(level)`),
+which places none from then on. One made for any other object than the client's level, a server's say, places
+nothing, and the log says so once.
 
 At most 256 lights are drawn a frame, fewer if the player sets `maxLights`: those in view first, then by priority
 (`group.priority(...)`), then by how much light they add, fading at the cap. A frame looks at most at a mod's 4,096
@@ -399,7 +414,8 @@ A block that needs only one fixed colour needs no Java: a file in your mod's ass
 `dev.luminel:luminel-api-testkit` runs your Luminel code in plain unit tests: add it with `testImplementation` at
 Luminel's version (`./gradlew :luminel-api-testkit:publishToMavenLocal` until it is published). `TestLuminel.start()`
 takes Luminel's place: it keeps the lights your code places, `tick(n)` runs leases and flashes down, and `status(...)`
-and `shown(...)` set its answers. Call `start()` before each test, on one thread. `callAfterLights(frame)` calls your
+and `shown(...)` set its answers. Call `start()` before each test, on one thread. `enterLevel(level)` and
+`leaveLevel()` move the client between levels, for groups made for one. `callAfterLights(frame)` calls your
 drawings, kept across `start()` until `dropAfterLights()`, and `TestLuminel.corners(frame)` reads their quads'
 corners back in the world.
 
@@ -417,8 +433,8 @@ class LuminelLampTest {
     void theLampLightsItsBlockUntilItStopsTicking() {
         LuminelLamp lamp = new LuminelLamp();
         lamp.tick(new BlockPos(4, 64, -2));
-        assertEquals(List.of(PointLight.at(4.5, 64.5, -1.5).colour(0xFFAA33).reach(Light.reachOfLevel(14))
-            .standingIn(true)), luminel.lights(mymod));
+        assertEquals(List.of(PointLight.at(4.5, 64.5, -1.5).colour(0xFFAA33).standingInFor(14)),
+            luminel.lights(mymod));
         assertEquals(1F, lamp.shown());
         luminel.tick(20);
         assertEquals(List.of(), luminel.lights(mymod), "gone a second after the last tick");

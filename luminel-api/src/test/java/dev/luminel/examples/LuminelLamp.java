@@ -1,6 +1,5 @@
 package dev.luminel.examples;
 
-import dev.luminel.api.Light;
 import dev.luminel.api.LightGroup;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
@@ -14,7 +13,7 @@ final class LuminelLamp {
     /** Each client tick, on screen or not: a light in the middle of the block, standing in for its game light. */
     void tick(BlockPos pos) {
         light.set(List.of(PointLight.at(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5).colour(0xFFAA33)
-            .reach(Light.reachOfLevel(14)).standingIn(true)));
+            .standingInFor(14)));
     }
 
     /** As the block entity is removed: the light fades out. */
