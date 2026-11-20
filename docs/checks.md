@@ -2550,3 +2550,31 @@ the arm's end as the pad's light hangs over the pad, lit the arm's end +15 again
 November leaves a light of reach 3 0.15 of its old strength 1.5 under it. By the same rule as the pad's light, its
 reach goes from 3 to 6, which keeps 0.59 of the old strength there: the arm's end +60, and 0 where it was once the
 arm has turned 4.6 blocks away.
+
+A full round a node on 8d881c0c, the nodes the look was not played on; 26.1.2 and 26.2 NeoForge with the full
+ceiling's own baseline above. Every check held or was skipped for want of a pack, Sable or Create (and `alpha` from
+26.1, the timer on 26.2 and 26.3): 1.21.11 Fabric 148 held, 8 skipped; 26.3 Fabric 144 and 11; 26.1.2 NeoForge 146 and
+9; 26.2 NeoForge 144 and 11; 1.21.1 Fabric 144 and 9 with three readings of `partial-blocks` failing, the baseline
+above. The pad's light read +52 under it and 0 past its reach on every node, `walls` +50 and +29, 0 behind the wall,
+`owners-room` leaning to each run's hue by 0.10, 0.64 to 0.65 and 0.15 (saturations 0.51 to 0.53, 0.39 to 0.42 and
+0.67 to 0.68), the hand +83 to +85 at the eye (+122 on 1.21.1).
+
+On d43e9a84, alpha.12 with the end colours, with the three test fixes: on the same five nodes the smoke checks,
+`gradient`, `gradient-stands-in`, `stand-in-dim` and `partial-blocks` held, the gradient 81 to 83 by its red end and
+-79 to -84 by its blue end in even steps, the stand-in gradient's ends within 1 of a one-colour strip's, `stand-in-dim`
+0.50 to 0.58 of its lift at full; on 1.21.11 NeoForge the same and `block-lights` and `entity-lights`, `stand-in-dim`
+0.55 and 0.56 a block off and 0.51 and 0.51 three off.
+
+Veil's backend on 1.21.1 NeoForge, d43e9a84, `--backend veil`, against our renderer on the same client:
+
+| | Veil 4.4.2 (`--mods veil`) | Veil 4.3.2 (`--mods sable`) | ours |
+|---|---|---|---|
+| `lights`: red, blue | +44, +43 | +44, +43 | +52, +44 |
+| `spot`: under, beside, the point beside | +45, 0, +23 | +39, 0, +23 | +53, 0, +22 |
+| `walls`: west, east, behind the wall | +46, +32, 0 | +46, +32, 0 | +50, +29, 0 |
+| `mounted`: under the strip, beside the lamp | +30, +54 | +30, +54 | +55, +56 |
+
+`spot` holds under Veil now (its point beside +14 against a bar of 20 at reach 6 before the falloff). `gradient` fails
+on brightness alone as before, the middle +15 red and +16 blue. `lights` failed on its red light under `--backend veil`
+(+0, the status naming backend none) until the harness waited for the held backend to draw: Veil's draws only ten
+seconds into a world. Not played under Veil: the checks of glass, stand-ins and partial blocks, which it does not draw.

@@ -253,9 +253,9 @@ the build: change the example and its copy together, and the guide's prose with 
 - `spot` (reach 12) fails under `--backend none` and without the cone: the spot under +53, 0 beside, the point beside
   +22 on 1.21.11. Under a pack whose bloom carries a pool past its edge (the test pack's) the spot beside may keep a
   quarter of what the point gave it (+1 of +73; +18 of +109 at reach 6 before the falloff of 19 November). Under
-  `--backend veil`, played at reach 6 before the falloff, it failed on its control alone, the point beside +14 (ours
-  +24), as Veil's light ran dimmer past half its reach; the spot under +89 with Veil 4.4's own spot lights and +77 with
-  4.3's area lights, 0 beside and aimed sideways.
+  `--backend veil` on 1.21.1 it holds: the point beside +23 (ours +22), the spot under +45 with Veil 4.4's own spot
+  lights and +39 with 4.3's area lights (ours +53), 0 beside and aimed sideways. At reach 6 before the falloff it
+  failed on its control alone, the point beside +14 (ours +24), as Veil's light ran dimmer past half its reach.
 - `sight` fails where a backend is not handed the frustum the game culled by; `overlap` (every channel at most 250)
   where a renderer still adds.
 - `colours`: a closed hall of white concrete, 11 by 9 and 4 high, with a strip of reach 8 on each wall, the floor and
@@ -320,10 +320,10 @@ the build: change the example and its copy together, and the guide's prose with 
 - `walls` and `mounted` are skipped where `shadows=false` (a pack drawing the lights itself, `--backend none`). The spot
   east of the wall reads dimmer for no fault of the light's (+29 against +50 on 1.21.11, reach 16), so it is held to
   15. `mounted` (reach 8) reads +55 under the strip and +56 beside the lamp. Shadows counting a light's own block, as
-  Veil's own march does, leave `mounted` dark. Under `--backend veil` both played with Veil's occlusion, before the
-  falloff of 19 November at reach 6 and 4: `walls` west +103 and east +38 without the wall and east 0 with it (ours
-  +71, +33, 0), `mounted` +43 under the strip and +148 beside the lamp (ours +87, +79), where Veil's occlusion as it
-  comes read +0 and +0.
+  Veil's own march does, leave `mounted` dark. Under `--backend veil` on 1.21.1 both play with Veil's occlusion,
+  alike with Veil 4.4.2 and 4.3.2: `walls` west +46 and east +32 without the wall and east 0 with it (ours +50, +29,
+  0), `mounted` +30 under the strip and +54 beside the lamp (ours +55, +56), where Veil's occlusion as it comes read
+  +0 and +0 before the falloff of 19 November.
 - `glass-tint`, `glass-strip`, `glass-stand-in`, `glass-doorway`, `glass-blink` and `glass-blink-strip` need our
   renderer with shadows (the volumes carry the tint; Veil's lights pass glass as it is). `glass-tint` reads the `walls`
   pad with a white light: past red glass and red panes +16 redder than the open pad, 0.81 of its red kept, where it read
@@ -417,8 +417,9 @@ the build: change the example and its copy together, and the guide's prose with 
   light in streaks (0.11, and 29 askew). `stand-in-graze`: the wall under a cyan strip dimmed to 0.2 reads red over
   green 0.21, its colour's own, where a light under a quarter of full strength left part of the game light warm (0.52 to
   0.58). `stand-in-dim`: the light-blue strip at half strength, by colour and by intensity, lifts the pad 1 and 3 blocks
-  off by 0.52 to 0.54 of its lift at full over the pad without its blocks, where giving their light back at full read
-  0.91 to 1.07. `stand-in-own-face`: a white carpet among the strip's light blocks, the strip lying inside it a 32nd
+  off by 0.51 to 0.56 of its lift at full over the pad without its blocks on 1.21.11 (0.50 to 0.58 on the other
+  nodes), where giving their light back at full read 0.91 to 1.07.
+  `stand-in-own-face`: a white carpet among the strip's light blocks, the strip lying inside it a 32nd
   over the pad, keeps its top within 3 of the game's light alone at full and at half, the pad beside dimming to 0.50 to
   0.53 of its lift; found by a sixteenth's step alone the top read 115 172 247 and 90 118 183 against 199 181 176. The
   stand-in checks read what the game's light alone lights as the mean of sixteen frames (`readSteady`,
