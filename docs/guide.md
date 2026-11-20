@@ -377,6 +377,10 @@ removes every light; the next `set` places them again, unless the group was made
 which places none from then on. One made for any other object than the client's level, a server's say, places
 nothing, and the log says so once.
 
+Luminel's own renderer reads a surface's facing off the depth, which at 4K on a 24-bit depth is a degree or two out
+by 20 blocks, so it takes a block's face within a few degrees of square for square: a modded block's face sloped 3 to
+10 degrees is lit as if flat. Entities in the air keep their own facing.
+
 At most 256 lights are drawn a frame, fewer if the player sets `maxLights`: those in view first, then by priority
 (`group.priority(...)`), then by how much light they add, fading at the cap. A frame looks at most at a mod's 4,096
 lights nearest the camera; past 65,536 it refuses new ones.

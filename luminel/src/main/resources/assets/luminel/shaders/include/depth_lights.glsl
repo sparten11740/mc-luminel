@@ -8,9 +8,10 @@
 // holds them whole, as the first pass does.
 //
 // A pixel's view-space position comes back from its depth; it tries the lights reaching round the camera and those its
-// tile lists, is let go if none reaches it, and otherwise rebuilds its normal once. Each light takes on the surface's
-// colour, grows by the headroom the surface had filled and is screened into the lights before it, as the blend (ONE,
-// ONE_MINUS_SRC_COLOR) screens them into the scene; a light with shadows is first dimmed by its visibility volume.
+// tile lists, is let go if none reaches it, and otherwise rebuilds its normal once, taking the world axis for it where
+// it lies within the depth's noise of one. Each light takes on the surface's colour, grows by the headroom the surface
+// had filled and is screened into the lights before it, as the blend (ONE, ONE_MINUS_SRC_COLOR) screens them into the
+// scene; a light with shadows is first dimmed by its visibility volume.
 //
 // Veil rewrites 1.21.1's core shaders (AGENTS.md): no function declared without its body, no while loop, no increment
 // as a statement of its own, no early return from a void function, and every uniform block rows of ints or floats,
@@ -433,6 +434,14 @@ void main() {
     Lit lit;
     lit.position = position;
     lit.normal = normalAt(pixel, position);
+#ifndef TRANSLUCENT
+    // A face near a world axis takes that axis for its normal, free of the depth's steps.
+    if ((Frame[1].z & LUMINEL_NORMALS_REBUILT) == 0 && luminelMayBeBlockFace(position, viewToWorld,
+        intBitsToFloat(Frame[6].xyz), intBitsToFloat(Frame[7].xyz))) {
+        lit.normal = luminelFaceNormal(lit.normal, length(position) * screenSize().y / inverseProjection[1][1],
+            mat3(viewToWorld));
+    }
+#endif
     lit.scene = fog.a > 0.0 ? unfogged(shown, fog) : shown;
     lit.volumePlace = luminelVolumePlace(position, lit.normal, viewToWorld, intBitsToFloat(Frame[6].xyz));
     lit.mayBeShadowed = Frame[1].y != 0 ? luminelMayBeShadowed(lit.volumePlace, Frame[11], Frame[1].w) : 0;

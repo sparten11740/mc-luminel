@@ -289,6 +289,14 @@ public final class PlayTestCommands {
                 + " that the check of a dim wall can be seen to fail")
             .field("setting", "on or off, as asked")
             .example("luminel:surfacegrid off"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("facenormals", commands::faceNormals)
+            .group(HELP_GROUP)
+            .keyword("setting", ON, OFF)
+            .help("from the next frame has Luminel's own renderer take a surface within the depth's noise of a world"
+                + " axis for facing along it, or keep every normal as rebuilt from the depth, so that the check of"
+                + " hatching on a wall can be seen to fail")
+            .field("setting", "on or off, as asked")
+            .example("luminel:facenormals off"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("entityshadows", commands::entityShadows)
             .group(HELP_GROUP)
             .arg("most", ArgType.INT)
@@ -668,6 +676,13 @@ public final class PlayTestCommands {
     private Result surfaceGrid(CommandContext context, Args args) {
         boolean on = args.word("setting").equals(ON);
         client.depthLights().surfaceGrid(on);
+        return Result.ok(new Fields().put("setting", on ? ON : OFF));
+    }
+
+    /** What luminel:facenormals answers: surfaces near a world axis face along it, or keep the rebuilt normal. */
+    private Result faceNormals(CommandContext context, Args args) {
+        boolean on = args.word("setting").equals(ON);
+        client.depthLights().faceNormals(on);
         return Result.ok(new Fields().put("setting", on ? ON : OFF));
     }
 

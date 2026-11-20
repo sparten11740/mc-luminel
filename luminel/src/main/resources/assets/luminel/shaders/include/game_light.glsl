@@ -121,6 +121,23 @@ const float LUMINEL_SURFACE_CONTRAST_STEPS = 240.0;
 const float LUMINEL_SURFACE_BRIGHT_FROM = 0.4;
 const float LUMINEL_SURFACE_BRIGHT = 0.6;
 
+// How far along the view ray a pixel steps into its surface to find whether it is a block's, in blocks: well past the
+// depth's error along the ray, three thousandths of a block at 48 blocks on a 24-bit depth.
+const float LUMINEL_SURFACE_RAY_STEP = 1.0 / 16.0;
+
+// Whether a pixel's surface may be a block's face: in a block with colours of the surface grid, or beyond the grid,
+// where nothing is known but the depth's noise. An entity in the air, as a ship's blocks drawn where the world holds
+// none, is not. Found along the view ray alone, so the read waits for no normal; arguments as luminelBlockColour's.
+bool luminelMayBeBlockFace(vec3 position, mat4 viewToWorld, vec3 cameraFraction, vec3 cameraInGrid) {
+    if (luminelGameLightNear(position) <= 0.0) {
+        return true;
+    }
+    vec3 inside = position + normalize(position) * LUMINEL_SURFACE_RAY_STEP;
+    vec3 place = luminelInGrid(luminelGridPlace(inside, viewToWorld, cameraFraction), cameraInGrid);
+    ivec3 texel = luminelGameLightPlace(ivec3(floor(place)));
+    return luminelGameLightLane(luminelSurfaceGridTexel(texel.xy), texel.z) > 0.5;
+}
+
 // The own colour of the block a pixel's surface belongs to, on the face the pixel shows, from the surface grid (a
 // byte a block laid out as the game light's, naming a column of the palette, whose rows are the faces down, up,
 // north, south, west and east, a texel's alpha the face's contrast): counting for nothing for a block without one,

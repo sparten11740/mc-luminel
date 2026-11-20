@@ -643,6 +643,8 @@ the build: change the example and its copy together, and the guide's prose with 
   `luminel:hand on|off`, drawing the first-person hand by Luminel's lightmap for it or the game's own (the status's
   `hand` says `lit` and how often the game took that lightmap last frame, `on, none swapped`, or `off`);
   `luminel:surfacegrid on|off`, taking surfaces' colours from the surface grid or off the picture alone;
+  `luminel:facenormals on|off`, shading a surface within the depth's noise of a world axis by that axis or every
+  surface by the normal rebuilt from the depth;
   `luminel:smooth on|off`, easing the script's lights between ticks or drawing each as
   set; `luminel:pose ship <x,y,z>|none`, having the script's lights follow, from the next frame, the pose of the Sable
   ship whose plot holds that place, in its plot's coordinates, as a mod's own pose may, or no pose (`ShipPose`);
@@ -1010,7 +1012,11 @@ the build: change the example and its copy together, and the guide's prose with 
   and their `_partial` and `_wrapping` variants,
   with `depth_lights_room.glsl` for the
   blocks' room and `LUMINEL_SHIP_SHADOWS`). The body lights each pixel from its depth: it tries the lights round the
-  camera and those its tile lists, takes its normal from its neighbours, multiplies each light by the surface's own
+  camera and those its tile lists, takes its normal from its neighbours (`luminelNormal`) and turns it to the world
+  axis nearest it where it lies within the depth's noise of one (`luminelFaceNormal`: wholly within 3 degrees and not
+  past 10, those growing farther off to 1.5 and 5 times the most a 24-bit depth's step tilts it; within 48 blocks
+  only in a block with surface colours, `luminelMayBeBlockFace`, found along the view ray), so a block's face shows no
+  hatching where a light grazes it and an entity in the air keeps its own, multiplies each light by the surface's own
   colour (the scene's copy divided by the game's light on the surface, `luminelSurface`, grown near the light's
   source, `luminelOnSurface`), grows it by the headroom the surface had filled (`LUMINEL_HEADROOM_BOOST`), dims it by
   its visibility volume read half a block off the surface, and adds the lights up, each channel past
@@ -1143,8 +1149,10 @@ the build: change the example and its copy together, and the guide's prose with 
   exists while our renderer draws lights (and half a minute after), is read within the
   game light's quarter millisecond a frame (a section cut short after a layer once the frame's time is spent), a
   state's colours worked out once, and costs a lit pixel two texels, its block's byte and that entry's face, none
-  where the picture shows it bright. The game's light without the blocks lights stand in for exists only while a
-  placed light told to stand in lies in a block and our renderer draws (and half a minute after), is worked out within
+  where the picture shows it bright, and one more within it, a block's byte found along the view ray, which says
+  whether its normal may be taken for an axis. The game's light without the blocks lights stand in for exists only
+  while a placed light told to stand in lies in a block and our renderer draws (and half a minute after), is worked
+  out within
   a millisecond a frame, and never because a light changed colour, a frame chose other lights or a light faded: a
   light taken away keeps its blocks until its fade ends and lets them go then, the one change letting them go at once
   would have made. The grid

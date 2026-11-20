@@ -1492,6 +1492,22 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   November without a buffer of the game's, from the scene with the game's light at each pixel taken out (Shading,
   above; stand-ins from the scene alone had done worse, 0.74); the wrap is not, as it would light walls turned away
   from a light. Our N·L is already the stronger, 3.6 times Veil's light on entities.
+  Since 20 November a rebuilt normal within the depth's noise of a world axis takes that axis (`luminelFaceNormal`):
+  a 24-bit depth at 3840 by 2054, as NVIDIA's, tilts a wall's rebuilt normal by up to 0.9 degrees from 10 blocks, 1.8
+  from 20 and 5.6 from 40 (99th percentiles, read on a Mac with its depth rounded as coarsely), and a light grazing
+  the wall, as a strip lying on it does a few blocks out, then goes behind the tilted surface and back pixel by pixel,
+  a binary hatching. The axis is taken wholly within 3 degrees and not past 10, smoothly between, those bounds growing
+  farther off to 1.5 and 5 times the most one step of the depth tilts a normal there (2^-24 over twice the near
+  plane, times the distance over a pixel's angle; the measured 99.9th percentile was 1.06 times it at 20 blocks), so a
+  wall at 40 blocks is taken wholly. Within the surface grid's 48 blocks only a pixel in a block with colours may be
+  taken so (`luminelMayBeBlockFace`, its byte found a 16th along the view ray, which needs no normal, so the read
+  waits on nothing: 0.1 ms in the strip room standing in, as the angle alone): an entity in the air, as a ship's block
+  drawn where the world holds air, keeps its normal. A
+  cube turned 6 degrees with a strip lying on it, snapped by the angle alone, moved 32% of its pixels, the strip
+  behind the flattened face on one side. Marking blocks made wholly along the axes in the palette, read before the
+  normal, cost the strip room 0.4 to 0.5 ms; reading the block's byte a 32nd behind the rebuilt normal cost 0.2 to
+  0.3; the angle's bound keeps a lectern's 22.5-degree board off without either. A surface truly tilted 3 to 10
+  degrees in a block, or anything so tilted past 48 blocks, is shaded as flat.
 - **Cost**: screen-space light volumes, on every tree. The CPU works out the part of the screen each light reaches as
   a rectangle of view-space slopes (`render.LightVolume`: the tangent planes through the eye of the sphere round each
   end of its stretch, a quarter block wider for the view bobbing), set up at the farthest depth the light reaches; the

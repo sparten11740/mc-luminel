@@ -69,6 +69,35 @@ vec3 luminelNormal(vec3 centre, vec3 left, vec3 right, vec3 below, vec3 above) {
     return dot(normal, centre) > 0.0 ? -normal : normal;
 }
 
+// How far one step of a 24-bit depth tilts a surface's rebuilt normal at most, in radians, for a block of distance and
+// a pixel of the screen's height over the tangent of half the view's height: 2^-24 over twice the game's near plane,
+// 0.05 blocks. Measured on walls seen askew, the 99.9th percentile of the tilt was 1.06 times this at 20 blocks.
+const float LUMINEL_DEPTH_TILT = 5.96e-8 / 0.1;
+// The cosine deficits (1 - cos) within which a rebuilt normal is taken wholly for the world axis nearest it, 3
+// degrees, and past which not at all, 10 degrees, near the camera; and the shares of the depth's tilt they grow to
+// farther off, half as much again and five times, so the noise's 99.9th percentile is always taken wholly.
+const float LUMINEL_FACE_NORMAL_WHOLLY = 0.0013705;
+const float LUMINEL_FACE_NORMAL_NONE = 0.0151922;
+const float LUMINEL_FACE_TILT_WHOLLY = 1.5;
+const float LUMINEL_FACE_TILT_NONE = 5.0;
+
+// A rebuilt view-space normal turned to the world axis nearest it, the more the nearer it lies: wholly within the
+// depth's noise there and not past a free surface's turn, so a block's face loses the hatching the depth's steps put in
+// it at a grazing light, and a surface turned 3 to 10 degrees is shaded as flat. reach is the distance in blocks
+// times the screen's height in pixels over the tangent of half the view's height; viewToWorld, a rotation, turns view
+// space to the world's axes.
+vec3 luminelFaceNormal(vec3 normal, float reach, mat3 viewToWorld) {
+    vec3 worldNormal = viewToWorld * normal;
+    vec3 extent = abs(worldNormal);
+    float nearest = max(max(extent.x, extent.y), extent.z);
+    float tilt = LUMINEL_DEPTH_TILT * reach;
+    float wholly = max(LUMINEL_FACE_NORMAL_WHOLLY, 0.5 * tilt * tilt * LUMINEL_FACE_TILT_WHOLLY
+        * LUMINEL_FACE_TILT_WHOLLY);
+    float none = max(LUMINEL_FACE_NORMAL_NONE, 0.5 * tilt * tilt * LUMINEL_FACE_TILT_NONE * LUMINEL_FACE_TILT_NONE);
+    vec3 axis = step(vec3(nearest), extent) * sign(worldNormal);
+    return normalize(mix(normal, axis * viewToWorld, 1.0 - smoothstep(wholly, none, 1.0 - nearest)));
+}
+
 // <shared with luminel.glsl>
 // How far along a stretch its point nearest a position lies, from 0 at its start to 1 at its end; 0 for a point.
 // toStart runs from the position to the start, along from the start to the end.
