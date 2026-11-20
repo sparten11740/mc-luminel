@@ -1,7 +1,8 @@
 // The scene the checks of light read: a white concrete pad at midnight seen from straight above, the wall and closed
 // room some checks build, and how they are read, photographed and lit.
-import { copyFileSync } from "node:fs";
+import { copyFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { inflateSync } from "node:zlib";
 import { must, send } from "../blockpilot.mjs";
 import { RUN } from "./run.mjs";
 
@@ -148,6 +149,60 @@ export function photograph(node, scene, hud = false) {
   const kept = join(RUN.shots, `${node}-${setup}-${scene}.png`);
   copyFileSync(file, kept);
   console.log(`    screenshot: ${kept}`);
+}
+
+// A PNG's bytes before its first chunk, and each chunk's length, type and checksum round its data.
+const PNG_SIGNATURE = 8;
+const PNG_CHUNK_HEAD = 8;
+const PNG_CHUNK_TAIL = 4;
+// Its header's width, height and colour type, as byte offsets; the channels each colour type Blockpilot writes holds.
+const PNG_WIDTH = 16;
+const PNG_HEIGHT = 20;
+const PNG_COLOUR_TYPE = 25;
+const PNG_CHANNELS = { 2: 3, 6: 4 };
+
+/**
+ * A screenshot's pixels, as Blockpilot saves them (8 bits a channel, not interlaced): its width, height, channels and
+ * bytes, row by row.
+ */
+export function readPicture(file) {
+  const png = readFileSync(file);
+  const channels = PNG_CHANNELS[png[PNG_COLOUR_TYPE]];
+  const [width, height] = [png.readUInt32BE(PNG_WIDTH), png.readUInt32BE(PNG_HEIGHT)];
+  const data = [];
+  for (let at = PNG_SIGNATURE; at < png.length;) {
+    const length = png.readUInt32BE(at);
+    if (png.toString("ascii", at + 4, at + PNG_CHUNK_HEAD) === "IDAT") {
+      data.push(png.subarray(at + PNG_CHUNK_HEAD, at + PNG_CHUNK_HEAD + length));
+    }
+    at += PNG_CHUNK_HEAD + length + PNG_CHUNK_TAIL;
+  }
+  const filtered = inflateSync(Buffer.concat(data));
+  const row = width * channels;
+  const bytes = Buffer.alloc(row * height);
+  for (let y = 0; y < height; y++) {
+    unfilterRow(filtered, bytes, y, row, channels);
+  }
+  return { width, height, channels, bytes };
+}
+
+/** Undoes a PNG row's filter, named by its first byte, into bytes, from the row above as undone already. */
+function unfilterRow(filtered, bytes, y, row, channels) {
+  const filter = filtered[y * (row + 1)];
+  for (let x = 0; x < row; x++) {
+    const left = x >= channels ? bytes[y * row + x - channels] : 0;
+    const up = y > 0 ? bytes[(y - 1) * row + x] : 0;
+    const upLeft = x >= channels && y > 0 ? bytes[(y - 1) * row + x - channels] : 0;
+    bytes[y * row + x] = (filtered[y * (row + 1) + 1 + x] + predicted(filter, left, up, upLeft)) & 0xFF;
+  }
+}
+
+/** What a PNG filter predicts a byte from: none, left, up, their mean, or Paeth's pick of the three. */
+function predicted(filter, left, up, upLeft) {
+  const paeth = left + up - upLeft;
+  const nearest = [left, up, upLeft].map((value) => Math.abs(paeth - value));
+  const pick = nearest[0] <= nearest[1] && nearest[0] <= nearest[2] ? left : nearest[1] <= nearest[2] ? up : upLeft;
+  return [0, left, up, (left + up) >> 1, pick][filter];
 }
 
 /** Prints what luminel:status says of the drawing: backend, shader pack, drawing under it, the pass's cost. */

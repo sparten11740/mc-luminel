@@ -82,6 +82,11 @@ public final class LightBlocks {
     static final int SCENE_MARKED = 2;
     /** The play tests' bit keeping every normal as rebuilt from the depth; the shader's LUMINEL_NORMALS_REBUILT. */
     static final int NORMALS_REBUILT = 4;
+    /**
+     * The play tests' bit having the pass read the depth as a 24-bit buffer holds it at 3840 by 2054 pixels; the
+     * shader's {@code LUMINEL_DEPTH_COARSE}.
+     */
+    static final int DEPTH_COARSE = 8;
 
     /** Writes each light's entry in the shadows' block, as {@link VisibilityVolumes} does. */
     public interface ShadowEntries {

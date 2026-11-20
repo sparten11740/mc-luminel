@@ -12,8 +12,10 @@
 // this frame's pass carrying LUMINEL_PARTICLE_MARK.
 #define LUMINEL_SCENE_FOGGED 1
 #define LUMINEL_SCENE_MARKED 2
-// The play tests' bit keeping every normal as rebuilt from the depth.
+// The play tests' bits keeping every normal as rebuilt from the depth, and having the pass read the depth as a 24-bit
+// buffer holds it at 3840 by 2054 pixels.
 #define LUMINEL_NORMALS_REBUILT 4
+#define LUMINEL_DEPTH_COARSE 8
 
 // The alpha Luminel's particle shader gives an opaque particle drawn before the lights' pass, as from 26.1 or under
 // Iris without a pack, which that pass then leaves alone: 254 of 255, where the game's opaque geometry writes 255.

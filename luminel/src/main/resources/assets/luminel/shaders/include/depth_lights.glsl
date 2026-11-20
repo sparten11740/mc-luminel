@@ -80,8 +80,23 @@ void readGameLight(inout Lit lit, mat4 viewToWorld) {
     lit.faceShade = luminelFaceShade(worldNormal, faceShades.x, faceShades.y);
 }
 
+// The steps of a 24-bit depth buffer, and the screen height at which the play tests' coarse depth reads it so.
+const float LUMINEL_DEPTH_STEPS = 16777215.0;
+const float LUMINEL_COARSE_DEPTH_HEIGHT = 2054.0;
+
+// A depth as the pass reads it: as the buffer holds it, or with LUMINEL_DEPTH_COARSE in steps as coarse, against this
+// screen's pixels, as a 24-bit buffer's at 3840 by 2054.
+float readDepth(float depth) {
+    if ((Frame[1].z & LUMINEL_DEPTH_COARSE) == 0) {
+        return depth;
+    }
+    float steps = LUMINEL_DEPTH_STEPS * screenSize().y / LUMINEL_COARSE_DEPTH_HEIGHT;
+    return floor(depth * steps + 0.5) / steps;
+}
+
 vec3 viewPosition(ivec2 pixel, float depth) {
-    return luminelViewPosition((vec2(pixel) + 0.5) / screenSize(), depth, inverseProjection, Frame[0].w != 0);
+    return luminelViewPosition((vec2(pixel) + 0.5) / screenSize(), readDepth(depth), inverseProjection,
+        Frame[0].w != 0);
 }
 
 // A pixel's view-space position from its depth; a pixel off the screen takes its nearest edge's.

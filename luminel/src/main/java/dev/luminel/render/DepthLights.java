@@ -121,6 +121,8 @@ public final class DepthLights implements Backend {
     private boolean surfaceGridOn = true;
     /** Whether a surface within the depth's noise of an axis takes it for its normal; the play tests hold it off. */
     private boolean faceNormalsOn = true;
+    /** Whether the pass reads the depth as coarse as a 24-bit buffer's at 3840 by 2054; the play tests turn it on. */
+    private boolean coarseDepth;
     /** Whether the game's particles take the lights; the play tests hold it off. */
     private boolean particlesOn = true;
     /** Whether the first-person hand takes the lights; the play tests hold it off. */
@@ -397,7 +399,8 @@ public final class DepthLights implements Backend {
      */
     private void writeBlocks(Frame frame, int count, boolean markedParticles) {
         int scene = (gameFogOn && !frame.shaderPack() ? LightBlocks.SCENE_FOGGED : 0)
-            | (markedParticles ? LightBlocks.SCENE_MARKED : 0) | (faceNormalsOn ? 0 : LightBlocks.NORMALS_REBUILT);
+            | (markedParticles ? LightBlocks.SCENE_MARKED : 0) | (faceNormalsOn ? 0 : LightBlocks.NORMALS_REBUILT)
+            | (coarseDepth ? LightBlocks.DEPTH_COARSE : 0);
         blocks.writeFrame(frameBlock.clear(), frame.target().width, frame.target().height, count,
             gpu.depthZeroToOne(), gpu.farDepth(), frame.shadows(), scene, frame.modelView(), frame.cameraPos(),
             faceShade(false), faceShade(true), tiled, volumes);
@@ -649,6 +652,11 @@ public final class DepthLights implements Backend {
     /** Has a surface within the depth's noise of a world axis face along it from the next frame, or as rebuilt. */
     public void faceNormals(boolean on) {
         faceNormalsOn = on;
+    }
+
+    /** Has the pass read the depth as coarse as a 24-bit buffer's at 3840 by 2054 from the next frame, or as it is. */
+    public void coarseDepth(boolean on) {
+        coarseDepth = on;
     }
 
     /** Has the game's particles take the lights from the next frame, or leaves them in the game's light alone. */

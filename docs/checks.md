@@ -2607,3 +2607,43 @@ within 2 of it (the blackstone's contrast under the strip at level 4 0.39 agains
 particles' and frame counts moving with the tick they fall on. No bar moved: every spot those checks read lies within
 half its light's reach, where the leftover was recoloured wholly before too. `strip-room` was not played, a timing
 check on a busy GPU.
+
+## Block faces' normals at 4K, 20 Nov 2026
+
+The hatching a player saw on a brick wall at 3840 by 2054 on NVIDIA, played on 1.21.1 NeoForge on the M1 Max (window
+1708 by 960) with `luminel:coarsedepth on` rounding the depth as a 24-bit buffer's at 2054 pixels high (2.14 times
+the window's own steps): a closed room of white concrete, its north wall bricks, a green strip along the top of the
+west wall to the corner and a short one lying on the bricks at eye height, seen from 13 blocks as a third-person
+camera sees it. Green, read pixel by pixel along rows, the room's two strips at the player's build's lighting (falloff
+1, at full strength) and at today's (16, at 0.6), with the normal rebuilt and taken for its axis (the palette-marked
+build of the first round; the angle snap reads alike on these block faces):
+
+| | Exact depth | Coarse, normals rebuilt | Coarse, faces' normals |
+|---|---|---|---|
+| West wall under its strip, player's lighting | 48 to 51 | 45 to 51 with runs of 33 to 36 | 49 to 51, as exact |
+| Bricks 2.5 to 5 blocks from their strip, player's | 30 to 41, a diagonal of 27 | runs of 15 to 19 | 30 to 41 |
+| West wall, today's | 23 to 25 | runs of 19 and 20 | 23 to 25 |
+| Bricks, today's | 12 to 16 | runs of 9 to 11 | 13 to 16 |
+
+The rebuilt normal's angle off its nearest axis, on a white wall seen at 45 degrees from a camera a quarter as high
+again as it is far, 99th percentiles: 0.35, 0.82 and 5.3 degrees from 10, 20 and 40 blocks at exact depth, 0.94, 1.76
+and 5.6 coarse (the bricks at 13 blocks 1.89).
+
+The pass's cost on 1.21.11 NeoForge, by its timer, two rounds alternating, against 51a0f9c8 (c); e takes the axis by
+the angle alone, f only in a block with colours found a 32nd behind the rebuilt normal, g so found a 16th along the
+view ray (the build kept). Strip room, ms with neither, standing in and with shadows too; the lag scene's one and four
+strips. The second timing's first e and g rounds ran beside other work (3.41, 5.96, 5.56 and 2.71, 5.40, 4.93), and
+its last c round's lag scene read 2.65 and 2.99 among the rest; they are left out:
+
+| | Strip room | Lag scene |
+|---|---|---|
+| c | 2.28, 4.13, 4.42; 2.24, 4.06, 4.36; 2.25, 4.15, 4.38; 2.37, 4.28, 4.31 | 1.32 to 1.51; 1.88 to 2.02 |
+| e | 2.30, 4.27, 4.40; 2.12, 4.22, 4.39; 2.28, 4.17, 4.40 | 1.38 to 1.52; 1.92 to 2.08 |
+| f | 2.32, 4.43, 4.49; 2.67, 4.25, 4.50 | 1.40 to 1.44; 1.97 to 2.05 |
+| g | 2.23, 4.25, 4.42 | 1.39 to 1.46; 1.95 to 1.98 |
+
+The palette-marked build had cost 0.4 to 0.5 ms standing in against bc22c5da, in two rounds earlier the same day.
+`tilted-entity`'s cube turned 6 degrees moved 31.6% of the middle with e, 0.00% with g. With g every check played on
+1.21.11 NeoForge held (hatching 0.00% against 5.64% rebuilt, strip-room 2.25, 4.22, 4.45 ms), and on 1.21.1 NeoForge
+with Sable hatching, turned-entity, tilted-entity, partial-blocks with its lecterns and quiet held, Veil parsing the
+shaders; on 1.21.11 NeoForge hatching failed under `--face-normals off`, 5.64%.

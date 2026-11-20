@@ -6,15 +6,16 @@
 //
 //   node tools/playtest.mjs [--node <node> | --nodes all] [--smoke] [--keep] [--backend <id>]
 //     [--renderer <setup>] [--mods <mod,...>] [--graphics <setting,...>] [--ship-shadows off] [--game-fog off]
-//     [--surface-grid off]
+//     [--surface-grid off] [--face-normals off]
 //     [--shots <folder>] [--blockpilot-jar <jar>] [--list] [check...]
 //
 // --node plays one node (by default the checked-in one), --nodes all every node Blockpilot has a jar for; --smoke
 // plays only the smoke checks and naming checks only those; --list names every check and what it plays. A client is
 // started (with Blockpilot's release, or the jar --blockpilot-jar names) unless one answers, and quit at the end unless
 // --keep. --backend holds the backend's pick for the run (none is the negative control), --ship-shadows off holds
-// Sable ships' shadows off, --game-fog off draws the lights unfogged (game-fog's control), and --surface-grid off reads
-// surfaces' colours off the picture alone (dim-wall's control). --renderer plays under
+// Sable ships' shadows off, --game-fog off draws the lights unfogged (game-fog's control), --surface-grid off reads
+// surfaces' colours off the picture alone (dim-wall's control), and --face-normals off keeps every normal as rebuilt
+// from the depth (hatching's control). --renderer plays under
 // a setup of tools/renderers.mjs (sodium, iris:<pack>, ...) and --mods with other mods it pins (sable, create, veil),
 // put into the run folder for the run and taken out once the client has closed; --graphics sets fabulous (Fabulous
 // graphics, 26.3's improved transparency) or vulkan in the run's options.txt likewise, where every run holds off the
@@ -68,6 +69,8 @@ const NEEDS = {
     (status) => `backend ${status.backend}`),
   shadows: need((status) => status.shadows === true, "no shadows drawn here",
     (status) => `backend ${status.backend}, shadows ${status.shadows}`),
+  "own-normals": need((status) => status.backend === OWN_RENDERER,
+    "only Luminel's own renderer rebuilds a surface's normal from the depth", (status) => `backend ${status.backend}`),
   "glass-tint": need((status) => status.backend === OWN_RENDERER && status.shadows === true,
     "glass tints only the shadows of Luminel's own renderer", (status) => `backend ${status.backend}`),
   translucents: need((status) => status.translucents === true,
@@ -108,6 +111,7 @@ const OPTIONS = {
   "ship-shadows": { type: "string", default: "on" },
   "game-fog": { type: "string", default: "on" },
   "surface-grid": { type: "string", default: "on" },
+  "face-normals": { type: "string", default: "on" },
   shots: { type: "string" },
   "blockpilot-jar": { type: "string" },
   list: { type: "boolean" },
@@ -219,9 +223,9 @@ function awaitHeld(node, backend) {
 
 /**
  * Puts everything back as every check starts: no test lights, glow or overlay, the backend as the run asks, lights
- * drawn under a shader pack, shadows on, ships' shadows, the game's fog and the surface grid as the run asks,
- * translucents, particles and the hand lit, smoothing on, the player's own camera and the player where they joined, at
- * midnight.
+ * drawn under a shader pack, shadows on, ships' shadows, the game's fog, the surface grid and block faces' normals as
+ * the run asks, the depth read as it is, translucents, particles and the hand lit, smoothing on, the player's own
+ * camera and the player where they joined, at midnight.
  */
 function backToStart(node, [x, y, z], backend) {
   send(node, "?luminel:light clear; ?luminel:glow off; ?cmd luminel debug off; ?camera reset");
@@ -229,6 +233,7 @@ function backToStart(node, [x, y, z], backend) {
   must(node, `luminel:backend ${backend}; luminel:shaderpacks draw; luminel:shadows on; `
     + `luminel:shipshadows ${RUN.shipShadows}; luminel:gamefog ${RUN.gameFog}; luminel:translucents on; `
     + `luminel:particles on; luminel:hand on; luminel:surfacegrid ${RUN.surfaceGrid}; luminel:smooth on; `
+    + `luminel:facenormals ${RUN.faceNormals}; luminel:coarsedepth off; `
     + `server tp @p ${x} ${y} ${z} 0 0; wait 5t`);
 }
 
@@ -428,8 +433,10 @@ async function main() {
   RUN.shipShadows = options["ship-shadows"];
   RUN.gameFog = options["game-fog"];
   RUN.surfaceGrid = options["surface-grid"];
-  if (![RUN.shipShadows, RUN.gameFog, RUN.surfaceGrid].every((setting) => ["on", "off"].includes(setting))) {
-    console.error("--ship-shadows, --game-fog and --surface-grid take on or off");
+  RUN.faceNormals = options["face-normals"];
+  const settings = [RUN.shipShadows, RUN.gameFog, RUN.surfaceGrid, RUN.faceNormals];
+  if (!settings.every((setting) => ["on", "off"].includes(setting))) {
+    console.error("--ship-shadows, --game-fog, --surface-grid and --face-normals take on or off");
     return 2;
   }
   RUN.shots = options.shots ? resolve(options.shots) : null;

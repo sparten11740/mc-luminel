@@ -297,6 +297,13 @@ public final class PlayTestCommands {
                 + " hatching on a wall can be seen to fail")
             .field("setting", "on or off, as asked")
             .example("luminel:facenormals off"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("coarsedepth", commands::coarseDepth)
+            .group(HELP_GROUP)
+            .keyword("setting", ON, OFF)
+            .help("from the next frame has Luminel's own renderer read the depth as coarse as a 24-bit buffer holds it"
+                + " at 3840 by 2054 pixels, against this window's pixels, or as it is")
+            .field("setting", "on or off, as asked")
+            .example("luminel:coarsedepth on"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("entityshadows", commands::entityShadows)
             .group(HELP_GROUP)
             .arg("most", ArgType.INT)
@@ -683,6 +690,13 @@ public final class PlayTestCommands {
     private Result faceNormals(CommandContext context, Args args) {
         boolean on = args.word("setting").equals(ON);
         client.depthLights().faceNormals(on);
+        return Result.ok(new Fields().put("setting", on ? ON : OFF));
+    }
+
+    /** What luminel:coarsedepth answers: the pass reads the depth as a 24-bit buffer's at 3840 by 2054, or as it is. */
+    private Result coarseDepth(CommandContext context, Args args) {
+        boolean on = args.word("setting").equals(ON);
+        client.depthLights().coarseDepth(on);
         return Result.ok(new Fields().put("setting", on ? ON : OFF));
     }
 

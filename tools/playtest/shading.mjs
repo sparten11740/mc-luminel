@@ -1,5 +1,5 @@
 // The checks of how Luminel's renderer shades light on a surface: overlapping lights' headroom, a light's strength on
-// a lit surface, the surface's own colour, and the game's fog over it.
+// a lit surface, the surface's own colour, the game's fog over it, and the normal it is shaded by.
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { crc32, deflateSync } from "node:zlib";
@@ -8,9 +8,9 @@ import { loadingResources, testPackFolder, writePackMeta } from "./light-files.m
 import { renderDistance } from "./packs.mjs";
 import {
   addLight, buildRoom, CAMERA_HEIGHT, change, fillBlocks, layPad, layPatch, LIGHT_HEIGHT, LIT, onPad, over, PAD_HALF,
-  photograph, pos, read, readPoints, ROOM_CAMERA_HEIGHT, ROOM_HALF, STILL, SURFACE, tint,
+  photograph, pos, read, readPicture, readPoints, ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE, STILL, SURFACE, tint,
 } from "./pad.mjs";
-import { expect, skip } from "./run.mjs";
+import { expect, RUN, skip } from "./run.mjs";
 
 // How many warm lights hang together, enough that adding them would clip every channel, and the least a channel must
 // stay below 255 under them.
@@ -71,6 +71,51 @@ const DARK_WALL_LIT = 41;
 // either side of them: read off the picture alone, its rounding divided by the game's light, it stepped 5 to 19.
 const DIM_WALL_LIT = 30;
 const DIM_WALL_STEP = 3.5;
+// The hatching check's wall of white concrete, west of the start, its half length north and south and its height; a
+// strip lying a 32nd off its face, so high up it, reaching so far north and south and so far out; and the camera, so
+// far east, up and south of the place it looks at, 3.5 blocks under the strip, about 23 blocks off, in blocks.
+const HATCH_WALL_WEST = 40;
+const HATCH_WALL_HALF = 40;
+const HATCH_WALL_HIGH = 10;
+const HATCH_STRIP_HIGH = 8;
+const HATCH_STRIP_OFF = 1 / 32;
+const HATCH_STRIP_HALF = 20;
+const HATCH_REACH = 32;
+const HATCH_LOOK_HIGH = 4.5;
+const HATCH_CAMERA = [20, 7.5, 10];
+// How long a check of block faces' normals waits once its scene is lit: the grids round the camera, made afresh for the
+// first light after half a minute without, read the blocks in view within a share of each frame (at 20 ticks the wall
+// hatched 5.7% with its faces' normals, its blocks not read yet).
+const GRIDS_READ = "100t";
+// The middle of the frame read, at its own resolution, as Blockpilot's crop takes it; how far a channel must move
+// between the depth as it is and as coarse as a 24-bit buffer's at 3840 by 2054 for a pixel to be hatched, 0-255; the
+// most of the middle so hatched with block faces' own normals, and the least with every normal rebuilt, where 5.7% of
+// it was (0.01% with the faces' normals).
+const HATCH_CROP = "0.4,0.4,0.6,0.6";
+const HATCH_STEP = 3;
+const HATCH_MOST = 0.005;
+const HATCH_SHOWN = 0.02;
+// The turned-entity check: a white block display so far west and south of the start, turned this far about the
+// vertical, its cube's half side, a light so far from the cube's middle at 45 degrees to the face read, of this reach,
+// the camera, so far out from that face and up, and the half side of the spot read on the face, in blocks.
+const TURNED_WEST = 20;
+const TURNED_SOUTH = 40;
+const TURNED_DEGREES = 30;
+const TURNED_HALF = 0.3;
+const TURNED_LIGHT_OFF = 1.5;
+const TURNED_REACH = 6;
+const TURNED_CAMERA_OFF = 3.3;
+const TURNED_CAMERA_HIGH = 1;
+const TURNED_SPOT = 0.1;
+// The tilted-entity check: a white block display, a cube so wide, turned so few degrees, within the depth's noise of
+// an axis, standing so far west and north of the start, with a strip lying on its face as on the hatching check's wall,
+// the camera as far off and as askew; and the most of the frame's middle its face's normals may move a channel by
+// HATCH_STEP: 0.01% played, where 31.6% moved as the angle alone took the face for flat.
+const TILTED_DEGREES = 6;
+const TILTED_SIDE = 10;
+const TILTED_WEST = 30;
+const TILTED_NORTH = 40;
+const TILTED_MOVED = 0.005;
 // The alpha check's pack, giving white concrete a yellow texture whose alpha is 254 of 255, as a cutout entity's texel
 // or a pack's may be, and the share of the pad's blue that texture must leave, showing the pack in use.
 const ALPHA_PACK = "luminel-test-alpha";
@@ -263,6 +308,133 @@ function checkDimWall(node, start) {
   }
 }
 
+/** The middle of the frame shown now, at its own resolution, once the picture has settled. */
+function middle(node, steps) {
+  return readPicture(must(node, `${steps}; wait ${SETTLE}; screenshot 1280 hud=off crop=${HATCH_CROP}`).file);
+}
+
+/** The share of two pictures' pixels in which a channel moves by HATCH_STEP or more from one to the other. */
+function hatchedShare(first, second) {
+  let hatched = 0;
+  for (let at = 0; at < first.bytes.length; at += first.channels) {
+    const moved = [0, 1, 2].some((channel) => Math.abs(first.bytes[at + channel] - second.bytes[at + channel])
+      >= HATCH_STEP);
+    hatched += moved ? 1 : 0;
+  }
+  return hatched / (first.width * first.height);
+}
+
+/** How much of the frame's middle hatches as the depth turns as coarse as a 24-bit buffer's at 4K, after steps. */
+function hatchingAfter(node, steps = "") {
+  const exact = middle(node, `${steps ? `${steps}; ` : ""}luminel:coarsedepth off`);
+  const coarse = middle(node, "luminel:coarsedepth on");
+  return hatchedShare(exact, coarse);
+}
+
+function checkHatching(node, start) {
+  const [x, y, z] = start.map(Math.floor);
+  const wall = x - HATCH_WALL_WEST;
+  const face = wall + 1;
+  const corners = `${wall} ${y} ${z - HATCH_WALL_HALF} ${wall} ${y + HATCH_WALL_HIGH - 1} ${z + HATCH_WALL_HALF}`;
+  const look = [face, y + HATCH_LOOK_HIGH, z + 0.5];
+  const strip = (south) => pos([face + HATCH_STRIP_OFF, y + HATCH_STRIP_HIGH, z + 0.5 + south]);
+  try {
+    fillBlocks(node, corners, "white_concrete");
+    must(node, `luminel:light add strip ${strip(-HATCH_STRIP_HALF)} ${strip(HATCH_STRIP_HALF)} colour=ffffff `
+      + `reach=${HATCH_REACH} facing=1,0,0; camera at ${pos(look.map((at, axis) => at + HATCH_CAMERA[axis]))} `
+      + `look ${pos(look)}; wait ${GRIDS_READ}`);
+    const own = hatchingAfter(node);
+    photograph(node, "hatching");
+    const rebuilt = hatchingAfter(node, "luminel:facenormals off");
+    expect(own <= HATCH_MOST && rebuilt >= HATCH_SHOWN,
+      "a wall a strip lies on, seen from 23 blocks, reads with the depth as coarse as NVIDIA's at 4K as with it as it"
+        + " is, block faces taking their axis for their normal",
+      `hatched ${(own * 100).toFixed(2)}% of the middle, ${(rebuilt * 100).toFixed(2)}% with every normal rebuilt`);
+  } finally {
+    send(node, `?luminel:coarsedepth off; ?luminel:facenormals ${RUN.faceNormals}; ?luminel:light clear; `
+      + `?server fill ${corners} minecraft:air`);
+  }
+}
+
+/** A place so far out from a point along a direction turned this many degrees from east towards north, so high. */
+function turnedFrom([x, y, z], degrees, out, high = 0) {
+  const angle = degrees * Math.PI / 180;
+  return [x + out * Math.cos(angle), y + high, z - out * Math.sin(angle)];
+}
+
+/**
+ * The summoning of a white cube, its half side so long, turned so many degrees about its middle and standing on a
+ * place: the display turns its cube about the cube's corner, which is moved back by the turned half sides east and
+ * south (north turned, negated).
+ */
+function turnedCube(at, degrees, half) {
+  const quarter = degrees * Math.PI / 360;
+  const [ax, , az] = turnedFrom([0, 0, 0], degrees, half);
+  const [bx, , bz] = turnedFrom([0, 0, 0], degrees + 90, half);
+  const transformation = `{left_rotation:[0f,${Math.sin(quarter).toFixed(5)}f,0f,${Math.cos(quarter).toFixed(5)}f],`
+    + `right_rotation:[0f,0f,0f,1f],translation:[${(bx - ax).toFixed(4)}f,0f,${(bz - az).toFixed(4)}f],`
+    + `scale:[${2 * half}f,${2 * half}f,${2 * half}f]}`;
+  return `server summon block_display ${at.map((coordinate) => coordinate.toFixed(3)).join(" ")} `
+    + `{block_state:{Name:"minecraft:white_concrete"},transformation:${transformation}}`;
+}
+
+/** How far apart two readings of a spot lie, in their most different channel, 0-255. */
+function apartAtMost(first, second) {
+  return Math.max(...["r", "g", "b"].map((channel) => Math.abs(first[channel] - second[channel])));
+}
+
+function checkTurnedEntity(node, start) {
+  const [x, y, z] = start.map(Math.floor);
+  const standing = [x - TURNED_WEST + 0.5, y, z + TURNED_SOUTH + 0.5];
+  const middleAt = over(standing, TURNED_HALF);
+  const faceAt = turnedFrom(middleAt, TURNED_DEGREES, TURNED_HALF + SURFACE);
+  const spots = { face: faceAt };
+  try {
+    must(node, `${turnedCube(standing, TURNED_DEGREES, TURNED_HALF)}; camera at `
+      + `${pos(turnedFrom(middleAt, TURNED_DEGREES, TURNED_CAMERA_OFF, TURNED_CAMERA_HIGH))} look ${pos(faceAt)}`);
+    const dark = readPoints(node, "", spots, TURNED_SPOT);
+    const lit = `luminel:light add side ${pos(turnedFrom(middleAt, TURNED_DEGREES + 45, TURNED_LIGHT_OFF))} `
+      + `colour=ffffff reach=${TURNED_REACH}`;
+    const own = readPoints(node, lit, spots, TURNED_SPOT);
+    const rebuilt = readPoints(node, "luminel:facenormals off", spots, TURNED_SPOT);
+    const apart = apartAtMost(own.face, rebuilt.face);
+    const lifted = Math.round(own.face.r - dark.face.r);
+    expect(lifted >= LIT && apart <= STILL,
+      `an entity's face turned ${TURNED_DEGREES} degrees keeps the normal rebuilt from the depth`,
+      `the light lifts its red +${lifted}; with faces' normals ${Math.round(apart)} from every normal rebuilt`);
+  } finally {
+    send(node, `?luminel:facenormals ${RUN.faceNormals}; ?luminel:light clear; ?server kill @e[type=block_display]`);
+  }
+}
+
+function checkTiltedEntity(node, start) {
+  const [x, y, z] = start.map(Math.floor);
+  const standing = [x - TILTED_WEST + 0.5, y, z - TILTED_NORTH + 0.5];
+  const half = TILTED_SIDE / 2;
+  const look = turnedFrom(standing, TILTED_DEGREES, half, HATCH_LOOK_HIGH);
+  const strip = (along) => pos(turnedFrom(turnedFrom(standing, TILTED_DEGREES, half + HATCH_STRIP_OFF,
+    HATCH_STRIP_HIGH), TILTED_DEGREES + 90, along));
+  const facing = turnedFrom([0, 0, 0], TILTED_DEGREES, 1).map((axis) => axis.toFixed(4)).join(",");
+  const [east, high, south] = HATCH_CAMERA;
+  const camera = turnedFrom(look, TILTED_DEGREES - Math.atan2(south, east) * 180 / Math.PI, Math.hypot(east, south),
+    high);
+  try {
+    must(node, `${turnedCube(standing, TILTED_DEGREES, half)}; luminel:light add strip ${strip(half - 1)} `
+      + `${strip(1 - half)} colour=ffffff reach=${HATCH_REACH} facing=${facing}; camera at ${pos(camera)} `
+      + `look ${pos(look)}; wait ${GRIDS_READ}`);
+    const own = middle(node, "luminel:coarsedepth off");
+    const rebuilt = middle(node, "luminel:facenormals off");
+    const moved = hatchedShare(own, rebuilt);
+    photograph(node, "tilted-entity");
+    expect(moved <= TILTED_MOVED,
+      `an entity's face turned ${TILTED_DEGREES} degrees, in the air, keeps the normal rebuilt from the depth: a strip`
+        + " lying on it lights it as with every normal rebuilt",
+      `${(moved * 100).toFixed(2)}% of the middle moved by its faces' normals`);
+  } finally {
+    send(node, `?luminel:facenormals ${RUN.faceNormals}; ?luminel:light clear; ?server kill @e[type=block_display]`);
+  }
+}
+
 /** What shows a red pool under a light over the pad's centre, and what takes it away again. */
 function pool(centre) {
   return { show: addLight("red", over(centre, LIGHT_HEIGHT), "red"), hide: "luminel:light clear" };
@@ -367,6 +539,14 @@ export const CHECKS = [
       + "was drawn" },
   { name: "dim-wall", needs: ["drawing", "own-shading"], run: checkDimWall,
     about: "a plain grey wall in a dim room reads smooth under a light, free of the picture's rounding contours" },
+  { name: "hatching", needs: ["drawing", "own-shading", "own-normals"], run: checkHatching,
+    about: "a wall a strip lies on reads smooth, unhatched, with the depth as coarse as NVIDIA's 24 bits at 3840 by"
+      + " 2054, as block faces take their axis for their normal" },
+  { name: "turned-entity", needs: ["drawing", "own-shading", "own-normals"], run: checkTurnedEntity,
+    about: "an entity's face turned 30 degrees keeps the normal rebuilt from the depth" },
+  { name: "tilted-entity", needs: ["drawing", "own-shading", "own-normals"], run: checkTiltedEntity,
+    about: "an entity's face turned 6 degrees, in the air, keeps the normal rebuilt from the depth under a strip lying"
+      + " on it" },
   { name: "dark-wall", needs: ["drawing", "own-shading"], run: checkDarkWall,
     about: "a lamp in a dark room keeps its own colour on a wall of another: blue on red wool" },
   { name: "game-fog", needs: ["drawing", "own-shading"], run: checkGameFog,

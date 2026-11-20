@@ -215,7 +215,8 @@ the build: change the example and its copy together, and the guide's prose with 
 ## Testing in the dev client
 
 - `node tools/playtest.mjs [--node <node> | --nodes all] [--smoke] [--keep] [--backend <id>] [--renderer <setup>]
-  [--mods <mod,...>] [--ship-shadows off] [--game-fog off] [--surface-grid off] [--shots <folder>] [check...]`
+  [--mods <mod,...>] [--ship-shadows off] [--game-fog off] [--surface-grid off] [--face-normals off]
+  [--shots <folder>] [check...]`
   plays a node's dev client through Blockpilot
   and says what held; `--list` names each check and what it plays, `--smoke` plays only the smoke checks, naming checks
   plays those. With no client of the node running it starts one with Blockpilot's release (`runClient
@@ -229,8 +230,9 @@ the build: change the example and its copy together, and the guide's prose with 
   listing its checks in play order with their constants beside them; `pad.mjs` is the pad, wall and room they share,
   `run.mjs` the run's options and outcomes. A check is `{name, about, run, smoke, needs}`: `about` is its one
   description, which `--list` prints, and `needs` names what it requires (`drawing`, `own-shading`, `shadows`,
-  `glass-tint`, `translucents`, `particles`, `hand`, `stand-ins`, `spot-lights`, `after-lights`, `sable`, `create`,
-  `shader-pack`, `no-pack`, `contract`, `pack-bloom`), judged from one `luminel:status` read as it starts.
+  `glass-tint`, `own-normals`, `translucents`, `particles`, `hand`, `stand-ins`, `spot-lights`, `after-lights`,
+  `sable`, `create`, `shader-pack`, `no-pack`, `contract`, `pack-bloom`), judged from one `luminel:status` read as it
+  starts.
   The first unmet need skips the check, saying why, but for a backend drawing: its absence fails a plain run, where
   every tree's renderer draws. Adding a check is adding it to its topic's module.
 - The checks of light read the picture on a white concrete pad at midnight, the daylight cycle off, from a camera ten
@@ -313,6 +315,18 @@ the build: change the example and its copy together, and the guide's prose with 
   at least (+52 played, 24 20 68): in a dark room a lamp keeps its own colour on a wall of any other, the block's
   colour counting as a grey until the game's light shows hues. With the wool's hue taken in the dark it read +25 at
   reach 3 before the falloff of 19 November, against a bar of 70.
+- `hatching`: a white strip of reach 32 lies a 32nd off a white concrete wall 10 high, 8 blocks up; the middle fifth
+  of the frame, 3.5 blocks under the strip from 23 blocks, read pixel by pixel (`readPicture`) with the depth as it is
+  and as coarse as a 24-bit buffer's at 3840 by 2054 (`luminel:coarsedepth on`, scaled to the window's height, as
+  NVIDIA's at 4K): at most 0.5% of it may move a channel by 3 (0.01% played), and with every normal rebuilt at least
+  2% must (5.7%), the strip falling behind the tilted wall pixel by pixel. It waits 100 ticks for the grids round the
+  camera to read the wall (at 20 ticks, its blocks unread, it hatched 5.7% either way). It fails under
+  `--face-normals off`. `turned-entity`: a white block display turned 30 degrees, lit at 45 degrees to its face, reads
+  within 5 a channel with and without faces' normals (93,96,123 either way, the light +43); snapped to its nearest
+  axis whatever its angle, by a build without the bound that no switch plays, it read 58,59,89. `tilted-entity`: a
+  block display 10 blocks wide turned 6 degrees, in the air, the hatching check's strip lying on its face, seen as that
+  wall is: its faces' normals may move at most 0.5% of the middle by 3 (0.00%); snapped by the angle alone, wherever
+  the face stood, 31.6% moved, the strip falling behind the flattened face on one side, and it still hatched 2.8%.
 - `game-fog`: the water's fog ends at 24 blocks with the player out of it, and blindness's runs from 1.25 to 5, so
   the pool is fogged once and not twice. It fails under `--game-fog off` (water +57 from both heights, at noon as
   much far as near).
@@ -565,7 +579,8 @@ the build: change the example and its copy together, and the guide's prose with 
   `--ship-shadows off` holds the shadows of Sable's ships off for the run (`luminel:shipshadows off`): the
   ship checks' control. `--game-fog off` has our renderer draw the lights unfogged (`luminel:gamefog off`): the
   control of `game-fog`. `--surface-grid off` has it read surfaces' colours off the picture alone
-  (`luminel:surfacegrid off`): the control of `dim-wall`.
+  (`luminel:surfacegrid off`): the control of `dim-wall`. `--face-normals off` has it shade every surface by the
+  normal rebuilt from the depth (`luminel:facenormals off`): the control of `hatching`.
 - `--graphics fabulous` plays with Fabulous graphics, which is improved transparency from 1.21.11 (on 26.3 the game's
   order-independent transparency), and `--graphics vulkan` on Vulkan where the version has it (from 26.2); both with
   a comma between them. The run sets them in its `options.txt`, put back with the rest once the client has closed,
@@ -644,7 +659,8 @@ the build: change the example and its copy together, and the guide's prose with 
   `hand` says `lit` and how often the game took that lightmap last frame, `on, none swapped`, or `off`);
   `luminel:surfacegrid on|off`, taking surfaces' colours from the surface grid or off the picture alone;
   `luminel:facenormals on|off`, shading a surface within the depth's noise of a world axis by that axis or every
-  surface by the normal rebuilt from the depth;
+  surface by the normal rebuilt from the depth; `luminel:coarsedepth on|off`, reading the depth as coarse as a 24-bit
+  buffer's at 3840 by 2054, scaled to the window's height, or as it is;
   `luminel:smooth on|off`, easing the script's lights between ticks or drawing each as
   set; `luminel:pose ship <x,y,z>|none`, having the script's lights follow, from the next frame, the pose of the Sable
   ship whose plot holds that place, in its plot's coordinates, as a mod's own pose may, or no pose (`ShipPose`);
