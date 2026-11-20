@@ -2647,3 +2647,14 @@ The palette-marked build had cost 0.4 to 0.5 ms standing in against bc22c5da, in
 1.21.11 NeoForge held (hatching 0.00% against 5.64% rebuilt, strip-room 2.25, 4.22, 4.45 ms), and on 1.21.1 NeoForge
 with Sable hatching, turned-entity, tilted-entity, partial-blocks with its lecterns and quiet held, Veil parsing the
 shaders; on 1.21.11 NeoForge hatching failed under `--face-normals off`, 5.64%.
+
+## The gate's margin, 20 Nov 2026
+
+Whether a pixel near the edge of the grid's 48 blocks, at a graze, finds its block: the 16th of a block it steps
+along the view ray reaches only 0.0054 deep at 85 degrees, but the depth's error lies along the ray too, at most
+0.003 blocks at 48 blocks as `luminel:coarsedepth` rounds it, so the step clears it twenty times over at any angle.
+`hatching` reads its wall from 45 blocks at 60 degrees to its face and at a graze, 82 degrees, besides from 23 blocks:
+0.02%, 0.02% and 0.00 to 0.01% hatched on 1.21.11 and 1.21.1 NeoForge, 5.2%, 0.02% and 5.6% with every normal rebuilt
+(at a graze the depth's noise is small, so the wall hardly hatches either way). With the block looked for a 4096th
+along the ray, short of that error, the far and near views read 0.37 and 0.13%, past the bar of 0.1% the check now
+holds them to. The step stays a 16th.

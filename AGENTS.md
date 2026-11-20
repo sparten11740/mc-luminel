@@ -318,15 +318,19 @@ the build: change the example and its copy together, and the guide's prose with 
 - `hatching`: a white strip of reach 32 lies a 32nd off a white concrete wall 10 high, 8 blocks up; the middle fifth
   of the frame, 3.5 blocks under the strip from 23 blocks, read pixel by pixel (`readPicture`) with the depth as it is
   and as coarse as a 24-bit buffer's at 3840 by 2054 (`luminel:coarsedepth on`, scaled to the window's height, as
-  NVIDIA's at 4K): at most 0.5% of it may move a channel by 3 (0.01% played), and with every normal rebuilt at least
-  2% must (5.7%), the strip falling behind the tilted wall pixel by pixel. It waits 100 ticks for the grids round the
-  camera to read the wall (at 20 ticks, its blocks unread, it hatched 5.7% either way). It fails under
-  `--face-normals off`. `turned-entity`: a white block display turned 30 degrees, lit at 45 degrees to its face, reads
-  within 5 a channel with and without faces' normals (93,96,123 either way, the light +43); snapped to its nearest
-  axis whatever its angle, by a build without the bound that no switch plays, it read 58,59,89. `tilted-entity`: a
-  block display 10 blocks wide turned 6 degrees, in the air, the hatching check's strip lying on its face, seen as that
-  wall is: its faces' normals may move at most 0.5% of the middle by 3 (0.00%); snapped by the angle alone, wherever
-  the face stood, 31.6% moved, the strip falling behind the flattened face on one side, and it still hatched 2.8%.
+  NVIDIA's at 4K): at most 0.1% of it may move a channel by 3 (0.00 to 0.02% played), and with every normal rebuilt
+  at least 2% must (5.6%), the strip falling behind the tilted wall pixel by pixel. It reads the wall again from 45
+  blocks, at 60 degrees to its face (0.02%, 5.2% rebuilt) and at a graze, 82 degrees (0.02%, and 0.02% rebuilt, the
+  depth's noise small at a graze), near the edge of the grid that tells blocks from entities: with the block looked
+  for a 4096th along the view ray, short of the depth's error there, those read 0.13 and 0.37%. It waits 100 ticks
+  for the grids round the camera to read the wall (at 20 ticks, its blocks unread, it hatched 5.7% either way). It
+  fails under `--face-normals off`. `turned-entity`: a white block display turned 30 degrees, lit at 45 degrees to its
+  face, reads within 5 a channel with and without faces' normals (93,96,123 either way, the light +43); snapped to its
+  nearest axis whatever its angle, by a build without the bound that no switch plays, it read 58,59,89.
+  `tilted-entity`: a block display 10 blocks wide turned 6 degrees, in the air, the hatching check's strip lying on its
+  face, seen as that wall is: its faces' normals may move at most 0.5% of the middle by 3 (0.00%); snapped by the
+  angle alone, wherever the face stood, 31.6% moved, the strip falling behind the flattened face on one side, and it
+  still hatched 2.8%.
 - `game-fog`: the water's fog ends at 24 blocks with the player out of it, and blindness's runs from 1.25 to 5, so
   the pool is fogged once and not twice. It fails under `--game-fog off` (water +57 from both heights, at noon as
   much far as near).

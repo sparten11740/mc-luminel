@@ -83,17 +83,24 @@ const HATCH_STRIP_HALF = 20;
 const HATCH_REACH = 32;
 const HATCH_LOOK_HIGH = 4.5;
 const HATCH_CAMERA = [20, 7.5, 10];
+// The hatching check's far views, near the edge of the grid that tells blocks from entities: the place looked at so
+// far north of the wall's middle, and the camera so far east, up and south of it, about 45 blocks off at 60 degrees
+// to the wall's face and at a graze, 82 degrees, where the view ray reaches a 16th of a block only 0.009 deep.
+const HATCH_FAR_NORTH = 15;
+const HATCH_FAR_CAMERA = [22.2, 7.5, 38.5];
+const HATCH_GRAZE_CAMERA = [6.3, 7.5, 44.6];
 // How long a check of block faces' normals waits once its scene is lit: the grids round the camera, made afresh for the
 // first light after half a minute without, read the blocks in view within a share of each frame (at 20 ticks the wall
 // hatched 5.7% with its faces' normals, its blocks not read yet).
 const GRIDS_READ = "100t";
 // The middle of the frame read, at its own resolution, as Blockpilot's crop takes it; how far a channel must move
 // between the depth as it is and as coarse as a 24-bit buffer's at 3840 by 2054 for a pixel to be hatched, 0-255; the
-// most of the middle so hatched with block faces' own normals, and the least with every normal rebuilt, where 5.7% of
-// it was (0.01% with the faces' normals).
+// most of the middle so hatched with faces' normals, 0.00 to 0.02% played, where 0.13 and 0.37% were with the block
+// looked for a 4096th along the view ray, short of the depth's error; and the least with every normal rebuilt, where
+// 5.3 to 5.7% of it was.
 const HATCH_CROP = "0.4,0.4,0.6,0.6";
 const HATCH_STEP = 3;
-const HATCH_MOST = 0.005;
+const HATCH_MOST = 0.001;
 const HATCH_SHOWN = 0.02;
 // The turned-entity check: a white block display so far west and south of the start, turned this far about the
 // vertical, its cube's half side, a light so far from the cube's middle at 45 degrees to the face read, of this reach,
@@ -331,6 +338,20 @@ function hatchingAfter(node, steps = "") {
   return hatchedShare(exact, coarse);
 }
 
+/**
+ * Reads the hatching check's wall from a camera so far east, up and south of a place looked at: how much of the frame's
+ * middle hatches as the depth turns coarse with faces' normals, and with every normal rebuilt.
+ */
+function hatchingFrom(node, look, camera, scene) {
+  must(node, `camera at ${pos(look.map((at, axis) => at + camera[axis]))} look ${pos(look)}; wait ${GRIDS_READ}`);
+  const own = hatchingAfter(node);
+  photograph(node, scene);
+  const rebuilt = hatchingAfter(node, "luminel:facenormals off");
+  send(node, `?luminel:facenormals ${RUN.faceNormals}`);
+  return { own, rebuilt, seen: `hatched ${(own * 100).toFixed(2)}% of the middle, ${(rebuilt * 100).toFixed(2)}% with`
+    + " every normal rebuilt" };
+}
+
 function checkHatching(node, start) {
   const [x, y, z] = start.map(Math.floor);
   const wall = x - HATCH_WALL_WEST;
@@ -341,15 +362,17 @@ function checkHatching(node, start) {
   try {
     fillBlocks(node, corners, "white_concrete");
     must(node, `luminel:light add strip ${strip(-HATCH_STRIP_HALF)} ${strip(HATCH_STRIP_HALF)} colour=ffffff `
-      + `reach=${HATCH_REACH} facing=1,0,0; camera at ${pos(look.map((at, axis) => at + HATCH_CAMERA[axis]))} `
-      + `look ${pos(look)}; wait ${GRIDS_READ}`);
-    const own = hatchingAfter(node);
-    photograph(node, "hatching");
-    const rebuilt = hatchingAfter(node, "luminel:facenormals off");
-    expect(own <= HATCH_MOST && rebuilt >= HATCH_SHOWN,
+      + `reach=${HATCH_REACH} facing=1,0,0`);
+    const near = hatchingFrom(node, look, HATCH_CAMERA, "hatching");
+    expect(near.own <= HATCH_MOST && near.rebuilt >= HATCH_SHOWN,
       "a wall a strip lies on, seen from 23 blocks, reads with the depth as coarse as NVIDIA's at 4K as with it as it"
-        + " is, block faces taking their axis for their normal",
-      `hatched ${(own * 100).toFixed(2)}% of the middle, ${(rebuilt * 100).toFixed(2)}% with every normal rebuilt`);
+        + " is, block faces taking their axis for their normal", near.seen);
+    const farLook = [face, look[1], look[2] - HATCH_FAR_NORTH];
+    const far = hatchingFrom(node, farLook, HATCH_FAR_CAMERA, "hatching-far");
+    expect(far.own <= HATCH_MOST && far.rebuilt >= HATCH_SHOWN,
+      "so does it seen from 45 blocks, near the edge of the grid that tells blocks from entities", far.seen);
+    const graze = hatchingFrom(node, farLook, HATCH_GRAZE_CAMERA, "hatching-graze");
+    expect(graze.own <= HATCH_MOST, "and seen at a graze from there", graze.seen);
   } finally {
     send(node, `?luminel:coarsedepth off; ?luminel:facenormals ${RUN.faceNormals}; ?luminel:light clear; `
       + `?server fill ${corners} minecraft:air`);
