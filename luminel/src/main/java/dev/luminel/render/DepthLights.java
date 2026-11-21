@@ -4,17 +4,16 @@ import dev.luminel.api.Light;
 import dev.luminel.backend.Backend;
 import dev.luminel.backend.Capabilities;
 import dev.luminel.backend.Frame;
+import dev.luminel.compat.Sable;
 import dev.luminel.lights.DrawnLight;
 import dev.luminel.lights.LightKind;
 import dev.luminel.lights.LightRegistry;
 import dev.luminel.lights.RecentCost;
-import dev.luminel.lights.Ship;
 import dev.luminel.render.ShaderContract.Block;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.List;
 import java.util.Set;
-import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -55,8 +54,8 @@ public final class DepthLights implements Backend {
     private final FreedWhenIdle copies = new FreedWhenIdle(COPIES_KEPT_NANOS);
     /** The registry whose lights are drawn, for the blocks they stand in for. */
     private final LightRegistry registry;
-    /** The ships of Sable's near the camera this frame, nearest first. */
-    private final Supplier<List<Ship>> nearShips;
+    /** Sable's ships: those near the camera this frame, nearest first, and whether any lies within a box. */
+    private final Sable sable;
     /** The means of the blocks' sprites, which the surfaces' colours and glass's tints both take. */
     private final SpriteMeans sprites = new SpriteMeans();
     /** The blocks round the camera that stop light, and aboard ships, kept while lights with shadows are drawn. */
@@ -106,6 +105,12 @@ public final class DepthLights implements Backend {
     private StandIns standIns;
     /** Whether the frame last drawn could have lights stand in: it draws, and no shader pack draws the world. */
     private boolean standInsDrawn;
+    /** Whether the game's own renderer draws the terrain, so the version may read which sections hold what. */
+    private final boolean gameDrawsTerrain;
+    /** Whether the second pass is left out of a frame with no translucent terrain in reach; the play tests hold it. */
+    private boolean translucentSkip = true;
+    /** The lights of the frame whose second pass is to come, for whether translucent terrain lies within reach. */
+    private List<? extends DrawnLight> translucentLights;
     /** Whether ships' blocks stop light where the version's shader reads them; the play tests hold it off. */
     private boolean shipShadowsOn = true;
     /** Whether the lights are fogged as the game fogged the surfaces they light; the play tests hold it off. */
@@ -138,13 +143,14 @@ public final class DepthLights implements Backend {
     private boolean handLightmapDrawnBefore;
 
     /**
-     * Draws the lights of {@code registry} through {@code gpu}; {@code nearShips} gives the ships near the camera each
-     * frame, nearest first.
+     * Draws the lights of {@code registry} through {@code gpu} beside {@code sable}'s ships; {@code gameDrawsTerrain}
+     * says no other mod draws the terrain in the game's place.
      */
-    public DepthLights(DepthGpu gpu, LightRegistry registry, Supplier<List<Ship>> nearShips) {
+    public DepthLights(DepthGpu gpu, LightRegistry registry, Sable sable, boolean gameDrawsTerrain) {
         this.gpu = gpu;
         this.registry = registry;
-        this.nearShips = nearShips;
+        this.sable = sable;
+        this.gameDrawsTerrain = gameDrawsTerrain;
     }
 
     private static ByteBuffer block(Block block) {
@@ -232,7 +238,7 @@ public final class DepthLights implements Backend {
         gpu.clock().begin();
         gpu.readyScene(frame);
         gpu.draw(frame, pass);
-        awaitTranslucents(frame);
+        awaitTranslucents(frame, taken);
         gpu.clock().end();
         if (lightsParticles() && !frame.shaderPack()) {
             gpu.lightParticles(pass);
@@ -277,13 +283,17 @@ public final class DepthLights implements Backend {
         }
     }
 
-    /** Readies the frame's second pass, if it has one, copying the depth now unless the version copies it later. */
-    private void awaitTranslucents(Frame frame) {
+    /**
+     * Readies the frame's second pass over its lights, if it has one, copying the depth now unless the version copies
+     * it later.
+     */
+    private void awaitTranslucents(Frame frame, List<? extends DrawnLight> lights) {
         if (!translucentsDrawn(frame)) {
             gpu.translucentClock().forget();
             return;
         }
         translucentFrame = frame;
+        translucentLights = lights;
         translucentPass = new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, null, surfaceTexture,
             paletteTexture, volumes.read());
         depthCopied = !gpu.copiesDepthBeforeTranslucents();
@@ -297,14 +307,51 @@ public final class DepthLights implements Backend {
         return translucentsOn && !frame.shaderPack() && gpu.translucentsFollow();
     }
 
+    /** Copies the depth for the second pass, or lets the pass go where no translucent terrain lies within reach. */
     @Override
     public void beforeTranslucents() {
         if (translucentFrame != null && !depthCopied && gpu.ready(translucentFrame)) {
+            if (!translucentsWithinReach()) {
+                translucentFrame = null;
+                gpu.translucentClock().forget();
+                gpu.flush();
+                return;
+            }
             long copyFrom = System.nanoTime();
             gpu.copyDepth(translucentFrame);
             drawCost.addToLast(System.nanoTime() - copyFrom);
             depthCopied = true;
         }
+    }
+
+    /**
+     * Whether translucent geometry may be drawn within the lights' reach before the second pass: as the version reads
+     * it from the game's sections, but always under another mod's terrain renderer or where a ship may lie, whose
+     * blocks Sable draws with the terrain.
+     */
+    private boolean translucentsWithinReach() {
+        if (!gameDrawsTerrain || !translucentSkip) {
+            return true;
+        }
+        double[] box = reachedBox(translucentLights);
+        return sable.mayMeet(box[0], box[1], box[2], box[3], box[4], box[5])
+            || gpu.translucentTerrainNear(translucentLights, box);
+    }
+
+    /** The box holding the stretch of every light grown by its reach: least x, y and z, then most. */
+    private static double[] reachedBox(List<? extends DrawnLight> lights) {
+        double[] box = {Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE,
+            -Double.MAX_VALUE};
+        for (DrawnLight light : lights) {
+            double reach = light.reach();
+            box[0] = Math.min(box[0], Math.min(light.x1(), light.x2()) - reach);
+            box[1] = Math.min(box[1], Math.min(light.y1(), light.y2()) - reach);
+            box[2] = Math.min(box[2], Math.min(light.z1(), light.z2()) - reach);
+            box[3] = Math.max(box[3], Math.max(light.x1(), light.x2()) + reach);
+            box[4] = Math.max(box[4], Math.max(light.y1(), light.y2()) + reach);
+            box[5] = Math.max(box[5], Math.max(light.z1(), light.z2()) + reach);
+        }
+        return box;
     }
 
     @Override
@@ -370,7 +417,7 @@ public final class DepthLights implements Backend {
      */
     private OcclusionGrid occlusion(Frame frame, List<? extends DrawnLight> lights, ClientLevel level) {
         if (frame.shadows() && shipShadowsOn && gpu.shipShadows()) {
-            shipShadows.frame(nearShips.get(), lights, frame.cameraPos());
+            shipShadows.frame(sable.near(), lights, frame.cameraPos());
         } else {
             shipShadows.clear();
         }
@@ -642,6 +689,11 @@ public final class DepthLights implements Backend {
     /** Lights translucent geometry by a second pass from the next frame, or leaves it unlit, until restart. */
     public void translucents(boolean on) {
         translucentsOn = on;
+    }
+
+    /** Leaves the second pass out of frames with no translucent terrain in reach from the next, or draws it in all. */
+    public void translucentSkip(boolean on) {
+        translucentSkip = on;
     }
 
     /** Takes surfaces' colours from the surface grid too from the next frame, or off the picture alone. */

@@ -12,8 +12,10 @@ import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.luminel.Luminel;
 import dev.luminel.backend.Frame;
+import dev.luminel.lights.DrawnLight;
 import dev.luminel.render.ShaderContract.Block;
 import java.nio.ByteBuffer;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.ShaderInstance;
@@ -243,6 +245,17 @@ public final class DepthLightRenderer implements DepthGpu {
     @Override
     public boolean copiesDepthBeforeTranslucents() {
         return true;
+    }
+
+    /** From the sections the game is about to draw the translucent terrain of ({@link TranslucentTerrain}). */
+    @Override
+    public boolean translucentTerrainNear(List<? extends DrawnLight> lights, double[] box) {
+        return TranslucentTerrain.near(lights, box);
+    }
+
+    @Override
+    public void flush() {
+        GL11.glFlush();
     }
 
     /**

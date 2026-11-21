@@ -12,6 +12,7 @@ import java.util.List;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent;
 import net.neoforged.neoforge.client.event.RegisterShadersEvent;
@@ -34,6 +35,7 @@ public final class NeoForgeRendering {
         NeoForgeRendering rendering = new NeoForgeRendering(client);
         modBus.addListener(NeoForgeRendering::registerShaders);
         NeoForge.EVENT_BUS.addListener(rendering::handOver);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, rendering::afterTranslucents);
         NeoForge.EVENT_BUS.addListener(rendering::addDebugLine);
     }
 
@@ -74,10 +76,7 @@ public final class NeoForgeRendering {
         }
     }
 
-    /**
-     * Hands over the stages: after the sky, before the terrain; after block entities; after the translucent terrain;
-     * after the level.
-     */
+    /** Hands over the stages: after the sky, before the terrain; after block entities; after the level. */
     private void handOver(RenderLevelStageEvent event) {
         RenderLevelStageEvent.Stage stage = event.getStage();
         Vec3 camera = event.getCamera().getPosition();
@@ -85,10 +84,19 @@ public final class NeoForgeRendering {
             LevelFrame.beforeLevel(client, event.getModelViewMatrix(), camera, event.getFrustum());
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
             LevelFrame.atOpaque(client, event.getModelViewMatrix(), camera, event.getFrustum());
-        } else if (stage == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
-            client.afterTranslucents();
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
             LevelFrame.afterLevel(client, event.getModelViewMatrix(), camera, event.getFrustum());
+        }
+    }
+
+    /**
+     * Hands over the end of the translucent terrain first of all listeners at that stage, so the second pass follows
+     * that layer's draw and nothing a listener of another mod's draws there; such a mod's translucent geometry, which
+     * the pass once lit when its listener happened to come first, it no longer lights.
+     */
+    private void afterTranslucents(RenderLevelStageEvent event) {
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
+            client.afterTranslucents();
         }
     }
 }

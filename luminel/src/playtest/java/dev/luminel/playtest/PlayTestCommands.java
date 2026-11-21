@@ -281,6 +281,14 @@ public final class PlayTestCommands {
             .field("setting", "on or off, as asked")
             .field("hand", "whether the hand is lit now, as the status will say")
             .example("luminel:hand off"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("translucentskip", commands::translucentSkip)
+            .group(HELP_GROUP)
+            .keyword("setting", ON, OFF)
+            .help("from the next frame has Luminel's own renderer leave its second pass out of a frame in which no"
+                + " translucent terrain lies within a light's reach, as players have it, or draw it in every frame, so"
+                + " that what the pass lights can be seen not to change")
+            .field("setting", "on or off, as asked")
+            .example("luminel:translucentskip off"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("surfacegrid", commands::surfaceGrid)
             .group(HELP_GROUP)
             .keyword("setting", ON, OFF)
@@ -694,6 +702,13 @@ public final class PlayTestCommands {
     }
 
     /** What luminel:coarsedepth answers: the pass reads the depth as a 24-bit buffer's at 3840 by 2054, or as it is. */
+    /** What luminel:translucentskip answers: the second pass is left out where it would light nothing, or not. */
+    private Result translucentSkip(CommandContext context, Args args) {
+        boolean on = args.word("setting").equals(ON);
+        client.depthLights().translucentSkip(on);
+        return Result.ok(new Fields().put("setting", on ? ON : OFF));
+    }
+
     private Result coarseDepth(CommandContext context, Args args) {
         boolean on = args.word("setting").equals(ON);
         client.depthLights().coarseDepth(on);

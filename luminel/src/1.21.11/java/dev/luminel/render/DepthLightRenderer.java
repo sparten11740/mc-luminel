@@ -13,10 +13,12 @@ import com.mojang.blaze3d.textures.GpuSampler;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import dev.luminel.backend.Frame;
+import dev.luminel.lights.DrawnLight;
 import dev.luminel.render.ShaderContract.Block;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.OptionalDouble;
 import java.util.Set;
@@ -348,6 +350,12 @@ public final class DepthLightRenderer implements DepthGpu {
     @Override
     public boolean copiesDepthBeforeTranslucents() {
         return false;
+    }
+
+    /** The depth is copied at the first pass, before what the second may light is drawn, so it cannot tell. */
+    @Override
+    public boolean translucentTerrainNear(List<? extends DrawnLight> lights, double[] box) {
+        return true;
     }
 
     /**

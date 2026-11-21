@@ -51,6 +51,8 @@ public final class LuminelClient {
     private static final int CHUNK_BLOCKS = 16;
     /** The bytes of a quad as {@code LitQuads.corners} gives it: four corners of 16. */
     private static final int QUAD_BYTES = 64;
+    /** The mods that draw the terrain in the game's place, whose sections our renderer then cannot read. */
+    private static final List<String> TERRAIN_RENDERERS = List.of("sodium", "embeddium");
 
     private final List<Backend> backends;
     private final BackendSelector selector;
@@ -115,7 +117,8 @@ public final class LuminelClient {
         sable = Sable.of(mods);
         packLights = new PackLights(mods::loaded);
         registry = new LightRegistry(sable, LuminelClient::partialTick, () -> Minecraft.getInstance().level);
-        depthLights = new DepthLights(new DepthLightRenderer(), registry, sable::near);
+        depthLights = new DepthLights(new DepthLightRenderer(), registry, sable,
+            TERRAIN_RENDERERS.stream().noneMatch(mods::loaded));
         backends = Backends.make(mods, () -> packDeclaresContract, depthLights);
         selector = new BackendSelector(backends, config.preferredBackend());
         selector.drawUnderShaderPacks(config.drawUnderShaderPacks());

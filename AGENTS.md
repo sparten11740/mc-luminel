@@ -523,7 +523,9 @@ the build: change the example and its copy together, and the guide's prose with 
   strip of reach 16 lying on the floor of a pool three deep reddens the floor a block beside it, read from above, by at
   least 9 with the pass held off and by at least 10 more with it (+15, +42), the water lit from below (on 26.3 the floor
   read unlit while its one pass followed the water). `--shots` keeps the window and the pools, lit and with the pass
-  held off.
+  held off. `pushed-glass`: white stained glass a sticky piston pushes beside a red light, held mid-push by `tick
+  freeze`, no translucent terrain in reach, reads within 5 with the pass left out (`luminel:translucentskip on`, as
+  players have it) as drawn in every frame (`off`): a moving block is drawn after the pass, by the game and by Veil.
 - `overlay`, where the moment after the lights is announced outside a shader pack: a red square two blocks wide at
   full strength, as a mod's overlay quads (`LitFrame.overlayQuads`), standing a block behind a wall of white stained
   glass leaves the glass within 5, where as the frame's other quads it reddens it by at least 40, and a block before
@@ -658,6 +660,8 @@ the build: change the example and its copy together, and the guide's prose with 
   `luminel:translucents on|off`, lighting translucent geometry by our renderer's second pass or leaving it unlit, as
   the player's setting `translucents` does (the status's `translucents` says whether it is lit, and
   `shader_transparency` whether the game draws with Fabulous graphics or 26.3's improved transparency);
+  `luminel:translucentskip on|off`, leaving that pass out of a frame on 1.21.1 in which no translucent terrain lies
+  within a light's reach, as players have it, or drawing it in every frame;
   `luminel:particles on|off`, drawing the game's particles by Luminel's particle shader or the game's own (the
   status's `particles` says `lit` and how many batches that shader drew last frame, `on, none swapped`, or `off`);
   `luminel:hand on|off`, drawing the first-person hand by Luminel's lightmap for it or the game's own (the status's
@@ -997,10 +1001,12 @@ the build: change the example and its copy together, and the guide's prose with 
   (`LuminelShipShadows`, a fifth block). Its wiring hands over the opaque world after block entities (NeoForge's
   `AFTER_BLOCK_ENTITIES`, Fabric's `BEFORE_DEBUG_RENDER`) and the whole level after the level (NeoForge's
   `AFTER_LEVEL`, Fabric's own `GameRendererMixin`); the second pass follows the translucent terrain (NeoForge's
-  `AFTER_TRANSLUCENT_BLOCKS`, Fabric's `LevelRendererMixin`), its depth copied just before that terrain
-  (`LevelRendererMixin`), in the depth texture's own format, so that the particles NeoForge draws before it, which
-  their own shader lights, are not lit again; with Fabulous graphics it goes into the translucent target, whose colour
-  the light framebuffer holds meanwhile.
+  `AFTER_TRANSLUCENT_BLOCKS`, first of all listeners there, so another mod's drawn at that stage is not lit;
+  Fabric's `LevelRendererMixin`), its depth copied just before that terrain
+  (`LevelRendererMixin`, which hands `render/TranslucentTerrain` the sections the game is about to draw it from, so
+  that a frame with none of it within a light's reach takes neither), in the depth texture's own format, so that the
+  particles NeoForge draws before it, which their own shader lights, are not lit again; with Fabulous graphics it goes
+  into the translucent target, whose colour the light framebuffer holds meanwhile.
   The light shader is one body for every tree, in `src/main/resources/assets/luminel/shaders/include`:
   `depth_lights.glsl`, with `light_inputs.glsl` and `depth_lights_inputs.glsl` (the samplers and their texel readers),
   `lighting.glsl` (the maths packs share too), `occlusion.glsl` (the visibility volumes), `game_light_grid.glsl` (where
@@ -1164,11 +1170,14 @@ the build: change the example and its copy together, and the guide's prose with 
   rebuilds its position and normal once and tries only the lights round the camera and those of its tile; the scene is
   copied once a frame lights are drawn, but on 1.21.1 where the driver has a texture barrier the pass reads the main
   colour in place instead, each pixel its own texel alone. Where translucent terrain follows the pass, the depth is
-  copied once such a frame too (not with Fabulous graphics up to 26.2) and the quad drawn a second time, a pixel
-  leaving after two texels of depth unless something translucent was drawn there since; such a pixel is shaded as in
-  the first pass, without the surface's colour, the game's light or stand-ins. With Fabulous graphics on 1.21.11 the
-  items' target is copied and the quad drawn into it once more, a pixel it holds no item in leaving after one texel
-  (0.03 to 0.09 ms played). Particles take the lights in their
+  copied once such a frame too (not with Fabulous graphics up to 26.2) and the quad drawn a second time, on 1.21.1 only
+  in a frame where a section of translucent terrain the game draws, or a ship of Sable's, lies within a light's reach
+  (always under Sodium or Embeddium, whose sections it cannot read; in any other the GL commands are flushed there
+  instead, so the GPU starts on the frame), a pixel leaving after two texels of depth unless something translucent was
+  drawn there since; such a pixel is shaded as in the first pass, without the surface's colour, the game's light or
+  stand-ins. With Fabulous graphics on 1.21.11 the items' target is copied and the quad drawn into it once more, a pixel
+  it holds no item in leaving after one texel (0.03 to 0.09 ms played).
+  Particles take the lights in their
   own vertex shader, four times a particle, from the blocks and textures the pass was drawn with, bound on the game's
   render pass: nothing copied or drawn again. The hand's lightmap is one pass of 256 pixels in a frame a light
   reaches round the camera, each adding only those lights. The surface grid

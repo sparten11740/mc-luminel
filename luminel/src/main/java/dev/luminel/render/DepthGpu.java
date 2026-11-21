@@ -1,7 +1,9 @@
 package dev.luminel.render;
 
 import dev.luminel.backend.Frame;
+import dev.luminel.lights.DrawnLight;
 import java.nio.ByteBuffer;
+import java.util.List;
 
 /**
  * What a version's GPU API does for our renderer ({@link DepthLights}), which keeps the lights' state and runs each
@@ -120,6 +122,20 @@ public interface DepthGpu {
      * over, rather than at the first pass, so that nothing drawn between the two is taken for translucent.
      */
     boolean copiesDepthBeforeTranslucents();
+
+    /**
+     * Whether translucent terrain may be drawn this frame, between the depth's copy and the second pass, within the
+     * reach of any of those lights, whose reach all lies in the box given (least x, y and z, then most): as the game's
+     * sections say where the version reads them, else true.
+     */
+    boolean translucentTerrainNear(List<? extends DrawnLight> lights, double[] box);
+
+    /**
+     * Has the GPU start on what the frame has handed it so far, where the depth's copy, which did, is left out; else
+     * the frame may go to it in one piece at its end.
+     */
+    default void flush() {
+    }
 
     /**
      * Copies the target's depth, by which the second pass tells what was drawn since; not where translucent geometry

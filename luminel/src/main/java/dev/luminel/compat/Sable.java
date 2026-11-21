@@ -132,6 +132,26 @@ public final class Sable implements Ships {
         return nearView;
     }
 
+    /**
+     * Whether a ship Sable draws may lie within a box of the world, in blocks: as Sable says while its ships are read,
+     * and always while it is installed but they are not.
+     */
+    public boolean mayMeet(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
+        if (version == null) {
+            return false;
+        }
+        if (!on || calls == null || level == null) {
+            return true;
+        }
+        try {
+            Object box = calls.newWorldBox.newInstance(minX, minY, minZ, maxX, maxY, maxZ);
+            return ((Iterable<?>) calls.intersecting.invoke(calls.companion, level, box)).iterator().hasNext();
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            fail(e);
+            return true;
+        }
+    }
+
     @Override
     public boolean inPlotGrid(double x, double z) {
         if (!on || calls == null || level == null) {

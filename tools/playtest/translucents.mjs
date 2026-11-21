@@ -8,6 +8,15 @@ import {
 } from "./pad.mjs";
 import { expect } from "./run.mjs";
 
+// A block of white stained glass a sticky piston pushes east, held as its push begins by freezing the game's ticks in
+// the tick the piston is powered: the piston's place west of the pad's centre, the light's height and how far south
+// of the glass it hangs, its reach, and the camera's height and distance south of the glass, in blocks.
+const PUSHED_PISTON_WEST = 2;
+const PUSHED_LIGHT_HIGH = 1.6;
+const PUSHED_LIGHT_SOUTH = 1.1;
+const PUSHED_REACH = 4;
+const PUSHED_CAMERA_HIGH = 1.5;
+const PUSHED_CAMERA_SOUTH = 3;
 // The light before the glass wall: how far west of its face it hangs and its reach, in blocks.
 const GLASS_LIGHT_OFF = 1.5;
 const GLASS_REACH = 8;
@@ -64,6 +73,41 @@ function checkGlass(node, start) {
       `glass +${on}, pad +${pad[0]}; held off glass ${off}, pad +${pad[1]}`);
   } finally {
     send(node, `?server fill ${wallBlocks(centre)} minecraft:air`);
+  }
+}
+
+/**
+ * Stained glass a piston pushes beside a light, no translucent terrain within its reach, reads alike with the second
+ * pass left out of such a frame and drawn in it: what is drawn between the depth's copy and that pass is the terrain's
+ * translucent layer alone, and a moving block, which Veil flushes after the pass and the game later still, is not.
+ */
+function checkPushedGlass(node, start) {
+  const centre = layPad(node, start);
+  const [x, y, z] = centre.map(Math.floor);
+  const piston = [x - PUSHED_PISTON_WEST, y, z];
+  const glass = [piston[0] + 1, y, z];
+  const middle = [glass[0] + 0.5, y + 0.5, z + 0.5];
+  const spots = { glass: [middle[0], middle[1], z + 1 - 0.01] };
+  try {
+    send(node, `?server setblock ${piston.join(" ")} minecraft:sticky_piston[facing=east]; `
+      + `?server setblock ${glass.join(" ")} minecraft:white_stained_glass; `
+      + `camera at ${pos([middle[0], y + PUSHED_CAMERA_HIGH, z + 0.5 + PUSHED_CAMERA_SOUTH])} look ${pos(middle)}; `
+      + `${addLight("pushed", [middle[0], y + PUSHED_LIGHT_HIGH, z + 0.5 + PUSHED_LIGHT_SOUTH], "red",
+        PUSHED_REACH)}; wait ${SETTLE}`);
+    must(node, `server setblock ${piston[0]} ${y} ${z - 1} minecraft:redstone_block; server tick freeze`);
+    const moving = must(node, `block ${glass.join(",")}`).id;
+    const skipped = readPoints(node, "luminel:translucentskip on", spots, SPOT);
+    photograph(node, "pushed-glass");
+    const drawn = readPoints(node, "luminel:translucentskip off", spots, SPOT);
+    const apart = Math.max(...["r", "g", "b"].map((channel) => Math.abs(drawn.glass[channel]
+      - skipped.glass[channel])));
+    expect(moving === "moving_piston" && apart < STILL,
+      "stained glass a piston pushes beside a light, no translucent terrain in its reach, reads alike with the second"
+        + " pass left out of the frame and drawn in it",
+      `the glass's place ${moving}; red ${skipped.glass.r} left out, ${drawn.glass.r} drawn, ${apart} apart at most`);
+  } finally {
+    send(node, "?server tick unfreeze; ?luminel:translucentskip on; ?luminel:light remove pushed; "
+      + `?server fill ${piston[0]} ${y} ${z - 1} ${glass[0] + 1} ${y} ${z} minecraft:air`);
   }
 }
 
@@ -208,6 +252,8 @@ function checkOverlay(node, start) {
 export const CHECKS = [
   { name: "glass", needs: ["drawing", "own-shading", "translucents"], run: checkGlass,
     about: "a red light tints stained glass, unless the pass over translucents is held off, and the pad once" },
+  { name: "pushed-glass", needs: ["drawing", "own-shading", "translucents"], run: checkPushedGlass,
+    about: "glass a piston pushes beside a light reads alike with the second pass left out and drawn" },
   { name: "water", needs: ["drawing", "own-shading", "translucents"], run: checkWater,
     about: "a red light tints a pool's surface, over the floor it lights through the water" },
   { name: "overlay", needs: ["drawing", "after-lights", "no-pack"], run: checkOverlay,
