@@ -124,8 +124,9 @@ the build: change the example and its copy together, and the guide's prose with 
   other (on 1.21.1 the core shader programs, the light shader's among them, listing exactly those), each of those
   passes and the particles' binding just the samplers its pipeline names, every core shader under every set of the
   defines its pipelines and headers choose among calling only functions of Luminel's it defines above, by name and
-  number of arguments, and whose particle shaders are in use (a resource pack replacing one keeping them), and the
-  packs'
+  number of arguments, every read of the scene a texelFetch of the pixel's own texel and the scene readied once a lit
+  frame just before the one draw reading it, as a texture barrier asks (`SceneReadTest`), and whose particle shaders
+  are in use (a resource pack replacing one keeping them), and the packs'
   block
   lights: a file read (an entry as Bedrock writes one, reach by light level, the states a light holds for, a light
   turned with its block's facing, each mistake with its line at the cost of its light alone) and the lights placed
@@ -784,7 +785,7 @@ the build: change the example and its copy together, and the guide's prose with 
   `render/DepthLights` our renderer, the backend `depth`, the same on every version: it keeps what the pass reads
   (the grids below, the volumes, the tiles, their textures), is told of chunks, blocks and light, runs each frame's
   sequence and frees it all when another backend takes over, through `render/DepthGpu`, the GPU calls each tree's
-  `DepthLightRenderer` makes for it (an RGBA8 texture made and written, a uniform block written, the scene copied,
+  `DepthLightRenderer` makes for it (an RGBA8 texture made and written, a uniform block written, the scene readied,
   the pass drawn, mods' quads drawn over the lit picture, and `PassClock`, which times the pass); where the game
   draws translucent terrain afterwards (`DepthGpu.translucentsFollow`) it has the depth copied and, once that terrain
   is drawn (`Backend.drawTranslucents`), the quad drawn again by the shader's `TRANSLUCENT` variant, timed by a clock
@@ -989,7 +990,9 @@ the build: change the example and its copy together, and the guide's prose with 
   shaders, their blocks checked against what is written), the uniform blocks in GL buffers bound by hand each time it
   draws, their indices asked of each program once (`render/KeptPerProgram`, as Veil gives a shader a new program each
   time it compiles it again), a framebuffer of its own holding only the main colour, so the depth it reads is not
-  attached to what it draws into, the game's lightmap taken from the
+  attached to what it draws into, that colour read in place behind the driver's texture barrier where it has one
+  (OpenGL 4.5's, or the ARB's or NVIDIA's extension, which macOS's OpenGL has too) and copied where not, the game's
+  lightmap taken from the
   shaders' third texture, and the quad blended ONE, ONE_MINUS_SRC_COLOR; it alone draws the shadows of Sable's ships
   (`LuminelShipShadows`, a fifth block). Its wiring hands over the opaque world after block entities (NeoForge's
   `AFTER_BLOCK_ENTITIES`, Fabric's `BEFORE_DEBUG_RENDER`) and the whole level after the level (NeoForge's
@@ -1159,11 +1162,13 @@ the build: change the example and its copy together, and the guide's prose with 
   frame without quads. The pass runs once a frame, only when lights are placed, over at most `LightBlocks.MAX_LIGHTS`;
   a pixel
   rebuilds its position and normal once and tries only the lights round the camera and those of its tile; the scene is
-  copied once a frame lights are drawn. Where translucent terrain follows the pass, the depth is copied once such a
-  frame too (not with Fabulous graphics up to 26.2) and the quad drawn a second time, a pixel leaving after two
-  texels of depth unless something translucent was drawn there since; such a pixel is shaded as in the first pass, without the surface's colour, the game's light
-  or stand-ins. With Fabulous graphics on 1.21.11 the items' target is copied and the quad drawn into it once more,
-  a pixel it holds no item in leaving after one texel (0.03 to 0.09 ms played). Particles take the lights in their
+  copied once a frame lights are drawn, but on 1.21.1 where the driver has a texture barrier the pass reads the main
+  colour in place instead, each pixel its own texel alone. Where translucent terrain follows the pass, the depth is
+  copied once such a frame too (not with Fabulous graphics up to 26.2) and the quad drawn a second time, a pixel
+  leaving after two texels of depth unless something translucent was drawn there since; such a pixel is shaded as in
+  the first pass, without the surface's colour, the game's light or stand-ins. With Fabulous graphics on 1.21.11 the
+  items' target is copied and the quad drawn into it once more, a pixel it holds no item in leaving after one texel
+  (0.03 to 0.09 ms played). Particles take the lights in their
   own vertex shader, four times a particle, from the blocks and textures the pass was drawn with, bound on the game's
   render pass: nothing copied or drawn again. The hand's lightmap is one pass of 256 pixels in a frame a light
   reaches round the camera, each adding only those lights. The surface grid

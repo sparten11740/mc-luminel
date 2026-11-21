@@ -1172,6 +1172,18 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   rectangle would have to be worked out with the game's projection, view bobbing in it, which only the game's buffer
   holds, and the copies' cost does not show on this Mac's timer.
 
+  Where the fixed cost goes (20 November, 1.21.11 and 1.21.1 NeoForge, a scratch probe timing one part a frame in
+  turn on a settled GPU, and the frame by `perf 5s`, at 1708 by 960, 2560 by 1440 and 3400 by 1968, two rounds): the
+  pass's quad is nearly all of it and grows with the pixels lit, 0.47 ms a million for one light in a closed room
+  reaching round the camera and 1.08 for the lag scene's four strips standing in on 1.21.1 (3.8 and 8.7 ms at 3840 by
+  2054 by fit), against the second pass's 0.03 ms a million, a copy of the scene or the depth 0.015 to 0.022 each (the
+  timer reads copies as nothing, so 16 more a frame were timed by the frame), the hand's lightmap 0.07 ms and the
+  CPU's 0.2 to 0.27 ms a lit frame, most of it the copies' calls; particles, 4,000 of them, cost nothing that shows.
+  On 1.21.1 the pass now reads the main colour in place where the driver has a texture barrier, as the shader reads only
+  a pixel's own texel of it: timed on a quiet machine in two rounds, the second in the reverse order, the frame lit 0.03
+  to 0.09 ms quicker at 1708 by 960 and 0.13 to 0.73 at 3400 by 1968 in every scene of both rounds, the picture the same
+  to the bit where no block light flickers.
+
   The figures first given here (+0.35 to +0.58, +0.46 to +0.76, +0.88 to +1.23) were read 10 s after each change
   from the timer's average over its last 120 timed frames, a quarter of a second apart, so each still held 20 s of
   the frames before it. The picture is the earlier one's within 1 of 255 on every pixel of the four scenes, shot at

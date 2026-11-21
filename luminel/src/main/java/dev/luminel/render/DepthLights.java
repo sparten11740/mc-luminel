@@ -230,7 +230,7 @@ public final class DepthLights implements Backend {
         DepthGpu.Pass pass = new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, without, surfaceTexture,
             paletteTexture, volumes.read());
         gpu.clock().begin();
-        gpu.copyScene(frame);
+        gpu.readyScene(frame);
         gpu.draw(frame, pass);
         awaitTranslucents(frame);
         gpu.clock().end();

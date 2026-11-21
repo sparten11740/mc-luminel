@@ -4,11 +4,15 @@ val testSources = file(extra["testSources"]!!)
 val startsApi = testSources.walk().filter { it.extension == "java" && "@Tag(\"startsApi\")" in it.readText() }
     .map { it.relativeTo(testSources).path.removeSuffix(".java").replace(File.separatorChar, '.') }.toList()
 val testSet = the<SourceSetContainer>()["test"]
-// The 1.21.1 tree's sources, which DriverQuestionsTest reads as text on every node, as only that tree compiles them.
+// The 1.21.1 tree's sources, which DriverQuestionsTest reads as text on every node, as only that tree compiles them,
+// and every tree's, which SceneReadTest reads.
 val oldTree = rootProject.file("luminel/src/1.21.1/java")
+val trees = rootProject.file("luminel/src")
 tasks.withType<Test>().configureEach {
     systemProperty("luminel.oldTree", oldTree.absolutePath)
+    systemProperty("luminel.sources", trees.absolutePath)
     inputs.dir(oldTree).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(fileTree(trees) { include("*/java/**/*.java") }).withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 val startsApiTest = tasks.register<Test>("startsApiTest") {

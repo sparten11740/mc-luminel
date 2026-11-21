@@ -71,8 +71,15 @@ public final class DepthLightRenderer implements DepthGpu {
     /** The lightmap the first-person hand is drawn by and the framebuffer holding it; 0 until first drawn. */
     private int handLightmap;
     private int handTarget;
-    /** The copy of the main colour the shader reads. */
+    /** The copy of the main colour the shader reads where the driver has no texture barrier. */
     private final SceneCopy sceneCopy = new SceneCopy();
+    /** The driver's texture barrier ({@link TextureBarrier}), looked up as the scene is first readied, or null. */
+    private Runnable textureBarrier;
+    private boolean barrierLookedUp;
+    /** The texture the pass reads the scene from this frame: the main colour itself or its copy. */
+    private int sceneTexture;
+    /** Whether that is the main colour itself, read behind the barrier. */
+    private boolean sceneInPlace;
     /** The copy of the main depth the second pass reads; 0 until first taken. */
     private int depthCopy;
     /** The depth texture it was made for, with its size, in whose own format it is kept. */
@@ -154,16 +161,33 @@ public final class DepthLightRenderer implements DepthGpu {
         GlStateManager._glBindBuffer(GL31.GL_UNIFORM_BUFFER, 0);
     }
 
+    /** In place behind the driver's texture barrier where it has one, the copy then freed; else copied. */
     @Override
-    public void copyScene(Frame frame) {
+    public void readyScene(Frame frame) {
         RenderTarget target = frame.target();
+        sceneInPlace = textureBarrier() != null;
+        if (sceneInPlace) {
+            sceneCopy.release();
+            sceneTexture = target.getColorTextureId();
+            return;
+        }
         sceneCopy.sizeTo(target.width, target.height);
+        sceneTexture = sceneCopy.id;
         int bound = momentBound;
         GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, target.frameBufferId);
         GlStateManager._bindTexture(sceneCopy.id);
         GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, sceneCopy.width, sceneCopy.height);
         GlStateManager._bindTexture(0);
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, bound);
+    }
+
+    /** The driver's texture barrier, looked up once, or null for none. */
+    private Runnable textureBarrier() {
+        if (!barrierLookedUp) {
+            barrierLookedUp = true;
+            textureBarrier = TextureBarrier.find();
+        }
+        return textureBarrier;
     }
 
     /** A copy of the main colour for the shader to read, remade at the target's size; 0 until first taken. */
@@ -274,7 +298,10 @@ public final class DepthLightRenderer implements DepthGpu {
     public void draw(Frame frame, Pass pass) {
         boolean standIn = pass.standIn() && LightShaders.standIn(DepthGpu.VolumeRead.PLAIN) != null;
         ShaderInstance shader = standIn ? LightShaders.standIn(pass.reads()) : LightShaders.lights(pass.reads());
-        shader.setSampler(ShaderContract.SCENE_SAMPLER, sceneCopy.id);
+        shader.setSampler(ShaderContract.SCENE_SAMPLER, sceneTexture);
+        if (sceneInPlace) {
+            textureBarrier.run();
+        }
         shader.setSampler(ShaderContract.LIGHTMAP_SAMPLER, lightmapTexture());
         shader.setSampler(ShaderContract.GAME_LIGHT_SAMPLER, id(pass.gameLight()));
         shader.setSampler(ShaderContract.SURFACE_SAMPLER, id(pass.surfaces()));
@@ -283,6 +310,7 @@ public final class DepthLightRenderer implements DepthGpu {
             shader.setSampler(ShaderContract.GAME_LIGHT_WITHOUT_SAMPLER, id(pass.gameLightWithout()));
         }
         draw(frame.target(), pass, shader, standIn);
+        shader.setSampler(ShaderContract.SCENE_SAMPLER, 0);
     }
 
     /**

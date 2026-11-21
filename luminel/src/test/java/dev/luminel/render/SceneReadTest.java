@@ -1,0 +1,163 @@
+package dev.luminel.render;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.net.URISyntaxException;
+import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The two rules that make the light pass's read of the main colour it draws into defined behind a texture barrier
+ * ({@link TextureBarrier}): every read of the scene in the shaders is a texelFetch of the pixel's own texel, and a
+ * lit frame readies the scene once, just before the one draw that reads it. Read from the shaders this node's jar
+ * holds and from the sources, as no GPU is to be had here.
+ */
+class SceneReadTest {
+    private static final String SHADERS = "/assets/luminel/shaders/";
+    /** A line or block comment, whichever starts first. */
+    private static final Pattern COMMENT = Pattern.compile("//[^\\n]*|/\\*.*?\\*/", Pattern.DOTALL);
+    /** The scene's sampler, by its name. */
+    private static final Pattern SCENE = Pattern.compile("\\b" + ShaderContract.SCENE_SAMPLER + "\\b");
+    /** The one read of the scene allowed: its texel at the pixel's own coordinates, at the top level. */
+    private static final String OWN_TEXEL_READ = "texelFetch(" + ShaderContract.SCENE_SAMPLER + ", pixel, 0)";
+    /** What stands just before the sampler's name in its declaration, and in its entry in a 1.21.1 program. */
+    private static final String DECLARED = "uniform sampler2D ";
+    private static final String LISTED = "\"name\": \"";
+    /** The pixel a fragment shades, its own, as the function reading the scene must take it. */
+    private static final String OWN_PIXEL = "ivec2 pixel = ivec2(gl_FragCoord.xy);";
+    /** An assignment to the pixel, or to one of its components, by any operator: a declaration is one too. */
+    private static final Pattern PIXEL_ASSIGNED = Pattern.compile("\\bpixel(\\.\\w+)?\\s*([-+*/]?=)(?!=)");
+    /** A GLSL function's first line: its name. */
+    private static final Pattern FUNCTION = Pattern.compile("^\\w[\\w\\s]*?\\s(\\w+)\\s*\\([^;{]*\\)\\s*\\{",
+        Pattern.MULTILINE);
+
+    @Test
+    void everyReadOfTheSceneIsThePixelsOwnTexel() throws IOException, URISyntaxException {
+        List<String> faults = new ArrayList<>();
+        for (Path file : shaderFiles()) {
+            String text = COMMENT.matcher(Files.readString(file)).replaceAll(" ");
+            Matcher use = SCENE.matcher(text);
+            while (use.find()) {
+                String fault = fault(text, use.start());
+                if (fault != null) {
+                    faults.add(file.getFileName() + ":" + line(text, use.start()) + " " + fault);
+                }
+            }
+        }
+        assertEquals(List.of(), faults, "reads of the scene other than a pixel's own texel");
+    }
+
+    @Test
+    void aLitFrameReadiesTheSceneOnceJustBeforeTheOneDrawReadingIt() throws IOException {
+        String lights = Files.readString(sources().resolve("main/java/dev/luminel/render/DepthLights.java"));
+        assertEquals(1, count(lights, "gpu.readyScene("), "DepthLights readies the scene once a lit frame");
+        assertEquals(1, count(lights, "gpu.draw("), "DepthLights draws the first pass once a lit frame");
+        int readied = lights.indexOf("gpu.readyScene(");
+        assertEquals(lights.indexOf("gpu.draw("), lights.indexOf("gpu.", readied + 1),
+            "nothing reaches the GPU between readying the scene and drawing the pass");
+        String renderer = Files.readString(sources().resolve("1.21.1/java/dev/luminel/render/DepthLightRenderer.java"));
+        String firstPass = body(renderer, "public void draw(Frame frame, Pass pass) {");
+        String ready = body(renderer, "public boolean ready(Frame frame) {");
+        for (String shader : List.of("LightShaders.lights(", "LightShaders.standIn(")) {
+            assertEquals(count(renderer, shader), count(firstPass, shader) + count(ready, shader),
+                "1.21.1 draws by " + shader + ") in its first pass alone, the sampler kept with the shader");
+        }
+        int drawn = firstPass.indexOf("draw(frame.target(), pass, shader, standIn);");
+        assertTrue(drawn >= 0 && firstPass.indexOf("setSampler(ShaderContract.SCENE_SAMPLER, 0);") > drawn,
+            "1.21.1 takes the scene off the shader once its quad is drawn, so a stray draw by it reads none");
+        assertEquals(count(renderer, "SCENE_SAMPLER"), count(firstPass, "SCENE_SAMPLER"),
+            "1.21.1 binds the scene for its first pass alone");
+        assertEquals(count(renderer, "textureBarrier.run()"), count(firstPass, "textureBarrier.run()"),
+            "1.21.1 runs the barrier before its first pass alone");
+        assertEquals(1, count(firstPass, "draw(frame.target(), pass, shader, standIn);"),
+            "1.21.1's first pass draws the quad once");
+        assertTrue(firstPass.indexOf("textureBarrier.run()") < firstPass.indexOf("draw(frame.target()"),
+            "1.21.1 runs the barrier before the draw reading the scene");
+    }
+
+    /** What is wrong with a use of the scene's sampler at {@code at}, or null for a read of the pixel's own texel. */
+    private static String fault(String text, int at) {
+        if (text.startsWith(DECLARED, at - DECLARED.length()) || text.startsWith(LISTED, at - LISTED.length())) {
+            return null;
+        }
+        if (!text.startsWith(OWN_TEXEL_READ, at - "texelFetch(".length())) {
+            String around = text.substring(Math.max(0, at - 32), Math.min(text.length(), at + 64));
+            return "reads it otherwise: " + around.replaceAll("\\s+", " ").trim();
+        }
+        return ownPixel(text, at) ? null : "reads it in a function whose pixel is not the fragment's own";
+    }
+
+    /**
+     * Whether the function holding {@code at} takes its pixel from the fragment's coordinates, and changes it nowhere
+     * after: its declaration the one assignment to it.
+     */
+    private static boolean ownPixel(String text, int at) {
+        int start = -1;
+        Matcher function = FUNCTION.matcher(text);
+        while (function.find() && function.start() < at) {
+            start = function.start();
+        }
+        if (start < 0) {
+            return false;
+        }
+        String held = body(text.substring(start), "{");
+        int assigned = 0;
+        for (Matcher assignment = PIXEL_ASSIGNED.matcher(held); assignment.find(); ) {
+            assigned++;
+        }
+        return held.replaceAll("\\s+", " ").contains(OWN_PIXEL) && assigned == 1;
+    }
+
+    /** The body of the first block opening at {@code header}, to its closing brace. */
+    private static String body(String text, String header) {
+        int open = text.indexOf(header);
+        assertTrue(open >= 0, "no " + header);
+        int depth = 0;
+        for (int at = text.indexOf('{', open); at < text.length(); at++) {
+            depth += text.charAt(at) == '{' ? 1 : text.charAt(at) == '}' ? -1 : 0;
+            if (depth == 0) {
+                return text.substring(open, at + 1);
+            }
+        }
+        return text.substring(open);
+    }
+
+    private static int count(String text, String part) {
+        int found = 0;
+        for (int at = text.indexOf(part); at >= 0; at = text.indexOf(part, at + 1)) {
+            found++;
+        }
+        return found;
+    }
+
+    private static int line(String text, int at) {
+        return (int) text.substring(0, at).chars().filter(c -> c == '\n').count() + 1;
+    }
+
+    /** Every shader file and 1.21.1 program this node's jar holds: the shared includes and the tree's core. */
+    private static List<Path> shaderFiles() throws IOException, URISyntaxException {
+        List<Path> files = new ArrayList<>();
+        for (String folder : List.of("include", "core")) {
+            URL found = SceneReadTest.class.getResource(SHADERS + folder);
+            assertTrue(found != null, "no shaders under " + folder);
+            try (Stream<Path> walked = Files.walk(Path.of(found.toURI()))) {
+                walked.filter(Files::isRegularFile).forEach(files::add);
+            }
+        }
+        return files;
+    }
+
+    /** The trees' sources, as the build hands them over. */
+    private static Path sources() {
+        return Path.of(System.getProperty("luminel.sources"));
+    }
+}

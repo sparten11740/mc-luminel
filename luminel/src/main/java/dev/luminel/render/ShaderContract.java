@@ -12,7 +12,7 @@ public final class ShaderContract {
     public static final String DEPTH_SAMPLER = "DepthSampler";
     /** A copy of the main target's depth as the first pass found it, which the pass over translucents reads. */
     public static final String DEPTH_BEFORE_SAMPLER = "DepthBeforeSampler";
-    /** A copy of the main target's colour as the level left it, before any light. */
+    /** The main target's colour as the level left it, before any light: itself, read in place, or a copy. */
     public static final String SCENE_SAMPLER = "SceneSampler";
     /** The game's lightmap, the colour of its own light at each block and sky light level ({@link GameLight}). */
     public static final String LIGHTMAP_SAMPLER = "LightmapSampler";

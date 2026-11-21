@@ -76,8 +76,11 @@ public interface DepthGpu {
     /** Writes a uniform block for this frame's pass, as far as {@code written} holds it. */
     void write(ShaderContract.Block block, ByteBuffer written);
 
-    /** Copies the target's colour for the pass to read, since a pass cannot read what it writes. */
-    void copyScene(Frame frame);
+    /**
+     * Readies the target's colour for the pass to read, which may read what it draws into only at its own pixel and
+     * behind a texture barrier: read in place where the driver has one, else copied.
+     */
+    void readyScene(Frame frame);
 
     /** Draws the lights' quad into the target's colour, from the blocks written and the textures given. */
     void draw(Frame frame, Pass pass);
@@ -165,7 +168,7 @@ public interface DepthGpu {
     /** What times the second pass. */
     PassClock translucentClock();
 
-    /** What times the pass, begun before the scene's copy and ended after the quad. */
+    /** What times the pass, begun before the scene is readied and ended after the quad. */
     PassClock clock();
 
     /** Frees the copies of the scene and the depth and whatever else it keeps on the GPU, made again when drawn. */

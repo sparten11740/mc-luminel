@@ -290,8 +290,9 @@ public final class DepthLightRenderer implements DepthGpu {
     }
     *///?}
 
+    /** Copied. */
     @Override
-    public void copyScene(Frame frame) {
+    public void readyScene(Frame frame) {
         sceneCopy.take(frame.target().getColorTexture());
     }
 

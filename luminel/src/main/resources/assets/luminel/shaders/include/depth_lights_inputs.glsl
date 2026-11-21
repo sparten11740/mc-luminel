@@ -2,7 +2,8 @@
 // (render.ShaderContract), and the texel readers game_light.glsl uses; imported after light_inputs.glsl.
 // luminelLightmapColour is each version's own.
 
-// The main target's depth, and a copy of its colour before any light.
+// The main target's depth, and its colour before any light: read at a pixel's own texel alone, in place behind a
+// texture barrier where the version has one, else a copy.
 uniform sampler2D DepthSampler;
 uniform sampler2D SceneSampler;
 #ifdef TRANSLUCENT
