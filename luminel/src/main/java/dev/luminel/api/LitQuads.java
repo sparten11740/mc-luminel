@@ -5,7 +5,14 @@ import java.nio.ByteBuffer;
 /**
  * Coloured quads a mod draws over Luminel's light, from {@link LitFrame#quads}, {@link LitFrame#additiveQuads} or
  * {@link LitFrame#overlayQuads}: untextured, their corners' colours blended across them, never shaded by Luminel's
- * light or the game's, seen from both sides, hidden behind nearer blocks and faded by the game's fog.
+ * light or the game's, seen from both sides, hidden behind nearer blocks and faded by the game's fog. A quad may lie
+ * exactly on a block's face: Luminel draws each corner a hair nearer along its view ray, by two steps of a 24-bit
+ * depth at its distance d, 2^-23 / 0.05 d² blocks (0.05 being the game's near plane, which the pull assumes; 0.0001
+ * blocks at 5, 0.009 at 60), at most a 32nd of a block (from about 114 blocks), so a quad less than that behind a
+ * surface may show through it far off (one 0.01 behind a wall did from 60 blocks). On a 24-bit depth, as on Minecraft
+ * 1.21, past about 114 blocks four steps no longer fit in a 16th, so no pull both wins a tie with a face and stays
+ * under a cover that thick; the 32nd favours the glow, and a quad under a carpet seen square-on showed 3% through it
+ * at 115 blocks and 24 to 61% at 180 (none at 15 degrees, nor on 26.3 as played).
  * Luminel draws every mod's together once each has been called, back to front; past {@link #max()} the last added are
  * dropped, so a mod adds first those it most wants. A frame's {@code quads} and {@code additiveQuads} hold the same
  * quads, so a quad's corners may come from either; its {@code overlayQuads} hold their own.

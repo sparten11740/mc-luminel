@@ -78,6 +78,10 @@ public final class DepthLights implements Backend {
     private final ByteBuffer shipShadowsBlock = block(Block.SHIP_SHADOWS);
     private final ByteBuffer tileTexels = ByteBuffer.allocateDirect(TiledLights.BYTES);
     private final QuadOrder quadOrder = new QuadOrder();
+    /** Mods' quads drawn a hair nearer than they lie, so one exactly on a face wins against it. */
+    private final QuadDepthPull quadPull = new QuadDepthPull();
+    /** Whether mods' quads are pulled toward the camera so; the play tests hold it off. */
+    private boolean quadPullOn = true;
     /** Whether the game's particle shaders are its own, which Luminel's takes the place of. */
     private final ParticleShaders particleShaders = new ParticleShaders();
     /** The volumes' texture, made at the size they ask; null until first drawn, as the other textures are. */
@@ -386,12 +390,16 @@ public final class DepthLights implements Backend {
         return standInsDrawn && lights.stream().anyMatch(DrawnLight::placedStandingIn) ? gameLightTexture : null;
     }
 
-    /** Back to front, fogged as the lights are: by the game's fog, unless a shader pack draws the world. */
+    /**
+     * Back to front, then pulled toward the camera (QuadDepthPull), fogged as the lights are: by the game's fog, unless
+     * a shader pack draws the world.
+     */
     @Override
     public void drawQuads(Frame frame, ByteBuffer corners, int quads, boolean overlay) {
         if (gpu.ready(frame)) {
-            gpu.drawQuads(frame, quadOrder.backToFront(corners, quads), quads, gameFogOn && !frame.shaderPack(),
-                overlay);
+            ByteBuffer ordered = quadOrder.backToFront(corners, quads);
+            gpu.drawQuads(frame, quadPullOn ? quadPull.pulled(ordered, quads) : ordered, quads,
+                gameFogOn && !frame.shaderPack(), overlay);
         }
     }
 
@@ -689,6 +697,11 @@ public final class DepthLights implements Backend {
     /** Lights translucent geometry by a second pass from the next frame, or leaves it unlit, until restart. */
     public void translucents(boolean on) {
         translucentsOn = on;
+    }
+
+    /** Pulls mods' quads toward the camera from the next frame, or draws them where they lie. */
+    public void quadPull(boolean on) {
+        quadPullOn = on;
     }
 
     /** Leaves the second pass out of frames with no translucent terrain in reach from the next, or draws it in all. */

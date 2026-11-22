@@ -532,16 +532,16 @@ the build: change the example and its copy together, and the guide's prose with 
   the wall reddens it by at least 150; lying a tenth of a block over a pool's surface it reddens the water by at
   least 150, where as the frame's other quads, under the water, it keeps at most 80% of that. With Fabulous graphics
   it fails with the overlay tested against the main depth (behind glass +240). `--shots` keeps each.
-- `overlay-flush`: the square lying flush on the pad and on a pool's surface reddens each by at least 150, and the pad
-  again once white stained glass hung over it while the square was drawn there and then went: after the depth's copy was
-  freed, no frame lit for seven seconds, and made again, and after the window was resized (`luminel:window`, which makes
-  the copy and the target's colour again) (on the pad +253, on the water +260, the copy made again +253, resized +253).
-  With the overlay drawn into the target's own view of its colour, which on 1.21.11 keeps a framebuffer for each depth
-  by its GL name, the copy made again with its freed name was tested as the one that held the glass (+0 three plays of
-  three, the copy given its GL name back each time). On 26.2 and 26.3 the square lying flush on the pad reads +0 from
-  the first reading, with Fabulous graphics and without, the one on the water showing (+262): a separate fault, older
-  than the copy's and not its, still unexplained (the game's decal bias, 1 and 10, changed nothing), so the check fails
-  there.
+- `overlay-flush`: the square lying exactly on the pad, one lifted 0.002 off it and one exactly on a pool's surface each
+  redden their spot by at least 150, drawn a hair nearer than they lie (`render/QuadDepthPull`), and the pad again once
+  white stained glass hung over it while the square was drawn there and then went: after the depth's copy was freed, no
+  frame lit for seven seconds, and made again, and after the window was resized (`luminel:window`, which makes the copy
+  and the target's colour again) (+251 to +255 on the pad, flush, lifted, made again and resized, and +260 to +262 on
+  the water, on every node). With the overlay drawn into the target's own view of its colour, which on 1.21.11 keeps a
+  framebuffer for each depth by its GL name, the copy made again with its freed name was tested as the one that held the
+  glass (+0 three plays of three, the copy given its GL name back each time). With `luminel:quadpull off`, the squares
+  where they lie, the flush square on the pad read +0 on 26.2 and 26.3 from over the pad's centre, as a quad exactly on
+  a face fights it for the depth test.
 - `particles`, where the game's particles take the lights (`particles` in the status not `off`: our renderer outside a
   shader pack, the game's particle shaders its own): each kind is burst from the server at its own spot 2 blocks over
   the pad and seen level from 4 blocks west, against a black wall 14 blocks east, out of the lights' reach. A light's
@@ -671,7 +671,8 @@ the build: change the example and its copy together, and the guide's prose with 
   the player's setting `translucents` does (the status's `translucents` says whether it is lit, and
   `shader_transparency` whether the game draws with Fabulous graphics or 26.3's improved transparency);
   `luminel:translucentskip on|off`, leaving that pass out of a frame on 1.21.1 in which no translucent terrain lies
-  within a light's reach, as players have it, or drawing it in every frame; `luminel:window <width> <height>`,
+  within a light's reach, as players have it, or drawing it in every frame; `luminel:quadpull on|off`, drawing mods'
+  quads a hair nearer than they lie, as players have it, or where they lie; `luminel:window <width> <height>`,
   resizing the game's window on an OpenGL device, as a player dragging its corner, and answering the size it had;
   `luminel:particles on|off`, drawing the game's particles by Luminel's particle shader or the game's own (the
   status's `particles` says `lit` and how many batches that shader drew last frame, `on, none swapped`, or `off`);
@@ -722,7 +723,8 @@ the build: change the example and its copy together, and the guide's prose with 
   `LitQuads` take (`quads()`, `additiveQuads()`, and `overlayQuads()`, drawn once the translucent terrain is, or
   once the level is with Fabulous graphics, against the depth of that terrain too), every mod's kept in a `QuadBatch`
   for the frame, the overlay quads in one of their own, under one `QuadBudget`, and drawn back to front
-  (`render/QuadOrder`), each mod called through an `OwnCall`, so a quad it leaves short is dropped;
+  (`render/QuadOrder`), each corner then a hair nearer along its view ray (`render/QuadDepthPull`), each mod called
+  through an `OwnCall`, so a quad it leaves short is dropped;
   `LightEngine` is Luminel's
   side, behind every call, and `PendingLights` keeps the calls made before Luminel starts. `lights/` is the engine
   behind it: `LightRegistry` holds the owners' groups with their lights, priorities, poses and leases, each light a
@@ -1177,10 +1179,10 @@ the build: change the example and its copy together, and the guide's prose with 
   (`ivec4 Frame[12]`, `ivec4 Shadows[MAX_LIGHTS * 3]`, `ivec4 ShipShadows[MAX_SHIP_SHADOWS * 6]`) in the bytes the
   shared code writes, floats read with `intBitsToFloat`, on every tree, as the body is one. `LightShaders` logs any
   member of any block that breaks this as a shader loads, and the `quiet` check fails on that line and on Veil's.
-- **Cost.** A frame's quads from mods are at most 8,192, in a buffer made only once a corner comes, sorted back to
-  front on the CPU (0.20 ms at the cap, 0.01 at 256, in any order) and drawn in one pass with one call, none in a
-  frame without quads. The pass runs once a frame, only when lights are placed, over at most `LightBlocks.MAX_LIGHTS`;
-  a pixel
+- **Cost.** A frame's quads from mods are at most 8,192, in a buffer made only once a corner comes, sorted back to front
+  on the CPU (0.20 ms at the cap, 0.01 at 256, in any order), each corner then pulled toward the camera, a square root
+  and a few multiplies, and drawn in one pass with one call, none in a frame without quads. The pass runs once a frame,
+  only when lights are placed, over at most `LightBlocks.MAX_LIGHTS`; a pixel
   rebuilds its position and normal once and tries only the lights round the camera and those of its tile; the scene is
   copied once a frame lights are drawn, but where the device is OpenGL's and its driver has a texture barrier the pass
   reads the main colour in place instead, each pixel its own texel alone. Where translucent terrain follows the pass,

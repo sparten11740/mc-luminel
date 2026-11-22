@@ -232,7 +232,8 @@ function backToStart(node, [x, y, z], backend) {
   midnight(node);
   must(node, `luminel:backend ${backend}; luminel:shaderpacks draw; luminel:shadows on; `
     + `luminel:shipshadows ${RUN.shipShadows}; luminel:gamefog ${RUN.gameFog}; luminel:translucents on; `
-    + `luminel:particles on; luminel:hand on; luminel:surfacegrid ${RUN.surfaceGrid}; luminel:smooth on; `
+    + `luminel:quadpull on; luminel:particles on; luminel:hand on; luminel:surfacegrid ${RUN.surfaceGrid}; `
+    + `luminel:smooth on; `
     + `luminel:facenormals ${RUN.faceNormals}; luminel:coarsedepth off; `
     + `server tp @p ${x} ${y} ${z} 0 0; wait 5t`);
 }

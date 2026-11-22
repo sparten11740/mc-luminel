@@ -293,6 +293,13 @@ public final class PlayTestCommands {
                 + " that what the pass lights can be seen not to change")
             .field("setting", "on or off, as asked")
             .example("luminel:translucentskip off"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("quadpull", commands::quadPull)
+            .group(HELP_GROUP)
+            .keyword("setting", ON, OFF)
+            .help("from the next frame has Luminel's own renderer draw mods' quads a hair nearer than they lie, as"
+                + " players have it, or where they lie, so that a quad exactly on a block's face is seen to fight it")
+            .field("setting", "on or off, as asked")
+            .example("luminel:quadpull off"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("window", commands::window)
             .group(HELP_GROUP)
             .form(form -> form.arg("width", ArgType.INT).arg("height", ArgType.INT))
@@ -710,6 +717,13 @@ public final class PlayTestCommands {
     private Result faceNormals(CommandContext context, Args args) {
         boolean on = args.word("setting").equals(ON);
         client.depthLights().faceNormals(on);
+        return Result.ok(new Fields().put("setting", on ? ON : OFF));
+    }
+
+    /** What luminel:quadpull answers: mods' quads are drawn a hair nearer than they lie, or where they lie. */
+    private Result quadPull(CommandContext context, Args args) {
+        boolean on = args.word("setting").equals(ON);
+        client.depthLights().quadPull(on);
         return Result.ok(new Fields().put("setting", on ? ON : OFF));
     }
 

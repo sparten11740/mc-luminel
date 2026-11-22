@@ -298,7 +298,8 @@ final class LuminelHalos {
   renderer draws, until it throws or you `remove()` it, and `drawing.called()` says so; otherwise draw the halo from
   your own render hook.
 - `corner(x, y, z, argb)` adds a corner in the world, four to a quad. Quads show from both sides and hide behind
-  nearer blocks; lift one 0.002 off the face it lies on.
+  nearer blocks. One may lie exactly on a block's face: Luminel draws quads a hair nearer than they lie, at most a
+  32nd of a block, so at most that much of one behind a surface shows.
 - `quads()` blend by their alpha; `additiveQuads()` only add light, for a glow over dark surfaces. Blend the fallback
   halo of a light that stands in: where it shows, the block's own game light is still on the floor, and blending
   turns it the light's colour where adding washes it out towards white.

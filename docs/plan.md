@@ -268,6 +268,28 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   clouds and weather, in targets of their own, do not hide an overlay behind them; no additive overlay, no lines, no
   writing of depth (it would cut later translucents). Rejected: a cap of its own, which hides which batch loses quads;
   drawing after the GUI.
+- **Mods' quads a hair nearer** (22 November 2026). A quad lying exactly on a block's face fought the face for the depth
+  test, the face from section-relative vertices and the quad from camera-relative corners: a 24-bit depth under a
+  standard projection (1.21.1, 1.21.11, 26.1) steps every 2^-24 d² / near blocks at a distance d, and from 26.2 the
+  reversed depth loses as much before it is written where the driver cannot keep it at zero to one (this Mac's OpenGL
+  4.1). So a lift that holds near fights far off, 0.002 failing square-on at 60 blocks on every version played, and a
+  depth bias does not travel: two units held on 1.21.11 and did nothing on 26.3, whose float depth sizes a unit from the
+  small value it stores. Each corner sent to the GPU is instead pulled toward the camera along its own view ray, which
+  moves its depth and not its place on the screen, by two such steps, k d² with k = 2^-23 / 0.05 = 2.38e-6 per block,
+  held at a 32nd of a block from about 115 blocks so a quad under a cover a 16th thick stays under it
+  (`render/QuadDepthPull`); the sort, the frame's quads as mods and tests read them, and the corners handed in keep
+  their places. Played on 26.3, 1.21.11 and 1.21.1, the coverage of nine red overlay squares in a crop of the screen
+  against unpulled ones 0.05 off, at 60 degrees from 50 to 70 blocks and square-on at 30, 60 and 120: with the pull
+  every view held 0.991 or more, lying flush and 0.002 off; without it, lying flush read 0.009 to 0.80 on 26.3, 0.40 to
+  0.95 on 1.21.11 and 0.52 to 0.93 on 1.21.1. A snow layer, a slab floor seen from below and a wall's inside corner at a
+  graze kept every square hidden, as did a wall 0.05 or 0.25 before one at 5 to 120 blocks; one 0.01 behind a wall
+  showed from 60 blocks, as anything nearer a surface than the 32nd may far off. On a 24-bit depth (1.21.x) past about
+  114 blocks four steps no longer fit in a 16th, so no pull both wins a tie with a face and stays under a cover that
+  thick: the 32nd favours the glow, a block there still 13 pixels wide at 3400 by 1968 where stripes would show, and a
+  quad under a carpet seen square-on showed 3% through it at 115 blocks and 24 to 61% at 180 (none at 15 degrees, none
+  on 26.3 here, none without the pull). The 0.05 near plane is assumed: a mod moving it changes the step. Rejected: a
+  fixed lift (it moves the fight farther out), a polygon offset (its unit is a different size on each format), a
+  per-version bias.
 - **When the light and the quads go on** (17 November 2026, the guide's table in section 7, read from `LevelFrame`, the
   loaders' wiring, `SolidPass` and `Backend.OverlayMoment`). Our renderer lights the opaque world at NeoForge's
   `AFTER_BLOCK_ENTITIES` (1.21.1), `AfterEntities` (1.21.11) and `AfterOpaqueFeatures` (26.1, 26.2), Fabric's
