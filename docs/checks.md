@@ -2658,3 +2658,12 @@ along the view ray reaches only 0.0054 deep at 85 degrees, but the depth's error
 (at a graze the depth's noise is small, so the wall hardly hatches either way). With the block looked for a 4096th
 along the ray, short of that error, the far and near views read 0.37 and 0.13%, past the bar of 0.1% the check now
 holds them to. The step stays a 16th.
+
+## Vulkan on this Mac, 22 Nov 2026
+
+26.2 and 26.3 asked for Vulkan (`--graphics vulkan`, `preferredGraphicsBackend:"vulkan"`, the key 26.3 reads) started
+on OpenGL here (LWJGL 3.4.3+4, an M1 Max, macOS's OpenGL 4.1 over Metal). 26.3's log has the Vulkan backend look the
+device over ("supports all extensions from FeatureSet [Vulkan Portability Subset], making required", the line ending
+there) and the next line use OpenGL; NeoForge's 26.3 logs that look even unasked. So the light pass's copy of the main
+colour where the device is Vulkan's, and the fixed texel bound to the samplers a pipeline declares unread under Vulkan,
+await a machine where Vulkan starts.
