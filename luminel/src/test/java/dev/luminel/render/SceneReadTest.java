@@ -122,8 +122,9 @@ class SceneReadTest {
         String close = body(renderer, "private void closeDepthCopy() {");
         int view = close.indexOf("closeOverlayColour();");
         assertTrue(view >= 0 && view < close.indexOf("depthCopy.close()"), "that view is closed before the copy");
-        assertTrue(body(renderer, "public void readyScene(Frame frame) {").contains("dropStaleOverlayColour("),
-            "and as soon as the target's colour is another texture");
+        assertTrue(body(renderer, "public void readyScene(Frame frame) {").contains("dropStaleOverlayColour(")
+            && body(renderer, "public void keepTranslucentDepth(Frame frame) {").contains("dropStaleOverlayColour("),
+            "and as soon as the target's colour is another texture, on a lit frame or one with overlay quads");
     }
 
     /** What is wrong with a use of the scene's sampler at {@code at}, or null for a read of the pixel's own texel. */

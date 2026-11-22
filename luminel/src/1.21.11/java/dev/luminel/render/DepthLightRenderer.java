@@ -424,6 +424,7 @@ public final class DepthLightRenderer implements DepthGpu {
      */
     @Override
     public void keepTranslucentDepth(Frame frame) {
+        dropStaleOverlayColour(frame.target());
         RenderTarget own = translucentsComposited() ? translucentTarget() : null;
         if (own != null && drawnInto(own) && sameSize(own, frame.target())) {
             copyDepth(own.getDepthTexture());
@@ -895,7 +896,10 @@ public final class DepthLightRenderer implements DepthGpu {
         return overlayColour;
     }
 
-    /** Closes that view at once where the target's colour is no longer its texture, as after a resize. */
+    /**
+     * Closes that view at once where the target's colour is no longer its texture, as after a resize, on a lit frame
+     * or one with overlay quads; after a resize with neither it goes when the copies are next freed or the renderer is.
+     */
     private void dropStaleOverlayColour(RenderTarget target) {
         if (overlayColour != null && overlayColour.texture() != target.getColorTexture()) {
             closeOverlayColour();
