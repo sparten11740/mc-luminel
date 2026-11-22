@@ -48,6 +48,15 @@ class QuadDepthPullTest {
     }
 
     @Test
+    void cornersHandedInThroughABigEndianViewArePulledAsWritten() {
+        ByteBuffer corners = corners();
+        ByteBuffer asWritten = new QuadDepthPull().pulled(corners, CORNERS.length / 4);
+        ByteBuffer bigEndian = corners.duplicate().order(ByteOrder.BIG_ENDIAN);
+        assertEquals(asWritten, new QuadDepthPull().pulled(bigEndian, CORNERS.length / 4),
+            "a view reading in another order hands on the same corners and colours, byte for byte");
+    }
+
+    @Test
     void theSortBackToFrontTakesTheCornersBeforeThePull() throws IOException {
         String lights = Files.readString(Path.of(System.getProperty("luminel.sources"))
             .resolve("main/java/dev/luminel/render/DepthLights.java"));

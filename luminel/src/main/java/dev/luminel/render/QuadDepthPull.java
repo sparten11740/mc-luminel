@@ -30,25 +30,31 @@ final class QuadDepthPull {
     static final double MOST = 1.0 / 32;
     /** A corner's bytes as {@code LitQuads.corners} gives them: x, y and z from the camera as floats, then colour. */
     private static final int CORNER_BYTES = 16;
+    /** Where a corner's colour starts in its bytes, which are copied as they lie. */
+    private static final int COLOUR = 3 * Float.BYTES;
     private static final int QUAD_CORNERS = 4;
 
     /** The quads pulled; grown as a frame holds more. */
     private ByteBuffer pulled = ByteBuffer.allocate(0);
 
-    /** The first {@code quads} quads of {@code corners}, from its position, each corner pulled; reused next call. */
+    /**
+     * The first {@code quads} quads of {@code corners}, from its position, each corner pulled; reused next call. The
+     * corners are read in the machine's order, as written, whatever order the buffer handed in reads in.
+     */
     ByteBuffer pulled(ByteBuffer corners, int quads) {
         int bytes = quads * QUAD_CORNERS * CORNER_BYTES;
         if (pulled.capacity() < bytes) {
             pulled = ByteBuffer.allocate(Math.max(bytes, pulled.capacity() * 2)).order(ByteOrder.nativeOrder());
         }
-        int from = corners.position();
+        ByteBuffer source = corners.duplicate().order(ByteOrder.nativeOrder());
+        int from = source.position();
         for (int at = 0; at < bytes; at += CORNER_BYTES) {
-            float x = corners.getFloat(from + at);
-            float y = corners.getFloat(from + at + Float.BYTES);
-            float z = corners.getFloat(from + at + 2 * Float.BYTES);
+            float x = source.getFloat(from + at);
+            float y = source.getFloat(from + at + Float.BYTES);
+            float z = source.getFloat(from + at + 2 * Float.BYTES);
             float keep = (float) kept(x, y, z);
             pulled.putFloat(at, x * keep).putFloat(at + Float.BYTES, y * keep).putFloat(at + 2 * Float.BYTES, z * keep)
-                .putInt(at + 3 * Float.BYTES, corners.getInt(from + at + 3 * Float.BYTES));
+                .put(at + COLOUR, source, from + at + COLOUR, CORNER_BYTES - COLOUR);
         }
         return pulled.asReadOnlyBuffer().order(ByteOrder.nativeOrder()).limit(bytes);
     }
