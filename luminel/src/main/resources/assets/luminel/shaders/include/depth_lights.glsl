@@ -105,10 +105,27 @@ vec3 viewPosition(ivec2 pixel) {
     return viewPosition(clamped, texelFetch(DepthSampler, clamped, 0).r);
 }
 
-// The normal of the surface at a pixel, from its neighbours' positions.
+// The normal of the surface at a pixel, from its neighbours' positions; one off the screen is taken as the mirror of
+// the one across from it, so the step to it is never nothing.
 vec3 normalAt(ivec2 pixel, vec3 position) {
-    return luminelNormal(position, viewPosition(pixel + ivec2(-1, 0)), viewPosition(pixel + ivec2(1, 0)),
-        viewPosition(pixel + ivec2(0, -1)), viewPosition(pixel + ivec2(0, 1)));
+    ivec2 last = ivec2(screenSize()) - 1;
+    vec3 left = viewPosition(pixel + ivec2(-1, 0));
+    vec3 right = viewPosition(pixel + ivec2(1, 0));
+    vec3 below = viewPosition(pixel + ivec2(0, -1));
+    vec3 above = viewPosition(pixel + ivec2(0, 1));
+    if (pixel.x == 0) {
+        left = 2.0 * position - right;
+    }
+    if (pixel.x == last.x) {
+        right = 2.0 * position - left;
+    }
+    if (pixel.y == 0) {
+        below = 2.0 * position - above;
+    }
+    if (pixel.y == last.y) {
+        above = 2.0 * position - below;
+    }
+    return luminelNormal(position, left, right, below, above);
 }
 
 // Whether a light of the lights' block can add anything, or standing in recolour anything, at a view-space position.
