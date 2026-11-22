@@ -12,7 +12,9 @@ import java.nio.ByteBuffer;
  * surface may show through it far off (one 0.01 behind a wall did from 60 blocks). On a 24-bit depth, as on Minecraft
  * 1.21, past about 114 blocks four steps no longer fit in a 16th, so no pull both wins a tie with a face and stays
  * under a cover that thick; the 32nd favours the glow, and a quad under a carpet seen square-on showed 3% through it
- * at 115 blocks and 24 to 61% at 180 (none at 15 degrees, nor on 26.3 as played).
+ * at 115 blocks and 24 to 61% at 180 (none at 15 degrees, nor on 26.3 as played). The pull's two numbers are part of
+ * this class's contract, so a mod drawing its own quads where Luminel draws none may pull them alike; they change
+ * only in a new version whose guide says so.
  * Luminel draws every mod's together once each has been called, back to front; past {@link #max()} the last added are
  * dropped, so a mod adds first those it most wants. A frame's {@code quads} and {@code additiveQuads} hold the same
  * quads, so a quad's corners may come from either; its {@code overlayQuads} hold their own.
