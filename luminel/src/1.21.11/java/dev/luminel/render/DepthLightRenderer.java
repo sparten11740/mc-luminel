@@ -86,6 +86,8 @@ public final class DepthLightRenderer implements DepthGpu {
     private static final int QUAD_INDICES = 6;
     /** The game's uniform block of the model-view matrix, as its shaders name it. */
     private static final String TRANSFORMS_UNIFORM = "DynamicTransforms";
+    /** The name the game gives its OpenGL device from 26.2, which may be Vulkan's instead. */
+    private static final String OPEN_GL = "OpenGL";
 
     /** The camera the opaque particles drawn before the lights are drawn from as that block is written. */
     private final ByteBuffer particleCameraBytes = ByteBuffer.allocateDirect(ShaderContract.PARTICLE_CAMERA_BYTES)
@@ -102,10 +104,17 @@ public final class DepthLightRenderer implements DepthGpu {
     private MappableRingBuffer quadVertices;
     /** Mods' overlay quads, in a buffer of their own, as a buffer is written once a frame. */
     private MappableRingBuffer overlayVertices;
-    /** The copy of the main colour the passes read. */
+    /** The copy of the main colour the passes read where they cannot read it in place. */
     private final ColourCopy sceneCopy = new ColourCopy("Luminel scene copy");
     //? if <26.1
     private final ColourCopy itemCopy = new ColourCopy("Luminel item copy");
+    /** The main colour as the first pass reads it this frame: the target's own view, or its copy's. */
+    private GpuTextureView sceneView;
+    /** One texel every sampler a pass declares unread is bound to, so none points at a live target; null until made. */
+    private Rgba8 unreadTexture;
+    /** The driver's texture barrier ({@link TextureBarrier}), looked up as the scene is first readied, or null. */
+    private Runnable textureBarrier;
+    private boolean barrierLookedUp;
     /** The copy of the target's depth the second pass reads, in the depth's own format; null until first taken. */
     private GpuTexture depthCopy;
     private GpuTextureView depthCopyView;
@@ -292,10 +301,39 @@ public final class DepthLightRenderer implements DepthGpu {
     }
     *///?}
 
-    /** Copied. */
+    /** In place behind the driver's texture barrier where it has one, the copy freed; else copied. */
     @Override
     public void readyScene(Frame frame) {
-        sceneCopy.take(frame.target().getColorTexture());
+        if (textureBarrier() != null) {
+            sceneCopy.close();
+            sceneView = frame.target().getColorTextureView();
+            return;
+        }
+        sceneView = sceneCopy.take(frame.target().getColorTexture());
+    }
+
+    /**
+     * The driver's texture barrier, looked up once, or null for none: from 26.2 only on OpenGL's device, whose calls
+     * are issued at once, so the barrier falls between the draws it parts; Vulkan's has no context to issue it in.
+     */
+    private Runnable textureBarrier() {
+        if (!barrierLookedUp) {
+            barrierLookedUp = true;
+            //? if <26.2 {
+            textureBarrier = TextureBarrier.find();
+            //?} else {
+            /*String backend = RenderSystem.getDevice().getDeviceInfo().backendName();
+            textureBarrier = OPEN_GL.equals(backend) ? TextureBarrier.find() : TextureBarrier.none(backend);
+            *///?}
+        }
+        return textureBarrier;
+    }
+
+    /** Has what was drawn so far seen by the first pass, where it reads the main colour in place. */
+    private void barrierIfInPlace() {
+        if (textureBarrier != null) {
+            textureBarrier.run();
+        }
     }
 
     /** With Fabulous graphics, or 26.3's improved transparency. */
@@ -404,7 +442,8 @@ public final class DepthLightRenderer implements DepthGpu {
     public void draw(Frame frame, Pass pass) {
         RenderPipeline pipeline = pass.standIn() ? LightPipelines.standIn(pass.reads())
             : LightPipelines.lights(pass.reads());
-        draw(frame.target(), pass, pipeline, null, sceneCopy.view);
+        barrierIfInPlace();
+        draw(frame.target(), pass, pipeline, null, sceneView);
         //? if <26.1
         drawItems(frame, pass);
     }
@@ -424,15 +463,17 @@ public final class DepthLightRenderer implements DepthGpu {
     }
     //?}
 
-    /** Into the translucents' own target where they have one, told from the main target's depth behind them. */
+    /**
+     * Into the translucents' own target where they have one, told from the main target's depth behind them; the pass
+     * names no scene, so none is handed it.
+     */
     @Override
     public void drawTranslucents(Frame frame, Pass pass) {
         RenderTarget own = translucentTarget();
         if (own == null) {
-            draw(frame.target(), pass, LightPipelines.translucents(pass.reads()), depthCopyView, sceneCopy.view);
+            draw(frame.target(), pass, LightPipelines.translucents(pass.reads()), depthCopyView, null);
         } else if (drawnInto(own)) {
-            draw(own, pass, LightPipelines.translucents(pass.reads()), frame.target().getDepthTextureView(),
-                sceneCopy.view);
+            draw(own, pass, LightPipelines.translucents(pass.reads()), frame.target().getDepthTextureView(), null);
         }
     }
 
@@ -454,6 +495,7 @@ public final class DepthLightRenderer implements DepthGpu {
         GpuTextureView scene) {
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         GpuSampler nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+        readyUnread(pipeline);
         //? if <26.2 {
         try (RenderPass drawn = encoder.createRenderPass(() -> "Luminel depth lights", target.getColorTextureView(),
             OptionalInt.empty())) {
@@ -470,12 +512,12 @@ public final class DepthLightRenderer implements DepthGpu {
                 //?} else
                 /*drawn.setUniform(block.shaderName(), uniforms.get(block));*/
             }
-            Set<String> named = LightPipelines.samplers(pipeline);
-            bind(drawn, named, ShaderContract.DEPTH_SAMPLER, target.getDepthTextureView(), nearest);
-            bind(drawn, named, ShaderContract.VOLUME_SAMPLER, pass.volumes());
-            bind(drawn, named, ShaderContract.TILE_SAMPLER, pass.tiles());
-            bind(drawn, named, ShaderContract.DEPTH_BEFORE_SAMPLER, depthBefore, nearest);
-            bindSurface(drawn, named, pass, nearest, scene);
+            bind(drawn, pipeline, ShaderContract.DEPTH_SAMPLER, target.getDepthTextureView(), nearest);
+            bind(drawn, pipeline, ShaderContract.VOLUME_SAMPLER, pass.volumes());
+            bind(drawn, pipeline, ShaderContract.TILE_SAMPLER, pass.tiles());
+            bind(drawn, pipeline, ShaderContract.DEPTH_BEFORE_SAMPLER, depthBefore, nearest);
+            bindSurface(drawn, pipeline, pass, nearest, scene);
+            bindUnread(drawn, pipeline);
             drawQuad(drawn);
         }
         //? if <26.3
@@ -486,15 +528,30 @@ public final class DepthLightRenderer implements DepthGpu {
      * Binds what the first pass reads a surface's colour by, of what the pipeline names: the scene's copy, the game's
      * light, without the blocks lights stand in for too, and the surface grid.
      */
-    private void bindSurface(RenderPass drawn, Set<String> named, Pass pass, GpuSampler nearest,
+    private void bindSurface(RenderPass drawn, RenderPipeline pipeline, Pass pass, GpuSampler nearest,
         GpuTextureView scene) {
-        bind(drawn, named, ShaderContract.SCENE_SAMPLER, scene, nearest);
-        bind(drawn, named, ShaderContract.LIGHTMAP_SAMPLER, lightmap(),
+        bind(drawn, pipeline, ShaderContract.SCENE_SAMPLER, scene, nearest);
+        bind(drawn, pipeline, ShaderContract.LIGHTMAP_SAMPLER, lightmap(),
             RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
-        bind(drawn, named, ShaderContract.GAME_LIGHT_SAMPLER, pass.gameLight());
-        bind(drawn, named, ShaderContract.SURFACE_SAMPLER, pass.surfaces());
-        bind(drawn, named, ShaderContract.SURFACE_PALETTE_SAMPLER, pass.palette());
-        bind(drawn, named, ShaderContract.GAME_LIGHT_WITHOUT_SAMPLER, pass.gameLightWithout());
+        bind(drawn, pipeline, ShaderContract.GAME_LIGHT_SAMPLER, pass.gameLight());
+        bind(drawn, pipeline, ShaderContract.SURFACE_SAMPLER, pass.surfaces());
+        bind(drawn, pipeline, ShaderContract.SURFACE_PALETTE_SAMPLER, pass.palette());
+        bind(drawn, pipeline, ShaderContract.GAME_LIGHT_WITHOUT_SAMPLER, pass.gameLightWithout());
+    }
+
+    /** Makes the texture unread samplers are bound to, before the pass opens, where the pipeline declares any. */
+    private void readyUnread(RenderPipeline pipeline) {
+        if (unreadTexture == null && !LightPipelines.unread(pipeline).isEmpty()) {
+            unreadTexture = new Rgba8("Luminel unread sampler", 1, 1, false);
+            unreadTexture.write(0, 0, 1, 1, ByteBuffer.allocateDirect(4));
+        }
+    }
+
+    /** Binds that texture to each sampler the pipeline declares unread. */
+    private void bindUnread(RenderPass drawn, RenderPipeline pipeline) {
+        for (String sampler : LightPipelines.unread(pipeline)) {
+            bindTexture(drawn, sampler, unreadTexture.view, unreadTexture.sampler());
+        }
     }
 
     /** Particles read the blocks as last written and the pass's textures, bound where the game draws them. */
@@ -504,7 +561,7 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     private void bindParticles(RenderPass drawn, RenderPipeline pipeline, Pass pass) {
-        bindLights(drawn, LightPipelines.samplers(pipeline), pass);
+        bindLights(drawn, pipeline, pass);
         //? if <26.3 {
         if (particleCamera != null) {
             drawn.setUniform(ShaderContract.PARTICLE_CAMERA_BLOCK, particleCamera.currentBuffer());
@@ -533,7 +590,7 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     /** Binds the lights' blocks as last written and the pass's textures a pipeline adding the lights names. */
-    private void bindLights(RenderPass drawn, Set<String> named, Pass pass) {
+    private void bindLights(RenderPass drawn, RenderPipeline pipeline, Pass pass) {
         for (Block block : Block.LIT_POINTS) {
             //? if <26.3 {
             drawn.setUniform(block.shaderName(), uniforms.get(block).currentBuffer());
@@ -541,7 +598,7 @@ public final class DepthLightRenderer implements DepthGpu {
             /*drawn.setUniform(block.shaderName(), uniforms.get(block));*/
         }
         for (String sampler : ShaderContract.particleSamplers()) {
-            bind(drawn, named, sampler, pass.particleTexture(sampler));
+            bind(drawn, pipeline, sampler, pass.particleTexture(sampler));
         }
     }
 
@@ -563,6 +620,7 @@ public final class DepthLightRenderer implements DepthGpu {
             *///?}
             handLightmapView = device.createTextureView(handLightmap);
         }
+        readyUnread(LightPipelines.handLight());
         //? if <26.2 {
         try (RenderPass drawn = device.createCommandEncoder().createRenderPass(() -> "Luminel hand light",
             handLightmapView, OptionalInt.empty())) {
@@ -570,11 +628,12 @@ public final class DepthLightRenderer implements DepthGpu {
         /*try (RenderPass drawn = device.createCommandEncoder().createRenderPass(() -> "Luminel hand light",
             handLightmapView, Optional.empty())) {
         *///?}
-            setPipeline(drawn, LightPipelines.handLight());
-            Set<String> named = LightPipelines.samplers(LightPipelines.handLight());
-            bindLights(drawn, named, pass);
-            bind(drawn, named, ShaderContract.LIGHTMAP_SAMPLER, lightmap(),
+            RenderPipeline hand = LightPipelines.handLight();
+            setPipeline(drawn, hand);
+            bindLights(drawn, hand, pass);
+            bind(drawn, hand, ShaderContract.LIGHTMAP_SAMPLER, lightmap(),
                 RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+            bindUnread(drawn, hand);
             //? if <26.2 {
             drawn.draw(0, TRIANGLE_VERTICES);
             //?} else
@@ -726,20 +785,25 @@ public final class DepthLightRenderer implements DepthGpu {
         /*drawn.setPipeline(RenderSystem.getCompiledPipeline(pipeline));*/
     }
 
-    /** Binds one of the pass's textures under a sampler's name, where the pipeline names that sampler. */
-    private static void bind(RenderPass drawn, Set<String> named, String sampler, Texture texture) {
-        if (named.contains(sampler)) {
-            Rgba8 bound = (Rgba8) texture;
-            bind(drawn, named, sampler, bound.view, bound.sampler());
+    /** Binds one of the pass's textures under a sampler's name, where the pipeline reads that sampler. */
+    private static void bind(RenderPass drawn, RenderPipeline pipeline, String sampler, Texture texture) {
+        if (LightPipelines.samplers(pipeline).contains(sampler)) {
+            Rgba8 bound = (Rgba8) LightPipelines.bound(pipeline, sampler, texture);
+            bindTexture(drawn, sampler, bound.view, bound.sampler());
         }
     }
 
-    /** Binds a texture under a sampler's name where the pipeline names it; 26.3 binds it as it does a uniform. */
-    private static void bind(RenderPass drawn, Set<String> named, String name, GpuTextureView view,
+    /** Binds a texture under a sampler's name where the pipeline reads it. */
+    private static void bind(RenderPass drawn, RenderPipeline pipeline, String name, GpuTextureView view,
         GpuSampler sampler) {
-        if (!named.contains(name)) {
-            return;
+        if (LightPipelines.samplers(pipeline).contains(name)) {
+            bindTexture(drawn, name, LightPipelines.bound(pipeline, name, view),
+                LightPipelines.bound(pipeline, name, sampler));
         }
+    }
+
+    /** Binds a texture under a sampler's name; 26.3 binds it as it does a uniform. */
+    private static void bindTexture(RenderPass drawn, String name, GpuTextureView view, GpuSampler sampler) {
         //? if <26.3 {
         drawn.bindTexture(name, view, sampler);
         //?} else
@@ -779,6 +843,10 @@ public final class DepthLightRenderer implements DepthGpu {
         releaseCopies();
         closeQuads();
         closeHandLightmap();
+        if (unreadTexture != null) {
+            unreadTexture.close();
+            unreadTexture = null;
+        }
         if (particleCamera != null) {
             particleCamera.close();
             particleCamera = null;
@@ -803,6 +871,7 @@ public final class DepthLightRenderer implements DepthGpu {
     @Override
     public void releaseCopies() {
         sceneCopy.close();
+        sceneView = null;
         //? if <26.1
         itemCopy.close();
         closeDepthCopy();

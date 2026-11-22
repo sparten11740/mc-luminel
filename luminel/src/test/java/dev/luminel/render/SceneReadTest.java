@@ -18,8 +18,8 @@ import org.junit.jupiter.api.Test;
 /**
  * The two rules that make the light pass's read of the main colour it draws into defined behind a texture barrier
  * ({@link TextureBarrier}): every read of the scene in the shaders is a texelFetch of the pixel's own texel, and a
- * lit frame readies the scene once, just before the one draw that reads it. Read from the shaders this node's jar
- * holds and from the sources, as no GPU is to be had here.
+ * lit frame readies the scene once, just before the one draw that reads it, each tree's barrier run before that draw.
+ * Read from the shaders this node's jar holds and from the sources, as no GPU is to be had here.
  */
 class SceneReadTest {
     private static final String SHADERS = "/assets/luminel/shaders/";
@@ -82,6 +82,23 @@ class SceneReadTest {
             "1.21.1's first pass draws the quad once");
         assertTrue(firstPass.indexOf("textureBarrier.run()") < firstPass.indexOf("draw(frame.target()"),
             "1.21.1 runs the barrier before the draw reading the scene");
+        String newer = Files.readString(sources().resolve("1.21.11/java/dev/luminel/render/DepthLightRenderer.java"));
+        String newerFirstPass = body(newer, "public void draw(Frame frame, Pass pass) {");
+        assertEquals(1, count(newer, "barrierIfInPlace();"), "1.21.11 runs the barrier before its first pass alone");
+        assertTrue(newerFirstPass.indexOf("barrierIfInPlace();") >= 0
+            && newerFirstPass.indexOf("barrierIfInPlace();") < newerFirstPass.indexOf("draw(frame.target()"),
+            "1.21.11 runs the barrier before the draw reading the scene");
+        assertEquals(1, count(newer, ", sceneView)"), "1.21.11 hands the scene to its first pass alone");
+        assertEquals(1, count(newer, "ShaderContract.SCENE_SAMPLER"), "1.21.11 binds the scene in one place alone");
+        assertTrue(!ShaderContract.translucentSamplers().contains(ShaderContract.SCENE_SAMPLER),
+            "the second pass, drawn once the first has written the scene, reads none of it");
+        String passes = body(newer, "private void draw(RenderTarget target, Pass pass, RenderPipeline pipeline,");
+        String hand = body(newer, "public void lightHand(Pass pass) {");
+        String unread = body(newer, "private void bindUnread(RenderPass drawn, RenderPipeline pipeline) {");
+        assertTrue(passes.contains("bindUnread(drawn, pipeline);") && hand.contains("bindUnread(drawn,"),
+            "every pass of 1.21.11's binds the samplers its pipeline declares unread");
+        assertTrue(unread.contains("unreadTexture") && !unread.contains("sceneView") && !unread.contains("target"),
+            "from 26.2 a sampler declared unread, the second pass's scene among them, is bound the fixed texel alone");
     }
 
     /** What is wrong with a use of the scene's sampler at {@code at}, or null for a read of the pixel's own texel. */

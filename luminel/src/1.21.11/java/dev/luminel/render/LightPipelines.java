@@ -69,8 +69,10 @@ public final class LightPipelines {
     /*private static final BlendFunction PREMULTIPLIED =
         new BlendFunction(BlendFactor.ONE, BlendFactor.ONE_MINUS_SRC_ALPHA);
     *///?}
-    /** The samplers each pipeline drawing Luminel's shaders names, which its pass binds alone. */
+    /** The samplers each pipeline drawing Luminel's shaders reads, which its pass binds. */
     private static final Map<RenderPipeline, Set<String>> SAMPLERS = new IdentityHashMap<>();
+    /** The samplers each such pipeline declares unread from 26.2, which its pass binds a fixed texture. */
+    private static final Map<RenderPipeline, Set<String>> UNREAD = new IdentityHashMap<>();
     /** The shaders, the vertex and the fragment shader under the same name. */
     private static final Identifier SHADER = Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "core/depth_lights");
     /** The particle vertex shader with the lights, which the game's own particle fragment shader follows. */
@@ -83,13 +85,13 @@ public final class LightPipelines {
      * ({@link ShaderContract#PARTIAL_DEFINE}) and one reading side shares too ({@link ShaderContract#WRAPPING_DEFINE}).
      * The pipelines drawing the lights, screened into the main colour.
      */
-    private static final Variants LIGHTS = variants("", List.of(), ShaderContract.samplers(false));
+    private static final Variants LIGHTS = variants("", List.of(), samplers(ShaderContract.samplers(false)));
     /**
      * The pipelines for a frame with a light standing in for its block's game light: unblended, as their shader takes
      * that game light out of the scene, which no blend can darken.
      */
     private static final Variants STAND_IN = variants("_stand_in", List.of(ShaderContract.STAND_IN_DEFINE),
-        ShaderContract.samplers(true));
+        samplers(ShaderContract.samplers(true)));
     /** The pipelines of the second pass, screened into the translucent geometry drawn since the first. */
     private static final Variants TRANSLUCENTS = variants("_translucent",
         List.of(ShaderContract.TRANSLUCENT_DEFINE), samplers(ShaderContract.translucentSamplers(),
@@ -98,9 +100,9 @@ public final class LightPipelines {
     //? if <26.1 {
     /** The pipelines lighting the items in their own target with Fabulous graphics, plain and standing in. */
     private static final Variants ITEMS = variants("_items", List.of(ShaderContract.ITEMS_DEFINE),
-        ShaderContract.samplers(false));
+        samplers(ShaderContract.samplers(false)));
     private static final Variants STAND_IN_ITEMS = variants("_stand_in_items",
-        List.of(ShaderContract.STAND_IN_DEFINE, ShaderContract.ITEMS_DEFINE), ShaderContract.samplers(true));
+        List.of(ShaderContract.STAND_IN_DEFINE, ShaderContract.ITEMS_DEFINE), samplers(ShaderContract.samplers(true)));
     //?}
     /**
      * The pipelines drawing mods' quads, faded by the game's fog as its lightning is, by that shader, or unfogged by
@@ -179,10 +181,10 @@ public final class LightPipelines {
         /*builder.withColorTargetState(translucent ? new ColorTargetState(BlendFunction.TRANSLUCENT)
             : ColorTargetState.DEFAULT);
         *///?}
-        return named(builder.build(), ShaderContract.particleSamplers());
+        return named(builder.build(), samplers(ShaderContract.particleSamplers()));
     }
 
-    /** Names the uniform blocks and samplers a pipeline's shader reads, as its version takes them. */
+    /** Names the uniform blocks and samplers a pipeline's shader declares, as its version takes them. */
     private static void read(RenderPipeline.Builder builder, List<String> blocks, List<String> samplers) {
         //? if <26.2 {
         blocks.forEach(block -> builder.withUniform(block, UniformType.UNIFORM_BUFFER));
@@ -202,14 +204,34 @@ public final class LightPipelines {
         *///?}
     }
 
-    /** The samplers a pipeline drawing Luminel's shaders names, which its pass binds alone. */
+    /** The samplers a pipeline drawing Luminel's shaders reads, which its pass binds. */
     public static Set<String> samplers(RenderPipeline pipeline) {
         return SAMPLERS.get(pipeline);
     }
 
-    /** Notes the samplers a pipeline just built names. */
-    private static RenderPipeline named(RenderPipeline pipeline, List<String> samplers) {
-        SAMPLERS.put(pipeline, Set.copyOf(samplers));
+    /**
+     * The samplers such a pipeline declares without reading them, from 26.2, which its pass binds a fixed texture, so
+     * that none points at a live target, the one drawn into among them.
+     */
+    public static Set<String> unread(RenderPipeline pipeline) {
+        return UNREAD.getOrDefault(pipeline, Set.of());
+    }
+
+    /**
+     * What a pass hands a sampler its pipeline reads, which must be there: a fault naming both where it is not,
+     * before the game's own further on.
+     */
+    public static <T> T bound(RenderPipeline pipeline, String sampler, T texture) {
+        if (texture == null) {
+            throw new IllegalStateException(pipeline.getLocation() + " reads " + sampler + ", but nothing was bound");
+        }
+        return texture;
+    }
+
+    /** Notes the samplers a pipeline just built reads and declares unread. */
+    private static RenderPipeline named(RenderPipeline pipeline, Samplers samplers) {
+        SAMPLERS.put(pipeline, Set.copyOf(samplers.read()));
+        UNREAD.put(pipeline, Set.copyOf(samplers.unread()));
         return pipeline;
     }
 
@@ -230,9 +252,9 @@ public final class LightPipelines {
             .withShaderDefine(ShaderContract.MAX_LIGHTS_DEFINE, LightBlocks.MAX_LIGHTS)
             .withShaderDefine(ShaderContract.PARTIAL_DEFINE)
             .withShaderDefine(ShaderContract.WRAPPING_DEFINE);
-        List<String> samplers = samplers(ShaderContract.handSamplers(), ShaderContract.TILE_SAMPLER,
+        Samplers samplers = samplers(ShaderContract.handSamplers(), ShaderContract.TILE_SAMPLER,
             ShaderContract.GAME_LIGHT_SAMPLER);
-        read(builder, Block.LIT_POINTS.stream().map(Block::shaderName).toList(), samplers);
+        read(builder, Block.LIT_POINTS.stream().map(Block::shaderName).toList(), samplers.declared());
         //? if <26.1 {
         builder.withDepthWrite(false).withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST);
         //?} else
@@ -287,15 +309,25 @@ public final class LightPipelines {
     }
     //?}
 
+    /** The samplers a pipeline's shader reads, and those it declares unread, which it names from 26.2. */
+    private record Samplers(List<String> read, List<String> unread) {
+        /** Those the pipeline names, as its version asks. */
+        List<String> declared() {
+            List<String> declared = new ArrayList<>(read);
+            declared.addAll(unread);
+            return declared;
+        }
+    }
+
     /**
      * A pipeline's samplers: those its shader reads, and from 26.2, whose Vulkan refuses a pipeline without one its
      * shader declares, those it declares unread; OpenGL drops those from the program and warns of each named.
      */
-    private static List<String> samplers(List<String> read, String... unread) {
-        List<String> samplers = new ArrayList<>(read);
-        //? if >=26.2
-        /*samplers.addAll(List.of(unread));*/
-        return samplers;
+    private static Samplers samplers(List<String> read, String... unread) {
+        //? if <26.2 {
+        return new Samplers(read, List.of());
+        //?} else
+        /*return new Samplers(read, List.of(unread));*/
     }
 
     /** A pipeline of the light shader, its variant reading partial volumes, and that reading side shares too. */
@@ -314,7 +346,7 @@ public final class LightPipelines {
      * The pipelines of the light shader's variant the defines name: plain, with the partial volumes' define, and with
      * the side shares' beside it.
      */
-    private static Variants variants(String suffix, List<String> defines, List<String> samplers) {
+    private static Variants variants(String suffix, List<String> defines, Samplers samplers) {
         List<String> partial = new ArrayList<>(defines);
         partial.add(ShaderContract.PARTIAL_DEFINE);
         List<String> wrapping = new ArrayList<>(partial);
@@ -324,7 +356,7 @@ public final class LightPipelines {
     }
 
     /** A pipeline of the light shader's variant the defines name, or of its plain one; unblended for the stand-ins'. */
-    private static RenderPipeline pipeline(String suffix, List<String> defines, List<String> samplers) {
+    private static RenderPipeline pipeline(String suffix, List<String> defines, Samplers samplers) {
         boolean standIn = defines.contains(ShaderContract.STAND_IN_DEFINE);
         RenderPipeline.Builder builder = RenderPipeline.builder()
             .withLocation(Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "pipeline/depth_lights" + suffix))
@@ -332,7 +364,7 @@ public final class LightPipelines {
             .withFragmentShader(SHADER)
             .withShaderDefine(ShaderContract.MAX_LIGHTS_DEFINE, LightBlocks.MAX_LIGHTS);
         defines.forEach(builder::withShaderDefine);
-        bind(builder, samplers);
+        bind(builder, samplers.declared());
         //? if <26.1 {
         if (standIn) {
             builder.withoutBlend();

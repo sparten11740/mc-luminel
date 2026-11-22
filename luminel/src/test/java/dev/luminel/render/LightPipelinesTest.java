@@ -3,6 +3,7 @@ package dev.luminel.render;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.mojang.blaze3d.pipeline.RenderPipeline;
@@ -53,18 +54,41 @@ class LightPipelinesTest {
         assertNamesWhatItsStagesAsk(hand, ShaderDeclarations.of(HAND_SHADER, defines(hand)));
     }
 
-    /** The light shader's, the hand's and the particles' pipelines; mods' quads bind none of Luminel's samplers. */
+    /**
+     * The light shader's, the hand's and the particles' pipelines, those they read bound and those they declare
+     * unread given the fixed texel, apart; mods' quads bind none of Luminel's samplers.
+     */
     @Test
     void eachPassBindsTheSamplersItsPipelineNames() {
         Set<String> luminels = new HashSet<>(ShaderContract.samplers(true));
         luminels.add(ShaderContract.DEPTH_BEFORE_SAMPLER);
         List<RenderPipeline> quads = List.of(LightPipelines.quads(true), LightPipelines.quads(false));
         for (RenderPipeline pipeline : LightPipelines.all()) {
+            String name = pipeline.getLocation().toString();
+            if (quads.contains(pipeline)) {
+                assertEquals(null, LightPipelines.samplers(pipeline), name);
+                continue;
+            }
             Set<String> named = namedSamplers(pipeline);
             named.retainAll(luminels);
-            assertEquals(quads.contains(pipeline) ? null : named, LightPipelines.samplers(pipeline),
-                pipeline.getLocation().toString());
+            Set<String> bound = new HashSet<>(LightPipelines.samplers(pipeline));
+            bound.addAll(LightPipelines.unread(pipeline));
+            assertEquals(named, bound, name);
+            assertTrue(LightPipelines.unread(pipeline).stream().noneMatch(LightPipelines.samplers(pipeline)::contains),
+                name + " reads none of the samplers it declares unread");
         }
+    }
+
+    /** Nothing handed for a sampler a pipeline reads fails naming both; a pipeline never named has no unread one. */
+    @Test
+    void aSamplerReadButHandedNothingNamesItself() {
+        RenderPipeline second = LightPipelines.translucents(DepthGpu.VolumeRead.PLAIN);
+        IllegalStateException fault = assertThrows(IllegalStateException.class,
+            () -> LightPipelines.bound(second, ShaderContract.DEPTH_SAMPLER, null));
+        assertTrue(fault.getMessage().contains(second.getLocation().toString())
+            && fault.getMessage().contains(ShaderContract.DEPTH_SAMPLER), fault.getMessage());
+        assertEquals("view", LightPipelines.bound(second, ShaderContract.DEPTH_SAMPLER, "view"));
+        assertEquals(Set.of(), LightPipelines.unread(LightPipelines.quads(true)));
     }
 
     /** Holds the blocks and samplers a pipeline names to those its stages declare and ask for. */

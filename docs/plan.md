@@ -1182,19 +1182,25 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   On 1.21.1 the pass now reads the main colour in place where the driver has a texture barrier, as the shader reads only
   a pixel's own texel of it: timed on a quiet machine in two rounds, the second in the reverse order, the frame lit 0.03
   to 0.09 ms quicker at 1708 by 960 and 0.13 to 0.73 at 3400 by 1968 in every scene of both rounds, the picture the same
-  to the bit where no block light flickers. On 1.21.1 the depth's copy and the second pass are left out of a frame in
-  which no section of translucent terrain the game draws, nor a ship of Sable's (whose blocks Sable draws inside that
-  layer), lies within a light's reach: the copy is taken as the layer begins and the pass drawn as it ends, NeoForge's
-  listener now first of all at its stage (a mod's listener there was lit before only when it happened to come first; it
-  no longer is) and Fabric's mixin round the layer's draw, so what lies between is that draw alone. Flywheel draws
-  nothing in it, Create without Flywheel flushes before it, Veil's own layers and its flush of moving blocks come after
-  the stage, and tripwire after the pass, which never lit it (`pushed-glass` pins the moving blocks). The sections count
-  only where some of them are compiled, and under Sodium or Embeddium, which draw the terrain themselves, both are drawn
-  as before. Where both are left out the GL commands are flushed there instead, so the GPU starts on the frame's work as
-  the copy had it do on this Mac: without, the lag scenes' frame lit 0.11 to 0.20 ms slower at 1708 by 960, though
-  quicker at 3400 by 1968, its work going to the GPU in one piece at the frame's end. 1.21.11 copies the depth at the
-  first pass, before translucent items and entities as well as the terrain, so the sections alone cannot tell it, and it
-  draws both as before.
+  to the bit where no block light flickers. 1.21.11 and later read it in place too where the device is OpenGL's, whose
+  calls the game issues at once (from 26.2 too), and its driver has a barrier; elsewhere, Vulkan's device among them,
+  which has no context for the barrier, the colour is copied as before. The items' target, which 1.21.11 lights with
+  Fabulous graphics, is still copied. Read in place, a mod's overlay square over water went unshown (+0 against +260 in
+  `overlay`) in three of five plays of lights, stand-in-item, glass and overlay, with a barrier just before the items'
+  draw as without, and raised no GL error; copied, in none of seven, and overlay played alone held all four times in
+  place. Why is not known: by the barrier's rules the items' target read in place is as defined as the main colour. On
+  1.21.1 the depth's copy and the second pass are left out of a frame in which no section of translucent terrain the
+  game draws, nor a ship of Sable's (whose blocks Sable draws inside that layer), lies within a light's reach: the copy
+  is taken as the layer begins and the pass drawn as it ends, NeoForge's listener now first of all at its stage (a mod's
+  listener there was lit before only when it happened to come first; it no longer is) and Fabric's mixin round the
+  layer's draw, so what lies between is that draw alone. Flywheel draws nothing in it, Create without Flywheel flushes
+  before it, Veil's own layers and its flush of moving blocks come after the stage, and tripwire after the pass, which
+  never lit it (`pushed-glass` pins the moving blocks). The sections count only where some of them are compiled, and
+  under Sodium or Embeddium, which draw the terrain themselves, both are drawn as before. Where both are left out the GL
+  commands are flushed there instead, so the GPU starts on the frame's work as the copy had it do on this Mac: without,
+  the lag scenes' frame lit 0.11 to 0.20 ms slower at 1708 by 960, though quicker at 3400 by 1968, its work going to the
+  GPU in one piece at the frame's end. 1.21.11 copies the depth at the first pass, before translucent items and entities
+  as well as the terrain, so the sections alone cannot tell it, and it draws both as before.
 
   The figures first given here (+0.35 to +0.58, +0.46 to +0.76, +0.88 to +1.23) were read 10 s after each change
   from the timer's average over its last 120 timed frames, a quarter of a second apart, so each still held 20 s of

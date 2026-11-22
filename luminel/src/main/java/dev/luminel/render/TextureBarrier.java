@@ -40,4 +40,10 @@ final class TextureBarrier {
         }
         return barrier;
     }
+
+    /** None on a device of another backend than OpenGL, which the log says once. */
+    static Runnable none(String backend) {
+        Luminel.LOGGER.info("The light pass's main colour is copied: the device is {}'s", backend);
+        return null;
+    }
 }
