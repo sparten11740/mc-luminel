@@ -26,23 +26,27 @@ final class QuadOrder {
     /** The quads back to front. */
     private ByteBuffer sorted = ByteBuffer.allocate(0);
 
-    /** The first {@code quads} quads of {@code corners}, from its start, back to front; reused by the next call. */
+    /**
+     * The first {@code quads} quads of {@code corners}, from its start, back to front; reused by the next call. The
+     * corners are read in the machine's order, as written, whatever order the buffer handed in reads in.
+     */
     ByteBuffer backToFront(ByteBuffer corners, int quads) {
         if (quads < 2) {
             return corners;
         }
+        ByteBuffer source = corners.duplicate().order(ByteOrder.nativeOrder());
         if (keys.length < quads) {
             keys = new long[Math.max(quads, keys.length * 2)];
             passed = new long[keys.length];
             sorted = ByteBuffer.allocate(keys.length * QUAD_BYTES).order(ByteOrder.nativeOrder());
         }
         for (int quad = 0; quad < quads; quad++) {
-            int farness = Float.floatToIntBits(middleDistanceSquared(corners, quad));
+            int farness = Float.floatToIntBits(middleDistanceSquared(source, quad));
             keys[quad] = (long) (Integer.MAX_VALUE - farness) << Integer.SIZE | quad;
         }
         long[] ordered = sortedByDistance(quads);
         for (int at = 0; at < quads; at++) {
-            sorted.put(at * QUAD_BYTES, corners, (int) ordered[at] * QUAD_BYTES, QUAD_BYTES);
+            sorted.put(at * QUAD_BYTES, source, (int) ordered[at] * QUAD_BYTES, QUAD_BYTES);
         }
         return sorted.asReadOnlyBuffer().order(ByteOrder.nativeOrder()).limit(quads * QUAD_BYTES);
     }

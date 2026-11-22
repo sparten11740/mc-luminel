@@ -125,6 +125,22 @@ class QuadOrderTest {
         }
     }
 
+    @Test
+    void cornersHandedInThroughABigEndianViewSortTheSame() {
+        Random random = new Random(11);
+        for (int quad = 0; quad < 200; quad++) {
+            double down = Math.exp(random.nextDouble() * 8 - 2);
+            for (int corner = 0; corner < 4; corner++) {
+                frame.quads().corner(corner % 2 - 0.5, -down, corner / 2 - 0.5, 0xFF000000 | quad);
+            }
+        }
+        ByteBuffer corners = frame.quads().corners();
+        ByteBuffer asWritten = order.backToFront(corners, frame.quads().size());
+        ByteBuffer bigEndian = corners.duplicate().order(ByteOrder.BIG_ENDIAN);
+        assertEquals(asWritten, new QuadOrder().backToFront(bigEndian, frame.quads().size()),
+            "a view reading in another order sorts the same, byte for byte");
+    }
+
     /** Which quad added this was, from the colour {@link #quadsInAnyOrderComeOutFarthestFirst} gives it. */
     private static int added(ByteBuffer corners, int quad) {
         int at = quad * QUAD_BYTES + RED_AT;
