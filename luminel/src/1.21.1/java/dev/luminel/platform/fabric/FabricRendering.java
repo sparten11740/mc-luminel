@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.CoreShaderRegistrationCallbac
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
@@ -65,6 +66,9 @@ public final class FabricRendering {
             LightShaders::wrappingTranslucentLoaded);
         context.register(LightShaders.PARTICLES, DefaultVertexFormat.PARTICLE, LightShaders::particlesLoaded);
         context.register(LightShaders.HAND, LightShaders.FORMAT, LightShaders::handLoaded);
+        for (ResourceLocation name : LightShaders.HALF) {
+            context.register(name, LightShaders.FORMAT, shader -> LightShaders.halfLoaded(name, shader));
+        }
     }
 
     private void keepView(WorldRenderContext context) {

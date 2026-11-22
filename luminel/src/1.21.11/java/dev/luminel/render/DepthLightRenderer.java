@@ -446,14 +446,22 @@ public final class DepthLightRenderer implements DepthGpu {
         device.createCommandEncoder().copyTextureToTexture(depth, depthCopy, 0, 0, 0, 0, 0, width, height);
     }
 
+    /** Not yet on the game's GPU API. */
     @Override
-    public void draw(Frame frame, Pass pass) {
+    public boolean halfResolution() {
+        return false;
+    }
+
+    /** Never at half the resolution. */
+    @Override
+    public boolean draw(Frame frame, Pass pass) {
         RenderPipeline pipeline = pass.standIn() ? LightPipelines.standIn(pass.reads())
             : LightPipelines.lights(pass.reads());
         barrierIfInPlace();
         draw(frame.target(), pass, pipeline, null, sceneView);
         //? if <26.1
         drawItems(frame, pass);
+        return false;
     }
     //? if <26.1 {
 

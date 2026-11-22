@@ -3,7 +3,9 @@ package dev.luminel.render;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.luminel.Luminel;
 import dev.luminel.render.ShaderContract.Block;
+import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
@@ -49,6 +51,12 @@ public final class LightShaders {
         "depth_lights_stand_in_wrapping");
     public static final ResourceLocation WRAPPING_TRANSLUCENT = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
         "depth_lights_translucent_wrapping");
+    /**
+     * The lights' and the stand-in shader for half the resolution, each reading the volumes plainly, partially and
+     * wrapping: the pass keeping every other pixel ({@code _half}) and the pass putting them together
+     * ({@code _composite}), indexed as {@link #halfIndex} says.
+     */
+    public static final List<ResourceLocation> HALF = halfShaders();
     /** The game's particle shader with the lights added to each particle's light. */
     public static final ResourceLocation PARTICLES = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID, "particle");
     /** The shader drawing the lightmap the first-person hand is drawn by ({@link HandLight}). */
@@ -71,6 +79,8 @@ public final class LightShaders {
     private static ShaderInstance wrappingStandIn;
     private static ShaderInstance wrappingTranslucent;
     private static ShaderInstance particles;
+    /** The shaders for half the resolution as last loaded and checked, by {@link #halfIndex}; null where not. */
+    private static final ShaderInstance[] HALF_LOADED = new ShaderInstance[HALF.size()];
     private static ShaderInstance hand;
     /** Each shader's blocks' indices in the program it draws with, asked again only as it names another. */
     private static final KeptPerProgram<int[]> BLOCK_INDICES = new KeptPerProgram<>();
@@ -141,6 +151,36 @@ public final class LightShaders {
         Luminel.LOGGER.error("The light shader {} reading blocks filled in part failed its check; the plain one is"
             + " drawn in its place, reading them from any place round them", shader.getName());
         return null;
+    }
+
+    /** The names of the shaders for half the resolution, by {@link #halfIndex}. */
+    private static List<ResourceLocation> halfShaders() {
+        List<ResourceLocation> names = new ArrayList<>();
+        for (String light : List.of("depth_lights", "depth_lights_stand_in")) {
+            for (String reads : List.of("", "_partial", "_wrapping")) {
+                names.add(ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID, light + reads + "_half"));
+                names.add(ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID, light + reads + "_composite"));
+            }
+        }
+        return List.copyOf(names);
+    }
+
+    /** Where a shader for half the resolution stands in {@link #HALF}. */
+    private static int halfIndex(boolean standIn, DepthGpu.VolumeRead reads, boolean composite) {
+        return (standIn ? 2 * DepthGpu.VolumeRead.values().length : 0) + 2 * reads.ordinal() + (composite ? 1 : 0);
+    }
+
+    /** Takes a shader for half the resolution as the game has loaded it under that name, checked as the lights' is. */
+    public static void halfLoaded(ResourceLocation name, ShaderInstance shader) {
+        HALF_LOADED[HALF.indexOf(name)] = checked(shader, EnumSet.allOf(Block.class)) ? shader : null;
+    }
+
+    /**
+     * The shader for half the resolution, the pass keeping every other pixel or that putting them together, for a frame
+     * with or without a light standing in, reading the volumes as asked; null while it has not loaded.
+     */
+    public static ShaderInstance half(boolean standIn, DepthGpu.VolumeRead reads, boolean composite) {
+        return HALF_LOADED[halfIndex(standIn, reads, composite)];
     }
 
     /** Takes the particle shader as the game has loaded it, checked for the blocks it reads. */

@@ -6,7 +6,7 @@
 //
 //   node tools/playtest.mjs [--node <node> | --nodes all] [--smoke] [--keep] [--backend <id>]
 //     [--renderer <setup>] [--mods <mod,...>] [--graphics <setting,...>] [--ship-shadows off] [--game-fog off]
-//     [--surface-grid off] [--face-normals off]
+//     [--surface-grid off] [--face-normals off] [--half-res on|off|auto]
 //     [--shots <folder>] [--blockpilot-jar <jar>] [--list] [check...]
 //
 // --node plays one node (by default the checked-in one), --nodes all every node Blockpilot has a jar for; --smoke
@@ -15,7 +15,8 @@
 // --keep. --backend holds the backend's pick for the run (none is the negative control), --ship-shadows off holds
 // Sable ships' shadows off, --game-fog off draws the lights unfogged (game-fog's control), --surface-grid off reads
 // surfaces' colours off the picture alone (dim-wall's control), and --face-normals off keeps every normal as rebuilt
-// from the depth (hatching's control). --renderer plays under
+// from the depth (hatching's control), and --half-res holds our renderer to shading at half the resolution or full
+// whatever the window's size (auto, as players have it, by default). --renderer plays under
 // a setup of tools/renderers.mjs (sodium, iris:<pack>, ...) and --mods with other mods it pins (sable, create, veil),
 // put into the run folder for the run and taken out once the client has closed; --graphics sets fabulous (Fabulous
 // graphics, 26.3's improved transparency) or vulkan in the run's options.txt likewise, where every run holds off the
@@ -111,6 +112,7 @@ const OPTIONS = {
   "ship-shadows": { type: "string", default: "on" },
   "game-fog": { type: "string", default: "on" },
   "surface-grid": { type: "string", default: "on" },
+  "half-res": { type: "string", default: "auto" },
   "face-normals": { type: "string", default: "on" },
   shots: { type: "string" },
   "blockpilot-jar": { type: "string" },
@@ -234,7 +236,7 @@ function backToStart(node, [x, y, z], backend) {
     + `luminel:shipshadows ${RUN.shipShadows}; luminel:gamefog ${RUN.gameFog}; luminel:translucents on; `
     + `luminel:quadpull on; luminel:particles on; luminel:hand on; luminel:surfacegrid ${RUN.surfaceGrid}; `
     + `luminel:smooth on; `
-    + `luminel:facenormals ${RUN.faceNormals}; luminel:coarsedepth off; `
+    + `luminel:facenormals ${RUN.faceNormals}; luminel:coarsedepth off; luminel:halfres ${RUN.halfRes}; `
     + `server tp @p ${x} ${y} ${z} 0 0; wait 5t`);
 }
 
@@ -435,6 +437,11 @@ async function main() {
   RUN.gameFog = options["game-fog"];
   RUN.surfaceGrid = options["surface-grid"];
   RUN.faceNormals = options["face-normals"];
+  RUN.halfRes = options["half-res"];
+  if (!["on", "off", "auto"].includes(RUN.halfRes)) {
+    console.error("--half-res takes on, off or auto");
+    return 2;
+  }
   const settings = [RUN.shipShadows, RUN.gameFog, RUN.surfaceGrid, RUN.faceNormals];
   if (!settings.every((setting) => ["on", "off"].includes(setting))) {
     console.error("--ship-shadows, --game-fog, --surface-grid and --face-normals take on or off");

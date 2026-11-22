@@ -10,11 +10,12 @@ export const PLAIN = "plain";
 /**
  * How this run plays: the folder lit scenes are photographed into (or null), its setup of tools/renderers.mjs, the
  * other mods it brings, the graphics settings it asks for, and whether the shadows of Sable's ships, the game's
- * fog on the lights, the surface grid and block faces' own normals are on or off.
+ * fog on the lights, the surface grid and block faces' own normals are on or off, and when our renderer shades at half
+ * the resolution.
  */
 export const RUN = {
   shots: null, setup: PLAIN, mods: [], graphics: [], shipShadows: "on", gameFog: "on", surfaceGrid: "on",
-  faceNormals: "on",
+  faceNormals: "on", halfRes: "auto",
 };
 
 /** The backend drawing inside a shader pack that declares Luminel's contract (docs/shader-packs.md). */

@@ -217,7 +217,7 @@ the build: change the example and its copy together, and the guide's prose with 
 
 - `node tools/playtest.mjs [--node <node> | --nodes all] [--smoke] [--keep] [--backend <id>] [--renderer <setup>]
   [--mods <mod,...>] [--ship-shadows off] [--game-fog off] [--surface-grid off] [--face-normals off]
-  [--shots <folder>] [check...]`
+  [--half-res on|off|auto] [--shots <folder>] [check...]`
   plays a node's dev client through Blockpilot
   and says what held; `--list` names each check and what it plays, `--smoke` plays only the smoke checks, naming checks
   plays those. With no client of the node running it starts one with Blockpilot's release (`runClient
@@ -596,8 +596,10 @@ the build: change the example and its copy together, and the guide's prose with 
   `--ship-shadows off` holds the shadows of Sable's ships off for the run (`luminel:shipshadows off`): the
   ship checks' control. `--game-fog off` has our renderer draw the lights unfogged (`luminel:gamefog off`): the
   control of `game-fog`. `--surface-grid off` has it read surfaces' colours off the picture alone
-  (`luminel:surfacegrid off`): the control of `dim-wall`. `--face-normals off` has it shade every surface by the
-  normal rebuilt from the depth (`luminel:facenormals off`): the control of `hatching`.
+  (`luminel:surfacegrid off`): the control of `dim-wall`. `--face-normals off` has it shade every surface by the normal
+  rebuilt from the depth (`luminel:facenormals off`): the control of `hatching`. `--half-res on` has it shade its first
+  pass at half the resolution whatever the window's size, and `off` at full (`luminel:halfres`; `auto`, as players have
+  it, by default).
 - `--graphics fabulous` plays with Fabulous graphics, which is improved transparency from 1.21.11 (on 26.3 the game's
   order-independent transparency), and `--graphics vulkan` on Vulkan where the version has it (from 26.2); both with
   a comma between them. The run sets them in its `options.txt`, put back with the rest once the client has closed,
@@ -648,10 +650,11 @@ the build: change the example and its copy together, and the guide's prose with 
   told once each frame's light is on the picture, `standing_in`, how many such lights
   stand in for how many blocks, how many are out of range (none of their blocks in the grid of the game's light round
   the camera, in a loaded chunk and among the nearest 256 stood in for) and how many stand in for none, `worked_out`,
-  how often the game's light without a cluster of such blocks has been worked out, `copies`, whether our renderer
-  holds its copies of the main target (freed five seconds after the last lit frame), `sable`, whether Sable's ships are
-  read, `ships`, how many the last frame saw near the camera, `ship_grids`, how many ships'
-  grids are kept, `ship_blocks`, the blocks that stop light they hold, and `ship_shadows`, whether the blocks of ships
+  how often the game's light without a cluster of such blocks has been worked out, `copies`, whether our renderer holds
+  its copies of the main target (freed five seconds after the last lit frame), `half_res`, when it shades its first pass
+  at half the resolution (`on`, `off` or `auto`) and whether the frame last lit was drawn so, `sable`, whether Sable's
+  ships are read, `ships`, how many the last frame saw near the camera, `ship_grids`, how many ships' grids are kept,
+  `ship_blocks`, the blocks that stop light they hold, and `ship_shadows`, whether the blocks of ships
   stop light); `luminel:light add|move <name> <x,y,z> [<x,y,z>] [colour=] [endcolour=] [reach=] [intensity=]
   [facing=] [aim=] [cone=] [standin=on|off]`, a point, a segment, its colour running to `endcolour` at its second end
   if given, or, given an aim or a cone (`cone=inner,outer` in degrees), a spot by a name the script chooses, standing
@@ -681,7 +684,10 @@ the build: change the example and its copy together, and the guide's prose with 
   `luminel:surfacegrid on|off`, taking surfaces' colours from the surface grid or off the picture alone;
   `luminel:facenormals on|off`, shading a surface within the depth's noise of a world axis by that axis or every
   surface by the normal rebuilt from the depth; `luminel:coarsedepth on|off`, reading the depth as coarse as a 24-bit
-  buffer's at 3840 by 2054, scaled to the window's height, or as it is;
+  buffer's at 3840 by 2054, scaled to the window's height, or as it is; `luminel:halfres on|off|auto`, shading our
+  renderer's first pass on 1.21.1 at half the resolution, every other pixel of every other row, giving the rest the
+  light of those round them on their own surface, or at full, or at half only past four million pixels, as players
+  have it;
   `luminel:smooth on|off`, easing the script's lights between ticks or drawing each as
   set; `luminel:pose ship <x,y,z>|none`, having the script's lights follow, from the next frame, the pose of the Sable
   ship whose plot holds that place, in its plot's coordinates, as a mod's own pose may, or no pose (`ShipPose`);
@@ -799,14 +805,16 @@ the build: change the example and its copy together, and the guide's prose with 
   `drawUnderShaderPacks`, false by default; `shadows`, true by default; `translucents`, true by default, false leaving
   translucent geometry unlit by the second pass; `maxLights`, `auto` by default, the backend's own cap, or fewer
   lights drawn at once; a key it does not know passed over);
-  `render/DepthLights` our renderer, the backend `depth`, the same on every version: it keeps what the pass reads
-  (the grids below, the volumes, the tiles, their textures), is told of chunks, blocks and light, runs each frame's
-  sequence and frees it all when another backend takes over, through `render/DepthGpu`, the GPU calls each tree's
-  `DepthLightRenderer` makes for it (an RGBA8 texture made and written, a uniform block written, the scene readied,
-  the pass drawn, mods' quads drawn over the lit picture, and `PassClock`, which times the pass); where the game
-  draws translucent terrain afterwards (`DepthGpu.translucentsFollow`) it has the depth copied and, once that terrain
-  is drawn (`Backend.drawTranslucents`), the quad drawn again by the shader's `TRANSLUCENT` variant, timed by a clock
-  of its own; with Fabulous graphics up to 26.2 (`DepthGpu.shaderTransparency`), where that terrain has a target of
+  `render/DepthLights` our renderer, the backend `depth`, the same on every version: it keeps what the pass reads (the
+  grids below, the volumes, the tiles, their textures), is told of chunks, blocks and light, runs each frame's sequence
+  and frees it all when another backend takes over, through `render/DepthGpu`, the GPU calls each tree's
+  `DepthLightRenderer` makes for it (an RGBA8 texture made and written, a uniform block written, the scene readied, the
+  pass drawn, mods' quads drawn over the lit picture, and `PassClock`, which times the pass), the first pass at half the
+  resolution where the version can and `render/HalfResolution` says (past four million pixels, or as the play tests hold
+  it); where the game draws translucent terrain afterwards (`DepthGpu.translucentsFollow`) it has the depth copied and,
+  once that terrain is drawn (`Backend.drawTranslucents`), the quad drawn again by the shader's `TRANSLUCENT` variant,
+  timed by a clock of its own; with Fabulous graphics up to 26.2 (`DepthGpu.shaderTransparency`), where that terrain has
+  a target of
   its own, the second pass goes into that target, told from the main target's depth, and no copy is taken; on
   1.21.11, where the items in the level have a target of their own too, the first pass is drawn again into it by the
   shader's `ITEMS` variant, from a copy of its colour; `render/ShaderContract` names the uniform blocks, samplers and
@@ -1005,13 +1013,15 @@ the build: change the example and its copy together, and the guide's prose with 
   has closed (NeoForge `AfterLevel`, Fabric `END_MAIN`), over the translucents, as before. The quad goes through
   the game's own projection buffer, view bobbing included; depth is reversed from 26.2 and zero-to-one where the device says. Fabric's wiring takes the
   after-level moment, where the lights go under a shader pack, from `platform/fabric/mixin/GameRendererMixin`.
-  `src/1.21.1` predates that API: its `render/DepthLightRenderer` is `DepthGpu` in plain OpenGL, with three core
-  shaders and their `_partial` and `_wrapping` variants from `render/LightShaders` (registered as the game loads its
-  shaders, their blocks checked against what is written), the uniform blocks in GL buffers bound by hand each time it
-  draws, their indices asked of each program once (`render/KeptPerProgram`, as Veil gives a shader a new program each
-  time it compiles it again), a framebuffer of its own holding only the main colour, so the depth it reads is not
-  attached to what it draws into, that colour read in place behind the driver's texture barrier where it has one
-  (OpenGL 4.5's, or the ARB's or NVIDIA's extension, which macOS's OpenGL has too) and copied where not, the game's
+  `src/1.21.1` predates that API: its `render/DepthLightRenderer` is `DepthGpu` in plain OpenGL, with three core shaders
+  and their `_partial` and `_wrapping` variants from `render/LightShaders` (registered as the game loads its shaders,
+  their blocks checked against what is written), the uniform blocks in GL buffers bound by hand each time it draws,
+  their indices asked of each program once (`render/KeptPerProgram`, as Veil gives a shader a new program each time it
+  compiles it again), a framebuffer of its own holding only the main colour, so the depth it reads is not attached to
+  what it draws into, that colour read in place behind the driver's texture barrier where it has one (OpenGL 4.5's, or
+  the ARB's or NVIDIA's extension, which macOS's OpenGL has too) and copied where not, at half the resolution the first
+  pass drawn by the lights' and the stand-in shader's `_half` variants into an RGBA16F target of its own a quarter the
+  size, every other pixel of every other row, and put together at full by their `_composite` variants, the game's
   lightmap taken from the
   shaders' third texture, and the quad blended ONE, ONE_MINUS_SRC_COLOR; it alone draws the shadows of Sable's ships
   (`LuminelShipShadows`, a fifth block). Its wiring hands over the opaque world after block entities (NeoForge's
@@ -1054,7 +1064,7 @@ the build: change the example and its copy together, and the guide's prose with 
   1.21.11, bound from `RenderSystem.getShaderFog()`; 1.21.1's `FogStart`, `FogEnd`, `FogColor` and `FogShape`,
   set from `RenderSystem`), its in and out (`src/1.21.11/resources`; on 1.21.1 `include/depth_lights_header.glsl`,
   imported by `core/depth_lights.fsh`, `core/depth_lights_stand_in.fsh` and `core/depth_lights_translucent.fsh`
-  and their `_partial` and `_wrapping` variants,
+  and their `_partial` and `_wrapping` variants, and the first two's `_half` and `_composite`,
   with `depth_lights_room.glsl` for the
   blocks' room and `LUMINEL_SHIP_SHADOWS`). The body lights each pixel from its depth: it tries the lights round the
   camera and those its tile lists, takes its normal from its neighbours (`luminelNormal`) and turns it to the world
@@ -1086,8 +1096,15 @@ the build: change the example and its copy together, and the guide's prose with 
   (`DepthBeforeSampler`) by at least `LUMINEL_TRANSLUCENT_LEAST_GAP`, a 32nd of a block, which leaves a block's
   outline alone; from either side, as light passes through; the same lights, cones, shadows and fog, each light
   times `LUMINEL_TRANSLUCENT_STRENGTH` (0.4) in place of the surface's colour, which cannot be told from the lit
-  floor behind it there. With `ITEMS` it lights the items' own target as the first pass lights the main one, a
-  pixel that target does not hold whole leaving at once. The body is written for
+  floor behind it there. With `ITEMS` it lights the items' own target as the first pass lights the main one, a pixel
+  that target does not hold whole leaving at once. With `HALF_LIGHT` it shades every other pixel of every other row into
+  a target half the size, keeping the light each adds divided by its picture as far as its surface's colour follows the
+  picture (`luminelPictureShare`), with its normal's world axis and whether it lies on a light's own block; with
+  `HALF_COMPOSITE` a kept pixel takes its own texel, and any other the light of the kept pixels round it lying on its
+  own plane and facing its axis, times its own picture, its normal taken from its position's derivatives across its quad
+  of pixels, so it reads no neighbour's depth for it, and is shaded whole where none lies on its plane or one lies on a
+  light's own block, whose faces keep their own glow.
+  The body is written for
   Veil, which reads every core shader of 1.21.1's, writes it out again and links it (see Rules). 1.21.1 has Veil too:
   `render/VeilBackend` is the
   backend handing each frame's lights to Veil's light renderer, available once `compat/Veil` allows and the player has
@@ -1182,8 +1199,12 @@ the build: change the example and its copy together, and the guide's prose with 
 - **Cost.** A frame's quads from mods are at most 8,192, in a buffer made only once a corner comes, sorted back to front
   on the CPU (0.20 ms at the cap, 0.01 at 256, in any order), each corner then pulled toward the camera, a square root
   and a few multiplies, and drawn in one pass with one call, none in a frame without quads. The pass runs once a frame,
-  only when lights are placed, over at most `LightBlocks.MAX_LIGHTS`; a pixel
-  rebuilds its position and normal once and tries only the lights round the camera and those of its tile; the scene is
+  only when lights are placed, over at most `LightBlocks.MAX_LIGHTS`; a pixel rebuilds its position and normal once and
+  tries only the lights round the camera and those of its tile (on 1.21.1 past four million pixels a quarter of the
+  pixels shade, into a target of half the size, and a second quad gives a kept pixel its colour from its own texel and
+  any other from the up to four kept round it, taking its normal from its position's derivatives across its quad of
+  pixels and reading their texels and depths, shading whole only a pixel none of which lies on its surface (at most
+  0.07% of the lit pixels in twelve scenes)); the scene is
   copied once a frame lights are drawn, but where the device is OpenGL's and its driver has a texture barrier the pass
   reads the main colour in place instead, each pixel its own texel alone. Where translucent terrain follows the pass,
   the depth is copied once such a frame too (not with Fabulous graphics up to 26.2) and the quad drawn a second time, on

@@ -1229,6 +1229,35 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   GPU in one piece at the frame's end. 1.21.11 copies the depth at the first pass, before translucent items and entities
   as well as the terrain, so the sections alone cannot tell it, and it draws both as before.
 
+  At half the resolution (22 November, 1.21.1 NeoForge): past four million pixels (`render/HalfResolution`; 3400 by 1968
+  is 6.7 million, 2560 by 1440 3.7) the first pass shades every other pixel of every other row into an RGBA16F target
+  half the size, keeping the light each adds divided by its picture as far as its surface's colour follows the picture,
+  with its normal's world axis and whether it lies on a light's own block; a second quad then gives a kept pixel its own
+  light and each other pixel the light of the up to four kept pixels round it that lie within 0.01 blocks of its plane,
+  and 0.001 more a block away, and face its axis, times its own picture, so a pattern keeps its own texels, and shades
+  it whole where none does or one lies on a light's own block, whose faces keep their own glow. That quad first cost
+  about as much as shading a pixel by one light (0.41 to 0.52 ms a million pixels beyond a quarter of the full pass,
+  against 0.40 for the whole full pass of a closed room's one light, which lost 0.7 ms at half), most of it the pixel's
+  own normal rebuilt from four neighbours' depths; taken from the position's derivatives across its quad of pixels
+  instead, it costs 0.26 to 0.34 (one session, a scratch probe of each variant: the room, the lag scene's four strips
+  standing in and not), and a kept pixel taking its own texel and the code read by bits change nothing. A quad of pixels
+  straddling an edge gets a normal off both surfaces, which its kept pixels then refuse; with derivatives a quad coarse,
+  as some drivers give them, the picture holds within a half more of the dots along edges. Twelve scenes shot at 3400 by
+  1968 and compared 1:1 (a strip across a step's edge, a pillar's silhouette, an item frame and a pig before a lit wall,
+  the hand, glass over water, a lectern, a strip standing in, a cove, a corner, a red strip on grey concrete, a
+  staircase from 15 blocks, a fence and a block's edge at a graze): against full resolution at most 0.2% of a crop's
+  pixels differ by more than 4 of 255, one pixel wide on silhouettes and seams, and the derivatives' normal adds at most
+  0.019% by more than 16, dots along silhouettes; none could be told apart by eye at 1:1, and at most 0.07% of the lit
+  pixels are shaded whole. In motion, the camera orbiting the lectern and the fence, edges crawl as much at half as at
+  full (2.384% of pixel-frames off the line through their neighbours in time by more than 32, against 2.385%, round the
+  lectern; 2.837% against 2.836% round the fence), and a point light moved along stone bricks shimmers as much on as
+  off. Timed against main at 3400 by 1968, two rounds the other way round: one strip standing in 1.58 to 1.76 ms quicker
+  a lit frame, four 3.04 to 3.23, the room and glass level, a far view 0.08 to 0.57 dearer; in one session off against
+  on, eight plain lights in the room 2.0 to 2.2 ms quicker and the room level; at 1708 by 960, where it shades at full,
+  every scene level against main. Rejected: deciding by whether a light stands in (eight plain lights in the room gained
+  0.6 to 1.2 ms at half, four plain strips nothing), and shading at once a pixel none of whose kept pixels a light
+  reached (0.4 to 0.6 ms dearer where light reaches every pixel). Only 1.21.1 has it: the GPU API's trees shade at full.
+
   The figures first given here (+0.35 to +0.58, +0.46 to +0.76, +0.88 to +1.23) were read 10 s after each change
   from the timer's average over its last 120 timed frames, a quarter of a second apart, so each still held 20 s of
   the frames before it. The picture is the earlier one's within 1 of 255 on every pixel of the four scenes, shot at

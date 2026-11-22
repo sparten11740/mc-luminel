@@ -132,6 +132,10 @@ public final class DepthLights implements Backend {
     private boolean faceNormalsOn = true;
     /** Whether the pass reads the depth as coarse as a 24-bit buffer's at 3840 by 2054; the play tests turn it on. */
     private boolean coarseDepth;
+    /** When the first pass shades at half the resolution; the play tests hold it on or off. */
+    private HalfResolution halfResolution = HalfResolution.AUTO;
+    /** Whether the frame last lit drew its first pass at half the resolution. */
+    private boolean drewHalf;
     /** Whether the game's particles take the lights; the play tests hold it off. */
     private boolean particlesOn = true;
     /** Whether the first-person hand takes the lights; the play tests hold it off. */
@@ -237,11 +241,12 @@ public final class DepthLights implements Backend {
         uploadGameLight(lightGrid);
         uploadSurfaces(surfaceGrid);
         DepthGpu.Texture without = withoutFor(taken);
+        boolean half = gpu.halfResolution() && halfResolution.at(frame.target().width, frame.target().height);
         DepthGpu.Pass pass = new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, without, surfaceTexture,
-            paletteTexture, volumes.read());
+            paletteTexture, volumes.read(), half);
         gpu.clock().begin();
         gpu.readyScene(frame);
-        gpu.draw(frame, pass);
+        drewHalf = gpu.draw(frame, pass);
         awaitTranslucents(frame, taken);
         gpu.clock().end();
         if (lightsParticles() && !frame.shaderPack()) {
@@ -299,7 +304,7 @@ public final class DepthLights implements Backend {
         translucentFrame = frame;
         translucentLights = lights;
         translucentPass = new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, null, surfaceTexture,
-            paletteTexture, volumes.read());
+            paletteTexture, volumes.read(), false);
         depthCopied = !gpu.copiesDepthBeforeTranslucents();
         if (depthCopied) {
             gpu.copyDepth(frame);
@@ -722,6 +727,21 @@ public final class DepthLights implements Backend {
     /** Has the pass read the depth as coarse as a 24-bit buffer's at 3840 by 2054 from the next frame, or as it is. */
     public void coarseDepth(boolean on) {
         coarseDepth = on;
+    }
+
+    /** Shades the first pass at half the resolution from the next frame as {@code when} says. */
+    public void halfResolution(HalfResolution when) {
+        halfResolution = when;
+    }
+
+    /** When the first pass shades at half the resolution. */
+    public HalfResolution halfResolution() {
+        return halfResolution;
+    }
+
+    /** Whether the frame last lit drew its first pass at half the resolution. */
+    public boolean drewHalf() {
+        return drewHalf;
     }
 
     /** Has the game's particles take the lights from the next frame, or leaves them in the game's light alone. */

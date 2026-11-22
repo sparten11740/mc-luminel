@@ -42,6 +42,12 @@ public final class ShaderContract {
      * their shape ({@link BlockShapes#wraps}): a frame drawing a volume holding one is drawn by it, any other without.
      */
     public static final String WRAPPING_DEFINE = "WRAPPING_VOLUMES";
+    /** The define of the pass shading every other pixel of every other row into a target half the size. */
+    public static final String HALF_LIGHT_DEFINE = "HALF_LIGHT";
+    /** The define of the pass giving every pixel the light of those kept at half the resolution round it. */
+    public static final String HALF_COMPOSITE_DEFINE = "HALF_COMPOSITE";
+    /** What that pass reads the kept pixels from. */
+    public static final String HALF_LIGHT_SAMPLER = "HalfLightSampler";
     /** The define of the shader lighting the items in a target of their own, where it holds them whole. */
     public static final String ITEMS_DEFINE = "ITEMS";
     /** The define of the particle shader for particles drawn before the lights' pass, by the frame before's blocks. */

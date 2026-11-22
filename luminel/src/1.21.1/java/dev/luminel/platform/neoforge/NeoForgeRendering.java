@@ -66,6 +66,10 @@ public final class NeoForgeRendering {
         event.registerShader(load(event, LightShaders.PARTICLES, DefaultVertexFormat.PARTICLE),
             LightShaders::particlesLoaded);
         event.registerShader(load(event, LightShaders.HAND, LightShaders.FORMAT), LightShaders::handLoaded);
+        for (ResourceLocation name : LightShaders.HALF) {
+            event.registerShader(load(event, name, LightShaders.FORMAT),
+                shader -> LightShaders.halfLoaded(name, shader));
+        }
     }
 
     private static ShaderInstance load(RegisterShadersEvent event, ResourceLocation location, VertexFormat format) {

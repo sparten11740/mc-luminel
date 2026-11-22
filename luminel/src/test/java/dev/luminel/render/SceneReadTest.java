@@ -8,7 +8,9 @@ import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -35,6 +37,7 @@ class SceneReadTest {
     private static final String LISTED = "\"name\": \"";
     /** The pixel a fragment shades, its own, as the function reading the scene must take it. */
     private static final String OWN_PIXEL = "ivec2 pixel = ivec2(gl_FragCoord.xy);";
+    private static final String FRAGMENT_PIXEL = "ivec2(gl_FragCoord.xy)";
     /** An assignment to the pixel, or to one of its components, by any operator: a declaration is one too. */
     private static final Pattern PIXEL_ASSIGNED = Pattern.compile("\\bpixel(\\.\\w+)?\\s*([-+*/]?=)(?!=)");
     /** A GLSL function's first line: its name. */
@@ -66,25 +69,37 @@ class SceneReadTest {
         assertEquals(lights.indexOf("gpu.draw("), lights.indexOf("gpu.", readied + 1),
             "nothing reaches the GPU between readying the scene and drawing the pass");
         String renderer = Files.readString(sources().resolve("1.21.1/java/dev/luminel/render/DepthLightRenderer.java"));
-        String firstPass = body(renderer, "public void draw(Frame frame, Pass pass) {");
+        String firstPass = body(renderer, "public boolean draw(Frame frame, Pass pass) {");
         String ready = body(renderer, "public boolean ready(Frame frame) {");
-        for (String shader : List.of("LightShaders.lights(", "LightShaders.standIn(")) {
+        String surfaces = body(renderer, "private void readSurfaces(");
+        String half = body(renderer, "private void drawHalf(");
+        for (String shader : List.of("LightShaders.lights(", "LightShaders.standIn(", "LightShaders.half(")) {
             assertEquals(count(renderer, shader), count(firstPass, shader) + count(ready, shader),
                 "1.21.1 draws by " + shader + ") in its first pass alone, the sampler kept with the shader");
         }
-        int drawn = firstPass.indexOf("draw(frame.target(), pass, shader, standIn);");
-        assertTrue(drawn >= 0 && firstPass.indexOf("setSampler(ShaderContract.SCENE_SAMPLER, 0);") > drawn,
+        String offShader = "setSampler(ShaderContract.SCENE_SAMPLER, 0);";
+        int drawn = firstPass.indexOf("draw(frame.target(), pass, shader,");
+        assertTrue(drawn >= 0 && firstPass.indexOf("shader." + offShader) > drawn,
             "1.21.1 takes the scene off the shader once its quad is drawn, so a stray draw by it reads none");
-        assertEquals(count(renderer, "SCENE_SAMPLER"), count(firstPass, "SCENE_SAMPLER"),
-            "1.21.1 binds the scene for its first pass alone");
+        int together = half.indexOf("lightTarget, Written.WHOLE");
+        assertTrue(together >= 0 && half.indexOf("kept." + offShader) > together
+            && half.indexOf("together." + offShader) > together, "and off both shaders at half the resolution");
+        assertEquals(count(renderer, "SCENE_SAMPLER"), count(surfaces, "SCENE_SAMPLER") + count(firstPass, offShader)
+            + count(half, offShader), "1.21.1 binds the scene for its first pass alone");
+        assertEquals(count(renderer, "readSurfaces("), 1 + count(firstPass, "readSurfaces(")
+            + count(half, "readSurfaces("), "1.21.1 binds the scene for its first pass alone");
         assertEquals(count(renderer, "textureBarrier.run()"), count(firstPass, "textureBarrier.run()"),
             "1.21.1 runs the barrier before its first pass alone");
-        assertEquals(1, count(firstPass, "draw(frame.target(), pass, shader, standIn);"),
-            "1.21.1's first pass draws the quad once");
-        assertTrue(firstPass.indexOf("textureBarrier.run()") < firstPass.indexOf("draw(frame.target()"),
-            "1.21.1 runs the barrier before the draw reading the scene");
+        int barrier = firstPass.indexOf("textureBarrier.run()");
+        assertTrue(barrier >= 0 && barrier < firstPass.indexOf("drawHalf(") && barrier < drawn,
+            "1.21.1 runs the barrier before either way of drawing the pass");
+        assertEquals(1, count(firstPass, "draw(frame.target(), pass, shader,"),
+            "1.21.1's first pass at full resolution draws the quad once");
+        assertEquals(1, count(half, "lightTarget, Written.WHOLE"), "at half the resolution one draw writes the scene");
+        assertTrue(half.indexOf("halfFramebuffer, Written.KEPT") < together,
+            "at half the resolution the kept pixels, which write no scene, come before the one draw writing it");
         String newer = Files.readString(sources().resolve("1.21.11/java/dev/luminel/render/DepthLightRenderer.java"));
-        String newerFirstPass = body(newer, "public void draw(Frame frame, Pass pass) {");
+        String newerFirstPass = body(newer, "public boolean draw(Frame frame, Pass pass) {");
         assertEquals(1, count(newer, "barrierIfInPlace();"), "1.21.11 runs the barrier before its first pass alone");
         assertTrue(newerFirstPass.indexOf("barrierIfInPlace();") >= 0
             && newerFirstPass.indexOf("barrierIfInPlace();") < newerFirstPass.indexOf("draw(frame.target()"),
@@ -140,24 +155,76 @@ class SceneReadTest {
     }
 
     /**
-     * Whether the function holding {@code at} takes its pixel from the fragment's coordinates, and changes it nowhere
-     * after: its declaration the one assignment to it.
+     * Whether the function holding {@code at} shades the fragment's own pixel and changes it nowhere after: declared
+     * from the fragment's coordinates, its declaration the one assignment to it, or a parameter assigned nowhere that
+     * every call hands the fragment's own, or its own such pixel; a call kept at half the resolution, drawing into a
+     * target of its own and none of the scene, hands it what it will.
      */
     private static boolean ownPixel(String text, int at) {
-        int start = -1;
         Matcher function = FUNCTION.matcher(text);
+        int start = -1;
+        String name = null;
+        int nameAt = -1;
         while (function.find() && function.start() < at) {
             start = function.start();
+            name = function.group(1);
+            nameAt = function.start(1);
         }
         if (start < 0) {
             return false;
         }
+        String header = text.substring(start, text.indexOf('{', start));
         String held = body(text.substring(start), "{");
         int assigned = 0;
         for (Matcher assignment = PIXEL_ASSIGNED.matcher(held); assignment.find(); ) {
             assigned++;
         }
-        return held.replaceAll("\\s+", " ").contains(OWN_PIXEL) && assigned == 1;
+        if (held.replaceAll("\\s+", " ").contains(OWN_PIXEL)) {
+            return assigned == 1;
+        }
+        return header.contains("ivec2 pixel") && assigned == 0 && everyCallHandsOwnPixel(text, name, nameAt);
+    }
+
+    /** Whether every call of a function hands it the fragment's own pixel, or is kept at half the resolution. */
+    private static boolean everyCallHandsOwnPixel(String text, String name, int definition) {
+        Matcher call = Pattern.compile("\\b" + name + "\\s*\\(").matcher(text);
+        while (call.find()) {
+            String argument = firstArgument(text, call.end());
+            boolean own = call.start() == definition || argument.equals(FRAGMENT_PIXEL)
+                || keptAtHalf(text, call.start()) || argument.equals("pixel") && ownPixel(text, call.start());
+            if (!own) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** The first argument of a call whose brackets open just before {@code start}, its spaces taken out. */
+    private static String firstArgument(String text, int start) {
+        int depth = 0;
+        int at = start;
+        while (at < text.length() && !(depth == 0 && (text.charAt(at) == ',' || text.charAt(at) == ')'))) {
+            depth += text.charAt(at) == '(' ? 1 : text.charAt(at) == ')' ? -1 : 0;
+            at++;
+        }
+        return text.substring(start, at).replaceAll("\\s+", "");
+    }
+
+    /** Whether a place lies in an {@code #ifdef HALF_LIGHT} block of its file, the pass keeping pixels at half. */
+    private static boolean keptAtHalf(String text, int at) {
+        Deque<Boolean> open = new ArrayDeque<>();
+        for (String line : text.substring(0, at).split("\n")) {
+            String directive = line.trim();
+            if (directive.startsWith("#ifdef") || directive.startsWith("#ifndef")) {
+                open.push(directive.equals("#ifdef " + ShaderContract.HALF_LIGHT_DEFINE));
+            } else if (directive.startsWith("#else") && !open.isEmpty()) {
+                open.pop();
+                open.push(Boolean.FALSE);
+            } else if (directive.startsWith("#endif") && !open.isEmpty()) {
+                open.pop();
+            }
+        }
+        return open.contains(Boolean.TRUE);
     }
 
     /** The body of the first block opening at {@code header}, to its closing brace. */

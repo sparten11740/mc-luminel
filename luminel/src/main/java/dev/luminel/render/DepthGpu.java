@@ -33,10 +33,11 @@ public interface DepthGpu {
 
     /**
      * The textures a pass reads besides the scene, the depth and the game's lightmap; surfaces and palette are the
-     * blocks' own colours ({@link LevelSurfaces}); and how it reads the lights' volumes.
+     * blocks' own colours ({@link LevelSurfaces}); how it reads the lights' volumes; and whether the first pass shades
+     * at half the resolution ({@link HalfResolution}).
      */
     record Pass(Texture volumes, Texture tiles, Texture gameLight, Texture gameLightWithout, Texture surfaces,
-        Texture palette, VolumeRead reads) {
+        Texture palette, VolumeRead reads, boolean half) {
         /** Whether the frame has a light standing in, drawn unblended by the stand-in shader. */
         public boolean standIn() {
             return gameLightWithout != null;
@@ -84,8 +85,14 @@ public interface DepthGpu {
      */
     void readyScene(Frame frame);
 
-    /** Draws the lights' quad into the target's colour, from the blocks written and the textures given. */
-    void draw(Frame frame, Pass pass);
+    /** Whether this version can shade the first pass at half the resolution. */
+    boolean halfResolution();
+
+    /**
+     * Draws the lights' quad into the target's colour, from the blocks written and the textures given; at half the
+     * resolution where the pass asks and the shaders for it have loaded, saying whether it did.
+     */
+    boolean draw(Frame frame, Pass pass);
 
     /**
      * Draws mods' quads over the lit picture, {@code quads} of them, each four corners of 16 bytes as

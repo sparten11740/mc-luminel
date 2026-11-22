@@ -23,12 +23,14 @@ import dev.luminel.backend.BackendSelector;
 import dev.luminel.client.Colours;
 import dev.luminel.client.LightGrid;
 import dev.luminel.compat.Sable;
+import dev.luminel.render.HalfResolution;
 import dev.luminel.render.MovingLights;
 import dev.luminel.render.PassTiming;
 import dev.luminel.render.ShapeCensus;
 import dev.luminel.render.StandIns;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Stream;
 import net.minecraft.client.Minecraft;
@@ -131,6 +133,8 @@ public final class PlayTestCommands {
             .field("worked_out", "how often the game's light without a cluster of such blocks has been worked out")
             .field("copies", "whether Luminel's own renderer holds its copies of the main target, which it frees five"
                 + " seconds after the last lit frame")
+            .field("half_res", "when Luminel's own renderer shades its lights at half the resolution (on, off or auto),"
+                + " and whether the frame last lit was drawn so")
             .field("sable", "whether Sable's ships are read: Sable installed beside a companion Luminel reads, and"
                 + " reading them has not failed")
             .field("ships", "how many of Sable's ships the last frame saw near the camera, at most "
@@ -324,6 +328,14 @@ public final class PlayTestCommands {
                 + " hatching on a wall can be seen to fail")
             .field("setting", "on or off, as asked")
             .example("luminel:facenormals off"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("halfres", commands::halfResolution)
+            .group(HELP_GROUP)
+            .keyword("setting", ON, OFF, AUTO)
+            .help("from the next frame has Luminel's own renderer shade its lights at half the resolution, every other"
+                + " pixel of every other row, giving the rest the light of those round them, or at full, or at half"
+                + " only past four million pixels, as players have it")
+            .field("setting", "on, off or auto, as asked")
+            .example("luminel:halfres on"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("coarsedepth", commands::coarseDepth)
             .group(HELP_GROUP)
             .keyword("setting", ON, OFF)
@@ -441,6 +453,8 @@ public final class PlayTestCommands {
             .put("standing_in", client.depthLights().standInsSummary())
             .put("worked_out", kept == null ? 0 : kept.workedOut())
             .put("copies", client.depthLights().holdsCopies())
+            .put("half_res", client.depthLights().halfResolution().name().toLowerCase(Locale.ROOT)
+                + (client.depthLights().drewHalf() ? ", drawn" : ", not drawn"))
             .put("sable", client.sable().on())
             .put("ships", client.sable().near().size())
             .put("ship_grids", client.depthLights().shipGrids().count())
@@ -760,6 +774,13 @@ public final class PlayTestCommands {
         boolean on = args.word("setting").equals(ON);
         client.depthLights().translucentSkip(on);
         return Result.ok(new Fields().put("setting", on ? ON : OFF));
+    }
+
+    /** What luminel:halfres answers: when the first pass shades at half the resolution. */
+    private Result halfResolution(CommandContext context, Args args) {
+        String asked = args.word("setting");
+        client.depthLights().halfResolution(HalfResolution.valueOf(asked.toUpperCase(Locale.ROOT)));
+        return Result.ok(new Fields().put("setting", asked));
     }
 
     /** What luminel:coarsedepth answers: the pass reads the depth as a 24-bit buffer's at 3840 by 2054, or as it is. */
