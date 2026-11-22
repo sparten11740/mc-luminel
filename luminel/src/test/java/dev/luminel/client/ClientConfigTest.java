@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonParser;
+import dev.luminel.render.HalfResolution;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -15,8 +16,8 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * The player's settings in config/luminel.json: defaults written where there is no file; the backend named put first,
  * "auto" or anything unreadable leaving the version's order; lights under shader packs only if true, shadows and lit
- * translucents unless false, fewer lights only if given; and an older file, with settings since dropped or added,
- * loading as if current.
+ * translucents unless false, fewer lights only if given, half the resolution as auto, on or off; and an older file,
+ * with settings since dropped or added, loading as if current.
  */
 class ClientConfigTest {
     @TempDir
@@ -32,13 +33,15 @@ class ClientConfigTest {
         assertTrue(written.contains("\"shadows\": true"));
         assertTrue(written.contains("\"translucents\": true"));
         assertTrue(written.contains("\"maxLights\": \"auto\""));
+        assertTrue(written.contains("\"halfResolution\": \"auto\""));
         assertFalse(written.contains("surfaceColour"), "the surface term is no longer a setting");
     }
 
     @Test
     void aFileStillHoldingTheSurfaceTermLoadsAsIfItDidNot() throws IOException {
         Files.writeString(folder.resolve("luminel.json"), "{\"backend\": \"veil\", \"surfaceColour\": true}");
-        assertEquals(new ClientConfig("veil", false, true, true, ClientConfig.BACKENDS_CAP), ClientConfig.load(folder));
+        assertEquals(new ClientConfig("veil", false, true, true, ClientConfig.BACKENDS_CAP, HalfResolution.AUTO),
+            ClientConfig.load(folder));
         Files.writeString(folder.resolve("luminel.json"), "{\"backend\": \"auto\", \"surfaceColour\": false}");
         assertEquals(ClientConfig.DEFAULTS, ClientConfig.load(folder));
     }
@@ -102,6 +105,21 @@ class ClientConfigTest {
     void aMaxLightsThatIsNoWholeNumberFromOneDrawsAsManyAsTheBackendTakes() {
         for (String given : new String[] {"0", "-5", "12.5", "\"lots\"", "true", "[64]", "null"}) {
             assertEquals(256, read("{\"maxLights\": " + given + "}").maxLights(256), given);
+        }
+    }
+
+    @Test
+    void halfTheResolutionIsAutoOnOrOffWhateverItsCase() {
+        assertEquals(HalfResolution.ON, read("{\"halfResolution\": \"on\"}").halfResolution());
+        assertEquals(HalfResolution.OFF, read("{\"halfResolution\": \" OFF \"}").halfResolution());
+        assertEquals(HalfResolution.AUTO, read("{\"halfResolution\": \"Auto\"}").halfResolution());
+        assertEquals(HalfResolution.AUTO, read("{\"backend\": \"auto\"}").halfResolution());
+    }
+
+    @Test
+    void aHalfResolutionThatIsNoneOfThemIsAuto() {
+        for (String given : new String[] {"\"half\"", "true", "1", "[\"on\"]", "null"}) {
+            assertEquals(HalfResolution.AUTO, read("{\"halfResolution\": " + given + "}").halfResolution(), given);
         }
     }
 

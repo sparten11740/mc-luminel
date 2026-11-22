@@ -1,5 +1,5 @@
 // The checks of which lights are drawn when there are more than the backend takes, and of the commands saying why.
-import { must } from "../blockpilot.mjs";
+import { must, send } from "../blockpilot.mjs";
 import {
   addLight, CAMERA_HEIGHT, change, layPad, LIGHT_HEIGHT, LIT, onPad, over, PAD_HALF, photograph, pos, read, SETTLE,
 } from "./pad.mjs";
@@ -21,6 +21,8 @@ const DIM_BELOW = 0.5;
 const DIM_REACH = 0.5;
 // The owner the script's lights are placed as, and what the game's log puts before each chat line.
 const SCRIPT_OWNER = "luminel-test";
+// The nodes whose renderer can shade at half the resolution, which /luminel status then says is in use.
+const HALVES = /^1\.21\.1-/;
 const CHAT = "[CHAT] ";
 
 function checkCap(node, start) {
@@ -78,7 +80,7 @@ function photographOverlay(node, centre) {
 
 function checkDebug(node, start) {
   const centre = layPad(node, start);
-  const { max } = must(node, "luminel:status");
+  const { max, backend } = must(node, "luminel:status");
   const [onPad, back] = [centre, start].map((at) => pos(at).replaceAll(",", " "));
   must(node, `server tp @p ${onPad}; wait 5t; luminel:grid ${max + CAP_EXTRA} ${CAP_SPACING} ${CAP_REACH}; `
     + `server tp @p ${back}; luminel:light add dim ${pos(over(centre, CAMERA_HEIGHT - DIM_BELOW))} colour=${DIM} `
@@ -98,6 +100,43 @@ function checkDebug(node, start) {
     "/luminel owners counts the script's lights placed and drawn", owner ?? "no owner listed");
   expect(Boolean(on[0]?.startsWith("Debug overlay on") && off[0]?.startsWith("Debug overlay off")),
     "/luminel debug turns the overlay on and off", `${on[0]}; ${off[0]}`);
+  checkHalfResolution(node, backend);
+}
+
+/**
+ * /luminel halfres holds half the resolution on, and /luminel status says it is in use while lights are lit at half and
+ * not once none is lit, or that this version has none; put back as it was afterwards.
+ */
+function checkHalfResolution(node, backend) {
+  const before = String(must(node, "luminel:status").half_res).split(",")[0];
+  try {
+    const held = chat(node, `luminel halfres on; wait ${SETTLE}`);
+    const lit = halfSaid(node);
+    must(node, `luminel:light clear; wait ${SETTLE}`);
+    const unlit = halfSaid(node);
+    const unlitWanted = HALVES.test(node) ? "not in use" : "none on this version";
+    const litWanted = halfUse(node, backend);
+    expect(Boolean(held[0]?.startsWith("Half resolution on")) && lit.startsWith(`half resolution on, ${litWanted}`)
+      && unlit.startsWith(`half resolution on, ${unlitWanted}`),
+      "/luminel halfres holds half the resolution on, and /luminel status says whether it is in use now",
+      `${held[0]}; lit: ${lit}; nothing lit: ${unlit}`);
+  } finally {
+    send(node, `?luminel:halfres ${before}`);
+  }
+}
+
+/** What /luminel status says of half the resolution, from those words on. */
+function halfSaid(node) {
+  const line = chat(node, "luminel status").find((said) => said.includes("half resolution")) ?? "";
+  return line.slice(line.indexOf("half resolution")) || "no half resolution in the status";
+}
+
+/** What /luminel status should say of half the resolution held on: in use where our renderer draws and can. */
+function halfUse(node, backend) {
+  if (!HALVES.test(node)) {
+    return "none on this version";
+  }
+  return backend === "depth" ? "in use" : "not in use";
 }
 
 export const CHECKS = [
@@ -106,5 +145,6 @@ export const CHECKS = [
   { name: "sight", needs: ["drawing"], run: checkSight,
     about: "a light in sight is drawn before more lights than the cap out of sight" },
   { name: "debug", needs: ["drawing"], run: checkDebug,
-    about: "the debugging commands name a light past the backend's cap, count an owner's lights, toggle the overlay" },
+    about: "the debugging commands name a light past the backend's cap, count an owner's lights, toggle the overlay,"
+      + " hold half the resolution and say whether it is in use" },
 ];

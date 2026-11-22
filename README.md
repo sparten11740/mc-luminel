@@ -23,10 +23,13 @@ Settings are in `config/luminel.json`:
   own fallback. `true` paints the lights over the pack's finished picture, without its fog and bloom.
 - `maxLights`: `auto` draws as many lights as the backend can, 256 with Luminel's renderer; a slow machine may want
   fewer.
+- `halfResolution`: on 1.21.1, `auto` works the light out for every other pixel past about four million pixels (more
+  than 2560 by 1440), which costs less and looks the same; `on` always, `off` never. The F3 screen says when it's in
+  use.
 
 `/luminel status` shows which backend draws and what it costs. `/luminel light red` puts a test light where you look,
 `/luminel segment cyan` lays a strip on the face you look at, and `/luminel clear` removes them. `/luminel backend`,
-`shadows`, `translucents` and `shaderpacks` override the settings until you restart.
+`shadows`, `translucents`, `halfres` and `shaderpacks` override the settings until you restart.
 
 ### Coloured vanilla lights
 

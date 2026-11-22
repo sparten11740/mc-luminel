@@ -29,6 +29,7 @@ import dev.luminel.render.PackLights;
 import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -125,13 +126,14 @@ public final class LuminelClient {
         framePick = new FramePick(selector);
         shadows = config.shadows();
         depthLights.translucents(config.translucents());
+        depthLights.halfResolution(config.halfResolution());
         this.config = config;
         Luminel.LOGGER.info("Luminel started; backends {}, best first; Iris {}; lights under shader packs {}; shadows"
-            + " {}; translucents {}; at most {} lights drawn; {}", selector.ids(),
+            + " {}; translucents {}; at most {} lights drawn; half resolution {}; {}", selector.ids(),
             iris.present() ? "present" : "absent", config.drawUnderShaderPacks() ? "drawn" : "not drawn",
             shadows ? "on" : "off", config.translucents() ? "on" : "off",
             config.maxLights() == ClientConfig.BACKENDS_CAP ? "as many as the backend takes" : config.maxLights(),
-            sable.describe());
+            config.halfResolution().name().toLowerCase(Locale.ROOT), sable.describe());
         if (config.preferredBackend() != null && !selector.ids().contains(config.preferredBackend())) {
             Luminel.LOGGER.warn("No backend called {} on this version, as config/luminel.json asks; Luminel picks as"
                 + " if it said {}", config.preferredBackend(), ClientConfig.AUTO);

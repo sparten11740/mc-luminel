@@ -804,7 +804,9 @@ the build: change the example and its copy together, and the guide's prose with 
   `client/ClientConfig` the player's settings in `config/luminel.json` (`backend`: `auto` or a backend's id;
   `drawUnderShaderPacks`, false by default; `shadows`, true by default; `translucents`, true by default, false leaving
   translucent geometry unlit by the second pass; `maxLights`, `auto` by default, the backend's own cap, or fewer
-  lights drawn at once; a key it does not know passed over);
+  lights drawn at once; `halfResolution`, `auto` by default, `on` or `off`, our renderer's first pass at half the
+  resolution (`render/HalfResolution`), said on the debug screen and by `/luminel status`, and held by `/luminel
+  halfres` until a restart; a key it does not know, or a value it cannot read, falling back with a line in the log);
   `render/DepthLights` our renderer, the backend `depth`, the same on every version: it keeps what the pass reads (the
   grids below, the volumes, the tiles, their textures), is told of chunks, blocks and light, runs each frame's sequence
   and frees it all when another backend takes over, through `render/DepthGpu`, the GPU calls each tree's

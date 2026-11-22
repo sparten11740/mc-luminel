@@ -134,7 +134,7 @@ public final class DepthLights implements Backend {
     private boolean coarseDepth;
     /** When the first pass shades at half the resolution; the play tests hold it on or off. */
     private HalfResolution halfResolution = HalfResolution.AUTO;
-    /** Whether the frame last lit drew its first pass at half the resolution. */
+    /** Whether the frame last drawn lit its first pass at half the resolution; false for one it lit none of. */
     private boolean drewHalf;
     /** Whether the game's particles take the lights; the play tests hold it off. */
     private boolean particlesOn = true;
@@ -205,6 +205,7 @@ public final class DepthLights implements Backend {
         ClientLevel level = Minecraft.getInstance().level;
         Vec3 camera = frame.cameraPos();
         translucentFrame = null;
+        drewHalf = false;
         boolean markedParticles = gpu.markedParticlesDrawn();
         gpu.lightParticles(null);
         gpu.lightHand(null);
@@ -580,19 +581,40 @@ public final class DepthLights implements Backend {
 
     /**
      * The pass's average and worst time on the GPU, what handing a lit frame to the GPU cost the processor, and what
-     * choosing the lights, the volumes, the game's light, the surfaces and the stand-ins cost it, for the debug screen.
+     * choosing the lights, the volumes, the game's light, the surfaces and the stand-ins cost it, and whether it shades
+     * at half the resolution, for the debug screen.
      */
     @Override
     public String debugSummary() {
         double work = registry.choiceCost().averageMillis() + volumes.frameMillis()
             + (uploadedGameLight == null ? 0 : uploadedGameLight.frameMillis())
             + (uploadedSurfaces == null ? 0 : surfaces.frameMillis()) + (standIns == null ? 0 : standIns.frameMillis());
-        return gpu.clock().times().summary(drawCost, work);
+        String summary = gpu.clock().times().summary(drawCost, work);
+        String half = halfResolutionNote();
+        if (half == null || summary == null) {
+            return half == null ? summary : half;
+        }
+        return summary + ", " + half;
+    }
+
+    /**
+     * What the debug screen says of half the resolution: that the last lit frame was shaded so, or that it is held
+     * on where this version has none; else nothing.
+     */
+    private String halfResolutionNote() {
+        if (drewHalf) {
+            return "half resolution";
+        }
+        if (halfResolution == HalfResolution.ON && !gpu.halfResolution()) {
+            return "no half resolution on this version";
+        }
+        return null;
     }
 
     /** Frees the textures, the grids and the volumes as another backend takes over; all are made again when drawn. */
     @Override
     public void release() {
+        drewHalf = false;
         close(volumeTexture);
         tileTextures.clear(DepthLights::close);
         close(gameLightTexture);
@@ -732,6 +754,7 @@ public final class DepthLights implements Backend {
     /** Shades the first pass at half the resolution from the next frame as {@code when} says. */
     public void halfResolution(HalfResolution when) {
         halfResolution = when;
+        drewHalf = false;
     }
 
     /** When the first pass shades at half the resolution. */
@@ -739,7 +762,12 @@ public final class DepthLights implements Backend {
         return halfResolution;
     }
 
-    /** Whether the frame last lit drew its first pass at half the resolution. */
+    /** Whether this version's renderer can shade at half the resolution at all. */
+    public boolean halvesResolutionHere() {
+        return gpu.halfResolution();
+    }
+
+    /** Whether the frame last drawn lit its first pass at half the resolution. */
     public boolean drewHalf() {
         return drewHalf;
     }

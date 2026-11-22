@@ -7,6 +7,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import dev.luminel.Luminel;
+import dev.luminel.render.HalfResolution;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -25,15 +26,18 @@ import java.util.Locale;
  * @param translucents         whether a second pass lights water, glass and ice; true by default
  * @param maxLights            the most lights drawn at once, from 1; "auto" in the file ({@link #BACKENDS_CAP} here)
  *                             for as many as the backend takes
+ * @param halfResolution       "auto" to shade our renderer's lights at half the resolution past about four million
+ *                             pixels, "on" always, "off" never; a version without it shades at full
  */
 public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean shadows, boolean translucents,
-    int maxLights) {
+    int maxLights, HalfResolution halfResolution) {
     /** The setting that leaves the pick to this version's own order of preference, or the cap to the backend. */
     public static final String AUTO = "auto";
     /** The most lights drawn at once when the file says "auto": as many as the backend takes. */
     public static final int BACKENDS_CAP = Integer.MAX_VALUE;
     /** The settings when the file says nothing. */
-    public static final ClientConfig DEFAULTS = new ClientConfig(AUTO, false, true, true, BACKENDS_CAP);
+    public static final ClientConfig DEFAULTS = new ClientConfig(AUTO, false, true, true, BACKENDS_CAP,
+        HalfResolution.AUTO);
     /** The file's name in the game's config folder. */
     private static final String FILE = Luminel.MOD_ID + ".json";
     /** The settings' names in the file. */
@@ -42,6 +46,7 @@ public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean
     private static final String SHADOWS = "shadows";
     private static final String TRANSLUCENTS = "translucents";
     private static final String MAX_LIGHTS = "maxLights";
+    private static final String HALF_RESOLUTION = "halfResolution";
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     /** Reads the settings from the config folder given, writing the file with its defaults where there is none. */
@@ -74,7 +79,8 @@ public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean
         return new ClientConfig(backend(json.get(BACKEND)),
             truth(json.get(UNDER_SHADER_PACKS), UNDER_SHADER_PACKS, DEFAULTS.drawUnderShaderPacks()),
             truth(json.get(SHADOWS), SHADOWS, DEFAULTS.shadows()),
-            truth(json.get(TRANSLUCENTS), TRANSLUCENTS, DEFAULTS.translucents()), maxLights(json.get(MAX_LIGHTS)));
+            truth(json.get(TRANSLUCENTS), TRANSLUCENTS, DEFAULTS.translucents()), maxLights(json.get(MAX_LIGHTS)),
+            halfResolution(json.get(HALF_RESOLUTION)));
     }
 
     /** The most lights drawn as the file gives it: "auto", or a whole number from 1; else its default, "auto". */
@@ -90,6 +96,23 @@ public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean
         }
         Luminel.LOGGER.warn("Luminel could not read {} in {}, so takes its default, {}", MAX_LIGHTS, FILE, AUTO);
         return BACKENDS_CAP;
+    }
+
+    /** Half the resolution as the file gives it: "auto", "on" or "off" in any case; else its default, "auto". */
+    private static HalfResolution halfResolution(JsonElement value) {
+        if (value == null) {
+            return DEFAULTS.halfResolution();
+        }
+        if (value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()) {
+            String given = value.getAsString().trim().toUpperCase(Locale.ROOT);
+            for (HalfResolution when : HalfResolution.values()) {
+                if (when.name().equals(given)) {
+                    return when;
+                }
+            }
+        }
+        Luminel.LOGGER.warn("Luminel could not read {} in {}, so takes its default, {}", HALF_RESOLUTION, FILE, AUTO);
+        return DEFAULTS.halfResolution();
     }
 
     /** The backend setting as the file gives it, or its default when missing or not a string. */
@@ -125,6 +148,7 @@ public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean
         json.addProperty(TRANSLUCENTS, config.translucents());
         json.add(MAX_LIGHTS, config.maxLights() == BACKENDS_CAP ? new JsonPrimitive(AUTO)
             : new JsonPrimitive(config.maxLights()));
+        json.addProperty(HALF_RESOLUTION, config.halfResolution().name().toLowerCase(Locale.ROOT));
         return json;
     }
 }
