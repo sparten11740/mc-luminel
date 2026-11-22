@@ -34,6 +34,10 @@ import java.util.stream.Stream;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
+//? if <26.3 {
+import org.lwjgl.glfw.GLFW;
+//?} else
+/*import org.lwjgl.sdl.SDLVideo;*/
 
 /**
  * The commands Luminel gives Blockpilot for the play tests (tools/playtest.mjs), in its {@code luminel:} namespace,
@@ -289,6 +293,14 @@ public final class PlayTestCommands {
                 + " that what the pass lights can be seen not to change")
             .field("setting", "on or off, as asked")
             .example("luminel:translucentskip off"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("window", commands::window)
+            .group(HELP_GROUP)
+            .form(form -> form.arg("width", ArgType.INT).arg("height", ArgType.INT))
+            .help("resizes the game's window to <width> by <height> screen points, as a player dragging its corner, so"
+                + " that what Luminel keeps at the window's size is seen made again; OpenGL's devices alone")
+            .field("was_width", "the window's width before, in screen points")
+            .field("was_height", "its height before")
+            .example("luminel:window 800 450"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("surfacegrid", commands::surfaceGrid)
             .group(HELP_GROUP)
             .keyword("setting", ON, OFF)
@@ -699,6 +711,34 @@ public final class PlayTestCommands {
         boolean on = args.word("setting").equals(ON);
         client.depthLights().faceNormals(on);
         return Result.ok(new Fields().put("setting", on ? ON : OFF));
+    }
+
+    /** What luminel:window answers: the size the game's window had before it was resized as asked (SDL's from 26.3). */
+    private Result window(CommandContext context, Args args) throws CommandException {
+        int width = args.integer("width", 0);
+        int height = args.integer("height", 0);
+        //? if <26.3 {
+        long window = GLFW.glfwGetCurrentContext();
+        //?} else
+        /*long window = SDLVideo.SDL_GL_GetCurrentWindow();*/
+        if (width < 1 || height < 1 || window == 0L) {
+            throw new CommandException("bad_window", "a width and a height of 1 or more, on an OpenGL device");
+        }
+        int[] wasWidth = new int[1];
+        int[] wasHeight = new int[1];
+        //? if <26.3 {
+        GLFW.glfwGetWindowSize(window, wasWidth, wasHeight);
+        GLFW.glfwSetWindowSize(window, width, height);
+        //?} else {
+        /*try (org.lwjgl.system.MemoryStack stack = org.lwjgl.system.MemoryStack.stackPush()) {
+            java.nio.IntBuffer was = stack.mallocInt(2);
+            SDLVideo.SDL_GetWindowSize(window, was.slice(0, 1), was.slice(1, 1));
+            wasWidth[0] = was.get(0);
+            wasHeight[0] = was.get(1);
+        }
+        SDLVideo.SDL_SetWindowSize(window, width, height);
+        *///?}
+        return Result.ok(new Fields().put("was_width", wasWidth[0]).put("was_height", wasHeight[0]));
     }
 
     /** What luminel:translucentskip answers: the second pass is left out where it would light nothing, or not. */

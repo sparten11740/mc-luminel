@@ -532,6 +532,16 @@ the build: change the example and its copy together, and the guide's prose with 
   the wall reddens it by at least 150; lying a tenth of a block over a pool's surface it reddens the water by at
   least 150, where as the frame's other quads, under the water, it keeps at most 80% of that. With Fabulous graphics
   it fails with the overlay tested against the main depth (behind glass +240). `--shots` keeps each.
+- `overlay-flush`: the square lying flush on the pad and on a pool's surface reddens each by at least 150, and the pad
+  again once white stained glass hung over it while the square was drawn there and then went: after the depth's copy was
+  freed, no frame lit for seven seconds, and made again, and after the window was resized (`luminel:window`, which makes
+  the copy and the target's colour again) (on the pad +253, on the water +260, the copy made again +253, resized +253).
+  With the overlay drawn into the target's own view of its colour, which on 1.21.11 keeps a framebuffer for each depth
+  by its GL name, the copy made again with its freed name was tested as the one that held the glass (+0 three plays of
+  three, the copy given its GL name back each time). On 26.2 and 26.3 the square lying flush on the pad reads +0 from
+  the first reading, with Fabulous graphics and without, the one on the water showing (+262): a separate fault, older
+  than the copy's and not its, still unexplained (the game's decal bias, 1 and 10, changed nothing), so the check fails
+  there.
 - `particles`, where the game's particles take the lights (`particles` in the status not `off`: our renderer outside a
   shader pack, the game's particle shaders its own): each kind is burst from the server at its own spot 2 blocks over
   the pad and seen level from 4 blocks west, against a black wall 14 blocks east, out of the lights' reach. A light's
@@ -661,7 +671,8 @@ the build: change the example and its copy together, and the guide's prose with 
   the player's setting `translucents` does (the status's `translucents` says whether it is lit, and
   `shader_transparency` whether the game draws with Fabulous graphics or 26.3's improved transparency);
   `luminel:translucentskip on|off`, leaving that pass out of a frame on 1.21.1 in which no translucent terrain lies
-  within a light's reach, as players have it, or drawing it in every frame;
+  within a light's reach, as players have it, or drawing it in every frame; `luminel:window <width> <height>`,
+  resizing the game's window on an OpenGL device, as a player dragging its corner, and answering the size it had;
   `luminel:particles on|off`, drawing the game's particles by Luminel's particle shader or the game's own (the
   status's `particles` says `lit` and how many batches that shader drew last frame, `on, none swapped`, or `off`);
   `luminel:hand on|off`, drawing the first-person hand by Luminel's lightmap for it or the game's own (the status's

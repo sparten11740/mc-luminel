@@ -243,26 +243,31 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   warm game light, which added colour clips channel by channel towards pink-white, as it greyed particles; blended,
   it pulls towards the light's colour, matches a halo drawn without Luminel and keeps a crossfade flat (103.8
   throughout). Added quads suit a glow over dark surfaces or one wanted always (docs/guide.md 7).
-- **Overlay quads** (decided 17 November 2026, at the owner's request). `quads()` go ahead of translucent blocks so
-  that a halo on a face shows through water; a placement preview, a selection box or a marker wants the opposite, its
-  own colour over water and glass. `LitFrame.overlayQuads()` is a second batch of the same `LitQuads`: the same
-  shader, blend, depth test without write, fog and sort, drawn once the translucent terrain is, after our second
-  pass. The three batches share the one cap of 8,192 (`QuadBudget`: a quad takes its room with its first corner and
-  gives it back if left short), so a mod's order still says which quads it loses; each batch keeps its own corners,
-  and `size()` counts the frame's. The moment (`Backend.OverlayMoment`): after the translucent terrain on 1.21.1 to
-  26.2 with Fast or Fancy graphics and on 26.3 with either transparency, where that terrain is in the main target's
-  depth by then, so a window nearer than an overlay hides it as in vanilla. With Fabulous graphics before 26.3 the
-  translucents lie in a target of their own until the level's end, so the overlay quads wait for the level's end and
-  are tested against that target's depth, which began as a copy of the main one's and so holds both: from 1.21.11
-  the target is the game's only while the level is drawn, so its depth is copied once the terrain is in it (one copy
-  a frame with overlay quads, none otherwise); on 1.21.1 it lasts, and a framebuffer of the main colour over that
-  depth is drawn into, the fog's start kept from the same moment as the game puts it out of reach before the level's
-  end. Tested against the main depth there, an overlay behind a window showed in front of it (+240 against 0,
-  docs/checks.md). Where no moment after the translucents is handed over (26.3 without its mixin, a shader pack's
+- **Overlay quads** (decided 17 November 2026, at the owner's request). `quads()` go ahead of translucent blocks so that
+  a halo on a face shows through water; a placement preview, a selection box or a marker wants the opposite, its own
+  colour over water and glass. `LitFrame.overlayQuads()` is a second batch of the same `LitQuads`: the same shader,
+  blend, depth test without write, fog and sort, drawn once the translucent terrain is, after our second pass. The three
+  batches share the one cap of 8,192 (`QuadBudget`: a quad takes its room with its first corner and gives it back if
+  left short), so a mod's order still says which quads it loses; each batch keeps its own corners, and `size()` counts
+  the frame's. The moment (`Backend.OverlayMoment`): after the translucent terrain on 1.21.1 to 26.2 with Fast or Fancy
+  graphics and on 26.3 with either transparency, where that terrain is in the main target's depth by then, so a window
+  nearer than an overlay hides it as in vanilla. With Fabulous graphics before 26.3 the translucents lie in a target of
+  their own until the level's end, so the overlay quads wait for the level's end and are tested against that target's
+  depth, which began as a copy of the main one's and so holds both: from 1.21.11 the target is the game's only while the
+  level is drawn, so its depth is copied once the terrain is in it (one copy a frame with overlay quads, none
+  otherwise); on 1.21.1 it lasts, and a framebuffer of the main colour over that depth is drawn into, the fog's start
+  kept from the same moment as the game puts it out of reach before the level's end. Tested against the main depth
+  there, an overlay behind a window showed in front of it (+240 against 0, docs/checks.md). From 1.21.11 the quads drawn
+  against that copy draw into a view of the main colour of Luminel's own, closed with the copy and as soon as the
+  target's colour is another texture: 1.21.11's view of a texture keeps a framebuffer for each depth it was drawn
+  against, by the depth's GL name, and keeps it when that depth is deleted, so a copy given the name again was tested as
+  the dead one, a window over an overlay hiding it after the window had gone (`overlay` after `glass`, two plays of
+  three with the items' target read in place; +0 three plays of three, the copy given its GL name back each time in
+  `overlay-flush`). Where no moment after the translucents is handed over (26.3 without its mixin, a shader pack's
   frame) they are drawn right after `quads()`. What it does not do: with Fabulous graphics particles, dropped items,
   clouds and weather, in targets of their own, do not hide an overlay behind them; no additive overlay, no lines, no
-  writing of depth (it would cut later translucents). Rejected: a cap of its own, which hides which batch loses
-  quads; drawing after the GUI.
+  writing of depth (it would cut later translucents). Rejected: a cap of its own, which hides which batch loses quads;
+  drawing after the GUI.
 - **When the light and the quads go on** (17 November 2026, the guide's table in section 7, read from `LevelFrame`, the
   loaders' wiring, `SolidPass` and `Backend.OverlayMoment`). Our renderer lights the opaque world at NeoForge's
   `AFTER_BLOCK_ENTITIES` (1.21.1), `AfterEntities` (1.21.11) and `AfterOpaqueFeatures` (26.1, 26.2), Fabric's

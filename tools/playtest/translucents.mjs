@@ -1,7 +1,7 @@
 // The checks of light on translucent geometry, which the game draws after the lights' first pass: stained glass and
 // water, each lit by the second pass and left as it was with that pass held off; and of a mod's overlay quads, drawn
 // once that geometry is.
-import { must, send } from "../blockpilot.mjs";
+import { must, mustAll, send } from "../blockpilot.mjs";
 import {
   addLight, CAMERA_HEIGHT, change, faceTheWall, FACE_CAMERA_HIGH, fillBlocks, layPad, LIT, onFace, onPad, over,
   photograph, pos, read, readPoints, SETTLE, SPOT, STILL, SURFACE, WALL_EAST, wallBlocks,
@@ -53,6 +53,12 @@ const OVERLAY_OVER_WATER = 0.1;
 // The least an overlay in full view reddens its spot, and the most of that a square under the water keeps.
 const OVERLAY_SHOWN = 150;
 const UNDER_WATER_KEEPS = 0.8;
+// The window the flush overlay check resizes to mid-check, in screen points, which makes the depth's copy again.
+const RESIZED_WINDOW = [800, 450];
+// How long the flush overlay check leaves every frame unlit, past the renderer's five seconds after which it frees its
+// copies, and how far from the pad's centre the dim light that lights frames before hangs, in blocks.
+const UNLIT_FOR = "140t";
+const DIM_LIGHT_OFF = 6;
 function checkGlass(node, start) {
   const centre = layPad(node, start);
   const face = onFace(centre, FACE_CAMERA_HIGH);
@@ -249,6 +255,53 @@ function checkOverlay(node, start) {
       + `+${water.over}, as quads +${water.under}`);
 }
 
+/**
+ * An overlay square lying flush on the pad's face and one on a pool's surface, as a mod's glow lies on a block face:
+ * each shows there, the depth test's tie going to the quad, with Fabulous graphics too, where overlay quads are tested
+ * against the copy of the translucents' depth. Then glass hangs over the pad's spot while the square is drawn there,
+ * and that copy is made again, freed once no frame has been lit for a while, before the glass is taken away; and the
+ * window is resized, which makes the copy and the target's colour again: each time the square shows as before, not
+ * tested against the copy that held the glass, nor drawn into the colour before the resize.
+ */
+function checkOverlayFlush(node, start) {
+  const centre = layPad(node, start);
+  const pool = onPad(centre, -POOL_WEST);
+  const blocks = poolBlocks(pool);
+  const face = onPad(centre, POOL_WEST);
+  const water = over(pool, WATER_SURFACE);
+  const points = { pad: over(face, SURFACE), water: over(water, SURFACE) };
+  const [x, y, z] = face.map(Math.floor);
+  const shade = `${x - 1} ${y + 1} ${z - 1} ${x + 1} ${y + 1} ${z + 1}`;
+  let window = null;
+  try {
+    fillBlocks(node, blocks.rim, "white_concrete");
+    fillBlocks(node, blocks.water, "water");
+    must(node, `camera at ${pos(over(centre, CAMERA_HEIGHT))} look ${pos(centre)}; wait ${WATER_SETTLE}`);
+    const bare = readPoints(node, "luminel:glow off", points, SPOT);
+    const onFace = change(bare, readPoints(node, square(face, "overlay", "up"), points, SPOT), "pad", "r");
+    const onWater = change(bare, readPoints(node, square(water, "overlay", "up"), points, SPOT), "water", "r");
+    fillBlocks(node, shade, "white_stained_glass");
+    readPoints(node, `${addLight("dim", over(onPad(centre, 0, DIM_LIGHT_OFF), 1), "white", 1)}; `
+      + square(face, "overlay", "up"), points, SPOT);
+    must(node, `luminel:light remove dim; wait ${UNLIT_FOR}`);
+    fillBlocks(node, shade, "air");
+    const freed = change(bare, readPoints(node, square(face, "overlay", "up"), points, SPOT), "pad", "r");
+    fillBlocks(node, shade, "white_stained_glass");
+    readPoints(node, square(face, "overlay", "up"), points, SPOT);
+    window = mustAll(node, `luminel:window ${RESIZED_WINDOW.join(" ")}; wait ${SETTLE}`)[0];
+    fillBlocks(node, shade, "air");
+    const resized = change(bare, readPoints(node, square(face, "overlay", "up"), points, SPOT), "pad", "r");
+    expect(onFace >= OVERLAY_SHOWN && onWater >= OVERLAY_SHOWN && freed >= OVERLAY_SHOWN && resized >= OVERLAY_SHOWN,
+      "a mod's overlay square lying flush on a block's face shows there, on the pad and on a pool's surface, and on"
+        + " the pad again once glass hung over it and the depth's copy was freed and made again, or the window resized",
+      `on the pad +${onFace}, on the water +${onWater}; copy made again +${freed}, resized +${resized}`);
+  } finally {
+    const back = window ? `?luminel:window ${window.was_width} ${window.was_height}; ` : "";
+    send(node, `${back}?luminel:glow off; ?luminel:light remove dim; ?server fill ${shade} minecraft:air; `
+      + `?server fill ${blocks.rim} minecraft:air`);
+  }
+}
+
 export const CHECKS = [
   { name: "glass", needs: ["drawing", "own-shading", "translucents"], run: checkGlass,
     about: "a red light tints stained glass, unless the pass over translucents is held off, and the pad once" },
@@ -258,4 +311,6 @@ export const CHECKS = [
     about: "a red light tints a pool's surface, over the floor it lights through the water" },
   { name: "overlay", needs: ["drawing", "after-lights", "no-pack"], run: checkOverlay,
     about: "a mod's overlay quads are hidden behind stained glass and show over water, its other quads under it" },
+  { name: "overlay-flush", needs: ["drawing", "after-lights", "no-pack"], run: checkOverlayFlush,
+    about: "a mod's overlay square lying flush on a block's face shows there, on the pad and on a pool's surface" },
 ];

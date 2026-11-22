@@ -18,7 +18,8 @@ import org.junit.jupiter.api.Test;
 /**
  * The two rules that make the light pass's read of the main colour it draws into defined behind a texture barrier
  * ({@link TextureBarrier}): every read of the scene in the shaders is a texelFetch of the pixel's own texel, and a
- * lit frame readies the scene once, just before the one draw that reads it, each tree's barrier run before that draw.
+ * lit frame readies the scene once, just before the one draw that reads it, each tree's barrier run before that draw;
+ * and the overlay quads alone drawing against the depth's copy, through a view of the main colour closed with it.
  * Read from the shaders this node's jar holds and from the sources, as no GPU is to be had here.
  */
 class SceneReadTest {
@@ -99,6 +100,30 @@ class SceneReadTest {
             "every pass of 1.21.11's binds the samplers its pipeline declares unread");
         assertTrue(unread.contains("unreadTexture") && !unread.contains("sceneView") && !unread.contains("target"),
             "from 26.2 a sampler declared unread, the second pass's scene among them, is bound the fixed texel alone");
+    }
+
+    /**
+     * The overlay quads alone draw against the depth's copy, the one render pass with a depth attachment, and into a
+     * view of the main colour of Luminel's own, closed before the copy and as soon as the target's colour changes, so
+     * the framebuffer 1.21.11's view keeps for the copy's GL name goes with it.
+     */
+    @Test
+    void theOverlayAloneDrawsAgainstTheDepthCopyThroughAViewClosedWithIt() throws IOException {
+        String renderer = Files.readString(
+            sources().resolve("1.21.11/java/dev/luminel/render/DepthLightRenderer.java"));
+        String quadsPass = body(renderer, "private static RenderPass quadsPass(");
+        assertEquals(count(renderer, "OptionalDouble.empty()"), count(quadsPass, "OptionalDouble.empty()"),
+            "the quads' pass is the one render pass with a depth attachment");
+        assertEquals(2, count(renderer, "quadsPass("), "the quads' pass is drawn from one place");
+        String drawQuads = body(renderer, "public void drawQuads(");
+        assertTrue(drawQuads.contains("depth == depthCopyView ? overlayColour(frame.target())")
+            && drawQuads.contains("quadsPass(colour, depth)"),
+            "quads drawn against the depth's copy draw into Luminel's own view of the main colour");
+        String close = body(renderer, "private void closeDepthCopy() {");
+        int view = close.indexOf("closeOverlayColour();");
+        assertTrue(view >= 0 && view < close.indexOf("depthCopy.close()"), "that view is closed before the copy");
+        assertTrue(body(renderer, "public void readyScene(Frame frame) {").contains("dropStaleOverlayColour("),
+            "and as soon as the target's colour is another texture");
     }
 
     /** What is wrong with a use of the scene's sampler at {@code at}, or null for a read of the pixel's own texel. */

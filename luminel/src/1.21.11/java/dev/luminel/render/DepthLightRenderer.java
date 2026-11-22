@@ -118,6 +118,12 @@ public final class DepthLightRenderer implements DepthGpu {
     /** The copy of the target's depth the second pass reads, in the depth's own format; null until first taken. */
     private GpuTexture depthCopy;
     private GpuTextureView depthCopyView;
+    /**
+     * The main colour as overlay quads draw into it against the depth's copy: a view of Luminel's own, closed with the
+     * copy, as 1.21.11's views keep the framebuffer of each depth they were drawn against by its GL name, which a copy
+     * made later may be given again; null while none is kept.
+     */
+    private GpuTextureView overlayColour;
     /** The lightmap the first-person hand is drawn by in a frame a light reaches round the camera; null till then. */
     private GpuTexture handLightmap;
     private GpuTextureView handLightmapView;
@@ -304,6 +310,7 @@ public final class DepthLightRenderer implements DepthGpu {
     /** In place behind the driver's texture barrier where it has one, the copy freed; else copied. */
     @Override
     public void readyScene(Frame frame) {
+        dropStaleOverlayColour(frame.target());
         if (textureBarrier() != null) {
             sceneCopy.close();
             sceneView = frame.target().getColorTextureView();
@@ -703,7 +710,9 @@ public final class DepthLightRenderer implements DepthGpu {
         RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
         *///?}
         GpuBuffer indexBuffer = indices.getBuffer(indexCount);
-        try (RenderPass drawn = quadsPass(frame.target(), depth)) {
+        GpuTextureView colour = depth == depthCopyView ? overlayColour(frame.target())
+            : frame.target().getColorTextureView();
+        try (RenderPass drawn = quadsPass(colour, depth)) {
             setPipeline(drawn, LightPipelines.quads(fogged));
             RenderSystem.bindDefaultUniforms(drawn);
             drawn.setUniform(TRANSFORMS_UNIFORM, transforms);
@@ -726,14 +735,14 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     /** A pass onto the target's colour against a depth of its size, clearing neither. */
-    private static RenderPass quadsPass(RenderTarget target, GpuTextureView depth) {
+    private static RenderPass quadsPass(GpuTextureView colour, GpuTextureView depth) {
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         //? if <26.2 {
-        return encoder.createRenderPass(() -> "Luminel lit quads", target.getColorTextureView(), OptionalInt.empty(),
-            depth, OptionalDouble.empty());
+        return encoder.createRenderPass(() -> "Luminel lit quads", colour, OptionalInt.empty(), depth,
+            OptionalDouble.empty());
         //?} else {
-        /*return encoder.createRenderPass(() -> "Luminel lit quads", target.getColorTextureView(), Optional.empty(),
-            depth, OptionalDouble.empty());
+        /*return encoder.createRenderPass(() -> "Luminel lit quads", colour, Optional.empty(), depth,
+            OptionalDouble.empty());
         *///?}
     }
 
@@ -877,7 +886,31 @@ public final class DepthLightRenderer implements DepthGpu {
         closeDepthCopy();
     }
 
+    /** The view of the main colour overlay quads draw into against the depth's copy, made again for a new target. */
+    private GpuTextureView overlayColour(RenderTarget target) {
+        if (overlayColour == null || overlayColour.texture() != target.getColorTexture()) {
+            closeOverlayColour();
+            overlayColour = RenderSystem.getDevice().createTextureView(target.getColorTexture());
+        }
+        return overlayColour;
+    }
+
+    /** Closes that view at once where the target's colour is no longer its texture, as after a resize. */
+    private void dropStaleOverlayColour(RenderTarget target) {
+        if (overlayColour != null && overlayColour.texture() != target.getColorTexture()) {
+            closeOverlayColour();
+        }
+    }
+
+    private void closeOverlayColour() {
+        if (overlayColour != null) {
+            overlayColour.close();
+            overlayColour = null;
+        }
+    }
+
     private void closeDepthCopy() {
+        closeOverlayColour();
         if (depthCopyView != null) {
             depthCopyView.close();
             depthCopyView = null;
