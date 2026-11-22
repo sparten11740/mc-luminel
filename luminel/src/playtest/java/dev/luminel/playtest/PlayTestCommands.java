@@ -701,7 +701,6 @@ public final class PlayTestCommands {
         return Result.ok(new Fields().put("setting", on ? ON : OFF));
     }
 
-    /** What luminel:coarsedepth answers: the pass reads the depth as a 24-bit buffer's at 3840 by 2054, or as it is. */
     /** What luminel:translucentskip answers: the second pass is left out where it would light nothing, or not. */
     private Result translucentSkip(CommandContext context, Args args) {
         boolean on = args.word("setting").equals(ON);
@@ -709,6 +708,7 @@ public final class PlayTestCommands {
         return Result.ok(new Fields().put("setting", on ? ON : OFF));
     }
 
+    /** What luminel:coarsedepth answers: the pass reads the depth as a 24-bit buffer's at 3840 by 2054, or as it is. */
     private Result coarseDepth(CommandContext context, Args args) {
         boolean on = args.word("setting").equals(ON);
         client.depthLights().coarseDepth(on);
