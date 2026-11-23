@@ -229,7 +229,7 @@ the build: change the example and its copy together, and the guide's prose with 
 
 - `node tools/playtest.mjs [--node <node> | --nodes all] [--smoke] [--keep] [--backend <id>] [--renderer <setup>]
   [--mods <mod,...>] [--ship-shadows off] [--game-fog off] [--surface-grid off] [--face-normals off]
-  [--half-res on|off|auto] [--shots <folder>] [check...]`
+  [--half-res on|off|auto] [--moon-yield on] [--shots <folder>] [check...]`
   plays a node's dev client through Blockpilot
   and says what held; `--list` names each check and what it plays, `--smoke` plays only the smoke checks, naming checks
   plays those. With no client of the node running it starts one with Blockpilot's release (`runClient
@@ -650,7 +650,8 @@ the build: change the example and its copy together, and the guide's prose with 
   (`luminel:surfacegrid off`): the control of `dim-wall`. `--face-normals off` has it shade every surface by the normal
   rebuilt from the depth (`luminel:facenormals off`): the control of `hatching`. `--half-res on` has it shade its first
   pass at half the resolution whatever the window's size, and `off` at full (`luminel:halfres`; `auto`, as players have
-  it, by default).
+  it, by default). `--moon-yield on` has it lower the sky's light on a surface as far as the lights add to it
+  (`luminel:moonyield on`, off as players have it): a prototype for the owner to judge.
 - `--graphics fabulous` plays with Fabulous graphics, which is improved transparency from 1.21.11 (on 26.3 the game's
   order-independent transparency), and `--graphics vulkan` on Vulkan where the version has it (from 26.2); both with
   a comma between them. The run sets them in its `options.txt`, put back with the rest once the client has closed,
@@ -742,6 +743,9 @@ the build: change the example and its copy together, and the guide's prose with 
   as it is; `luminel:halfres on|off|auto`, shading our
   renderer's first pass at half the resolution, every other pixel of every other row, giving the rest the light of
   those round them on their own surface, or at full, or at half only past four million pixels, as players have it;
+  `luminel:moonyield on|off`, having the sky's light on a surface yield to the lights adding to it, keeping
+  sky^2 / (sky^2 + added^2) of itself by luminance, every lit frame in a level with sky light then drawn by the
+  stand-in shader, or keeping it whole;
   `luminel:smooth on|off`, easing the script's lights between ticks or drawing each as
   set; `luminel:pose ship <x,y,z>|none`, having the script's lights follow, from the next frame, the pose of the Sable
   ship whose plot holds that place, in its plot's coordinates, as a mod's own pose may, or no pose (`ShipPose`);

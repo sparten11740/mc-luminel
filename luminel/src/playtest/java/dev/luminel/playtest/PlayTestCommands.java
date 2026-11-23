@@ -328,6 +328,14 @@ public final class PlayTestCommands {
                 + " hatching on a wall can be seen to fail")
             .field("setting", "on or off, as asked")
             .example("luminel:facenormals off"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("moonyield", commands::moonYield)
+            .group(HELP_GROUP)
+            .keyword("setting", ON, OFF)
+            .help("from the next frame has Luminel's own renderer lower the sky's light on a surface as far as the"
+                + " lights add to it, as an eye adapted to them sees it, drawing every lit frame unblended, or keep"
+                + " it whole, as players have it: a prototype to judge")
+            .field("setting", "on or off, as asked")
+            .example("luminel:moonyield on"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("halfres", commands::halfResolution)
             .group(HELP_GROUP)
             .keyword("setting", ON, OFF, AUTO)
@@ -733,6 +741,13 @@ public final class PlayTestCommands {
     private Result faceNormals(CommandContext context, Args args) {
         boolean on = args.word("setting").equals(ON);
         client.depthLights().faceNormals(on);
+        return Result.ok(new Fields().put("setting", on ? ON : OFF));
+    }
+
+    /** What luminel:moonyield answers: the sky's light yields to the lights, or stays whole. */
+    private Result moonYield(CommandContext context, Args args) {
+        boolean on = args.word("setting").equals(ON);
+        client.depthLights().moonYield(on);
         return Result.ok(new Fields().put("setting", on ? ON : OFF));
     }
 

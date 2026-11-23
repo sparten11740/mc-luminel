@@ -87,6 +87,11 @@ public final class LightBlocks {
      * shader's {@code LUMINEL_DEPTH_COARSE}.
      */
     static final int DEPTH_COARSE = 8;
+    /**
+     * The play tests' bit having the sky's light yield to the lights where they add to a surface, drawn by the stand-in
+     * shader; the shader's {@code LUMINEL_MOON_YIELD}.
+     */
+    static final int MOON_YIELD = 16;
 
     /** Writes each light's entry in the shadows' block, as {@link VisibilityVolumes} does. */
     public interface ShadowEntries {

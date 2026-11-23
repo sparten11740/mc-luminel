@@ -212,6 +212,11 @@ float luminelStandInLeft(vec3 scene, LuminelGameLights gameLight, vec3 replaced)
 const float LUMINEL_STAND_IN_GLOWS_FROM = 0.1;
 const float LUMINEL_STAND_IN_GLOWS = 0.2;
 
+// How far a pixel glows by its own light, by how far it shows past white under the game's light (whole, faceShade).
+float luminelGlows(vec3 scene, vec3 whole, float faceShade) {
+    return smoothstep(LUMINEL_STAND_IN_GLOWS_FROM, LUMINEL_STAND_IN_GLOWS, luminelBrightest(scene - whole * faceShade));
+}
+
 // The scene at a pixel with the stand-in blocks' game light changed for their lights'. The blocks' share of the picture
 // is cut as far as the lights replace it (luminelStandInReplaced, luminelStandInScreenedReplaced), so a light as
 // strong as its block's game light replaces it and a weaker one takes out only what it gives back. The rest of the
@@ -228,9 +233,7 @@ vec3 luminelStandInBase(vec3 scene, LuminelGameLights gameLight, float faceShade
     vec3 warm = max(share / brightest, vec3(LUMINEL_STAND_IN_LEAST_HUE));
     vec3 recolour = mix(vec3(1.0), tint.rgb / warm, tint.a);
     vec3 relit = clamp(scene - blocksPart + blocksPart * (1.0 - replaced) * recolour, 0.0, 1.0);
-    float glows = smoothstep(LUMINEL_STAND_IN_GLOWS_FROM, LUMINEL_STAND_IN_GLOWS,
-        luminelBrightest(scene - gameLight.whole * faceShade));
-    return mix(relit, scene, glows);
+    return mix(relit, scene, luminelGlows(scene, gameLight.whole, faceShade));
 }
 
 #endif

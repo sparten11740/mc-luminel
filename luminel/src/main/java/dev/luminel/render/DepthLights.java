@@ -133,6 +133,13 @@ public final class DepthLights implements Backend {
     private boolean faceNormalsOn = true;
     /** Whether the pass reads the depth as coarse as a 24-bit buffer's at 3840 by 2054; the play tests turn it on. */
     private boolean coarseDepth;
+    /** Whether the sky's light is to yield to the lights (moonYields), as the play tests ask. */
+    private boolean moonYieldOn;
+    /**
+     * Whether this frame's sky yields, its lights drawn by the stand-in shader: asked, where lights may stand in, in a
+     * level with sky light to yield.
+     */
+    private boolean moonYields;
     /** When the first pass shades at half the resolution; the play tests hold it on or off. */
     private HalfResolution halfResolution = HalfResolution.AUTO;
     /** Whether the frame last drawn lit its first pass at half the resolution; false for one it lit none of. */
@@ -218,6 +225,7 @@ public final class DepthLights implements Backend {
         GameLightGrid surfaceGrid = surfaces.frame(!lights.isEmpty() && surfaceGridOn, level, camera,
             LevelGameLight.READ_BUDGET_NANOS - (System.nanoTime() - readFrom));
         standInsDrawn = !frame.shaderPack();
+        moonYields = moonYieldOn && standInsDrawn && level != null && level.dimensionType().hasSkyLight();
         standIns = gameLight.standIns(lightGrid != null && standInsDrawn, registry.standInBlocks(),
             registry.standInVersion(), camera);
         if (lights.isEmpty()) {
@@ -386,13 +394,15 @@ public final class DepthLights implements Backend {
 
     /**
      * The second game light texture for a frame's lights: null with no light placed standing in, and the first until
-     * the stand-ins hand theirs over, so such a light leaves its own block's faces alone from its first frame.
+     * the stand-ins hand theirs over, so such a light leaves its own block's faces alone from its first frame; the
+     * first too while the sky yields, which only the stand-in shader draws.
      */
     private DepthGpu.Texture withoutFor(List<? extends DrawnLight> lights) {
         if (standIns != null && standIns.handed(uploadedGameLight)) {
             return withoutTexture;
         }
-        return standInsDrawn && lights.stream().anyMatch(DrawnLight::placedStandingIn) ? gameLightTexture : null;
+        return moonYields || standInsDrawn && lights.stream().anyMatch(DrawnLight::placedStandingIn)
+            ? gameLightTexture : null;
     }
 
     /**
@@ -460,7 +470,7 @@ public final class DepthLights implements Backend {
     private void writeBlocks(Frame frame, int count, boolean markedParticles) {
         int scene = (gameFogOn && !frame.shaderPack() ? LightBlocks.SCENE_FOGGED : 0)
             | (markedParticles ? LightBlocks.SCENE_MARKED : 0) | (faceNormalsOn ? 0 : LightBlocks.NORMALS_REBUILT)
-            | (coarseDepth ? LightBlocks.DEPTH_COARSE : 0);
+            | (coarseDepth ? LightBlocks.DEPTH_COARSE : 0) | (moonYields ? LightBlocks.MOON_YIELD : 0);
         blocks.writeFrame(frameBlock.clear(), frame.target().width, frame.target().height, count,
             gpu.depthZeroToOne(), gpu.farDepth(), frame.shadows(), scene, frame.modelView(), frame.cameraPos(),
             faceShade(false), faceShade(true), tiled, volumes);
@@ -748,6 +758,14 @@ public final class DepthLights implements Backend {
     /** Has the pass read the depth as coarse as a 24-bit buffer's at 3840 by 2054 from the next frame, or as it is. */
     public void coarseDepth(boolean on) {
         coarseDepth = on;
+    }
+
+    /**
+     * Has the sky's light on a surface yield to the lights adding to it from the next frame, as an eye adapted to them
+     * sees it, or keeps it whole.
+     */
+    public void moonYield(boolean on) {
+        moonYieldOn = on;
     }
 
     /** Shades the first pass at half the resolution from the next frame as {@code when} says. */

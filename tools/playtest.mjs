@@ -6,7 +6,7 @@
 //
 //   node tools/playtest.mjs [--node <node> | --nodes all] [--smoke] [--keep] [--backend <id>]
 //     [--renderer <setup>] [--mods <mod,...>] [--graphics <setting,...>] [--ship-shadows off] [--game-fog off]
-//     [--surface-grid off] [--face-normals off] [--half-res on|off|auto]
+//     [--surface-grid off] [--face-normals off] [--half-res on|off|auto] [--moon-yield on]
 //     [--shots <folder>] [--blockpilot-jar <jar>] [--list] [check...]
 //
 // --node plays one node (by default the checked-in one), --nodes all every node Blockpilot has a jar for; --smoke
@@ -16,7 +16,8 @@
 // Sable ships' shadows off, --game-fog off draws the lights unfogged (game-fog's control), --surface-grid off reads
 // surfaces' colours off the picture alone (dim-wall's control), and --face-normals off keeps every normal as rebuilt
 // from the depth (hatching's control), and --half-res holds our renderer to shading at half the resolution or full
-// whatever the window's size (auto, as players have it, by default). --renderer plays under
+// whatever the window's size (auto, as players have it, by default), and --moon-yield on has the sky's light yield to
+// the lights, a prototype for the owner to judge. --renderer plays under
 // a setup of tools/renderers.mjs (sodium, iris:<pack>, ...) and --mods with other mods it pins (sable, create, veil),
 // put into the run folder for the run and taken out once the client has closed; --graphics sets fabulous (Fabulous
 // graphics, 26.3's improved transparency) or vulkan in the run's options.txt likewise, where every run holds off the
@@ -114,6 +115,7 @@ const OPTIONS = {
   "surface-grid": { type: "string", default: "on" },
   "half-res": { type: "string", default: "auto" },
   "face-normals": { type: "string", default: "on" },
+  "moon-yield": { type: "string", default: "off" },
   shots: { type: "string" },
   "blockpilot-jar": { type: "string" },
   list: { type: "boolean" },
@@ -225,9 +227,9 @@ function awaitHeld(node, backend) {
 
 /**
  * Puts everything back as every check starts: no test lights, glow or overlay, the backend as the run asks, lights
- * drawn under a shader pack, shadows on, ships' shadows, the game's fog, the surface grid and block faces' normals as
- * the run asks, the depth read as it is, translucents, particles and the hand lit, smoothing on, the player's own
- * camera and the player where they joined, at midnight.
+ * drawn under a shader pack, shadows on, ships' shadows, the game's fog, the surface grid, block faces' normals and
+ * the sky's yield as the run asks, the depth read as it is, translucents, particles and the hand lit, smoothing on,
+ * the player's own camera and the player where they joined, at midnight.
  */
 function backToStart(node, [x, y, z], backend) {
   send(node, "?luminel:light clear; ?luminel:glow off; ?cmd luminel debug off; ?camera reset");
@@ -237,6 +239,7 @@ function backToStart(node, [x, y, z], backend) {
     + `luminel:quadpull on; luminel:particles on; luminel:hand on; luminel:surfacegrid ${RUN.surfaceGrid}; `
     + `luminel:smooth on; `
     + `luminel:facenormals ${RUN.faceNormals}; luminel:coarsedepth off; luminel:halfres ${RUN.halfRes}; `
+    + `luminel:moonyield ${RUN.moonYield}; `
     + `server tp @p ${x} ${y} ${z} 0 0; wait 5t`);
 }
 
@@ -437,14 +440,15 @@ async function main() {
   RUN.gameFog = options["game-fog"];
   RUN.surfaceGrid = options["surface-grid"];
   RUN.faceNormals = options["face-normals"];
+  RUN.moonYield = options["moon-yield"];
   RUN.halfRes = options["half-res"];
   if (!["on", "off", "auto"].includes(RUN.halfRes)) {
     console.error("--half-res takes on, off or auto");
     return 2;
   }
-  const settings = [RUN.shipShadows, RUN.gameFog, RUN.surfaceGrid, RUN.faceNormals];
+  const settings = [RUN.shipShadows, RUN.gameFog, RUN.surfaceGrid, RUN.faceNormals, RUN.moonYield];
   if (!settings.every((setting) => ["on", "off"].includes(setting))) {
-    console.error("--ship-shadows, --game-fog, --surface-grid and --face-normals take on or off");
+    console.error("--ship-shadows, --game-fog, --surface-grid, --face-normals and --moon-yield take on or off");
     return 2;
   }
   RUN.shots = options.shots ? resolve(options.shots) : null;
