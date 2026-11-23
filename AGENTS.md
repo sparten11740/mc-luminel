@@ -42,9 +42,9 @@ the build: change the example and its copy together, and the guide's prose with 
   for none until it rests, one taken away while drawn keeping its blocks until its fade ends), the game's light without
   such blocks (a torch beside a lamp keeping every level it gives, light round a wall, worked in steps the same) and as
   the client keeps it (only blocks giving off light, the nearest 256, each cluster worked out once and again only once
-  it has rested, a lamp whose chunk arrives looked at in the next frame, the second texture taking each section the
-  first grid uploads in the same frame, lowered, and handed over once written whole, a light taking its blocks over
-  gradually from the frame that texture holds them without them), whether each
+  it has rested, a lamp whose chunk arrives with its light looked at in the next frame, the second texture taking
+  each section the first grid uploads in the same frame, lowered, and handed over once written whole, a light taking
+  its blocks over gradually from the frame that texture holds them without them), whether each
   light is drawn and at what fade (the frame's own, worked out by the game's timer before the frame's lights are
   chosen, as a mod's renderer asks), the moment after the lights as mods are told of it (in the order handed over,
   one that throws dropped and its handle saying so, and none of its quads drawn, one removed no longer called, a quad
@@ -875,7 +875,7 @@ the build: change the example and its copy together, and the guide's prose with 
   at most a millisecond a frame over arrays kept from one cluster to the next, the last finished light shown
   meanwhile, again when its blocks change, and when the game's light changes within 15 blocks of them or a chunk
   arrives there but then at most twice a second, its blocks looked at again in the next frame as a chunk holding one
-  arrives,
+  arrives with its light (`render/LightRules`, watched each frame, as the client takes a chunk's light after it),
   and how far a light has taken its blocks over (`takenOver`: over 150 ms from the frame the second texture first holds
   every section its cluster's light changed without them), which `Frame.standInShare` times the light's fade;
   `lights/BlockCells` packs the blocks the registry and it hand each other;
@@ -1003,7 +1003,8 @@ the build: change the example and its copy together, and the guide's prose with 
   place; Veil's lights keep the full cube, `fullCube`, as Veil's grid counts) and which tint it (a block that colours
   a beacon's beam: stained glass and its panes), `render/LightRules`
   how the light engine lets block light through blocks (what a block gives off, how much it dims, which faces stop
-  it; 26.1 renamed the dimming), `render/BlockSurfaces` how the game draws a block's surface (its model's quads with
+  it; 26.1 renamed the dimming) and whether the client holds a chunk's light yet (1.21.1 asks it by section),
+  `render/BlockSurfaces` how the game draws a block's surface (its model's quads with
   their sprites and tint indices, an image's pixels, the tint at a place; 26.1 moved the models and the tints),
   `render/RegisteredLightsTexture` the texture `luminel:lights` registered in the game's texture manager the first time
   it is written (an RGBA8 texture of the GPU API from 1.21.11, a plain OpenGL one on 1.21.1), `render/DebugLines` the

@@ -50,7 +50,7 @@ public final class StandIns {
 
     /** The level as the stand-ins read it. */
     public interface Level extends LightWithout.Blocks {
-        /** Whether the block's chunk is loaded. */
+        /** Whether the block's chunk is loaded, with its light, which the client takes after the chunk itself. */
         boolean loaded(int x, int z);
     }
 
@@ -139,12 +139,13 @@ public final class StandIns {
     private int version = -1;
     private final int[] cameraSection = new int[3];
     /**
-     * The sections holding a block a light lies in: a change of light in one has the blocks looked at again once the
-     * last look has rested, and its chunk arriving has them looked at in the next frame.
+     * The sections holding a block a light lies in, a change of light in which has the blocks looked at again once the
+     * last look has rested; and the chunk columns of those in the window whose chunk or its light the client lacks,
+     * watched each frame, the blocks looked at again in the next once one has both.
      */
     private final LongOpenHashSet candidateSections = new LongOpenHashSet();
+    private final LongOpenHashSet awaitedColumns = new LongOpenHashSet();
     private boolean lookAgain;
-    private boolean lookNow;
     private long lookedAt;
     /** The blocks stood in for, in ascending order, and as a set. */
     private long[] blocks = BlockCells.NONE;
@@ -176,9 +177,9 @@ public final class StandIns {
 
     /**
      * A frame: looks again at the blocks the placed lights lie in ({@code candidates}, as {@link BlockCells} packs
-     * them) if they, the camera's section, the game's light where one lies or its chunk changed, works on the light
-     * without them, and moves the window, whose slots coming in hold other sections until the first grid uploads them.
-     * {@code now} and {@code clock} are in nanoseconds.
+     * them) if they, the camera's section or the game's light where one lies changed, or the chunk of one awaited has
+     * arrived with its light, works on the light without them, and moves the window, whose slots coming in hold other
+     * sections until the first grid uploads them. {@code now} and {@code clock} are in nanoseconds.
      */
     public void frame(Collection<Long> candidates, int candidatesVersion, Level level, double cameraX, double cameraY,
         double cameraZ, long now, LongSupplier clock) {
@@ -187,11 +188,10 @@ public final class StandIns {
         int[] section = {SectionWindow.sectionOf(cameraX), SectionWindow.sectionOf(cameraY),
             SectionWindow.sectionOf(cameraZ)};
         boolean due = lookAgain && now - lookedAt >= REST_NANOS;
-        if (candidatesVersion != version || due || lookNow || !Arrays.equals(section, cameraSection)) {
+        if (candidatesVersion != version || due || arrived(level) || !Arrays.equals(section, cameraSection)) {
             version = candidatesVersion;
             System.arraycopy(section, 0, cameraSection, 0, section.length);
             lookAgain = false;
-            lookNow = false;
             lookedAt = now;
             look(candidates, level, cameraX, cameraY, cameraZ);
         }
@@ -287,14 +287,8 @@ public final class StandIns {
         }
     }
 
-    /**
-     * Notes a chunk arriving: the blocks are looked at again in the next frame if a light lies in it, and the clusters
-     * whose light reaches its column are worked out again.
-     */
+    /** Notes a chunk arriving: the clusters whose light reaches its column are worked out again. */
     public void chunkArrived(int chunkX, int chunkZ) {
-        for (long section : candidateSections) {
-            lookNow |= BlockCells.x(section) == chunkX && BlockCells.z(section) == chunkZ;
-        }
         for (Cluster cluster : clusters) {
             cluster.stale |= cluster.reachesColumn(chunkX, chunkZ);
         }
@@ -353,6 +347,7 @@ public final class StandIns {
     /** Looks at the blocks the lights lie in again, noting those in range, and gathers clusters anew if they change. */
     private void look(Collection<Long> candidates, Level level, double cameraX, double cameraY, double cameraZ) {
         candidateSections.clear();
+        awaitedColumns.clear();
         inRange.clear();
         LongArrayList giving = new LongArrayList();
         for (long block : candidates) {
@@ -363,7 +358,11 @@ public final class StandIns {
             int sectionY = y >> SectionSlots.SECTION_SHIFT;
             int sectionZ = z >> SectionSlots.SECTION_SHIFT;
             candidateSections.add(sectionKey(sectionX, sectionY, sectionZ));
-            if (!window.holds(sectionX, sectionY, sectionZ) || !level.loaded(x, z)) {
+            if (!window.holds(sectionX, sectionY, sectionZ)) {
+                continue;
+            }
+            if (!level.loaded(x, z)) {
+                awaitedColumns.add(BlockCells.of(sectionX, 0, sectionZ));
                 continue;
             }
             if (LightWithout.gives(level.traits(x, y, z))) {
@@ -383,6 +382,17 @@ public final class StandIns {
             blockSet.addAll(LongArrayList.wrap(nearest));
             gather();
         }
+    }
+
+    /** Whether a chunk column awaited has arrived with its light since the blocks were last looked at. */
+    private boolean arrived(Level level) {
+        for (long column : awaitedColumns) {
+            if (level.loaded(BlockCells.x(column) << SectionSlots.SECTION_SHIFT,
+                BlockCells.z(column) << SectionSlots.SECTION_SHIFT)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Gathers the blocks stood in for into clusters, keeping a cluster of the same blocks as before with its light. */

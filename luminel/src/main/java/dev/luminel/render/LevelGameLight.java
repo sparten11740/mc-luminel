@@ -189,8 +189,10 @@ public final class LevelGameLight implements GameLightGrid.Sections {
 
         @Override
         public boolean loaded(int x, int z) {
-            return level.getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(x),
-                SectionPos.blockToSectionCoord(z)) != null;
+            int chunkX = SectionPos.blockToSectionCoord(x);
+            int chunkZ = SectionPos.blockToSectionCoord(z);
+            return level.getChunkSource().getChunkNow(chunkX, chunkZ) != null
+                && LightRules.lightOn(level, chunkX, chunkZ);
         }
     }
 }

@@ -38,7 +38,7 @@ class StandInsKeptTest {
     private long now;
     private int version;
     private final List<Long> candidates = new ArrayList<>();
-    /** Whether the tests' level has its chunks loaded. */
+    /** Whether the tests' level has its chunks loaded, with their light. */
     private boolean loaded = true;
     private final StandIns standIns = new StandIns();
     /** The first grid, read whole each frame, and both textures as uploaded: each rectangle's place with its texels. */
@@ -253,13 +253,12 @@ class StandInsKeptTest {
     }
 
     @Test
-    void aLampsChunkArrivingHasItStoodInForFromTheNextFrame() {
+    void aLampsChunkArrivingWithItsLightHasItStoodInForFromTheNextFrame() {
         loaded = false;
         candidates(LAMP);
         frames(1);
-        assertFalse(standIns.inRange(new long[] {LAMP}), "its chunk not loaded yet");
+        assertFalse(standIns.inRange(new long[] {LAMP}), "its chunk, or its light, not there yet");
         loaded = true;
-        standIns.chunkArrived(0, 0);
         frames(1);
         assertEquals(1, standIns.standsInFor(new long[] {LAMP}), "looked at again at once, not once a rest is over");
     }
