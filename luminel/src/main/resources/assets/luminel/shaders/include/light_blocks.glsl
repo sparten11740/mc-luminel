@@ -12,9 +12,9 @@
 // this frame's pass carrying LUMINEL_PARTICLE_MARK.
 #define LUMINEL_SCENE_FOGGED 1
 #define LUMINEL_SCENE_MARKED 2
-// The play tests' bits keeping every normal as rebuilt from the depth, having the pass read the depth as a 24-bit
-// buffer holds it at 3840 by 2054 pixels, and having the sky's light yield to the lights (depth_lights.glsl's
-// skyYielded), for the stand-in variant alone.
+// The play tests' bits keeping every normal as rebuilt from the depth, and having the pass read the depth as a 24-bit
+// buffer holds it at 3840 by 2054 pixels; and the bit having the sky's light yield to the lights (depth_lights.glsl's
+// skyYielded), for the stand-in variant alone, set unless the play tests hold it off.
 #define LUMINEL_NORMALS_REBUILT 4
 #define LUMINEL_DEPTH_COARSE 8
 #define LUMINEL_MOON_YIELD 16

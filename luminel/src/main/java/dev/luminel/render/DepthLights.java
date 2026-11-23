@@ -133,8 +133,8 @@ public final class DepthLights implements Backend {
     private boolean faceNormalsOn = true;
     /** Whether the pass reads the depth as coarse as a 24-bit buffer's at 3840 by 2054; the play tests turn it on. */
     private boolean coarseDepth;
-    /** Whether the sky's light is to yield to the lights (moonYields), as the play tests ask. */
-    private boolean moonYieldOn;
+    /** Whether the sky's light is to yield to the lights (moonYields); the play tests hold it off. */
+    private boolean moonYieldOn = true;
     /**
      * Whether this frame's sky yields, its lights drawn by the stand-in shader: asked, where lights may stand in, in a
      * level with sky light to yield.

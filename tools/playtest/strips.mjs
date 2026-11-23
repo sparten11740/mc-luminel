@@ -255,6 +255,6 @@ export const CHECKS = [
     about: "a strip flush in a corner lights both surfaces beside it brightest at the strip" },
   { name: "grey-wall", needs: ["drawing", "own-shading"], run: checkGreyWall,
     about: "a strip on a grey wall, its blocks giving off the game's light, lights the wall by it in its colour" },
-  { name: "gradient", needs: ["drawing"], run: checkGradient,
+  { name: "gradient", needs: ["drawing"], moonWhole: true, run: checkGradient,
     about: "a strip whose colour runs from red to blue lights a wall red, mixed and blue along it, without a step" },
 ];

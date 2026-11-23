@@ -152,10 +152,16 @@ const WALL_GRADIENT_HEIGHTS = [0.6, 2.4];
 const WALL_GRADIENT_SPOT = 0.1;
 const WALL_GRADIENT_INTENSITIES = [1, 0.5];
 const WALL_GRADIENT_BOX = [7, 5, 3];
-// How far the light the piece adds beside each end, the wall less the wall without it and its blocks, may lie from
-// the nearest point's mix in its other colour over its own (blue over red by the red end, red over blue by the blue
-// end). Judged on the wall's whole reading, the moonlit wall's own blue fails it (0.77 by the red end).
+// How far the light the piece adds beside each end shut in from the moon, the wall less the wall without it and its
+// blocks, may lie from the nearest point's mix in its other colour over its own (blue over red by the red end, red
+// over blue by the blue end). Judged on the wall's whole reading, the moonlit wall's own blue fails it (0.77 by the
+// red end). Under the moon, whose light yields to the piece's, the wall reads as shut in plus no more of the moon's
+// light than the wall without the piece shows, to within a reading's flicker, channel by channel.
 const WALL_GRADIENT_WITHIN = 0.1;
+// The most of the moon's light, by luminance, the wall may keep low beside each end of the piece at full intensity,
+// where the piece far outshines it: its reading under the moon less shut in, over the wall without the piece under the
+// moon less shut in. With the moon's light whole (--moon-yield off) it kept 0.85 and 0.88.
+const WALL_GRADIENT_MOON_KEPT = 0.4;
 
 // The provenance check: a stone wall this far north of the pad's centre, its half length and height, in blocks; two
 // runs of strip standing in for light blocks of STRIP_BLOCK_LIGHT, red and cyan, each this long; how far west and east
@@ -1003,6 +1009,30 @@ function leanAt(end, seen) {
   return end === "red" ? seen.b / Math.max(seen.r, 1) : seen.r / Math.max(seen.b, 1);
 }
 
+/** Rec. 709's luminance of a reading's 0-255 channels, or of the difference of two readings. */
+function luminance(seen, less = { r: 0, g: 0, b: 0 }) {
+  return 0.2126 * (seen.r - less.r) + 0.7152 * (seen.g - less.g) + 0.0722 * (seen.b - less.b);
+}
+
+/**
+ * The wall gradient played in one scenery: the wall read without the piece and its blocks, then lit by it standing in
+ * at each intensity, photographed; the readings, by intensity.
+ */
+function wallGradientLit(node, scene, scenery, read) {
+  const dark = read(`wait ${STAND_IN_SETTLE}`);
+  fillBlocks(node, scene.cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
+  const lit = {};
+  for (const intensity of WALL_GRADIENT_INTENSITIES) {
+    lit[intensity] = read(`luminel:light add gradient ${scene.ends} colour=${WALL_GRADIENT_RED} `
+      + `endcolour=${WALL_GRADIENT_BLUE} reach=${STRIP_BLOCK_LIGHT} intensity=${intensity} facing=0,1,0 `
+      + `standin=on; wait ${STAND_IN_SETTLE}`);
+    photograph(node, `wall-gradient-${scenery}-${intensity}`);
+    send(node, "?luminel:light remove gradient");
+  }
+  send(node, `?server fill ${scene.cells} minecraft:air`);
+  return { dark, lit };
+}
+
 function checkWallGradient(node, start) {
   const centre = layPad(node, start);
   const scene = wallGradient(centre);
@@ -1015,35 +1045,43 @@ function checkWallGradient(node, start) {
     seen[channel] - dark[channel]]));
   const points = Object.fromEntries(Object.entries(scene.spots).map(([name, spot]) => [name, spot.at]));
   const read = (steps) => readPointsSteady(node, steps, points, WALL_GRADIENT_SPOT);
-  const play = (scenery, where) => {
-    const dark = read(`wait ${STAND_IN_SETTLE}`);
-    fillBlocks(node, scene.cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
-    for (const intensity of WALL_GRADIENT_INTENSITIES) {
-      const lit = read(`luminel:light add gradient ${scene.ends} colour=${WALL_GRADIENT_RED} `
-        + `endcolour=${WALL_GRADIENT_BLUE} reach=${STRIP_BLOCK_LIGHT} intensity=${intensity} facing=0,1,0 `
-        + `standin=on; wait ${STAND_IN_SETTLE}`);
-      photograph(node, `wall-gradient-${scenery}-${intensity}`);
-      send(node, "?luminel:light remove gradient");
-      for (const [spot, { end, high }] of Object.entries(scene.spots)) {
-        const [lean, mix] = [leanAt(end, added(lit[spot], dark[spot])), leanAt(end, mixed[end])];
-        expect(Math.abs(lean - mix) <= WALL_GRADIENT_WITHIN,
-          `${where}, a piece running red to blue standing in at ${intensity} adds to the wall ${high} up by its `
-            + `${end} end the light of its nearest point`, `${shown(lit[spot])} against ${shown(dark[spot])} `
-            + `without it, its ${end === "red" ? "blue over red" : "red over blue"} ${lean.toFixed(2)} against the `
-            + `mix's ${mix.toFixed(2)} (the wall's own ${leanAt(end, lit[spot]).toFixed(2)})`);
-      }
-    }
-    send(node, `?server fill ${scene.cells} minecraft:air`);
-  };
+  let moonlit;
+  let shut;
   try {
     faceTheWall(node, centre);
-    play("moonlit", "under the moon");
+    moonlit = wallGradientLit(node, scene, "moonlit", read);
     send(node, `?server fill ${scene.box} minecraft:white_concrete hollow`);
-    play("shut", "shut in from the moon");
+    shut = wallGradientLit(node, scene, "shut", read);
   } finally {
     send(node, "?luminel:light remove gradient");
     send(node, `?server fill ${scene.cells} minecraft:air`);
     send(node, `?server fill ${scene.opened} minecraft:air`);
+  }
+  for (const intensity of WALL_GRADIENT_INTENSITIES) {
+    for (const [spot, { end, high }] of Object.entries(scene.spots)) {
+      const lit = shut.lit[intensity][spot];
+      const [lean, mix] = [leanAt(end, added(lit, shut.dark[spot])), leanAt(end, mixed[end])];
+      expect(Math.abs(lean - mix) <= WALL_GRADIENT_WITHIN,
+        `shut in from the moon, a piece running red to blue standing in at ${intensity} adds to the wall ${high} up `
+          + `by its ${end} end the light of its nearest point`, `${shown(lit)} against ${shown(shut.dark[spot])} `
+          + `without it, its ${end === "red" ? "blue over red" : "red over blue"} ${lean.toFixed(2)} against the `
+          + `mix's ${mix.toFixed(2)} (the wall's own ${leanAt(end, lit).toFixed(2)})`);
+      const [kept, moon] = [added(moonlit.lit[intensity][spot], lit), added(moonlit.dark[spot], shut.dark[spot])];
+      expect(["r", "g", "b"].every((channel) => kept[channel] >= -STILL && kept[channel] <= moon[channel] + STILL),
+        `under the moon, the piece at ${intensity} lights the wall ${high} up by its ${end} end as shut in, the moon `
+          + "adding no more than its own light", `${shown(moonlit.lit[intensity][spot])} against ${shown(lit)} shut `
+          + `in, the moon's own ${shown(moon)}`);
+    }
+  }
+  const full = WALL_GRADIENT_INTENSITIES[0];
+  const low = Object.entries(scene.spots).filter(([, { high }]) => high === WALL_GRADIENT_HEIGHTS[0]);
+  for (const [spot, { end, high }] of low) {
+    const [lit, dark] = [moonlit.lit[full][spot], moonlit.dark[spot]];
+    const kept = luminance(lit, shut.lit[full][spot]) / luminance(dark, shut.dark[spot]);
+    expect(kept <= WALL_GRADIENT_MOON_KEPT,
+      `the moon's light yields to the piece at ${full} on the wall ${high} up by its ${end} end, which outshines it`,
+      `${kept.toFixed(2)} of the moon's light kept: ${shown(lit)} against ${shown(shut.lit[full][spot])} shut in, `
+        + `the wall without it ${shown(dark)} against ${shown(shut.dark[spot])}`);
   }
 }
 
@@ -1099,6 +1137,14 @@ function asSettled(seen, settled) {
     && seen[channel] <= settled.most[channel] + STILL);
 }
 
+/**
+ * The least blue of the moon a spot by a strip standing in may keep: the moonlit pad's, or what the strip settled
+ * leaves of it where the moon's light yields to the strip's.
+ */
+function keptBlue(moon, settled) {
+  return Math.min(moon.b, settled.least.b);
+}
+
 /** How far a reading lies outside what a spot read settled, from its least to its most, in its farthest channel. */
 function offSettled(seen, settled) {
   return Math.max(0, ...["r", "g", "b"].map((channel) => Math.max(settled.least[channel] - seen[channel],
@@ -1143,7 +1189,7 @@ function checkWalkIn(node, centre) {
     const near = (row, spot) => Math.hypot(...row.camera.map((at, axis) => at - spots[spot][axis])) <= WALK_NEAR;
     const read = replies.at(-2).rows.flatMap((row) => Object.keys(spots).filter((spot) => row.camera
       && near(row, spot)).map((spot) => ({ spot, seen: row[spot], off: offSettled(row[spot], settled[spot]) })));
-    const bluest = read.every((one) => one.seen.b >= moon[one.spot].b - STILL);
+    const bluest = read.every((one) => one.seen.b >= keptBlue(moon[one.spot], settled[one.spot]) - STILL);
     const redOver = (one) => one.seen.r - Math.max(alone[one.spot].most.r, settled[one.spot].most.r);
     const reddest = read.every((one) => redOver(one) <= STILL);
     const redMost = read.reduce((most, one) => redOver(one) > redOver(most) ? one : most, read[0]);
@@ -1185,7 +1231,8 @@ function checkStandInJump(node, start) {
     for (const [jump, away] of Object.entries(jumps)) {
       const { ticks, unseen, faded, grids } = jumpBack(node, centre, first, spots, moon, away);
       const worst = (spot, channel, pick) => pick(...ticks.map((tick) => tick[spot][channel]));
-      const blueOk = Object.keys(spots).every((spot) => worst(spot, "b", Math.min) >= moon[spot].b - STILL);
+      const blueOk = Object.keys(spots).every((spot) => worst(spot, "b", Math.min)
+        >= keptBlue(moon[spot], settled[spot]) - STILL);
       const redOk = Object.keys(spots).every((spot) => worst(spot, "r", Math.max)
         <= Math.max(alone[spot].most.r, settled[spot].most.r) + STILL);
       const settles = faded.every((tick) => Object.keys(spots).every((spot) => asSettled(tick[spot], settled[spot])));
@@ -1211,7 +1258,7 @@ function checkStandInJump(node, start) {
 export const CHECKS = [
   { name: "stand-in", needs: ["drawing", "stand-ins"], run: checkStandIn,
     about: "a light standing in for its blocks' game light shows in its own colour, not pale over their warm white" },
-  { name: "stand-in-warm", needs: ["drawing", "stand-ins"], run: checkStandInWarm,
+  { name: "stand-in-warm", needs: ["drawing", "stand-ins"], moonWhole: true, run: checkStandInWarm,
     about: "a warm-white light standing in for its blocks' game light reads as warm as that light did" },
   { name: "stand-in-fade", needs: ["drawing", "stand-ins"], run: checkStandInFade,
     about: "a removed stand-in light gives its blocks' warm game light back as it fades, not at once" },
@@ -1241,7 +1288,7 @@ export const CHECKS = [
       + " chase's dark tail as a dark strip would" },
   { name: "wall-gradient", needs: ["drawing", "stand-ins"], run: checkWallGradient,
     about: "a strip running red to blue, standing in, adds to a wall by each end the light of its nearest point,"
-      + " under the moon and shut in" },
+      + " shut in from the moon and under it, where the moon's light yields to it" },
   { name: "stand-in-jump", needs: ["drawing", "stand-ins"], run: checkStandInJump,
     about: "back from a jump away, as a teleport, the pad by a strip standing in reads as settled once it has faded"
       + " in, never paler nor robbed of the moon's blue" },

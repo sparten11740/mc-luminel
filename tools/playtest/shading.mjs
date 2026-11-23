@@ -572,7 +572,7 @@ function checkGlowFog(node, start) {
 export const CHECKS = [
   { name: "overlap", needs: ["drawing", "own-shading"], run: checkOverlap,
     about: "overlapping lights share the headroom the surface has left rather than clip to white" },
-  { name: "strength", needs: ["drawing", "own-shading"], run: checkStrength,
+  { name: "strength", needs: ["drawing", "own-shading"], moonWhole: true, run: checkStrength,
     about: "a lone light keeps its strength on a surface the night already lights, as on a dark room's floor" },
   { name: "surface", needs: ["drawing", "own-shading"], run: checkSurface,
     about: "light takes on a surface's own colour: less on lime wool, little on black, all of it on the white pad" },
@@ -584,7 +584,8 @@ export const CHECKS = [
   { name: "hatching", needs: ["drawing", "own-shading", "own-normals"], run: checkHatching,
     about: "a wall a strip lies on reads smooth, unhatched, with the depth as coarse as NVIDIA's 24 bits at 3840 by"
       + " 2054, as block faces take their axis for their normal" },
-  { name: "turned-entity", needs: ["drawing", "own-shading", "own-normals"], run: checkTurnedEntity,
+  { name: "turned-entity", needs: ["drawing", "own-shading", "own-normals"], moonWhole: true,
+    run: checkTurnedEntity,
     about: "an entity's face turned 30 degrees keeps the normal rebuilt from the depth" },
   { name: "tilted-entity", needs: ["drawing", "own-shading", "own-normals"], run: checkTiltedEntity,
     about: "an entity's face turned 6 degrees, in the air, keeps the normal rebuilt from the depth under a strip lying"

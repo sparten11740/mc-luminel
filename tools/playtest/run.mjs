@@ -15,7 +15,7 @@ export const PLAIN = "plain";
  */
 export const RUN = {
   shots: null, setup: PLAIN, mods: [], graphics: [], shipShadows: "on", gameFog: "on", surfaceGrid: "on",
-  faceNormals: "on", halfRes: "auto", moonYield: "off",
+  faceNormals: "on", halfRes: "auto", moonYield: "on",
 };
 
 /** The backend drawing inside a shader pack that declares Luminel's contract (docs/shader-packs.md). */

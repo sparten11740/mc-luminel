@@ -88,8 +88,8 @@ public final class LightBlocks {
      */
     static final int DEPTH_COARSE = 8;
     /**
-     * The play tests' bit having the sky's light yield to the lights where they add to a surface, drawn by the stand-in
-     * shader; the shader's {@code LUMINEL_MOON_YIELD}.
+     * A bit having the sky's light yield to the lights where they add to a surface, drawn by the stand-in shader,
+     * unless the play tests hold it off; the shader's {@code LUMINEL_MOON_YIELD}.
      */
     static final int MOON_YIELD = 16;
 

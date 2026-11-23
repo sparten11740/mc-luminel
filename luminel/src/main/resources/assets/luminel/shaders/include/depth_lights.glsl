@@ -457,13 +457,10 @@ vec3 luminelDisplayed(vec3 shown) {
     return pow(max(shown, vec3(0.0)), vec3(LUMINEL_DISPLAY_GAMMA));
 }
 
-// A stand-in pixel's base with the sky's light in it yielding to the lights, as an eye adapted to them sees it:
-// skyPart the sky's part of base, mixed the lights screened into it. In the light the screen gives off, the sky's
-// light keeps sky^2 / (sky^2 + added^2) of itself, by luminance against what the lights add: all of it far from them,
-// little under a strong one. It yields no more than leaves the pixel, the lights screened into the lowered base as
-// ever, at least as bright by luminance as without them, whatever their colour against the surface's: a share f
-// lowers each channel by at most f skyPart, the fall growing as more yields, and the lights add mixed (1 - base)
-// and give mixed of the fall back.
+// A stand-in pixel's base, the sky's part of it (skyPart) yielding to the lights screened in (mixed) as an eye adapted
+// to them sees it: by luminance in the light the screen gives off, the sky keeps sky^2 / (sky^2 + added^2) of its
+// light, and yields no more than leaves the pixel as bright as unlit, whatever the lights' colour: a share f lowers a
+// channel by at most f skyPart, of which the lights give mixed back, against the mixed (1 - base) they add.
 vec3 skyYielded(vec3 base, vec3 skyPart, vec3 mixed) {
     vec3 withSky = luminelDisplayed(base);
     vec3 withoutSky = luminelDisplayed(base - skyPart);

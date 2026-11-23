@@ -298,7 +298,7 @@ function checkOwnersRoom(node, start) {
 export const CHECKS = [
   { name: "colours", needs: ["drawing", "own-shading"], run: checkColours,
     about: "six strips of six colours in a closed hall keep their colours, and two run into one another seamlessly" },
-  { name: "steady", needs: ["drawing", "own-shading"], run: checkSteady,
+  { name: "steady", needs: ["drawing", "own-shading"], moonWhole: true, run: checkSteady,
     about: "a light brightening beside a steady one of another colour lowers no channel between them" },
   { name: "owners-room", needs: ["drawing", "own-shading", "stand-ins"], run: checkOwnersRoom,
     about: "in a room with a red, a cyan and an orange run on its floor standing in, each wall takes its nearest run's "

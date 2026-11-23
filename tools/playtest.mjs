@@ -6,7 +6,7 @@
 //
 //   node tools/playtest.mjs [--node <node> | --nodes all] [--smoke] [--keep] [--backend <id>]
 //     [--renderer <setup>] [--mods <mod,...>] [--graphics <setting,...>] [--ship-shadows off] [--game-fog off]
-//     [--surface-grid off] [--face-normals off] [--half-res on|off|auto] [--moon-yield on]
+//     [--surface-grid off] [--face-normals off] [--half-res on|off|auto] [--moon-yield off]
 //     [--shots <folder>] [--blockpilot-jar <jar>] [--list] [check...]
 //
 // --node plays one node (by default the checked-in one), --nodes all every node Blockpilot has a jar for; --smoke
@@ -16,8 +16,8 @@
 // Sable ships' shadows off, --game-fog off draws the lights unfogged (game-fog's control), --surface-grid off reads
 // surfaces' colours off the picture alone (dim-wall's control), and --face-normals off keeps every normal as rebuilt
 // from the depth (hatching's control), and --half-res holds our renderer to shading at half the resolution or full
-// whatever the window's size (auto, as players have it, by default), and --moon-yield on has the sky's light yield to
-// the lights, a prototype for the owner to judge. --renderer plays under
+// whatever the window's size (auto, as players have it, by default), and --moon-yield off keeps the sky's light whole
+// under the lights (wall-gradient's control). --renderer plays under
 // a setup of tools/renderers.mjs (sodium, iris:<pack>, ...) and --mods with other mods it pins (sable, create, veil),
 // put into the run folder for the run and taken out once the client has closed; --graphics sets fabulous (Fabulous
 // graphics, 26.3's improved transparency) or vulkan in the run's options.txt likewise, where every run holds off the
@@ -53,8 +53,9 @@ import * as translucents from "./playtest/translucents.mjs";
 import * as walls from "./playtest/walls.mjs";
 
 /**
- * Every check in the order they play: each `{name, about, run, smoke, needs}`, run with the node, where the player
- * starts and luminel:status as it starts. A smoke check plays on every node; needs are named in {@link NEEDS}.
+ * Every check in the order they play: each `{name, about, run, smoke, needs, moonWhole}`, run with the node, where the
+ * player starts and luminel:status as it starts. A smoke check plays on every node; needs are named in {@link NEEDS};
+ * one judging what a light adds over the moonlit pad against the pad without it plays with the moon's light whole.
  */
 const CHECKS = [start, packs, lights, shading, colours, ranking, walls, translucents, particles, hand, strips, standIns,
   lightFiles, ships, diagnostics].flatMap((topic) => topic.CHECKS);
@@ -115,7 +116,7 @@ const OPTIONS = {
   "surface-grid": { type: "string", default: "on" },
   "half-res": { type: "string", default: "auto" },
   "face-normals": { type: "string", default: "on" },
-  "moon-yield": { type: "string", default: "off" },
+  "moon-yield": { type: "string", default: "on" },
   shots: { type: "string" },
   "blockpilot-jar": { type: "string" },
   list: { type: "boolean" },
@@ -228,10 +229,11 @@ function awaitHeld(node, backend) {
 /**
  * Puts everything back as every check starts: no test lights, glow or overlay, the backend as the run asks, lights
  * drawn under a shader pack, shadows on, ships' shadows, the game's fog, the surface grid, block faces' normals and
- * the sky's yield as the run asks, the depth read as it is, translucents, particles and the hand lit, smoothing on,
- * the player's own camera and the player where they joined, at midnight.
+ * the sky's yield as the run asks (the moon's light whole for a check that asks it), the depth read as it is,
+ * translucents, particles and the hand lit, smoothing on, the player's own camera and the player where they joined,
+ * at midnight.
  */
-function backToStart(node, [x, y, z], backend) {
+function backToStart(node, [x, y, z], backend, moonWhole) {
   send(node, "?luminel:light clear; ?luminel:glow off; ?cmd luminel debug off; ?camera reset");
   midnight(node);
   must(node, `luminel:backend ${backend}; luminel:shaderpacks draw; luminel:shadows on; `
@@ -239,7 +241,7 @@ function backToStart(node, [x, y, z], backend) {
     + `luminel:quadpull on; luminel:particles on; luminel:hand on; luminel:surfacegrid ${RUN.surfaceGrid}; `
     + `luminel:smooth on; `
     + `luminel:facenormals ${RUN.faceNormals}; luminel:coarsedepth off; luminel:halfres ${RUN.halfRes}; `
-    + `luminel:moonyield ${RUN.moonYield}; `
+    + `luminel:moonyield ${moonWhole ? "off" : RUN.moonYield}; `
     + `server tp @p ${x} ${y} ${z} 0 0; wait 5t`);
 }
 
@@ -257,7 +259,7 @@ function leaveWorld(node, held) {
  */
 function runCheck(check, node, startedAt, backend) {
   try {
-    backToStart(node, startedAt, backend);
+    backToStart(node, startedAt, backend, check.moonWhole);
     const status = must(node, "luminel:status");
     const unmet = (check.needs ?? []).find((named) => !NEEDS[named].met(status, node));
     if (unmet) {

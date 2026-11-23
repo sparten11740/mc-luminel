@@ -332,10 +332,10 @@ public final class PlayTestCommands {
             .group(HELP_GROUP)
             .keyword("setting", ON, OFF)
             .help("from the next frame has Luminel's own renderer lower the sky's light on a surface as far as the"
-                + " lights add to it, as an eye adapted to them sees it, drawing every lit frame unblended, or keep"
-                + " it whole, as players have it: a prototype to judge")
+                + " lights add to it, as an eye adapted to them sees it and as players have it, or keep it whole, so"
+                + " that the wall gradient's moon can be seen to stay")
             .field("setting", "on or off, as asked")
-            .example("luminel:moonyield on"));
+            .example("luminel:moonyield off"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("halfres", commands::halfResolution)
             .group(HELP_GROUP)
             .keyword("setting", ON, OFF, AUTO)

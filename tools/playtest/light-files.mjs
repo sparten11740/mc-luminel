@@ -368,8 +368,8 @@ function checkLevelChange(node, start) {
 export const CHECKS = [
   { name: "block-lights", needs: ["drawing"], run: checkBlockLights,
     about: "a resource pack gives a block a light in its colour, read again as the game loads its resources" },
-  { name: "entity-lights", needs: ["drawing"], run: checkEntityLights,
+  { name: "entity-lights", needs: ["drawing"], moonWhole: true, run: checkEntityLights,
     about: "a resource pack gives a held item, an entity and a dropped item lights in its colours, which follow them" },
-  { name: "level-change", needs: ["drawing"], run: checkLevelChange,
+  { name: "level-change", needs: ["drawing"], moonWhole: true, run: checkLevelChange,
     about: "a held item's light from a resource pack comes back after a trip to the nether and back" },
 ];
