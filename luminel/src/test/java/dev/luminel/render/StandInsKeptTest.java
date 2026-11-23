@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
  * nearest first up to the most, each cluster worked out once and again only once a change near it has rested; the
  * second texture taking each section the first grid uploads in the same frame, lowered, and handed over once every slot
  * is written; a light takes its blocks over gradually from the frame that texture holds their sections without them;
- * blocks beyond the grid or the most are out of range.
+ * blocks beyond the grid or the most are out of range, their clusters kept a while with their light and take-over.
  */
 class StandInsKeptTest {
     private static final long LAMP = BlockCells.of(8, 8, 8);
@@ -49,8 +49,9 @@ class StandInsKeptTest {
     private final List<List<Integer>> firstThisFrame = new ArrayList<>();
     private final List<List<Integer>> secondThisFrame = new ArrayList<>();
     private boolean mirroredAlike = true;
-    /** Whether frames upload the textures, as a frame drawing lights does. */
+    /** Whether frames upload the textures, as a frame drawing lights does, and whether the first grid reads lamps. */
     private boolean uploading = true;
+    private boolean readLamps = true;
 
     private final StandIns.Level level = new StandIns.Level() {
         @Override
@@ -117,7 +118,8 @@ class StandInsKeptTest {
 
     /** The tests' level's light, as the first grid reads it: the lamps' near their sections, full sky light. */
     private void readLevel(int sectionX, int sectionY, int sectionZ, byte[] into) {
-        boolean near = Math.abs(sectionY) <= 1 && Math.abs(sectionZ) <= 1 && sectionX >= -1 && sectionX <= LIT_SECTIONS;
+        boolean near = readLamps && Math.abs(sectionY) <= 1 && Math.abs(sectionZ) <= 1 && sectionX >= -1
+            && sectionX <= LIT_SECTIONS;
         for (int block = 0; block < into.length; block++) {
             int x = (sectionX << 4) + (block & 15);
             int y = (sectionY << 4) + (block >> 8);
@@ -261,6 +263,68 @@ class StandInsKeptTest {
         loaded = true;
         frames(1);
         assertEquals(1, standIns.standsInFor(new long[] {LAMP}), "looked at again at once, not once a rest is over");
+    }
+
+    @Test
+    void aClusterOutOfRangeKeepsItsLightAndIsTakenOverAgainOnceHeld() {
+        long[] lamp = {LAMP};
+        frames(WHOLE);
+        candidates(LAMP);
+        frames(20);
+        assertEquals(1F, standIns.takenOver(lamp));
+        framesFrom(5, 300.5);
+        assertEquals(0, standIns.standsInFor(lamp));
+        assertEquals(0F, standIns.takenOver(lamp), "out of range");
+        List<Float> back = new ArrayList<>();
+        for (int frame = 0; frame < WHOLE; frame++) {
+            frames(1);
+            back.add(standIns.takenOver(lamp));
+        }
+        assertEquals(1, standIns.workedOut(), "its light kept, not worked out again");
+        assertEquals(1F, back.get(back.size() - 1));
+        assertTrue(back.stream().allMatch(share -> share == 0F || share == 1F),
+            "taken over again at once as the second texture holds it, no ramp: " + back);
+    }
+
+    @Test
+    void aClusterOutOfRangeIsKeptHalfAMinute() {
+        frames(WHOLE);
+        candidates(LAMP);
+        frames(20);
+        framesFrom(1, 300.5);
+        now += KeptWhileNeeded.NANOS;
+        framesFrom(1, 300.5);
+        frames(WHOLE);
+        assertEquals(2, standIns.workedOut(), "worked out again, its light dropped half a minute after it went");
+    }
+
+    @Test
+    void theClustersOutOfRangeKeptAreTheNearestUpToTheMost() {
+        readLamps = false;
+        List<Long> both = new ArrayList<>(patch(0, 20));
+        both.addAll(patch(200, 10));
+        candidates(both.toArray(Long[]::new));
+        frames(WHOLE);
+        framesFrom(WHOLE, 205.5);
+        int worked = standIns.workedOut();
+        assertEquals(2, worked);
+        framesFrom(2, 1000.5);
+        framesFrom(WHOLE, 205.5);
+        assertEquals(worked, standIns.workedOut(), "the 100 lamps nearer the camera as both went, kept");
+        frames(WHOLE);
+        assertEquals(worked + 1, standIns.workedOut(), "the 200 farther, past the most in all, worked out again");
+    }
+
+    /** Lamps ten deep along z, so many long along x from there, each of level 12: their blocks. */
+    private List<Long> patch(int fromX, int along) {
+        List<Long> blocks = new ArrayList<>();
+        for (int x = fromX; x < fromX + along; x++) {
+            for (int z = 8; z < 18; z++) {
+                blocks.add(BlockCells.of(x, 8, z));
+                lamps.put(BlockCells.of(x, 8, z), 12);
+            }
+        }
+        return blocks;
     }
 
     @Test

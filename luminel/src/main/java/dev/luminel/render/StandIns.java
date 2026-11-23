@@ -12,12 +12,14 @@ import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 
 /**
  * The game's light without the blocks lights stand in for ({@link dev.luminel.api.Light#standingIn}): a second texture
@@ -25,7 +27,8 @@ import java.util.function.LongSupplier;
  * the shader finds their share of each pixel. The nearest {@link #MOST_BLOCKS} giving off light are gathered into
  * clusters whose light may meet, each worked out apart within {@link #WORK_NANOS} a frame, again only as its blocks or
  * the game's light round it change (the latter at most once every {@link #REST_NANOS}), the last finished light shown
- * meanwhile. Each section the first grid uploads goes into the second texture in the same frame, lowered where a
+ * meanwhile; a cluster whose blocks go out of range is kept with its light and its blocks' take-over for when they
+ * come back. Each section the first grid uploads goes into the second texture in the same frame, lowered where a
  * cluster shown dims it, so the two textures never hold different sections.
  */
 public final class StandIns {
@@ -72,6 +75,13 @@ public final class StandIns {
         /** Whether the light is to be worked out again, and when it last was, by the frames' clock. */
         boolean stale = true;
         long finishedAt;
+        /**
+         * Once out of range, when its blocks went, by the frames' clock, and how long they had been taken over then (-1
+         * for not); back in range, how long to count them taken over already once the second texture holds them.
+         */
+        long leftAt;
+        long takenFor = -1;
+        long resumeFor = -1;
 
         Cluster(long[] blocks) {
             this.blocks = blocks;
@@ -153,6 +163,11 @@ public final class StandIns {
     /** The blocks the lights lie in that could be stood in for from where the camera is, as last looked at. */
     private final LongOpenHashSet inRange = new LongOpenHashSet();
     private List<Cluster> clusters = List.of();
+    /**
+     * The clusters worked out whose blocks went out of range, with their light, kept for {@link KeptWhileNeeded#NANOS}
+     * and, the nearest the camera first, up to {@link #MOST_BLOCKS} blocks in all.
+     */
+    private final List<Cluster> away = new ArrayList<>();
     /** The clusters whose light is shown now, and the sections holding any block they dim. */
     private List<Cluster> shown = List.of();
     private LongOpenHashSet loweredSections = new LongOpenHashSet();
@@ -193,8 +208,9 @@ public final class StandIns {
             System.arraycopy(section, 0, cameraSection, 0, section.length);
             lookAgain = false;
             lookedAt = now;
-            look(candidates, level, cameraX, cameraY, cameraZ);
+            look(candidates, level, cameraX, cameraY, cameraZ, now);
         }
+        away.removeIf(cluster -> now - cluster.leftAt > KeptWhileNeeded.NANOS);
         work(level, now, clock);
         lastFrame = now;
         cost.add(clock.getAsLong() - started);
@@ -282,16 +298,18 @@ public final class StandIns {
     /** Notes the game's light changing in a section: the clusters whose light reaches it are worked out again. */
     public void lightChanged(int sectionX, int sectionY, int sectionZ) {
         lookAgain |= candidateSections.contains(sectionKey(sectionX, sectionY, sectionZ));
-        for (Cluster cluster : clusters) {
-            cluster.stale |= cluster.reaches(sectionX, sectionY, sectionZ);
-        }
+        markStale(cluster -> cluster.reaches(sectionX, sectionY, sectionZ));
     }
 
     /** Notes a chunk arriving: the clusters whose light reaches its column are worked out again. */
     public void chunkArrived(int chunkX, int chunkZ) {
-        for (Cluster cluster : clusters) {
-            cluster.stale |= cluster.reachesColumn(chunkX, chunkZ);
-        }
+        markStale(cluster -> cluster.reachesColumn(chunkX, chunkZ));
+    }
+
+    /** Has the clusters, in range or kept out of it, whose light reaches where something changed worked out again. */
+    private void markStale(Predicate<Cluster> reaches) {
+        clusters.forEach(cluster -> cluster.stale |= reaches.test(cluster));
+        away.forEach(cluster -> cluster.stale |= reaches.test(cluster));
     }
 
     /** What the stand-ins' looking, working out and uploading cost the processor a frame of late, in milliseconds. */
@@ -301,10 +319,10 @@ public final class StandIns {
 
     /** What standing in holds and costs, for the renderer's report. */
     public String report() {
-        return String.format(Locale.ROOT, "stand-ins for %d blocks in %d clusters, %d blocks dimmer, worked out %d"
-            + " times, last %.3f ms over %d frames for %d blocks reached; %.3f ms avg, %.3f ms worst a frame",
-            blocks.length, clusters.size(), loweredCount(), workedOut, lastNanos / NANOS_PER_MILLI, lastFrames,
-            lastReached, cost.averageMillis(), cost.mostMillis());
+        return String.format(Locale.ROOT, "stand-ins for %d blocks in %d clusters (%d kept out of range), %d blocks"
+            + " dimmer, worked out %d times, last %.3f ms over %d frames for %d blocks reached; %.3f ms avg, %.3f ms"
+            + " worst a frame", blocks.length, clusters.size(), away.size(), loweredCount(), workedOut,
+            lastNanos / NANOS_PER_MILLI, lastFrames, lastReached, cost.averageMillis(), cost.mostMillis());
     }
 
     /** How many blocks the light shown is dimmer at, for the report. */
@@ -345,7 +363,8 @@ public final class StandIns {
     }
 
     /** Looks at the blocks the lights lie in again, noting those in range, and gathers clusters anew if they change. */
-    private void look(Collection<Long> candidates, Level level, double cameraX, double cameraY, double cameraZ) {
+    private void look(Collection<Long> candidates, Level level, double cameraX, double cameraY, double cameraZ,
+        long now) {
         candidateSections.clear();
         awaitedColumns.clear();
         inRange.clear();
@@ -380,7 +399,8 @@ public final class StandIns {
             blocks = nearest;
             blockSet.clear();
             blockSet.addAll(LongArrayList.wrap(nearest));
-            gather();
+            gather(now);
+            keepNearest(cameraX, cameraY, cameraZ);
         }
     }
 
@@ -395,22 +415,82 @@ public final class StandIns {
         return false;
     }
 
-    /** Gathers the blocks stood in for into clusters, keeping a cluster of the same blocks as before with its light. */
-    private void gather() {
+    /**
+     * Gathers the blocks stood in for into clusters, keeping a cluster of the same blocks as before, or kept out of
+     * range, with its light; a cluster worked out whose blocks went is kept out of range.
+     */
+    private void gather(long now) {
         List<Cluster> before = clusters;
         List<Cluster> gathered = new ArrayList<>();
         for (long[] together : Clusters.of(blocks, MEETING)) {
-            Cluster kept = null;
-            for (Cluster cluster : before) {
-                kept = Arrays.equals(cluster.blocks, together) ? cluster : kept;
+            Cluster kept = same(before, together);
+            if (kept == null) {
+                kept = back(together);
             }
             gathered.add(kept != null ? kept : replacing(new Cluster(together), before));
+        }
+        for (Cluster left : before) {
+            if (left.lowered != null && !gathered.contains(left)) {
+                leave(left, now);
+            }
         }
         clusters = gathered;
         if (working != null && !gathered.contains(working)) {
             working = null;
         }
         show();
+    }
+
+    /** The cluster of exactly those blocks among some, or null. */
+    private static Cluster same(List<Cluster> among, long[] blocks) {
+        for (Cluster cluster : among) {
+            if (Arrays.equals(cluster.blocks, blocks)) {
+                return cluster;
+            }
+        }
+        return null;
+    }
+
+    /** The cluster of exactly those blocks kept out of range, taken back with its light and take-over, or null. */
+    private Cluster back(long[] blocks) {
+        Cluster kept = same(away, blocks);
+        if (kept != null) {
+            away.remove(kept);
+            kept.resumeFor = kept.takenFor;
+        }
+        return kept;
+    }
+
+    /** Keeps a cluster whose blocks went out of range, noting how long they had been taken over. */
+    private void leave(Cluster cluster, long now) {
+        long since = Long.MAX_VALUE;
+        for (long block : cluster.blocks) {
+            since = Math.min(since, shownSince.getOrDefault(block, Long.MAX_VALUE));
+        }
+        cluster.takenFor = since == Long.MAX_VALUE ? -1 : now - since;
+        cluster.leftAt = now;
+        away.add(cluster);
+    }
+
+    /** Keeps of the clusters out of range the nearest the camera, up to {@link #MOST_BLOCKS} blocks in all. */
+    private void keepNearest(double x, double y, double z) {
+        away.sort(Comparator.comparingDouble(cluster -> nearest(cluster.blocks, x, y, z)));
+        int kept = 0;
+        for (int at = 0; at < away.size(); at++) {
+            kept += away.get(at).blocks.length;
+            if (kept > MOST_BLOCKS) {
+                away.subList(at, away.size()).clear();
+            }
+        }
+    }
+
+    /** The square distance from a place to the nearest of some blocks' middles. */
+    private static double nearest(long[] blocks, double x, double y, double z) {
+        double nearest = Double.MAX_VALUE;
+        for (long block : blocks) {
+            nearest = Math.min(nearest, distanceSquared(block, x, y, z));
+        }
+        return nearest;
     }
 
     /** A new cluster showing, until worked out, the light shown for the clusters before that held any of its blocks. */
@@ -513,18 +593,23 @@ public final class StandIns {
         }
         for (Cluster cluster : shown) {
             if (holdsAll(cluster.loweredSections)) {
-                showBlocks(cluster.blocks);
+                showBlocks(cluster);
             }
         }
     }
 
-    /** Counts those of the blocks still waiting shown from this frame. */
-    private void showBlocks(long[] cluster) {
-        for (long block : cluster) {
+    /**
+     * Counts a cluster's blocks still waiting shown from this frame, or for as long as they had been taken over when
+     * they went out of range, should they be back.
+     */
+    private void showBlocks(Cluster cluster) {
+        long since = lastFrame - Math.max(cluster.resumeFor, 0);
+        for (long block : cluster.blocks) {
             if (awaiting.remove(block)) {
-                shownSince.put(block, lastFrame);
+                shownSince.put(block, since);
             }
         }
+        cluster.resumeFor = -1;
     }
 
     /** Whether the second texture holds each of those sections the window holds, lowered as shown now. */
