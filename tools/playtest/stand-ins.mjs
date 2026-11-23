@@ -211,6 +211,9 @@ const JUMP_UP = [87, 50];
 const JUMP_EAST = 300;
 const JUMP_AWAY_TICKS = 60;
 const JUMP_TICKS = 40;
+// How many ticks back the strip may still be fading in and taking its blocks over: its three ticks of fade and the
+// 150 ms of its take-over; from then on the pad must read as settled.
+const JUMP_FADE_TICKS = 6;
 // The sections of the window round the camera the game light's grids keep, 8 a side, as luminel:watch counts them.
 const SECTIONS_IN_WINDOW = 512;
 
@@ -1050,6 +1053,7 @@ function jumpBack(node, centre, first, spots, moon, away) {
   return {
     ticks: unseen < 0 ? [] : rows.slice(unseen),
     unseen: unseen < 0 ? rows.length : unseen,
+    faded: unseen < 0 ? [] : rows.slice(Math.max(unseen, JUMP_FADE_TICKS)),
     grids: `first grid whole by ${at((frame) => frame.grids.startsWith(whole))}, second handed by `
       + `${at((frame) => frame.grids.endsWith(" handed"))} and whole by `
       + `${at((frame) => frame.grids.endsWith(`${whole}handed`))} of ${frames.length}`,
@@ -1073,16 +1077,22 @@ function checkStandInJump(node, start) {
         + `look ${pos([centre[0] + JUMP_EAST, centre[1], centre[2]])} away`,
     };
     for (const [jump, away] of Object.entries(jumps)) {
-      const { ticks, unseen, grids } = jumpBack(node, centre, first, spots, moon, away);
+      const { ticks, unseen, faded, grids } = jumpBack(node, centre, first, spots, moon, away);
       const worst = (spot, channel, pick) => pick(...ticks.map((tick) => tick[spot][channel]));
       const blueOk = Object.keys(spots).every((spot) => worst(spot, "b", Math.min) >= moon[spot].b - STILL);
       const redOk = Object.keys(spots).every((spot) => worst(spot, "r", Math.max)
         <= Math.max(alone[spot].r, settled[spot].r) + STILL);
-      expect(ticks.length > 0 && blueOk && redOk, `back from a jump ${jump}, the pad by a strip standing in never loses`
-        + " the moon's blue nor reads redder than its blocks' light alone or the strip standing in, tick by tick",
+      const off = (tick, spot) => Math.max(...["r", "g", "b"].map((channel) => Math.abs(tick[spot][channel]
+        - settled[spot][channel])));
+      const offs = faded.flatMap((tick) => Object.keys(spots).map((spot) => off(tick, spot)));
+      const furthest = Math.round(Math.max(0, ...offs));
+      expect(ticks.length > 0 && blueOk && redOk && furthest <= STILL, `back from a jump ${jump}, the pad by a strip`
+        + " standing in never loses the moon's blue nor reads redder than its blocks' light alone or the strip standing"
+        + " in, tick by tick, and reads as settled once the strip has faded in",
       Object.keys(spots).map((spot) => `${spot}: blue at least ${Math.round(worst(spot, "b", Math.min))} against the `
         + `moonlit ${Math.round(moon[spot].b)}, red at most ${Math.round(worst(spot, "r", Math.max))} against `
         + `${Math.round(alone[spot].r)} alone and ${Math.round(settled[spot].r)} settled`).join("; ")
+        + `; from the ${JUMP_FADE_TICKS}th tick back a channel ${furthest} off settled at most`
         + `; ${grids}; the end tick by tick once the pad is drawn again, ${unseen} ticks in, `
         + ticks.map((tick) => shown(tick.end)).join(" "));
     }
@@ -1127,8 +1137,8 @@ export const CHECKS = [
     about: "a strip running red to blue, standing in, adds to a wall by each end the light of its nearest point,"
       + " under the moon and shut in" },
   { name: "stand-in-jump", needs: ["drawing", "stand-ins"], run: checkStandInJump,
-    about: "back from a jump away, as a teleport, the pad by a strip standing in reads as settled, neither paler nor"
-      + " robbed of the moon's blue" },
+    about: "back from a jump away, as a teleport, the pad by a strip standing in reads as settled once it has faded"
+      + " in, never paler nor robbed of the moon's blue" },
   { name: "stand-in-first", needs: ["drawing", "stand-ins"], run: checkStandInFirst,
     about: "a light standing in never lights its own block's faces, from the first frame it is placed" },
 ];
