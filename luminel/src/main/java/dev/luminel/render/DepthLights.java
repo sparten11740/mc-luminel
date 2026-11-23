@@ -507,7 +507,9 @@ public final class DepthLights implements Backend {
 
     /**
      * Uploads the sections of the game's light changed since the last frame, or all of a grid made anew; while
-     * stand-ins are kept, drawn or not, each into the second texture too, without their blocks' light.
+     * stand-ins are kept, drawn or not, each into the second texture too, without their blocks' light. Called in every
+     * frame with lights placed, before their blocks are written, even one that then writes none (all behind the
+     * camera), so the textures keep up as the player turns round and the frame's take-over counts what they hold.
      */
     private void uploadGameLight(GameLightGrid grid) {
         if (gameLightTexture == null) {
