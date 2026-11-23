@@ -387,9 +387,12 @@ public final class LuminelCommand<S> {
         return client.depthLights().handSwaps() > 0 ? "lit" : "on, its lightmap unused";
     }
 
-    /** When our renderer shades at half the resolution, and whether the last lit frame was. */
+    /** When our renderer shades at half the resolution, and whether the last lit frame was or the device refused it. */
     private String halfResolutionName() {
         String when = client.depthLights().halfResolution().name().toLowerCase(Locale.ROOT);
+        if (client.depthLights().halfRefused()) {
+            return when + ", refused by the device";
+        }
         return when + (client.depthLights().drewHalf() ? ", in use" : ", not in use");
     }
 

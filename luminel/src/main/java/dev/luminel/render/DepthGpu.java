@@ -86,6 +86,14 @@ public interface DepthGpu {
     void readyScene(Frame frame);
 
     /**
+     * Whether the device refused the target the first pass keeps its pixels in at half the resolution, so that pass
+     * shades at full for the rest of the session.
+     */
+    default boolean halfRefused() {
+        return false;
+    }
+
+    /**
      * Draws the lights' quad into the target's colour, from the blocks written and the textures given; at half the
      * resolution where the pass asks and the shaders for it have loaded, saying whether it did.
      */

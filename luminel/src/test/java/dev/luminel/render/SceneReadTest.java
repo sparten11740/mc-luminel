@@ -101,10 +101,13 @@ class SceneReadTest {
         String newer = Files.readString(sources().resolve("1.21.11/java/dev/luminel/render/DepthLightRenderer.java"));
         String newerFirstPass = body(newer, "public boolean draw(Frame frame, Pass pass) {");
         assertEquals(1, count(newer, "barrierIfInPlace();"), "1.21.11 runs the barrier before its first pass alone");
-        assertTrue(newerFirstPass.indexOf("barrierIfInPlace();") >= 0
-            && newerFirstPass.indexOf("barrierIfInPlace();") < newerFirstPass.indexOf("draw(frame.target()"),
-            "1.21.11 runs the barrier before the draw reading the scene");
+        int newerBarrier = newerFirstPass.indexOf("barrierIfInPlace();");
+        assertTrue(newerBarrier >= 0 && newerBarrier < newerFirstPass.indexOf("drawAtHalf(frame, pass);")
+            && newerBarrier < newerFirstPass.indexOf("drawFirstPass(frame, pass);"),
+            "1.21.11 runs the barrier before the draws reading the scene, at half the resolution or at full");
         assertEquals(1, count(newer, ", sceneView)"), "1.21.11 hands the scene to its first pass alone");
+        assertEquals(1, count(body(newer, "private void drawFirstPass(Frame frame, Pass pass) {"), ", sceneView)"),
+            "1.21.11 hands it over where it draws its first pass, either way");
         assertEquals(1, count(newer, "ShaderContract.SCENE_SAMPLER"), "1.21.11 binds the scene in one place alone");
         String order = body(newer, "private List<RenderPipeline> firstPass(Pass pass) {");
         int keeping = order.indexOf("LightPipelines.half(pass.standIn(), pass.reads(), false)");

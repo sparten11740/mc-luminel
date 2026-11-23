@@ -12,6 +12,7 @@ import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuSampler;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
+import dev.luminel.Luminel;
 import dev.luminel.backend.Frame;
 import dev.luminel.lights.DrawnLight;
 import dev.luminel.render.ShaderContract.Block;
@@ -35,7 +36,6 @@ import org.joml.Vector4f;
 //?} else {
 /*import com.mojang.blaze3d.GpuFormat;
 import com.mojang.blaze3d.PrimitiveTopology;
-import dev.luminel.Luminel;
 import java.util.Optional;
 import org.joml.Vector4f;
 import org.joml.Vector4fc;
@@ -123,6 +123,8 @@ public final class DepthLightRenderer implements DepthGpu {
     private final HalfLightTarget halfLight = new HalfLightTarget();
     /** That target in this frame's first pass at half the resolution; null in a frame at full. */
     private GpuTextureView halfView;
+    /** Whether the device refused that target, so the first pass shades at full for the rest of the session. */
+    private boolean halfRefused;
     /** One texel every sampler a pass declares unread is bound to, so none points at a live target; null until made. */
     private Rgba8 unreadTexture;
     /** The driver's texture barrier ({@link TextureBarrier}), looked up as the scene is first readied, or null. */
@@ -465,14 +467,46 @@ public final class DepthLightRenderer implements DepthGpu {
      */
     @Override
     public boolean draw(Frame frame, Pass pass) {
-        halfView = pass.half() ? halfLight.view(frame.target()) : null;
         barrierIfInPlace();
-        for (RenderPipeline pipeline : firstPass(pass)) {
-            draw(frame.target(), pass, pipeline, null, sceneView);
+        halfView = null;
+        if (pass.half() && !halfRefused) {
+            drawAtHalf(frame, pass);
+        }
+        if (halfView == null) {
+            drawFirstPass(frame, pass);
         }
         //? if <26.1
         drawItems(frame, pass);
         return halfView != null;
+    }
+
+    /**
+     * The first pass at half the resolution, unless the device refuses the half target, as one wrapping the game's to
+     * check or change its calls may refuse a texture it did not make: then said once in the log, and never tried again.
+     */
+    private void drawAtHalf(Frame frame, Pass pass) {
+        try {
+            halfView = halfLight.view(frame.target());
+            drawFirstPass(frame, pass);
+        } catch (RuntimeException refused) {
+            halfView = null;
+            halfRefused = true;
+            halfLight.close();
+            Luminel.LOGGER.warn("The device refused the target of the lights at half the resolution, so they are"
+                + " shaded at full from now on: {}", refused.toString());
+        }
+    }
+
+    /** Draws the first pass, the scene's one reader, by its pipelines in order. */
+    private void drawFirstPass(Frame frame, Pass pass) {
+        for (RenderPipeline pipeline : firstPass(pass)) {
+            draw(frame.target(), pass, pipeline, null, sceneView);
+        }
+    }
+
+    @Override
+    public boolean halfRefused() {
+        return halfRefused;
     }
 
     /**

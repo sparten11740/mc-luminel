@@ -590,10 +590,19 @@ public final class DepthLights implements Backend {
             + (uploadedGameLight == null ? 0 : uploadedGameLight.frameMillis())
             + (uploadedSurfaces == null ? 0 : surfaces.frameMillis()) + (standIns == null ? 0 : standIns.frameMillis());
         String summary = gpu.clock().times().summary(drawCost, work);
-        if (!drewHalf) {
+        String half = halfResolutionNote();
+        if (half == null) {
             return summary;
         }
-        return summary == null ? "half resolution" : summary + ", half resolution";
+        return summary == null ? half : summary + ", " + half;
+    }
+
+    /** What the debug screen says of half the resolution: that the last lit frame was shaded so, or was refused it. */
+    private String halfResolutionNote() {
+        if (drewHalf) {
+            return "half resolution";
+        }
+        return gpu.halfRefused() ? "half resolution refused" : null;
     }
 
     /** Frees the textures, the grids and the volumes as another backend takes over; all are made again when drawn. */
@@ -750,6 +759,11 @@ public final class DepthLights implements Backend {
     /** Whether the frame last drawn lit its first pass at half the resolution. */
     public boolean drewHalf() {
         return drewHalf;
+    }
+
+    /** Whether the device refused the target of half the resolution, so the first pass shades at full from then on. */
+    public boolean halfRefused() {
+        return gpu.halfRefused();
     }
 
     /** Has the game's particles take the lights from the next frame, or leaves them in the game's light alone. */

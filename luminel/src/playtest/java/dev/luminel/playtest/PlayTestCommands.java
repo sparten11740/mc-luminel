@@ -134,7 +134,7 @@ public final class PlayTestCommands {
             .field("copies", "whether Luminel's own renderer holds its copies of the main target, which it frees five"
                 + " seconds after the last lit frame")
             .field("half_res", "when Luminel's own renderer shades its lights at half the resolution (on, off or auto),"
-                + " and whether the frame last lit was drawn so")
+                + " and whether the frame last lit was drawn so, or the device refused it")
             .field("sable", "whether Sable's ships are read: Sable installed beside a companion Luminel reads, and"
                 + " reading them has not failed")
             .field("ships", "how many of Sable's ships the last frame saw near the camera, at most "
@@ -454,7 +454,7 @@ public final class PlayTestCommands {
             .put("worked_out", kept == null ? 0 : kept.workedOut())
             .put("copies", client.depthLights().holdsCopies())
             .put("half_res", client.depthLights().halfResolution().name().toLowerCase(Locale.ROOT)
-                + (client.depthLights().drewHalf() ? ", drawn" : ", not drawn"))
+                + halfDrawn())
             .put("sable", client.sable().on())
             .put("ships", client.sable().near().size())
             .put("ship_grids", client.depthLights().shipGrids().count())
@@ -774,6 +774,14 @@ public final class PlayTestCommands {
         boolean on = args.word("setting").equals(ON);
         client.depthLights().translucentSkip(on);
         return Result.ok(new Fields().put("setting", on ? ON : OFF));
+    }
+
+    /** The status's word on half the resolution: whether the frame last lit was drawn so, or the device refused it. */
+    private String halfDrawn() {
+        if (client.depthLights().halfRefused()) {
+            return ", refused";
+        }
+        return client.depthLights().drewHalf() ? ", drawn" : ", not drawn";
     }
 
     /** What luminel:halfres answers: when the first pass shades at half the resolution. */

@@ -20,9 +20,11 @@ const TIMER_SETTLE = "100t";
 const TIMER_ERROR_MS = 0.05;
 const TIMER_MORE_MS = 0.2;
 // Lines against Luminel's shaders: Veil's, unable to write one out again, compile it or find a uniform (it walks every
-// core shader on 1.21.1), and Luminel's own of a uniform block Veil would warn of.
+// core shader on 1.21.1), Luminel's own of a uniform block Veil would warn of, and its own of a device refusing the
+// target of half the resolution.
 const SHADER_COMPLAINTS = [/Couldn't load vanilla shader from luminel:/, /Failed to recompile vanilla shader: luminel:/,
-  /Shader luminel:\S+ could not find uniform/, /The light shader \S+ has \S+ in a uniform block/];
+  /Shader luminel:\S+ could not find uniform/, /The light shader \S+ has \S+ in a uniform block/,
+  /The device refused the target of the lights at half the resolution/];
 
 /** The pass's average GPU time in ms with a grid of so many lights seen from over them; null while untimed. */
 function passTime(node, [x, y, z], count) {

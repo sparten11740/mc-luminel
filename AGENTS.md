@@ -670,8 +670,9 @@ the build: change the example and its copy together, and the guide's prose with 
   the camera, in a loaded chunk and among the nearest 256 stood in for) and how many stand in for none, `worked_out`,
   how often the game's light without a cluster of such blocks has been worked out, `copies`, whether our renderer holds
   its copies of the main target (freed five seconds after the last lit frame), `half_res`, when it shades its first pass
-  at half the resolution (`on`, `off` or `auto`) and whether the frame last lit was drawn so, `sable`, whether Sable's
-  ships are read, `ships`, how many the last frame saw near the camera, `ship_grids`, how many ships' grids are kept,
+  at half the resolution (`on`, `off` or `auto`) and whether the frame last lit was drawn so or the device refused it,
+  `sable`, whether Sable's ships are read, `ships`, how many the last frame saw near the camera, `ship_grids`, how many
+  ships' grids are kept,
   `ship_blocks`, the blocks that stop light they hold, and `ship_shadows`, whether the blocks of ships
   stop light); `luminel:light add|move <name> <x,y,z> [<x,y,z>] [colour=] [endcolour=] [reach=] [intensity=]
   [facing=] [aim=] [cone=] [standin=on|off]`, a point, a segment, its colour running to `endcolour` at its second end
@@ -1026,7 +1027,8 @@ the build: change the example and its copy together, and the guide's prose with 
   colour by the fog, or its position-colour shader, unfogged), `render/HalfLightTarget` the RGBA16F target a quarter
   the size those keep every other pixel of every other row in (`GpuFormat.RGBA16_FLOAT` from 26.2; before, the API
   naming no such format, a texture OpenGL makes, handed to it as one of its own, never copied or read back, as the API
-  takes it for RGBA8), and
+  takes it for RGBA8; a device refusing it, as one wrapping the game's may, leaves the first pass at full for the
+  session, said once in the log and by the status), and
   `render/QueryPassTimer` and `render/TimestampPassTimer` the pass's clock before and from 26.2. The pass goes on
   after the opaque terrain and entities, and the second pass follows the translucent terrain (NeoForge
   `AfterTranslucentBlocks`; Fabric `END_MAIN` on 1.21.11, `AFTER_TRANSLUCENT_TERRAIN` from 26.1), its depth copied at

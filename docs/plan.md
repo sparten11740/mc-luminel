@@ -1280,6 +1280,14 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   to 7.16 against 16.86 to 17.84 with shadows too (two). The checks played with it held on at the dev window read
   within 2 of 255 of their readings at full, particles aside, which take no part in it; hatching's control, every
   normal rebuilt, hatched 4.30% of the middle at half against 5.65% at full, still past its bar of 2%.
+  A device wrapping the game's to check or change its calls may refuse a texture it did not make, as NeoForge's
+  checking device in development refuses to make its view: the renderer then logs one line and shades the first pass
+  at full for the rest of the session, and the status says half the resolution was refused. Provoked so on 1.21.11
+  NeoForge, the lights drew at full (+52, +42), the log held the one line, and `debug` and `quiet` failed on it.
+  The half target is cleared to nothing before every half pass (a float clear of zeros, so its RGBA8 label plays no
+  part), as the pass lets go of pixels no light reaches and the composite reads a code of 0 as no light: a red light
+  between two others jumping out of reach, uneased, leaves its spot as it read before (57,59,104, lit 72,61,106, three
+  rounds), where with the clear left out the spot keeps the light it had, 72,61,106, and keeps it into the next round.
 
   The figures first given here (+0.35 to +0.58, +0.46 to +0.76, +0.88 to +1.23) were read 10 s after each change
   from the timer's average over its last 120 timed frames, a quarter of a second apart, so each still held 20 s of
