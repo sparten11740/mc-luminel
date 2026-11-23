@@ -31,7 +31,8 @@ import java.util.Set;
  */
 public final class PackPatch {
     /** The patches this jar ships, each one release of a pack, by their files in patches/ beside this class. */
-    private static final List<String> SHIPPED = List.of("photon-v1.4.patch", "makeup-ultra-fast-9.6.patch");
+    private static final List<String> SHIPPED = List.of("photon-v1.4.patch", "makeup-ultra-fast-9.6.patch",
+        "bsl-v10.1.8.patch");
     /** What starts a line of text in a patch, and the same line blank. */
     private static final String TEXT = "| ";
     private static final String BLANK_TEXT = "|";

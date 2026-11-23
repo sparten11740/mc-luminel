@@ -83,19 +83,21 @@ the grid's rectangle, clamped to the edge.
 Luminel for Shader Packs is an optional jar, one per loader, that adds the contract to these releases as Modrinth
 serves them:
 
-| Pack | Release | Where the light is added | Colour space | Scale |
-|---|---|---|---|---|
-| Photon | v1.4 | `get_diffuse_lighting`, with the block light | linear, Rec. 2020 | `blocklight_scale` x 2.0 |
-| MakeUp Ultra Fast | 9.6 | `realLight`, in the solid and water programs | sRGB-encoded | 0.65 |
+| Pack | Release | Where the light is added | Colour space | Scale | Terms |
+|---|---|---|---|---|---|
+| Photon | v1.4 | `get_diffuse_lighting`, with the block light | linear, Rec. 2020 | `blocklight_scale` x 2.0 | changes for personal use, by its licence |
+| MakeUp Ultra Fast | 9.6 | `realLight`, in the solid and water programs | sRGB-encoded | 0.65 | LGPL 3.0 |
+| BSL | v10.1.8 | `GetLighting`, with the block light | linear, Rec. 709 | `BLOCKLIGHT_I`² x 4.4 | changes for personal use, by its Modrinth page (read 23 Nov 2026) |
 
-The scales make a torch-coloured Luminel light look like a torch in that pack. On macOS, Iris runs Photon only with
-`SHADOW`, `CLOUD_SHADOWS`, `SHADOW_COLOR` and `SH_SKYLIGHT` off.
+The scales make a torch-coloured Luminel light look like a torch in that pack. Where BSL greys the dark, Luminel's
+light counts as block light of the same brightness, so its colour stays as vivid as a torch's. On macOS, Iris runs
+Photon only with `SHADOW`, `CLOUD_SHADOWS`, `SHADOW_COLOR` and `SH_SKYLIGHT` off.
 
 The player installs Luminel, Iris and the jar, puts the pack's zip in `shaderpacks` and starts the game. A patched
 copy appears next to it, named after the zip plus " + Luminel"; the zip is never changed, and any other release gets
 no copy, as the log says. Each patch is a small text file that checks the zip's SHA-256, adds Luminel's include and
-edits a few lines found by exact match, carrying none of the pack's code beyond them. Photon's licence allows changes
-for personal use and MakeUp is LGPL 3.0; the copy stays on the player's machine.
+edits a few lines found by exact match, carrying none of the pack's code beyond them. The copy stays on the player's
+machine, as each pack's terms in the table allow.
 
 ## Not yet
 

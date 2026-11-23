@@ -2413,6 +2413,24 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   17 to 19, so a light takes 20 words and the texture 41 rows; the include mixes it in by the stretch's nearest point
   where the header says 3 or more, and reads it only for a stretch, while a version 2 include, stepping by the header's
   words a light, draws such a segment in its first end's colour.
+  BSL v10.1.8 (23 November 2026), whose terms on its Modrinth page allow modifying it for personal use; Complementary
+  Reimagined has no patch, as its licence (1.7, in r5.9.3) counts changing the pack's code outside the use it grants
+  and reserves the rest. BSL lights every surface as it is drawn, through `GetLighting`, which its terrain, block
+  entity, entity, hand, particle, water and translucent programs share, so the light goes on its block-light line there
+  once. BSL multiplies albedo raised to 2.2 by linear light, its block light the square of its chosen colour, so
+  Luminel's linear Rec. 709 light goes in unconverted, scaled by `BLOCKLIGHT_I` squared, as BSL's own block light grows
+  with that setting, times 4.4: on stone bricks at midnight a torch-coloured light of Luminel's (ffa040, reach 8, 0.6
+  over the floor) leaves the floor two blocks off as red as a torch does (114 against 115) and one block off as bright
+  (luminance 129 against 130), but three blocks off dimmer (74 against 96 red), as Luminel's light falls off faster
+  than BSL's light levels and no one scale matches all three. BSL greys what neither the sun nor block light reaches,
+  by the block-light level in its lightmap, which would grey Luminel's colours where no block light is; so that level
+  is raised to the one whose own block light is as bright as Luminel's there, BSL's curve turned round where it is
+  dim, the only levels the greying reads, and held to the lightmap's top, past which the greying, by the square of
+  the level's distance from 1, comes back. BSL hands `GetLighting` no normal for the hand, so the hand program's own
+  vertex normal stands in (taken from its position's derivatives, the hand faced the camera, as BSL rebuilds its
+  position from a biased depth: a light behind the player lit it, one before it never); Voxy's distant terrain, beyond
+  any light's reach, takes none. BSL's files break lines with CRLF, so a patch matches lines without their breaks and
+  writes the file's own back.
 - **Veil**: on 1.21.1, with Veil 4.3 up to 5 installed and Iris not installed at all (Veil adds no buffers whenever the
   mod id iris is loaded, pack or not), Veil's light renderer is a backend too: point lights, a segment as points half
   its reach apart, a facing light as an area light half a block behind it, or nearer where a solid block stands behind

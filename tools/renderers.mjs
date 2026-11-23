@@ -127,12 +127,15 @@ const LOCAL_PACKS = {
 // The pinned packs Luminel for Shader Packs patches, for iris:<pack>+luminel: the options written for the copy, and
 // whether the pack's bloom carries a light's pool past its edge (the bloom check is skipped where not). Photon runs
 // on macOS only with these four off: SH_SKYLIGHT needs compute shaders, and shadows take more samplers than allowed.
+// BSL fogs the edge of what the game draws in the overworld only with its far vanilla fog set to 3, which the fog
+// check's far look needs.
 const PATCHED = {
   photon: {
     options: { SHADOW: "false", CLOUD_SHADOWS: "false", SHADOW_COLOR: "false", SH_SKYLIGHT: "false" },
     blooms: false,
   },
   makeup: { options: {}, blooms: false },
+  bsl: { options: { FAR_VANILLA_FOG: "3" }, blooms: false },
 };
 // What a setup's pack name adds for the patched copy, and what the copy's name adds to the zip's (as PackCopies).
 const PATCHED_SETUP = "+luminel";

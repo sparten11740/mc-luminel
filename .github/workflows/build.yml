@@ -38,7 +38,7 @@ jobs:
       # The releases Luminel for Shader Packs' patches are for, from Modrinth, each checked by its hashes, so that its
       # unit tests write a patched copy from each, and fail where a pinned release has no patch.
       - name: Fetch the packs the patches are for
-        run: node tools/renderers.mjs --fetch photon makeup
+        run: node tools/renderers.mjs --fetch photon makeup bsl
       - name: Build every node
         run: >-
           ./gradlew build -Pluminel.packs.fetched

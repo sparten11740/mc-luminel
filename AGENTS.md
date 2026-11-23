@@ -180,7 +180,7 @@ the build: change the example and its copy together, and the guide's prose with 
   (written beside the zip, the zip untouched, an up-to-date copy kept, a changed patch or include rewriting it,
   another release, a missing anchor, a crafted zip, a folder in the way and a copy that cannot be read each refused
   with a line in the log, the other packs still copied) and the shipped patches, which they also apply to the pinned
-  releases' zips once `node tools/renderers.mjs --fetch photon makeup` has put them in `build/renderers` (skipped
+  releases' zips once `node tools/renderers.mjs --fetch photon makeup bsl` has put them in `build/renderers` (skipped
   otherwise, and failed under `-Pluminel.packs.fetched`, which CI passes once it has fetched them, so a pin moved
   without a patch fails).
 - `node tools/audit.mjs` audits the jars in `build/libs`: one for every node, each with only its own loader's metadata
@@ -208,8 +208,8 @@ the build: change the example and its copy together, and the guide's prose with 
   veil|depth|auto` then holds the pick to one backend or lets it go.
 - CI (`.github/workflows/build.yml`) runs only when the owner asks for it (`workflow_dispatch`: `gh workflow run
   build.yml`), never on a push or pull request, as this private repository's Actions minutes are limited. It builds
-  every node with Luminel for Shader Packs (fetching the pinned Photon and MakeUp first, for its tests), audits the jars
-  and boots each on its server, one job per node.
+  every node with Luminel for Shader Packs (fetching the pinned Photon, MakeUp and BSL first, for its tests), audits the
+  jars and boots each on its server, one job per node.
 - Gradle's toolchains fetch the JDKs; the daemon runs on 25 (`gradle/gradle-daemon-jvm.properties`). The code compiles
   for 21 on 1.21.x and 25 on 26.x, so shared code keeps to Java 21, and `dev.luminel.api` to Java 17.
 
@@ -290,13 +290,14 @@ the build: change the example and its copy together, and the guide's prose with 
   red one, added nearest first, then the colours swapped: drawn back to front the pad reads bluer by 61 with the blue
   above (on 1.21.11 82,26,133 against 112,26,102); drawn in the order added it read -61.
 - `fog` and `bloom` play with the test pack (`--renderer iris:luminel-test`) and the patched packs
-  (`iris:photon+luminel`, `iris:makeup+luminel`); the far look is 190 blocks at 12 chunks (the test pack's pool +127
-  near, 0 far). `bloom` lights a red strip lying on the pad, reach 2, whose bright line blooms where a point's pool,
-  bright over a fifth of its reach since the falloff of 19 November, did not past its reach (+1 of +149), and reads
-  the pad 2.5 off its middle (+26 under the test pack, 0 drawn over its picture). It is skipped where
-  `tools/renderers.mjs` says the pack's bloom never carries a pool past its edge (Photon's is faint, MakeUp's takes only
-  what is nearly white). Both fail with the lights drawn over the pack's picture (`--backend depth`), which neither fog
-  nor bloom touches.
+  (`iris:photon+luminel`, `iris:makeup+luminel`, `iris:bsl+luminel`); the far look is 190 blocks at 12 chunks (the
+  test pack's pool +127 near, 0 far). `bloom` lights a red strip lying on the pad, reach 2, whose bright line blooms
+  where a point's pool, bright over a fifth of its reach since the falloff of 19 November, did not past its reach (+1
+  of +149), and reads the pad 2.5 off its middle (+26 under the test pack, 0 drawn over its picture). It is skipped
+  where `tools/renderers.mjs` says the pack's bloom never carries a pool past its edge (Photon's is faint, MakeUp's
+  takes only what is nearly white, BSL's left the pad +2). BSL fogs that far look in the overworld only with its far
+  vanilla fog at 3, which `iris:bsl+luminel` sets (+152 of +180 kept without it). Both fail with the lights drawn over
+  the pack's picture (`--backend depth`), which neither fog nor bloom touches.
 - `debug` reads the client commands' answers from the log's `[CHAT]` lines, as Blockpilot's message log hears only
   what the server sends; `--shots` keeps the overlay over the capped grid and over a light of each kind.
 - `strength`: the moonlit pad keeps 92% of what the dark room's floor gets (+59 against +64); screened alone, filling
@@ -627,17 +628,17 @@ the build: change the example and its copy together, and the guide's prose with 
   `makeup`, or `luminel-test`, the test pack kept in `testpacks/luminel-test` (CC0): vanilla-like lighting with
   Luminel's lights on its block-light line, a distance fog and a bloom, declaring the contract; Iris bringing the
   Sodium build it requires.
-  `iris:photon+luminel` and `iris:makeup+luminel` bring the pinned pack with Luminel for Shader Packs' jar for the
-  node's loader from `build/libs` (`./gradlew :luminel-packs:assemble` first), select the copy the jar writes beside
-  the pack as the client starts (`photon_v1.4 + Luminel`), and give Photon's copy the options under which Iris runs it
-  on macOS (`SHADOW`, `CLOUD_SHADOWS`, `SHADOW_COLOR` and `SH_SKYLIGHT` off: its sky-light compute pass needs compute
-  shaders, and its deferred lighting more samplers than macOS allows, unless shadows are off); the copy and its
-  options file are taken out with the rest. `--mods <mod,...>` brings other mods the same way, beside any renderer or
-  none: `sable`, Sable 2.0.6 on 1.21.1 NeoForge, which carries its own Veil 4.3.2; `create`, Create 6.0.10 on 1.21.1
-  NeoForge, for the `contraption` check; `veil`, Veil 4.4.2 alone on 1.21.1, whose own spot lights draw Luminel's,
-  never beside `sable`. A run refuses a jar already in `run/mods` of a mod it brings or one that mod carries (a Veil of
-  the node's own beside `sable` or `veil`). A client kept running (`--keep`) is played on again only by a run bringing
-  just what it was started with.
+  `iris:photon+luminel`, `iris:makeup+luminel` and `iris:bsl+luminel` bring the pinned pack with Luminel for Shader
+  Packs' jar for the node's loader from `build/libs` (`./gradlew :luminel-packs:assemble` first), select the copy the
+  jar writes beside the pack as the client starts (`photon_v1.4 + Luminel`), and give Photon's copy the options under
+  which Iris runs it on macOS (`SHADOW`, `CLOUD_SHADOWS`, `SHADOW_COLOR` and `SH_SKYLIGHT` off: its sky-light compute
+  pass needs compute shaders, and its deferred lighting more samplers than macOS allows, unless shadows are off) and
+  BSL's its far vanilla fog at 3, for the fog check; the copy and its options file are taken out with the rest.
+  `--mods <mod,...>` brings other mods the same way, beside any renderer or none: `sable`, Sable 2.0.6 on 1.21.1
+  NeoForge, which carries its own Veil 4.3.2; `create`, Create 6.0.10 on 1.21.1 NeoForge, for the `contraption` check;
+  `veil`, Veil 4.4.2 alone on 1.21.1, whose own spot lights draw Luminel's, never beside `sable`. A run refuses a jar
+  already in `run/mods` of a mod it brings or one that mod carries (a Veil of the node's own beside `sable` or `veil`).
+  A client kept running (`--keep`) is played on again only by a run bringing just what it was started with.
   `tools/renderers.mjs` pins each build on Modrinth by version id and SHA-1 per node (`--list` shows them, `--check`
   asks Modrinth about every pin), downloads it once into `build/renderers`, checks it against Modrinth before every use
   (its SHA-1 must name the pinned version and its SHA-512 match), and copies it into the node's run folder for the run:

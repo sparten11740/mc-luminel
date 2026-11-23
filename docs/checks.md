@@ -2752,3 +2752,51 @@ only at one height; the snap's share stays near none at both.
 Stepped once as `1 - floor((1 - d) * S + 0.5) / S`, relying on the float subtraction for the first rounding, it read
 alike (0.00% and 5.08%, 0.02% and 4.52%), but a compiler may fuse it. The control tests the snap against the depth
 1.21.x's players have; 26.2's own depth hatched 0.01% at the check's distance.
+
+## BSL patched by Luminel for Shader Packs, 23 Nov 2026
+
+How: `./gradlew :luminel-packs:assemble`, then `node tools/playtest.mjs --node <node> --renderer iris:bsl+luminel
+--shots <folder> loads in-world lights packs contract fog bloom room spot`, the same with `--backend depth contract fog`
+as the control, and under plain `iris:bsl` (AGENTS.md, Testing), on the Apple M1 Max with the Sodium and Iris pinned
+for each node (Iris 1.10.8, 1.8.14-beta.1, 1.11.7), BSL v10.1.8's options as they come but its far vanilla fog at 3,
+which the setup sets.
+
+| Node | Lights | `packs`, `contract` | Fog, near and far | Spot under, beside | Room |
+|---|---|---|---|---|---|
+| 1.21.11-neoforge | +177, +104 | pass, pass | +177, +34 | +178, 1 | +166, +155 |
+| 1.21.1-neoforge | +177, +105 | pass, pass | +177, +35 | +177, 1 | +166, +155 |
+| 26.3-fabric | +177, +105 | pass, pass | +177, +34 | +177, 1 | +166, +155 |
+
+The status said `shaderpack`, drawing, on every row. `bloom` is skipped: BSL's bloom left the pad 2.5 blocks off the
+red strip as it was (+2, the strip +171). With its options as they come, BSL's far vanilla fog covers only the Nether
+and the End, and its thin night fog kept the far pool at +152 of +180, which fails the fog check. Under the control,
+the lights drawn over the pack's picture, `contract` fails (backend depth, +33), while its fog held (+33 near, +14
+far), as a light drawn over the picture takes the fogged picture's colour; until the harness waited for a held backend
+with the lights drawn under packs, the control failed before any check, depth never drawing. Under plain BSL nothing is
+drawn by default and, asked for, the lights are drawn over the picture (+33 red, +33 blue); `contract`, `fog` and
+`bloom` are skipped, no pack declaring the contract.
+
+The scale was set by the pixels one, two and three blocks east of a torch and of a light of Luminel's of a torch's
+colour (`ffa040`, reach 8, 0.6 over the floor) in its place, on stone bricks at midnight (the floor unlit 27,49,63):
+the torch 143,128,111, 115,106,96 and 96,91,87; Luminel's at `BLOCKLIGHT_I`² x 4.4 174,121,80, 114,84,72 and
+74,66,69, as red as the torch two blocks off and as bright one block off (luminance 129 against 130). At 0.6 of that
+it read 143 red one block off but 60 three blocks off; at 1.6, 99 three blocks off but 195 one block off.
+
+A bright light: red, reach 8, 1.5 over the white pad, at intensity 1 and three times that (three lights of intensity 1
+in one place, as the API holds a light's to 1). Under it the pad reads 247,112,125 at 1 (redness +180, saturation
+0.55) and 255,157,147 at three (+154, 0.42), two blocks off +148 and +180. Before the level BSL's greying reads was
+held to the lightmap's top, three times read 253,211,231 under the light (+83, 0.17), a pale disc with a hard edge
+where the level passed 2 and the greying came back whole; at 1, and two blocks off, alike to the bit. With the level
+held, `lights` (+177, +104), `contract` (+177) and the room (+166, +155) read as before.
+
+The hand: white wool held, looking north at midnight, a red light of reach 6 at the eye, 1.5 blocks before it and 1.5
+behind, reddens the wool's top by +139, +139 and +42 on 1.21.11 and 1.21.1 NeoForge; the light behind lights the side
+turned to the camera. With its normal taken from its position's derivatives the hand faced the camera: +178, 0 and
++135. The two alike are a mirror, not a flat falloff, which Luminel's has none of: swept along the view from the eye,
+the wool reads +139, +155, +165, +168, +165, +154, +139 and +102 at 0, 0.25, 0.5, 0.75, 1, 1.25, 1.5 and 2 blocks
+ahead, its peak 0.75 ahead, where BSL puts the hand.
+
+Seen (`<node>-iris-bsl+luminel-*.png`, `-calib-*.png`, `-hand*.png`): the pools sit in BSL's teal night grading,
+soft-edged, their middles washing pale as BSL's tone mapping takes a strong red; from 190 blocks the pool is a small red
+dot under the fog. The torch lights a broad pale pool, Luminel's warm light a tighter, more orange one whose middle
+washes pale. Only BSL's own warnings, of extensions macOS's OpenGL lacks, came in the shader logs.
