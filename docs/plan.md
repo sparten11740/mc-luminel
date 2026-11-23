@@ -737,11 +737,14 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   the moonlight rounded the pad's red light; starting soft, the yield is at most 0.65 of what the lights add, and in
   sweeps of one to eight white lights and a strip at noon and midnight, yellow and red concrete under blue lights at
   noon, the pad's red light and a wall lit by a strip, no pixel reads below the unlit picture (docs/checks.md,
-  23 November). Lowering the base needs the unblended write, so every lit frame in a level with sky light is drawn by
-  the stand-in shader: a lit pixel reads the lightmap at sky level 0 at its four corners where its face holds sky
-  light, and the second grid only where a light stands in, 0.1 to 0.3 ms more by the pass's timer on 1.21.11, at
-  the dev window and at 3840 by 2160, full and half resolution. Translucent surfaces, particles and the hand keep the
-  moon whole; a level without sky light, as the Nether, draws as before.
+  23 November). Lowering the base needs the unblended write, so a lit frame is drawn by the stand-in shader while the
+  game light's texture holds sky light anywhere round the camera, each section as last uploaded: a lit pixel reads the
+  lightmap at sky level 0 at its four corners where its face holds sky light, and the second grid only where a light
+  stands in, 0.1 to 0.5 ms more by the pass's timer on 1.21.11 round by round, at the dev window and at 3840 by 2160,
+  full and half resolution, and 0.2 to 0.6 in a closed room whose window holds the sky outside. A frame whose texture
+  holds none, deep underground or in the Nether, draws by the plain shader as before (1.9 to 2.3 ms in a box shutting
+  the sky out of the whole window, against 3.1 to 3.6 by the stand-in shader). Translucent surfaces, particles and the
+  hand keep the moon whole.
 - **A light standing in recolours all of its blocks' game light** (20 November 2026, every tree): what is left of the
   blocks' share was turned to the lights' hue only as far as 8 times each light's falloff, held to 1, which since the
   falloff of 19 November ends about half way to the reach, so past it the leftover came back warm. In a closed hall of

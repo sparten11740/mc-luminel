@@ -2928,3 +2928,24 @@ The pass's time by its timer on 1.21.11, three rounds back to back, on and off i
 light: at the dev window 2.31 to 2.81 ms against 2.14 to 2.32 at midnight, 2.34 to 2.48 against 2.11 to 2.27 at noon,
 and in the closed room 4.05 to 4.36 against 3.75 to 3.90; at 1920 by 1080 screen points (3840 by 2160 pixels) 4.11 to
 4.46 against 4.01 to 4.16 at full resolution and 3.90 to 3.94 against 3.74 to 3.84 at half.
+
+Round by round the yield cost 0.1 to 0.5 ms on the pad and 0.2 to 0.6 in the closed room, whose window round the
+camera holds the sky outside it. A frame is drawn by the stand-in shader only while the game light's texture holds sky
+light somewhere in that window, each section as last uploaded (`moon_yield` in the status). In a box of white concrete
+one block outside the window round a camera in the last block of its section, roofed just over it, the texture holds
+none (`no sky, sky light in 0 of 512 sections`) and the plain shader draws: 1.90 to 2.30 ms with the yield on and 1.88
+to 2.21 with the sky kept whole, against 3.13 to 3.51 and 3.23 to 3.63 with every frame drawn by the stand-in shader
+as before, a build so staged and not kept, three rounds each, played in turn real, staged and real again with no other
+game client running. `moon-gate` walks that camera east out of the box: the
+yield starts as the window takes in the sky outside (`on`, 32 of 512 sections ten blocks on), a lit spot inside stepping
+0.9 a tick at most, and outside the moon yields, the spot's blue 19 against 29 with the moon's light whole. Gated by the
+sections uploaded each frame, a build not kept, the yield stayed off (`no sky`; 29 against 29) and it failed.
+
+`luminel:moonyield off` keeps the moon's light whole on the players' path, the sky's part zeroed in the stand-in
+shader, where it had the frame drawn by the plain shader. On it, on 1.21.11, the seven checks that keep the moon whole
+read: `strength` the pad +59 against the closed floor's +64; `turned-entity` the light lifting the display's red +43;
+`glass-strip` red +33 on clear glass; `glass-doorway` blue +43 to +63 past clear glass; `gradient` red less blue from
+81 to -79 in steps of -2 to 22 against an even 16; `stand-in-warm` 183 169 165 standing in, red 19 over blue, against
+176 162 160 and 16 alone; `entity-lights` the held soul torch's blue over red 81 against 47. `steady`, in the closed
+room, held its red at 131 as the cyan came up; `level-change`, its pad shut in and the yield on, read blue over red 1
+without the torch and 44 with it before the trip to the nether and back from it.

@@ -248,10 +248,10 @@ the build: change the example and its copy together, and the guide's prose with 
   starts.
   The first unmet need skips the check, saying why, but for a backend drawing: its absence fails a plain run, where
   every tree's renderer draws. A check judging what a light adds over the moonlit pad against the pad without it sets
-  `moonWhole` and plays with the moon's light whole (`luminel:moonyield off`): with the moon yielding to the light it
-  would read the moon's withdrawal as part of the light (`strength`, `steady`, `turned-entity`, `glass-strip`,
-  `glass-doorway`, `gradient`, `stand-in-warm`, `entity-lights`, `level-change`). Adding a check is adding it to its
-  topic's module.
+  `moonWhole` and plays with the moon's light whole on the players' path (`luminel:moonyield off`, the sky's part
+  zeroed in the same shader): with the moon yielding to the light it would read the moon's withdrawal as part of the
+  light (`strength`, `turned-entity`, `glass-strip`, `glass-doorway`, `gradient`, `stand-in-warm`, `entity-lights`).
+  Adding a check is adding it to its topic's module.
 - The checks of light read the picture on a white concrete pad at midnight, the daylight cycle off, from a camera ten
   blocks over its centre looking straight down, so no sky is in it: Blockpilot's `pixels name=@x,y,z r=0.3` gives a
   spot's mean colour, and a light's tint there is its channel over the mean of the other two (redness r - (g+b)/2).
@@ -288,10 +288,11 @@ the build: change the example and its copy together, and the guide's prose with 
   blocks wide and the saturation changes at most 0.24 over a block; at reach 8 the falloff of 19 November narrowed the
   band to 1.25 blocks, and with the strongest light setting the colour (fd89b1d, at the falloff before) it was 1.25
   wide, a seam, and it fails.
-- `steady`: a magenta light and a cyan of reach 16 0.75 blocks either side of the pad's centre; as the cyan comes up
-  from a quarter to full, the pad between them loses no channel (red 159 throughout). With the strongest light setting
-  the colour, and with one factor scaling the whole sum (ad8c8bf), its red fell from 174 to 133 at reach 4 before the
-  falloff of 19 November.
+- `steady`: a magenta light and a cyan of reach 16 0.75 blocks either side of the closed room's floor's centre, shut
+  from the moon, whose light yields to the cyan on purpose; as the cyan comes up from a quarter to full, the floor
+  between them loses no channel (red 131 throughout on 1.21.11; 159 on the moonlit pad before the moon yielded). With
+  the strongest light setting the colour, and with one factor scaling the whole sum (ad8c8bf), its red fell from 174 to
+  133 at reach 4 before the falloff of 19 November.
 - `owners-room`: the owner's room as in the stills he chose the falloff and brightness from (docs/plan.md 5): in the
   `colours` hall three runs on the floor, red 1.5 blocks from the west wall, cyan along the middle and orange 1.5 from
   the east wall, standing in for light blocks of level 12 at reach 12; the west, back and east walls, read a block up,
@@ -489,7 +490,8 @@ the build: change the example and its copy together, and the guide's prose with 
   chunk's light coming after the cluster was worked out, the spot past the end held its blocks' warm green ten ticks
   (157 93 121 against 154 81 116). It reports, from `luminel:watch`'s `grids`, the frame the first texture held every
   section back and the second was handed over. Last it walks the camera half a block a tick from 100 blocks past the
-  east end of a run of ten such pieces, five blocks each, to 8 past it, the run coming into the window a section at a
+  east end of a run of ten such pieces, five blocks each, past the grid's 48 so it sees the moon drain from each spot
+  over the grid's fade from 48 to 40 blocks, to 8 past it, the run coming into the window a section at a
   time and its cluster growing, the last section 64 to 79 blocks off with the east end's spot within 40: every tick
   each spot beside a piece within 40 blocks of the camera keeps the moon's blue (as much as the run settled leaves of
   it) and reads no redder than its blocks
@@ -557,7 +559,17 @@ the build: change the example and its copy together, and the guide's prose with 
   states, Create's lectern controller wrapping too. With every block's collision shape stopping light it fails:
   fences, walls, gates and anvils wrapping theirs, a brewing stand and a bell stopping light.
 - `level-change` held before the level fixes too: no frame is drawn in the new level before its first tick here, the
-  case `LevelChangeTest` plays.
+  case `LevelChangeTest` plays. Its pad is shut in from the moon, the yield on: the trip to the nether and back alone
+  turns the sky's yield off and on in a session (blue over red 1 without the torch, 44 with it, before and after).
+- `moon-gate`: a camera 400 blocks east of the start, in the last block of its section each way, in a box of white
+  concrete one block outside the game light's window round it and roofed just over it, so the window holds no sky light
+  (`moon_yield` in the status `no sky, sky light in 0 of 512 sections`); walked east half a block a tick through the
+  box's east wall to 6 past it, past a red light on the floor 25 blocks ahead and one 10 past the wall: as the window
+  takes in the sky outside, the sky's yield starts (`on`) without a lit spot inside stepping more than STILL a tick
+  (0.9), and outside the moon yields every frame, the spot's blue at least STILL under its reading with the moon's
+  light whole (19 against 29). Gated by the sections uploaded each frame rather than every section of the texture as
+  it stands, a build not kept, the yield went off in every frame that uploaded none (`no sky`; 29 against 29), and it
+  fails.
 - `ship-light`: without the placement of lights aboard, the light lies 20 million blocks out and nothing is drawn (+0).
   `ship-cabin`: the floor +77 under the light posed by the ship and given in its plot (+196 before the falloff of 19
   November, when a posed light not known to be aboard read +77). `ship-roof`: the pad under the table 0, past its edge
@@ -661,8 +673,8 @@ the build: change the example and its copy together, and the guide's prose with 
   (`luminel:surfacegrid off`): the control of `dim-wall`. `--face-normals off` has it shade every surface by the normal
   rebuilt from the depth (`luminel:facenormals off`): the control of `hatching`. `--half-res on` has it shade its first
   pass at half the resolution whatever the window's size, and `off` at full (`luminel:halfres`; `auto`, as players have
-  it, by default). `--moon-yield off` has it keep the sky's light whole under the lights (`luminel:moonyield off`):
-  the control of `wall-gradient`'s moon line.
+  it, by default). `--moon-yield off` has it keep the sky's light whole under the lights on the players' path
+  (`luminel:moonyield off`, the sky's part zeroed): the control of `wall-gradient`'s moon line.
 - `--graphics fabulous` plays with Fabulous graphics, which is improved transparency from 1.21.11 (on 26.3 the game's
   order-independent transparency), and `--graphics vulkan` on Vulkan where the version has it (from 26.2); both with
   a comma between them. The run sets them in its `options.txt`, put back with the rest once the client has closed,
@@ -718,6 +730,9 @@ the build: change the example and its copy together, and the guide's prose with 
   how often the game's light without a cluster of such blocks has been worked out, `copies`, whether our renderer holds
   its copies of the main target (freed five seconds after the last lit frame), `half_res`, when it shades its first pass
   at half the resolution (`on`, `off` or `auto`) and whether the frame last lit was drawn so or the device refused it,
+  `moon_yield`, what the sky's light did in the frame last lit (`on`, yielding; `kept`, as `luminel:moonyield off`
+  holds it; `no sky`, the game light's texture holding none round the camera) and how many of the window's sections
+  hold sky light,
   `sable`, whether Sable's ships are read, `ships`, how many the last frame saw near the camera, `ship_grids`, how many
   ships' grids are kept,
   `ship_blocks`, the blocks that stop light they hold, and `ship_shadows`, whether the blocks of ships
@@ -755,7 +770,7 @@ the build: change the example and its copy together, and the guide's prose with 
   renderer's first pass at half the resolution, every other pixel of every other row, giving the rest the light of
   those round them on their own surface, or at full, or at half only past four million pixels, as players have it;
   `luminel:moonyield on|off`, having the sky's light on a surface yield to the lights adding to it, as players have
-  it, or keeping it whole;
+  it, or keeping it whole on the same path, its sky part zeroed;
   `luminel:smooth on|off`, easing the script's lights between ticks or drawing each as
   set; `luminel:pose ship <x,y,z>|none`, having the script's lights follow, from the next frame, the pose of the Sable
   ship whose plot holds that place, in its plot's coordinates, as a mod's own pose may, or no pose (`ShipPose`);
@@ -1177,14 +1192,16 @@ the build: change the example and its copy together, and the guide's prose with 
   first frame to the end of its fade, whatever it has taken over), the pixel stepped back into its surface (a
   sixteenth, or a 32nd for a thin model whose light lies behind its face, `luminelInOwnBlock`),
   keeps its own glow, which no light standing in changes or adds to; a pixel brighter than white would show under the
-  game's light there, as text the game draws full-bright, keeps its picture (`LUMINEL_STAND_IN_GLOWS`). In a level
-  with sky light every lit frame is drawn with `STAND_IN` (`LUMINEL_MOON_YIELD`), as the sky's light yields to the
+  game's light there, as text the game draws full-bright, keeps its picture (`LUMINEL_STAND_IN_GLOWS`). Every lit
+  frame whose game light texture holds sky light anywhere round the camera (`GameLightGrid.showsSky`, each section as
+  last uploaded) is drawn with `STAND_IN` (`LUMINEL_MOON_YIELD`), as the sky's light yields to the
   lights there as an eye adapted to a lamp stops counting the moonlight on what it lights (`skyYielded`): the sky's
   part of a pixel's base, the game's light at its sky level over its light at sky level 0, read at the face's corners
   only where one of its nine blocks holds sky light, keeps sky^2 / (sky^2 + added^2) of itself by luminance in the
-  light the screen gives off, against what the lights add, and no more yields than leaves the pixel, the lights
-  screened in as ever, as bright by luminance as unlit, whatever their colour; the second grid is read only where a
-  light stands in, and a pixel glowing by its own light keeps its sky part (`luminelGlows`). Without a
+  light the screen gives off, against what the lights add, and no more yields than leaves the pixel's luma (the same
+  weights on its encoded values), the lights screened in as ever, at least unlit's, whatever their colour; the second
+  grid is read only where a light stands in, a pixel glowing by its own light keeps its sky part (`luminelGlows`), and
+  the play tests' `LUMINEL_SKY_KEPT` zeroes the sky part on that path. Without a
   shader pack the game's fog is taken
   out of the scene's
   copy first and what the lights change is let through the fog as the surface was, a pixel the fog hides taking
@@ -1310,11 +1327,14 @@ the build: change the example and its copy together, and the guide's prose with 
   light's reach (always under Sodium or Embeddium, whose sections it cannot read; in any other the GL commands are
   flushed there instead, so the GPU starts on the frame), a pixel leaving after two texels of depth unless something
   translucent was drawn there since; such a pixel is shaded as in the first pass, without the surface's colour, the
-  game's light or stand-ins. In a level with sky light the first pass is the stand-in shader's, the sky's light
-  yielding to the lights, a lit pixel reading the lightmap at sky level 0 at its four corners where its face holds sky
-  light (0.1 to 0.3 ms more than the plain shader on the pad back to back, at the dev window and at 3840 by 2160, full
-  and half resolution; 0.2 to 0.3 in a closed room, docs/checks.md). With Fabulous graphics on 1.21.11 the items'
-  target is copied and the quad drawn into it
+  game's light or stand-ins. While the game light's texture holds sky light round the camera the first pass is the
+  stand-in shader's, the sky's light yielding to the lights, a lit pixel reading the lightmap at sky level 0 at its
+  four corners where its face holds sky light: 0.1 to 0.5 ms more than the plain shader on the pad, round by round
+  back to back, at the dev window and at 3840 by 2160, full and half resolution, and 0.2 to 0.6 in the closed room,
+  whose window holds the sky outside. Where it holds none, as deep underground, the plain shader draws, at its cost: in
+  a box shutting the sky out of the whole window 1.9 to 2.3 ms, against 3.1 to 3.6 drawn by the stand-in shader
+  regardless (docs/checks.md). With Fabulous graphics on 1.21.11 the items' target is copied and the quad drawn into
+  it
   once more (read in place, a mod's overlay over water went unshown in some plays, for a reason not known), a pixel it
   holds no item in leaving after one texel (0.03 to 0.09 ms played).
   Particles take the lights in their
