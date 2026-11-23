@@ -466,20 +466,24 @@ the build: change the example and its copy together, and the guide's prose with 
   level 12 on the pad at midnight, the camera taken 87 up and 50 south, the blocks out of the grids' window, and 300
   east with `away`, the pad's chunks gone from the client, each for three seconds, then back over the pad: from the
   first tick the pad is drawn again, 40 ticks keep the moon's blue at the spot 1.5 past the run's end and beside it
-  (124 and 129 at worst against 104 on 1.21.11) and read no redder than its blocks' light alone or the strip settled,
-  within STILL, and from the sixth tick back, past the strip's fade and take-over, within STILL of settled in every
-  channel (at most 162 and 184 red against 160 and 182 settled). Before 23 November both failed by the strip drawn
+  (124 and 129 at worst against 104 on 1.21.11) and read no redder than the most its blocks' light alone or the strip
+  settled read, within STILL, and from the sixth tick back, past the strip's fade and take-over, within STILL of what
+  settled read in every channel (at most 162 and 184 red against 161 and 183 settled), the references read a frame a
+  tick for 20 ticks, as the game's block light flickers in red from tick to tick. Before 23 November both failed by the strip drawn
   over its blocks' warm light: up as its cluster, dropped out of range, was worked out and taken over afresh (170 and
   204 the first tick back, a three-tick ramp), away for seven ticks more while the blocks waited half a second to be
   looked at again; looked at as the chunk came, for nine, the chunk's light coming after it; and on 1.21.1, the next
   chunk's light coming after the cluster was worked out, the spot past the end held its blocks' warm green ten ticks
   (157 93 121 against 154 81 116). It reports, from `luminel:watch`'s `grids`, the frame the first texture held every
   section back and the second was handed over. Last it walks the camera half a block a tick from 100 blocks past the
-  east end of a run of six such pieces, five blocks each, to 8 past it, the run coming into the window a section at a
-  time and its cluster growing: every tick each spot beside a piece within 40 blocks of the camera is held as the
-  jumps are and within STILL of settled (4 off at most on 1.21.11, 3 on 1.21.1). It held when first played, with no
-  change for it: blocks come into the window 48 blocks out at least, past where the grids count, and a block's
-  take-over is carried as its cluster grows.
+  east end of a run of ten such pieces, five blocks each, to 8 past it, the run coming into the window a section at a
+  time and its cluster growing, the last section 64 to 79 blocks off with the east end's spot within 40: every tick
+  each spot beside a piece within 40 blocks of the camera keeps the moon's blue and reads no redder than its blocks
+  alone or the run settled, within STILL (2 under on 1.21.11, as on origin/main, where a block's take-over was carried
+  as its cluster grew too, and 2 over on 1.21.1). With a grown cluster showing no old light meanwhile, its blocks' take-over restarting,
+  planted, it failed by 23 and 25 (209 119 145); with a run of 30 it passed so planted in one world, its last section coming
+  in with every spot past 40. The floor seen from up to 40 off reads up to 8 darker than from the walk's end, which it
+  tells but does not hold.
   `stand-in-item`: a diamond sword in a frame over a run standing in, the item's
   blueness under white +22 to +28 against the wall's +24 to +32 and its green kept 0.47 to 0.50 under red against the
   wall's 0.46 to 0.49; drawn after the lights' first pass, as the game draws items on 1.21.1 and NeoForge's 1.21.11, it

@@ -2849,10 +2849,28 @@ first play 13) at the same cost (stand-ins 0.022 to 0.027 ms a frame on average,
 0.013 to 0.015 ms; 109 frames a second). In `strip-room` the pass with sixteen strips standing in and shadowed took
 1.27 and 1.31 times what it took with neither (1.21.11, 1.21.1), the stand-ins 0.003 ms a frame on the processor.
 
-The walk in (added after review): six strips of five light blocks standing in, the camera stepping half a block a tick
-from 100 blocks past the run's east end to 8 past it, the run coming into the grids' window a section at a time, 48
-blocks out at least. At every tick, each spot beside a piece within 40 blocks of the camera, where the grids count
-wholly, read within 4 of settled on 1.21.11 and 3 on 1.21.1 (192 readings each), keeping the moon's blue and no redder
-than the blocks alone. A growing cluster keeps each block's take-over, as the cluster it replaces covers its blocks
-until it is worked out, and the blocks come in past where the grids count, so nothing a piece crossing the window's
-edge does is seen.
+The walk in (added after review): ten strips of five light blocks standing in, the camera stepping half a block a
+tick from 100 blocks past the run's east end to 8 past it, the run coming into the grids' window a section at a time,
+64 to 79 blocks out on its side. At every tick, each spot beside a piece within 40 blocks of the camera, where the
+grids count wholly, must keep the moon's blue and read no redder than the blocks alone or the run settled, within 5.
+The fault it guards, planted in a change not kept (a cluster grown as more of the run comes in showing no light of
+the cluster it replaces until it is worked out, so its blocks' take-over restarts), failed it on 1.21.11: red 25 over,
+the spot by the east end 209 119 145 against 183 85 129 settled, as the last section came in 38 blocks from that spot,
+falling back over four ticks, and by 23 again once the references were read a frame a tick (below). As committed it
+held by 1 over on 1.21.11, then 2 under, and 2 over on 1.21.1; on origin/main (5f155ef, with the check's read-only
+diagnostics) it held by 1 over, then 2 under, a block's take-over being carried as its cluster grows there already, the
+cluster it replaces covering its blocks until it is worked out. With a run of 30 the walk passed with the fault in
+one world and failed in another: where the sections' edges fell, the last came in with every spot past 40. The spots
+read up to 8 darker from 30 to 40 blocks off than from the walk's end (7 as committed, 8 on origin/main), which the
+check tells; first played with that held to 5 of settled, origin/main failed on it by 7, darker, not paler.
+
+The stand-ins' texture is handed only to a frame drawing the grid they follow: should stand-ins outlive the grid they
+mirror, the frame draws with the first texture alone and no light stands in. The game light keeper drops them in the
+frame the grid lapses, so it is not seen in play; a unit test holds it.
+
+The references are read a frame a tick. The game's block light flickers in red from tick to tick, slowly, and once on
+1.21.1 the end spot read 157 to 159 for twelve ticks back from the jump up against the 154 a 16-frame mean gave settled,
+failing the cap by a hair on code that holds. Read a frame a tick for 20 ticks, as the check reads its own, the blocks
+alone and the strip settled give the most red each may show, and the settled range each channel must lie within: as
+committed the end spot then reads at most 162 against 161 on 1.21.11 and 157 against 156 on 1.21.1, while on origin/main
+the jumps fail by 9 and 11 there and by 20 and 21 beside the strip.
