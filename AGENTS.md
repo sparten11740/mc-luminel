@@ -331,7 +331,9 @@ the build: change the example and its copy together, and the guide's prose with 
   `tilted-entity`: a block display 10 blocks wide turned 6 degrees, in the air, the hatching check's strip lying on its
   face, seen as that wall is: its faces' normals may move at most 0.5% of the middle by 3 (0.00%); snapped by the
   angle alone, wherever the face stood, 31.6% moved, the strip falling behind the flattened face on one side, and it
-  still hatched 2.8%.
+  still hatched 2.8%. Both name their cube's block as the version reads it (from 26.3 by `id`, before by `Name`) and
+  fail where the game logs that it could not read the cube's data: summoned with `Name` on 26.3 the display held air,
+  `turned-entity` reading the grass behind it (+3) and `tilted-entity` holding on the grass alone.
 - `game-fog`: the water's fog ends at 24 blocks with the player out of it, and blindness's runs from 1.25 to 5, so
   the pool is fogged once and not twice. It fails under `--game-fog off` (water +57 from both heights, at noon as
   much far as near).

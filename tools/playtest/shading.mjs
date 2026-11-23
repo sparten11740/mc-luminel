@@ -4,13 +4,14 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { crc32, deflateSync } from "node:zlib";
 import { must, send } from "../blockpilot.mjs";
+import { minecraftAtLeast } from "../nodes.mjs";
 import { loadingResources, testPackFolder, writePackMeta } from "./light-files.mjs";
 import { renderDistance } from "./packs.mjs";
 import {
   addLight, buildRoom, CAMERA_HEIGHT, change, fillBlocks, layPad, layPatch, LIGHT_HEIGHT, LIT, onPad, over, PAD_HALF,
   photograph, pos, read, readPicture, readPoints, ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE, STILL, SURFACE, tint,
 } from "./pad.mjs";
-import { expect, RUN, skip } from "./run.mjs";
+import { expect, loggedSince, logMark, RUN, skip } from "./run.mjs";
 
 // How many warm lights hang together, enough that adding them would clip every channel, and the least a channel must
 // stay below 255 under them.
@@ -131,7 +132,11 @@ const ALPHA_TEXEL = [255, 255, 0, 254];
 const ALPHA_TEXTURE_SIDE = 16;
 const ALPHA_BLUE_KEPT = 0.5;
 // From 26.1 the game draws a block whose texture's alpha falls short of 255 as translucent terrain.
-const LAYERS_BY_TEXTURE = 26;
+const LAYERS_BY_TEXTURE = "26.1";
+// From 26.3 a block state in an entity's data names its block by id, before by Name.
+const STATE_BY_ID = "26.3";
+// What the game logs where it cannot read a summoned entity's data, leaving it unset: a block display then holds air.
+const DATA_REFUSED = "Serialization errors";
 
 /**
  * A blue lamp in a closed room of red wool, east of the start: how much bluer the floor under it turns, and its
@@ -244,7 +249,7 @@ function writeAlphaPack(folder) {
  * surface, in a frame drawing no such particle.
  */
 function checkAlpha(node, start) {
-  if (Number(node.split(".")[0]) >= LAYERS_BY_TEXTURE) {
+  if (minecraftAtLeast(node, LAYERS_BY_TEXTURE)) {
     skip("alpha", "from 26.1 a block whose texture's alpha is under 255 is translucent terrain");
     return;
   }
@@ -386,11 +391,11 @@ function turnedFrom([x, y, z], degrees, out, high = 0) {
 }
 
 /**
- * The summoning of a white cube, its half side so long, turned so many degrees about its middle and standing on a
- * place: the display turns its cube about the cube's corner, which is moved back by the turned half sides east and
+ * The summoning on a node of a white cube, its half side so long, turned so many degrees about its middle and standing
+ * on a place: the display turns its cube about the cube's corner, which is moved back by the turned half sides east and
  * south (north turned, negated).
  */
-function turnedCube(at, degrees, half) {
+function turnedCube(node, at, degrees, half) {
   const quarter = degrees * Math.PI / 360;
   const [ax, , az] = turnedFrom([0, 0, 0], degrees, half);
   const [bx, , bz] = turnedFrom([0, 0, 0], degrees + 90, half);
@@ -398,7 +403,17 @@ function turnedCube(at, degrees, half) {
     + `right_rotation:[0f,0f,0f,1f],translation:[${(bx - ax).toFixed(4)}f,0f,${(bz - az).toFixed(4)}f],`
     + `scale:[${2 * half}f,${2 * half}f,${2 * half}f]}`;
   return `server summon block_display ${at.map((coordinate) => coordinate.toFixed(3)).join(" ")} `
-    + `{block_state:{Name:"minecraft:white_concrete"},transformation:${transformation}}`;
+    + `{block_state:{${minecraftAtLeast(node, STATE_BY_ID) ? "id" : "Name"}:"minecraft:white_concrete"},`
+    + `transformation:${transformation}}`;
+}
+
+/** Throws where the game has logged since the mark that it could not read a summoned entity's data, and why. */
+function mustHaveRead(node, mark) {
+  const logged = loggedSince(node, mark);
+  const refused = logged.findIndex((line) => line.includes(DATA_REFUSED));
+  if (refused >= 0) {
+    throw new Error(`the game could not read the summoned cube's data${logged[refused + 1] ?? ""}`);
+  }
 }
 
 /** How far apart two readings of a spot lie, in their most different channel, 0-255. */
@@ -412,10 +427,12 @@ function checkTurnedEntity(node, start) {
   const middleAt = over(standing, TURNED_HALF);
   const faceAt = turnedFrom(middleAt, TURNED_DEGREES, TURNED_HALF + SURFACE);
   const spots = { face: faceAt };
+  const mark = logMark(node);
   try {
-    must(node, `${turnedCube(standing, TURNED_DEGREES, TURNED_HALF)}; camera at `
+    must(node, `${turnedCube(node, standing, TURNED_DEGREES, TURNED_HALF)}; camera at `
       + `${pos(turnedFrom(middleAt, TURNED_DEGREES, TURNED_CAMERA_OFF, TURNED_CAMERA_HIGH))} look ${pos(faceAt)}`);
     const dark = readPoints(node, "", spots, TURNED_SPOT);
+    mustHaveRead(node, mark);
     const lit = `luminel:light add side ${pos(turnedFrom(middleAt, TURNED_DEGREES + 45, TURNED_LIGHT_OFF))} `
       + `colour=ffffff reach=${TURNED_REACH}`;
     const own = readPoints(node, lit, spots, TURNED_SPOT);
@@ -441,10 +458,12 @@ function checkTiltedEntity(node, start) {
   const [east, high, south] = HATCH_CAMERA;
   const camera = turnedFrom(look, TILTED_DEGREES - Math.atan2(south, east) * 180 / Math.PI, Math.hypot(east, south),
     high);
+  const mark = logMark(node);
   try {
-    must(node, `${turnedCube(standing, TILTED_DEGREES, half)}; luminel:light add strip ${strip(half - 1)} `
+    must(node, `${turnedCube(node, standing, TILTED_DEGREES, half)}; luminel:light add strip ${strip(half - 1)} `
       + `${strip(1 - half)} colour=ffffff reach=${HATCH_REACH} facing=${facing}; camera at ${pos(camera)} `
       + `look ${pos(look)}; wait ${GRIDS_READ}`);
+    mustHaveRead(node, mark);
     const own = middle(node, "luminel:coarsedepth off");
     const rebuilt = middle(node, "luminel:facenormals off");
     const moved = hatchedShare(own, rebuilt);

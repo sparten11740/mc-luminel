@@ -2709,3 +2709,20 @@ wall reads 101 49 48 with all three runs. Each run alone, its blocks alone and s
 100 30 30, the cyan 21 61 61, the orange 26 20 13. The wall's blue is the cyan run's own light, 4 blocks off at reach
 12, by the falloff the owner chose (docs/plan.md 5), not anything standing in adds. The back wall, where all three
 runs end, reads cyan-led, 78 132 122 (the cyan alone 38 131 131, the red 79 29 29, the orange 79 49 17).
+
+## Block displays on 26.3, 23 Nov 2026
+
+The night's round failed `turned-entity` on 26.3 NeoForge, the light lifting the cube's red +3 against +43 on 26.2
+NeoForge, 26.1.2 Fabric and 1.21.11 Fabric. It was not the order 26.3 draws in: its code draws a block display's block
+where 26.2's does, the cutout block item sheet, which does not blend, putting it in the feature frame's solid phase,
+drawn before the lights go on at the start of the transparency part, as items, item displays and falling blocks are. The
+cube was not drawn at all: 26.3 names a block state's block by `id` (its properties by `properties`), before by `Name`,
+so `{block_state:{Name:"minecraft:white_concrete"}}` failed to decode ("Serialization errors ... No key id" in the log),
+the display held air, and the check read the grass behind it; `tilted-entity` held on that grass alone. Named by `id`,
+26.3 NeoForge read the face 45,46,84 dark and 88,90,125 lit, +43, and `tilted-entity` 0.00%. A row of white concrete,
+each lit by a white light of reach 3 south of it, raised red from 42 to 98 on a block display, 42 to 69 on an item
+display, 35 to 62 on a falling block and 37 to 64 on a placed block, none of it under `luminel:backend none`. Both
+checks now name the block as the version reads it and fail where the game logs that it could not read the cube's data:
+with `Name` on 26.3 `turned-entity` could not finish ("the game could not read the summoned cube's data: Failed to
+decode value ..."). With the fix, 26.3 NeoForge held both and `--smoke`, and 26.3 Fabric and 26.2 NeoForge held both
+(+43, 0.00%).

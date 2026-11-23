@@ -38,6 +38,14 @@ export function nodeProperties(node) {
   return readProperties(join(nodeDir(node), "gradle.properties"));
 }
 
+/** Whether a node's Minecraft version is the one given or later, as "26.3" against 26.2 or 1.21.11. */
+export function minecraftAtLeast(node, version) {
+  const have = nodeProperties(node).minecraft_version.split(".").map(Number);
+  const want = version.split(".").map(Number);
+  const differs = [...have.keys(), ...want.keys()].find((at) => (have[at] ?? 0) !== (want[at] ?? 0));
+  return differs === undefined || (have[differs] ?? 0) > (want[differs] ?? 0);
+}
+
 /** The library's id, name and version. */
 export function treeProperties() {
   return readProperties(join(TREE, "gradle.properties"));
