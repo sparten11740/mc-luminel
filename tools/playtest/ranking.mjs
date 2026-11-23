@@ -1,9 +1,9 @@
 // The checks of which lights are drawn when there are more than the backend takes, and of the commands saying why.
-import { must, send } from "../blockpilot.mjs";
+import { must, mustHear, send } from "../blockpilot.mjs";
 import {
   addLight, CAMERA_HEIGHT, change, layPad, LIGHT_HEIGHT, LIT, onPad, over, PAD_HALF, photograph, pos, read, SETTLE,
 } from "./pad.mjs";
-import { expect, logMark, loggedSince, RUN } from "./run.mjs";
+import { expect, RUN } from "./run.mjs";
 
 // The cap check's grid round the player: how many lights past the backend's cap, their spacing and reach in blocks,
 // small enough to light nothing of the pad.
@@ -19,9 +19,8 @@ const SIGHT_REACH = 3.5;
 const DIM = "010101";
 const DIM_BELOW = 0.5;
 const DIM_REACH = 0.5;
-// The owner the script's lights are placed as, and what the game's log puts before each chat line.
+// The owner the script's lights are placed as.
 const SCRIPT_OWNER = "luminel-test";
-const CHAT = "[CHAT] ";
 
 function checkCap(node, start) {
   const centre = layPad(node, start);
@@ -55,12 +54,9 @@ function checkSight(node, start) {
     `${drawn} drawn of at most ${max}, the light in sight's spot +${rise}`);
 }
 
-/** Runs a client command and gives the chat lines it answered, from the log: Blockpilot hears only the server's. */
+/** Runs a client command and gives the chat lines it answered. */
 function chat(node, command) {
-  const mark = logMark(node);
-  must(node, `cmd ${command}; wait 5t`);
-  return loggedSince(node, mark).filter((line) => line.includes(CHAT))
-    .map((line) => line.slice(line.indexOf(CHAT) + CHAT.length));
+  return mustHear(node, `cmd ${command}; wait 5t`);
 }
 
 /** Keeps a screenshot of the debug overlay over a red point, a green strip facing up and a yellow spot aimed down. */

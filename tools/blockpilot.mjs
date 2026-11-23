@@ -15,14 +15,19 @@ export function launcher(node) {
   return join(runDir(node), "blockpilot", "blockpilot");
 }
 
-/** Runs a script of Blockpilot commands on a node's client; its replies, one per command. */
-export function send(node, script, seconds = REPLY_SECONDS) {
+/** Runs a script of Blockpilot commands on a node's client; its replies, one per command, and the game's events. */
+function reply(node, script, seconds = REPLY_SECONDS) {
   const done = spawnSync(launcher(node), ["--json", "--timeout", String(seconds), script],
     { encoding: "utf8", maxBuffer: 1 << 28 });
   if (done.status === 2 || done.error || !done.stdout.trim()) {
     throw new GameGone(`could not reach the game: ${done.stderr || done.error}`);
   }
-  return JSON.parse(done.stdout).results;
+  return JSON.parse(done.stdout);
+}
+
+/** Runs a script of Blockpilot commands on a node's client; its replies, one per command. */
+export function send(node, script, seconds) {
+  return reply(node, script, seconds).results;
 }
 
 /** Runs a script that must answer ok throughout; the last reply. */
@@ -32,8 +37,19 @@ export function must(node, script, seconds) {
 
 /** Runs a script that must answer ok throughout; every reply, a step each. */
 export function mustAll(node, script, seconds) {
-  const replies = send(node, script, seconds);
-  const failed = replies.find((reply) => reply.ok === false);
+  return okThroughout(script, send(node, script, seconds));
+}
+
+/** Runs a script that must answer ok throughout; the lines the chat window showed meanwhile, client commands' too. */
+export function mustHear(node, script, seconds) {
+  const { results, events } = reply(node, script, seconds);
+  okThroughout(script, results);
+  return (events ?? []).filter((event) => event.event === "chat").map((event) => event.text);
+}
+
+/** A script's replies, thrown as an error where one step failed. */
+function okThroughout(script, replies) {
+  const failed = replies.find((step) => step.ok === false);
   if (failed) {
     throw new Error(`${script}: ${failed.err} ${failed.arg ?? ""}`);
   }

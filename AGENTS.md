@@ -302,8 +302,8 @@ the build: change the example and its copy together, and the guide's prose with 
   takes only what is nearly white, BSL's left the pad +2). BSL fogs that far look in the overworld only with its far
   vanilla fog at 3, which `iris:bsl+luminel` sets (+152 of +180 kept without it). Both fail with the lights drawn over
   the pack's picture (`--backend depth`), which neither fog nor bloom touches.
-- `debug` reads the client commands' answers from the log's `[CHAT]` lines, as Blockpilot's message log hears only
-  what the server sends; `--shots` keeps the overlay over the capped grid and over a light of each kind.
+- `debug` reads the client commands' answers from Blockpilot's `! chat` events, which carry every line the chat window
+  shows; `--shots` keeps the overlay over the capped grid and over a light of each kind.
 - `strength`: the moonlit pad keeps 92% of what the dark room's floor gets (+59 against +64); screened alone, filling
   only the headroom the moonlight leaves, it kept under 80%.
 - `surface`: with each light keeping its own colour on every surface, the lime reddened at least as much as the pad and
