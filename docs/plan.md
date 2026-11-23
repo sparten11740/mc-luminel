@@ -2489,7 +2489,12 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   vertex normal stands in (taken from its position's derivatives, the hand faced the camera, as BSL rebuilds its
   position from a biased depth: a light behind the player lit it, one before it never); Voxy's distant terrain, beyond
   any light's reach, takes none. BSL's files break lines with CRLF, so a patch matches lines without their breaks and
-  writes the file's own back.
+  writes the file's own back. BSL's terms ask its author's permission to publish a modified version, so the owner
+  decided (23 November 2026) to ask its author, Capt Tatsu, first: until the permission comes BSL's patch is held
+  (`PackPatch.HELD`), kept ready on main and tested against the pinned zip like the shipped ones, but its file lies in
+  `luminel-packs/src/held`, which no jar a player gets holds: only the tests and a dev jar, built outside `build/libs`
+  and named apart from the release jars, which the play tests' `iris:bsl+luminel` runs; the audit refuses it in any
+  other jar.
 - **Veil**: on 1.21.1, with Veil 4.3 up to 5 installed and Iris not installed at all (Veil adds no buffers whenever the
   mod id iris is loaded, pack or not), Veil's light renderer is a backend too: point lights, a segment as points half
   its reach apart, a facing light as an area light half a block behind it, or nearer where a solid block stands behind

@@ -87,7 +87,10 @@ serves them:
 |---|---|---|---|---|---|
 | Photon | v1.4 | `get_diffuse_lighting`, with the block light | linear, Rec. 2020 | `blocklight_scale` x 2.0 | changes for personal use, by its licence |
 | MakeUp Ultra Fast | 9.6 | `realLight`, in the solid and water programs | sRGB-encoded | 0.65 | LGPL 3.0 |
-| BSL | v10.1.8 | `GetLighting`, with the block light | linear, Rec. 709 | `BLOCKLIGHT_I`² x 4.4 | changes for personal use, by its Modrinth page (read 23 Nov 2026) |
+| BSL | v10.1.8, held | `GetLighting`, with the block light | linear, Rec. 709 | `BLOCKLIGHT_I`² x 4.4 | changes for personal use, by its Modrinth page (read 23 Nov 2026); held until its author permits publishing a modified version |
+
+BSL's patch is held: the jar players get leaves it out until its author's permission comes, and only Luminel's own
+development runs apply it.
 
 The scales make a torch-coloured Luminel light look like a torch in that pack. Where BSL greys the dark, Luminel's
 light counts as block light of the same brightness, so its colour stays as vivid as a torch's. On macOS, Iris runs

@@ -16,7 +16,7 @@ import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { downloadTo, loaderOf, nodeProperties, nodes, packsJarOf, ROOT, runDir } from "./nodes.mjs";
+import { downloadTo, loaderOf, nodeProperties, nodes, packsDevJarOf, ROOT, runDir } from "./nodes.mjs";
 
 // Where pinned files are kept once downloaded, each under its version id.
 const CACHE = join(ROOT, "build", "renderers");
@@ -186,9 +186,9 @@ function packNamed(name) {
   return { ...pinned(PACKS[base].build, PACKS[base].name, PACKS[base].project), patched, blooms: patched?.blooms };
 }
 
-/** Luminel for Shader Packs' jar for a node's loader, built here rather than pinned. */
+/** Luminel for Shader Packs' dev jar for a node's loader, built here rather than pinned, with the held patches. */
 function packsJar(node) {
-  return { name: "Luminel for Shader Packs", file: packsJarOf(loaderOf(node)) };
+  return { name: "Luminel for Shader Packs", file: packsDevJarOf(loaderOf(node)) };
 }
 
 /** A setup on a node: the mods it brings and its shader pack or null; or a reason it cannot run there. */

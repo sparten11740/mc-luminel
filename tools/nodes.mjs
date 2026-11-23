@@ -73,6 +73,17 @@ export function packsJarOf(loader) {
   return join(ROOT, "build", "libs", `luminel-packs-${packsProperties().mod_version}+${loader}.jar`);
 }
 
+/** Luminel for Shader Packs' dev jar for a loader, with the held patches: for the play tests, never for players. */
+export function packsDevJarOf(loader) {
+  return join(ROOT, "build", "devlibs", `dev-held-luminel-packs-${packsProperties().mod_version}+${loader}.jar`);
+}
+
+/** The file names of the patches held from players, which only the dev jars may carry. */
+export function heldPatches() {
+  const folder = join(PACKS_PROJECT, "src", "held", "resources", "dev", "luminel", "packs", "patches");
+  return existsSync(folder) ? readdirSync(folder).filter((name) => name.endsWith(".patch")) : [];
+}
+
 /**
  * Downloads a file through a part file renamed into place once whole and `check` (part file to a fault or null) finds
  * no fault, so a cut or wrong download never stands for the file.

@@ -21,10 +21,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * The patches this jar ships: each adds files only under shaders/luminel/, declares the contract, includes Luminel's
- * include and keeps the pack's text to short anchors, and writes its copy from the pinned release's zip where
- * tools/renderers.mjs cached it (build/renderers); once the releases were fetched ({@code luminel.packs.fetched}),
- * each zip must be there.
+ * The patches this jar ships, and those it holds, which the tests carry as only the dev jar does and which apply only
+ * where carried: each adds files only under shaders/luminel/, declares the contract, includes Luminel's include and
+ * keeps the pack's text to short anchors, and writes its copy from the pinned release's zip where tools/renderers.mjs
+ * cached it (build/renderers); once the releases were fetched ({@code luminel.packs.fetched}), each zip must be there.
  */
 class ShippedPatchesTest {
     /** The most lines of the pack's own text an anchor may hold: enough to be found once, no more. */
@@ -37,9 +37,28 @@ class ShippedPatchesTest {
     @TempDir
     Path shaderpacks;
 
+    /** Every patch the jar carries, shipped or held, each kept ready for its release. */
+    private static List<PackPatch> everyPatch() {
+        return Stream.concat(PackPatch.shipped().stream(), PackPatch.held().stream()).toList();
+    }
+
+    private static List<String> titles(List<PackPatch> patches) {
+        return patches.stream().map(PackPatch::title).toList();
+    }
+
+    @Test
+    void heldPatchesApplyOnlyWhereTheirFilesAreCarried() {
+        List<String> held = titles(PackPatch.held());
+        assumeTrue(!held.isEmpty(), "no patch is held");
+        List<String> players = titles(PackPatch.applied(file -> false));
+        assertEquals(titles(PackPatch.shipped()), players);
+        assertTrue(held.stream().noneMatch(players::contains), players::toString);
+        assertEquals(titles(everyPatch()), titles(PackPatch.applied()));
+    }
+
     @Test
     void eachPatchAddsLuminelsLinesAndKeepsThePacksTextToAnchors() {
-        for (PackPatch patch : PackPatch.shipped()) {
+        for (PackPatch patch : everyPatch()) {
             assertTrue(patch.added().stream().allMatch(file -> file.path().startsWith("shaders/luminel/")),
                 patch.title());
             assertTrue(patch.added().stream().anyMatch(file -> file.text().contains(INCLUDED)), patch.title());
@@ -61,7 +80,7 @@ class ShippedPatchesTest {
     @Test
     void eachPatchWritesItsCopyFromThePinnedRelease() throws IOException {
         List<String> missing = new ArrayList<>();
-        for (PackPatch patch : PackPatch.shipped()) {
+        for (PackPatch patch : everyPatch()) {
             Optional<Path> release = pinnedRelease(patch);
             if (release.isEmpty()) {
                 missing.add(patch.title());

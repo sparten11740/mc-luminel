@@ -3,7 +3,8 @@
 // pinning its Minecraft versions, marking it client-only (Fabric's environment) and naming a mixin config that lists
 // every mixin, nothing of Blockpilot's or Veil's, and the API's classes with the same surface as luminel-api's jar, so
 // a mod built against it links against every node. Luminel for Shader Packs' jars likewise, holding none of
-// Luminel's classes and no shader but Luminel's include.
+// Luminel's classes and no shader but Luminel's include; and no jar in build/libs or build/devlibs but the packs' dev
+// jars, judged by their paths, holding a patch held from players.
 //
 //   node tools/audit.mjs
 //
@@ -11,10 +12,11 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
-import { apiJar, jarOf, loaderOf, nodeProperties, nodes, PACKS_LOADERS, packsJarOf, packsProperties, ROOT,
-  treeProperties } from "./nodes.mjs";
+import { apiJar, heldPatches, jarOf, loaderOf, nodeProperties, nodes, PACKS_LOADERS, packsDevJarOf, packsJarOf,
+  packsProperties, ROOT, treeProperties } from "./nodes.mjs";
 
 const LIBS = join(ROOT, "build", "libs");
+const DEVLIBS = join(ROOT, "build", "devlibs");
 
 // Each loader's metadata and the other loader's half its jar must not hold. NeoForge marks client-only on the entry
 // point's @Mod instead, which the boots prove.
@@ -194,6 +196,18 @@ function auditPacks(loader) {
   strays.forEach((path) => fault(name, `holds ${path}`));
 }
 
+/** Refuses a held patch's file, in any folder, in every jar of build/libs and build/devlibs but the dev jars. */
+function auditHeld() {
+  const held = new Set(heldPatches());
+  const devJars = new Set(PACKS_LOADERS.map(packsDevJarOf));
+  const jars = [LIBS, DEVLIBS].filter((folder) => existsSync(folder)).flatMap((folder) => readdirSync(folder)
+    .filter((name) => name.endsWith(".jar")).map((name) => join(folder, name)));
+  for (const jar of jars.filter((path) => held.size > 0 && !devJars.has(path))) {
+    entries(jar).filter((path) => held.has(basename(path)))
+      .forEach((path) => fault(basename(jar), `holds ${path}, a patch held from players, for the dev jars alone`));
+  }
+}
+
 // --- Class files -----------------------------------------------------------------------------------------------------
 
 // The constant pool's tags this reads, and how many bytes each other entry takes after its tag.
@@ -315,9 +329,10 @@ function main() {
   const packsJars = new Set(PACKS_LOADERS.map((loader) => basename(packsJarOf(loader))));
   built.filter((name) => name.startsWith(`luminel-packs-${packsProperties().mod_version}+`) && !packsJars.has(name))
     .forEach((name) => fault(name, "belongs to no loader"));
+  auditHeld();
   console.log(failures.length === 0
     ? `Every jar holds up: ${every.length} nodes, each with luminel-api's ${api.size} classes, and Luminel for `
-      + `Shader Packs' ${packsJars.size} jars.`
+      + `Shader Packs' ${packsJars.size} jars; no held patch outside its dev jars.`
     : `${failures.length} faults:\n  ${failures.join("\n  ")}`);
   return failures.length === 0 ? 0 : 1;
 }

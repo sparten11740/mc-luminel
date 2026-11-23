@@ -1,6 +1,7 @@
 // Luminel for Shader Packs: the optional jar writing patched copies of the shader packs it knows on the player's
 // machine. It touches no class of Minecraft's, so one jar per loader (luminel-packs-<version>+<loader>.jar) serves
-// every Minecraft version: src/main shared, src/neoforge and src/fabric each against only its own loader.
+// every Minecraft version: src/main shared, src/neoforge and src/fabric each against only its own loader, and src/held
+// the patches held from players, which only the dev jars carry.
 plugins {
     java
 }
@@ -36,6 +37,12 @@ val halves = loaders.associateWith { loader ->
     sourceSets.create(loader) {
         compileClasspath += sourceSets.main.get().output
     }
+}
+
+// The patches held from players (PackPatch.HELD): only the tests and each loader's dev jar carry them.
+val held = sourceSets.create("held")
+sourceSets.test {
+    runtimeClasspath += held.output
 }
 
 dependencies {
@@ -93,16 +100,30 @@ loaders.forEach { loader ->
         expand(properties)
         into(layout.buildDirectory.dir("metadata/$loader"))
     }
+    // What both of the loader's jars hold.
+    val contents = copySpec {
+        from(sourceSets.main.get().output, halves.getValue(loader).output, metadata)
+        from(rootProject.files("LICENSE-APACHE", "LICENSE-MIT")) { rename { "${it}_$modId" } }
+    }
     val jar = tasks.register<Jar>("${loader}Jar") {
         group = "build"
         description = "The jar for $loader."
         archiveBaseName = project.name
         archiveVersion = "${project.version}+$loader"
         destinationDirectory = rootProject.layout.buildDirectory.dir("libs")
-        from(sourceSets.main.get().output, halves.getValue(loader).output, metadata)
-        from(rootProject.files("LICENSE-APACHE", "LICENSE-MIT")) { rename { "${it}_$modId" } }
+        with(contents)
+    }
+    // The same with the held patches, for Luminel's own play tests alone: outside build/libs, and named so that no
+    // pattern for the release jars (luminel-packs-*.jar) takes it.
+    val devJar = tasks.register<Jar>("${loader}DevJar") {
+        group = "build"
+        description = "The jar for $loader with the held patches, for Luminel's own play tests alone."
+        archiveFileName = "dev-held-${project.name}-${project.version}+$loader.jar"
+        destinationDirectory = rootProject.layout.buildDirectory.dir("devlibs")
+        with(contents)
+        from(held.output)
     }
     tasks.assemble {
-        dependsOn(jar)
+        dependsOn(jar, devJar)
     }
 }

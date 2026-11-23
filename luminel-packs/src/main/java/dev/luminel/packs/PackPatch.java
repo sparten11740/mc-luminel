@@ -10,6 +10,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 /**
  * A patch for one release of one shader pack, so that it lights its world with Luminel's lights (docs/shader-packs.md),
@@ -31,8 +33,16 @@ import java.util.Set;
  */
 public final class PackPatch {
     /** The patches this jar ships, each one release of a pack, by their files in patches/ beside this class. */
-    private static final List<String> SHIPPED = List.of("photon-v1.4.patch", "makeup-ultra-fast-9.6.patch",
+    private static final List<String> SHIPPED = List.of("photon-v1.4.patch", "makeup-ultra-fast-9.6.patch");
+    /**
+     * Patches held from players, each with why, whose files only the tests and the dev jar carry (src/held). Once its
+     * pack allows publishing it, a patch's file moves to src/main/resources and its name to SHIPPED, in one commit.
+     */
+    private static final List<String> HELD = List.of(
+        // awaiting its author's permission to publish a modified version
         "bsl-v10.1.8.patch");
+    /** Where the patches' files lie, beside this class. */
+    private static final String PATCHES = "patches/";
     /** What starts a line of text in a patch, and the same line blank. */
     private static final String TEXT = "| ";
     private static final String BLANK_TEXT = "|";
@@ -58,11 +68,26 @@ public final class PackPatch {
 
     /** The patches this jar ships, read from its own files; a file missing or malformed is a fault of the jar's. */
     public static List<PackPatch> shipped() {
-        return SHIPPED.stream().map(PackPatch::shippedPatch).toList();
+        return SHIPPED.stream().map(PackPatch::ownPatch).toList();
     }
 
-    private static PackPatch shippedPatch(String file) {
-        try (InputStream in = PackPatch.class.getResourceAsStream("patches/" + file)) {
+    /** The held patches, read as the shipped ones are, where their files are carried: by the tests and the dev jar. */
+    public static List<PackPatch> held() {
+        return HELD.stream().map(PackPatch::ownPatch).toList();
+    }
+
+    /** The patches this jar applies: those it ships, and the held ones it carries, as only the dev jar does. */
+    public static List<PackPatch> applied() {
+        return applied(file -> PackPatch.class.getResource(PATCHES + file) != null);
+    }
+
+    /** The patches applied, a held one only where the test given finds its file carried. */
+    static List<PackPatch> applied(Predicate<String> carried) {
+        return Stream.concat(SHIPPED.stream(), HELD.stream().filter(carried)).map(PackPatch::ownPatch).toList();
+    }
+
+    private static PackPatch ownPatch(String file) {
+        try (InputStream in = PackPatch.class.getResourceAsStream(PATCHES + file)) {
             if (in == null) {
                 throw new IllegalStateException("the jar lacks its patch " + file);
             }

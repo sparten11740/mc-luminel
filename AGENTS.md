@@ -183,20 +183,25 @@ the build: change the example and its copy together, and the guide's prose with 
   (`luminel-packs/gradle.properties`). It touches no class of Minecraft's, so one jar serves every node of its loader:
   `src/main` is the patcher, `src/neoforge` and `src/fabric` the entry points, each compiled against only its loader's
   oldest API Luminel runs on (FML 4, Fabric Loader 0.16.14), and the build copies Luminel's own `luminel.glsl` into
-  the jar. Its unit tests (`luminel-packs/src/test`, JUnit) check the patch files' reading and edits, the copies
-  (written beside the zip, the zip untouched, an up-to-date copy kept, a changed patch or include rewriting it,
-  another release, a missing anchor, a crafted zip, a folder in the way and a copy that cannot be read each refused
-  with a line in the log, the other packs still copied) and the shipped patches, which they also apply to the pinned
-  releases' zips once `node tools/renderers.mjs --fetch photon makeup bsl` has put them in `build/renderers` (skipped
-  otherwise, and failed under `-Pluminel.packs.fetched`, which CI passes once it has fetched them, so a pin moved
-  without a patch fails).
+  the jar. A held patch (`PackPatch.HELD`: BSL's, until its author permits publishing a modified version) lies in
+  `src/held/resources`, which only the tests and each loader's dev jar carry, applied only where carried: `assemble`
+  builds that jar beside the release jar as `build/devlibs/dev-held-luminel-packs-<version>+<loader>.jar`, outside
+  `build/libs` and named apart from the release jars, for the play tests alone. Its unit tests
+  (`luminel-packs/src/test`, JUnit) check the patch files' reading and edits, the copies (written beside the zip, the
+  zip untouched, an up-to-date copy kept, a changed patch or include rewriting it, another release, a missing anchor,
+  a crafted zip, a folder in the way and a copy that cannot be read each refused with a line in the log, the other
+  packs still copied) and the shipped and held patches (a held one applied only where its file is carried), which
+  they also apply to the pinned releases' zips once `node tools/renderers.mjs --fetch photon makeup bsl` has put
+  them in `build/renderers` (skipped otherwise, and failed under `-Pluminel.packs.fetched`, which CI passes once it
+  has fetched them, so a pin moved without a patch fails).
 - `node tools/audit.mjs` audits the jars in `build/libs`: one for every node, each with only its own loader's metadata
   and classes, that metadata pinning its node's Minecraft versions (and Fabric's marking the library client-only) and
   naming a mixin config the jar holds, with every mixin it lists, nothing of Blockpilot's or Veil's, and the API's
   classes as `luminel-api`'s jar has them: the same classes with the same access, supertypes and public and protected
   members (their bytes differ, as each node compiles them for its own Java); and Luminel for Shader Packs' two jars,
   each with only its own loader's metadata and half, pinning the Minecraft versions its properties name, none of
-  Luminel's classes and no shader but Luminel's include.
+  Luminel's classes and no shader but Luminel's include; and no jar in `build/libs` or `build/devlibs` but those dev
+  jars, judged by their paths, holding a held patch's file.
 - `node tools/include.mjs [--check]` writes the shader-pack include, `luminel.glsl` (docs/shader-packs.md), from the
   renderer's lighting maths: `lighting.glsl` marks the parts packs share (`// <shared with luminel.glsl>`), and it
   copies them into the jar's include (`assets/luminel/shaderpack/luminel.glsl`) and its copies in `docs/` and the test
@@ -658,11 +663,12 @@ the build: change the example and its copy together, and the guide's prose with 
   Luminel's lights on its block-light line, a distance fog and a bloom, declaring the contract; Iris bringing the
   Sodium build it requires.
   `iris:photon+luminel`, `iris:makeup+luminel` and `iris:bsl+luminel` bring the pinned pack with Luminel for Shader
-  Packs' jar for the node's loader from `build/libs` (`./gradlew :luminel-packs:assemble` first), select the copy the
-  jar writes beside the pack as the client starts (`photon_v1.4 + Luminel`), and give Photon's copy the options under
-  which Iris runs it on macOS (`SHADOW`, `CLOUD_SHADOWS`, `SHADOW_COLOR` and `SH_SKYLIGHT` off: its sky-light compute
-  pass needs compute shaders, and its deferred lighting more samplers than macOS allows, unless shadows are off) and
-  BSL's its far vanilla fog at 3, for the fog check; the copy and its options file are taken out with the rest.
+  Packs' dev jar for the node's loader from `build/devlibs`, with the held patches, BSL's among them
+  (`./gradlew :luminel-packs:assemble` first), select the copy the jar writes beside the pack as the client starts
+  (`photon_v1.4 + Luminel`), and give Photon's copy the options under which Iris runs it on macOS (`SHADOW`,
+  `CLOUD_SHADOWS`, `SHADOW_COLOR` and `SH_SKYLIGHT` off: its sky-light compute pass needs compute shaders, and its
+  deferred lighting more samplers than macOS allows, unless shadows are off) and BSL's its far vanilla fog at 3, for
+  the fog check; the copy and its options file are taken out with the rest.
   `--mods <mod,...>` brings other mods the same way, beside any renderer or none: `sable`, Sable 2.0.6 on 1.21.1
   NeoForge, which carries its own Veil 4.3.2; `create`, Create 6.0.10 on 1.21.1 NeoForge, for the `contraption` check;
   `veil`, Veil 4.4.2 alone on 1.21.1, whose own spot lights draw Luminel's, never beside `sable`; `distanthorizons`,
@@ -1210,7 +1216,8 @@ the build: change the example and its copy together, and the guide's prose with 
   file of CRLF breaks keeping them), and `PackCopies` writes each copy beside its zip, `<zip name> + Luminel`, whole
   before it takes its place, with a note holding the fingerprint of its patch and include. `platform/neoforge`
   (`src/neoforge`) and `platform/fabric` (`src/fabric`) hold the entry points. A pack's patch is data: adding a release
-  is a new patch file and its line in `PackPatch.SHIPPED`.
+  is a new patch file and its line in `PackPatch.SHIPPED`, or the file in `src/held/resources` and its line in
+  `PackPatch.HELD` while its pack's terms keep it from players.
 - `luminel-api-testkit/src/main/java/dev/luminel/testkit`: the test kit. `TestLuminel` is what a test calls and
   holds the engine it starts the API with, and reads a frame's quads back (`TestLuminel.Corner`); `KeptGroup` is what
   it keeps of a group, its lights by index, flashes, settings and lease.

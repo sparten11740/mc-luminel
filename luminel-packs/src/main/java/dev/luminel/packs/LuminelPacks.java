@@ -40,7 +40,7 @@ public final class LuminelPacks {
             return false;
         }
         LOGGER.info("Luminel for Shader Packs started");
-        List<String> written = new PackCopies(PackPatch.shipped(), include(), LOGGER::info)
+        List<String> written = new PackCopies(PackPatch.applied(), include(), LOGGER::info)
             .update(gameDir.resolve(SHADERPACKS));
         return !written.isEmpty() && IrisReload.selectsAnyOf(configDir, written);
     }
