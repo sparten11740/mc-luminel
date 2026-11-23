@@ -2726,3 +2726,26 @@ checks now name the block as the version reads it and fail where the game logs t
 with `Name` on 26.3 `turned-entity` could not finish ("the game could not read the summoned cube's data: Failed to
 decode value ..."). With the fix, 26.3 NeoForge held both and `--smoke`, and 26.3 Fabric and 26.2 NeoForge held both
 (+43, 0.00%).
+
+## Hatching on 26.2 and 26.3, 23 Nov 2026
+
+The night's rounds failed `hatching` on 26.2 and 26.3 NeoForge on its control alone: with every normal rebuilt the
+coarse depth hatched 0.02% of the middle from 23 blocks and 0.08% from 45, where 2% is asked (1.21.11 5.64% and
+5.18%). These were its first plays on 26.x. A build stepping 64 times coarser hatched 98% there, so the coarse bit
+reaches the pass; painted by a throwaway build, the depth the pass reads, the step and how far a step moves the wall
+(z²/n over the steps, 1.35e-3 blocks at 23) all read as predicted on both, and the wall's normals rebuilt from the
+coarse depth tilted past half a degree over 100% of it on 26.2 against 88% on 1.21.11. But 26.2's depth is reversed
+and precise, so stepping it once only re-slopes the wall evenly, which the light shows as no hatching. 1.21.11's
+depth, standard and read as float, already stands on 2^-24 steps near 1, and the coarse steps over those beat pixel by
+pixel: that jitter is what hatches. Put first on the standard 24-bit buffer's steps it stands for (1 less it, rounded
+to 2^-24, written out so no fused multiply can skip it) and then stepped as coarse, 26.2's depth hatches as 1.21.11's:
+26.2 NeoForge 0.01% and 5.31% rebuilt from 23 blocks, 0.02% and 4.58% from 45, 0.01% and 0.01% at the graze; 26.3
+NeoForge 0.01% and 5.30%, 0.03% and 4.59%, 0.01% and 0.01%; under `--face-normals off` 26.2 fails, 5.31% and 4.58%;
+1.21.11 and 1.21.1 NeoForge 0.01% and 5.64 to 5.66%, 0.02% and 5.18 to 5.25%. Each step is rounded by `round`: a
+product past 2^23 is a whole float, its half a tie, and `floor(x + 0.5)` rounded every odd 24-bit step up (0.01% and
+5.13%, 0.03% and 4.65% with it on 26.2), as it did the coarse steps of a window more than 1,027 pixels high. With
+`round`, 1.21.11 NeoForge in a window of 1700 by 984 held, 0.00% and 19.42%, 0.01% and 8.32%, 0.00% and 0.12%, and
+failed under `--face-normals off`.
+Stepped once as `1 - floor((1 - d) * S + 0.5) / S`, relying on the float subtraction for the first rounding, it read
+alike (0.00% and 5.08%, 0.02% and 4.52%), but a compiler may fuse it. The control tests the snap against the depth
+1.21.x's players have; 26.2's own depth hatched 0.01% at the check's distance.

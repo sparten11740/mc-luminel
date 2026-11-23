@@ -91,13 +91,18 @@ const float LUMINEL_DEPTH_STEPS = 16777215.0;
 const float LUMINEL_COARSE_DEPTH_HEIGHT = 2054.0;
 
 // A depth as the pass reads it: as the buffer holds it, or with LUMINEL_DEPTH_COARSE in steps as coarse, against this
-// screen's pixels, as a 24-bit buffer's at 3840 by 2054.
+// screen's pixels, as a 24-bit buffer's at 3840 by 2054. A reversed depth, from 26.2, is first put on the steps of
+// the standard 24-bit buffer it stands for, as 1.21.x's is, whose two roundings are what tilt its normals.
 float readDepth(float depth) {
     if ((Frame[1].z & LUMINEL_DEPTH_COARSE) == 0) {
         return depth;
     }
     float steps = LUMINEL_DEPTH_STEPS * screenSize().y / LUMINEL_COARSE_DEPTH_HEIGHT;
-    return floor(depth * steps + 0.5) / steps;
+    if (intBitsToFloat(Frame[1].x) == 0.0) {
+        float standard = round((1.0 - depth) * LUMINEL_DEPTH_STEPS) / LUMINEL_DEPTH_STEPS;
+        return 1.0 - round(standard * steps) / steps;
+    }
+    return round(depth * steps) / steps;
 }
 
 // The rotation and offset from the camera's view to the world, as the frame's block holds it.

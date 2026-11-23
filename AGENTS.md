@@ -325,7 +325,12 @@ the build: change the example and its copy together, and the guide's prose with 
   depth's noise small at a graze), near the edge of the grid that tells blocks from entities: with the block looked
   for a 4096th along the view ray, short of the depth's error there, those read 0.13 and 0.37%. It waits 100 ticks
   for the grids round the camera to read the wall (at 20 ticks, its blocks unread, it hatched 5.7% either way). It
-  fails under `--face-normals off`. `turned-entity`: a white block display turned 30 degrees, lit at 45 degrees to its
+  fails under `--face-normals off`. From 26.2 the depth is reversed and precise, so coarse steps alone only tilt the
+  whole wall a little and hatch none (0.02% rebuilt): the coarse depth first puts it on the steps of the standard
+  24-bit buffer it stands for, the depth 1.21.x's players have, and then hatches it as there (26.2 and 26.3 0.01%
+  and 5.30% rebuilt, 0.02% and 4.58% from 45 blocks). It tests the snap; 26.2's own depth hatched 0.01% here. The
+  steps are rounded by `round`, as past 2^23 a float's half is a tie that rounds to even.
+  `turned-entity`: a white block display turned 30 degrees, lit at 45 degrees to its
   face, reads within 5 a channel with and without faces' normals (93,96,123 either way, the light +43); snapped to its
   nearest axis whatever its angle, by a build without the bound that no switch plays, it read 58,59,89.
   `tilted-entity`: a block display 10 blocks wide turned 6 degrees, in the air, the hatching check's strip lying on its
@@ -695,7 +700,8 @@ the build: change the example and its copy together, and the guide's prose with 
   `luminel:surfacegrid on|off`, taking surfaces' colours from the surface grid or off the picture alone;
   `luminel:facenormals on|off`, shading a surface within the depth's noise of a world axis by that axis or every
   surface by the normal rebuilt from the depth; `luminel:coarsedepth on|off`, reading the depth as coarse as a 24-bit
-  buffer's at 3840 by 2054, scaled to the window's height, or as it is; `luminel:halfres on|off|auto`, shading our
+  buffer's at 3840 by 2054, scaled to the window's height (a reversed depth first on the standard buffer's steps), or
+  as it is; `luminel:halfres on|off|auto`, shading our
   renderer's first pass on 1.21.1 at half the resolution, every other pixel of every other row, giving the rest the
   light of those round them on their own surface, or at full, or at half only past four million pixels, as players
   have it;
