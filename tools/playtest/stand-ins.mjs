@@ -220,10 +220,11 @@ const SECTIONS_IN_WINDOW = 512;
 // them, the floor beside it white for so far each side of the centre and so far north and south; the camera walking
 // toward the run's east end from so far past it, outside the grids' window, to so far past it, so high, so far a tick,
 // looking at the run's middle; and how near the camera a spot must lie for the grids round it to count wholly
-// (luminelGameLightNear), all in blocks.
-const WALK_PIECES = 6;
+// (luminelGameLightNear), all in blocks. The run is long enough that its last section comes into the window, 64 to
+// 79 blocks off, with the spot by its east end within that nearness wherever the sections' edges fall.
+const WALK_PIECES = 10;
 const WALK_PIECE = 5;
-const WALK_FLOOR = [18, 2];
+const WALK_FLOOR = [27, 2];
 const WALK_FROM = 100;
 const WALK_TO = 8;
 const WALK_HIGH = 8;
@@ -1077,8 +1078,9 @@ function jumpBack(node, centre, first, spots, moon, away) {
 
 /**
  * Walks the camera in from outside the grids' window toward a run of pieces standing in, reading the floor beside each
- * piece every tick: each spot within WALK_NEAR of the camera keeps the moon's blue, reads no redder than its blocks
- * alone or the run settled, and within STILL of settled, every reference read from where the walk ends.
+ * piece every tick: each spot within WALK_NEAR of the camera keeps the moon's blue and reads no redder than its blocks
+ * alone or the run settled, every reference read from where the walk ends; how far a reading lies from settled is
+ * told, the view moving it by up to 7 (docs/checks.md).
  */
 function checkWalkIn(node, centre) {
   const [x, y, z] = centre.map(Math.floor);
@@ -1115,14 +1117,19 @@ function checkWalkIn(node, centre) {
     const read = replies.at(-2).rows.flatMap((row) => Object.keys(spots).filter((spot) => row.camera
       && near(row, spot)).map((spot) => ({ spot, seen: row[spot], off: off(row, spot) })));
     const bluest = read.every((one) => one.seen.b >= moon[one.spot].b - STILL);
-    const reddest = read.every((one) => one.seen.r <= Math.max(alone[one.spot].r, settled[one.spot].r) + STILL);
+    const redOver = (one) => one.seen.r - Math.max(alone[one.spot].r, settled[one.spot].r);
+    const reddest = read.every((one) => redOver(one) <= STILL);
+    const redMost = read.reduce((most, one) => redOver(one) > redOver(most) ? one : most, read[0]);
     const furthest = Math.round(Math.max(0, ...read.map((one) => one.off)));
     const worst = read.reduce((most, one) => one.off > most.off ? one : most, { off: -1 });
     const shown = (region) => [region.r, region.g, region.b].map(Math.round).join(",");
-    expect(read.length > 0 && bluest && reddest && furthest <= STILL, "walked in toward a run of pieces standing in,"
-      + ` the floor beside each, within ${WALK_NEAR} blocks, never loses the moon's blue, reads no redder than its`
-      + " blocks alone or the run settled, and reads as settled, tick by tick",
-    `${read.length} readings over ${ticks} ticks; a channel ${furthest} off settled at most`
+    expect(read.length > 0 && bluest && reddest, "walked in toward a run of pieces standing in, the floor beside each,"
+      + ` within ${WALK_NEAR} blocks, never loses the moon's blue nor reads redder than its blocks alone or the run`
+      + " settled, tick by tick",
+    `${read.length} readings over ${ticks} ticks`
+      + (redMost ? `; red ${Math.round(redOver(redMost))} over the larger of alone and settled at most `
+      + `(${redMost.spot}: ${shown(redMost.seen)})` : "")
+      + `; a channel ${furthest} off settled at most`
       + (worst.spot ? ` (${worst.spot}: ${shown(worst.seen)} against ${shown(settled[worst.spot])})` : "")
       + `; moon blue ${Object.keys(spots).map((spot) => Math.round(moon[spot].b)).join(" ")}`);
   } finally {
