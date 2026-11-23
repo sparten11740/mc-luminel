@@ -103,6 +103,11 @@ public final class GameLightGrid extends SectionSlots {
         return window.holds(sectionX, sectionY, sectionZ);
     }
 
+    /** The section the window holds in a slot, its section coordinates into {@code into}. */
+    void sectionInSlot(int slot, int[] into) {
+        window.sectionInSlot(slot, into);
+    }
+
     /** Has a section read again, as the game's light in it has changed. */
     public void sectionChanged(int sectionX, int sectionY, int sectionZ) {
         int slot = slotOf(sectionX, sectionY, sectionZ);

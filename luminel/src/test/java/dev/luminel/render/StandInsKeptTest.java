@@ -41,9 +41,9 @@ class StandInsKeptTest {
     /** Whether the tests' level has its chunks loaded, with their light, and from which x on it lacks them still. */
     private boolean loaded = true;
     private int unlitFrom = Integer.MAX_VALUE;
-    private final StandIns standIns = new StandIns();
     /** The first grid, read whole each frame, and both textures as uploaded: each rectangle's place with its texels. */
     private final GameLightGrid first = new GameLightGrid();
+    private final StandIns standIns = new StandIns(first);
     private final Map<List<Integer>, byte[]> firstTexture = new HashMap<>();
     private final Map<List<Integer>, byte[]> secondTexture = new HashMap<>();
     /** The places the first texture took this frame, and whether every one went to the second in that frame too. */
@@ -104,7 +104,7 @@ class StandInsKeptTest {
     private void upload() {
         firstThisFrame.clear();
         secondThisFrame.clear();
-        standIns.upload(first, (x, y, wide, high, texels) -> keep(firstTexture, firstThisFrame, x, y, texels),
+        standIns.upload((x, y, wide, high, texels) -> keep(firstTexture, firstThisFrame, x, y, texels),
             (x, y, wide, high, texels) -> keep(secondTexture, secondThisFrame, x, y, texels));
         mirroredAlike &= secondThisFrame.containsAll(firstThisFrame);
     }

@@ -161,19 +161,22 @@ public final class StandIns {
         }
     }
 
-    /** The window of sections round the camera, as the first grid's, whose slots the second texture holds. */
-    private final SectionWindow window = new SectionWindow();
+    /** A section no level holds, its x past the world's border: a slot of the second texture holding none yet. */
+    private static final long NO_SECTION = Long.MIN_VALUE;
+    /** The first grid, whose window and uploads the second texture follows. */
+    private final GameLightGrid first;
     /**
-     * Whether the second texture's slot holds the window's section there, as the first's holds it, lowered as the
-     * clusters shown now dim it; whether each slot has been written since the texture was made, and how many have not.
+     * The section each slot of the second texture holds, as the first texture held it when it went there, lowered as
+     * the clusters shown then dimmed it, or {@link #NO_SECTION} once that lowering has changed; whether each slot has
+     * been written since the texture was made, and how many have not.
      */
-    private final boolean[] current = new boolean[SectionWindow.SLOTS];
+    private final long[] mirroredSection = new long[SectionWindow.SLOTS];
     private final boolean[] written = new boolean[SectionWindow.SLOTS];
     private int unwritten = SectionWindow.SLOTS;
-    /** A section's bytes as they go to the second texture, and the same for the upload. */
+    /** A section's bytes as they go to the second texture, the same for the upload, and the section of a slot. */
     private final byte[] mirrored = new byte[GameLightGrid.SECTION_BYTES];
     private final ByteBuffer mirroredBytes = ByteBuffer.allocateDirect(GameLightGrid.SECTION_BYTES);
-    private final int[] section = new int[3];
+    private final int[] slotSection = new int[3];
     /** The registry's count of changes its blocks were last taken at, and the camera's section then. */
     private int version = -1;
     private final int[] cameraSection = new int[3];
@@ -219,16 +222,20 @@ public final class StandIns {
     private final LongOpenHashSet awaiting = new LongOpenHashSet();
     private long lastFrame;
 
+    /** Stand-ins following that grid of the game's light round the camera, holding no section yet. */
+    public StandIns(GameLightGrid first) {
+        this.first = first;
+        Arrays.fill(mirroredSection, NO_SECTION);
+    }
+
     /**
      * A frame: looks again at the blocks the placed lights lie in ({@code candidates}, as {@link BlockCells} packs
      * them) if they, the camera's section or the game's light where one lies changed, or the chunk of one awaited has
-     * arrived with its light, works on the light without them, and moves the window, whose slots coming in hold other
-     * sections until the first grid uploads them. {@code now} and {@code clock} are in nanoseconds.
+     * arrived with its light, and works on the light without them. {@code now} and {@code clock} are in nanoseconds.
      */
     public void frame(Collection<Long> candidates, int candidatesVersion, Level level, double cameraX, double cameraY,
         double cameraZ, long now, LongSupplier clock) {
         long started = clock.getAsLong();
-        window.follow(cameraX, cameraY, cameraZ, slot -> current[slot] = false);
         int[] section = {SectionWindow.sectionOf(cameraX), SectionWindow.sectionOf(cameraY),
             SectionWindow.sectionOf(cameraZ)};
         boolean due = lookAgain && now - lookedAt >= REST_NANOS;
@@ -246,19 +253,25 @@ public final class StandIns {
         cost.add(clock.getAsLong() - started);
     }
 
+    /** Whether these stand-ins follow that grid. */
+    public boolean follows(GameLightGrid grid) {
+        return grid == first;
+    }
+
     /**
      * Uploads the first grid's sections changed since last uploaded ({@link GameLightGrid#upload}) into its texture by
-     * {@code first} and each at once into the second texture by {@code second}, lowered where a cluster shown dims it;
-     * then up to {@link GameLightGrid#UPLOADS_A_FRAME} sections the first texture holds whose lowering has changed, or
-     * that a second texture made anew lacks; and counts from this frame the blocks whose sections it now holds.
+     * {@code whole} and each at once into the second texture by {@code without}, lowered where a cluster shown dims it;
+     * then up to {@link GameLightGrid#UPLOADS_A_FRAME} sections the first texture holds that the second holds
+     * otherwise, as after their lowering changed or in a texture made anew; and counts from this frame the blocks
+     * whose sections the second now holds.
      */
-    public void upload(GameLightGrid grid, GameLightGrid.Upload first, GameLightGrid.Upload second) {
+    public void upload(GameLightGrid.Upload whole, GameLightGrid.Upload without) {
         long started = System.nanoTime();
-        grid.upload(first, slot -> mirror(grid, slot, second));
+        first.upload(whole, slot -> mirror(slot, without));
         int caught = 0;
         for (int slot = 0; slot < SectionWindow.SLOTS && caught < GameLightGrid.UPLOADS_A_FRAME; slot++) {
-            if (!current[slot] && grid.shows(slot)) {
-                mirror(grid, slot, second);
+            if (first.shows(slot) && !holdsAsFirst(slot)) {
+                mirror(slot, without);
                 caught++;
             }
         }
@@ -268,7 +281,7 @@ public final class StandIns {
 
     /** Has every slot of the second texture written again, as into a texture made anew, before it is handed over. */
     public void texturedAnew() {
-        Arrays.fill(current, false);
+        Arrays.fill(mirroredSection, NO_SECTION);
         Arrays.fill(written, false);
         unwritten = SectionWindow.SLOTS;
     }
@@ -284,10 +297,16 @@ public final class StandIns {
     /** How many of the window's sections the second texture holds as the first does, lowered as now. */
     public int sectionsShown() {
         int shown = 0;
-        for (boolean held : current) {
-            shown += held ? 1 : 0;
+        for (int slot = 0; slot < SectionWindow.SLOTS; slot++) {
+            shown += holdsAsFirst(slot) ? 1 : 0;
         }
         return shown;
+    }
+
+    /** Whether the second texture's slot holds the section the first grid's window has there, lowered as now. */
+    private boolean holdsAsFirst(int slot) {
+        first.sectionInSlot(slot, slotSection);
+        return mirroredSection[slot] == sectionKey(slotSection[0], slotSection[1], slotSection[2]);
     }
 
     /** How many of those blocks, each as {@link BlockCells} packs it, are stood in for now. */
@@ -408,7 +427,7 @@ public final class StandIns {
             int sectionY = y >> SectionSlots.SECTION_SHIFT;
             int sectionZ = z >> SectionSlots.SECTION_SHIFT;
             candidateSections.add(sectionKey(sectionX, sectionY, sectionZ));
-            if (!window.holds(sectionX, sectionY, sectionZ)) {
+            if (!first.holds(sectionX, sectionY, sectionZ)) {
                 continue;
             }
             if (!level.loaded(x, z)) {
@@ -596,9 +615,9 @@ public final class StandIns {
         LongOpenHashSet changed = new LongOpenHashSet(loweredSections);
         changed.addAll(sections);
         for (long section : changed) {
-            int slot = window.slotOf(BlockCells.x(section), BlockCells.y(section), BlockCells.z(section));
+            int slot = first.slotOf(BlockCells.x(section), BlockCells.y(section), BlockCells.z(section));
             if (slot >= 0) {
-                current[slot] = false;
+                mirroredSection[slot] = NO_SECTION;
             }
         }
         shown = List.copyOf(showing);
@@ -651,26 +670,30 @@ public final class StandIns {
     /** Whether the second texture holds each of those sections the window holds, lowered as shown now. */
     private boolean holdsAll(LongOpenHashSet sections) {
         for (long key : sections) {
-            int slot = window.slotOf(BlockCells.x(key), BlockCells.y(key), BlockCells.z(key));
-            if (slot >= 0 && !current[slot]) {
+            int slot = first.slotOf(BlockCells.x(key), BlockCells.y(key), BlockCells.z(key));
+            if (slot >= 0 && mirroredSection[slot] != key) {
                 return false;
             }
         }
         return true;
     }
 
-    /** Puts a slot of the first grid into the second texture, lowered where a cluster shown dims its section. */
-    private void mirror(GameLightGrid grid, int slot, GameLightGrid.Upload second) {
-        grid.copySlot(slot, mirrored);
-        window.sectionInSlot(slot, section);
-        long key = sectionKey(section[0], section[1], section[2]);
+    /**
+     * Puts a slot of the first grid into the second texture, the section the first grid's window has there, lowered
+     * where a cluster shown dims it.
+     */
+    private void mirror(int slot, GameLightGrid.Upload without) {
+        first.copySlot(slot, mirrored);
+        first.sectionInSlot(slot, slotSection);
+        long key = sectionKey(slotSection[0], slotSection[1], slotSection[2]);
         if (loweredSections.contains(key)) {
             shown.forEach(cluster -> lower(cluster.lowered.get(key), mirrored));
         }
         mirroredBytes.clear().put(mirrored).flip();
-        second.rectangle(GameLightGrid.textureX(section[0]), GameLightGrid.textureY(section[1], section[2]),
-            GameLightGrid.SECTION_TEXELS_WIDE, GameLightGrid.SECTION_TEXELS_HIGH, mirroredBytes);
-        current[slot] = true;
+        without.rectangle(GameLightGrid.textureX(slotSection[0]),
+            GameLightGrid.textureY(slotSection[1], slotSection[2]), GameLightGrid.SECTION_TEXELS_WIDE,
+            GameLightGrid.SECTION_TEXELS_HIGH, mirroredBytes);
+        mirroredSection[slot] = key;
         if (!written[slot]) {
             written[slot] = true;
             unwritten--;

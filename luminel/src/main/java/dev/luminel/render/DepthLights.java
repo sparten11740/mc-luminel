@@ -521,7 +521,7 @@ public final class DepthLights implements Backend {
             uploadedGameLight = grid;
         }
         StandIns kept = gameLight.standIns();
-        if (kept == null) {
+        if (kept == null || !kept.follows(grid)) {
             grid.upload(gameLightTexture::write);
             return;
         }
@@ -533,7 +533,7 @@ public final class DepthLights implements Backend {
             kept.texturedAnew();
             mirroredInto = kept;
         }
-        kept.upload(grid, gameLightTexture::write, withoutTexture::write);
+        kept.upload(gameLightTexture::write, withoutTexture::write);
     }
 
     /**

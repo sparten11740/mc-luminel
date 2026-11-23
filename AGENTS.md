@@ -883,7 +883,8 @@ the build: change the example and its copy together, and the guide's prose with 
   lightmap, which the shader takes surfaces beyond the grid, and those lit by a light aboard a ship, to lie in,
   `render/StandIns` the game's light without the blocks lights stand in for, a second texture laid out as the
   `GameLightGrid`'s, kept by `LevelGameLight` while our renderer draws and a placed light lies in a block (and half a
-  minute after), taking each section the first uploads in the same frame, lowered where a cluster shown dims it, so
+  minute after), following the first grid's window, which it keeps none of, and taking each section the first
+  uploads in the same frame, lowered where a cluster shown dims it, so
   the two never hold different sections, and handed to a frame only once every slot has been written since it was
   made: of the registry's blocks those giving
   off light, the nearest 256 to the camera, gathered into clusters whose light may meet (`render/Clusters`), the light

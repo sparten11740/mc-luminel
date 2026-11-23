@@ -70,7 +70,7 @@ public final class LevelGameLight implements GameLightGrid.Sections {
         long now = System.nanoTime();
         boolean needed = drawn && grid.get() != null && !candidates.isEmpty();
         if (needed) {
-            standIns.need(now, StandIns::new);
+            standIns.need(now, () -> new StandIns(grid.get()));
         }
         StandIns kept = standIns.at(now);
         if (kept != null) {
