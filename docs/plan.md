@@ -1264,7 +1264,22 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   on, eight plain lights in the room 2.0 to 2.2 ms quicker and the room level; at 1708 by 960, where it shades at full,
   every scene level against main. Rejected: deciding by whether a light stands in (eight plain lights in the room gained
   0.6 to 1.2 ms at half, four plain strips nothing), and shading at once a pixel none of whose kept pixels a light
-  reached (0.4 to 0.6 ms dearer where light reaches every pixel). Only 1.21.1 has it: the GPU API's trees shade at full.
+  reached (0.4 to 0.6 ms dearer where light reaches every pixel).
+
+  The GPU API's tree has it from 23 November, by the same shader body and pipelines of its `HALF_LIGHT` and
+  `HALF_COMPOSITE` variants. The kept pixels need a float target, as their light over the picture runs past 1 and below
+  0 and their code to 511: 26.2 and 26.3 offer `GpuFormat.RGBA16_FLOAT` (GL_RGBA16F, VK_FORMAT_R16G16B16A16_SFLOAT),
+  which a pipeline names and the render pass checks, but 1.21.11's and 26.1's `TextureFormat` holds RGBA8, RED8, RED8I
+  and depth alone, and their command encoder one colour attachment, and no 8-bit packing keeps a kept pixel exact. There
+  OpenGL, the API's one device, makes the RGBA16F texture and hands it to the API as a `GlTexture` of Luminel's,
+  whose constructor and its view's are protected on both loaders; the API reads no format of a texture it only draws
+  into and samples, and binds a view NeoForge's checking device did not make as it is. On 1.21.11 NeoForge at 3400 by
+  1968, the rounds alternating: one strip standing in 3.53 to 3.76 ms at half against 5.16 to 5.21 at full, four 4.26
+  to 4.38 against 7.35 to 7.60, eight plain lights over the pad 3.58 to 3.64 against 5.25 to 5.29 (three rounds); the
+  strip room 4.66 to 4.69 against 8.00 to 9.06 with neither, 6.87 to 6.88 against 16.48 to 18.23 standing in and 7.14
+  to 7.16 against 16.86 to 17.84 with shadows too (two). The checks played with it held on at the dev window read
+  within 2 of 255 of their readings at full, particles aside, which take no part in it; hatching's control, every
+  normal rebuilt, hatched 4.30% of the middle at half against 5.65% at full, still past its bar of 2%.
 
   The figures first given here (+0.35 to +0.58, +0.46 to +0.76, +0.88 to +1.23) were read 10 s after each change
   from the timer's average over its last 120 timed frames, a quarter of a second apart, so each still held 20 s of

@@ -704,9 +704,8 @@ the build: change the example and its copy together, and the guide's prose with 
   surface by the normal rebuilt from the depth; `luminel:coarsedepth on|off`, reading the depth as coarse as a 24-bit
   buffer's at 3840 by 2054, scaled to the window's height (a reversed depth first on the standard buffer's steps), or
   as it is; `luminel:halfres on|off|auto`, shading our
-  renderer's first pass on 1.21.1 at half the resolution, every other pixel of every other row, giving the rest the
-  light of those round them on their own surface, or at full, or at half only past four million pixels, as players
-  have it;
+  renderer's first pass at half the resolution, every other pixel of every other row, giving the rest the light of
+  those round them on their own surface, or at full, or at half only past four million pixels, as players have it;
   `luminel:smooth on|off`, easing the script's lights between ticks or drawing each as
   set; `luminel:pose ship <x,y,z>|none`, having the script's lights follow, from the next frame, the pose of the Sable
   ship whose plot holds that place, in its plot's coordinates, as a mod's own pose may, or no pose (`ShipPose`);
@@ -1021,8 +1020,12 @@ the build: change the example and its copy together, and the guide's prose with 
   draws into but the first pass reading the main colour, `render/LightPipelines` its pipelines (the lights screened into
   the main colour, `STAND_IN`, written unblended, `TRANSLUCENT`, screened in again by the second pass, each with a
   `PARTIAL_VOLUMES` variant for a frame drawing a partial volume and a `WRAPPING_VOLUMES` one for a frame drawing a
-  volume whose cells keep shares by side, and two for mods' quads, by the game's lightning shader, which fades a colour
-  by the fog, or its position-colour shader, unfogged), and
+  volume whose cells keep shares by side, the first pass at half the resolution by the lights' and the stand-ins'
+  `HALF_LIGHT` variants, all four channels written unblended into `render/HalfLightTarget`, and their `HALF_COMPOSITE`
+  ones, written unblended into the main colour, and two for mods' quads, by the game's lightning shader, which fades a
+  colour by the fog, or its position-colour shader, unfogged), `render/HalfLightTarget` the RGBA16F target a quarter
+  the size those keep every other pixel of every other row in (`GpuFormat.RGBA16_FLOAT` from 26.2; before, the API
+  naming no such format, a texture OpenGL makes, handed to it as one of its own), and
   `render/QueryPassTimer` and `render/TimestampPassTimer` the pass's clock before and from 26.2. The pass goes on
   after the opaque terrain and entities, and the second pass follows the translucent terrain (NeoForge
   `AfterTranslucentBlocks`; Fabric `END_MAIN` on 1.21.11, `AFTER_TRANSLUCENT_TERRAIN` from 26.1), its depth copied at
@@ -1222,7 +1225,7 @@ the build: change the example and its copy together, and the guide's prose with 
   on the CPU (0.20 ms at the cap, 0.01 at 256, in any order), each corner then pulled toward the camera, a square root
   and a few multiplies, and drawn in one pass with one call, none in a frame without quads. The pass runs once a frame,
   only when lights are placed, over at most `LightBlocks.MAX_LIGHTS`; a pixel rebuilds its position and normal once and
-  tries only the lights round the camera and those of its tile (on 1.21.1 past four million pixels a quarter of the
+  tries only the lights round the camera and those of its tile (past four million pixels a quarter of the
   pixels shade, into a target of half the size, and a second quad gives a kept pixel its colour from its own texel and
   any other from the up to four kept round it, taking its normal from its position's derivatives across its quad of
   pixels and reading their texels and depths, shading whole only a pixel none of which lies on its surface (at most

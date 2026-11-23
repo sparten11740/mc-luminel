@@ -21,8 +21,6 @@ const DIM_BELOW = 0.5;
 const DIM_REACH = 0.5;
 // The owner the script's lights are placed as, and what the game's log puts before each chat line.
 const SCRIPT_OWNER = "luminel-test";
-// The nodes whose renderer can shade at half the resolution, which /luminel status then says is in use.
-const HALVES = /^1\.21\.1-/;
 const CHAT = "[CHAT] ";
 
 function checkCap(node, start) {
@@ -105,7 +103,7 @@ function checkDebug(node, start) {
 
 /**
  * /luminel halfres holds half the resolution on, and /luminel status says it is in use while lights are lit at half and
- * not once none is lit, or that this version has none; put back as it was afterwards.
+ * not once none is lit; put back as it was afterwards.
  */
 function checkHalfResolution(node, backend) {
   const before = String(must(node, "luminel:status").half_res).split(",")[0];
@@ -114,10 +112,9 @@ function checkHalfResolution(node, backend) {
     const lit = halfSaid(node);
     must(node, `luminel:light clear; wait ${SETTLE}`);
     const unlit = halfSaid(node);
-    const unlitWanted = HALVES.test(node) ? "not in use" : "none on this version";
-    const litWanted = halfUse(node, backend);
+    const litWanted = backend === "depth" ? "in use" : "not in use";
     expect(Boolean(held[0]?.startsWith("Half resolution on")) && lit.startsWith(`half resolution on, ${litWanted}`)
-      && unlit.startsWith(`half resolution on, ${unlitWanted}`),
+      && unlit.startsWith("half resolution on, not in use"),
       "/luminel halfres holds half the resolution on, and /luminel status says whether it is in use now",
       `${held[0]}; lit: ${lit}; nothing lit: ${unlit}`);
   } finally {
@@ -129,14 +126,6 @@ function checkHalfResolution(node, backend) {
 function halfSaid(node) {
   const line = chat(node, "luminel status").find((said) => said.includes("half resolution")) ?? "";
   return line.slice(line.indexOf("half resolution")) || "no half resolution in the status";
-}
-
-/** What /luminel status should say of half the resolution held on: in use where our renderer draws and can. */
-function halfUse(node, backend) {
-  if (!HALVES.test(node)) {
-    return "none on this version";
-  }
-  return backend === "depth" ? "in use" : "not in use";
 }
 
 export const CHECKS = [

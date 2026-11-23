@@ -37,6 +37,8 @@ import org.joml.Vector4f;
 import com.mojang.blaze3d.PrimitiveTopology;
 import dev.luminel.Luminel;
 import java.util.Optional;
+import org.joml.Vector4f;
+import org.joml.Vector4fc;
 *///?}
 
 /**
@@ -88,6 +90,13 @@ public final class DepthLightRenderer implements DepthGpu {
     private static final String TRANSFORMS_UNIFORM = "DynamicTransforms";
     /** The name the game gives its OpenGL device from 26.2, which may be Vulkan's instead. */
     private static final String OPEN_GL = "OpenGL";
+    //? if <26.2 {
+    /** What the half target is cleared to before each frame, as ARGB: no light, and a code of 0 for no pixel kept. */
+    private static final int NOTHING_KEPT = 0;
+    //?} else {
+    /*/^* What the half target is cleared to before each frame: no light, and a code of 0 for no pixel kept. ^/
+    private static final Vector4fc NOTHING_KEPT = new Vector4f();
+    *///?}
 
     /** The camera the opaque particles drawn before the lights are drawn from as that block is written. */
     private final ByteBuffer particleCameraBytes = ByteBuffer.allocateDirect(ShaderContract.PARTICLE_CAMERA_BYTES)
@@ -110,6 +119,10 @@ public final class DepthLightRenderer implements DepthGpu {
     private final ColourCopy itemCopy = new ColourCopy("Luminel item copy");
     /** The main colour as the first pass reads it this frame: the target's own view, or its copy's. */
     private GpuTextureView sceneView;
+    /** The target the first pass keeps every other pixel of every other row in at half the resolution. */
+    private final HalfLightTarget halfLight = new HalfLightTarget();
+    /** That target in this frame's first pass at half the resolution; null in a frame at full. */
+    private GpuTextureView halfView;
     /** One texel every sampler a pass declares unread is bound to, so none points at a live target; null until made. */
     private Rgba8 unreadTexture;
     /** The driver's texture barrier ({@link TextureBarrier}), looked up as the scene is first readied, or null. */
@@ -446,22 +459,37 @@ public final class DepthLightRenderer implements DepthGpu {
         device.createCommandEncoder().copyTextureToTexture(depth, depthCopy, 0, 0, 0, 0, 0, width, height);
     }
 
-    /** Not yet on the game's GPU API. */
     @Override
     public boolean halfResolution() {
-        return false;
+        return true;
     }
 
-    /** Never at half the resolution. */
+    /**
+     * At half the resolution where the pass asks: every other pixel of every other row kept in the half target, which
+     * reads the scene and writes none of it, then put together into the target's colour, the one draw writing it.
+     */
     @Override
     public boolean draw(Frame frame, Pass pass) {
-        RenderPipeline pipeline = pass.standIn() ? LightPipelines.standIn(pass.reads())
-            : LightPipelines.lights(pass.reads());
+        halfView = pass.half() ? halfLight.view(frame.target()) : null;
         barrierIfInPlace();
-        draw(frame.target(), pass, pipeline, null, sceneView);
+        for (RenderPipeline pipeline : firstPass(pass)) {
+            draw(frame.target(), pass, pipeline, null, sceneView);
+        }
         //? if <26.1
         drawItems(frame, pass);
-        return false;
+        return halfView != null;
+    }
+
+    /**
+     * The first pass's pipelines in the order drawn: the lights' or the stand-ins', or at half the resolution the one
+     * keeping every other pixel and then the one putting them together.
+     */
+    private List<RenderPipeline> firstPass(Pass pass) {
+        if (halfView == null) {
+            return List.of(pass.standIn() ? LightPipelines.standIn(pass.reads()) : LightPipelines.lights(pass.reads()));
+        }
+        return List.of(LightPipelines.half(pass.standIn(), pass.reads(), false),
+            LightPipelines.half(pass.standIn(), pass.reads(), true));
     }
     //? if <26.1 {
 
@@ -505,20 +533,21 @@ public final class DepthLightRenderer implements DepthGpu {
 
     /**
      * Draws the quad into a target's colour by a pipeline of the light shader's, which reads that target's depth, the
-     * copy of its colour and, if given it, the depth as it was before the translucents.
+     * copy of its colour and, if given it, the depth as it was before the translucents; a pipeline keeping pixels at
+     * half the resolution draws into the half target instead, cleared first, which the one putting them together reads.
      */
     private void draw(RenderTarget target, Pass pass, RenderPipeline pipeline, GpuTextureView depthBefore,
         GpuTextureView scene) {
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         GpuSampler nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
         readyUnread(pipeline);
+        boolean kept = LightPipelines.keepsHalf(pipeline);
+        GpuTextureView into = kept ? halfView : target.getColorTextureView();
         //? if <26.2 {
-        try (RenderPass drawn = encoder.createRenderPass(() -> "Luminel depth lights", target.getColorTextureView(),
-            OptionalInt.empty())) {
-        //?} else {
-        /*try (RenderPass drawn = encoder.createRenderPass(() -> "Luminel depth lights", target.getColorTextureView(),
-            Optional.empty())) {
-        *///?}
+        OptionalInt clear = kept ? OptionalInt.of(NOTHING_KEPT) : OptionalInt.empty();
+        //?} else
+        /*Optional<Vector4fc> clear = kept ? Optional.of(NOTHING_KEPT) : Optional.empty();*/
+        try (RenderPass drawn = encoder.createRenderPass(() -> "Luminel depth lights", into, clear)) {
             setPipeline(drawn, pipeline);
             drawn.setUniform(LightPipelines.PROJECTION_UNIFORM, RenderSystem.getProjectionMatrixBuffer());
             drawn.setUniform(LightPipelines.FOG_UNIFORM, RenderSystem.getShaderFog());
@@ -532,6 +561,7 @@ public final class DepthLightRenderer implements DepthGpu {
             bind(drawn, pipeline, ShaderContract.VOLUME_SAMPLER, pass.volumes());
             bind(drawn, pipeline, ShaderContract.TILE_SAMPLER, pass.tiles());
             bind(drawn, pipeline, ShaderContract.DEPTH_BEFORE_SAMPLER, depthBefore, nearest);
+            bind(drawn, pipeline, ShaderContract.HALF_LIGHT_SAMPLER, halfView, nearest);
             bindSurface(drawn, pipeline, pass, nearest, scene);
             bindUnread(drawn, pipeline);
             drawQuad(drawn);
@@ -890,6 +920,8 @@ public final class DepthLightRenderer implements DepthGpu {
     public void releaseCopies() {
         sceneCopy.close();
         sceneView = null;
+        halfLight.close();
+        halfView = null;
         //? if <26.1
         itemCopy.close();
         closeDepthCopy();

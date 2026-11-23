@@ -106,9 +106,16 @@ class SceneReadTest {
             "1.21.11 runs the barrier before the draw reading the scene");
         assertEquals(1, count(newer, ", sceneView)"), "1.21.11 hands the scene to its first pass alone");
         assertEquals(1, count(newer, "ShaderContract.SCENE_SAMPLER"), "1.21.11 binds the scene in one place alone");
+        String order = body(newer, "private List<RenderPipeline> firstPass(Pass pass) {");
+        int keeping = order.indexOf("LightPipelines.half(pass.standIn(), pass.reads(), false)");
+        assertTrue(keeping >= 0 && keeping < order.indexOf("LightPipelines.half(pass.standIn(), pass.reads(), true)"),
+            "at half the resolution 1.21.11's kept pixels come before the one draw writing the scene");
+        String passes = body(newer, "private void draw(RenderTarget target, Pass pass, RenderPipeline pipeline,");
+        assertTrue(passes.contains("boolean kept = LightPipelines.keepsHalf(pipeline);")
+            && passes.contains("GpuTextureView into = kept ? halfView : target.getColorTextureView();"),
+            "and are drawn into a target of their own, writing none of the scene");
         assertTrue(!ShaderContract.translucentSamplers().contains(ShaderContract.SCENE_SAMPLER),
             "the second pass, drawn once the first has written the scene, reads none of it");
-        String passes = body(newer, "private void draw(RenderTarget target, Pass pass, RenderPipeline pipeline,");
         String hand = body(newer, "public void lightHand(Pass pass) {");
         String unread = body(newer, "private void bindUnread(RenderPass drawn, RenderPipeline pipeline) {");
         assertTrue(passes.contains("bindUnread(drawn, pipeline);") && hand.contains("bindUnread(drawn,"),

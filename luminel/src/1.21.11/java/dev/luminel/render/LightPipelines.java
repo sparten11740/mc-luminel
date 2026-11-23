@@ -50,6 +50,8 @@ public final class LightPipelines {
     //? if >=26.2 {
     /*/^* The colour format of the main target, which the pipelines draw into and the renderer checks before drawing. ^/
     public static final GpuFormat TARGET_FORMAT = GpuFormat.RGBA8_UNORM;
+    /^* The colour format of the target the first pass keeps pixels in at half resolution ({@link HalfLightTarget}). ^/
+    public static final GpuFormat HALF_FORMAT = GpuFormat.RGBA16_FLOAT;
     *///?}
     /**
      * Light screened into the headroom the surface has left, out = 1 - (1 - scene) * (1 - light), so overlapping lights
@@ -97,6 +99,21 @@ public final class LightPipelines {
         List.of(ShaderContract.TRANSLUCENT_DEFINE), samplers(ShaderContract.translucentSamplers(),
             ShaderContract.SCENE_SAMPLER, ShaderContract.LIGHTMAP_SAMPLER, ShaderContract.GAME_LIGHT_SAMPLER,
             ShaderContract.SURFACE_SAMPLER, ShaderContract.SURFACE_PALETTE_SAMPLER));
+    /**
+     * The pipelines of the first pass at half the resolution, plain and standing in: keeping every other pixel of every
+     * other row in the half target, all four channels written as they are, and putting them together into the main
+     * colour, unblended, as that writes each pixel's finished colour.
+     */
+    private static final Variants HALF = variants("_half", List.of(ShaderContract.HALF_LIGHT_DEFINE),
+        samplers(ShaderContract.samplers(false)));
+    private static final Variants STAND_IN_HALF = variants("_stand_in_half",
+        List.of(ShaderContract.STAND_IN_DEFINE, ShaderContract.HALF_LIGHT_DEFINE),
+        samplers(ShaderContract.samplers(true)));
+    private static final Variants COMPOSITE = variants("_composite", List.of(ShaderContract.HALF_COMPOSITE_DEFINE),
+        samplers(ShaderContract.compositeSamplers(false)));
+    private static final Variants STAND_IN_COMPOSITE = variants("_stand_in_composite",
+        List.of(ShaderContract.STAND_IN_DEFINE, ShaderContract.HALF_COMPOSITE_DEFINE),
+        samplers(ShaderContract.compositeSamplers(true)));
     //? if <26.1 {
     /** The pipelines lighting the items in their own target with Fabulous graphics, plain and standing in. */
     private static final Variants ITEMS = variants("_items", List.of(ShaderContract.ITEMS_DEFINE),
@@ -131,7 +148,8 @@ public final class LightPipelines {
     public static List<RenderPipeline> all() {
         List<RenderPipeline> all = new ArrayList<>(List.of(FOGGED_QUADS, PLAIN_QUADS, OPAQUE_PARTICLES,
             TRANSLUCENT_PARTICLES, PARTICLES_BEFORE_LIGHTS, HAND_LIGHT));
-        List<Variants> variants = new ArrayList<>(List.of(LIGHTS, STAND_IN, TRANSLUCENTS));
+        List<Variants> variants = new ArrayList<>(List.of(LIGHTS, STAND_IN, TRANSLUCENTS, HALF, STAND_IN_HALF,
+            COMPOSITE, STAND_IN_COMPOSITE));
         //? if <26.1
         variants.addAll(List.of(ITEMS, STAND_IN_ITEMS));
         variants.forEach(each -> all.addAll(List.of(each.plain(), each.partial(), each.wrapping())));
@@ -297,6 +315,22 @@ public final class LightPipelines {
         return STAND_IN.pick(reads);
     }
 
+    /**
+     * The pipeline of the first pass at half the resolution, keeping every other pixel or putting them together, for a
+     * frame with a light standing in or not, reading the volumes as it asks.
+     */
+    public static RenderPipeline half(boolean standIn, DepthGpu.VolumeRead reads, boolean composite) {
+        if (composite) {
+            return (standIn ? STAND_IN_COMPOSITE : COMPOSITE).pick(reads);
+        }
+        return (standIn ? STAND_IN_HALF : HALF).pick(reads);
+    }
+
+    /** Whether a pipeline keeps every other pixel of every other row, drawing into the half target. */
+    public static boolean keepsHalf(RenderPipeline pipeline) {
+        return HALF.has(pipeline) || STAND_IN_HALF.has(pipeline);
+    }
+
     /** The pipeline of the second pass, over translucent geometry, reading the volumes as the frame asks. */
     public static RenderPipeline translucents(DepthGpu.VolumeRead reads) {
         return TRANSLUCENTS.pick(reads);
@@ -340,6 +374,11 @@ public final class LightPipelines {
                 case WRAPPING -> wrapping;
             };
         }
+
+        /** Whether a pipeline is one of these. */
+        boolean has(RenderPipeline pipeline) {
+            return pipeline == plain || pipeline == partial || pipeline == wrapping;
+        }
     }
 
     /**
@@ -355,9 +394,15 @@ public final class LightPipelines {
             pipeline(suffix + "_wrapping", wrapping, samplers));
     }
 
-    /** A pipeline of the light shader's variant the defines name, or of its plain one; unblended for the stand-ins'. */
+    /**
+     * A pipeline of the light shader's variant the defines name, or of its plain one: screened, but unblended where its
+     * shader writes the finished colour, as the stand-ins' and the composite's do; and a pass keeping pixels at half
+     * the resolution writes alpha too, into the half target's format.
+     */
     private static RenderPipeline pipeline(String suffix, List<String> defines, Samplers samplers) {
-        boolean standIn = defines.contains(ShaderContract.STAND_IN_DEFINE);
+        boolean kept = defines.contains(ShaderContract.HALF_LIGHT_DEFINE);
+        boolean screened = !kept && !defines.contains(ShaderContract.STAND_IN_DEFINE)
+            && !defines.contains(ShaderContract.HALF_COMPOSITE_DEFINE);
         RenderPipeline.Builder builder = RenderPipeline.builder()
             .withLocation(Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "pipeline/depth_lights" + suffix))
             .withVertexShader(SHADER)
@@ -366,22 +411,22 @@ public final class LightPipelines {
         defines.forEach(builder::withShaderDefine);
         bind(builder, samplers.declared());
         //? if <26.1 {
-        if (standIn) {
-            builder.withoutBlend();
-        } else {
+        if (screened) {
             builder.withBlend(SCREENED);
+        } else {
+            builder.withoutBlend();
         }
         builder.withDepthWrite(false)
             .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
-            .withColorWrite(true, false);
+            .withColorWrite(true, kept);
         //?}
         //? if >=26.1 && <26.2 {
-        /*builder.withColorTargetState(new ColorTargetState(standIn ? Optional.empty() : Optional.of(SCREENED),
-            ColorTargetState.WRITE_COLOR));
+        /*builder.withColorTargetState(new ColorTargetState(screened ? Optional.of(SCREENED) : Optional.empty(),
+            kept ? ColorTargetState.WRITE_ALL : ColorTargetState.WRITE_COLOR));
         *///?}
         //? if >=26.2 {
-        /*builder.withColorTargetState(new ColorTargetState(standIn ? Optional.empty() : Optional.of(SCREENED),
-            TARGET_FORMAT, ColorTargetState.WRITE_COLOR));
+        /*builder.withColorTargetState(new ColorTargetState(screened ? Optional.of(SCREENED) : Optional.empty(),
+            kept ? HALF_FORMAT : TARGET_FORMAT, kept ? ColorTargetState.WRITE_ALL : ColorTargetState.WRITE_COLOR));
         *///?}
         return named(builder.build(), samplers);
     }

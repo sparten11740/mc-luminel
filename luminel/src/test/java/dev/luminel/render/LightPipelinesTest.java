@@ -15,14 +15,16 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
+//? if >=26.1
+/*import com.mojang.blaze3d.pipeline.ColorTargetState;*/
 //? if >=26.2
 /*import com.mojang.blaze3d.pipeline.BindGroupLayout;*/
 
 /**
  * The pipelines of the light shader, the first pass, the second and each variant, and of the hand's lightmap, against
  * what their shaders' stages declare under each pipeline's defines: the uniform blocks, and the samplers this version
- * asks a pipeline to name ({@link ShaderDeclarations#samplersNamed}); and each of Luminel's passes binding just the
- * samplers its pipeline names.
+ * asks a pipeline to name ({@link ShaderDeclarations#samplersNamed}); each of Luminel's passes binding just the
+ * samplers its pipeline names; and the first pass at half the resolution writing what its targets hold.
  */
 class LightPipelinesTest {
     /** The light shader's pipelines, each a variant of it, as {@link LightPipelines} names them. */
@@ -41,6 +43,11 @@ class LightPipelinesTest {
             assertTrue(variants.containsAll(List.of(LightPipelines.lights(reads), LightPipelines.standIn(reads),
                 LightPipelines.translucents(reads))), "the first pass, its stand-in variant and the second pass are"
                 + " found, reading volumes " + reads);
+            for (boolean standIn : List.of(false, true)) {
+                assertTrue(variants.containsAll(List.of(LightPipelines.half(standIn, reads, false),
+                    LightPipelines.half(standIn, reads, true))), "both passes at half the resolution are found, "
+                    + (standIn ? "standing in" : "plain") + ", reading volumes " + reads);
+            }
         }
         for (RenderPipeline variant : variants) {
             assertNamesWhatItsStagesAsk(variant, ShaderDeclarations.of(SHADER + ".vsh", defines(variant)),
@@ -62,6 +69,7 @@ class LightPipelinesTest {
     void eachPassBindsTheSamplersItsPipelineNames() {
         Set<String> luminels = new HashSet<>(ShaderContract.samplers(true));
         luminels.add(ShaderContract.DEPTH_BEFORE_SAMPLER);
+        luminels.add(ShaderContract.HALF_LIGHT_SAMPLER);
         List<RenderPipeline> quads = List.of(LightPipelines.quads(true), LightPipelines.quads(false));
         for (RenderPipeline pipeline : LightPipelines.all()) {
             String name = pipeline.getLocation().toString();
@@ -78,6 +86,58 @@ class LightPipelinesTest {
                 name + " reads none of the samplers it declares unread");
         }
     }
+
+    /**
+     * The pass keeping pixels at half the resolution writes all four channels unblended, alpha holding each one's code,
+     * into the half target's format, and is the one pipeline drawing there; the pass putting them together writes the
+     * finished colour unblended into the main target, its alpha left alone.
+     */
+    @Test
+    void theHalfPassesWriteWhatTheirTargetsHold() {
+        for (DepthGpu.VolumeRead reads : DepthGpu.VolumeRead.values()) {
+            for (boolean standIn : List.of(false, true)) {
+                RenderPipeline kept = LightPipelines.half(standIn, reads, false);
+                RenderPipeline composite = LightPipelines.half(standIn, reads, true);
+                String name = kept.getLocation().toString();
+                assertTrue(LightPipelines.keepsHalf(kept) && !blended(kept) && writesAlpha(kept), name);
+                name = composite.getLocation().toString();
+                assertTrue(!LightPipelines.keepsHalf(composite) && !blended(composite) && !writesAlpha(composite),
+                    name);
+                //? if >=26.2 {
+                /*assertEquals(LightPipelines.HALF_FORMAT, colourTarget(kept).format(), kept.getLocation().toString());
+                assertEquals(LightPipelines.TARGET_FORMAT, colourTarget(composite).format(), name);
+                *///?}
+            }
+        }
+        long keeping = LightPipelines.all().stream().filter(LightPipelines::keepsHalf).count();
+        assertEquals(2 * DepthGpu.VolumeRead.values().length, keeping, "those alone draw into the half target");
+    }
+
+    private static boolean blended(RenderPipeline pipeline) {
+        //? if <26.1 {
+        return pipeline.getBlendFunction().isPresent();
+        //?} else
+        /*return colourTarget(pipeline).blendFunction().isPresent();*/
+    }
+
+    private static boolean writesAlpha(RenderPipeline pipeline) {
+        //? if <26.1 {
+        return pipeline.isWriteAlpha();
+        //?} else
+        /*return colourTarget(pipeline).writeAlpha();*/
+    }
+    //? if >=26.1 && <26.3 {
+
+    /*private static ColorTargetState colourTarget(RenderPipeline pipeline) {
+        return pipeline.getColorTargetState();
+    }
+    *///?}
+    //? if >=26.3 {
+
+    /*private static ColorTargetState colourTarget(RenderPipeline pipeline) {
+        return pipeline.getColorTargetStates().getFirst();
+    }
+    *///?}
 
     /** Nothing handed for a sampler a pipeline reads fails naming both; a pipeline never named has no unread one. */
     @Test

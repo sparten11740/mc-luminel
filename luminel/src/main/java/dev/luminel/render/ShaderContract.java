@@ -72,6 +72,13 @@ public final class ShaderContract {
         return samplers;
     }
 
+    /** The samplers of the pass putting together the pixels kept at half resolution: the first pass's and theirs. */
+    public static List<String> compositeSamplers(boolean standIn) {
+        List<String> samplers = samplers(standIn);
+        samplers.add(HALF_LIGHT_SAMPLER);
+        return samplers;
+    }
+
     /** The samplers the pass over translucents reads: no scene nor game light, the depth twice. */
     public static List<String> translucentSamplers() {
         return List.of(DEPTH_SAMPLER, DEPTH_BEFORE_SAMPLER, VOLUME_SAMPLER, TILE_SAMPLER);
