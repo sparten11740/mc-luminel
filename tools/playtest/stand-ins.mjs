@@ -1,12 +1,14 @@
 // The checks of lights standing in for their blocks' game light: in their own colour, warm white, fading, facing
 // away from a wall, dim along a wall they graze, in a dim room, over a glowing block's own faces, beside text the
 // game draws full-bright, the hue of the nearest light's blocks where their game light is left, a hall's floor out to
-// where that light ends, and a strip whose colour runs from one end to the other, on the pad and on a wall.
-import { must, send } from "../blockpilot.mjs";
+// where that light ends, a strip whose colour runs from one end to the other, on the pad and on a wall, and a strip
+// read every tick once the camera is back from a jump away.
+import { must, mustAll, send } from "../blockpilot.mjs";
 import {
-  buildRoom, change, channels, FACE_CAMERA_HIGH, faceTheWall, FADE_BETWEEN, FADE_GONE_BY, FADE_SAMPLES, fillBlocks,
-  layPad, layPatch, LIT, onFace, onPad, over, photograph, pos, read, readPoints, readPointsSteady, readSteady,
-  ROOM_CAMERA_HEIGHT, ROOM_HALF, SPOT, STILL, STRIP_BLOCK_LIGHT, SURFACE, tint, wallBlocks, WALL_EAST,
+  buildRoom, CAMERA_HEIGHT, change, channels, FACE_CAMERA_HIGH, faceTheWall, FADE_BETWEEN, FADE_GONE_BY,
+  FADE_SAMPLES, fillBlocks, layPad, layPatch, LIT, onFace, onPad, over, photograph, pos, read, readPoints,
+  readPointsSteady, readSteady, ROOM_CAMERA_HEIGHT, ROOM_HALF, SPOT, STILL, STRIP_BLOCK_LIGHT, SURFACE, tint,
+  wallBlocks, WALL_EAST,
 } from "./pad.mjs";
 import { expect } from "./run.mjs";
 
@@ -197,6 +199,20 @@ const HALL_HUED_AT = [7, 9];
 const HALL_LEADS = STILL;
 const HALL_BAND = 2;
 const HALL_PAST = 13;
+
+// The jump check: the red strip on the pad standing in for its blocks, the camera taken away and back, as by a
+// teleport. The spots read past the run's east end and beside it; the jumps, so far up and south of the pad's centre
+// looking back at it from beyond the grids round the camera, its blocks out of their window, and so far east, past
+// the view distance, the chunks round the pad gone from the client meanwhile; how long the camera is away and how
+// many ticks are read once it is back, in ticks.
+const JUMP_COLOUR = "ff3030";
+const JUMP_PAST_END = 1.5;
+const JUMP_UP = [87, 50];
+const JUMP_EAST = 300;
+const JUMP_AWAY_TICKS = 60;
+const JUMP_TICKS = 40;
+// The sections of the window round the camera the game light's grids keep, 8 a side, as luminel:watch counts them.
+const SECTIONS_IN_WINDOW = 512;
 
 /** The cells of the strip lying on the pad, as a fill takes them, its first end and both ends as luminel:light does. */
 function standInStrip(centre) {
@@ -1009,6 +1025,73 @@ function checkWallGradient(node, start) {
   }
 }
 
+/**
+ * Reads the jump check's spots every tick once the camera is back over the pad from a jump (steps placing it away),
+ * watching the strip: the ticks from the first that draws the pad again (both spots as bright as the moonlit pad), how
+ * many ticks came before it, and in which frame the game light's textures first held every section, and the second
+ * was first handed to the frame.
+ */
+function jumpBack(node, centre, first, spots, moon, away) {
+  must(node, `${away}; wait ${JUMP_AWAY_TICKS}t`);
+  const lifted = (at) => pos(over(at, SURFACE));
+  const replies = mustAll(node, `camera at ${pos(over(centre, CAMERA_HEIGHT))} look ${pos(centre)}; luminel:watch `
+    + `start ${pos(first)}; sample pixels end=@${lifted(spots.end)} beside=@${lifted(spots.beside)} r=${SPOT} `
+    + `every 1t x${JUMP_TICKS}; luminel:watch stop`);
+  const brightest = (region) => Math.max(region.r, region.g, region.b);
+  const drawn = (tick) => Object.keys(spots).every((spot) => brightest(tick[spot]) >= brightest(moon[spot]) - STILL);
+  const rows = replies.at(-2).rows;
+  const unseen = rows.findIndex(drawn);
+  const frames = replies.at(-1).rows ?? [];
+  const at = (seen) => {
+    const frame = frames.findIndex(seen);
+    return frame < 0 ? "never" : `frame ${frame}`;
+  };
+  const whole = `${SECTIONS_IN_WINDOW} `;
+  return {
+    ticks: unseen < 0 ? [] : rows.slice(unseen),
+    unseen: unseen < 0 ? rows.length : unseen,
+    grids: `first grid whole by ${at((frame) => frame.grids.startsWith(whole))}, second handed by `
+      + `${at((frame) => frame.grids.endsWith(" handed"))} and whole by `
+      + `${at((frame) => frame.grids.endsWith(`${whole}handed`))} of ${frames.length}`,
+  };
+}
+
+function checkStandInJump(node, start) {
+  const centre = layPad(node, start);
+  const { cells, first, ends } = standInStrip(centre);
+  const spots = { end: onPad(centre, STAND_IN_HALF + 0.5 + JUMP_PAST_END, 0), beside: onPad(centre, 0, 1) };
+  const shown = (region) => [region.r, region.g, region.b].map(Math.round).join(",");
+  try {
+    const moon = readSteady(node, "", spots);
+    fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
+    const alone = readSteady(node, `wait ${STAND_IN_SETTLE}`, spots);
+    const settled = readSteady(node, `luminel:light add strip ${ends} colour=${JUMP_COLOUR} `
+      + `reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 standin=on; wait ${STAND_IN_SETTLE}`, spots);
+    const jumps = {
+      up: `camera at ${pos([centre[0], centre[1] + JUMP_UP[0], centre[2] + JUMP_UP[1]])} look ${pos(centre)}`,
+      away: `camera at ${pos([centre[0] + JUMP_EAST, centre[1] + CAMERA_HEIGHT, centre[2]])} `
+        + `look ${pos([centre[0] + JUMP_EAST, centre[1], centre[2]])} away`,
+    };
+    for (const [jump, away] of Object.entries(jumps)) {
+      const { ticks, unseen, grids } = jumpBack(node, centre, first, spots, moon, away);
+      const worst = (spot, channel, pick) => pick(...ticks.map((tick) => tick[spot][channel]));
+      const blueOk = Object.keys(spots).every((spot) => worst(spot, "b", Math.min) >= moon[spot].b - STILL);
+      const redOk = Object.keys(spots).every((spot) => worst(spot, "r", Math.max)
+        <= Math.max(alone[spot].r, settled[spot].r) + STILL);
+      expect(ticks.length > 0 && blueOk && redOk, `back from a jump ${jump}, the pad by a strip standing in never loses`
+        + " the moon's blue nor reads redder than its blocks' light alone or the strip standing in, tick by tick",
+      Object.keys(spots).map((spot) => `${spot}: blue at least ${Math.round(worst(spot, "b", Math.min))} against the `
+        + `moonlit ${Math.round(moon[spot].b)}, red at most ${Math.round(worst(spot, "r", Math.max))} against `
+        + `${Math.round(alone[spot].r)} alone and ${Math.round(settled[spot].r)} settled`).join("; ")
+        + `; ${grids}; the end tick by tick once the pad is drawn again, ${unseen} ticks in, `
+        + ticks.map((tick) => shown(tick.end)).join(" "));
+    }
+  } finally {
+    send(node, "?luminel:light remove strip");
+    send(node, `?server fill ${cells} minecraft:air`);
+  }
+}
+
 export const CHECKS = [
   { name: "stand-in", needs: ["drawing", "stand-ins"], run: checkStandIn,
     about: "a light standing in for its blocks' game light shows in its own colour, not pale over their warm white" },
@@ -1043,6 +1126,9 @@ export const CHECKS = [
   { name: "wall-gradient", needs: ["drawing", "stand-ins"], run: checkWallGradient,
     about: "a strip running red to blue, standing in, adds to a wall by each end the light of its nearest point,"
       + " under the moon and shut in" },
+  { name: "stand-in-jump", needs: ["drawing", "stand-ins"], run: checkStandInJump,
+    about: "back from a jump away, as a teleport, the pad by a strip standing in reads as settled, neither paler nor"
+      + " robbed of the moon's blue" },
   { name: "stand-in-first", needs: ["drawing", "stand-ins"], run: checkStandInFirst,
     about: "a light standing in never lights its own block's faces, from the first frame it is placed" },
 ];

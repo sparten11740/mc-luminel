@@ -828,6 +828,16 @@ public final class DepthLights implements Backend {
         return drawn != null && drawn.inRange(blocks);
     }
 
+    /**
+     * The sections the game light's textures hold as read, of the window's, as last drawn with: the first grid's, and
+     * the second's with whether the frame was handed it, for the play tests.
+     */
+    public String gridsShown() {
+        StandIns kept = gameLight.standIns();
+        return (uploadedGameLight == null ? "none" : uploadedGameLight.sectionsShown()) + " "
+            + (kept == null ? "none" : kept.sectionsShown() + (kept.grid() == null ? " unhanded" : " handed"));
+    }
+
     /** Whether it holds its copies of the main target, which it frees a few seconds after the last lit frame. */
     public boolean holdsCopies() {
         return copies.held();

@@ -176,6 +176,15 @@ public final class GameLightGrid extends SectionSlots {
         return SectionWindow.SLOTS - waiting();
     }
 
+    /** How many of the window's sections the texture holds as read: read, and uploaded since their bytes changed. */
+    public int sectionsShown() {
+        int shown = 0;
+        for (int slot = 0; slot < SectionWindow.SLOTS; slot++) {
+            shown += isRead(slot) && !changedSince(slot, sentAt[slot]) ? 1 : 0;
+        }
+        return shown;
+    }
+
     /** A block's byte as the grid holds it now, by its block coordinates: 0 in sections not held or not read yet. */
     public int packedAt(int x, int y, int z) {
         int slot = slotOf(x >> SECTION_SHIFT, y >> SECTION_SHIFT, z >> SECTION_SHIFT);

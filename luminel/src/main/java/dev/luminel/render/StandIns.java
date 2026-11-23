@@ -182,6 +182,11 @@ public final class StandIns {
         return read && blocks.length > 0 ? grid : null;
     }
 
+    /** How many of the window's sections the second grid's texture holds as read, as the first's are counted. */
+    public int sectionsShown() {
+        return grid.sectionsShown();
+    }
+
     /** How many of those blocks, each as {@link BlockCells} packs it, are stood in for now. */
     public int standsInFor(long[] among) {
         int count = 0;
