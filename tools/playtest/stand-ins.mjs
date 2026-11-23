@@ -3,11 +3,11 @@
 // game draws full-bright, the hue of the nearest light's blocks where their game light is left, a hall's floor out to
 // where that light ends, a strip whose colour runs from one end to the other, on the pad and on a wall, and a strip
 // read every tick once the camera is back from a jump away.
-import { must, mustAll, send } from "../blockpilot.mjs";
+import { must, mustAll, REPLY_SECONDS, send } from "../blockpilot.mjs";
 import {
   buildRoom, CAMERA_HEIGHT, change, channels, FACE_CAMERA_HIGH, faceTheWall, FADE_BETWEEN, FADE_GONE_BY,
-  FADE_SAMPLES, fillBlocks, layPad, layPatch, LIT, onFace, onPad, over, photograph, pos, read, readPoints,
-  readPointsSteady, readSteady, ROOM_CAMERA_HEIGHT, ROOM_HALF, SPOT, STILL, STRIP_BLOCK_LIGHT, SURFACE, tint,
+  FADE_SAMPLES, fillBlocks, layPad, layPatch, LIT, onFace, onPad, over, PAD_HALF, photograph, pos, read, readPoints,
+  readPointsSteady, readSteady, ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE, SPOT, STILL, STRIP_BLOCK_LIGHT, SURFACE, tint,
   wallBlocks, WALL_EAST,
 } from "./pad.mjs";
 import { expect } from "./run.mjs";
@@ -216,6 +216,21 @@ const JUMP_TICKS = 40;
 const JUMP_FADE_TICKS = 6;
 // The sections of the window round the camera the game light's grids keep, 8 a side, as luminel:watch counts them.
 const SECTIONS_IN_WINDOW = 512;
+// The walk in: a run of light blocks along x through the pad's centre, so many pieces of strip so long standing in for
+// them, the floor beside it white for so far each side of the centre and so far north and south; the camera walking
+// toward the run's east end from so far past it, outside the grids' window, to so far past it, so high, so far a tick,
+// looking at the run's middle; and how near the camera a spot must lie for the grids round it to count wholly
+// (luminelGameLightNear), all in blocks.
+const WALK_PIECES = 6;
+const WALK_PIECE = 5;
+const WALK_FLOOR = [18, 2];
+const WALK_FROM = 100;
+const WALK_TO = 8;
+const WALK_HIGH = 8;
+const WALK_STEP = 0.5;
+const WALK_NEAR = 40;
+// Game ticks a second, for how long the walk's reply may take.
+const TICKS_A_SECOND = 20;
 
 /** The cells of the strip lying on the pad, as a fill takes them, its first end and both ends as luminel:light does. */
 function standInStrip(centre) {
@@ -1060,6 +1075,63 @@ function jumpBack(node, centre, first, spots, moon, away) {
   };
 }
 
+/**
+ * Walks the camera in from outside the grids' window toward a run of pieces standing in, reading the floor beside each
+ * piece every tick: each spot within WALK_NEAR of the camera keeps the moon's blue, reads no redder than its blocks
+ * alone or the run settled, and within STILL of settled, every reference read from where the walk ends.
+ */
+function checkWalkIn(node, centre) {
+  const [x, y, z] = centre.map(Math.floor);
+  const west = x - WALK_PIECES * WALK_PIECE / 2;
+  const east = west + WALK_PIECES * WALK_PIECE;
+  const cells = `${west} ${y} ${z} ${east - 1} ${y} ${z}`;
+  const strips = (from, to) => `${from} ${y - 1} ${z - WALK_FLOOR[1]} ${to} ${y - 1} ${z + WALK_FLOOR[1]}`;
+  const beyondPad = [strips(x - WALK_FLOOR[0], x - PAD_HALF - 1), strips(x + PAD_HALF + 1, x + WALK_FLOOR[0])];
+  const ground = must(node, `block ${x - WALK_FLOOR[0]},${y - 1},${z}`).id;
+  const spots = Object.fromEntries(Array.from({ length: WALK_PIECES }, (_, piece) =>
+    [`p${piece}`, [west + piece * WALK_PIECE + WALK_PIECE / 2, y, z + 1.5]]));
+  const look = pos([x + 0.5, y, z + 0.5]);
+  const to = [east + WALK_TO, y + WALK_HIGH, z + 0.5];
+  const ticks = Math.round((WALK_FROM - WALK_TO) / WALK_STEP);
+  const pieces = Array.from({ length: WALK_PIECES }, (_, piece) => `luminel:light add walk${piece} `
+    + `${pos([west + piece * WALK_PIECE, y + STAND_IN_OVER, z + 0.5])} `
+    + `${pos([west + (piece + 1) * WALK_PIECE, y + STAND_IN_OVER, z + 0.5])} colour=${JUMP_COLOUR} `
+    + `reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 standin=on`);
+  try {
+    beyondPad.forEach((corners) => fillBlocks(node, corners, "white_concrete"));
+    must(node, `camera at ${pos(to)} look ${look}; wait ${SETTLE}`);
+    const moon = readSteady(node, "", spots);
+    fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
+    const alone = readSteady(node, `wait ${STAND_IN_SETTLE}`, spots);
+    must(node, `camera at ${pos([east + WALK_FROM, y + WALK_HIGH, z + 0.5])} look ${look}; wait ${JUMP_AWAY_TICKS}t; `
+      + `${pieces.join("; ")}; wait ${SETTLE}`);
+    const regions = Object.entries(spots).map(([name, at]) => `${name}=@${pos(over(at, SURFACE))}`).join(" ");
+    const replies = mustAll(node, `camera move ${pos(to)} look ${look} over ${ticks}t background; sample pixels `
+      + `${regions} r=${SPOT} every 1t x${ticks}; camera wait`, REPLY_SECONDS + ticks / TICKS_A_SECOND);
+    const settled = readSteady(node, `wait ${STAND_IN_SETTLE}`, spots);
+    const near = (row, spot) => Math.hypot(...row.camera.map((at, axis) => at - spots[spot][axis])) <= WALK_NEAR;
+    const off = (row, spot) => Math.max(...["r", "g", "b"].map((channel) => Math.abs(row[spot][channel]
+      - settled[spot][channel])));
+    const read = replies.at(-2).rows.flatMap((row) => Object.keys(spots).filter((spot) => row.camera
+      && near(row, spot)).map((spot) => ({ spot, seen: row[spot], off: off(row, spot) })));
+    const bluest = read.every((one) => one.seen.b >= moon[one.spot].b - STILL);
+    const reddest = read.every((one) => one.seen.r <= Math.max(alone[one.spot].r, settled[one.spot].r) + STILL);
+    const furthest = Math.round(Math.max(0, ...read.map((one) => one.off)));
+    const worst = read.reduce((most, one) => one.off > most.off ? one : most, { off: -1 });
+    const shown = (region) => [region.r, region.g, region.b].map(Math.round).join(",");
+    expect(read.length > 0 && bluest && reddest && furthest <= STILL, "walked in toward a run of pieces standing in,"
+      + ` the floor beside each, within ${WALK_NEAR} blocks, never loses the moon's blue, reads no redder than its`
+      + " blocks alone or the run settled, and reads as settled, tick by tick",
+    `${read.length} readings over ${ticks} ticks; a channel ${furthest} off settled at most`
+      + (worst.spot ? ` (${worst.spot}: ${shown(worst.seen)} against ${shown(settled[worst.spot])})` : "")
+      + `; moon blue ${Object.keys(spots).map((spot) => Math.round(moon[spot].b)).join(" ")}`);
+  } finally {
+    send(node, Array.from({ length: WALK_PIECES }, (_, piece) => `?luminel:light remove walk${piece}`).join("; "));
+    send(node, `?server fill ${cells} minecraft:air`);
+    beyondPad.forEach((corners) => send(node, `?server fill ${corners} minecraft:${ground}`));
+  }
+}
+
 function checkStandInJump(node, start) {
   const centre = layPad(node, start);
   const { cells, first, ends } = standInStrip(centre);
@@ -1100,6 +1172,7 @@ function checkStandInJump(node, start) {
     send(node, "?luminel:light remove strip");
     send(node, `?server fill ${cells} minecraft:air`);
   }
+  checkWalkIn(node, centre);
 }
 
 export const CHECKS = [
