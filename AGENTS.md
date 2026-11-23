@@ -42,8 +42,9 @@ the build: change the example and its copy together, and the guide's prose with 
   for none until it rests, one taken away while drawn keeping its blocks until its fade ends), the game's light without
   such blocks (a torch beside a lamp keeping every level it gives, light round a wall, worked in steps the same) and as
   the client keeps it (only blocks giving off light, the nearest 256, each cluster worked out once and again only once
-  it has rested, a lamp whose chunk arrives looked at in the next frame, a light taking its blocks over gradually from
-  the frame the light without them is shown), whether each
+  it has rested, a lamp whose chunk arrives looked at in the next frame, the second texture taking each section the
+  first grid uploads in the same frame, lowered, and handed over once written whole, a light taking its blocks over
+  gradually from the frame that texture holds them without them), whether each
   light is drawn and at what fade (the frame's own, worked out by the game's timer before the frame's lights are
   chosen, as a mod's renderer asks), the moment after the lights as mods are told of it (in the order handed over,
   one that throws dropped and its handle saying so, and none of its quads drawn, one removed no longer called, a quad
@@ -843,8 +844,10 @@ the build: change the example and its copy together, and the guide's prose with 
   defines the shader and the trees share; `render/LightBlocks`
   the uniform blocks as written for the shader, `render/GameLightGrid` the
   game's own light round the camera, its block light and sky light a byte a block in the same window of sections as
-  the occlusion grid, each section a rectangle of an RGBA8 texture uploaded as its bytes change, from which the shader
-  takes the game's light out of each lit surface's colour, and `render/LevelGameLight`, which keeps it for the level
+  the occlusion grid, each section a rectangle of an RGBA8 texture uploaded as its bytes change (a section coming into
+  the window held at zero until read, while the texture keeps what its slot held before until it is read and
+  uploaded), from which the shader takes the game's light out of each lit surface's colour, and
+  `render/LevelGameLight`, which keeps it for the level
   the player is in (made as our renderer first draws lights, kept half a minute after, read from the light engine's
   stored nibbles within a quarter of a millisecond a frame, told of chunks and of each section whose light the game
   changes), `render/LevelSurfaces` the surface grid, the own colours of the blocks round the camera, kept likewise: a
@@ -861,17 +864,20 @@ the build: change the example and its copy together, and the guide's prose with 
   own colour on a dark wall;
   `render/GameLight` the game's block and sky light where each light hangs, packed as the texel of the game's
   lightmap, which the shader takes surfaces beyond the grid, and those lit by a light aboard a ship, to lie in,
-  `render/StandIns` the game's light without the blocks lights stand in for, a second `GameLightGrid` kept by
-  `LevelGameLight` while our renderer draws and a placed light lies in a block, copied from the first's sections once
-  read and from the light engine only where they are not: of the registry's blocks those giving
+  `render/StandIns` the game's light without the blocks lights stand in for, a second texture laid out as the
+  `GameLightGrid`'s, kept by `LevelGameLight` while our renderer draws and a placed light lies in a block (and half a
+  minute after), taking each section the first uploads in the same frame, lowered where a cluster shown dims it, so
+  the two never hold different sections, and handed to a frame only once every slot has been written since it was
+  made: of the registry's blocks those giving
   off light, the nearest 256 to the camera, gathered into clusters whose light may meet (`render/Clusters`), the light
   without each worked out by `render/LightWithout` as the light engine would on their removal (flooded from them by
   the engine's rule, each block the engine holds brighter kept, the rest lit again from those round them), in steps of
   at most a millisecond a frame over arrays kept from one cluster to the next, the last finished light shown
   meanwhile, again when its blocks change, and when the game's light changes within 15 blocks of them or a chunk
-  arrives there but then at most twice a second,
-  and how far a light has taken its blocks over (`takenOver`: over 150 ms from the frame the grid first shows the light
-  without them, the sections it changed read again), which `Frame.standInShare` times the light's fade;
+  arrives there but then at most twice a second, its blocks looked at again in the next frame as a chunk holding one
+  arrives,
+  and how far a light has taken its blocks over (`takenOver`: over 150 ms from the frame the second texture first holds
+  every section its cluster's light changed without them), which `Frame.standInShare` times the light's fade;
   `lights/BlockCells` packs the blocks the registry and it hand each other;
   `render/LightVolume` the part of the screen a light reaches, worked out as view-space slopes without the projection,
   a spot light's held by its cone where that is smaller than its reach,
@@ -1257,7 +1263,8 @@ the build: change the example and its copy together, and the guide's prose with 
   out within
   a millisecond a frame, and never because a light changed colour, a frame chose other lights or a light faded: a
   light taken away keeps its blocks until its fade ends and lets them go then, the one change letting them go at once
-  would have made. The grid
+  would have made; its texture takes a copy of each section the first uploads (at most 64 a frame) and of at most 64
+  more whose lowering changed, each lowered through a list of its section's dimmer blocks. The grid
   of blocks that stop
   light exists only while lights with shadows are drawn (and half a minute after) and is read within half a millisecond
   a frame, the grids of the ships that may shadow them within what is left of it (at least a section of each that

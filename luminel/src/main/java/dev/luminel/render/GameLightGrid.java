@@ -4,6 +4,7 @@ import dev.luminel.lights.RecentCost;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.function.IntConsumer;
 import java.util.function.LongSupplier;
 
 /**
@@ -11,11 +12,13 @@ import java.util.function.LongSupplier;
  * ({@link SectionWindow}), from which our renderer's shader finds the game's light on each lit surface, and so the
  * surface's own colour. A block's byte is its block light times 16 plus its sky light, as the game packs them to read
  * its lightmap, and 0 for a block giving neither, which the shader leaves out as smooth lighting leaves out a dark
- * neighbour; a section not read yet holds no light, which the shader takes as dark.
+ * neighbour.
  *
  * <p>Each section's 4096 bytes, in the game's order ({@code (y * 16 + z) * 16 + x}), go to the GPU as a rectangle of 64
  * by 16 RGBA8 texels ({@link #textureX}, {@link #textureY}), a row a layer along y, as the trees' GPU APIs make no 3D
- * textures; a slot is uploaded once read whenever its bytes have changed.
+ * textures; a slot is uploaded once read whenever its bytes have changed. So a section coming into the window as the
+ * camera moves is held at zero here until read, while the texture keeps the section its slot held before (and a
+ * texture made anew whatever it was made with) until the section is read and uploaded.
  */
 public final class GameLightGrid extends SectionSlots {
     /** A section's bytes, one a block. */
@@ -33,7 +36,7 @@ public final class GameLightGrid extends SectionSlots {
     /** The game's light levels a block, 0 to 15, which the block light is multiplied by in a block's byte. */
     private static final int LEVELS = 16;
     /** The most sections uploaded a frame, 256 KB, so a new grid goes over eight frames rather than holding one up. */
-    private static final int UPLOADS_A_FRAME = 64;
+    static final int UPLOADS_A_FRAME = 64;
     /** The changes counted ({@link #changes}) when each slot was last uploaded, or -1 to upload it once read. */
     private final long[] sentAt = new long[SectionWindow.SLOTS];
     /** What reading and uploading cost the last frames: each frame's read starts its entry, its upload adds to it. */
@@ -100,15 +103,6 @@ public final class GameLightGrid extends SectionSlots {
         return window.holds(sectionX, sectionY, sectionZ);
     }
 
-    /**
-     * Whether a section holds its light as last read, or lies outside the window, where there is nothing to read; not
-     * while it waits to be read again.
-     */
-    public boolean upToDate(int sectionX, int sectionY, int sectionZ) {
-        int slot = slotOf(sectionX, sectionY, sectionZ);
-        return slot < 0 || isRead(slot);
-    }
-
     /** Has a section read again, as the game's light in it has changed. */
     public void sectionChanged(int sectionX, int sectionY, int sectionZ) {
         int slot = slotOf(sectionX, sectionY, sectionZ);
@@ -140,13 +134,19 @@ public final class GameLightGrid extends SectionSlots {
      * {@link #UPLOADS_A_FRAME} a frame.
      */
     public void upload(Upload upload) {
+        upload(upload, slot -> { });
+    }
+
+    /** {@link #upload}, telling {@code sent} each slot as it is handed over. */
+    public void upload(Upload upload, IntConsumer sent) {
         long started = System.nanoTime();
-        int sent = 0;
-        for (int slot = 0; slot < SectionWindow.SLOTS && sent < UPLOADS_A_FRAME; slot++) {
+        int count = 0;
+        for (int slot = 0; slot < SectionWindow.SLOTS && count < UPLOADS_A_FRAME; slot++) {
             if (isRead(slot) && changedSince(slot, sentAt[slot])) {
-                sent++;
+                count++;
                 sentAt[slot] = changes();
                 send(upload, slot);
+                sent.accept(slot);
             }
         }
         cost.addToLast(System.nanoTime() - started);
@@ -176,13 +176,18 @@ public final class GameLightGrid extends SectionSlots {
         return SectionWindow.SLOTS - waiting();
     }
 
-    /** How many of the window's sections the texture holds as read: read, and uploaded since their bytes changed. */
+    /** How many of the window's sections the texture holds as read ({@link #shows}). */
     public int sectionsShown() {
         int shown = 0;
         for (int slot = 0; slot < SectionWindow.SLOTS; slot++) {
-            shown += isRead(slot) && !changedSince(slot, sentAt[slot]) ? 1 : 0;
+            shown += shows(slot) ? 1 : 0;
         }
         return shown;
+    }
+
+    /** Whether the texture holds a slot's section as read: read, and uploaded since its bytes last changed. */
+    boolean shows(int slot) {
+        return isRead(slot) && !changedSince(slot, sentAt[slot]);
     }
 
     /** A block's byte as the grid holds it now, by its block coordinates: 0 in sections not held or not read yet. */
@@ -191,17 +196,9 @@ public final class GameLightGrid extends SectionSlots {
         return slot < 0 ? 0 : bytes.get(slot * SECTION_BYTES + inSection(x, y, z)) & 0xFF;
     }
 
-    /**
-     * Copies a section's bytes into {@code into} where the grid holds the section as read, so a grid laid out alike
-     * reads it from here rather than from the level; false, and nothing copied, where it does not.
-     */
-    public boolean copySection(int sectionX, int sectionY, int sectionZ, byte[] into) {
-        int slot = slotOf(sectionX, sectionY, sectionZ);
-        if (slot < 0 || !isRead(slot)) {
-            return false;
-        }
+    /** Copies a slot's bytes as the grid holds them into {@code into}, for a texture laid out alike. */
+    void copySlot(int slot, byte[] into) {
         bytes.get(slot * SECTION_BYTES, into, 0, SECTION_BYTES);
-        return true;
     }
 
     /** Reads a section from the level into its slot. */

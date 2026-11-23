@@ -872,13 +872,13 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
 
   A light stands in as far as its colour's w says, in 63 steps (`LightBlocks.STANDS_IN`, `luminelStandInShare`;
   255 until its strength joined it there, below): how far it has taken its blocks over, over 150 ms from the frame
-  the grid first shows the light without them, every section that changed read again (`StandIns.takenOver`), times
+  the second texture first holds every section its cluster's light changed without them (`StandIns.takenOver`), times
   its fade; its recolouring and what it delivers to
   replace the blocks' share are scaled by it. So a light fades in over its blocks' warm light, and takes them over as
   smoothly when their light is worked out after it has faded in (the first in half a minute waits while the second
-  grid is read whole: it copies each section the first grid holds read and reads the light engine only for the rest,
-  so on 1.21.11 NeoForge a strip told to stand in over lights already drawn waits 4 or 5 frames, not 13, and one that
-  is the first light 9 or 10); and a light taken away while drawn keeps its blocks until its fade ends
+  texture is written whole: since 23 November it takes each section the first grid uploads in the same frame, and up
+  to 64 more a frame the first texture holds, so the two never hold different sections); and a light taken away while
+  drawn keeps its blocks until its fade ends
   (`LightRegistry`), the warm light coming back as its colour fades: on 1.21.11 NeoForge the pad beside the removed
   light-blue strip read red 106 standing in, then a tick apart 120, 155, 175 and 176 against 178 by the game's light
   alone, where letting the blocks go at once read 105 then 190, redder than either (`stand-in-fade`). Letting them go as

@@ -2,11 +2,10 @@ package dev.luminel.render;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.luminel.lights.BlockCells;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -16,15 +15,21 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The game's light without the blocks lights stand in for, as the client keeps it: only blocks giving off light, the
- * nearest first up to the most, each cluster worked out once and again only once a change near it has rested; a light
- * takes its blocks over gradually from the frame the result is shown; blocks beyond the grid or the most are out of
- * range.
+ * nearest first up to the most, each cluster worked out once and again only once a change near it has rested; the
+ * second texture taking each section the first grid uploads in the same frame, lowered, and handed over once every slot
+ * is written; a light takes its blocks over gradually from the frame that texture holds their sections without them;
+ * blocks beyond the grid or the most are out of range.
  */
 class StandInsKeptTest {
     private static final long LAMP = BlockCells.of(8, 8, 8);
     private static final long FAR_LAMP = BlockCells.of(40, 8, 8);
     private static final long STONE = BlockCells.of(10, 8, 8);
     private static final long FRAME_NANOS = 16_000_000L;
+    /** The sky light every block of the tests' level has, and how far from the lamps' sections their light is read. */
+    private static final int SKY = 15;
+    private static final int LIT_SECTIONS = 3;
+    /** Frames enough for the second texture to be written whole from a first grid read in one. */
+    private static final int WHOLE = SectionWindow.SLOTS / GameLightGrid.UPLOADS_A_FRAME;
     /** How close two shares of a light's take-over must be to count as the same. */
     private static final float CLOSE = 1e-6F;
 
@@ -36,6 +41,16 @@ class StandInsKeptTest {
     /** Whether the tests' level has its chunks loaded. */
     private boolean loaded = true;
     private final StandIns standIns = new StandIns();
+    /** The first grid, read whole each frame, and both textures as uploaded: each rectangle's place with its texels. */
+    private final GameLightGrid first = new GameLightGrid();
+    private final Map<List<Integer>, byte[]> firstTexture = new HashMap<>();
+    private final Map<List<Integer>, byte[]> secondTexture = new HashMap<>();
+    /** The places the first texture took this frame, and whether every one went to the second in that frame too. */
+    private final List<List<Integer>> firstThisFrame = new ArrayList<>();
+    private final List<List<Integer>> secondThisFrame = new ArrayList<>();
+    private boolean mirroredAlike = true;
+    /** Whether frames upload the textures, as a frame drawing lights does. */
+    private boolean uploading = true;
 
     private final StandIns.Level level = new StandIns.Level() {
         @Override
@@ -63,17 +78,51 @@ class StandInsKeptTest {
         public boolean loaded(int x, int z) {
             return loaded;
         }
-
-        @Override
-        public void read(int sectionX, int sectionY, int sectionZ, byte[] into) {
-        }
     };
 
     /** Draws frames from a camera beside the lamp, each with the candidates as they stand. */
     private void frames(int count) {
+        framesFrom(count, 8.5);
+    }
+
+    /** Draws frames from a camera so far east, level with the lamp. */
+    private void framesFrom(int count, double cameraX) {
         for (int frame = 0; frame < count; frame++) {
             now += FRAME_NANOS;
-            standIns.frame(candidates, version, level, 8.5, 8.5, 8.5, now, () -> now);
+            first.follow(cameraX, 8.5, 8.5);
+            first.update(this::readLevel, Long.MAX_VALUE / 2, () -> now);
+            standIns.frame(candidates, version, level, cameraX, 8.5, 8.5, now, () -> now);
+            if (uploading) {
+                upload();
+            }
+        }
+    }
+
+    /** Uploads both textures as a frame drawing lights does, noting whether the second took all the first did. */
+    private void upload() {
+        firstThisFrame.clear();
+        secondThisFrame.clear();
+        standIns.upload(first, (x, y, wide, high, texels) -> keep(firstTexture, firstThisFrame, x, y, texels),
+            (x, y, wide, high, texels) -> keep(secondTexture, secondThisFrame, x, y, texels));
+        mirroredAlike &= secondThisFrame.containsAll(firstThisFrame);
+    }
+
+    private static void keep(Map<List<Integer>, byte[]> texture, List<List<Integer>> thisFrame, int x, int y,
+        ByteBuffer texels) {
+        byte[] bytes = new byte[texels.remaining()];
+        texels.duplicate().get(bytes);
+        texture.put(List.of(x, y), bytes);
+        thisFrame.add(List.of(x, y));
+    }
+
+    /** The tests' level's light, as the first grid reads it: the lamps' near their sections, full sky light. */
+    private void readLevel(int sectionX, int sectionY, int sectionZ, byte[] into) {
+        boolean near = Math.abs(sectionY) <= 1 && Math.abs(sectionZ) <= 1 && sectionX >= -1 && sectionX <= LIT_SECTIONS;
+        for (int block = 0; block < into.length; block++) {
+            int x = (sectionX << 4) + (block & 15);
+            int y = (sectionY << 4) + (block >> 8);
+            int z = (sectionZ << 4) + (block >> 4 & 15);
+            into[block] = GameLightGrid.packed(near ? level.stored(x, y, z) : 0, SKY);
         }
     }
 
@@ -89,15 +138,53 @@ class StandInsKeptTest {
         frames(1);
         assertEquals(1, standIns.standsInFor(new long[] {LAMP, STONE}));
         assertEquals(0, standIns.standsInFor(new long[] {STONE}));
-        assertNotNull(standIns.grid(), "the second grid, read whole in the first frame");
+        assertFalse(standIns.handed(), "the second texture, not yet written whole");
+        frames(WHOLE);
+        assertTrue(standIns.handed(), "written whole");
     }
 
     @Test
-    void withNoBlockStoodInForThereIsNoGridToDrawWith() {
+    void withNoBlockStoodInForThereIsNoTextureToDrawWith() {
         candidates(STONE);
-        frames(2);
-        assertNull(standIns.grid());
+        frames(WHOLE + 1);
+        assertFalse(standIns.handed());
         assertEquals(0, standIns.workedOut());
+    }
+
+    @Test
+    void theSecondTextureTakesEachSectionTheFirstUploadsInTheSameFrameLowered() {
+        candidates(LAMP);
+        frames(WHOLE + 10);
+        framesFrom(3, 300.5);
+        frames(WHOLE + 10);
+        assertTrue(mirroredAlike, "every section the first texture took, the second took in the same frame");
+        for (Map.Entry<List<Integer>, byte[]> section : secondTexture.entrySet()) {
+            byte[] whole = firstTexture.get(section.getKey());
+            byte[] without = section.getValue();
+            for (int block = 0; block < whole.length; block++) {
+                assertEquals(GameLightGrid.skyLight(whole[block]), GameLightGrid.skyLight(without[block]));
+                assertTrue(GameLightGrid.blockLight(without[block]) <= GameLightGrid.blockLight(whole[block]));
+            }
+        }
+        int lamp = SectionSlots.inSection(8, 8, 8);
+        byte[] lampsSection = secondTexture.get(List.of(GameLightGrid.textureX(0), GameLightGrid.textureY(0, 0)));
+        assertEquals(12, GameLightGrid.blockLight(firstTexture.get(List.of(0, 0))[lamp]));
+        assertEquals(0, GameLightGrid.blockLight(lampsSection[lamp]), "the lamp's own light gone without it");
+    }
+
+    @Test
+    void aLightWaitsToTakeItsBlocksOverUntilTheSecondTextureHoldsThem() {
+        frames(WHOLE);
+        uploading = false;
+        candidates(LAMP);
+        frames(20);
+        assertEquals(1, standIns.workedOut());
+        assertEquals(0F, standIns.takenOver(new long[] {LAMP}), "worked out, but not uploaded");
+        uploading = true;
+        frames(1);
+        assertEquals(0F, standIns.takenOver(new long[] {LAMP}), "held from this frame");
+        frames(5);
+        assertEquals(5F * FRAME_NANOS / StandIns.TAKE_OVER_NANOS, standIns.takenOver(new long[] {LAMP}), CLOSE);
     }
 
     @Test
@@ -145,6 +232,7 @@ class StandInsKeptTest {
     void aLightTakesItsBlocksOverOnceTheLightWithoutThemIsShown() {
         long[] lampAndStone = {LAMP, STONE};
         assertEquals(0F, standIns.takenOver(lampAndStone), "before anything is worked out");
+        frames(WHOLE);
         candidates(LAMP);
         frames(1);
         assertEquals(0F, standIns.takenOver(lampAndStone), "shown from this frame");

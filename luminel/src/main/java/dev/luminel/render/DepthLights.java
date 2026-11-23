@@ -98,7 +98,8 @@ public final class DepthLights implements Backend {
     private DepthGpu.Texture gameLightTexture;
     private GameLightGrid uploadedGameLight;
     private DepthGpu.Texture withoutTexture;
-    private GameLightGrid uploadedWithout;
+    /** The stand-ins last mirrored into that texture, which a new one fills afresh. */
+    private StandIns mirroredInto;
     /** The surface grid's texture and its palette's, and the grid last uploaded. */
     private DepthGpu.Texture surfaceTexture;
     private DepthGpu.Texture paletteTexture;
@@ -228,6 +229,7 @@ public final class DepthLights implements Backend {
         }
         List<? extends DrawnLight> taken = lights.subList(0, Math.min(lights.size(), LightBlocks.MAX_LIGHTS));
         volumes.frame(grid, gpu.shipShadows() ? shipShadows : null, taken, camera);
+        uploadGameLight(lightGrid);
         int count = blocks.writeLights(lightsBlock.clear(), shadowsBlock.clear(), volumes, frame.modelView(), camera,
             taken, GameLight::texelOf, this::standInShare, tiled);
         if (count == 0) {
@@ -239,7 +241,6 @@ public final class DepthLights implements Backend {
         writeBlocks(frame, count, markedParticles);
         uploadVolumes();
         uploadTiles();
-        uploadGameLight(lightGrid);
         uploadSurfaces(surfaceGrid);
         DepthGpu.Texture without = withoutFor(taken);
         boolean half = halfResolution.at(frame.target().width, frame.target().height);
@@ -384,13 +385,11 @@ public final class DepthLights implements Backend {
     }
 
     /**
-     * The second grid's texture for a frame's lights: null with no light placed standing in, and the first grid's
-     * until the second is read, so such a light leaves its own block's faces alone from its first frame.
+     * The second game light texture for a frame's lights: null with no light placed standing in, and the first until
+     * the stand-ins hand theirs over, so such a light leaves its own block's faces alone from its first frame.
      */
     private DepthGpu.Texture withoutFor(List<? extends DrawnLight> lights) {
-        GameLightGrid without = standIns == null ? null : standIns.grid();
-        if (without != null) {
-            uploadWithout(without);
+        if (standIns != null && standIns.handed()) {
             return withoutTexture;
         }
         return standInsDrawn && lights.stream().anyMatch(DrawnLight::placedStandingIn) ? gameLightTexture : null;
@@ -448,7 +447,7 @@ public final class DepthLights implements Backend {
             return NOT_STANDING_IN;
         }
         long[] blocks = light.standInBlocks();
-        if (blocks.length == 0 || standIns == null || standIns.grid() == null) {
+        if (blocks.length == 0 || standIns == null || !standIns.handed()) {
             return 0F;
         }
         return standIns.takenOver(blocks) * light.fade();
@@ -506,7 +505,10 @@ public final class DepthLights implements Backend {
         tileTexture.write(0, 0, TiledLights.WIDTH, rows, tileTexels.flip());
     }
 
-    /** Uploads the sections of the game's light changed since the last frame, or all of a grid made anew. */
+    /**
+     * Uploads the sections of the game's light changed since the last frame, or all of a grid made anew; while
+     * stand-ins are kept, drawn or not, each into the second texture too, without their blocks' light.
+     */
     private void uploadGameLight(GameLightGrid grid) {
         if (gameLightTexture == null) {
             gameLightTexture = gridTexture("Luminel game light");
@@ -518,19 +520,20 @@ public final class DepthLights implements Backend {
             grid.uploadAllAgain();
             uploadedGameLight = grid;
         }
-        grid.upload(gameLightTexture::write);
-    }
-
-    /** Uploads the game's light without stand-in blocks likewise, into the second texture. */
-    private void uploadWithout(GameLightGrid grid) {
+        StandIns kept = gameLight.standIns();
+        if (kept == null) {
+            grid.upload(gameLightTexture::write);
+            return;
+        }
         if (withoutTexture == null) {
             withoutTexture = gridTexture("Luminel game light without stand-ins");
+            kept.texturedAnew();
         }
-        if (grid != uploadedWithout) {
-            grid.uploadAllAgain();
-            uploadedWithout = grid;
+        if (kept != mirroredInto) {
+            kept.texturedAnew();
+            mirroredInto = kept;
         }
-        grid.upload(withoutTexture::write);
+        kept.upload(grid, gameLightTexture::write, withoutTexture::write);
     }
 
     /**
@@ -623,7 +626,7 @@ public final class DepthLights implements Backend {
         gameLightTexture = null;
         withoutTexture = null;
         uploadedGameLight = null;
-        uploadedWithout = null;
+        mirroredInto = null;
         standIns = null;
         standInsDrawn = false;
         translucentFrame = null;
@@ -650,7 +653,7 @@ public final class DepthLights implements Backend {
         shipShadows.clear();
         volumes.clear();
         uploadedGameLight = null;
-        uploadedWithout = null;
+        mirroredInto = null;
         standIns = null;
     }
 
@@ -835,7 +838,7 @@ public final class DepthLights implements Backend {
     public String gridsShown() {
         StandIns kept = gameLight.standIns();
         return (uploadedGameLight == null ? "none" : uploadedGameLight.sectionsShown()) + " "
-            + (kept == null ? "none" : kept.sectionsShown() + (kept.grid() == null ? " unhanded" : " handed"));
+            + (kept == null ? "none" : kept.sectionsShown() + (kept.handed() ? " handed" : " unhanded"));
     }
 
     /** Whether it holds its copies of the main target, which it frees a few seconds after the last lit frame. */

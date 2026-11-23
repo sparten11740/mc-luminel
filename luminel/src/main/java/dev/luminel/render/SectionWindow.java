@@ -86,6 +86,13 @@ final class SectionWindow implements SectionSlots.Layout {
         into[2] = leastZ + offset / SECTIONS % SECTIONS;
     }
 
+    /** The section the window holds in a slot, its section coordinates into {@code into}. */
+    void sectionInSlot(int slot, int[] into) {
+        into[0] = leastX + ((slot % SECTIONS - leastX) & (SECTIONS - 1));
+        into[1] = leastY + ((slot / (SECTIONS * SECTIONS) - leastY) & (SECTIONS - 1));
+        into[2] = leastZ + ((slot / SECTIONS % SECTIONS - leastZ) & (SECTIONS - 1));
+    }
+
     /** Does something to the slot of each of a chunk's sections in the window. */
     void forColumn(int chunkX, int chunkZ, IntConsumer action) {
         if (!placed || chunkX - leastX < 0 || chunkX - leastX >= SECTIONS || chunkZ - leastZ < 0

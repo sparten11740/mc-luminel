@@ -14,7 +14,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The game's light round the camera ({@link GameLightGrid}) kept for the level the player is in, with the stand-ins
- * read from it: made as our renderer first draws lights, read from the light engine within a budget a frame
+ * that mirror its uploads: made as our renderer first draws lights, read from the light engine within a budget a frame
  * ({@link #READ_BUDGET_NANOS}, shared with the surface grid), and dropped half a minute after the last frame with
  * lights or as the level changes, so lights that come and go find it read already. Its window is the
  * {@link SectionWindow}.
@@ -46,7 +46,7 @@ public final class LevelGameLight implements GameLightGrid.Sections {
         if (level != this.level) {
             leaveLevel();
             this.level = level;
-            blocks = level == null ? null : new LevelBlocks(this, level);
+            blocks = level == null ? null : new LevelBlocks(level);
         }
         if (needed && level != null) {
             grid.need(now, GameLightGrid::new);
@@ -117,9 +117,6 @@ public final class LevelGameLight implements GameLightGrid.Sections {
         if (grid.get() != null) {
             grid.get().chunkLeft(LevelOcclusion.chunkX(chunk), LevelOcclusion.chunkZ(chunk));
         }
-        if (standIns.get() != null) {
-            standIns.get().chunkLeft(LevelOcclusion.chunkX(chunk), LevelOcclusion.chunkZ(chunk));
-        }
     }
 
     /**
@@ -164,13 +161,11 @@ public final class LevelGameLight implements GameLightGrid.Sections {
 
     /** The level as the stand-ins read it, by the version's {@link LightRules}. */
     private static final class LevelBlocks implements StandIns.Level {
-        private final LevelGameLight light;
         private final ClientLevel level;
         private final BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         private final BlockPos.MutableBlockPos beside = new BlockPos.MutableBlockPos();
 
-        LevelBlocks(LevelGameLight light, ClientLevel level) {
-            this.light = light;
+        LevelBlocks(ClientLevel level) {
             this.level = level;
         }
 
@@ -196,15 +191,6 @@ public final class LevelGameLight implements GameLightGrid.Sections {
         public boolean loaded(int x, int z) {
             return level.getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(x),
                 SectionPos.blockToSectionCoord(z)) != null;
-        }
-
-        /** A section's light as the grid round the camera holds it, read, or else from the level's light engine. */
-        @Override
-        public void read(int sectionX, int sectionY, int sectionZ, byte[] into) {
-            GameLightGrid grid = light.grid.get();
-            if (grid == null || !grid.copySection(sectionX, sectionY, sectionZ, into)) {
-                light.read(sectionX, sectionY, sectionZ, into);
-            }
         }
     }
 }

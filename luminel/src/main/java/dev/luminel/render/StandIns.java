@@ -2,10 +2,13 @@ package dev.luminel.render;
 
 import dev.luminel.lights.BlockCells;
 import dev.luminel.lights.RecentCost;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2ByteMap;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -17,11 +20,13 @@ import java.util.Set;
 import java.util.function.LongSupplier;
 
 /**
- * The game's light without the blocks lights stand in for ({@link dev.luminel.api.Light#standingIn}): a second
- * {@link GameLightGrid}, dimmer where those blocks' light is gone ({@link LightWithout}), from which the shader finds
- * their share of each pixel. The nearest {@link #MOST_BLOCKS} giving off light are gathered into clusters whose light
- * may meet, each worked out apart within {@link #WORK_NANOS} a frame, again only as its blocks or the game's light
- * round it change (the latter at most once every {@link #REST_NANOS}), the last finished light shown meanwhile.
+ * The game's light without the blocks lights stand in for ({@link dev.luminel.api.Light#standingIn}): a second texture
+ * laid out as the {@link GameLightGrid}'s, dimmer where those blocks' light is gone ({@link LightWithout}), from which
+ * the shader finds their share of each pixel. The nearest {@link #MOST_BLOCKS} giving off light are gathered into
+ * clusters whose light may meet, each worked out apart within {@link #WORK_NANOS} a frame, again only as its blocks or
+ * the game's light round it change (the latter at most once every {@link #REST_NANOS}), the last finished light shown
+ * meanwhile. Each section the first grid uploads goes into the second texture in the same frame, lowered where a
+ * cluster shown dims it, so the two textures never hold different sections.
  */
 public final class StandIns {
     /** The most blocks stood in for at once, the nearest the camera first. */
@@ -32,15 +37,19 @@ public final class StandIns {
     static final long REST_NANOS = 500_000_000L;
     /**
      * How long a light takes to take its blocks' game light over, in nanoseconds: the three ticks it fades in, counted
-     * from the frame the grid shows the light without them, so a light whose blocks are worked out late is as smooth.
+     * from the frame the second texture holds the light without them, so a light whose blocks are worked out late is
+     * as smooth.
      */
     static final long TAKE_OVER_NANOS = 150_000_000L;
     /** How far apart two blocks may lie, counted along the axes, for their light to meet: twice a lamp's reach. */
     private static final int MEETING = 2 * LightWithout.REACH;
+    /** How far a lowered block's number within its section is shifted above its light, 0 to 15, in four bits. */
+    private static final int LEVEL_BITS = 4;
+    private static final int LEVEL_MASK = (1 << LEVEL_BITS) - 1;
     private static final double NANOS_PER_MILLI = 1_000_000.0;
 
     /** The level as the stand-ins read it. */
-    public interface Level extends LightWithout.Blocks, GameLightGrid.Sections {
+    public interface Level extends LightWithout.Blocks {
         /** Whether the block's chunk is loaded. */
         boolean loaded(int x, int z);
     }
@@ -51,8 +60,12 @@ public final class StandIns {
         /** The least and the most section its blocks' light reaches, on each axis. */
         final int[] leastSection = new int[3];
         final int[] mostSection = new int[3];
-        /** The blocks dimmer without the cluster, with their light then, and their sections; null until worked out. */
-        Long2ByteMap lowered;
+        /**
+         * The blocks dimmer without the cluster, by section: each one's number within it above its light then
+         * ({@link #LEVEL_BITS}); how many they are, and their sections; null until worked out.
+         */
+        Long2ObjectOpenHashMap<int[]> lowered;
+        int loweredBlocks;
         LongOpenHashSet loweredSections;
         /** The clusters it took the place of, whose light is shown until its own is worked out. */
         List<Cluster> before = List.of();
@@ -109,10 +122,19 @@ public final class StandIns {
         }
     }
 
-    /** The second grid: the first's light, less that of the blocks stood in for. */
-    private final GameLightGrid grid = new GameLightGrid();
-    /** Whether the grid has been read whole once, before which it is not handed to a frame. */
-    private boolean read;
+    /** The window of sections round the camera, as the first grid's, whose slots the second texture holds. */
+    private final SectionWindow window = new SectionWindow();
+    /**
+     * Whether the second texture's slot holds the window's section there, as the first's holds it, lowered as the
+     * clusters shown now dim it; whether each slot has been written since the texture was made, and how many have not.
+     */
+    private final boolean[] current = new boolean[SectionWindow.SLOTS];
+    private final boolean[] written = new boolean[SectionWindow.SLOTS];
+    private int unwritten = SectionWindow.SLOTS;
+    /** A section's bytes as they go to the second texture, and the same for the upload. */
+    private final byte[] mirrored = new byte[GameLightGrid.SECTION_BYTES];
+    private final ByteBuffer mirroredBytes = ByteBuffer.allocateDirect(GameLightGrid.SECTION_BYTES);
+    private final int[] section = new int[3];
     /** The registry's count of changes its blocks were last taken at, and the camera's section then. */
     private int version = -1;
     private final int[] cameraSection = new int[3];
@@ -145,23 +167,23 @@ public final class StandIns {
     private int workedOut;
     private final RecentCost cost = new RecentCost();
     /**
-     * The frame the grid first showed each block's light without it, by the frames' clock; the blocks waiting for the
-     * sections their light changed to be read again, and those sections; and the frame last drawn.
+     * The frame the second texture first held each block's light without it, by the frames' clock; the blocks waiting
+     * for it to hold the sections their light changed; and the frame last drawn.
      */
     private final Long2LongOpenHashMap shownSince = new Long2LongOpenHashMap();
     private final LongOpenHashSet awaiting = new LongOpenHashSet();
-    private final LongOpenHashSet unread = new LongOpenHashSet();
     private long lastFrame;
 
     /**
      * A frame: looks again at the blocks the placed lights lie in ({@code candidates}, as {@link BlockCells} packs
      * them) if they, the camera's section, the game's light where one lies or its chunk changed, works on the light
-     * without them, then moves and reads the second grid. {@code now} and {@code clock} are in nanoseconds.
+     * without them, and moves the window, whose slots coming in hold other sections until the first grid uploads them.
+     * {@code now} and {@code clock} are in nanoseconds.
      */
     public void frame(Collection<Long> candidates, int candidatesVersion, Level level, double cameraX, double cameraY,
         double cameraZ, long now, LongSupplier clock) {
         long started = clock.getAsLong();
-        grid.follow(cameraX, cameraY, cameraZ);
+        window.follow(cameraX, cameraY, cameraZ, slot -> current[slot] = false);
         int[] section = {SectionWindow.sectionOf(cameraX), SectionWindow.sectionOf(cameraY),
             SectionWindow.sectionOf(cameraZ)};
         boolean due = lookAgain && now - lookedAt >= REST_NANOS;
@@ -174,22 +196,52 @@ public final class StandIns {
             look(candidates, level, cameraX, cameraY, cameraZ);
         }
         work(level, now, clock);
-        grid.update((sectionX, sectionY, sectionZ, into) -> readWithout(level, sectionX, sectionY, sectionZ, into),
-            LevelGameLight.READ_BUDGET_NANOS, clock);
-        read |= grid.sectionsRead() == SectionWindow.SLOTS;
-        noteShown(now);
         lastFrame = now;
         cost.add(clock.getAsLong() - started);
     }
 
-    /** The second grid for a frame to draw with, or null while no block is stood in for or it is not yet read. */
-    public GameLightGrid grid() {
-        return read && blocks.length > 0 ? grid : null;
+    /**
+     * Uploads the first grid's sections changed since last uploaded ({@link GameLightGrid#upload}) into its texture by
+     * {@code first} and each at once into the second texture by {@code second}, lowered where a cluster shown dims it;
+     * then up to {@link GameLightGrid#UPLOADS_A_FRAME} sections the first texture holds whose lowering has changed, or
+     * that a second texture made anew lacks; and counts from this frame the blocks whose sections it now holds.
+     */
+    public void upload(GameLightGrid grid, GameLightGrid.Upload first, GameLightGrid.Upload second) {
+        long started = System.nanoTime();
+        grid.upload(first, slot -> mirror(grid, slot, second));
+        int caught = 0;
+        for (int slot = 0; slot < SectionWindow.SLOTS && caught < GameLightGrid.UPLOADS_A_FRAME; slot++) {
+            if (!current[slot] && grid.shows(slot)) {
+                mirror(grid, slot, second);
+                caught++;
+            }
+        }
+        noteShown();
+        cost.addToLast(System.nanoTime() - started);
     }
 
-    /** How many of the window's sections the second grid's texture holds as read, as the first's are counted. */
+    /** Has every slot of the second texture written again, as into a texture made anew, before it is handed over. */
+    public void texturedAnew() {
+        Arrays.fill(current, false);
+        Arrays.fill(written, false);
+        unwritten = SectionWindow.SLOTS;
+    }
+
+    /**
+     * Whether a frame may draw with the second texture: a block is stood in for, and every slot has been written
+     * since the texture was made, so each holds the section the first texture holds there.
+     */
+    public boolean handed() {
+        return unwritten == 0 && blocks.length > 0;
+    }
+
+    /** How many of the window's sections the second texture holds as the first does, lowered as now. */
     public int sectionsShown() {
-        return grid.sectionsShown();
+        int shown = 0;
+        for (boolean held : current) {
+            shown += held ? 1 : 0;
+        }
+        return shown;
     }
 
     /** How many of those blocks, each as {@link BlockCells} packs it, are stood in for now. */
@@ -203,7 +255,8 @@ public final class StandIns {
 
     /**
      * How far a light standing in for those blocks has taken their game light over, from 0 to 1: the share of
-     * {@link #TAKE_OVER_NANOS} since the grid first showed the light without any of them; 0 while it shows none.
+     * {@link #TAKE_OVER_NANOS} since the second texture first held the light without any of them; 0 while it holds
+     * none.
      */
     public float takenOver(long[] among) {
         long since = Long.MAX_VALUE;
@@ -214,7 +267,7 @@ public final class StandIns {
     }
 
     /**
-     * Whether any of those blocks could be stood in for from where the camera is: in the grid, in a loaded chunk, and
+     * Whether any of those blocks could be stood in for from where the camera is: in the window, in a loaded chunk, and
      * among the nearest {@link #MOST_BLOCKS} if it gives off light; whether it does matters only for that cap.
      */
     public boolean inRange(long[] among) {
@@ -228,7 +281,6 @@ public final class StandIns {
 
     /** Notes the game's light changing in a section: the clusters whose light reaches it are worked out again. */
     public void lightChanged(int sectionX, int sectionY, int sectionZ) {
-        grid.sectionChanged(sectionX, sectionY, sectionZ);
         lookAgain |= candidateSections.contains(sectionKey(sectionX, sectionY, sectionZ));
         for (Cluster cluster : clusters) {
             cluster.stale |= cluster.reaches(sectionX, sectionY, sectionZ);
@@ -240,7 +292,6 @@ public final class StandIns {
      * whose light reaches its column are worked out again.
      */
     public void chunkArrived(int chunkX, int chunkZ) {
-        grid.chunkArrived(chunkX, chunkZ);
         for (long section : candidateSections) {
             lookNow |= BlockCells.x(section) == chunkX && BlockCells.z(section) == chunkZ;
         }
@@ -249,12 +300,7 @@ public final class StandIns {
         }
     }
 
-    /** Notes a chunk leaving. */
-    public void chunkLeft(int chunkX, int chunkZ) {
-        grid.chunkLeft(chunkX, chunkZ);
-    }
-
-    /** What the stand-ins' looking, working out and reading cost the processor a frame of late, in milliseconds. */
+    /** What the stand-ins' looking, working out and uploading cost the processor a frame of late, in milliseconds. */
     public double frameMillis() {
         return cost.averageMillis();
     }
@@ -271,7 +317,7 @@ public final class StandIns {
     private int loweredCount() {
         int count = 0;
         for (Cluster cluster : shown) {
-            count += cluster.lowered.size();
+            count += cluster.loweredBlocks;
         }
         return count;
     }
@@ -317,7 +363,7 @@ public final class StandIns {
             int sectionY = y >> SectionSlots.SECTION_SHIFT;
             int sectionZ = z >> SectionSlots.SECTION_SHIFT;
             candidateSections.add(sectionKey(sectionX, sectionY, sectionZ));
-            if (!grid.holds(sectionX, sectionY, sectionZ) || !level.loaded(x, z)) {
+            if (!window.holds(sectionX, sectionY, sectionZ) || !level.loaded(x, z)) {
                 continue;
             }
             if (LightWithout.gives(level.traits(x, y, z))) {
@@ -388,7 +434,9 @@ public final class StandIns {
             workedFrames++;
             return;
         }
-        working.lowered = light.lowered();
+        Long2ByteMap without = light.lowered();
+        working.lowered = bySection(without);
+        working.loweredBlocks = without.size();
         working.loweredSections = light.loweredSections();
         working.before = List.of();
         working.finishedAt = now;
@@ -410,7 +458,10 @@ public final class StandIns {
         return null;
     }
 
-    /** Shows the clusters' light as it stands, and has the sections it differs in, or did, read again. */
+    /**
+     * Shows the clusters' light as it stands, and has the sections it differs in, or did, uploaded to the second
+     * texture again.
+     */
     private void show() {
         Set<Cluster> showing = new LinkedHashSet<>();
         clusters.forEach(cluster -> cluster.addShown(showing));
@@ -419,17 +470,19 @@ public final class StandIns {
         LongOpenHashSet changed = new LongOpenHashSet(loweredSections);
         changed.addAll(sections);
         for (long section : changed) {
-            grid.sectionChanged(BlockCells.x(section), BlockCells.y(section), BlockCells.z(section));
+            int slot = window.slotOf(BlockCells.x(section), BlockCells.y(section), BlockCells.z(section));
+            if (slot >= 0) {
+                current[slot] = false;
+            }
         }
         shown = List.copyOf(showing);
         loweredSections = sections;
-        unread.addAll(changed);
         cover();
     }
 
     /**
-     * Notes which blocks the light shown is without: those newly so wait for their sections to be read again, and
-     * those no longer so are taken over no more.
+     * Notes which blocks the light shown is without: those newly so wait for the second texture to hold their
+     * sections, and those no longer so are taken over no more.
      */
     private void cover() {
         LongOpenHashSet covered = new LongOpenHashSet();
@@ -440,40 +493,95 @@ public final class StandIns {
         awaiting.removeAll(shownSince.keySet());
     }
 
-    /** Counts the waiting blocks shown from this frame once their sections are read again and the grid read whole. */
-    private void noteShown(long now) {
-        unread.removeIf(section -> grid.upToDate(BlockCells.x(section), BlockCells.y(section), BlockCells.z(section)));
-        if (read && unread.isEmpty() && !awaiting.isEmpty()) {
-            awaiting.forEach(block -> shownSince.put(block, now));
-            awaiting.clear();
-        }
-    }
-
-    /** Reads a section as the first grid's, lowered where a cluster shown dims it (the dimmest, should two). */
-    private void readWithout(Level level, int sectionX, int sectionY, int sectionZ, byte[] into) {
-        level.read(sectionX, sectionY, sectionZ, into);
-        long key = sectionKey(sectionX, sectionY, sectionZ);
-        if (!loweredSections.contains(key)) {
+    /**
+     * Counts from this frame the waiting blocks of each cluster shown whose sections the second texture now holds as
+     * the first does, lowered as shown; none before every slot has been written.
+     */
+    private void noteShown() {
+        if (unwritten > 0 || awaiting.isEmpty()) {
             return;
         }
         for (Cluster cluster : shown) {
-            if (cluster.loweredSections.contains(key)) {
-                lower(cluster.lowered, sectionX, sectionY, sectionZ, into);
+            if (holdsAll(cluster.loweredSections)) {
+                showBlocks(cluster.blocks);
             }
         }
     }
 
-    /** Lowers a section's block light, read as the first grid's, to that of the blocks a cluster's light dims. */
-    private static void lower(Long2ByteMap lowered, int sectionX, int sectionY, int sectionZ, byte[] into) {
-        for (int block = 0; block < SectionSlots.SECTION_VOLUME; block++) {
-            long at = BlockCells.of((sectionX << SectionSlots.SECTION_SHIFT) + (block & SectionSlots.IN_SECTION),
-                (sectionY << SectionSlots.SECTION_SHIFT) + (block >> SectionSlots.Y_SHIFT),
-                (sectionZ << SectionSlots.SECTION_SHIFT) + (block >> SectionSlots.Z_SHIFT & SectionSlots.IN_SECTION));
-            int dimmer = lowered.getOrDefault(at, (byte) LightWithout.BRIGHTEST);
+    /** Counts those of the blocks still waiting shown from this frame. */
+    private void showBlocks(long[] cluster) {
+        for (long block : cluster) {
+            if (awaiting.remove(block)) {
+                shownSince.put(block, lastFrame);
+            }
+        }
+    }
+
+    /** Whether the second texture holds each of those sections the window holds, lowered as shown now. */
+    private boolean holdsAll(LongOpenHashSet sections) {
+        for (long key : sections) {
+            int slot = window.slotOf(BlockCells.x(key), BlockCells.y(key), BlockCells.z(key));
+            if (slot >= 0 && !current[slot]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Puts a slot of the first grid into the second texture, lowered where a cluster shown dims its section. */
+    private void mirror(GameLightGrid grid, int slot, GameLightGrid.Upload second) {
+        grid.copySlot(slot, mirrored);
+        window.sectionInSlot(slot, section);
+        long key = sectionKey(section[0], section[1], section[2]);
+        if (loweredSections.contains(key)) {
+            shown.forEach(cluster -> lower(cluster.lowered.get(key), mirrored));
+        }
+        mirroredBytes.clear().put(mirrored).flip();
+        second.rectangle(GameLightGrid.textureX(section[0]), GameLightGrid.textureY(section[1], section[2]),
+            GameLightGrid.SECTION_TEXELS_WIDE, GameLightGrid.SECTION_TEXELS_HIGH, mirroredBytes);
+        current[slot] = true;
+        if (!written[slot]) {
+            written[slot] = true;
+            unwritten--;
+        }
+    }
+
+    /** Lowers a section's block light to that of the blocks a cluster's light dims there, if any (dimmed or null). */
+    private static void lower(int[] dimmed, byte[] into) {
+        if (dimmed == null) {
+            return;
+        }
+        for (int packed : dimmed) {
+            int block = packed >>> LEVEL_BITS;
+            int dimmer = packed & LEVEL_MASK;
             if (dimmer < GameLightGrid.blockLight(into[block])) {
                 into[block] = GameLightGrid.packed(dimmer, GameLightGrid.skyLight(into[block]));
             }
         }
+    }
+
+    /** The blocks dimmer without a cluster by section: each one's number within it above its light then. */
+    private static Long2ObjectOpenHashMap<int[]> bySection(Long2ByteMap without) {
+        Long2ObjectOpenHashMap<IntArrayList> lists = new Long2ObjectOpenHashMap<>();
+        for (Long2ByteMap.Entry entry : without.long2ByteEntrySet()) {
+            long block = entry.getLongKey();
+            int x = BlockCells.x(block);
+            int y = BlockCells.y(block);
+            int z = BlockCells.z(block);
+            long key = sectionKey(x >> SectionSlots.SECTION_SHIFT, y >> SectionSlots.SECTION_SHIFT,
+                z >> SectionSlots.SECTION_SHIFT);
+            IntArrayList list = lists.get(key);
+            if (list == null) {
+                list = new IntArrayList();
+                lists.put(key, list);
+            }
+            list.add(SectionSlots.inSection(x, y, z) << LEVEL_BITS | entry.getByteValue());
+        }
+        Long2ObjectOpenHashMap<int[]> index = new Long2ObjectOpenHashMap<>(lists.size());
+        for (Long2ObjectOpenHashMap.Entry<IntArrayList> entry : lists.long2ObjectEntrySet()) {
+            index.put(entry.getLongKey(), entry.getValue().toIntArray());
+        }
+        return index;
     }
 
     private static long sectionKey(int sectionX, int sectionY, int sectionZ) {

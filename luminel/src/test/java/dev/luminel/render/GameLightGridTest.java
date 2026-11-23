@@ -14,7 +14,8 @@ import org.junit.jupiter.api.Test;
 /**
  * The grid of the game's light round the camera: a block's byte, each section's place and byte order in the texture,
  * sections read nearest first within the budget and uploaded only as their bytes change (all again for a new texture),
- * read again as their light changes or chunk arrives, cleared as they leave, and copied for a grid laid out alike.
+ * read again as their light changes or chunk arrives, cleared as they leave, and each told as it is sent, for a
+ * texture laid out alike.
  */
 class GameLightGridTest {
     /** A budget no frame spends, for reading the whole window at once. */
@@ -143,18 +144,22 @@ class GameLightGridTest {
     }
 
     @Test
-    void aSectionReadIsCopiedForAGridLaidOutAlike() {
+    void aSectionIsShownOnceUploadedAsReadAndEachSentIsTold() {
         GameLightGrid grid = new GameLightGrid();
         grid.follow(0.5, 0.5, 0.5);
         grid.update(this::readLevel, READ_NANOS / 2, () -> now);
+        int own = SectionWindow.slot(0, 0, 0);
+        assertFalse(grid.shows(own), "read, not uploaded yet");
+        List<Integer> told = new ArrayList<>();
+        grid.upload(this::keep, told::add);
+        assertEquals(List.of(own), told, "the one section read, told as it is sent");
+        assertTrue(grid.shows(own));
         byte[] into = new byte[GameLightGrid.SECTION_BYTES];
-        assertTrue(grid.copySection(0, 0, 0, into), "the camera's own section, read first");
+        grid.copySlot(own, into);
         assertEquals(GameLightGrid.packed(BLOCK_LIGHT, SKY_LIGHT), into[GameLightGrid.SECTION_BYTES - 1]);
-        assertFalse(grid.copySection(1, 0, 0, into), "a section not read yet");
-        assertFalse(grid.copySection(9, 0, 0, into), "one outside the window");
-        grid.update(this::readLevel, UNSPENT, () -> now);
+        assertFalse(grid.shows(SectionWindow.slot(1, 0, 0)), "a section not read yet");
         grid.sectionChanged(0, 0, 0);
-        assertFalse(grid.copySection(0, 0, 0, into), "one waiting to be read again");
+        assertFalse(grid.shows(own), "one waiting to be read again");
     }
 
     /** Uploads as many frames as the grid takes to send every section waiting. */
