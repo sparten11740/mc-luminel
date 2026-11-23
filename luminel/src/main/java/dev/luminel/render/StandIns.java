@@ -313,8 +313,9 @@ public final class StandIns {
     }
 
     /**
-     * Whether any of those blocks could be stood in for from where the camera is: in the window, in a loaded chunk, and
-     * among the nearest {@link #MOST_BLOCKS} if it gives off light; whether it does matters only for that cap.
+     * Whether any of those blocks could be stood in for from where the camera is: in the window, in a chunk loaded with
+     * its light, and among the nearest {@link #MOST_BLOCKS} if it gives off light; whether it does matters only for
+     * that cap.
      */
     public boolean inRange(long[] among) {
         for (long block : among) {
