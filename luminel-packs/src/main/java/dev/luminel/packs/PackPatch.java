@@ -134,15 +134,18 @@ public final class PackPatch {
         return text.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
     }
 
-    /** A file's text with every edit of this patch to it made, in order; a missing or doubled anchor throws. */
+    /**
+     * A file's text with every edit of this patch to it made, in order; a missing or doubled anchor throws. Lines are
+     * matched without their breaks, and a file with any CRLF break is written back with CRLF throughout.
+     */
     public String edit(String path, String text) throws Mismatch {
-        List<String> lines = new ArrayList<>(Arrays.asList(text.split("\n", -1)));
+        List<String> lines = new ArrayList<>(Arrays.asList(text.split("\r?\n", -1)));
         for (Edit edit : edits) {
             if (edit.path().equals(path)) {
                 edit.makeIn(lines);
             }
         }
-        return String.join("\n", lines);
+        return String.join(text.contains("\r\n") ? "\r\n" : "\n", lines);
     }
 
     /** A file a patch adds to a copy, by its path in the pack, and its text. */

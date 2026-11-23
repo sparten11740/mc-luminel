@@ -79,6 +79,16 @@ class PackPatchTest {
     }
 
     @Test
+    void findsAnchorsInAFileOfCrlfBreaksAndKeepsThem() throws PackPatch.Mismatch {
+        PackPatch patch = patch(PATCH);
+        String file = "#include \"/lib/a.glsl\"\r\nold line\r\nvoid main() {\r\n    light *= albedo;\r\n}";
+        assertEquals("#include \"/lib/a.glsl\"\r\n#include \"/luminel/test.glsl\"\r\nnew line\r\n\r\nvoid main() {\r\n"
+            + "    light += extra;\r\n    light *= albedo;\r\n}", patch.edit("shaders/lib/light.glsl", file));
+        assertEquals("a = 1\r\ncustomTexture.luminelLights = luminel:lights\r\n",
+            patch.edit("shaders/shaders.properties", "a = 1\r\n"));
+    }
+
+    @Test
     void refusesAnAnchorMissingOrFoundTwice() {
         PackPatch patch = patch(PATCH);
         String missing = "#include \"/lib/a.glsl\"\nold line\n";

@@ -1156,10 +1156,11 @@ the build: change the example and its copy together, and the guide's prose with 
   copy written then is read too late; `IrisReload` has Iris load it again through its public API, by reflection, on
   the render thread once the client is set up). `PackPatch` is one release's patch read from its file in
   `resources/dev/luminel/packs/patches/` (`<pack>-<release>.patch`: the zip's size and SHA-256, the files it adds, and
-  edits that put lines before, after or in place of whole-line anchors, each found exactly once), and `PackCopies`
-  writes each copy beside its zip, `<zip name> + Luminel`, whole before it takes its place, with a note holding the
-  fingerprint of its patch and include. `platform/neoforge` (`src/neoforge`) and `platform/fabric` (`src/fabric`) hold
-  the entry points. A pack's patch is data: adding a release is a new patch file and its line in `PackPatch.SHIPPED`.
+  edits that put lines before, after or in place of whole-line anchors, each found exactly once, line breaks aside, a
+  file of CRLF breaks keeping them), and `PackCopies` writes each copy beside its zip, `<zip name> + Luminel`, whole
+  before it takes its place, with a note holding the fingerprint of its patch and include. `platform/neoforge`
+  (`src/neoforge`) and `platform/fabric` (`src/fabric`) hold the entry points. A pack's patch is data: adding a release
+  is a new patch file and its line in `PackPatch.SHIPPED`.
 - `luminel-api-testkit/src/main/java/dev/luminel/testkit`: the test kit. `TestLuminel` is what a test calls and
   holds the engine it starts the API with, and reads a frame's quads back (`TestLuminel.Corner`); `KeptGroup` is what
   it keeps of a group, its lights by index, flashes, settings and lease.
