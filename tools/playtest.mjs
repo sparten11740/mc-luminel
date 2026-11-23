@@ -204,14 +204,14 @@ function graphicsOn(node) {
 }
 
 /**
- * Holds the backend the run asks for and waits, at most HELD_SECONDS, until it draws; refuses to play under another,
- * whose readings would pass for the held one's.
+ * Holds the backend the run asks for and waits, at most HELD_SECONDS, until it draws, under a shader pack too, as the
+ * checks have it; refuses to play under another, whose readings would pass for the held one's.
  */
 function awaitHeld(node, backend) {
   if (backend === "auto" || backend === "none") {
     return;
   }
-  must(node, `luminel:backend ${backend}`);
+  must(node, `luminel:backend ${backend}; luminel:shaderpacks draw`);
   const deadline = Date.now() + HELD_SECONDS * 1000;
   let drawing = must(node, "luminel:status").backend;
   while (drawing !== backend && Date.now() < deadline) {
