@@ -2745,7 +2745,10 @@ NeoForge 0.01% and 5.30%, 0.03% and 4.59%, 0.01% and 0.01%; under `--face-normal
 product past 2^23 is a whole float, its half a tie, and `floor(x + 0.5)` rounded every odd 24-bit step up (0.01% and
 5.13%, 0.03% and 4.65% with it on 26.2), as it did the coarse steps of a window more than 1,027 pixels high. With
 `round`, 1.21.11 NeoForge in a window of 1700 by 984 held, 0.00% and 19.42%, 0.01% and 8.32%, 0.00% and 0.12%, and
-failed under `--face-normals off`.
+failed under `--face-normals off`. What the control hatches is the beat between the buffer's steps, fixed at 2^-24,
+and the coarse ones, which grow with the window: 2.14 times as wide at 960 pixels high, 1.04 at 1,968, where the two
+disagree over long runs of pixels. So its share depends on the window (5.6% and 19.4% on 1.21.11) and is compared
+only at one height; the snap's share stays near none at both.
 Stepped once as `1 - floor((1 - d) * S + 0.5) / S`, relying on the float subtraction for the first rounding, it read
 alike (0.00% and 5.08%, 0.02% and 4.52%), but a compiler may fuse it. The control tests the snap against the depth
 1.21.x's players have; 26.2's own depth hatched 0.01% at the check's distance.
