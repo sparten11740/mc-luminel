@@ -80,12 +80,19 @@ const MODS = {
 
 // The other mods a run may bring beside any setup, pinned alike, with the mods each carries inside it, which a run may
 // not bring beside it: Sable carries its own Veil. Veil 4.4.2 is the last of 4.4, the first with spot lights of its
-// own; Create 6.0.10 is what the contraption check builds with.
+// own; Create 6.0.10 is what the contraption check builds with; Distant Horizons has a shader pack build its
+// programs for distant terrain too.
 const OTHER_MODS = {
   create: {
     name: "Create",
     builds: {
       "1.21.1-neoforge": ["UjX6dr61", "6.0.10", "0e97e49837bed766e6f28a4c95b04885d6acc353"],
+    },
+  },
+  distanthorizons: {
+    name: "Distant Horizons",
+    builds: {
+      "1.21.11-neoforge": ["oNqCUHFk", "3.3.3-1.21.11", "4f9a777741b064442e8f9dbea561aaf8bcc7d759"],
     },
   },
   sable: {

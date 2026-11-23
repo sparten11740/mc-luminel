@@ -2800,3 +2800,9 @@ Seen (`<node>-iris-bsl+luminel-*.png`, `-calib-*.png`, `-hand*.png`): the pools 
 soft-edged, their middles washing pale as BSL's tone mapping takes a strong red; from 190 blocks the pool is a small red
 dot under the fog. The torch lights a broad pale pool, Luminel's warm light a tighter, more orange one whose middle
 washes pale. Only BSL's own warnings, of extensions macOS's OpenGL lacks, came in the shader logs.
+
+With Distant Horizons 3.3.3 (`--mods distanthorizons`) on 1.21.11 NeoForge the patched pack held `lights` (+177,
++104), `contract` (+177) and the room (+166, +155), and Iris compiled BSL's `dh_terrain` and `dh_water` programs, the
+patch's include and normal among them, with only BSL's extension warnings. `fog` was not played: BSL moves its far fog
+out to Distant Horizons' distance. Whether Iris binds Luminel's texture in those programs, whose terrain lies beyond
+any light's reach, was not seen.
