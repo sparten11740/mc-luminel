@@ -2667,3 +2667,45 @@ device over ("supports all extensions from FeatureSet [Vulkan Portability Subset
 there) and the next line use OpenGL; NeoForge's 26.3 logs that look even unasked. So the light pass's copy of the main
 colour where the device is Vulkan's, and the fixed texel bound to the samplers a pipeline declares unread under Vulkan,
 await a machine where Vulkan starts.
+
+## A gradient's red end on a moonlit wall, 23 Nov 2026
+
+A consumer's run of two red strips and two blue (ff3040, 4070ff) at the foot of a white wall at midnight, one piece
+of light running red to blue and standing in for its blocks, read the wall 0.6 up beside its red end magenta, 127 62
+106 on 26.3 (125 61 103 on 1.21.11, 122 62 97 on 1.21.1): blue over red 0.83, where the nearest point's mix an eighth
+of the way along gives 0.38, and its blue end the purer (72 81 161, red over blue 0.45). `wall-gradient` plays the
+scene on the `walls` wall, over four light blocks of level 12. Its red end split on 1.21.11 NeoForge, each part read
+on its own; the base and the base with the blocks' share all taken out drawn alone by a build that was not kept:
+
+| Beside the red end, 0.6 up | Under the moon | Shut in a box |
+|---|---|---|
+| The wall, nothing on it | 29 30 53 | 10 11 11 |
+| Its light blocks' game light alone | 92 85 84 | 85 77 60 |
+| Standing in | 105 48 81 | 92 31 42 |
+| The base the lights are screened into | 29 30 52 | 16 12 13 |
+| That base, the blocks' share all taken out | 29 29 52 | 10 10 10 |
+| The piece alone, not standing in, no light blocks | 104 48 81 | 89 30 40 |
+| What standing in adds, blue over red (mix 0.38) | 0.37 | 0.39 |
+
+Nothing that stands in adds blue. Beside the run the piece delivers more than its blocks' share, so all of it is
+taken out and none is left to recolour (the base is the bare wall), and standing in reads as the piece alone over the
+bare wall, its light leaning as the mix does. The blue is the moonlit wall's own, 53 of the 81, which a red light
+adds nothing to cancel; by the blue end it adds to the light's own blue, so that end looks the purer (red over blue
+0.38 added, 0.45 read). At half and a quarter intensity the base is the bare wall still and what is added leans 0.37
+and 0.35. 1.21.1 NeoForge reads the same within two (standing in and the piece alone both 106 50 78, the wall 30 31
+49). The game's lightmap is no plain sum of block and sky light (docs/plan.md 5), but it works channel by channel, so
+a red block light would leave the moon's blue as the lights do.
+
+Where the piece gives less than its blocks' share the leftover is most of what is added, and it takes the nearest
+point's hue too: on 1.21.1, 2.4 up by the red end, standing in adds 54 14 22 under the moon, the piece alone 14 4 6 of
+it (the leftover 40 10 16, blue over red 0.40), and 0.8 past each end it adds 57 11 14 and 15 26 58, the ends' own
+colours (0.25 and 0.26 against 0.25). So the check reads 2.4 up too, at full and half intensity. Two faults were
+planted by switches in a build that was not kept. A standing-in light's colour taken as written, its brighter end's,
+failed every reading (by the blue end red over blue 3.9 to 4.1). Its leftover's hue taken so failed the four readings
+2.4 up by the blue end (2.0), the leftover there being red.
+
+The consumer's room of three runs, which read pastel, is the lights' own reach. In `owners-room` on 1.21.11 the west
+wall reads 101 49 48 with all three runs. Each run alone, its blocks alone and standing in, gives that wall: the red
+100 30 30, the cyan 21 61 61, the orange 26 20 13. The wall's blue is the cyan run's own light, 4 blocks off at reach
+12, by the falloff the owner chose (docs/plan.md 5), not anything standing in adds. The back wall, where all three
+runs end, reads cyan-led, 78 132 122 (the cyan alone 38 131 131, the red 79 29 29, the orange 79 49 17).

@@ -2,7 +2,7 @@
 // line where two of them balance, and the owner's room, whose walls each take their nearest run's colour.
 import { must, send } from "../blockpilot.mjs";
 import {
-  fillBlocks, layPad, LIT, over, photograph, pos, read, SETTLE, SPOT, STILL, STRIP_BLOCK_LIGHT, SURFACE,
+  channels, fillBlocks, layPad, LIT, over, photograph, pos, read, SETTLE, SPOT, STILL, STRIP_BLOCK_LIGHT, SURFACE,
 } from "./pad.mjs";
 import { expect } from "./run.mjs";
 
@@ -242,12 +242,6 @@ function alike(one, other) {
   const length = (v) => Math.hypot(...v);
   const product = one[0] * other[0] + one[1] * other[1] + one[2] * other[2];
   return length(one) * length(other) > 0 ? product / (length(one) * length(other)) : 0;
-}
-
-/** A hex colour's channels, 0-255. */
-function channels(hex) {
-  const value = parseInt(hex, 16);
-  return { r: value >> 16 & 0xFF, g: value >> 8 & 0xFF, b: value & 0xFF };
 }
 
 /** The owner's room's walls, west, north and east, so high over the floor: where each is read. */

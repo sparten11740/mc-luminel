@@ -120,6 +120,12 @@ export function readSteady(node, steps, spots) {
   return readPointsSteady(node, steps, lifted, SPOT);
 }
 
+/** A hex colour's channels, 0-255. */
+export function channels(hex) {
+  const value = parseInt(hex, 16);
+  return { r: value >> 16 & 0xFF, g: value >> 8 & 0xFF, b: value & 0xFF };
+}
+
 /** How much a spot shows a channel ("r" or "b") over the mean of the other two, 0-255. */
 export function tint(region, channel) {
   const others = ["r", "g", "b"].filter((other) => other !== channel);

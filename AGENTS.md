@@ -485,6 +485,15 @@ the build: change the example and its copy together, and the guide's prose with 
   dark end a block south 70 85 137 against 69 84 135 on 1.21.11), as a chase's dark tail looks as a dark strip would.
   With the strength standing in taken from the brighter end the dark end read 101 150 217 against 69 84 135, and with
   the end colour left unread red less blue 47, 53 and 46 (1.21.11); both fail.
+- `wall-gradient`: a consumer's run at the foot of the `walls` wall, red (ff3040) to blue (4070ff) over four light
+  blocks of level 12, standing in; the face read beside each end, an eighth along it, 0.6 up, where the piece's own
+  light is most of what it adds, and 2.4 up, where most is its blocks' light given back in its hue. What it adds there
+  leans to the other end's colour as the nearest point's mix does, 0.37 to 0.40 against 0.38 at full and half
+  intensity, under the moon and shut in a box (1.21.11 and 1.21.1). The wall's own reading leans 0.77 by the red end
+  under the moon: the moonlit wall's blue (29,30,53 with nothing on it), which standing in leaves as it is, reading as
+  the piece alone without its blocks (105,48,81 and 104,48,81). A consumer took that blue for a leak. A standing-in
+  light's colour taken as written, its brighter end's, fails it everywhere (red over blue 3.9 to 4.1 by the blue end),
+  and its leftover's hue taken so fails it 2.4 up (2.0).
 - `block-lights`: blue over red -7 to 92; a mistake in the pack's file is logged with the pack and line 6. `--shots`
   keeps fourteen of vanilla's glowing blocks with the built-in pack off and on, and `entity-lights` a night scene: the
   player with a torch, a blaze, a magma cube, a burning zombie, an allay, a glow squid in a pool and dropped items.

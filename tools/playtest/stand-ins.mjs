@@ -1,11 +1,11 @@
 // The checks of lights standing in for their blocks' game light: in their own colour, warm white, fading, facing
 // away from a wall, dim along a wall they graze, in a dim room, over a glowing block's own faces, beside text the
 // game draws full-bright, the hue of the nearest light's blocks where their game light is left, a hall's floor out to
-// where that light ends, and a strip whose colour runs from one end to the other.
+// where that light ends, and a strip whose colour runs from one end to the other, on the pad and on a wall.
 import { must, send } from "../blockpilot.mjs";
 import {
-  buildRoom, change, FACE_CAMERA_HIGH, faceTheWall, FADE_BETWEEN, FADE_GONE_BY, FADE_SAMPLES, fillBlocks, layPad,
-  layPatch, LIT, onFace, onPad, over, photograph, pos, read, readPoints, readPointsSteady, readSteady,
+  buildRoom, change, channels, FACE_CAMERA_HIGH, faceTheWall, FADE_BETWEEN, FADE_GONE_BY, FADE_SAMPLES, fillBlocks,
+  layPad, layPatch, LIT, onFace, onPad, over, photograph, pos, read, readPoints, readPointsSteady, readSteady,
   ROOM_CAMERA_HEIGHT, ROOM_HALF, SPOT, STILL, STRIP_BLOCK_LIGHT, SURFACE, tint, wallBlocks, WALL_EAST,
 } from "./pad.mjs";
 import { expect } from "./run.mjs";
@@ -136,6 +136,24 @@ const GRADIENT_SOUTH = [1, 3];
 const GRADIENT_APART = 60;
 const GRADIENT_MIDDLE = 0.15;
 const GRADIENT_AS_ONE = STILL;
+// A consumer's gradient on a wall: a piece running from red to blue along so many light blocks of STRIP_BLOCK_LIGHT
+// at the white wall's foot, a 32nd over the pad and facing up, standing in for them; the wall read beside the middle
+// of each end's block so high over the pad, low, where the piece's own light is most of what it adds, and high, where
+// most is its blocks' game light given back in its hue, so far round, at full intensity and dimmed, out under the moon
+// and then in a box of white concrete shutting it out, which reaches so far west of the wall, north and south of the
+// pad's centre and up from the pad, in blocks.
+const WALL_GRADIENT_RED = "ff3040";
+const WALL_GRADIENT_BLUE = "4070ff";
+const WALL_GRADIENT_CELLS = 4;
+const WALL_GRADIENT_OVER = 1 / 32;
+const WALL_GRADIENT_HEIGHTS = [0.6, 2.4];
+const WALL_GRADIENT_SPOT = 0.1;
+const WALL_GRADIENT_INTENSITIES = [1, 0.5];
+const WALL_GRADIENT_BOX = [7, 5, 3];
+// How far the light the piece adds beside each end, the wall less the wall without it and its blocks, may lie from
+// the nearest point's mix in its other colour over its own (blue over red by the red end, red over blue by the blue
+// end). Judged on the wall's whole reading, the moonlit wall's own blue fails it (0.77 by the red end).
+const WALL_GRADIENT_WITHIN = 0.1;
 
 // The provenance check: a stone wall this far north of the pad's centre, its half length and height, in blocks; two
 // runs of strip standing in for light blocks of STRIP_BLOCK_LIGHT, red and cyan, each this long; how far west and east
@@ -911,6 +929,86 @@ function checkGradientStandsIn(node, start) {
   }
 }
 
+/**
+ * The wall gradient's scene: its light blocks' cells, as a fill takes them, its ends as luminel:light takes them, the
+ * wall's spots by name, each with its end, its height and where it lies, how far along the piece each lies from its own
+ * end, and the box shutting the moon out.
+ */
+function wallGradient(centre) {
+  const face = Math.floor(centre[0]) + WALL_EAST;
+  const [y, z] = [centre[1], Math.floor(centre[2])];
+  const [column, first] = [face - 1, z - WALL_GRADIENT_CELLS / 2];
+  const last = first + WALL_GRADIENT_CELLS - 1;
+  const [west, across, up] = WALL_GRADIENT_BOX;
+  const spots = {};
+  for (const [row, high] of WALL_GRADIENT_HEIGHTS.entries()) {
+    for (const [end, block] of [["red", first], ["blue", last]]) {
+      spots[`${end}${row}`] = { end, high, at: [face - SURFACE, y + high, block + 0.5] };
+    }
+  }
+  return {
+    cells: `${column} ${y} ${first} ${column} ${y} ${last}`,
+    ends: `${pos([column + 0.5, y + WALL_GRADIENT_OVER, first])} `
+      + `${pos([column + 0.5, y + WALL_GRADIENT_OVER, last + 1])}`,
+    spots,
+    along: 0.5 / WALL_GRADIENT_CELLS,
+    box: `${face - west} ${y - 1} ${z - across} ${face} ${y + up} ${z + across}`,
+    opened: `${face - west} ${y} ${z - across} ${face} ${y + up} ${z + across}`,
+  };
+}
+
+/**
+ * How far a reading leans to the other end's colour by an end, red or blue: its blue over its red by the red end, its
+ * red over its blue by the blue end.
+ */
+function leanAt(end, seen) {
+  return end === "red" ? seen.b / Math.max(seen.r, 1) : seen.r / Math.max(seen.b, 1);
+}
+
+function checkWallGradient(node, start) {
+  const centre = layPad(node, start);
+  const scene = wallGradient(centre);
+  const [red, blue] = [channels(WALL_GRADIENT_RED), channels(WALL_GRADIENT_BLUE)];
+  const mixAt = (share) => Object.fromEntries(["r", "g", "b"].map((channel) => [channel,
+    (1 - share) * red[channel] + share * blue[channel]]));
+  const mixed = { red: mixAt(scene.along), blue: mixAt(1 - scene.along) };
+  const shown = (seen) => ["r", "g", "b"].map((channel) => Math.round(seen[channel])).join(",");
+  const added = (seen, dark) => Object.fromEntries(["r", "g", "b"].map((channel) => [channel,
+    seen[channel] - dark[channel]]));
+  const points = Object.fromEntries(Object.entries(scene.spots).map(([name, spot]) => [name, spot.at]));
+  const read = (steps) => readPointsSteady(node, steps, points, WALL_GRADIENT_SPOT);
+  const play = (scenery, where) => {
+    const dark = read(`wait ${STAND_IN_SETTLE}`);
+    fillBlocks(node, scene.cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
+    for (const intensity of WALL_GRADIENT_INTENSITIES) {
+      const lit = read(`luminel:light add gradient ${scene.ends} colour=${WALL_GRADIENT_RED} `
+        + `endcolour=${WALL_GRADIENT_BLUE} reach=${STRIP_BLOCK_LIGHT} intensity=${intensity} facing=0,1,0 `
+        + `standin=on; wait ${STAND_IN_SETTLE}`);
+      photograph(node, `wall-gradient-${scenery}-${intensity}`);
+      send(node, "?luminel:light remove gradient");
+      for (const [spot, { end, high }] of Object.entries(scene.spots)) {
+        const [lean, mix] = [leanAt(end, added(lit[spot], dark[spot])), leanAt(end, mixed[end])];
+        expect(Math.abs(lean - mix) <= WALL_GRADIENT_WITHIN,
+          `${where}, a piece running red to blue standing in at ${intensity} adds to the wall ${high} up by its `
+            + `${end} end the light of its nearest point`, `${shown(lit[spot])} against ${shown(dark[spot])} `
+            + `without it, its ${end === "red" ? "blue over red" : "red over blue"} ${lean.toFixed(2)} against the `
+            + `mix's ${mix.toFixed(2)} (the wall's own ${leanAt(end, lit[spot]).toFixed(2)})`);
+      }
+    }
+    send(node, `?server fill ${scene.cells} minecraft:air`);
+  };
+  try {
+    faceTheWall(node, centre);
+    play("moonlit", "under the moon");
+    send(node, `?server fill ${scene.box} minecraft:white_concrete hollow`);
+    play("shut", "shut in from the moon");
+  } finally {
+    send(node, "?luminel:light remove gradient");
+    send(node, `?server fill ${scene.cells} minecraft:air`);
+    send(node, `?server fill ${scene.opened} minecraft:air`);
+  }
+}
+
 export const CHECKS = [
   { name: "stand-in", needs: ["drawing", "stand-ins"], run: checkStandIn,
     about: "a light standing in for its blocks' game light shows in its own colour, not pale over their warm white" },
@@ -942,6 +1040,9 @@ export const CHECKS = [
   { name: "gradient-stands-in", needs: ["drawing", "stand-ins"], run: checkGradientStandsIn,
     about: "a strip whose colour runs, standing in, turns its blocks' light to the colour by each part of it, a"
       + " chase's dark tail as a dark strip would" },
+  { name: "wall-gradient", needs: ["drawing", "stand-ins"], run: checkWallGradient,
+    about: "a strip running red to blue, standing in, adds to a wall by each end the light of its nearest point,"
+      + " under the moon and shut in" },
   { name: "stand-in-first", needs: ["drawing", "stand-ins"], run: checkStandInFirst,
     about: "a light standing in never lights its own block's faces, from the first frame it is placed" },
 ];
