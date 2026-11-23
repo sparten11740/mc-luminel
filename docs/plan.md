@@ -847,7 +847,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   cannot hammer it; a light changing colour, the cap, sight and fades never do. The blocks are looked at again in the
   next frame as a chunk holding one arrives with its light (since 23 November; before, once half a second had passed
   since the last look): a block counts as in range only once the client holds its chunk's light, which it takes after
-  the chunk, as a cluster worked out before it would lose none of its light and wait half a second to be again. A
+  the chunk, as a cluster worked out before it would lose none of its light and wait half a second to be again; and a
+  cluster worked out while a chunk its light reaches lacked its light is worked out again, unrested, as that comes. A
   cluster whose blocks go out of range, the camera taken away, is kept with its light and how long its blocks had been
   taken over, for half a minute and, the nearest the camera first, up to 256 blocks in all; back in range its blocks
   are taken over as far as they were from the frame the second texture holds its sections again, rather than worked

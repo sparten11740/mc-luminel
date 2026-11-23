@@ -82,6 +82,12 @@ public final class StandIns {
         long leftAt;
         long takenFor = -1;
         long resumeFor = -1;
+        /**
+         * The chunk columns its light reaches whose chunk or light the client lacked as it was last worked out, and
+         * whether one has come since, to be worked out again without resting.
+         */
+        final LongOpenHashSet unlit = new LongOpenHashSet();
+        boolean lit;
 
         Cluster(long[] blocks) {
             this.blocks = blocks;
@@ -100,6 +106,29 @@ public final class StandIns {
 
         boolean reaches(int sectionX, int sectionY, int sectionZ) {
             return reachesColumn(sectionX, sectionZ) && sectionY >= leastSection[1] && sectionY <= mostSection[1];
+        }
+
+        /** Notes the chunk columns its light reaches that the client lacks, chunk or light, as it is worked out. */
+        void noteUnlit(Level level) {
+            unlit.clear();
+            int wide = mostSection[0] - leastSection[0] + 1;
+            int columns = wide * (mostSection[2] - leastSection[2] + 1);
+            for (int column = 0; column < columns; column++) {
+                int x = leastSection[0] + column % wide;
+                int z = leastSection[2] + column / wide;
+                if (!level.loaded(x << SectionSlots.SECTION_SHIFT, z << SectionSlots.SECTION_SHIFT)) {
+                    unlit.add(BlockCells.of(x, 0, z));
+                }
+            }
+        }
+
+        /** Whether a chunk column it lacked has come with its light, which has it worked out again at once. */
+        void lookForLight(Level level) {
+            for (long column : unlit) {
+                lit |= level.loaded(BlockCells.x(column) << SectionSlots.SECTION_SHIFT,
+                    BlockCells.z(column) << SectionSlots.SECTION_SHIFT);
+            }
+            stale |= lit;
         }
 
         boolean reachesColumn(int sectionX, int sectionZ) {
@@ -211,6 +240,7 @@ public final class StandIns {
             look(candidates, level, cameraX, cameraY, cameraZ, now);
         }
         away.removeIf(cluster -> now - cluster.leftAt > KeptWhileNeeded.NANOS);
+        clusters.forEach(cluster -> cluster.lookForLight(level));
         work(level, now, clock);
         lastFrame = now;
         cost.add(clock.getAsLong() - started);
@@ -515,6 +545,8 @@ public final class StandIns {
                 return;
             }
             working.stale = false;
+            working.lit = false;
+            working.noteUnlit(level);
             light.start(level, working.blocks);
             workedNanos = 0;
             workedFrames = 0;
@@ -538,10 +570,13 @@ public final class StandIns {
         lastFrames = workedFrames + 1;
     }
 
-    /** The next cluster due: a new one at once, a changed one once it has rested {@link #REST_NANOS}; or null. */
+    /**
+     * The next cluster due: a new one, or one whose light lacked a chunk come since, at once; one changed otherwise
+     * once it has rested {@link #REST_NANOS}; or null.
+     */
     private Cluster next(long now) {
         for (Cluster cluster : clusters) {
-            if (cluster.stale && (cluster.lowered == null || now - cluster.finishedAt >= REST_NANOS)) {
+            if (cluster.stale && (cluster.lowered == null || cluster.lit || now - cluster.finishedAt >= REST_NANOS)) {
                 return cluster;
             }
         }

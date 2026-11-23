@@ -38,8 +38,9 @@ class StandInsKeptTest {
     private long now;
     private int version;
     private final List<Long> candidates = new ArrayList<>();
-    /** Whether the tests' level has its chunks loaded, with their light. */
+    /** Whether the tests' level has its chunks loaded, with their light, and from which x on it lacks them still. */
     private boolean loaded = true;
+    private int unlitFrom = Integer.MAX_VALUE;
     private final StandIns standIns = new StandIns();
     /** The first grid, read whole each frame, and both textures as uploaded: each rectangle's place with its texels. */
     private final GameLightGrid first = new GameLightGrid();
@@ -77,7 +78,7 @@ class StandInsKeptTest {
 
         @Override
         public boolean loaded(int x, int z) {
-            return loaded;
+            return loaded && x < unlitFrom;
         }
     };
 
@@ -325,6 +326,20 @@ class StandInsKeptTest {
             }
         }
         return blocks;
+    }
+
+    @Test
+    void aClusterWorkedOutBeforeTheLightRoundItCameIsWorkedOutAgainAsItComes() {
+        unlitFrom = 16;
+        frames(WHOLE);
+        candidates(LAMP);
+        frames(5);
+        assertEquals(1, standIns.workedOut(), "the chunk east of the lamp's still lacking its light");
+        unlitFrom = Integer.MAX_VALUE;
+        frames(1);
+        assertEquals(2, standIns.workedOut(), "worked out again as that light came, not once a rest is over");
+        frames(100);
+        assertEquals(2, standIns.workedOut(), "and no more");
     }
 
     @Test
