@@ -3,8 +3,8 @@
 // game_light.glsl, defines luminelLightmapColour and luminelFog, declares inverseProjection and fragColor, then imports
 // light_blocks.glsl and this. MAX_LIGHTS is the room in the lights' block; LUMINEL_SHIP_SHADOWS with MAX_SHIP_SHADOWS
 // reads Sable's ships' shadows; STAND_IN, for a frame with a light standing in for its block's game light, writes the
-// finished colour unblended (see main), and is drawn for every lit frame while the play tests have the sky's light
-// yield to the lights (skyYielded); TRANSLUCENT is the second pass, over the translucent geometry drawn since the
+// finished colour unblended (see main), and is drawn for every lit frame in a level with sky light, whose light yields
+// to the lights (skyYielded); TRANSLUCENT is the second pass, over the translucent geometry drawn since the
 // first, read with DepthBeforeSampler, and never comes with STAND_IN; ITEMS lights a target of the items' own, where it
 // holds them whole, as the first pass does. HALF_LIGHT shades every other pixel of every other row into a target half
 // the size, keeping the light each adds over its surface's colour; HALF_COMPOSITE then gives a kept pixel its own light
@@ -285,7 +285,7 @@ struct StandIn {
     vec3 skyPart;
 };
 
-// Whether the frame has the sky's light yield to the lights (skyYielded): a play tests' switch.
+// Whether the frame has the sky's light yield to the lights (skyYielded): unless the play tests hold it off.
 bool skyYields() {
     return (Frame[1].z & LUMINEL_MOON_YIELD) != 0;
 }
@@ -458,18 +458,21 @@ vec3 luminelDisplayed(vec3 shown) {
 }
 
 // A stand-in pixel's base with the sky's light in it yielding to the lights, as an eye adapted to them sees it:
-// skyPart the sky's part of base, lighted what the lights make of base. In the light the screen gives off, the sky's
+// skyPart the sky's part of base, mixed the lights screened into it. In the light the screen gives off, the sky's
 // light keeps sky^2 / (sky^2 + added^2) of itself, by luminance against what the lights add: all of it far from them,
-// little under a strong one. Starting soft, it yields at most 0.65 of what the lights add, so no ring darker than the
-// moonlight alone rounds a light. The lights are then screened into the base as ever, so the pixel is drawn as under a
-// moon that much dimmer.
-vec3 skyYielded(vec3 base, vec3 skyPart, vec3 lighted) {
+// little under a strong one. It yields no more than leaves the pixel, the lights screened into the lowered base as
+// ever, at least as bright by luminance as without them, whatever their colour against the surface's: a share f
+// lowers each channel by at most f skyPart, the fall growing as more yields, and the lights add mixed (1 - base)
+// and give mixed of the fall back.
+vec3 skyYielded(vec3 base, vec3 skyPart, vec3 mixed) {
     vec3 withSky = luminelDisplayed(base);
     vec3 withoutSky = luminelDisplayed(base - skyPart);
     float sky = dot(withSky - withoutSky, LUMINEL_LUMINANCE);
-    float added = max(dot(luminelDisplayed(lighted) - withSky, LUMINEL_LUMINANCE), 0.0);
-    float kept = sky * sky / max(sky * sky + added * added, LUMINEL_LEAST_LUMINANCE * LUMINEL_LEAST_LUMINANCE);
-    return pow(mix(withoutSky, withSky, kept), vec3(1.0 / LUMINEL_DISPLAY_GAMMA));
+    float added = max(dot(luminelDisplayed(base + mixed * (1.0 - base)) - withSky, LUMINEL_LUMINANCE), 0.0);
+    float yielding = added * added / max(sky * sky + added * added, LUMINEL_LEAST_LUMINANCE * LUMINEL_LEAST_LUMINANCE);
+    float most = dot(mixed * (1.0 - base), LUMINEL_LUMINANCE)
+        / max(dot((1.0 - mixed) * skyPart, LUMINEL_LUMINANCE), LUMINEL_LEAST_LUMINANCE);
+    return pow(mix(withSky, withoutSky, min(yielding, most)), vec3(1.0 / LUMINEL_DISPLAY_GAMMA));
 }
 #endif
 
@@ -621,7 +624,7 @@ Shaded shade(ivec2 pixel) {
     // Unblended: the base with the lights screened in, as the blend would, the change let through the fog.
     vec3 lighted = lit.base + mixed * (1.0 - lit.base);
     if (skyYields() && any(greaterThan(sum.skyPart, vec3(0.0)))) {
-        vec3 yielded = skyYielded(lit.base, sum.skyPart, lighted);
+        vec3 yielded = skyYielded(lit.base, sum.skyPart, mixed);
         lighted = yielded + mixed * (1.0 - yielded);
     }
     shaded.written = shown + (lighted - lit.scene) * clear;
