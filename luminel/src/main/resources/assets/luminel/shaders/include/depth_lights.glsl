@@ -3,8 +3,8 @@
 // game_light.glsl, defines luminelLightmapColour and luminelFog, declares inverseProjection and fragColor, then imports
 // light_blocks.glsl and this. MAX_LIGHTS is the room in the lights' block; LUMINEL_SHIP_SHADOWS with MAX_SHIP_SHADOWS
 // reads Sable's ships' shadows; STAND_IN, for a frame with a light standing in for its block's game light, writes the
-// finished colour unblended (see main), and is drawn for every lit frame in a level with sky light, whose light yields
-// to the lights (skyYielded); TRANSLUCENT is the second pass, over the translucent geometry drawn since the
+// finished colour unblended (see main), and is drawn for every lit frame whose game light grid holds sky light, which
+// yields to the lights (skyYielded); TRANSLUCENT is the second pass, over the translucent geometry drawn since the
 // first, read with DepthBeforeSampler, and never comes with STAND_IN; ITEMS lights a target of the items' own, where it
 // holds them whole, as the first pass does. HALF_LIGHT shades every other pixel of every other row into a target half
 // the size, keeping the light each adds over its surface's colour; HALF_COMPOSITE then gives a kept pixel its own light
@@ -285,9 +285,14 @@ struct StandIn {
     vec3 skyPart;
 };
 
-// Whether the frame has the sky's light yield to the lights (skyYielded): unless the play tests hold it off.
+// Whether the frame has the sky's light yield to the lights (skyYielded): where the game light's grid holds any.
 bool skyYields() {
     return (Frame[1].z & LUMINEL_MOON_YIELD) != 0;
+}
+
+// Whether the play tests keep the sky's light whole on that path, its sky part zeroed.
+bool skyKept() {
+    return (Frame[1].z & LUMINEL_SKY_KEPT) != 0;
 }
 
 // Adds how far a light standing in reaches to the sums, by distance and cone alone, as the game's light is there
@@ -371,7 +376,7 @@ LuminelGameLights readStandInLight(inout Lit lit, mat4 viewToWorld, bool standIn
     lit.near = luminelGameLightNear(lit.position);
     lit.faceShade = luminelFaceShade(worldNormal, faceShades.x, faceShades.y);
     skyPart = vec3(0.0);
-    if (skyYields()) {
+    if (skyYields() && !skyKept()) {
         skyPart = lit.scene * clamp(sky / max(gameLight.whole, vec3(LUMINEL_SURFACE_LEAST_LIGHT)), 0.0, 1.0)
             * (1.0 - luminelGlows(lit.scene, gameLight.whole, lit.faceShade));
     }
@@ -459,8 +464,9 @@ vec3 luminelDisplayed(vec3 shown) {
 
 // A stand-in pixel's base, the sky's part of it (skyPart) yielding to the lights screened in (mixed) as an eye adapted
 // to them sees it: by luminance in the light the screen gives off, the sky keeps sky^2 / (sky^2 + added^2) of its
-// light, and yields no more than leaves the pixel as bright as unlit, whatever the lights' colour: a share f lowers a
-// channel by at most f skyPart, of which the lights give mixed back, against the mixed (1 - base) they add.
+// light. The guard: it yields no more than leaves the pixel's luma, the same weights on its encoded values, at least
+// unlit's, whatever the lights' colour: a share f lowers a channel by at most f skyPart, of which the lights give
+// mixed back, against the mixed (1 - base) they add.
 vec3 skyYielded(vec3 base, vec3 skyPart, vec3 mixed) {
     vec3 withSky = luminelDisplayed(base);
     vec3 withoutSky = luminelDisplayed(base - skyPart);

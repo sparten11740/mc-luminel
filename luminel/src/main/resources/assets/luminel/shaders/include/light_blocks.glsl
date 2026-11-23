@@ -13,11 +13,12 @@
 #define LUMINEL_SCENE_FOGGED 1
 #define LUMINEL_SCENE_MARKED 2
 // The play tests' bits keeping every normal as rebuilt from the depth, and having the pass read the depth as a 24-bit
-// buffer holds it at 3840 by 2054 pixels; and the bit having the sky's light yield to the lights (depth_lights.glsl's
-// skyYielded), for the stand-in variant alone, set unless the play tests hold it off.
+// buffer holds it at 3840 by 2054 pixels; the bit having the sky's light yield to the lights (depth_lights.glsl's
+// skyYielded), for the stand-in variant alone, and the play tests' bit keeping it whole there, its sky part zeroed.
 #define LUMINEL_NORMALS_REBUILT 4
 #define LUMINEL_DEPTH_COARSE 8
 #define LUMINEL_MOON_YIELD 16
+#define LUMINEL_SKY_KEPT 32
 
 // The alpha Luminel's particle shader gives an opaque particle drawn before the lights' pass, as from 26.1 or under
 // Iris without a pack, which that pass then leaves alone: 254 of 255, where the game's opaque geometry writes 255.

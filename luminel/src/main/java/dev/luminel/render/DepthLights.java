@@ -133,11 +133,11 @@ public final class DepthLights implements Backend {
     private boolean faceNormalsOn = true;
     /** Whether the pass reads the depth as coarse as a 24-bit buffer's at 3840 by 2054; the play tests turn it on. */
     private boolean coarseDepth;
-    /** Whether the sky's light is to yield to the lights (moonYields); the play tests hold it off. */
+    /** Whether the sky's light yields to the lights; the play tests keep it whole, on the same path (SKY_KEPT). */
     private boolean moonYieldOn = true;
     /**
-     * Whether this frame's sky yields, its lights drawn by the stand-in shader: asked, where lights may stand in, in a
-     * level with sky light to yield.
+     * Whether this frame's lights are drawn by the stand-in shader for the sky's light to yield: where lights may stand
+     * in and the game light's texture holds sky light anywhere in the window round the camera.
      */
     private boolean moonYields;
     /** When the first pass shades at half the resolution; the play tests hold it on or off. */
@@ -225,7 +225,6 @@ public final class DepthLights implements Backend {
         GameLightGrid surfaceGrid = surfaces.frame(!lights.isEmpty() && surfaceGridOn, level, camera,
             LevelGameLight.READ_BUDGET_NANOS - (System.nanoTime() - readFrom));
         standInsDrawn = !frame.shaderPack();
-        moonYields = moonYieldOn && standInsDrawn && level != null && level.dimensionType().hasSkyLight();
         standIns = gameLight.standIns(lightGrid != null && standInsDrawn, registry.standInBlocks(),
             registry.standInVersion(), camera);
         if (lights.isEmpty()) {
@@ -238,6 +237,7 @@ public final class DepthLights implements Backend {
         List<? extends DrawnLight> taken = lights.subList(0, Math.min(lights.size(), LightBlocks.MAX_LIGHTS));
         volumes.frame(grid, gpu.shipShadows() ? shipShadows : null, taken, camera);
         uploadGameLight(lightGrid);
+        moonYields = standInsDrawn && lightGrid != null && lightGrid.showsSky();
         int count = blocks.writeLights(lightsBlock.clear(), shadowsBlock.clear(), volumes, frame.modelView(), camera,
             taken, GameLight::texelOf, this::standInShare, tiled);
         if (count == 0) {
@@ -470,7 +470,8 @@ public final class DepthLights implements Backend {
     private void writeBlocks(Frame frame, int count, boolean markedParticles) {
         int scene = (gameFogOn && !frame.shaderPack() ? LightBlocks.SCENE_FOGGED : 0)
             | (markedParticles ? LightBlocks.SCENE_MARKED : 0) | (faceNormalsOn ? 0 : LightBlocks.NORMALS_REBUILT)
-            | (coarseDepth ? LightBlocks.DEPTH_COARSE : 0) | (moonYields ? LightBlocks.MOON_YIELD : 0);
+            | (coarseDepth ? LightBlocks.DEPTH_COARSE : 0) | (moonYields ? LightBlocks.MOON_YIELD : 0)
+            | (moonYieldOn ? 0 : LightBlocks.SKY_KEPT);
         blocks.writeFrame(frameBlock.clear(), frame.target().width, frame.target().height, count,
             gpu.depthZeroToOne(), gpu.farDepth(), frame.shadows(), scene, frame.modelView(), frame.cameraPos(),
             faceShade(false), faceShade(true), tiled, volumes);
@@ -762,7 +763,7 @@ public final class DepthLights implements Backend {
 
     /**
      * Has the sky's light on a surface yield to the lights adding to it from the next frame, as an eye adapted to them
-     * sees it, or keeps it whole.
+     * sees it, or keeps it whole, drawn by the same shader.
      */
     public void moonYield(boolean on) {
         moonYieldOn = on;
@@ -777,6 +778,20 @@ public final class DepthLights implements Backend {
     /** When the first pass shades at half the resolution. */
     public HalfResolution halfResolution() {
         return halfResolution;
+    }
+
+    /**
+     * What the sky's light did in the frame last lit: {@code on}, yielding to the lights; {@code kept} whole on that
+     * path, as the play tests hold it; or {@code no sky}, the game light's texture holding none round the camera; and
+     * how many sections of the texture hold it.
+     */
+    public String moonYieldSummary() {
+        String sky = uploadedGameLight == null ? ""
+            : ", sky light in " + uploadedGameLight.sectionsShowingSky() + " of " + SectionWindow.SLOTS + " sections";
+        if (!moonYields) {
+            return "no sky" + sky;
+        }
+        return (moonYieldOn ? "on" : "kept") + sky;
     }
 
     /** Whether the frame last drawn lit its first pass at half the resolution. */

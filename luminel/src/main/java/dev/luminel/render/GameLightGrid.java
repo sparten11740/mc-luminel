@@ -37,8 +37,16 @@ public final class GameLightGrid extends SectionSlots {
     private static final int LEVELS = 16;
     /** The most sections uploaded a frame, 256 KB, so a new grid goes over eight frames rather than holding one up. */
     static final int UPLOADS_A_FRAME = 64;
+    /** The bits of a byte's sky light in eight bytes at once, the low four of each. */
+    private static final long SKY_NIBBLES = 0x0F0F0F0F0F0F0F0FL;
     /** The changes counted ({@link #changes}) when each slot was last uploaded, or -1 to upload it once read. */
     private final long[] sentAt = new long[SectionWindow.SLOTS];
+    /**
+     * Whether the texture holds sky light in each slot's section as last uploaded: so until a slot is uploaded, as a
+     * texture made anew may hold anything; and how many slots it holds sky light in.
+     */
+    private final boolean[] skyShown = new boolean[SectionWindow.SLOTS];
+    private int skySlots;
     /** What reading and uploading cost the last frames: each frame's read starts its entry, its upload adds to it. */
     private final RecentCost cost = new RecentCost();
     /** The window of sections round the camera the slots hold. */
@@ -65,6 +73,7 @@ public final class GameLightGrid extends SectionSlots {
     private GameLightGrid(SectionWindow window) {
         super(window, SectionWindow.SLOTS, SECTION_BYTES, true);
         this.window = window;
+        skyUnknown();
     }
 
     /** A block's byte, packing its block light and sky light, each 0 to 15, as the game does to read its lightmap. */
@@ -174,6 +183,26 @@ public final class GameLightGrid extends SectionSlots {
      */
     public void uploadAllAgain() {
         Arrays.fill(sentAt, -1L);
+        skyUnknown();
+    }
+
+    /**
+     * Whether the texture holds sky light anywhere in the window, as last uploaded, every section's as it stands: where
+     * it holds none, no surface's light has a sky's part to yield to the lights.
+     */
+    public boolean showsSky() {
+        return skySlots > 0;
+    }
+
+    /** How many of the window's sections the texture holds sky light in, as last uploaded ({@link #showsSky}). */
+    public int sectionsShowingSky() {
+        return skySlots;
+    }
+
+    /** Counts every slot's section as holding sky light until it is uploaded. */
+    private void skyUnknown() {
+        Arrays.fill(skyShown, true);
+        skySlots = SectionWindow.SLOTS;
     }
 
     /** How many of the window's sections hold their light as read, of {@link SectionWindow#SLOTS}. */
@@ -213,12 +242,28 @@ public final class GameLightGrid extends SectionSlots {
         store(slotOf(sectionX, sectionY, sectionZ));
     }
 
-    /** Hands over a slot's bytes as its section's rectangle of the texture. */
+    /** Hands over a slot's bytes as its section's rectangle of the texture, noting whether they hold sky light. */
     private void send(Upload upload, int slot) {
         int sectionX = slot % SectionWindow.SECTIONS;
         int sectionZ = slot / SectionWindow.SECTIONS % SectionWindow.SECTIONS;
         int sectionY = slot / (SectionWindow.SECTIONS * SectionWindow.SECTIONS);
         upload.rectangle(textureX(sectionX), textureY(sectionY, sectionZ), SECTION_TEXELS_WIDE, SECTION_TEXELS_HIGH,
             bytes.slice(slot * SECTION_BYTES, SECTION_BYTES));
+        boolean sky = holdsSky(slot);
+        if (skyShown[slot] != sky) {
+            skyShown[slot] = sky;
+            skySlots += sky ? 1 : -1;
+        }
+    }
+
+    /** Whether any block of a slot's section holds sky light. */
+    private boolean holdsSky(int slot) {
+        int base = slot * SECTION_BYTES;
+        for (int at = 0; at < SECTION_BYTES; at += Long.BYTES) {
+            if ((bytes.getLong(base + at) & SKY_NIBBLES) != 0) {
+                return true;
+            }
+        }
+        return false;
     }
 }

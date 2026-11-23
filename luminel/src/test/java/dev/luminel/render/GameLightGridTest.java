@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
  * The grid of the game's light round the camera: a block's byte, each section's place and byte order in the texture,
  * sections read nearest first within the budget and uploaded only as their bytes change (all again for a new texture),
  * read again as their light changes or chunk arrives, cleared as they leave, and each told as it is sent, for a
- * texture laid out alike.
+ * texture laid out alike; and whether the texture holds sky light anywhere, as uploaded.
  */
 class GameLightGridTest {
     /** A budget no frame spends, for reading the whole window at once. */
@@ -160,6 +160,31 @@ class GameLightGridTest {
         assertFalse(grid.shows(SectionWindow.slot(1, 0, 0)), "a section not read yet");
         grid.sectionChanged(0, 0, 0);
         assertFalse(grid.shows(own), "one waiting to be read again");
+    }
+
+    @Test
+    void theTextureShowsSkyLightUntilEverySectionUploadedHoldsNone() {
+        GameLightGrid grid = new GameLightGrid();
+        assertTrue(grid.showsSky(), "a texture nothing is uploaded to yet may hold anything");
+        grid.follow(0.5, 0.5, 0.5);
+        grid.update(this::readLevel, UNSPENT, () -> now);
+        uploadAll(grid);
+        assertTrue(grid.showsSky());
+        skyLight = 0;
+        grid.readAllAgain();
+        grid.update(this::readLevel, UNSPENT, () -> now);
+        assertTrue(grid.showsSky(), "read without sky light, but the texture still holds it");
+        grid.upload(this::keep);
+        assertTrue(grid.showsSky(), "64 sections uploaded without it, the others still with it");
+        uploadAll(grid);
+        assertFalse(grid.showsSky(), "every section as it stands in the texture holds none");
+        grid.follow(16.5, 0.5, 0.5);
+        assertFalse(grid.showsSky(), "sections coming in keep what the texture held until they are uploaded");
+        grid.update(this::readOneBlockLit, UNSPENT, () -> now);
+        grid.upload(this::keep);
+        assertTrue(grid.showsSky(), "one block of sky light uploaded");
+        grid.uploadAllAgain();
+        assertTrue(grid.showsSky(), "a texture made anew may hold anything until uploaded");
     }
 
     /** Uploads as many frames as the grid takes to send every section waiting. */

@@ -135,6 +135,9 @@ public final class PlayTestCommands {
                 + " seconds after the last lit frame")
             .field("half_res", "when Luminel's own renderer shades its lights at half the resolution (on, off or auto),"
                 + " and whether the frame last lit was drawn so, or the device refused it")
+            .field("moon_yield", "what the sky's light did in the frame Luminel's own renderer last lit: on, yielding"
+                + " to the lights; kept whole, as luminel:moonyield off holds it; or no sky, the game light round the"
+                + " camera holding none")
             .field("sable", "whether Sable's ships are read: Sable installed beside a companion Luminel reads, and"
                 + " reading them has not failed")
             .field("ships", "how many of Sable's ships the last frame saw near the camera, at most "
@@ -332,8 +335,8 @@ public final class PlayTestCommands {
             .group(HELP_GROUP)
             .keyword("setting", ON, OFF)
             .help("from the next frame has Luminel's own renderer lower the sky's light on a surface as far as the"
-                + " lights add to it, as an eye adapted to them sees it and as players have it, or keep it whole, so"
-                + " that the wall gradient's moon can be seen to stay")
+                + " lights add to it, as an eye adapted to them sees it and as players have it, or keep it whole on"
+                + " the same path, so that the wall gradient's moon can be seen to stay")
             .field("setting", "on or off, as asked")
             .example("luminel:moonyield off"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("halfres", commands::halfResolution)
@@ -465,6 +468,7 @@ public final class PlayTestCommands {
             .put("copies", client.depthLights().holdsCopies())
             .put("half_res", client.depthLights().halfResolution().name().toLowerCase(Locale.ROOT)
                 + halfDrawn())
+            .put("moon_yield", client.depthLights().moonYieldSummary())
             .put("sable", client.sable().on())
             .put("ships", client.sable().near().size())
             .put("ship_grids", client.depthLights().shipGrids().count())
