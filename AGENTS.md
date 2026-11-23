@@ -1025,7 +1025,8 @@ the build: change the example and its copy together, and the guide's prose with 
   ones, written unblended into the main colour, and two for mods' quads, by the game's lightning shader, which fades a
   colour by the fog, or its position-colour shader, unfogged), `render/HalfLightTarget` the RGBA16F target a quarter
   the size those keep every other pixel of every other row in (`GpuFormat.RGBA16_FLOAT` from 26.2; before, the API
-  naming no such format, a texture OpenGL makes, handed to it as one of its own), and
+  naming no such format, a texture OpenGL makes, handed to it as one of its own, never copied or read back, as the API
+  takes it for RGBA8), and
   `render/QueryPassTimer` and `render/TimestampPassTimer` the pass's clock before and from 26.2. The pass goes on
   after the opaque terrain and entities, and the second pass follows the translucent terrain (NeoForge
   `AfterTranslucentBlocks`; Fabric `END_MAIN` on 1.21.11, `AFTER_TRANSLUCENT_TERRAIN` from 26.1), its depth copied at

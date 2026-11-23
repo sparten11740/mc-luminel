@@ -57,7 +57,10 @@ final class HalfLightTarget {
         view = new OwnView(made);
     }
 
-    /** OpenGL's texture as the API holds it, named RGBA8 for want of RGBA16F, and freed by it. */
+    /**
+     * OpenGL's texture as the API holds it, named RGBA8 for want of RGBA16F, and freed by it. It must never be copied,
+     * read back or handed to {@code copyTextureTo*}, which trust that name and would take half its bytes as 8-bit ones.
+     */
     private static final class OwnTexture extends GlTexture {
         OwnTexture(int id, int width, int height) {
             super(USAGE, LABEL, TextureFormat.RGBA8, width, height, 1, 1, id);
