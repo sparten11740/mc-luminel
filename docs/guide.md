@@ -295,8 +295,9 @@ final class LuminelHalos {
 ```
 
 - Call `drawAfterLights` once, as the client starts. Luminel calls your drawing on the main thread every frame its own
-  renderer draws, until it throws or you `remove()` it, and `drawing.called()` says so; otherwise draw the halo from
-  your own render hook.
+  renderer draws, until it throws or you `remove()` it, and `drawing.called()` says so for the whole frame, so any of
+  your renderers may ask; otherwise draw the halo from your own render hook. Once your drawing has thrown or been
+  removed, `called()` stays false.
 - `corner(x, y, z, argb)` adds a corner in the world, four to a quad. Quads show from both sides and hide behind
   nearer blocks. One may lie exactly on a block's face: Luminel draws quads a hair nearer than they lie, at most a
   32nd of a block, so at most that much of one behind a surface shows.
@@ -352,10 +353,10 @@ A lamp block's own game light turns a coloured light over it pale, so section 2'
 or touches, in the picture only: light levels and mob spawning stay the game's. Their light takes the lamp's colour
 as far as the lamp's reach, so a room's far corners are lit dimly in its colour; at the reach of the block's level
 that is all of it. Its own block's faces keep their glow. The block's light level sets how bright that light is and
-how far
-it spreads, so give the colour at full brightness for the steady look; a darker colour or lower intensity dims it,
-as for a pulsing lamp. A run whose colour changes along it stands in by the colour of each part, so a chase's dark
-tail looks as a dark lamp would. What it lights takes its colour as under a real lamp: under a red one a diamond
+how far it spreads, so pass the light's full colour: `colour(0xFFAA33).standingInFor(7)` is a level-7 lamp in orange,
+and a colour darkened for level 7 is dimmed twice. A darker colour or lower intensity dims it further, as for a
+pulsing lamp. A run whose colour changes along it stands in by the colour of each part, so a chase's dark tail looks
+as a dark lamp would. What it lights takes its colour as under a real lamp: under a red one a diamond
 sword goes dark. Art drawn full-bright, as glowing sign text, keeps its look where it shows brighter than a white
 block beside it; dimmer art, and an item in a glow item frame, take the colour like any surface. A light that
 changes blocks more than once a second stands in for none until it settles. Only Luminel's own renderer stands

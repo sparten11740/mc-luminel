@@ -15,9 +15,14 @@ public final class LitDrawing {
     }
 
     /**
-     * Whether Luminel will call the drawing this frame, so a mod draws its glow in its own pass only when it will not:
-     * while {@link LightStatus#afterLights()} is true, until the drawing throws, which drops it for good, or is
-     * removed. Any thread may ask, cheaply, every frame.
+     * Whether Luminel calls the drawing this frame, so a mod draws its glow in its own pass exactly when it does not.
+     * True while Luminel holds the drawing and the frame's backend lays the light on the picture itself, as Luminel's
+     * own renderer does, light placed or not ({@link LightStatus#afterLights()}). The answer is the frame's own from
+     * the moment its level starts being drawn and holds until the next frame's does. False before Luminel starts on
+     * the client's first tick, while nothing draws, while another draws the lights at a moment of its own (Veil's
+     * lights, a shader pack lighting them) and under any other shader pack unless the player draws the lights over
+     * it; each may change with the next frame. False for good once the drawing throws, losing that frame's quads, or
+     * is removed. Any thread may ask, cheaply, every frame.
      */
     public boolean called() {
         LightEngine engine = LuminelApi.anyThread();

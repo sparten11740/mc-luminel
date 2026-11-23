@@ -90,10 +90,17 @@ public abstract sealed class Light permits PointLight, SegmentLight, SpotLight {
         return shine.facingZ;
     }
 
-    /** The same light in another colour, 0xRRGGBB; whatever is above those bits, such as an alpha, is dropped. */
+    /**
+     * The same light in another colour, 0xRRGGBB; whatever is above those bits, such as an alpha, is dropped. Its light
+     * scales with this colour times its intensity and falls to nothing at its reach; a light standing in takes its
+     * brightness from its blocks' level, so give it its full colour ({@link #standingInFor}).
+     */
     public abstract Light colour(int rgb);
 
-    /** The same light at another intensity, from 0 to 1; beyond them it is held to them, and NaN is refused. */
+    /**
+     * The same light at another intensity, from 0 to 1; beyond them it is held to them, and NaN is refused. It
+     * multiplies the colour, and dims a light standing in as a darker colour would ({@link #standingInFor}).
+     */
     public abstract Light intensity(float intensity);
 
     /** The same light with another reach in blocks, cut to {@link #MAX_REACH}; a reach not above 0 is refused. */
@@ -107,12 +114,13 @@ public abstract sealed class Light permits PointLight, SegmentLight, SpotLight {
      * coloured lamp whose block must give off game light (so mobs do not spawn round it) yet whose light should show in
      * its own colour, not pale over the game's warm white. The blocks are those holding its point or crossed by its
      * stretch, one it only touches included, but not the block past a stretch's end on a face; a block giving off no
-     * light is passed over. Where the light falls as strong as their game light, Luminel takes that light out of the
-     * picture and turns what is left, round corners and on faces turned away, to the light's hue. Only the picture
-     * changes: the world's light, mob spawning and what other mods read stay as the block gives them.
+     * light is passed over. Where the light at its full colour falls as strong as their game light, Luminel takes that
+     * light out of the picture and turns what is left, round corners and on faces turned away, to the light's colour
+     * at its strength. Only the picture changes: the world's light, mob spawning and what other mods read stay as the
+     * block gives them.
      *
-     * <p>A light stands in only when told to, throughout a major version. Give it the reach of its block's level
-     * ({@link #reachOfLevel(int)}), as game light past its reach keeps its own colour. Where
+     * <p>A light stands in only when told to, throughout a major version. Give it the reach of its block's level, as
+     * game light past its reach keeps its own colour, and its full colour ({@link #standingInFor}). Where
      * {@link LightStatus#standIns()} is false, in a group following a pose, aboard one of Sable's ships and for a
      * flash, the game's light is drawn as it was. Changing it is never eased, and a light moved from block to block
      * more than once a second stands in for nothing until it rests.
@@ -120,9 +128,12 @@ public abstract sealed class Light permits PointLight, SegmentLight, SpotLight {
     public abstract Light standingIn(boolean standsIn);
 
     /**
-     * The same light standing in ({@link #standingIn}) for blocks of that light level, from 1 to 15, reaching as far
-     * as their light does ({@link #reachOfLevel}); other levels are refused. Give the colour at full brightness and dim
-     * the light by {@link #intensity(float)}: standing in measures its strength by both, so a darker colour dims it.
+     * The same light standing in ({@link #standingIn}) for blocks giving that light level, from 1 to 15, reaching as
+     * far as their light does ({@link #reachOfLevel}); other levels are refused. At full strength it lights as their
+     * game light does, in its colour, and its strength, the colour's brightest channel times its intensity, scales
+     * that. So pass the light's full colour; Luminel takes its brightness from the level:
+     * {@code colour(0xFFAA33).standingInFor(7)} is a level-7 lamp in orange, and a colour darkened for level 7 is
+     * dimmed twice. The level is kept as the reach, which a later {@link #reach(float)} changes.
      */
     public abstract Light standingInFor(int level);
 
