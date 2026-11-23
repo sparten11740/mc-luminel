@@ -287,11 +287,12 @@ public final class StandIns {
     }
 
     /**
-     * Whether a frame may draw with the second texture: a block is stood in for, and every slot has been written
-     * since the texture was made, so each holds the section the first texture holds there.
+     * Whether a frame whose first texture holds that grid may draw with the second: they follow that grid, a block is
+     * stood in for, and every slot has been written since the texture was made, so each holds the section the first
+     * texture holds there.
      */
-    public boolean handed() {
-        return unwritten == 0 && blocks.length > 0;
+    public boolean handed(GameLightGrid grid) {
+        return grid == first && unwritten == 0 && blocks.length > 0;
     }
 
     /** How many of the window's sections the second texture holds as the first does, lowered as now. */

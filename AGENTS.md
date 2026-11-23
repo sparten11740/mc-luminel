@@ -891,7 +891,7 @@ the build: change the example and its copy together, and the guide's prose with 
   minute after), following the first grid's window, which it keeps none of, and taking each section the first
   uploads in the same frame, lowered where a cluster shown dims it, so
   the two never hold different sections, and handed to a frame only once every slot has been written since it was
-  made: of the registry's blocks those giving
+  made, and only to one drawing the grid it follows: of the registry's blocks those giving
   off light, the nearest 256 to the camera, gathered into clusters whose light may meet (`render/Clusters`), the light
   without each worked out by `render/LightWithout` as the light engine would on their removal (flooded from them by
   the engine's rule, each block the engine holds brighter kept, the rest lit again from those round them), in steps of

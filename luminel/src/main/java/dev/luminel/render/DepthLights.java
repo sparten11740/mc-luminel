@@ -389,7 +389,7 @@ public final class DepthLights implements Backend {
      * the stand-ins hand theirs over, so such a light leaves its own block's faces alone from its first frame.
      */
     private DepthGpu.Texture withoutFor(List<? extends DrawnLight> lights) {
-        if (standIns != null && standIns.handed()) {
+        if (standIns != null && standIns.handed(uploadedGameLight)) {
             return withoutTexture;
         }
         return standInsDrawn && lights.stream().anyMatch(DrawnLight::placedStandingIn) ? gameLightTexture : null;
@@ -447,7 +447,7 @@ public final class DepthLights implements Backend {
             return NOT_STANDING_IN;
         }
         long[] blocks = light.standInBlocks();
-        if (blocks.length == 0 || standIns == null || !standIns.handed()) {
+        if (blocks.length == 0 || standIns == null || !standIns.handed(uploadedGameLight)) {
             return 0F;
         }
         return standIns.takenOver(blocks) * light.fade();
@@ -839,8 +839,9 @@ public final class DepthLights implements Backend {
      */
     public String gridsShown() {
         StandIns kept = gameLight.standIns();
+        String handed = kept != null && kept.handed(uploadedGameLight) ? " handed" : " unhanded";
         return (uploadedGameLight == null ? "none" : uploadedGameLight.sectionsShown()) + " "
-            + (kept == null ? "none" : kept.sectionsShown() + (kept.handed() ? " handed" : " unhanded"));
+            + (kept == null ? "none" : kept.sectionsShown() + handed);
     }
 
     /** Whether it holds its copies of the main target, which it frees a few seconds after the last lit frame. */

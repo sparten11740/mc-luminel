@@ -141,16 +141,24 @@ class StandInsKeptTest {
         frames(1);
         assertEquals(1, standIns.standsInFor(new long[] {LAMP, STONE}));
         assertEquals(0, standIns.standsInFor(new long[] {STONE}));
-        assertFalse(standIns.handed(), "the second texture, not yet written whole");
+        assertFalse(standIns.handed(first), "the second texture, not yet written whole");
         frames(WHOLE);
-        assertTrue(standIns.handed(), "written whole");
+        assertTrue(standIns.handed(first), "written whole");
+    }
+
+    @Test
+    void standInsFollowingAGridReplacedAreNotHandedOver() {
+        candidates(LAMP);
+        frames(WHOLE + 1);
+        assertTrue(standIns.handed(first));
+        assertFalse(standIns.handed(new GameLightGrid()), "a frame whose first texture holds another grid's sections");
     }
 
     @Test
     void withNoBlockStoodInForThereIsNoTextureToDrawWith() {
         candidates(STONE);
         frames(WHOLE + 1);
-        assertFalse(standIns.handed());
+        assertFalse(standIns.handed(first));
         assertEquals(0, standIns.workedOut());
     }
 
