@@ -6,9 +6,9 @@
 import { must, mustAll, REPLY_SECONDS, send } from "../blockpilot.mjs";
 import {
   buildRoom, CAMERA_HEIGHT, change, channels, FACE_CAMERA_HIGH, faceTheWall, FADE_BETWEEN, FADE_GONE_BY,
-  FADE_SAMPLES, fillBlocks, layPad, layPatch, LIT, onFace, onPad, over, PAD_HALF, photograph, pos, read, readPoints,
-  readPointsSteady, readSteady, ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE, SPOT, STILL, STRIP_BLOCK_LIGHT, SURFACE, tint,
-  wallBlocks, WALL_EAST,
+  FADE_SAMPLES, fillBlocks, layPad, layPatch, LIT, meanOf, onFace, onPad, over, PAD_HALF, photograph, pos, read,
+  readPoints, readPointsSteady, readSteady, ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE, SPOT, STILL, STRIP_BLOCK_LIGHT,
+  SURFACE, tint, wallBlocks, WALL_EAST,
 } from "./pad.mjs";
 import { expect } from "./run.mjs";
 
@@ -216,6 +216,9 @@ const JUMP_TICKS = 40;
 const JUMP_FADE_TICKS = 6;
 // The sections of the window round the camera the game light's grids keep, 8 a side, as luminel:watch counts them.
 const SECTIONS_IN_WINDOW = 512;
+// The ticks the references are read over, a frame a tick as the checks read their own, to take in the game's block
+// light flickering a few of 255 in red from one tick to the next.
+const JUMP_BAND_TICKS = 20;
 // The walk in: a run of light blocks along x through the pad's centre, so many pieces of strip so long standing in for
 // them, the floor beside it white for so far each side of the centre and so far north and south; the camera walking
 // toward the run's east end from so far past it, outside the grids' window, to so far past it, so high, so far a tick,
@@ -1077,6 +1080,32 @@ function jumpBack(node, centre, first, spots, moon, away) {
 }
 
 /**
+ * Reads the named spots of the pad's surface a frame a tick for JUMP_BAND_TICKS once steps, if any, have settled: each
+ * one's mean, and the least and most each channel read.
+ */
+function readBand(node, steps, spots) {
+  const regions = Object.entries(spots).map(([name, at]) => `${name}=@${pos(over(at, SURFACE))}`).join(" ");
+  const { rows } = must(node, `${steps ? `${steps}; ` : ""}wait ${SETTLE}; sample pixels ${regions} r=${SPOT} `
+    + `every 1t x${JUMP_BAND_TICKS}`);
+  const pick = (name, choose) => Object.fromEntries(["r", "g", "b"].map((channel) => [channel,
+    choose(...rows.map((row) => row[name][channel]))]));
+  return Object.fromEntries(Object.keys(spots).map((name) => [name,
+    { ...meanOf(rows.map((row) => row[name])), least: pick(name, Math.min), most: pick(name, Math.max) }]));
+}
+
+/** Whether a reading lies within STILL of what a spot read settled, from its least to its most, in every channel. */
+function asSettled(seen, settled) {
+  return ["r", "g", "b"].every((channel) => seen[channel] >= settled.least[channel] - STILL
+    && seen[channel] <= settled.most[channel] + STILL);
+}
+
+/** How far a reading lies outside what a spot read settled, from its least to its most, in its farthest channel. */
+function offSettled(seen, settled) {
+  return Math.max(0, ...["r", "g", "b"].map((channel) => Math.max(settled.least[channel] - seen[channel],
+    seen[channel] - settled.most[channel])));
+}
+
+/**
  * Walks the camera in from outside the grids' window toward a run of pieces standing in, reading the floor beside each
  * piece every tick: each spot within WALK_NEAR of the camera keeps the moon's blue and reads no redder than its blocks
  * alone or the run settled, every reference read from where the walk ends; how far a reading lies from settled is
@@ -1104,20 +1133,18 @@ function checkWalkIn(node, centre) {
     must(node, `camera at ${pos(to)} look ${look}; wait ${SETTLE}`);
     const moon = readSteady(node, "", spots);
     fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
-    const alone = readSteady(node, `wait ${STAND_IN_SETTLE}`, spots);
+    const alone = readBand(node, `wait ${STAND_IN_SETTLE}`, spots);
     must(node, `camera at ${pos([east + WALK_FROM, y + WALK_HIGH, z + 0.5])} look ${look}; wait ${JUMP_AWAY_TICKS}t; `
       + `${pieces.join("; ")}; wait ${SETTLE}`);
     const regions = Object.entries(spots).map(([name, at]) => `${name}=@${pos(over(at, SURFACE))}`).join(" ");
     const replies = mustAll(node, `camera move ${pos(to)} look ${look} over ${ticks}t background; sample pixels `
       + `${regions} r=${SPOT} every 1t x${ticks}; camera wait`, REPLY_SECONDS + ticks / TICKS_A_SECOND);
-    const settled = readSteady(node, `wait ${STAND_IN_SETTLE}`, spots);
+    const settled = readBand(node, `wait ${STAND_IN_SETTLE}`, spots);
     const near = (row, spot) => Math.hypot(...row.camera.map((at, axis) => at - spots[spot][axis])) <= WALK_NEAR;
-    const off = (row, spot) => Math.max(...["r", "g", "b"].map((channel) => Math.abs(row[spot][channel]
-      - settled[spot][channel])));
     const read = replies.at(-2).rows.flatMap((row) => Object.keys(spots).filter((spot) => row.camera
-      && near(row, spot)).map((spot) => ({ spot, seen: row[spot], off: off(row, spot) })));
+      && near(row, spot)).map((spot) => ({ spot, seen: row[spot], off: offSettled(row[spot], settled[spot]) })));
     const bluest = read.every((one) => one.seen.b >= moon[one.spot].b - STILL);
-    const redOver = (one) => one.seen.r - Math.max(alone[one.spot].r, settled[one.spot].r);
+    const redOver = (one) => one.seen.r - Math.max(alone[one.spot].most.r, settled[one.spot].most.r);
     const reddest = read.every((one) => redOver(one) <= STILL);
     const redMost = read.reduce((most, one) => redOver(one) > redOver(most) ? one : most, read[0]);
     const furthest = Math.round(Math.max(0, ...read.map((one) => one.off)));
@@ -1127,9 +1154,9 @@ function checkWalkIn(node, centre) {
       + ` within ${WALK_NEAR} blocks, never loses the moon's blue nor reads redder than its blocks alone or the run`
       + " settled, tick by tick",
     `${read.length} readings over ${ticks} ticks`
-      + (redMost ? `; red ${Math.round(redOver(redMost))} over the larger of alone and settled at most `
+      + (redMost ? `; red ${Math.round(redOver(redMost))} over the most of alone and settled at most `
       + `(${redMost.spot}: ${shown(redMost.seen)})` : "")
-      + `; a channel ${furthest} off settled at most`
+      + `; a channel ${furthest} outside settled at most`
       + (worst.spot ? ` (${worst.spot}: ${shown(worst.seen)} against ${shown(settled[worst.spot])})` : "")
       + `; moon blue ${Object.keys(spots).map((spot) => Math.round(moon[spot].b)).join(" ")}`);
   } finally {
@@ -1147,8 +1174,8 @@ function checkStandInJump(node, start) {
   try {
     const moon = readSteady(node, "", spots);
     fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
-    const alone = readSteady(node, `wait ${STAND_IN_SETTLE}`, spots);
-    const settled = readSteady(node, `luminel:light add strip ${ends} colour=${JUMP_COLOUR} `
+    const alone = readBand(node, `wait ${STAND_IN_SETTLE}`, spots);
+    const settled = readBand(node, `luminel:light add strip ${ends} colour=${JUMP_COLOUR} `
       + `reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 standin=on; wait ${STAND_IN_SETTLE}`, spots);
     const jumps = {
       up: `camera at ${pos([centre[0], centre[1] + JUMP_UP[0], centre[2] + JUMP_UP[1]])} look ${pos(centre)}`,
@@ -1160,18 +1187,17 @@ function checkStandInJump(node, start) {
       const worst = (spot, channel, pick) => pick(...ticks.map((tick) => tick[spot][channel]));
       const blueOk = Object.keys(spots).every((spot) => worst(spot, "b", Math.min) >= moon[spot].b - STILL);
       const redOk = Object.keys(spots).every((spot) => worst(spot, "r", Math.max)
-        <= Math.max(alone[spot].r, settled[spot].r) + STILL);
-      const off = (tick, spot) => Math.max(...["r", "g", "b"].map((channel) => Math.abs(tick[spot][channel]
-        - settled[spot][channel])));
-      const offs = faded.flatMap((tick) => Object.keys(spots).map((spot) => off(tick, spot)));
+        <= Math.max(alone[spot].most.r, settled[spot].most.r) + STILL);
+      const settles = faded.every((tick) => Object.keys(spots).every((spot) => asSettled(tick[spot], settled[spot])));
+      const offs = faded.flatMap((tick) => Object.keys(spots).map((spot) => offSettled(tick[spot], settled[spot])));
       const furthest = Math.round(Math.max(0, ...offs));
-      expect(ticks.length > 0 && blueOk && redOk && furthest <= STILL, `back from a jump ${jump}, the pad by a strip`
+      expect(ticks.length > 0 && blueOk && redOk && settles, `back from a jump ${jump}, the pad by a strip`
         + " standing in never loses the moon's blue nor reads redder than its blocks' light alone or the strip standing"
         + " in, tick by tick, and reads as settled once the strip has faded in",
       Object.keys(spots).map((spot) => `${spot}: blue at least ${Math.round(worst(spot, "b", Math.min))} against the `
         + `moonlit ${Math.round(moon[spot].b)}, red at most ${Math.round(worst(spot, "r", Math.max))} against `
-        + `${Math.round(alone[spot].r)} alone and ${Math.round(settled[spot].r)} settled`).join("; ")
-        + `; from the ${JUMP_FADE_TICKS}th tick back a channel ${furthest} off settled at most`
+        + `${Math.round(alone[spot].most.r)} alone and ${Math.round(settled[spot].most.r)} settled at most`).join("; ")
+        + `; from the ${JUMP_FADE_TICKS}th tick back a channel ${furthest} outside settled at most`
         + `; ${grids}; the end tick by tick once the pad is drawn again, ${unseen} ticks in, `
         + ticks.map((tick) => shown(tick.end)).join(" "));
     }
