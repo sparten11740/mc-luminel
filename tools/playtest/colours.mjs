@@ -2,7 +2,8 @@
 // line where two of them balance, and the owner's room, whose walls each take their nearest run's colour.
 import { must, send } from "../blockpilot.mjs";
 import {
-  channels, fillBlocks, layPad, LIT, over, photograph, pos, read, SETTLE, SPOT, STILL, STRIP_BLOCK_LIGHT, SURFACE,
+  buildRoom, channels, fillBlocks, layPad, LIT, over, photograph, pos, read, ROOM_CAMERA_HEIGHT, SETTLE, SPOT, STILL,
+  STRIP_BLOCK_LIGHT, SURFACE,
 } from "./pad.mjs";
 import { expect } from "./run.mjs";
 
@@ -45,10 +46,10 @@ const BALANCE_SPOT = 0.1;
 const PALE = 0.3;
 const PALE_BAND = 2;
 const STEEPEST = 0.33;
-// The steady check: a magenta light and a cyan so far either side of the pad's centre, this high over it and of this
-// reach, in blocks, so the two share the pad's blue between them near its knee (reach 16 keeps 0.86 of the strength
-// reach 4 gave before the falloff of 19 November); the intensities the cyan is brought up through; and the most a
-// channel may fall, 0-255 (its red fell 42 while one factor scaled every channel).
+// The steady check: a magenta light and a cyan so far either side of the closed room's floor's centre, this high over
+// it and of this reach, in blocks, so the two share the floor's blue between them near its knee (reach 16 keeps 0.86
+// of the strength reach 4 gave before the falloff of 19 November); the intensities the cyan is brought up through;
+// and the most a channel may fall, 0-255 (its red fell 42 while one factor scaled every channel).
 const STEADY_OFF = 0.75;
 const STEADY_HEIGHT = 1.5;
 const STEADY_REACH = 16;
@@ -215,8 +216,10 @@ function besideCentre(verb, name, centre, east, colour, intensity) {
     + `colour=${colour} reach=${STEADY_REACH} intensity=${intensity}`;
 }
 
+/** In the closed room, shut from the moon, whose light would yield to the cyan on purpose, lowering what it gave. */
 function checkSteady(node, start) {
-  const centre = layPad(node, start);
+  const centre = buildRoom(node, start);
+  must(node, `camera at ${pos(over(centre, ROOM_CAMERA_HEIGHT))} look ${pos(centre)}; wait ${SETTLE}`);
   const spots = { pad: centre };
   const alone = read(node, besideCentre("add", "steady", centre, -STEADY_OFF, "ff00ff", 1), spots).pad;
   const pulsed = STEADY_PHASES.map((intensity, at) =>
@@ -298,7 +301,7 @@ function checkOwnersRoom(node, start) {
 export const CHECKS = [
   { name: "colours", needs: ["drawing", "own-shading"], run: checkColours,
     about: "six strips of six colours in a closed hall keep their colours, and two run into one another seamlessly" },
-  { name: "steady", needs: ["drawing", "own-shading"], moonWhole: true, run: checkSteady,
+  { name: "steady", needs: ["drawing", "own-shading"], run: checkSteady,
     about: "a light brightening beside a steady one of another colour lowers no channel between them" },
   { name: "owners-room", needs: ["drawing", "own-shading", "stand-ins"], run: checkOwnersRoom,
     about: "in a room with a red, a cyan and an orange run on its floor standing in, each wall takes its nearest run's "

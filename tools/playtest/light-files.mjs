@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { must, REPLY_SECONDS, send } from "../blockpilot.mjs";
 import { runDir } from "../nodes.mjs";
 import {
-  CAMERA_HEIGHT, change, layPad, onPad, over, photograph, pos, read, SETTLE, STILL,
+  CAMERA_HEIGHT, change, layPad, onPad, over, PAD_HALF, photograph, pos, read, SETTLE, STILL,
 } from "./pad.mjs";
 import { expect, logMark, loggedSince, RUN, WORLD_SECONDS } from "./run.mjs";
 
@@ -336,11 +336,19 @@ function travel(node, dimension, place) {
     + `settle timeout=${WORLD_SECONDS}s`, WORLD_SECONDS + REPLY_SECONDS);
 }
 
+/**
+ * The trip from the overworld to the nether and back, which alone turns the sky's yield off and on in a session, the
+ * pad shut in from the moon, whose light would yield to the torch's.
+ */
 function checkLevelChange(node, start) {
   const centre = layPad(node, start);
   const spots = { beside: onPad(centre, MOVING_SPOT_EAST, 0) };
   const pad = pos(centre).replaceAll(",", " ");
   const camera = `camera at ${pos(over(centre, CAMERA_HEIGHT))} look ${pos(centre)}; wait ${SETTLE}`;
+  const [x, y, z] = centre.map(Math.floor);
+  const shut = (block, from) => `?server fill ${x - PAD_HALF - 1} ${y + from} ${z - PAD_HALF - 1} ${x + PAD_HALF + 1} `
+    + `${y + CAMERA_HEIGHT + 2} ${z + PAD_HALF + 1} minecraft:${block}${from < 0 ? " hollow" : ""}`;
+  send(node, shut("white_concrete", -1));
   try {
     send(node, `?luminel:packs off ${VANILLA_PACK}`);
     const off = read(node, `server tp @p ${pad} 0 0; ${holds("mainhand", "soul_torch")}; wait ${SETTLE}`, spots);
@@ -362,6 +370,7 @@ function checkLevelChange(node, start) {
       `blue over red ${blueOverRed(off.beside)} without the pack, ${blueOverRed(after.beside)} back from the nether`);
   } finally {
     send(node, `?luminel:packs off ${VANILLA_PACK}; ?${holds("mainhand", "air")}`);
+    send(node, shut("air", 0));
   }
 }
 
@@ -370,6 +379,6 @@ export const CHECKS = [
     about: "a resource pack gives a block a light in its colour, read again as the game loads its resources" },
   { name: "entity-lights", needs: ["drawing"], moonWhole: true, run: checkEntityLights,
     about: "a resource pack gives a held item, an entity and a dropped item lights in its colours, which follow them" },
-  { name: "level-change", needs: ["drawing"], moonWhole: true, run: checkLevelChange,
+  { name: "level-change", needs: ["drawing"], run: checkLevelChange,
     about: "a held item's light from a resource pack comes back after a trip to the nether and back" },
 ];

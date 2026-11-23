@@ -6,9 +6,9 @@
 import { must, mustAll, REPLY_SECONDS, send } from "../blockpilot.mjs";
 import {
   buildRoom, CAMERA_HEIGHT, change, channels, FACE_CAMERA_HIGH, faceTheWall, FADE_BETWEEN, FADE_GONE_BY,
-  FADE_SAMPLES, fillBlocks, layPad, layPatch, LIT, meanOf, onFace, onPad, over, PAD_HALF, photograph, pos, read,
-  readPoints, readPointsSteady, readSteady, ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE, SPOT, STILL, STRIP_BLOCK_LIGHT,
-  SURFACE, tint, wallBlocks, WALL_EAST,
+  FADE_SAMPLES, fillBlocks, layPad, layPatch, LIGHT_HEIGHT, LIT, meanOf, onFace, onPad, over, PAD_HALF, photograph,
+  pos, read, readPoints, readPointsSteady, readSteady, ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE, SPOT, STILL,
+  STRIP_BLOCK_LIGHT, SURFACE, tint, wallBlocks, WALL_EAST,
 } from "./pad.mjs";
 import { expect } from "./run.mjs";
 
@@ -162,6 +162,29 @@ const WALL_GRADIENT_WITHIN = 0.1;
 // where the piece far outshines it: its reading under the moon less shut in, over the wall without the piece under the
 // moon less shut in. With the moon's light whole (--moon-yield off) it kept 0.85 and 0.88.
 const WALL_GRADIENT_MOON_KEPT = 0.4;
+
+// The gate check: a camera so far east of the start, clear of every other scene, in the last block of its section (16
+// blocks) each way, so the game light's window of 8 sections round it reaches 64 blocks before its section and 63
+// past it (SectionWindow), in a box of white concrete one block outside that window and roofed just over it, shutting
+// the sky out of the whole window; a light on the floor so far east of the camera and south of its path, and one so
+// far past the box's east wall, each of this reach and 1.5 over the floor; the walk east, half a block a tick, past
+// the wall to so far beyond it; how long the roof's darkness may take to reach the grids, in seconds; and the most a
+// lit spot may step from one tick to the next while it is seen, and the least the moon's blue must yield outside,
+// 0-255.
+const GATE_AWAY = 400;
+const SECTION = 16;
+const GATE_WINDOW_BEFORE = 64;
+const GATE_WINDOW_PAST = 63;
+const GATE_INSIDE = [35, 3];
+const GATE_OUTSIDE = 10;
+const GATE_REACH = 6;
+const GATE_WALK_PAST = 6;
+const GATE_DARK_SECONDS = 90;
+// How long the camera's new place takes to load round the player taken there, before the box is built.
+const GATE_LOAD = "100t";
+const GATE_STEP = STILL;
+// How far the camera walks inside while the window takes in the sky outside, its spot inside on screen, in blocks.
+const GATE_FLIP_WALK = 10;
 
 // The provenance check: a stone wall this far north of the pad's centre, its half length and height, in blocks; two
 // runs of strip standing in for light blocks of STRIP_BLOCK_LIGHT, red and cyan, each this long; how far west and east
@@ -1255,6 +1278,88 @@ function checkStandInJump(node, start) {
   checkWalkIn(node, centre);
 }
 
+/**
+ * The camera's place for the gate check, in the last block of its section each way, and the box round the game
+ * light's window there: its least and most corner and its roof's height, in blocks.
+ */
+function gateScene(start) {
+  const last = (at) => Math.floor(at / SECTION) * SECTION + SECTION - 1;
+  const [x, y, z] = [last(start[0] + GATE_AWAY), last(start[1]), last(start[2])];
+  const box = (at) => [at - (SECTION - 1) - GATE_WINDOW_BEFORE - 1, at - (SECTION - 1) + GATE_WINDOW_PAST + 1];
+  const [[west, east], [north, south]] = [box(x), box(z)];
+  return { camera: [x + 0.5, y + 0.5, z + 0.5], floor: Math.floor(start[1]), west, east, north, south,
+    roof: box(y)[1] };
+}
+
+/** The fills building the gate check's box of white concrete, or taking it away with air: four walls and a roof. */
+function gateBox(scene, block) {
+  const { floor, west, east, north, south, roof } = scene;
+  const ground = floor - 1;
+  return [`${west} ${ground} ${north} ${west} ${roof} ${south}`, `${east} ${ground} ${north} ${east} ${roof} ${south}`,
+    `${west} ${ground} ${north} ${east} ${roof} ${north}`, `${west} ${ground} ${south} ${east} ${roof} ${south}`,
+    `${west} ${roof} ${north} ${east} ${roof} ${south}`].map((corners) => `server fill ${corners} minecraft:${block}`)
+    .join("; ");
+}
+
+/** The largest step of a spot's reading from one tick to the next in any channel, over the rows it was seen in. */
+function largestStep(rows, spot) {
+  const seen = rows.map((row) => row[spot]).filter((region) => region && Number.isFinite(region.r));
+  return Math.max(0, ...seen.slice(1).flatMap((region, at) => ["r", "g", "b"].map((channel) =>
+    Math.abs(region[channel] - seen[at][channel]))));
+}
+
+/**
+ * Walks the camera east out of a box shutting the sky out of the game light's whole window round it, past a light
+ * inside and one outside: as the window takes in the sky's light the sky starts to yield, which must change no lit
+ * spot on screen at once, and outside, the moon yielding to the light, every frame must yield alike.
+ */
+function checkMoonGate(node, start) {
+  const scene = gateScene(start);
+  const [x, y, z] = scene.camera;
+  const floor = scene.floor;
+  const inside = [x + GATE_INSIDE[0], floor, z + GATE_INSIDE[1]];
+  const outside = [scene.east + GATE_OUTSIDE + 0.5, floor, z];
+  const lightAt = (spot) => pos(over(spot, LIGHT_HEIGHT));
+  const walk = (from, to, spot) => {
+    const ticks = Math.round((to[0] - from[0]) / WALK_STEP);
+    const replies = mustAll(node, `camera move ${pos(to)} look ${pos(outside)} over ${ticks}t background; sample `
+      + `pixels spot=@${pos(over(spot, SURFACE))} r=${SPOT} every 1t x${ticks}; camera wait`,
+    REPLY_SECONDS + ticks / TICKS_A_SECOND);
+    return replies.at(-2).rows ?? [];
+  };
+  try {
+    must(node, `server tp @p ${x} ${floor} ${z}; wait ${GATE_LOAD}; ${gateBox(scene, "white_concrete")}`);
+    must(node, `luminel:light add gate-in ${lightAt(inside)} colour=ff3030 reach=${GATE_REACH}; `
+      + `luminel:light add gate-out ${lightAt(outside)} colour=ff3030 reach=${GATE_REACH}; `
+      + `camera at ${pos(scene.camera)} look ${pos(outside)}`);
+    let gate = must(node, "wait 20t; luminel:status").moon_yield;
+    for (let second = 0; !gate.startsWith("no sky") && second < GATE_DARK_SECONDS; second++) {
+      gate = must(node, "wait 20t; luminel:status").moon_yield;
+    }
+    const flipAt = [x + GATE_FLIP_WALK, y, z];
+    const flipping = walk(scene.camera, flipAt, inside);
+    const flipped = must(node, "luminel:status").moon_yield;
+    const out = walk(flipAt, [scene.east + GATE_WALK_PAST + 0.5, y, z], outside)
+      .filter((row) => row.camera && row.camera[0] > scene.east + 1);
+    const spot = { spot: over(outside, SURFACE) };
+    const [yielded, whole] = ["on", "off"].map((setting) =>
+      readPoints(node, `luminel:moonyield ${setting}`, spot, SPOT).spot);
+    send(node, "?luminel:moonyield on");
+    const [stepIn, stepOut] = [largestStep(flipping, "spot"), largestStep(out, "spot")];
+    const held = gate.startsWith("no sky") && flipped.startsWith("on") && stepIn <= GATE_STEP && out.length > 0
+      && stepOut <= GATE_STEP && whole.b - yielded.b >= GATE_STEP;
+    expect(held, "walked out of a box shutting the sky from the game light's whole window, the sky starts to yield as"
+      + " the window takes it in, changing no lit spot on screen at once, and outside every frame yields",
+    `the sky's yield ${gate} in the box, ${flipped} ${GATE_FLIP_WALK} blocks on; a lit spot inside steps `
+      + `${stepIn.toFixed(1)} a tick at most over ${flipping.length} ticks, one outside ${stepOut.toFixed(1)} over `
+      + `${out.length}, its blue ${Math.round(yielded.b)} against ${Math.round(whole.b)} with the moon's light whole`);
+  } finally {
+    send(node, "?luminel:light remove gate-in; ?luminel:light remove gate-out");
+    send(node, gateBox(scene, "air").split("; ").map((fill) => `?${fill}`).join("; "));
+    send(node, `?server tp @p ${start.join(" ")}`);
+  }
+}
+
 export const CHECKS = [
   { name: "stand-in", needs: ["drawing", "stand-ins"], run: checkStandIn,
     about: "a light standing in for its blocks' game light shows in its own colour, not pale over their warm white" },
@@ -1292,6 +1397,9 @@ export const CHECKS = [
   { name: "stand-in-jump", needs: ["drawing", "stand-ins"], run: checkStandInJump,
     about: "back from a jump away, as a teleport, the pad by a strip standing in reads as settled once it has faded"
       + " in, never paler nor robbed of the moon's blue" },
+  { name: "moon-gate", needs: ["drawing", "stand-ins"], run: checkMoonGate,
+    about: "walked out of a box shutting the sky from the game light's window, the sky's yield starts with no lit spot"
+      + " changing at once, and every frame outside yields alike" },
   { name: "stand-in-first", needs: ["drawing", "stand-ins"], run: checkStandInFirst,
     about: "a light standing in never lights its own block's faces, from the first frame it is placed" },
 ];
