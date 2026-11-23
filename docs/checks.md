@@ -2848,3 +2848,11 @@ The look as a chunk comes was timed flying the camera at 40 blocks a second over
 first play 13) at the same cost (stand-ins 0.022 to 0.027 ms a frame on average, 0.93 to 1.04 ms at worst; choosing
 0.013 to 0.015 ms; 109 frames a second). In `strip-room` the pass with sixteen strips standing in and shadowed took
 1.27 and 1.31 times what it took with neither (1.21.11, 1.21.1), the stand-ins 0.003 ms a frame on the processor.
+
+The walk in (added after review): six strips of five light blocks standing in, the camera stepping half a block a tick
+from 100 blocks past the run's east end to 8 past it, the run coming into the grids' window a section at a time, 48
+blocks out at least. At every tick, each spot beside a piece within 40 blocks of the camera, where the grids count
+wholly, read within 4 of settled on 1.21.11 and 3 on 1.21.1 (192 readings each), keeping the moon's blue and no redder
+than the blocks alone. A growing cluster keeps each block's take-over, as the cluster it replaces covers its blocks
+until it is worked out, and the blocks come in past where the grids count, so nothing a piece crossing the window's
+edge does is seen.
