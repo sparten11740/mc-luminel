@@ -105,6 +105,45 @@ The block entity makes one at its first client tick where `LuminelCheck.lightsIn
   the light nearest it. `standingInFor(14)` replaces the block's own game light of level 14, which would turn the
   light pale (section 9), and reaches as far; for a block that gives none, give `reach(...)` instead.
 
+### Block entities you don't own
+
+From 0.1.0-alpha.17, Luminel keeps a group for each object you key it by, so lights on another mod's block entities,
+or vanilla's, need no map of your own. `groupFor(key, level)` gives the same group for the same object, told apart by
+identity, as long as the object lives:
+
+```java
+/** Lights on block entities this mod does not own, a group each, which Luminel keeps for them. */
+final class ForeignLamps {
+    private static final LightOwner OWNER = LuminelApi.owner("mymod");
+
+    /** Each client tick of a lit block entity, on screen or not. */
+    static void tick(BlockEntity lamp, int rgb) {
+        BlockPos pos = lamp.getBlockPos();
+        OWNER.groupFor(lamp, lamp.getLevel()).lease(10)
+            .set(List.of(PointLight.at(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5).colour(rgb).reach(8)));
+    }
+
+    /** As the block entity is removed: its light goes at once. */
+    static void removed(BlockEntity lamp) {
+        OWNER.forget(lamp);
+    }
+
+    /** How strongly its light is drawn this frame, for a halo drawn at 1 - shown(); 0 once it is removed. */
+    static float shown(BlockEntity lamp) {
+        LightGroup light = OWNER.keptGroup(lamp);
+        return light == null ? 0 : light.shown(0);
+    }
+}
+```
+
+- Give the lease every tick if that's simpler: it renews, never stacks, and leaves other settings alone.
+- `forget(key)` takes the lights at once. `keptGroup(key)` looks a group up without making one, so a renderer can ask
+  each frame and hears none after `forget`.
+- A group whose key the game drops is cleared on a later call of any of the three, so lease it to have it go
+  promptly.
+- Asked with another level, `groupFor` clears the old group and makes one for the new level.
+- A pose (`follow`) that holds the key keeps it alive: forget the key or let the lease end the group.
+
 ## 3. Strips and other groups of lights
 
 `group.set(lights)` makes a group's lights exactly the ones given. A strip passes one segment light per straight run:

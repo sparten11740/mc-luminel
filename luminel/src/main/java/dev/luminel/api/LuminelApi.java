@@ -126,10 +126,15 @@ public final class LuminelApi {
 
     /** Refuses a call off the client's main thread once Luminel has started and the thread is known. */
     static void checkThread() {
-        Thread client = clientThread;
-        if (client != null && Thread.currentThread() != client) {
+        if (!mayPlace()) {
             throw new IllegalStateException("Luminel's lights are placed on the client's main thread only, not on "
                 + Thread.currentThread().getName());
         }
+    }
+
+    /** Whether this thread may place lights now: the client's main thread, or any before Luminel starts. */
+    static boolean mayPlace() {
+        Thread client = clientThread;
+        return client == null || Thread.currentThread() == client;
     }
 }

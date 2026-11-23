@@ -159,7 +159,10 @@ the build: change the example and its copy together, and the guide's prose with 
   that throws, the cap and the room under it, who may add when), the API before and as
   Luminel
   starts, a group given lights both by `add` and by `set` logged once for its mod, a group made for a level placing
-  lights there alone and none once left (one for another level logged once), its version against the library's,
+  lights there alone and none once left (one for another level logged once), groups kept for a key (by identity,
+  never equals or across owners, the same while the key lives, looked up without making one, one let go cleared by a
+  later call of any of the three, a forgotten one at once, another level's cleared for a new one, a lease given every
+  tick renewing it, only the client's main thread clearing a lit one), its version against the library's,
   the Java examples of the README and the guide (`docs/guide.md`), held
   verbatim in `src/test`'s `dev.luminel.examples`, outside the API's package, so they compile against its public types
   alone, beside stand-ins for the few classes of Minecraft's they name, and run (the guide's against the test kit),
@@ -769,8 +772,9 @@ the build: change the example and its copy together, and the guide's prose with 
   `luminel/versions/<node>/gradle.properties`: each node's numbers and its version tree
   (`version_sources`). `luminel/src/main/templates`: each loader's metadata and mixin config.
 - `luminel/src/main/java/dev/luminel`: the code the same on every version. `api/` is what consumers call, as
-  docs/plan.md section 3 says: `LuminelApi` gives owners, owners groups, groups handles; `PointLight`, `SegmentLight`
-  and `SpotLight` are the lights; `PoseSource` is the one interface consumers implement;
+  docs/plan.md section 3 says: `LuminelApi` gives owners, owners groups (and keep one for a key, `KeyedGroups`),
+  groups handles; `PointLight`, `SegmentLight` and `SpotLight` are the lights; `PoseSource` is the one interface
+  consumers implement;
   `LitFrame` is the frame a mod is handed once the lights are on the picture (`LuminelApi.drawAfterLights`, whose
   `LitDrawing` says whether Luminel calls it this frame), to draw its own glow over them, as the coloured quads its
   `LitQuads` take (`quads()`, `additiveQuads()`, and `overlayQuads()`, drawn once the translucent terrain is, or

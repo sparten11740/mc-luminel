@@ -100,6 +100,31 @@ class GuideExamplesTest {
     }
 
     @Test
+    void aBlockEntityTheModDoesNotOwnHasAGroupRenewedEachTickAndGoneAtOnceAsItIsRemoved() {
+        BlockEntity lamp = new BlockEntity();
+        lamp.place(Minecraft.getInstance().level, new BlockPos(4, 64, -2));
+        BlockEntity other = new BlockEntity();
+        other.place(Minecraft.getInstance().level, new BlockPos(8, 64, -2));
+        assertEquals(0F, ForeignLamps.shown(lamp), "nothing drawn before its first tick, and no group made by asking");
+        for (int tick = 0; tick < 15; tick++) {
+            ForeignLamps.tick(lamp, 0x33AAFF);
+            ForeignLamps.tick(other, 0xFF3311);
+            luminel.tick();
+        }
+        PointLight otherLight = PointLight.at(8.5, 64.5, -1.5).colour(0xFF3311).reach(8);
+        assertEquals(List.of(PointLight.at(4.5, 64.5, -1.5).colour(0x33AAFF).reach(8), otherLight),
+            luminel.lights(mymod), "a group each, its lease renewed every tick");
+        assertEquals(2, luminel.groups(mymod).size());
+        assertEquals(1F, ForeignLamps.shown(lamp), "drawn whole, so its halo is gone");
+        ForeignLamps.removed(lamp);
+        assertEquals(List.of(otherLight), luminel.lights(mymod), "the removed one's light gone at once");
+        assertEquals(0F, ForeignLamps.shown(lamp), "its halo's renderer hears it is gone");
+        assertEquals(1F, ForeignLamps.shown(other));
+        luminel.tick(10);
+        assertEquals(List.of(), luminel.lights(mymod), "the other's gone once a lease passes without its tick");
+    }
+
+    @Test
     void theStripSetsOneLightARunEachTickAndAsksByPlace() {
         LuminelStrip strip = new LuminelStrip(Minecraft.getInstance().level);
         List<LuminelStrip.Run> runs = List.of(new LuminelStrip.Run(0, 65, 0, 4, 65, 0, 0xFF2010, 0x1020FF, 1F),

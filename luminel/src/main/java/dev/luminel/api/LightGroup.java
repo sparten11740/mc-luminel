@@ -57,6 +57,11 @@ public final class LightGroup {
         return owner;
     }
 
+    /** Whether the group was made for that level, by identity; false for a group for any level. */
+    boolean madeFor(Object level) {
+        return this.level != null && this.level.get() == level;
+    }
+
     /**
      * Places a light and gives its handle. It takes the group's next index, the indices {@link #set(List)} counts by,
      * so give a group its lights by handles or by {@code set}, not both (the log says so once for the mod). Past
@@ -183,7 +188,8 @@ public final class LightGroup {
      * {@link #set(List)} is called within them, its lights are taken away, and the lease starts over with whatever is
      * added next. Set and renew from the client tick of what holds the lights, never its renderer: the tick runs while
      * the thing is off screen, where the game skips its renderer though its light may be in view, and stops when its
-     * chunk unloads.
+     * chunk unloads. Given again, it starts over at the ticks given, never added to the last, and changes no other
+     * setting.
      */
     public LightGroup lease(int ticks) {
         if (ticks < 1) {

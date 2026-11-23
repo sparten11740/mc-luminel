@@ -13,6 +13,8 @@ public final class LightOwner {
     private final AtomicBoolean mixingLogged = new AtomicBoolean();
     /** Whether {@link #logOtherLevelOnce} has logged. */
     private final AtomicBoolean otherLevelLogged = new AtomicBoolean();
+    /** The groups kept for keys ({@link #groupFor}). */
+    private final KeyedGroups keyed = new KeyedGroups(this);
 
     LightOwner(String modId) {
         this.modId = modId;
@@ -45,6 +47,41 @@ public final class LightOwner {
             logOtherLevelOnce(level);
         }
         return new LightGroup(this, level);
+    }
+
+    /**
+     * The group kept for that key, made for the level as {@link #group(Object)} makes one the first time and the same
+     * while the key lives: for lights on what a mod cannot give a field, such as another mod's block entities. Keys are
+     * told apart by identity, never {@code equals}, and held weakly, as is the level. Asked with another level than its
+     * group's, a key's group is cleared and one made for this level; a key the game lets go has its group cleared by a
+     * later call of this, {@link #keptGroup} or {@link #forget} on the main thread. Settings stay with the group, so
+     * give them once or every call: a lease given every tick renews it, never stacking, and keeps the other settings. A
+     * pose holding the key keeps it alive, as the group holds its pose: {@link #forget} or lease such a group. Any
+     * thread may ask, but clearing a group, for another level, is the client's main thread's once the group has had a
+     * light, as {@link LightGroup#clear()} says. From 0.1.0-alpha.17.
+     */
+    public LightGroup groupFor(Object key, Object level) {
+        Objects.requireNonNull(key, "key");
+        Objects.requireNonNull(level, "level");
+        return keyed.groupFor(key, level);
+    }
+
+    /**
+     * The group {@link #groupFor} keeps for that key, by identity, or null where none is kept: it never makes one, so a
+     * renderer may ask each frame, without a level, and hears none once the key is forgotten. Any thread may ask. From
+     * 0.1.0-alpha.17.
+     */
+    public LightGroup keptGroup(Object key) {
+        return keyed.kept(Objects.requireNonNull(key, "key"));
+    }
+
+    /**
+     * Takes the key's group away: its lights go at once, as {@link LightGroup#clear()} takes them and on the threads it
+     * allows, and the next {@link #groupFor} makes a new group. Nothing happens for a key without one. From
+     * 0.1.0-alpha.17.
+     */
+    public void forget(Object key) {
+        keyed.forget(Objects.requireNonNull(key, "key"));
     }
 
     /**

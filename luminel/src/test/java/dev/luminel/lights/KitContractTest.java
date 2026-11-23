@@ -141,6 +141,31 @@ class KitContractTest {
         frameAndCompare("back in the same object, the group stays left");
     }
 
+    @Test
+    void groupsKeptForKeysRenewForgetAndChangeLevelAlikeInBoth() {
+        Object first = new Object();
+        enter(first);
+        Object lamp = new Object();
+        Object panel = new Object();
+        LightGroup lampGroup = compared(owner.groupFor(lamp, first).priority(LightPriority.HIGH));
+        compared(owner.groupFor(panel, first));
+        for (int tick = 0; tick < 2 * LATER_LEASE_TICKS; tick++) {
+            owner.groupFor(lamp, first).lease(LATER_LEASE_TICKS).set(lights(1, 1));
+            owner.groupFor(panel, first).lease(LATER_LEASE_TICKS).set(lights(5, 2));
+            tickAndCompare(1, "a lease given every tick, renewed");
+        }
+        assertSame(lampGroup, owner.groupFor(lamp, first));
+        owner.forget(lamp);
+        frameAndCompare("a key forgotten, its lights gone at once");
+        Object next = new Object();
+        LightGroup inNext = compared(owner.groupFor(panel, next));
+        frameAndCompare("asked with another level, the key's group cleared");
+        leave();
+        enter(next);
+        inNext.set(lights(10, 1));
+        frameAndCompare("the new group lit in its level");
+    }
+
     /** Has the client enter that level, for both. */
     private void enter(Object level) {
         clientLevel = level;

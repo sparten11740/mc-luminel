@@ -1,4 +1,4 @@
-version 0.1.0-alpha.16
+version 0.1.0-alpha.17
 public abstract sealed class dev.luminel.api.Light permits dev.luminel.api.PointLight, dev.luminel.api.SegmentLight, dev.luminel.api.SpotLight {
   public abstract dev.luminel.api.Light colour(int);
   public abstract dev.luminel.api.Light facing(double, double, double);
@@ -62,9 +62,12 @@ public final class dev.luminel.api.LightHandle {
 public final class dev.luminel.api.LightOwner {
   public dev.luminel.api.LightGroup group();
   public dev.luminel.api.LightGroup group(java.lang.Object);
+  public dev.luminel.api.LightGroup groupFor(java.lang.Object, java.lang.Object);
+  public dev.luminel.api.LightGroup keptGroup(java.lang.Object);
   public java.lang.String modId();
   public java.lang.String toString();
   public void clear();
+  public void forget(java.lang.Object);
 }
 
 public final class dev.luminel.api.LightPriority extends java.lang.Enum<dev.luminel.api.LightPriority> {

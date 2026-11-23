@@ -75,6 +75,25 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   made for another object, such as an integrated server's level, places nothing and is logged once for the mod, as it
   is made or once the client is in a level, so the mistake shows. The test kit enters and leaves levels (`enterLevel`,
   `leaveLevel`).
+- **Groups kept for a key** (23 November 2026, asked for by a consumer and approved by the owner; 0.1.0-alpha.17): every
+  mod lighting block entities it cannot give a field kept a `WeakHashMap` of groups, renewing their leases each tick.
+  `owner.groupFor(key, level)` keeps one group a key, made as `group(level)` makes one, in an identity map of weak
+  references with a queue (`KeyedGroups`): keys by identity, so a key class that later gains value equality cannot merge
+  two keys, and held weakly, as is the level. Asked with another level than its group's, the key's group is cleared and
+  one made for the new level, as a group whose level was left places nothing for good. `owner.keptGroup(key)` looks the
+  group up without making one, null where none is kept, as the API answers absence elsewhere: the consumer's halo asks
+  every frame with no level at hand, and a lookup that made a group would undo `forget`. Decided: any thread may ask, as
+  for `group()`, but clearing a group follows `clear()`, so a call that must clear a lit group off the main thread
+  throws, the map unchanged; a key the collector lets go has its group cleared by a sweep of at most 16 such keys on a
+  later `groupFor`, `keptGroup` or `forget` on the main thread, so a mod that only looks up still sweeps, but not each
+  tick, as no tick reaches the API without a new call on Luminel's side and a lease is the prompt exit anyway;
+  `forget(key)` clears the group at once and drops it, as a removed block entity should not wait for the collector; and
+  a pose is held strongly, as groups hold theirs, so a pose capturing its key keeps the key alive, which the javadoc
+  says, pointing to `forget` and leases (a weak pose would drop a group's pose whenever the mod held nothing else of
+  it). Settings stay with the group: a lease given every tick, as the consumer does, renews it, its ticks replacing the
+  last and the others kept, as `lease()` always did in the registry and the kit, so groupFor takes no lease of its own.
+  `KeyedGroupTest` holds each, a collected key by the collector itself within 50 rounds of `System.gc()`, swept by each
+  of the three calls; `KitContractTest` plays it against both engines.
 - **Threading**: the client's main thread only, for whatever places, changes, reads back or takes away lights or gives a
   group its settings; making an owner or a group and reading the status place nothing and may be done on any thread at
   any time (one rule, decided 15 November 2026: owners and groups were bound to the main thread too, so a mod making its
@@ -441,7 +460,7 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   and groups tied to a level (`LightOwner.group(Object)`, with `LightEngine.level()` on Luminel's side and the kit's
   `enterLevel` and `leaveLevel`): three additions the first consumer asked for and reviewed as one release, so one
   version (20 November 2026). 0.1.0-alpha.16 adds corners given from the camera (`LitQuads.cornerFromCamera`,
-  section 3).
+  section 3). 0.1.0-alpha.17 adds groups kept for a key (`LightOwner.groupFor`, `keptGroup`, `forget`, section 3).
 - A compatibility gate (decided 15 November 2026): `luminel-api/api/luminel-api.api` holds the API's public and
   protected signatures, read from the compiled classes by the toolchain's javap with constants' values, a sealed
   class with what it permits and deprecations marked (javap's verbose text alone says them), each class's members
