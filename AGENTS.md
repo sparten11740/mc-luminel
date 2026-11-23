@@ -462,7 +462,20 @@ the build: change the example and its copy together, and the guide's prose with 
   `stand-in-first`: a lit candle cake's icing under a red light standing in, in the cake's block, placed and removed
   every four ticks, reads within 5 of its 101 on every tick, where a light marked as standing in only by how far it had
   taken over lit it on its first ticks and through its fade (132, 185, 129); the pad beside the cake never past what it
-  reads without the light and settled. `stand-in-item`: a diamond sword in a frame over a run standing in, the item's
+  reads without the light and settled. `stand-in-jump`: a red strip of reach 12 standing in over five light blocks of
+  level 12 on the pad at midnight, the camera taken 87 up and 50 south, the blocks out of the grids' window, and 300
+  east with `away`, the pad's chunks gone from the client, each for three seconds, then back over the pad: from the
+  first tick the pad is drawn again, 40 ticks keep the moon's blue at the spot 1.5 past the run's end and beside it
+  (124 and 129 at worst against 104 on 1.21.11) and read no redder than its blocks' light alone or the strip settled,
+  within STILL, and from the sixth tick back, past the strip's fade and take-over, within STILL of settled in every
+  channel (at most 162 and 184 red against 160 and 182 settled). Before 23 November both failed by the strip drawn
+  over its blocks' warm light: up as its cluster, dropped out of range, was worked out and taken over afresh (170 and
+  204 the first tick back, a three-tick ramp), away for seven ticks more while the blocks waited half a second to be
+  looked at again; looked at as the chunk came, for nine, the chunk's light coming after it; and on 1.21.1, the next
+  chunk's light coming after the cluster was worked out, the spot past the end held its blocks' warm green ten ticks
+  (157 93 121 against 154 81 116). It reports, from `luminel:watch`'s `grids`, the frame the first texture held every
+  section back and the second was handed over.
+  `stand-in-item`: a diamond sword in a frame over a run standing in, the item's
   blueness under white +22 to +28 against the wall's +24 to +32 and its green kept 0.47 to 0.50 under red against the
   wall's 0.46 to 0.49; drawn after the lights' first pass, as the game draws items on 1.21.1 and NeoForge's 1.21.11, it
   read -2 and 1.03 there (the second pass alone) and +0 and 0.99 on 1.21.1. With Fabulous graphics 1.21.11 draws items
@@ -725,8 +738,10 @@ the build: change the example and its copy together, and the guide's prose with 
   and
   `luminel:watch start <x,y,z>` and `luminel:watch stop`, the second answering a row for each frame between
   them with the colours, intensity and fade the light at that place was handed to the backend with, how many blocks it
-  was handed standing in for (`stands_in`), whether the backend showed it the frame before (`showed`), and the client
-  tick and partial tick of the frame (`LuminelClient.watchFrames`); and `luminel:packs on|off <pack>`, turning the
+  was handed standing in for (`stands_in`), whether the backend showed it the frame before (`showed`), the client
+  tick and partial tick of the frame (`LuminelClient.watchFrames`), and how many sections of the window each game
+  light texture held as read as the frame before was drawn, with whether the second was handed to it (`grids`,
+  `512 512 handed`); and `luminel:packs on|off <pack>`, turning the
   resource packs whose id holds that on or off as the resource pack screen does, and `luminel:packs reload`, loading the
   game's resources again as F3+T does. The status also says `block_lights` (the blocks and tags packs list, the blocks
   found round the camera, the lights placed for them and what a frame spent on it), `entity_lights` (the items, entities

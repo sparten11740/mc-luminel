@@ -2806,3 +2806,45 @@ With Distant Horizons 3.3.3 (`--mods distanthorizons`) on 1.21.11 NeoForge the p
 patch's include and normal among them, with only BSL's extension warnings. `fog` was not played: BSL moves its far fog
 out to Distant Horizons' distance. Whether Iris binds Luminel's texture in those programs, whose terrain lies beyond
 any light's reach, was not seen.
+
+## A strip standing in, back from a jump, 23 Nov 2026
+
+A consumer's far-halo check once read the moonlit floor 1.5 blocks past a red run's end 83.9 33.6 12.9 from 100 blocks
+off (1.21.11 NeoForge, half the resolution held on, the machine's load 166), where every other run read 47 to 51, 37
+to 38 and 40 to 41: blue lost, as if a light standing in had taken the moon's light for its blocks' share. Not the
+second grid: past 48 blocks neither grid is read (`luminelGameLightNear`), the run's blocks lay outside the grids'
+window at that view, so no light stood in there, and there the pass only adds to the picture in every channel
+(`written = shown + mixed * (1 - scene)`, the half path adding what it kept), so the blue was gone from the picture it
+read. What took it is not known.
+
+`stand-in-jump` plays the jump: a red strip (ff3030, reach 12) standing in over five light blocks of level 12 on the
+pad at midnight, the camera taken 87 up and 50 south, then 300 east with `away`, each for three seconds, and back.
+Read every tick from the first that draws the pad again, at the spot past the run's east end; at the moonlit pad 57 59
+104 on 1.21.11 (blue 97 on 1.21.1), the light blocks alone 158 140 140 and the strip settled 160 79 124 there (152 and
+154 red on 1.21.1). No tick lost the moon's blue (124 against 104 at worst), but the strip came back drawn over its
+blocks' warm light:
+
+| Code | 1.21.11 up | 1.21.11 away | 1.21.1 up | 1.21.1 away |
+|---|---|---|---|---|
+| before (7dd33ea) | 170 138 141, three ticks to settled | 170 140 142 seven ticks, then three | 166 142 144, three | 166 146 146 six, then three |
+| the chunk looked at as it came, the mirror (822c35b) | 170 127 139, three | 171 142 143 nine, then settled at once | | |
+| the chunk's light waited for (8120800) | 170 133 140, three | 171 132 140, three | | |
+| clusters kept out of range (2bdd2d6) | settled, red 163 at most | settled, 162 | settled, 156 | settled, 157; once 157 93 121 ten ticks |
+| unrested once the light round it comes (914d7f4) | settled, 162 to 163 | settled, 162 | settled, 155 to 156 | settled, 157 |
+
+Up, the strip's blocks left the window and their cluster was dropped with its light; back, it was worked out and its
+blocks taken over afresh, over 150 ms. Away, the chunks round the pad were gone; the blocks were looked at again half
+a second after the look the camera's move made, and with a look as each chunk came, before its light, which the client
+takes after the chunk, the cluster lost none and was worked out again half a second later. Once on 1.21.1 the spot
+past the end, in the next chunk, kept its blocks' warm green for ten ticks, that chunk's light coming after the
+cluster was worked out; a second play at the same code held, within 3 of settled from the sixth tick, and since the
+cluster is worked out again as that light comes, two plays held within 3 and 4. The grids told frame by frame
+(`luminel:watch`'s `grids`): the first texture held every section again by frame 3 to 14 back (once 63, away on
+1.21.1), and the second was handed over by frame 13 to 18 away, once its blocks were in range, and at once up. That
+the second never holds another section than the first is held by the unit tests, not seen in game.
+
+The look as a chunk comes was timed flying the camera at 40 blocks a second over fresh chunks past 13 runs standing in
+(1.21.11 NeoForge, A B B A): the half-second rest and the next frame worked the clusters out as often (26 times; the
+first play 13) at the same cost (stand-ins 0.022 to 0.027 ms a frame on average, 0.93 to 1.04 ms at worst; choosing
+0.013 to 0.015 ms; 109 frames a second). In `strip-room` the pass with sixteen strips standing in and shadowed took
+1.27 and 1.31 times what it took with neither (1.21.11, 1.21.1), the stand-ins 0.003 ms a frame on the processor.
