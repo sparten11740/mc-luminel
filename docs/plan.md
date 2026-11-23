@@ -719,6 +719,29 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   No RGBA16F light buffer until every tree has a float colour format. The spike's falloff was too steep;
   it now falls by the distance as a share of the reach, tuned by screenshots, so a light keeps 45% of its strength
   halfway to its reach and a longer reach lights its middle more strongly.
+- **The moon yields to the lights, the owner's choice** (23 November 2026, every tree, the play tests'
+  `luminel:moonyield off` its control): at midnight a strong coloured light did not own the wall beside it, as the
+  moonlight there stayed whole under it. A consumer's piece running red to blue, standing in at the foot of a white
+  wall, read the wall by its red end 105,48,81, pink, where shut in from the moon it read 92,31,42, and the owner's
+  room read pastel for the same look. An eye near a lamp adapts to it and the dim moonlight on what it lights stops
+  counting. So the sky's part of each lit pixel's base, the game's light at its sky level over its light at sky level
+  0, through the lightmap and read at the face's corners as smooth lighting reads them, as the stand-in maths take a
+  block's light out, keeps sky^2 / (sky^2 + added^2) of itself, by luminance in the light the screen gives off (gamma
+  2.2) against what the lights add there (`skyYielded`): all of it away from the lights, little under a strong one,
+  and never more yielded than leaves the pixel, the lights screened into the lowered base as ever, as bright by
+  luminance as unlit, whatever the light's colour against the surface's. That wall now reads 93,32,50, keeping 0.09
+  of the moon's light. No threshold and no time of day: a closed room or a cave holds no sky light and reads as
+  before, and by day a strong light on white concrete reads 2 to 4 levels less than without the yield, still above
+  the unlit wall; by the model's own bound a light can still move a sunlit face a few levels, so nothing gates it off
+  by day. The first form, sky / (sky + added), yielded as fast as a light began to add, so a ring 0.8% darker than
+  the moonlight rounded the pad's red light; starting soft, the yield is at most 0.65 of what the lights add, and in
+  sweeps of one to eight white lights and a strip at noon and midnight, yellow and red concrete under blue lights at
+  noon, the pad's red light and a wall lit by a strip, no pixel reads below the unlit picture (docs/checks.md,
+  23 November). Lowering the base needs the unblended write, so every lit frame in a level with sky light is drawn by
+  the stand-in shader: a lit pixel reads the lightmap at sky level 0 at its four corners where its face holds sky
+  light, and the second grid only where a light stands in, 0.1 to 0.3 ms more by the pass's timer on 1.21.11, at
+  the dev window and at 3840 by 2160, full and half resolution. Translucent surfaces, particles and the hand keep the
+  moon whole; a level without sky light, as the Nether, draws as before.
 - **A light standing in recolours all of its blocks' game light** (20 November 2026, every tree): what is left of the
   blocks' share was turned to the lights' hue only as far as 8 times each light's falloff, held to 1, which since the
   falloff of 19 November ends about half way to the reach, so past it the leftover came back warm. In a closed hall of

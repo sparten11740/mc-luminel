@@ -2874,3 +2874,57 @@ failing the cap by a hair on code that holds. Read a frame a tick for 20 ticks, 
 alone and the strip settled give the most red each may show, and the settled range each channel must lie within: as
 committed the end spot then reads at most 162 against 161 on 1.21.11 and 157 against 156 on 1.21.1, while on origin/main
 the jumps fail by 9 and 11 there and by 20 and 21 beside the strip.
+
+## The moon yields to the lights, 23 Nov 2026
+
+The owner chose the moon's light yielding to the lights (docs/plan.md 5). Read on 1.21.11 NeoForge at midnight,
+`luminel:moonyield` off and then on, each scene photographed unlit too:
+
+| Spot | Unlit | Yield off | Yield on |
+|---|---|---|---|
+| Wall gradient's red end, 0.6 up, full intensity | 29 30 53 | 105 48 81 | 93 32 50 (shut in: 92 31 42) |
+| Its blue end, 0.6 up | 29 30 53 | 58 65 129 | 43 50 105 |
+| Its red end, 0.6 up, half intensity | 29 30 53 | 67 39 67 | 57 28 45 |
+| Pad under the red light of `lights` | 57 59 104 | 116 67 111 | 107 54 87 |
+| The pad 3 blocks off it | 57 59 104 | 62 60 105 | 62 60 104 |
+| The pad 5 to 7 blocks off it | 57 59 104 | 57 59 104 | 57 59 104 |
+| Wall a block from an upright red strip, reach 10 | 34 35 62 | 86 45 72 | 75 31 45 |
+| The same wall 3 blocks off | 34 35 62 | 42 36 64 | 41 36 63 |
+| Pad under the red light at noon | 204 210 211 | 226 213 214 | 226 212 213 |
+| Under four white lights at noon, reach 6 | 204 210 211 | 252 252 253 | 251 251 252 |
+| Black concrete under a white light at noon | not read | 13 16 22 | 11 14 20 |
+| Yellow concrete under four 4070ff lights at noon | 237 173 23 | 246 218 46 | 236 212 45 |
+| Red concrete under four 4070ff lights at noon | 141 34 35 | 182 59 91 | 156 50 84 |
+
+The owner's room (`owners-room`) is shut from the sky and reads the same either way (100 49 48, 78 132 122,
+101 75 32); its pastel walls are the runs' own reach, not moonlight.
+
+The ring test: wherever a light lands (the lit picture with the yield off differs from the unlit one by 2 levels or
+more in a channel), the luminance with it on less the unlit one's, by Rec. 709's weights on the 0-255 values. No
+pixel fell below in any scene: under one, two, four and eight white lights at one spot, reach 6 and 12, and a white
+strip lying on the pad, at noon (least margin 0.21 to 0.43 a pixel, 1.09 to 1.35 over 4 by 4 blocks) and at midnight
+(0.28 to 1.00, 0.96 to 1.60); under the red light (0.21, 0.37) and on the wall strip (0.21, 0.37); yellow and red
+concrete under blue lights at noon (0.14 to 0.79). Counting changes of one level as lit, a handful of pixels dip by
+up to 0.72 levels, as many as with the yield off: the pass's own rounding. At half the resolution the same, but 1 of
+114,079 pixels (-0.50, -0.29 with the yield off) and 3 of 149,891 (-0.29, one pixel of -0.29 off), every 4 by 4 block
+above. The first form, sky / (sky + added), dipped 0.8% below the moonlit pad 2 to 3.5 blocks from the red light;
+the soft start does not. The bound by luminance binds in none of these scenes.
+
+The checks keep their bars. `wall-gradient` reads its lean shut in, holds the moonlit wall to the shut-in one plus no
+more than the moon's own light, and holds the wall low beside each end to keeping at most 0.4 of the moon's light
+(0.09 and 0.10 on 1.21.11, 0.14 and 0.16 on 1.21.1; with the yield off 0.87 and 0.85, failing). With the yield on,
+nine checks failed on what they read as the light's own addition, the moon's withdrawal in it: `strength` (the pad's
+red +50 against the closed floor's +64, under its 0.85), `steady` (red 146 falling to 142 as the cyan came up),
+`glass-strip` (red +15 on clear glass, under LIT), `gradient` (a step of -9 at the red end, where the yield's blue
+peaks inside the strip), `stand-in-warm` (red 170 against 176 alone, though warmer, 39 against 16), the held soul
+torch of `entity-lights` and `level-change` (blue over red +22, under 30), and on 1.21.1 `turned-entity` (the light
+lifting the display's red +22, +24 on 1.21.11 and +43 before) and `glass-doorway` (the pad's blue past clear glass
++13, +26 on 1.21.11 and +45 before, against its 14). They play with the moon's light whole. `stand-in-jump` held as
+it was, its blue now held to what the strip settled leaves of the moon. With them so, every check held on 1.21.11
+NeoForge (190, 8 skipped for want of a pack, Sable or Create) and on 1.21.1 NeoForge with Sable, `quiet` among them;
+the smoke checks held on 26.3 NeoForge and 1.21.11 Fabric.
+
+The pass's time by its timer on 1.21.11, three rounds back to back, on and off in turn, on the pad under the red
+light: at the dev window 2.31 to 2.81 ms against 2.14 to 2.32 at midnight, 2.34 to 2.48 against 2.11 to 2.27 at noon,
+and in the closed room 4.05 to 4.36 against 3.75 to 3.90; at 1920 by 1080 screen points (3840 by 2160 pixels) 4.11 to
+4.46 against 4.01 to 4.16 at full resolution and 3.90 to 3.94 against 3.74 to 3.84 at half.

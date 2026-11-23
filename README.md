@@ -2,7 +2,8 @@
 
 Coloured light for Minecraft mods. A mod places point, strip and spot lights through a small client API, and Luminel
 draws them in the game's own fog, with soft shadows behind solid blocks. They light water, glass, particles and the
-player's hand too. Where nothing can draw them, the API says so and the mod keeps its own glow.
+player's hand too. At night a strong light owns what it lights, the moonlight there giving way to it as your eyes
+would. Where nothing can draw them, the API says so and the mod keeps its own glow.
 
 ![A room of birch planks lit by a magenta and a cyan light](docs/images/room.jpg)
 *A magenta and a cyan light in a closed room at night. Each pillar casts a shadow from both.*
