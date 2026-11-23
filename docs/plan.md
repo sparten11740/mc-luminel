@@ -844,7 +844,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   finished light shown meanwhile, which is safe as the shader only takes out and recolours what the two grids differ
   by where stand-in lights fall. A cluster is worked out when its blocks change, and when the game's light changes in
   a section within 15 blocks of it or a chunk arrives there, but then at most twice a second, so a redstone clock
-  cannot hammer it; a light changing colour, the cap, sight and fades never do. Measured on 1.21.11 NeoForge: 16
+  cannot hammer it; a light changing colour, the cap, sight and fades never do. The blocks are looked at again in the
+  next frame as a chunk holding one arrives (since 23 November; before, once half a second had passed since the last
+  look). Measured on 1.21.11 NeoForge: 16
   lamps of level 15 placed at once, one cluster of 13,364 blocks, 5.8 ms over 6 frames; a run of 80 strip blocks, 2.5
   ms over 3 frames (12,532 blocks), and 40 ticks of every strip changing colour worked nothing out again; a strip
   round a nine by nine room 0.6 ms in one frame; 256 lamps two blocks apart, the cap in one cluster, 7.1 ms over 8

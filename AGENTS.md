@@ -42,7 +42,8 @@ the build: change the example and its copy together, and the guide's prose with 
   for none until it rests, one taken away while drawn keeping its blocks until its fade ends), the game's light without
   such blocks (a torch beside a lamp keeping every level it gives, light round a wall, worked in steps the same) and as
   the client keeps it (only blocks giving off light, the nearest 256, each cluster worked out once and again only once
-  it has rested, a light taking its blocks over gradually from the frame the light without them is shown), whether each
+  it has rested, a lamp whose chunk arrives looked at in the next frame, a light taking its blocks over gradually from
+  the frame the light without them is shown), whether each
   light is drawn and at what fade (the frame's own, worked out by the game's timer before the frame's lights are
   chosen, as a mod's renderer asks), the moment after the lights as mods are told of it (in the order handed over,
   one that throws dropped and its handle saying so, and none of its quads drawn, one removed no longer called, a quad

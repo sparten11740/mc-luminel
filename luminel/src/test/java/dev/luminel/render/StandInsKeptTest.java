@@ -33,6 +33,8 @@ class StandInsKeptTest {
     private long now;
     private int version;
     private final List<Long> candidates = new ArrayList<>();
+    /** Whether the tests' level has its chunks loaded. */
+    private boolean loaded = true;
     private final StandIns standIns = new StandIns();
 
     private final StandIns.Level level = new StandIns.Level() {
@@ -59,7 +61,7 @@ class StandInsKeptTest {
 
         @Override
         public boolean loaded(int x, int z) {
-            return true;
+            return loaded;
         }
 
         @Override
@@ -160,6 +162,18 @@ class StandInsKeptTest {
         candidates(beside);
         frames(1);
         assertEquals(0F, standIns.takenOver(new long[] {LAMP}), "a block no longer stood in for");
+    }
+
+    @Test
+    void aLampsChunkArrivingHasItStoodInForFromTheNextFrame() {
+        loaded = false;
+        candidates(LAMP);
+        frames(1);
+        assertFalse(standIns.inRange(new long[] {LAMP}), "its chunk not loaded yet");
+        loaded = true;
+        standIns.chunkArrived(0, 0);
+        frames(1);
+        assertEquals(1, standIns.standsInFor(new long[] {LAMP}), "looked at again at once, not once a rest is over");
     }
 
     @Test
