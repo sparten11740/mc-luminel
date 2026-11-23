@@ -202,7 +202,7 @@ the build: change the example and its copy together, and the guide's prose with 
   it, beside Luminel for Shader Packs' jar for that loader: the server must start and stop cleanly and never start
   either's client half. Servers are kept in `build/boot/`.
 - `./gradlew :luminel:<node>:runClient` starts a dev client of that node, its world and logs in
-  `luminel/versions/<node>/run`; `-Pluminel.blockpilot=1.3.1` adds Blockpilot (github.com/sparten11740/mc-blockpilot),
+  `luminel/versions/<node>/run`; `-Pluminel.blockpilot=1.4.2` adds Blockpilot (github.com/sparten11740/mc-blockpilot),
   the client mod that drives the game for screenshots and checks, at the release `blockpilot_release` in
   `luminel/gradle.properties` pins for the play tests, whose launcher is then
   `luminel/versions/<node>/run/blockpilot/blockpilot` (`cmd luminel light red 8` runs the command as the player). The
@@ -225,7 +225,7 @@ the build: change the example and its copy together, and the guide's prose with 
   plays a node's dev client through Blockpilot
   and says what held; `--list` names each check and what it plays, `--smoke` plays only the smoke checks, naming checks
   plays those. With no client of the node running it starts one with Blockpilot's release (`runClient
-  -Pluminel.blockpilot=1.3.1`, or `--blockpilot-jar <jar>` for one built locally) and quits it at the end unless
+  -Pluminel.blockpilot=1.4.2`, or `--blockpilot-jar <jar>` for one built locally) and quits it at the end unless
   `--keep`. It plays in a fresh flat world, `luminel-test`, kept to be looked at when a check fails. It exits 0 when
   every check held or was skipped, 1 when one failed and 2 when the game could not be reached. One dev client at a time
   on a machine: the GPU is shared.
