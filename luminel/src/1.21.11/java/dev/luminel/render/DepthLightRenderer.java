@@ -459,11 +459,6 @@ public final class DepthLightRenderer implements DepthGpu {
         device.createCommandEncoder().copyTextureToTexture(depth, depthCopy, 0, 0, 0, 0, 0, width, height);
     }
 
-    @Override
-    public boolean halfResolution() {
-        return true;
-    }
-
     /**
      * At half the resolution where the pass asks: every other pixel of every other row kept in the half target, which
      * reads the scene and writes none of it, then put together into the target's colour, the one draw writing it.

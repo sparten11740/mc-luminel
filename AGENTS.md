@@ -830,7 +830,7 @@ the build: change the example and its copy together, and the guide's prose with 
   and frees it all when another backend takes over, through `render/DepthGpu`, the GPU calls each tree's
   `DepthLightRenderer` makes for it (an RGBA8 texture made and written, a uniform block written, the scene readied, the
   pass drawn, mods' quads drawn over the lit picture, and `PassClock`, which times the pass), the first pass at half the
-  resolution where the version can and `render/HalfResolution` says (past four million pixels, or as the play tests hold
+  resolution where `render/HalfResolution` says (past four million pixels, or as the play tests hold
   it); where the game draws translucent terrain afterwards (`DepthGpu.translucentsFollow`) it has the depth copied and,
   once that terrain is drawn (`Backend.drawTranslucents`), the quad drawn again by the shader's `TRANSLUCENT` variant,
   timed by a clock of its own; with Fabulous graphics up to 26.2 (`DepthGpu.shaderTransparency`), where that terrain has

@@ -317,11 +317,6 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     @Override
-    public boolean halfResolution() {
-        return true;
-    }
-
-    @Override
     public boolean draw(Frame frame, Pass pass) {
         boolean standIn = pass.standIn() && LightShaders.standIn(DepthGpu.VolumeRead.PLAIN) != null;
         if (sceneInPlace) {

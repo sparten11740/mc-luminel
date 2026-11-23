@@ -242,7 +242,7 @@ public final class DepthLights implements Backend {
         uploadGameLight(lightGrid);
         uploadSurfaces(surfaceGrid);
         DepthGpu.Texture without = withoutFor(taken);
-        boolean half = gpu.halfResolution() && halfResolution.at(frame.target().width, frame.target().height);
+        boolean half = halfResolution.at(frame.target().width, frame.target().height);
         DepthGpu.Pass pass = new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, without, surfaceTexture,
             paletteTexture, volumes.read(), half);
         gpu.clock().begin();
@@ -590,25 +590,10 @@ public final class DepthLights implements Backend {
             + (uploadedGameLight == null ? 0 : uploadedGameLight.frameMillis())
             + (uploadedSurfaces == null ? 0 : surfaces.frameMillis()) + (standIns == null ? 0 : standIns.frameMillis());
         String summary = gpu.clock().times().summary(drawCost, work);
-        String half = halfResolutionNote();
-        if (half == null || summary == null) {
-            return half == null ? summary : half;
+        if (!drewHalf) {
+            return summary;
         }
-        return summary + ", " + half;
-    }
-
-    /**
-     * What the debug screen says of half the resolution: that the last lit frame was shaded so, or that it is held
-     * on where this version has none; else nothing.
-     */
-    private String halfResolutionNote() {
-        if (drewHalf) {
-            return "half resolution";
-        }
-        if (halfResolution == HalfResolution.ON && !gpu.halfResolution()) {
-            return "no half resolution on this version";
-        }
-        return null;
+        return summary == null ? "half resolution" : summary + ", half resolution";
     }
 
     /** Frees the textures, the grids and the volumes as another backend takes over; all are made again when drawn. */
@@ -760,11 +745,6 @@ public final class DepthLights implements Backend {
     /** When the first pass shades at half the resolution. */
     public HalfResolution halfResolution() {
         return halfResolution;
-    }
-
-    /** Whether this version's renderer can shade at half the resolution at all. */
-    public boolean halvesResolutionHere() {
-        return gpu.halfResolution();
     }
 
     /** Whether the frame last drawn lit its first pass at half the resolution. */
