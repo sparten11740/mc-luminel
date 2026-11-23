@@ -35,10 +35,20 @@ public final class LitQuads {
      * blended between corners. False once the frame holds {@link #max()} quads, and the quad is dropped; a quad takes
      * its room with its first corner, so its other three follow that one. A quad left short of four corners when the
      * call returns is not drawn, nor is any quad of a call that throws. Throws IllegalStateException off the client's
-     * main thread, or once the call the frame was handed in has returned.
+     * main thread, or once the call the frame was handed in has returned; a place not finite is refused.
      */
     public boolean corner(double x, double y, double z, int argb) {
         return batch.corner(x, y, z, argb, additive);
+    }
+
+    /**
+     * The next corner as {@link #corner} takes it, but given from the frame's camera along the world's axes, east, up
+     * and south in blocks: its place in the world less {@link LitFrame#cameraX()} and the others, as a mod's renderer
+     * holds its geometry. A quad may mix corners of both. Throws and refuses as {@code corner} does. From
+     * 0.1.0-alpha.16: a mod calling it needs that Luminel or newer.
+     */
+    public boolean cornerFromCamera(float dx, float dy, float dz, int argb) {
+        return batch.cornerFromCamera(dx, dy, dz, argb, additive);
     }
 
     /**

@@ -313,6 +313,13 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   throwing mod's. Rejected: `quad(...)` with one colour for its twelve coordinates, which `room` makes unneeded and
   which cannot draw a halo's fade; a `box`, as mods want different faces (all six, those facing the camera, edges);
   corners given from the camera, one addition in the mod and no precision lost.
+- **Corners from the camera** (decided 23 November 2026, asked for by a consumer; 0.1.0-alpha.16), where 17 November
+  rejected them: every mod's renderer holds its geometry from the camera (a block entity's pose stack, the game's
+  buffers), so each corner had the camera added back for Luminel to take off again. `LitQuads.cornerFromCamera(dx, dy,
+  dz, argb)` takes one along the world's axes in floats, stored as given, otherwise as `corner` (room, a quad left
+  short, the thread and the call), and a quad may mix the two. A name of its own, not an overload of `corner`: ints
+  would pick the float overload, a place in the world read as one from the camera. Not played in game: the floats
+  Luminel draws are those `corner` stores for the same place, as the unit tests hold.
 - **Flashes** (decided 15 November 2026): `group.flash(light, ticks)` lights a light for a moment with no handle, for
   muzzle flashes, sparks and spells' impacts: drawn at full strength at once (the one light that does not fade in),
   it stays its ticks from the first frame that draws it, then fades out over three as a removed light does (counted
@@ -433,7 +440,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   from one end to the other (`SegmentLight.colours`), standing in for blocks of a light level (`Light.standingInFor`)
   and groups tied to a level (`LightOwner.group(Object)`, with `LightEngine.level()` on Luminel's side and the kit's
   `enterLevel` and `leaveLevel`): three additions the first consumer asked for and reviewed as one release, so one
-  version (20 November 2026).
+  version (20 November 2026). 0.1.0-alpha.16 adds corners given from the camera (`LitQuads.cornerFromCamera`,
+  section 3).
 - A compatibility gate (decided 15 November 2026): `luminel-api/api/luminel-api.api` holds the API's public and
   protected signatures, read from the compiled classes by the toolchain's javap with constants' values, a sealed
   class with what it permits and deprecations marked (javap's verbose text alone says them), each class's members

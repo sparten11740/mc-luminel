@@ -298,9 +298,11 @@ final class LuminelHalos {
   renderer draws, until it throws or you `remove()` it, and `drawing.called()` says so for the whole frame, so any of
   your renderers may ask; otherwise draw the halo from your own render hook. Once your drawing has thrown or been
   removed, `called()` stays false.
-- `corner(x, y, z, argb)` adds a corner in the world, four to a quad. Quads show from both sides and hide behind
-  nearer blocks. One may lie exactly on a block's face: Luminel draws quads a hair nearer than they lie, at most a
-  32nd of a block, so at most that much of one behind a surface shows.
+- `corner(x, y, z, argb)` adds a corner in the world, four to a quad. From 0.1.0-alpha.16,
+  `cornerFromCamera(dx, dy, dz, argb)` takes one from the camera along the world's axes, as a block entity renderer's
+  pose stack places it. Quads show from both sides and hide behind nearer blocks. One may lie exactly on a block's
+  face: Luminel draws quads a hair nearer than they lie, at most a 32nd of a block, so at most that much of one behind
+  a surface shows.
 - `quads()` blend by their alpha; `additiveQuads()` only add light, for a glow over dark surfaces. Blend the fallback
   halo of a light that stands in: where it shows, the block's own game light is still on the floor, and blending
   turns it the light's colour where adding washes it out towards white.

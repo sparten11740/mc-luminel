@@ -236,6 +236,23 @@ class TestLuminelTest {
     }
 
     @Test
+    void aCornerGivenFromTheCameraReadsBackAtItsPlaceInTheWorld() {
+        luminel.dropAfterLights();
+        LitDrawing drawing = LuminelApi.drawAfterLights(frame -> {
+            frame.quads().cornerFromCamera(0.5F, 1, -0.25F, 0xFFFF0000);
+            frame.quads().corner(4.5, 71, -1.25, 0xFFFF0000);
+            frame.quads().cornerFromCamera(1.5F, 1, 0.75F, 0xFFFF0000);
+            frame.quads().cornerFromCamera(1.5F, 1, -0.25F, 0xFFFF0000);
+        });
+        LitFrame frame = new LitFrame(new Matrix4f(), 4, 70, -2, 0.5F);
+        luminel.callAfterLights(frame);
+        drawing.remove();
+        assertEquals(List.of(new Corner(4.5, 71, -2.25, 0xFFFF0000), new Corner(4.5, 71, -1.25, 0xFFFF0000),
+            new Corner(5.5, 71, -1.25, 0xFFFF0000), new Corner(5.5, 71, -2.25, 0xFFFF0000)),
+            TestLuminel.corners(frame), "the camera added back, as for a corner given in the world");
+    }
+
+    @Test
     void aCornerReadsTheColourLuminelDrawsTimesItsAlphaAndNoAlphaWhereItAdds() {
         LitFrame frame = new LitFrame(new Matrix4f(), 0.25, 64, 0, 0F);
         square(frame.quads(), 0x60FFAA33);

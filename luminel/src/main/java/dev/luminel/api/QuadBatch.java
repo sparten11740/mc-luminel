@@ -43,12 +43,32 @@ final class QuadBatch {
 
     /** Adds a corner as {@link LitQuads#corner} says, its colour premultiplied, its alpha 0 if {@code additive}. */
     boolean corner(double x, double y, double z, int argb, boolean additive) {
-        check(x, y, z);
+        check("in the world", x, y, z);
+        return add((float) (x - cameraX), (float) (y - cameraY), (float) (z - cameraZ), argb, additive);
+    }
+
+    /** Adds a corner as {@link LitQuads#cornerFromCamera} says, otherwise as {@link #corner}. */
+    boolean cornerFromCamera(float dx, float dy, float dz, int argb, boolean additive) {
+        check("from the camera", dx, dy, dz);
+        return add(dx, dy, dz, argb, additive);
+    }
+
+    /** Throws unless a corner may be added now and lies at a finite place, {@code where} saying from what. */
+    private void check(String where, double x, double y, double z) {
+        budget.check();
+        if (!Double.isFinite(x + y + z)) {
+            throw new IllegalArgumentException("A corner lies at a place " + where + ", not " + x + ", " + y + ", "
+                + z);
+        }
+    }
+
+    /** Adds a corner at that place from the camera, unless its quad came past the most a frame draws. */
+    private boolean add(float dx, float dy, float dz, int argb, boolean additive) {
         if (cornersIn == 0) {
             dropping = !budget.begin();
         }
         if (!dropping) {
-            put(x, y, z, argb, additive);
+            put(dx, dy, dz, argb, additive);
         }
         cornersIn = (cornersIn + 1) % QUAD_CORNERS;
         if (cornersIn == 0 && !dropping) {
@@ -58,22 +78,14 @@ final class QuadBatch {
         return !dropping;
     }
 
-    private void check(double x, double y, double z) {
-        budget.check();
-        if (!Double.isFinite(x + y + z)) {
-            throw new IllegalArgumentException("A corner lies at a place in the world, not " + x + ", " + y + ", " + z);
-        }
-    }
-
-    private void put(double x, double y, double z, int argb, boolean additive) {
+    private void put(float dx, float dy, float dz, int argb, boolean additive) {
         int at = (quads * QUAD_CORNERS + cornersIn) * CORNER_BYTES;
         if (corners == null || at == corners.capacity()) {
             grow();
         }
         int alpha = argb >>> 24;
         int colour = at + COLOUR_AT;
-        corners.putFloat(at, (float) (x - cameraX)).putFloat(at + Float.BYTES, (float) (y - cameraY))
-            .putFloat(at + 2 * Float.BYTES, (float) (z - cameraZ))
+        corners.putFloat(at, dx).putFloat(at + Float.BYTES, dy).putFloat(at + 2 * Float.BYTES, dz)
             .put(colour, premultiplied(argb >> 16, alpha)).put(colour + 1, premultiplied(argb >> 8, alpha))
             .put(colour + 2, premultiplied(argb, alpha)).put(colour + 3, (byte) (additive ? 0 : alpha));
     }

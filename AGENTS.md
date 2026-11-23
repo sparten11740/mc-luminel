@@ -150,9 +150,9 @@ the build: change the example and its copy together, and the guide's prose with 
   `checkApiSources`, part of the build, refuses Minecraft, loader and Stonecutter names in the API's sources, and its
   unit tests (`luminel-api/src/test`, JUnit) check the lights and the status as values (a segment's colours at both
   ends among them, its equality, and standing in by level), a frame's quads as a mod
-  adds them (corners from the camera, colours times their alpha, one count for both views, the overlay quads apart
-  under the same cap, a quad left short dropped as its call ends, every quad of a call that throws, the cap and the
-  room under it, who may add when), the API before and as
+  adds them (corners from the camera, given in the world or from it, colours times their alpha, one count for both
+  views, the overlay quads apart under the same cap, a quad left short dropped as its call ends, every quad of a call
+  that throws, the cap and the room under it, who may add when), the API before and as
   Luminel
   starts, a group given lights both by `add` and by `set` logged once for its mod, a group made for a level placing
   lights there alone and none once left (one for another level logged once), its version against the library's,
