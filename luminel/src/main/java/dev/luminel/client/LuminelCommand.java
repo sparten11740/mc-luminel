@@ -293,7 +293,9 @@ public final class LuminelCommand<S> {
      */
     private int halfResolution(CommandContext<S> context, HalfResolution when) {
         client.depthLights().halfResolution(when);
-        feedback.success(context.getSource(), Component.literal("Half resolution " + halfResolutionName()));
+        String held = when.name().toLowerCase(Locale.ROOT);
+        feedback.success(context.getSource(), Component.literal("Half resolution " + held
+            + " from the next frame; /luminel status says whether it is in use"));
         return 1;
     }
 
