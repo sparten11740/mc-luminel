@@ -1,4 +1,4 @@
-version 0.1.0-alpha.18
+version 0.1.0-alpha.19
 public final class dev.luminel.testkit.TestLuminel {
   public dev.luminel.testkit.TestLuminel dropAfterLights();
   public dev.luminel.testkit.TestLuminel enterLevel(java.lang.Object);
