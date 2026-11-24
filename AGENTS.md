@@ -819,7 +819,9 @@ the build: change the example and its copy together, and the guide's prose with 
   found round the camera, the lights placed for them and what a frame spent on it), `entity_lights` (the items, entities
   and tags listed, the entities looked at, those found lit, the lights placed and what a frame spent on it) and
   `block_lights_read`, how often the packs were read; `luminel:entityshadows <n>` has that many of the nearest item and
-  entity lights cast shadows, for measuring what they cost. They
+  entity lights cast shadows, for measuring what they cost; `luminel:debugscreen on|off` shows the debug screen with the
+  game's figure for the GPU's use, for which the game times each frame with a timer query (from 1.21.11 putting that
+  figure in the debug profile), or hides it as it was, answering whether the game times its frames. They
   place their lights as the test owner `luminel-test`, through the public API.
 
 ## Layout

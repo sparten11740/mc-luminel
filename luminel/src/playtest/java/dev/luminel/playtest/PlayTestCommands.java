@@ -87,6 +87,8 @@ public final class PlayTestCommands {
     private final Glow glow = new Glow(lights);
     /** The glow's drawing after the lights, handed over as the commands are made. */
     private final LitDrawing glowDrawing = LuminelApi.drawAfterLights(glow::afterLights);
+    /** The debug screen luminel:debugscreen shows and hides. */
+    private final DebugScreen debugScreen = new DebugScreen();
     /** The lamps on Create's contraptions, once a script has first asked for them. */
     private ContraptionLamps contraptionLamps;
     /** The frames recorded since luminel:watch started, or null while nothing is watched. */
@@ -371,6 +373,14 @@ public final class PlayTestCommands {
                 + " at 3840 by 2054 pixels, against this window's pixels, or as it is")
             .field("setting", "on or off, as asked")
             .example("luminel:coarsedepth on"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("debugscreen", commands::debugScreen)
+            .group(HELP_GROUP)
+            .keyword("setting", ON, OFF)
+            .help("shows the debug screen with the game's figure for the GPU's use, for which the game times each frame"
+                + " with a timer query of its own, or hides it as it was, so that the pass's timer is seen beside it")
+            .field("setting", "on or off, as asked")
+            .field("profiling", "whether the game times its frames now, as it does while the GPU's use shows")
+            .example("luminel:debugscreen on"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("entityshadows", commands::entityShadows)
             .group(HELP_GROUP)
             .arg("most", ArgType.INT)
@@ -843,6 +853,12 @@ public final class PlayTestCommands {
         boolean on = args.word("setting").equals(ON);
         client.depthLights().coarseDepth(on);
         return Result.ok(new Fields().put("setting", on ? ON : OFF));
+    }
+
+    /** What luminel:debugscreen answers: whether the game times its frames, with the debug screen shown or hidden. */
+    private Result debugScreen(CommandContext context, Args args) {
+        boolean on = args.word("setting").equals(ON);
+        return Result.ok(new Fields().put("setting", on ? ON : OFF).put("profiling", debugScreen.show(on)));
     }
 
     /** What luminel:entityshadows answers: how many of the nearest lights of items and entities cast shadows. */

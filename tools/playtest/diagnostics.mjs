@@ -26,14 +26,26 @@ const SHADER_COMPLAINTS = [/Couldn't load vanilla shader from luminel:/, /Failed
   /Shader luminel:\S+ could not find uniform/, /The light shader \S+ has \S+ in a uniform block/,
   /The device refused the target of the lights at half the resolution/];
 
-/** The pass's average GPU time in ms with a grid of so many lights seen from over them; null while untimed. */
-function passTime(node, [x, y, z], count) {
+/** The pass's average GPU time in ms and how many frames it is over, as a status says them; null while untimed. */
+function timesOf(pass) {
+  const times = /^pass (-?[0-9.]+) ms avg, -?[0-9.]+ ms worst, over (\d+) frames/.exec(pass);
+  return times ? { average: Number(times[1]), frames: Number(times[2]) } : null;
+}
+
+/**
+ * The pass's times with a grid of so many lights seen from over them, those steps run once the camera is placed; the
+ * lights cleared first, which forgets the times before; null while untimed.
+ */
+function passTimes(node, [x, y, z], count, placed = "") {
   send(node, "?luminel:light clear");
   must(node, `wait 5t; luminel:grid ${count} ${TIMER_SPACING} ${TIMER_REACH}; `
-    + `camera at ${pos([x, y + EYE_HEIGHT + TIMER_HEIGHT, z])} look ${pos([x, y, z + 0.001])}; wait ${TIMER_SETTLE}`);
-  const average = /^pass (-?[0-9.]+) ms avg/.exec(must(node, "luminel:status").pass);
-  return average ? Number(average[1]) : null;
+    + `camera at ${pos([x, y + EYE_HEIGHT + TIMER_HEIGHT, z])} look ${pos([x, y, z + 0.001])}; `
+    + `${placed ? `${placed}; ` : ""}wait ${TIMER_SETTLE}`);
+  return timesOf(must(node, "luminel:status").pass);
 }
+
+/** The pass's average GPU time in ms with a grid of so many lights seen from over them; null while untimed. */
+const passTime = (node, start, count) => passTimes(node, start, count)?.average ?? null;
 
 function checkTimer(node, start) {
   const one = passTime(node, start, 1);
@@ -45,6 +57,63 @@ function checkTimer(node, start) {
   expect(one > -TIMER_ERROR_MS && many >= one + TIMER_MORE_MS,
     `the pass's timer reads one light within its error of nothing or more, and ${TIMER_MANY} clearly more`,
     `1 light ${one} ms, ${TIMER_MANY} lights ${many} ms`);
+}
+
+// How many times apart the many lights' pass may read with the debug screen shown, or hidden again, and hidden before,
+// either way; the least frames it must be timed in TIMER_SETTLE with the screen shown, a quarter of the twenty due; and
+// what the log says once where the driver keeps timestamps, which run beside the game's timer query.
+const TIMER_SHOWN_APART = 2;
+const TIMER_SHOWN_FRAMES = 5;
+const TIMESTAMPS_LOGGED = /The light pass \(pass\) is timed by the GPU's timestamps/;
+
+/** Whether the pass's times read within TIMER_SHOWN_APART times of those it is held to, either way. */
+const nearTimes = (times, to) => times !== null && times.average <= to.average * TIMER_SHOWN_APART
+  && times.average >= to.average / TIMER_SHOWN_APART;
+
+/** A status's times in words, or what its pass says while untimed. */
+const timesSaid = (node, times) => (times ? `${times.average} ms over ${times.frames} frames`
+  : must(node, "luminel:status").pass);
+
+/** The pass's times twice with the debug screen shown, TIMER_SETTLE apart, and whether the game times its frames. */
+function timesShown(node, start) {
+  const first = passTimes(node, start, TIMER_MANY, "option hud on; luminel:debugscreen on");
+  const { profiling } = must(node, `wait ${TIMER_SETTLE}; luminel:debugscreen on`);
+  return { first, profiling, later: timesOf(must(node, "luminel:status").pass) };
+}
+
+// The debug screen showing the GPU's use has the game time each frame with a timer query, and OpenGL keeps one open at
+// a time. With the screen hidden again the pass must be timed again, near what it read before it was shown; while it
+// shows, where the driver keeps timestamps, the pass must go on being timed, its times read twice, as a timer that
+// stops still reports the frames it timed before. The HUD, which a placed camera hides and 1.21.1 hides the debug
+// screen with, is shown once the camera is placed.
+function checkTimerShown(node, start) {
+  const hidden = passTimes(node, start, TIMER_MANY);
+  if (hidden === null) {
+    skip("timer-f3", "the pass goes untimed here", must(node, "luminel:status").pass);
+    return;
+  }
+  let shown;
+  try {
+    shown = timesShown(node, start);
+  } finally {
+    send(node, "?luminel:debugscreen off; ?option hud off");
+  }
+  const again = passTimes(node, start, TIMER_MANY);
+  const seen = `${TIMER_MANY} lights ${timesSaid(node, hidden)} hidden; shown, the game `
+    + `${shown.profiling ? "timing" : "not timing"} its frames, ${timesSaid(node, shown.first)}, then `
+    + `${timesSaid(node, shown.later)}; hidden again ${timesSaid(node, again)}`;
+  expect(shown.profiling === true && nearTimes(again, hidden),
+    "once the debug screen showing the GPU's use is hidden again, the pass is timed again, near what it read before",
+    seen);
+  if (!logLines(node).some((line) => TIMESTAMPS_LOGGED.test(line))) {
+    skip("timer-f3", "the driver keeps no timestamps, and the pass's timer query cannot run beside the game's", seen);
+    return;
+  }
+  const going = shown.first !== null && shown.later !== null
+    && shown.later.frames >= shown.first.frames + TIMER_SHOWN_FRAMES;
+  expect(going && nearTimes(shown.later, hidden) && shown.later.average >= TIMER_MORE_MS,
+    "while the game times its frames for the debug screen, the pass goes on being timed by timestamps, within"
+      + ` ${TIMER_SHOWN_APART} times of what it reads with the screen hidden`, seen);
 }
 
 // The strip room: how far off the ceiling and the floor its strips lie and their reach, that of their blocks' light
@@ -112,10 +181,7 @@ function stripsPass(node, strips, standIn) {
 }
 
 /** The pass's average GPU time in ms as a status says it, or null while untimed. */
-function averageOf(pass) {
-  const average = /^pass (-?[0-9.]+) ms avg/.exec(pass);
-  return average ? Number(average[1]) : null;
-}
+const averageOf = (pass) => timesOf(pass)?.average ?? null;
 
 // Sixteen strips of reach 12 along the walls of the room check's room, over light blocks, the camera inside: every
 // strip reaches round the camera, so each must hold a plane of the mask, and the pass with them standing in and
@@ -188,6 +254,8 @@ function checkQuiet(node) {
 export const CHECKS = [
   { name: "timer", needs: ["drawing"], run: checkTimer,
     about: "the pass's timer reads above zero, and more for more lights" },
+  { name: "timer-f3", needs: ["drawing"], run: checkTimerShown,
+    about: "the pass is timed while the debug screen shows the GPU's use, with timestamps, and again once hidden" },
   { name: "strip-room", needs: ["drawing", "own-shading", "shadows", "stand-ins"], run: checkStripRoom,
     about: "a closed room full of strips standing in, with shadows, costs few times what it costs with neither" },
   { name: "copies", needs: ["drawing", "own-shading"], run: checkCopies,
