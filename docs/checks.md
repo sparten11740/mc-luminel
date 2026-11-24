@@ -2950,9 +2950,212 @@ read: `strength` the pad +59 against the closed floor's +64; `turned-entity` the
 room, held its red at 131 as the cyan came up; `level-change`, its pad shut in and the yield on, read blue over red 1
 without the torch and 44 with it before the trip to the nether and back from it.
 
+## The frame's cost at 0, 16, 64 and 256 lights, 23 and 24 Nov 2026
+
+On 56ef0509 (the moon yielding by default, half the resolution on every tree, the stand-in rework), 1.21.1 and 1.21.11
+NeoForge on macOS's OpenGL, the frame rate unlimited (vsync off, `maxFps` 260), each client alone on the machine
+behind the shared lock, the input idle a quarter of an hour. A flat world at midnight under open sky, three white
+concrete pads 100 blocks apart: on the first `luminel:grid N 4 8` (points of reach 8, 4 blocks apart at eye height
+round the player); on the second N strips a block long lying a 32nd over the pad, facing up, reach 8, each standing in
+for a light block of level 12 under it, laid as the grid lays its points; on the third the grid's points among pillars
+of white concrete 3 high, one between each two lights of a row, so the volumes hold real shadows. Seen from 20 blocks
+over the lights looking straight down (docs/plan.md 5's "from 20 blocks up"), and the points again from the player's
+eye looking north along the pad ("eye"). At the dev window, 1708 by 960 pixels, where half the resolution stays off,
+and at `luminel:window 1700 1000`, which held at 3400 by 1964 pixels (6.7 million), where it is on.
+
+Each reading: the lights cleared, 5 s, the scene placed, 27 s without reading the status, so macOS's timer neither
+timed nor settled the GPU (`PassTiming`), then the status for the frames a second and the processor's work, untimed;
+then 15 s of timed frames (one a quarter second, the GPU settled first, about 60) and the status again for the pass's
+GPU time. The frames a second read while timed were 1% under those read untimed in the median and at most 8% under,
+but in one reading the other numbers mark as disturbed too (16 points from the eye on 1.21.1, its pass 2.64 against
+2.10 and 2.11 the other rounds). The scenes played forward, backward and forward, so each pair compared sat A B, B A,
+A B. Beside the points at 64 and 256: `luminel:moonyield
+off` (the sky's part zeroed on the same path), `luminel:halfres off` at the large window, and `luminel:skypath plain`,
+a scratch command not kept that held the frame to the plain light shader, as a frame with no sky in the game light's
+window is drawn. 1.21.1's dev window was cut short after 47 readings for another session's turn and its last four
+scenes read in the next, alike. In ms, each round's average over its timed frames, the rounds' mean and range, and
+the frames a second untimed:
+
+1.21.1 NeoForge:
+
+| Scene | 1708 by 960: pass | frames a second | 3400 by 1964, half: pass | frames a second |
+|---|---|---|---|---|
+| no light | | 1403 | | 1022 |
+| 16 points | 1.95 (1.93 to 1.96) | 448 | 3.38 (3.36 to 3.41) | 232 |
+| 64 points | 4.63 (4.60 to 4.65) | 204 | 7.39 (7.14 to 7.83) | 121 |
+| 256 points | 8.50 (8.45 to 8.53) | 113 | 11.36 (11.34 to 11.37) | 80 |
+| 64, moon kept whole | 4.59 (4.55 to 4.62) | 205 | 7.45 (7.12 to 8.07) | 119 |
+| 64, plain shader | 2.42 (2.30 to 2.61) | 375 | 4.92 (4.59 to 5.53) | 170 |
+| 64, half off | | | 18.30 (18.26 to 18.35) | 52 |
+| 256, moon kept whole | 8.46 (8.43 to 8.47) | 114 | 11.31 (11.29 to 11.34) | 81 |
+| 256, plain shader | 4.53 (4.29 to 4.93) | 210 | 7.07 (6.86 to 7.47) | 125 |
+| 256, half off | | | 32.74 (32.59 to 32.84) | 29 |
+| 16 points, eye | 2.28 (2.10 to 2.64) | 403 | 3.51 (3.50 to 3.51) | 220 |
+| 64 points, eye | 4.26 (4.23 to 4.28) | 218 | 5.72 (5.72 to 5.73) | 148 |
+| 256 points, eye | 7.60 (7.58 to 7.63) | 123 | 9.27 (9.25 to 9.31) | 95 |
+| 16 among pillars | 1.96 (1.95 to 1.99) | 442 | 3.82 (3.80 to 3.84) | 211 |
+| 64 among pillars | 4.70 (4.64 to 4.74) | 201 | 8.45 (8.40 to 8.48) | 106 |
+| 256 among pillars | 8.40 (8.36 to 8.48) | 114 | 13.44 (13.37 to 13.49) | 68 |
+| 16 strips standing in | 2.28 (2.27 to 2.30) | 395 | 3.71 (3.71 to 3.72) | 215 |
+| 64 strips standing in | 5.47 (5.43 to 5.49) | 176 | 8.01 (8.00 to 8.01) | 111 |
+| 256 strips standing in | 9.60 (9.57 to 9.65) | 100 | 12.51 (12.49 to 12.51) | 74 |
+
+1.21.11 NeoForge (its second pass, over translucent geometry, drawn in every frame on this tree, took 0.06 to 0.13 ms
+beside it):
+
+| Scene | 1708 by 960: pass | frames a second | 3400 by 1964, half: pass | frames a second |
+|---|---|---|---|---|
+| no light | | 1338 | | 1095 |
+| 16 points | 2.09 (2.08 to 2.10) | 455 | 3.58 (3.56 to 3.61) | 223 |
+| 64 points | 4.73 (4.72 to 4.75) | 209 | 7.30 (7.28 to 7.33) | 122 |
+| 256 points | 8.46 (8.43 to 8.48) | 118 | 11.36 (11.34 to 11.39) | 82 |
+| 64, moon kept whole | 4.68 (4.65 to 4.72) | 208 | 7.25 (7.24 to 7.28) | 123 |
+| 64, plain shader | 2.41 (2.40 to 2.42) | 389 | 5.10 (4.84 to 5.63) | 167 |
+| 64, half off | | | 17.92 (17.90 to 17.93) | 53 |
+| 256, moon kept whole | 8.41 (8.38 to 8.45) | 118 | 11.30 (11.30 to 11.30) | 82 |
+| 256, plain shader | 4.51 (4.32 to 4.84) | 217 | 7.19 (7.08 to 7.37) | 124 |
+| 256, half off | | | 31.88 (31.66 to 32.02) | 30 |
+| 16 points, eye | 2.17 (2.13 to 2.19) | 395 | 3.67 (3.66 to 3.69) | 208 |
+| 64 points, eye | 4.36 (4.35 to 4.37) | 212 | 5.99 (5.97 to 6.00) | 142 |
+| 256 points, eye | 7.69 (7.68 to 7.70) | 125 | 9.51 (9.49 to 9.53) | 95 |
+| 16 among pillars | 2.12 (2.10 to 2.15) | 450 | 4.02 (4.01 to 4.03) | 204 |
+| 64 among pillars | 4.84 (4.77 to 4.97) | 206 | 8.40 (8.39 to 8.41) | 107 |
+| 256 among pillars | 8.52 (8.43 to 8.64) | 117 | 13.32 (13.30 to 13.36) | 70 |
+| 16 strips standing in | 2.37 (2.33 to 2.40) | 397 | 4.00 (3.99 to 4.01) | 207 |
+| 64 strips standing in | 5.49 (5.45 to 5.51) | 180 | 8.18 (8.17 to 8.20) | 111 |
+| 256 strips standing in | 9.56 (9.54 to 9.58) | 104 | 12.49 (12.48 to 12.50) | 75 |
+
+The processor's own work stays small: at 256 points choosing the lights took 0.04 ms a frame on 1.21.1 and 0.11 on
+1.21.11, handing the frame to the GPU (`draw`) 0.22 and 0.58 (0.30 and 1.03 at the large window), the volumes 0.03
+and 0.07 to 0.10, both grids 0.01 and 0.04, the stand-ins at 256 strips 0.004 and 0.012: under 0.4 ms a frame on
+1.21.1, and 0.8 and 1.3 on 1.21.11, against a pass of 2 to 13 ms. 1.21.11's `draw` grows as the GPU falls behind,
+the driver making it wait (8.6 ms a frame with half the resolution off at 256). The frame grows by what the pass costs
+(0.71 and 0.75 ms with no light to 8.88 and 8.50 at 256 points, the pass 8.50 and 8.46): the game is bound by the GPU,
+and the pass is where the time goes. The two trees, one shader body, cost the same within 8%.
+
+Against docs/plan.md 5's view from 20 blocks up (15 November, the same window, shadows off: 1.21.1 0.55, 1.16 and
+2.81 ms at 16, 64 and 256; 1.21.11 0.84, 2.99 and 6.25): 1.21.1's pass is 3 to 4 times that under the sky and 1.6 to
+2.1 times with the plain shader, 1.21.11's 1.35 to 2.5 times and 0.7 to 0.8; those sessions shared the GPU with other
+clients and drifted by up to twice from hour to hour, so only this scan's pairs compare closely. This view, nearer
+than the budgets' (0.3, 1 and 3 ms at 16, 64 and 256 lights from 48 blocks up at 1080p), reads 2.8 to 6.5 times them.
+Nothing cliffs: the pass grows smoothly with the lights, by about 0.02 ms a light past 64, where the grid already
+covers most of the view.
+
+Where the time goes. A model of the tiles (`LightVolume` and `LightTiles` as the code lays them, each pixel's list
+walked as the shader walks it) gives each view's lit pixels, the lights each pixel shades from the first in reach on,
+and those that reach it; fitted to 1.21.1's six views of points, within 0.2 ms of each: a lit pixel's own work 1.45 ms
+a million (its position, normal, face's axis, the grids, the surface's colour, the stand-in shader's reads), 0.093 ms
+a million for each light shaded, reaching or not, and 0.095 more for each that reaches. At 256 points from above a lit
+pixel shades 27 lights, of which 12 reach it; from the eye 78, of which 12 reach it: some 64 lights come within reach
+of the plane through the eye, so every pixel tries them, and the tile grid is laid over every light's rectangle out to
+four slopes either side, past the screen's 1.25, so the few tiles on the screen list many lights. So:
+
+- The stand-in shader under the sky is the steepest term. A frame whose game light window holds sky light is drawn by
+  the stand-in shader so the moon can yield, and the plain shader drew the same lights in 0.50 to 0.52 of its time at
+  the dev window and 0.60 to 0.66 at the large one, round by round on both nodes (each node's first round of the plain
+  shader read higher, up to 0.58 and 0.77, as if warming). The yield's own maths cost nothing: with the sky kept whole
+  on the same path the pass read within 3%.
+- A light a pixel tries but is out of reach of costs half what one reaching it costs, as its shading (nearest point,
+  Lambert, falloff, facing) is worked out before the falloff says it gives nothing: by the model a quarter of the pass
+  at 256 points from above, three fifths from the eye.
+- Half the resolution: off at the large window, the pass took 2.3 to 2.6 times as long at 64 points and 2.8 to 2.9
+  times at 256. On, the kept pixels cost what the dev window's whole pass does (as many pixels), and the composite
+  about 2.9 ms more at 256 points (0.43 ms a million pixels, the pixels shaded whole along edges with it); more among
+  the pillars (13.44 against 11.36 on 1.21.1), whose silhouettes are shaded whole.
+- Shadows among the pillars cost nothing at the dev window (within 2% of the open pad): a volume's texel is cheap
+  beside a light's maths. Strips standing in cost 13 to 18% over points at the dev window, 8 to 12% at the large one.
+
+The experiment: a scratch build in a worktree of its own, not kept, whose switch `luminel:exp` turned on in turn, on
+1.21.1 NeoForge, the lights placed afresh for each reading, three rounds A B C D E E D C B A: `cull`, lights whose reach
+the game's cull frustum does not see left out of the frame, and the tile grid's rectangle held to the screen's slopes
+(the options' field of view and the target's aspect, a tenth wider); `early`, a light out of a pixel's reach let go
+before its shading is worked out; `loop`, a pixel of the stand-in shader that no light standing in reaches shaded by
+the plain shader's loop (each light delivered and grown at once, its base the scene), of which `grownWhole` is the
+closed form; and `all`. Three spots read the same to the unit under every setting (the strips' within 2, as their
+blocks' light flickers), so none changes the picture. The build's off read 4 to 11% over the shipped code in the base
+scan, its switches' tests. Pass, ms, and the change against off in the same rounds:
+
+| View | off | loop | early | cull | all |
+|---|---|---|---|---|---|
+| 1708 by 960, 64 points | 4.90 | 4.23 (-14%) | 4.82 (-2%) | 4.70 (-4%) | 3.93 (-20%) |
+| 1708 by 960, 256 points | 9.00 | 7.69 (-15%) | 8.42 (-6%) | 7.60 (-16%) | 6.20 (-31%) |
+| 1708 by 960, 256 points, eye | 8.35 | 7.08 (-15%) | 6.59 (-21%) | 6.11 (-27%) | 4.37 (-48%) |
+| 1708 by 960, 256 strips standing in | 10.67 | 10.64 (0%) | 10.61 (-1%) | 9.71 (-9%) | 9.77 (-8%) |
+| 3400 by 1964, 64 points | 7.40 | 6.69 (-9%) | 7.36 (-1%) | 7.24 (-2%) | 6.42 (-13%) |
+| 3400 by 1964, 256 points | 11.80 | 10.45 (-11%) | 11.23 (-5%) | 10.31 (-13%) | 8.94 (-24%) |
+| 3400 by 1964, 256 points, eye | 10.10 | 8.76 (-13%) | 8.23 (-19%) | 7.81 (-23%) | 5.96 (-41%) |
+| 3400 by 1964, 256 strips standing in | 13.22 | 13.35 (1%) | 13.34 (1%) | 12.40 (-6%) | 12.48 (-6%) |
+
+Then, to tell where the rest of the stand-in shader's cost under the sky lies, two more switches for a pixel no light
+stands in at, each changing the picture so only timed: `loopnosky`, the loop and the game's light read as the plain
+shader reads it, no sky part, so no yield; `bare`, those and no look through the pixel's lights for one standing in;
+beside the plain shader (`luminel:skypath plain`):
+
+| View | off | loop | loopnosky | bare | plain |
+|---|---|---|---|---|---|
+| 1708 by 960, 64 points | 4.77 | 4.15 (-13%) | 3.78 (-21%) | 3.45 (-28%) | 2.47 (-48%) |
+| 1708 by 960, 256 points | 8.79 | 7.53 (-14%) | 7.04 (-20%) | 6.21 (-29%) | 4.61 (-48%) |
+| 3400 by 1964, 64 points | 7.34 | 6.59 (-10%) | 6.16 (-16%) | 5.79 (-21%) | 4.61 (-37%) |
+| 3400 by 1964, 256 points | 11.68 | 10.28 (-12%) | 9.75 (-17%) | 8.84 (-24%) | 7.00 (-40%) |
+
+Of the 4.18 ms the plain shader saves at 256 points (dev window), the sums over each light take 1.26 (30%), the sky
+read 0.49 (12%), the look for a light standing in 0.83 (20%), and 1.60 (38%) is left with all three gone: the stand-in
+shader's size alone, registers kept for code such a pixel never runs. At 64 points 0.62, 0.37, 0.33 and 0.98 of 2.30;
+at the large window alike (1.40, 0.53, 0.91 and 1.84 of 4.68 at 256).
+
+### What to change, ranked by gain
+
+1. **A frame under the sky with no light standing in drawn without the stand-in shader**: the plain shader's loop and
+   reads, with the sky's part read from the first grid and the yield worked out as now, written unblended as the
+   stand-in shader writes. The evidence: the plain shader draws the same lights in half the time at the dev window and
+   0.60 to 0.66 of it at the large one, on both nodes and at every count; the yield's maths cost nothing; of what the
+   plain shader saves, the sky read is an eighth to a sixth, and the rest the stand-in shader's sums, its look for a
+   light standing in and its size, which no branch inside it recovers (`bare`). Expected: the plain shader's time and
+   the sky read, 0.58 to 0.69 of today's pass on every lit frame under open sky with no light standing in, at any count
+   and in any view: 5.1 ms for 8.8 at 256 points and 2.8 for 4.8 at 64 at the dev window, 7.5 for 11.7 and 5.0 for 7.3
+   at the large one (against the scratch build's own off). The sketch: a define of its own (`SKY_YIELD`), drawn with the
+   plain variant's loop, `delivered` and `screenIn`, and `readStandInLight`'s first-grid read with `skyToo` and
+   `skyYielded`, in variants beside the plain ones (`_sky`, `_sky_half`, `_sky_composite`, `_sky_items`, each with its
+   partial and wrapping reads); `DepthLights` picks it where `moonYields` holds and no light drawn is placed standing
+   in, the test `withoutFor` makes already. Where a light does stand in, the stand-in shader keeps its sums only for
+   pixels one reaches (`loop`, exact, as `grownWhole` is the loop's closed form while none does: 13 to 16% off) and
+   learns whether one does from a bit the CPU sets in each tile's texel and the frame's block, instead of looking
+   through every light (a fifth of the difference at 256 points). The risk: twelve more pipelines on the GPU API's tree
+   and as many core shaders on 1.21.1, kept within Veil's rules; a frame flipping between the shaders as a light
+   standing in comes and goes, which must draw the same picture to the unit while none stands in. What guards it:
+   `wall-gradient`, `moon-gate`, `stand-in-jump`, `strength` and `steady` (the moon kept whole), `quiet` with `--mods
+   sable`, the shader contract's unit tests of every variant's samplers and blocks, a pixel-by-pixel comparison of the
+   moonlit scenes of "The moon yields to the lights" between the two shaders, and this scan's 64 and 256 rows against
+   their plain-shader rows.
+
+2. **A pixel tries only the lights that can reach it**: lights whose reach lies outside the view's frustum left out
+   of the frame, the tile grid held to the screen's slopes, and in the shader a light's reach tested before its
+   shading. The evidence: by the model a light tried but out of reach costs half one that reaches; in the scratch
+   build, from the eye among 256 lights the cull took 27% off and the early test 21% (23 and 19% at the large window),
+   from above 16% and 6%, 2 to 4% at 64 points from above, and the cull 6 to 9% off 256 strips; with the loop of 1,
+   48% from the eye and 31% from above at 256 (41 and 24% at the large window), the picture the same to the unit.
+   Expected: a fifth to a half of the pass where many lights stand round the player, as along a lit street or in a
+   base, little in a view of a few lights. The sketch: the frame carries the projection's slopes (the version's
+   projection matrix, which the pass reads already), `LightBlocks.measure` drops a light whose sphere lies outside a
+   side plane, `LightTiles.frame` clamps its rectangle to the slopes a bob's margin wider, and `delivery` and
+   `deliverySeen` return none where the distance to the nearest point is past the reach (the falloff is 0 there, so
+   it is exact; a light standing in keeps its own reach test for recolouring). The risk: a pixel past the clamped grid
+   gets no listed light, so the clamp must hold every pixel the projection can show, view bobbing and field-of-view
+   effects among them (read from the projection each frame, not the options); the hand's lightmap and the particles
+   keep every light whose reach holds the eye, which no frustum test drops. What guards it: `sight`, `lights`,
+   `colours`, `hand`, `particles`, the strips' and stand-in checks, `LightTiles`' unit tests with a clamp and a light
+   past each edge, and this scan's eye rows.
+
+Not measured reliably: the GPU's time only by macOS's timer on a settled GPU, four frames a second, and not the scene's
+copy or the depth's, which that timer does not see (15 November above); this Mac's GPU alone, no NVIDIA or AMD card,
+whose drivers weigh registers, divisions and texture reads differently, so the shares above may differ there; the
+three terms are a model fitted to six views, not timed one by one; each phase's first round of the plain shader read
+higher than the next two, which the means keep; the experiments ran on 1.21.1 alone, and their gains are against the
+scratch build's own off.
+
 ## The sky path and the lights a pixel tries, 24 Nov 2026
 
-The cost scan of 23 November (on the branch it was read on) found two things to change: every lit frame under open
+The cost scan of 23 November (above) found two things to change: every lit frame under open
 sky was drawn by the stand-in shader for the moon's yield, which the plain shader drew in half the time; and a pixel
 tried every light within reach of the plane through the eye, its shading worked out before its falloff said it gave
 nothing (docs/plan.md 5, "The sky path" and "A pixel tries only the lights that can reach it"). Read with that scan's
