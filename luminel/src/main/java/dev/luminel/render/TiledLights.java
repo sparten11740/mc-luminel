@@ -1,6 +1,7 @@
 package dev.luminel.render;
 
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.Arrays;
 
 /**
@@ -28,15 +29,14 @@ public final class TiledLights {
      * lights standing in, two rows of four ints.
      */
     public static final int BINS_BYTES = DepthBins.BYTES + DepthBins.WORDS * Integer.BYTES;
-    /** What a byte holds at most, into which a word is split. */
-    private static final int BYTE = 0xFF;
 
     private final LightTiles tiles = new LightTiles(COLUMNS, ROWS, LightBlocks.MAX_LIGHTS, LightBlocks.MAX_LIGHTS);
     private final DepthBins bins = new DepthBins();
     /** The lights placed standing in, a bit a light, as {@code luminelStandsIn} tells them by their colour. */
     private final int[] standingIn = new int[DepthBins.WORDS];
-    /** A tile's words as they are written. */
-    private final int[] tileWords = new int[DepthBins.WORDS];
+    /** The words of the lights reaching round the camera, which every tile holds, and every tile's, as written. */
+    private final int[] roundCameraWords = new int[DepthBins.WORDS];
+    private final int[] tileWords = new int[COLUMNS * ROWS * DepthBins.WORDS];
     /** How many lights reach round the camera, the first in the lights' block. */
     private int roundCamera;
     /** How many lights are listed by tile, which come after those in the lights' block. */
@@ -154,19 +154,19 @@ public final class TiledLights {
      * and those it lists; how many rows those are.
      */
     public int writeTexture(ByteBuffer into) {
+        for (int word = 0; word < DepthBins.WORDS; word++) {
+            roundCameraWords[word] = DepthBins.firstLights(roundCamera, word);
+        }
         for (int tile = 0; tile < COLUMNS * ROWS; tile++) {
-            for (int word = 0; word < DepthBins.WORDS; word++) {
-                tileWords[word] = DepthBins.firstLights(roundCamera, word);
-            }
+            int first = tile * DepthBins.WORDS;
+            System.arraycopy(roundCameraWords, 0, tileWords, first, DepthBins.WORDS);
             for (int at = 0; at < tiles.count(tile); at++) {
                 int light = roundCamera + tiles.light(tile, at);
-                tileWords[light / DepthBins.WORD_BITS] |= 1 << (light % DepthBins.WORD_BITS);
-            }
-            for (int word : tileWords) {
-                into.put((byte) (word & BYTE)).put((byte) (word >>> Byte.SIZE & BYTE))
-                    .put((byte) (word >>> 2 * Byte.SIZE & BYTE)).put((byte) (word >>> 3 * Byte.SIZE));
+                tileWords[first + light / DepthBins.WORD_BITS] |= 1 << (light % DepthBins.WORD_BITS);
             }
         }
+        into.slice().order(ByteOrder.LITTLE_ENDIAN).asIntBuffer().put(tileWords);
+        into.position(into.position() + BYTES);
         return HEIGHT;
     }
 }
