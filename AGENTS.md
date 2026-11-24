@@ -245,7 +245,8 @@ the build: change the example and its copy together, and the guide's prose with 
   listing its checks in play order with their constants beside them; `pad.mjs` is the pad, wall and room they share,
   `run.mjs` the run's options and outcomes. A check is `{name, about, run, smoke, needs, moonWhole}`: `about` is its one
   description, which `--list` prints, and `needs` names what it requires (`drawing`, `own-shading`, `shadows`,
-  `glass-tint`, `own-normals`, `translucents`, `particles`, `hand`, `stand-ins`, `spot-lights`, `after-lights`,
+  `glass-tint`, `own-renderer`, `own-normals`, `translucents`, `particles`, `hand`, `stand-ins`, `spot-lights`,
+  `after-lights`,
   `sable`, `create`, `shader-pack`, `no-pack`, `contract`, `pack-bloom`), judged from one `luminel:status` read as it
   starts.
   The first unmet need skips the check, saying why, but for a backend drawing: its absence fails a plain run, where
@@ -279,6 +280,10 @@ the build: change the example and its copy together, and the guide's prose with 
   `--backend veil` on 1.21.1 it holds: the point beside +23 (ours +22), the spot under +45 with Veil 4.4's own spot
   lights and +39 with 4.3's area lights (ours +53), 0 beside and aimed sideways. At reach 6 before the falloff it
   failed on its control alone, the point beside +14 (ours +24), as Veil's light ran dimmer past half its reach.
+- `screen` hangs a red light over the pad and a blue one 40 blocks east of the camera at its height, within reach of
+  the plane through the eye but wholly past the screen's side: the status must know the screen and say 1 of 2 lights
+  written, and the pad must take the red light. It fails where the projection is not handed over (`unknown, 2 of 2`),
+  as where a loader's mixin no longer applies.
 - `sight` fails where a backend is not handed the frustum the game culled by; `overlap` (every channel at most 250)
   where a renderer still adds.
 - `colours`: a closed hall of white concrete, 11 by 9 and 4 high, with a strip of reach 8 on each wall, the floor and
@@ -746,6 +751,9 @@ the build: change the example and its copy together, and the guide's prose with 
   `moon_yield`, what the sky's light did in the frame last lit (`on`, yielding; `kept`, as `luminel:moonyield off`
   holds it; `no sky`, the game light's texture holding none round the camera) and how many of the window's sections
   hold sky light, `shader`, the light shader that frame was drawn by (`plain`, `sky`, the sky path, or `stand-in`),
+  `screen`, the view slopes the screen spanned in that frame, from the projection the level is drawn through, or
+  `unknown` where the version cannot say, and how many of its lights were written, those wholly past its sides or
+  behind the camera left out,
   `sable`, whether Sable's ships are read, `ships`, how many the last frame saw near the camera, `ship_grids`, how many
   ships' grids are kept,
   `ship_blocks`, the blocks that stop light they hold, and `ship_shadows`, whether the blocks of ships

@@ -140,6 +140,10 @@ public final class PlayTestCommands {
             .field("moon_yield", "what the sky's light did in the frame Luminel's own renderer last lit: on, yielding"
                 + " to the lights; kept whole, as luminel:moonyield off holds it; or no sky, the game light round the"
                 + " camera holding none")
+            .field("screen", "what the screen held in the frame Luminel's own renderer last lit: the view slopes it"
+                + " spans, from the projection the level is drawn through, or unknown where the version cannot say;"
+                + " and how many of the frame's lights were written, those wholly past its sides or behind the camera"
+                + " left out")
             .field("shader", "the light shader Luminel's own renderer drew the frame last lit by: plain, screened into"
                 + " the scene; sky, the sky path, the sky's light yielding to the lights with none standing in; or"
                 + " stand-in, a light standing in; none before any")
@@ -483,6 +487,7 @@ public final class PlayTestCommands {
                 + halfDrawn())
             .put("moon_yield", client.depthLights().moonYieldSummary())
             .put("shader", client.depthLights().shadingSummary())
+            .put("screen", client.depthLights().screenSummary())
             .put("sable", client.sable().on())
             .put("ships", client.sable().near().size())
             .put("ship_grids", client.depthLights().shipGrids().count())

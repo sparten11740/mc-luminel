@@ -19,6 +19,10 @@ const SIGHT_REACH = 3.5;
 const DIM = "010101";
 const DIM_BELOW = 0.5;
 const DIM_REACH = 0.5;
+// The screen check's second light, so far east of the camera over the pad, at its height, and its reach in blocks:
+// wholly past the screen's side, looking down, where it once reached round the camera.
+const BESIDE_EAST = 40;
+const BESIDE_REACH = 6;
 // The owner the script's lights are placed as.
 const SCRIPT_OWNER = "luminel-test";
 
@@ -52,6 +56,23 @@ function checkSight(node, start) {
   expect(rise >= LIT && drawn === max,
     "a light in sight is drawn before more lights than the cap out of sight, though each of them ranks higher",
     `${drawn} drawn of at most ${max}, the light in sight's spot +${rise}`);
+}
+
+/**
+ * The screen is read from the projection the level is drawn through: a light wholly past its side, though within reach
+ * of the plane through the eye, is left out of the frame, and one over the pad drawn.
+ */
+function checkScreen(node, start) {
+  const centre = layPad(node, start);
+  const spots = { lit: centre };
+  const before = read(node, "", spots);
+  const lit = read(node, `${addLight("seen", over(centre, LIGHT_HEIGHT), "red")}; `
+    + addLight("beside", onPad(over(centre, CAMERA_HEIGHT), BESIDE_EAST), "blue", BESIDE_REACH), spots);
+  const { screen } = must(node, "luminel:status");
+  const rise = change(before, lit, "lit", "r");
+  expect(!screen.startsWith("unknown") && screen.endsWith(" 1 of 2 lights written") && rise >= LIT,
+    "the screen is read from the projection the level is drawn through, a light wholly past its side left out and one"
+      + " over the pad drawn", `${screen}; the pad's spot +${rise}`);
 }
 
 /** Runs a client command and gives the chat lines it answered. */
@@ -129,6 +150,8 @@ export const CHECKS = [
     about: "more lights than the cap draw the best ones, and nothing crashes" },
   { name: "sight", needs: ["drawing"], run: checkSight,
     about: "a light in sight is drawn before more lights than the cap out of sight" },
+  { name: "screen", smoke: true, needs: ["drawing", "own-renderer"], run: checkScreen,
+    about: "the screen is read from the projection the level is drawn through, a light wholly past its side left out" },
   { name: "debug", needs: ["drawing"], run: checkDebug,
     about: "the debugging commands name a light past the backend's cap, count an owner's lights, toggle the overlay,"
       + " hold half the resolution and say whether it is in use" },

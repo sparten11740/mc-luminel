@@ -72,6 +72,8 @@ const NEEDS = {
     (status) => `backend ${status.backend}`),
   shadows: need((status) => status.shadows === true, "no shadows drawn here",
     (status) => `backend ${status.backend}, shadows ${status.shadows}`),
+  "own-renderer": need((status) => status.backend === OWN_RENDERER,
+    "only Luminel's own renderer leaves out the lights past the screen", (status) => `backend ${status.backend}`),
   "own-normals": need((status) => status.backend === OWN_RENDERER,
     "only Luminel's own renderer rebuilds a surface's normal from the depth", (status) => `backend ${status.backend}`),
   "glass-tint": need((status) => status.backend === OWN_RENDERER && status.shadows === true,

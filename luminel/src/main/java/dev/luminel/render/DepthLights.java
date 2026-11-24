@@ -13,6 +13,7 @@ import dev.luminel.render.ShaderContract.Block;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -72,6 +73,9 @@ public final class DepthLights implements Backend {
     private final LightBlocks blocks = new LightBlocks();
     /** What the screen shows this frame, for leaving out the lights past its sides and laying the tiles over it. */
     private final ScreenBounds screen = new ScreenBounds();
+    /** How many lights the frame last lit was handed and how many of them it wrote, for the status. */
+    private int lastHanded;
+    private int lastWritten;
     /** The blocks as written each frame, in the byte order the GPU reads, and the tiles' texels. */
     private final ByteBuffer frameBlock = block(Block.FRAME);
     private final ByteBuffer lightsBlock = block(Block.LIGHTS);
@@ -247,6 +251,8 @@ public final class DepthLights implements Backend {
         screen.take(gpu.levelProjection());
         int count = blocks.writeLights(lightsBlock.clear(), shadowsBlock.clear(), volumes, frame.modelView(), camera,
             taken, GameLight::texelOf, this::standInShare, tiled, screen);
+        lastHanded = taken.size();
+        lastWritten = count;
         if (count == 0) {
             forgetTimes();
             return;
@@ -799,6 +805,17 @@ public final class DepthLights implements Backend {
             case SKY_YIELD -> "sky";
             case STAND_IN -> "stand-in";
         };
+    }
+
+    /**
+     * What the screen held in the frame last lit, for the status: the view slopes it spans, from the projection the
+     * level is drawn through, or unknown where the version cannot say; and how many of the frame's lights were written,
+     * those wholly past its sides or behind the camera left out.
+     */
+    public String screenSummary() {
+        String spans = screen.known() ? String.format(Locale.ROOT, "slopes %.2f to %.2f across, %.2f to %.2f up",
+            screen.leastX(), screen.mostX(), screen.leastY(), screen.mostY()) : "unknown";
+        return spans + ", " + lastWritten + " of " + lastHanded + " lights written";
     }
 
     /** Shades the first pass at half the resolution from the next frame as {@code when} says. */
