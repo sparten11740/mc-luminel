@@ -3411,3 +3411,93 @@ The suites with both changes: on 1.21.1 NeoForge with Sable 198 held and 6 skipp
 them, and `particles` failed by its dust (+16 against 20, from behind +20); played alone three times it held twice and
 failed once (+28 and +25, +27 and +22, +29 and +19), as a suite of the morning read it at +23 and +20: it reads no light
 standing in and sits on its bar there. On 1.21.11 NeoForge every check held (196, 8 skipped).
+
+## Depth bins, 24 Nov 2026
+
+A pixel now tries only the lights both its tile and its depth's bin hold (docs/plan.md 5, "Depth bins"). Played
+against origin/main (3e9996e9) in a worktree of its own, each round a client of its own, three rounds A B, B A, A B on
+1.21.11 and 1.21.1 NeoForge, this Mac's OpenGL, vsync off and `maxFps` 260, each client alone behind the shared lock:
+the cost scan's 64 and 256 points (`luminel:grid N 4 8` on a white pad at midnight under open sky) from 20 up and from
+the eye looking north, and the half-hour scene's hall (37 strips a block long a 32nd over light blocks of level 12,
+reach 6, standing in, a pool and a glass wall in reach, from 4 up by the south wall), at the dev window (1708 by 960)
+and at 3400 by 1964, half the resolution on; 10 s untimed, then 15 s of timed frames. The bins' build read each scene
+with the bins (`luminel:zbins on`) and with every bin holding every light (`off`), which tries every light the tile
+lists, as before. The pass, ms, the rounds' mean, and against origin/main in the same round (the rounds' range):
+
+1.21.11 NeoForge (the bins' build's first round at the large window was cut short by input to the Mac; two there):
+
+| Scene | origin/main | bins held whole | bins | bins against origin/main | against held whole |
+|---|---|---|---|---|---|
+| 1708 by 960, 64 points | 2.83 | 2.84 | 2.85 | 1.01 (0.95 to 1.06) | 1.00 |
+| 1708 by 960, 256 points | 4.37 | 4.54 | 4.52 | 1.03 (1.03 to 1.04) | 1.00 |
+| 1708 by 960, 64 points, eye | 2.27 | 2.42 | 2.15 | 0.96 (0.84 to 1.02) | 0.89 |
+| 1708 by 960, 256 points, eye | 2.94 | 3.03 | 2.39 | 0.82 (0.70 to 0.89) | 0.79 |
+| 1708 by 960, 37 strips standing in | 7.34 | 7.13 | 6.87 | 0.94 (0.93 to 0.95) | 0.96 |
+| 3400 by 1964, 64 points | 5.07 | 5.08 | 5.05 | 1.00 (0.98 to 1.02) | 0.99 |
+| 3400 by 1964, 256 points | 7.20 | 7.00 | 6.93 | 0.97 (0.91 to 1.00) | 0.99 |
+| 3400 by 1964, 64 points, eye | 4.00 | 3.70 | 3.67 | 0.92 (0.84 to 1.01) | 0.95 |
+| 3400 by 1964, 256 points, eye | 4.64 | 4.23 | 3.88 | 0.93 (0.89 to 0.96) | 0.92 |
+| 3400 by 1964, 37 strips standing in | 10.27 | 9.86 | 9.75 | 0.97 (0.95 to 0.99) | 0.99 |
+
+1.21.1 NeoForge:
+
+| Scene | origin/main | bins held whole | bins | bins against origin/main | against held whole |
+|---|---|---|---|---|---|
+| 1708 by 960, 64 points | 2.83 | 2.87 | 2.85 | 1.01 (0.95 to 1.04) | 0.99 |
+| 1708 by 960, 256 points | 4.47 | 4.68 | 4.69 | 1.05 (0.99 to 1.10) | 1.00 |
+| 1708 by 960, 64 points, eye | 2.26 | 2.29 | 2.01 | 0.90 (0.76 to 0.98) | 0.88 |
+| 1708 by 960, 256 points, eye | 2.98 | 2.95 | 2.36 | 0.81 (0.64 to 0.90) | 0.81 |
+| 1708 by 960, 37 strips standing in | 7.33 | 7.11 | 6.83 | 0.93 (0.92 to 0.94) | 0.96 |
+| 3400 by 1964, 64 points | 5.25 | 4.82 | 4.81 | 0.93 (0.78 to 1.00) | 1.00 |
+| 3400 by 1964, 256 points | 7.39 | 6.82 | 6.77 | 0.93 (0.78 to 1.00) | 0.99 |
+| 3400 by 1964, 64 points, eye | 3.95 | 3.63 | 3.37 | 0.88 (0.70 to 0.97) | 0.93 |
+| 3400 by 1964, 256 points, eye | 4.61 | 4.34 | 3.75 | 0.83 (0.68 to 0.93) | 0.87 |
+| 3400 by 1964, 37 strips standing in | 10.22 | 9.86 | 9.63 | 0.94 (0.90 to 0.96) | 0.98 |
+
+From 20 up the bins leave out nothing, as the pad lies at one depth beneath the camera, and the pass costs what it did
+within 5%; from the eye, where the lights lie at every depth, they take a fifth off at 256 points at the dev window
+(310 to 379 frames a second on 1.21.11, 296 to 375 on 1.21.1) and 7 to 17% at the large one; in the hall 3 to 7%.
+origin/main's rounds ranged widely at the large window (4.81 to 6.08 ms at 64 points on 1.21.1), so its means there
+read high; the bins' build held each scene within 3% round to round.
+
+The first form, the tile's and bin's eight words gathered into a set and each next light found by looking through it
+again, read worse than origin/main on 1.21.11 in the same scan: 1.20 times its pass from 20 up at the dev window with
+the bins held whole and 1.19 with them, 1.05 at the large window, 1.09 in the hall, and from the eye among 256 points
+0.96: looking through the set again for each light cost more than the tiles' lists did. Walked a word at a time, as
+landed, the bins held whole read within 7% of origin/main at the dev window (1.00, 1.04, 1.07, 1.04 and 0.97 by scene)
+and 0.98 to 1.02 at the large one.
+
+The processor: choosing the lights took what it did (0.01 to 0.12 ms); `draw` read within its noise, 0.57 against 0.62
+ms at 256 points from 20 up on 1.21.11 and 0.26 against 0.27 on 1.21.1, but in the hall at the large window on 1.21.11
+1.9 against 3.6 ms in this scan and 2.2 against 3.5 in the first form's, at the same 81 to 82 frames a second, the
+driver keeping the CPU waiting on a frame bound by the GPU. In a unit-test loop of 20,000 frames (not kept), writing
+the lights' block for 256 points took 0.040 ms against 0.024 before (the bins put each light in), the frame's block
+0.0001, and the tiles' texture 0.031 against 0.014 for the lists before (every tile's eight words, written whole).
+
+Picture. The frames of 64 points from 20 up, of 256 seen from 4 up looking along the pad, and of 64 points with slabs,
+a lectern, red panes and a run whose colour runs in the dark box (the plain shader), read whole at the frame's own
+pixels from each build's client, three frames at full and three at half the resolution, at the dev window and at
+3400 by 1964, the game held still by `tick freeze` so the clouds stood: none of 1,639,680 pixels apart at the dev
+window nor of 6,811,152 (6,762,600 on 1.21.1) at the large one, origin/main against the bins and against the bins held
+whole, on 1.21.11 and 1.21.1, every pixel still. Seen from the eye with the sky in view, the first frames read up to 21
+apart in the sky alone, the clouds stopped at another place in each client's world; the views were turned down. Scenes
+lit by light blocks cannot be held to the bit across clients, as their game light flickers each tick under `tick
+freeze` too, so the wall's run standing in over four light blocks and the hall were shot in bursts within the bins'
+build, the bins held whole and on in turn in one script: of each pair of shots in the same tick, the flicker matching,
+none of 655,872 pixels apart (two such pairs on 1.21.1, both of the hall, and five on 1.21.11, of the wall and the
+hall), where shots a tick apart read some 20,000 to 630,000 apart by up to 5, the bins held whole against themselves as
+against the bins. `z-bins` holds the bins to every light the tile lists in every run.
+
+Which form. Drobot's own form sorts the lights by depth, so a bin is a range of them and a pixel reads only the one or
+two words of its tile that range covers; it changes the order the lights add in, which moved 1.6% of the pad's pixels
+by a level when the sky path tried an order of its own. Its saving is in the tile's words a pixel reads, so a build not
+kept read every tile word twice, its second read from rows of zeros the texture held below the tiles: on 1.21.11, two
+rounds against the bins' build, 1.00, 1.02, 0.99, 1.03 and 1.01 of its pass at the dev window by scene, and 0.98 to 1.03
+in the second round at the large one (its first read 1.06 to 1.30 at the large window, the scratch build's first round
+on the machine after its compile, its dev readings in the same round 0.98 to 1.03). A pixel's reads of its tile cost at
+most a few hundredths of the pass, so sorting would save less than that and is not built.
+
+Not measured: the GPU's time anywhere but this Mac's; the walk under Veil, which the first form passed (`quiet` with
+`--mods sable` on 1.21.1), and the full suites, 26.3 and a Fabric node on the walk as landed, which another project's
+turn on the machine left unplayed; scenes of more lights crowding a tile than 256 points give, where the eight words
+are read most.
