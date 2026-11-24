@@ -19,6 +19,7 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.ShaderInstance;
+import org.joml.Matrix4fc;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL14;
@@ -132,6 +133,12 @@ public final class DepthLightRenderer implements DepthGpu {
     @Override
     public boolean depthZeroToOne() {
         return false;
+    }
+
+    /** The game's own while it draws the level, which is when the lights are drawn. */
+    @Override
+    public Matrix4fc levelProjection() {
+        return RenderSystem.getProjectionMatrix();
     }
 
     /** Notes which framebuffer the game has bound as the moment about to be drawn begins, to bind it back after. */

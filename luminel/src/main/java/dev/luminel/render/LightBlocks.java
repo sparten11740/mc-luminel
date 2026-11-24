@@ -175,8 +175,9 @@ public final class LightBlocks {
 
     /**
      * Writes the lights' block, and each light's entry from {@code entries} in the same place in the shadows' block,
-     * for the lights with anything within reach in front of the camera, at most {@link #MAX_LIGHTS}, laid out in
-     * {@code tiled}: those reaching round the camera first; how many it wrote. A light is four vec4s in view space:
+     * for the lights with anything within reach in front of the camera and inside the screen's side planes where it is
+     * known, at most {@link #MAX_LIGHTS}, laid out in {@code tiled} over the screen: those reaching round the camera
+     * first; how many it wrote. A light is four vec4s in view space:
      * (one end, reach), (other end, inner cone's cosine), (colour times intensity and fade, the lightmap texel from
      * {@code gameLight}, plus {@link #ABOARD_SHIP} aboard a ship and, unless {@code standInShare} is negative, as for
      * a light not placed standing in, {@link #STANDS_IN} times its marks for standing in), (facing, zero for
@@ -186,12 +187,13 @@ public final class LightBlocks {
      */
     public int writeLights(ByteBuffer lightsInto, ByteBuffer shadowsInto, ShadowEntries entries, Matrix4fc modelView,
         Vec3 camera, List<? extends DrawnLight> lights, ToIntFunction<? super DrawnLight> gameLight,
-        ToDoubleFunction<? super DrawnLight> standInShare, TiledLights tiled) {
+        ToDoubleFunction<? super DrawnLight> standInShare, TiledLights tiled, ScreenBounds screen) {
         tiled.clear();
         int round = 0;
         for (int at = 0; at < lights.size(); at++) {
-            boolean onScreen = measure(volume, lights.get(at), modelView, camera, viewFirst[at], viewSecond[at],
-                aim);
+            DrawnLight light = lights.get(at);
+            boolean onScreen = measure(volume, light, modelView, camera, viewFirst[at], viewSecond[at], aim)
+                && !screen.outside(viewFirst[at], viewSecond[at], light.reach() + LightVolume.BOB_MARGIN);
             listed[at] = onScreen && !volume.wholeScreen();
             if (listed[at]) {
                 tiled.addListed(volume);
@@ -211,7 +213,7 @@ public final class LightBlocks {
                     marked(lights.get(at), gameLight, standInShare));
             }
         }
-        tiled.lay();
+        tiled.lay(screen);
         return tiled.lights();
     }
 

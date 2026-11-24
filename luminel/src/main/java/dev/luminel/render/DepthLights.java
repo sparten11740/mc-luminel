@@ -70,6 +70,8 @@ public final class DepthLights implements Backend {
     /** The frame's lights laid out for the one quad, and what writes the blocks. */
     private final TiledLights tiled = new TiledLights();
     private final LightBlocks blocks = new LightBlocks();
+    /** What the screen shows this frame, for leaving out the lights past its sides and laying the tiles over it. */
+    private final ScreenBounds screen = new ScreenBounds();
     /** The blocks as written each frame, in the byte order the GPU reads, and the tiles' texels. */
     private final ByteBuffer frameBlock = block(Block.FRAME);
     private final ByteBuffer lightsBlock = block(Block.LIGHTS);
@@ -242,8 +244,9 @@ public final class DepthLights implements Backend {
         volumes.frame(grid, gpu.shipShadows() ? shipShadows : null, taken, camera);
         uploadGameLight(lightGrid);
         moonYields = standInsDrawn && lightGrid != null && lightGrid.showsSky();
+        screen.take(gpu.levelProjection());
         int count = blocks.writeLights(lightsBlock.clear(), shadowsBlock.clear(), volumes, frame.modelView(), camera,
-            taken, GameLight::texelOf, this::standInShare, tiled);
+            taken, GameLight::texelOf, this::standInShare, tiled, screen);
         if (count == 0) {
             forgetTimes();
             return;

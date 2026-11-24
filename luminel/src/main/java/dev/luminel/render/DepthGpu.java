@@ -4,6 +4,7 @@ import dev.luminel.backend.Frame;
 import dev.luminel.lights.DrawnLight;
 import java.nio.ByteBuffer;
 import java.util.List;
+import org.joml.Matrix4fc;
 
 /**
  * What a version's GPU API does for our renderer ({@link DepthLights}), which keeps the lights' state and runs each
@@ -77,6 +78,12 @@ public interface DepthGpu {
 
     /** Whether the depth buffer holds clip-space depth as it is, from 0 to 1, rather than moved there from -1..1. */
     boolean depthZeroToOne();
+
+    /**
+     * The projection the level is drawn through this frame, view bobbing and the screen's effects in it, by which the
+     * lights wholly past the screen's sides are left out; null where the version cannot say.
+     */
+    Matrix4fc levelProjection();
 
     /**
      * Whether a frame's lights can be drawn into its target now: its colour and depth are there and the shaders are

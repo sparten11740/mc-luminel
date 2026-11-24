@@ -6,8 +6,9 @@ import java.util.Arrays;
  * The tiles of the view a shader pack (docs/shader-packs.md) and our own renderer's one quad ({@link TiledLights}) look
  * lights up by, so a pixel tests a handful rather than every light: a grid of rectangles of view slopes laid over the
  * part of the view the lights reach, no farther than {@link #MOST_SLOPE}, each listing up to {@link #capacity()} of
- * the lights whose volume ({@link LightVolume}) meets it, in the order they come. A position or rectangle past the
- * grid's edge falls in the edge tile, so the lookup finds every light that can reach a position, the tile's cap aside.
+ * the lights whose volume ({@link LightVolume}) meets it, in the order they come; our renderer's grid no farther than
+ * the screen spans, a little wider, where it is known ({@link ScreenBounds}). A position or rectangle past the grid's
+ * edge falls in the edge tile, so the lookup finds every light that can reach a position, the tile's cap aside.
  */
 final class LightTiles {
     /** How far the grid reaches either way at most, in view slopes: past the widest field of view the game draws. */
@@ -64,7 +65,12 @@ final class LightTiles {
 
     /** Lays the grid over the lights' rectangles and lists each light in the tiles it reaches, while they have room. */
     void lay() {
-        frame();
+        lay(null);
+    }
+
+    /** Lays the grid as {@link #lay()} does, held to the screen's rectangle where {@code screen} knows it. */
+    void lay(ScreenBounds screen) {
+        frame(screen);
         Arrays.fill(counts, 0);
         for (int light = 0; light < added; light++) {
             int at = light * SPAN_FLOATS;
@@ -89,8 +95,12 @@ final class LightTiles {
         }
     }
 
-    /** Sets the grid's rectangle to hold every light's that does not reach round the camera, within the bounds. */
-    private void frame() {
+    /**
+     * Sets the grid's rectangle to hold every light's that does not reach round the camera, within the bounds and the
+     * screen's rectangle where that is known: a light reaching past the screen is listed in its edge tiles, where a
+     * pixel past the rectangle looks it up.
+     */
+    private void frame(ScreenBounds screen) {
         leastX = Float.POSITIVE_INFINITY;
         leastY = Float.POSITIVE_INFINITY;
         mostX = Float.NEGATIVE_INFINITY;
@@ -110,10 +120,11 @@ final class LightTiles {
             mostX = DEFAULT_SLOPE;
             mostY = DEFAULT_SLOPE;
         }
-        leastX = Math.max(leastX, -MOST_SLOPE);
-        leastY = Math.max(leastY, -MOST_SLOPE);
-        mostX = Math.max(Math.min(mostX, MOST_SLOPE), leastX + LEAST_SPAN);
-        mostY = Math.max(Math.min(mostY, MOST_SLOPE), leastY + LEAST_SPAN);
+        boolean held = screen != null && screen.known();
+        leastX = Math.max(leastX, held ? screen.leastX() : -MOST_SLOPE);
+        leastY = Math.max(leastY, held ? screen.leastY() : -MOST_SLOPE);
+        mostX = Math.max(Math.min(mostX, held ? screen.mostX() : MOST_SLOPE), leastX + LEAST_SPAN);
+        mostY = Math.max(Math.min(mostY, held ? screen.mostY() : MOST_SLOPE), leastY + LEAST_SPAN);
     }
 
     /** The column a slope across falls in, held to the grid. */

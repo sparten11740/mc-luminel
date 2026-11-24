@@ -165,10 +165,21 @@ vec3 toNearest(int light, Lit lit) {
     return toStart + along * luminelAlongStretch(toStart, along, dot(along, along));
 }
 
+// Whether a pixel lies at or past a light's reach from its stretch's nearest point, distanceSquared given the squared
+// distance: its falloff, and so all it delivers, is nothing there, so its shading need not be worked out.
+bool pastReach(int light, Lit lit, out float distanceSquared) {
+    vec3 toLight = toNearest(light, lit);
+    distanceSquared = dot(toLight, toLight);
+    return distanceSquared >= Lights[light * 4].w * Lights[light * 4].w;
+}
+
 // How much of each channel of its colour, colour at the pixel (colourAt), a light delivers to a pixel before the
 // surface's colour: its shading and cone, dimmed by its shadows and turned by glass, read only where it gives
-// something; distanceSquared is given the squared distance to its stretch.
+// something, and nothing past its reach; distanceSquared is given the squared distance to its stretch.
 vec3 delivery(int light, Lit lit, vec3 colour, out float distanceSquared) {
+    if (pastReach(light, lit, distanceSquared)) {
+        return vec3(0.0);
+    }
 #ifdef TRANSLUCENT
     // Light passes through a translucent surface, so it is lit from behind as from before.
     vec3 normal = dot(lit.normal, toNearest(light, lit)) < 0.0 ? -lit.normal : lit.normal;
@@ -189,6 +200,9 @@ vec3 delivery(int light, Lit lit, vec3 colour, out float distanceSquared) {
 // a light fainter than a byte for seen, and such a light may still recolour its blocks' share (reachStandIn).
 vec3 deliverySeen(int light, Lit lit, out float distanceSquared, out vec3 seen) {
     seen = vec3(-1.0);
+    if (pastReach(light, lit, distanceSquared)) {
+        return vec3(0.0);
+    }
     float share = luminelShadeInConeMeasured(lit.position, lit.normal, Lights[light * 4], Lights[light * 4 + 1],
         vec4(1.0), Lights[light * 4 + 3], distanceSquared).r;
     if (share <= 0.0) {

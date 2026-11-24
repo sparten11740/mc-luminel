@@ -24,6 +24,9 @@ class TiledLightsTest {
     private static final int LISTED = 16;
     private static final int TILES = 32;
 
+    /** A screen no projection has told, so the grid is laid as wide as the lights reach. */
+    private static final ScreenBounds UNKNOWN = new ScreenBounds();
+
     private final TiledLights tiled = new TiledLights();
 
     @Test
@@ -31,7 +34,7 @@ class TiledLightsTest {
         tiled.clear();
         LightVolume left = listed(new Vector3f(-20, 0, -30), 4);
         LightVolume right = listed(new Vector3f(20, 0, -30), 4);
-        tiled.lay();
+        tiled.lay(UNKNOWN);
         assertEquals(List.of(0), lightsAt(middleX(left), 0F));
         assertEquals(List.of(1), lightsAt(middleX(right), 0F));
         assertEquals(List.of(), lightsAt(0F, 0F), "between them, where neither reaches");
@@ -43,7 +46,7 @@ class TiledLightsTest {
         listed(new Vector3f(-20, 3, -30), 4);
         LightVolume light = listed(new Vector3f(4, -2, -25), 7);
         listed(new Vector3f(9, 9, -40), 5);
-        tiled.lay();
+        tiled.lay(UNKNOWN);
         for (int step = 0; step <= 100; step++) {
             float x = light.leastX() + (light.mostX() - light.leastX()) * step / 100F;
             float y = light.leastY() + (light.mostY() - light.leastY()) * (100 - step) / 100F;
@@ -57,7 +60,7 @@ class TiledLightsTest {
         tiled.addRoundCamera();
         tiled.addRoundCamera();
         LightVolume ahead = listed(new Vector3f(0, 0, -30), 4);
-        tiled.lay();
+        tiled.lay(UNKNOWN);
         assertEquals(3, tiled.lights());
         assertEquals(List.of(2), lightsAt(middleX(ahead), 0F), "the third in the lights' block");
         assertEquals(2, frame().getInt(TILES + 8), "two lights reach round the camera");
@@ -71,7 +74,7 @@ class TiledLightsTest {
         for (int light = 0; light < LightBlocks.MAX_LIGHTS; light++) {
             listed(new Vector3f(0, 0, -30), 6);
         }
-        tiled.lay();
+        tiled.lay(UNKNOWN);
         List<Integer> found = lightsAt(0F, 0F);
         assertEquals(LightBlocks.MAX_LIGHTS, found.size());
         assertEquals(LightBlocks.MAX_LIGHTS - 1, found.get(LightBlocks.MAX_LIGHTS - 1), "the last fits a byte");
@@ -82,7 +85,7 @@ class TiledLightsTest {
         tiled.clear();
         LightVolume near = listed(new Vector3f(-3, 0, -20), 4);
         LightVolume far = listed(new Vector3f(6, 2, -40), 8);
-        tiled.lay();
+        tiled.lay(UNKNOWN);
         ByteBuffer quad = quad();
         assertEquals(Math.min(near.leastX(), far.leastX()), quad.getFloat(0), CLOSE);
         assertEquals(Math.min(near.leastY(), far.leastY()), quad.getFloat(4), CLOSE);
@@ -97,12 +100,12 @@ class TiledLightsTest {
     void aPixelOutsideEveryListedLightLooksNothingUp() {
         tiled.clear();
         LightVolume only = listed(new Vector3f(0, 0, -30), 4);
-        tiled.lay();
+        tiled.lay(UNKNOWN);
         assertTrue(withinListed(0F, 0F));
         assertFalse(withinListed(only.mostX() + 0.01F, 0F));
         tiled.clear();
         tiled.addRoundCamera();
-        tiled.lay();
+        tiled.lay(UNKNOWN);
         assertFalse(withinListed(0F, 0F), "no light is listed at all");
     }
 
@@ -110,7 +113,7 @@ class TiledLightsTest {
     void theTextureIsWrittenInWholeRows() {
         tiled.clear();
         listed(new Vector3f(0, 0, -30), 4);
-        tiled.lay();
+        tiled.lay(UNKNOWN);
         ByteBuffer texels = ByteBuffer.allocateDirect(TiledLights.BYTES);
         int rows = tiled.writeTexture(texels);
         assertEquals(rows * TiledLights.WIDTH * TiledLights.TEXEL_BYTES, texels.position());

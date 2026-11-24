@@ -64,9 +64,9 @@ public final class TiledLights {
         depth = Math.max(depth, volume.depth());
     }
 
-    /** Lists each light in the tiles it reaches, once every light is added. */
-    public void lay() {
-        tiles.lay();
+    /** Lists each light in the tiles it reaches, once every light is added, over the screen where it is known. */
+    public void lay(ScreenBounds screen) {
+        tiles.lay(screen);
     }
 
     /** How many of the lights added reach round the camera, the only ones that may reach the eye. */

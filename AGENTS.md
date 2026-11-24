@@ -54,7 +54,9 @@ the build: change the example and its copy together, and the guide's prose with 
   quads as far off in the order added, the cap still keeping the first added, the overlay quads among themselves), the
   frame's pick of a backend
   (made before the level, kept as the frame is drawn), leases, ranking (the best found without ranking them all, as a
-  full sort ranks them),
+  full sort ranks them), the screen from the projection the level is drawn through (its slopes, a light wholly past
+  a side left out and none reaching in, a view rolled as a hurt camera tilts it and one bobbed) and the tiles laid
+  over it (a light past it listed in the edge tiles),
   each owner's cap (past 4,096 its farthest set aside whatever order they came in, a light placed later in play if
   nearer than the farthest kept, the nearest back as the camera moves; past 65,536 refused), the cap with fades, what
   a frame and a tick cost with 1,024 to 16,384 lights placed and a choice of the nearest with up to 65,536 (printed,
@@ -962,11 +964,15 @@ the build: change the example and its copy together, and the guide's prose with 
   `lights/BlockCells` packs the blocks the registry and it hand each other;
   `render/LightVolume` the part of the screen a light reaches, worked out as view-space slopes without the projection,
   a spot light's held by its cone where that is smaller than its reach,
-  `render/TiledLights` the frame's lights laid out for the one quad they are drawn with (those reaching round the
-  camera first, the others listed tile by tile of the view, 32 by 18 tiles, in a texture a pixel looks its tile up
-  in), `render/SectionSlots` what every grid of sections shares (a slot a section, of bytes, read or waiting, its
-  changes counted, read within a budget a frame in its layout's order, then one section again a frame as a safety net,
-  and the section constants), `render/SectionWindow` the layout of the window of 8 by 8 by 8 sections round the camera
+  `render/TiledLights` the frame's lights laid out for the one quad they are drawn with (those reaching round the camera
+  first, the others listed tile by tile of the view, 32 by 18 tiles laid over the screen, a light reaching past it
+  listed in the edge tiles, in a texture a pixel looks its tile up in), `render/ScreenBounds` what the screen shows this
+  frame, from the projection the level is drawn through (`DepthGpu.levelProjection`, view bobbing, a hurt camera's tilt
+  and the screen's warping in it): its side planes, a light wholly past one of which `LightBlocks` leaves out, and the
+  slopes it spans, a fiftieth wider each side, which the tiles are held to, `render/SectionSlots` what every grid of
+  sections shares (a slot a section, of bytes, read or waiting, its changes counted, read within a budget a frame in its
+  layout's order, then one section again a frame as a safety net, and the section constants), `render/SectionWindow` the
+  layout of the window of 8 by 8 by 8 sections round the camera
   the grids and the block lights keep, reused round like a torus and read nearest first, `render/KeptWhileNeeded`
   what keeps a grid half a minute after the last frame that needed it, `render/OcclusionGrid` the blocks that stop
   light round the camera, one bit a block in that window, read within half a millisecond a frame, each slot noting
@@ -1077,7 +1083,9 @@ the build: change the example and its copy together, and the guide's prose with 
   `render/ParticleLights` may hand Luminel's particle shader; every tree's `mixin/HandDrawMixin`, the start and end
   of the game's drawing of the first-person hand and, from 26.1, the lightmap the game renderer gives out, and up to
   1.21.11 `mixin/HandLightmapMixin`, the lightmap the light texture gives out or turns on, which `render/HandLight`
-  may swap for the hand's). Nothing outside `platform/` names a loader.
+  may swap for the hand's; from 1.21.11 `mixin/LevelProjectionMixin`, the projection the level is drawn through, as
+  the game writes it for the GPU, for `render/LevelProjection`, as 1.21.1's `RenderSystem` still holds it). Nothing
+  outside `platform/` names a loader.
 - `luminel/src/<tree>/java/dev/luminel`: what only a range of versions has, kept thin, the same classes in each tree:
   `Backends` the backends the client starts with, the shader-pack backend first, `render/Occluders` which
   blocks stop light (a full opaque cube, or one the game's light cannot pass, as tinted glass; 1.21.1 asks the block's
@@ -1186,7 +1194,8 @@ the build: change the example and its copy together, and the guide's prose with 
   `_composite`,
   with `depth_lights_room.glsl` for the
   blocks' room and `LUMINEL_SHIP_SHADOWS`). The body lights each pixel from its depth: it tries the lights round the
-  camera and those its tile lists, takes its normal from its neighbours (`luminelNormal`) and turns it to the world
+  camera and those its tile lists, one whose reach it lies past costing its nearest point alone (`pastReach`), takes
+  its normal from its neighbours (`luminelNormal`) and turns it to the world
   axis nearest it where it lies within the depth's noise of one (`luminelFaceNormal`: wholly within 3 degrees and not
   past 10, those growing farther off to 1.5 and 5 times the most a 24-bit depth's step tilts it, at most to 15 and
   25 degrees; within 48 blocks
@@ -1335,8 +1344,10 @@ the build: change the example and its copy together, and the guide's prose with 
 - **Cost.** A frame's quads from mods are at most 8,192, in a buffer made only once a corner comes, sorted back to front
   on the CPU (0.20 ms at the cap, 0.01 at 256, in any order), each corner then pulled toward the camera, a square root
   and a few multiplies, and drawn in one pass with one call, none in a frame without quads. The pass runs once a frame,
-  only when lights are placed, over at most `LightBlocks.MAX_LIGHTS`; a pixel rebuilds its position and normal once and
-  tries only the lights round the camera and those of its tile (past four million pixels a quarter of the
+  only when lights are placed, over at most `LightBlocks.MAX_LIGHTS`, those wholly past the screen's sides left out;
+  a pixel rebuilds its position and normal once and tries only the lights round the camera and those of its tile, the
+  tiles laid over the screen, a light whose reach it lies past costing its nearest point alone (past four million
+  pixels a quarter of the
   pixels shade, into a target of half the size, and a second quad gives a kept pixel its colour from its own texel and
   any other from the up to four kept round it, taking its normal from its position's derivatives across its quad of
   pixels and reading their texels and depths, shading whole only a pixel none of which lies on its surface (at most

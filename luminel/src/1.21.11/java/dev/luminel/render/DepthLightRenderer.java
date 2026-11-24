@@ -26,6 +26,7 @@ import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MappableRingBuffer;
 import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 //? if <26.2 {
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.textures.TextureFormat;
@@ -239,6 +240,12 @@ public final class DepthLightRenderer implements DepthGpu {
         return 1F;
         //?} else
         /*return 0F;*/
+    }
+
+    /** As the loader's mixin hands it over ({@link LevelProjection}), the game keeping it on the GPU alone. */
+    @Override
+    public Matrix4fc levelProjection() {
+        return LevelProjection.current();
     }
 
     /** OpenGL's depth runs -1..1 before 26.2; from 26.2 the device says, as Vulkan's runs zero to one. */
