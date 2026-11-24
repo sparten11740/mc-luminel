@@ -16,9 +16,9 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
- * Where 1.21.1's plain OpenGL renderer asks the driver anything, read from its sources: a question makes the CPU wait
- * for the driver's thread on NVIDIA's threaded driver, so none is asked in a lit frame but once a moment, as a shader
- * loads or a texture changes, or in a frame the pass's timer times.
+ * Where 1.21.1's plain OpenGL renderer and its pass timer ask the driver anything, read from their sources: a question
+ * makes the CPU wait for the driver's thread on NVIDIA's threaded driver, so none is asked in a lit frame but once a
+ * moment, as a shader loads or a texture changes, or in a frame the pass's timer times.
  */
 class DriverQuestionsTest {
     /** A call that asks the driver for an answer. */
@@ -33,15 +33,19 @@ class DriverQuestionsTest {
         "DepthLightRenderer.java", Set.of("ready", "complete", "depthLike", "bindOverTranslucents"),
         // As a shader loads, and blockIndices once a program.
         "LightShaders.java", Set.of("fits", "blockIndices", "logWhatVeilWarnsOf", "passedOverByVeil"),
-        // begin, collect: a timed frame, a query three frames old; settle, wakeUpTarget: on macOS while read.
-        "PassTimer.java", Set.of("begin", "collect", "settle", "wakeUpTarget"),
+        // The shared timer 1.21.1 runs. findClock: once; written and the reads: a query three frames old;
+        // timerQueryOpen: a timed frame, only where the driver keeps no timestamps (macOS while read).
+        "GlPassTimer.java", Set.of("findClock", "written", "betweenTimestamps", "timerQueryResult", "timerQueryOpen"),
+        // run, target: on macOS while read.
+        "TimerWakeUp.java", Set.of("run", "target"),
         // As the main depth texture's id changes.
         "VeilLights.java", Set.of("depthFormat"));
 
     @Test
     void theDriverIsAskedOnlyWhereItMayBe() throws IOException {
         Path tree = Path.of(System.getProperty("luminel.oldTree"));
-        List<String> asked = new ArrayList<>();
+        List<String> asked = new ArrayList<>(questionsOutsidePermitted(Path.of(System.getProperty("luminel.sources"),
+            "main/java/dev/luminel/render/GlPassTimer.java")));
         try (Stream<Path> sources = Files.walk(tree)) {
             for (Path source : sources.filter(path -> path.toString().endsWith(".java")).toList()) {
                 asked.addAll(questionsOutsidePermitted(source));

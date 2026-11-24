@@ -49,8 +49,9 @@ public final class DepthLightRenderer implements DepthGpu {
     /** The bytes of an RGBA8 texel, by which rows of texels are packed. */
     private static final int TEXEL_BYTES = 4;
 
-    private final PassTimer timer = new PassTimer(PassTimes.PASS);
-    private final PassTimer translucentTimer = new PassTimer(PassTimes.TRANSLUCENTS);
+    private final TimerWakeUp wakeUp = new TimerWakeUp();
+    private final PassClock timer = new GlPassTimer(PassTimes.PASS, wakeUp);
+    private final PassClock translucentTimer = new GlPassTimer(PassTimes.TRANSLUCENTS, wakeUp);
     /** The GL uniform buffer of each block, by its ordinal, made as it is first written; 0 until then. */
     private final int[] uniforms = new int[Block.values().length];
     /** The vertex array the quad is drawn with, holding no vertices; 0 until first drawn. */

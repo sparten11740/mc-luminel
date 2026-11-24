@@ -1050,9 +1050,13 @@ the build: change the example and its copy together, and the guide's prose with 
   the millisecond (volumes missing first, then lights in the world's ship volumes, then the nearest), a light aboard not
   shown until its ship volume is ready, and its entry in a fifth block, at most 128 a frame, the nearest lights',
   holding a matrix composed each frame in doubles from the ship's pose that takes a place from the camera's block to the
-  ship volume's cells; `render/PassTimes` the pass's GPU times the status reports, and `render/PassTiming` when they
-  are taken (a plain timer query, the GPU never made to wait, but on macOS's OpenGL, whose queries misread a busy or
-  idle GPU: there only while the status or the debug screen reads them, on a settled GPU); for the shader-pack contract
+  ship volume's cells; `render/PassTimes` the pass's GPU times the status reports, `render/GlPassTimer` the clock of
+  every OpenGL device before 26.2 (a timestamp either side of the pass, which runs beside the timer query the game
+  opens round each frame while the debug screen shows the GPU's use; where the driver keeps no timestamps, as macOS's,
+  a timer query, in a frame no other has one open; untimed only where it has neither), with the tree's
+  `render/TimerWakeUp`, and `render/PassTiming` when they are taken (as the pass runs, the GPU never made to wait, but
+  on macOS's OpenGL, whose timer queries misread a busy or idle GPU: there only while the status or the debug screen
+  reads them, on a settled GPU woken by a pixel to clear); for the shader-pack contract
   `render/ShaderPackBackend` (`shaderpack`, available while the pack in use declares the contract: it draws nothing
   itself, but writes each frame's lights, before the level is drawn, into the texture the pack reads),
   `render/ShaderPackLights`, what the texture holds (RGBA8, a word a texel: header, lights, tiles), `render/LightTiles`
@@ -1137,7 +1141,7 @@ the build: change the example and its copy together, and the guide's prose with 
   from 26.2; before, the API naming no such format, a texture OpenGL makes, handed to it as one of its own, never copied
   or read back, as the API takes it for RGBA8; a device refusing it, as one wrapping the game's may, leaves the first
   pass at full for the session, said once in the log and by the status), and
-  `render/QueryPassTimer` and `render/TimestampPassTimer` the pass's clock before and from 26.2. The pass goes on
+  `render/TimestampPassTimer` the pass's clock from 26.2 (before, the shared `GlPassTimer`). The pass goes on
   after the opaque terrain and entities, and the second pass follows the translucent terrain (NeoForge
   `AfterTranslucentBlocks`; Fabric `END_MAIN` on 1.21.11, `AFTER_TRANSLUCENT_TERRAIN` from 26.1), its depth copied at
   the first. 26.3's main pass is one render pass that no other may open inside of, so no event serves there:

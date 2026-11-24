@@ -73,8 +73,9 @@ public final class DepthLightRenderer implements DepthGpu {
     private final Map<Block, GpuBuffer> uniforms = new EnumMap<>(Block.class);
     *///?}
     //? if <26.2 {
-    private final PassClock timer = new QueryPassTimer(PassTimes.PASS);
-    private final PassClock translucentTimer = new QueryPassTimer(PassTimes.TRANSLUCENTS);
+    private final TimerWakeUp wakeUp = new TimerWakeUp();
+    private final PassClock timer = new GlPassTimer(PassTimes.PASS, wakeUp);
+    private final PassClock translucentTimer = new GlPassTimer(PassTimes.TRANSLUCENTS, wakeUp);
     //?} else {
     /*private final PassClock timer = new TimestampPassTimer(PassTimes.PASS);
     private final PassClock translucentTimer = new TimestampPassTimer(PassTimes.TRANSLUCENTS);

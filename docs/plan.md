@@ -1742,7 +1742,7 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   turning to face one never shows it fading in), then by priority and contribution, caps at 256 (a 16 KB uniform block,
   which every target guarantees) and fades. Budgets at 1080p, by the GPU timer: 16 lights within 0.3 ms, 64 within 1 ms,
   256 within 3 ms. Measured (15 November, M1 Max, macOS OpenGL, the dev client's window about 1708 pixels wide, by the
-  pass's timer, which times a frame every quarter of a second on a settled GPU (`render.PassTimer`), its average over
+  pass's timer, which times a frame every quarter of a second on a settled GPU (`render.GlPassTimer`), its average over
   the frames timed; the GPU is settled only on macOS's OpenGL and only while the times are read, as a player must
   never pay for the measurement (`render.PassTiming`, 18 November); `/luminel grid` lights of reach 8 four blocks
   apart at eye height on a superflat world, seen from 48
