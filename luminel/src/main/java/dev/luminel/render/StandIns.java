@@ -87,6 +87,8 @@ public final class StandIns {
          */
         final LongOpenHashSet unlit = new LongOpenHashSet();
         boolean lit;
+        /** The chunk columns its light reaches whose light no working out of it has had yet, which the light lacks. */
+        LongOpenHashSet unknown = new LongOpenHashSet();
 
         Cluster(long[] blocks) {
             this.blocks = blocks;
@@ -148,6 +150,39 @@ public final class StandIns {
             for (Cluster old : before) {
                 Arrays.stream(old.blocks).filter(own::contains).forEach(into::add);
             }
+        }
+
+        /**
+         * Takes its light as worked out anew ({@code lowered}, by section, in {@code sections}, of {@code count}
+         * blocks), keeping the light shown in each chunk column that work lacked but the light shown knew, so that a
+         * column whose light comes after is lowered from the frame the first grid holds that light.
+         */
+        void take(Long2ObjectOpenHashMap<int[]> lowered, LongOpenHashSet sections, int count) {
+            LongOpenHashSet stillUnknown = new LongOpenHashSet(unlit);
+            int kept = 0;
+            if (this.lowered != null) {
+                kept = keepKnown(lowered, sections);
+                stillUnknown.retainAll(unknown);
+            }
+            unknown = stillUnknown;
+            this.lowered = lowered;
+            loweredSections = sections;
+            loweredBlocks = count + kept;
+        }
+
+        /** Puts the light shown in each column the work lacked but that light knew into the work's; how many blocks. */
+        private int keepKnown(Long2ObjectOpenHashMap<int[]> lowered, LongOpenHashSet sections) {
+            int kept = 0;
+            for (Long2ObjectOpenHashMap.Entry<int[]> section : this.lowered.long2ObjectEntrySet()) {
+                long key = section.getLongKey();
+                long column = BlockCells.of(BlockCells.x(key), 0, BlockCells.z(key));
+                if (unlit.contains(column) && !unknown.contains(column) && !lowered.containsKey(key)) {
+                    lowered.put(key, section.getValue());
+                    sections.add(key);
+                    kept += section.getValue().length;
+                }
+            }
+            return kept;
         }
 
         /** Adds the clusters whose light to show for it: itself once worked out, until then those it replaced. */
@@ -591,9 +626,7 @@ public final class StandIns {
             return;
         }
         Long2ByteMap without = light.lowered();
-        working.lowered = bySection(without);
-        working.loweredBlocks = without.size();
-        working.loweredSections = light.loweredSections();
+        working.take(bySection(without), light.loweredSections(), without.size());
         working.before = List.of();
         working.finishedAt = now;
         working = null;

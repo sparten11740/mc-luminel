@@ -47,7 +47,8 @@ the build: change the example and its copy together, and the guide's prose with 
   its blocks over gradually from the frame that texture holds them without them, a cluster whose blocks go out of
   range kept with its light and take-over, half a minute at most and the nearest up to 256 blocks, and taken over as
   far as it was from the frame it is back while the first grid reads its sections again, one worked out before a chunk
-  its light reaches had its light worked out again as that comes), whether each
+  its light reaches had its light worked out again as that comes, and one worked out again while a chunk lacks its
+  light keeping the light it showed there), whether each
   light is drawn and at what fade (the frame's own, worked out by the game's timer before the frame's lights are
   chosen, as a mod's renderer asks), the moment after the lights as mods are told of it (in the order handed over,
   one that throws dropped and its handle saying so, and none of its quads drawn, one removed no longer called, a quad
@@ -980,9 +981,10 @@ the build: change the example and its copy together, and the guide's prose with 
   meanwhile, again when its blocks change, and when the game's light changes within 15 blocks of them or a chunk
   arrives there but then at most twice a second, its blocks looked at again in the next frame as a chunk holding one
   arrives with its light (`render/LightRules`, watched each frame, as the client takes a chunk's light after it), a
-  cluster worked out while a chunk its light reaches lacked its light worked out again, unrested, as that comes, a
-  cluster whose blocks go out of range kept with its light and how long they had been taken over, half a minute at
-  most and the nearest the camera up to 256 blocks in all, so that back in range it stands in at once,
+  cluster worked out while a chunk its light reaches lacked its light worked out again, unrested, as that comes,
+  keeping meanwhile the light it showed in each such chunk it had the light of before, a cluster whose blocks go out
+  of range kept with its light and how long they had been taken over, half a minute at most and the nearest the camera
+  up to 256 blocks in all, so that back in range it stands in at once,
   and how far a light has taken its blocks over (`takenOver`: over 150 ms from the frame the second texture first holds
   every section its cluster's light changed without them, or, back in range, as far as they had been from the frame
   they are back), which `Frame.standInShare` times the light's fade;

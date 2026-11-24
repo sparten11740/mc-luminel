@@ -11,6 +11,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.LongSupplier;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -18,7 +19,8 @@ import org.junit.jupiter.api.Test;
  * nearest first up to the most, each cluster worked out once and again only once a change near it has rested; the
  * second texture taking each section the first grid uploads in the same frame, lowered, and handed over once every slot
  * is written; a light takes its blocks over gradually from the frame that texture holds their sections without them;
- * blocks beyond the grid or the most are out of range, their clusters kept a while with their light and take-over.
+ * blocks beyond the grid or the most are out of range, their clusters kept a while with their light and take-over; a
+ * cluster worked out again while a chunk lacks its light keeps the light it showed there.
  */
 class StandInsKeptTest {
     private static final long LAMP = BlockCells.of(8, 8, 8);
@@ -55,10 +57,16 @@ class StandInsKeptTest {
     private boolean readLamps = true;
     /** The time a frame's first grid may spend reading, by the tests' clock, which stands still within a frame. */
     private long readBudget = Long.MAX_VALUE / 2;
+    /** The clock the stand-ins work clusters out by: the frames', or one a millisecond on at each look, to be slow. */
+    private LongSupplier workClock = () -> now;
+    private long workTime;
 
     private final StandIns.Level level = new StandIns.Level() {
         @Override
         public int stored(int x, int y, int z) {
+            if (!loaded(x, z)) {
+                return 0;
+            }
             int most = 0;
             for (Map.Entry<Long, Integer> lamp : lamps.entrySet()) {
                 long at = lamp.getKey();
@@ -95,7 +103,7 @@ class StandInsKeptTest {
             now += FRAME_NANOS;
             first.follow(cameraX, 8.5, 8.5);
             first.update(this::readLevel, readBudget, () -> now);
-            standIns.frame(candidates, version, level, cameraX, 8.5, 8.5, now, () -> now);
+            standIns.frame(candidates, version, level, cameraX, 8.5, 8.5, now, workClock);
             if (uploading) {
                 upload();
             }
@@ -350,6 +358,28 @@ class StandInsKeptTest {
         assertEquals(2, standIns.workedOut(), "worked out again as that light came, not once a rest is over");
         frames(100);
         assertEquals(2, standIns.workedOut(), "and no more");
+    }
+
+    @Test
+    void aClusterWorkedOutAgainWhileAColumnLacksItsLightKeepsTheLightItShowedThere() {
+        candidates(LAMP);
+        frames(WHOLE);
+        unlitFrom = SectionSlots.SECTION_BLOCKS;
+        first.chunkLeft(1, 0);
+        standIns.lightChanged(0, 0, 0);
+        frames((int) (StandIns.REST_NANOS / FRAME_NANOS) + 2);
+        assertEquals(2, standIns.workedOut(), "worked out again as the game's light round it changed, the chunk east of"
+            + " it gone");
+        unlitFrom = Integer.MAX_VALUE;
+        first.chunkArrived(1, 0);
+        workClock = () -> workTime += StandIns.WORK_NANOS;
+        frames(1);
+        assertEquals(2, standIns.workedOut(), "being worked out again as that chunk's light comes");
+        List<Integer> east = List.of(GameLightGrid.textureX(1), GameLightGrid.textureY(0, 0));
+        int block = SectionSlots.inSection(16, 8, 8);
+        assertEquals(4, GameLightGrid.blockLight(firstTexture.get(east)[block]), "the lamp's light there, come back");
+        assertEquals(0, GameLightGrid.blockLight(secondTexture.get(east)[block]), "lowered from the frame it is shown"
+            + " by the light worked out while that chunk was there");
     }
 
     @Test
