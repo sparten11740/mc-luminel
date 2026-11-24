@@ -495,7 +495,10 @@ the build: change the example and its copy together, and the guide's prose with 
   204 the first tick back, a three-tick ramp), away for seven ticks more while the blocks waited half a second to be
   looked at again; looked at as the chunk came, for nine, the chunk's light coming after it; and on 1.21.1, the next
   chunk's light coming after the cluster was worked out, the spot past the end held its blocks' warm green ten ticks
-  (157 93 121 against 154 81 116). It reports, from `luminel:watch`'s `grids`, the frame the first texture held every
+  (157 93 121 against 154 81 116). On 1.21.1 the jump away still fails now and then on its first tick or two back,
+  the pad's green 100 to 124 against 79 settled and the spot beside red up to 179 against 171 alone, the blocks' warm
+  light under the strip (5 of 10 plays on 24 November, before the sky path as after it). It reports, from
+  `luminel:watch`'s `grids`, the frame the first texture held every
   section back and the second was handed over. Last it walks the camera half a block a tick from 100 blocks past the
   east end of a run of ten such pieces, five blocks each, past the grid's 48 so it sees the moon drain from each spot
   over the grid's fade from 48 to 40 blocks, to 8 past it, the run coming into the window a section at a
@@ -1371,7 +1374,9 @@ the build: change the example and its copy together, and the guide's prose with 
   in, the first pass is the sky path's, the sky's light yielding to the lights, a lit pixel reading the lightmap at
   sky level 0 at its four corners where its face holds sky light: on 1.21.11 at 64 and 256 points 0.63 to 0.64 of the
   stand-in shader's time at the dev window, from over the lights and from the eye, and 0.68 to 0.74 at 3400 by 1964,
-  where the plain shader takes 0.51 to 0.52 and 0.62 to 0.66 (docs/checks.md). With a light standing in it is the
+  where the plain shader takes 0.51 to 0.52 and 0.62 to 0.66, on 1.21.1 0.63 to 0.65 and 0.68 to 0.72; and from the
+  eye among 256 points, the lights past the screen left out and those out of reach let go at once, 0.54 of that again
+  at the dev window and 0.65 at 3400 by 1964 (docs/checks.md). With a light standing in it is the
   stand-in shader's. Where the texture holds no sky light, as deep underground, the plain shader draws. With Fabulous
   graphics on 1.21.11 the items' target is copied and the quad drawn into it once more (read in place, a mod's overlay
   over water went unshown in some plays, for a reason not known), a pixel it holds no item in leaving after one texel

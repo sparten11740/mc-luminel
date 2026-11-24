@@ -2949,3 +2949,86 @@ read: `strength` the pad +59 against the closed floor's +64; `turned-entity` the
 176 162 160 and 16 alone; `entity-lights` the held soul torch's blue over red 81 against 47. `steady`, in the closed
 room, held its red at 131 as the cyan came up; `level-change`, its pad shut in and the yield on, read blue over red 1
 without the torch and 44 with it before the trip to the nether and back from it.
+
+## The sky path and the lights a pixel tries, 24 Nov 2026
+
+The cost scan of 23 November (on the branch it was read on) found two things to change: every lit frame under open
+sky was drawn by the stand-in shader for the moon's yield, which the plain shader drew in half the time; and a pixel
+tried every light within reach of the plane through the eye, its shading worked out before its falloff said it gave
+nothing (docs/plan.md 5, "The sky path" and "A pixel tries only the lights that can reach it"). Read with that scan's
+scenes and timing (a flat world at midnight under open sky, `luminel:grid N 4 8` on a white pad, seen from 20 blocks
+over the lights and from the player's eye looking north, at the dev window, 1708 by 960 pixels, and at
+`luminel:window 1700 1000`, 3400 by 1964, where half the resolution is on; 10 s untimed, then 15 s of timed frames,
+the pass's GPU time by macOS's timer on a settled GPU), each client alone on the machine behind the shared lock.
+
+The sky path draws such a frame to the bit as the stand-in shader did. On 1.21.11 NeoForge the middle of the frame was
+read pixel by pixel at the frame's own resolution, three times by each shader in turn: on the pad round a pillar under a
+red and a blue point, a green strip lying on the pad and a white spot aimed down, none of 655,872 pixels differed at the
+dev window (854 by 768 of it) and none of 801,720 at 3400 by 1964 (1020 by 786), at full and at half the resolution, and
+every frame by either shader matched the one before it. The scan's 64 points seen from 20 up read alike within the
+player's own movement under the camera (136 to 166 pixels moved by up to 57 from frame to frame by the same shader, 136
+to 168 by up to 56 from one shader to the other); the wall gradient's run over its four light blocks, not standing in,
+within their flicker (up to 5 in every pixel from frame to frame by either shader, and in one pair of frames whose
+flicker matched, none of 655,872 apart). Against that, adding each light's boosted light one by one, as the plain shader
+does, moved 10,458 of the pad's pixels by 1 (1.6%) and 41,157 of 801,720 at the larger window, the closed form's
+rounding against the loop's; and the plain shader, the moon kept whole, 373,485 by up to 59. `sky-path` holds it so in
+every run.
+
+The pass, ms, the mean of three rounds back to back (each round's range), on 1.21.11 NeoForge, with each setting held
+by `luminel:skypath` (the loop and the plain shader by a scratch build not kept):
+
+| Scene | Stand-in shader | Sky path | Each light added in turn | Plain shader |
+|---|---|---|---|---|
+| 1708 by 960, 64 points | 4.76 (4.67 to 4.83) | 3.02 (3.00 to 3.04), 0.63 | 2.71, 0.57 | 2.45, 0.51 |
+| 1708 by 960, 256 points | 8.57 (8.48 to 8.63) | 5.42 (5.39 to 5.45), 0.63 | 4.82, 0.56 | 4.45, 0.52 |
+| 1708 by 960, 64 points, eye | 4.49 (4.47 to 4.50) | 2.87 (2.86 to 2.88), 0.64 | | |
+| 1708 by 960, 256 points, eye | 7.84 (7.81 to 7.87) | 4.93 (4.92 to 4.94), 0.63 | 4.62, 0.59 | |
+| 3400 by 1964, 64 points | 7.30 (7.26 to 7.32) | 5.37 (5.34 to 5.38), 0.74 | 4.99, 0.68 | 4.84, 0.66 |
+| 3400 by 1964, 256 points | 11.38 (11.37 to 11.40) | 7.93 (7.92 to 7.93), 0.70 | 7.31, 0.64 | 7.08, 0.62 |
+| 3400 by 1964, 64 points, eye | 6.06 (6.05 to 6.08) | 4.27 (4.25 to 4.28), 0.70 | | |
+| 3400 by 1964, 256 points, eye | 9.58 (9.56 to 9.59) | 6.50 (6.49 to 6.50), 0.68 | 6.13, 0.64 | |
+
+The frames a second rose from 113 to 181 at 256 points at the dev window and from 78 to 111 at the larger.
+
+On 1.21.1 NeoForge both commits were read in turn, each round a client of its own, the commit of the sky path
+alone (A) and with the lights a pixel tries (B), A B, B A, A B; in A the stand-in shader held by `luminel:skypath
+standin` and not, in B the sky path and the stand-in shader at 256 points. The pass, ms, three rounds, and against
+the stand-in shader in A (before both) and against A's own (each round's ratio, its range):
+
+| Scene | A, stand-in shader | A, sky path | B, sky path | B, stand-in shader |
+|---|---|---|---|---|
+| 1708 by 960, 64 points | 4.58 (4.52 to 4.68) | 2.97, 0.65 | 2.67, 0.90 of A's | |
+| 1708 by 960, 256 points | 8.43 (8.40 to 8.47) | 5.39, 0.64 | 4.29, 0.80 of A's | 7.33, 0.87 of A's |
+| 1708 by 960, 64 points, eye | 4.32 (4.29 to 4.34) | 2.77, 0.64 | 2.02, 0.73 of A's | |
+| 1708 by 960, 256 points, eye | 7.59 (7.59 to 7.59) | 4.78, 0.63 | 2.58, 0.54 of A's | 4.47, 0.59 of A's |
+| 3400 by 1964, 64 points | 7.03 (7.00 to 7.05) | 5.06, 0.72 | 4.84, 0.96 of A's | |
+| 3400 by 1964, 256 points | 11.18 (11.16 to 11.24) | 7.77, 0.70 | 6.66, 0.86 of A's | 9.90, 0.88 of A's |
+| 3400 by 1964, 64 points, eye | 5.78 (5.66 to 5.90) | 3.98, 0.69 | 3.31, 0.83 of A's | |
+| 3400 by 1964, 256 points, eye | 9.12 (9.11 to 9.13) | 6.20, 0.68 | 4.01, 0.65 of A's | 5.96, 0.65 of A's |
+
+Together, from the eye among 256 points the pass fell from 7.59 to 2.58 ms at the dev window (126 to 361 frames a
+second) and from 9.12 to 4.01 at the larger window (97 to 200); from 20 up from 8.43 to 4.29 and 11.18 to 6.66. The
+rounds' ranges stayed within 3%, but for the sky path at 256 points at the larger window in A (7.64 to 8.03).
+
+What B leaves out it never drew: the frames of the 64 and 256 points from 20 up and from the eye, at full and half
+the resolution, read whole from each commit's client, matched pixel for pixel, though read at 1280 of each half
+frame's 1700 columns.
+
+`screen` read the screen from the projection on every node it played, 1.21.1 and 1.21.11 NeoForge, 1.21.11 Fabric,
+26.1.2 NeoForge, 26.2 Fabric and 26.3 NeoForge: slopes -1.30 to 1.30 across and -0.73 to 0.73 up at the dev window,
+the light 40 blocks beside the camera left out (1 of 2 lights written), the pad's spot +60 to +62. With 1.21.11
+NeoForge's projection mixin left out of its config, a build not kept, it read `unknown, 2 of 2 lights written` and
+failed.
+
+With both commits every check held on 1.21.11 NeoForge (195, 8 skipped for want of a pack, Sable or Create), `sky-path`
+among them (none of 655,872 pixels apart on the pad and on the wall, at full and half resolution, every pixel still in
+both shaders' frames), and on 1.21.1 NeoForge with Sable but `stand-in-jump`'s jump away (197 held, 6 skipped),
+`quiet` among them, so Veil warns of none of the new shaders; the smoke checks held on 26.3 NeoForge and 1.21.11
+Fabric. The jump away failed in 3 of 4 plays on 1.21.1 with both commits, 1 of 3 with the sky path alone and 1 of 3 on
+the commit before either: the first tick or two back read the pad's green 100 to 124 against 79 settled and the spot
+beside the run red 176 to 179 against 169 to 171, its blocks' warm light still in it under the strip, as the jump's
+notes above have it of 1.21.1's chunks' light coming late. It is not of these commits, and is left as it was.
+
+Not measured: the GPU's time on any but this Mac's, whose driver weighs registers and reads as its own; the scene's
+copy and the depth's, which macOS's timer does not see; and the sky path's own cost against the stand-in shader's
+anywhere a light stands in, where the stand-in shader still draws, but for the early return it now shares.

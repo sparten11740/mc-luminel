@@ -752,11 +752,12 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   way with such a pixel, the first grid read for the sky's part, each light summed once and grown whole, or added again
   where it cannot be, written unblended, without the second grid, the look or the rest. It draws such a frame to the
   bit as the stand-in shader did, pixel by pixel on the pad, round a pillar and on a wall, at full and half resolution
-  (`sky-path`). Each light's boosted light added one by one, as the plain shader adds it, was 10% faster still but
+  (`sky-path`). Each light's boosted light added one by one, as the plain shader adds it, was 5 to 10% faster still but
   moved 1.6% of the pad's pixels by a level, the closed form's rounding against the loop's, so it is not used. On
   1.21.11 at 64 and 256 points under the moon the pass took 4.76 and 8.57 ms by the stand-in shader and 3.02 and 5.42
   by the sky path at the dev window (0.63 to 0.64, the same from the eye), and 0.68 to 0.74 of it at 3400 by 1964,
-  where the plain shader takes 0.51 to 0.52 and 0.62 to 0.66 (docs/checks.md, 24 November).
+  where the plain shader takes 0.51 to 0.52 and 0.62 to 0.66; on 1.21.1 0.63 to 0.65 and 0.68 to 0.72 (docs/checks.md,
+  24 November).
 - **A pixel tries only the lights that can reach it** (24 November 2026, every tree): the cost scan found a light a
   pixel tries but lies out of reach of costing half one reaching it, its shading worked out before its falloff says
   it gives nothing, and from the eye among 256 lights 78 tried of 12 reaching, as every light within reach of the plane
@@ -768,7 +769,11 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   from the projection the level is drawn through each frame, view bobbing, a hurt camera's tilt and the nausea's warp
   in it, not from the options: 1.21.1's `RenderSystem` holds it, and from 1.21.11, where the game keeps it on the GPU
   alone, each loader's mixin takes it as the game writes it there (`LevelProjection`); where it cannot, no light is
-  left out and the grid is laid as before.
+  left out and the grid is laid as before. On 1.21.1, against the sky path before it, the pass from the eye among 256
+  points took 0.54 of its time at the dev window and 0.65 at 3400 by 1964, among 64 0.73 and 0.83, and from 20 up 0.80
+  and 0.86 at 256 points, 0.90 and 0.96 at 64; the stand-in shader's 0.59 and 0.65 from the eye and 0.87 and 0.88 from
+  above at 256. Both together, from the eye among 256 points a moonlit frame's pass fell from 7.59 to 2.58 ms at the
+  dev window. What it leaves out it never drew: those frames matched pixel for pixel from either commit's client.
 - **A light standing in recolours all of its blocks' game light** (20 November 2026, every tree): what is left of the
   blocks' share was turned to the lights' hue only as far as 8 times each light's falloff, held to 1, which since the
   falloff of 19 November ends about half way to the reach, so past it the leftover came back warm. In a closed hall of
