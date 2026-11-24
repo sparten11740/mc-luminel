@@ -3359,3 +3359,55 @@ this Mac, from the first seconds or over half an hour.
 Not measured: the GPU's time anywhere but this Mac's; the scene with Create and the player's hundred mods; and a
 consumer's group given its whole list by `LightGroup.set`, under a lease, rather than each light by its handle,
 which takes the same path in the registry light by light.
+
+## A strip standing in, back from a jump, on 1.21.1, 24 Nov 2026
+
+`stand-in-jump` still failed now and then on 1.21.1 NeoForge on its first tick or two back (5 of 10 plays that
+morning), the strip drawn whole over its blocks' warm light. A build not kept traced each frame for 600 frames after a
+jump: the strip's fade and share, the stand-ins' clusters and whether the second texture held their sections, both
+grids' bytes at the end, beside and the run's ends against the level's own light there, whether the game had compiled
+those sections, and the chunks, light and reads round the pad.
+
+At origin/main, six plays, one failed, back from the jump away: the pad's chunk's light came in frame 3435, 12 frames
+after the chunks round it; its cluster came back in range in that frame with the light it kept, but its blocks were
+counted taken over only once the second texture held all five of its sections again, and three of them, in the chunks
+round the pad, waited to be read again, as the light arriving there had them, a few a frame. The game drew the pad
+from frame 3436 (1.21.1 compiles a section near the player once its own chunk's light is on, without its
+neighbours'), so frames 3436 to 3438 drew it at a share of none, and the tick read there read the end 166 146 146 and
+beside 200 168 163 against 155 and 170 settled. Of the 12 returns, 4 drew a frame or more so: two away (3 frames and
+1) and two up (1 each, the window's sections cleared as it moved back, the pad's chunks never gone). The first grid
+held the level's light at every spot in every frame drawn: no chunk's light came unseen. In 5 of the 6 returns away
+the cluster, stale, was worked out again in the frame it came back while chunks round it lacked their light (1,662,
+1,127, 1,617, 1,267 and 962 blocks dimmer against 1,732), shown until it was worked out again a frame or three later,
+and once a section of such a chunk was read with its light in between and went to the second texture unlowered.
+
+Two changes followed. A cluster back in range is taken over as far as it was from the frame it is back: where the
+second texture holds its sections its blocks are taken over, and where it does not yet, both textures hold the same
+bytes and nothing is taken out, as at a share of none, so waiting gained nothing. And a cluster worked out again while
+a chunk its light reaches lacks its light keeps the light it showed there, so that chunk's light, read later, is
+lowered from that frame. A first change, which mirrored a section waiting to be read again as the first texture held
+it, mended the jump away (8 of 8 returns away traced took over by the frame the pad was first drawn) but not the jump
+up: in a client's first play, reading slowly, the window's six sections round the pad took seven frames to read back,
+the pad drawn at a share of none throughout (166 145 145 at the end), and it failed. It was not kept.
+
+Traced with both changes, six plays: all 12 returns drew the pad at a full share from its first frame, every work
+lacking chunks kept all 1,732 blocks, and no section went to the second texture lit and unlowered. Untraced, the check
+whole (the walk in too):
+
+| Code | Ten plays, one client | Five, each in a fresh client | Red over the most of alone and settled |
+|---|---|---|---|
+| both changes | 10 held | 5 held | 2 at the end, 1 beside |
+| origin/main | 10 held | 5 held | 2 at the end, 1 beside |
+
+Read every frame drawn back from each jump instead (Blockpilot 1.4.2's `flicker`, in a scratch check), five plays
+each, no frame at origin/main nor with both changes rose more than 3 luma over settled at the end or beside, about 2,050
+frames over 10 returns each, the pad settled from its first frame drawn. So this afternoon origin/main did not flash
+untraced: the trace logged each read inside the first grid's read budget, slowing its reads, which opened the race, as
+a client's first play or a busy machine does; both of the day's failures without the changes were traced first plays.
+The unit test holds what the game showed traced: with the first grid reading a section a frame, a cluster back in range
+read 0 for six frames before the change and 1 throughout after.
+
+The suites with both changes: on 1.21.1 NeoForge with Sable 198 held and 6 skipped, `stand-in-jump` and `quiet` among
+them, and `particles` failed by its dust (+16 against 20, from behind +20); played alone three times it held twice and
+failed once (+28 and +25, +27 and +22, +29 and +19), as a suite of the morning read it at +23 and +20: it reads no light
+standing in and sits on its bar there. On 1.21.11 NeoForge every check held (196, 8 skipped).
