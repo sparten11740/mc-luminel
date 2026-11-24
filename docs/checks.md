@@ -3320,3 +3320,42 @@ Not verified: the timestamps' path itself, on any machine: this Mac's OpenGL kee
 readings beside the old timer query's nor `timer-f3`'s part with the screen shown has been seen on a driver that keeps
 them, such as the player's NVIDIA one on Windows, whose debug screen is the test. Nor the timer query's path where
 another mod holds a timer query open, rather than the game.
+
+## The pass over half an hour of a still scene, 24 Nov 2026
+
+On a Windows player's RTX 2080 Ti (NeoForge 1.21.1, about a hundred mods with Create and Sable, alpha.18, 3840 by 2160,
+half the resolution on), 37 strips standing in at reach 6, which a consumer mod gives again each tick, the player
+still, the pass rose from 4.07 to 7.3 ms and the second pass from 1.71 to 3.0 over ten minutes (4.88 to 8.00 and 1.55
+to 3.02 in a second session), the frames a second from 143 to 83. 36 points of `/luminel grid 36 2` placed at launch,
+none standing in, rose from 3.13 to a plateau of 5.2 to 5.4 within two minutes, with the game's light and surface grids
+read whole within 10 s; placed only after seven minutes of the game alone, or after seven minutes held to no backend,
+they started at the plateau. Neither `/luminel backend none` and `auto`, F3+T, `/luminel halfres off` and `auto`, nor
+F11 twice, which makes the main target anew, set it back; a restart did. Meanwhile the GPU warmed from 47 to 64 °C,
+fully used at steady clocks while its power fell from 217 to 186 W, and the driver's throttle reasons named HW
+Thermal Slowdown, its fans reporting 0%: the card throttling in hardware, felt most by the pass, which reads more
+than it works out. Nothing Luminel keeps grows.
+
+Played on 7a505452, 1.21.1 NeoForge with Sable, on this Mac, the client alone behind the shared lock, vsync off and
+`maxFps` 260, at `luminel:window 1700 982`, 3400 by 1964 pixels, half the resolution on: a closed hall of white
+concrete, 17 by 17 and 5 high, at midnight; along its floor three runs of light blocks of level 12, 12, 13 and 12
+long, red, cyan and orange, each block's light a segment a block long a 32nd over it, facing up, reach 6, standing in;
+a pool and a wall of white stained glass in reach, so the second pass ran; 37 glow quads drawn after the lights
+(`luminel:glow ... quads=37`); every light given again unchanged each client tick through its handle (a scratch
+command not kept). Seen from 4 blocks up by the south wall. The status read once a minute: the frames a second
+untimed, the pass from the 6 s of timed frames after.
+
+The pass held at 9.94 to 10.03 ms from the first minute to the fifteenth, but for 11.20, 11.31, 10.43 and 10.16 at the
+fourth to seventh while the frames a second fell to 72, and came back; the second pass 0.99 to 1.07, the frames a second
+80 to 81. The first reading, 20 s in, read 8.29 and 0.83, as on a fresh client after (8.33, then 9.99 and 10.02): its
+timed frames reach back before the scene was whole. Throughout: 37 lights for 37 blocks standing in, the light without
+them worked out once, 65 volumes made and 37 held, 10 of 10 round the camera masked. Then each 20 s and read, and back:
+the lights no longer given again, 9.96 (9.98 back); the second pass off, the pass 10.01 at 87 frames a second; shadows
+off, 8.85 and 0.89 (9.79 back, 37 volumes made again); the surface grid, particles, the hand and the glow off, 9.97 to
+10.03; the sky path held to the stand-in shader, 10.00; half the resolution off, 23.71 at 32 frames a second; F3+T,
+9.93; the backend held to none, 724 frames a second, and back, 9.81 to 9.86 over four minutes. On another fresh client,
+the lights placed and the status read every 15 s from then: 9.98 at 15 s and 9.82 to 9.94 to 165 s. No build-up shows on
+this Mac, from the first seconds or over half an hour.
+
+Not measured: the GPU's time anywhere but this Mac's; the scene with Create and the player's hundred mods; and a
+consumer's group given its whole list by `LightGroup.set`, under a lease, rather than each light by its handle,
+which takes the same path in the registry light by light.
