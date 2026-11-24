@@ -1,4 +1,4 @@
-version 0.1.0-alpha.17
+version 0.1.0-alpha.18
 public abstract sealed class dev.luminel.api.Light permits dev.luminel.api.PointLight, dev.luminel.api.SegmentLight, dev.luminel.api.SpotLight {
   public abstract dev.luminel.api.Light colour(int);
   public abstract dev.luminel.api.Light facing(double, double, double);
