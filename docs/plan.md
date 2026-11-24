@@ -933,8 +933,10 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   the chunk, as a cluster worked out before it would lose none of its light and wait half a second to be again; and a
   cluster worked out while a chunk its light reaches lacked its light is worked out again, unrested, as that comes,
   and meanwhile keeps, in each such chunk it had the light of before, the light it showed there, so that chunk's light
-  is lowered from the frame the first grid holds it (since 24 November). A
-  cluster whose blocks go out of range, the camera taken away, is kept with its light and how long its blocks had been
+  is lowered from the frame the first grid holds it (since 24 November). Until that work, the sections whose light
+  came round through the missing chunk are lowered too little, and a chunk changed while it was gone keeps its old
+  light: a frame or three. A cluster whose blocks go out of range, the camera taken away, is kept with its light and
+  how long its blocks had been
   taken over, for half a minute and, the nearest the camera first, up to 256 blocks in all; back in range its blocks
   are taken over as far as they were from the frame it is back, rather than worked out anew and taken over afresh:
   where the second texture holds its sections they are taken over, and where it does not yet, both textures hold the
