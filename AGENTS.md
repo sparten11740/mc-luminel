@@ -253,7 +253,7 @@ the build: change the example and its copy together, and the guide's prose with 
   listing its checks in play order with their constants beside them; `pad.mjs` is the pad, wall and room they share,
   `run.mjs` the run's options and outcomes. A check is `{name, about, run, smoke, needs, moonWhole}`: `about` is its one
   description, which `--list` prints, and `needs` names what it requires (`drawing`, `own-shading`, `shadows`,
-  `glass-tint`, `own-renderer`, `own-normals`, `translucents`, `particles`, `hand`, `stand-ins`, `spot-lights`,
+  `glass-tint`, `own-renderer`, `bins`, `own-normals`, `translucents`, `particles`, `hand`, `stand-ins`, `spot-lights`,
   `after-lights`,
   `sable`, `create`, `shader-pack`, `no-pack`, `contract`, `pack-bloom`), judged from one `luminel:status` read as it
   starts.
@@ -604,6 +604,15 @@ the build: change the example and its copy together, and the guide's prose with 
   373,485 by up to 59; both fail. With the light blocks under the run their flicker moves every pixel by up to 5 from
   frame to frame by either shader, and the two read alike within it, none of 655,872 apart in a pair whose flicker
   matched.
+- `z-bins` reads the middle of the frame pixel by pixel as `sky-path` does, twice with every bin holding every light
+  (`luminel:zbins off`) and twice with the bins in turn, at full and half the resolution: 30 points of reach 6 over the
+  pad 3 to 20 blocks before a camera 4 over its south edge looking down (so no sky shows: 1.21.11's clouds move it
+  from frame to frame, and with only two frames each a few of its pixels held still and read 1 apart), a spot, a run
+  whose colour runs, slabs, a lectern and red panes, then a strip told to stand in over no light block, under the moon
+  (`sky`, `stand-in`) and in the dark box (`plain`, `stand-in`), the lights in 8 of the 32 bins: none of 655,872 pixels
+  apart in any, every pixel still. With each light's bins stopping two blocks short of each end of its reach, a build
+  not kept, 107 to 221 pixels read 1 apart, the last two blocks of a reach giving a pixel at most a level, and it
+  fails.
 - `ship-light`: without the placement of lights aboard, the light lies 20 million blocks out and nothing is drawn (+0).
   `ship-cabin`: the floor +77 under the light posed by the ship and given in its plot (+196 before the falloff of 19
   November, when a posed light not known to be aboard read +77). `ship-roof`: the pad under the table 0, past its edge
@@ -772,6 +781,8 @@ the build: change the example and its copy together, and the guide's prose with 
   `moon_yield`, what the sky's light did in the frame last lit (`on`, yielding; `kept`, as `luminel:moonyield off`
   holds it; `no sky`, the game light's texture holding none round the camera) and how many of the window's sections
   hold sky light, `shader`, the light shader that frame was drawn by (`plain`, `sky`, the sky path, or `stand-in`),
+  `bins`, whether a pixel tries only the lights its depth's bin holds of those its tile lists (`on`) or every one
+  (`off`, as `luminel:zbins off` holds it) and how many of the 32 bins held any light in that frame,
   `screen`, the view slopes the screen spanned in that frame, from the projection the level is drawn through, or
   `unknown` where the version cannot say, and how many of its lights were written, those wholly past its sides or
   behind the camera left out,
@@ -813,7 +824,9 @@ the build: change the example and its copy together, and the guide's prose with 
   those round them on their own surface, or at full, or at half only past four million pixels, as players have it;
   `luminel:moonyield on|off`, having the sky's light on a surface yield to the lights adding to it, as players have
   it, or keeping it whole on the same path, its sky part zeroed; `luminel:skypath auto|standin`, drawing a frame the
-  sky path draws by it, as players have it, or by the stand-in shader, as before that path;
+  sky path draws by it, as players have it, or by the stand-in shader, as before that path; `luminel:zbins on|off`,
+  having a pixel try only the lights both its tile and its depth's bin hold, as players have it, or every light its
+  tile lists, every bin holding every light, as before the bins;
   `luminel:smooth on|off`, easing the script's lights between ticks or drawing each as
   set; `luminel:pose ship <x,y,z>|none`, having the script's lights follow, from the next frame, the pose of the Sable
   ship whose plot holds that place, in its plot's coordinates, as a mod's own pose may, or no pose (`ShipPose`);

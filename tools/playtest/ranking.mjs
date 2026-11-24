@@ -1,7 +1,9 @@
-// The checks of which lights are drawn when there are more than the backend takes, and of the commands saying why.
+// The checks of which lights are drawn when there are more than the backend takes, of the commands saying why, and of
+// the lights a pixel tries by its depth's bin drawing as every light its tile lists did.
 import { must, mustHear, send } from "../blockpilot.mjs";
 import {
-  addLight, CAMERA_HEIGHT, change, layPad, LIGHT_HEIGHT, LIT, onPad, over, PAD_HALF, photograph, pos, read, SETTLE,
+  addLight, CAMERA_HEIGHT, change, fillBlocks, gateScene, layPad, layPatch, letTheSkyIn, LIGHT_HEIGHT, LIT, litShare,
+  onPad, over, PAD_HALF, photograph, pos, read, readPicture, SETTLE, shutTheSky, stillApart, untilDark,
 } from "./pad.mjs";
 import { expect, RUN } from "./run.mjs";
 
@@ -25,6 +27,30 @@ const BESIDE_EAST = 40;
 const BESIDE_REACH = 6;
 // The owner the script's lights are placed as.
 const SCRIPT_OWNER = "luminel-test";
+// The bins check: points of this reach in a grid so many across and deep, so many blocks apart, so far south of the
+// pad's centre at most and at the lights' height, seen from so high over the pad's south edge looking down at the pad
+// so far north, so they lie at every depth before the camera and no sky shows, whose clouds move; with them a white
+// spot aimed down, a strip lying on the pad whose colour runs, a row of bottom slabs, a lectern and a column of red
+// panes, and then a strip told to stand in over no light block, so the stand-in shader draws without its blocks'
+// flicker. Read under the moon and in the dark box, each picture the middle of the frame cut to half its width so the
+// screenshot keeps the frame's own pixels, so many times with every bin holding every light and with the bins in turn,
+// at full and half the resolution: no pixel holding still in both's pictures may differ, at least so many must hold
+// still and the lights move at least so many, and at least so many bins must hold lights.
+const BINS_ACROSS = 5;
+const BINS_DEEP = 6;
+const BINS_APART = 3;
+const BINS_SOUTH = 6;
+const BINS_REACH = 6;
+const BINS_HIGH = 4;
+const BINS_AHEAD = 6;
+const BINS_CROP = "0.25,0.1,0.75,0.9";
+const BINS_READS = 2;
+const BINS_STILL = 0.5;
+const BINS_LIT_SHARE = 0.05;
+const BINS_HOLDING = 3;
+const BINS_COLOURS = ["ff3030", "30ff60", "3050ff", "ffd030", "30ffff", "ff40ff"];
+// How far south of the dark box's camera the player stands meanwhile, out of the camera's sight, in blocks.
+const BINS_PLAYER_SOUTH = 10;
 
 function checkCap(node, start) {
   const centre = layPad(node, start);
@@ -145,6 +171,119 @@ function halfSaid(node) {
   return line.slice(line.indexOf("half resolution")) || "no half resolution in the status";
 }
 
+/**
+ * Draws a scene of lights at every depth before the camera with every bin holding every light and with the bins, under
+ * the moon and in the dark, with and without a light standing in, at full and half the resolution: the bins move no
+ * pixel holding still in both's frames, and each frame is drawn by the shader the scene asks.
+ */
+function checkBins(node, start) {
+  const moonlit = layPad(node, start);
+  binsJudged(node, moonlit, "under the moon", ["sky", "stand-in"]);
+  const scene = gateScene(start);
+  const [x, , z] = scene.camera;
+  const dark = [Math.floor(x) + 0.5, scene.floor, Math.floor(z) - PAD_HALF + 0.5];
+  try {
+    shutTheSky(node, scene);
+    layPatch(node, dark, PAD_HALF, "white_concrete");
+    must(node, `server tp @p ${x} ${scene.floor} ${z + BINS_PLAYER_SOUTH}; ${binsCamera(dark)}; `
+      + addLight("dark", over(dark, LIGHT_HEIGHT), "ffffff"));
+    const sky = untilDark(node);
+    expect(sky.startsWith("no sky"), "the dark box shuts the sky out of the game light's window", sky);
+    binsJudged(node, dark, "in the dark", ["plain", "stand-in"]);
+  } finally {
+    letTheSkyIn(node, scene);
+    const [px, py, pz] = dark.map(Math.floor);
+    send(node, `?server fill ${px - PAD_HALF} ${py - 1} ${pz - PAD_HALF} ${px + PAD_HALF} ${py - 1} ${pz + PAD_HALF} `
+      + "minecraft:grass_block");
+    send(node, `?server tp @p ${start.join(" ")}`);
+  }
+}
+
+/**
+ * Builds the bins scene round the centre of a white patch and reads it with the bins held whole and not, without and
+ * then with a light standing in, each drawn by the shader named; the blocks and lights taken away after.
+ */
+function binsJudged(node, centre, where, shaders) {
+  const [x, y, z] = centre.map(Math.floor);
+  const blocks = [[`${x - 3} ${y} ${z + 4} ${x + 3} ${y} ${z + 4}`, "smooth_quartz_slab[type=bottom]"],
+    [`${x + 4} ${y} ${z - 1} ${x + 4} ${y} ${z - 1}`, "lectern[facing=south]"],
+    [`${x - 5} ${y} ${z - 2} ${x - 5} ${y + 2} ${z - 2}`, "red_stained_glass_pane"]];
+  try {
+    blocks.forEach(([corners, block]) => fillBlocks(node, corners, block));
+    send(node, "?luminel:light clear");
+    must(node, `${binsCamera(centre)}; wait ${SETTLE}`);
+    const unlit = binsPicture(node, "on").picture;
+    must(node, binsLights(centre).join("; "));
+    binsRead(node, `${where}, ${shaders[0]}`, shaders[0], unlit);
+    must(node, `luminel:light add standing ${pos(over(onPad(centre, 1, 2), 0.04))} `
+      + `${pos(over(onPad(centre, 3, 2), 0.04))} colour=60c8ff reach=${BINS_REACH} facing=0,1,0 standin=on`);
+    binsRead(node, `${where}, a light standing in`, shaders[1], unlit);
+  } finally {
+    send(node, "?luminel:light clear; ?luminel:zbins on; ?luminel:halfres auto; ?camera reset");
+    blocks.forEach(([corners]) => send(node, `?server fill ${corners} minecraft:air`));
+  }
+}
+
+/** The step putting the camera over the patch's south edge, looking down at the patch north of it. */
+function binsCamera(centre) {
+  const edge = PAD_HALF + 0.4;
+  return `camera at ${pos(over(onPad(centre, 0, edge), BINS_HIGH))} look ${pos(onPad(centre, 0, edge - BINS_AHEAD))}`;
+}
+
+/** The steps adding the bins scene's lights round the centre of its patch. */
+function binsLights(centre) {
+  const steps = [];
+  for (let across = 0; across < BINS_ACROSS; across++) {
+    for (let deep = 0; deep < BINS_DEEP; deep++) {
+      const east = (across - (BINS_ACROSS - 1) / 2) * BINS_APART;
+      const at = over(onPad(centre, east, BINS_SOUTH - deep * BINS_APART), LIGHT_HEIGHT);
+      steps.push(addLight(`bins${across}_${deep}`, at,
+        BINS_COLOURS[(across + deep) % BINS_COLOURS.length], BINS_REACH));
+    }
+  }
+  steps.push(`luminel:light add spot ${pos(over(onPad(centre, -1.5, 1.5), 3))} colour=ffffff reach=8 aim=0,-1,0 `
+    + "cone=20,40");
+  steps.push(`luminel:light add run ${pos(over(onPad(centre, -2, -4.5), 0.03))} `
+    + `${pos(over(onPad(centre, 2, -4.5), 0.03))} colour=ff3030 endcolour=3050ff reach=${BINS_REACH} facing=0,1,0`);
+  return steps;
+}
+
+/**
+ * Reads the frame with the bins held whole and with them in turn, at full and half the resolution, and holds the two
+ * alike, pixel by pixel: unlit, the frame without the lights.
+ */
+function binsRead(node, scene, shader, unlit) {
+  for (const half of ["off", "on"]) {
+    send(node, `luminel:halfres ${half}`);
+    const frames = { off: [], on: [] };
+    for (let at = 0; at < BINS_READS; at++) {
+      frames.off.push(binsPicture(node, "off"));
+      frames.on.push(binsPicture(node, "on"));
+    }
+    const pictures = (setting) => frames[setting].map((frame) => frame.picture);
+    const compared = stillApart(pictures("off"), pictures("on"));
+    const lit = litShare(unlit, pictures("on")[0]);
+    const said = (setting, key) => [...new Set(frames[setting].map((frame) => frame[key]))].join("/");
+    const holding = Math.min(...frames.on.map((frame) => Number(frame.bins.split(" ")[1])));
+    const held = said("off", "shader") === shader && said("on", "shader") === shader
+      && said("off", "bins").startsWith("off, 32 of") && frames.on.every((frame) => frame.bins.startsWith("on,"))
+      && holding >= BINS_HOLDING && compared.apart === 0 && compared.still >= BINS_STILL && lit >= BINS_LIT_SHARE;
+    expect(held, `${scene}, at ${half === "on" ? "half" : "full"} resolution, the depth bins draw the frame as every`
+      + " light the tiles list did, pixel by pixel",
+    `${said("off", "shader")} against ${said("on", "shader")}; bins ${said("off", "bins")} against `
+      + `${said("on", "bins")}; of the ${(compared.still * 100).toFixed(1)}% of pixels holding still in both's frames, `
+      + `${compared.apart} differ, by ${compared.most} at most; the lights move ${(lit * 100).toFixed(0)}% of `
+      + `${compared.width} by ${compared.height}`);
+  }
+}
+
+/** The middle of the frame once the bins are set so and the picture has settled, and the status's shader and bins. */
+function binsPicture(node, setting) {
+  const { file } = must(node, `luminel:zbins ${setting}; wait ${SETTLE}; screenshot 1280 hud=off crop=${BINS_CROP}`);
+  const status = must(node, "luminel:status");
+  return { picture: readPicture(file), shader: status.shader, bins: status.bins };
+}
+
 export const CHECKS = [
   { name: "cap", needs: ["drawing"], run: checkCap,
     about: "more lights than the cap draw the best ones, and nothing crashes" },
@@ -152,6 +291,9 @@ export const CHECKS = [
     about: "a light in sight is drawn before more lights than the cap out of sight" },
   { name: "screen", smoke: true, needs: ["drawing", "own-renderer"], run: checkScreen,
     about: "the screen is read from the projection the level is drawn through, a light wholly past its side left out" },
+  { name: "z-bins", needs: ["drawing", "bins"], run: checkBins,
+    about: "a scene of lights at every depth, drawn by each pixel's depth bin, reads as every light its tile lists"
+      + " drew, pixel by pixel, under the moon and in the dark, with and without a light standing in" },
   { name: "debug", needs: ["drawing"], run: checkDebug,
     about: "the debugging commands name a light past the backend's cap, count an owner's lights, toggle the overlay,"
       + " hold half the resolution and say whether it is in use" },

@@ -149,6 +149,9 @@ public final class PlayTestCommands {
             .field("shader", "the light shader Luminel's own renderer drew the frame last lit by: plain, screened into"
                 + " the scene; sky, the sky path, the sky's light yielding to the lights with none standing in; or"
                 + " stand-in, a light standing in; none before any")
+            .field("bins", "whether a pixel of Luminel's own renderer tries only the lights its depth's bin holds of"
+                + " those its tile lists (on) or every one (off, as luminel:zbins off holds it), and how many of the"
+                + " bins held any light in the frame last lit")
             .field("sable", "whether Sable's ships are read: Sable installed beside a companion Luminel reads, and"
                 + " reading them has not failed")
             .field("ships", "how many of Sable's ships the last frame saw near the camera, at most "
@@ -358,6 +361,14 @@ public final class PlayTestCommands {
                 + " that path, so that the two can be seen to draw it alike")
             .field("setting", "auto or standin, as asked")
             .example("luminel:skypath standin"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("zbins", commands::depthBins)
+            .group(HELP_GROUP)
+            .keyword("setting", ON, OFF)
+            .help("from the next frame has a pixel of Luminel's own renderer try only the lights both its tile and its"
+                + " depth's bin hold, as players have it, or every light its tile lists, every bin holding every"
+                + " light, as before the bins, so that the two can be seen to draw alike")
+            .field("setting", "on or off, as asked")
+            .example("luminel:zbins off"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("halfres", commands::halfResolution)
             .group(HELP_GROUP)
             .keyword("setting", ON, OFF, AUTO)
@@ -497,6 +508,7 @@ public final class PlayTestCommands {
                 + halfDrawn())
             .put("moon_yield", client.depthLights().moonYieldSummary())
             .put("shader", client.depthLights().shadingSummary())
+            .put("bins", client.depthLights().binsSummary())
             .put("screen", client.depthLights().screenSummary())
             .put("sable", client.sable().on())
             .put("ships", client.sable().near().size())
@@ -789,6 +801,13 @@ public final class PlayTestCommands {
         boolean auto = args.word("setting").equals(AUTO);
         client.depthLights().skyPath(auto);
         return Result.ok(new Fields().put("setting", auto ? AUTO : STAND_IN));
+    }
+
+    /** What luminel:zbins answers: a pixel tries the lights its tile and depth's bin hold, or all its tile lists. */
+    private Result depthBins(CommandContext context, Args args) {
+        boolean on = args.word("setting").equals(ON);
+        client.depthLights().depthBins(on);
+        return Result.ok(new Fields().put("setting", on ? ON : OFF));
     }
 
     /** What luminel:quadpull answers: mods' quads are drawn a hair nearer than they lie, or where they lie. */
