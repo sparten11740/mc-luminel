@@ -1,5 +1,6 @@
-// What 1.21.1 gives the light shader's shared body (luminel:depth_lights.glsl), imported by both its fragment shaders:
-// 1.21.1's core shaders take no defines from the game, so depth_lights_stand_in.fsh defines STAND_IN itself first.
+// What 1.21.1 gives the light shader's shared body (luminel:depth_lights.glsl), imported by each of its fragment
+// shaders: 1.21.1's core shaders take no defines from the game, so each variant defines its own first, as
+// depth_lights_stand_in.fsh defines STAND_IN and depth_lights_sky.fsh SKY_YIELD.
 
 #moj_import <luminel:depth_lights_room.glsl>
 #moj_import <luminel:lighting.glsl>

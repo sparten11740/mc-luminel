@@ -40,13 +40,13 @@ class LightPipelinesTest {
         List<RenderPipeline> variants = LightPipelines.all().stream()
             .filter(pipeline -> pipeline.getLocation().getPath().startsWith(VARIANTS)).toList();
         for (DepthGpu.VolumeRead reads : DepthGpu.VolumeRead.values()) {
-            assertTrue(variants.containsAll(List.of(LightPipelines.lights(reads), LightPipelines.standIn(reads),
-                LightPipelines.translucents(reads))), "the first pass, its stand-in variant and the second pass are"
-                + " found, reading volumes " + reads);
-            for (boolean standIn : List.of(false, true)) {
-                assertTrue(variants.containsAll(List.of(LightPipelines.half(standIn, reads, false),
-                    LightPipelines.half(standIn, reads, true))), "both passes at half the resolution are found, "
-                    + (standIn ? "standing in" : "plain") + ", reading volumes " + reads);
+            assertTrue(variants.contains(LightPipelines.translucents(reads)),
+                "the second pass is found, reading volumes " + reads);
+            for (DepthGpu.Shading shading : DepthGpu.Shading.values()) {
+                assertTrue(variants.containsAll(List.of(LightPipelines.firstPass(shading, reads),
+                    LightPipelines.half(shading, reads, false), LightPipelines.half(shading, reads, true))),
+                    "the first pass and both passes at half the resolution are found, " + shading + ", reading volumes "
+                    + reads);
             }
         }
         for (RenderPipeline variant : variants) {
@@ -95,9 +95,9 @@ class LightPipelinesTest {
     @Test
     void theHalfPassesWriteWhatTheirTargetsHold() {
         for (DepthGpu.VolumeRead reads : DepthGpu.VolumeRead.values()) {
-            for (boolean standIn : List.of(false, true)) {
-                RenderPipeline kept = LightPipelines.half(standIn, reads, false);
-                RenderPipeline composite = LightPipelines.half(standIn, reads, true);
+            for (DepthGpu.Shading shading : DepthGpu.Shading.values()) {
+                RenderPipeline kept = LightPipelines.half(shading, reads, false);
+                RenderPipeline composite = LightPipelines.half(shading, reads, true);
                 String name = kept.getLocation().toString();
                 assertTrue(LightPipelines.keepsHalf(kept) && !blended(kept) && writesAlpha(kept), name);
                 name = composite.getLocation().toString();
@@ -110,7 +110,26 @@ class LightPipelinesTest {
             }
         }
         long keeping = LightPipelines.all().stream().filter(LightPipelines::keepsHalf).count();
-        assertEquals(2 * DepthGpu.VolumeRead.values().length, keeping, "those alone draw into the half target");
+        assertEquals(DepthGpu.Shading.values().length * DepthGpu.VolumeRead.values().length, keeping,
+            "those alone draw into the half target");
+    }
+
+    /**
+     * The first pass at full resolution is screened into the scene by the plain shader alone: the sky path and the
+     * stand-in shader write each pixel's finished colour, as the sky's light yielding and a stand-in's block's light
+     * taken out darken the scene, which no blend can; the sky path reads no second grid.
+     */
+    @Test
+    void theSkyPathAndTheStandInsWriteTheFinishedColour() {
+        for (DepthGpu.VolumeRead reads : DepthGpu.VolumeRead.values()) {
+            for (DepthGpu.Shading shading : DepthGpu.Shading.values()) {
+                RenderPipeline whole = LightPipelines.firstPass(shading, reads);
+                assertEquals(shading == DepthGpu.Shading.PLAIN, blended(whole), whole.getLocation().toString());
+                assertEquals(shading == DepthGpu.Shading.STAND_IN,
+                    LightPipelines.samplers(whole).contains(ShaderContract.GAME_LIGHT_WITHOUT_SAMPLER),
+                    whole.getLocation() + " reads the second grid only standing in");
+            }
+        }
     }
 
     private static boolean blended(RenderPipeline pipeline) {

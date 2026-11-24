@@ -3,14 +3,16 @@
 // game_light.glsl, defines luminelLightmapColour and luminelFog, declares inverseProjection and fragColor, then imports
 // light_blocks.glsl and this. MAX_LIGHTS is the room in the lights' block; LUMINEL_SHIP_SHADOWS with MAX_SHIP_SHADOWS
 // reads Sable's ships' shadows; STAND_IN, for a frame with a light standing in for its block's game light, writes the
-// finished colour unblended (see main), and is drawn for every lit frame whose game light grid holds sky light, which
-// yields to the lights (skyYielded); TRANSLUCENT is the second pass, over the translucent geometry drawn since the
-// first, read with DepthBeforeSampler, and never comes with STAND_IN; ITEMS lights a target of the items' own, where it
-// holds them whole, as the first pass does. HALF_LIGHT shades every other pixel of every other row into a target half
-// the size, keeping the light each adds over its surface's colour; HALF_COMPOSITE then gives a kept pixel its own light
-// and every other pixel its picture with the light of the kept pixels round it that lie on its own surface, shading it
-// whole where none does. HALF_LIGHT rebuilds normals at full-resolution pixels through normalAt, so its mirror at the
-// frame's edge holds; HALF_COMPOSITE takes them from the position's derivatives across each quad of pixels.
+// finished colour unblended (see main), the sky's light yielding to the lights (skyYielded) where its game light grid
+// holds any; SKY_YIELD, the sky path, draws a frame with sky light in that grid and no light standing in as the
+// stand-in variant draws a pixel no light stands in at, unblended too, reading the first grid alone; TRANSLUCENT is the
+// second pass, over the translucent geometry drawn since the first, read with DepthBeforeSampler, and never comes with
+// STAND_IN or SKY_YIELD; ITEMS lights a target of the items' own, where it holds them whole, as the first pass does.
+// HALF_LIGHT shades every other pixel of every other row into a target half the size, keeping the light each adds over
+// its surface's colour; HALF_COMPOSITE then gives a kept pixel its own light and every other pixel its picture with the
+// light of the kept pixels round it that lie on its own surface, shading it whole where none does. HALF_LIGHT rebuilds
+// normals at full-resolution pixels through normalAt, so its mirror at the frame's edge holds; HALF_COMPOSITE takes
+// them from the position's derivatives across each quad of pixels.
 //
 // A pixel's view-space position comes back from its depth; it tries the lights reaching round the camera and those its
 // tile lists, is let go if none reaches it, and otherwise rebuilds its normal once, taking the world axis for it where
@@ -181,7 +183,7 @@ vec3 delivery(int light, Lit lit, vec3 colour, out float distanceSquared) {
     return share * seenPastBlocks(light, lit.volumePlace, lit.mayBeShadowed, colour * share);
 }
 
-#ifdef STAND_IN
+#ifdef LUMINEL_STAND_IN
 // delivery that also gives what of white the light's volume lets reach the pixel (seenPastBlocks), read only where
 // the light gives something; -1 where it was not read. Read for white, not the light's colour: the volume's read takes
 // a light fainter than a byte for seen, and such a light may still recolour its blocks' share (reachStandIn).
@@ -266,24 +268,47 @@ void addLight(int light, vec3 one, float distanceSquared, inout Lit lit) {
     }
 }
 
-#ifdef STAND_IN
-// The square of a distance, in blocks, that no light in a pixel's own block lies beyond: two blocks.
-const float IN_BLOCK_SQUARED = 4.0;
-
-// A pixel of a stand-in frame as its lights are shaded: what its blocks' game light and the lights standing in give it,
-// and what the lights show on its surface before they grow by the base (grownWhole).
-struct StandIn {
-    vec4 gameHue;
-    vec3 direct;
-    bool onLightsBlock;
-    vec3 shown;
+#ifdef LUMINEL_STAND_IN
+// What the lights show on a pixel's surface before they grow by its base (grownWhole), summed as each is shaded, in the
+// stand-in variant and the sky path: the sum, the sum of their fourth powers, and channel by channel the most and the
+// next most.
+struct Shown {
+    vec3 sum;
     vec3 fourths;
     vec3 strongest;
     vec3 second;
-    LuminelStandInReach reach;
-    // The sky's part of the scene where the sky yields to the lights (skyYields), else none.
-    vec3 skyPart;
 };
+
+// Adds what a light shows on a pixel's surface to the sums: colour its colour vec4, one what it delivers at
+// distanceSquared; one delivering nothing shows nothing.
+void sumShown(vec4 colour, vec3 one, float distanceSquared, inout Lit lit, inout Shown shown) {
+    if (max(max(one.r, one.g), one.b) > 0.0) {
+        vec3 on = onSurface(colour, one, distanceSquared, lit);
+        vec3 squared = on * on;
+        shown.sum += on;
+        shown.fourths += squared * squared;
+        // Channel by channel, the next most is the lesser of this light and the most so far, where that is more.
+        shown.second = max(shown.second, min(on, shown.strongest));
+        shown.strongest = max(shown.strongest, on);
+    }
+}
+
+// Grows a pixel's summed lights by its base as luminelHeadroomBoost grows each, held to white, where in each channel
+// only the light most in it may reach white; false, the pixel left unlit, where another might too.
+bool grownWhole(inout Lit lit, Shown shown) {
+    vec3 grow = 1.0 + LUMINEL_HEADROOM_BOOST * lit.base;
+    if (any(greaterThan(shown.second * grow, vec3(1.0)))) {
+        return false;
+    }
+    vec3 squared = grow * grow;
+    vec3 strongest = shown.strongest * grow;
+    vec3 strongestSquared = strongest * strongest;
+    vec3 held = min(strongest, vec3(1.0));
+    vec3 heldSquared = held * held;
+    lit.light = shown.sum * grow - strongest + held;
+    lit.fourths = shown.fourths * squared * squared - strongestSquared * strongestSquared + heldSquared * heldSquared;
+    return true;
+}
 
 // Whether the frame has the sky's light yield to the lights (skyYielded): where the game light's grid holds any.
 bool skyYields() {
@@ -294,6 +319,85 @@ bool skyYields() {
 bool skyKept() {
     return (Frame[1].z & LUMINEL_SKY_KEPT) != 0;
 }
+
+// Reads the game's light on a pixel's surface once (luminelStandInLight), as readGameLight reads the first grid, the
+// second too where a light stands in there (standIns); skyPart the sky's part of the scene where the sky yields, none
+// of a pixel glowing by its own light.
+LuminelGameLights readStandInLight(inout Lit lit, mat4 viewToWorld, bool standIns, out vec3 skyPart) {
+    vec3 worldNormal = mat3(viewToWorld) * lit.normal;
+    vec3 gridPlace = luminelGridPlace(lit.position + lit.normal * LUMINEL_GAME_LIGHT_LIFT, viewToWorld,
+        intBitsToFloat(Frame[6].xyz));
+    vec2 faceShades = vec2(intBitsToFloat(Frame[6].w), intBitsToFloat(Frame[7].w));
+    vec3 sky;
+    LuminelGameLights gameLight = luminelStandInLight(lit.position, worldNormal, gridPlace,
+        intBitsToFloat(Frame[7].xyz), faceShades, standIns, skyYields(), sky);
+    lit.fromGrid = gameLight.fromGrid;
+    lit.near = luminelGameLightNear(lit.position);
+    lit.faceShade = luminelFaceShade(worldNormal, faceShades.x, faceShades.y);
+    skyPart = vec3(0.0);
+    if (skyYields() && !skyKept()) {
+        skyPart = lit.scene * clamp(sky / max(gameLight.whole, vec3(LUMINEL_SURFACE_LEAST_LIGHT)), 0.0, 1.0)
+            * (1.0 - luminelGlows(lit.scene, gameLight.whole, lit.faceShade));
+    }
+    return gameLight;
+}
+
+// The display's gamma, taking a pixel's value to the light the screen gives off for it, and each channel's share of
+// that light's luminance (Rec. 709).
+const float LUMINEL_DISPLAY_GAMMA = 2.2;
+const vec3 LUMINEL_LUMINANCE = vec3(0.2126, 0.7152, 0.0722);
+// The least luminance the sky's light is weighed against, so a pixel with neither never divides by nothing.
+const float LUMINEL_LEAST_LUMINANCE = 1e-6;
+
+// The light the screen gives off for a pixel's value.
+vec3 luminelDisplayed(vec3 shown) {
+    return pow(max(shown, vec3(0.0)), vec3(LUMINEL_DISPLAY_GAMMA));
+}
+
+// A pixel's base, the sky's part of it (skyPart) yielding to the lights screened in (mixed) as an eye adapted to them
+// sees it: by luminance in the light the screen gives off, the sky keeps sky^2 / (sky^2 + added^2) of its light. The
+// guard: it yields no more than leaves the pixel's luma, the same weights on its encoded values, at least unlit's,
+// whatever the lights' colour: a share f lowers a channel by at most f skyPart, of which the lights give mixed back,
+// against the mixed (1 - base) they add.
+vec3 skyYielded(vec3 base, vec3 skyPart, vec3 mixed) {
+    vec3 withSky = luminelDisplayed(base);
+    vec3 withoutSky = luminelDisplayed(base - skyPart);
+    float sky = dot(withSky - withoutSky, LUMINEL_LUMINANCE);
+    float added = max(dot(luminelDisplayed(base + mixed * (1.0 - base)) - withSky, LUMINEL_LUMINANCE), 0.0);
+    float yielding = added * added / max(sky * sky + added * added, LUMINEL_LEAST_LUMINANCE * LUMINEL_LEAST_LUMINANCE);
+    float most = dot(mixed * (1.0 - base), LUMINEL_LUMINANCE)
+        / max(dot((1.0 - mixed) * skyPart, LUMINEL_LUMINANCE), LUMINEL_LEAST_LUMINANCE);
+    return pow(mix(withSky, withoutSky, min(yielding, most)), vec3(1.0 / LUMINEL_DISPLAY_GAMMA));
+}
+
+// What a pixel written unblended finishes with: its base with the lights (mixed) screened in, as the blend would, the
+// sky's part of it (skyPart) yielding to them where the sky yields, the change let through the fog (clear) over what
+// it showed.
+vec3 unblended(Lit lit, vec3 skyPart, vec3 mixed, vec3 shown, float clear) {
+    vec3 lighted = lit.base + mixed * (1.0 - lit.base);
+    if (skyYields() && any(greaterThan(skyPart, vec3(0.0)))) {
+        vec3 yielded = skyYielded(lit.base, skyPart, mixed);
+        lighted = yielded + mixed * (1.0 - yielded);
+    }
+    return shown + (lighted - lit.scene) * clear;
+}
+#endif
+
+#ifdef STAND_IN
+// The square of a distance, in blocks, that no light in a pixel's own block lies beyond: two blocks.
+const float IN_BLOCK_SQUARED = 4.0;
+
+// A pixel of a stand-in frame as its lights are shaded: what its blocks' game light and the lights standing in give it,
+// and what the lights show on its surface before they grow by the base (grownWhole).
+struct StandIn {
+    vec4 gameHue;
+    vec3 direct;
+    bool onLightsBlock;
+    Shown shown;
+    LuminelStandInReach reach;
+    // The sky's part of the scene where the sky yields to the lights (skyYields), else none.
+    vec3 skyPart;
+};
 
 // Adds how far a light standing in reaches to the sums, by distance and cone alone, as the game's light is there
 // whatever stands between or faces: distanceSquared its distance squared, seen its volume's read if delivery read it.
@@ -333,15 +437,7 @@ void sumStandIn(int light, inout Lit lit, inout StandIn sum, mat4 viewToWorld) {
         one = luminelStandInColour(colour, sum.gameHue) * delivers;
         reachStandIn(light, lit, colour, distanceSquared, seen, sum.reach);
     }
-    if (max(max(one.r, one.g), one.b) > 0.0) {
-        vec3 shown = onSurface(colour, one, distanceSquared, lit);
-        vec3 squared = shown * shown;
-        sum.shown += shown;
-        sum.fourths += squared * squared;
-        // Channel by channel, the next most is the lesser of this light and the most so far, where that is more.
-        sum.second = max(sum.second, min(shown, sum.strongest));
-        sum.strongest = max(sum.strongest, shown);
-    }
+    sumShown(colour, one, distanceSquared, lit, sum.shown);
     if (standsIn && distanceSquared < IN_BLOCK_SQUARED && !sum.onLightsBlock) {
         sum.onLightsBlock = inLightsBlock(light, lit, viewToWorld);
     }
@@ -361,28 +457,6 @@ void growStandIn(int light, inout Lit lit, StandIn sum) {
     addLight(light, one, distanceSquared, lit);
 }
 
-// Reads the game's light on a stand-in pixel's surface once (luminelStandInLight), as readGameLight reads the first
-// grid, the second too where a light stands in there (standIns); skyPart the sky's part of the scene where the sky
-// yields, none of a pixel glowing by its own light.
-LuminelGameLights readStandInLight(inout Lit lit, mat4 viewToWorld, bool standIns, out vec3 skyPart) {
-    vec3 worldNormal = mat3(viewToWorld) * lit.normal;
-    vec3 gridPlace = luminelGridPlace(lit.position + lit.normal * LUMINEL_GAME_LIGHT_LIFT, viewToWorld,
-        intBitsToFloat(Frame[6].xyz));
-    vec2 faceShades = vec2(intBitsToFloat(Frame[6].w), intBitsToFloat(Frame[7].w));
-    vec3 sky;
-    LuminelGameLights gameLight = luminelStandInLight(lit.position, worldNormal, gridPlace,
-        intBitsToFloat(Frame[7].xyz), faceShades, standIns, skyYields(), sky);
-    lit.fromGrid = gameLight.fromGrid;
-    lit.near = luminelGameLightNear(lit.position);
-    lit.faceShade = luminelFaceShade(worldNormal, faceShades.x, faceShades.y);
-    skyPart = vec3(0.0);
-    if (skyYields() && !skyKept()) {
-        skyPart = lit.scene * clamp(sky / max(gameLight.whole, vec3(LUMINEL_SURFACE_LEAST_LIGHT)), 0.0, 1.0)
-            * (1.0 - luminelGlows(lit.scene, gameLight.whole, lit.faceShade));
-    }
-    return gameLight;
-}
-
 // The base a stand-in pixel's lights are screened into (luminelStandInBase), once every light in reach is shaded:
 // where those standing in leave more than a byte of their blocks' light, it turns to their hue by the reach sums.
 vec3 standInBase(Lit lit, StandIn sum, LuminelGameLights gameLight) {
@@ -392,23 +466,6 @@ vec3 standInBase(Lit lit, StandIn sum, LuminelGameLights gameLight) {
         tint = luminelStandInTint(sum.reach, sum.gameHue);
     }
     return luminelStandInBase(lit.scene, gameLight, lit.faceShade, replaced, tint);
-}
-
-// Grows a stand-in pixel's summed lights by its base as luminelHeadroomBoost grows each, held to white, where in each
-// channel only the light most in it may reach white; false, the pixel left unlit, where another might too.
-bool grownWhole(inout Lit lit, StandIn sum) {
-    vec3 grow = 1.0 + LUMINEL_HEADROOM_BOOST * lit.base;
-    if (any(greaterThan(sum.second * grow, vec3(1.0)))) {
-        return false;
-    }
-    vec3 squared = grow * grow;
-    vec3 strongest = sum.strongest * grow;
-    vec3 strongestSquared = strongest * strongest;
-    vec3 held = min(strongest, vec3(1.0));
-    vec3 heldSquared = held * held;
-    lit.light = sum.shown * grow - strongest + held;
-    lit.fourths = sum.fourths * squared * squared - strongestSquared * strongestSquared + heldSquared * heldSquared;
-    return true;
 }
 
 // Lights a pixel of a stand-in frame from the first light in reach on (nearby, entry), standIns whether one stands in:
@@ -438,7 +495,7 @@ void addStandIns(inout Lit lit, inout StandIn sum, bool standIns, int nearby, in
     }
     bool grown = false;
     if (!sum.onLightsBlock) {
-        grown = grownWhole(lit, sum);
+        grown = grownWhole(lit, sum.shown);
     }
     if (!grown) {
         for (int at = nearby; at < roundCamera; at++) {
@@ -449,33 +506,44 @@ void addStandIns(inout Lit lit, inout StandIn sum, bool standIns, int nearby, in
         }
     }
 }
+#endif
 
-// The display's gamma, taking a pixel's value to the light the screen gives off for it, and each channel's share of
-// that light's luminance (Rec. 709).
-const float LUMINEL_DISPLAY_GAMMA = 2.2;
-const vec3 LUMINEL_LUMINANCE = vec3(0.2126, 0.7152, 0.0722);
-// The least luminance the sky's light is weighed against, so a pixel with neither never divides by nothing.
-const float LUMINEL_LEAST_LUMINANCE = 1e-6;
-
-// The light the screen gives off for a pixel's value.
-vec3 luminelDisplayed(vec3 shown) {
-    return pow(max(shown, vec3(0.0)), vec3(LUMINEL_DISPLAY_GAMMA));
+#ifdef SKY_YIELD
+// Shades a light once for a pixel of the sky path's sums, as the stand-in variant sums one not standing in.
+void sumSkyLight(int light, inout Lit lit, inout Shown shown) {
+    vec4 colour = colourAt(light, lit.position);
+    float distanceSquared;
+    vec3 seen;
+    vec3 delivers = deliverySeen(light, lit, distanceSquared, seen);
+    sumShown(colour, colour.rgb * delivers, distanceSquared, lit, shown);
 }
 
-// A stand-in pixel's base, the sky's part of it (skyPart) yielding to the lights screened in (mixed) as an eye adapted
-// to them sees it: by luminance in the light the screen gives off, the sky keeps sky^2 / (sky^2 + added^2) of its
-// light. The guard: it yields no more than leaves the pixel's luma, the same weights on its encoded values, at least
-// unlit's, whatever the lights' colour: a share f lowers a channel by at most f skyPart, of which the lights give
-// mixed back, against the mixed (1 - base) they add.
-vec3 skyYielded(vec3 base, vec3 skyPart, vec3 mixed) {
-    vec3 withSky = luminelDisplayed(base);
-    vec3 withoutSky = luminelDisplayed(base - skyPart);
-    float sky = dot(withSky - withoutSky, LUMINEL_LUMINANCE);
-    float added = max(dot(luminelDisplayed(base + mixed * (1.0 - base)) - withSky, LUMINEL_LUMINANCE), 0.0);
-    float yielding = added * added / max(sky * sky + added * added, LUMINEL_LEAST_LUMINANCE * LUMINEL_LEAST_LUMINANCE);
-    float most = dot(mixed * (1.0 - base), LUMINEL_LUMINANCE)
-        / max(dot((1.0 - mixed) * skyPart, LUMINEL_LUMINANCE), LUMINEL_LEAST_LUMINANCE);
-    return pow(mix(withSky, withoutSky, min(yielding, most)), vec3(1.0 / LUMINEL_DISPLAY_GAMMA));
+// Lights a pixel of the sky path from the first light in reach on (nearby, entry), no light of its frame standing in,
+// as the stand-in variant lights a pixel none stands in at, so a frame flipping between the two draws it alike: the
+// game's light read as that variant reads it, for the sky's part of the scene (skyPart), then each light shaded once,
+// or again one by one where the sums cannot be grown whole.
+void addSkyLights(inout Lit lit, out vec3 skyPart, int nearby, int roundCamera, int entry, int lastEntry,
+    mat4 viewToWorld) {
+    readStandInLight(lit, viewToWorld, false, skyPart);
+    Shown shown = Shown(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0));
+    for (int at = nearby; at < roundCamera; at++) {
+        sumSkyLight(at, lit, shown);
+    }
+    for (int at = entry; at < lastEntry; at++) {
+        sumSkyLight(listedLight(at), lit, shown);
+    }
+    if (!grownWhole(lit, shown)) {
+        float distanceSquared;
+        for (int at = nearby; at < roundCamera; at++) {
+            vec3 one = delivered(at, lit, distanceSquared);
+            addLight(at, one, distanceSquared, lit);
+        }
+        for (int at = entry; at < lastEntry; at++) {
+            int light = listedLight(at);
+            vec3 one = delivered(light, lit, distanceSquared);
+            addLight(light, one, distanceSquared, lit);
+        }
+    }
 }
 #endif
 
@@ -585,10 +653,7 @@ Shaded shade(ivec2 pixel) {
     sum.gameHue = vec4(0.0);
     sum.direct = vec3(0.0);
     sum.onLightsBlock = false;
-    sum.shown = vec3(0.0);
-    sum.fourths = vec3(0.0);
-    sum.strongest = vec3(0.0);
-    sum.second = vec3(0.0);
+    sum.shown = Shown(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0));
     sum.reach = luminelNoStandInReach();
     sum.skyPart = vec3(0.0);
     bool standIns = false;
@@ -599,6 +664,10 @@ Shaded shade(ivec2 pixel) {
         standIns = luminelStandsIn(Lights[listedLight(at) * 4 + 2]);
     }
     addStandIns(lit, sum, standIns, nearby, roundCamera, entry, listed.y, viewToWorld);
+#else
+#ifdef SKY_YIELD
+    vec3 skyPart;
+    addSkyLights(lit, skyPart, nearby, roundCamera, entry, listed.y, viewToWorld);
 #else
 #ifndef TRANSLUCENT
     readGameLight(lit, viewToWorld);
@@ -614,6 +683,7 @@ Shaded shade(ivec2 pixel) {
         addLight(light, one, distanceSquared, lit);
     }
 #endif
+#endif
 
     vec3 mixed = luminelTogether(lit.light, lit.fourths);
     float clear = 1.0 - fog.a;
@@ -624,13 +694,10 @@ Shaded shade(ivec2 pixel) {
     shaded.onLightsBlock = false;
 #ifdef STAND_IN
     shaded.onLightsBlock = sum.onLightsBlock;
-    // Unblended: the base with the lights screened in, as the blend would, the change let through the fog.
-    vec3 lighted = lit.base + mixed * (1.0 - lit.base);
-    if (skyYields() && any(greaterThan(sum.skyPart, vec3(0.0)))) {
-        vec3 yielded = skyYielded(lit.base, sum.skyPart, mixed);
-        lighted = yielded + mixed * (1.0 - yielded);
-    }
-    shaded.written = shown + (lighted - lit.scene) * clear;
+    shaded.written = unblended(lit, sum.skyPart, mixed, shown, clear);
+#else
+#ifdef SKY_YIELD
+    shaded.written = unblended(lit, skyPart, mixed, shown, clear);
 #else
 #ifdef TRANSLUCENT
     // Screened into the picture as it is, as far as the fog lets the surface through.
@@ -639,6 +706,7 @@ Shaded shade(ivec2 pixel) {
     // Screened into what the fog left of the scene, the lights add what they add to it unfogged, let through the fog.
     vec3 screened = mixed * (1.0 - lit.scene) * clear / max(1.0 - shown, vec3(1e-4));
     shaded.written = fog.a > 0.0 ? min(mixed, screened) : mixed;
+#endif
 #endif
 #endif
     return shaded;
@@ -667,7 +735,7 @@ const int LUMINEL_HALF_OWN_BLOCK_CODE = 256;
 
 // The colour a pixel finishes with: what the pass writes, or for the lights screened in by the blend, what that gives.
 vec3 finishedColour(Shaded shaded) {
-#ifdef STAND_IN
+#ifdef LUMINEL_STAND_IN
     return shaded.written;
 #else
     return shaded.written + shaded.shown * (1.0 - shaded.written);

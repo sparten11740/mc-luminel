@@ -510,15 +510,15 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     /**
-     * The first pass's pipelines in the order drawn: the lights' or the stand-ins', or at half the resolution the one
-     * keeping every other pixel and then the one putting them together.
+     * The first pass's pipelines in the order drawn, by its shader: the one, or at half the resolution the one keeping
+     * every other pixel and then the one putting them together.
      */
     private List<RenderPipeline> firstPass(Pass pass) {
         if (halfView == null) {
-            return List.of(pass.standIn() ? LightPipelines.standIn(pass.reads()) : LightPipelines.lights(pass.reads()));
+            return List.of(LightPipelines.firstPass(pass.shading(), pass.reads()));
         }
-        return List.of(LightPipelines.half(pass.standIn(), pass.reads(), false),
-            LightPipelines.half(pass.standIn(), pass.reads(), true));
+        return List.of(LightPipelines.half(pass.shading(), pass.reads(), false),
+            LightPipelines.half(pass.shading(), pass.reads(), true));
     }
     //? if <26.1 {
 
@@ -530,7 +530,7 @@ public final class DepthLightRenderer implements DepthGpu {
     private void drawItems(Frame frame, Pass pass) {
         RenderTarget items = shaderTransparency() ? Minecraft.getInstance().levelRenderer.getItemEntityTarget() : null;
         if (items != null && drawnInto(items) && sameSize(items, frame.target())) {
-            draw(items, pass, LightPipelines.items(pass.standIn(), pass.reads()), null,
+            draw(items, pass, LightPipelines.items(pass.shading(), pass.reads()), null,
                 itemCopy.take(items.getColorTexture()));
         }
     }

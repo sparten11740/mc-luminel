@@ -1,7 +1,8 @@
 // The stand-in maths, the same on every version: the game's light with and without the blocks lights stand in for
 // (render.StandIns), and how those lights take their blocks' warm share of it over, giving the rest back in their
-// colour, for the light shader's stand-in variant and the particle and hand shaders alike. Imported after
-// game_light_grid.glsl, with LUMINEL_STAND_IN defined and luminelGameLightWithoutTexel with it (light_inputs.glsl).
+// colour, for the light shader's stand-in variant and the particle and hand shaders alike, and the game's light for the
+// sky path's. Imported after game_light_grid.glsl, with LUMINEL_STAND_IN defined and luminelGameLightWithoutTexel with
+// LUMINEL_LIGHT_WITHOUT (light_inputs.glsl).
 #ifdef LUMINEL_STAND_IN
 // The least a channel of the stand-in blocks' game light counts against its brightest when its warm hue is taken out:
 // the lightmap's block light is weak in blue, and a channel cannot be grown from nothing.
@@ -15,6 +16,7 @@ struct LuminelGameLights {
     vec3 rest;
 };
 
+#ifdef LUMINEL_LIGHT_WITHOUT
 // A block's bytes in both grids: x the first's, y the second's.
 vec2 luminelGameLightBytes(ivec3 block) {
     ivec3 place = luminelGameLightPlace(block);
@@ -27,6 +29,7 @@ float luminelGameLightWithoutByte(ivec3 block) {
     ivec3 place = luminelGameLightPlace(block);
     return luminelGameLightLane(luminelGameLightWithoutTexel(place.xy), place.z);
 }
+#endif
 
 // How far a light standing in recolours its blocks' game light at a position distanceSquared from its stretch,
 // whatever stands between or faces: wholly where those blocks may give light, its reach being their level

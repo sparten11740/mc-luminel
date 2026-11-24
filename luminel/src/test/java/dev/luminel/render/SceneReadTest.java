@@ -73,7 +73,7 @@ class SceneReadTest {
         String ready = body(renderer, "public boolean ready(Frame frame) {");
         String surfaces = body(renderer, "private void readSurfaces(");
         String half = body(renderer, "private void drawHalf(");
-        for (String shader : List.of("LightShaders.lights(", "LightShaders.standIn(", "LightShaders.half(")) {
+        for (String shader : List.of("LightShaders.firstPass(", "LightShaders.half(")) {
             assertEquals(count(renderer, shader), count(firstPass, shader) + count(ready, shader),
                 "1.21.1 draws by " + shader + ") in its first pass alone, the sampler kept with the shader");
         }
@@ -110,8 +110,8 @@ class SceneReadTest {
             "1.21.11 hands it over where it draws its first pass, either way");
         assertEquals(1, count(newer, "ShaderContract.SCENE_SAMPLER"), "1.21.11 binds the scene in one place alone");
         String order = body(newer, "private List<RenderPipeline> firstPass(Pass pass) {");
-        int keeping = order.indexOf("LightPipelines.half(pass.standIn(), pass.reads(), false)");
-        assertTrue(keeping >= 0 && keeping < order.indexOf("LightPipelines.half(pass.standIn(), pass.reads(), true)"),
+        int keeping = order.indexOf("LightPipelines.half(pass.shading(), pass.reads(), false)");
+        assertTrue(keeping >= 0 && keeping < order.indexOf("LightPipelines.half(pass.shading(), pass.reads(), true)"),
             "at half the resolution 1.21.11's kept pixels come before the one draw writing the scene");
         String passes = body(newer, "private void draw(RenderTarget target, Pass pass, RenderPipeline pipeline,");
         assertTrue(passes.contains("boolean kept = LightPipelines.keepsHalf(pipeline);")

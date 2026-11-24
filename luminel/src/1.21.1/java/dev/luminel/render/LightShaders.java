@@ -28,35 +28,29 @@ import org.lwjgl.opengl.GL31;
 public final class LightShaders {
     /** No vertex format: the vertex shader places the quad's corners from their vertex numbers alone. */
     public static final VertexFormat FORMAT = VertexFormat.builder().build();
-    /** The shader drawing the lights, screened into the main colour. */
-    public static final ResourceLocation LIGHTS = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
-        "depth_lights");
-    /** The shader for a frame with a light standing in for its block's game light, drawn unblended. */
-    public static final ResourceLocation STAND_IN = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
-        "depth_lights_stand_in");
+    /**
+     * The suffixes of the first pass's shaders' names: by shader, in {@link DepthGpu.Shading}'s order; by how they read
+     * the volumes, in {@link DepthGpu.VolumeRead}'s; and by form, whole, half and composite.
+     */
+    private static final List<String> SHADINGS = List.of("", "_sky", "_stand_in");
+    private static final List<String> READS = List.of("", "_partial", "_wrapping");
+    private static final List<String> FORMS = List.of("", "_half", "_composite");
+    /**
+     * The first pass's shaders: the lights' screened into the main colour, the sky path's and the stand-in shader,
+     * both drawn unblended ({@code _sky}, {@code _stand_in}); each reading the volumes plainly, partially, for a frame
+     * drawing a partial volume ({@link ShaderContract}), and wrapping, for one drawing a volume whose cells keep side
+     * shares ({@code _partial}, {@code _wrapping}); each drawn whole, keeping every other pixel at half the resolution
+     * ({@code _half}) and putting them together ({@code _composite}); indexed as {@link #firstPassIndex} says.
+     */
+    public static final List<ResourceLocation> FIRST_PASS = firstPassShaders();
     /** The shader of the second pass, screened into the translucent geometry drawn since the first. */
     public static final ResourceLocation TRANSLUCENT = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
         "depth_lights_translucent");
-    /** The three above reading partial volumes, for a frame drawing one ({@link ShaderContract}). */
-    public static final ResourceLocation PARTIAL_LIGHTS = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
-        "depth_lights_partial");
-    public static final ResourceLocation PARTIAL_STAND_IN = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
-        "depth_lights_stand_in_partial");
+    /** It reading partial volumes, for a frame drawing one, and side shares too, for one whose cells keep them. */
     public static final ResourceLocation PARTIAL_TRANSLUCENT = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
         "depth_lights_translucent_partial");
-    /** The three above reading side shares too, for a frame drawing a volume whose cells keep them. */
-    public static final ResourceLocation WRAPPING_LIGHTS = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
-        "depth_lights_wrapping");
-    public static final ResourceLocation WRAPPING_STAND_IN = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
-        "depth_lights_stand_in_wrapping");
     public static final ResourceLocation WRAPPING_TRANSLUCENT = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
         "depth_lights_translucent_wrapping");
-    /**
-     * The lights' and the stand-in shader for half the resolution, each reading the volumes plainly, partially and
-     * wrapping: the pass keeping every other pixel ({@code _half}) and the pass putting them together
-     * ({@code _composite}), indexed as {@link #halfIndex} says.
-     */
-    public static final List<ResourceLocation> HALF = halfShaders();
     /** The game's particle shader with the lights added to each particle's light. */
     public static final ResourceLocation PARTICLES = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID, "particle");
     /** The shader drawing the lightmap the first-person hand is drawn by ({@link HandLight}). */
@@ -68,19 +62,13 @@ public final class LightShaders {
         GL20.GL_INT_VEC4, GL11.GL_FLOAT, GL20.GL_FLOAT_VEC2, GL20.GL_FLOAT_VEC3, GL20.GL_FLOAT_VEC4, GL20.GL_FLOAT_MAT2,
         GL20.GL_FLOAT_MAT3, GL20.GL_FLOAT_MAT4);
 
-    /** Each shader as last loaded, or null until it has loaded and passed the check. */
-    private static ShaderInstance lights;
-    private static ShaderInstance standIn;
+    /** The first pass's shaders as last loaded and checked, by {@link #firstPassIndex}; null where not. */
+    private static final ShaderInstance[] FIRST_PASS_LOADED = new ShaderInstance[FIRST_PASS.size()];
+    /** Each other shader as last loaded, or null until it has loaded and passed the check. */
     private static ShaderInstance translucent;
-    private static ShaderInstance partialLights;
-    private static ShaderInstance partialStandIn;
     private static ShaderInstance partialTranslucent;
-    private static ShaderInstance wrappingLights;
-    private static ShaderInstance wrappingStandIn;
     private static ShaderInstance wrappingTranslucent;
     private static ShaderInstance particles;
-    /** The shaders for half the resolution as last loaded and checked, by {@link #halfIndex}; null where not. */
-    private static final ShaderInstance[] HALF_LOADED = new ShaderInstance[HALF.size()];
     private static ShaderInstance hand;
     /** Each shader's blocks' indices in the program it draws with, asked again only as it names another. */
     private static final KeptPerProgram<int[]> BLOCK_INDICES = new KeptPerProgram<>();
@@ -95,44 +83,29 @@ public final class LightShaders {
         return bindingPoints - Block.values().length + block.ordinal();
     }
 
-    /** Takes the lights' shader as loaded, if it passes the check; what Veil would warn of is only logged. */
-    public static void lightsLoaded(ShaderInstance shader) {
-        lights = checked(shader, EnumSet.allOf(Block.class)) ? shader : null;
+    /**
+     * Takes a shader of the first pass as the game has loaded it under that name, if it passes the check; what Veil
+     * would warn of is only logged.
+     */
+    public static void firstPassLoaded(ResourceLocation name, ShaderInstance shader) {
+        int index = FIRST_PASS.indexOf(name);
+        boolean whole = index % FORMS.size() == 0;
+        boolean readsPlainly = index / FORMS.size() % READS.size() == 0;
+        if (whole && !readsPlainly) {
+            FIRST_PASS_LOADED[index] = checkedPartial(shader);
+        } else {
+            FIRST_PASS_LOADED[index] = checked(shader, EnumSet.allOf(Block.class)) ? shader : null;
+        }
     }
 
-    /** Takes the stand-in shader as the game has loaded it, checked as the lights' is. */
-    public static void standInLoaded(ShaderInstance shader) {
-        standIn = checked(shader, EnumSet.allOf(Block.class)) ? shader : null;
-    }
-
-    /** Takes the translucent pass's shader as the game has loaded it, checked as the lights' is. */
+    /** Takes the translucent pass's shader as the game has loaded it, checked as the first pass's are. */
     public static void translucentLoaded(ShaderInstance shader) {
         translucent = checked(shader, EnumSet.allOf(Block.class)) ? shader : null;
-    }
-
-    /** Takes the lights' shader reading partial volumes as the game has loaded it, checked as the lights' is. */
-    public static void partialLightsLoaded(ShaderInstance shader) {
-        partialLights = checkedPartial(shader);
-    }
-
-    /** Takes the stand-in shader reading partial volumes as the game has loaded it, checked as the lights' is. */
-    public static void partialStandInLoaded(ShaderInstance shader) {
-        partialStandIn = checkedPartial(shader);
     }
 
     /** Takes the translucent pass's shader reading partial volumes as the game has loaded it, checked likewise. */
     public static void partialTranslucentLoaded(ShaderInstance shader) {
         partialTranslucent = checkedPartial(shader);
-    }
-
-    /** Takes the lights' shader reading side shares as the game has loaded it, checked as the lights' is. */
-    public static void wrappingLightsLoaded(ShaderInstance shader) {
-        wrappingLights = checkedPartial(shader);
-    }
-
-    /** Takes the stand-in shader reading side shares as the game has loaded it, checked as the lights' is. */
-    public static void wrappingStandInLoaded(ShaderInstance shader) {
-        wrappingStandIn = checkedPartial(shader);
     }
 
     /** Takes the translucent pass's shader reading side shares as the game has loaded it, checked likewise. */
@@ -153,34 +126,39 @@ public final class LightShaders {
         return null;
     }
 
-    /** The names of the shaders for half the resolution, by {@link #halfIndex}. */
-    private static List<ResourceLocation> halfShaders() {
+    /** The names of the first pass's shaders, by {@link #firstPassIndex}. */
+    private static List<ResourceLocation> firstPassShaders() {
         List<ResourceLocation> names = new ArrayList<>();
-        for (String light : List.of("depth_lights", "depth_lights_stand_in")) {
-            for (String reads : List.of("", "_partial", "_wrapping")) {
-                names.add(ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID, light + reads + "_half"));
-                names.add(ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID, light + reads + "_composite"));
+        for (String shading : SHADINGS) {
+            for (String reads : READS) {
+                FORMS.forEach(form -> names.add(ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
+                    "depth_lights" + shading + reads + form)));
             }
         }
         return List.copyOf(names);
     }
 
-    /** Where a shader for half the resolution stands in {@link #HALF}. */
-    private static int halfIndex(boolean standIn, DepthGpu.VolumeRead reads, boolean composite) {
-        return (standIn ? 2 * DepthGpu.VolumeRead.values().length : 0) + 2 * reads.ordinal() + (composite ? 1 : 0);
-    }
-
-    /** Takes a shader for half the resolution as the game has loaded it under that name, checked as the lights' is. */
-    public static void halfLoaded(ResourceLocation name, ShaderInstance shader) {
-        HALF_LOADED[HALF.indexOf(name)] = checked(shader, EnumSet.allOf(Block.class)) ? shader : null;
+    /** Where a shader of the first pass stands in {@link #FIRST_PASS}: form 0 whole, 1 half and 2 composite. */
+    private static int firstPassIndex(DepthGpu.Shading shading, DepthGpu.VolumeRead reads, int form) {
+        return (shading.ordinal() * READS.size() + reads.ordinal()) * FORMS.size() + form;
     }
 
     /**
-     * The shader for half the resolution, the pass keeping every other pixel or that putting them together, for a frame
-     * with or without a light standing in, reading the volumes as asked; null while it has not loaded.
+     * The shader drawing a frame's first pass whole by its shader, reading the volumes as asked where that one has
+     * loaded, else the next plainer; null while the plain one has not.
      */
-    public static ShaderInstance half(boolean standIn, DepthGpu.VolumeRead reads, boolean composite) {
-        return HALF_LOADED[halfIndex(standIn, reads, composite)];
+    public static ShaderInstance firstPass(DepthGpu.Shading shading, DepthGpu.VolumeRead reads) {
+        return picked(reads, FIRST_PASS_LOADED[firstPassIndex(shading, DepthGpu.VolumeRead.PLAIN, 0)],
+            FIRST_PASS_LOADED[firstPassIndex(shading, DepthGpu.VolumeRead.PARTIAL, 0)],
+            FIRST_PASS_LOADED[firstPassIndex(shading, DepthGpu.VolumeRead.WRAPPING, 0)]);
+    }
+
+    /**
+     * The shader of a frame's first pass at half the resolution, the pass keeping every other pixel or that putting
+     * them together, by its shader, reading the volumes as asked; null while it has not loaded.
+     */
+    public static ShaderInstance half(DepthGpu.Shading shading, DepthGpu.VolumeRead reads, boolean composite) {
+        return FIRST_PASS_LOADED[firstPassIndex(shading, reads, composite ? 2 : 1)];
     }
 
     /** Takes the particle shader as the game has loaded it, checked for the blocks it reads. */
@@ -209,11 +187,6 @@ public final class LightShaders {
      */
     public static ShaderInstance translucent(DepthGpu.VolumeRead reads) {
         return picked(reads, translucent, partialTranslucent, wrappingTranslucent);
-    }
-
-    /** The stand-in shader, reading the volumes as asked where that one has loaded, else the next plainer. */
-    public static ShaderInstance standIn(DepthGpu.VolumeRead reads) {
-        return picked(reads, standIn, partialStandIn, wrappingStandIn);
     }
 
     /** Of one shader's three, the one reading the volumes as asked if it has loaded, else the next plainer. */
@@ -275,11 +248,6 @@ public final class LightShaders {
             indices[block.ordinal()] = GL31.glGetUniformBlockIndex(program, block.shaderName());
         }
         return indices;
-    }
-
-    /** The lights' shader, reading the volumes as asked where that one has loaded, else the next plainer. */
-    public static ShaderInstance lights(DepthGpu.VolumeRead reads) {
-        return picked(reads, lights, partialLights, wrappingLights);
     }
 
     /**

@@ -32,15 +32,26 @@ public interface DepthGpu {
     }
 
     /**
-     * The textures a pass reads besides the scene, the depth and the game's lightmap; surfaces and palette are the
-     * blocks' own colours ({@link LevelSurfaces}); how it reads the lights' volumes; and whether the first pass shades
-     * at half the resolution ({@link HalfResolution}).
+     * Which shader draws a frame's first pass: the plain one, screened into the scene; the sky path, for a frame whose
+     * game light round the camera holds sky light, which yields to the lights, and with no light standing in
+     * ({@link ShaderContract#SKY_YIELD_DEFINE}); or the stand-in shader, for a frame with a light standing in. Both but
+     * the plain one write each pixel's finished colour, unblended.
+     */
+    enum Shading {
+        PLAIN, SKY_YIELD, STAND_IN
+    }
+
+    /**
+     * The textures a pass reads besides the scene, the depth and the game's lightmap, the game's light without the
+     * blocks lights stand in for read by the stand-in shader alone; surfaces and palette are the blocks' own colours
+     * ({@link LevelSurfaces}); how it reads the lights' volumes; which shader draws its first pass; and whether that
+     * pass shades at half the resolution ({@link HalfResolution}).
      */
     record Pass(Texture volumes, Texture tiles, Texture gameLight, Texture gameLightWithout, Texture surfaces,
-        Texture palette, VolumeRead reads, boolean half) {
+        Texture palette, VolumeRead reads, Shading shading, boolean half) {
         /** Whether the frame has a light standing in, drawn unblended by the stand-in shader. */
         public boolean standIn() {
-            return gameLightWithout != null;
+            return shading == Shading.STAND_IN;
         }
 
         /**

@@ -3,7 +3,8 @@
 /*#extension GL_ARB_separate_shader_objects : require*/
 
 // What 1.21.11 and later give the light shader's shared body (luminel:depth_lights.glsl). The pipeline defines
-// MAX_LIGHTS and, for a frame with a light standing in, STAND_IN; on 26.3 Stonecutter renames the imports to #include.
+// MAX_LIGHTS, its variant's own, as STAND_IN for a frame with a light standing in and SKY_YIELD for the sky path; on
+// 26.3 Stonecutter renames the imports to #include.
 
 #moj_import <luminel:lighting.glsl>
 #moj_import <luminel:light_inputs.glsl>

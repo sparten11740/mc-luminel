@@ -737,14 +737,26 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   the moonlight rounded the pad's red light; starting soft, the yield is at most 0.65 of what the lights add, and in
   sweeps of one to eight white lights and a strip at noon and midnight, yellow and red concrete under blue lights at
   noon, the pad's red light and a wall lit by a strip, no pixel reads below the unlit picture (docs/checks.md,
-  23 November). Lowering the base needs the unblended write, so a lit frame is drawn by the stand-in shader while the
-  game light's texture holds sky light anywhere round the camera, each section as last uploaded: a lit pixel reads the
-  lightmap at sky level 0 at its four corners where its face holds sky light, and the second grid only where a light
-  stands in, 0.1 to 0.5 ms more by the pass's timer on 1.21.11 round by round, at the dev window and at 3840 by 2160,
-  full and half resolution, and 0.2 to 0.6 in a closed room whose window holds the sky outside. A frame whose texture
-  holds none, deep underground or in the Nether, draws by the plain shader as before (1.9 to 2.3 ms in a box shutting
-  the sky out of the whole window, against 3.1 to 3.6 by the stand-in shader). Translucent surfaces, particles and the
-  hand keep the moon whole.
+  23 November). Lowering the base needs the unblended write, so a lit frame is drawn unblended while the game light's
+  texture holds sky light anywhere round the camera, each section as last uploaded: a lit pixel reads the lightmap at
+  sky level 0 at its four corners where its face holds sky light. It was the stand-in shader's at first; the sky path
+  draws such a frame with no light standing in since 24 November (below). A frame whose texture holds none, deep
+  underground or in the Nether, draws by the plain shader as before. Translucent surfaces, particles and the hand keep
+  the moon whole.
+- **The sky path** (24 November 2026, every tree, the play tests' `luminel:skypath standin` its control): since the
+  moon yielded every lit frame under open sky was drawn by the stand-in shader, and the cost scan of 23 November found
+  the plain shader drawing the same lights in half its time at the dev window and 0.60 to 0.66 of it at 3400 by 1964,
+  the yield's own maths costing nothing: the rest was the stand-in shader's sums, its look through every light for one
+  standing in and its size, registers held for code a pixel no light stands in at never runs. A frame whose sky's light
+  yields with no light drawn placed standing in is drawn by a variant of its own (`SKY_YIELD`): the stand-in variant's
+  way with such a pixel, the first grid read for the sky's part, each light summed once and grown whole, or added again
+  where it cannot be, written unblended, without the second grid, the look or the rest. It draws such a frame to the
+  bit as the stand-in shader did, pixel by pixel on the pad, round a pillar and on a wall, at full and half resolution
+  (`sky-path`). Each light's boosted light added one by one, as the plain shader adds it, was 10% faster still but
+  moved 1.6% of the pad's pixels by a level, the closed form's rounding against the loop's, so it is not used. On
+  1.21.11 at 64 and 256 points under the moon the pass took 4.76 and 8.57 ms by the stand-in shader and 3.02 and 5.42
+  by the sky path at the dev window (0.63 to 0.64, the same from the eye), and 0.68 to 0.74 of it at 3400 by 1964,
+  where the plain shader takes 0.51 to 0.52 and 0.62 to 0.66 (docs/checks.md, 24 November).
 - **A light standing in recolours all of its blocks' game light** (20 November 2026, every tree): what is left of the
   blocks' share was turned to the lights' hue only as far as 8 times each light's falloff, held to 1, which since the
   falloff of 19 November ends about half way to the reach, so past it the leftover came back warm. In a closed hall of

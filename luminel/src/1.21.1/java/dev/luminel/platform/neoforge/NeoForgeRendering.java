@@ -47,29 +47,19 @@ public final class NeoForgeRendering {
     }
 
     private static void registerShaders(RegisterShadersEvent event) {
-        event.registerShader(load(event, LightShaders.LIGHTS, LightShaders.FORMAT), LightShaders::lightsLoaded);
-        event.registerShader(load(event, LightShaders.STAND_IN, LightShaders.FORMAT), LightShaders::standInLoaded);
+        for (ResourceLocation name : LightShaders.FIRST_PASS) {
+            event.registerShader(load(event, name, LightShaders.FORMAT),
+                shader -> LightShaders.firstPassLoaded(name, shader));
+        }
         event.registerShader(load(event, LightShaders.TRANSLUCENT, LightShaders.FORMAT),
             LightShaders::translucentLoaded);
-        event.registerShader(load(event, LightShaders.PARTIAL_LIGHTS, LightShaders.FORMAT),
-            LightShaders::partialLightsLoaded);
-        event.registerShader(load(event, LightShaders.PARTIAL_STAND_IN, LightShaders.FORMAT),
-            LightShaders::partialStandInLoaded);
         event.registerShader(load(event, LightShaders.PARTIAL_TRANSLUCENT, LightShaders.FORMAT),
             LightShaders::partialTranslucentLoaded);
-        event.registerShader(load(event, LightShaders.WRAPPING_LIGHTS, LightShaders.FORMAT),
-            LightShaders::wrappingLightsLoaded);
-        event.registerShader(load(event, LightShaders.WRAPPING_STAND_IN, LightShaders.FORMAT),
-            LightShaders::wrappingStandInLoaded);
         event.registerShader(load(event, LightShaders.WRAPPING_TRANSLUCENT, LightShaders.FORMAT),
             LightShaders::wrappingTranslucentLoaded);
         event.registerShader(load(event, LightShaders.PARTICLES, DefaultVertexFormat.PARTICLE),
             LightShaders::particlesLoaded);
         event.registerShader(load(event, LightShaders.HAND, LightShaders.FORMAT), LightShaders::handLoaded);
-        for (ResourceLocation name : LightShaders.HALF) {
-            event.registerShader(load(event, name, LightShaders.FORMAT),
-                shader -> LightShaders.halfLoaded(name, shader));
-        }
     }
 
     private static ShaderInstance load(RegisterShadersEvent event, ResourceLocation location, VertexFormat format) {

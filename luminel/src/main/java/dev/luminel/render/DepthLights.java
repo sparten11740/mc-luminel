@@ -136,10 +136,14 @@ public final class DepthLights implements Backend {
     /** Whether the sky's light yields to the lights; the play tests keep it whole, on the same path (SKY_KEPT). */
     private boolean moonYieldOn = true;
     /**
-     * Whether this frame's lights are drawn by the stand-in shader for the sky's light to yield: where lights may stand
-     * in and the game light's texture holds sky light anywhere in the window round the camera.
+     * Whether the sky's light yields to this frame's lights, drawn by the sky path or the stand-in shader: where lights
+     * may stand in and the game light's texture holds sky light anywhere in the window round the camera.
      */
     private boolean moonYields;
+    /** Whether a frame the sky path would draw is drawn by it; the play tests hold it to the stand-in shader. */
+    private boolean skyPathOn = true;
+    /** The shader the frame last lit was drawn by, for the status; null before any. */
+    private DepthGpu.Shading lastShading;
     /** When the first pass shades at half the resolution; the play tests hold it on or off. */
     private HalfResolution halfResolution = HalfResolution.AUTO;
     /** Whether the frame last drawn lit its first pass at half the resolution; false for one it lit none of. */
@@ -251,9 +255,11 @@ public final class DepthLights implements Backend {
         uploadTiles();
         uploadSurfaces(surfaceGrid);
         DepthGpu.Texture without = withoutFor(taken);
+        lastShading = without != null ? DepthGpu.Shading.STAND_IN
+            : moonYields ? DepthGpu.Shading.SKY_YIELD : DepthGpu.Shading.PLAIN;
         boolean half = halfResolution.at(frame.target().width, frame.target().height);
         DepthGpu.Pass pass = new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, without, surfaceTexture,
-            paletteTexture, volumes.read(), half);
+            paletteTexture, volumes.read(), lastShading, half);
         gpu.clock().begin();
         gpu.readyScene(frame);
         drewHalf = gpu.draw(frame, pass);
@@ -314,7 +320,7 @@ public final class DepthLights implements Backend {
         translucentFrame = frame;
         translucentLights = lights;
         translucentPass = new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, null, surfaceTexture,
-            paletteTexture, volumes.read(), false);
+            paletteTexture, volumes.read(), DepthGpu.Shading.PLAIN, false);
         depthCopied = !gpu.copiesDepthBeforeTranslucents();
         if (depthCopied) {
             gpu.copyDepth(frame);
@@ -393,16 +399,16 @@ public final class DepthLights implements Backend {
     }
 
     /**
-     * The second game light texture for a frame's lights: null with no light placed standing in, and the first until
-     * the stand-ins hand theirs over, so such a light leaves its own block's faces alone from its first frame; the
-     * first too while the sky yields, which only the stand-in shader draws.
+     * The second game light texture for a frame's lights, which has the stand-in shader draw them: null with no light
+     * drawn placed standing in, the frame then drawn plainly or by the sky path, and the first until the stand-ins hand
+     * theirs over, so such a light leaves its own block's faces alone from its first frame; the first too for a frame
+     * the sky path would draw while the play tests hold it to the stand-in shader.
      */
     private DepthGpu.Texture withoutFor(List<? extends DrawnLight> lights) {
-        if (standIns != null && standIns.handed(uploadedGameLight)) {
-            return withoutTexture;
+        if (standInsDrawn && lights.stream().anyMatch(DrawnLight::placedStandingIn)) {
+            return standIns != null && standIns.handed(uploadedGameLight) ? withoutTexture : gameLightTexture;
         }
-        return moonYields || standInsDrawn && lights.stream().anyMatch(DrawnLight::placedStandingIn)
-            ? gameLightTexture : null;
+        return moonYields && !skyPathOn ? gameLightTexture : null;
     }
 
     /**
@@ -767,6 +773,29 @@ public final class DepthLights implements Backend {
      */
     public void moonYield(boolean on) {
         moonYieldOn = on;
+    }
+
+    /**
+     * Has a frame whose sky's light yields to the lights, with no light standing in, drawn by the sky path from the
+     * next frame, or by the stand-in shader as it was before that path.
+     */
+    public void skyPath(boolean on) {
+        skyPathOn = on;
+    }
+
+    /**
+     * The shader the frame last lit was drawn by: {@code plain}, screened into the scene; {@code sky}, the sky path; or
+     * {@code stand-in}, the stand-in shader; {@code none} before any.
+     */
+    public String shadingSummary() {
+        if (lastShading == null) {
+            return "none";
+        }
+        return switch (lastShading) {
+            case PLAIN -> "plain";
+            case SKY_YIELD -> "sky";
+            case STAND_IN -> "stand-in";
+        };
     }
 
     /** Shades the first pass at half the resolution from the next frame as {@code when} says. */

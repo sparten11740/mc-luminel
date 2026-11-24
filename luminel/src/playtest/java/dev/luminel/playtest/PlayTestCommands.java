@@ -52,6 +52,8 @@ public final class PlayTestCommands {
     private static final String HELP_GROUP = "luminel";
     /** The word that lets the backend's pick go back to the order of preference. */
     private static final String AUTO = "auto";
+    /** The setting holding a frame the sky path would draw to the stand-in shader. */
+    private static final String STAND_IN = "standin";
     /** The prefix of the names a grid's lights are placed by: grid0, grid1, ... */
     private static final String GRID_NAME = "grid";
     /** The words that draw the lights under a shader pack, or leave them out under one. */
@@ -138,6 +140,9 @@ public final class PlayTestCommands {
             .field("moon_yield", "what the sky's light did in the frame Luminel's own renderer last lit: on, yielding"
                 + " to the lights; kept whole, as luminel:moonyield off holds it; or no sky, the game light round the"
                 + " camera holding none")
+            .field("shader", "the light shader Luminel's own renderer drew the frame last lit by: plain, screened into"
+                + " the scene; sky, the sky path, the sky's light yielding to the lights with none standing in; or"
+                + " stand-in, a light standing in; none before any")
             .field("sable", "whether Sable's ships are read: Sable installed beside a companion Luminel reads, and"
                 + " reading them has not failed")
             .field("ships", "how many of Sable's ships the last frame saw near the camera, at most "
@@ -339,6 +344,14 @@ public final class PlayTestCommands {
                 + " the same path, so that the wall gradient's moon can be seen to stay")
             .field("setting", "on or off, as asked")
             .example("luminel:moonyield off"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("skypath", commands::skyPath)
+            .group(HELP_GROUP)
+            .keyword("setting", AUTO, STAND_IN)
+            .help("from the next frame has Luminel's own renderer draw a frame whose sky's light yields to the lights,"
+                + " with none standing in, by the sky path, as players have it, or by the stand-in shader, as before"
+                + " that path, so that the two can be seen to draw it alike")
+            .field("setting", "auto or standin, as asked")
+            .example("luminel:skypath standin"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("halfres", commands::halfResolution)
             .group(HELP_GROUP)
             .keyword("setting", ON, OFF, AUTO)
@@ -469,6 +482,7 @@ public final class PlayTestCommands {
             .put("half_res", client.depthLights().halfResolution().name().toLowerCase(Locale.ROOT)
                 + halfDrawn())
             .put("moon_yield", client.depthLights().moonYieldSummary())
+            .put("shader", client.depthLights().shadingSummary())
             .put("sable", client.sable().on())
             .put("ships", client.sable().near().size())
             .put("ship_grids", client.depthLights().shipGrids().count())
@@ -753,6 +767,13 @@ public final class PlayTestCommands {
         boolean on = args.word("setting").equals(ON);
         client.depthLights().moonYield(on);
         return Result.ok(new Fields().put("setting", on ? ON : OFF));
+    }
+
+    /** What luminel:skypath answers: a frame the sky path would draw is drawn by it, or by the stand-in shader. */
+    private Result skyPath(CommandContext context, Args args) {
+        boolean auto = args.word("setting").equals(AUTO);
+        client.depthLights().skyPath(auto);
+        return Result.ok(new Fields().put("setting", auto ? AUTO : STAND_IN));
     }
 
     /** What luminel:quadpull answers: mods' quads are drawn a hair nearer than they lie, or where they lie. */

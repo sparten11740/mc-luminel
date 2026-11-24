@@ -570,6 +570,17 @@ the build: change the example and its copy together, and the guide's prose with 
   light whole (19 against 29). Gated by the sections uploaded each frame rather than every section of the texture as
   it stands, a build not kept, the yield went off in every frame that uploaded none (`no sky`; 29 against 29), and it
   fails.
+- `sky-path` reads the middle of the frame pixel by pixel at the frame's own resolution, three times by each shader in
+  turn (`luminel:skypath standin`, then `auto`), at full and at half the resolution, on the pad round a pillar under a
+  red and a blue point, a green strip lying on it and a white spot aimed down, then on the wall the wall gradient's run
+  lights without its light blocks, whose game light would flicker: every pixel holds still in each shader's frames, and
+  none differs from one shader to the other (none of 655,872 at the dev window, at full or half). Summing each
+  light's boosted light one by one, as the
+  plain shader does, instead of growing the sums whole, the sky path moved 10,458 of the pad's 655,872 pixels by 1 at
+  the dev window, the closed form's rounding against the loop's, and drawn by the plain shader, the moon kept whole,
+  373,485 by up to 59; both fail. With the light blocks under the run their flicker moves every pixel by up to 5 from
+  frame to frame by either shader, and the two read alike within it, none of 655,872 apart in a pair whose flicker
+  matched.
 - `ship-light`: without the placement of lights aboard, the light lies 20 million blocks out and nothing is drawn (+0).
   `ship-cabin`: the floor +77 under the light posed by the ship and given in its plot (+196 before the falloff of 19
   November, when a posed light not known to be aboard read +77). `ship-roof`: the pad under the table 0, past its edge
@@ -732,7 +743,7 @@ the build: change the example and its copy together, and the guide's prose with 
   at half the resolution (`on`, `off` or `auto`) and whether the frame last lit was drawn so or the device refused it,
   `moon_yield`, what the sky's light did in the frame last lit (`on`, yielding; `kept`, as `luminel:moonyield off`
   holds it; `no sky`, the game light's texture holding none round the camera) and how many of the window's sections
-  hold sky light,
+  hold sky light, `shader`, the light shader that frame was drawn by (`plain`, `sky`, the sky path, or `stand-in`),
   `sable`, whether Sable's ships are read, `ships`, how many the last frame saw near the camera, `ship_grids`, how many
   ships' grids are kept,
   `ship_blocks`, the blocks that stop light they hold, and `ship_shadows`, whether the blocks of ships
@@ -770,7 +781,8 @@ the build: change the example and its copy together, and the guide's prose with 
   renderer's first pass at half the resolution, every other pixel of every other row, giving the rest the light of
   those round them on their own surface, or at full, or at half only past four million pixels, as players have it;
   `luminel:moonyield on|off`, having the sky's light on a surface yield to the lights adding to it, as players have
-  it, or keeping it whole on the same path, its sky part zeroed;
+  it, or keeping it whole on the same path, its sky part zeroed; `luminel:skypath auto|standin`, drawing a frame the
+  sky path draws by it, as players have it, or by the stand-in shader, as before that path;
   `luminel:smooth on|off`, easing the script's lights between ticks or drawing each as
   set; `luminel:pose ship <x,y,z>|none`, having the script's lights follow, from the next frame, the pose of the Sable
   ship whose plot holds that place, in its plot's coordinates, as a mod's own pose may, or no pose (`ShipPose`);
@@ -1096,16 +1108,16 @@ the build: change the example and its copy together, and the guide's prose with 
   in place behind the OpenGL driver's texture barrier where it has one, and a copy where not or on Vulkan's device (from
   26.2), each sampler a pipeline declares unread (from 26.2) bound one fixed texel, so that no pass binds the target it
   draws into but the first pass reading the main colour, `render/LightPipelines` its pipelines (the lights screened into
-  the main colour, `STAND_IN`, written unblended, `TRANSLUCENT`, screened in again by the second pass, each with a
-  `PARTIAL_VOLUMES` variant for a frame drawing a partial volume and a `WRAPPING_VOLUMES` one for a frame drawing a
-  volume whose cells keep shares by side, the first pass at half the resolution by the lights' and the stand-ins'
-  `HALF_LIGHT` variants, all four channels written unblended into `render/HalfLightTarget`, and their `HALF_COMPOSITE`
-  ones, written unblended into the main colour, and two for mods' quads, by the game's lightning shader, which fades a
-  colour by the fog, or its position-colour shader, unfogged), `render/HalfLightTarget` the RGBA16F target a quarter
-  the size those keep every other pixel of every other row in (`GpuFormat.RGBA16_FLOAT` from 26.2; before, the API
-  naming no such format, a texture OpenGL makes, handed to it as one of its own, never copied or read back, as the API
-  takes it for RGBA8; a device refusing it, as one wrapping the game's may, leaves the first pass at full for the
-  session, said once in the log and by the status), and
+  the main colour, `SKY_YIELD` and `STAND_IN`, written unblended, `TRANSLUCENT`, screened in again by the second pass,
+  each with a `PARTIAL_VOLUMES` variant for a frame drawing a partial volume and a `WRAPPING_VOLUMES` one for a frame
+  drawing a volume whose cells keep shares by side, the first pass at half the resolution by the lights', the sky
+  path's and the stand-ins' `HALF_LIGHT` variants, all four channels written unblended into `render/HalfLightTarget`,
+  and their `HALF_COMPOSITE` ones, written unblended into the main colour, and two for mods' quads, by the game's
+  lightning shader, which fades a colour by the fog, or its position-colour shader, unfogged), `render/HalfLightTarget`
+  the RGBA16F target a quarter the size those keep every other pixel of every other row in (`GpuFormat.RGBA16_FLOAT`
+  from 26.2; before, the API naming no such format, a texture OpenGL makes, handed to it as one of its own, never copied
+  or read back, as the API takes it for RGBA8; a device refusing it, as one wrapping the game's may, leaves the first
+  pass at full for the session, said once in the log and by the status), and
   `render/QueryPassTimer` and `render/TimestampPassTimer` the pass's clock before and from 26.2. The pass goes on
   after the opaque terrain and entities, and the second pass follows the translucent terrain (NeoForge
   `AfterTranslucentBlocks`; Fabric `END_MAIN` on 1.21.11, `AFTER_TRANSLUCENT_TERRAIN` from 26.1), its depth copied at
@@ -1117,8 +1129,10 @@ the build: change the example and its copy together, and the guide's prose with 
   has closed (NeoForge `AfterLevel`, Fabric `END_MAIN`), over the translucents, as before. The quad goes through
   the game's own projection buffer, view bobbing included; depth is reversed from 26.2 and zero-to-one where the device says. Fabric's wiring takes the
   after-level moment, where the lights go under a shader pack, from `platform/fabric/mixin/GameRendererMixin`.
-  `src/1.21.1` predates that API: its `render/DepthLightRenderer` is `DepthGpu` in plain OpenGL, with three core shaders
-  and their `_partial` and `_wrapping` variants from `render/LightShaders` (registered as the game loads its shaders,
+  `src/1.21.1` predates that API: its `render/DepthLightRenderer` is `DepthGpu` in plain OpenGL, with the first pass's
+  core shaders, plain, the sky path's and standing in, each with its `_partial` and `_wrapping` variants and their
+  `_half` and `_composite` ones, and the second pass's three, from `render/LightShaders` (registered as the game loads
+  its shaders,
   their blocks checked against what is written), the uniform blocks in GL buffers bound by hand each time it draws,
   their indices asked of each program once (`render/KeptPerProgram`, as Veil gives a shader a new program each time it
   compiles it again), a framebuffer of its own holding only the main colour, so the depth it reads is not attached to
@@ -1167,8 +1181,9 @@ the build: change the example and its copy together, and the guide's prose with 
   game reads the lightmap and fogs the level (`luminelFog`: the game's `Fog` block and its own `fog.glsl` from
   1.21.11, bound from `RenderSystem.getShaderFog()`; 1.21.1's `FogStart`, `FogEnd`, `FogColor` and `FogShape`,
   set from `RenderSystem`), its in and out (`src/1.21.11/resources`; on 1.21.1 `include/depth_lights_header.glsl`,
-  imported by `core/depth_lights.fsh`, `core/depth_lights_stand_in.fsh` and `core/depth_lights_translucent.fsh`
-  and their `_partial` and `_wrapping` variants, and the first two's `_half` and `_composite`,
+  imported by `core/depth_lights.fsh`, `core/depth_lights_sky.fsh`, `core/depth_lights_stand_in.fsh` and
+  `core/depth_lights_translucent.fsh` and their `_partial` and `_wrapping` variants, and the first three's `_half` and
+  `_composite`,
   with `depth_lights_room.glsl` for the
   blocks' room and `LUMINEL_SHIP_SHADOWS`). The body lights each pixel from its depth: it tries the lights round the
   camera and those its tile lists, takes its normal from its neighbours (`luminelNormal`) and turns it to the world
@@ -1192,10 +1207,16 @@ the build: change the example and its copy together, and the guide's prose with 
   first frame to the end of its fade, whatever it has taken over), the pixel stepped back into its surface (a
   sixteenth, or a 32nd for a thin model whose light lies behind its face, `luminelInOwnBlock`),
   keeps its own glow, which no light standing in changes or adds to; a pixel brighter than white would show under the
-  game's light there, as text the game draws full-bright, keeps its picture (`LUMINEL_STAND_IN_GLOWS`). Every lit
+  game's light there, as text the game draws full-bright, keeps its picture (`LUMINEL_STAND_IN_GLOWS`). In every lit
   frame whose game light texture holds sky light anywhere round the camera (`GameLightGrid.showsSky`, each section as
-  last uploaded) is drawn with `STAND_IN` (`LUMINEL_MOON_YIELD`), as the sky's light yields to the
-  lights there as an eye adapted to a lamp stops counting the moonlight on what it lights (`skyYielded`): the sky's
+  last uploaded; `LUMINEL_MOON_YIELD`) the sky's light yields to the
+  lights there as an eye adapted to a lamp stops counting the moonlight on what it lights (`skyYielded`), which takes
+  the unblended write: such a frame with no light drawn placed standing in is drawn with `SKY_YIELD`, the sky path,
+  and with one by `STAND_IN`. The sky path is the stand-in variant's way with a pixel no light stands in at, without
+  its second grid, its look for a light standing in or the code such a pixel never runs: the first grid read for the
+  sky's part, each light shaded once and summed (`Shown`), grown by its base whole (`grownWhole`) or added again one
+  by one where the sums cannot be, so it draws such a frame to the bit as the stand-in shader did (`sky-path`). The
+  sky's
   part of a pixel's base, the game's light at its sky level over its light at sky level 0, read at the face's corners
   only where one of its nine blocks holds sky light, keeps sky^2 / (sky^2 + added^2) of itself by luminance in the
   light the screen gives off, against what the lights add, and no more yields than leaves the pixel's luma (the same
@@ -1327,16 +1348,15 @@ the build: change the example and its copy together, and the guide's prose with 
   light's reach (always under Sodium or Embeddium, whose sections it cannot read; in any other the GL commands are
   flushed there instead, so the GPU starts on the frame), a pixel leaving after two texels of depth unless something
   translucent was drawn there since; such a pixel is shaded as in the first pass, without the surface's colour, the
-  game's light or stand-ins. While the game light's texture holds sky light round the camera the first pass is the
-  stand-in shader's, the sky's light yielding to the lights, a lit pixel reading the lightmap at sky level 0 at its
-  four corners where its face holds sky light: 0.1 to 0.5 ms more than the plain shader on the pad, round by round
-  back to back, at the dev window and at 3840 by 2160, full and half resolution, and 0.2 to 0.6 in the closed room,
-  whose window holds the sky outside. Where it holds none, as deep underground, the plain shader draws, at its cost: in
-  a box shutting the sky out of the whole window 1.9 to 2.3 ms, against 3.1 to 3.6 drawn by the stand-in shader
-  regardless (docs/checks.md). With Fabulous graphics on 1.21.11 the items' target is copied and the quad drawn into
-  it
-  once more (read in place, a mod's overlay over water went unshown in some plays, for a reason not known), a pixel it
-  holds no item in leaving after one texel (0.03 to 0.09 ms played).
+  game's light or stand-ins. While the game light's texture holds sky light round the camera and no light drawn stands
+  in, the first pass is the sky path's, the sky's light yielding to the lights, a lit pixel reading the lightmap at
+  sky level 0 at its four corners where its face holds sky light: on 1.21.11 at 64 and 256 points 0.63 to 0.64 of the
+  stand-in shader's time at the dev window, from over the lights and from the eye, and 0.68 to 0.74 at 3400 by 1964,
+  where the plain shader takes 0.51 to 0.52 and 0.62 to 0.66 (docs/checks.md). With a light standing in it is the
+  stand-in shader's. Where the texture holds no sky light, as deep underground, the plain shader draws. With Fabulous
+  graphics on 1.21.11 the items' target is copied and the quad drawn into it once more (read in place, a mod's overlay
+  over water went unshown in some plays, for a reason not known), a pixel it holds no item in leaving after one texel
+  (0.03 to 0.09 ms played).
   Particles take the lights in their
   own vertex shader, four times a particle, from the blocks and textures the pass was drawn with, bound on the game's
   render pass: nothing copied or drawn again. The hand's lightmap is one pass of 256 pixels in a frame a light

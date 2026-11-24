@@ -2,12 +2,13 @@
 // away from a wall, dim along a wall they graze, in a dim room, over a glowing block's own faces, beside text the
 // game draws full-bright, the hue of the nearest light's blocks where their game light is left, a hall's floor out to
 // where that light ends, a strip whose colour runs from one end to the other, on the pad and on a wall, and a strip
-// read every tick once the camera is back from a jump away.
+// read every tick once the camera is back from a jump away; and the sky path drawing a moonlit frame with no light
+// standing in as the stand-in shader did.
 import { must, mustAll, REPLY_SECONDS, send } from "../blockpilot.mjs";
 import {
   buildRoom, CAMERA_HEIGHT, change, channels, FACE_CAMERA_HIGH, faceTheWall, FADE_BETWEEN, FADE_GONE_BY,
   FADE_SAMPLES, fillBlocks, layPad, layPatch, LIGHT_HEIGHT, LIT, meanOf, onFace, onPad, over, PAD_HALF, photograph,
-  pos, read, readPoints, readPointsSteady, readSteady, ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE, SPOT, STILL,
+  pos, read, readPicture, readPoints, readPointsSteady, readSteady, ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE, SPOT, STILL,
   STRIP_BLOCK_LIGHT, SURFACE, tint, wallBlocks, WALL_EAST,
 } from "./pad.mjs";
 import { expect } from "./run.mjs";
@@ -162,6 +163,20 @@ const WALL_GRADIENT_WITHIN = 0.1;
 // where the piece far outshines it: its reading under the moon less shut in, over the wall without the piece under the
 // moon less shut in. With the moon's light whole (--moon-yield off) it kept 0.85 and 0.88.
 const WALL_GRADIENT_MOON_KEPT = 0.4;
+
+// The sky path check: a moonlit frame with no light standing in, drawn by the sky path and by the stand-in shader as
+// before it (luminel:skypath standin), read pixel by pixel, the middle of the frame cut to half its width so the
+// screenshot keeps the frame's own pixels, so many times by each in turn, at full and at half the resolution: on the
+// pad from over it, a red and a blue point, a green strip lying on it facing up and a white spot aimed down, round a
+// pillar of white concrete so high that shadows them; then on the wall the wall gradient's run, its colour running red
+// to blue, without its light blocks, whose game light would flicker. No pixel holding still in each shader's frames
+// may differ from one shader to the other, at least so many of the pixels must hold still, and the lights must move at
+// least so many.
+const SKY_PATH_CROP = "0.25,0.1,0.75,0.9";
+const SKY_PATH_READS = 3;
+const SKY_PATH_PILLAR = 2;
+const SKY_PATH_LIT_SHARE = 0.05;
+const SKY_PATH_STILL = 0.5;
 
 // The gate check: a camera so far east of the start, clear of every other scene, in the last block of its section (16
 // blocks) each way, so the game light's window of 8 sections round it reaches 64 blocks before its section and 63
@@ -1301,6 +1316,104 @@ function gateBox(scene, block) {
     .join("; ");
 }
 
+/**
+ * Draws a moonlit frame with no light standing in by the sky path and by the stand-in shader, on the pad and on the
+ * wall, at full and at half the resolution: the sky path's frames move no pixel further from the stand-in shader's
+ * than either's move from frame to frame, and each shader is the one the status names.
+ */
+function checkSkyPath(node, start) {
+  const centre = layPad(node, start);
+  const [x, y, z] = centre.map(Math.floor);
+  const pillar = `${x} ${y} ${z} ${x} ${y + SKY_PATH_PILLAR - 1} ${z}`;
+  const scene = wallGradient(centre);
+  try {
+    fillBlocks(node, pillar, "white_concrete");
+    const unlit = skyPathPicture(node, "auto");
+    must(node, `luminel:light add red ${pos(over(onPad(centre, -2, -1), LIGHT_HEIGHT))} colour=ff3030 reach=6; `
+      + `luminel:light add blue ${pos(over(onPad(centre, 2, 1), LIGHT_HEIGHT))} colour=3050ff reach=6; `
+      + `luminel:light add green ${pos(over(onPad(centre, -1.5, 2.5), SURFACE * 3))} `
+      + `${pos(over(onPad(centre, 1.5, 2.5), SURFACE * 3))} colour=30ff60 reach=6 facing=0,1,0; `
+      + `luminel:light add spot ${pos(over(onPad(centre, 0, -2.5), 3))} colour=ffffff reach=8 aim=0,-1,0 `
+      + "cone=20,40");
+    skyPathJudged(node, "on the pad round a pillar", unlit);
+    send(node, "?luminel:light clear");
+    send(node, `?server fill ${pillar} minecraft:air`);
+    faceTheWall(node, centre);
+    const dark = skyPathPicture(node, "auto");
+    must(node, `luminel:light add gradient ${scene.ends} colour=${WALL_GRADIENT_RED} endcolour=${WALL_GRADIENT_BLUE} `
+      + `reach=${STRIP_BLOCK_LIGHT} facing=0,1,0`);
+    skyPathJudged(node, "on the wall the gradient's run lights", dark);
+  } finally {
+    send(node, "?luminel:light clear; ?luminel:skypath auto; ?luminel:halfres auto");
+    send(node, `?server fill ${pillar} minecraft:air; ?server fill ${wallBlocks(centre)} minecraft:air`);
+  }
+}
+
+/** The middle of the frame shown once the sky path is set so and the picture has settled, and the status's shader. */
+function skyPathPicture(node, setting) {
+  const { file } = must(node, `luminel:skypath ${setting}; wait ${SETTLE}; screenshot 1280 hud=off `
+    + `crop=${SKY_PATH_CROP}`);
+  return { picture: readPicture(file), shader: must(node, "luminel:status").shader };
+}
+
+/**
+ * Reads the frame as lit now by the stand-in shader and the sky path in turn, at full and at half the resolution, and
+ * holds the sky path to the stand-in shader's frames: no pixel that holds still in each shader's frames may differ from
+ * one shader to the other, and most must hold still; unlit, the frame without the lights.
+ */
+function skyPathJudged(node, scene, unlit) {
+  for (const half of ["off", "on"]) {
+    send(node, `luminel:halfres ${half}`);
+    const frames = { standin: [], auto: [] };
+    for (let at = 0; at < SKY_PATH_READS; at++) {
+      frames.standin.push(skyPathPicture(node, "standin"));
+      frames.auto.push(skyPathPicture(node, "auto"));
+    }
+    const pictures = (setting) => frames[setting].map((frame) => frame.picture);
+    const compared = stillApart(pictures("standin"), pictures("auto"));
+    const lit = litShare(unlit.picture, pictures("auto")[0]);
+    const shaders = [...new Set(frames.standin.map((frame) => frame.shader))].join("/") + " against "
+      + [...new Set(frames.auto.map((frame) => frame.shader))].join("/");
+    const held = shaders === "stand-in against sky" && compared.apart === 0 && compared.still >= SKY_PATH_STILL
+      && lit >= SKY_PATH_LIT_SHARE;
+    expect(held, `${scene}, at ${half === "on" ? "half" : "full"} resolution, the sky path draws the moonlit frame`
+      + " as the stand-in shader did, pixel by pixel",
+    `${shaders}; of the ${(compared.still * 100).toFixed(1)}% of pixels holding still in both shaders' frames, `
+      + `${compared.apart} differ from one shader to the other, by ${compared.most} at most; the lights move `
+      + `${(lit * 100).toFixed(0)}% of ${compared.width} by ${compared.height}`);
+  }
+}
+
+/**
+ * Of pictures read by two shaders in turn, the share of pixels holding still in every picture by each, how many of
+ * those differ from one shader to the other and by how much at most in a channel, and the pictures' size.
+ */
+function stillApart(first, second) {
+  const { width, height, channels, bytes } = first[0];
+  const same = (pictures, at) => pictures.every((picture) => [0, 1, 2].every((channel) =>
+    picture.bytes[at + channel] === pictures[0].bytes[at + channel]));
+  let [still, apart, most] = [0, 0, 0];
+  for (let at = 0; at < bytes.length; at += channels) {
+    if (same(first, at) && same(second, at)) {
+      const step = Math.max(...[0, 1, 2].map((channel) =>
+        Math.abs(first[0].bytes[at + channel] - second[0].bytes[at + channel])));
+      still++;
+      apart += step > 0 ? 1 : 0;
+      most = Math.max(most, step);
+    }
+  }
+  return { still: still / (width * height), apart, most, width, height };
+}
+
+/** The share of a picture's pixels the lights moved from the picture without them, in any channel. */
+function litShare(unlit, lit) {
+  let moved = 0;
+  for (let at = 0; at < lit.bytes.length; at += lit.channels) {
+    moved += [0, 1, 2].some((channel) => lit.bytes[at + channel] !== unlit.bytes[at + channel]) ? 1 : 0;
+  }
+  return moved / (lit.width * lit.height);
+}
+
 /** The largest step of a spot's reading from one tick to the next in any channel, over the rows it was seen in. */
 function largestStep(rows, spot) {
   const seen = rows.map((row) => row[spot]).filter((region) => region && Number.isFinite(region.r));
@@ -1402,4 +1515,7 @@ export const CHECKS = [
       + " changing at once, and every frame outside yields alike" },
   { name: "stand-in-first", needs: ["drawing", "stand-ins"], run: checkStandInFirst,
     about: "a light standing in never lights its own block's faces, from the first frame it is placed" },
+  { name: "sky-path", needs: ["drawing", "stand-ins"], run: checkSkyPath,
+    about: "a moonlit frame with no light standing in, drawn by the sky path, reads as the stand-in shader drew it,"
+      + " pixel by pixel" },
 ];

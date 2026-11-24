@@ -25,11 +25,19 @@ vec4 luminelGameLightGridTexel(ivec2 texel) {
 }
 
 // The light shader's stand-in variant, and the particle and hand shaders, which define LUMINEL_STAND_IN themselves,
-// read the game's light round the camera without the blocks lights stand in for too, laid out as the grid's texture.
+// read the game's light round the camera without the blocks lights stand in for too, laid out as the grid's texture
+// (LUMINEL_LIGHT_WITHOUT). The sky path (SKY_YIELD) reads the game's light by the stand-in maths for the sky's part of
+// it, from the first grid alone, as no light of its frame stands in.
 #ifdef STAND_IN
 #define LUMINEL_STAND_IN
 #endif
 #ifdef LUMINEL_STAND_IN
+#define LUMINEL_LIGHT_WITHOUT
+#endif
+#ifdef SKY_YIELD
+#define LUMINEL_STAND_IN
+#endif
+#ifdef LUMINEL_LIGHT_WITHOUT
 uniform sampler2D GameLightWithoutSampler;
 
 vec4 luminelGameLightWithoutTexel(ivec2 texel) {

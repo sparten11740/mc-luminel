@@ -8,6 +8,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -19,13 +20,27 @@ import org.junit.jupiter.api.Test;
  * binds only the samplers a program lists and warns of one listed that the compiled program has dropped.
  */
 class CoreShaderProgramsTest {
-    private static final List<String> PROGRAMS = List.of("particle", "hand_light", "depth_lights",
-        "depth_lights_stand_in", "depth_lights_translucent", "depth_lights_partial", "depth_lights_stand_in_partial",
-        "depth_lights_translucent_partial", "depth_lights_wrapping", "depth_lights_stand_in_wrapping",
-        "depth_lights_translucent_wrapping");
+    private static final List<String> PROGRAMS = programs();
     /** The samplers of the game's own shaders a program names: the particles' sprites. */
     private static final Map<String, Set<String>> GAME_SAMPLERS = Map.of("particle.fsh", Set.of("Sampler0"));
     private static final String LUMINEL = "luminel:";
+
+    /**
+     * The particles', the hand's and the light shader's programs: the second pass, and the first by each shader, each
+     * reading the volumes plainly, partially and wrapping, drawn whole, at half the resolution and put together.
+     */
+    private static List<String> programs() {
+        List<String> programs = new ArrayList<>(List.of("particle", "hand_light"));
+        for (String reads : List.of("", "_partial", "_wrapping")) {
+            programs.add("depth_lights_translucent" + reads);
+            for (String shading : List.of("", "_sky", "_stand_in")) {
+                for (String form : List.of("", "_half", "_composite")) {
+                    programs.add("depth_lights" + shading + reads + form);
+                }
+            }
+        }
+        return List.copyOf(programs);
+    }
 
     @Test
     void eachProgramListsTheSamplersItsShadersRead() throws IOException {

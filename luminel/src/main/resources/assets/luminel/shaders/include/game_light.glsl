@@ -208,11 +208,14 @@ LuminelCornerLights luminelCornerLights(vec2 own, vec2 beside, vec2 besideToo, v
         luminelLightmapColour(meanRest) * shade, restSkyless);
 }
 
-// A block's bytes in both grids (luminelGameLightBytes), or the first grid's twice where withoutToo is false.
+// A block's bytes in both grids (luminelGameLightBytes), or the first grid's twice where withoutToo is false or the
+// shader reads no second grid (the sky path's).
 vec2 luminelGameLightBytesOf(ivec3 block, bool withoutToo) {
+#ifdef LUMINEL_LIGHT_WITHOUT
     if (withoutToo) {
         return luminelGameLightBytes(block);
     }
+#endif
     return vec2(luminelGameLightByte(block));
 }
 

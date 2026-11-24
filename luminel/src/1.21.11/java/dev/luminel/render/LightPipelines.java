@@ -89,6 +89,12 @@ public final class LightPipelines {
      */
     private static final Variants LIGHTS = variants("", List.of(), samplers(ShaderContract.samplers(false)));
     /**
+     * The pipelines of the sky path, for a frame whose sky's light yields to the lights and with no light standing in:
+     * unblended, as the sky's light yielding darkens the scene, which no blend can.
+     */
+    private static final Variants SKY = variants("_sky", List.of(ShaderContract.SKY_YIELD_DEFINE),
+        samplers(ShaderContract.samplers(false)));
+    /**
      * The pipelines for a frame with a light standing in for its block's game light: unblended, as their shader takes
      * that game light out of the scene, which no blend can darken.
      */
@@ -100,23 +106,32 @@ public final class LightPipelines {
             ShaderContract.SCENE_SAMPLER, ShaderContract.LIGHTMAP_SAMPLER, ShaderContract.GAME_LIGHT_SAMPLER,
             ShaderContract.SURFACE_SAMPLER, ShaderContract.SURFACE_PALETTE_SAMPLER));
     /**
-     * The pipelines of the first pass at half the resolution, plain and standing in: keeping every other pixel of every
-     * other row in the half target, all four channels written as they are, and putting them together into the main
-     * colour, unblended, as that writes each pixel's finished colour.
+     * The pipelines of the first pass at half the resolution, plain, by the sky path and standing in: keeping every
+     * other pixel of every other row in the half target, all four channels written as they are, and putting them
+     * together into the main colour, unblended, as that writes each pixel's finished colour.
      */
     private static final Variants HALF = variants("_half", List.of(ShaderContract.HALF_LIGHT_DEFINE),
+        samplers(ShaderContract.samplers(false)));
+    private static final Variants SKY_HALF = variants("_sky_half",
+        List.of(ShaderContract.SKY_YIELD_DEFINE, ShaderContract.HALF_LIGHT_DEFINE),
         samplers(ShaderContract.samplers(false)));
     private static final Variants STAND_IN_HALF = variants("_stand_in_half",
         List.of(ShaderContract.STAND_IN_DEFINE, ShaderContract.HALF_LIGHT_DEFINE),
         samplers(ShaderContract.samplers(true)));
     private static final Variants COMPOSITE = variants("_composite", List.of(ShaderContract.HALF_COMPOSITE_DEFINE),
         samplers(ShaderContract.compositeSamplers(false)));
+    private static final Variants SKY_COMPOSITE = variants("_sky_composite",
+        List.of(ShaderContract.SKY_YIELD_DEFINE, ShaderContract.HALF_COMPOSITE_DEFINE),
+        samplers(ShaderContract.compositeSamplers(false)));
     private static final Variants STAND_IN_COMPOSITE = variants("_stand_in_composite",
         List.of(ShaderContract.STAND_IN_DEFINE, ShaderContract.HALF_COMPOSITE_DEFINE),
         samplers(ShaderContract.compositeSamplers(true)));
     //? if <26.1 {
-    /** The pipelines lighting the items in their own target with Fabulous graphics, plain and standing in. */
+    /** The pipelines lighting the items in their own target with Fabulous graphics: plain, sky path and standing in. */
     private static final Variants ITEMS = variants("_items", List.of(ShaderContract.ITEMS_DEFINE),
+        samplers(ShaderContract.samplers(false)));
+    private static final Variants SKY_ITEMS = variants("_sky_items",
+        List.of(ShaderContract.SKY_YIELD_DEFINE, ShaderContract.ITEMS_DEFINE),
         samplers(ShaderContract.samplers(false)));
     private static final Variants STAND_IN_ITEMS = variants("_stand_in_items",
         List.of(ShaderContract.STAND_IN_DEFINE, ShaderContract.ITEMS_DEFINE), samplers(ShaderContract.samplers(true)));
@@ -139,19 +154,28 @@ public final class LightPipelines {
     private LightPipelines() {
     }
 
-    /** The pipeline drawing the lights of a frame without stand-ins, reading the volumes as the frame asks. */
-    public static RenderPipeline lights(DepthGpu.VolumeRead reads) {
-        return LIGHTS.pick(reads);
+    /** The pipeline drawing a frame's first pass at full resolution by its shader, reading the volumes as it asks. */
+    public static RenderPipeline firstPass(DepthGpu.Shading shading, DepthGpu.VolumeRead reads) {
+        return of(shading, LIGHTS, SKY, STAND_IN).pick(reads);
+    }
+
+    /** Of the plain, the sky path's and the stand-in variants, the one for a frame's shader. */
+    private static Variants of(DepthGpu.Shading shading, Variants plain, Variants sky, Variants standIn) {
+        return switch (shading) {
+            case PLAIN -> plain;
+            case SKY_YIELD -> sky;
+            case STAND_IN -> standIn;
+        };
     }
 
     /** Every pipeline, for NeoForge to register with the game. */
     public static List<RenderPipeline> all() {
         List<RenderPipeline> all = new ArrayList<>(List.of(FOGGED_QUADS, PLAIN_QUADS, OPAQUE_PARTICLES,
             TRANSLUCENT_PARTICLES, PARTICLES_BEFORE_LIGHTS, HAND_LIGHT));
-        List<Variants> variants = new ArrayList<>(List.of(LIGHTS, STAND_IN, TRANSLUCENTS, HALF, STAND_IN_HALF,
-            COMPOSITE, STAND_IN_COMPOSITE));
+        List<Variants> variants = new ArrayList<>(List.of(LIGHTS, SKY, STAND_IN, TRANSLUCENTS, HALF, SKY_HALF,
+            STAND_IN_HALF, COMPOSITE, SKY_COMPOSITE, STAND_IN_COMPOSITE));
         //? if <26.1
-        variants.addAll(List.of(ITEMS, STAND_IN_ITEMS));
+        variants.addAll(List.of(ITEMS, SKY_ITEMS, STAND_IN_ITEMS));
         variants.forEach(each -> all.addAll(List.of(each.plain(), each.partial(), each.wrapping())));
         return all;
     }
@@ -310,25 +334,20 @@ public final class LightPipelines {
         return builder.build();
     }
 
-    /** The pipeline for a frame with a light standing in for its block's game light, reading volumes as it asks. */
-    public static RenderPipeline standIn(DepthGpu.VolumeRead reads) {
-        return STAND_IN.pick(reads);
-    }
-
     /**
-     * The pipeline of the first pass at half the resolution, keeping every other pixel or putting them together, for a
-     * frame with a light standing in or not, reading the volumes as it asks.
+     * The pipeline of the first pass at half the resolution, keeping every other pixel or putting them together, by
+     * the frame's shader, reading the volumes as it asks.
      */
-    public static RenderPipeline half(boolean standIn, DepthGpu.VolumeRead reads, boolean composite) {
+    public static RenderPipeline half(DepthGpu.Shading shading, DepthGpu.VolumeRead reads, boolean composite) {
         if (composite) {
-            return (standIn ? STAND_IN_COMPOSITE : COMPOSITE).pick(reads);
+            return of(shading, COMPOSITE, SKY_COMPOSITE, STAND_IN_COMPOSITE).pick(reads);
         }
-        return (standIn ? STAND_IN_HALF : HALF).pick(reads);
+        return of(shading, HALF, SKY_HALF, STAND_IN_HALF).pick(reads);
     }
 
     /** Whether a pipeline keeps every other pixel of every other row, drawing into the half target. */
     public static boolean keepsHalf(RenderPipeline pipeline) {
-        return HALF.has(pipeline) || STAND_IN_HALF.has(pipeline);
+        return HALF.has(pipeline) || SKY_HALF.has(pipeline) || STAND_IN_HALF.has(pipeline);
     }
 
     /** The pipeline of the second pass, over translucent geometry, reading the volumes as the frame asks. */
@@ -337,9 +356,9 @@ public final class LightPipelines {
     }
     //? if <26.1 {
 
-    /** The pipeline lighting the items in their own target, for a frame with a light standing in or not. */
-    public static RenderPipeline items(boolean standIn, DepthGpu.VolumeRead reads) {
-        return (standIn ? STAND_IN_ITEMS : ITEMS).pick(reads);
+    /** The pipeline lighting the items in their own target by the frame's shader, reading the volumes as it asks. */
+    public static RenderPipeline items(DepthGpu.Shading shading, DepthGpu.VolumeRead reads) {
+        return of(shading, ITEMS, SKY_ITEMS, STAND_IN_ITEMS).pick(reads);
     }
     //?}
 
@@ -396,12 +415,13 @@ public final class LightPipelines {
 
     /**
      * A pipeline of the light shader's variant the defines name, or of its plain one: screened, but unblended where its
-     * shader writes the finished colour, as the stand-ins' and the composite's do; and a pass keeping pixels at half
-     * the resolution writes alpha too, into the half target's format.
+     * shader writes the finished colour, as the stand-ins', the sky path's and the composite's do; and a pass keeping
+     * pixels at half the resolution writes alpha too, into the half target's format.
      */
     private static RenderPipeline pipeline(String suffix, List<String> defines, Samplers samplers) {
         boolean kept = defines.contains(ShaderContract.HALF_LIGHT_DEFINE);
         boolean screened = !kept && !defines.contains(ShaderContract.STAND_IN_DEFINE)
+            && !defines.contains(ShaderContract.SKY_YIELD_DEFINE)
             && !defines.contains(ShaderContract.HALF_COMPOSITE_DEFINE);
         RenderPipeline.Builder builder = RenderPipeline.builder()
             .withLocation(Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "pipeline/depth_lights" + suffix))

@@ -229,9 +229,9 @@ function awaitHeld(node, backend) {
 /**
  * Puts everything back as every check starts: no test lights, glow or overlay, the backend as the run asks, lights
  * drawn under a shader pack, shadows on, ships' shadows, the game's fog, the surface grid, block faces' normals and
- * the sky's yield as the run asks (the moon's light whole for a check that asks it), the depth read as it is,
- * translucents, particles and the hand lit, smoothing on, the player's own camera and the player where they joined,
- * at midnight.
+ * the sky's yield as the run asks (the moon's light whole for a check that asks it), the sky path, the depth read as
+ * it is, translucents, particles and the hand lit, smoothing on, the player's own camera and the player where they
+ * joined, at midnight.
  */
 function backToStart(node, [x, y, z], backend, moonWhole) {
   send(node, "?luminel:light clear; ?luminel:glow off; ?cmd luminel debug off; ?camera reset");
@@ -241,7 +241,7 @@ function backToStart(node, [x, y, z], backend, moonWhole) {
     + `luminel:quadpull on; luminel:particles on; luminel:hand on; luminel:surfacegrid ${RUN.surfaceGrid}; `
     + `luminel:smooth on; `
     + `luminel:facenormals ${RUN.faceNormals}; luminel:coarsedepth off; luminel:halfres ${RUN.halfRes}; `
-    + `luminel:moonyield ${moonWhole ? "off" : RUN.moonYield}; `
+    + `luminel:moonyield ${moonWhole ? "off" : RUN.moonYield}; luminel:skypath auto; `
     + `server tp @p ${x} ${y} ${z} 0 0; wait 5t`);
 }
 

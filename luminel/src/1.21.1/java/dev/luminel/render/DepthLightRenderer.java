@@ -138,7 +138,8 @@ public final class DepthLightRenderer implements DepthGpu {
     @Override
     public boolean ready(Frame frame) {
         momentBound = GlStateManager.getBoundFramebuffer();
-        return LightShaders.lights(DepthGpu.VolumeRead.PLAIN) != null && frame.target().useDepth
+        return LightShaders.firstPass(DepthGpu.Shading.PLAIN, DepthGpu.VolumeRead.PLAIN) != null
+            && frame.target().useDepth
             && attach(frame.target());
     }
 
@@ -316,26 +317,29 @@ public final class DepthLightRenderer implements DepthGpu {
         return format == GL30.GL_DEPTH24_STENCIL8 ? GL30.GL_UNSIGNED_INT_24_8 : GL30.GL_FLOAT_32_UNSIGNED_INT_24_8_REV;
     }
 
+    /** By the plain shader where the frame's own has not loaded. */
     @Override
     public boolean draw(Frame frame, Pass pass) {
-        boolean standIn = pass.standIn() && LightShaders.standIn(DepthGpu.VolumeRead.PLAIN) != null;
+        DepthGpu.Shading shading = LightShaders.firstPass(pass.shading(), DepthGpu.VolumeRead.PLAIN) != null
+            ? pass.shading() : DepthGpu.Shading.PLAIN;
+        boolean standIn = shading == DepthGpu.Shading.STAND_IN;
         if (sceneInPlace) {
             textureBarrier.run();
         }
-        ShaderInstance kept = pass.half() ? LightShaders.half(standIn, pass.reads(), false) : null;
-        ShaderInstance together = pass.half() ? LightShaders.half(standIn, pass.reads(), true) : null;
+        ShaderInstance kept = pass.half() ? LightShaders.half(shading, pass.reads(), false) : null;
+        ShaderInstance together = pass.half() ? LightShaders.half(shading, pass.reads(), true) : null;
         if (kept != null && together != null && halfTargetComplete(frame.target())) {
             drawHalf(frame.target(), pass, kept, together, standIn);
             return true;
         }
-        ShaderInstance shader = standIn ? LightShaders.standIn(pass.reads()) : LightShaders.lights(pass.reads());
+        ShaderInstance shader = LightShaders.firstPass(shading, pass.reads());
         readSurfaces(shader, pass, standIn);
-        draw(frame.target(), pass, shader, standIn ? Written.WHOLE : Written.SCREENED);
+        draw(frame.target(), pass, shader, shading == DepthGpu.Shading.PLAIN ? Written.SCREENED : Written.WHOLE);
         shader.setSampler(ShaderContract.SCENE_SAMPLER, 0);
         return false;
     }
 
-    /** Gives a shader of the first pass what it reads a surface's colour by. */
+    /** Gives a first-pass shader what it reads a surface's colour by, and the stand-in shader the second grid. */
     private void readSurfaces(ShaderInstance shader, Pass pass, boolean standIn) {
         shader.setSampler(ShaderContract.SCENE_SAMPLER, sceneTexture);
         shader.setSampler(ShaderContract.LIGHTMAP_SAMPLER, lightmapTexture());

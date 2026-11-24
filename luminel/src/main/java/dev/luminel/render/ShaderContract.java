@@ -30,6 +30,12 @@ public final class ShaderContract {
     public static final String TILE_SAMPLER = "TileSampler";
     /** The define of the shader for a frame with a light standing in for its block's game light. */
     public static final String STAND_IN_DEFINE = "STAND_IN";
+    /**
+     * The define of the sky path: the shader for a frame whose game light round the camera holds sky light, which
+     * yields to the lights, and with no light standing in, drawing it as the stand-in shader draws a pixel none stands
+     * in at, from the first grid alone.
+     */
+    public static final String SKY_YIELD_DEFINE = "SKY_YIELD";
     /** The define of the shader for the second pass, over translucent geometry drawn since the first. */
     public static final String TRANSLUCENT_DEFINE = "TRANSLUCENT";
     /**

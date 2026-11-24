@@ -53,22 +53,16 @@ public final class FabricRendering {
 
     private static void registerShaders(CoreShaderRegistrationCallback.RegistrationContext context)
         throws IOException {
-        context.register(LightShaders.LIGHTS, LightShaders.FORMAT, LightShaders::lightsLoaded);
-        context.register(LightShaders.STAND_IN, LightShaders.FORMAT, LightShaders::standInLoaded);
+        for (ResourceLocation name : LightShaders.FIRST_PASS) {
+            context.register(name, LightShaders.FORMAT, shader -> LightShaders.firstPassLoaded(name, shader));
+        }
         context.register(LightShaders.TRANSLUCENT, LightShaders.FORMAT, LightShaders::translucentLoaded);
-        context.register(LightShaders.PARTIAL_LIGHTS, LightShaders.FORMAT, LightShaders::partialLightsLoaded);
-        context.register(LightShaders.PARTIAL_STAND_IN, LightShaders.FORMAT, LightShaders::partialStandInLoaded);
         context.register(LightShaders.PARTIAL_TRANSLUCENT, LightShaders.FORMAT,
             LightShaders::partialTranslucentLoaded);
-        context.register(LightShaders.WRAPPING_LIGHTS, LightShaders.FORMAT, LightShaders::wrappingLightsLoaded);
-        context.register(LightShaders.WRAPPING_STAND_IN, LightShaders.FORMAT, LightShaders::wrappingStandInLoaded);
         context.register(LightShaders.WRAPPING_TRANSLUCENT, LightShaders.FORMAT,
             LightShaders::wrappingTranslucentLoaded);
         context.register(LightShaders.PARTICLES, DefaultVertexFormat.PARTICLE, LightShaders::particlesLoaded);
         context.register(LightShaders.HAND, LightShaders.FORMAT, LightShaders::handLoaded);
-        for (ResourceLocation name : LightShaders.HALF) {
-            context.register(name, LightShaders.FORMAT, shader -> LightShaders.halfLoaded(name, shader));
-        }
     }
 
     private void keepView(WorldRenderContext context) {
