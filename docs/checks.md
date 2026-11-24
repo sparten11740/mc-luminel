@@ -3235,3 +3235,28 @@ notes above have it of 1.21.1's chunks' light coming late. It is not of these co
 Not measured: the GPU's time on any but this Mac's, whose driver weighs registers and reads as its own; the scene's
 copy and the depth's, which macOS's timer does not see; and the sky path's own cost against the stand-in shader's
 anywhere a light stands in, where the stand-in shader still draws, but for the early return it now shares.
+
+## A shorter reach recoloured out to its blocks' level, 24 Nov 2026
+
+A light standing in for level-12 blocks at reach 6, its blocks' leftover recoloured out to their level (the local
+branch `standin-reach` at 20d34e5b, `luminel:standinhue level`) against left as the game draws it (`light`), and
+against reach 12, where the two are one. 1.21.11 NeoForge, strips a block long a 32nd over the pad facing up, four
+blocks apart, and the cost scan's 256 single-block lights; 5 s untimed then 15 s timed, three rounds forward, back,
+forward at the dev window (1708 by 960), one at 3400 by 1964. The pass, ms, and its share of reach 12:
+
+| Scene | Reach 6, left | Reach 6, recoloured | Reach 12 | Recoloured over left |
+|---|---|---|---|---|
+| 1708 by 960, 64 strips, from 20 up | 4.22, 0.47 | 8.41, 0.93 | 9.06 | 2.00 |
+| 1708 by 960, 64 strips, eye | 3.67, 0.52 | 5.89, 0.84 | 7.03 | 1.60 |
+| 1708 by 960, 256 lights, from 20 up | 6.65, 0.45 | 13.71, 0.94 | 14.63 | 2.06 |
+| 1708 by 960, 256 lights, eye | 4.58, 0.42 | 9.57, 0.87 | 11.03 | 2.09 |
+| 3400 by 1964, 64 strips, from 20 up | 6.49, 0.55 | 11.10, 0.95 | 11.74 | 1.71 |
+| 3400 by 1964, 64 strips, eye | 5.34, 0.63 | 7.42, 0.88 | 8.42 | 1.39 |
+| 3400 by 1964, 256 lights, from 20 up | 9.23, 0.53 | 16.56, 0.95 | 17.34 | 1.79 |
+
+Each round's share stayed within 0.03 at the dev window; the machine's load average was 6 to 8 from other work. At
+reach 8 over level 12, 64 strips, recoloured took 1.49 times left at the dev window and 1.40 at the larger. The
+branch held every check on 1.21.11 and 1.21.1 NeoForge (with Sable), and the consumer's 17 on three nodes; in the
+owners' room the two read alike (the west wall 80.7,31.0,35.1 recoloured against 80.5,30.9,35.0 left, at reach 6),
+and 9 blocks out in the hall at reach 8, 31,59,64 against 62,49,38. The owner kept the leftover as it is
+(docs/plan.md 5).

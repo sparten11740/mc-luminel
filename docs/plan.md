@@ -793,6 +793,15 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   no light reaches, a byte or two warm (`hall`). The stills the owner chose the look of 19 November from were drawn with
   the leftover warm in the far corners; it is now the lights' colour, dim. How far it is recoloured is no knob to tune:
   the leftover is the light's own out to its reach, and any cut-off short of that brings the band back.
+- **Past a reach shorter than its blocks' level, the leftover stays the blocks' own** (24 November 2026, the owner's
+  choice): a light standing in at a reach shorter than its blocks' level (`standingInFor(12).reach(6)`, which the
+  first consumer gives its strips for frame rate) recolours the leftover out to its own reach, and past it the blocks'
+  warm light shows as the game draws it. Recolouring it out to the blocks' level instead was built and played (local
+  branch `standin-reach`: the frame's choice, the screen and tiles, the volumes and ships' shadows all by the farther
+  reach) and held every check, but a light then reaches every pixel within its blocks' reach, so at reach 6 it cost
+  0.84 to 0.95 of reach 12's pass where left as it is cost 0.42 to 0.55 (docs/checks.md, 24 November), which is
+  nearly all the frame rate the shorter reach is for. A cheaper hue would have to keep walls: deciding whose blocks a
+  leftover is by distance alone tints the next room through a wall.
 - **A light standing in gives back on a surface what it takes out** (20 November 2026, every tree): the stand-in pass
   cut its blocks' share of the picture by what the lights deliver against it, linearly, and screened the lights back
   over what was left, grown by the headroom boost, so a light short of its blocks' light gave back (1 + b)(1 - b) of
