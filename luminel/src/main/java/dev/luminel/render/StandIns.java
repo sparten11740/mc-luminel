@@ -77,11 +77,10 @@ public final class StandIns {
         long finishedAt;
         /**
          * Once out of range, when its blocks went, by the frames' clock, and how long they had been taken over then (-1
-         * for not); back in range, how long to count them taken over already once the second texture holds them.
+         * for not).
          */
         long leftAt;
         long takenFor = -1;
-        long resumeFor = -1;
         /**
          * The chunk columns its light reaches whose chunk or light the client lacked as it was last worked out, and
          * whether one has come since, to be worked out again without resting.
@@ -215,8 +214,9 @@ public final class StandIns {
     private int workedOut;
     private final RecentCost cost = new RecentCost();
     /**
-     * The frame the second texture first held each block's light without it, by the frames' clock; the blocks waiting
-     * for it to hold the sections their light changed; and the frame last drawn.
+     * The frame the second texture first held each block's light without it, by the frames' clock, set back by as long
+     * as it had been taken over for a block back in range; the blocks waiting for it to hold the sections their light
+     * changed; and the frame last drawn.
      */
     private final Long2LongOpenHashMap shownSince = new Long2LongOpenHashMap();
     private final LongOpenHashSet awaiting = new LongOpenHashSet();
@@ -321,8 +321,8 @@ public final class StandIns {
 
     /**
      * How far a light standing in for those blocks has taken their game light over, from 0 to 1: the share of
-     * {@link #TAKE_OVER_NANOS} since the second texture first held the light without any of them; 0 while it holds
-     * none.
+     * {@link #TAKE_OVER_NANOS} since the second texture first held the light without any of them, or as far as they
+     * had been as they went out of range from the frame they are back; 0 while none is.
      */
     public float takenOver(long[] among) {
         long since = Long.MAX_VALUE;
@@ -476,7 +476,7 @@ public final class StandIns {
         for (long[] together : Clusters.of(blocks, MEETING)) {
             Cluster kept = same(before, together);
             if (kept == null) {
-                kept = back(together);
+                kept = back(together, now);
             }
             gathered.add(kept != null ? kept : replacing(new Cluster(together), before));
         }
@@ -502,14 +502,27 @@ public final class StandIns {
         return null;
     }
 
-    /** The cluster of exactly those blocks kept out of range, taken back with its light and take-over, or null. */
-    private Cluster back(long[] blocks) {
+    /**
+     * The cluster of exactly those blocks kept out of range, taken back with its light, or null; its blocks count from
+     * this frame as taken over as far as they were when they went, wherever the second texture holds its sections yet.
+     */
+    private Cluster back(long[] blocks, long now) {
         Cluster kept = same(away, blocks);
         if (kept != null) {
             away.remove(kept);
-            kept.resumeFor = kept.takenFor;
+            resume(kept, now);
         }
         return kept;
+    }
+
+    /** Counts a cluster's blocks taken over from this frame as far as they were when they went, if at all. */
+    private void resume(Cluster cluster, long now) {
+        if (cluster.takenFor < 0) {
+            return;
+        }
+        for (long block : cluster.blocks) {
+            shownSince.put(block, now - cluster.takenFor);
+        }
     }
 
     /** Keeps a cluster whose blocks went out of range, noting how long they had been taken over. */
@@ -654,18 +667,13 @@ public final class StandIns {
         }
     }
 
-    /**
-     * Counts a cluster's blocks still waiting shown from this frame, or for as long as they had been taken over when
-     * they went out of range, should they be back.
-     */
+    /** Counts a cluster's blocks still waiting shown from this frame. */
     private void showBlocks(Cluster cluster) {
-        long since = lastFrame - Math.max(cluster.resumeFor, 0);
         for (long block : cluster.blocks) {
             if (awaiting.remove(block)) {
-                shownSince.put(block, since);
+                shownSince.put(block, lastFrame);
             }
         }
-        cluster.resumeFor = -1;
     }
 
     /** Whether the second texture holds each of those sections the window holds, lowered as shown now. */

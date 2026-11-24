@@ -934,8 +934,13 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   cluster worked out while a chunk its light reaches lacked its light is worked out again, unrested, as that comes. A
   cluster whose blocks go out of range, the camera taken away, is kept with its light and how long its blocks had been
   taken over, for half a minute and, the nearest the camera first, up to 256 blocks in all; back in range its blocks
-  are taken over as far as they were from the frame the second texture holds its sections again, rather than worked
-  out anew and taken over afresh.
+  are taken over as far as they were from the frame it is back, rather than worked out anew and taken over afresh:
+  where the second texture holds its sections they are taken over, and where it does not yet, both textures hold the
+  same and nothing is taken out, as at a share of none. Until 24 November they waited for the second texture to hold
+  every section again, which waited for the first grid to read them within its budget, after the window moved back or
+  the chunks' light arriving round them had them read again, while the picture showed the blocks' warm light already
+  (their chunks never gone, or on 1.21.1, which draws a section near the player once its own chunk's light has come,
+  without its neighbours'), so the light was drawn over it at a share of none for a few frames.
   Measured on 1.21.11 NeoForge: 16 lamps of level 15 placed at once, one cluster of 13,364 blocks, 5.8 ms over 6
   frames; a run of 80 strip blocks, 2.5
   ms over 3 frames (12,532 blocks), and 40 ticks of every strip changing colour worked nothing out again; a strip

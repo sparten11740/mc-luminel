@@ -53,6 +53,8 @@ class StandInsKeptTest {
     /** Whether frames upload the textures, as a frame drawing lights does, and whether the first grid reads lamps. */
     private boolean uploading = true;
     private boolean readLamps = true;
+    /** The time a frame's first grid may spend reading, by the tests' clock, which stands still within a frame. */
+    private long readBudget = Long.MAX_VALUE / 2;
 
     private final StandIns.Level level = new StandIns.Level() {
         @Override
@@ -92,7 +94,7 @@ class StandInsKeptTest {
         for (int frame = 0; frame < count; frame++) {
             now += FRAME_NANOS;
             first.follow(cameraX, 8.5, 8.5);
-            first.update(this::readLevel, Long.MAX_VALUE / 2, () -> now);
+            first.update(this::readLevel, readBudget, () -> now);
             standIns.frame(candidates, version, level, cameraX, 8.5, 8.5, now, () -> now);
             if (uploading) {
                 upload();
@@ -275,7 +277,7 @@ class StandInsKeptTest {
     }
 
     @Test
-    void aClusterOutOfRangeKeepsItsLightAndIsTakenOverAgainOnceHeld() {
+    void aClusterOutOfRangeKeepsItsLightAndIsTakenOverAgainFromTheFrameItIsBack() {
         long[] lamp = {LAMP};
         frames(WHOLE);
         candidates(LAMP);
@@ -284,15 +286,15 @@ class StandInsKeptTest {
         framesFrom(5, 300.5);
         assertEquals(0, standIns.standsInFor(lamp));
         assertEquals(0F, standIns.takenOver(lamp), "out of range");
+        readBudget = 0;
         List<Float> back = new ArrayList<>();
         for (int frame = 0; frame < WHOLE; frame++) {
             frames(1);
             back.add(standIns.takenOver(lamp));
         }
         assertEquals(1, standIns.workedOut(), "its light kept, not worked out again");
-        assertEquals(1F, back.get(back.size() - 1));
-        assertTrue(back.stream().allMatch(share -> share == 0F || share == 1F),
-            "taken over again at once as the second texture holds it, no ramp: " + back);
+        assertTrue(back.stream().allMatch(share -> share == 1F), "taken over as far as it was from the frame it is"
+            + " back, while the first grid reads the sections round it again a section a frame: " + back);
     }
 
     @Test

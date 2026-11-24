@@ -45,8 +45,9 @@ the build: change the example and its copy together, and the guide's prose with 
   it has rested, a lamp whose chunk arrives with its light looked at in the next frame, the second texture taking
   each section the first grid uploads in the same frame, lowered, and handed over once written whole, a light taking
   its blocks over gradually from the frame that texture holds them without them, a cluster whose blocks go out of
-  range kept with its light and take-over, half a minute at most and the nearest up to 256 blocks, one worked out
-  before a chunk its light reaches had its light worked out again as that comes), whether each
+  range kept with its light and take-over, half a minute at most and the nearest up to 256 blocks, and taken over as
+  far as it was from the frame it is back while the first grid reads its sections again, one worked out before a chunk
+  its light reaches had its light worked out again as that comes), whether each
   light is drawn and at what fade (the frame's own, worked out by the game's timer before the frame's lights are
   chosen, as a mod's renderer asks), the moment after the lights as mods are told of it (in the order handed over,
   one that throws dropped and its handle saying so, and none of its quads drawn, one removed no longer called, a quad
@@ -495,9 +496,14 @@ the build: change the example and its copy together, and the guide's prose with 
   204 the first tick back, a three-tick ramp), away for seven ticks more while the blocks waited half a second to be
   looked at again; looked at as the chunk came, for nine, the chunk's light coming after it; and on 1.21.1, the next
   chunk's light coming after the cluster was worked out, the spot past the end held its blocks' warm green ten ticks
-  (157 93 121 against 154 81 116). On 1.21.1 the jump away still fails now and then on its first tick or two back,
-  the pad's green 100 to 124 against 79 settled and the spot beside red up to 179 against 171 alone, the blocks' warm
-  light under the strip (5 of 10 plays on 24 November, before the sky path as after it). It reports, from
+  (157 93 121 against 154 81 116). On 1.21.1 either jump still failed now and then on its first tick or two back (5
+  of 10 plays on 24 November; the end 166 146 146 and beside 200 168 163 against 155 and 170 settled), the strip drawn
+  whole over its blocks' warm light: its cluster, back in range, was taken over only once the second texture held every
+  section of its light again, which waited for the first grid to read them a few a frame (the window moved back, or
+  the light of the chunks arriving round them had them read again), while the pad was drawn already (its chunks never
+  gone, or on 1.21.1, which draws a section near the player once its own chunk's light has come, without its
+  neighbours'), so one to seven frames drew it at a share of none; taken over as far as it was from the frame it is
+  back, 10 of 10 plays held. It reports, from
   `luminel:watch`'s `grids`, the frame the first texture held every
   section back and the second was handed over. Last it walks the camera half a block a tick from 100 blocks past the
   east end of a run of ten such pieces, five blocks each, past the grid's 48 so it sees the moon drain from each spot
@@ -978,7 +984,8 @@ the build: change the example and its copy together, and the guide's prose with 
   cluster whose blocks go out of range kept with its light and how long they had been taken over, half a minute at
   most and the nearest the camera up to 256 blocks in all, so that back in range it stands in at once,
   and how far a light has taken its blocks over (`takenOver`: over 150 ms from the frame the second texture first holds
-  every section its cluster's light changed without them), which `Frame.standInShare` times the light's fade;
+  every section its cluster's light changed without them, or, back in range, as far as they had been from the frame
+  they are back), which `Frame.standInShare` times the light's fade;
   `lights/BlockCells` packs the blocks the registry and it hand each other;
   `render/LightVolume` the part of the screen a light reaches, worked out as view-space slopes without the projection,
   a spot light's held by its cone where that is smaller than its reach,
