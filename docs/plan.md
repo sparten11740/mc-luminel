@@ -774,6 +774,32 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   and 0.86 at 256 points, 0.90 and 0.96 at 64; the stand-in shader's 0.59 and 0.65 from the eye and 0.87 and 0.88 from
   above at 256. Both together, from the eye among 256 points a moonlit frame's pass fell from 7.59 to 2.58 ms at the
   dev window. What it leaves out it never drew: those frames matched pixel for pixel from either commit's client.
+- **Depth bins** (24 November 2026, every tree, the play tests' `luminel:zbins off` its control): a tile is a
+  rectangle of view slopes, a wedge from the eye to the horizon, so it lists lights at every depth, and a pixel read
+  every listed light's entry and worked out its nearest point though most lay far past its reach (the profile of 24
+  November found the loop over a pixel's lights about half the pass). The owner chose z-binning (Drobot, "Improved
+  Culling for Tiled and Clustered Shading", SIGGRAPH 2017), built without compute shaders, which macOS's OpenGL 4.1 has
+  none of: each tile holds its lights as a set, a bit a light by its place in the lights' block, eight words of 32 in
+  RGBA8 texels; the view's depth is cut into 32 bins widening from about two blocks before the eye (`16 (2^(k/6) - 1)`
+  blocks, as a tile widens with depth), each the set of the lights whose reach meets its slab, in the frame's block;
+  a pixel walks its tile's words a word at a time, reading one only where its bin's word holds any light of it, ANDs
+  the two and takes the set bits lowest first, the bit's place read off its exponent as a float, as GLSL before 4.00
+  has no `findLSB`. Of the two forms the one kept leaves the lights' order as it was, so the sums add in the order
+  they did and a light a pixel's bin leaves out lies past its reach there, where it added nothing (`pastReach`): the
+  picture is the same to the bit, frames from before and after matching pixel for pixel on 1.21.11 and 1.21.1, and
+  `z-bins` holding it in every run. Drobot's own sorts the lights by depth, so a bin is a range of them and a pixel
+  reads only the words that range covers; it changes the order the lights add in, which moved 1.6% of the pad's
+  pixels by a level when the sky path tried an order of its own, and its saving is in reads that cost little: reading
+  every tile word twice cost 0 to 3% of the pass. It is not built. A light placed standing in is held in its bins out
+  to two blocks from its stretch whatever its reach, as the shader asks that far whether it lies in a surface's
+  block, and whether a light standing in is among a pixel's is read from its tile alone, as before, so the stand-in
+  shader draws as it did. The particle shader walks its tile's lights without the bins; the hand, the shadow mask's
+  planes and the ships' entries keep the lights' places, unchanged; the shader-pack contract's texture keeps its
+  format. From the eye among 256 points the pass took 0.82 of origin/main's at the dev window on 1.21.11 and 0.81 on
+  1.21.1, 0.93 and 0.83 at 3400 by 1964, among 64 0.96 and 0.90; in the half-hour scene's hall 0.93 to 0.97; from 20
+  up, where the pad lies at one depth and the bins leave nothing out, within 5% either way. A first form, the words
+  gathered into a set and each next light found by looking through it again, cost a fifth more than the tiles' lists
+  from 20 up and was walked a word at a time instead (docs/checks.md, 24 November).
 - **A light standing in recolours all of its blocks' game light** (20 November 2026, every tree): what is left of the
   blocks' share was turned to the lights' hue only as far as 8 times each light's falloff, held to 1, which since the
   falloff of 19 November ends about half way to the reach, so past it the leftover came back warm. In a closed hall of
