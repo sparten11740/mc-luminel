@@ -7,9 +7,10 @@
 import { must, mustAll, REPLY_SECONDS, send } from "../blockpilot.mjs";
 import {
   buildRoom, CAMERA_HEIGHT, change, channels, FACE_CAMERA_HIGH, faceTheWall, FADE_BETWEEN, FADE_GONE_BY,
-  FADE_SAMPLES, fillBlocks, layPad, layPatch, LIGHT_HEIGHT, LIT, meanOf, onFace, onPad, over, PAD_HALF, photograph,
-  pos, read, readPicture, readPoints, readPointsSteady, readSteady, ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE, SPOT, STILL,
-  STRIP_BLOCK_LIGHT, SURFACE, tint, wallBlocks, WALL_EAST,
+  FADE_SAMPLES, fillBlocks, gateScene, layPad, layPatch, letTheSkyIn, LIGHT_HEIGHT, LIT, litShare, meanOf, onFace,
+  onPad, over, PAD_HALF, photograph, pos, read, readPicture, readPoints, readPointsSteady, readSteady,
+  ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE, shutTheSky, SPOT, STILL, stillApart, STRIP_BLOCK_LIGHT, SURFACE, tint,
+  untilDark, wallBlocks, WALL_EAST,
 } from "./pad.mjs";
 import { expect } from "./run.mjs";
 
@@ -178,25 +179,14 @@ const SKY_PATH_PILLAR = 2;
 const SKY_PATH_LIT_SHARE = 0.05;
 const SKY_PATH_STILL = 0.5;
 
-// The gate check: a camera so far east of the start, clear of every other scene, in the last block of its section (16
-// blocks) each way, so the game light's window of 8 sections round it reaches 64 blocks before its section and 63
-// past it (SectionWindow), in a box of white concrete one block outside that window and roofed just over it, shutting
-// the sky out of the whole window; a light on the floor so far east of the camera and south of its path, and one so
-// far past the box's east wall, each of this reach and 1.5 over the floor; the walk east, half a block a tick, past
-// the wall to so far beyond it; how long the roof's darkness may take to reach the grids, in seconds; and the most a
-// lit spot may step from one tick to the next while it is seen, and the least the moon's blue must yield outside,
-// 0-255.
-const GATE_AWAY = 400;
-const SECTION = 16;
-const GATE_WINDOW_BEFORE = 64;
-const GATE_WINDOW_PAST = 63;
+// The gate check, in the box shutting the sky out of the game light's whole window (gateScene): a light on the floor so
+// far east of the camera and south of its path, and one so far past the box's east wall, each of this reach and 1.5
+// over the floor; the walk east, half a block a tick, past the wall to so far beyond it; and the most a lit spot may
+// step from one tick to the next while it is seen, and the least the moon's blue must yield outside, 0-255.
 const GATE_INSIDE = [35, 3];
 const GATE_OUTSIDE = 10;
 const GATE_REACH = 6;
 const GATE_WALK_PAST = 6;
-const GATE_DARK_SECONDS = 90;
-// How long the camera's new place takes to load round the player taken there, before the box is built.
-const GATE_LOAD = "100t";
 const GATE_STEP = STILL;
 // How far the camera walks inside while the window takes in the sky outside, its spot inside on screen, in blocks.
 const GATE_FLIP_WALK = 10;
@@ -1294,29 +1284,6 @@ function checkStandInJump(node, start) {
 }
 
 /**
- * The camera's place for the gate check, in the last block of its section each way, and the box round the game
- * light's window there: its least and most corner and its roof's height, in blocks.
- */
-function gateScene(start) {
-  const last = (at) => Math.floor(at / SECTION) * SECTION + SECTION - 1;
-  const [x, y, z] = [last(start[0] + GATE_AWAY), last(start[1]), last(start[2])];
-  const box = (at) => [at - (SECTION - 1) - GATE_WINDOW_BEFORE - 1, at - (SECTION - 1) + GATE_WINDOW_PAST + 1];
-  const [[west, east], [north, south]] = [box(x), box(z)];
-  return { camera: [x + 0.5, y + 0.5, z + 0.5], floor: Math.floor(start[1]), west, east, north, south,
-    roof: box(y)[1] };
-}
-
-/** The fills building the gate check's box of white concrete, or taking it away with air: four walls and a roof. */
-function gateBox(scene, block) {
-  const { floor, west, east, north, south, roof } = scene;
-  const ground = floor - 1;
-  return [`${west} ${ground} ${north} ${west} ${roof} ${south}`, `${east} ${ground} ${north} ${east} ${roof} ${south}`,
-    `${west} ${ground} ${north} ${east} ${roof} ${north}`, `${west} ${ground} ${south} ${east} ${roof} ${south}`,
-    `${west} ${roof} ${north} ${east} ${roof} ${south}`].map((corners) => `server fill ${corners} minecraft:${block}`)
-    .join("; ");
-}
-
-/**
  * Draws a moonlit frame with no light standing in by the sky path and by the stand-in shader, on the pad and on the
  * wall, at full and at half the resolution: the sky path's frames move no pixel further from the stand-in shader's
  * than either's move from frame to frame, and each shader is the one the status names.
@@ -1384,36 +1351,6 @@ function skyPathJudged(node, scene, unlit) {
   }
 }
 
-/**
- * Of pictures read by two shaders in turn, the share of pixels holding still in every picture by each, how many of
- * those differ from one shader to the other and by how much at most in a channel, and the pictures' size.
- */
-function stillApart(first, second) {
-  const { width, height, channels, bytes } = first[0];
-  const same = (pictures, at) => pictures.every((picture) => [0, 1, 2].every((channel) =>
-    picture.bytes[at + channel] === pictures[0].bytes[at + channel]));
-  let [still, apart, most] = [0, 0, 0];
-  for (let at = 0; at < bytes.length; at += channels) {
-    if (same(first, at) && same(second, at)) {
-      const step = Math.max(...[0, 1, 2].map((channel) =>
-        Math.abs(first[0].bytes[at + channel] - second[0].bytes[at + channel])));
-      still++;
-      apart += step > 0 ? 1 : 0;
-      most = Math.max(most, step);
-    }
-  }
-  return { still: still / (width * height), apart, most, width, height };
-}
-
-/** The share of a picture's pixels the lights moved from the picture without them, in any channel. */
-function litShare(unlit, lit) {
-  let moved = 0;
-  for (let at = 0; at < lit.bytes.length; at += lit.channels) {
-    moved += [0, 1, 2].some((channel) => lit.bytes[at + channel] !== unlit.bytes[at + channel]) ? 1 : 0;
-  }
-  return moved / (lit.width * lit.height);
-}
-
 /** The largest step of a spot's reading from one tick to the next in any channel, over the rows it was seen in. */
 function largestStep(rows, spot) {
   const seen = rows.map((row) => row[spot]).filter((region) => region && Number.isFinite(region.r));
@@ -1441,14 +1378,11 @@ function checkMoonGate(node, start) {
     return replies.at(-2).rows ?? [];
   };
   try {
-    must(node, `server tp @p ${x} ${floor} ${z}; wait ${GATE_LOAD}; ${gateBox(scene, "white_concrete")}`);
+    shutTheSky(node, scene);
     must(node, `luminel:light add gate-in ${lightAt(inside)} colour=ff3030 reach=${GATE_REACH}; `
       + `luminel:light add gate-out ${lightAt(outside)} colour=ff3030 reach=${GATE_REACH}; `
       + `camera at ${pos(scene.camera)} look ${pos(outside)}`);
-    let gate = must(node, "wait 20t; luminel:status").moon_yield;
-    for (let second = 0; !gate.startsWith("no sky") && second < GATE_DARK_SECONDS; second++) {
-      gate = must(node, "wait 20t; luminel:status").moon_yield;
-    }
+    const gate = untilDark(node);
     const flipAt = [x + GATE_FLIP_WALK, y, z];
     const flipping = walk(scene.camera, flipAt, inside);
     const flipped = must(node, "luminel:status").moon_yield;
@@ -1468,7 +1402,7 @@ function checkMoonGate(node, start) {
       + `${out.length}, its blue ${Math.round(yielded.b)} against ${Math.round(whole.b)} with the moon's light whole`);
   } finally {
     send(node, "?luminel:light remove gate-in; ?luminel:light remove gate-out");
-    send(node, gateBox(scene, "air").split("; ").map((fill) => `?${fill}`).join("; "));
+    letTheSkyIn(node, scene);
     send(node, `?server tp @p ${start.join(" ")}`);
   }
 }

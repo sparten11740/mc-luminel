@@ -280,3 +280,91 @@ export function buildRoom(node, start) {
   }
   return [cx + 0.5, y, cz + 0.5];
 }
+
+// The dark box: a camera so far east of the start, clear of every other scene, in the last block of its section (16
+// blocks) each way, so the game light's window of 8 sections round it reaches 64 blocks before its section and 63
+// past it (SectionWindow), in a box of white concrete one block outside that window and roofed just over it, shutting
+// the sky out of the whole window; how long the camera's new place takes to load round the player taken there, before
+// the box is built; and how long the roof's darkness may take to reach the grids, in seconds.
+const GATE_AWAY = 400;
+const SECTION = 16;
+const GATE_WINDOW_BEFORE = 64;
+const GATE_WINDOW_PAST = 63;
+const GATE_LOAD = "100t";
+const GATE_DARK_SECONDS = 90;
+
+/**
+ * The camera's place for the dark box, in the last block of its section each way, and the box round the game light's
+ * window there: its least and most corner and its roof's height, in blocks.
+ */
+export function gateScene(start) {
+  const last = (at) => Math.floor(at / SECTION) * SECTION + SECTION - 1;
+  const [x, y, z] = [last(start[0] + GATE_AWAY), last(start[1]), last(start[2])];
+  const box = (at) => [at - (SECTION - 1) - GATE_WINDOW_BEFORE - 1, at - (SECTION - 1) + GATE_WINDOW_PAST + 1];
+  const [[west, east], [north, south]] = [box(x), box(z)];
+  return { camera: [x + 0.5, y + 0.5, z + 0.5], floor: Math.floor(start[1]), west, east, north, south,
+    roof: box(y)[1] };
+}
+
+/** The fills building the dark box of white concrete, or taking it away with air: four walls and a roof. */
+function gateBox(scene, block) {
+  const { floor, west, east, north, south, roof } = scene;
+  const ground = floor - 1;
+  return [`${west} ${ground} ${north} ${west} ${roof} ${south}`, `${east} ${ground} ${north} ${east} ${roof} ${south}`,
+    `${west} ${ground} ${north} ${east} ${roof} ${north}`, `${west} ${ground} ${south} ${east} ${roof} ${south}`,
+    `${west} ${roof} ${north} ${east} ${roof} ${south}`].map((corners) => `server fill ${corners} minecraft:${block}`)
+    .join("; ");
+}
+
+/** Takes the player to the dark box's camera, lets its place load and builds the box round it. */
+export function shutTheSky(node, scene) {
+  const [x, , z] = scene.camera;
+  must(node, `server tp @p ${x} ${scene.floor} ${z}; wait ${GATE_LOAD}; ${gateBox(scene, "white_concrete")}`);
+}
+
+/** Takes the dark box away. */
+export function letTheSkyIn(node, scene) {
+  send(node, gateBox(scene, "air").split("; ").map((fill) => `?${fill}`).join("; "));
+}
+
+/**
+ * Waits, a second at a time and at most so long, until the status says no sky light is left in the game light's
+ * window round the camera, as once the dark box's roof has reached the grids; what the status's sky's yield said last.
+ */
+export function untilDark(node) {
+  let gate = must(node, "wait 20t; luminel:status").moon_yield;
+  for (let second = 0; !gate.startsWith("no sky") && second < GATE_DARK_SECONDS; second++) {
+    gate = must(node, "wait 20t; luminel:status").moon_yield;
+  }
+  return gate;
+}
+
+/**
+ * Of pictures read by two shaders or settings in turn, the share of pixels holding still in every picture by each, how
+ * many of those differ from one to the other and by how much at most in a channel, and the pictures' size.
+ */
+export function stillApart(first, second) {
+  const { width, height, channels, bytes } = first[0];
+  const same = (pictures, at) => pictures.every((picture) => [0, 1, 2].every((channel) =>
+    picture.bytes[at + channel] === pictures[0].bytes[at + channel]));
+  let [still, apart, most] = [0, 0, 0];
+  for (let at = 0; at < bytes.length; at += channels) {
+    if (same(first, at) && same(second, at)) {
+      const step = Math.max(...[0, 1, 2].map((channel) =>
+        Math.abs(first[0].bytes[at + channel] - second[0].bytes[at + channel])));
+      still++;
+      apart += step > 0 ? 1 : 0;
+      most = Math.max(most, step);
+    }
+  }
+  return { still: still / (width * height), apart, most, width, height };
+}
+
+/** The share of a picture's pixels the lights moved from the picture without them, in any channel. */
+export function litShare(unlit, lit) {
+  let moved = 0;
+  for (let at = 0; at < lit.bytes.length; at += lit.channels) {
+    moved += [0, 1, 2].some((channel) => lit.bytes[at + channel] !== unlit.bytes[at + channel]) ? 1 : 0;
+  }
+  return moved / (lit.width * lit.height);
+}
