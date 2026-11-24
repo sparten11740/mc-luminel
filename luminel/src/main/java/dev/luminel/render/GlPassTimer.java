@@ -22,6 +22,11 @@ import org.lwjgl.opengl.GLCapabilities;
 public final class GlPassTimer implements PassClock {
     /** How long after one timed frame the next may be timed, in nanoseconds. */
     private static final long TIMED_EVERY_NANOS = 250_000_000L;
+    /**
+     * How many frames due in a row may find another timer query open before the times shown are dropped as stale: a
+     * second's worth, as the game keeps one open on every frame while the debug screen shows the GPU's use.
+     */
+    private static final int SKIPS_BEFORE_STALE = 4;
 
     /** The pass timed, as the report and the log name it. */
     private final String name;
@@ -38,6 +43,8 @@ public final class GlPassTimer implements PassClock {
     private Clock clock;
     /** When the next frame may be timed, by {@link System#nanoTime()}. */
     private long nextTimed;
+    /** How many frames due in a row found another timer query open. */
+    private int skipped;
 
     /** Times the pass the report is to name so ({@link PassTimes#PASS}), the GPU woken by {@code wakeUp}. */
     public GlPassTimer(String name, Runnable wakeUp) {
@@ -68,13 +75,17 @@ public final class GlPassTimer implements PassClock {
         }
         nextTimed = now + TIMED_EVERY_NANOS;
         if (clock == Clock.TIMER_QUERY && timerQueryOpen()) {
+            if (++skipped == SKIPS_BEFORE_STALE) {
+                times.clear();
+            }
             return;
         }
+        skipped = 0;
         if (PassTiming.GAME.settles(now)) {
             GL11C.glFinish();
             wakeUp.run();
         }
-        open = spare.isEmpty() ? new Bracket(GL15C.glGenQueries(), GL15C.glGenQueries()) : spare.pollFirst();
+        open = spare.isEmpty() ? newBracket() : spare.pollFirst();
         if (clock == Clock.TIMESTAMPS) {
             GL33C.glQueryCounter(open.before(), GL33C.GL_TIMESTAMP);
         } else {
@@ -119,12 +130,22 @@ public final class GlPassTimer implements PassClock {
             if (nanos.isEmpty()) {
                 return;
             }
-            times.add(nanos.getAsLong());
+            if (nanos.getAsLong() >= 0) {
+                times.add(nanos.getAsLong());
+            }
             spare.addLast(pending.removeOldest());
         }
     }
 
-    /** The nanoseconds between a bracket's timestamps, or nothing while the GPU has not written both. */
+    /** A new bracket of queries: two timestamps, or one timer query. */
+    private Bracket newBracket() {
+        return new Bracket(GL15C.glGenQueries(), clock == Clock.TIMESTAMPS ? GL15C.glGenQueries() : 0);
+    }
+
+    /**
+     * The nanoseconds between a bracket's timestamps, or nothing while the GPU has not written both; below zero where
+     * a counter narrower than 64 bits wrapped between them, which the caller drops.
+     */
     private static OptionalLong betweenTimestamps(Bracket bracket) {
         if (!written(bracket.after()) || !written(bracket.before())) {
             return OptionalLong.empty();
