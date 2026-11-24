@@ -680,6 +680,11 @@ the build: change the example and its copy together, and the guide's prose with 
   before it took its blocks over). `--shots` keeps each, with the HUD, as the game hides the hand with it.
 - `timer`: one light's quad takes about 0.05 ms, within the timer's error of nothing, which is why its bar sits a little
   below zero; a timer that does not settle the GPU first reads it far lower.
+- `timer-f3`: with the debug screen shown, the game's timer query is open on every frame on this Mac but the first, so
+  the pass's own, which this Mac's OpenGL leaves it for want of timestamps, times that frame and no more there; only
+  the reading hidden again is held here (64 lights 1.66 to 1.76 ms against 1.49 to 1.76 before it was shown), the part
+  with the screen shown skipped. Before b92f33d9 the timer gave up for good: hidden again it read untimed, the log
+  saying `Another timer query was open` (1.21.1, 1.21.11 and 26.1.2 NeoForge).
 - `copies`: the status says the copies are held while a light is lit, freed seven seconds after it is taken away, and
   held again once a light is lit, which tints the pad as the first did.
 - `--backend none` holds the backend's pick to none for the run (`luminel:backend none`): the negative control, under

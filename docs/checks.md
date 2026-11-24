@@ -3260,3 +3260,63 @@ branch held every check on 1.21.11 and 1.21.1 NeoForge (with Sable), and the con
 owners' room the two read alike (the west wall 80.7,31.0,35.1 recoloured against 80.5,30.9,35.0 left, at reach 6),
 and 9 blocks out in the hall at reach 8, 31,59,64 against 62,49,38. The owner kept the leftover as it is
 (docs/plan.md 5).
+
+## The pass's timer beside the game's, 24 Nov 2026
+
+A player's log (Windows, RTX 2080 Ti, NeoForge 1.21.1, alpha.18) said `Another timer query was open; the light pass
+goes untimed` a few minutes into a session, and the debug screen and the status said the pass was untimed from then on.
+From 1.21 the game wraps each frame in a `GL_TIME_ELAPSED` query of its own while the debug screen shows the GPU's use:
+on 1.21.1 whenever F3 is open, from 1.21.11 where the debug profile lists that figure (the performance profile's, not
+the default's). OpenGL keeps one such query open at a time, and the pass's timer, a query of the same kind, gave up for
+good on finding the game's open. Since b92f33d9 the pass is timed on every OpenGL device before 26.2 by a
+`GL_TIMESTAMP` counter either side of it, which runs beside the game's query, and by a timer query only where the
+driver keeps no timestamps, waiting then for the next frame due instead of giving up.
+
+This Mac's OpenGL keeps none: `GL_QUERY_COUNTER_BITS` for `GL_TIMESTAMP` reads 0, and the log says `The light pass
+(pass) is timed by a timer query: the driver keeps no timestamps` on 1.21.1, 1.21.11 and 26.1.2. Here the pass takes
+the timer query's path, and the timestamps' path is not played. With the debug screen shown the game's query is open on
+every frame here but the first: the pass's own query timed that one frame and no more, on every node, before and since.
+
+`timer-f3` (`luminel:debugscreen on`, 64 lights of reach 8 from 48 blocks up, the lights placed afresh for each
+reading): hidden, shown (two readings five seconds apart), hidden again. On origin/main (9076cfe2) with the check
+cherry-picked it fails on every NeoForge node played: hidden again, the status said `pass untimed: no GPU timer is to be
+had on this device`, the log `Another timer query was open` once for each pass. With the change it holds, and the part
+held only where the log says timestamps time the pass is skipped here, saying why:
+
+| Node | origin/main: hidden, shown, hidden again (ms, frames) | With the change |
+|---|---|---|
+| 1.21.1 NeoForge | 1.541 over 20; 1.683 over 1, then over 1; untimed | 1.599 over 21; 1.705 over 1, then over 1; 1.66 over 21 |
+| 1.21.11 NeoForge | 1.73 over 20; 1.262 over 1, then over 1; untimed | 1.49 over 20; 2.202 over 1, then over 1; 1.758 over 21 |
+| 26.1.2 NeoForge | 1.803 over 21; 1.764 over 1, then over 1; untimed | 1.684 over 21; 2.103 over 1, then over 1; 1.754 over 21 |
+| 1.21.11 Fabric | | 1.757 over 20; 1.816 over 1, then over 1; 1.749 over 21 |
+
+The first version of the check read the pass once with the screen shown and held on origin/main too (1.781 ms against
+1.481 hidden on 1.21.1): the timer that gave up still reported the frames it timed before, so the check reads twice
+while shown and once hidden again. 1.21.11 Fabric played `timer`, `timer-f3` and `quiet` too, and the smoke checks held
+there with the change (lights +61 and +38, the screen's slopes -1.30 to 1.30).
+
+The pass's times with the debug screen hidden, three rounds of the timer check's grid in a fresh flat world (ms):
+
+| Node, lights | origin/main, each session in a client of its own | With the change |
+|---|---|---|
+| 1.21.1, 1 | 0.183, 0.159 | 0.191, 0.181, 0.176 |
+| 1.21.1, 64 | 1.557, 1.474, 1.452; 1.572, 1.663, 1.596; 1.667, 1.645, 1.667 | 1.678, 1.624, 1.672; 1.586, 1.501, 1.543 |
+| 1.21.1, 256 | 2.768, 3.120, 3.159; 3.410, 2.506, 3.017; 2.957, 2.873, 2.462 | 4.168, 4.666, 2.903; 2.853, 2.669, 2.676 |
+| 1.21.11, 1 | 0.374, 0.376 | 0.347, 0.395, 0.405 |
+| 1.21.11, 64 | 1.690, 1.837, 1.818 | 1.829, 1.848, 1.769 |
+| 1.21.11, 256 | 4.363, 4.168, 4.214 | 4.539, 4.745, 4.511 |
+| 26.1.2, 1 | 0.325, 0.371, 0.363 | 0.360, 0.306, 0.358 |
+| 26.1.2, 64 | 1.697, 1.792, 1.776 | 1.697, 1.642, 1.699 |
+| 26.1.2, 256 | 4.023, 4.125, 4.132 | 3.810, 3.891, 4.076 |
+
+Here both are read by the same timer query round the same work, so these hold that the move changed nothing else,
+not that timestamps read as the query did. The change read within origin/main's spread but for 1.21.1's first session
+at 256 lights (4.17 and 4.67 in two rounds of three); run back to back between two sessions of origin/main, the
+second and third on 1.21.1, it read 2.67 to 2.85 against 2.46 to 3.41, and 64 lights 1.50 to 1.59 against 1.57 to
+1.67. On 1.21.1 and 1.21.11 origin/main's first round of one light went unread, as macOS times the pass only within
+30 s of the status being read.
+
+Not verified: the timestamps' path itself, on any machine: this Mac's OpenGL keeps no timestamps, so neither their
+readings beside the old timer query's nor `timer-f3`'s part with the screen shown has been seen on a driver that keeps
+them, such as the player's NVIDIA one on Windows, whose debug screen is the test. Nor the timer query's path where
+another mod holds a timer query open, rather than the game.
