@@ -107,16 +107,13 @@ vec4 luminelParticleLight(vec4 gameLight, vec3 fromCamera, vec3 view, float ownL
     LitPoint particle = LitPoint(vec3(0.0), vec3(0.0), gameLight.rgb, inGrid, false, gameLight.rgb, vec4(0.0),
         vec3(0.0));
     LuminelStandInReach reach = luminelNoStandInReach();
-    ivec2 listed = ivec2(0);
-    if (luminelInSlopes(view, intBitsToFloat(Frame[9]))) {
-        int tile = luminelTile(view, intBitsToFloat(Frame[8]), Frame[10].xy);
-        listed = luminelTileList(texelFetch(TileSampler, luminelTileTexel(tile), 0), Frame[10].w);
-    }
-    for (int light = 0; light < Frame[10].z; light++) {
-        addLightToPoint(light, view, at, mayBeShadowed, 1.0, particle, reach);
-    }
-    for (int entry = listed.x; entry < listed.y; entry++) {
-        addLightToPoint(listedLight(entry), view, at, mayBeShadowed, 1.0, particle, reach);
+    // Every light its tile holds: a vertex is cheap beside a pixel, so its depth bin is not asked.
+    LuminelLightWords tried = luminelTileWords(view, -1);
+    for (int word = 0; word < luminelWords(); word++) {
+        for (int bits = luminelLightWord(tried, word); bits != 0; bits &= bits - 1) {
+            addLightToPoint(word * LUMINEL_WORD_BITS + luminelLowestBit(bits), view, at, mayBeShadowed, 1.0, particle,
+                reach);
+        }
     }
     float glow = luminelParticleGlow(ownLight, place, view);
     vec3 base = gameLight.rgb;

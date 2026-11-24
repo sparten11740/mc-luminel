@@ -1,10 +1,10 @@
 // The uniform blocks every shader of Luminel's lights reads on every version, as render.LightBlocks and
-// render.VisibilityVolumes write them, and what reads a light out of them. Imported after
-// light_inputs.glsl and occlusion.glsl, with MAX_LIGHTS defined, and LUMINEL_SHIP_SHADOWS with MAX_SHIP_SHADOWS where a
-// version reads Sable's ships' shadows.
+// render.VisibilityVolumes write them, and what reads a light out of them, and a pixel's lights out of its tile and
+// depth bin. Imported after light_inputs.glsl and occlusion.glsl, with MAX_LIGHTS, 256, defined, and
+// LUMINEL_SHIP_SHADOWS with MAX_SHIP_SHADOWS where a version reads Sable's ships' shadows.
 
 // Rows of four ints in the frame's block, in a light's shadow entry and in a ship entry.
-#define FRAME_ROWS 12
+#define FRAME_ROWS 79
 #define SHADOW_ROWS 3
 #define SHIP_SHADOW_ROWS 6
 
@@ -31,8 +31,10 @@ layout(std140) uniform LuminelFrame {
     // columns of the matrix from view space to world relative to the camera; 6 the camera within its block, the
     // dimension's down-facing shade; 7 the camera's block modulo the game light grid's edge, the up-facing shade; 8 the
     // tiles' rectangle of view slopes; 9 the rectangle holding every listed light;
-    // 10 the tiles' columns and rows, the lights reaching round the camera and the texel the entries start at (ints);
-    // 11 the mask's window's least block from the camera's block and the lights whose bits hold good (ints).
+    // 10 the tiles' columns and rows, the lights reaching round the camera and the words a tile's set takes (ints);
+    // 11 the mask's window's least block from the camera's block and the lights whose bits hold good (ints); 12 the
+    // depth bins' scale (floats) and the last bin (int); 13-76 each bin's set of lights; 77-78 the set of the lights
+    // standing in (render.TiledLights.writeBins).
     ivec4 Frame[FRAME_ROWS];
 };
 
@@ -86,9 +88,97 @@ vec4 colourAt(int light, vec3 position) {
     return luminelColourAlong(position, Lights[light * 4], Lights[light * 4 + 1], Lights[light * 4 + 2]);
 }
 
-// The light a tile's entry names, by its place in the lights' block.
-int listedLight(int entry) {
-    return luminelListedLight(texelFetch(TileSampler, luminelTileTexel(entry), 0));
+// The frame's rows for the depth bins (render.DepthBins): their scale, then each bin's set of lights, then the set of
+// the lights standing in. A set takes two rows.
+#define LUMINEL_BINS_ROW 12
+#define LUMINEL_SET_ROWS 2
+#define LUMINEL_STANDING_IN_ROW 77
+
+// Lights a word of a set holds, a bit a light by its place in the lights' block: MAX_LIGHTS, 256, take eight, two
+// rows of the frame's block.
+const int LUMINEL_WORD_BITS = 32;
+
+// Where a pixel's lights are read from, a word at a time: the texel of its tile's first word, x below 0 outside every
+// listed light's rectangle, where only the lights reaching round the camera are found; and the frame's row the set its
+// tile's lights are taken with starts at, below 0 for every light. Walked as
+//   for (int word = from / LUMINEL_WORD_BITS; word < luminelWords(); word++)
+//     for (int bits = luminelWordFrom(at, word, from); bits != 0; bits &= bits - 1)
+//       light = word * LUMINEL_WORD_BITS + luminelLowestBit(bits)
+// its lights come in the order of the lights' block, from the light `from` on.
+struct LuminelLightWords {
+    ivec2 tile;
+    int taken;
+};
+
+// How many words of 32 the frame's lights take.
+int luminelWords() {
+    return (Frame[0].z + LUMINEL_WORD_BITS - 1) / LUMINEL_WORD_BITS;
+}
+
+// A word, from 0, of the set of the first `count` lights of the lights' block.
+int luminelFirstLights(int count, int word) {
+    int inWord = clamp(count - word * LUMINEL_WORD_BITS, 0, LUMINEL_WORD_BITS);
+    if (inWord == LUMINEL_WORD_BITS) {
+        return -1;
+    }
+    return (1 << inWord) - 1;
+}
+
+// Where a view-space position's lights are read from by its tile, taken with the set the frame's block holds from row
+// `taken` on, or with every light for below 0.
+LuminelLightWords luminelTileWords(vec3 position, int taken) {
+    ivec2 tile = ivec2(-1);
+    if (luminelInSlopes(position, intBitsToFloat(Frame[9]))) {
+        tile = luminelTileTexel(luminelTile(position, intBitsToFloat(Frame[8]), Frame[10].xy) * Frame[10].w);
+    }
+    return LuminelLightWords(tile, taken);
+}
+
+// A word, from 0, of a position's lights: those its tile holds (all reaching round the camera among them) that the set
+// it is taken with holds too, the tile's texel read only where that set holds any of the word's lights.
+int luminelLightWord(LuminelLightWords at, int word) {
+    int taken = luminelFirstLights(Frame[0].z, word);
+    if (at.taken >= 0) {
+        taken = Frame[at.taken + word / 4][word - word / 4 * 4];
+    }
+    if (taken == 0) {
+        return 0;
+    }
+    if (at.tile.x < 0) {
+        return taken & luminelFirstLights(Frame[10].z, word);
+    }
+    return taken & luminelWordOf(texelFetch(TileSampler, ivec2(at.tile.x + word, at.tile.y), 0));
+}
+
+// A word of a position's lights, those before the light `from` left out.
+int luminelWordFrom(LuminelLightWords at, int word, int from) {
+    int bits = luminelLightWord(at, word);
+    if (word == from / LUMINEL_WORD_BITS) {
+        bits &= -1 << (from - word * LUMINEL_WORD_BITS);
+    }
+    return bits;
+}
+
+// Whether a position's lights hold any from the light `from` on.
+bool luminelAnyLight(LuminelLightWords at, int from) {
+    for (int word = from / LUMINEL_WORD_BITS; word < luminelWords(); word++) {
+        if (luminelWordFrom(at, word, from) != 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// The depth bin a view-space position falls in (render.DepthBins.bin).
+int luminelDepthBin(vec3 position) {
+    vec2 scale = intBitsToFloat(Frame[LUMINEL_BINS_ROW].xy);
+    return clamp(int(log2(1.0 + max(-position.z, 0.0) * scale.x) * scale.y), 0, Frame[LUMINEL_BINS_ROW].z);
+}
+
+// The lights a pixel at a view-space position tries: those its tile and its depth's bin both hold, among them every
+// light that can reach it.
+LuminelLightWords luminelLightsAt(vec3 position) {
+    return luminelTileWords(position, LUMINEL_BINS_ROW + 1 + luminelDepthBin(position) * LUMINEL_SET_ROWS);
 }
 
 // How much of each channel of a light the blocks let reach a place, lit what the light gives it there: all without

@@ -148,6 +148,8 @@ public final class DepthLights implements Backend {
     private boolean moonYields;
     /** Whether a frame the sky path would draw is drawn by it; the play tests hold it to the stand-in shader. */
     private boolean skyPathOn = true;
+    /** Whether a pixel tries only the lights its depth's bin holds of those its tile lists, as players have it. */
+    private boolean depthBinsOn = true;
     /** The shader the frame last lit was drawn by, for the status; null before any. */
     private DepthGpu.Shading lastShading;
     /** When the first pass shades at half the resolution; the play tests hold it on or off. */
@@ -790,6 +792,20 @@ public final class DepthLights implements Backend {
      */
     public void skyPath(boolean on) {
         skyPathOn = on;
+    }
+
+    /**
+     * Has a pixel try only the lights its tile and its depth's bin both hold from the next frame, as players have it,
+     * or every light its tile lists, every bin holding every light.
+     */
+    public void depthBins(boolean on) {
+        depthBinsOn = on;
+        tiled.holdBinsWhole(!on);
+    }
+
+    /** Whether the bins of depth hold the lights apart, and how many held any in the frame last lit, for the status. */
+    public String binsSummary() {
+        return (depthBinsOn ? "on, " : "off, ") + tiled.binsHolding() + " of " + DepthBins.COUNT + " holding lights";
     }
 
     /**

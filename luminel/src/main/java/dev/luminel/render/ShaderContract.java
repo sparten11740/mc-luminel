@@ -26,7 +26,7 @@ public final class ShaderContract {
     public static final String SURFACE_PALETTE_SAMPLER = "SurfacePaletteSampler";
     /** The lights' visibility volumes, read with linear filtering ({@link VisibilityVolumes}). */
     public static final String VOLUME_SAMPLER = "VolumeSampler";
-    /** The texture the tiles list the lights in, a texel a tile and then a texel an entry ({@link TiledLights}). */
+    /** The texture holding each tile's set of the lights it may find, a texel a word ({@link TiledLights}). */
     public static final String TILE_SAMPLER = "TileSampler";
     /** The define of the shader for a frame with a light standing in for its block's game light. */
     public static final String STAND_IN_DEFINE = "STAND_IN";
@@ -106,7 +106,7 @@ public final class ShaderContract {
 
     /** A uniform block the renderer fills each frame, by the name the shader gives it, with the bytes written. */
     public enum Block {
-        /** The frame's: the screen, the depth's range, the view and the tiles ({@link LightBlocks#writeFrame}). */
+        /** The frame's: the screen, depth's range, view, tiles and bins ({@link LightBlocks#writeFrame}). */
         FRAME("LuminelFrame", LightBlocks.FRAME_BYTES),
         /** The lights', four vec4s a light ({@link LightBlocks#writeLights}). */
         LIGHTS("LuminelLights", LightBlocks.LIGHTS_BYTES),

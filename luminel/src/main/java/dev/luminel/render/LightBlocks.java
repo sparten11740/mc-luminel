@@ -23,9 +23,10 @@ public final class LightBlocks {
     /**
      * The frame's block in bytes: a vec2 (8), three ints and a float (4 each), padded to a vec4's boundary (32), a
      * mat4 (64), a vec3 and a float (16), a vec3 and a float (16), the tiles' three rows of four
-     * ({@link TiledLights#writeFrame}), and the mask's row of four ints.
+     * ({@link TiledLights#writeFrame}), the mask's row of four ints, and the bins' rows with the lights standing in
+     * ({@link TiledLights#writeBins}).
      */
-    public static final int FRAME_BYTES = 192;
+    public static final int FRAME_BYTES = 192 + TiledLights.BINS_BYTES;
     /** One light in the lights' block in bytes: four vec4s (each end, the colour, the facing). */
     public static final int LIGHT_BYTES = 64;
     /** The lights' block in bytes, room for {@link #MAX_LIGHTS}. */
@@ -97,6 +98,12 @@ public final class LightBlocks {
      * {@code LUMINEL_SKY_KEPT}.
      */
     static final int SKY_KEPT = 32;
+    /**
+     * How near a light placed standing in may lie to a surface, in blocks from its stretch, for the shader to ask
+     * whether it lies in that surface's block, even past its reach: the root of the shader's {@code IN_BLOCK_SQUARED}.
+     * Such a light's bins reach that far too.
+     */
+    static final float IN_BLOCK = 2F;
 
     /** Writes each light's entry in the shadows' block, as {@link VisibilityVolumes} does. */
     public interface ShadowEntries {
@@ -133,6 +140,9 @@ public final class LightBlocks {
     /** Each of the frame's lights' ends in view space, as measured. */
     private final Vector3f[] viewFirst = vectors();
     private final Vector3f[] viewSecond = vectors();
+    /** How near and how far in front of the camera each of the frame's lights reaches, in blocks, as measured. */
+    private final float[] nearDepth = new float[MAX_LIGHTS];
+    private final float[] farDepth = new float[MAX_LIGHTS];
 
     private static Vector3f[] vectors() {
         Vector3f[] made = new Vector3f[MAX_LIGHTS];
@@ -147,8 +157,8 @@ public final class LightBlocks {
      * OpenGL's -1 to 1), ({@code farDepth}, any light with shadows, what the scene holds as {@code SCENE_} bits, the
      * mask's place in the volumes' texture), the
      * inverse of {@code modelView}, (the camera's place in its block, the down face's shade), (the camera's block
-     * modulo the {@link GameLightGrid}'s edge, the up face's shade), then the tiles ({@link TiledLights#writeFrame})
-     * and the mask's row, as {@code entries} last ordered the lights.
+     * modulo the {@link GameLightGrid}'s edge, the up face's shade), then the tiles ({@link TiledLights#writeFrame}),
+     * the mask's row, as {@code entries} last ordered the lights, and the bins ({@link TiledLights#writeBins}).
      */
     public void writeFrame(ByteBuffer into, int width, int height, int count, boolean depthZeroToOne,
         float farDepth, boolean shadows, int scene, Matrix4fc modelView, Vec3 camera, float faceShadeDown,
@@ -166,6 +176,7 @@ public final class LightBlocks {
             .putFloat(faceShadeUp);
         tiled.writeFrame(into);
         entries.writeMask(into);
+        tiled.writeBins(into);
     }
 
     /** A camera coordinate's block modulo the edge of the game light grid's window, from 0 up. */
@@ -176,8 +187,8 @@ public final class LightBlocks {
     /**
      * Writes the lights' block, and each light's entry from {@code entries} in the same place in the shadows' block,
      * for the lights with anything within reach in front of the camera and inside the screen's side planes where it is
-     * known, at most {@link #MAX_LIGHTS}, laid out in {@code tiled} over the screen: those reaching round the camera
-     * first; how many it wrote. A light is four vec4s in view space:
+     * known, at most {@link #MAX_LIGHTS}, laid out in {@code tiled} over the screen and in its bins of depth: those
+     * reaching round the camera first; how many it wrote. A light is four vec4s in view space:
      * (one end, reach), (other end, inner cone's cosine), (colour times intensity and fade, the lightmap texel from
      * {@code gameLight}, plus {@link #ABOARD_SHIP} aboard a ship and, unless {@code standInShare} is negative, as for
      * a light not placed standing in, {@link #STANDS_IN} times its marks for standing in), (facing, zero for
@@ -195,6 +206,8 @@ public final class LightBlocks {
             boolean onScreen = measure(volume, light, modelView, camera, viewFirst[at], viewSecond[at], aim)
                 && !screen.outside(viewFirst[at], viewSecond[at], light.reach() + LightVolume.BOB_MARGIN);
             listed[at] = onScreen && !volume.wholeScreen();
+            nearDepth[at] = volume.nearDepth();
+            farDepth[at] = volume.depth();
             if (listed[at]) {
                 tiled.addListed(volume);
             } else if (onScreen) {
@@ -203,34 +216,49 @@ public final class LightBlocks {
             }
         }
         entries.order(lights, roundCamera, round);
+        int written = 0;
         for (int at = 0; at < round; at++) {
-            write(lightsInto, shadowsInto, entries, modelView, lights.get(roundCamera[at]), roundCamera[at],
-                marked(lights.get(roundCamera[at]), gameLight, standInShare));
+            write(lightsInto, shadowsInto, entries, modelView, lights.get(roundCamera[at]), roundCamera[at], written++,
+                tiled, gameLight, standInShare);
         }
         for (int at = 0; at < lights.size(); at++) {
             if (listed[at]) {
-                write(lightsInto, shadowsInto, entries, modelView, lights.get(at), at,
-                    marked(lights.get(at), gameLight, standInShare));
+                write(lightsInto, shadowsInto, entries, modelView, lights.get(at), at, written++, tiled, gameLight,
+                    standInShare);
             }
         }
         tiled.lay(screen);
         return tiled.lights();
     }
 
-    /** Writes a light, the {@code at}th of the frame's as measured, into the lights' block and the shadows'. */
+    /**
+     * Writes a light, the {@code at}th of the frame's as measured, into the lights' block and the shadows' as the
+     * {@code index}th, and puts it in its bins of depth: a light placed standing in as far as {@link #IN_BLOCK} from
+     * its stretch, if its reach is shorter.
+     */
     private void write(ByteBuffer lightsInto, ByteBuffer shadowsInto, ShadowEntries entries, Matrix4fc modelView,
-        DrawnLight light, int at, int gameLightTexel) {
-        writeLight(lightsInto, light, modelView, viewFirst[at], viewSecond[at], facing, gameLightTexel);
+        DrawnLight light, int at, int index, TiledLights tiled, ToIntFunction<? super DrawnLight> gameLight,
+        ToDoubleFunction<? super DrawnLight> standInShare) {
+        double share = standInShare.applyAsDouble(light);
+        writeLight(lightsInto, light, modelView, viewFirst[at], viewSecond[at], facing,
+            marked(light, gameLight, share));
         entries.write(shadowsInto, light);
+        boolean standsIn = share >= 0;
+        float near = nearDepth[at];
+        float far = farDepth[at];
+        if (standsIn) {
+            float aside = IN_BLOCK + LightVolume.BOB_MARGIN;
+            near = Math.min(near, Math.min(-viewFirst[at].z, -viewSecond[at].z) - aside);
+            far = Math.max(far, Math.max(-viewFirst[at].z, -viewSecond[at].z) + aside);
+        }
+        tiled.bin(index, near, far, standsIn);
     }
 
     /**
-     * The game's light where a light hangs, as its lightmap texel, marked with how far the light stands in and its
-     * fade (see {@link #STANDS_IN}).
+     * The game's light where a light hangs, as its lightmap texel, marked with how far the light stands in, {@code
+     * share}, and its fade (see {@link #STANDS_IN}); unmarked for a share below 0, a light not placed standing in.
      */
-    private static int marked(DrawnLight light, ToIntFunction<? super DrawnLight> gameLight,
-        ToDoubleFunction<? super DrawnLight> standInShare) {
-        double share = standInShare.applyAsDouble(light);
+    private static int marked(DrawnLight light, ToIntFunction<? super DrawnLight> gameLight, double share) {
         if (share < 0) {
             return gameLight.applyAsInt(light);
         }

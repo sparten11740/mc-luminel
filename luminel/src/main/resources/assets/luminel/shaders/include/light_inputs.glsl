@@ -1,7 +1,7 @@
 // The samplers every shader of Luminel's lights reads on every version (render.ShaderContract), and the texel readers
 // occlusion.glsl and game_light_grid.glsl use; imported after lighting.glsl and before them.
 
-// A texel a tile, then a texel an entry (render.TiledLights).
+// Each tile's set of the lights it may find, a texel a word of 32 (render.TiledLights).
 uniform sampler2D TileSampler;
 // The lights' visibility volumes, two slices of cells a texel, or one cell, filtered linearly
 // (render.VisibilityVolumes).

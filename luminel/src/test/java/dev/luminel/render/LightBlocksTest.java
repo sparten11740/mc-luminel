@@ -45,7 +45,7 @@ class LightBlocksTest {
 
     @Test
     void theBlocksAreTheSizesTheShaderDeclares() {
-        assertEquals(192, LightBlocks.FRAME_BYTES);
+        assertEquals(192 + 16 + 32 * 32 + 32, LightBlocks.FRAME_BYTES, "with the bins and the lights standing in");
         assertEquals(64, LightBlocks.LIGHT_BYTES);
         assertEquals(16 * 1024, LightBlocks.LIGHTS_BYTES);
         assertEquals(32, LightBlocks.QUAD_BYTES);
@@ -423,7 +423,7 @@ class LightBlocksTest {
         ByteBuffer frame = buffer(LightBlocks.FRAME_BYTES);
         blocks.writeFrame(frame, 1920, 1080, 3, false, 1F, false, 0, VIEW, CAMERA, 0.5F, 1F, tiled, NO_MASK);
         assertEquals(LightBlocks.FRAME_BYTES, frame.position());
-        assertEquals(2, frame.getInt(LightBlocks.FRAME_BYTES - 24), "how many lights reach round the camera");
+        assertEquals(2, frame.getInt(168), "how many lights reach round the camera");
     }
 
     /** A channel, by its shift, of a run's colour that far along it, from 0 to 1. */

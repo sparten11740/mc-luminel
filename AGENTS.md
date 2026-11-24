@@ -58,7 +58,13 @@ the build: change the example and its copy together, and the guide's prose with 
   (made before the level, kept as the frame is drawn), leases, ranking (the best found without ranking them all, as a
   full sort ranks them), the screen from the projection the level is drawn through (its slopes, a light wholly past
   a side left out and none reaching in, a view rolled as a hurt camera tilts it and one bobbed) and the tiles laid
-  over it (a light past it listed in the edge tiles),
+  over it (a light past it listed in the edge tiles), the bins of depth (widening from about two blocks, a light in
+  every bin its reach meets, every light in every bin while held whole, their rows where the shader reads them, a
+  set's lowest bit found exactly and its lights walked in the order of the lights' block, as the shader's pinned text
+  does) and the lights a pixel tries through them (through a bobbing, tilted view every light able to reach a place on
+  screen among those its tile and bin hold, round and behind the camera, spot cones narrow and wide, segments running
+  deep, a light standing in its tile holds as near as the shader looks for its block; a light far off in depth left
+  out),
   each owner's cap (past 4,096 its farthest set aside whatever order they came in, a light placed later in play if
   nearer than the farthest kept, the nearest back as the camera moves; past 65,536 refused), the cap with fades, what
   a frame and a tick cost with 1,024 to 16,384 lights placed and a choice of the nearest with up to 65,536 (printed,
@@ -993,7 +999,14 @@ the build: change the example and its copy together, and the guide's prose with 
   a spot light's held by its cone where that is smaller than its reach,
   `render/TiledLights` the frame's lights laid out for the one quad they are drawn with (those reaching round the camera
   first, the others listed tile by tile of the view, 32 by 18 tiles laid over the screen, a light reaching past it
-  listed in the edge tiles, in a texture a pixel looks its tile up in), `render/ScreenBounds` what the screen shows this
+  listed in the edge tiles; each tile's lights a set, a bit a light by its place in the lights' block, eight words of
+  32 in RGBA8 texels, those reaching round the camera in every tile, a row of tiles a row of a texture a pixel looks its
+  tile's words up in; and in the frame's block the set of the lights placed standing in and the bins'),
+  `render/DepthBins` the view's depth cut into 32 bins widening from about two blocks before the eye
+  (`16 (2^(k/6) - 1)` blocks, the last from some 500 on), each the set of the lights whose reach meets its slab, a
+  light placed standing in out to two blocks from its stretch whatever its reach, as far as the shader asks whether it
+  lies in a surface's block (`LightBlocks.IN_BLOCK`), and every light in every bin while the play tests hold them
+  whole, `render/ScreenBounds` what the screen shows this
   frame, from the projection the level is drawn through (`DepthGpu.levelProjection`, view bobbing, a hurt camera's tilt
   and the screen's warping in it): its side planes, a light wholly past one of which `LightBlocks` leaves out, and the
   slopes it spans, a fiftieth wider each side, which the tiles are held to, `render/SectionSlots` what every grid of
@@ -1225,7 +1238,13 @@ the build: change the example and its copy together, and the guide's prose with 
   `_composite`,
   with `depth_lights_room.glsl` for the
   blocks' room and `LUMINEL_SHIP_SHADOWS`). The body lights each pixel from its depth: it tries the lights round the
-  camera and those its tile lists, one whose reach it lies past costing its nearest point alone (`pastReach`), takes
+  camera and those its tile lists that its depth's bin holds too, a word at a time, its tile's word read only where its
+  bin's holds any light of it, the two ANDed and the set bits walked lowest first, in the order of the lights' block,
+  only the word and its bits kept meanwhile (`luminelLightsAt`, `luminelWordFrom`; the lowest bit's place read off
+  the exponent of that bit alone as a float, `luminelLowestBit`, exact, as GLSL before 4.00 has no `findLSB`), so the
+  lights add in the order they did and a light its bin leaves out lies past its reach there; one whose reach it lies
+  past costing its nearest point alone (`pastReach`); whether a light standing in is among the tile's from the first in
+  reach on is read from the tile's words and the frame's set of the lights standing in, as before the bins; it takes
   its normal from its neighbours (`luminelNormal`) and turns it to the world
   axis nearest it where it lies within the depth's noise of one (`luminelFaceNormal`: wholly within 3 degrees and not
   past 10, those growing farther off to 1.5 and 5 times the most a 24-bit depth's step tilts it, at most to 15 and
@@ -1377,7 +1396,9 @@ the build: change the example and its copy together, and the guide's prose with 
   and a few multiplies, and drawn in one pass with one call, none in a frame without quads. The pass runs once a frame,
   only when lights are placed, over at most `LightBlocks.MAX_LIGHTS`, those wholly past the screen's sides left out;
   a pixel rebuilds its position and normal once and tries only the lights round the camera and those of its tile, the
-  tiles laid over the screen, a light whose reach it lies past costing its nearest point alone (past four million
+  tiles laid over the screen, that its depth's bin holds too, reading a texel for each word of 32 lights its bin holds
+  any of (at most eight) and the bin's word from the frame's block each time it walks them (two or three walks a pixel),
+  a light whose reach it lies past costing its nearest point alone (past four million
   pixels a quarter of the
   pixels shade, into a target of half the size, and a second quad gives a kept pixel its colour from its own texel and
   any other from the up to four kept round it, taking its normal from its position's derivatives across its quad of

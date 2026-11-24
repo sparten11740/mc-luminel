@@ -28,6 +28,7 @@ public final class LightVolume {
     private float leastY;
     private float mostX;
     private float mostY;
+    private float nearDepth;
     private float depth;
     /** The middle of the sphere round a spot light's cone, kept, as lights are measured each frame. */
     private final Vector3f coneMiddle = new Vector3f();
@@ -43,7 +44,9 @@ public final class LightVolume {
         if (firstDepth + radius <= 0F && secondDepth + radius <= 0F) {
             return false;
         }
-        wholeScreen = Math.min(firstDepth, secondDepth) - radius < NEAREST_DEPTH;
+        nearDepth = Math.min(firstDepth, secondDepth) - radius;
+        depth = Math.max(firstDepth, secondDepth) + radius;
+        wholeScreen = nearDepth < NEAREST_DEPTH;
         if (wholeScreen) {
             return true;
         }
@@ -51,7 +54,6 @@ public final class LightVolume {
         mostX = Math.max(mostSlope(first.x(), firstDepth, radius), mostSlope(second.x(), secondDepth, radius));
         leastY = Math.min(leastSlope(first.y(), firstDepth, radius), leastSlope(second.y(), secondDepth, radius));
         mostY = Math.max(mostSlope(first.y(), firstDepth, radius), mostSlope(second.y(), secondDepth, radius));
-        depth = Math.max(firstDepth, secondDepth) + radius;
         return true;
     }
 
@@ -98,6 +100,14 @@ public final class LightVolume {
     /** How far in front of the camera the rectangle is set up, in blocks: as far as the light reaches. */
     public float depth() {
         return depth;
+    }
+
+    /**
+     * How near in front of the camera the light reaches, in blocks, the same margin wider: below 0 for a light reaching
+     * behind the eye. With {@link #depth()} it bounds the depth of every place the light reaches.
+     */
+    public float nearDepth() {
+        return nearDepth;
     }
 
     /**

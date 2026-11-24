@@ -1,30 +1,42 @@
 package dev.luminel.render;
 
 import java.nio.ByteBuffer;
+import java.util.Arrays;
 
 /**
- * A frame's lights laid out for a renderer that draws them all with one quad: the lights reaching round the camera,
- * which every pixel tests, come first in the lights' block, and the others are listed tile by tile ({@link LightTiles})
- * in a texture, so a pixel tests only its tile's lights. The texture is RGBA8, {@link #WIDTH} texels a row: a texel a
- * tile (red and green where its list starts among the entries, blue and alpha its length, low byte first), then the
- * entries, red the light's place in the lights' block.
+ * A frame's lights laid out for a renderer that draws them all with one quad: the lights reaching round the camera
+ * come first in the lights' block, and the others are listed tile by tile ({@link LightTiles}), and every light in the
+ * bins of depth its reach meets ({@link DepthBins}), so a pixel tests only the lights both its tile and its depth's bin
+ * hold. Each is a set of the lights, a bit a light by its place in the lights' block, in words of 32: a tile's in a
+ * texture, RGBA8, a texel a word, low byte in red, a tile's {@link DepthBins#WORDS} words side by side and a row of
+ * tiles a row; the bins' sets, and that of the lights standing in, in the frame's block.
  */
 public final class TiledLights {
-    /** Texels a row of the texture. */
-    public static final int WIDTH = 256;
     /** The tile grid's columns and rows: a tile about sixty pixels square when the grid covers a 1080p screen. */
     public static final int COLUMNS = 32;
     public static final int ROWS = 18;
-    /** The texture's rows: the tiles' texels and every light listed in every tile. */
-    public static final int HEIGHT = (COLUMNS * ROWS * (1 + LightBlocks.MAX_LIGHTS) + WIDTH - 1) / WIDTH;
+    /** Texels a row of the texture: a row of tiles. */
+    public static final int WIDTH = COLUMNS * DepthBins.WORDS;
+    /** The texture's rows. */
+    public static final int HEIGHT = ROWS;
     /** Bytes a texel. */
     public static final int TEXEL_BYTES = 4;
     /** The texture's bytes. */
     public static final int BYTES = WIDTH * HEIGHT * TEXEL_BYTES;
-    /** What a byte holds at most, into which a 16-bit number is split. */
+    /**
+     * The frame block's bytes past the mask's row ({@link LightBlocks#writeFrame}): the bins' and the set of the
+     * lights standing in, two rows of four ints.
+     */
+    public static final int BINS_BYTES = DepthBins.BYTES + DepthBins.WORDS * Integer.BYTES;
+    /** What a byte holds at most, into which a word is split. */
     private static final int BYTE = 0xFF;
 
     private final LightTiles tiles = new LightTiles(COLUMNS, ROWS, LightBlocks.MAX_LIGHTS, LightBlocks.MAX_LIGHTS);
+    private final DepthBins bins = new DepthBins();
+    /** The lights placed standing in, a bit a light, as {@code luminelStandsIn} tells them by their colour. */
+    private final int[] standingIn = new int[DepthBins.WORDS];
+    /** A tile's words as they are written. */
+    private final int[] tileWords = new int[DepthBins.WORDS];
     /** How many lights reach round the camera, the first in the lights' block. */
     private int roundCamera;
     /** How many lights are listed by tile, which come after those in the lights' block. */
@@ -39,6 +51,8 @@ public final class TiledLights {
     /** Forgets the last frame's lights. */
     public void clear() {
         tiles.clear();
+        bins.clear();
+        Arrays.fill(standingIn, 0);
         roundCamera = 0;
         listed = 0;
         leastX = Float.POSITIVE_INFINITY;
@@ -62,6 +76,27 @@ public final class TiledLights {
         mostX = Math.max(mostX, volume.mostX());
         mostY = Math.max(mostY, volume.mostY());
         depth = Math.max(depth, volume.depth());
+    }
+
+    /**
+     * Puts the light at that place in the lights' block in the bins its reach meets, from {@code nearDepth} to {@code
+     * farDepth} in front of the camera, in blocks, and among the lights standing in if it is placed so.
+     */
+    public void bin(int light, float nearDepth, float farDepth, boolean standsIn) {
+        bins.add(light, nearDepth, farDepth);
+        if (standsIn) {
+            standingIn[light / DepthBins.WORD_BITS] |= 1 << (light % DepthBins.WORD_BITS);
+        }
+    }
+
+    /** Has every bin hold every light from the next frame, so a pixel tries every light its tile lists, or not. */
+    public void holdBinsWhole(boolean whole) {
+        bins.holdWhole(whole);
+    }
+
+    /** How many of the bins hold any light this frame, for the status. */
+    public int binsHolding() {
+        return bins.holding();
     }
 
     /** Lists each light in the tiles it reaches, once every light is added, over the screen where it is known. */
@@ -94,7 +129,7 @@ public final class TiledLights {
     /**
      * Writes the frame block's three rows of four for the tiles: the grid's rectangle of view slopes (least x, least y,
      * most x, most y); the rectangle holding every listed light's, least above most when none is listed; and, as ints,
-     * the grid's columns and rows, the lights reaching round the camera, and the texel the entries start at.
+     * the grid's columns and rows, the lights reaching round the camera, and the words a tile holds.
      */
     public void writeFrame(ByteBuffer into) {
         into.putFloat(tiles.leastX()).putFloat(tiles.leastY()).putFloat(tiles.mostX()).putFloat(tiles.mostY());
@@ -103,37 +138,35 @@ public final class TiledLights {
         } else {
             into.putFloat(leastX).putFloat(leastY).putFloat(mostX).putFloat(mostY);
         }
-        into.putInt(COLUMNS).putInt(ROWS).putInt(roundCamera).putInt(COLUMNS * ROWS);
+        into.putInt(COLUMNS).putInt(ROWS).putInt(roundCamera).putInt(DepthBins.WORDS);
+    }
+
+    /** Writes the frame block's rows past the mask's: the bins' ({@link DepthBins#write}), the lights standing in. */
+    public void writeBins(ByteBuffer into) {
+        bins.write(into);
+        for (int word : standingIn) {
+            into.putInt(word);
+        }
     }
 
     /**
-     * Writes the texture's texels from the buffer's position on, as many whole rows as the tiles and their lists
-     * take; how many rows those are.
+     * Writes the texture's texels from the buffer's position on, every tile's set: the lights reaching round the camera
+     * and those it lists; how many rows those are.
      */
     public int writeTexture(ByteBuffer into) {
-        int start = into.position();
-        int entries = 0;
         for (int tile = 0; tile < COLUMNS * ROWS; tile++) {
-            int count = tiles.count(tile);
-            into.put((byte) (entries & BYTE)).put((byte) (entries >>> Byte.SIZE)).put((byte) (count & BYTE))
-                .put((byte) (count >>> Byte.SIZE));
-            entries += count;
+            for (int word = 0; word < DepthBins.WORDS; word++) {
+                tileWords[word] = DepthBins.firstLights(roundCamera, word);
+            }
+            for (int at = 0; at < tiles.count(tile); at++) {
+                int light = roundCamera + tiles.light(tile, at);
+                tileWords[light / DepthBins.WORD_BITS] |= 1 << (light % DepthBins.WORD_BITS);
+            }
+            for (int word : tileWords) {
+                into.put((byte) (word & BYTE)).put((byte) (word >>> Byte.SIZE & BYTE))
+                    .put((byte) (word >>> 2 * Byte.SIZE & BYTE)).put((byte) (word >>> 3 * Byte.SIZE));
+            }
         }
-        for (int tile = 0; tile < COLUMNS * ROWS; tile++) {
-            writeList(into, tile);
-        }
-        int rows = (COLUMNS * ROWS + entries + WIDTH - 1) / WIDTH;
-        int end = start + rows * WIDTH * TEXEL_BYTES;
-        while (into.position() < end) {
-            into.put((byte) 0);
-        }
-        return rows;
-    }
-
-    /** Writes a tile's entries, each light's place in the lights' block, after the lights reaching round the camera. */
-    private void writeList(ByteBuffer into, int tile) {
-        for (int at = 0; at < tiles.count(tile); at++) {
-            into.put((byte) (roundCamera + tiles.light(tile, at))).put((byte) 0).put((byte) 0).put((byte) 0);
-        }
+        return HEIGHT;
     }
 }

@@ -12,9 +12,9 @@ import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 
 /**
- * A frame's lights laid out for the one quad: a pixel finds every light that can reach it in its tile's list and none
- * far off, a tile lists as many as crowd it, and the quad holds every listed light's volume. The tests read the
- * texture and the frame's rows as luminel:lighting.glsl does.
+ * A frame's lights laid out for the one quad: a pixel finds every light that can reach it in its tile's set and none
+ * far off, a tile holds as many as crowd it, the quad holds every listed light's volume, and the bins and the lights
+ * standing in follow the mask's row. The tests read the texture and the frame's rows as luminel:light_blocks.glsl does.
  */
 class TiledLightsTest {
     /** How closely a slope or depth must match. */
@@ -110,15 +110,36 @@ class TiledLightsTest {
     }
 
     @Test
-    void theTextureIsWrittenInWholeRows() {
+    void theTextureHoldsEveryTilesSetARowOfTilesARow() {
         tiled.clear();
         listed(new Vector3f(0, 0, -30), 4);
         tiled.lay(UNKNOWN);
         ByteBuffer texels = ByteBuffer.allocateDirect(TiledLights.BYTES);
-        int rows = tiled.writeTexture(texels);
-        assertEquals(rows * TiledLights.WIDTH * TiledLights.TEXEL_BYTES, texels.position());
-        assertEquals(TiledLights.COLUMNS * TiledLights.ROWS, frame().getInt(TILES + 12), "entries follow the tiles");
-        assertTrue(rows < TiledLights.HEIGHT, "a few rows for a light");
+        assertEquals(TiledLights.HEIGHT, tiled.writeTexture(texels));
+        assertEquals(TiledLights.BYTES, texels.position());
+        assertEquals(DepthBins.WORDS, frame().getInt(TILES + 12), "the words a tile's set takes");
+        assertEquals(TiledLights.COLUMNS * DepthBins.WORDS, TiledLights.WIDTH);
+    }
+
+    @Test
+    void theBinsAndTheLightsStandingInFollowTheMasksRow() {
+        tiled.clear();
+        tiled.addRoundCamera();
+        listed(new Vector3f(0, 0, -30), 4);
+        tiled.bin(0, -6F, 8F, true);
+        tiled.bin(1, 25.75F, 34.25F, false);
+        tiled.lay(UNKNOWN);
+        ByteBuffer rows = ByteBuffer.allocateDirect(TiledLights.BINS_BYTES).order(ByteOrder.nativeOrder());
+        tiled.writeBins(rows);
+        assertEquals(TiledLights.BINS_BYTES, rows.position());
+        int setBytes = DepthBins.WORDS * Integer.BYTES;
+        assertEquals(1, rows.getInt(16 + DepthBins.bin(5F) * setBytes), "the light round the camera, near");
+        assertEquals(2, rows.getInt(16 + DepthBins.bin(30F) * setBytes), "the light ahead, as far as it reaches");
+        assertEquals(1, rows.getInt(DepthBins.BYTES), "the first stands in");
+        tiled.holdBinsWhole(true);
+        tiled.writeBins(rows.clear());
+        assertEquals(0b11, rows.getInt(16 + (DepthBins.COUNT - 1) * setBytes), "held whole, every bin holds both");
+        tiled.holdBinsWhole(false);
     }
 
     /** Adds a point light listed by tile, at that place in view space with that reach; its volume. */
@@ -155,24 +176,31 @@ class TiledLightsTest {
             && y <= frame.getFloat(LISTED + 12);
     }
 
-    /** The lights a pixel at those view slopes finds listed, by their places in the lights' block, as the shader. */
+    /**
+     * The lights a pixel at those view slopes finds by its tile, but those reaching round the camera, by their places
+     * in the lights' block, as luminelLightWord finds them.
+     */
     private List<Integer> lightsAt(float x, float y) {
         List<Integer> found = new ArrayList<>();
         if (!withinListed(x, y)) {
             return found;
         }
         ByteBuffer frame = frame();
-        ByteBuffer texels = ByteBuffer.allocateDirect(TiledLights.BYTES);
+        ByteBuffer texels = ByteBuffer.allocateDirect(TiledLights.BYTES).order(ByteOrder.LITTLE_ENDIAN);
         tiled.writeTexture(texels);
         int columns = frame.getInt(TILES);
         int rows = frame.getInt(TILES + 4);
         int column = tileAlong(x, frame.getFloat(GRID), frame.getFloat(GRID + 8), columns);
         int row = tileAlong(y, frame.getFloat(GRID + 4), frame.getFloat(GRID + 12), rows);
-        int tile = (row * columns + column) * TiledLights.TEXEL_BYTES;
-        int first = frame.getInt(TILES + 12) + (texels.get(tile) & 0xFF) + ((texels.get(tile + 1) & 0xFF) << 8);
-        int count = (texels.get(tile + 2) & 0xFF) + ((texels.get(tile + 3) & 0xFF) << 8);
-        for (int entry = first; entry < first + count; entry++) {
-            found.add(texels.get(entry * TiledLights.TEXEL_BYTES) & 0xFF);
+        int words = frame.getInt(TILES + 12);
+        for (int word = 0; word < words; word++) {
+            int bits = texels.getInt(((row * columns + column) * words + word) * TiledLights.TEXEL_BYTES);
+            for (int bit = 0; bit < Integer.SIZE; bit++) {
+                int light = word * Integer.SIZE + bit;
+                if ((bits >>> bit & 1) != 0 && light >= frame.getInt(TILES + 8)) {
+                    found.add(light);
+                }
+            }
         }
         return found;
     }

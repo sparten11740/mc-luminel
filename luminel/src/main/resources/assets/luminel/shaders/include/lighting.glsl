@@ -16,7 +16,8 @@
 // The quad the lights are drawn with is two vec4s in a block of its own (render.LightVolume, render.TiledLights):
 //   [0] the rectangle of view slopes it covers, x and y over the distance in front: least x, least y, most x, most y;
 //   [1] x the distance it is set up at, in blocks; y 1 to cover the whole screen; z 1 to draw it; w unused.
-// A pixel tries the lights reaching round the camera, first in the lights' block, then those its tile lists.
+// A pixel tries the lights reaching round the camera, first in the lights' block, and those its tile lists, each of
+// them only where its depth's bin holds it too (light_blocks.glsl).
 
 // <shared with luminel.glsl>
 // How tightly light gathers about its source within its reach, against the distance squared as a share of the reach
@@ -237,7 +238,8 @@ vec4 luminelQuadCorner(int vertex, vec4 slopes, vec4 placing, mat4 projection) {
     return vec4(projected.xy, LUMINEL_QUAD_DEPTH * projected.w, projected.w);
 }
 
-// Texels a row of the tiles' texture: a texel a tile, row after row, then a texel an entry (render.TiledLights).
+// Texels a row of the tiles' texture: a row of tiles, each its set of lights in words side by side
+// (render.TiledLights).
 const int LUMINEL_TILE_ROW = 256;
 
 // The texel of the tiles' texture numbered `at`, counting along its rows.
@@ -260,18 +262,16 @@ int luminelTile(vec3 position, vec4 grid, ivec2 size) {
     return tile.y * size.x + tile.x;
 }
 
-// A tile's entries from its texel: x the first's texel number, y one past the last's. The texel holds where its list
-// starts among the entries in red (low byte) and green, its length in blue (low byte) and alpha; entriesAt is the
-// texel the entries start at.
-ivec2 luminelTileList(vec4 texel, int entriesAt) {
+// A word of a set of lights from its texel, a bit a light: its bytes, the lowest in red and the highest in alpha.
+int luminelWordOf(vec4 texel) {
     ivec4 bytes = ivec4(texel * 255.0 + 0.5);
-    int first = entriesAt + bytes.r + bytes.g * 256;
-    return ivec2(first, first + bytes.b + bytes.a * 256);
+    return bytes.r | (bytes.g << 8) | (bytes.b << 16) | (bytes.a << 24);
 }
 
-// The light an entry names, by its place in the lights' block.
-int luminelListedLight(vec4 texel) {
-    return int(texel.r * 255.0 + 0.5);
+// Where a word's lowest set bit lies, 0 to 31, for a word not 0: that bit alone is a power of two, which a float holds
+// exactly, its exponent where the bit lies, as GLSL before 4.00 has no findLSB.
+int luminelLowestBit(int bits) {
+    return ((floatBitsToInt(float(bits & -bits)) >> 23) & 255) - 127;
 }
 
 // Whether a light can add anything at a view-space position: within its reach and not wholly behind its facing. A

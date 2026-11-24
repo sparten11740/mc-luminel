@@ -14,11 +14,11 @@
 // normals at full-resolution pixels through normalAt, so its mirror at the frame's edge holds; HALF_COMPOSITE takes
 // them from the position's derivatives across each quad of pixels.
 //
-// A pixel's view-space position comes back from its depth; it tries the lights reaching round the camera and those its
-// tile lists, is let go if none reaches it, and otherwise rebuilds its normal once, taking the world axis for it where
-// it lies within the depth's noise of one. Each light takes on the surface's colour, grows by the headroom the surface
-// had filled and is screened into the lights before it, as the blend (ONE, ONE_MINUS_SRC_COLOR) screens them into the
-// scene; a light with shadows is first dimmed by its visibility volume.
+// A pixel's view-space position comes back from its depth; it tries the lights its tile and its depth's bin both hold
+// (luminelLightsAt), in the order of the lights' block, is let go if none reaches it, and otherwise rebuilds its normal
+// once, taking the world axis for it where it lies within the depth's noise of one. Each light takes on the surface's
+// colour, grows by the headroom the surface had filled and is screened into the lights before it, as the blend (ONE,
+// ONE_MINUS_SRC_COLOR) screens them into the scene; a light with shadows is first dimmed by its visibility volume.
 //
 // Veil rewrites 1.21.1's core shaders (AGENTS.md): no function declared without its body, no while loop, no increment
 // as a statement of its own, no early return from a void function, and every uniform block rows of ints or floats,
@@ -158,6 +158,20 @@ bool reaches(int light, vec3 position) {
     return luminelReachesInCone(position, Lights[light * 4], Lights[light * 4 + 1], Lights[light * 4 + 3]);
 }
 
+// The first of a pixel's lights (luminelLightsAt) that reaches it, by its place in the lights' block; MAX_LIGHTS for
+// none.
+int firstInReach(LuminelLightWords lights, vec3 position) {
+    for (int word = 0; word < luminelWords(); word++) {
+        for (int bits = luminelLightWord(lights, word); bits != 0; bits &= bits - 1) {
+            int light = word * LUMINEL_WORD_BITS + luminelLowestBit(bits);
+            if (reaches(light, position)) {
+                return light;
+            }
+        }
+    }
+    return MAX_LIGHTS;
+}
+
 // The way from a pixel to the nearest point of a light's stretch.
 vec3 toNearest(int light, Lit lit) {
     vec3 toStart = Lights[light * 4].xyz - lit.position;
@@ -280,6 +294,13 @@ void addLight(int light, vec3 one, float distanceSquared, inout Lit lit) {
     if (max(max(one.r, one.g), one.b) > 0.0) {
         screenIn(Lights[light * 4 + 2], one, distanceSquared, lit);
     }
+}
+
+// Adds what a light delivers to a pixel (delivered), letting go one that delivers nothing there.
+void addDelivered(int light, inout Lit lit) {
+    float distanceSquared;
+    vec3 one = delivered(light, lit, distanceSquared);
+    addLight(light, one, distanceSquared, lit);
 }
 
 #ifdef LUMINEL_STAND_IN
@@ -482,11 +503,11 @@ vec3 standInBase(Lit lit, StandIn sum, LuminelGameLights gameLight) {
     return luminelStandInBase(lit.scene, gameLight, lit.faceShade, replaced, tint);
 }
 
-// Lights a pixel of a stand-in frame from the first light in reach on (nearby, entry), standIns whether one stands in:
-// each light shaded once, or again where the sums cannot be grown whole or the pixel is on a light's own block. Where
-// the sky yields every pixel reads the game's light that way, for the sky's part of its scene.
-void addStandIns(inout Lit lit, inout StandIn sum, bool standIns, int nearby, int roundCamera, int entry,
-    int lastEntry, mat4 viewToWorld) {
+// Lights a pixel of a stand-in frame from the first of its lights in reach on (lights, first), standIns whether one
+// stands in: each light shaded once, or again where the sums cannot be grown whole or the pixel is on a light's own
+// block. Where the sky yields every pixel reads the game's light that way, for the sky's part of its scene.
+void addStandIns(inout Lit lit, inout StandIn sum, bool standIns, LuminelLightWords lights, int first,
+    mat4 viewToWorld) {
     LuminelGameLights gameLight = LuminelGameLights(vec4(0.0), vec3(0.0), vec3(0.0));
     if (standIns || skyYields()) {
         vec3 skyPart;
@@ -498,11 +519,10 @@ void addStandIns(inout Lit lit, inout StandIn sum, bool standIns, int nearby, in
     if (standIns) {
         sum.gameHue = luminelStandInGameHue(gameLight);
     }
-    for (int at = nearby; at < roundCamera; at++) {
-        sumStandIn(at, lit, sum, viewToWorld);
-    }
-    for (int at = entry; at < lastEntry; at++) {
-        sumStandIn(listedLight(at), lit, sum, viewToWorld);
+    for (int word = first / LUMINEL_WORD_BITS; word < luminelWords(); word++) {
+        for (int bits = luminelWordFrom(lights, word, first); bits != 0; bits &= bits - 1) {
+            sumStandIn(word * LUMINEL_WORD_BITS + luminelLowestBit(bits), lit, sum, viewToWorld);
+        }
     }
     if (standIns && !sum.onLightsBlock) {
         lit.base = standInBase(lit, sum, gameLight);
@@ -511,12 +531,9 @@ void addStandIns(inout Lit lit, inout StandIn sum, bool standIns, int nearby, in
     if (!sum.onLightsBlock) {
         grown = grownWhole(lit, sum.shown);
     }
-    if (!grown) {
-        for (int at = nearby; at < roundCamera; at++) {
-            growStandIn(at, lit, sum);
-        }
-        for (int at = entry; at < lastEntry; at++) {
-            growStandIn(listedLight(at), lit, sum);
+    for (int word = first / LUMINEL_WORD_BITS; !grown && word < luminelWords(); word++) {
+        for (int bits = luminelWordFrom(lights, word, first); bits != 0; bits &= bits - 1) {
+            growStandIn(word * LUMINEL_WORD_BITS + luminelLowestBit(bits), lit, sum);
         }
     }
 }
@@ -532,30 +549,22 @@ void sumSkyLight(int light, inout Lit lit, inout Shown shown) {
     sumShown(colour, colour.rgb * delivers, distanceSquared, lit, shown);
 }
 
-// Lights a pixel of the sky path from the first light in reach on (nearby, entry), no light of its frame standing in,
-// as the stand-in variant lights a pixel none stands in at, so a frame flipping between the two draws it alike: the
-// game's light read as that variant reads it, for the sky's part of the scene (skyPart), then each light shaded once,
-// or again one by one where the sums cannot be grown whole.
-void addSkyLights(inout Lit lit, out vec3 skyPart, int nearby, int roundCamera, int entry, int lastEntry,
-    mat4 viewToWorld) {
+// Lights a pixel of the sky path from the first of its lights in reach on (lights, first), no light of its frame
+// standing in, as the stand-in variant lights a pixel none stands in at, so a frame flipping between the two draws it
+// alike: the game's light read as that variant reads it, for the sky's part of the scene (skyPart), then each light
+// shaded once, or again one by one where the sums cannot be grown whole.
+void addSkyLights(inout Lit lit, out vec3 skyPart, LuminelLightWords lights, int first, mat4 viewToWorld) {
     readStandInLight(lit, viewToWorld, false, skyPart);
     Shown shown = Shown(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0));
-    for (int at = nearby; at < roundCamera; at++) {
-        sumSkyLight(at, lit, shown);
-    }
-    for (int at = entry; at < lastEntry; at++) {
-        sumSkyLight(listedLight(at), lit, shown);
-    }
-    if (!grownWhole(lit, shown)) {
-        float distanceSquared;
-        for (int at = nearby; at < roundCamera; at++) {
-            vec3 one = delivered(at, lit, distanceSquared);
-            addLight(at, one, distanceSquared, lit);
+    for (int word = first / LUMINEL_WORD_BITS; word < luminelWords(); word++) {
+        for (int bits = luminelWordFrom(lights, word, first); bits != 0; bits &= bits - 1) {
+            sumSkyLight(word * LUMINEL_WORD_BITS + luminelLowestBit(bits), lit, shown);
         }
-        for (int at = entry; at < lastEntry; at++) {
-            int light = listedLight(at);
-            vec3 one = delivered(light, lit, distanceSquared);
-            addLight(light, one, distanceSquared, lit);
+    }
+    bool grown = grownWhole(lit, shown);
+    for (int word = first / LUMINEL_WORD_BITS; !grown && word < luminelWords(); word++) {
+        for (int bits = luminelWordFrom(lights, word, first); bits != 0; bits &= bits - 1) {
+            addDelivered(word * LUMINEL_WORD_BITS + luminelLowestBit(bits), lit);
         }
     }
 }
@@ -596,30 +605,11 @@ Shaded shade(ivec2 pixel) {
     }
     vec3 position = viewPosition(pixel, depth);
 #endif
-    // The pixel's tile's entries, the first to one before the second: none outside the listed lights.
-    ivec2 listed = ivec2(0);
-    if (luminelInSlopes(position, intBitsToFloat(Frame[9]))) {
-        int tile = luminelTile(position, intBitsToFloat(Frame[8]), Frame[10].xy);
-        listed = luminelTileList(texelFetch(TileSampler, luminelTileTexel(tile), 0), Frame[10].w);
-    }
-    // The first light in reach, round the camera and then listed.
-    int roundCamera = Frame[10].z;
-    int nearby = 0;
-    for (; nearby < roundCamera; nearby++) {
-        if (reaches(nearby, position)) {
-            break;
-        }
-    }
-    int entry = listed.x;
-    if (nearby == roundCamera) {
-        for (; entry < listed.y; entry++) {
-            if (reaches(listedLight(entry), position)) {
-                break;
-            }
-        }
-        if (entry == listed.y) {
-            discard;
-        }
+    // The lights the pixel's tile and depth's bin hold, and the first of them in reach.
+    LuminelLightWords lights = luminelLightsAt(position);
+    int first = firstInReach(lights, position);
+    if (first == MAX_LIGHTS) {
+        discard;
     }
     mat4 viewToWorld = luminelViewToWorld();
     // The game fogged the surface with whatever light it showed, so the lights are worked out on the scene without
@@ -662,7 +652,8 @@ Shaded shade(ivec2 pixel) {
     lit.pictureShare = 0.0;
     lit.base = lit.scene;
 #ifdef STAND_IN
-    // A pixel with a light standing in among its lights reads both grids; each light is shaded once where it can be.
+    // A pixel with a light standing in among those its tile holds from the first in reach on reads both grids; each
+    // light is shaded once where it can be.
     StandIn sum;
     sum.gameHue = vec4(0.0);
     sum.direct = vec3(0.0);
@@ -670,31 +661,20 @@ Shaded shade(ivec2 pixel) {
     sum.shown = Shown(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0));
     sum.reach = luminelNoStandInReach();
     sum.skyPart = vec3(0.0);
-    bool standIns = false;
-    for (int at = nearby; at < roundCamera && !standIns; at++) {
-        standIns = luminelStandsIn(Lights[at * 4 + 2]);
-    }
-    for (int at = entry; at < listed.y && !standIns; at++) {
-        standIns = luminelStandsIn(Lights[listedLight(at) * 4 + 2]);
-    }
-    addStandIns(lit, sum, standIns, nearby, roundCamera, entry, listed.y, viewToWorld);
+    bool standIns = luminelAnyLight(luminelTileWords(position, LUMINEL_STANDING_IN_ROW), first);
+    addStandIns(lit, sum, standIns, lights, first, viewToWorld);
 #else
 #ifdef SKY_YIELD
     vec3 skyPart;
-    addSkyLights(lit, skyPart, nearby, roundCamera, entry, listed.y, viewToWorld);
+    addSkyLights(lit, skyPart, lights, first, viewToWorld);
 #else
 #ifndef TRANSLUCENT
     readGameLight(lit, viewToWorld);
 #endif
-    float distanceSquared;
-    for (; nearby < roundCamera; nearby++) {
-        vec3 one = delivered(nearby, lit, distanceSquared);
-        addLight(nearby, one, distanceSquared, lit);
-    }
-    for (; entry < listed.y; entry++) {
-        int light = listedLight(entry);
-        vec3 one = delivered(light, lit, distanceSquared);
-        addLight(light, one, distanceSquared, lit);
+    for (int word = first / LUMINEL_WORD_BITS; word < luminelWords(); word++) {
+        for (int bits = luminelWordFrom(lights, word, first); bits != 0; bits &= bits - 1) {
+            addDelivered(word * LUMINEL_WORD_BITS + luminelLowestBit(bits), lit);
+        }
     }
 #endif
 #endif
