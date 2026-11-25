@@ -3501,3 +3501,58 @@ Not measured: the GPU's time anywhere but this Mac's; the walk under Veil, which
 `--mods sable` on 1.21.1), and the full suites, 26.3 and a Fabric node on the walk as landed, which another project's
 turn on the machine left unplayed; scenes of more lights crowding a tile than 256 points give, where the eight words
 are read most.
+
+## The volumes and the mask on workers, 25 Nov 2026
+
+On 908a64bf (cpu-workers) against d4bf54f2 (origin/main's 32c41f24 with `luminel:work` and `luminel:pose sway`),
+1.21.11 NeoForge on this Mac's OpenGL, ten cores and so two workers, vsync off, each client alone behind the shared
+lock. A fresh flat world at midnight, the player at the origin, `luminel:work` reading every frame. Strips: a closed
+hall 35 blocks square, 256 light blocks of level 12 in 16 rows, a strip a block long of reach 6 a 32nd over each,
+standing in, with shadows, the camera jumping into it from 150 blocks off. Pillars: a closed hall with 49 stone pillars
+4 blocks apart and 64 points of reach 12 between them, the camera jumping in likewise. Moving: those 64 swaying 2 blocks
+to and fro over 40 ticks, a step a tick, for 10 s (`luminel:pose sway 2 40`), then resting. Blink: a light of reach 12
+among the pillars taken away and placed again at the same place every tick for 100 ticks. The render thread's time on
+the volumes and on the mask, summed from the jump until settled, and the most a frame:
+
+| Scene | before | after |
+|---|---|---|
+| Strips: frames until no volume is at work | 46 (13 ticks) | 8 (2 ticks) |
+| Strips: until every plane of the mask is marked | 57 (16 ticks) | 38 (12 ticks) |
+| Strips: volumes, ms in all (most a frame) | 49.5 (1.52) | 14.3 (5.26, the client's first) |
+| Strips: mask | 8.6 (0.87) | 3.2 (1.65) |
+| Pillars: frames until no volume is at work | 36 (6 ticks) | 3 (0 ticks) |
+| Pillars: until every plane is marked | 74 (13 ticks) | 60 (10 ticks) |
+| Pillars: volumes | 39.2 (1.05) | 3.9 (0.63) |
+| Pillars: mask | 5.4 (1.11) | 0.8 (0.11) |
+| Moving: volumes a frame, mean (most) | 1.02 (1.11) | 0.04 (0.32) |
+| Moving: volumes at work, of 64, mean | 55.2 | 17.9 |
+| Moving: volumes made in 10 s | 1,085 | 9,924 |
+| Resting: frames until no volume is at work | 72 (12 ticks) | 5 (0 ticks) |
+| Resting: until every plane is marked | 104 (18 ticks) | 55 (11 ticks) |
+| Blink: volumes worked out in 100 ticks | 100 | 0 (taken on as copies) |
+| Blink: volumes, ms in all | 126.8 | 17.7 |
+| Pass on the GPU, strips | 14.09 | 14.07 |
+| Pass on the GPU, pillars | 5.54 | 5.64 |
+
+The mask still waits half a second after a volume is worked out before marking its plane (`RESTED_NANOS`), which is
+what is left of its settling. The after run's most for the strips is its first frame with shadows, the workers' code
+not yet compiled by the JIT; warm, handing 64 volumes of reach 12 over cost the render thread 0.43 to 0.76 ms and
+taking them back 0.36 to 0.45 ms, in a unit-test loop not kept, against 50 to 51 ms of marching on the workers. The
+frames a second while swaying held (112 before, 109 after).
+
+The stand-ins took 8 to 13 ms a frame for some 20 frames after the jump into the strips, about a third more after
+than before though their code is the same. Of that, working the light out without the 256 blocks took 11 ms over 9
+frames (the status's `last 11.045 ms over 9 frames`); the rest is the two game-light textures' sections uploaded and
+mirrored as the first grid reads them, OpenGL calls in frames bound by the GPU's 14 ms pass, most likely where the
+render thread waits on the driver wherever its calls fall, as it reaches them sooner now. So the flood stays on the
+render thread, as it reads the level and the light engine as it goes, and is not where the time goes; the uploads are.
+
+Picture. The pillars from two views and a room of red glass, panes, slabs, stairs, a lectern, a door and snow lit by
+four points and a strip from two views, three shots each at 1280 by 719, each run in its own fresh world after the
+timings: none of 3,681,280 pixels apart between the builds, nor between the workers on and off in one client
+(`luminel:workers off`). Shots of the same views in a world built otherwise, without the timings first, read 207
+apart by 1 against the first build's, the world's history and not the build telling them apart (most likely the
+surface grid's palette, which names nearly equal faces by the one it read first).
+
+Not measured: 1.21.1, Fabric and 26.x timings (their play suites ran instead), a machine of four cores and its one
+worker, and Sable's ships' volumes under load.

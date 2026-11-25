@@ -2083,7 +2083,11 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   anew only where they differ; and the mask's planes due go to a worker together, in a copy of the mask that takes
   its place once done, emptied if the window moved meanwhile. The results are the same texel for texel as worked out
   at once (`VolumeWorkersTest`); what changes is when: a light's first volume is shown the frame after it was handed
-  over at the soonest, where a small one used to be finished within the frame it was due.
+  over at the soonest, where a small one used to be finished within the frame it was due. Measured on 1.21.11
+  (docs/checks.md, 25 November): 64 points of reach 12 among pillars, the camera jumping in, had every volume in 3
+  frames instead of 36 and cost the render thread 3.9 ms in all instead of 39; 64 lights moving every tick had 18 of
+  them at work on average instead of 55, the render thread spending 0.04 ms a frame on them instead of the full
+  millisecond; the pass and the picture the same to the pixel.
 
   A light placed just as another is, or was lately, at the same place with the same reach, facing and kind, takes a copy
   of that one's volume (a worker copies it) while no section of its box has changed since, so a mod that takes a light
