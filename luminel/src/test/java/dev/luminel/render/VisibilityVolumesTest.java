@@ -71,6 +71,28 @@ class VisibilityVolumesTest {
     }
 
     @Test
+    void aClearBoxHoldsThePlacesReadOffTheFacesOfTheBlocksItLiesAgainst() {
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now);
+        OcclusionGrid grid = grid();
+        for (int x = 90; x <= 110; x++) {
+            for (int z = -210; z <= -190; z++) {
+                grid.set(x, 63, z, true);
+                grid.set(x, 70, z, true);
+            }
+        }
+        DrawnLight light = new TestLight(100.5, 64 + 1.0 / 32, -199.5, 6, true);
+        volumes.frame(grid, List.of(light), CAMERA);
+        ByteBuffer entry = entry(volumes, light);
+        assertEquals(SHOWN, says(entry));
+        float lift = 0.5F - 1F / 64;
+        assertTrue(entry.getFloat(Float.BYTES) <= lift && entry.getFloat(VEC4 + Float.BYTES) >= 6 - lift,
+            "the floor's top and the ceiling's underside, read that far off them, within it: "
+                + entry.getFloat(Float.BYTES) + " to " + entry.getFloat(VEC4 + Float.BYTES));
+        assertTrue(entry.getFloat(Float.BYTES) >= -0.25F && entry.getFloat(VEC4 + Float.BYTES) <= 6.25F,
+            "and no deeper into those blocks than a quarter short of their middles");
+    }
+
+    @Test
     void aLightWithoutShadowsOrBeyondTheirReachHasNone() {
         VisibilityVolumes volumes = new VisibilityVolumes(() -> now);
         DrawnLight through = new TestLight(101.5, 64.5, -199.5, 8, false);

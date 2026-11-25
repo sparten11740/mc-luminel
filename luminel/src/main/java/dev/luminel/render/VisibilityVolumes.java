@@ -55,6 +55,14 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
      * leaves the place clear.
      */
     static final float NO_SHARE = 1F / 256;
+    /**
+     * How far past its outer cell's middle, in cells, the clear box holds places on a side whose next layer stops light
+     * wholly ({@link VisibilityVolume#solidSides}): short of that layer's middle by a quarter and two of the filter's
+     * 8-bit steps, so a place there weighs the clear cells at least a quarter along each axis, 1/64 across all three,
+     * the least the shader counts as open (LUMINEL_VOLUME_LEAST_OPEN), and reads them alone, whole. The places read
+     * half a block off those blocks' faces lie well within.
+     */
+    static final float SOLID_REACH = 1F - (0.25F + 2F / 256);
     /** A clear box's corner far enough out to hold every place, or none. */
     static final float EVERYWHERE = 1e30F;
     /** How far a light may move, in blocks, before its volume is worked out again. */
@@ -224,11 +232,12 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
      * and whether it is partial.
      */
     private record Shown(int place, int width, int height, int leastX, int leastY, int leastZ, int sizeX, int sizeY,
-        int sizeZ, int columns, int clearLeast, int clearMost, boolean coloured, boolean partial, boolean wrapping) {
+        int sizeZ, int columns, int clearLeast, int clearMost, int solidSides, boolean coloured, boolean partial,
+        boolean wrapping) {
         /** The same volume at another place in the texture. */
         Shown at(int moved) {
             return new Shown(moved, width, height, leastX, leastY, leastZ, sizeX, sizeY, sizeZ, columns, clearLeast,
-                clearMost, coloured, partial, wrapping);
+                clearMost, solidSides, coloured, partial, wrapping);
         }
 
         /** Its size in cells, a byte an axis, with its slices a row in the top byte, as an entry packs them. */
@@ -767,7 +776,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         }
         VisibilityVolume v = k.done;
         Shown worked = new Shown(-1, v.width(), v.height(), v.leastX, v.leastY, v.leastZ, v.sizeX, v.sizeY, v.sizeZ,
-            v.columns, packed(v.clearLeast), packed(v.clearMost), v.coloured, v.partial(), v.wrapping());
+            v.columns, packed(v.clearLeast), packed(v.clearMost), v.solidSides, v.coloured, v.partial(), v.wrapping());
         if (k.shown != null && k.shown.width() == v.width() && k.shown.height() == v.height()) {
             show(k, worked.at(k.shown.place()));
             return;
@@ -1071,9 +1080,9 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
             empty(into, -EVERYWHERE, EVERYWHERE, false, shipEntry);
             return;
         }
-        putCorner(into, offX, offY, offZ, v.clearLeast(), 0.5F - NO_SHARE);
+        putCorner(into, offX, offY, offZ, v.clearLeast(), v.solidSides(), false);
         into.putFloat(0F);
-        putCorner(into, offX, offY, offZ, v.clearMost(), 0.5F + NO_SHARE);
+        putCorner(into, offX, offY, offZ, v.clearMost(), v.solidSides(), true);
         into.putFloat(0F);
         into.putInt(offX + ORIGIN_BIAS | offY + ORIGIN_BIAS << ORIGIN_BITS | offZ + ORIGIN_BIAS << 2 * ORIGIN_BITS
             | (v.coloured() ? COLOURED : 0) | (v.partial() ? PARTIAL : 0));
@@ -1085,11 +1094,24 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
 
     /**
      * Writes a corner of the clear box as a place from the camera's block: the volume's offset from it plus the
-     * corner's cell, packed a byte an axis, plus {@code within} of a block.
+     * corner's cell, packed a byte an axis, and its middle, held out as far as {@link #edge} says.
      */
-    private static void putCorner(ByteBuffer into, int offX, int offY, int offZ, int cell, float within) {
-        into.putFloat(offX + (cell & BYTE_MASK) + within).putFloat(offY + (cell >> BYTE_BITS & BYTE_MASK) + within)
-            .putFloat(offZ + (cell >> 2 * BYTE_BITS & BYTE_MASK) + within);
+    private static void putCorner(ByteBuffer into, int offX, int offY, int offZ, int cell, int solidSides,
+        boolean far) {
+        into.putFloat(offX + (cell & BYTE_MASK) + 0.5F + edge(0, solidSides, far))
+            .putFloat(offY + (cell >> BYTE_BITS & BYTE_MASK) + 0.5F + edge(1, solidSides, far))
+            .putFloat(offZ + (cell >> 2 * BYTE_BITS & BYTE_MASK) + 0.5F + edge(2, solidSides, far));
+    }
+
+    /**
+     * How far past its outer cell's middle, in cells, the clear box holds places along an axis, on its far side or
+     * its near one: into the next layer as far as {@link #SOLID_REACH} allows where that layer stops light wholly,
+     * else {@link #NO_SHARE}.
+     */
+    static float edge(int axis, int solidSides, boolean far) {
+        int side = 2 * axis + (far ? 1 : 0);
+        float past = (solidSides >> side & 1) != 0 ? SOLID_REACH : NO_SHARE;
+        return far ? past : -past;
     }
 
     /**
@@ -1137,9 +1159,9 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
             .putFloat((float) toCells.m31());
         into.putFloat((float) toCells.m02()).putFloat((float) toCells.m12()).putFloat((float) toCells.m22())
             .putFloat((float) toCells.m32());
-        putCell(into, v.clearLeast(), -NO_SHARE);
+        putCell(into, v.clearLeast(), v.solidSides(), false);
         into.putFloat(0F);
-        putCell(into, v.clearMost(), NO_SHARE);
+        putCell(into, v.clearMost(), v.solidSides(), true);
         into.putFloat(0F);
         into.putInt(v.packedSize()).putInt(v.place()).putInt(v.partial() ? 1 : 0).putInt(0);
         partialWritten |= v.partial();
@@ -1170,10 +1192,11 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         return partialWritten ? DepthGpu.VolumeRead.PARTIAL : DepthGpu.VolumeRead.PLAIN;
     }
 
-    /** Writes a cell of a clear box, packed a byte an axis, plus {@code within} of a cell. */
-    private static void putCell(ByteBuffer into, int cell, float within) {
-        into.putFloat((cell & BYTE_MASK) + within).putFloat((cell >> BYTE_BITS & BYTE_MASK) + within)
-            .putFloat((cell >> 2 * BYTE_BITS & BYTE_MASK) + within);
+    /** Writes a corner cell of a clear box, packed a byte an axis, held out as far as {@link #edge} says. */
+    private static void putCell(ByteBuffer into, int cell, int solidSides, boolean far) {
+        into.putFloat((cell & BYTE_MASK) + edge(0, solidSides, far))
+            .putFloat((cell >> BYTE_BITS & BYTE_MASK) + edge(1, solidSides, far))
+            .putFloat((cell >> 2 * BYTE_BITS & BYTE_MASK) + edge(2, solidSides, far));
     }
 
     /**
@@ -1487,20 +1510,23 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
 
     /**
      * What the volumes cost the render thread a frame, and how many are made, held, shown coloured for the frame's
-     * lights and in ships, left to work on, and taken on from another light's, and the workers, for the renderer's
-     * report.
+     * lights, shown with clear boxes reaching into solid blocks, in ships, left to work on, and taken on from another
+     * light's, and the workers, for the renderer's report.
      */
     public String report() {
         int inShips = 0;
         int coloured = 0;
+        int intoWalls = 0;
         for (Held h : held.values()) {
             inShips += h.ship.shown == null ? 0 : 1;
-            coloured += h.lastSeen == frame && h.world.shown != null && h.world.shown.coloured() ? 1 : 0;
+            boolean shown = h.lastSeen == frame && h.world.shown != null;
+            coloured += shown && h.world.shown.coloured() ? 1 : 0;
+            intoWalls += shown && h.world.shown.solidSides() != 0 ? 1 : 0;
         }
         return String.format(Locale.ROOT, "volumes %.3f ms avg, %.3f ms worst a frame, %d made, %d held, %d coloured,"
-            + " %d in ships, %d of %d round the camera masked in %.3f ms avg, %.3f ms worst a frame, %d at work, %d"
-            + " reused, on %d workers", cost.averageMillis(), cost.mostMillis(), made, held.size(), coloured, inShips,
-            Integer.bitCount(planesValid), planeCount, maskCost.averageMillis(), maskCost.mostMillis(), atWork, reused,
-            workers.threads());
+            + " %d clear into solid blocks, %d in ships, %d of %d round the camera masked in %.3f ms avg, %.3f ms"
+            + " worst a frame, %d at work, %d reused, on %d workers", cost.averageMillis(), cost.mostMillis(), made,
+            held.size(), coloured, intoWalls, inShips, Integer.bitCount(planesValid), planeCount,
+            maskCost.averageMillis(), maskCost.mostMillis(), atWork, reused, workers.threads());
     }
 }

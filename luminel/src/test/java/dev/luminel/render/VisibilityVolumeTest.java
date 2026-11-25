@@ -213,6 +213,96 @@ class VisibilityVolumeTest {
     }
 
     @Test
+    void everyPlaceTheClearBoxHoldsReadsAllOfTheLightThoughItReachesIntoTheWallsRoundIt() {
+        Random random = new Random(23);
+        int intoSolid = 0;
+        for (int scene = 0; scene < 24; scene++) {
+            solid.clear();
+            glass.clear();
+            shaped.clear();
+            int floor = Y - 1 - random.nextInt(3);
+            int ceiling = Y + 2 + random.nextInt(4);
+            int west = -1 - random.nextInt(6);
+            int east = 1 + random.nextInt(6);
+            fill(-12, floor - 2, -12, 12, floor, 12);
+            fill(west - 1, floor, -12, west, ceiling, 12);
+            fill(east, floor, -12, east + 1, ceiling, 12);
+            if (scene % 4 != 3) {
+                fill(-12, ceiling, -12, 12, ceiling + 1, 12);
+            }
+            if (scene % 3 == 1) {
+                scatter(random, 6, west + 1, floor + 1, -8, east - 1, ceiling - 1, 8);
+                scatterGlass(random, 4, west + 1, floor + 1, -8, east - 1, ceiling - 1, 8);
+            }
+            if (scene % 3 == 2) {
+                shape(west + 1, floor + 1, 3, east - 1, floor + 1, 3, kinds[scene % kinds.length]);
+            }
+            double x = random.nextInt(east - west - 1) + west + 1 + random.nextDouble();
+            double z = random.nextInt(9) - 4 + random.nextDouble();
+            DrawnLight light = scene % 2 == 0 ? new TestLight(x, floor + 1 + 1 / 32.0, z, x + 1, floor + 1 + 1 / 32.0,
+                z, 8, 0, 1, 0) : point(x, floor + 1.5 + random.nextDouble(), z, 8);
+            solid.remove(key((int) Math.floor(x), floor + 1, (int) Math.floor(z)));
+            intoSolid += assertClearBoxReadWhole(worked(light), light, random);
+        }
+        assertTrue(intoSolid > 1000, intoSolid + " places past the clear cells, in the solid layers round them");
+    }
+
+    /**
+     * Holds every place a volume's clear box, as an entry writes it, holds to reading all of the light, as the shader
+     * reads it: but the 256th past a clear cell's middle on a side not solid, which the shader's filter weighs nothing
+     * and this read a little, and the last block of the reach, whose places may weigh a cell beyond it a little; how
+     * many of those lie past the clear cells' middles, in a solid layer.
+     */
+    private static int assertClearBoxReadWhole(VisibilityVolume volume, DrawnLight light, Random random) {
+        int[] origin = {volume.leastX, volume.leastY, volume.leastZ};
+        double[] least = new double[3];
+        double[] most = new double[3];
+        for (int axis = 0; axis < 3; axis++) {
+            least[axis] = origin[axis] + volume.clearLeast[axis] + 0.5
+                + Math.min(VisibilityVolumes.edge(axis, volume.solidSides, false) + VisibilityVolumes.NO_SHARE, 0);
+            most[axis] = origin[axis] + volume.clearMost[axis] + 0.5
+                + Math.max(VisibilityVolumes.edge(axis, volume.solidSides, true) - VisibilityVolumes.NO_SHARE, 0);
+        }
+        int past = 0;
+        for (int sample = 0; sample < 4000; sample++) {
+            double[] place = new double[3];
+            Arrays.setAll(place, axis -> least[axis] + random.nextDouble() * (most[axis] - least[axis]));
+            if (distanceToStretch(light, place) >= light.reach() - 1) {
+                continue;
+            }
+            double[] seen = shaderRead(volume, place, true);
+            for (double channel : seen) {
+                assertEquals(1, channel, 1e-6, "the place " + Arrays.toString(place) + " in the clear box");
+            }
+            boolean outside = false;
+            for (int axis = 0; axis < 3; axis++) {
+                outside |= place[axis] < origin[axis] + volume.clearLeast[axis] + 0.5
+                    || place[axis] > origin[axis] + volume.clearMost[axis] + 0.5;
+            }
+            past += outside ? 1 : 0;
+        }
+        return past;
+    }
+
+    /** How far a place lies from a light's stretch, in blocks. */
+    private static double distanceToStretch(DrawnLight light, double[] place) {
+        double[] start = {light.x1(), light.y1(), light.z1()};
+        double[] along = {light.x2() - light.x1(), light.y2() - light.y1(), light.z2() - light.z1()};
+        double lengthSquared = along[0] * along[0] + along[1] * along[1] + along[2] * along[2];
+        double share = 0;
+        for (int axis = 0; axis < 3 && lengthSquared > 0; axis++) {
+            share += (place[axis] - start[axis]) * along[axis] / lengthSquared;
+        }
+        double clamped = Math.clamp(share, 0, 1);
+        double squared = 0;
+        for (int axis = 0; axis < 3; axis++) {
+            double apart = place[axis] - start[axis] - along[axis] * clamped;
+            squared += apart * apart;
+        }
+        return Math.sqrt(squared);
+    }
+
+    @Test
     void raysMissingTheBoxOfSolidBlocksAreClearAsTheMarchFindsThem() {
         Random random = new Random(20261115L);
         List<DrawnLight> lights = List.of(point(0.5, Y + 0.5, 0.5, 8), point(-3.2, Y + 1.9, 2.7, 6),

@@ -89,23 +89,24 @@ the build: change the example and its copy together, and the guide's prose with 
   last changed, tints and shapes kept only for sections holding glass or slabs), the lights' visibility volumes (a
   wall's shadow, a
   pillar's as wide as it hides, a lamp's own block and a strip on a wall hiding nothing, a light near a solid face
-  shining from beyond it, the clear box, every share the same whether rays missing the box of solid blocks are marched
-  or not; glass tinting what lies beyond it, once for a run of like glass, never the room a strip lying on it faces,
-  the clear box and the mask stopping at it; slabs, stairs, snow, doors and trapdoors stopping a ray only where it
-  crosses their shapes, a light lying on a slab lighting the room it lies in and not the one under it, one inside a
-  shape shining from the open side nearest it, a part-filled cell seen from its open part, weighed by how much of it
-  is open and read only by places whose own cell reaches it, stepping along each axis at most once through faces where
-  both open parts touch the same quarter, so a wall over snow reads as over bare ground, no place under a slab or a
-  trapdoor or past a door's plate reads beyond it, and a bottom slab beside a top slab, meeting it along a line, stays
-  apart; the texels read as the shader reads them giving what an oracle worked out from the shapes says, plain and
-  coloured, anywhere in the box and past it, either side of every cell's middle alike, the filtered read among them,
-  the old blend where a place's own cell reaches all eight, a place within a solid cell reading every open one round
-  it, an open doorway without a seam, the wall under a shelf of slabs reading none of them, every shape's open points
-  in its open part, fewer than the most kept, and a lectern's on its mirror planes, the shapes whose open part wraps a
-  core (a lectern, an end portal frame with its eye, a piston head) and their points on each side (an empty half's
-  its open points), a lectern's shadow behind it by its share on that side, its lit side unshadowed, alike either way,
-  each cell's mask naming the one wrapping cell within a block of it, or many (lecterns side by side, a lectern beside a
-  piston head, read as the oracle says),
+  shining from beyond it, the clear box (reaching into the whole layers of solid blocks round it, every place it holds
+  there reading all of the light, the places off a floor's and a ceiling's faces within it), every share the same
+  whether rays missing the box of solid blocks are marched or not; glass tinting what lies beyond it, once for a run
+  of like glass, never the room a strip lying on it faces, the clear box and the mask stopping at it; slabs, stairs,
+  snow, doors and trapdoors stopping a ray only where it crosses their shapes, a light lying on a slab lighting the room
+  it lies in and not the one under it, one inside a shape shining from the open side nearest it, a part-filled cell seen
+  from its open part, weighed by how much of it is open and read only by places whose own cell reaches it, stepping
+  along each axis at most once through faces where both open parts touch the same quarter, so a wall over snow reads as
+  over bare ground, no place under a slab or a trapdoor or past a door's plate reads beyond it, and a bottom slab beside
+  a top slab, meeting it along a line, stays apart; the texels read as the shader reads them giving what an oracle
+  worked out from the shapes says, plain and coloured, anywhere in the box and past it, either side of every cell's
+  middle alike, the filtered read among them, the old blend where a place's own cell reaches all eight, a place within a
+  solid cell reading every open one round it, an open doorway without a seam, the wall under a shelf of slabs reading
+  none of them, every shape's open points in its open part, fewer than the most kept, and a lectern's on its mirror
+  planes, the shapes whose open part wraps a core (a lectern, an end portal frame with its eye, a piston head) and their
+  points on each side (an empty half's its open points), a lectern's shadow behind it by its share on that side, its lit
+  side unshadowed, alike either way, each cell's mask naming the one wrapping cell within a block of it, or many
+  (lecterns side by side, a lectern beside a piston head, read as the oracle says),
   a strip standing in there taking its block's light out as far as its shadowed light replaces it (the stand-in base
   held to the shader's text line for line), what is left of that light recoloured wholly out to the light's last
   level and given back at the strength of whose light it is (the reach and its sums held likewise), the board over
@@ -1076,21 +1077,23 @@ the build: change the example and its copy together, and the guide's prose with 
   light's visibility volume, the share of the light seen from the middle of each block within its reach, a ray marched
   block by block from each to the light (its own block never hiding it, a light within a quarter block of a solid face
   shining from beyond it; a ray missing the box round the volume's solid blocks and glass clear unmarched), with the
-  clear box round the light where every block sees all of it, worked out cell by cell so a large one can take several
-  frames; a volume whose box holds glass is coloured, a texel a cell holding the share of each channel that reaches it,
-  a ray tinted once for each run of like glass it crosses, as the game draws no face between, and the glass's own
-  cells letting no place read past them, so a pane lit from one side shows that side's light on it (bit 30 of its
-  entry's place); a block that stops light only in part stops a ray only where the ray crosses its shape's boxes, its
-  cell's share is seen from the middle of its open part, and a volume holding one is partial (bit 31 of its entry's
-  place, 1 in a ship entry's third int): each cell's texel weighs it by how much of it is open (a slab half), and a
-  second layer holds, for each cell, which of its 26 neighbours it reaches (`pairMask`), by a path stepping along each
-  axis at most once through faces where both open parts touch the same quarter (`BlockShapes.openQuarters`), every
-  neighbour whose box with it holds no part-filled block reached, as the old blend reads it, so the answer is the
-  pair's alone, whichever eight cells a place reads; where a place's own cell reaches the other seven,
-  the shader takes the first layer's one filtered read, and elsewhere the eight by the same weights, counting only
-  those reached (all of them for a place within a cell letting no light in), the tests holding the two the same; a
-  light lying on a slab or a trapdoor shines up and not through it, a wall over snow reads the light down to the snow,
-  and no place under a slab or a trapdoor or past a door's plate reads beyond it; a cell whose open part wraps its
+  clear box round the light where every block sees all of it, reaching into a whole layer of blocks stopping light
+  beside it as far as a place there still weighs the clear cells a quarter along each axis, so the places read off
+  the faces of a floor, walls and a ceiling lie within it (the status's `clear into solid blocks`), worked out cell by
+  cell so a large one can take several frames; a volume whose box holds glass is coloured, a texel a cell holding the
+  share of each channel that reaches it, a ray tinted once for each run of like glass it crosses, as the game draws
+  no face between, and the glass's own cells letting no place read past them, so a pane lit from one side shows that
+  side's light on it (bit 30 of its entry's place); a block that stops light only in part stops a ray only where the ray
+  crosses its shape's boxes, its cell's share is seen from the middle of its open part, and a volume holding one is
+  partial (bit 31 of its entry's place, 1 in a ship entry's third int): each cell's texel weighs it by how much of it is
+  open (a slab half), and a second layer holds, for each cell, which of its 26 neighbours it reaches (`pairMask`), by a
+  path stepping along each axis at most once through faces where both open parts touch the same quarter
+  (`BlockShapes.openQuarters`), every neighbour whose box with it holds no part-filled block reached, as the old blend
+  reads it, so the answer is the pair's alone, whichever eight cells a place reads; where a place's own cell reaches the
+  other seven, the shader takes the first layer's one filtered read, and elsewhere the eight by the same weights,
+  counting only those reached (all of them for a place within a cell letting no light in), the tests holding the two the
+  same; a light lying on a slab or a trapdoor shines up and not through it, a wall over snow reads the light down to the
+  snow, and no place under a slab or a trapdoor or past a door's plate reads beyond it; a cell whose open part wraps its
   shape (`BlockShapes.wraps`) keeps its share for each side of x and z too, in a third layer, which a place within a
   block of one (bit 26 of its own cell's mask) reads by the side it lies on, toward the four's mean within a quarter
   block of its middle (`luminelSideShare`), the mask's bits 27 to 31 naming that cell by its step, or many where two or
@@ -1505,7 +1508,8 @@ the build: change the example and its copy together, and the guide's prose with 
   again only once it changed) and the results back, again only as a light moves (in a ship's frame, for a ship
   volume) or a block in its box changes, or copied from another light's fitted the same,
   and the shader reads one texel of the mask a pixel and then one texel for each light that may be shadowed there
-  (none inside the light's clear box), two for a light whose volume holds glass (and for one standing in there up to
+  (none inside the light's clear box, which holds the places off the faces of the floor, walls and ceiling round it),
+  two for a light whose volume holds glass (and for one standing in there up to
   six: shaded again where glass has tinted what it delivers, and read once more for its hue where its reach is summed
   and it gives the surface nothing), and one more for a light a ship may shadow; a box without glass reads no tint, and
   slabs, stairs, snow, doors and trapdoors cost the march a test against their boxes where a ray crosses one, and a

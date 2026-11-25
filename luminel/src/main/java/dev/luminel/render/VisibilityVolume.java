@@ -8,6 +8,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
+import java.util.function.IntPredicate;
 import java.util.function.LongSupplier;
 
 /**
@@ -145,6 +146,12 @@ final class VisibilityVolume {
      */
     final int[] clearLeast = new int[3];
     final int[] clearMost = new int[3];
+    /**
+     * The clear box's sides, a bit each numbered as {@link #grow} numbers them, beyond which a whole layer of blocks
+     * stops light: a place reading that layer reads the clear cells alone, so the box may reach into it as far as a
+     * place there still reads enough of them, which holds the places just off those blocks' faces.
+     */
+    int solidSides;
     /**
      * The texels of the volume worked out, its rectangle's rows one after another, or null before: what is uploaded. A
      * renderer shows one volume while the next is worked out in another.
@@ -614,6 +621,39 @@ final class VisibilityVolume {
                 grew |= !blocked[side] && grow(side, size, blocked);
             }
         }
+        findSolidSides(size);
+    }
+
+    /**
+     * Finds the clear box's {@link #solidSides}: each side whose next layer, across the box as grown into the solid
+     * layers found before it, holds only blocks stopping light wholly or cells beyond the reach, and whose own outer
+     * layer holds no block filled in part, so a place reading both reads open cells whole.
+     */
+    private void findSolidSides(int[] size) {
+        solidSides = 0;
+        int[] least = clearLeast.clone();
+        int[] most = clearMost.clone();
+        for (int side = 0; side < 6; side++) {
+            int axis = side / 2;
+            boolean far = side % 2 == 1;
+            int outer = far ? most[axis] : least[axis];
+            int layer = far ? outer + 1 : outer - 1;
+            if (layer < 0 || layer >= size[axis] || !layerAll(axis, layer, least, most, this::solidOrBeyond)
+                || !layerAll(axis, outer, least, most, cell -> (flags[cell] & SHAPED) == 0)) {
+                continue;
+            }
+            solidSides |= 1 << side;
+            if (far) {
+                most[axis] = layer;
+            } else {
+                least[axis] = layer;
+            }
+        }
+    }
+
+    /** Whether a cell's block stops light wholly, neither tinting nor shaped nor shining, or it lies past the reach. */
+    private boolean solidOrBeyond(int cell) {
+        return flags[cell] == SOLID || (flags[cell] & BEYOND) != 0;
     }
 
     /** Grows the clear box by a layer on one side, numbered twice its axis, plus 1 for its far end; whether it did. */
@@ -635,8 +675,13 @@ final class VisibilityVolume {
 
     /** Whether every cell of a layer across the clear box, at {@code at} along {@code axis}, is clear. */
     private boolean layerClear(int axis, int at) {
-        int[] least = clearLeast.clone();
-        int[] most = clearMost.clone();
+        return layerAll(axis, at, clearLeast, clearMost, this::clearCell);
+    }
+
+    /** Whether every cell of a layer across a box, at {@code at} along {@code axis}, passes a test. */
+    private boolean layerAll(int axis, int at, int[] boxLeast, int[] boxMost, IntPredicate test) {
+        int[] least = boxLeast.clone();
+        int[] most = boxMost.clone();
         least[axis] = at;
         most[axis] = at;
         int spanX = most[0] - least[0] + 1;
@@ -644,7 +689,7 @@ final class VisibilityVolume {
         int count = spanX * spanY * (most[2] - least[2] + 1);
         for (int k = 0; k < count; k++) {
             int cell = index(least[0] + k % spanX, least[1] + k / spanX % spanY, least[2] + k / (spanX * spanY));
-            if (!clearCell(cell)) {
+            if (!test.test(cell)) {
                 return false;
             }
         }
@@ -1484,6 +1529,7 @@ final class VisibilityVolume {
         lifted = from.lifted;
         System.arraycopy(from.clearLeast, 0, clearLeast, 0, clearLeast.length);
         System.arraycopy(from.clearMost, 0, clearMost, 0, clearMost.length);
+        solidSides = from.solidSides;
         coloured = from.coloured;
         shaped = from.shaped;
         wrapping = from.wrapping;
