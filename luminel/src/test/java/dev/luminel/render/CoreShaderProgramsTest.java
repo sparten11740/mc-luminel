@@ -26,15 +26,16 @@ class CoreShaderProgramsTest {
     private static final String LUMINEL = "luminel:";
 
     /**
-     * The particles', the hand's and the light shader's programs: the second pass, and the first by each shader, each
-     * reading the volumes plainly, partially and wrapping, drawn whole, at half the resolution and put together.
+     * The particles', the hand's and the light shader's programs: the second pass, the one putting the pixels kept at
+     * half the resolution together, and the first by each shader, each reading the volumes plainly, partially and
+     * wrapping, drawn whole, at half the resolution and filling in the pixels that one leaves.
      */
     private static List<String> programs() {
-        List<String> programs = new ArrayList<>(List.of("particle", "hand_light"));
+        List<String> programs = new ArrayList<>(List.of("particle", "hand_light", "depth_lights_composite"));
         for (String reads : List.of("", "_partial", "_wrapping")) {
             programs.add("depth_lights_translucent" + reads);
             for (String shading : List.of("", "_sky", "_stand_in")) {
-                for (String form : List.of("", "_half", "_composite")) {
+                for (String form : List.of("", "_half", "_fill")) {
                     programs.add("depth_lights" + shading + reads + form);
                 }
             }

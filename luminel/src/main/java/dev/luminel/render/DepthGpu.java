@@ -43,6 +43,17 @@ public interface DepthGpu {
     }
 
     /**
+     * The draws of a first pass at half the resolution, in order: keeping every other pixel of every other row in a
+     * target half the size; putting them together into the target's colour, one draw for every shader, marking in a
+     * depth of its own each pixel none of the kept ones round it lies on the surface of
+     * ({@link ShaderContract#HALF_COMPOSITE_DEFINE}); and shading those whole
+     * ({@link ShaderContract#HALF_FILL_DEFINE}).
+     */
+    enum HalfStep {
+        KEEP, COMPOSITE, FILL
+    }
+
+    /**
      * The textures a pass reads besides the scene, the depth and the game's lightmap, the game's light without the
      * blocks lights stand in for read by the stand-in shader alone; surfaces and palette are the blocks' own colours
      * ({@link LevelSurfaces}); how it reads the lights' volumes; which shader draws its first pass; and whether that

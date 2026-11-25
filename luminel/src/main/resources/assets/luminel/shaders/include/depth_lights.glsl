@@ -10,7 +10,8 @@
 // STAND_IN or SKY_YIELD; ITEMS lights a target of the items' own, where it holds them whole, as the first pass does.
 // HALF_LIGHT shades every other pixel of every other row into a target half the size, keeping the light each adds over
 // its surface's colour; HALF_COMPOSITE then gives a kept pixel its own light and every other pixel its picture with the
-// light of the kept pixels round it that lie on its own surface, shading it whole where none does. HALF_LIGHT rebuilds
+// light of the kept pixels round it that lie on its own surface, marking in the depth it writes a pixel where none
+// does, which HALF_FILL shades whole, apart, so the composite holds none of shade()'s registers. HALF_LIGHT rebuilds
 // normals at full-resolution pixels through normalAt, so its mirror at the frame's edge holds; HALF_COMPOSITE takes
 // them from the position's derivatives across each quad of pixels.
 //
@@ -712,6 +713,9 @@ Shaded shade(ivec2 pixel) {
 #ifdef HALF_COMPOSITE
 #define LUMINEL_HALF
 #endif
+#ifdef HALF_FILL
+#define LUMINEL_HALF
+#endif
 
 #ifdef LUMINEL_HALF
 // The least a channel of a surface's picture counts for where the light a kept pixel adds is shared out by it.
@@ -775,6 +779,10 @@ const float LUMINEL_HALF_PLANE_LEAST = 0.01;
 const float LUMINEL_HALF_PLANE_SHARE = 0.001;
 // What halfWeight gives for a kept pixel on a light's own block, whose neighbours are shaded whole.
 const float LUMINEL_HALF_OWN_BLOCK = -1.0;
+// The depth the composite writes where it leaves a pixel to be shaded whole, and everywhere else it writes, the marks'
+// clear: HALF_FILL is drawn only where its quad lies past the first.
+const float LUMINEL_HALF_FILL_MARK = 0.0;
+const float LUMINEL_HALF_NO_MARK = 1.0;
 
 // How much a kept pixel counts for a pixel at a view-space position with that normal, facing along an axis (0 for
 // none): 1 where the kept pixel lies within tolerance of the pixel's plane, facing the same axis or none alike, or no
@@ -833,9 +841,10 @@ vec3 quadNormal(vec3 position, mat4 viewToWorld) {
 }
 
 // A pixel's finished colour: a kept pixel's from its own texel, any other's from the kept pixels round it on its own
-// surface, each one's light shared out by its picture; shaded whole where none lies on its surface or one lies on a
-// light's own block; let go where none adds.
-vec4 composite(ivec2 pixel) {
+// surface, each one's light shared out by its picture; its picture as it is, left to the fill (fill), where none lies
+// on its surface or one lies on a light's own block; let go where none adds.
+vec4 composite(ivec2 pixel, out bool fill) {
+    fill = false;
     // Every lane of the quad takes the derivatives before any leaves, as no helper lane takes them for one gone; a
     // lane past the screen's edge reads the edge's depth.
     float depth = texelFetch(DepthSampler, min(pixel, ivec2(screenSize()) - 1), 0).r;
@@ -869,7 +878,8 @@ vec4 composite(ivec2 pixel) {
         }
     }
     if (whole || weight <= 0.0) {
-        return vec4(finishedColour(shade(pixel)), 1.0);
+        fill = true;
+        return vec4(shown, 1.0);
     }
     if (all(equal(light, vec3(0.0)))) {
         discard;
@@ -880,7 +890,12 @@ vec4 composite(ivec2 pixel) {
 
 void main() {
 #ifdef HALF_COMPOSITE
-    fragColor = composite(ivec2(gl_FragCoord.xy));
+    bool fill;
+    fragColor = composite(ivec2(gl_FragCoord.xy), fill);
+    gl_FragDepth = fill ? LUMINEL_HALF_FILL_MARK : LUMINEL_HALF_NO_MARK;
+#else
+#ifdef HALF_FILL
+    fragColor = vec4(finishedColour(shade(ivec2(gl_FragCoord.xy))), 1.0);
 #else
 #ifdef HALF_LIGHT
     Shaded shaded = shade(ivec2(gl_FragCoord.xy) * 2);
@@ -896,6 +911,7 @@ void main() {
     fragColor = vec4(light, float(code));
 #else
     fragColor = vec4(shade(ivec2(gl_FragCoord.xy)).written, 1.0);
+#endif
 #endif
 #endif
 }

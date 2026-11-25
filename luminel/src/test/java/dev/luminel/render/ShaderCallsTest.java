@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -12,7 +13,8 @@ import org.junit.jupiter.api.Test;
 /**
  * Every shader of Luminel's under every set of the defines its pipelines and headers choose among calls only functions
  * of Luminel's it has defined above, so each variant compiles: a pass reading partial volumes alone, wrapping ones too,
- * neither, standing in, the sky path, translucent, the items' target, the particles drawn before the lights. It reads
+ * neither, standing in, the sky path, translucent, the items' target, the particles drawn before the lights, and the
+ * first pass at half the resolution, its pixels kept, put together and filled in. It reads
  * {@code #ifdef}, {@code #ifndef} and {@code #else} alone, failing on any other condition, and counts a function
  * defined only by its body, as the shaders declare none ahead of it (Veil's rule on 1.21.1): neither {@code #if} nor a
  * forward declaration is used today.
@@ -29,19 +31,39 @@ class ShaderCallsTest {
     private static final List<String> DEFINES = List.of(ShaderContract.PARTIAL_DEFINE, ShaderContract.WRAPPING_DEFINE,
         ShaderContract.STAND_IN_DEFINE, ShaderContract.SKY_YIELD_DEFINE, ShaderContract.TRANSLUCENT_DEFINE,
         ShaderContract.ITEMS_DEFINE, ShaderContract.BEFORE_LIGHTS_DEFINE);
+    /** How many of the first defines a first pass may take: its volumes' reads, standing in and the sky path. */
+    private static final int FIRST_PASS_DEFINES = 4;
+    /** The steps of a first pass at half the resolution, each tried with every subset of a first pass's defines. */
+    private static final List<String> HALF_DEFINES = List.of(ShaderContract.HALF_LIGHT_DEFINE,
+        ShaderContract.HALF_COMPOSITE_DEFINE, ShaderContract.HALF_FILL_DEFINE);
 
     @Test
     void everyFunctionCalledIsDefinedAboveItUnderEveryDefines() throws IOException {
         int read = 0;
         for (String shader : SHADERS) {
-            for (int subset = 0; ShaderDeclarations.exists(shader) && subset < 1 << DEFINES.size(); subset++) {
-                Set<String> defines = definesOf(subset);
+            for (Set<String> defines : ShaderDeclarations.exists(shader) ? definesTried() : List.<Set<String>>of()) {
                 assertEquals(Set.of(), ShaderDeclarations.of(shader, defines).calledUndefined(),
                     shader + " under " + defines + " calls these before it defines them");
                 read++;
             }
         }
         assertTrue(read >= 4 << DEFINES.size(), "the light shader, the hand's and the particles' read: " + read);
+    }
+
+    /** Every subset of the defines, and each step at half the resolution with every subset of a first pass's. */
+    private static List<Set<String>> definesTried() {
+        List<Set<String>> tried = new ArrayList<>();
+        for (int subset = 0; subset < 1 << DEFINES.size(); subset++) {
+            tried.add(definesOf(subset));
+        }
+        for (int subset = 0; subset < 1 << FIRST_PASS_DEFINES; subset++) {
+            for (String half : HALF_DEFINES) {
+                Set<String> defines = definesOf(subset);
+                defines.add(half);
+                tried.add(defines);
+            }
+        }
+        return tried;
     }
 
     /** The defines of a subset, a bit each in {@link #DEFINES}' order, and those every shader lighting points has. */

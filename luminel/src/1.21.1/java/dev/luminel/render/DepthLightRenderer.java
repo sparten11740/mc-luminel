@@ -46,6 +46,8 @@ public final class DepthLightRenderer implements DepthGpu {
     private static final int BYTE = 0xFF;
     /** What the half target is cleared to before each frame: no light, and a code of 0 for no pixel kept. */
     private static final float[] NOTHING_KEPT = {0F, 0F, 0F, 0F};
+    /** What the marks are cleared to before each frame at half: none, the shader's {@code LUMINEL_HALF_NO_MARK}. */
+    private static final float[] NOTHING_MARKED = {1F};
     /** The bytes of an RGBA8 texel, by which rows of texels are packed. */
     private static final int TEXEL_BYTES = 4;
 
@@ -93,6 +95,17 @@ public final class DepthLightRenderer implements DepthGpu {
     private int halfHeight;
     /** Whether that framebuffer is complete, checked as it is made. */
     private boolean halfComplete;
+    /**
+     * The depth in which the shader putting the kept pixels together marks those it leaves to be shaded whole, of the
+     * target's size, its framebuffer, which holds the main colour beside it, and its size; 0 until first drawn at half.
+     */
+    private int markDepth;
+    private int markFramebuffer;
+    private int markWidth;
+    private int markHeight;
+    /** The id of the colour texture that framebuffer last held, and whether it is complete with it. */
+    private int markedColour = -1;
+    private boolean marksComplete;
     /** The copy of the main depth the second pass reads; 0 until first taken. */
     private int depthCopy;
     /** The depth texture it was made for, with its size, in whose own format it is kept. */
@@ -334,10 +347,12 @@ public final class DepthLightRenderer implements DepthGpu {
         if (sceneInPlace) {
             textureBarrier.run();
         }
-        ShaderInstance kept = pass.half() ? LightShaders.half(shading, pass.reads(), false) : null;
-        ShaderInstance together = pass.half() ? LightShaders.half(shading, pass.reads(), true) : null;
-        if (kept != null && together != null && halfTargetComplete(frame.target())) {
-            drawHalf(frame.target(), pass, kept, together, standIn);
+        HalfShaders half = pass.half() ? new HalfShaders(
+            LightShaders.half(shading, pass.reads(), DepthGpu.HalfStep.KEEP),
+            LightShaders.half(shading, pass.reads(), DepthGpu.HalfStep.COMPOSITE),
+            LightShaders.half(shading, pass.reads(), DepthGpu.HalfStep.FILL)) : null;
+        if (half != null && half.loaded() && halfTargetComplete(frame.target()) && marksComplete(frame.target())) {
+            drawHalf(frame.target(), pass, half, standIn);
             return true;
         }
         ShaderInstance shader = LightShaders.firstPass(shading, pass.reads());
@@ -359,15 +374,26 @@ public final class DepthLightRenderer implements DepthGpu {
         }
     }
 
+    /** The shaders of a first pass at half the resolution, each null while it has not loaded. */
+    private record HalfShaders(ShaderInstance kept, ShaderInstance together, ShaderInstance fill) {
+        boolean loaded() {
+            return kept != null && together != null && fill != null;
+        }
+    }
+
     /**
      * The first pass at half the resolution: every other pixel of every other row shaded into the half target, which
-     * is cleared first, then every pixel given its finished colour from it, unblended, by the shader putting it
-     * together; the viewport is set back.
+     * is cleared first; every pixel given its finished colour from it, unblended, by the shader putting it together,
+     * which marks those it leaves in the marks, cleared first; and those shaded whole, behind a barrier of their own
+     * where the scene is read in place, as that shader has written it. The viewport is set back.
      */
-    private void drawHalf(RenderTarget target, Pass pass, ShaderInstance kept, ShaderInstance together,
-        boolean standIn) {
+    private void drawHalf(RenderTarget target, Pass pass, HalfShaders half, boolean standIn) {
+        ShaderInstance kept = half.kept();
+        ShaderInstance together = half.together();
+        ShaderInstance fill = half.fill();
         readSurfaces(kept, pass, standIn);
         readSurfaces(together, pass, standIn);
+        readSurfaces(fill, pass, standIn);
         together.setSampler(ShaderContract.HALF_LIGHT_SAMPLER, halfTexture);
         int x = GlStateManager.Viewport.x();
         int y = GlStateManager.Viewport.y();
@@ -376,9 +402,14 @@ public final class DepthLightRenderer implements DepthGpu {
         RenderSystem.viewport(0, 0, halfWidth, halfHeight);
         draw(target, pass, kept, halfFramebuffer, Written.KEPT);
         RenderSystem.viewport(x, y, width, height);
-        draw(target, pass, together, lightTarget, Written.WHOLE);
+        draw(target, pass, together, markFramebuffer, Written.MARKING);
+        if (sceneInPlace) {
+            textureBarrier.run();
+        }
+        draw(target, pass, fill, markFramebuffer, Written.FILLING);
         kept.setSampler(ShaderContract.SCENE_SAMPLER, 0);
         together.setSampler(ShaderContract.SCENE_SAMPLER, 0);
+        fill.setSampler(ShaderContract.SCENE_SAMPLER, 0);
     }
 
     /**
@@ -418,6 +449,51 @@ public final class DepthLightRenderer implements DepthGpu {
             TextureUtil.releaseTextureId(halfTexture);
             halfFramebuffer = 0;
             halfTexture = 0;
+        }
+    }
+
+    /**
+     * Makes the marks, a depth texture of the target's size, and their framebuffer as that changes, the main colour
+     * attached beside them every frame as the light framebuffer's is; answers whether it is complete, checked as
+     * either changes.
+     */
+    private boolean marksComplete(RenderTarget target) {
+        if (markFramebuffer == 0 || target.width != markWidth || target.height != markHeight) {
+            releaseMarks();
+            markWidth = target.width;
+            markHeight = target.height;
+            markDepth = TextureUtil.generateTextureId();
+            GlStateManager._bindTexture(markDepth);
+            GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+            GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+            GlStateManager._texImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_DEPTH_COMPONENT32F, markWidth, markHeight, 0,
+                GL11.GL_DEPTH_COMPONENT, GL11.GL_FLOAT, null);
+            GlStateManager._bindTexture(0);
+            markFramebuffer = GlStateManager.glGenFramebuffers();
+            GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, markFramebuffer);
+            GlStateManager._glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL11.GL_TEXTURE_2D,
+                markDepth, 0);
+            markedColour = -1;
+        }
+        int colour = target.getColorTextureId();
+        GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, markFramebuffer);
+        GlStateManager._glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D,
+            colour, 0);
+        if (colour != markedColour) {
+            markedColour = colour;
+            marksComplete = complete();
+        }
+        GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, momentBound);
+        return marksComplete;
+    }
+
+    /** Frees the marks and their framebuffer. */
+    private void releaseMarks() {
+        if (markFramebuffer != 0) {
+            GlStateManager._glDeleteFramebuffers(markFramebuffer);
+            TextureUtil.releaseTextureId(markDepth);
+            markFramebuffer = 0;
+            markDepth = 0;
         }
     }
 
@@ -549,11 +625,16 @@ public final class DepthLightRenderer implements DepthGpu {
         /** The finished colour written as it is, alpha left alone. */
         WHOLE,
         /** All four channels written as they are, into the half target, cleared first. */
-        KEPT
+        KEPT,
+        /** The finished colour written as it is, and the marks' depth beside it, cleared first. */
+        MARKING,
+        /** The finished colour written as it is where the quad lies past the marks' depth, which it leaves. */
+        FILLING
     }
 
     /**
-     * Draws the quad without touching depth, as {@code written} says; the state is set back to the game's defaults.
+     * Draws the quad as {@code written} says, touching no depth but the marks'; the state is set back to the game's
+     * defaults.
      */
     private void drawQuad(ShaderInstance shader, Written written) {
         RenderSystem.disableDepthTest();
@@ -561,6 +642,9 @@ public final class DepthLightRenderer implements DepthGpu {
         RenderSystem.colorMask(true, true, true, written == Written.KEPT);
         if (written == Written.KEPT) {
             GL30.glClearBufferfv(GL11.GL_COLOR, 0, NOTHING_KEPT);
+        }
+        if (written == Written.MARKING || written == Written.FILLING) {
+            markedDepth(written);
         }
         if (written != Written.SCREENED) {
             RenderSystem.disableBlend();
@@ -573,8 +657,24 @@ public final class DepthLightRenderer implements DepthGpu {
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableBlend();
         RenderSystem.colorMask(true, true, true, true);
+        RenderSystem.depthFunc(GL11.GL_LEQUAL);
         RenderSystem.depthMask(true);
         RenderSystem.enableDepthTest();
+    }
+
+    /**
+     * Sets the depth test for the marks: the shader putting the kept pixels together clears them and writes every
+     * pixel's, each passing; the fill passes only where its quad lies past a mark, writing none.
+     */
+    private static void markedDepth(Written written) {
+        RenderSystem.enableDepthTest();
+        if (written == Written.MARKING) {
+            RenderSystem.depthMask(true);
+            GL30.glClearBufferfv(GL11.GL_DEPTH, 0, NOTHING_MARKED);
+            RenderSystem.depthFunc(GL11.GL_ALWAYS);
+        } else {
+            RenderSystem.depthFunc(GL11.GL_GREATER);
+        }
     }
 
     /** Draws that many vertices as triangles by a shader that places them itself, from no vertex buffer. */
@@ -795,6 +895,7 @@ public final class DepthLightRenderer implements DepthGpu {
     @Override
     public void releaseCopies() {
         releaseHalf();
+        releaseMarks();
         sceneCopy.release();
         releaseDepthCopy();
     }

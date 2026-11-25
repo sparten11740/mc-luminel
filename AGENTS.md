@@ -1195,8 +1195,12 @@ the build: change the example and its copy together, and the guide's prose with 
   each with a `PARTIAL_VOLUMES` variant for a frame drawing a partial volume and a `WRAPPING_VOLUMES` one for a frame
   drawing a volume whose cells keep shares by side, the first pass at half the resolution by the lights', the sky
   path's and the stand-ins' `HALF_LIGHT` variants, all four channels written unblended into `render/HalfLightTarget`,
-  and their `HALF_COMPOSITE` ones, written unblended into the main colour, and two for mods' quads, by the game's
-  lightning shader, which fades a colour by the fog, or its position-colour shader, unfogged), `render/HalfLightTarget`
+  one `HALF_COMPOSITE` pipeline for every shader, written unblended into the main colour, marking in
+  `render/HalfFillMarks` the pixels it leaves, and their `HALF_FILL` variants, which shade those whole where the quad
+  lies past a mark, and two for mods' quads, by the game's lightning shader, which fades a colour by the fog, or its
+  position-colour shader, unfogged), `render/HalfFillMarks` the depth of the main target's size those marks are drawn
+  in, with a view of the main colour of its own closed with it, as 1.21.11's views keep a framebuffer for each depth's
+  GL name, `render/HalfLightTarget`
   the RGBA16F target a quarter the size those keep every other pixel of every other row in (`GpuFormat.RGBA16_FLOAT`
   from 26.2; before, the API naming no such format, a texture OpenGL makes, handed to it as one of its own, never copied
   or read back, as the API takes it for RGBA8; a device refusing it, as one wrapping the game's may, leaves the first
@@ -1214,7 +1218,8 @@ the build: change the example and its copy together, and the guide's prose with 
   after-level moment, where the lights go under a shader pack, from `platform/fabric/mixin/GameRendererMixin`.
   `src/1.21.1` predates that API: its `render/DepthLightRenderer` is `DepthGpu` in plain OpenGL, with the first pass's
   core shaders, plain, the sky path's and standing in, each with its `_partial` and `_wrapping` variants and their
-  `_half` and `_composite` ones, and the second pass's three, from `render/LightShaders` (registered as the game loads
+  `_half` and `_fill` ones, the one `depth_lights_composite` and the second pass's three, from `render/LightShaders`
+  (registered as the game loads
   its shaders,
   their blocks checked against what is written), the uniform blocks in GL buffers bound by hand each time it draws,
   their indices asked of each program once (`render/KeptPerProgram`, as Veil gives a shader a new program each time it
@@ -1222,8 +1227,9 @@ the build: change the example and its copy together, and the guide's prose with 
   what it draws into, that colour read in place behind the driver's texture barrier where it has one (OpenGL 4.5's, or
   the ARB's or NVIDIA's extension, which macOS's OpenGL has too) and copied where not, at half the resolution the first
   pass drawn by the lights' and the stand-in shader's `_half` variants into an RGBA16F target of its own a quarter the
-  size, every other pixel of every other row, and put together at full by their `_composite` variants, the game's
-  lightmap taken from the
+  size, every other pixel of every other row, and put together at full by the composite, which marks the pixels it
+  leaves in a depth of its own that a framebuffer holds beside the main colour, those shaded whole by the `_fill`
+  variants tested against it, the game's lightmap taken from the
   shaders' third texture, and the quad blended ONE, ONE_MINUS_SRC_COLOR; it alone draws the shadows of Sable's ships
   (`LuminelShipShadows`, a fifth block). Its wiring hands over the opaque world after block entities (NeoForge's
   `AFTER_BLOCK_ENTITIES`, Fabric's `BEFORE_DEBUG_RENDER`) and the whole level after the level (NeoForge's
@@ -1265,8 +1271,8 @@ the build: change the example and its copy together, and the guide's prose with 
   1.21.11, bound from `RenderSystem.getShaderFog()`; 1.21.1's `FogStart`, `FogEnd`, `FogColor` and `FogShape`,
   set from `RenderSystem`), its in and out (`src/1.21.11/resources`; on 1.21.1 `include/depth_lights_header.glsl`,
   imported by `core/depth_lights.fsh`, `core/depth_lights_sky.fsh`, `core/depth_lights_stand_in.fsh` and
-  `core/depth_lights_translucent.fsh` and their `_partial` and `_wrapping` variants, and the first three's `_half` and
-  `_composite`,
+  `core/depth_lights_translucent.fsh` and their `_partial` and `_wrapping` variants, the first three's `_half` and
+  `_fill`, and `core/depth_lights_composite.fsh`,
   with `depth_lights_room.glsl` for the
   blocks' room and `LUMINEL_SHIP_SHADOWS`). The body lights each pixel from its depth: it tries the lights round the
   camera and those its tile lists that its depth's bin holds too, a word at a time, its tile's word read only where its
@@ -1326,8 +1332,10 @@ the build: change the example and its copy together, and the guide's prose with 
   picture (`luminelPictureShare`), with its normal's world axis and whether it lies on a light's own block; with
   `HALF_COMPOSITE` a kept pixel takes its own texel, and any other the light of the kept pixels round it lying on its
   own plane and facing its axis, times its own picture, its normal taken from its position's derivatives across its quad
-  of pixels, so it reads no neighbour's depth for it, and is shaded whole where none lies on its plane or one lies on a
-  light's own block, whose faces keep their own glow.
+  of pixels, so it reads no neighbour's depth for it, and is left as it showed, marked in the depth the pass writes,
+  where none lies on its plane or one lies on a light's own block, whose faces keep their own glow; with `HALF_FILL`
+  those marked are shaded whole, drawn apart so that the pass putting the pixels together holds none of the registers a
+  pixel's shading takes.
   The body is written for
   Veil, which reads every core shader of 1.21.1's, writes it out again and links it (see Rules). 1.21.1 has Veil too:
   `render/VeilBackend` is the
@@ -1444,8 +1452,9 @@ the build: change the example and its copy together, and the guide's prose with 
   pixels a quarter of the
   pixels shade, into a target of half the size, and a second quad gives a kept pixel its colour from its own texel and
   any other from the up to four kept round it, taking its normal from its position's derivatives across its quad of
-  pixels and reading their texels and depths, shading whole only a pixel none of which lies on its surface (at most
-  0.07% of the lit pixels in twelve scenes)); the scene is
+  pixels and reading their texels and depths, and marks in a depth of the target's size, cleared each such frame, the
+  pixels none of which lies on its surface (at most 0.07% of the lit pixels in twelve scenes), which a third shades
+  whole, the depth test leaving every other pixel before its shader runs); the scene is
   copied once a frame lights are drawn, but where the device is OpenGL's and its driver has a texture barrier the pass
   reads the main colour in place instead, each pixel its own texel alone. Where translucent terrain follows the pass,
   the depth is copied once such a frame too (not with Fabulous graphics up to 26.2) and the quad drawn a second time, on

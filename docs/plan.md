@@ -1415,6 +1415,16 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   part), as the pass lets go of pixels no light reaches and the composite reads a code of 0 as no light: a red light
   between two others jumping out of reach, uneased, leaves its spot as it read before (57,59,104, lit 72,61,106, three
   rounds), where with the clear left out the spot keeps the light it had, 72,61,106, and keeps it into the next round.
+  The pixels the composite cannot give are shaded whole by a third quad of their own (25 November, `HALF_FILL`): the
+  composite writes their picture back as it was and marks them in a depth of the target's size, cleared to 1 before it
+  each frame, 0 where it leaves a pixel, and the third quad, drawn at a depth between, passes the depth test only there,
+  so its shader runs on those pixels alone. Shading them inside the composite, as before, cost its every pixel the
+  registers of a whole pixel's shading for the 0.07% that need it: on 1.21.1 at 3400 by 1964 a probe that let those
+  pixels go took 1.6 ms off a 10 ms pass among 37 strips standing in (24 November, a scratch build). The composite no
+  longer depends on the frame's shader, so one serves every frame. On 1.21.1 the marks are a texture of OpenGL's beside
+  the main colour in a framebuffer of their own; from 1.21.11 a texture of the device's in the target's depth format,
+  drawn against through a view of the main colour closed with it, as the overlay's is. Where the scene is read in place
+  the fill has a texture barrier of its own, as it reads what the composite wrote.
 
   The figures first given here (+0.35 to +0.58, +0.46 to +0.76, +0.88 to +1.23) were read 10 s after each change
   from the timer's average over its last 120 timed frames, a quarter of a second apart, so each still held 20 s of

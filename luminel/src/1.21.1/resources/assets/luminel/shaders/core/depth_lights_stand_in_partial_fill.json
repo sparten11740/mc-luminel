@@ -1,16 +1,16 @@
 {
     "vertex": "luminel:depth_lights",
-    "fragment": "luminel:depth_lights_partial_composite",
+    "fragment": "luminel:depth_lights_stand_in_partial_fill",
     "samplers": [
         { "name": "DepthSampler" },
         { "name": "SceneSampler" },
         { "name": "LightmapSampler" },
         { "name": "GameLightSampler" },
+        { "name": "GameLightWithoutSampler" },
         { "name": "VolumeSampler" },
         { "name": "TileSampler" },
         { "name": "SurfaceSampler" },
-        { "name": "SurfacePaletteSampler" },
-        { "name": "HalfLightSampler" }
+        { "name": "SurfacePaletteSampler" }
     ],
     "uniforms": [
         {

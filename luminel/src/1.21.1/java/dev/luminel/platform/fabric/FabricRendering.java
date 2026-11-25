@@ -56,6 +56,7 @@ public final class FabricRendering {
         for (ResourceLocation name : LightShaders.FIRST_PASS) {
             context.register(name, LightShaders.FORMAT, shader -> LightShaders.firstPassLoaded(name, shader));
         }
+        context.register(LightShaders.COMPOSITE, LightShaders.FORMAT, LightShaders::compositeLoaded);
         context.register(LightShaders.TRANSLUCENT, LightShaders.FORMAT, LightShaders::translucentLoaded);
         context.register(LightShaders.PARTIAL_TRANSLUCENT, LightShaders.FORMAT,
             LightShaders::partialTranslucentLoaded);

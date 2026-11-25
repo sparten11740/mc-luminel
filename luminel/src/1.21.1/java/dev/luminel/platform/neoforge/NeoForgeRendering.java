@@ -51,6 +51,7 @@ public final class NeoForgeRendering {
             event.registerShader(load(event, name, LightShaders.FORMAT),
                 shader -> LightShaders.firstPassLoaded(name, shader));
         }
+        event.registerShader(load(event, LightShaders.COMPOSITE, LightShaders.FORMAT), LightShaders::compositeLoaded);
         event.registerShader(load(event, LightShaders.TRANSLUCENT, LightShaders.FORMAT),
             LightShaders::translucentLoaded);
         event.registerShader(load(event, LightShaders.PARTIAL_TRANSLUCENT, LightShaders.FORMAT),

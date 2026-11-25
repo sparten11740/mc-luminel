@@ -99,6 +99,8 @@ public final class DepthLightRenderer implements DepthGpu {
     /*/^* What the half target is cleared to before each frame: no light, and a code of 0 for no pixel kept. ^/
     private static final Vector4fc NOTHING_KEPT = new Vector4f();
     *///?}
+    /** What the marks are cleared to before each frame at half: none, the shader's {@code LUMINEL_HALF_NO_MARK}. */
+    private static final double NOTHING_MARKED = 1.0;
 
     /** The camera the opaque particles drawn before the lights are drawn from as that block is written. */
     private final ByteBuffer particleCameraBytes = ByteBuffer.allocateDirect(ShaderContract.PARTICLE_CAMERA_BYTES)
@@ -125,6 +127,8 @@ public final class DepthLightRenderer implements DepthGpu {
     private final HalfLightTarget halfLight = new HalfLightTarget();
     /** That target in this frame's first pass at half the resolution; null in a frame at full. */
     private GpuTextureView halfView;
+    /** The depth the pass putting the kept pixels together marks those it leaves to be shaded whole in. */
+    private final HalfFillMarks fillMarks = new HalfFillMarks();
     /** Whether the device refused that target, so the first pass shades at full for the rest of the session. */
     private boolean halfRefused;
     /** One texel every sampler a pass declares unread is bound to, so none points at a live target; null until made. */
@@ -500,14 +504,22 @@ public final class DepthLightRenderer implements DepthGpu {
             halfView = null;
             halfRefused = true;
             halfLight.close();
+            fillMarks.close();
             Luminel.LOGGER.warn("The device refused the target of the lights at half the resolution, so they are"
                 + " shaded at full from now on: {}", refused.toString());
         }
     }
 
-    /** Draws the first pass, the scene's one reader, by its pipelines in order. */
+    /**
+     * Draws the first pass, the scene's one reader, by its pipelines in order: at half the resolution the pixels left
+     * to be shaded whole are filled in behind a barrier of their own where the scene is read in place, as the pass
+     * putting the kept pixels together has written it.
+     */
     private void drawFirstPass(Frame frame, Pass pass) {
         for (RenderPipeline pipeline : firstPass(pass)) {
+            if (LightPipelines.fillsHalf(pipeline)) {
+                barrierIfInPlace();
+            }
             draw(frame.target(), pass, pipeline, null, sceneView);
         }
     }
@@ -519,14 +531,15 @@ public final class DepthLightRenderer implements DepthGpu {
 
     /**
      * The first pass's pipelines in the order drawn, by its shader: the one, or at half the resolution the one keeping
-     * every other pixel and then the one putting them together.
+     * every other pixel, the one putting them together and the one shading whole the pixels that leaves.
      */
     private List<RenderPipeline> firstPass(Pass pass) {
         if (halfView == null) {
             return List.of(LightPipelines.firstPass(pass.shading(), pass.reads()));
         }
-        return List.of(LightPipelines.half(pass.shading(), pass.reads(), false),
-            LightPipelines.half(pass.shading(), pass.reads(), true));
+        return List.of(LightPipelines.half(pass.shading(), pass.reads(), DepthGpu.HalfStep.KEEP),
+            LightPipelines.half(pass.shading(), pass.reads(), DepthGpu.HalfStep.COMPOSITE),
+            LightPipelines.half(pass.shading(), pass.reads(), DepthGpu.HalfStep.FILL));
     }
     //? if <26.1 {
 
@@ -570,21 +583,14 @@ public final class DepthLightRenderer implements DepthGpu {
 
     /**
      * Draws the quad into a target's colour by a pipeline of the light shader's, which reads that target's depth, the
-     * copy of its colour and, if given it, the depth as it was before the translucents; a pipeline keeping pixels at
-     * half the resolution draws into the half target instead, cleared first, which the one putting them together reads.
+     * copy of its colour and, if given it, the depth as it was before the translucents.
      */
     private void draw(RenderTarget target, Pass pass, RenderPipeline pipeline, GpuTextureView depthBefore,
         GpuTextureView scene) {
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         GpuSampler nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
         readyUnread(pipeline);
-        boolean kept = LightPipelines.keepsHalf(pipeline);
-        GpuTextureView into = kept ? halfView : target.getColorTextureView();
-        //? if <26.2 {
-        OptionalInt clear = kept ? OptionalInt.of(NOTHING_KEPT) : OptionalInt.empty();
-        //?} else
-        /*Optional<Vector4fc> clear = kept ? Optional.of(NOTHING_KEPT) : Optional.empty();*/
-        try (RenderPass drawn = encoder.createRenderPass(() -> "Luminel depth lights", into, clear)) {
+        try (RenderPass drawn = lightsPass(encoder, target, pipeline)) {
             setPipeline(drawn, pipeline);
             drawn.setUniform(LightPipelines.PROJECTION_UNIFORM, RenderSystem.getProjectionMatrixBuffer());
             drawn.setUniform(LightPipelines.FOG_UNIFORM, RenderSystem.getShaderFog());
@@ -605,6 +611,37 @@ public final class DepthLightRenderer implements DepthGpu {
         }
         //? if <26.3
         drawnFrom = true;
+    }
+
+    /**
+     * The render pass a pipeline of the light shader's draws in: one keeping pixels at half the resolution into the
+     * half target, cleared first, which the one putting them together reads; that one, which clears the marks, and
+     * those filling in the pixels it marks against the marks, through their own view of the target's colour; any
+     * other into the target's colour.
+     */
+    private RenderPass lightsPass(CommandEncoder encoder, RenderTarget target, RenderPipeline pipeline) {
+        //? if <26.2 {
+        if (LightPipelines.keepsHalf(pipeline)) {
+            return encoder.createRenderPass(() -> "Luminel depth lights", halfView, OptionalInt.of(NOTHING_KEPT));
+        }
+        if (LightPipelines.drawsAgainstMarks(pipeline)) {
+            return encoder.createRenderPass(() -> "Luminel depth lights", fillMarks.colour(target),
+                OptionalInt.empty(), fillMarks.marks(target), LightPipelines.fillsHalf(pipeline)
+                    ? OptionalDouble.empty() : OptionalDouble.of(NOTHING_MARKED));
+        }
+        return encoder.createRenderPass(() -> "Luminel depth lights", target.getColorTextureView(),
+            OptionalInt.empty());
+        //?} else {
+        /*if (LightPipelines.keepsHalf(pipeline)) {
+            return encoder.createRenderPass(() -> "Luminel depth lights", halfView, Optional.of(NOTHING_KEPT));
+        }
+        if (LightPipelines.drawsAgainstMarks(pipeline)) {
+            return encoder.createRenderPass(() -> "Luminel depth lights", fillMarks.colour(target), Optional.empty(),
+                fillMarks.marks(target), LightPipelines.fillsHalf(pipeline)
+                    ? OptionalDouble.empty() : OptionalDouble.of(NOTHING_MARKED));
+        }
+        return encoder.createRenderPass(() -> "Luminel depth lights", target.getColorTextureView(), Optional.empty());
+        *///?}
     }
 
     /**
@@ -959,6 +996,7 @@ public final class DepthLightRenderer implements DepthGpu {
         sceneView = null;
         halfLight.close();
         halfView = null;
+        fillMarks.close();
         //? if <26.1
         itemCopy.close();
         closeDepthCopy();

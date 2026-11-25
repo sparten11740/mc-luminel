@@ -1,6 +1,6 @@
 {
     "vertex": "luminel:depth_lights",
-    "fragment": "luminel:depth_lights_wrapping_composite",
+    "fragment": "luminel:depth_lights_fill",
     "samplers": [
         { "name": "DepthSampler" },
         { "name": "SceneSampler" },
@@ -9,8 +9,7 @@
         { "name": "VolumeSampler" },
         { "name": "TileSampler" },
         { "name": "SurfaceSampler" },
-        { "name": "SurfacePaletteSampler" },
-        { "name": "HalfLightSampler" }
+        { "name": "SurfacePaletteSampler" }
     ],
     "uniforms": [
         {

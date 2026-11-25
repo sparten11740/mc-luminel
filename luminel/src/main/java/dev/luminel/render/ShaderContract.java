@@ -50,10 +50,18 @@ public final class ShaderContract {
     public static final String WRAPPING_DEFINE = "WRAPPING_VOLUMES";
     /** The define of the pass shading every other pixel of every other row into a target half the size. */
     public static final String HALF_LIGHT_DEFINE = "HALF_LIGHT";
-    /** The define of the pass giving every pixel the light of those kept at half the resolution round it. */
+    /**
+     * The define of the pass giving every pixel the light of those kept at half the resolution round it, one for every
+     * frame's shader, marking in the depth it writes a pixel none of them lies on the surface of.
+     */
     public static final String HALF_COMPOSITE_DEFINE = "HALF_COMPOSITE";
     /** What that pass reads the kept pixels from. */
     public static final String HALF_LIGHT_SAMPLER = "HalfLightSampler";
+    /**
+     * The define of the pass shading whole the pixels that pass marked, drawn apart from it so that pass holds none of
+     * the registers a pixel's shading takes.
+     */
+    public static final String HALF_FILL_DEFINE = "HALF_FILL";
     /** The define of the shader lighting the items in a target of their own, where it holds them whole. */
     public static final String ITEMS_DEFINE = "ITEMS";
     /** The define of the particle shader for particles drawn before the lights' pass, by the frame before's blocks. */
@@ -78,11 +86,9 @@ public final class ShaderContract {
         return samplers;
     }
 
-    /** The samplers of the pass putting together the pixels kept at half resolution: the first pass's and theirs. */
-    public static List<String> compositeSamplers(boolean standIn) {
-        List<String> samplers = samplers(standIn);
-        samplers.add(HALF_LIGHT_SAMPLER);
-        return samplers;
+    /** The samplers the pass putting together the pixels kept at half resolution reads: the depth, scene and them. */
+    public static List<String> compositeSamplers() {
+        return List.of(DEPTH_SAMPLER, SCENE_SAMPLER, HALF_LIGHT_SAMPLER);
     }
 
     /** The samplers the pass over translucents reads: no scene nor game light, the depth twice. */

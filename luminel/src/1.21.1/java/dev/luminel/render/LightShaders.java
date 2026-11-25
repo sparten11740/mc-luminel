@@ -30,19 +30,31 @@ public final class LightShaders {
     public static final VertexFormat FORMAT = VertexFormat.builder().build();
     /**
      * The suffixes of the first pass's shaders' names: by shader, in {@link DepthGpu.Shading}'s order; by how they read
-     * the volumes, in {@link DepthGpu.VolumeRead}'s; and by form, whole, half and composite.
+     * the volumes, in {@link DepthGpu.VolumeRead}'s; and by form, whole, keeping pixels at half the resolution and
+     * filling in those the composite marks.
      */
     private static final List<String> SHADINGS = List.of("", "_sky", "_stand_in");
     private static final List<String> READS = List.of("", "_partial", "_wrapping");
-    private static final List<String> FORMS = List.of("", "_half", "_composite");
+    private static final List<String> FORMS = List.of("", "_half", "_fill");
+    /** Where the forms keeping pixels and filling them in stand among the forms. */
+    private static final int KEEP_FORM = 1;
+    private static final int FILL_FORM = 2;
     /**
      * The first pass's shaders: the lights' screened into the main colour, the sky path's and the stand-in shader,
      * both drawn unblended ({@code _sky}, {@code _stand_in}); each reading the volumes plainly, partially, for a frame
      * drawing a partial volume ({@link ShaderContract}), and wrapping, for one drawing a volume whose cells keep side
      * shares ({@code _partial}, {@code _wrapping}); each drawn whole, keeping every other pixel at half the resolution
-     * ({@code _half}) and putting them together ({@code _composite}); indexed as {@link #firstPassIndex} says.
+     * ({@code _half}) and filling in the pixels the composite marks ({@code _fill}); indexed as {@link #firstPassIndex}
+     * says.
      */
     public static final List<ResourceLocation> FIRST_PASS = firstPassShaders();
+    /**
+     * The shader putting the pixels kept at half the resolution together, one for every first pass, as it reads no
+     * light, volume nor game light; and the blocks it reads, the frame's and the quad's.
+     */
+    public static final ResourceLocation COMPOSITE = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
+        "depth_lights_composite");
+    private static final Set<Block> COMPOSITE_BLOCKS = EnumSet.of(Block.FRAME, Block.QUAD);
     /** The shader of the second pass, screened into the translucent geometry drawn since the first. */
     public static final ResourceLocation TRANSLUCENT = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
         "depth_lights_translucent");
@@ -65,6 +77,7 @@ public final class LightShaders {
     /** The first pass's shaders as last loaded and checked, by {@link #firstPassIndex}; null where not. */
     private static final ShaderInstance[] FIRST_PASS_LOADED = new ShaderInstance[FIRST_PASS.size()];
     /** Each other shader as last loaded, or null until it has loaded and passed the check. */
+    private static ShaderInstance composite;
     private static ShaderInstance translucent;
     private static ShaderInstance partialTranslucent;
     private static ShaderInstance wrappingTranslucent;
@@ -96,6 +109,11 @@ public final class LightShaders {
         } else {
             FIRST_PASS_LOADED[index] = checked(shader, EnumSet.allOf(Block.class)) ? shader : null;
         }
+    }
+
+    /** Takes the composite's shader as the game has loaded it, checked for the blocks it reads. */
+    public static void compositeLoaded(ShaderInstance shader) {
+        composite = checked(shader, COMPOSITE_BLOCKS) ? shader : null;
     }
 
     /** Takes the translucent pass's shader as the game has loaded it, checked as the first pass's are. */
@@ -138,7 +156,7 @@ public final class LightShaders {
         return List.copyOf(names);
     }
 
-    /** Where a shader of the first pass stands in {@link #FIRST_PASS}: form 0 whole, 1 half and 2 composite. */
+    /** Where a shader of the first pass stands in {@link #FIRST_PASS}: form 0 whole, 1 half and 2 fill. */
     private static int firstPassIndex(DepthGpu.Shading shading, DepthGpu.VolumeRead reads, int form) {
         return (shading.ordinal() * READS.size() + reads.ordinal()) * FORMS.size() + form;
     }
@@ -154,11 +172,15 @@ public final class LightShaders {
     }
 
     /**
-     * The shader of a frame's first pass at half the resolution, the pass keeping every other pixel or that putting
-     * them together, by its shader, reading the volumes as asked; null while it has not loaded.
+     * The shader of a step of a frame's first pass at half the resolution, by its shader, reading the volumes as asked;
+     * the one composite for every frame; null while it has not loaded.
      */
-    public static ShaderInstance half(DepthGpu.Shading shading, DepthGpu.VolumeRead reads, boolean composite) {
-        return FIRST_PASS_LOADED[firstPassIndex(shading, reads, composite ? 2 : 1)];
+    public static ShaderInstance half(DepthGpu.Shading shading, DepthGpu.VolumeRead reads, DepthGpu.HalfStep step) {
+        return switch (step) {
+            case KEEP -> FIRST_PASS_LOADED[firstPassIndex(shading, reads, KEEP_FORM)];
+            case COMPOSITE -> composite;
+            case FILL -> FIRST_PASS_LOADED[firstPassIndex(shading, reads, FILL_FORM)];
+        };
     }
 
     /** Takes the particle shader as the game has loaded it, checked for the blocks it reads. */
@@ -222,9 +244,12 @@ public final class LightShaders {
         return true;
     }
 
-    /** Binds the light shader's blocks to the renderer's binding points before it draws; false if one is missing. */
+    /**
+     * Binds the light shader's blocks to the renderer's binding points before it draws, the composite's two alone;
+     * false if one is missing.
+     */
     public static boolean bindBlocks(ShaderInstance shader) {
-        return bindBlocks(shader, EnumSet.allOf(Block.class));
+        return bindBlocks(shader, shader == composite ? COMPOSITE_BLOCKS : EnumSet.allOf(Block.class));
     }
 
     /** Binds those blocks of a shader to the renderer's binding points before it draws; false if one is missing. */

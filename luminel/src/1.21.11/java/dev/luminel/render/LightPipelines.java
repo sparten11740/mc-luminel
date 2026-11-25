@@ -107,8 +107,10 @@ public final class LightPipelines {
             ShaderContract.SURFACE_SAMPLER, ShaderContract.SURFACE_PALETTE_SAMPLER));
     /**
      * The pipelines of the first pass at half the resolution, plain, by the sky path and standing in: keeping every
-     * other pixel of every other row in the half target, all four channels written as they are, and putting them
-     * together into the main colour, unblended, as that writes each pixel's finished colour.
+     * other pixel of every other row in the half target, all four channels written as they are; putting them together
+     * into the main colour, unblended, as that writes each pixel's finished colour, one pipeline for every shader, as
+     * it reads no light, volume nor game light, writing the marks' depth, cleared first, every pixel passing; and
+     * shading whole, unblended, the pixels it marked, where the quad lies past their mark.
      */
     private static final Variants HALF = variants("_half", List.of(ShaderContract.HALF_LIGHT_DEFINE),
         samplers(ShaderContract.samplers(false)));
@@ -118,14 +120,18 @@ public final class LightPipelines {
     private static final Variants STAND_IN_HALF = variants("_stand_in_half",
         List.of(ShaderContract.STAND_IN_DEFINE, ShaderContract.HALF_LIGHT_DEFINE),
         samplers(ShaderContract.samplers(true)));
-    private static final Variants COMPOSITE = variants("_composite", List.of(ShaderContract.HALF_COMPOSITE_DEFINE),
-        samplers(ShaderContract.compositeSamplers(false)));
-    private static final Variants SKY_COMPOSITE = variants("_sky_composite",
-        List.of(ShaderContract.SKY_YIELD_DEFINE, ShaderContract.HALF_COMPOSITE_DEFINE),
-        samplers(ShaderContract.compositeSamplers(false)));
-    private static final Variants STAND_IN_COMPOSITE = variants("_stand_in_composite",
-        List.of(ShaderContract.STAND_IN_DEFINE, ShaderContract.HALF_COMPOSITE_DEFINE),
-        samplers(ShaderContract.compositeSamplers(true)));
+    private static final RenderPipeline HALF_COMPOSITE = pipeline("_composite",
+        List.of(ShaderContract.HALF_COMPOSITE_DEFINE), samplers(ShaderContract.compositeSamplers(),
+            ShaderContract.LIGHTMAP_SAMPLER, ShaderContract.GAME_LIGHT_SAMPLER, ShaderContract.VOLUME_SAMPLER,
+            ShaderContract.TILE_SAMPLER, ShaderContract.SURFACE_SAMPLER, ShaderContract.SURFACE_PALETTE_SAMPLER));
+    private static final Variants FILL = variants("_fill", List.of(ShaderContract.HALF_FILL_DEFINE),
+        samplers(ShaderContract.samplers(false)));
+    private static final Variants SKY_FILL = variants("_sky_fill",
+        List.of(ShaderContract.SKY_YIELD_DEFINE, ShaderContract.HALF_FILL_DEFINE),
+        samplers(ShaderContract.samplers(false)));
+    private static final Variants STAND_IN_FILL = variants("_stand_in_fill",
+        List.of(ShaderContract.STAND_IN_DEFINE, ShaderContract.HALF_FILL_DEFINE),
+        samplers(ShaderContract.samplers(true)));
     //? if <26.1 {
     /** The pipelines lighting the items in their own target with Fabulous graphics: plain, sky path and standing in. */
     private static final Variants ITEMS = variants("_items", List.of(ShaderContract.ITEMS_DEFINE),
@@ -171,9 +177,9 @@ public final class LightPipelines {
     /** Every pipeline, for NeoForge to register with the game. */
     public static List<RenderPipeline> all() {
         List<RenderPipeline> all = new ArrayList<>(List.of(FOGGED_QUADS, PLAIN_QUADS, OPAQUE_PARTICLES,
-            TRANSLUCENT_PARTICLES, PARTICLES_BEFORE_LIGHTS, HAND_LIGHT));
+            TRANSLUCENT_PARTICLES, PARTICLES_BEFORE_LIGHTS, HAND_LIGHT, HALF_COMPOSITE));
         List<Variants> variants = new ArrayList<>(List.of(LIGHTS, SKY, STAND_IN, TRANSLUCENTS, HALF, SKY_HALF,
-            STAND_IN_HALF, COMPOSITE, SKY_COMPOSITE, STAND_IN_COMPOSITE));
+            STAND_IN_HALF, FILL, SKY_FILL, STAND_IN_FILL));
         //? if <26.1
         variants.addAll(List.of(ITEMS, SKY_ITEMS, STAND_IN_ITEMS));
         variants.forEach(each -> all.addAll(List.of(each.plain(), each.partial(), each.wrapping())));
@@ -335,19 +341,30 @@ public final class LightPipelines {
     }
 
     /**
-     * The pipeline of the first pass at half the resolution, keeping every other pixel or putting them together, by
-     * the frame's shader, reading the volumes as it asks.
+     * The pipeline of a step of the first pass at half the resolution by the frame's shader, reading the volumes as it
+     * asks; the one putting the kept pixels together for every frame.
      */
-    public static RenderPipeline half(DepthGpu.Shading shading, DepthGpu.VolumeRead reads, boolean composite) {
-        if (composite) {
-            return of(shading, COMPOSITE, SKY_COMPOSITE, STAND_IN_COMPOSITE).pick(reads);
-        }
-        return of(shading, HALF, SKY_HALF, STAND_IN_HALF).pick(reads);
+    public static RenderPipeline half(DepthGpu.Shading shading, DepthGpu.VolumeRead reads, DepthGpu.HalfStep step) {
+        return switch (step) {
+            case KEEP -> of(shading, HALF, SKY_HALF, STAND_IN_HALF).pick(reads);
+            case COMPOSITE -> HALF_COMPOSITE;
+            case FILL -> of(shading, FILL, SKY_FILL, STAND_IN_FILL).pick(reads);
+        };
     }
 
     /** Whether a pipeline keeps every other pixel of every other row, drawing into the half target. */
     public static boolean keepsHalf(RenderPipeline pipeline) {
         return HALF.has(pipeline) || SKY_HALF.has(pipeline) || STAND_IN_HALF.has(pipeline);
+    }
+
+    /** Whether a pipeline draws against the marks: the one putting the kept pixels together, or one filling them in. */
+    public static boolean drawsAgainstMarks(RenderPipeline pipeline) {
+        return pipeline == HALF_COMPOSITE || fillsHalf(pipeline);
+    }
+
+    /** Whether a pipeline shades whole the pixels the one putting the kept pixels together marked. */
+    public static boolean fillsHalf(RenderPipeline pipeline) {
+        return FILL.has(pipeline) || SKY_FILL.has(pipeline) || STAND_IN_FILL.has(pipeline);
     }
 
     /** The pipeline of the second pass, over translucent geometry, reading the volumes as the frame asks. */
@@ -415,14 +432,16 @@ public final class LightPipelines {
 
     /**
      * A pipeline of the light shader's variant the defines name, or of its plain one: screened, but unblended where its
-     * shader writes the finished colour, as the stand-ins', the sky path's and the composite's do; and a pass keeping
-     * pixels at half the resolution writes alpha too, into the half target's format.
+     * shader writes the finished colour, as the stand-ins', the sky path's, the composite's and the fill's do; a pass
+     * keeping pixels at half the resolution writes alpha too, into the half target's format; the composite writes the
+     * marks' depth, every pixel passing, and the fill passes where the quad lies past a mark.
      */
     private static RenderPipeline pipeline(String suffix, List<String> defines, Samplers samplers) {
         boolean kept = defines.contains(ShaderContract.HALF_LIGHT_DEFINE);
-        boolean screened = !kept && !defines.contains(ShaderContract.STAND_IN_DEFINE)
-            && !defines.contains(ShaderContract.SKY_YIELD_DEFINE)
-            && !defines.contains(ShaderContract.HALF_COMPOSITE_DEFINE);
+        boolean marks = defines.contains(ShaderContract.HALF_COMPOSITE_DEFINE);
+        boolean fills = defines.contains(ShaderContract.HALF_FILL_DEFINE);
+        boolean screened = !kept && !marks && !fills && !defines.contains(ShaderContract.STAND_IN_DEFINE)
+            && !defines.contains(ShaderContract.SKY_YIELD_DEFINE);
         RenderPipeline.Builder builder = RenderPipeline.builder()
             .withLocation(Identifier.fromNamespaceAndPath(Luminel.MOD_ID, "pipeline/depth_lights" + suffix))
             .withVertexShader(SHADER)
@@ -436,8 +455,9 @@ public final class LightPipelines {
         } else {
             builder.withoutBlend();
         }
-        builder.withDepthWrite(false)
-            .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+        builder.withDepthWrite(marks)
+            .withDepthTestFunction(marks ? DepthTestFunction.LEQUAL_DEPTH_TEST
+                : fills ? DepthTestFunction.GREATER_DEPTH_TEST : DepthTestFunction.NO_DEPTH_TEST)
             .withColorWrite(true, kept);
         //?}
         //? if >=26.1 && <26.2 {
@@ -447,6 +467,12 @@ public final class LightPipelines {
         //? if >=26.2 {
         /*builder.withColorTargetState(new ColorTargetState(screened ? Optional.of(SCREENED) : Optional.empty(),
             kept ? HALF_FORMAT : TARGET_FORMAT, kept ? ColorTargetState.WRITE_ALL : ColorTargetState.WRITE_COLOR));
+        *///?}
+        //? if >=26.1 {
+        /*if (marks || fills) {
+            builder.withDepthStencilState(new DepthStencilState(marks ? CompareOp.ALWAYS_PASS : CompareOp.GREATER_THAN,
+                marks));
+        }
         *///?}
         return named(builder.build(), samplers);
     }

@@ -15,8 +15,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
-//? if >=26.1
-/*import com.mojang.blaze3d.pipeline.ColorTargetState;*/
+//? if >=26.1 {
+/*import com.mojang.blaze3d.pipeline.ColorTargetState;
+import com.mojang.blaze3d.pipeline.DepthStencilState;
+*///?}
 //? if >=26.2
 /*import com.mojang.blaze3d.pipeline.BindGroupLayout;*/
 
@@ -44,8 +46,10 @@ class LightPipelinesTest {
                 "the second pass is found, reading volumes " + reads);
             for (DepthGpu.Shading shading : DepthGpu.Shading.values()) {
                 assertTrue(variants.containsAll(List.of(LightPipelines.firstPass(shading, reads),
-                    LightPipelines.half(shading, reads, false), LightPipelines.half(shading, reads, true))),
-                    "the first pass and both passes at half the resolution are found, " + shading + ", reading volumes "
+                    LightPipelines.half(shading, reads, DepthGpu.HalfStep.KEEP),
+                    LightPipelines.half(shading, reads, DepthGpu.HalfStep.COMPOSITE),
+                    LightPipelines.half(shading, reads, DepthGpu.HalfStep.FILL))),
+                    "the first pass and every pass at half the resolution are found, " + shading + ", reading volumes "
                     + reads);
             }
         }
@@ -89,29 +93,47 @@ class LightPipelinesTest {
 
     /**
      * The pass keeping pixels at half the resolution writes all four channels unblended, alpha holding each one's code,
-     * into the half target's format, and is the one pipeline drawing there; the pass putting them together writes the
-     * finished colour unblended into the main target, its alpha left alone.
+     * into the half target's format, and is the one pipeline drawing there; the pass putting them together, one for
+     * every shader, and those filling in the pixels it leaves write the finished colour unblended into the main
+     * target, its alpha left alone, the first writing the marks every pixel passing and the others tested against
+     * them, writing none; no other pipeline of the light shader tests depth.
      */
     @Test
     void theHalfPassesWriteWhatTheirTargetsHold() {
+        RenderPipeline composite = LightPipelines.half(DepthGpu.Shading.PLAIN, DepthGpu.VolumeRead.PLAIN,
+            DepthGpu.HalfStep.COMPOSITE);
         for (DepthGpu.VolumeRead reads : DepthGpu.VolumeRead.values()) {
             for (DepthGpu.Shading shading : DepthGpu.Shading.values()) {
-                RenderPipeline kept = LightPipelines.half(shading, reads, false);
-                RenderPipeline composite = LightPipelines.half(shading, reads, true);
+                RenderPipeline kept = LightPipelines.half(shading, reads, DepthGpu.HalfStep.KEEP);
+                RenderPipeline fill = LightPipelines.half(shading, reads, DepthGpu.HalfStep.FILL);
+                assertEquals(composite, LightPipelines.half(shading, reads, DepthGpu.HalfStep.COMPOSITE),
+                    "one pipeline puts the kept pixels together for every shader");
                 String name = kept.getLocation().toString();
-                assertTrue(LightPipelines.keepsHalf(kept) && !blended(kept) && writesAlpha(kept), name);
-                name = composite.getLocation().toString();
-                assertTrue(!LightPipelines.keepsHalf(composite) && !blended(composite) && !writesAlpha(composite),
-                    name);
+                assertTrue(LightPipelines.keepsHalf(kept) && !blended(kept) && writesAlpha(kept)
+                    && !LightPipelines.drawsAgainstMarks(kept), name);
+                name = fill.getLocation().toString();
+                assertTrue(LightPipelines.fillsHalf(fill) && !blended(fill) && !writesAlpha(fill)
+                    && depthTest(fill).equals("greater, unwritten"), name);
                 //? if >=26.2 {
                 /*assertEquals(LightPipelines.HALF_FORMAT, colourTarget(kept).format(), kept.getLocation().toString());
-                assertEquals(LightPipelines.TARGET_FORMAT, colourTarget(composite).format(), name);
+                assertEquals(LightPipelines.TARGET_FORMAT, colourTarget(fill).format(), name);
                 *///?}
             }
         }
+        String name = composite.getLocation().toString();
+        assertTrue(LightPipelines.drawsAgainstMarks(composite) && !LightPipelines.fillsHalf(composite)
+            && !LightPipelines.keepsHalf(composite) && !blended(composite) && !writesAlpha(composite)
+            && depthTest(composite).equals("every pixel, written"), name);
+        //? if >=26.2
+        /*assertEquals(LightPipelines.TARGET_FORMAT, colourTarget(composite).format(), name);*/
         long keeping = LightPipelines.all().stream().filter(LightPipelines::keepsHalf).count();
         assertEquals(DepthGpu.Shading.values().length * DepthGpu.VolumeRead.values().length, keeping,
             "those alone draw into the half target");
+        for (RenderPipeline pipeline : LightPipelines.all()) {
+            if (pipeline.getLocation().getPath().startsWith(VARIANTS) && !LightPipelines.drawsAgainstMarks(pipeline)) {
+                assertEquals("none", depthTest(pipeline), pipeline.getLocation().toString());
+            }
+        }
     }
 
     /**
@@ -137,6 +159,33 @@ class LightPipelinesTest {
         return pipeline.getBlendFunction().isPresent();
         //?} else
         /*return colourTarget(pipeline).blendFunction().isPresent();*/
+    }
+
+    /**
+     * How a pipeline tests depth: "none", "every pixel" or "greater", with whether it writes it, as the marks the half
+     * resolution's passes draw against ask.
+     */
+    private static String depthTest(RenderPipeline pipeline) {
+        //? if <26.1 {
+        String test = switch (pipeline.getDepthTestFunction()) {
+            case NO_DEPTH_TEST -> "none";
+            case LEQUAL_DEPTH_TEST -> "every pixel";
+            case GREATER_DEPTH_TEST -> "greater";
+            default -> pipeline.getDepthTestFunction().toString();
+        };
+        return test.equals("none") ? test : test + (pipeline.isWriteDepth() ? ", written" : ", unwritten");
+        //?} else {
+        /*DepthStencilState state = pipeline.getDepthStencilState();
+        if (state == null) {
+            return "none";
+        }
+        String test = switch (state.depthTest()) {
+            case ALWAYS_PASS -> "every pixel";
+            case GREATER_THAN -> "greater";
+            default -> state.depthTest().toString();
+        };
+        return test + (state.writeDepth() ? ", written" : ", unwritten");
+        *///?}
     }
 
     private static boolean writesAlpha(RenderPipeline pipeline) {
