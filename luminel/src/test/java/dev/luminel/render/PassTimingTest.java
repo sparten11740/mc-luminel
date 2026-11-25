@@ -1,5 +1,6 @@
 package dev.luminel.render;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -36,5 +37,12 @@ class PassTimingTest {
         assertFalse(timing.settles(lapsed), "and no longer settled");
         timing.read(lapsed);
         assertTrue(timing.settles(lapsed + SECOND), "settled again as it is read again");
+    }
+
+    @Test
+    void aStatusBeforeAnyFrameIsTimedSaysToAskAgainWhereReadingStartsTheTimer() {
+        assertEquals("pass not timed yet", new PassTiming(false).notTimedYet("pass"));
+        assertEquals("pass not timed yet: on macOS it is timed for 30 s after each status; ask again",
+            new PassTiming(true).notTimedYet("pass"));
     }
 }

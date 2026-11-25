@@ -11,6 +11,7 @@ import java.util.Locale;
 public final class PassTiming {
     /** How long after its times were last read the pass is still timed on macOS, in nanoseconds. */
     static final long READ_KEEPS_NANOS = 30_000_000_000L;
+    private static final long NANOS_A_SECOND = 1_000_000_000L;
 
     /** The game's: settling on macOS's OpenGL alone. */
     public static final PassTiming GAME = new PassTiming(System.getProperty("os.name", "")
@@ -40,6 +41,16 @@ public final class PassTiming {
     /** Whether the GPU is made to finish everything sent before a pass timed now. */
     public boolean settles(long now) {
         return settlingDriver && reading(now);
+    }
+
+    /**
+     * What the status says of {@code pass} with no frame timed yet, read just now: on a driver timed only while read,
+     * that the read started its timer, so a status asked again soon has times.
+     */
+    public String notTimedYet(String pass) {
+        String untimed = pass + " not timed yet";
+        return settlingDriver ? untimed + ": on macOS it is timed for "
+            + READ_KEEPS_NANOS / NANOS_A_SECOND + " s after each status; ask again" : untimed;
     }
 
     private boolean reading(long now) {

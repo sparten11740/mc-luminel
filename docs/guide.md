@@ -448,8 +448,9 @@ Three commands and a line on the F3 screen say what Luminel made of your lights 
 - The F3 line names the backend, counts the lights drawn of those placed, and for Luminel's own renderer gives what
   its pass costs the GPU each frame (average and worst), how long the processor took to hand the frame to the GPU
   (`draw`: long here while the GPU is fast means the driver made it wait) and what Luminel's work costs the processor.
-  On macOS the pass is timed only while the F3 screen or `/luminel status` is open, and timing it there makes each
-  timed frame wait for the GPU, so a frame rate read with F3 open on a Mac runs a little low.
+  On macOS the pass is timed only while the F3 screen is open, or for 30 seconds after `/luminel status` (so ask
+  twice), and timing it makes each timed frame wait for the GPU, so a frame rate read with F3 open on a Mac runs a
+  little low.
 
 ## 13. A lamp without a block entity
 

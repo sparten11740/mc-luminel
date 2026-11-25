@@ -605,7 +605,7 @@ public final class DepthLights implements Backend {
     public String report() {
         String pass = gpu.clock().report();
         String translucents = gpu.translucentClock().report();
-        return (pass == null ? PassTimes.PASS + " not timed yet" : pass)
+        return (pass == null ? PassTiming.GAME.notTimedYet(PassTimes.PASS) : pass)
             + (translucents == null ? "" : "; " + translucents) + "; draw " + drawCost + "; " + volumes.report()
             + (uploadedGameLight == null ? "" : "; " + uploadedGameLight.report())
             + (uploadedSurfaces == null ? "" : "; " + surfaces.report())
