@@ -152,6 +152,8 @@ public final class DepthLights implements Backend {
     private boolean skyPathOn = true;
     /** Whether a pixel tries only the lights its depth's bin holds of those its tile lists, as players have it. */
     private boolean depthBinsOn = true;
+    /** Whether neighbours in the game light's grids sharing a texel share its read; the play tests read every one. */
+    private boolean texelsShared = true;
     /** The shader the frame last lit was drawn by, for the status; null before any. */
     private DepthGpu.Shading lastShading;
     /** When the first pass shades at half the resolution; the play tests hold it on or off. */
@@ -496,7 +498,7 @@ public final class DepthLights implements Backend {
         int scene = (gameFogOn && !frame.shaderPack() ? LightBlocks.SCENE_FOGGED : 0)
             | (markedParticles ? LightBlocks.SCENE_MARKED : 0) | (faceNormalsOn ? 0 : LightBlocks.NORMALS_REBUILT)
             | (coarseDepth ? LightBlocks.DEPTH_COARSE : 0) | (moonYields ? LightBlocks.MOON_YIELD : 0)
-            | (moonYieldOn ? 0 : LightBlocks.SKY_KEPT);
+            | (moonYieldOn ? 0 : LightBlocks.SKY_KEPT) | (texelsShared ? 0 : LightBlocks.EVERY_TEXEL);
         blocks.writeFrame(frameBlock.clear(), frame.target().width, frame.target().height, count,
             gpu.depthZeroToOne(), gpu.farDepth(), frame.shadows(), scene, frame.modelView(), frame.cameraPos(),
             faceShade(false), faceShade(true), tiled, volumes);
@@ -814,6 +816,14 @@ public final class DepthLights implements Backend {
     /** Whether the bins of depth hold the lights apart, and how many held any in the frame last lit, for the status. */
     public String binsSummary() {
         return (depthBinsOn ? "on, " : "off, ") + tiled.binsHolding() + " of " + DepthBins.COUNT + " holding lights";
+    }
+
+    /**
+     * Has the pass read a texel of the game light's grids once for the blocks sharing it from the next frame, or once
+     * for each block, as before.
+     */
+    public void texelsShared(boolean on) {
+        texelsShared = on;
     }
 
     /**

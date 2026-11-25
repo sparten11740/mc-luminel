@@ -17,13 +17,6 @@ struct LuminelGameLights {
 };
 
 #ifdef LUMINEL_LIGHT_WITHOUT
-// A block's bytes in both grids: x the first's, y the second's.
-vec2 luminelGameLightBytes(ivec3 block) {
-    ivec3 place = luminelGameLightPlace(block);
-    return vec2(luminelGameLightLane(luminelGameLightGridTexel(place.xy), place.z),
-        luminelGameLightLane(luminelGameLightWithoutTexel(place.xy), place.z));
-}
-
 // A block's byte in the second grid alone: a point lit from every side (particle_light.glsl) needs no other.
 float luminelGameLightWithoutByte(ivec3 block) {
     ivec3 place = luminelGameLightPlace(block);

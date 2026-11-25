@@ -1244,7 +1244,8 @@ the build: change the example and its copy together, and the guide's prose with 
   `depth_lights.glsl`, with `light_inputs.glsl` and `depth_lights_inputs.glsl` (the samplers and their texel readers),
   `lighting.glsl` (the maths packs share too), `occlusion.glsl` (the visibility volumes), `game_light_grid.glsl` (where
   a block lies in the game light's grid), `stand_in.glsl` (how lights standing in take their blocks' game light over),
-  `game_light.glsl` (the game's light on a surface, its block's own colour, both grids round a face) and
+  `game_light.glsl` (the game's light on a surface, its block's own colour, both grids round a face, a texel read once
+  for the blocks along x it holds) and
   `light_blocks.glsl` (the uniform blocks). The particle shader, `core/particle.vsh` in each tree, is the game's
   particle vertex shader with `particle_light.glsl` adding the lights to each particle's light, from every side,
   capped at white and none to a particle glowing by its own light, the blocks lights stand in for taken out of it as

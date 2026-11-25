@@ -56,22 +56,21 @@ void luminelFaceAt(vec3 place, vec3 worldNormal, out ivec3 face, out ivec3 acros
 
 // The game's light on a face at a place, as smooth lighting gives it: place in blocks modulo the grid's edge, kept
 // positive, half a block off the surface. Each corner takes its light from the layer of air round the place and the
-// face blends them by where the place lies; xyz the light darkened for solid neighbours, w the darkening.
-vec4 luminelGameLightOnFace(vec3 place, vec3 worldNormal) {
+// face blends them by where the place lies; xyz the light darkened for solid neighbours, w the darkening. everyTexel as
+// luminelGameLightRow's.
+vec4 luminelGameLightOnFace(vec3 place, vec3 worldNormal, bool everyTexel) {
     ivec3 face;
     ivec3 across;
     ivec3 down;
     vec2 along;
     luminelFaceAt(place, worldNormal, face, across, down, along);
-    float own = luminelGameLightByte(face);
-    float before = luminelGameLightByte(face - across);
-    float after = luminelGameLightByte(face + across);
-    float below = luminelGameLightByte(face - down);
-    float above = luminelGameLightByte(face + down);
-    vec4 least = luminelCornerLight(own, before, below, luminelGameLightByte(face - across - down));
-    vec4 acrossCorner = luminelCornerLight(own, after, below, luminelGameLightByte(face + across - down));
-    vec4 downCorner = luminelCornerLight(own, before, above, luminelGameLightByte(face - across + down));
-    vec4 most = luminelCornerLight(own, after, above, luminelGameLightByte(face + across + down));
+    vec3 belowRow = luminelGameLightRow(face - down, across, false, everyTexel);
+    vec3 row = luminelGameLightRow(face, across, false, everyTexel);
+    vec3 aboveRow = luminelGameLightRow(face + down, across, false, everyTexel);
+    vec4 least = luminelCornerLight(row.y, row.x, belowRow.y, belowRow.x);
+    vec4 acrossCorner = luminelCornerLight(row.y, row.z, belowRow.y, belowRow.z);
+    vec4 downCorner = luminelCornerLight(row.y, row.x, aboveRow.y, aboveRow.x);
+    vec4 most = luminelCornerLight(row.y, row.z, aboveRow.y, aboveRow.z);
     return mix(mix(least, acrossCorner, along.x), mix(downCorner, most, along.x), along.y);
 }
 
@@ -93,16 +92,17 @@ vec4 luminelGameLightUnder(vec4 fromGrid, float near, float faceShade, vec3 hang
 // The game's light on a pixel's surface and its shading, for luminelSurface: xyz the light, w the shading for the
 // face's facing (faceShades: the dimension's down and up) and corners. gridPlace is luminelGridPlace of the place
 // LUMINEL_GAME_LIGHT_LIFT off the surface, cameraInGrid the camera's block modulo the grid's edge; hanging, the light
-// where the pixel's light hangs, serves beyond the grid and for a light aboard a ship, whose plot the grid lacks.
+// where the pixel's light hangs, serves beyond the grid and for a light aboard a ship, whose plot the grid lacks;
+// everyTexel as luminelGameLightRow's.
 vec4 luminelGameLightAt(vec3 viewPosition, vec3 worldNormal, vec3 gridPlace, vec3 cameraInGrid, vec3 hanging,
-    bool aboardShip, vec2 faceShades) {
+    bool aboardShip, vec2 faceShades, bool everyTexel) {
     float shade = luminelFaceShade(worldNormal, faceShades.x, faceShades.y);
     float near = luminelGameLightNear(viewPosition);
     if (near <= 0.0 || aboardShip) {
         return vec4(hanging, shade);
     }
     vec3 place = luminelInGrid(gridPlace, cameraInGrid);
-    vec4 onFace = luminelGameLightOnFace(place, worldNormal);
+    vec4 onFace = luminelGameLightOnFace(place, worldNormal, everyTexel);
     return vec4(mix(hanging, onFace.rgb / onFace.a, near), shade * mix(1.0, onFace.a, near));
 }
 
@@ -208,30 +208,19 @@ LuminelCornerLights luminelCornerLights(vec2 own, vec2 beside, vec2 besideToo, v
         luminelLightmapColour(meanRest) * shade, restSkyless);
 }
 
-// A block's bytes in both grids (luminelGameLightBytes), or the first grid's twice where withoutToo is false or the
-// shader reads no second grid (the sky path's).
-vec2 luminelGameLightBytesOf(ivec3 block, bool withoutToo) {
-#ifdef LUMINEL_LIGHT_WITHOUT
-    if (withoutToo) {
-        return luminelGameLightBytes(block);
-    }
-#endif
-    return vec2(luminelGameLightByte(block));
-}
-
 // The sky light level of a block's byte in the second grid (y).
 float luminelRestSkyLevel(vec2 bytes) {
     return bytes.y - floor(bytes.y / 16.0) * 16.0;
 }
 
-// The game's light on a pixel's surface from both grids, each block read once: fromGrid as luminelGameLightAt gives it,
+// The game's light on a pixel's surface from both grids, each texel read once: fromGrid as luminelGameLightAt gives it,
 // and the light with and without the stand-in blocks, darkened for solid neighbours but not the face's facing, so the
 // scene times the second over the first is the pixel as the game would draw it without them; without withoutToo the
 // second grid is not read, both being the first. With skyToo, sky is what the sky's light adds to the second, the
 // lightmap's light at its sky level over its light at none, read only where one of the face's nine blocks holds sky
 // light; else none. Arguments as luminelGameLightAt's; beyond the grid both are the same and no sky's light is known.
 LuminelGameLights luminelStandInLight(vec3 viewPosition, vec3 worldNormal, vec3 gridPlace, vec3 cameraInGrid,
-    vec2 faceShades, bool withoutToo, bool skyToo, out vec3 sky) {
+    vec2 faceShades, bool withoutToo, bool skyToo, bool everyTexel, out vec3 sky) {
     float shade = luminelFaceShade(worldNormal, faceShades.x, faceShades.y);
     float near = luminelGameLightNear(viewPosition);
     sky = vec3(0.0);
@@ -244,15 +233,28 @@ LuminelGameLights luminelStandInLight(vec3 viewPosition, vec3 worldNormal, vec3 
     ivec3 down;
     vec2 along;
     luminelFaceAt(place, worldNormal, face, across, down, along);
-    vec2 own = luminelGameLightBytesOf(face, withoutToo);
-    vec2 before = luminelGameLightBytesOf(face - across, withoutToo);
-    vec2 after = luminelGameLightBytesOf(face + across, withoutToo);
-    vec2 below = luminelGameLightBytesOf(face - down, withoutToo);
-    vec2 above = luminelGameLightBytesOf(face + down, withoutToo);
-    vec2 leastBytes = luminelGameLightBytesOf(face - across - down, withoutToo);
-    vec2 acrossBytes = luminelGameLightBytesOf(face + across - down, withoutToo);
-    vec2 downBytes = luminelGameLightBytesOf(face - across + down, withoutToo);
-    vec2 mostBytes = luminelGameLightBytesOf(face + across + down, withoutToo);
+    vec3 belowRow = luminelGameLightRow(face - down, across, false, everyTexel);
+    vec3 row = luminelGameLightRow(face, across, false, everyTexel);
+    vec3 aboveRow = luminelGameLightRow(face + down, across, false, everyTexel);
+    vec3 belowRest = belowRow;
+    vec3 rowRest = row;
+    vec3 aboveRest = aboveRow;
+#ifdef LUMINEL_LIGHT_WITHOUT
+    if (withoutToo) {
+        belowRest = luminelGameLightRow(face - down, across, true, everyTexel);
+        rowRest = luminelGameLightRow(face, across, true, everyTexel);
+        aboveRest = luminelGameLightRow(face + down, across, true, everyTexel);
+    }
+#endif
+    vec2 own = vec2(row.y, rowRest.y);
+    vec2 before = vec2(row.x, rowRest.x);
+    vec2 after = vec2(row.z, rowRest.z);
+    vec2 below = vec2(belowRow.y, belowRest.y);
+    vec2 above = vec2(aboveRow.y, aboveRest.y);
+    vec2 leastBytes = vec2(belowRow.x, belowRest.x);
+    vec2 acrossBytes = vec2(belowRow.z, belowRest.z);
+    vec2 downBytes = vec2(aboveRow.x, aboveRest.x);
+    vec2 mostBytes = vec2(aboveRow.z, aboveRest.z);
     float skyLevels = luminelRestSkyLevel(own) + luminelRestSkyLevel(before) + luminelRestSkyLevel(after)
         + luminelRestSkyLevel(below) + luminelRestSkyLevel(above) + luminelRestSkyLevel(leastBytes)
         + luminelRestSkyLevel(acrossBytes) + luminelRestSkyLevel(downBytes) + luminelRestSkyLevel(mostBytes);

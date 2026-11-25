@@ -104,6 +104,11 @@ public final class LightBlocks {
      * Such a light's bins reach that far too.
      */
     static final float IN_BLOCK = 2F;
+    /**
+     * The play tests' bit having the pass read every block's texel of the game light's grids, as before neighbours
+     * sharing a texel shared its read; the shader's {@code LUMINEL_EVERY_TEXEL}.
+     */
+    static final int EVERY_TEXEL = 64;
 
     /** Writes each light's entry in the shadows' block, as {@link VisibilityVolumes} does. */
     public interface ShadowEntries {

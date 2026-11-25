@@ -77,6 +77,11 @@ struct Lit {
     float pictureShare;
 };
 
+// Whether the play tests have the pass read every block's texel of the game light's grids (LUMINEL_EVERY_TEXEL).
+bool everyTexel() {
+    return (Frame[1].z & LUMINEL_EVERY_TEXEL) != 0;
+}
+
 // Reads the game's light on a pixel's surface from the grid, once a pixel; each light takes its own from it
 // (luminelGameLightUnder).
 void readGameLight(inout Lit lit, mat4 viewToWorld) {
@@ -85,7 +90,7 @@ void readGameLight(inout Lit lit, mat4 viewToWorld) {
         intBitsToFloat(Frame[6].xyz));
     vec2 faceShades = vec2(intBitsToFloat(Frame[6].w), intBitsToFloat(Frame[7].w));
     lit.fromGrid = luminelGameLightAt(lit.position, worldNormal, gridPlace, intBitsToFloat(Frame[7].xyz), vec3(0.0),
-        false, faceShades);
+        false, faceShades, everyTexel());
     lit.near = luminelGameLightNear(lit.position);
     lit.faceShade = luminelFaceShade(worldNormal, faceShades.x, faceShades.y);
 }
@@ -366,7 +371,7 @@ LuminelGameLights readStandInLight(inout Lit lit, mat4 viewToWorld, bool standIn
     vec2 faceShades = vec2(intBitsToFloat(Frame[6].w), intBitsToFloat(Frame[7].w));
     vec3 sky;
     LuminelGameLights gameLight = luminelStandInLight(lit.position, worldNormal, gridPlace,
-        intBitsToFloat(Frame[7].xyz), faceShades, standIns, skyYields(), sky);
+        intBitsToFloat(Frame[7].xyz), faceShades, standIns, skyYields(), everyTexel(), sky);
     lit.fromGrid = gameLight.fromGrid;
     lit.near = luminelGameLightNear(lit.position);
     lit.faceShade = luminelFaceShade(worldNormal, faceShades.x, faceShades.y);

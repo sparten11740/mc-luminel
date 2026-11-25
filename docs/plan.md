@@ -1232,8 +1232,10 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   keep their light: with 324 light blocks of level 4 in the room, the floor by the camera read 182 12 12 and the far
   end 189 29 25, of the game's 38 35 28.
 
-  A pixel of a stand-in frame with a light standing in among its lights reads the nine blocks of both grids once, each
-  block's two bytes together (`luminelStandInLight`), and a pixel of such a frame shades each of its lights once where
+  A pixel of a stand-in frame with a light standing in among its lights reads the nine blocks of both grids once
+  (`luminelStandInLight`; since 25 November each texel once, the three blocks of a row along x, four to a texel, read
+  as one texel or two, as every pixel reads the first grid, `luminelGameLightRow`), and a pixel of such a frame shades
+  each of its lights once where
   it can (`addStandIns`, since 17 November): what each shows on the surface is summed before it grows by the base it is
   screened into, which is known only once all are shaded, with the sum of the fourth powers and, channel by channel, the
   most any one light shows and the next most. The base is then set from what those standing in delivered undimmed

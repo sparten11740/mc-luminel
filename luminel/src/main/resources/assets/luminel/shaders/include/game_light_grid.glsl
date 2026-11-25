@@ -1,6 +1,6 @@
 // The game's light round the camera as a grid (render.GameLightGrid), the same on every version: where a block's byte
-// lies and what it says. Imported once luminelGameLightGridTexel is defined: not declared here, as Veil fails on a
-// function declared without its body.
+// lies and what it says. Imported once luminelGameLightGridTexel is defined, and luminelGameLightWithoutTexel with
+// LUMINEL_LIGHT_WITHOUT (light_inputs.glsl): not declared here, as Veil fails on a function declared without its body.
 //
 // The grid holds 128 blocks a side round the camera, reused as a torus, a block found by its world coordinates modulo
 // 128: each 16-block section is a 64 by 16 texel rectangle, sections along x side by side and down the texture by z,
@@ -36,6 +36,37 @@ float luminelGameLightLane(vec4 bytes, int lane) {
 float luminelGameLightByte(ivec3 block) {
     ivec3 place = luminelGameLightPlace(block);
     return luminelGameLightLane(luminelGameLightGridTexel(place.xy), place.z);
+}
+
+// A texel of the grid's texture, or of the second grid's, the game's light without the blocks lights stand in for,
+// where without and the shader reads one (LUMINEL_LIGHT_WITHOUT).
+vec4 luminelGridTexel(ivec2 texel, bool without) {
+#ifdef LUMINEL_LIGHT_WITHOUT
+    if (without) {
+        return luminelGameLightWithoutTexel(texel);
+    }
+#endif
+    return luminelGameLightGridTexel(texel);
+}
+
+// The bytes of three blocks in a row, from middle - step to middle + step, of the second grid where without
+// (luminelGridTexel): each texel read once, as a row along x lies in one texel or two, or every block's with
+// everyTexel, as the play tests hold it.
+vec3 luminelGameLightRow(ivec3 middle, ivec3 step, bool without, bool everyTexel) {
+    ivec3 least = luminelGameLightPlace(middle - step);
+    ivec3 centre = luminelGameLightPlace(middle);
+    ivec3 most = luminelGameLightPlace(middle + step);
+    vec4 centreBytes = luminelGridTexel(centre.xy, without);
+    vec4 leastBytes = centreBytes;
+    if (everyTexel || any(notEqual(least.xy, centre.xy))) {
+        leastBytes = luminelGridTexel(least.xy, without);
+    }
+    vec4 mostBytes = centreBytes;
+    if (everyTexel || any(notEqual(most.xy, centre.xy))) {
+        mostBytes = luminelGridTexel(most.xy, without);
+    }
+    return vec3(luminelGameLightLane(leastBytes, least.z), luminelGameLightLane(centreBytes, centre.z),
+        luminelGameLightLane(mostBytes, most.z));
 }
 
 // A place in the grid's blocks, kept positive: place from the camera's block along the world's axes, as
