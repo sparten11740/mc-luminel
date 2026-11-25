@@ -170,6 +170,11 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     private boolean partialWritten;
     /** Whether an entry written this frame names a volume whose cells keep side shares. */
     private boolean wrappingWritten;
+    /**
+     * Whether a clear box reaches into the whole layers of solid blocks beside it, as players have it, or stops at its
+     * clear cells' middles, as the play tests hold it to see the two draw alike.
+     */
+    private boolean intoSolid = true;
 
     /** Volumes worked out by the client's workers, kept by the system's clock. */
     public VisibilityVolumes() {
@@ -1080,9 +1085,10 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
             empty(into, -EVERYWHERE, EVERYWHERE, false, shipEntry);
             return;
         }
-        putCorner(into, offX, offY, offZ, v.clearLeast(), v.solidSides(), false);
+        int solid = intoSolid ? v.solidSides() : 0;
+        putCorner(into, offX, offY, offZ, v.clearLeast(), solid, false);
         into.putFloat(0F);
-        putCorner(into, offX, offY, offZ, v.clearMost(), v.solidSides(), true);
+        putCorner(into, offX, offY, offZ, v.clearMost(), solid, true);
         into.putFloat(0F);
         into.putInt(offX + ORIGIN_BIAS | offY + ORIGIN_BIAS << ORIGIN_BITS | offZ + ORIGIN_BIAS << 2 * ORIGIN_BITS
             | (v.coloured() ? COLOURED : 0) | (v.partial() ? PARTIAL : 0));
@@ -1159,9 +1165,10 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
             .putFloat((float) toCells.m31());
         into.putFloat((float) toCells.m02()).putFloat((float) toCells.m12()).putFloat((float) toCells.m22())
             .putFloat((float) toCells.m32());
-        putCell(into, v.clearLeast(), v.solidSides(), false);
+        int solid = intoSolid ? v.solidSides() : 0;
+        putCell(into, v.clearLeast(), solid, false);
         into.putFloat(0F);
-        putCell(into, v.clearMost(), v.solidSides(), true);
+        putCell(into, v.clearMost(), solid, true);
         into.putFloat(0F);
         into.putInt(v.packedSize()).putInt(v.place()).putInt(v.partial() ? 1 : 0).putInt(0);
         partialWritten |= v.partial();
@@ -1503,6 +1510,14 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         return reused;
     }
 
+    /**
+     * Has each clear box reach into the whole layers of solid blocks beside it from the next frame, as players have
+     * it, or stop at its clear cells' middles.
+     */
+    public void reachIntoSolid(boolean on) {
+        intoSolid = on;
+    }
+
     /** What working out, packing and marking the volumes cost the processor a frame of late, in milliseconds. */
     public double frameMillis() {
         return cost.averageMillis() + maskCost.averageMillis();
@@ -1521,7 +1536,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
             inShips += h.ship.shown == null ? 0 : 1;
             boolean shown = h.lastSeen == frame && h.world.shown != null;
             coloured += shown && h.world.shown.coloured() ? 1 : 0;
-            intoWalls += shown && h.world.shown.solidSides() != 0 ? 1 : 0;
+            intoWalls += shown && intoSolid && h.world.shown.solidSides() != 0 ? 1 : 0;
         }
         return String.format(Locale.ROOT, "volumes %.3f ms avg, %.3f ms worst a frame, %d made, %d held, %d coloured,"
             + " %d clear into solid blocks, %d in ships, %d of %d round the camera masked in %.3f ms avg, %.3f ms"

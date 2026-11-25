@@ -259,8 +259,8 @@ the build: change the example and its copy together, and the guide's prose with 
   listing its checks in play order with their constants beside them; `pad.mjs` is the pad, wall and room they share,
   `run.mjs` the run's options and outcomes. A check is `{name, about, run, smoke, needs, moonWhole}`: `about` is its one
   description, which `--list` prints, and `needs` names what it requires (`drawing`, `own-shading`, `shadows`,
-  `glass-tint`, `own-renderer`, `own-pass`, `own-normals`, `translucents`, `particles`, `hand`, `stand-ins`, `spot-lights`,
-  `after-lights`,
+  `glass-tint`, `volumes`, `own-renderer`, `own-pass`, `own-normals`, `translucents`, `particles`, `hand`,
+  `stand-ins`, `spot-lights`, `after-lights`,
   `sable`, `create`, `shader-pack`, `no-pack`, `contract`, `pack-bloom`), judged from one `luminel:status` read as it
   starts.
   The first unmet need skips the check, saying why, but for a backend drawing: its absence fails a plain run, where
@@ -384,6 +384,10 @@ the build: change the example and its copy together, and the guide's prose with 
 - `glow-fog`: a mod's glow, four squares drawn as the frame's quads, through the same water, blindness and noon fog as
   `game-fog`'s pool, by the same bars; it fails under `--game-fog off` too, the quads then drawn unfogged (on 1.21.11
   at noon +93 far against +83 near, where fogged it reads +29 against +82).
+- `clear-box` reads its seven lights and strip over the pad, beside the wall, from over the pad's centre, with
+  `luminel:clearbox off` and `on` in turn: every box reaches into solid blocks (8 of 8 on 1.21.11) and none of the
+  1196 by 864 pixels read differs, the lights moving 83% of them; on a build without the boxes reaching into solid
+  blocks the status counts none, and it fails.
 - `walls` and `mounted` are skipped where `shadows=false` (a pack drawing the lights itself, `--backend none`). The spot
   east of the wall reads dimmer for no fault of the light's (+29 against +50 on 1.21.11, reach 16), so it is held to
   15. `mounted` (reach 8) reads +55 under the strip and +56 beside the lamp. Shadows counting a light's own block, as
@@ -843,6 +847,9 @@ the build: change the example and its copy together, and the guide's prose with 
   having a pixel try only the lights both its tile and its depth's bin hold, as players have it, or every light its
   tile lists, every bin holding every light, as before the bins; `luminel:texels once|each`, reading a texel of the
   game light's grids once for the blocks along x it holds, as players have it, or once for each block;
+  `luminel:clearbox on|off`, having each light's clear box reach into the whole layers of solid blocks beside it, so the
+  places read off their faces are seen whole unread, as players have it, or stop at its clear cells' middles, as
+  before;
   `luminel:smooth on|off`, easing the script's lights between ticks or drawing each as
   set; `luminel:pose ship <x,y,z>|none`, having the script's lights follow, from the next frame, the pose of the Sable
   ship whose plot holds that place, in its plot's coordinates, as a mod's own pose may, or no pose (`ShipPose`);

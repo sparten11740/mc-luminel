@@ -384,6 +384,14 @@ public final class PlayTestCommands {
                 + " be seen to draw alike")
             .field("setting", "once or each, as asked")
             .example("luminel:texels each"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("clearbox", commands::clearBox)
+            .group(HELP_GROUP)
+            .keyword("setting", ON, OFF)
+            .help("from the next frame has each light's clear box in Luminel's own renderer reach into a whole layer"
+                + " of solid blocks beside it, so the places read off their faces are seen whole unread, as players"
+                + " have it, or stop at its clear cells' middles, as before, so that the two can be seen to draw alike")
+            .field("setting", "on or off, as asked")
+            .example("luminel:clearbox off"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("halfres", commands::halfResolution)
             .group(HELP_GROUP)
             .keyword("setting", ON, OFF, AUTO)
@@ -851,6 +859,13 @@ public final class PlayTestCommands {
         boolean once = args.word("setting").equals(ONCE);
         client.depthLights().texelsShared(once);
         return Result.ok(new Fields().put("setting", once ? ONCE : EACH));
+    }
+
+    /** What luminel:clearbox answers: clear boxes reach into the solid blocks beside them, or stop at clear cells. */
+    private Result clearBox(CommandContext context, Args args) {
+        boolean on = args.word("setting").equals(ON);
+        client.depthLights().clearBoxesIntoSolid(on);
+        return Result.ok(new Fields().put("setting", on ? ON : OFF));
     }
 
     /** What luminel:quadpull answers: mods' quads are drawn a hair nearer than they lie, or where they lie. */

@@ -79,6 +79,8 @@ const NEEDS = {
     (status) => `backend ${status.backend}, shader pack ${status.shader_pack}`),
   "own-normals": need((status) => status.backend === OWN_RENDERER,
     "only Luminel's own renderer rebuilds a surface's normal from the depth", (status) => `backend ${status.backend}`),
+  volumes: need((status) => status.backend === OWN_RENDERER && status.shadows === true,
+    "only Luminel's own renderer reads the lights' visibility volumes", (status) => `backend ${status.backend}`),
   "glass-tint": need((status) => status.backend === OWN_RENDERER && status.shadows === true,
     "glass tints only the shadows of Luminel's own renderer", (status) => `backend ${status.backend}`),
   translucents: need((status) => status.translucents === true,

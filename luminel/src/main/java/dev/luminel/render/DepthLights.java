@@ -813,6 +813,14 @@ public final class DepthLights implements Backend {
         tiled.holdBinsWhole(!on);
     }
 
+    /**
+     * Has each light's clear box reach into the whole layers of solid blocks beside it from the next frame, as
+     * players have it, or stop at its clear cells' middles.
+     */
+    public void clearBoxesIntoSolid(boolean on) {
+        volumes.reachIntoSolid(on);
+    }
+
     /** Whether the bins of depth hold the lights apart, and how many held any in the frame last lit, for the status. */
     public String binsSummary() {
         return (depthBinsOn ? "on, " : "off, ") + tiled.binsHolding() + " of " + DepthBins.COUNT + " holding lights";

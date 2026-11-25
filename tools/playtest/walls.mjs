@@ -2,9 +2,9 @@
 // light through stained glass, beside it and standing in behind it, and past slabs, stairs, doors and trapdoors.
 import { must, mustAll, send } from "../blockpilot.mjs";
 import {
-  addLight, buildRoom, CAMERA_HEIGHT, change, faceTheWall, fillBlocks, holds, layPad, LIGHT_HEIGHT, LIT, onPad, over,
-  photograph, pos, read, readPoints, ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE, SPOT, STILL, SURFACE, tint, wallBlocks,
-  WALL_EAST, WALL_HALF, WALL_HIGH,
+  addLight, buildRoom, CAMERA_HEIGHT, change, faceTheWall, fillBlocks, holds, layPad, LIGHT_HEIGHT, LIGHT_REACH,
+  litShare, LIT, onPad, over, photograph, pos, read, readPicture, readPoints, ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE,
+  SPOT, STILL, stillApart, SURFACE, tint, wallBlocks, WALL_EAST, WALL_HALF, WALL_HIGH,
 } from "./pad.mjs";
 import { expect, RUN, skip } from "./run.mjs";
 
@@ -325,6 +325,68 @@ function checkWalls(node, start) {
   } finally {
     send(node, `?server fill ${wallBlocks(centre)} minecraft:air`);
   }
+}
+
+// The clear box: lights over the pad, east and west of the wall, none reaching round the camera over the pad's
+// centre, a strip lying on the pad standing in among them; their places from the centre, east and south, in blocks, and
+// colours; the frames read at each setting, the part of the frame read, the least share of it holding still in every
+// frame and the least the lights move from the frame without them.
+const CLEAR_PLACES = [[-4, -4], [-4, 0], [-4, 4], [-1, -3], [-1, 3], [3, -3], [3, 3]];
+const CLEAR_COLOURS = ["ff3030", "30ff60", "3050ff", "ffd030", "30ffff", "ff40ff"];
+const CLEAR_READS = 2;
+const CLEAR_CROP = "0.15,0.05,0.85,0.95";
+const CLEAR_STILL = 0.5;
+const CLEAR_LIT_SHARE = 0.05;
+
+// Lights with shadows over the pad and the wall, seen from over the pad's centre: with each light's clear box reaching
+// into the pad and the wall beside it, the frame reads as with the boxes held to their clear cells, pixel by pixel, at
+// full and half the resolution, and the status says every light's box reaches into them.
+function checkClearBox(node, start) {
+  const centre = layPad(node, start);
+  try {
+    fillBlocks(node, wallBlocks(centre), "gray_concrete");
+    must(node, `camera at ${pos(over(centre, CAMERA_HEIGHT))} look ${pos(onPad(centre, 0, 0.001))}; wait ${SETTLE}`);
+    const unlit = clearBoxPicture(node, "on").picture;
+    const lights = CLEAR_PLACES.map(([east, south], at) =>
+      addLight(`clear${at}`, over(onPad(centre, east, south), LIGHT_HEIGHT), CLEAR_COLOURS[at % CLEAR_COLOURS.length]));
+    lights.push(`luminel:light add clearstrip ${pos(over(onPad(centre, -2, 1), 1 / 32))} `
+      + `${pos(over(onPad(centre, 0, 1), 1 / 32))} colour=60c8ff reach=${LIGHT_REACH} facing=0,1,0 standin=on`);
+    must(node, lights.join("; "));
+    for (const half of ["off", "on"]) {
+      send(node, `luminel:halfres ${half}`);
+      const frames = { off: [], on: [] };
+      for (let at = 0; at < CLEAR_READS; at++) {
+        frames.off.push(clearBoxPicture(node, "off"));
+        frames.on.push(clearBoxPicture(node, "on"));
+      }
+      const pictures = (setting) => frames[setting].map((frame) => frame.picture);
+      const compared = stillApart(pictures("off"), pictures("on"));
+      const lit = litShare(unlit, pictures("on")[0]);
+      const into = Math.min(...frames.on.map((frame) => frame.into));
+      const held = into >= lights.length && compared.apart === 0 && compared.still >= CLEAR_STILL
+        && lit >= CLEAR_LIT_SHARE;
+      expect(held, `at ${half === "on" ? "half" : "full"} resolution, every light's clear box reaches into the pad and`
+        + " the wall beside it, and the frame reads as with the boxes held to their clear cells, pixel by pixel",
+      `${frames.on.map((frame) => frame.into).join("/")} of ${lights.length} boxes into solid blocks; of the `
+        + `${(compared.still * 100).toFixed(1)}% of pixels holding still in both's frames, ${compared.apart} differ, `
+        + `by ${compared.most} at most; the lights move ${(lit * 100).toFixed(0)}% of ${compared.width} by `
+        + compared.height);
+    }
+  } finally {
+    send(node, "?luminel:light clear; ?luminel:clearbox on; ?luminel:halfres auto; ?camera reset");
+    send(node, `?server fill ${wallBlocks(centre)} minecraft:air`);
+  }
+}
+
+/**
+ * The frame's middle once the clear boxes are set so and the picture has settled, and how many lights' boxes the
+ * status says reach into solid blocks (NaN where it says none).
+ */
+function clearBoxPicture(node, setting) {
+  const steps = `luminel:clearbox ${setting}; wait ${SETTLE}; screenshot 1280 hud=off crop=${CLEAR_CROP}`;
+  const { file } = must(node, steps);
+  const pass = must(node, "luminel:status").pass ?? "";
+  return { picture: readPicture(file), into: Number(/(\d+) clear into solid blocks/.exec(pass)?.[1]) };
 }
 
 function checkMounted(node, start) {
@@ -1190,6 +1252,9 @@ export const CHECKS = [
     about: "a wall keeps a light off the pad behind it, unless shadows are off" },
   { name: "mounted", needs: ["drawing", "shadows"], run: checkMounted,
     about: "a strip on a wall's face and a light inside a lamp block light round them" },
+  { name: "clear-box", needs: ["drawing", "volumes"], run: checkClearBox,
+    about: "lights' clear boxes reaching into the pad and a wall beside them draw the frame as held to their clear"
+      + " cells, pixel by pixel" },
   { name: "glass-tint", needs: ["drawing", "glass-tint"], run: checkGlassTint,
     about: "a white light behind red glass or panes lights the pad beyond red; clear glass passes, tinted stops it" },
   { name: "glass-strip", needs: ["drawing", "glass-tint"], moonWhole: true, run: checkGlassStrip,
