@@ -258,7 +258,7 @@ the build: change the example and its copy together, and the guide's prose with 
   listing its checks in play order with their constants beside them; `pad.mjs` is the pad, wall and room they share,
   `run.mjs` the run's options and outcomes. A check is `{name, about, run, smoke, needs, moonWhole}`: `about` is its one
   description, which `--list` prints, and `needs` names what it requires (`drawing`, `own-shading`, `shadows`,
-  `glass-tint`, `own-renderer`, `bins`, `own-normals`, `translucents`, `particles`, `hand`, `stand-ins`, `spot-lights`,
+  `glass-tint`, `own-renderer`, `own-pass`, `own-normals`, `translucents`, `particles`, `hand`, `stand-ins`, `spot-lights`,
   `after-lights`,
   `sable`, `create`, `shader-pack`, `no-pack`, `contract`, `pack-bloom`), judged from one `luminel:status` read as it
   starts.
@@ -618,6 +618,12 @@ the build: change the example and its copy together, and the guide's prose with 
   apart in any, every pixel still. With each light's bins stopping two blocks short of each end of its reach, a build
   not kept, 107 to 221 pixels read 1 apart, the last two blocks of a reach giving a pixel at most a level, and it
   fails.
+- `texels` reads the middle of the frame pixel by pixel as `z-bins` does, twice with every block's texel of the game
+  light's grids read (`luminel:texels each`) and twice with a texel read once for the blocks along x it holds, in turn,
+  at full and half the resolution: a red and a blue point and a run whose colour runs over the pad 3 to 8 blocks before
+  a camera 4 over its south edge, a white pillar, slabs, stairs, a lectern and red panes, then a strip told to stand in
+  over no light block, whose game light would flicker from frame to frame, under the moon (`sky`, `stand-in`) and in
+  the dark box (`plain`, `stand-in`).
 - `ship-light`: without the placement of lights aboard, the light lies 20 million blocks out and nothing is drawn (+0).
   `ship-cabin`: the floor +77 under the light posed by the ship and given in its plot (+196 before the falloff of 19
   November, when a posed light not known to be aboard read +77). `ship-roof`: the pad under the table 0, past its edge
@@ -833,7 +839,8 @@ the build: change the example and its copy together, and the guide's prose with 
   it, or keeping it whole on the same path, its sky part zeroed; `luminel:skypath auto|standin`, drawing a frame the
   sky path draws by it, as players have it, or by the stand-in shader, as before that path; `luminel:zbins on|off`,
   having a pixel try only the lights both its tile and its depth's bin hold, as players have it, or every light its
-  tile lists, every bin holding every light, as before the bins;
+  tile lists, every bin holding every light, as before the bins; `luminel:texels once|each`, reading a texel of the
+  game light's grids once for the blocks along x it holds, as players have it, or once for each block;
   `luminel:smooth on|off`, easing the script's lights between ticks or drawing each as
   set; `luminel:pose ship <x,y,z>|none`, having the script's lights follow, from the next frame, the pose of the Sable
   ship whose plot holds that place, in its plot's coordinates, as a mod's own pose may, or no pose (`ShipPose`);

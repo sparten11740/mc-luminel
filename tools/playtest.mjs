@@ -74,8 +74,8 @@ const NEEDS = {
     (status) => `backend ${status.backend}, shadows ${status.shadows}`),
   "own-renderer": need((status) => status.backend === OWN_RENDERER,
     "only Luminel's own renderer leaves out the lights past the screen", (status) => `backend ${status.backend}`),
-  bins: need((status) => status.backend === OWN_RENDERER && !status.shader_pack,
-    "only Luminel's own renderer sorts the lights into depth bins, played outside a pack, whose shaders it names",
+  "own-pass": need((status) => status.backend === OWN_RENDERER && !status.shader_pack,
+    "only Luminel's own renderer draws the pass whose shaders the check names, played outside a pack",
     (status) => `backend ${status.backend}, shader pack ${status.shader_pack}`),
   "own-normals": need((status) => status.backend === OWN_RENDERER,
     "only Luminel's own renderer rebuilds a surface's normal from the depth", (status) => `backend ${status.backend}`),
@@ -235,8 +235,8 @@ function awaitHeld(node, backend) {
  * Puts everything back as every check starts: no test lights, glow or overlay, the backend as the run asks, lights
  * drawn under a shader pack, shadows on, ships' shadows, the game's fog, the surface grid, block faces' normals and
  * the sky's yield as the run asks (the moon's light whole for a check that asks it), the sky path, the depth bins, the
- * depth read as it is, translucents, particles and the hand lit, smoothing on, the player's own camera and the player
- * where they joined, at midnight.
+ * game light's texels read once for the blocks sharing them, the depth read as it is, translucents, particles and the
+ * hand lit, smoothing on, the player's own camera and the player where they joined, at midnight.
  */
 function backToStart(node, [x, y, z], backend, moonWhole) {
   send(node, "?luminel:light clear; ?luminel:glow off; ?cmd luminel debug off; ?camera reset");
@@ -247,6 +247,7 @@ function backToStart(node, [x, y, z], backend, moonWhole) {
     + `luminel:smooth on; `
     + `luminel:facenormals ${RUN.faceNormals}; luminel:coarsedepth off; luminel:halfres ${RUN.halfRes}; `
     + `luminel:moonyield ${moonWhole ? "off" : RUN.moonYield}; luminel:skypath auto; luminel:zbins on; `
+    + `luminel:texels once; `
     + `server tp @p ${x} ${y} ${z} 0 0; wait 5t`);
 }
 

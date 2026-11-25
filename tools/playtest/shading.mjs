@@ -8,8 +8,9 @@ import { minecraftAtLeast } from "../nodes.mjs";
 import { loadingResources, testPackFolder, writePackMeta } from "./light-files.mjs";
 import { renderDistance } from "./packs.mjs";
 import {
-  addLight, buildRoom, CAMERA_HEIGHT, change, fillBlocks, layPad, layPatch, LIGHT_HEIGHT, LIT, onPad, over, PAD_HALF,
-  photograph, pos, read, readPicture, readPoints, ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE, STILL, SURFACE, tint,
+  addLight, buildRoom, CAMERA_HEIGHT, change, fillBlocks, gateScene, layPad, layPatch, letTheSkyIn, LIGHT_HEIGHT, LIT,
+  litShare, onPad, over, PAD_HALF, photograph, pos, read, readPicture, readPoints, ROOM_CAMERA_HEIGHT, ROOM_HALF,
+  SETTLE, shutTheSky, STILL, stillApart, STRIP_BLOCK_LIGHT, SURFACE, tint, untilDark,
 } from "./pad.mjs";
 import { expect, loggedSince, logMark, RUN, skip } from "./run.mjs";
 
@@ -137,6 +138,20 @@ const LAYERS_BY_TEXTURE = "26.1";
 const STATE_BY_ID = "26.3";
 // What the game logs where it cannot read a summoned entity's data, leaving it unset: a block display then holds air.
 const DATA_REFUSED = "Serialization errors";
+// The texels check: the camera this high over its patch's south edge, looking at the patch this far north of it, and
+// the player this far south of the dark box's camera, in blocks; the middle of the frame read so many times each with
+// every texel of the game light's grids read once a block and once for the blocks sharing it, in turn; the least share
+// of its pixels that must hold still in every frame each way, of which none may differ from one way to the other, and
+// the least share the lights must move; how long the strip standing in is, over no light block, whose game light
+// would flicker from frame to frame.
+const TEXELS_HIGH = 4;
+const TEXELS_AHEAD = 6;
+const TEXELS_PLAYER_SOUTH = 10;
+const TEXELS_CROP = "0.25,0.1,0.75,0.9";
+const TEXELS_READS = 2;
+const TEXELS_STILL = 0.5;
+const TEXELS_LIT_SHARE = 0.05;
+const TEXELS_STRIP = 5;
 
 /**
  * A blue lamp in a closed room of red wool, east of the start: how much bluer the floor under it turns, and its
@@ -569,6 +584,106 @@ function checkGlowFog(node, start) {
       + `+${clear}, +${dimmed}, ${hidden}; noon near +${near}, from ${far} blocks +${edge}`);
 }
 
+/**
+ * Draws a scene of blocks facing every way round its lights with every texel of the game light's grids read once a
+ * block and once for the blocks sharing it, under the moon and in the dark, with and without a light standing in, at
+ * full and half the resolution: sharing a texel's read moves no pixel holding still both ways.
+ */
+function checkTexels(node, start) {
+  const moonlit = layPad(node, start);
+  texelsJudged(node, moonlit, "under the moon", ["sky", "stand-in"]);
+  const scene = gateScene(start);
+  const [x, , z] = scene.camera;
+  const dark = [Math.floor(x) + 0.5, scene.floor, Math.floor(z) - PAD_HALF + 0.5];
+  try {
+    shutTheSky(node, scene);
+    layPatch(node, dark, PAD_HALF, "white_concrete");
+    must(node, `server tp @p ${x} ${scene.floor} ${z + TEXELS_PLAYER_SOUTH}; ${texelsCamera(dark)}; `
+      + addLight("dark", over(dark, LIGHT_HEIGHT), "ffffff"));
+    const sky = untilDark(node);
+    expect(sky.startsWith("no sky"), "the dark box shuts the sky out of the game light's window", sky);
+    texelsJudged(node, dark, "in the dark", ["plain", "stand-in"]);
+  } finally {
+    letTheSkyIn(node, scene);
+    const [px, py, pz] = dark.map(Math.floor);
+    send(node, `?server fill ${px - PAD_HALF} ${py - 1} ${pz - PAD_HALF} ${px + PAD_HALF} ${py - 1} ${pz + PAD_HALF} `
+      + "minecraft:grass_block");
+    send(node, `?server tp @p ${start.join(" ")}`);
+  }
+}
+
+/**
+ * Builds the texels scene round the centre of a white patch and reads it with every texel read once a block and once
+ * for the blocks sharing it, without and then with a light standing in, each drawn by the shader named; the blocks and
+ * lights taken away after.
+ */
+function texelsJudged(node, centre, where, shaders) {
+  const [x, y, z] = centre.map(Math.floor);
+  const blocks = [[`${x + 1} ${y} ${z - 1} ${x + 1} ${y + 1} ${z - 1}`, "white_concrete"],
+    [`${x - 3} ${y} ${z + 4} ${x + 3} ${y} ${z + 4}`, "smooth_quartz_slab[type=bottom]"],
+    [`${x - 3} ${y} ${z} ${x - 3} ${y} ${z}`, "stone_stairs[facing=east]"],
+    [`${x + 4} ${y} ${z - 1} ${x + 4} ${y} ${z - 1}`, "lectern[facing=south]"],
+    [`${x - 5} ${y} ${z - 2} ${x - 5} ${y + 2} ${z - 2}`, "red_stained_glass_pane"]];
+  try {
+    blocks.forEach(([corners, block]) => fillBlocks(node, corners, block));
+    send(node, "?luminel:light clear");
+    must(node, `${texelsCamera(centre)}; wait ${SETTLE}`);
+    const unlit = texelsPicture(node, "once").picture;
+    must(node, [addLight("red", over(onPad(centre, -2, -1), LIGHT_HEIGHT), "ff3030"),
+      addLight("blue", over(onPad(centre, 2, 1), LIGHT_HEIGHT), "3050ff"),
+      `luminel:light add run ${pos(over(onPad(centre, -2, -3.5), 3 * SURFACE))} `
+        + `${pos(over(onPad(centre, 2, -3.5), 3 * SURFACE))} colour=ff3030 endcolour=3050ff reach=6 facing=0,1,0`]
+      .join("; "));
+    texelsRead(node, `${where}, ${shaders[0]}`, shaders[0], unlit);
+    must(node, `luminel:light add standing ${pos([x - 2, y + 1 / 32, z + 2.5])} `
+      + `${pos([x - 2 + TEXELS_STRIP, y + 1 / 32, z + 2.5])} colour=60c8ff reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 `
+      + "standin=on");
+    texelsRead(node, `${where}, a light standing in`, shaders[1], unlit);
+  } finally {
+    send(node, "?luminel:light clear; ?luminel:texels once; ?luminel:halfres auto; ?camera reset");
+    blocks.forEach(([corners]) => send(node, `?server fill ${corners} minecraft:air`));
+  }
+}
+
+/** The step putting the camera over the patch's south edge, looking down at the patch north of it. */
+function texelsCamera(centre) {
+  const edge = PAD_HALF + 0.4;
+  return `camera at ${pos(over(onPad(centre, 0, edge), TEXELS_HIGH))} `
+    + `look ${pos(onPad(centre, 0, edge - TEXELS_AHEAD))}`;
+}
+
+/**
+ * Reads the frame with every texel read once a block and once for the blocks sharing it in turn, at full and half the
+ * resolution, and holds the two alike, pixel by pixel, each drawn by the shader named: unlit, the frame without the
+ * lights.
+ */
+function texelsRead(node, scene, shader, unlit) {
+  for (const half of ["off", "on"]) {
+    send(node, `luminel:halfres ${half}`);
+    const frames = { each: [], once: [] };
+    for (let at = 0; at < TEXELS_READS; at++) {
+      frames.each.push(texelsPicture(node, "each"));
+      frames.once.push(texelsPicture(node, "once"));
+    }
+    const pictures = (setting) => frames[setting].map((frame) => frame.picture);
+    const compared = stillApart(pictures("each"), pictures("once"));
+    const lit = litShare(unlit, pictures("once")[0]);
+    const drawn = [...new Set([...frames.each, ...frames.once].map((frame) => frame.shader))].join("/");
+    expect(drawn === shader && compared.apart === 0 && compared.still >= TEXELS_STILL && lit >= TEXELS_LIT_SHARE,
+      `${scene}, at ${half === "on" ? "half" : "full"} resolution, a texel of the game light's grids read once for the`
+        + " blocks sharing it draws the frame as read once a block, pixel by pixel",
+      `drawn by ${drawn}; of the ${(compared.still * 100).toFixed(1)}% of pixels holding still each way, `
+        + `${compared.apart} differ, by ${compared.most} at most; the lights move ${(lit * 100).toFixed(0)}% of `
+        + `${compared.width} by ${compared.height}`);
+  }
+}
+
+/** The middle of the frame once the texels are read so and the picture has settled, and the status's shader. */
+function texelsPicture(node, setting) {
+  const { file } = must(node, `luminel:texels ${setting}; wait ${SETTLE}; screenshot 1280 hud=off crop=${TEXELS_CROP}`);
+  return { picture: readPicture(file), shader: must(node, "luminel:status").shader };
+}
+
 export const CHECKS = [
   { name: "overlap", needs: ["drawing", "own-shading"], run: checkOverlap,
     about: "overlapping lights share the headroom the surface has left rather than clip to white" },
@@ -596,4 +711,7 @@ export const CHECKS = [
     about: "the game's own fog thins a pool with the surface under it: water, blindness, the render distance's edge" },
   { name: "glow-fog", needs: ["drawing", "after-lights", "own-shading"], run: checkGlowFog,
     about: "the game's own fog thins a mod's glow, drawn as quads after the lights, as it thins a pool" },
+  { name: "texels", needs: ["drawing", "own-pass"], run: checkTexels,
+    about: "a texel of the game light's grids read once for the blocks sharing it draws the frame as read once a"
+      + " block, pixel by pixel, under the moon and in the dark, with and without a light standing in" },
 ];

@@ -291,7 +291,7 @@ export const CHECKS = [
     about: "a light in sight is drawn before more lights than the cap out of sight" },
   { name: "screen", smoke: true, needs: ["drawing", "own-renderer"], run: checkScreen,
     about: "the screen is read from the projection the level is drawn through, a light wholly past its side left out" },
-  { name: "z-bins", needs: ["drawing", "bins"], run: checkBins,
+  { name: "z-bins", needs: ["drawing", "own-pass"], run: checkBins,
     about: "a scene of lights at every depth, drawn by each pixel's depth bin, reads as every light its tile lists"
       + " drew, pixel by pixel, under the moon and in the dark, with and without a light standing in" },
   { name: "debug", needs: ["drawing"], run: checkDebug,

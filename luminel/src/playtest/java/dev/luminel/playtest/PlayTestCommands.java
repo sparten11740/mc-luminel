@@ -54,6 +54,9 @@ public final class PlayTestCommands {
     private static final String AUTO = "auto";
     /** The setting holding a frame the sky path would draw to the stand-in shader. */
     private static final String STAND_IN = "standin";
+    /** The settings reading a texel of the game light's grids once for the blocks sharing it, or once for each. */
+    private static final String ONCE = "once";
+    private static final String EACH = "each";
     /** The prefix of the names a grid's lights are placed by: grid0, grid1, ... */
     private static final String GRID_NAME = "grid";
     /** The words that draw the lights under a shader pack, or leave them out under one. */
@@ -373,6 +376,14 @@ public final class PlayTestCommands {
                 + " light, as before the bins, so that the two can be seen to draw alike")
             .field("setting", "on or off, as asked")
             .example("luminel:zbins off"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("texels", commands::texels)
+            .group(HELP_GROUP)
+            .keyword("setting", ONCE, EACH)
+            .help("from the next frame has Luminel's own renderer read a texel of the game light's grids once for"
+                + " the blocks sharing it, as players have it, or once for each block, as before, so that the two can"
+                + " be seen to draw alike")
+            .field("setting", "once or each, as asked")
+            .example("luminel:texels each"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("halfres", commands::halfResolution)
             .group(HELP_GROUP)
             .keyword("setting", ON, OFF, AUTO)
@@ -833,6 +844,13 @@ public final class PlayTestCommands {
         boolean on = args.word("setting").equals(ON);
         client.depthLights().depthBins(on);
         return Result.ok(new Fields().put("setting", on ? ON : OFF));
+    }
+
+    /** What luminel:texels answers: a texel of the game light's grids is read once for its blocks, or once each. */
+    private Result texels(CommandContext context, Args args) {
+        boolean once = args.word("setting").equals(ONCE);
+        client.depthLights().texelsShared(once);
+        return Result.ok(new Fields().put("setting", once ? ONCE : EACH));
     }
 
     /** What luminel:quadpull answers: mods' quads are drawn a hair nearer than they lie, or where they lie. */
