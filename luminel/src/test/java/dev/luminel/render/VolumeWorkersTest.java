@@ -1,0 +1,333 @@
+package dev.luminel.render;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.luminel.lights.DrawnLight;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.world.phys.Vec3;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The visibility volumes and the mask's planes worked out on workers: the same, texel for texel, as worked out at once;
+ * work for a light that moved or went dropped, uncounted, whether given up before it ran or done before the light moved
+ * on; no more jobs in hand than the workers take; the mask marked in a copy that takes its place, emptied where the
+ * window moved meanwhile; and the copy of the grid a job reads kept as it was copied.
+ */
+class VolumeWorkersTest {
+    /** The camera, in the middle of a block, so the camera's block is (100, 64, -200). */
+    private static final Vec3 CAMERA = new Vec3(100.5, 64.5, -199.5);
+    /** A bottom slab's boxes, in sixteenths. */
+    private static final byte[] SLAB = {0, 0, 0, 16, 8, 16};
+    /** Red stained glass's tint. */
+    private static final int RED_GLASS = GlassTints.tint(new float[] {0.6F, 0.2F, 0.2F, 0.46F, 0F});
+    /** The most frames the threads' test waits for its volumes, each a millisecond apart. */
+    private static final int MOST_FRAMES = 5000;
+    /** Where a light's entry holds its rectangle's place, in bytes. */
+    private static final int PLACE = 40;
+
+    private long now;
+    private final HeldJobs jobs = new HeldJobs();
+
+    @Test
+    void volumesWorkedOutByThreadsAreTheSameTexelForTexelAsWorkedOutAtOnce() throws InterruptedException {
+        List<DrawnLight> lights = new ArrayList<>();
+        for (int i = 0; i < 24; i++) {
+            lights.add(Lamp.point(92.5 + i % 6 * 3, 65.5 + i % 3, -206.5 + i / 6 * 4, 6 + i % 4 * 2));
+        }
+        lights.add(Lamp.strip(99, 64.03, -197.5, 103, 64.03, -197.5, 8, 0, 1, 0));
+        Map<DrawnLight, byte[]> atOnce = settled(new VisibilityVolumes(() -> now), lights);
+        VisibilityVolumes threaded = new VisibilityVolumes(() -> now, Workers.shared());
+        Map<DrawnLight, byte[]> onThreads = settled(threaded, lights);
+        assertTrue(Workers.shared().threads() >= 1, "on threads");
+        for (DrawnLight light : lights) {
+            assertArrayEquals(atOnce.get(light), onThreads.get(light), "light at " + light.x1() + ", " + light.z1());
+        }
+    }
+
+    @Test
+    void workForALightThatMovedOrWentIsDroppedAndNotCounted() {
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now, jobs.workers(Integer.MAX_VALUE));
+        OcclusionGrid grid = grid();
+        Lamp moving = Lamp.point(100.5, 70.5, -199.5, 8);
+        jobs.holding = true;
+        volumes.frame(grid, List.of(moving), CAMERA);
+        moving.shift = 1;
+        volumes.frame(grid, List.of(moving), CAMERA);
+        jobs.letGo();
+        volumes.frame(grid, List.of(moving), CAMERA);
+        assertEquals(1, volumes.made(), "the work for where it was dropped, that for where it is shown");
+        assertFalse(volumes.waiting(moving));
+        moving.shift = 2;
+        jobs.holding = true;
+        volumes.frame(grid, List.of(moving), CAMERA);
+        jobs.letGo();
+        moving.shift = 3;
+        jobs.holding = true;
+        volumes.frame(grid, List.of(moving), CAMERA);
+        assertEquals(1, volumes.made(), "the work done for where it was before it moved on, dropped as taken back");
+        jobs.letGo();
+        volumes.frame(grid, List.of(moving), CAMERA);
+        assertEquals(2, volumes.made(), "that for where it is shown");
+        jobs.holding = true;
+        Lamp gone = Lamp.point(95.5, 70.5, -199.5, 8);
+        volumes.frame(grid, List.of(moving, gone), CAMERA);
+        volumes.frame(grid(), List.of(), CAMERA);
+        jobs.letGo();
+        volumes.frame(grid, List.of(), CAMERA);
+        assertEquals(2, volumes.made(), "the work for a light gone with its grid dropped");
+    }
+
+    @Test
+    void noMoreJobsAreInHandThanTheWorkersTake() {
+        int hands = 4;
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now, jobs.workers(hands));
+        OcclusionGrid grid = grid();
+        List<DrawnLight> lights = new ArrayList<>();
+        for (int i = 0; i < 20; i++) {
+            lights.add(Lamp.point(90.5 + i % 5 * 4, 66.5, -205.5 + i / 5 * 4, 6));
+        }
+        jobs.holding = true;
+        volumes.frame(grid, lights, CAMERA);
+        assertEquals(hands, jobs.waiting(), "as many handed over as the workers take");
+        volumes.frame(grid, lights, CAMERA);
+        assertEquals(hands, jobs.waiting(), "none more while those are in hand");
+        assertTrue(volumes.report().contains("20 at work"), volumes.report());
+        jobs.letGo();
+        jobs.holding = true;
+        volumes.frame(grid, lights, CAMERA);
+        assertEquals(hands, volumes.made(), "those done taken back");
+        assertEquals(hands, jobs.waiting(), "and as many more handed over");
+        assertEquals(1, Workers.threadsFor(4), "a worker on four cores");
+        assertEquals(2, Workers.threadsFor(10), "two on ten");
+        assertEquals(Workers.MOST_THREADS, Workers.threadsFor(64), "at most three");
+        assertEquals(1, Workers.threadsFor(1), "at least one");
+    }
+
+    @Test
+    void theMaskIsMarkedInACopyThatTakesItsPlaceAndEmptiedWhereTheWindowMovedMeanwhile() {
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now, jobs.workers(Integer.MAX_VALUE));
+        OcclusionGrid grid = grid();
+        grid.set(103, 61, -198, true);
+        List<DrawnLight> lights = List.of(Lamp.point(103.5, 63.5, -197.5, 8));
+        int[] round = {0};
+        volumes.frame(grid, lights, CAMERA);
+        volumes.order(lights, round, 1);
+        now += VisibilityVolumes.RESTED_NANOS;
+        jobs.holding = true;
+        volumes.frame(grid, lights, CAMERA);
+        volumes.order(lights, round, 1);
+        assertEquals(-1, volumes.maskAt(100, 64, -200), "the plane handed over, not yet marked");
+        jobs.letGo();
+        volumes.frame(grid, lights, CAMERA);
+        volumes.order(lights, round, 1);
+        assertEquals(-1 << 1, volumes.maskAt(100, 64, -200), "marked: no shadow in the open");
+        assertEquals(-1, volumes.maskAt(103, 60, -198), "under the block it may be shadowed");
+        Vec3 away = new Vec3(CAMERA.x + 20, CAMERA.y, CAMERA.z);
+        List<DrawnLight> moved = List.of(Lamp.point(123.5, 63.5, -197.5, 8));
+        grid.set(123, 61, -198, true);
+        volumes.frame(grid, moved, CAMERA);
+        volumes.order(moved, round, 1);
+        now += VisibilityVolumes.RESTED_NANOS;
+        jobs.holding = true;
+        volumes.frame(grid, moved, CAMERA);
+        volumes.order(moved, round, 1);
+        volumes.frame(grid, moved, away);
+        volumes.order(moved, round, 1);
+        jobs.letGo();
+        jobs.holding = true;
+        volumes.frame(grid, moved, away);
+        volumes.order(moved, round, 1);
+        assertEquals(-1, volumes.maskAt(120, 64, -200), "marked in the window before it moved, emptied");
+        jobs.letGo();
+        volumes.frame(grid, moved, away);
+        volumes.order(moved, round, 1);
+        assertEquals(-1 << 1, volumes.maskAt(120, 64, -200), "marked again in the window as it is");
+    }
+
+    @Test
+    void theCopyOfTheGridAJobReadsKeepsItsBlocksAsCopied() {
+        OcclusionGrid grid = grid();
+        grid.set(101, 65, -199, true);
+        grid.setTint(102, 65, -199, RED_GLASS);
+        grid.setShape(103, 65, -199, grid.shapes().nameOf(SLAB));
+        OccupancyCopy copy = grid.copyOf(96, 60, -204, 108, 70, -194);
+        grid.set(101, 65, -199, false);
+        grid.set(104, 65, -199, true);
+        grid.setTint(102, 65, -199, GlassTints.NONE);
+        grid.setShape(103, 65, -199, BlockShapes.NONE);
+        assertEquals(1 << (101 & 15), copy.stopsLightRow(101, 65, -199), "the block that stopped light, only it");
+        assertEquals(RED_GLASS, copy.tintsOf(102, 65, -199)[SectionSlots.inSection(102, 65, -199)], "the glass");
+        assertTrue(copy.shapesOf(103, 65, -199)[SectionSlots.inSection(103, 65, -199)] != BlockShapes.NONE,
+            "the slab");
+        assertTrue(copy.anyTints(96, 60, -204, 108, 70, -194) && copy.anyShapes(96, 60, -204, 108, 70, -194));
+        assertEquals(0, copy.stopsLightRow(101, 300, -199), "nothing past the sections copied");
+        assertEquals(1 << (104 & 15), grid.stopsLightRow(104, 65, -199), "the grid itself as it is now");
+    }
+
+    /**
+     * Brings the lights' volumes up to date until none is at work, uploading each frame: each light's texels by its
+     * entry's place, and its entry but for that place.
+     */
+    private Map<DrawnLight, byte[]> settled(VisibilityVolumes volumes, List<DrawnLight> lights)
+        throws InterruptedException {
+        OcclusionGrid grid = grid();
+        for (int x = 94; x < 108; x += 2) {
+            grid.set(x, 66, -200, true);
+            grid.set(x, 67, -200, true);
+        }
+        grid.setTint(97, 66, -203, RED_GLASS);
+        grid.setTint(98, 66, -203, RED_GLASS);
+        grid.setShape(101, 64, -196, grid.shapes().nameOf(SLAB));
+        Map<Integer, byte[]> uploads = new HashMap<>();
+        for (int frame = 0; frame < MOST_FRAMES; frame++) {
+            volumes.frame(grid, lights, CAMERA);
+            volumes.upload(keeping(uploads));
+            if (lights.stream().noneMatch(volumes::waiting) && volumes.report().contains(" 0 at work")) {
+                break;
+            }
+            Thread.sleep(1);
+        }
+        Map<DrawnLight, byte[]> each = new HashMap<>();
+        for (DrawnLight light : lights) {
+            ByteBuffer entry = entry(volumes, light);
+            byte[] texels = uploads.get(entry.getInt(PLACE));
+            entry.putInt(PLACE, 0);
+            byte[] both = new byte[entry.capacity() + texels.length];
+            entry.get(0, both, 0, entry.capacity());
+            System.arraycopy(texels, 0, both, entry.capacity(), texels.length);
+            each.put(light, both);
+        }
+        return each;
+    }
+
+    /** An upload keeping the texels last uploaded at each place. */
+    private static VisibilityVolumes.Upload keeping(Map<Integer, byte[]> uploads) {
+        return (x, y, width, height, texels) -> {
+            byte[] bytes = new byte[texels.remaining()];
+            texels.duplicate().get(bytes);
+            uploads.put(x | y << 16, bytes);
+        };
+    }
+
+    /** A light's entry in the shadows' block. */
+    private static ByteBuffer entry(VisibilityVolumes volumes, DrawnLight light) {
+        ByteBuffer block = ByteBuffer.allocate(VisibilityVolumes.ENTRY_BYTES).order(ByteOrder.nativeOrder());
+        volumes.write(block, light);
+        return block;
+    }
+
+    /** A grid round the camera, every section read, holding no block that stops light. */
+    private OcclusionGrid grid() {
+        OcclusionGrid grid = new OcclusionGrid(new BlockShapes());
+        grid.follow(CAMERA.x, CAMERA.y, CAMERA.z);
+        grid.update((x, y, z, bits, tints, shapes) -> false, Long.MAX_VALUE / 2, () -> now);
+        return grid;
+    }
+
+    /** A light as a backend is handed it, with shadows: a point, or a strip facing one way, which a test may move. */
+    private static final class Lamp implements DrawnLight {
+        private final double[] ends;
+        private final float reach;
+        private final double[] facing;
+        /** How far along x it has been moved, in blocks. */
+        double shift;
+
+        private Lamp(double[] ends, float reach, double[] facing) {
+            this.ends = ends;
+            this.reach = reach;
+            this.facing = facing;
+        }
+
+        static Lamp point(double x, double y, double z, float reach) {
+            return new Lamp(new double[] {x, y, z, x, y, z}, reach, new double[3]);
+        }
+
+        static Lamp strip(double x1, double y1, double z1, double x2, double y2, double z2, float reach,
+            double facingX, double facingY, double facingZ) {
+            return new Lamp(new double[] {x1, y1, z1, x2, y2, z2}, reach, new double[] {facingX, facingY, facingZ});
+        }
+
+        @Override
+        public double x1() {
+            return ends[0] + shift;
+        }
+
+        @Override
+        public double y1() {
+            return ends[1];
+        }
+
+        @Override
+        public double z1() {
+            return ends[2];
+        }
+
+        @Override
+        public double x2() {
+            return ends[3] + shift;
+        }
+
+        @Override
+        public double y2() {
+            return ends[4];
+        }
+
+        @Override
+        public double z2() {
+            return ends[5];
+        }
+
+        @Override
+        public int colour() {
+            return 0xFFFFFF;
+        }
+
+        @Override
+        public float intensity() {
+            return 1F;
+        }
+
+        @Override
+        public float reach() {
+            return reach;
+        }
+
+        @Override
+        public boolean hasFacing() {
+            return facing[0] != 0 || facing[1] != 0 || facing[2] != 0;
+        }
+
+        @Override
+        public double facingX() {
+            return facing[0];
+        }
+
+        @Override
+        public double facingY() {
+            return facing[1];
+        }
+
+        @Override
+        public double facingZ() {
+            return facing[2];
+        }
+
+        @Override
+        public float fade() {
+            return 1F;
+        }
+
+        @Override
+        public boolean shadows() {
+            return true;
+        }
+    }
+}

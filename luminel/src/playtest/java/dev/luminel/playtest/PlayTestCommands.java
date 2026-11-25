@@ -413,6 +413,14 @@ public final class PlayTestCommands {
             .field("in_use", "the ids of the resource packs in use once turned on or off")
             .field("reloading", "true once the game was told to load its resources again")
             .example("luminel:packs on coloured_vanilla_lights"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("workers", commands::workers)
+            .group(HELP_GROUP)
+            .keyword("setting", ON, OFF)
+            .help("from the next frame works the lights' visibility volumes out and marks the shadow mask on the"
+                + " client's workers, as players have it, or on the render thread at once as each is handed over, every"
+                + " one due in the frame, for comparing pictures")
+            .field("setting", "on or off, as asked")
+            .example("luminel:workers off"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("smooth", commands::smooth)
             .group(HELP_GROUP)
             .keyword("setting", ON, OFF)
@@ -903,6 +911,13 @@ public final class PlayTestCommands {
         int most = asked < 0 ? MovingLights.MOST_SHADOWED : asked;
         client.entityLights().mostShadowed(most);
         return Result.ok(new Fields().put("most", most));
+    }
+
+    /** What luminel:workers answers: the volumes worked out on the client's workers, or on the render thread. */
+    private Result workers(CommandContext context, Args args) {
+        boolean on = args.word("setting").equals(ON);
+        client.depthLights().volumesOnWorkers(on);
+        return Result.ok(new Fields().put("setting", on ? ON : OFF));
     }
 
     /** What luminel:smooth answers: the script's lights eased between ticks, or drawn as set. */

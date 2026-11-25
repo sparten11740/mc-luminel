@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
 
 /**
@@ -17,7 +18,8 @@ import java.util.function.LongSupplier;
  * <p>A cell's share comes from a ray marched block by block (Amanatides and Woo) from its middle to the light's nearest
  * point: none at the first block that stops light, all at the first of the light's own cells; a segment hidden there
  * tries two more points along it, for a soft edge behind posts. The light's own block never hides it, so a light set in
- * a lamp shines all round. The work can stop at any cell and go on in a later frame ({@link #advance}).
+ * a lamp shines all round. The work can stop at any cell and go on later ({@link #advance}), and reads only the
+ * volume's own arrays and the grid's copy it began from, so a worker may do it.
  *
  * <p>Each RGBA8 texel holds two neighbouring slices along z, so one filtered read gives the shader the eight cells
  * round a place: green how much of a cell lets light through, 1 for open air and 0 for a block that stops it, red its
@@ -130,10 +132,11 @@ final class VisibilityVolume {
     /** How many of the box's slices lie side by side in each row of its rectangle, and how many rows there are. */
     int columns;
     int rows;
-    /** The light it was last fitted to: its ends, facing and reach then. */
+    /** The light it was last fitted to: its ends, facing, reach and whether it shines from before its facing. */
     final double[] ends = new double[6];
     final double[] facing = new double[3];
     float reach;
+    private boolean lifted;
     /** The grid's count of changes when the work began, to tell whether a block in its box has changed since. */
     long gridMark;
     /**
@@ -143,17 +146,17 @@ final class VisibilityVolume {
     final int[] clearLeast = new int[3];
     final int[] clearMost = new int[3];
     /**
-     * The texels of the volume last worked out, its rectangle's rows one after another, or null before: what is
-     * uploaded, left as it is while the next volume's are written.
+     * The texels of the volume worked out, its rectangle's rows one after another, or null before: what is uploaded. A
+     * renderer shows one volume while the next is worked out in another.
      */
     ByteBuffer texels;
-    /**
-     * The buffer the next volume's texels are written into, which takes the place of {@link #texels} once whole, the
-     * old one kept as the next spare until the volume rests ({@link #letSpareGo}).
-     */
-    private ByteBuffer writing;
     /** Whether the box holds a block that tints light, so the texels hold a colour a cell. */
     boolean coloured;
+    /**
+     * How many of a renderer's jobs read this volume now, as a copy's source or for the mask, so that none works into
+     * it meanwhile; kept by the render thread alone.
+     */
+    int readers;
 
     /** Each cell's flags and share, the light's lifted stretch in blocks from the box's corner, and the next cell. */
     private byte[] flags = new byte[0];
@@ -184,7 +187,7 @@ final class VisibilityVolume {
     /**
      * In a wrapping box, while its texels are written, which wrapping cell lies within a block of each cell: none (0),
      * the one by its step numbered as {@link #WRAPPING_SHIFT} says plus one, or {@link #WRAPPING_MANY} plus one; kept
-     * for the next box as large until the volume rests ({@link #letSpareGo}).
+     * for the next box as large.
      */
     private byte[] wrappingNear = NO_SHAPES;
     /** In a wrapping box, each wrapping cell's share on each side, {@link BlockShapes#SIDES} bytes a cell. */
@@ -277,20 +280,9 @@ final class VisibilityVolume {
         return next >= 0;
     }
 
-    /**
-     * Lets the spare buffer go, and the wrapping marks, as a volume at rest needs only the texels it shows; they are
-     * made again as it next works.
-     */
-    void letSpareGo() {
-        if (!working()) {
-            writing = null;
-            wrappingNear = NO_SHAPES;
-        }
-    }
-
-    /** Gives up the work under way, as for a light now in another ship's frame; the texels kept stay as they are. */
-    void stop() {
-        next = -1;
+    /** Whether it was last begun for a light shining from before its facing. */
+    boolean lifted() {
+        return lifted;
     }
 
     /**
@@ -308,6 +300,7 @@ final class VisibilityVolume {
         facing[1] = light.facingY();
         facing[2] = light.facingZ();
         reach = light.reach();
+        lifted = light.hasFacing();
         int grown = (int) Math.ceil(light.reach());
         leastX = (int) Math.floor(Math.min(light.x1(), light.x2())) - grown;
         leastY = (int) Math.floor(Math.min(light.y1(), light.y2())) - grown;
@@ -349,15 +342,20 @@ final class VisibilityVolume {
         if (grid.changes() == gridMark) {
             return false;
         }
-        if (anySectionChanged(grid) && blocksChanged(grid)) {
+        if (sectionsChanged(grid) && blocksChanged(grid)) {
             return true;
         }
         gridMark = grid.changes();
         return false;
     }
 
+    /** Counts the volume as found as it is by a grid that had counted {@code changes}. */
+    void foundAt(long changes) {
+        gridMark = changes;
+    }
+
     /** Whether a section the box touches has changed in the grid since the work began. */
-    private boolean anySectionChanged(Occupancy grid) {
+    boolean sectionsChanged(Occupancy grid) {
         int shift = SectionSlots.SECTION_SHIFT;
         for (int sectionY = leastY >> shift; sectionY <= leastY + sizeY - 1 >> shift; sectionY++) {
             for (int sectionZ = leastZ >> shift; sectionZ <= leastZ + sizeZ - 1 >> shift; sectionZ++) {
@@ -369,8 +367,11 @@ final class VisibilityVolume {
         return false;
     }
 
-    /** Whether any cell's block stops light in the grid otherwise than the cell's flag says. */
-    private boolean blocksChanged(Occupancy grid) {
+    /**
+     * Whether any cell's block stops light, tints it or has a shape in the grid, or a copy of it, otherwise than the
+     * work read it.
+     */
+    boolean blocksChanged(OccupancyView grid) {
         for (int row = 0; row < sizeY * sizeZ; row++) {
             if (rowChanged(grid, row / sizeY, row % sizeY)) {
                 return true;
@@ -379,7 +380,7 @@ final class VisibilityVolume {
         return false;
     }
 
-    private boolean rowChanged(Occupancy grid, int z, int y) {
+    private boolean rowChanged(OccupancyView grid, int z, int y) {
         int cell = (z * sizeY + y) * sizeX;
         int worldY = leastY + y;
         int worldZ = leastZ + z;
@@ -435,9 +436,9 @@ final class VisibilityVolume {
 
     /**
      * Begins the work for the light it was last fitted to: reads which of the box's blocks stop light from the grid as
-     * it holds them now and finds the cells the light shines from.
+     * it holds them now, or its copy, and finds the cells the light shines from.
      */
-    void begin(Occupancy grid, boolean hasFacing) {
+    void begin(OccupancyView grid, boolean hasFacing) {
         int cells = sizeX * sizeY * sizeZ;
         if (flags.length < cells) {
             flags = new byte[cells];
@@ -447,6 +448,7 @@ final class VisibilityVolume {
         mayShape = grid.anyShapes(leastX, leastY, leastZ, leastX + sizeX - 1, leastY + sizeY - 1, leastZ + sizeZ - 1);
         named = grid.shapes();
         gridMark = grid.changes();
+        lifted = hasFacing;
         double lift = hasFacing ? FACING_LIFT : 0;
         fromX = ends[0] + facing[0] * lift - leastX;
         fromY = ends[1] + facing[1] * lift - leastY;
@@ -485,17 +487,25 @@ final class VisibilityVolume {
      * every cell is done and the texels are written.
      */
     boolean advance(long deadline, LongSupplier clock) {
+        return advance(() -> clock.getAsLong() >= deadline);
+    }
+
+    /**
+     * Marches cells until every one is done or {@code stop} says to, asked every few hundred cells; true once every
+     * cell is done and the texels are written.
+     */
+    boolean advance(BooleanSupplier stop) {
         int cells = sizeX * sizeY * sizeZ;
         while (next < cells) {
-            int stop = Math.min(cells, next + CELLS_BETWEEN_CHECKS);
-            for (; next < stop; next++) {
+            int end = Math.min(cells, next + CELLS_BETWEEN_CHECKS);
+            for (; next < end; next++) {
                 workOut(next);
             }
-            if (next < cells && clock.getAsLong() >= deadline) {
+            if (next < cells && stop.getAsBoolean()) {
                 return false;
             }
         }
-        if (!writeTexels(deadline, clock)) {
+        if (!writeTexels(stop)) {
             return false;
         }
         findClearBox();
@@ -657,7 +667,7 @@ final class VisibilityVolume {
     }
 
     /** Marks the cells whose blocks stop or tint light, reading the grid a row of up to 16 blocks at a time. */
-    private void readBlocks(Occupancy grid) {
+    private void readBlocks(OccupancyView grid) {
         for (int z = 0; z < sizeZ; z++) {
             for (int y = 0; y < sizeY; y++) {
                 readRow(grid, z, y);
@@ -665,7 +675,7 @@ final class VisibilityVolume {
         }
     }
 
-    private void readRow(Occupancy grid, int z, int y) {
+    private void readRow(OccupancyView grid, int z, int y) {
         int cell = (z * sizeY + y) * sizeX;
         int worldY = leastY + y;
         int worldZ = leastZ + z;
@@ -1167,38 +1177,35 @@ final class VisibilityVolume {
     }
 
     /**
-     * Writes the shares worked out into the texels, slice by slice in rows, until {@code deadline}; true once all are
-     * written.
+     * Writes the shares worked out into the texels, slice by slice in rows, until {@code stop} says to; true once all
+     * are written.
      */
-    private boolean writeTexels(long deadline, LongSupplier clock) {
+    private boolean writeTexels(BooleanSupplier stop) {
         int meetings = shaped ? cells() : 0;
         int steps = meetings + sizeY * sizeZ;
         if (written == 0) {
             startTexels();
         }
         while (written < steps) {
-            int stop = Math.min(steps, written + (written < meetings ? CELLS_BETWEEN_CHECKS
+            int end = Math.min(steps, written + (written < meetings ? CELLS_BETWEEN_CHECKS
                 : Math.max(1, CELLS_BETWEEN_CHECKS / sizeX)));
-            for (; written < stop; written++) {
+            for (; written < end; written++) {
                 writeStep(written, meetings);
             }
-            if (written < steps && clock.getAsLong() >= deadline) {
+            if (written < steps && stop.getAsBoolean()) {
                 return false;
             }
         }
-        ByteBuffer whole = writing;
-        writing = texels;
-        texels = whole;
         return true;
     }
 
-    /** Readies the buffer the next texels are written into, and in a partial box the cells' meetings. */
+    /** Readies the buffer the texels are written into, and in a partial box the cells' meetings. */
     private void startTexels() {
         int bytes = width() * height() * TEXEL_BYTES;
-        if (writing == null || writing.capacity() < bytes) {
-            writing = ByteBuffer.allocateDirect(bytes).order(ByteOrder.LITTLE_ENDIAN);
+        if (texels == null || texels.capacity() < bytes) {
+            texels = ByteBuffer.allocateDirect(bytes).order(ByteOrder.LITTLE_ENDIAN);
         }
-        writing.clear().limit(bytes);
+        texels.clear().limit(bytes);
         if (shaped && meetsUp.length < cells()) {
             meetsUp = new byte[cells()];
         }
@@ -1254,12 +1261,12 @@ final class VisibilityVolume {
         int above = z + 1 < sizeZ ? sizeX * sizeY : 0;
         for (int x = 0; x < sizeX; x++, cell++) {
             int at = start + x * TEXEL_BYTES;
-            writing.putInt(at, coloured ? colouredTexel(cell) : layer(cell) | layer(cell + above) << 16);
+            texels.putInt(at, coloured ? colouredTexel(cell) : layer(cell) | layer(cell + above) << 16);
             if (layer > 0) {
-                writing.putInt(at + layer, pairMask(x, y, z));
+                texels.putInt(at + layer, pairMask(x, y, z));
             }
             if (wrapping) {
-                writing.putInt(at + 2 * layer, sidesTexel(cell));
+                texels.putInt(at + 2 * layer, sidesTexel(cell));
             }
         }
     }
@@ -1456,6 +1463,7 @@ final class VisibilityVolume {
     int cells() {
         return sizeX * sizeY * sizeZ;
     }
+
 
     /** Marks each cell with the wrapping cell that lies within a block of it, as {@link #wrappingNear} holds it. */
     private void markWrappingNear() {

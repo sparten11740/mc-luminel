@@ -83,7 +83,7 @@ abstract class SectionSlots {
     }
 
     /** How many times a slot has changed since the grid was made: a mark to ask {@link #changedSince} by later. */
-    final long changes() {
+    public final long changes() {
         return changes;
     }
 

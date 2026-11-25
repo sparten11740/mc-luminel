@@ -969,6 +969,14 @@ public final class DepthLights implements Backend {
         int marked, int planes, long made, boolean standInsSettled, int workedOut) {
     }
 
+    /**
+     * Has the client's workers work out the volumes and mark the mask, or the render thread at once, as the play
+     * tests hold it to compare pictures.
+     */
+    public void volumesOnWorkers(boolean on) {
+        volumes.onWorkers(on);
+    }
+
     /** What the last frame drawn cost and left to do ({@link FrameWork}). */
     public FrameWork frameWork() {
         StandIns kept = gameLight.standIns();

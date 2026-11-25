@@ -2,8 +2,6 @@ package dev.luminel.render;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotSame;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.luminel.lights.DrawnLight;
@@ -19,16 +17,17 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The lights' visibility volumes as a renderer keeps them: each light's entry, none without shadows or beyond their
- * reach, a light waiting unshown for its volume, work stopping at the budget, a volume worked out again only as its
- * light moves or a block in its box changes, the old one shown meanwhile, glass placed or broken among them, and
- * volumes forgotten in time, past the most, or as the level is left; a frame saying whether it wrote a partial volume;
- * and the lights round the camera keeping their planes of the mask, which says where each may be shadowed.
+ * reach, a light waiting unshown for its volume, work handed over no faster than the workers' hands take it, a volume
+ * worked out again only as its light moves or a block in its box changes, the old one shown meanwhile, glass placed or
+ * broken among them, and volumes forgotten in time, past the most, or as the level is left; a frame saying whether it
+ * wrote a partial volume; and the lights round the camera keeping their planes of the mask, which says where each may
+ * be shadowed.
  */
 class VisibilityVolumesTest {
     /** The camera, in the middle of a block, so the camera's block is (100, 64, -200). */
     private static final Vec3 CAMERA = new Vec3(100.5, 64.5, -199.5);
-    /** How far the budget test's clock moves a reading, in nanoseconds: a few reach-8 volumes finish a frame. */
-    private static final long CLOCK_STEP = 15_000;
+    /** How many jobs the workers of the test of their hands may have in hand at once. */
+    private static final int HANDS = 8;
     /** What an entry says of its light, as {@link #says} reads it. */
     private static final String NONE = "none";
     private static final String WAITING = "waiting";
@@ -38,8 +37,6 @@ class VisibilityVolumesTest {
     /** The reach whose volume is the largest worked out, 65 cells across, and how many of those fill the texture. */
     private static final float LARGEST_REACH = 32;
     private static final int FILLING_THE_TEXTURE = 49;
-    /** How far the clock moves a reading where a volume's work is to run over several frames, in nanoseconds. */
-    private static final long SLOW_STEP = 100_000;
     /** A bottom slab's boxes, in sixteenths. */
     private static final byte[] SLAB = {0, 0, 0, 16, 8, 16};
     /** A reach-8 volume's rectangle's width, its height and a partial one's height, in texels. */
@@ -48,8 +45,8 @@ class VisibilityVolumesTest {
     private static final int SMALL_PARTIAL_HEIGHT = 136;
     /** A clock reading the tests move by hand, in nanoseconds. */
     private long now;
-    /** How far the clock moves a reading, in nanoseconds, for the tests that change it. */
-    private long step;
+    /** The workers, which hold a job past a frame where a test says. */
+    private final HeldJobs jobs = new HeldJobs();
 
     @Test
     void anEntrySaysWhereTheVolumeLiesFromTheCamerasBlockAndHowLargeItIs() {
@@ -88,8 +85,8 @@ class VisibilityVolumesTest {
     }
 
     @Test
-    void workStopsAtTheBudgetAndALightWaitsUnshownUntilItsVolumeIsReady() {
-        VisibilityVolumes volumes = new VisibilityVolumes(() -> now += CLOCK_STEP);
+    void workStopsAtTheWorkersHandsAndALightWaitsUnshownUntilItsVolumeIsReady() {
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now, Workers.inline(HANDS));
         List<DrawnLight> lights = new ArrayList<>();
         for (int i = 0; i < 40; i++) {
             lights.add(new TestLight(90.5 + i % 8 * 3, 64.5, -205.5 + i / 8 * 3, 8, true));
@@ -98,7 +95,7 @@ class VisibilityVolumesTest {
         volumes.frame(grid, lights, CAMERA);
         long shown = lights.stream().filter(light -> says(entry(volumes, light)).equals(SHOWN)).count();
         long waiting = lights.stream().filter(light -> says(entry(volumes, light)).equals(WAITING)).count();
-        assertTrue(shown >= 1 && shown < lights.size(), "some shown within the budget, " + shown);
+        assertEquals(HANDS, shown, "as many shown as the workers' hands hold");
         assertEquals(lights.size(), shown + waiting, "the rest wait, unshown");
         for (DrawnLight light : lights) {
             assertEquals(says(entry(volumes, light)).equals(WAITING), volumes.waiting(light), "held back as it waits");
@@ -114,7 +111,7 @@ class VisibilityVolumesTest {
         assertEquals(0, atWork(volumes), "none left to work on");
         grid.set(103, 64, -199, true);
         volumes.frame(grid, lights, CAMERA);
-        assertTrue(atWork(volumes) > 0, "a block changed in their boxes, those the budget did not reach left due");
+        assertTrue(atWork(volumes) > 0, "a block changed in their boxes, those past the workers' hands left due");
     }
 
     @Test
@@ -150,51 +147,56 @@ class VisibilityVolumesTest {
     }
 
     @Test
-    void aVolumeWorkedOutAgainAndAgainWritesIntoItsSpareBufferUntilItRests() {
-        OcclusionGrid grid = grid();
-        VisibilityVolume volume = new VisibilityVolume();
+    void aVolumeWorkedOutAgainIsShownAsItWasUntilTheNextIsDone() {
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now, jobs.workers(HANDS));
         TestLight light = new TestLight(100.5, 70.5, -199.5, 8, true);
-        List<ByteBuffer> shown = new ArrayList<>();
-        for (int round = 0; round < 4; round++) {
-            if (round == 3) {
-                volume.letSpareGo();
-            }
-            assertTrue(volume.fit(light));
-            volume.begin(grid, false);
-            assertTrue(volume.advance(Long.MAX_VALUE, () -> now));
-            shown.add(volume.texels);
-            light.x += VisibilityVolumes.MOVE_TOLERANCE * 2;
+        OcclusionGrid grid = grid();
+        List<Rectangle> uploads = new ArrayList<>();
+        volumes.frame(grid, List.of(light), CAMERA);
+        volumes.upload(keeping(uploads));
+        int place = entry(volumes, light).getInt(2 * VEC4 + 8);
+        light.x += VisibilityVolumes.MOVE_TOLERANCE * 2;
+        jobs.holding = true;
+        for (int frame = 0; frame < 3; frame++) {
+            volumes.frame(grid, List.of(light), CAMERA);
+            volumes.upload(keeping(uploads));
+            assertEquals(SHOWN, says(entry(volumes, light)), "the old volume shown while the next is worked out");
+            assertEquals(place, entry(volumes, light).getInt(2 * VEC4 + 8), "at its place");
         }
-        assertNotSame(shown.get(0), shown.get(1), "the second written apart from the first, still shown meanwhile");
-        assertSame(shown.get(0), shown.get(2), "the third into the first's buffer, kept as the spare");
-        assertTrue(shown.subList(0, 3).stream().noneMatch(buffer -> buffer == shown.get(3)),
-            "a fourth, once the volume rested and let its spare go, into one made anew");
+        assertEquals(1, uploads.size(), "nothing new uploaded meanwhile");
+        assertEquals(1, jobs.waiting(), "one job in hand for the light, none more");
+        jobs.letGo();
+        volumes.frame(grid, List.of(light), CAMERA);
+        volumes.upload(keeping(uploads));
+        assertEquals(2, uploads.size(), "the next shown once done");
+        assertEquals(place, uploads.get(1).place(), "in the place of the old, as large");
     }
 
     @Test
     void aLightNotDrawnOfLateGivesUpItsWorkAndHasItsVolumeWorkedOutAgainOnceDrawn() {
-        VisibilityVolumes volumes = new VisibilityVolumes(() -> now += step);
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now, jobs.workers(HANDS));
         TestLight light = new TestLight(100.5, 70.5, -199.5, 8, true);
         OcclusionGrid grid = grid();
         List<Rectangle> uploads = new ArrayList<>();
         volumes.frame(grid, List.of(light), CAMERA);
         volumes.upload(keeping(uploads));
         light.x += VisibilityVolumes.MOVE_TOLERANCE * 2;
-        step = SLOW_STEP;
+        jobs.holding = true;
         volumes.frame(grid, List.of(light), CAMERA);
         volumes.upload(keeping(uploads));
-        assertEquals(1, uploads.size(), "moved, its volume begun again but not done");
-        step = 0;
+        assertEquals(1, uploads.size(), "moved, its volume handed over but not done");
         now += VisibilityVolumes.SPARE_KEPT_NANOS + 1;
         volumes.frame(grid, List.of(), CAMERA);
+        jobs.letGo();
         volumes.frame(grid, List.of(light), CAMERA);
         volumes.upload(keeping(uploads));
-        assertEquals(2, uploads.size(), "drawn again, worked out again from the start and shown");
+        assertEquals(2, uploads.size(), "drawn again, its work given up dropped, worked out afresh and shown");
+        assertEquals(2, volumes.made(), "the work given up not counted made");
     }
 
     @Test
     void aLightBackFromGivingUpItsWorkKeepsItsPlaneUnmarkedUntilItsVolumeIsWorkedOutAgain() {
-        VisibilityVolumes volumes = new VisibilityVolumes(() -> now += step);
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now, jobs.workers(HANDS));
         TestLight light = new TestLight(103.5, 66.5, -197.5, 8, true);
         OcclusionGrid grid = grid();
         grid.set(103, 64, -198, true);
@@ -206,21 +208,22 @@ class VisibilityVolumesTest {
         volumes.order(List.of(light), planes, 1);
         assertEquals(0, volumes.maskAt(100, 64, -200) >> planes[0] & 1, "marked: no shadow in the open");
         light.x += VisibilityVolumes.MOVE_TOLERANCE * 2;
-        step = SLOW_STEP;
+        jobs.holding = true;
         volumes.frame(grid, List.of(light), CAMERA);
-        step = 0;
         now += VisibilityVolumes.SPARE_KEPT_NANOS + 1;
         volumes.frame(grid, List.of(), CAMERA);
         volumes.order(List.of(), planes, 0);
+        jobs.letGo();
+        jobs.holding = true;
         TestLight newcomer = new TestLight(98.5, 66.5, -197.5, 8, true);
-        step = 2 * VisibilityVolumes.BUDGET_NANOS;
         volumes.frame(grid, List.of(newcomer, light), CAMERA);
         int[] round = {0, 1};
         volumes.order(List.of(newcomer, light), round, 2);
         int plane = round[0] == 1 ? 0 : 1;
         assertEquals(1, round[plane], "the light holds a plane");
         assertEquals(1, volumes.maskAt(100, 64, -200) >> plane & 1,
-            "back, its work given up and not yet begun again, its plane not marked from the half-done volume");
+            "back, its work given up and handed over again, its plane not marked from the old volume meanwhile");
+        jobs.letGo();
     }
 
     @Test
@@ -243,15 +246,15 @@ class VisibilityVolumesTest {
     void glassInTheBoxColoursTheVolumeAndItsLightStaysShownWhileItIsWorkedOutAgain() {
         TestLight light = new TestLight(100.5, 70.5, -199.5, 8, true);
         OcclusionGrid grid = grid();
-        VisibilityVolumes volumes = new VisibilityVolumes(() -> now += CLOCK_STEP);
-        for (int frame = 0; frame < 20 && !SHOWN.equals(says(entry(volumes, light))); frame++) {
-            volumes.frame(grid, List.of(light), CAMERA);
-        }
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now, jobs.workers(HANDS));
+        volumes.frame(grid, List.of(light), CAMERA);
         assertEquals(0, entry(volumes, light).getInt(2 * VEC4) & VisibilityVolumes.COLOURED, "no glass, no colour");
         grid.setTint(103, 70, -199, 0xFFD05050);
+        jobs.holding = true;
         volumes.frame(grid, List.of(light), CAMERA);
         assertFalse(volumes.waiting(light), "the glass placed, the old volume shown while the new is worked out");
         assertEquals(SHOWN, says(entry(volumes, light)));
+        jobs.letGo();
         for (int frame = 0; frame < 20; frame++) {
             volumes.frame(grid, List.of(light), CAMERA);
             assertFalse(volumes.waiting(light), "frame " + frame);
@@ -270,7 +273,7 @@ class VisibilityVolumesTest {
 
     @Test
     void aVolumeShownWhileItsNextIsWrittenGoesUpWholeAsTheTextureIsMadeAgain() {
-        VisibilityVolumes volumes = new VisibilityVolumes(() -> now += step);
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now, jobs.workers(HANDS));
         TestLight light = new TestLight(100.5, 70.5, -199.5, 8, true);
         OcclusionGrid grid = grid();
         List<Rectangle> uploads = new ArrayList<>();
@@ -278,37 +281,56 @@ class VisibilityVolumesTest {
         volumes.upload(keeping(uploads));
         byte[] first = uploads.get(0).texels();
         grid.setShape(103, 70, -199, grid.shapes().nameOf(SLAB));
-        step = SLOW_STEP;
-        int frames = 0;
-        while (uploads.get(uploads.size() - 1).height() == SMALL_HEIGHT && frames < 100) {
+        jobs.holding = true;
+        for (int frame = 0; frame < 4; frame++) {
             volumes.frame(grid, List.of(light), CAMERA);
             volumes.uploadAllAgain();
             volumes.upload(keeping(uploads));
-            frames++;
         }
+        assertEquals(SMALL_HEIGHT, uploads.get(uploads.size() - 1).height(), "the old volume shown meanwhile");
+        jobs.letGo();
+        volumes.frame(grid, List.of(light), CAMERA);
+        volumes.upload(keeping(uploads));
         assertEquals(SMALL_PARTIAL_HEIGHT, uploads.get(uploads.size() - 1).height(), "the slab's volume shown at last");
-        assertTrue(frames > 3, "worked out over several frames, " + frames);
         assertEquals(0, mismatches(uploads, first), "each upload of the old volume its texels as first uploaded");
     }
 
     @Test
     void aVolumeShownWhileItsNextIsWrittenGoesUpWholeAsTheVolumesArePackedAgain() {
-        int packedMidWork = 0;
-        for (int before = 0; before < 100; before++) {
-            int uploaded = packedAgainAfter(before);
-            if (uploaded < 0) {
-                break;
-            }
-            packedMidWork += uploaded;
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now, jobs.workers(HANDS));
+        TestLight small = new TestLight(100.5, 70.5, -199.5, 8, true);
+        TestLight filling = new TestLight(50.5, 64.5, -199.5, LARGEST_REACH, true);
+        TestLight late = new TestLight(50.5, 64.5, -190.5, LARGEST_REACH, true);
+        OcclusionGrid grid = grid();
+        List<Rectangle> uploads = new ArrayList<>();
+        volumes.frame(grid, List.of(small, filling), CAMERA);
+        volumes.upload(keeping(uploads));
+        byte[] first = uploads.stream().filter(r -> r.width() == SMALL_WIDTH).findFirst().orElseThrow().texels();
+        grid.setShape(103, 70, -199, grid.shapes().nameOf(SLAB));
+        jobs.holding = true;
+        volumes.frame(grid, List.of(small, filling), CAMERA);
+        volumes.upload(keeping(uploads));
+        int already = uploads.size();
+        jobs.holding = false;
+        for (int frame = 0; frame < 5; frame++) {
+            volumes.frame(grid, List.of(small, filling, late), CAMERA);
+            volumes.upload(keeping(uploads));
         }
+        long packedMidWork = uploads.subList(already, uploads.size()).stream()
+            .filter(r -> r.width() == SMALL_WIDTH && r.height() == SMALL_HEIGHT).count();
         assertTrue(packedMidWork > 0, "the old volume uploaded again, packed again while its next was made");
+        assertEquals(0, mismatches(uploads, first), "each upload of the old volume its texels as first uploaded");
+        jobs.letGo();
+        volumes.frame(grid, List.of(small, filling, late), CAMERA);
+        volumes.upload(keeping(uploads));
+        assertTrue(uploads.stream().anyMatch(r -> r.height() == SMALL_PARTIAL_HEIGHT), "the slab's volume shown");
     }
 
     @Test
     void aFrameSaysWhetherItWroteAPartialVolumeSoThePassReadsIt() {
         TestLight light = new TestLight(100.5, 70.5, -199.5, 8, true);
         OcclusionGrid grid = grid();
-        VisibilityVolumes volumes = new VisibilityVolumes(() -> now += CLOCK_STEP);
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now);
         for (int frame = 0; frame < 20 && !SHOWN.equals(says(entry(volumes, light))); frame++) {
             volumes.frame(grid, List.of(light), CAMERA);
         }
@@ -461,62 +483,25 @@ class VisibilityVolumesTest {
         assertEquals(-1, volumes.maskAt(100, 64, -200), "no mask for a frame without shadows");
     }
 
-    /** A rectangle as uploaded: its size in texels and its bytes. */
-    private record Rectangle(int width, int height, byte[] texels) {
+    /** A rectangle as uploaded: its place in the texture ({@code x | y << 16}), its size in texels and its bytes. */
+    private record Rectangle(int place, int width, int height, byte[] texels) {
     }
 
-    /** An upload keeping each rectangle of a reach-8 volume it is handed. */
+    /** An upload keeping each rectangle it is handed. */
     private static VisibilityVolumes.Upload keeping(List<Rectangle> uploads) {
-        return (x, y, width, height, texels) -> uploads.add(rectangle(width, height, texels));
+        return (x, y, width, height, texels) -> uploads.add(rectangle(x | y << 16, width, height, texels));
     }
 
-    private static Rectangle rectangle(int width, int height, ByteBuffer texels) {
+    private static Rectangle rectangle(int place, int width, int height, ByteBuffer texels) {
         byte[] bytes = new byte[texels.remaining()];
         texels.duplicate().get(bytes);
-        return new Rectangle(width, height, bytes);
+        return new Rectangle(place, width, height, bytes);
     }
 
     /** How many uploads of a reach-8 volume's old, plain rectangle differ from its texels as first uploaded. */
     private static long mismatches(List<Rectangle> uploads, byte[] first) {
         return uploads.stream().filter(r -> r.width() == SMALL_WIDTH && r.height() == SMALL_HEIGHT)
             .filter(r -> !Arrays.equals(r.texels(), first)).count();
-    }
-
-    /**
-     * Has a reach-8 light's volume worked out again over frames, a slab put in its box, and after {@code before}
-     * frames a far light of the largest reach come whose volume finds no room, so every volume is packed again: how
-     * many times its old volume was uploaded from then on, each checked whole, or -1 once its new one came first.
-     */
-    private int packedAgainAfter(int before) {
-        step = 0;
-        VisibilityVolumes volumes = new VisibilityVolumes(() -> now += step);
-        TestLight small = new TestLight(100.5, 70.5, -199.5, 8, true);
-        TestLight filling = new TestLight(50.5, 64.5, -199.5, LARGEST_REACH, true);
-        TestLight late = new TestLight(50.5, 64.5, -190.5, LARGEST_REACH, true);
-        OcclusionGrid grid = grid();
-        List<Rectangle> uploads = new ArrayList<>();
-        volumes.frame(grid, List.of(small, filling), CAMERA);
-        volumes.upload(keeping(uploads));
-        byte[] first = uploads.stream().filter(r -> r.width() == SMALL_WIDTH).findFirst().orElseThrow().texels();
-        grid.setShape(103, 70, -199, grid.shapes().nameOf(SLAB));
-        step = SLOW_STEP;
-        for (int frame = 0; frame < before; frame++) {
-            volumes.frame(grid, List.of(small, filling), CAMERA);
-            volumes.upload(keeping(uploads));
-        }
-        assertEquals(0, mismatches(uploads, first), "before the far light came");
-        if (uploads.stream().anyMatch(r -> r.height() == SMALL_PARTIAL_HEIGHT)) {
-            return -1;
-        }
-        int already = uploads.size();
-        for (int frame = 0; frame < 5000 && uploads.stream().noneMatch(r -> r.height() == SMALL_PARTIAL_HEIGHT);
-            frame++) {
-            volumes.frame(grid, List.of(small, filling, late), CAMERA);
-            volumes.upload(keeping(uploads));
-        }
-        assertEquals(0, mismatches(uploads, first), before + " frames before the far light came");
-        return (int) uploads.subList(already, uploads.size()).stream()
-            .filter(r -> r.width() == SMALL_WIDTH && r.height() == SMALL_HEIGHT).count();
     }
 
     /** How many volumes the last frame left to work on, as the report says. */

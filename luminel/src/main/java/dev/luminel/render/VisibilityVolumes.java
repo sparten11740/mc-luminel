@@ -20,16 +20,21 @@ import org.joml.Matrix4dc;
 
 /**
  * The visibility volumes of the lights with shadows ({@link VisibilityVolume}), kept in one texture for the light
- * shader: worked out on the CPU within {@link #BUDGET_NANOS} a frame, again only as a light moves or a block in its box
- * changes, and kept a while after its light stops being drawn. A light waiting for its first volume is not shown, so
- * it never shines through a wall; a light one of Sable's ships may shadow gets a second volume in the ship's frame
- * ({@link ShipShadows}), which a light aboard waits for too. A light is known by its object, which the registry keeps
- * the same from frame to frame.
+ * shader: worked out by the {@link Workers} from copies of the grids the render thread takes, again only as a light
+ * moves or a block in its box changes, and kept a while after its light stops being drawn. A light waiting for its
+ * first volume is not shown, so it never shines through a wall; a light one of Sable's ships may shadow gets a second
+ * volume in the ship's frame ({@link ShipShadows}), which a light aboard waits for too. A light is known by its object,
+ * which the registry keeps the same from frame to frame.
+ *
+ * <p>Each volume shows the one last worked out while the next is worked out into a spare, so the render thread never
+ * reads what a worker writes; work for a light that has moved on, gone or is read from a grid no longer kept is given
+ * up and dropped. The jobs are handed over in the order the volumes are due, those missing first, then the ship volumes
+ * of lights in the world, then the nearest, at most as many as the workers may have in hand.
  *
  * <p>The first {@link ShadowMask#LIGHTS} lights reaching round the camera each hold a plane of the mask
- * ({@link ShadowMask}), marked from the light's volume once that has stood half a second, so that a pixel reads only
- * the lights that may be shadowed where it lies. A plane not marked yet, or of a light a ship may shadow, counts as
- * shadowed everywhere.
+ * ({@link ShadowMask}), marked from the light's volume once that has stood half a second, by a worker in a copy of the
+ * mask that then takes its place, so that a pixel reads only the lights that may be shadowed where it lies. A plane not
+ * marked yet, or of a light a ship may shadow, counts as shadowed everywhere.
  */
 public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     /** A light's entry in the shadows' uniform block: two vec4s and an ivec4. */
@@ -50,11 +55,6 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     static final float NO_SHARE = 1F / 256;
     /** A clear box's corner far enough out to hold every place, or none. */
     static final float EVERYWHERE = 1e30F;
-    /**
-     * The time a frame may spend on volumes, looking for changed blocks included, in nanoseconds: a millisecond. The
-     * first volume due always gets on by a few hundred cells.
-     */
-    static final long BUDGET_NANOS = 1_000_000L;
     /** How far a light may move, in blocks, before its volume is worked out again. */
     static final double MOVE_TOLERANCE = 1.0 / 8;
     /** The most volumes kept for lights not drawn this frame, the longest unseen forgotten first. */
@@ -79,16 +79,12 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     private static final int MATRIX_ROWS = 3;
 
     /**
-     * The time a frame may spend marking the mask's planes, in nanoseconds; the first plane due is always marked.
-     */
-    static final long MASK_BUDGET_NANOS = 500_000L;
-    /**
      * How long a volume must have stood as it is before the mask's plane is marked from it, in nanoseconds, so that
      * a light on the move, its volume worked out again every few frames, costs no plane each time.
      */
     static final long RESTED_NANOS = 500_000_000L;
     /**
-     * How long since a volume was last worked out it keeps a spare buffer for its next texels, in nanoseconds: a light
+     * How long since a volume was last worked out it keeps a spare to work its next into, in nanoseconds: a light
      * moving works its volume out again each eighth of a block, and one at rest needs none; and how long a light not
      * drawn keeps the work under way on its volume.
      */
@@ -97,9 +93,14 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     private static final long UNMARKED = -1;
     private static final long NO_SHADOW = 0;
 
-    /** The clock the budget is kept by, in nanoseconds. */
+    /** The clock the volumes' rest and age are kept by, in nanoseconds. */
     private final LongSupplier clock;
+    /** The workers the jobs are handed to. */
+    private Workers workers;
     private final Map<DrawnLight, Held> held = new IdentityHashMap<>();
+    /** The jobs handed over and not yet taken back, and how many have been handed over, which orders them in a rank. */
+    private final List<VolumeJob> inHand = new ArrayList<>();
+    private long handed;
     private final VisibilityAtlas atlas = new VisibilityAtlas();
     private final List<Kept> due = new ArrayList<>();
     /** The lights given a ship entry this frame, in the entries' order. */
@@ -112,7 +113,12 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
      * the first of those reaching round the camera, which {@link #order} has written first, each in its plane's
      * place, with the volume each plane was marked from.
      */
-    private final ShadowMask mask = new ShadowMask();
+    private ShadowMask mask = new ShadowMask();
+    /** The mask a worker marks next, a copy of the one shown, which takes its place once marked; and its job. */
+    private ShadowMask marking = new ShadowMask();
+    private MaskJob maskJob;
+    /** The arrays a mask job spreads its marks through, handed from one to the next. */
+    private byte[][] maskScratch = new byte[2][0];
     private final DrawnLight[] planes = new DrawnLight[ShadowMask.LIGHTS];
     private final long[] markedFrom = new long[ShadowMask.LIGHTS];
     /** Where in the frame's lights each plane's light is, and the lights round the camera holding no plane. */
@@ -124,7 +130,6 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     /** The mask's place in the texture, or -1 while it has none, and whether it waits to be uploaded. */
     private int maskPlace = -1;
     private boolean maskUpload;
-    private final byte[][] maskScratch = new byte[2][0];
     private final RecentCost maskCost = new RecentCost(TIMED_FRAMES);
     /** A ship entry's matrix on its way to the block. */
     private final Matrix4d toCells = new Matrix4d();
@@ -138,22 +143,42 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     private long frame;
     /** When the frame being brought up to date began, by the clock. */
     private long frameStart;
+    /** How many volumes have been worked out, which numbers each. */
     private long made;
-    /** How many volumes the last frame left due: those the budget did not reach, and those it left unfinished. */
+    /** How many times every volume was given up for good, as the grid was replaced or left, so its jobs are dropped. */
+    private long cleared;
+    /** The volumes noted this frame as due or under way, and of those how many found the workers' hands full. */
+    private final List<Kept> noted = new ArrayList<>();
+    private int unhanded;
+    /** How many volumes the last frame left due: those under way on a worker, and those waiting for one. */
     private int atWork;
     /** Whether an entry written this frame names a partial volume. */
     private boolean partialWritten;
     /** Whether an entry written this frame names a volume whose cells keep side shares. */
     private boolean wrappingWritten;
 
-    /** Volumes kept within the budget by the system's clock. */
+    /** Volumes worked out by the client's workers, kept by the system's clock. */
     public VisibilityVolumes() {
-        this(System::nanoTime);
+        this(System::nanoTime, Workers.shared());
     }
 
-    /** Volumes kept within the budget by {@code clock}, in nanoseconds. */
+    /** Volumes worked out at once, as handed over, kept by {@code clock}, in nanoseconds. */
     VisibilityVolumes(LongSupplier clock) {
+        this(clock, Workers.inline(Integer.MAX_VALUE));
+    }
+
+    /** Volumes worked out by those workers, kept by {@code clock}, in nanoseconds. */
+    VisibilityVolumes(LongSupplier clock, Workers workers) {
         this.clock = clock;
+        this.workers = workers;
+    }
+
+    /**
+     * Has the client's workers work out the volumes and mark the mask, or the render thread at once as they are
+     * handed over, as the play tests hold it to compare pictures; work in hand goes on where it is.
+     */
+    public void onWorkers(boolean on) {
+        workers = on ? Workers.shared() : Workers.inline(Integer.MAX_VALUE);
     }
 
     /** Takes a rectangle of the texture to upload: its place, size and texels, its rows one after another. */
@@ -181,11 +206,10 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     }
 
     /**
-     * One of a light's volumes as kept, in the world or in a ship's frame: the one being worked on, the one shown, if
-     * any, and what it is read from.
+     * One of a light's volumes as kept, in the world or in a ship's frame: the one last worked out, the job working out
+     * the next, the one shown, if any, and what it is read from.
      */
     private static final class Kept {
-        final VisibilityVolume volume = new VisibilityVolume();
         /** The light it is for, whose distance orders the work. */
         final Held owner;
         /** Whether it is a ship volume rather than the light's volume in the world. */
@@ -193,8 +217,19 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         /** This frame's grid to read, and the light at its place there. */
         Occupancy grid;
         DrawnLight light;
-        /** The grid the volume at work, or else the one shown, was read from. */
+        /**
+         * The volume last worked out or taken on, whose texels are shown or wait for a place, or one fitted to a
+         * light too large to work out; null before any. The render thread reads it, and jobs only read it.
+         */
+        VisibilityVolume done;
+        /** The volume the next work goes into, kept until the volume rests; null for one made anew. */
+        VisibilityVolume spare;
+        /** The job working on its next volume, or null; none is handed over while one is in hand. */
+        VolumeJob job;
+        /** The grid the volume last worked out was read from. */
         Occupancy readFrom;
+        /** Whether its light is forgotten, so its job's result is dropped. */
+        boolean forgotten;
         Shown shown;
         /** The volume worked out that found no room in the texture, placed once there is; null for none. */
         Shown homeless;
@@ -212,26 +247,189 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         }
 
         /**
-         * Whether it is due to be looked at in the frame's budget: out of date, waiting for a place, or one whose grid
-         * has changed since, where a block in its box may have.
+         * Whether it is due to be looked at: out of date, waiting for a place, or one whose grid has changed since,
+         * where a block in its box may have.
          */
         boolean due() {
-            return outOfDate() || homeless != null || shown != null && volume.mayBeStale(grid);
+            return outOfDate() || homeless != null || mayBeStale();
         }
 
-        /** Whether it is to be worked on whatever its blocks: under way, never worked out, moved, or another grid's. */
+        /** Whether it is to be worked on whatever its blocks: never worked out, moved, or another grid's. */
         boolean outOfDate() {
-            return volume.working() || !volume.fits(light, MOVE_TOLERANCE) || readFrom != grid;
+            return done == null || !done.fits(light, MOVE_TOLERANCE) || done.lifted() != light.hasFacing()
+                || readFrom != grid;
         }
 
-        /** Whether a block in the box of the volume it has, shown or waiting for a place, has changed in its grid. */
-        boolean stale() {
-            return (shown != null || homeless != null) && volume.stale(grid);
+        /** Whether the volume it has, shown or waiting for a place, may be stale, its grid changed since. */
+        boolean mayBeStale() {
+            return kept() != null && done.mayBeStale(grid);
+        }
+
+        /** The volume to work into, the spare taken or one made anew. */
+        VisibilityVolume takeSpare() {
+            VisibilityVolume taken = spare != null ? spare : new VisibilityVolume();
+            spare = null;
+            return taken;
+        }
+
+        /** Keeps a volume no longer worked into or shown as the spare, unless a job still reads it. */
+        void keepSpare(VisibilityVolume volume) {
+            spare = volume == null || volume.readers > 0 ? null : volume;
         }
 
         /** The volume it has, shown or waiting for a place, or null. */
         Shown kept() {
             return shown != null ? shown : homeless;
+        }
+    }
+
+    /** The kind of work a job does on a volume. */
+    private enum Work {
+        /** Works it out from the blocks. */
+        WORK,
+        /** Looks whether the blocks in the box of the volume last worked out changed, and if so works it out anew. */
+        CHECK
+    }
+
+    /**
+     * A job on one of a light's volumes for a worker, into a volume of its own that nothing else reads or writes until
+     * it is taken back: fitted on the render thread, then worked out from a copy of the grid, or checked against it
+     * first. Given up as soon as asked, it is dropped once taken back.
+     */
+    private static final class VolumeJob implements Workers.Job {
+        final Kept kept;
+        final Work work;
+        /** The volume worked into, fitted on the render thread, whose fitting the worker leaves as it is. */
+        final VisibilityVolume into;
+        /** The volume checked against, which a job only reads; null to work out afresh. */
+        final VisibilityVolume from;
+        /** The copy of the grid's blocks the work reads, and the grid it was taken from. */
+        final OccupancyView blocks;
+        final Occupancy grid;
+        final boolean lifted;
+        /** How every volume stood as it was handed over, so it is dropped once that is given up. */
+        final long cleared;
+        /** Its rank: missing first, then ship volumes of lights in the world, then by distance, then as handed over. */
+        final int tier;
+        final double distance;
+        final long order;
+        volatile boolean givenUp;
+        /** Whether it has finished, written last, so what it wrote before is seen by whoever reads this true. */
+        volatile boolean finished;
+        /** Whether it left a volume worked out in {@link #into}, and anything it threw. */
+        boolean worked;
+        Throwable failure;
+
+        /**
+         * A job on a volume due ({@code kept}), into a volume fitted to its light, from a copy of the grid's blocks
+         * and, to look whether they changed first, the volume to check against.
+         */
+        VolumeJob(Kept kept, Work work, VisibilityVolume into, VisibilityVolume from, OccupancyView blocks,
+            long cleared, long order) {
+            this.kept = kept;
+            this.work = work;
+            this.into = into;
+            this.from = from;
+            this.blocks = blocks;
+            this.cleared = cleared;
+            this.order = order;
+            grid = kept.grid;
+            lifted = kept.light.hasFacing();
+            tier = (kept.shown != null ? 2 : 0) + (!kept.inShip || kept.owner.aboard ? 1 : 0);
+            distance = kept.owner.distance;
+        }
+
+        @Override
+        public void run() {
+            try {
+                worked = !givenUp && (work == Work.WORK || from.blocksChanged(blocks)) && workOut();
+            } catch (RuntimeException | Error thrown) {
+                failure = thrown;
+            } finally {
+                finished = true;
+            }
+        }
+
+        private boolean workOut() {
+            into.begin(blocks, lifted);
+            return into.advance(() -> givenUp);
+        }
+
+        /**
+         * Whether its result still serves its volume: the same light, fitted the same as the volume it works into,
+         * read from the same grid.
+         */
+        boolean stillFor(Kept k) {
+            return !k.forgotten && k.grid == grid && into.fits(k.light, MOVE_TOLERANCE) && lifted == k.light.hasFacing();
+        }
+
+        @Override
+        public int compareTo(Workers.Job other) {
+            if (!(other instanceof VolumeJob job)) {
+                return 1;
+            }
+            int byTier = Integer.compare(tier, job.tier);
+            int byDistance = Double.compare(distance, job.distance);
+            return byTier != 0 ? byTier : byDistance != 0 ? byDistance : Long.compare(order, job.order);
+        }
+    }
+
+    /**
+     * A job marking the mask's planes due for a worker: in a copy of the mask shown, each plane emptied and marked
+     * from the volume its light shows, which it only reads; the copy takes the mask's place once taken back.
+     */
+    private static final class MaskJob implements Workers.Job {
+        final ShadowMask into;
+        final int[] planes;
+        final DrawnLight[] lights;
+        final long[] marks;
+        /** The volume each plane is marked from, null for a light showing no shadow. */
+        final VisibilityVolume[] volumes;
+        final long cleared;
+        /** Two arrays at least as long as the largest volume's cells, as handed over and grown, kept for the next. */
+        byte[][] scratch;
+        volatile boolean finished;
+        Throwable failure;
+
+        MaskJob(ShadowMask into, int count, long cleared, byte[][] scratch) {
+            this.into = into;
+            planes = new int[count];
+            lights = new DrawnLight[count];
+            marks = new long[count];
+            volumes = new VisibilityVolume[count];
+            this.cleared = cleared;
+            this.scratch = scratch;
+        }
+
+        @Override
+        public void run() {
+            try {
+                for (int at = 0; at < planes.length; at++) {
+                    into.clear(planes[at]);
+                    scratch = markFrom(volumes[at], planes[at], scratch);
+                }
+            } catch (RuntimeException | Error thrown) {
+                failure = thrown;
+            } finally {
+                finished = true;
+            }
+        }
+
+        /** Marks a plane from a volume, if any, in scratch arrays at least its cells long; the arrays kept. */
+        private byte[][] markFrom(VisibilityVolume volume, int plane, byte[][] scratch) {
+            if (volume == null) {
+                return scratch;
+            }
+            byte[][] room = scratch[0].length < volume.cells()
+                ? new byte[][] {new byte[volume.cells()], new byte[volume.cells()]} : scratch;
+            volume.markShadowed(into, plane, room);
+            return room;
+        }
+
+        /** The mask's job runs before every volume's, as its planes stand for lights already shown. */
+        @Override
+        public int compareTo(Workers.Job other) {
+            return other instanceof MaskJob ? 0 : -1;
         }
     }
 
@@ -264,8 +462,8 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
 
     /**
      * Brings the volumes of a frame's lights up to date from {@code grid} and, for lights a ship may shadow, its ship's
-     * grid ({@code ships}, null for none): works on those due within the budget, forgets those not drawn lately, or
-     * every one as the grid is replaced or goes, and numbers the ship entries.
+     * grid ({@code ships}, null for none): takes back what the workers finished, hands them the work on those due,
+     * forgets those not drawn lately, or every one as the grid is replaced or goes, and numbers the ship entries.
      */
     public void frame(OcclusionGrid grid, ShipShadows ships, List<? extends DrawnLight> lights, Vec3 camera) {
         frame++;
@@ -282,19 +480,24 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         cameraY = (int) Math.floor(camera.y);
         cameraZ = (int) Math.floor(camera.z);
         shipEntries.clear();
+        takeBack();
         if (grid != null) {
-            workOn(lights, camera, start);
+            workOn(lights, camera);
+            takeBack();
+            countAtWork();
             numberShipEntries();
         }
         cost.add(clock.getAsLong() - start);
     }
 
     /**
-     * Works on the volumes due within the budget from {@code start}, those missing first, then the ship volumes of
-     * lights in the world, then the nearest; and forgets those of lights not drawn lately.
+     * Hands over the work on the volumes due, those missing first, then the ship volumes of lights in the world, then
+     * the nearest, while the workers have room; and forgets those of lights not drawn lately.
      */
-    private void workOn(List<? extends DrawnLight> lights, Vec3 camera, long start) {
+    private void workOn(List<? extends DrawnLight> lights, Vec3 camera) {
         due.clear();
+        noted.clear();
+        unhanded = 0;
         for (DrawnLight light : lights) {
             if (light.shadows()) {
                 note(light, camera);
@@ -302,14 +505,19 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         }
         due.sort(Comparator.comparing((Kept k) -> k.shown != null).thenComparing(k -> !k.inShip || k.owner.aboard)
             .thenComparingDouble(k -> k.owner.distance));
-        long deadline = start + BUDGET_NANOS;
-        int reached = 0;
-        while (reached < due.size() && (reached == 0 || clock.getAsLong() < deadline)) {
-            work(due.get(reached), deadline);
-            reached++;
+        for (Kept k : due) {
+            work(k);
         }
-        atWork = due.size() - reached + (int) due.subList(0, reached).stream().filter(Kept::outOfDate).count();
         forgetUnseen();
+    }
+
+    /** Counts the volumes noted this frame still under way on a worker or waiting for one. */
+    private void countAtWork() {
+        int working = 0;
+        for (Kept k : noted) {
+            working += k.job != null ? 1 : 0;
+        }
+        atWork = working + unhanded;
     }
 
     /** Notes a light with shadows drawn this frame, and whether its volumes are due. */
@@ -322,10 +530,24 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         h.far = h.distance - light.reach() > SHADOWS_REACH;
         h.world.grid = grid;
         h.world.light = light;
-        if (!h.far && h.world.due()) {
-            due.add(h.world);
+        if (!h.far) {
+            noteDue(h.world);
         }
         noteShip(h);
+    }
+
+    /**
+     * Notes a volume of a light drawn this frame: one under way is given up once its result would no longer serve,
+     * left to finish otherwise; one not under way is due or not.
+     */
+    private void noteDue(Kept k) {
+        if (k.job != null) {
+            noted.add(k);
+            k.job.givenUp |= !k.job.stillFor(k);
+        } else if (k.due()) {
+            noted.add(k);
+            due.add(k);
+        }
     }
 
     /**
@@ -337,7 +559,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         ShipGrid shipGrid = ship == null ? null : ships.grid(ship);
         if (shipGrid == null || !ship.id().equals(h.shipId)) {
             release(h.ship);
-            h.ship.volume.stop();
+            giveUp(h.ship);
             h.ship.readFrom = null;
             h.ship.homeless = null;
             h.ship.unshadowed = false;
@@ -350,39 +572,124 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         h.aboard = h.light.ship() != null;
         h.ship.grid = shipGrid;
         h.ship.light = h.aboard ? h.light.inLevel() : h.place.at(h.light, ships.worldToPlot(ship));
-        if (h.ship.due()) {
-            due.add(h.ship);
-        }
+        noteDue(h.ship);
     }
 
     /**
-     * Works on a volume due until done or {@code deadline}, then shows it, keeping its place in the texture while its
-     * size holds; one whose blocks are found as they were is kept, placed now if it waits for a place.
+     * Brings a volume due up to date: one whose box's sections are found unchanged is kept, placed now if it waits for
+     * a place; one too large to work out leaves its light unshadowed; otherwise a job is handed over, while the workers
+     * have room, to work it out, or to look whether a block in its box changed and work it out if so.
      */
-    private void work(Kept k, long deadline) {
-        if (!k.outOfDate() && !k.stale()) {
+    private void work(Kept k) {
+        boolean outOfDate = k.outOfDate();
+        if (!outOfDate && k.mayBeStale() && !k.done.sectionsChanged(k.grid)) {
+            k.done.foundAt(k.grid.changes());
+        }
+        if (!outOfDate && !k.mayBeStale()) {
             if (k.homeless != null) {
                 rehouse(k);
             }
             return;
         }
-        if (!k.volume.working()) {
-            k.readFrom = k.grid;
-            if (!k.volume.fit(k.light)) {
-                release(k);
-                k.homeless = null;
-                k.unshadowed = true;
-                return;
-            }
-            k.volume.begin(k.grid, k.light.hasFacing());
-        }
-        if (!k.volume.advance(deadline, clock)) {
+        if (inHand.size() >= workers.capacity()) {
+            unhanded++;
             return;
         }
+        VisibilityVolume into = k.takeSpare();
+        if (!into.fit(k.light)) {
+            release(k);
+            k.homeless = null;
+            k.unshadowed = true;
+            k.keepSpare(k.done);
+            k.done = into;
+            k.readFrom = k.grid;
+            return;
+        }
+        Work work = outOfDate ? Work.WORK : Work.CHECK;
+        VisibilityVolume against = outOfDate ? null : k.done;
+        hand(new VolumeJob(k, work, into, against, blocksFor(k.grid, into, against), cleared, handed++));
+    }
+
+    /** A copy of the grid's blocks for a job: those of the box fitted, and of the volume checked against, if any. */
+    private static OccupancyView blocksFor(Occupancy grid, VisibilityVolume box, VisibilityVolume against) {
+        int leastX = box.leastX;
+        int leastY = box.leastY;
+        int leastZ = box.leastZ;
+        int mostX = box.leastX + box.sizeX - 1;
+        int mostY = box.leastY + box.sizeY - 1;
+        int mostZ = box.leastZ + box.sizeZ - 1;
+        if (against != null) {
+            leastX = Math.min(leastX, against.leastX);
+            leastY = Math.min(leastY, against.leastY);
+            leastZ = Math.min(leastZ, against.leastZ);
+            mostX = Math.max(mostX, against.leastX + against.sizeX - 1);
+            mostY = Math.max(mostY, against.leastY + against.sizeY - 1);
+            mostZ = Math.max(mostZ, against.leastZ + against.sizeZ - 1);
+        }
+        return grid.copyOf(leastX, leastY, leastZ, mostX, mostY, mostZ);
+    }
+
+    /** Hands a job over, the volume it reads kept from being worked into until it is taken back. */
+    private void hand(VolumeJob job) {
+        job.kept.job = job;
+        if (job.from != null) {
+            job.from.readers++;
+        }
+        inHand.add(job);
+        workers.hand(job);
+    }
+
+    /** Asks a volume's job, if any, to give up; it is dropped once taken back. */
+    private static void giveUp(Kept k) {
+        if (k.job != null) {
+            k.job.givenUp = true;
+        }
+    }
+
+    /**
+     * Takes back the jobs the workers have finished: a volume worked out or taken on is shown, keeping its place in
+     * the texture while its size holds, and the one it replaces kept as the spare; one checked and found as it was is
+     * counted so; a job given up, or whose light moved on, went or was forgotten meanwhile, is dropped.
+     */
+    private void takeBack() {
+        Iterator<VolumeJob> all = inHand.iterator();
+        while (all.hasNext()) {
+            VolumeJob job = all.next();
+            if (!job.finished) {
+                continue;
+            }
+            all.remove();
+            if (job.from != null) {
+                job.from.readers--;
+            }
+            if (job.failure != null) {
+                throw new IllegalStateException("A visibility volume's work failed", job.failure);
+            }
+            Kept k = job.kept;
+            if (k.job == job) {
+                k.job = null;
+            }
+            takeBack(k, job);
+        }
+    }
+
+    private void takeBack(Kept k, VolumeJob job) {
+        boolean serves = job.cleared == cleared && !job.givenUp && job.stillFor(k);
+        if (serves && job.work == Work.CHECK && !job.worked) {
+            k.done.foundAt(job.blocks.changes());
+        }
+        if (!serves || !job.worked) {
+            k.keepSpare(job.into);
+            return;
+        }
+        VisibilityVolume replaced = k.done;
+        k.done = job.into;
+        k.keepSpare(replaced);
+        k.readFrom = job.grid;
         made++;
         k.version = made;
         k.doneNanos = clock.getAsLong();
-        VisibilityVolume v = k.volume;
+        VisibilityVolume v = k.done;
         Shown worked = new Shown(-1, v.width(), v.height(), v.leastX, v.leastY, v.leastZ, v.sizeX, v.sizeY, v.sizeZ,
             v.columns, packed(v.clearLeast), packed(v.clearMost), v.coloured, v.partial(), v.wrapping());
         if (k.shown != null && k.shown.width() == v.width() && k.shown.height() == v.height()) {
@@ -543,8 +850,8 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
                 dropWork(h.ship);
             }
             if (frameStart - h.lastSeenNanos > KeptWhileNeeded.NANOS) {
-                release(h.world);
-                release(h.ship);
+                forget(h.world);
+                forget(h.ship);
                 all.remove();
             } else {
                 unseen.add(h);
@@ -557,32 +864,37 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     }
 
     /**
-     * Gives up the work under way on a volume whose light has not been drawn of late, letting its buffer go: it is
+     * Gives up the work under way on a volume whose light has not been drawn of late, letting its spare go: it is
      * worked out again once its light is drawn, the volume shown until then as it was.
      */
     private static void dropWork(Kept k) {
-        if (k.volume.working()) {
-            k.volume.stop();
-            k.volume.letSpareGo();
-            k.readFrom = null;
-        }
+        giveUp(k);
+        k.spare = null;
     }
 
-    /** Lets a volume's spare buffer go once it has rested {@link #SPARE_KEPT_NANOS} since it was last worked out. */
+    /** Lets a volume's spare go once it has rested {@link #SPARE_KEPT_NANOS} since it was last worked out. */
     private void letSpareGoAtRest(Kept k) {
-        if (k.doneNanos != 0 && frameStart - k.doneNanos > SPARE_KEPT_NANOS) {
-            k.volume.letSpareGo();
+        if (k.job == null && k.doneNanos != 0 && frameStart - k.doneNanos > SPARE_KEPT_NANOS) {
+            k.spare = null;
         }
     }
 
-    /** Forgets those volumes, giving their places back. */
+    /** Forgets those volumes, giving their places back and their jobs up. */
     private void forget(List<Held> gone) {
         for (Held h : gone) {
-            release(h.world);
-            release(h.ship);
+            forget(h.world);
+            forget(h.ship);
             held.remove(h.light);
         }
     }
+
+    /** Forgets a volume, giving its place back and its job up. */
+    private void forget(Kept k) {
+        release(k);
+        giveUp(k);
+        k.forgotten = true;
+    }
+
 
     /**
      * Forgets every volume of a light not drawn this frame, when the texture has no room left for one that is;
@@ -599,7 +911,12 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         return !unseen.isEmpty();
     }
 
+    /** Forgets every volume and the mask's planes, their jobs given up and dropped once taken back. */
     private void forgetAll() {
+        for (VolumeJob job : inHand) {
+            job.givenUp = true;
+        }
+        cleared++;
         held.clear();
         atlas.clear();
         Arrays.fill(planes, null);
@@ -608,9 +925,14 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         maskPlace = -1;
     }
 
-    /** Forgets every volume and the grids they were read from, as the player leaves the level. */
+    /**
+     * Forgets every volume and the grids they were read from, as the player leaves the level or another backend takes
+     * over; the jobs in hand are given up and left to finish unread.
+     */
     public void clear() {
         forgetAll();
+        inHand.clear();
+        maskJob = null;
         grid = null;
         ships = null;
         shipEntries.clear();
@@ -786,7 +1108,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
      * Puts the lights reaching round the camera, {@code count} of them by their places in {@code lights}, in the
      * order their entries are to be written in: first those holding a plane of the mask, each in its plane's place,
      * so that the shader finds a light's bit by its place in the block. A light keeps its plane while it reaches
-     * round the camera; the last takes the place of one that left. Then marks the planes due, within the budget.
+     * round the camera; the last takes the place of one that left. Then has the planes due marked.
      */
     @Override
     public void order(List<? extends DrawnLight> lights, int[] roundCamera, int count) {
@@ -811,7 +1133,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         }
         System.arraycopy(planeIndex, 0, roundCamera, 0, planeCount);
         System.arraycopy(otherIndex, 0, roundCamera, planeCount, others);
-        markPlanes(start);
+        markPlanes();
         maskCost.add(clock.getAsLong() - start);
     }
 
@@ -854,11 +1176,13 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     }
 
     /**
-     * Brings the mask's planes up to date from {@code start} on: the window kept round the camera, each plane marked
-     * again from its light's volume once that has changed and rested, and the planes that hold good noted.
+     * Brings the mask's planes up to date: the window kept round the camera, the planes a worker has marked taken
+     * back, those whose lights' volumes have changed and rested since handed over to be marked again, and the planes
+     * that hold good noted.
      */
-    private void markPlanes(long start) {
+    private void markPlanes() {
         planesValid = 0;
+        takeMarksBack();
         if (planeCount == 0 || maskPlace < 0 && !placeMask()) {
             return;
         }
@@ -866,16 +1190,80 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
             Arrays.fill(markedFrom, UNMARKED);
             maskUpload = true;
         }
-        long deadline = start + MASK_BUDGET_NANOS;
-        boolean marked = false;
+        if (maskJob == null) {
+            handMarks();
+            takeMarksBack();
+        }
         for (int plane = 0; plane < planeCount; plane++) {
             long shows = shows(planes[plane]);
-            if (shows != UNMARKED && shows != markedFrom[plane] && mayMark(planes[plane], marked, deadline)) {
-                mark(plane, shows);
-                marked = true;
-            }
             planesValid |= shows != UNMARKED && shows == markedFrom[plane] ? 1 << plane : 0;
         }
+    }
+
+    /**
+     * Hands a worker the planes due to be marked, each from the volume its light shows now, in a copy of the mask, the
+     * volumes kept from being worked into until the job is taken back.
+     */
+    private void handMarks() {
+        int due = 0;
+        int[] dueIn = new int[planeCount];
+        for (int plane = 0; plane < planeCount; plane++) {
+            long shows = shows(planes[plane]);
+            if (shows != UNMARKED && shows != markedFrom[plane] && mayMark(planes[plane])) {
+                dueIn[due++] = plane;
+            }
+        }
+        if (due == 0) {
+            return;
+        }
+        marking.copyFrom(mask);
+        MaskJob job = new MaskJob(marking, due, cleared, maskScratch);
+        for (int at = 0; at < due; at++) {
+            int plane = dueIn[at];
+            job.planes[at] = plane;
+            job.lights[at] = planes[plane];
+            job.marks[at] = shows(planes[plane]);
+            job.volumes[at] = job.marks[at] == NO_SHADOW ? null : held.get(planes[plane]).world.done;
+            if (job.volumes[at] != null) {
+                job.volumes[at].readers++;
+            }
+        }
+        maskJob = job;
+        workers.hand(job);
+    }
+
+    /**
+     * Takes back the planes a worker has marked, if done: its copy of the mask takes the mask's place, each plane
+     * counted marked from what its light shows unless the light or its volume changed meanwhile, and all emptied as the
+     * window follows the camera where it moved since; dropped where every volume was given up since.
+     */
+    private void takeMarksBack() {
+        MaskJob job = maskJob;
+        if (job == null || !job.finished) {
+            return;
+        }
+        maskJob = null;
+        maskScratch = job.scratch;
+        for (VisibilityVolume volume : job.volumes) {
+            if (volume != null) {
+                volume.readers--;
+            }
+        }
+        if (job.failure != null) {
+            throw new IllegalStateException("Marking the shadow mask failed", job.failure);
+        }
+        if (job.cleared != cleared) {
+            return;
+        }
+        marking = mask;
+        mask = job.into;
+        for (int at = 0; at < job.planes.length; at++) {
+            int plane = job.planes[at];
+            boolean still = plane < planeCount && planes[plane] == job.lights[at]
+                && shows(planes[plane]) == job.marks[at];
+            markedFrom[plane] = still ? job.marks[at] : UNMARKED;
+        }
+        maskUpload = true;
     }
 
     /** Finds the mask a place in the texture, beside the volumes; whether there was room. */
@@ -899,33 +1287,16 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     }
 
     /**
-     * Whether a light's plane may be marked now: its volume stands as its entry shows it, not being worked out again
-     * nor left half done by work given up, and has rested, and the frame's budget is not spent, the first plane due
-     * marked whatever is left.
+     * Whether a light's plane may be marked now: its volume stands as its entry shows it, not being worked out again,
+     * and has rested.
      */
-    private boolean mayMark(DrawnLight light, boolean marked, long deadline) {
+    private boolean mayMark(DrawnLight light) {
         Held h = light.shadows() ? held.get(light) : null;
         if (h == null || h.far || h.world.unshadowed) {
             return true;
         }
-        long now = clock.getAsLong();
-        return !h.world.volume.working() && h.world.readFrom == h.world.grid && now - h.world.doneNanos >= RESTED_NANOS
-            && (!marked || now < deadline);
-    }
-
-    /** Marks a plane afresh from the volume its light shows, or leaves it empty for a light showing no shadow. */
-    private void mark(int plane, long shows) {
-        mask.clear(plane);
-        if (shows != NO_SHADOW) {
-            VisibilityVolume volume = held.get(planes[plane]).world.volume;
-            if (maskScratch[0].length < volume.cells()) {
-                maskScratch[0] = new byte[volume.cells()];
-                maskScratch[1] = new byte[volume.cells()];
-            }
-            volume.markShadowed(mask, plane, maskScratch);
-        }
-        markedFrom[plane] = shows;
-        maskUpload = true;
+        return h.world.job == null && h.world.readFrom == h.world.grid
+            && clock.getAsLong() - h.world.doneNanos >= RESTED_NANOS;
     }
 
     /**
@@ -979,7 +1350,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
             Shown v = k.shown;
             int bytes = v.width() * v.height() * VisibilityVolume.TEXEL_BYTES;
             upload.rectangle(v.place() & (1 << HALF_BITS) - 1, v.place() >>> HALF_BITS, v.width(), v.height(),
-                k.volume.texels.duplicate().position(0).limit(bytes));
+                k.done.texels.duplicate().position(0).limit(bytes));
         }
         k.upload = false;
     }
@@ -1027,8 +1398,8 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     }
 
     /**
-     * What the volumes cost the CPU a frame, and how many are made, held, shown coloured for the frame's lights and
-     * in ships, and left to work on, for the renderer's report.
+     * What the volumes cost the render thread a frame, and how many are made, held, shown coloured for the frame's
+     * lights and in ships, and left to work on, and the workers, for the renderer's report.
      */
     public String report() {
         int inShips = 0;
@@ -1038,8 +1409,9 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
             coloured += h.lastSeen == frame && h.world.shown != null && h.world.shown.coloured() ? 1 : 0;
         }
         return String.format(Locale.ROOT, "volumes %.3f ms avg, %.3f ms worst a frame, %d made, %d held, %d coloured,"
-            + " %d in ships, %d of %d round the camera masked in %.3f ms avg, %.3f ms worst a frame, %d at work",
-            cost.averageMillis(), cost.mostMillis(), made, held.size(), coloured, inShips,
-            Integer.bitCount(planesValid), planeCount, maskCost.averageMillis(), maskCost.mostMillis(), atWork);
+            + " %d in ships, %d of %d round the camera masked in %.3f ms avg, %.3f ms worst a frame, %d at work, on %d"
+            + " workers", cost.averageMillis(), cost.mostMillis(), made, held.size(), coloured, inShips,
+            Integer.bitCount(planesValid), planeCount, maskCost.averageMillis(), maskCost.mostMillis(), atWork,
+            workers.threads());
     }
 }

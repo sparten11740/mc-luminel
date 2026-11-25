@@ -119,7 +119,10 @@ the build: change the example and its copy together, and the guide's prose with 
   frame's budget, worked out again only as a light
   moves or a block in its box changes, a change outside its box looked at once, the old one shown meanwhile and uploaded
   whole as the texture is made again or the volumes packed again while the next is written, glass placed or broken among
-  them, kept a while once not drawn), where they lie
+  them, kept a while once not drawn), worked out on workers (the same texel for texel as at once, work for a light that
+  moved or went dropped and not counted, no more jobs in hand than the workers take, the mask marked in a copy that
+  takes its place, emptied where the window moved meanwhile, the copy of the grid a job reads kept as copied), where
+  they lie
   in their texture (shelves, reuse, growth) and the mask of where each light round the camera may be shadowed (clear
   only where every place reads all of the light, planes kept as lights come and go), where a backend whose shadows
   count a light's own block draws a strip from
@@ -807,6 +810,8 @@ the build: change the example and its copy together, and the guide's prose with 
   `luminel:translucents on|off`, lighting translucent geometry by our renderer's second pass or leaving it unlit, as
   the player's setting `translucents` does (the status's `translucents` says whether it is lit, and
   `shader_transparency` whether the game draws with Fabulous graphics or 26.3's improved transparency);
+  `luminel:workers on|off`, working the volumes out and marking the mask on the client's workers, as players have it,
+  or on the render thread at once as each is handed over, every one due in the frame, for comparing pictures;
   `luminel:translucentskip on|off`, leaving that pass out of a frame on 1.21.1 in which no translucent terrain lies
   within a light's reach, as players have it, or drawing it in every frame; `luminel:quadpull on|off`, drawing mods'
   quads a hair nearer than they lie, as players have it, or where they lie; `luminel:window <width> <height>`,
@@ -1084,18 +1089,22 @@ the build: change the example and its copy together, and the guide's prose with 
   mask names; a light within a shape shines from just past the
   nearest face of its box that leads out; and
   `render/VisibilityVolumes` the volumes a renderer keeps (by the `DrawnLight` object, which stays the same while a
-  light is placed), worked out again only as a light moves an eighth of a block or a block in its box changes, within a
-  millisecond a frame, packed into one RGBA8 texture by `render/VisibilityAtlas`, with each light's entry for the
+  light is placed), worked out again only as a light moves an eighth of a block or a block in its box changes, by
+  `render/Workers`, the client's worker threads, a job a volume into a spare of its own while the last stays shown, from
+  a copy of the sections of the grid its box touches (`render/OccupancyCopy`, read as the grid itself is through
+  `render/OccupancyView`), at most 16 jobs a worker in hand, handed over in the order the volumes are due and dropped
+  once their light moved on, went or its grid was replaced, packed into one RGBA8 texture by `render/VisibilityAtlas`,
+  with each light's entry for the
   shader, and `render/ShadowMask`, in the same texture, a bit for each of the first 32 lights reaching round the
   camera at each block of a window of 64 by 32 by 64 round it, set where that light may be shadowed, so that a pixel
   reads one texel and then only those lights' entries and volumes (a light's plane marked from its volume once that
-  has stood half a second, within half a millisecond a frame; `LightBlocks` writes those lights first, each in its
-  plane's place); for a renderer drawing ships' shadows, a light a ship may shadow has a second volume there, its ship
-  volume,
+  has stood half a second, by a worker in a copy of the mask that then takes its place, emptied where the window moved
+  meanwhile; `LightBlocks` writes those lights first, each in its plane's place); for a renderer drawing ships'
+  shadows, a light a ship may shadow has a second volume there, its ship volume,
   worked out alike from the ship's grid round the light's place in the ship's plot (a light aboard at its place as
   given, so once; a light in the world turned back into the plot by the ship's pose in doubles, `render/ShipPlace`, so
   again as it moves an eighth of a block in that frame, the old one shown meanwhile), both kinds sharing the texture and
-  the millisecond (volumes missing first, then lights in the world's ship volumes, then the nearest), a light aboard not
+  the workers (volumes missing first, then lights in the world's ship volumes, then the nearest), a light aboard not
   shown until its ship volume is ready, and its entry in a fifth block, at most 128 a frame, the nearest lights',
   holding a matrix composed each frame in doubles from the ship's pose that takes a place from the camera's block to the
   ship volume's cells; `render/PassTimes` the pass's GPU times the status reports, `render/GlPassTimer` the clock of
@@ -1361,10 +1370,21 @@ the build: change the example and its copy together, and the guide's prose with 
 
 ## Rules the code keeps
 
-- **Client only.** Everything runs on the client's main (render) thread; a server loads none of it. Once Luminel has
-  started, the API refuses to place lights or set groups from any other thread; before then calls from any thread are
-  kept, up to a bound, as `PendingLights` says. Owners and groups may be made, and the status read, anywhere, and a
-  group given its settings anywhere until its first light is placed, `LightGroup` keeping them until then.
+- **Client only.** Everything runs on the client's main (render) thread but the work of `render/Workers`; a server
+  loads none of it. The workers, a daemon thread for every four cores, one to three, work out the lights' visibility
+  volumes and mark the shadow mask's planes from what the render thread hands them and nothing else: a copy of the
+  sections of Luminel's own grid a volume's box touches (`OccupancyCopy`: each section's bits copied, its tints and
+  shapes as held, which the grid replaces and never changes in place), the shapes named (`BlockShapes`, each written
+  once, before any section names it), and a volume to check against or mark from, which they only read and none
+  works into while one does (`VisibilityVolume.readers`). Each job writes only a volume, or a copy of the mask, of its
+  own, and says so last through a volatile flag, after which the render thread takes it back and shows it; work it no
+  longer wants it asks to give up and drops. Nothing on a worker touches the game's level, chunks or block states, the
+  light engine, the GPU or the registry's lights; uploads stay on the render thread. The stand-ins' light without their
+  blocks (`LightWithout`) stays on the render thread, as its flood reads the level's blocks and the light engine as it
+  goes. Once Luminel has started, the API refuses to place lights or set groups from any other thread; before then calls
+  from any thread are kept, up to a bound, as `PendingLights` says. Owners and groups may be made, and the status read,
+  anywhere, and a group given its settings anywhere until its first light is placed, `LightGroup` keeping them until
+  then.
 - **The API.** `dev.luminel.api` is what other mods compile against, through `luminel-api`, so it changes only as
   docs/plan.md section 4 says. It names nothing of Minecraft's or a loader's and holds no Stonecutter condition
   (`checkApiSources` and the purity test refuse them), and keeps to Java 17. Its version is the mod's major.minor: 0.x
@@ -1459,8 +1479,10 @@ the build: change the example and its copy together, and the guide's prose with 
   of blocks that stop
   light exists only while lights with shadows are drawn (and half a minute after) and is read within half a millisecond
   a frame, the grids of the ships that may shadow them within what is left of it (at least a section of each that
-  waits); the lights' visibility volumes, and their ship volumes, are worked out on the CPU within a millisecond a
-  frame together, again only as a light moves (in a ship's frame, for a ship volume) or a block in its box changes,
+  waits); the lights' visibility volumes, and their ship volumes, are worked out by the workers, at most 16 jobs a
+  worker in hand, the render thread taking only a copy of the sections each box touches (512 bytes a section, copied
+  again only once it changed) and the results back, again only as a light moves (in a ship's frame, for a ship
+  volume) or a block in its box changes,
   and the shader reads one texel of the mask a pixel and then one texel for each light that may be shadowed there
   (none inside the light's clear box), two for a light whose volume holds glass (and for one standing in there up to
   six: shaded again where glass has tinted what it delivers, and read once more for its hue where its reach is summed

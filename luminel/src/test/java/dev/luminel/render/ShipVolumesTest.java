@@ -32,8 +32,6 @@ class ShipVolumesTest {
     /** The ship's deck, a square of so many blocks a side, and where its least block is drawn in the world. */
     private static final int DECK = 5;
     private static final Vector3d DECK_AT = new Vector3d(102, 62, -198);
-    /** How far a clock that is always late moves at each reading, in nanoseconds: past any frame's budget. */
-    private static final long LATE_STEP = 2 * VisibilityVolumes.BUDGET_NANOS;
     /** A vec4 of an entry, in bytes, and where a world entry's ship entry number lies. */
     private static final int VEC4 = 16;
     private static final int SHIP_NUMBER = 2 * VEC4 + 12;
@@ -46,10 +44,10 @@ class ShipVolumesTest {
 
     private final ShipGrids grids = new ShipGrids(new BlockShapes());
     private final ShipShadows shadows = new ShipShadows(grids);
-    /** The clock the volumes read, in nanoseconds, and how far it moves at each reading. */
+    /** The clock the volumes read, in nanoseconds, and the workers, which hold a job past a frame where a test says. */
     private long now;
-    private long step;
-    private final VisibilityVolumes volumes = new VisibilityVolumes(() -> now += step);
+    private final HeldJobs jobs = new HeldJobs();
+    private final VisibilityVolumes volumes = new VisibilityVolumes(() -> now, jobs.workers(Integer.MAX_VALUE));
     private final OcclusionGrid world = new OcclusionGrid(new BlockShapes());
 
     /** The world round the camera holds nothing that stops light; every section read. */
@@ -62,12 +60,12 @@ class ShipVolumesTest {
     void aLightAboardWaitsUnshownForItsShipVolumeAndItsEntryNamesItsShipEntry() {
         Ship ship = ship(new Matrix4d().translation(DECK_AT).translate(-PLOT_X, -PLOT_Y, -PLOT_Z));
         TestLight aboard = TestLight.aboard(ship, PLOT_X + 2.5, PLOT_Y + 2.5, PLOT_Z + 2.5, 8);
-        step = LATE_STEP;
+        jobs.holding = true;
         frame(ship, aboard);
         assertEquals(1, entry(aboard).getInt(SHIP_NUMBER), "its world entry names the first ship entry");
         assertEquals(1F, shipEntry(0).getFloat(SHIP_WAITING), "which waits");
         assertTrue(shipEntry(0).getFloat(SHIP_CLEAR) > shipEntry(0).getFloat(SHIP_CLEAR + VEC4), "holding no place");
-        step = 0;
+        jobs.letGo();
         frame(ship, aboard);
         assertEquals(1, entry(aboard).getInt(SHIP_NUMBER));
         assertEquals(0F, shipEntry(0).getFloat(SHIP_WAITING), "shown once its ship volume is done");
@@ -78,10 +76,10 @@ class ShipVolumesTest {
         Ship ship = ship(new Matrix4d().translation(DECK_AT).translate(-PLOT_X, -PLOT_Y, -PLOT_Z));
         TestLight near = TestLight.inWorld(DECK_AT.x + 2.5, DECK_AT.y + 3.5, DECK_AT.z - 1.5, 8);
         TestLight far = TestLight.inWorld(DECK_AT.x - 20.5, DECK_AT.y + 3.5, DECK_AT.z, 8);
-        step = LATE_STEP;
+        jobs.holding = true;
         frame(ship, near, far);
         assertEquals(0, entry(near).getInt(SHIP_NUMBER), "no ship entry while its ship volume is worked out");
-        step = 0;
+        jobs.letGo();
         frame(ship, near, far);
         assertEquals(1, entry(near).getInt(SHIP_NUMBER), "one once it is shown");
         assertEquals(0, entry(far).getInt(SHIP_NUMBER), "none for a light no ship's box comes within reach of");
@@ -125,13 +123,13 @@ class ShipVolumesTest {
         Matrix4d moved = new Matrix4d().translation(0.5, 0, 0.25).mul(plotToWorld);
         Ship movedShip = ship(moved, ship.id());
         aboard.carry(movedShip);
-        step = LATE_STEP;
+        jobs.holding = true;
         frame(movedShip, aboard, near);
         double[] meanwhile = cellsOf(near, deckBlock, moved);
         for (int axis = 0; axis < 3; axis++) {
             assertEquals(before[axis], meanwhile[axis], THOUSANDTH, "the old ship volume moves with the hull");
         }
-        step = 0;
+        jobs.letGo();
         for (int frame = 0; frame < 4; frame++) {
             frame(movedShip, aboard, near);
         }

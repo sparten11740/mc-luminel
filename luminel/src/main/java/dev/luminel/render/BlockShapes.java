@@ -43,15 +43,20 @@ final class BlockShapes {
     /** The sides a wrapping shape's share is kept for ({@link #sidePoints}): less x, more x, less z, more z. */
     static final int SIDES = 4;
 
-    /** Each shape's boxes, by its name less one. */
-    private final List<byte[]> boxes = new ArrayList<>();
+    /**
+     * Each shape's boxes, by its name less one, in arrays of room for every name, each entry written once as its shape
+     * is named and never after, so a worker may read the shapes named before its work was handed over.
+     */
+    private final byte[][] boxes = new byte[MOST][];
     /** Each shape's open quarters ({@link #openQuarters}) and open share ({@link #openShare}), by its name less one. */
-    private final List<Integer> openQuarters = new ArrayList<>();
-    private final List<Integer> openShares = new ArrayList<>();
+    private final int[] openQuarters = new int[MOST];
+    private final int[] openShares = new int[MOST];
     /** Each shape's open points in blocks from its block's least corner ({@link #openPoints}). */
-    private final List<double[][]> openPoints = new ArrayList<>();
+    private final double[][][] openPoints = new double[MOST][][];
     /** Each wrapping shape's open points on each side ({@link #sidePoints}), null for any other. */
-    private final List<double[][][]> sidePoints = new ArrayList<>();
+    private final double[][][][] sidePoints = new double[MOST][][][];
+    /** How many shapes are named. */
+    private int named;
     /** The names of the shapes seen, by their boxes. */
     private final Map<String, Integer> names = new HashMap<>();
     /** Where the warning goes that the last name is taken. */
@@ -78,25 +83,26 @@ final class BlockShapes {
             return known;
         }
         int open = openSixteenths(shape);
-        if (open == 0 || open == CUBES || boxes.size() >= MOST) {
+        if (open == 0 || open == CUBES || named >= MOST) {
             return NONE;
         }
-        boxes.add(shape.clone());
-        openQuarters.add(openQuartersOf(shape));
-        openShares.add(Math.max(1, (open * FULL + CUBES / 2) / CUBES));
-        openPoints.add(openPointsOf(shape));
-        sidePoints.add(within(shape, meanOpen(shape, all -> true)) ? sidePointsOf(shape) : null);
-        names.put(key, boxes.size());
-        if (boxes.size() == MOST) {
+        boxes[named] = shape.clone();
+        openQuarters[named] = openQuartersOf(shape);
+        openShares[named] = Math.max(1, (open * FULL + CUBES / 2) / CUBES);
+        openPoints[named] = openPointsOf(shape);
+        sidePoints[named] = within(shape, meanOpen(shape, all -> true)) ? sidePointsOf(shape) : null;
+        named++;
+        names.put(key, named);
+        if (named == MOST) {
             warn.accept("Luminel has named the most block shapes it can, " + MOST
                 + ": blocks of shapes it meets from now on in this level cast no shadow");
         }
-        return boxes.size();
+        return named;
     }
 
     /** A shape's boxes, six bytes a box in sixteenths of a block. */
     byte[] boxes(int name) {
-        return boxes.get(name - 1);
+        return boxes[name - 1];
     }
 
     /**
@@ -106,12 +112,12 @@ final class BlockShapes {
      * quarters they touch on it share one.
      */
     int openQuarters(int name) {
-        return openQuarters.get(name - 1);
+        return openQuarters[name - 1];
     }
 
     /** How much of the block a shape leaves open, a byte, at least 1: 255 would be all of it. */
     int openShare(int name) {
-        return openShares.get(name - 1);
+        return openShares[name - 1];
     }
 
     /**
@@ -121,7 +127,7 @@ final class BlockShapes {
      * from every side.
      */
     double[][] openPoints(int name) {
-        return openPoints.get(name - 1);
+        return openPoints[name - 1];
     }
 
     /**
@@ -129,7 +135,7 @@ final class BlockShapes {
      * portal frame's eye or a piston head's arm: then its block's share is kept for each side too.
      */
     boolean wraps(int name) {
-        return sidePoints.get(name - 1) != null;
+        return sidePoints[name - 1] != null;
     }
 
     /**
@@ -138,7 +144,7 @@ final class BlockShapes {
      * open sixteenth cubes of that half nearest it.
      */
     double[][] sidePoints(int name, int side) {
-        return sidePoints.get(name - 1)[side];
+        return sidePoints[name - 1][side];
     }
 
     /** Whether a point, in blocks from the block's least corner, lies within a box of the shape. */

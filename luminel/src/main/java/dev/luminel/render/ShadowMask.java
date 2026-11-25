@@ -11,8 +11,9 @@ import java.util.Arrays;
  * every light whole, and a pillar's shadow from one light leaves the others unread.
  *
  * <p>It holds a window of blocks round the camera's, moved in steps as the camera goes, and each light's bits are its
- * plane, marked from its visibility volume ({@link VisibilityVolume#markShadowed}). Its texels are the window's
- * layers along y side by side, {@link #COLUMNS} a row, the first light's bit the lowest of red.
+ * plane, marked from its visibility volume ({@link VisibilityVolume#markShadowed}), by a worker in a copy that then
+ * takes its place. Its texels are the window's layers along y side by side, {@link #COLUMNS} a row, the first light's
+ * bit the lowest of red.
  */
 final class ShadowMask {
     /** The most lights it holds a bit for: the bits of an RGBA8 texel. */
@@ -71,6 +72,16 @@ final class ShadowMask {
         laid = true;
         clear();
         return true;
+    }
+
+    /** Takes on another mask's window and planes, as a worker's copy to mark them in. */
+    void copyFrom(ShadowMask from) {
+        System.arraycopy(from.bits, 0, bits, 0, bits.length);
+        originX = from.originX;
+        originY = from.originY;
+        originZ = from.originZ;
+        laid = from.laid;
+        marked = from.marked;
     }
 
     /** Empties every plane. */
