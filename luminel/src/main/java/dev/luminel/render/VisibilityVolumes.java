@@ -170,6 +170,9 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     private boolean partialWritten;
     /** Whether an entry written this frame names a volume whose cells keep side shares. */
     private boolean wrappingWritten;
+    /** Whether an entry written this frame names a coloured volume, or a ship entry. */
+    private boolean colouredWritten;
+    private boolean shipEntryWritten;
     /**
      * Whether a clear box reaches into the whole layers of solid blocks beside it, as players have it, or stops at its
      * clear cells' middles, as the play tests hold it to see the two draw alike.
@@ -530,6 +533,8 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         frame++;
         partialWritten = false;
         wrappingWritten = false;
+        colouredWritten = false;
+        shipEntryWritten = false;
         long start = clock.getAsLong();
         frameStart = start;
         if (grid != this.grid) {
@@ -1068,6 +1073,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     public void write(ByteBuffer into, DrawnLight light) {
         Held h = grid == null || !light.shadows() ? null : held.get(light);
         int shipEntry = h == null ? 0 : h.shipEntry + 1;
+        shipEntryWritten |= shipEntry > 0;
         if (h == null || h.far || h.world.unshadowed) {
             empty(into, -EVERYWHERE, EVERYWHERE, false, shipEntry);
             return;
@@ -1094,6 +1100,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
             | (v.coloured() ? COLOURED : 0) | (v.partial() ? PARTIAL : 0));
         partialWritten |= v.partial();
         wrappingWritten |= v.wrapping();
+        colouredWritten |= v.coloured();
         into.putInt(v.packedSize());
         into.putInt(v.place()).putInt(shipEntry);
     }
@@ -1181,6 +1188,15 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
      */
     public boolean partialWritten() {
         return partialWritten;
+    }
+
+    /**
+     * The frame block's bits for the entries written since the frame was brought up to date: whether any names a
+     * coloured volume ({@link LightBlocks#VOLUMES_COLOURED}) and whether any a ship entry
+     * ({@link LightBlocks#SHIP_ENTRIES}), so the shader looks either up only then.
+     */
+    public int entryBits() {
+        return (colouredWritten ? LightBlocks.VOLUMES_COLOURED : 0) | (shipEntryWritten ? LightBlocks.SHIP_ENTRIES : 0);
     }
 
     /**

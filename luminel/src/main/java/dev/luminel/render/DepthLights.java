@@ -498,7 +498,8 @@ public final class DepthLights implements Backend {
         int scene = (gameFogOn && !frame.shaderPack() ? LightBlocks.SCENE_FOGGED : 0)
             | (markedParticles ? LightBlocks.SCENE_MARKED : 0) | (faceNormalsOn ? 0 : LightBlocks.NORMALS_REBUILT)
             | (coarseDepth ? LightBlocks.DEPTH_COARSE : 0) | (moonYields ? LightBlocks.MOON_YIELD : 0)
-            | (moonYieldOn ? 0 : LightBlocks.SKY_KEPT) | (texelsShared ? 0 : LightBlocks.EVERY_TEXEL);
+            | (moonYieldOn ? 0 : LightBlocks.SKY_KEPT) | (texelsShared ? 0 : LightBlocks.EVERY_TEXEL)
+            | volumes.entryBits();
         blocks.writeFrame(frameBlock.clear(), frame.target().width, frame.target().height, count,
             gpu.depthZeroToOne(), gpu.farDepth(), frame.shadows(), scene, frame.modelView(), frame.cameraPos(),
             faceShade(false), faceShade(true), tiled, volumes);

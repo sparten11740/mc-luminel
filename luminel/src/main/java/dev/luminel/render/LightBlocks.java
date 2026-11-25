@@ -109,6 +109,13 @@ public final class LightBlocks {
      * sharing a texel shared its read; the shader's {@code LUMINEL_EVERY_TEXEL}.
      */
     static final int EVERY_TEXEL = 64;
+    /**
+     * A bit saying a light's volume this frame holds a colour a cell, so a light's hue looks its volume up only then;
+     * the shader's {@code LUMINEL_VOLUMES_COLOURED}.
+     */
+    static final int VOLUMES_COLOURED = 128;
+    /** A bit saying a light this frame has a ship entry, looked up only then; the shader's LUMINEL_SHIP_ENTRIES. */
+    static final int SHIP_ENTRIES = 256;
 
     /** Writes each light's entry in the shadows' block, as {@link VisibilityVolumes} does. */
     public interface ShadowEntries {

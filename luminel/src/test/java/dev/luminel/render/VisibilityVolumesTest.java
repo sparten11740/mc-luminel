@@ -271,6 +271,7 @@ class VisibilityVolumesTest {
         VisibilityVolumes volumes = new VisibilityVolumes(() -> now, jobs.workers(HANDS));
         volumes.frame(grid, List.of(light), CAMERA);
         assertEquals(0, entry(volumes, light).getInt(2 * VEC4) & VisibilityVolumes.COLOURED, "no glass, no colour");
+        assertEquals(0, volumes.entryBits() & LightBlocks.VOLUMES_COLOURED, "the frame's bit says none coloured");
         grid.setTint(103, 70, -199, 0xFFD05050);
         jobs.holding = true;
         volumes.frame(grid, List.of(light), CAMERA);
@@ -283,6 +284,8 @@ class VisibilityVolumesTest {
         }
         assertEquals(VisibilityVolumes.COLOURED, entry(volumes, light).getInt(2 * VEC4) & VisibilityVolumes.COLOURED,
             "the glass's volume, coloured");
+        assertEquals(LightBlocks.VOLUMES_COLOURED, volumes.entryBits() & LightBlocks.VOLUMES_COLOURED,
+            "and the frame's bit says so");
         assertTrue(volumes.report().contains(", 1 coloured,"), volumes.report());
         grid.setTint(103, 70, -199, GlassTints.NONE);
         for (int frame = 0; frame < 20; frame++) {
@@ -290,6 +293,7 @@ class VisibilityVolumesTest {
             assertFalse(volumes.waiting(light), "the glass broken, frame " + frame);
         }
         assertEquals(0, entry(volumes, light).getInt(2 * VEC4) & VisibilityVolumes.COLOURED, "no glass again");
+        assertEquals(0, volumes.entryBits() & LightBlocks.VOLUMES_COLOURED, "nor the frame's bit");
         assertTrue(volumes.report().contains(", 0 coloured,"), volumes.report());
     }
 

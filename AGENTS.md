@@ -1518,9 +1518,10 @@ the build: change the example and its copy together, and the guide's prose with 
   (none inside the light's clear box, which holds the places off the faces of the floor, walls and ceiling round it),
   two for a light whose volume holds glass (and for one standing in there up to
   six: shaded again where glass has tinted what it delivers, and read once more for its hue where its reach is summed
-  and it gives the surface nothing), and one more for a light a ship may shadow; a box without glass reads no tint, and
-  slabs, stairs, snow, doors and trapdoors cost the march a test against their boxes where a ray crosses one, and a
-  light whose volume
+  and it gives the surface nothing), and one more for a light a ship may shadow; a box without glass reads no tint, a
+  light's entry is looked up for its hue only in a frame holding a coloured volume and for its ship entry only in one
+  holding ship entries (`VisibilityVolumes.entryBits`), and slabs, stairs, snow, doors and trapdoors cost the march a
+  test against their boxes where a ray crosses one, and a light whose volume
   holds them two texels a place where its own cell reaches the other seven (three in a coloured volume) and five
   (nine) where it does not, there alone, its rectangle twice as tall, 8 bytes a cell (three times, 12, holding a
   lectern, an end portal frame's eye or a piston head, whose places keep their reads and read 2 more where the one such

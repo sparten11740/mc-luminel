@@ -22,6 +22,10 @@
 #define LUMINEL_MOON_YIELD 16
 #define LUMINEL_SKY_KEPT 32
 #define LUMINEL_EVERY_TEXEL 64
+// Bits saying a light's visibility volume this frame holds a colour a cell, and a light has a ship entry: a light's
+// entry is looked up for either only where the frame holds any (render.VisibilityVolumes.entryBits).
+#define LUMINEL_VOLUMES_COLOURED 128
+#define LUMINEL_SHIP_ENTRIES 256
 
 // The alpha Luminel's particle shader gives an opaque particle drawn before the lights' pass, as from 26.1 or under
 // Iris without a pack, which that pass then leaves alone: 254 of 255, where the game's opaque geometry writes 255.
@@ -193,7 +197,9 @@ vec3 seenPastBlocks(int light, LuminelVolumePlace at, int mayBeShadowed, vec3 li
     }
     vec3 seen = luminelVolumeVisibility(at, lit, shadowOf(light));
 #ifdef LUMINEL_SHIP_SHADOWS
-    seen *= shipVisibility(at, lit, Shadows[light * SHADOW_ROWS + 2].w);
+    if ((Frame[1].z & LUMINEL_SHIP_ENTRIES) != 0) {
+        seen *= shipVisibility(at, lit, Shadows[light * SHADOW_ROWS + 2].w);
+    }
 #endif
     return seen;
 }
@@ -202,7 +208,8 @@ vec3 seenPastBlocks(int light, LuminelVolumePlace at, int mayBeShadowed, vec3 li
 // the game light its blocks give past that glass, which passes it untinted, is recoloured as the light shows there;
 // seen what of white the light's volume lets reach the place (seenPastBlocks).
 vec3 hueAt(int light, vec3 hue, vec3 seen) {
-    if ((Shadows[light * SHADOW_ROWS + 2].x & LUMINEL_VOLUME_COLOURED) == 0) {
+    if ((Frame[1].z & LUMINEL_VOLUMES_COLOURED) == 0
+        || (Shadows[light * SHADOW_ROWS + 2].x & LUMINEL_VOLUME_COLOURED) == 0) {
         return hue;
     }
     vec3 turned = hue * seen;

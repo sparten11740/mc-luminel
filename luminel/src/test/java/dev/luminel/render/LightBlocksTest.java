@@ -273,6 +273,17 @@ class LightBlocksTest {
     }
 
     @Test
+    void theFramesBitsForTheShadowEntriesAreTheShaders() throws IOException {
+        String blocks;
+        try (InputStream in = getClass().getResourceAsStream("/assets/luminel/shaders/include/light_blocks.glsl")) {
+            blocks = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+        assertTrue(blocks.contains("#define LUMINEL_VOLUMES_COLOURED " + LightBlocks.VOLUMES_COLOURED + "\n")
+            && blocks.contains("#define LUMINEL_SHIP_ENTRIES " + LightBlocks.SHIP_ENTRIES + "\n"),
+            "the bits saying a coloured volume or a ship entry is written are the shader's");
+    }
+
+    @Test
     void theFalloffIsTheShaders() throws IOException {
         String lighting = lightingGlsl();
         assertTrue(lighting.contains("const float LUMINEL_DISTANCE_FALLOFF = " + LightBlocks.DISTANCE_FALLOFF + ";"),
