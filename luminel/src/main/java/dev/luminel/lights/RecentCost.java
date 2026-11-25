@@ -58,6 +58,11 @@ public final class RecentCost {
         return frames == 0 ? 0 : sum / NANOS_PER_MILLI / frames;
     }
 
+    /** The last frame's time, in nanoseconds; 0 while none is timed. */
+    public long lastNanos() {
+        return frames == 0 ? 0 : nanos[(next + nanos.length - 1) % nanos.length];
+    }
+
     /** The longest time a frame took, in milliseconds; 0 while none is timed. */
     public double mostMillis() {
         long most = 0;

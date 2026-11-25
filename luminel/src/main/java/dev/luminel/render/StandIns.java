@@ -443,6 +443,19 @@ public final class StandIns {
             + (forNone == 0 ? "" : ", " + forNone + " of them for none");
     }
 
+    /** What the last frame's looking, working out and uploading cost the processor, in nanoseconds. */
+    public long lastFrameNanos() {
+        return cost.lastNanos();
+    }
+
+    /**
+     * Whether nothing is left to work out or show: no cluster at work or to be worked out again, and every block's
+     * light without it held by the second texture.
+     */
+    public boolean settled() {
+        return working == null && clusters.stream().noneMatch(cluster -> cluster.stale) && awaiting.isEmpty();
+    }
+
     /** How often the light without a cluster has been worked out, for the checks that it is not without cause. */
     public int workedOut() {
         return workedOut;

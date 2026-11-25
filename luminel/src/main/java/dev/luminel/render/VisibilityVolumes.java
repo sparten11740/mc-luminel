@@ -993,6 +993,34 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         maskUpload = true;
     }
 
+    /** What the last frame's volumes and the mask's planes cost the processor, in nanoseconds, apart. */
+    public long lastFrameNanos() {
+        return cost.lastNanos();
+    }
+
+    public long lastMaskNanos() {
+        return maskCost.lastNanos();
+    }
+
+    /** How many volumes the last frame left due ({@link #atWork}), for the play tests' timings. */
+    public int atWork() {
+        return atWork;
+    }
+
+    /** How many of the mask's planes hold good this frame, of those held by lights round the camera. */
+    public int planesMarked() {
+        return Integer.bitCount(planesValid);
+    }
+
+    public int planes() {
+        return planeCount;
+    }
+
+    /** How many volumes have been worked out since the volumes were made. */
+    public long made() {
+        return made;
+    }
+
     /** What working out, packing and marking the volumes cost the processor a frame of late, in milliseconds. */
     public double frameMillis() {
         return cost.averageMillis() + maskCost.averageMillis();

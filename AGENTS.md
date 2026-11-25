@@ -830,6 +830,8 @@ the build: change the example and its copy together, and the guide's prose with 
   `luminel:smooth on|off`, easing the script's lights between ticks or drawing each as
   set; `luminel:pose ship <x,y,z>|none`, having the script's lights follow, from the next frame, the pose of the Sable
   ship whose plot holds that place, in its plot's coordinates, as a mod's own pose may, or no pose (`ShipPose`);
+  `luminel:pose sway <blocks> <ticks>`, swaying them to and fro along x by that much over that many ticks, a step a
+  tick, for timing the volumes of lights on the move (`SwayPose`);
   `luminel:contraption lamps on|off`, making smooth quartz a lamp on Create's contraptions assembled from then on, lit
   or put out, and `luminel:contraption world <x,y,z> <local x,y,z>`, where Create puts a place given in the
   coordinates of the contraption nearest the first; and
@@ -844,7 +846,11 @@ the build: change the example and its copy together, and the guide's prose with 
   was handed standing in for (`stands_in`), whether the backend showed it the frame before (`showed`), the client
   tick and partial tick of the frame (`LuminelClient.watchFrames`), and how many sections of the window each game
   light texture held as read as the frame before was drawn, with whether the second was handed to it (`grids`,
-  `512 512 handed`); and `luminel:packs on|off <pack>`, turning the
+  `512 512 handed`); `luminel:work start` and `luminel:work stop`, the second answering a row for each frame between
+  them, in place of a watch, with what our renderer's frame before cost the render thread (`draw_ms`, `volumes_ms`,
+  `mask_ms`, `standins_ms`) and left to do (`at_work`, the mask's planes `marked` of `planes`, the volumes `made` so
+  far, whether the stand-ins have `settled`, how often they were `worked_out`; `DepthLights.frameWork`); and
+  `luminel:packs on|off <pack>`, turning the
   resource packs whose id holds that on or off as the resource pack screen does, and `luminel:packs reload`, loading the
   game's resources again as F3+T does. The status also says `block_lights` (the blocks and tags packs list, the blocks
   found round the camera, the lights placed for them and what a frame spent on it), `entity_lights` (the items, entities
@@ -1327,10 +1333,10 @@ the build: change the example and its copy together, and the guide's prose with 
   else.
 - `luminel/src/playtest/java/dev/luminel/playtest`: the play tests' commands for Blockpilot, `PlayTestCommands`,
   `ScriptLights`, the lights a script places by name as the test owner `luminel-test`, through the public API,
-  `ShipPose`, the pose `luminel:pose ship` gives them, `ContraptionLamps` and `ContraptionPose`, the lamp
+  `ShipPose` and `SwayPose`, the poses `luminel:pose` gives them, `ContraptionLamps` and `ContraptionPose`, the lamp
   `luminel:contraption` registers with Create and the pose it follows, both by reflection, `Glow`, the glow
   `luminel:glow` draws as quads of the announced frame,
-  and `WatchedFrames`, the frames `luminel:watch` records. A
+  and `WatchedFrames` and `WorkFrames`, the frames `luminel:watch` and `luminel:work` record. A
   source set of its own (`luminel/playtest.gradle.kts`) that every build compiles against Blockpilot's API and the dev
   client runs as part of the mod, but the jar never holds.
   `ResourcePacks` turns the game's resource packs on and off for `luminel:packs`. `src/playtest/java/dev/luminel/render`

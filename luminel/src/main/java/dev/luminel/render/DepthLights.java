@@ -51,6 +51,8 @@ public final class DepthLights implements Backend {
      * driver that makes the CPU wait for the GPU shows.
      */
     private final RecentCost drawCost = new RecentCost();
+    /** What each frame's draw cost the render thread in all, the grids, volumes and stand-ins among it. */
+    private final RecentCost frameCost = new RecentCost();
     /** When the copies of the main target, a frame's size each, are freed: a few seconds after the last lit frame. */
     private final FreedWhenIdle copies = new FreedWhenIdle(COPIES_KEPT_NANOS);
     /** The registry whose lights are drawn, for the blocks they stand in for. */
@@ -222,6 +224,12 @@ public final class DepthLights implements Backend {
      */
     @Override
     public void draw(Frame frame, List<? extends DrawnLight> lights) {
+        long started = System.nanoTime();
+        drawLit(frame, lights);
+        frameCost.add(System.nanoTime() - started);
+    }
+
+    private void drawLit(Frame frame, List<? extends DrawnLight> lights) {
         ClientLevel level = Minecraft.getInstance().level;
         Vec3 camera = frame.cameraPos();
         translucentFrame = null;
@@ -950,6 +958,23 @@ public final class DepthLights implements Backend {
     /** What the lights told to stand in do now, for the status ({@link StandIns#summary}). */
     public String standInsSummary() {
         return StandIns.summary(standInsNow(), registry.standInLights());
+    }
+
+    /**
+     * What the last frame drawn cost the render thread and what it left to do, for the play tests' timings: the whole
+     * draw, the volumes, the mask and the stand-ins in nanoseconds, the volumes at work, the mask's planes marked of
+     * those held, the volumes made so far, whether the stand-ins have settled and how often they were worked out.
+     */
+    public record FrameWork(long drawNanos, long volumesNanos, long maskNanos, long standInsNanos, int atWork,
+        int marked, int planes, long made, boolean standInsSettled, int workedOut) {
+    }
+
+    /** What the last frame drawn cost and left to do ({@link FrameWork}). */
+    public FrameWork frameWork() {
+        StandIns kept = gameLight.standIns();
+        return new FrameWork(frameCost.lastNanos(), volumes.lastFrameNanos(), volumes.lastMaskNanos(),
+            kept == null ? 0 : kept.lastFrameNanos(), volumes.atWork(), volumes.planesMarked(), volumes.planes(),
+            volumes.made(), kept == null || kept.settled(), kept == null ? 0 : kept.workedOut());
     }
 
     /** The stand-ins kept while the frame last drawn could have lights stand in, or null. */

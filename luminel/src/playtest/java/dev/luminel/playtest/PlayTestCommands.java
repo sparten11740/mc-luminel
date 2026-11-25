@@ -77,6 +77,8 @@ public final class PlayTestCommands {
     /** The words that have the script's lights follow a ship's pose, or none. */
     private static final String SHIP = "ship";
     private static final String NONE = "none";
+    /** The word that has the script's lights sway to and fro along x, a step a tick. */
+    private static final String SWAY = "sway";
     /** The words that light the lamps on Create's contraptions, or ask where a place of one is in the world. */
     private static final String LAMPS = "lamps";
     private static final String WORLD = "world";
@@ -93,6 +95,8 @@ public final class PlayTestCommands {
     private ContraptionLamps contraptionLamps;
     /** The frames recorded since luminel:watch started, or null while nothing is watched. */
     private WatchedFrames watched;
+    /** The frames' work recorded since luminel:work started, or null while none is. */
+    private WorkFrames work;
 
     private PlayTestCommands(LuminelClient client) {
         this.client = client;
@@ -419,11 +423,14 @@ public final class PlayTestCommands {
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("pose", commands::pose)
             .group(HELP_GROUP)
             .form(form -> form.keyword("pose", SHIP).arg("at", ArgType.POSITION))
+            .form(form -> form.keyword("pose", SWAY).arg("blocks", ArgType.NUMBER).arg("ticks", ArgType.INT))
             .form(form -> form.keyword("pose", NONE))
             .help("from the next frame has the script's lights follow the pose of the Sable ship whose plot holds"
-                + " <at>, the lights read in its plot's coordinates, as a mod's own pose for a ship may give them, or"
-                + " puts them back in the world's coordinates")
-            .field("pose", "ship or none, as asked")
+                + " <at>, the lights read in its plot's coordinates, as a mod's own pose for a ship may give them; or"
+                + " sway <blocks> to and fro along x over <ticks>, moved once a tick as a mod moving its lights from"
+                + " its tick would, for timing the volumes of lights on the move; or puts them back in the world's"
+                + " coordinates")
+            .field("pose", "ship, sway or none, as asked")
             .example("luminel:pose ship 20481034.5,130.5,20481034.5"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("contraption", commands::contraption)
             .group(HELP_GROUP)
@@ -449,6 +456,16 @@ public final class PlayTestCommands {
                 + " eased between ticks")
             .field("frames", "the frames recorded, at most ten seconds of them")
             .example("luminel:watch start 10.5,-58.5,3.5"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("work", commands::work)
+            .group(HELP_GROUP)
+            .keyword("op", "start", "stop")
+            .help("from the next frame records, frame by frame, what our renderer's frame before cost the render thread"
+                + " (the whole draw, the volumes, the mask and the stand-ins, in milliseconds) and what it left to do"
+                + " (the volumes at work, the mask's planes marked of those held, the volumes made so far, whether the"
+                + " stand-ins have settled and how often they were worked out), in place of any luminel:watch; stop"
+                + " ends it and answers a row a frame")
+            .field("frames", "the frames recorded, at most a minute of them")
+            .example("luminel:work start"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("glow", commands::glow)
             .group(HELP_GROUP)
             .form(form -> form.keyword("where", OVER).arg("at", ArgType.POSITION))
@@ -901,9 +918,26 @@ public final class PlayTestCommands {
             lights.follow(null);
             return Result.ok(new Fields().put("pose", NONE));
         }
+        if (args.word("pose").equals(SWAY)) {
+            lights.follow(new SwayPose(args.number("blocks", 1), Math.max(1, args.integer("ticks", 1))));
+            return Result.ok(new Fields().put("pose", SWAY));
+        }
         Position at = context.resolve(args.position("at"));
         lights.follow(new ShipPose(client.sable(), at.x(), at.z()));
         return Result.ok(new Fields().put("pose", SHIP));
+    }
+
+    /** What luminel:work answers: recording each frame's work starts, or stops with a row for each frame seen. */
+    private Result work(CommandContext context, Args args) {
+        if (args.word("op").equals("start")) {
+            work = new WorkFrames(client.depthLights()::frameWork);
+            client.watchFrames(work);
+            return Result.ok(new Fields().put("frames", 0));
+        }
+        client.watchFrames(null);
+        List<Row> rows = work == null ? List.of() : work.rows();
+        work = null;
+        return Result.ok(new Fields().put("frames", rows.size())).withRows(rows);
     }
 
     /** What luminel:contraption answers: the lamps on Create's contraptions lit or put out, or a place of one. */
