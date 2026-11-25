@@ -7,6 +7,7 @@ import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -24,7 +25,8 @@ import org.joml.Matrix4dc;
  * moves or a block in its box changes, and kept a while after its light stops being drawn. A light waiting for its
  * first volume is not shown, so it never shines through a wall; a light one of Sable's ships may shadow gets a second
  * volume in the ship's frame ({@link ShipShadows}), which a light aboard waits for too. A light is known by its object,
- * which the registry keeps the same from frame to frame.
+ * which the registry keeps the same from frame to frame, and a light placed just as another is or was lately takes a
+ * copy of that one's volume ({@link Fitting}).
  *
  * <p>Each volume shows the one last worked out while the next is worked out into a spare, so the render thread never
  * reads what a worker writes; work for a light that has moved on, gone or is read from a grid no longer kept is given
@@ -98,6 +100,8 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     /** The workers the jobs are handed to. */
     private Workers workers;
     private final Map<DrawnLight, Held> held = new IdentityHashMap<>();
+    /** The world volume last worked out or taken on at each fitting, which a light placed there takes a copy of. */
+    private final Map<Fitting, Kept> byFitting = new HashMap<>();
     /** The jobs handed over and not yet taken back, and how many have been handed over, which orders them in a rank. */
     private final List<VolumeJob> inHand = new ArrayList<>();
     private long handed;
@@ -143,8 +147,10 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     private long frame;
     /** When the frame being brought up to date began, by the clock. */
     private long frameStart;
-    /** How many volumes have been worked out, which numbers each. */
+    /** How many volumes have been worked out, and taken on from another, and both, which numbers each. */
     private long made;
+    private long reused;
+    private long versions;
     /** How many times every volume was given up for good, as the grid was replaced or left, so its jobs are dropped. */
     private long cleared;
     /** The volumes noted this frame as due or under way, and of those how many found the workers' hands full. */
@@ -179,6 +185,32 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
      */
     public void onWorkers(boolean on) {
         workers = on ? Workers.shared() : Workers.inline(Integer.MAX_VALUE);
+    }
+
+    /**
+     * Where a world volume is fitted, its light's ends and facing to the eighth of a block, its reach, and whether it
+     * shines from before its facing, all its work hangs on besides the blocks: what a light placed just as another
+     * finds that one's volume by.
+     */
+    private record Fitting(int x1, int y1, int z1, int x2, int y2, int z2, int facingX, int facingY, int facingZ,
+        float reach, boolean lifted) {
+        static Fitting of(DrawnLight light) {
+            return new Fitting(eighths(light.x1()), eighths(light.y1()), eighths(light.z1()), eighths(light.x2()),
+                eighths(light.y2()), eighths(light.z2()), eighths(light.facingX()), eighths(light.facingY()),
+                eighths(light.facingZ()), light.reach(), light.hasFacing());
+        }
+
+        static Fitting of(VisibilityVolume volume) {
+            double[] ends = volume.ends;
+            double[] facing = volume.facing;
+            return new Fitting(eighths(ends[0]), eighths(ends[1]), eighths(ends[2]), eighths(ends[3]),
+                eighths(ends[4]), eighths(ends[5]), eighths(facing[0]), eighths(facing[1]), eighths(facing[2]),
+                volume.reach, volume.lifted());
+        }
+
+        private static int eighths(double blocks) {
+            return (int) Math.round(blocks / MOVE_TOLERANCE);
+        }
     }
 
     /** Takes a rectangle of the texture to upload: its place, size and texels, its rows one after another. */
@@ -288,25 +320,30 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         /** Works it out from the blocks. */
         WORK,
         /** Looks whether the blocks in the box of the volume last worked out changed, and if so works it out anew. */
-        CHECK
+        CHECK,
+        /** Takes on another light's volume, fitted the same. */
+        COPY
     }
 
     /**
      * A job on one of a light's volumes for a worker, into a volume of its own that nothing else reads or writes until
-     * it is taken back: fitted on the render thread, then worked out from a copy of the grid, or checked against it
-     * first. Given up as soon as asked, it is dropped once taken back.
+     * it is taken back: fitted on the render thread, then worked out from a copy of the grid, checked against it, or
+     * taken on from a volume it only reads. Given up as soon as asked, it is dropped once taken back.
      */
     private static final class VolumeJob implements Workers.Job {
         final Kept kept;
         final Work work;
         /** The volume worked into, fitted on the render thread, whose fitting the worker leaves as it is. */
         final VisibilityVolume into;
-        /** The volume checked against, which a job only reads; null to work out afresh. */
+        /** The volume checked against or copied, which a job only reads; null to work out afresh. */
         final VisibilityVolume from;
-        /** The copy of the grid's blocks the work reads, and the grid it was taken from. */
+        /** The copy of the grid's blocks the work reads, null for a copy, and the grid it was taken from. */
         final OccupancyView blocks;
         final Occupancy grid;
         final boolean lifted;
+        /** For a copy, when the volume copied was worked out and found as it is, as it was handed over. */
+        final long fromDone;
+        final long fromMark;
         /** How every volume stood as it was handed over, so it is dropped once that is given up. */
         final long cleared;
         /** Its rank: missing first, then ship volumes of lights in the world, then by distance, then as handed over. */
@@ -316,25 +353,27 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         volatile boolean givenUp;
         /** Whether it has finished, written last, so what it wrote before is seen by whoever reads this true. */
         volatile boolean finished;
-        /** Whether it left a volume worked out in {@link #into}, and anything it threw. */
+        /** Whether it left a volume worked out or taken on in {@link #into}, and anything it threw. */
         boolean worked;
         Throwable failure;
 
         /**
-         * A job on a volume due ({@code kept}), into a volume fitted to its light, from a copy of the grid's blocks
-         * and, to look whether they changed first, the volume to check against.
+         * A job on a volume due ({@code kept}), into a volume fitted to its light, from a volume to check or copy, of
+         * which a copy was worked out when {@code fromDone} said, or from a copy of the grid's blocks.
          */
-        VolumeJob(Kept kept, Work work, VisibilityVolume into, VisibilityVolume from, OccupancyView blocks,
-            long cleared, long order) {
+        VolumeJob(Kept kept, Work work, VisibilityVolume into, VisibilityVolume from, long fromDone,
+            OccupancyView blocks, long cleared, long order) {
             this.kept = kept;
             this.work = work;
             this.into = into;
             this.from = from;
+            this.fromDone = fromDone;
             this.blocks = blocks;
             this.cleared = cleared;
             this.order = order;
             grid = kept.grid;
             lifted = kept.light.hasFacing();
+            fromMark = from == null ? 0 : from.gridMark;
             tier = (kept.shown != null ? 2 : 0) + (!kept.inShip || kept.owner.aboard ? 1 : 0);
             distance = kept.owner.distance;
         }
@@ -342,12 +381,18 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         @Override
         public void run() {
             try {
-                worked = !givenUp && (work == Work.WORK || from.blocksChanged(blocks)) && workOut();
+                worked = work == Work.COPY ? copy() : !givenUp && (work == Work.WORK || from.blocksChanged(blocks))
+                    && workOut();
             } catch (RuntimeException | Error thrown) {
                 failure = thrown;
             } finally {
                 finished = true;
             }
+        }
+
+        private boolean copy() {
+            into.copyFrom(from);
+            return true;
         }
 
         private boolean workOut() {
@@ -356,11 +401,13 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         }
 
         /**
-         * Whether its result still serves its volume: the same light, fitted the same as the volume it works into,
-         * read from the same grid.
+         * Whether its result still serves its volume: the same light, fitted the same as the volume it works into or,
+         * for a copy, the one it copies, which no job writes; read from the same grid.
          */
         boolean stillFor(Kept k) {
-            return !k.forgotten && k.grid == grid && into.fits(k.light, MOVE_TOLERANCE) && lifted == k.light.hasFacing();
+            VisibilityVolume fitted = work == Work.COPY ? from : into;
+            return !k.forgotten && k.grid == grid && fitted.fits(k.light, MOVE_TOLERANCE)
+                && lifted == k.light.hasFacing();
         }
 
         @Override
@@ -578,7 +625,8 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
     /**
      * Brings a volume due up to date: one whose box's sections are found unchanged is kept, placed now if it waits for
      * a place; one too large to work out leaves its light unshadowed; otherwise a job is handed over, while the workers
-     * have room, to work it out, or to look whether a block in its box changed and work it out if so.
+     * have room, to take on another light's volume fitted the same, to work it out, or to look whether a block in its
+     * box changed and work it out if so.
      */
     private void work(Kept k) {
         boolean outOfDate = k.outOfDate();
@@ -600,14 +648,32 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
             release(k);
             k.homeless = null;
             k.unshadowed = true;
+            unfit(k);
             k.keepSpare(k.done);
             k.done = into;
             k.readFrom = k.grid;
             return;
         }
+        Kept same = outOfDate && !k.inShip ? fittedSame(k) : null;
+        if (same != null) {
+            hand(new VolumeJob(k, Work.COPY, into, same.done, same.doneNanos, null, cleared, handed++));
+            return;
+        }
         Work work = outOfDate ? Work.WORK : Work.CHECK;
         VisibilityVolume against = outOfDate ? null : k.done;
-        hand(new VolumeJob(k, work, into, against, blocksFor(k.grid, into, against), cleared, handed++));
+        hand(new VolumeJob(k, work, into, against, 0, blocksFor(k.grid, into, against), cleared, handed++));
+    }
+
+    /**
+     * Another light's world volume fitted to a light just as this one, read from the same grid, worked out whole and
+     * no section of its box changed since, which a copy serves as well as working it out; null for none.
+     */
+    private Kept fittedSame(Kept k) {
+        Kept same = byFitting.get(Fitting.of(k.light));
+        boolean serves = same != null && same != k && !same.forgotten && same.kept() != null && same.readFrom == k.grid
+            && same.done.fits(k.light, 0) && same.done.lifted() == k.light.hasFacing()
+            && (!same.done.mayBeStale(k.grid) || !same.done.sectionsChanged(k.grid));
+        return serves ? same : null;
     }
 
     /** A copy of the grid's blocks for a job: those of the box fitted, and of the volume checked against, if any. */
@@ -683,12 +749,22 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
             return;
         }
         VisibilityVolume replaced = k.done;
+        unfit(k);
         k.done = job.into;
         k.keepSpare(replaced);
         k.readFrom = job.grid;
-        made++;
-        k.version = made;
-        k.doneNanos = clock.getAsLong();
+        k.version = ++versions;
+        if (job.work == Work.COPY) {
+            reused++;
+            k.done.foundAt(job.fromMark);
+            k.doneNanos = job.fromDone;
+        } else {
+            made++;
+            k.doneNanos = clock.getAsLong();
+        }
+        if (!k.inShip) {
+            byFitting.put(Fitting.of(k.done), k);
+        }
         VisibilityVolume v = k.done;
         Shown worked = new Shown(-1, v.width(), v.height(), v.leastX, v.leastY, v.leastZ, v.sizeX, v.sizeY, v.sizeZ,
             v.columns, packed(v.clearLeast), packed(v.clearMost), v.coloured, v.partial(), v.wrapping());
@@ -893,8 +969,15 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         release(k);
         giveUp(k);
         k.forgotten = true;
+        unfit(k);
     }
 
+    /** Takes a volume's last worked out off the fittings others may copy, as it goes or is replaced. */
+    private void unfit(Kept k) {
+        if (k.done != null && byFitting.get(Fitting.of(k.done)) == k) {
+            byFitting.remove(Fitting.of(k.done));
+        }
+    }
 
     /**
      * Forgets every volume of a light not drawn this frame, when the texture has no room left for one that is;
@@ -918,6 +1001,7 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         }
         cleared++;
         held.clear();
+        byFitting.clear();
         atlas.clear();
         Arrays.fill(planes, null);
         planeCount = 0;
@@ -1392,6 +1476,11 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         return made;
     }
 
+    /** How many volumes have been taken on from another light's fitted the same, rather than worked out. */
+    public long reused() {
+        return reused;
+    }
+
     /** What working out, packing and marking the volumes cost the processor a frame of late, in milliseconds. */
     public double frameMillis() {
         return cost.averageMillis() + maskCost.averageMillis();
@@ -1399,7 +1488,8 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
 
     /**
      * What the volumes cost the render thread a frame, and how many are made, held, shown coloured for the frame's
-     * lights and in ships, and left to work on, and the workers, for the renderer's report.
+     * lights and in ships, left to work on, and taken on from another light's, and the workers, for the renderer's
+     * report.
      */
     public String report() {
         int inShips = 0;
@@ -1409,9 +1499,9 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
             coloured += h.lastSeen == frame && h.world.shown != null && h.world.shown.coloured() ? 1 : 0;
         }
         return String.format(Locale.ROOT, "volumes %.3f ms avg, %.3f ms worst a frame, %d made, %d held, %d coloured,"
-            + " %d in ships, %d of %d round the camera masked in %.3f ms avg, %.3f ms worst a frame, %d at work, on %d"
-            + " workers", cost.averageMillis(), cost.mostMillis(), made, held.size(), coloured, inShips,
-            Integer.bitCount(planesValid), planeCount, maskCost.averageMillis(), maskCost.mostMillis(), atWork,
+            + " %d in ships, %d of %d round the camera masked in %.3f ms avg, %.3f ms worst a frame, %d at work, %d"
+            + " reused, on %d workers", cost.averageMillis(), cost.mostMillis(), made, held.size(), coloured, inShips,
+            Integer.bitCount(planesValid), planeCount, maskCost.averageMillis(), maskCost.mostMillis(), atWork, reused,
             workers.threads());
     }
 }

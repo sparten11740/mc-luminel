@@ -2071,7 +2071,7 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   What a worker reads is handed to it and holds still: a copy of the sections of the grid a volume's box touches
   (`render.OccupancyCopy`: a section's 512 bytes of bits, copied again only once the section has changed, and its
   tints and shapes, which the grid now replaces rather than changes in place), the shapes named (written once each,
-  before a section names one), and a volume it checks against or marks the mask from, which nothing works
+  before a section names one), and a volume it copies, checks against or marks the mask from, which nothing works
   into while one reads it. It writes only a volume of its own, a spare beside the one shown, or a copy of the mask,
   and says so last through a volatile flag; the render thread then takes it back, shows it and uploads it. So a worker
   touches nothing of the game's, nor the light engine, the GPU or the registry's lights, to whose places the render
@@ -2085,9 +2085,12 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   at once (`VolumeWorkersTest`); what changes is when: a light's first volume is shown the frame after it was handed
   over at the soonest, where a small one used to be finished within the frame it was due.
 
-  The stand-ins' light without their blocks (`LightWithout`) stays on the render thread: its flood reads the level's
-  block states and the light engine's levels as it reaches them, and a copy of its box taken beforehand would cost the
-  render thread several times the reads the flood itself makes (a cube round the diamond it floods).
+  A light placed just as another is, or was lately, at the same place with the same reach, facing and kind, takes a copy
+  of that one's volume (a worker copies it) while no section of its box has changed since, so a mod that takes a light
+  away and places an equal one each tick, or a light that blinks, has it marched once. The stand-ins' light without
+  their blocks (`LightWithout`) stays on the render thread: its flood reads the level's block states and the light
+  engine's levels as it reaches them, and a copy of its box taken beforehand would cost the render thread several times
+  the reads the flood itself makes (a cube round the diamond it floods).
 
   Past the cap (16 November, 1.21.11 NeoForge): 384 lights of reach 8 with shadows, four blocks apart on a superflat
   world, 128 more than are drawn, the player flown 80 blocks over them and back, twice, in some ten seconds. While a

@@ -18,8 +18,9 @@ import org.junit.jupiter.api.Test;
 /**
  * The visibility volumes and the mask's planes worked out on workers: the same, texel for texel, as worked out at once;
  * work for a light that moved or went dropped, uncounted, whether given up before it ran or done before the light moved
- * on; no more jobs in hand than the workers take; the mask marked in a copy that takes its place, emptied where the
- * window moved meanwhile; and the copy of the grid a job reads kept as it was copied.
+ * on; no more jobs in hand than the workers take; a light placed just as another takes a copy of its volume, but works
+ * its own out once a block in its box changed; the mask marked in a copy that takes its place, emptied where the window
+ * moved meanwhile; and the copy of the grid a job reads kept as it was copied.
  */
 class VolumeWorkersTest {
     /** The camera, in the middle of a block, so the camera's block is (100, 64, -200). */
@@ -109,6 +110,51 @@ class VolumeWorkersTest {
         assertEquals(2, Workers.threadsFor(10), "two on ten");
         assertEquals(Workers.MOST_THREADS, Workers.threadsFor(64), "at most three");
         assertEquals(1, Workers.threadsFor(1), "at least one");
+    }
+
+    @Test
+    void aLightPlacedWhereAnotherIsTakesACopyOfItsVolume() {
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now, jobs.workers(Integer.MAX_VALUE));
+        OcclusionGrid grid = grid();
+        grid.set(102, 68, -199, true);
+        Lamp first = Lamp.point(100.5, 70.5, -199.5, 8);
+        Map<Integer, byte[]> uploads = new HashMap<>();
+        volumes.frame(grid, List.of(first), CAMERA);
+        volumes.upload(keeping(uploads));
+        Lamp again = Lamp.point(100.5, 70.5, -199.5, 8);
+        volumes.frame(grid, List.of(first, again), CAMERA);
+        volumes.upload(keeping(uploads));
+        assertEquals(1, volumes.made(), "one worked out");
+        assertEquals(1, volumes.reused(), "the light placed again where the first is takes a copy");
+        assertFalse(volumes.waiting(again), "shown in the frame it came");
+        int firstPlace = entry(volumes, first).getInt(PLACE);
+        int againPlace = entry(volumes, again).getInt(PLACE);
+        assertTrue(firstPlace != againPlace, "each its own rectangle");
+        assertArrayEquals(uploads.get(firstPlace), uploads.get(againPlace), "holding the same texels");
+        Lamp later = Lamp.point(100.5, 70.5, -199.5, 8);
+        volumes.frame(grid, List.of(later), CAMERA);
+        assertEquals(2, volumes.reused(), "one placed again once the others are no longer drawn, as a blink");
+    }
+
+    @Test
+    void aLightPlacedWhereAnotherWasWorksItsOwnOutOnceABlockInItsBoxChanged() {
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now, jobs.workers(Integer.MAX_VALUE));
+        OcclusionGrid grid = grid();
+        Lamp first = Lamp.point(100.5, 70.5, -199.5, 8);
+        volumes.frame(grid, List.of(first), CAMERA);
+        grid.set(102, 68, -199, true);
+        Lamp again = Lamp.point(100.5, 70.5, -199.5, 8);
+        Map<Integer, byte[]> uploads = new HashMap<>();
+        volumes.frame(grid, List.of(again), CAMERA);
+        volumes.upload(keeping(uploads));
+        assertEquals(0, volumes.reused(), "no copy of a volume a block in whose box changed since");
+        assertEquals(2, volumes.made(), "its own worked out");
+        VisibilityVolumes fresh = new VisibilityVolumes(() -> now);
+        Map<Integer, byte[]> freshUploads = new HashMap<>();
+        fresh.frame(grid, List.of(again), CAMERA);
+        fresh.upload(keeping(freshUploads));
+        assertArrayEquals(freshUploads.get(entry(fresh, again).getInt(PLACE)),
+            uploads.get(entry(volumes, again).getInt(PLACE)), "as worked out afresh with the block");
     }
 
     @Test

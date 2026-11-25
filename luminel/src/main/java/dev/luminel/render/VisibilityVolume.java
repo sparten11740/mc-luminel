@@ -1464,6 +1464,59 @@ final class VisibilityVolume {
         return sizeX * sizeY * sizeZ;
     }
 
+    /**
+     * Takes on another volume worked out, as if worked out here: its box and the light it was fitted to, each cell as
+     * the work read and found it, its clear box and its texels; all but the mark of when its blocks were last found as
+     * they are, which is set apart ({@link #foundAt}).
+     */
+    void copyFrom(VisibilityVolume from) {
+        leastX = from.leastX;
+        leastY = from.leastY;
+        leastZ = from.leastZ;
+        sizeX = from.sizeX;
+        sizeY = from.sizeY;
+        sizeZ = from.sizeZ;
+        columns = from.columns;
+        rows = from.rows;
+        System.arraycopy(from.ends, 0, ends, 0, ends.length);
+        System.arraycopy(from.facing, 0, facing, 0, facing.length);
+        reach = from.reach;
+        lifted = from.lifted;
+        System.arraycopy(from.clearLeast, 0, clearLeast, 0, clearLeast.length);
+        System.arraycopy(from.clearMost, 0, clearMost, 0, clearMost.length);
+        coloured = from.coloured;
+        shaped = from.shaped;
+        wrapping = from.wrapping;
+        named = from.named;
+        int cells = cells();
+        flags = copied(from.flags, flags, cells);
+        shares = copied(from.shares, shares, cells);
+        blockTints = from.coloured ? copied(from.blockTints, blockTints, cells) : NO_TINTS;
+        seenTints = from.coloured ? copied(from.seenTints, seenTints, cells) : NO_TINTS;
+        cellShapes = from.shaped ? copied(from.cellShapes, cellShapes, cells) : NO_SHAPES;
+        if (from.wrapping) {
+            sideShares = copied(from.sideShares, sideShares, cells * BlockShapes.SIDES);
+        }
+        int bytes = width() * height() * TEXEL_BYTES;
+        if (texels == null || texels.capacity() < bytes) {
+            texels = ByteBuffer.allocateDirect(bytes).order(ByteOrder.LITTLE_ENDIAN);
+        }
+        texels.clear().put(from.texels.duplicate().position(0).limit(bytes)).flip();
+        next = -1;
+    }
+
+    /** The first {@code length} of {@code from} in {@code into}, or in an array made anew where it is too short. */
+    private static byte[] copied(byte[] from, byte[] into, int length) {
+        byte[] room = into.length >= length ? into : new byte[length];
+        System.arraycopy(from, 0, room, 0, length);
+        return room;
+    }
+
+    private static int[] copied(int[] from, int[] into, int length) {
+        int[] room = into.length >= length ? into : new int[length];
+        System.arraycopy(from, 0, room, 0, length);
+        return room;
+    }
 
     /** Marks each cell with the wrapping cell that lies within a block of it, as {@link #wrappingNear} holds it. */
     private void markWrappingNear() {

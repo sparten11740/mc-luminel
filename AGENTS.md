@@ -120,7 +120,8 @@ the build: change the example and its copy together, and the guide's prose with 
   moves or a block in its box changes, a change outside its box looked at once, the old one shown meanwhile and uploaded
   whole as the texture is made again or the volumes packed again while the next is written, glass placed or broken among
   them, kept a while once not drawn), worked out on workers (the same texel for texel as at once, work for a light that
-  moved or went dropped and not counted, no more jobs in hand than the workers take, the mask marked in a copy that
+  moved or went dropped and not counted, no more jobs in hand than the workers take, a light placed just as another
+  taking a copy of its volume but working its own out once a block in its box changed, the mask marked in a copy that
   takes its place, emptied where the window moved meanwhile, the copy of the grid a job reads kept as copied), where
   they lie
   in their texture (shelves, reuse, growth) and the mask of where each light round the camera may be shadowed (clear
@@ -1089,12 +1090,13 @@ the build: change the example and its copy together, and the guide's prose with 
   mask names; a light within a shape shines from just past the
   nearest face of its box that leads out; and
   `render/VisibilityVolumes` the volumes a renderer keeps (by the `DrawnLight` object, which stays the same while a
-  light is placed), worked out again only as a light moves an eighth of a block or a block in its box changes, by
-  `render/Workers`, the client's worker threads, a job a volume into a spare of its own while the last stays shown, from
-  a copy of the sections of the grid its box touches (`render/OccupancyCopy`, read as the grid itself is through
-  `render/OccupancyView`), at most 16 jobs a worker in hand, handed over in the order the volumes are due and dropped
-  once their light moved on, went or its grid was replaced, packed into one RGBA8 texture by `render/VisibilityAtlas`,
-  with each light's entry for the
+  light is placed, a light placed just as another is or was lately, at the same place with the same reach and facing,
+  taking a copy of that one's volume while no section of its box has changed), worked out again only as a light moves an
+  eighth of a block or a block in its box changes, by `render/Workers`, the client's worker threads, a job a volume into
+  a spare of its own while the last stays shown, from a copy of the sections of the grid its box touches
+  (`render/OccupancyCopy`, read as the grid itself is through `render/OccupancyView`), at most 16 jobs a worker in hand,
+  handed over in the order the volumes are due and dropped once their light moved on, went or its grid was replaced,
+  packed into one RGBA8 texture by `render/VisibilityAtlas`, with each light's entry for the
   shader, and `render/ShadowMask`, in the same texture, a bit for each of the first 32 lights reaching round the
   camera at each block of a window of 64 by 32 by 64 round it, set where that light may be shadowed, so that a pixel
   reads one texel and then only those lights' entries and volumes (a light's plane marked from its volume once that
@@ -1375,7 +1377,7 @@ the build: change the example and its copy together, and the guide's prose with 
   volumes and mark the shadow mask's planes from what the render thread hands them and nothing else: a copy of the
   sections of Luminel's own grid a volume's box touches (`OccupancyCopy`: each section's bits copied, its tints and
   shapes as held, which the grid replaces and never changes in place), the shapes named (`BlockShapes`, each written
-  once, before any section names it), and a volume to check against or mark from, which they only read and none
+  once, before any section names it), and a volume to copy, check against or mark from, which they only read and none
   works into while one does (`VisibilityVolume.readers`). Each job writes only a volume, or a copy of the mask, of its
   own, and says so last through a volatile flag, after which the render thread takes it back and shows it; work it no
   longer wants it asks to give up and drops. Nothing on a worker touches the game's level, chunks or block states, the
@@ -1482,7 +1484,7 @@ the build: change the example and its copy together, and the guide's prose with 
   waits); the lights' visibility volumes, and their ship volumes, are worked out by the workers, at most 16 jobs a
   worker in hand, the render thread taking only a copy of the sections each box touches (512 bytes a section, copied
   again only once it changed) and the results back, again only as a light moves (in a ship's frame, for a ship
-  volume) or a block in its box changes,
+  volume) or a block in its box changes, or copied from another light's fitted the same,
   and the shader reads one texel of the mask a pixel and then one texel for each light that may be shadowed there
   (none inside the light's clear box), two for a light whose volume holds glass (and for one standing in there up to
   six: shaded again where glass has tinted what it delivers, and read once more for its hue where its reach is summed
