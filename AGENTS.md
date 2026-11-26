@@ -664,7 +664,8 @@ the build: change the example and its copy together, and the guide's prose with 
   pool of water, lit by four points, the first pass held at half the resolution, read with the second at full and at
   half (`luminel:translucenthalf off`, `on`), the game's ticks frozen and water given one plain frame by a resource pack
   of the check's own: at most 0.2% of the pixels the second pass lights differ by more than 4, the first pass's bar at
-  half (docs/plan.md, 22 November) over what this one lights (0.040% on 1.21.11, 0.045% on 1.21.1 with Sable). With a
+  half (docs/plan.md, 22 November) over what this one lights (0.040% on 1.21.11, 0.045% on 1.21.1 with Sable); skipped
+  from 26.2, where the second pass stays at full (it read 0.48% there, a row by the pool's near edge unlit). With a
   kept pixel no light reached counted wherever it lies on the plane, the wall a pane is set in among them, 0.658%; with
   pixels nothing was drawn at since the depth's copy put together too, 0.576%.
 - `overlay`, where the moment after the lights is announced outside a shader pack: a red square two blocks wide at
@@ -1225,8 +1226,9 @@ the build: change the example and its copy together, and the guide's prose with 
   path's and the stand-ins' `HALF_LIGHT` variants, all four channels written unblended into `render/HalfLightTarget`,
   one `HALF_COMPOSITE` pipeline for every shader, written unblended into the main colour, marking in
   `render/HalfFillMarks` the pixels it leaves, and their `HALF_FILL` variants, which shade those whole where the quad
-  lies past a mark, the second pass at half the resolution by its own `HALF_LIGHT` variants and `HALF_COMPOSITE`
-  variants, screened in and shading whole the pixels they cannot give, against no marks, and two for mods' quads, by
+  lies past a mark, the second pass at half the resolution up to 26.1 by its own `HALF_LIGHT` variants and
+  `HALF_COMPOSITE` variants, screened in and shading whole the pixels they cannot give, against no marks (from 26.2 it
+  stays at full, `TRANSLUCENTS_AT_HALF`, a row by water's near edge lost at half there), and two for mods' quads, by
   the game's lightning shader, which fades a colour by the fog, or its position-colour shader, unfogged),
   `render/HalfFillMarks` the depth of the main target's size those marks are drawn in, with a view of the main colour of
   its own closed with it, as 1.21.11's views keep a framebuffer for each depth's GL name, `render/HalfLightTarget`
@@ -1499,15 +1501,16 @@ the build: change the example and its copy together, and the guide's prose with 
   light's reach (always under Sodium or Embeddium, whose sections it cannot read; in any other the GL commands are
   flushed there instead, so the GPU starts on the frame), a pixel leaving after two texels of depth unless something
   translucent was drawn there since; such a pixel is shaded as in the first pass, without the surface's colour, the
-  game's light or stand-ins, and at half the resolution where the first pass is, every other pixel of every other row,
-  any other taking the light of those round it on its plane, a pixel leaving after its two texels and its quad's
-  derivatives, at most four kept texels and their depths read for one that stays, and only those texels and a depth or
-  two where none of them was lit. While the game light's texture holds sky light round the camera and no light drawn
-  stands in, the first pass is the sky path's, the sky's light yielding to the lights, a lit pixel reading the lightmap
-  at sky level 0 at its four corners where its face holds sky light: on 1.21.11 at 64 and 256 points 0.63 to 0.64 of the
-  stand-in shader's time at the dev window, from over the lights and from the eye, and 0.68 to 0.74 at 3400 by 1964,
-  where the plain shader takes 0.51 to 0.52 and 0.62 to 0.66, on 1.21.1 0.63 to 0.65 and 0.68 to 0.72; and from the eye
-  among 256 points, the lights past the screen left out and those out of reach let go at once, 0.54 of that again
+  game's light or stand-ins, and up to 26.1 at half the resolution where the first pass is, every other pixel of every
+  other row, any other taking the light of those round it on its plane, a pixel leaving after its two texels and its
+  quad's derivatives, at most four kept texels and their depths read for one that stays, and only those texels and a
+  depth or two where none of them was lit. While the game light's texture holds sky light round the camera and no light
+  drawn stands in, the first pass is the sky path's, the sky's light yielding to the lights, a lit pixel reading the
+  lightmap at sky level 0 at its four corners where its face holds sky light: on 1.21.11 at 64 and 256 points 0.63 to
+  0.64 of the stand-in shader's time at the dev window, from over the lights and from the eye, and 0.68 to 0.74 at 3400
+  by 1964, where the plain shader takes 0.51 to 0.52 and 0.62 to 0.66, on 1.21.1 0.63 to 0.65 and 0.68 to 0.72; and from
+  the eye among 256 points, the lights past the screen left out and those out of reach let go at once, 0.54 of that
+  again
   at the dev window and 0.65 at 3400 by 1964 (docs/checks.md). With a light standing in it is the
   stand-in shader's. Where the texture holds no sky light, as deep underground, the plain shader draws. With Fabulous
   graphics on 1.21.11 the items' target is copied and the quad drawn into it once more (read in place, a mod's overlay

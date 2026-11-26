@@ -101,6 +101,14 @@ public final class DepthLightRenderer implements DepthGpu {
     *///?}
     /** What the marks are cleared to before each frame at half: none, the shader's {@code LUMINEL_HALF_NO_MARK}. */
     private static final double NOTHING_MARKED = 1.0;
+    /**
+     * Whether the second pass shades at half the resolution where the first does: not from 26.2, where pixels by the
+     * near edge of water take the light of the edge beyond them, a line left unlit (docs/checks.md, 26 November).
+     */
+    //? if <26.2 {
+    private static final boolean TRANSLUCENTS_AT_HALF = true;
+    //?} else
+    /*private static final boolean TRANSLUCENTS_AT_HALF = false;*/
 
     /** The camera the opaque particles drawn before the lights are drawn from as that block is written. */
     private final ByteBuffer particleCameraBytes = ByteBuffer.allocateDirect(ShaderContract.PARTICLE_CAMERA_BYTES)
@@ -571,13 +579,13 @@ public final class DepthLightRenderer implements DepthGpu {
     }
 
     /**
-     * The second pass into a target's colour by its pipelines in order, at half the resolution where the pass asks and
-     * the device has not refused the half target, which the first pass of the frame has then taken; answers whether it
-     * was drawn at half. The one putting the kept pixels together reads what the other wrote, the half target, alone,
-     * so no barrier parts them.
+     * The second pass into a target's colour by its pipelines in order, at half the resolution where the version allows,
+     * the pass asks and the device has not refused the half target, which the first pass of the frame has then taken;
+     * answers whether it was drawn at half. The one putting the kept pixels together reads what the other wrote, the
+     * half target, alone, so no barrier parts them.
      */
     private boolean drawTranslucents(RenderTarget target, Pass pass, GpuTextureView depthBefore) {
-        halfView = pass.half() && !halfRefused ? halfLight.view(target) : null;
+        halfView = TRANSLUCENTS_AT_HALF && pass.half() && !halfRefused ? halfLight.view(target) : null;
         List<RenderPipeline> pipelines = halfView == null ? List.of(LightPipelines.translucents(pass.reads()))
             : LightPipelines.translucentHalf(pass.reads());
         for (RenderPipeline pipeline : pipelines) {
