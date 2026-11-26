@@ -146,6 +146,8 @@ public final class PlayTestCommands {
                 + " seconds after the last lit frame")
             .field("half_res", "when Luminel's own renderer shades its lights at half the resolution (on, off or auto),"
                 + " and whether the frame last lit was drawn so, or the device refused it")
+            .field("translucents_half", "whether the frame Luminel's own renderer last lit drew its second pass, over"
+                + " translucent geometry, at half the resolution")
             .field("moon_yield", "what the sky's light did in the frame Luminel's own renderer last lit: on, yielding"
                 + " to the lights; kept whole, as luminel:moonyield off holds it; or no sky, the game light round the"
                 + " camera holding none")
@@ -321,6 +323,14 @@ public final class PlayTestCommands {
                 + " that what the pass lights can be seen not to change")
             .field("setting", "on or off, as asked")
             .example("luminel:translucentskip off"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("translucenthalf", commands::translucentHalf)
+            .group(HELP_GROUP)
+            .keyword("setting", ON, OFF)
+            .help("from the next frame has Luminel's own renderer shade its second pass, over translucent geometry, at"
+                + " half the resolution wherever it shades the first so, as players have it, or always at full, so"
+                + " that the two can be held alike")
+            .field("setting", "on or off, as asked")
+            .example("luminel:translucenthalf off"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("quadpull", commands::quadPull)
             .group(HELP_GROUP)
             .keyword("setting", ON, OFF)
@@ -550,6 +560,7 @@ public final class PlayTestCommands {
             .put("copies", client.depthLights().holdsCopies())
             .put("half_res", client.depthLights().halfResolution().name().toLowerCase(Locale.ROOT)
                 + halfDrawn())
+            .put("translucents_half", client.depthLights().drewTranslucentHalf())
             .put("moon_yield", client.depthLights().moonYieldSummary())
             .put("shader", client.depthLights().shadingSummary())
             .put("bins", client.depthLights().binsSummary())
@@ -907,6 +918,13 @@ public final class PlayTestCommands {
     private Result translucentSkip(CommandContext context, Args args) {
         boolean on = args.word("setting").equals(ON);
         client.depthLights().translucentSkip(on);
+        return Result.ok(new Fields().put("setting", on ? ON : OFF));
+    }
+
+    /** What luminel:translucenthalf answers: the second pass is shaded at half where the first is, or at full. */
+    private Result translucentHalf(CommandContext context, Args args) {
+        boolean on = args.word("setting").equals(ON);
+        client.depthLights().translucentHalf(on);
         return Result.ok(new Fields().put("setting", on ? ON : OFF));
     }
 

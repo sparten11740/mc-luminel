@@ -660,6 +660,13 @@ the build: change the example and its copy together, and the guide's prose with 
   held off. `pushed-glass`: white stained glass a sticky piston pushes beside a red light, held mid-push by `tick
   freeze`, no translucent terrain in reach, reads within 5 with the pass left out (`luminel:translucentskip on`, as
   players have it) as drawn in every frame (`off`): a moving block is drawn after the pass, by the game and by Veil.
+  `translucent-half`: white stained glass set in a white wall, a column of glass and one of red panes before it and a
+  pool of water, lit by four points, the first pass held at half the resolution, read with the second at full and at
+  half (`luminel:translucenthalf off`, `on`), the game's ticks frozen and water given one plain frame by a resource pack
+  of the check's own: at most 0.2% of the pixels the second pass lights differ by more than 4, the first pass's bar at
+  half (docs/plan.md, 22 November) over what this one lights (0.040% on 1.21.11, 0.045% on 1.21.1 with Sable). With a
+  kept pixel no light reached counted wherever it lies on the plane, the wall a pane is set in among them, 0.658%; with
+  pixels nothing was drawn at since the depth's copy put together too, 0.576%.
 - `overlay`, where the moment after the lights is announced outside a shader pack: a red square two blocks wide at
   full strength, as a mod's overlay quads (`LitFrame.overlayQuads`), standing a block behind a wall of white stained
   glass leaves the glass within 5, where as the frame's other quads it reddens it by at least 40, and a block before
@@ -795,6 +802,7 @@ the build: change the example and its copy together, and the guide's prose with 
   how often the game's light without a cluster of such blocks has been worked out, `copies`, whether our renderer holds
   its copies of the main target (freed five seconds after the last lit frame), `half_res`, when it shades its first pass
   at half the resolution (`on`, `off` or `auto`) and whether the frame last lit was drawn so or the device refused it,
+  `translucents_half`, whether that frame drew its second pass at half the resolution,
   `moon_yield`, what the sky's light did in the frame last lit (`on`, yielding; `kept`, as `luminel:moonyield off`
   holds it; `no sky`, the game light's texture holding none round the camera) and how many of the window's sections
   hold sky light, `shader`, the light shader that frame was drawn by (`plain`, `sky`, the sky path, or `stand-in`),
@@ -827,7 +835,9 @@ the build: change the example and its copy together, and the guide's prose with 
   `luminel:workers on|off`, working the volumes out and marking the mask on the client's workers, as players have it,
   or on the render thread at once as each is handed over, every one due in the frame, for comparing pictures;
   `luminel:translucentskip on|off`, leaving that pass out of a frame on 1.21.1 in which no translucent terrain lies
-  within a light's reach, as players have it, or drawing it in every frame; `luminel:quadpull on|off`, drawing mods'
+  within a light's reach, as players have it, or drawing it in every frame; `luminel:translucenthalf on|off`, shading
+  that pass at half the resolution wherever the first is, as players have it, or always at full, for comparing
+  pictures; `luminel:quadpull on|off`, drawing mods'
   quads a hair nearer than they lie, as players have it, or where they lie; `luminel:window <width> <height>`,
   resizing the game's window on an OpenGL device, as a player dragging its corner, and answering the size it had;
   `luminel:particles on|off`, drawing the game's particles by Luminel's particle shader or the game's own (the

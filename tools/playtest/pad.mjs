@@ -341,9 +341,10 @@ export function untilDark(node) {
 
 /**
  * Of pictures read by two shaders or settings in turn, the share of pixels holding still in every picture by each, how
- * many of those differ from one to the other and by how much at most in a channel, and the pictures' size.
+ * many of those differ from one to the other, in some channel by more than {@code beyond}, and by how much at most in
+ * a channel, and the pictures' size.
  */
-export function stillApart(first, second) {
+export function stillApart(first, second, beyond = 0) {
   const { width, height, channels, bytes } = first[0];
   const same = (pictures, at) => pictures.every((picture) => [0, 1, 2].every((channel) =>
     picture.bytes[at + channel] === pictures[0].bytes[at + channel]));
@@ -353,7 +354,7 @@ export function stillApart(first, second) {
       const step = Math.max(...[0, 1, 2].map((channel) =>
         Math.abs(first[0].bytes[at + channel] - second[0].bytes[at + channel])));
       still++;
-      apart += step > 0 ? 1 : 0;
+      apart += step > beyond ? 1 : 0;
       most = Math.max(most, step);
     }
   }

@@ -241,7 +241,7 @@ function pngChunk(type, data) {
 }
 
 /** A PNG image of that side, every pixel the texel given as red, green, blue and alpha. */
-function plainPng(side, texel) {
+export function plainPng(side, texel) {
   const header = Buffer.alloc(13);
   header.writeUInt32BE(side, 0);
   header.writeUInt32BE(side, 4);

@@ -1,11 +1,16 @@
 // The checks of light on translucent geometry, which the game draws after the lights' first pass: stained glass and
 // water, each lit by the second pass and left as it was with that pass held off; and of a mod's overlay quads, drawn
 // once that geometry is.
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { must, mustAll, send } from "../blockpilot.mjs";
+import { loadingResources, testPackFolder, writePackMeta } from "./light-files.mjs";
 import {
-  addLight, CAMERA_HEIGHT, change, faceTheWall, FACE_CAMERA_HIGH, fillBlocks, layPad, LIT, onFace, onPad, over,
-  photograph, pos, read, readPoints, SETTLE, SPOT, STILL, SURFACE, WALL_EAST, wallBlocks,
+  addLight, CAMERA_HEIGHT, change, faceTheWall, FACE_CAMERA_HIGH, fillBlocks, layPad, LIT, litShare, onFace, onPad,
+  over, photograph, pos, read, readPicture, readPoints, SETTLE, SPOT, STILL, stillApart, SURFACE, WALL_EAST,
+  wallBlocks,
 } from "./pad.mjs";
+import { plainPng } from "./shading.mjs";
 import { expect } from "./run.mjs";
 
 // A block of white stained glass a sticky piston pushes east, held as its push begins by freezing the game's ticks in
@@ -61,6 +66,43 @@ const UNLIT_FOR = "140t";
 const DIM_LIGHT_OFF = 6;
 // How far the flush overlay check lifts its second square off the pad, in blocks, as a mod's halo stands off a face.
 const FACE_LIFT = 0.002;
+// The half-resolution check's scene round the pad's centre, in blocks: a white wall so far north, so wide each way and
+// so high, a window of white stained glass in it so wide each way and so high off the pad, and before it a column of
+// glass and one of red panes so far north, east and west, as high as the window's top; a pool one deep south of the
+// centre, its water so wide each way, in a rim of white concrete.
+const HALF_WALL_NORTH = 3;
+const HALF_WALL_HALF = 4;
+const HALF_WALL_HIGH = 4;
+const HALF_WINDOW_HALF = 1;
+const HALF_WINDOW_LOW = 1;
+const HALF_COLUMN_NORTH = 1;
+const HALF_COLUMN_OFF = 3;
+const HALF_POOL_SOUTH = 2;
+const HALF_POOL_HALF = 1;
+// Its lights, each a place east, south and up from the centre and a colour, at the pad's reach.
+const HALF_LIGHTS = [[[-0.5, -1.5, 2], "red"], [[2.5, -0.5, 1.5], "3050ff"], [[-2.5, 0, 2], "30ff60"],
+  [[-0.5, 2, 2], "white"]];
+// The camera: so far south of the centre and so high, looking at a point so far north and so high.
+const HALF_CAMERA = [0, 6, 3];
+const HALF_LOOK = [0, -2, 0.5];
+// The middle of the frame read, as Blockpilot's screenshot crops it, narrower than the 1280 pixels a shot keeps.
+const HALF_CROP = "0.15,0.05,0.85,0.95";
+// How many frames are read each way, the game held still by its ticks frozen.
+const HALF_READS = 3;
+// The first pass's bar at half the resolution (docs/plan.md, 22 November), held over the pixels the second lights:
+// at most this share of them differs from full resolution, and by more than this step in a channel.
+const HALF_APART_SHARE = 0.002;
+const HALF_APART_BY = 4;
+// The least share of the frame the second pass lights, and of it holding still, so the scene shows the pass.
+const HALF_LIT_SHARE = 0.1;
+const HALF_STILL = 0.9;
+// A resource pack giving water one plain frame, as its animation moves even with the game's ticks frozen: its folder's
+// name, its description, its texture's side and texel (red, green, blue, alpha, the game tinting it blue).
+const STILL_WATER_PACK = "luminel-still-water";
+const STILL_WATER_DESCRIPTION = "Luminel's play tests: water of one plain frame";
+const STILL_WATER_SIDE = 16;
+const STILL_WATER_TEXEL = [176, 176, 176, 180];
+
 function checkGlass(node, start) {
   const centre = layPad(node, start);
   const face = onFace(centre, FACE_CAMERA_HIGH);
@@ -309,6 +351,88 @@ function checkOverlayFlush(node, start) {
   }
 }
 
+/** Writes the still-water pack into its folder: water still and flowing given one plain frame each. */
+function writeStillWaterPack(folder) {
+  const textures = join(folder, "assets", "minecraft", "textures", "block");
+  mkdirSync(textures, { recursive: true });
+  writePackMeta(folder, STILL_WATER_DESCRIPTION);
+  for (const texture of ["water_still.png", "water_flow.png"]) {
+    writeFileSync(join(textures, texture), plainPng(STILL_WATER_SIDE, STILL_WATER_TEXEL));
+  }
+}
+
+/** The half-resolution check's blocks round the pad's centre, as fills take them: corners and block, in order. */
+function halfBlocks(centre) {
+  const [x, y, z] = centre.map(Math.floor);
+  const wall = z - HALF_WALL_NORTH;
+  const column = z - HALF_COLUMN_NORTH;
+  const top = y + HALF_WINDOW_LOW + 1;
+  const pool = z + HALF_POOL_SOUTH;
+  const rim = HALF_POOL_HALF + 1;
+  return [[`${x - HALF_WALL_HALF} ${y} ${wall} ${x + HALF_WALL_HALF} ${y + HALF_WALL_HIGH - 1} ${wall}`,
+    "white_concrete"],
+    [`${x - HALF_WINDOW_HALF} ${y + HALF_WINDOW_LOW} ${wall} ${x + HALF_WINDOW_HALF} ${top} ${wall}`,
+      "white_stained_glass"],
+    [`${x + HALF_COLUMN_OFF} ${y} ${column} ${x + HALF_COLUMN_OFF} ${top} ${column}`, "white_stained_glass"],
+    [`${x - HALF_COLUMN_OFF} ${y} ${column} ${x - HALF_COLUMN_OFF} ${top} ${column}`, "red_stained_glass_pane"],
+    [`${x - rim} ${y} ${pool - rim} ${x + rim} ${y} ${pool + rim}`, "white_concrete"],
+    [`${x - HALF_POOL_HALF} ${y} ${pool - HALF_POOL_HALF} ${x + HALF_POOL_HALF} ${y} ${pool + HALF_POOL_HALF}`,
+      "water"]];
+}
+
+/** Reads the middle of the frame once the steps have settled, and the status's word on the second pass at half. */
+function halfPicture(node, steps) {
+  const { file } = must(node, `${steps}; wait ${SETTLE}; screenshot 1280 hud=off crop=${HALF_CROP}`);
+  const status = must(node, "luminel:status");
+  return { picture: readPicture(file), half: status.translucents_half, firstPass: status.half_res };
+}
+
+/**
+ * Glass set in a wall, a column of glass and one of red panes before it and a pool of still water, lit, read with the
+ * first pass at half the resolution and the second at full and at half in turn, the game held still: the second at
+ * half keeps the picture as the first did at half (docs/plan.md, 22 November), along glass's edges against the wall in
+ * its plane and the world behind it too.
+ */
+function checkTranslucentHalf(node, start) {
+  const centre = layPad(node, start);
+  const blocks = halfBlocks(centre);
+  const pack = testPackFolder(node, STILL_WATER_PACK, STILL_WATER_DESCRIPTION);
+  writeStillWaterPack(pack);
+  try {
+    loadingResources(node, `luminel:packs on ${STILL_WATER_PACK}`);
+    blocks.forEach(([corners, block]) => fillBlocks(node, corners, block));
+    const lights = HALF_LIGHTS.map(([[east, south, up], colour], at) =>
+      addLight(`half${at}`, over(onPad(centre, east, south), up), colour));
+    must(node, `${lights.join("; ")}; camera at ${pos(over(onPad(centre, 0, HALF_CAMERA[1]), HALF_CAMERA[2]))} `
+      + `look ${pos(over(onPad(centre, 0, HALF_LOOK[1]), HALF_LOOK[2]))}; luminel:halfres on; `
+      + "luminel:translucenthalf off; server tick freeze; wait 40t");
+    const unlit = halfPicture(node, "luminel:translucents off");
+    const reads = (setting) => Array.from({ length: HALF_READS },
+      () => halfPicture(node, `luminel:translucents on; luminel:translucenthalf ${setting}`));
+    const [full, half] = [reads("off"), reads("on")];
+    photograph(node, "translucents-half");
+    const pictures = (frames) => frames.map((frame) => frame.picture);
+    const compared = stillApart(pictures(full), pictures(half), HALF_APART_BY);
+    const lit = litShare(unlit.picture, full[0].picture);
+    const share = compared.apart / Math.max(1, lit * compared.width * compared.height);
+    const said = (frames, key) => [...new Set(frames.map((frame) => frame[key]))].join("/");
+    expect(said(full, "half") === "false" && said(half, "half") === "true" && said(half, "firstPass") === "on, drawn"
+      && lit >= HALF_LIT_SHARE && compared.still >= HALF_STILL && share <= HALF_APART_SHARE,
+      "glass in a wall, glass and panes before it and a pool, their second pass at half the resolution, read as at"
+        + ` full: at most ${HALF_APART_SHARE * 100}% of the pixels it lights apart by more than ${HALF_APART_BY}`,
+      `second pass at half ${said(full, "half")} then ${said(half, "half")}, the first ${said(half, "firstPass")}; it `
+        + `lights ${(lit * 100).toFixed(1)}% of ${compared.width} by ${compared.height}, `
+        + `${(compared.still * 100).toFixed(1)}% holding still; ${compared.apart} apart by more than `
+        + `${HALF_APART_BY}, ${(share * 100).toFixed(3)}% of those it lights, by ${compared.most} at most`);
+  } finally {
+    send(node, "?server tick unfreeze; ?luminel:translucenthalf on; ?luminel:translucents on; ?luminel:light clear; "
+      + "?luminel:halfres auto; ?camera reset");
+    [...blocks].reverse().forEach(([corners]) => send(node, `?server fill ${corners} minecraft:air`));
+    loadingResources(node, `luminel:packs off ${STILL_WATER_PACK}`);
+    rmSync(pack, { recursive: true, force: true });
+  }
+}
+
 export const CHECKS = [
   { name: "glass", needs: ["drawing", "own-shading", "translucents"], run: checkGlass,
     about: "a red light tints stained glass, unless the pass over translucents is held off, and the pad once" },
@@ -316,6 +440,9 @@ export const CHECKS = [
     about: "glass a piston pushes beside a light reads alike with the second pass left out and drawn" },
   { name: "water", needs: ["drawing", "own-shading", "translucents"], run: checkWater,
     about: "a red light tints a pool's surface, over the floor it lights through the water" },
+  { name: "translucent-half", needs: ["drawing", "own-shading", "translucents"], run: checkTranslucentHalf,
+    about: "glass set in a wall, glass and panes before it and a pool read alike with the second pass at half the"
+      + " resolution and at full" },
   { name: "overlay", needs: ["drawing", "after-lights", "no-pack"], run: checkOverlay,
     about: "a mod's overlay quads are hidden behind stained glass and show over water, its other quads under it" },
   { name: "overlay-flush", needs: ["drawing", "after-lights", "no-pack"], run: checkOverlayFlush,
