@@ -1457,6 +1457,41 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   strip room, 0.9 to 1.7 ms; this change alone 0.84 to 0.92 on 1.21.1, and nothing at full, where no composite is
   drawn. The frames of the points and of the dark box read as main's to the bit at full and at half.
 
+  The second pass shades at half the resolution too, wherever the first does, up to 26.1 (26 November): the same
+  `render/HalfResolution` and setting, by its `TRANSLUCENT` variants of `HALF_LIGHT` and `HALF_COMPOSITE`, into the same
+  half target. Its light owes nothing to the picture, as `LUMINEL_TRANSLUCENT_STRENGTH` stands in for the surface's
+  colour, so a kept pixel keeps it as shaded and the composite writes the light alone, screened in by the blend, reading
+  no scene. Translucent pixels have depths of their own: the composite lets go a pixel nothing was drawn at since the
+  depth's copy (`drawnSince`, the whole pass's test), and a kept pixel no light reached counts only where something was
+  drawn there since too, as a wall a pane is set in lies in the pane's plane and would darken its rim; behind a
+  silhouette the kept pixels lie off the plane, and the composite shades that pixel whole itself. The second pass's
+  shading holds few enough registers for that: drawn apart against marks, as the first pass's fill is, it read the same
+  (a wall of glass 1.90 against 1.89 ms, a scene without translucents 0.45 against 0.42, at 3400 by 1964 on 1.21.11
+  NeoForge), so no marks are drawn and Fabulous graphics, where the pass draws into the translucents' own target, need
+  nothing more. A pixel none of whose kept pixels was lit is let go as soon as one of them counts for it. Weighed and
+  dropped: letting a pixel no light reaches go first, by its tile, which cost every lit pixel the tile's reads (the wall
+  of glass 1.89 against 1.80 ms, a pool under 16 points 1.80 against 1.67) to spare a pool under one light 0.09. Timed
+  against main at 3400 by 1964, two rounds the other way round (docs/checks.md, 26 November): over a wall of glass
+  filling the view under 16 points the second pass takes 1.80 ms against 3.21 to 3.63 on 1.21.11 NeoForge and 1.86
+  against 3.32 to 3.42 on 1.21.1, over a pool under 16 points 1.67 to 1.68 against 2.44 to 2.85 and 1.72 against 2.52 to
+  2.81. Where little is lit it costs more: a pool under one point 0.85 against 0.57 to 0.69 on both, and on 1.21.11,
+  which draws the pass in every lit frame, a frame with no translucents in view 0.42 to 0.43 against 0.22 to 0.23, its
+  every pixel read by a second quad; 1.21.1 leaves the pass out of such a frame where no translucent terrain lies within
+  reach. At the dev window, shaded at full, it reads as main's. The picture: glass set in a wall, a pane's column, glass
+  before the world, a pool, ice, slime, honey and panes, a pool 30 blocks off and a wall of glass at a graze, shot 1:1
+  with the first pass held at half and the second at full and at half, the game held still: at 3400 by 1964 at most
+  0.039% of the pixels the second pass lights differ by more than 4 of 255 and 0.003% by more than 16, dots along an ice
+  block's edge behind a pane; at the dev window at most 0.076% (0.313% of the far pool's few lit pixels, by 7 at most);
+  none could be told apart by eye. Edges crawl as much in motion, the camera stepping round the glass and the pool:
+  3.470% of pixel-frames off the line through their neighbours by more than 32 against 3.469% with the second pass at
+  full, 0.434% against 0.434%. From 26.2 the second pass stays at full: there a row of pixels by the near edge of water,
+  beside the rim before it, took no light at half where full resolution lights it, and dots along glass's edges besides
+  (0.48% of the pixels the pass lights apart by more than 4 in `translucent-half`, against the bar of 0.2%, on 26.2 and
+  26.3 alike, with and without Fabulous graphics; 26.1 and 1.21.x read 0.04 to 0.06%). Painted by the composite's paths
+  on 26.3, those pixels summed kept pixels of no light, a kept pixel of the rim counting as if lit where the composite's
+  own test for that pixel lets it go; the cause was not found, and reading the volumes at an explicit level changed
+  nothing.
+
   The figures first given here (+0.35 to +0.58, +0.46 to +0.76, +0.88 to +1.23) were read 10 s after each change
   from the timer's average over its last 120 timed frames, a quarter of a second apart, so each still held 20 s of
   the frames before it. The picture is the earlier one's within 1 of 255 on every pixel of the four scenes, shot at

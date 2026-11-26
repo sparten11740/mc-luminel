@@ -3775,3 +3775,88 @@ change costs the strip room 1 to 2% (1.01 to 1.02 at the large window on 1.21.11
 first rounds; in one client of 1.21.1 origin/main's include files read 5.82 and 5.88 ms against the branch's 5.86 to
 5.92, the clear boxes not in play there); the floor's picture at reach 12 with the dim far lights left out, which was
 not built.
+
+## The second pass at half the resolution, 26 Nov 2026
+
+The pass over translucent geometry shades at half the resolution wherever the first does, up to 26.1 (docs/plan.md 5).
+This Mac's OpenGL, vsync off and `maxFps` 260, each client alone behind the shared lock, a fresh flat world at midnight.
+Scenes: a wall of white stained glass 17 by 9 filling the view with 16 points of reach 8 before it (glass), a pool 21 by
+21 one deep seen from 5 up with 16 points over it (pool), the same pool under one point (one light), and the 16 points
+over the bare pad (none); 10 s untimed, then 25 s timed.
+
+Played against origin/main (2e04038c) in a worktree of its own, each round a client of its own, two rounds A B, B A on
+1.21.11 and 1.21.1 NeoForge, at the dev window (1708 by 960, both passes at full) and at 3400 by 1964 (both at half).
+The second pass (`translucents` in the status), ms, both rounds:
+
+| Scene | 1.21.11 main | branch | 1.21.1 main | branch |
+|---|---|---|---|---|
+| 1708 by 960, glass | 0.87, 0.87 | 0.88, 0.88 | 0.91, 0.91 | 0.91, 0.92 |
+| 1708 by 960, pool | 0.67, 0.68 | 0.67, 0.67 | 0.70, 0.70 | 0.70, 0.70 |
+| 1708 by 960, one light | 0.21, 0.20 | 0.20, 0.21 | 0.20, 0.20 | 0.21, 0.21 |
+| 1708 by 960, none | 0.09, 0.09 | 0.09, 0.09 | not drawn | not drawn |
+| 3400 by 1964, glass | 3.63, 3.21 | 1.80, 1.80 | 3.42, 3.32 | 1.86, 1.86 |
+| 3400 by 1964, pool | 2.85, 2.44 | 1.68, 1.67 | 2.81, 2.52 | 1.72, 1.72 |
+| 3400 by 1964, one light | 0.69, 0.57 | 0.85, 0.85 | 0.68, 0.57 | 0.85, 0.85 |
+| 3400 by 1964, none | 0.23, 0.22 | 0.42, 0.43 | not drawn | not drawn |
+
+Main's first round at 3400 by 1964 read dearer throughout, its first pass too (3.01 against 2.62 ms on 1.21.11), the
+machine busier then; against its second round the second pass at half takes 0.56 of main's over the glass and 0.68 over
+the pool on 1.21.11, 0.56 and 0.68 on 1.21.1. Where little is lit it is dearer: under one light by 0.16 to 0.28 ms on
+both, and on 1.21.11, which draws the pass in every lit frame, by 0.19 to 0.21 in a frame without translucents, the
+second quad reading every pixel's depth twice as the whole pass does and the kept pixels' quarter besides. 1.21.1 draws
+no second pass there, no translucent terrain lying within a light's reach. At the dev window the two read alike.
+
+Within one client of the branch at 3400 by 1964, its second pass at half against held at full
+(`luminel:translucenthalf`), as the form was chosen, ms:
+
+| Form | glass | pool | one light | none |
+|---|---|---|---|---|
+| at full | 3.23 to 3.27 | 2.44 to 2.48 | 0.57 to 0.61 | 0.21 to 0.22 |
+| kept, put together, filled apart against marks (first build) | 1.75 | 1.60 | 0.93 | 0.48 |
+| filled by the composite, a pixel no light reaches let go by its tile | 1.89 | 1.80 | 0.76 | 0.42 |
+| the same, filled apart against marks | 1.90 | 1.82 | 0.80 | 0.45 |
+| filled by the composite, let go where no kept pixel was lit (landed) | 1.80 | 1.67 | 0.85 | 0.42 |
+
+The first build's whole pass read 0.32 in the scene without translucents against main's 0.21: its translucent test,
+written as one expression, was worked out whole at every pixel; written as main's, two tests apart, it reads 0.21 to
+0.22 again.
+
+Picture, shot on the first build, whose pixels the landed form keeps (`translucent-half` reads alike on both). Six
+scenes shot 1:1 with the first pass held at half and the second at full and at half, the game's ticks frozen and water
+given one plain frame by a resource pack, three frames each (`stills.mjs`, scratch): glass set in a white wall with
+glass and red panes before it and a pool (window), the wall of glass (glass), the pool (pool), a wall of glass at a
+graze before a concrete wall (graze), a pond 30 blocks off (far), ice, slime and honey behind glass panes (ice). Of the
+pixels the second pass lights, apart by more than 4 of 255 and by more than 16, at most a channel, 1.21.11 NeoForge:
+
+| Scene | dev window | 3400 by 1964 |
+|---|---|---|
+| window | 0.045%, 0.0011%, 25 | 0.025%, 0, 11 |
+| glass | 0, 0, 1 | 0, 0, 1 |
+| pool | 0, 0, 2 | 0, 0, 1 |
+| graze | 0.013%, 0, 15 | 0.001%, 0, 5 |
+| far | 0.313%, 0, 7 (91 of 1.8% lit) | 0, 0, 4 |
+| ice | 0.076%, 0.0048%, 23 | 0.039%, 0.0030%, 25 |
+
+Those beyond 16 are dots along the ice block's edge behind a pane; none of the scenes could be told apart by eye at 1:1.
+On 1.21.1 NeoForge, the landed form, alike: the window 0.046% and 0.026%, the ice 0.165% and 0.084% of a smaller lit
+share (5.4%), the far pool 0.341% at the dev window, by 7 at most, the others none. Edges in motion, the camera stepping
+1.5 degrees at a time round the window and the pool at 3400 by 1964, 40 shots (`motion.mjs`): 3.470% of pixel-frames off
+the line through their neighbours in time by more than 32 against 3.469% with the second pass at full (both passes at
+full 3.455%), and 0.434% against 0.434% round the pool.
+
+`translucent-half` read 76 pixels apart (0.040% of those the pass lights, by 25 at most) on 1.21.11 and 84 (0.045%) on
+1.21.1 with Sable, the same in every form above; with a kept pixel no light reached counted wherever it lies on the
+plane, 0.658%, and with pixels nothing was drawn at put together too, 0.576%, on the rebased branch as on the first
+build.
+
+Played at half the resolution (`--half-res on`), the translucent checks (`translucent-half`, `glass`, `water`,
+`pushed-glass`, `overlay`, `overlay-flush`) and `quiet`: all held on 1.21.11 NeoForge, on 1.21.1 NeoForge with Sable,
+with Fabulous graphics on 1.21.11 and 1.21.1 NeoForge (`translucent-half` 0.061% and 0.056%), on 26.1 Fabric (0.054%)
+and on 1.21.11 and 1.21.1 Fabric, the smoke checks with them on 26.3 NeoForge and 1.21.11 Fabric. On 26.2 NeoForge with
+Fabulous graphics and on 26.3 NeoForge every check held but `translucent-half`, 0.499% and 0.480%, and on 26.2 without
+Fabulous 0.480%: a row by the pool's near edge, beside its rim, took no light, and dots along glass's edges. Six camera
+heights a few thousandths apart over the window scene moved 1.21.11 not at all (60 to 70 pixels apart) and 26.3 by the
+row's place, 108 to 120 pixels or 398 to 407 with the row. Painted by the composite's paths on 26.3, the row's pixels
+summed kept pixels of no light, the rim's kept pixel counting as if lit, where the composite's own test lets that pixel
+go; reading the volumes at an explicit level, in case a pixel beside one let go took a level from nothing, read 889
+pixels apart as before. The cause was not found, so from 26.2 the second pass stays at full and the check skips there.
