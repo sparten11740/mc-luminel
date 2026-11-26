@@ -562,13 +562,28 @@ public final class DepthLightRenderer implements DepthGpu {
      * names no scene, so none is handed it.
      */
     @Override
-    public void drawTranslucents(Frame frame, Pass pass) {
+    public boolean drawTranslucents(Frame frame, Pass pass) {
         RenderTarget own = translucentTarget();
         if (own == null) {
-            draw(frame.target(), pass, LightPipelines.translucents(pass.reads()), depthCopyView, null);
-        } else if (drawnInto(own)) {
-            draw(own, pass, LightPipelines.translucents(pass.reads()), frame.target().getDepthTextureView(), null);
+            return drawTranslucents(frame.target(), pass, depthCopyView);
         }
+        return drawnInto(own) && drawTranslucents(own, pass, frame.target().getDepthTextureView());
+    }
+
+    /**
+     * The second pass into a target's colour by its pipelines in order, at half the resolution where the pass asks and
+     * the device has not refused the half target, which the first pass of the frame has then taken; answers whether it
+     * was drawn at half. The one putting the kept pixels together reads what the other wrote, the half target, alone,
+     * so no barrier parts them.
+     */
+    private boolean drawTranslucents(RenderTarget target, Pass pass, GpuTextureView depthBefore) {
+        halfView = pass.half() && !halfRefused ? halfLight.view(target) : null;
+        List<RenderPipeline> pipelines = halfView == null ? List.of(LightPipelines.translucents(pass.reads()))
+            : LightPipelines.translucentHalf(pass.reads());
+        for (RenderPipeline pipeline : pipelines) {
+            draw(target, pass, pipeline, depthBefore, null);
+        }
+        return halfView != null;
     }
 
     /** Whether the pipelines can draw into a target of the game's: it has its textures, in the main target's format. */

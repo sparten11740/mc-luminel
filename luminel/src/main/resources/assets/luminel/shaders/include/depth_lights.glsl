@@ -13,7 +13,11 @@
 // light of the kept pixels round it that lie on its own surface, marking in the depth it writes a pixel where none
 // does, which HALF_FILL shades whole, apart, so the composite holds none of shade()'s registers. HALF_LIGHT rebuilds
 // normals at full-resolution pixels through normalAt, so its mirror at the frame's edge holds; HALF_COMPOSITE takes
-// them from the position's derivatives across each quad of pixels.
+// them from the position's derivatives across each quad of pixels. With TRANSLUCENT HALF_LIGHT and HALF_COMPOSITE draw
+// the second pass so, screened as it is: its light owes nothing to the picture, which the blend shares it out by, so
+// none is divided out; the composite counts a kept pixel no light reached only where it too lies on translucent
+// geometry, lets go a pixel none of the kept ones round it was lit at as soon as one counts, and shades whole the pixels
+// it cannot give itself.
 //
 // A pixel's view-space position comes back from its depth; it tries the lights its tile and its depth's bin both hold
 // (luminelLightsAt), in the order of the lights' block, is let go if none reaches it, and otherwise rebuilds its normal
@@ -130,6 +134,18 @@ vec3 viewPosition(ivec2 pixel) {
     ivec2 clamped = clamp(pixel, ivec2(0), ivec2(screenSize()) - 1);
     return viewPosition(clamped, texelFetch(DepthSampler, clamped, 0).r);
 }
+
+#ifdef TRANSLUCENT
+// Whether a pixel at that depth shows what was drawn nearer since the depth was copied, the second pass's to light: a
+// translucent surface that wrote its depth, clear of what lies behind it. Most pixels leave at the first test.
+bool drawnSince(ivec2 pixel, float depth) {
+    float before = texelFetch(DepthBeforeSampler, pixel, 0).r;
+    if (depth == before) {
+        return false;
+    }
+    return distance(viewPosition(pixel, depth), viewPosition(pixel, before)) >= LUMINEL_TRANSLUCENT_LEAST_GAP;
+}
+#endif
 
 // The normal of the surface at a pixel, from its neighbours' positions; one off the screen is taken as the mirror of
 // the one across from it, so the step to it is never nothing.
@@ -736,7 +752,8 @@ const int LUMINEL_HALF_SHARE_SHIFT = 3;
 const int LUMINEL_HALF_SHARE_CODE = 1 << LUMINEL_HALF_SHARE_SHIFT;
 const int LUMINEL_HALF_OWN_BLOCK_CODE = 256;
 
-// The colour a pixel finishes with: what the pass writes, or for the lights screened in by the blend, what that gives.
+// The colour a pixel finishes with: what the pass writes, or for the lights screened in by the blend, what that gives;
+// in the second pass, which reads no picture, its light alone, for the blend to screen in.
 vec3 finishedColour(Shaded shaded) {
 #ifdef LUMINEL_STAND_IN
     return shaded.written;
@@ -792,7 +809,8 @@ const float LUMINEL_HALF_NO_MARK = 1.0;
 // How much a kept pixel counts for a pixel at a view-space position with that normal, facing along an axis (0 for
 // none): 1 where the kept pixel lies within tolerance of the pixel's plane, facing the same axis or none alike, or no
 // light reached it; 0 off that plane; LUMINEL_HALF_OWN_BLOCK on a light's own block. kept is its texel, at its pixel
-// keptPixel.
+// keptPixel. In the second pass one no light reached counts only on translucent geometry, as a wall a pane is set in
+// lies in its plane.
 float halfWeight(vec4 kept, ivec2 keptPixel, vec3 position, vec3 normal, int axis, float tolerance) {
     int code = int(kept.a + 0.5);
     float keptDepth = texelFetch(DepthSampler, keptPixel, 0).r;
@@ -802,6 +820,11 @@ float halfWeight(vec4 kept, ivec2 keptPixel, vec3 position, vec3 normal, int axi
     float offPlane = abs(dot(viewPosition(keptPixel, keptDepth) - position, normal));
     float onPlane = offPlane <= tolerance ? 1.0 : 0.0;
     if (code == 0) {
+#ifdef TRANSLUCENT
+        if (onPlane > 0.0 && !drawnSince(keptPixel, keptDepth)) {
+            return 0.0;
+        }
+#endif
         return onPlane;
     }
     code -= 1;
@@ -817,6 +840,15 @@ float keptShare(int code) {
     return float(((code - 1) >> LUMINEL_HALF_SHARE_SHIFT) & LUMINEL_HALF_SHARE_MOST) / LUMINEL_HALF_SHARE_STEPS;
 }
 
+// The picture a pixel's light at half the resolution is added to, or none in the second pass, screened in by the blend.
+vec3 halfShown(ivec2 pixel) {
+#ifdef TRANSLUCENT
+    return vec3(0.0);
+#else
+    return texelFetch(SceneSampler, pixel, 0).rgb;
+#endif
+}
+
 // The finished colour of a pixel kept at half the resolution, from its own texel, which holds its light as shaded; let
 // go where no light reached it.
 vec4 keptColour(ivec2 pixel, vec4 kept) {
@@ -824,17 +856,46 @@ vec4 keptColour(ivec2 pixel, vec4 kept) {
     if (code == 0) {
         discard;
     }
-    vec3 shown = texelFetch(SceneSampler, pixel, 0).rgb;
+    vec3 shown = halfShown(pixel);
     return vec4(shown + kept.rgb * luminelHalfShare(shown, keptShare(code)), 1.0);
 }
 
+#ifdef TRANSLUCENT
+// Whether a kept pixel round a pixel, those past base by no more than odd, was lit; where none was, nothing adds.
+bool keptLit(ivec2 base, ivec2 odd, ivec2 keptSize) {
+    for (int at = 0; at < 4; at++) {
+        ivec2 offset = ivec2(at % 2, at / 2);
+        if (all(lessThanEqual(offset, odd)) && all(lessThan(base + offset, keptSize))) {
+            if (int(texelFetch(HalfLightSampler, base + offset, 0).a + 0.5) != 0) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+// Whether any of those kept pixels counts for a pixel at a view-space position with that normal, facing along an
+// axis (halfWeight), none lit: the pixel is then let go, as nothing adds, rather than shaded whole.
+bool keptCounts(ivec2 base, ivec2 odd, ivec2 keptSize, vec3 position, vec3 normal, int axis, float tolerance) {
+    for (int at = 0; at < 4; at++) {
+        ivec2 offset = ivec2(at % 2, at / 2);
+        if (all(lessThanEqual(offset, odd)) && all(lessThan(base + offset, keptSize))) {
+            if (halfWeight(vec4(0.0), (base + offset) * 2, position, normal, axis, tolerance) > 0.0) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+#endif
+
 // A pixel's normal for putting it together at half the resolution, from its position's derivatives across its quad of
-// pixels, a face near a world axis taking that axis: no neighbour's depth is read. Unlike shade() it asks the surface
-// grid nothing, as an entity's face that near an axis changes no axis at LUMINEL_HALF_AXIS and the plane test hardly.
-// A quad straddling an edge gives a normal off both surfaces, whose kept pixels then lie off its plane, so it is
-// shaded whole; a quad with no normal at all fails the plane test and is shaded whole too.
-vec3 quadNormal(vec3 position, mat4 viewToWorld) {
-    vec3 normal = normalize(cross(dFdx(position), dFdy(position)));
+// pixels, across and down, a face near a world axis taking that axis: no neighbour's depth is read. Unlike shade() it
+// asks the surface grid nothing, as an entity's face that near an axis changes no axis at LUMINEL_HALF_AXIS and the
+// plane test hardly. A quad straddling an edge gives a normal off both surfaces, whose kept pixels then lie off its
+// plane, so it is shaded whole; a quad with no normal at all fails the plane test and is shaded whole too.
+vec3 quadNormal(vec3 position, vec3 across, vec3 down, mat4 viewToWorld) {
+    vec3 normal = normalize(cross(across, down));
     if (dot(normal, position) > 0.0) {
         normal = -normal;
     }
@@ -845,20 +906,28 @@ vec3 quadNormal(vec3 position, mat4 viewToWorld) {
     return normal;
 }
 
-// A pixel's finished colour: a kept pixel's from its own texel, any other's from the kept pixels round it on its own
-// surface, each one's light shared out by its picture; its picture as it is, left to the fill (fill), where none lies
-// on its surface or one lies on a light's own block; let go where none adds.
+// A pixel's finished colour, or in the second pass the light screened into it: a kept pixel's from its own texel, any
+// other's from the kept pixels round it on its own surface, each one's light shared out by its picture; its picture as
+// it is, left to the fill (fill), where none lies on its surface or one lies on a light's own block; let go where none
+// adds, or in the second pass where nothing was drawn since the depth's copy.
 vec4 composite(ivec2 pixel, out bool fill) {
     fill = false;
     // Every lane of the quad takes the derivatives before any leaves, as no helper lane takes them for one gone; a
     // lane past the screen's edge reads the edge's depth.
     float depth = texelFetch(DepthSampler, min(pixel, ivec2(screenSize()) - 1), 0).r;
     vec3 position = viewPosition(pixel, depth);
-    mat4 viewToWorld = luminelViewToWorld();
-    vec3 normal = quadNormal(position, viewToWorld);
+    vec3 across = dFdx(position);
+    vec3 down = dFdy(position);
     if (depth == intBitsToFloat(Frame[1].x)) {
         discard;
     }
+#ifdef TRANSLUCENT
+    if (!drawnSince(pixel, depth)) {
+        discard;
+    }
+#endif
+    mat4 viewToWorld = luminelViewToWorld();
+    vec3 normal = quadNormal(position, across, down, viewToWorld);
     ivec2 base = pixel / 2;
     ivec2 odd = pixel - base * 2;
     if (all(equal(odd, ivec2(0)))) {
@@ -867,7 +936,16 @@ vec4 composite(ivec2 pixel, out bool fill) {
     int axis = luminelAxisOf(mat3(viewToWorld) * normal);
     float tolerance = LUMINEL_HALF_PLANE_LEAST + LUMINEL_HALF_PLANE_SHARE * length(position);
     ivec2 keptSize = textureSize(HalfLightSampler, 0);
-    vec3 shown = texelFetch(SceneSampler, pixel, 0).rgb;
+#ifdef TRANSLUCENT
+    if (!keptLit(base, odd, keptSize)) {
+        fill = !keptCounts(base, odd, keptSize, position, normal, axis, tolerance);
+        if (!fill) {
+            discard;
+        }
+        return vec4(0.0, 0.0, 0.0, 1.0);
+    }
+#endif
+    vec3 shown = halfShown(pixel);
     vec3 light = vec3(0.0);
     float weight = 0.0;
     bool whole = false;
@@ -899,7 +977,14 @@ void main() {
 #ifdef HALF_COMPOSITE
     bool fill;
     fragColor = composite(ivec2(gl_FragCoord.xy), fill);
+#ifdef TRANSLUCENT
+    // The second pass's shading holds few enough registers to fill its own pixels in, in the one pass.
+    if (fill) {
+        fragColor = vec4(shade(ivec2(gl_FragCoord.xy)).written, 1.0);
+    }
+#else
     gl_FragDepth = fill ? LUMINEL_HALF_FILL_MARK : LUMINEL_HALF_NO_MARK;
+#endif
 #else
 #ifdef HALF_FILL
     fragColor = vec4(finishedColour(shade(ivec2(gl_FragCoord.xy))), 1.0);

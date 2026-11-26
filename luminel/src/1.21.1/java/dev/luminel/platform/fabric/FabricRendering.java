@@ -62,6 +62,9 @@ public final class FabricRendering {
             LightShaders::partialTranslucentLoaded);
         context.register(LightShaders.WRAPPING_TRANSLUCENT, LightShaders.FORMAT,
             LightShaders::wrappingTranslucentLoaded);
+        for (ResourceLocation name : LightShaders.TRANSLUCENT_HALF) {
+            context.register(name, LightShaders.FORMAT, shader -> LightShaders.translucentHalfLoaded(name, shader));
+        }
         context.register(LightShaders.PARTICLES, DefaultVertexFormat.PARTICLE, LightShaders::particlesLoaded);
         context.register(LightShaders.HAND, LightShaders.FORMAT, LightShaders::handLoaded);
     }

@@ -56,7 +56,7 @@ public interface DepthGpu {
     /**
      * The textures a pass reads besides the scene, the depth and the game's lightmap, the game's light without the
      * blocks lights stand in for read by the stand-in shader alone; surfaces and palette are the blocks' own colours
-     * ({@link LevelSurfaces}); how it reads the lights' volumes; which shader draws its first pass; and whether that
+     * ({@link LevelSurfaces}); how it reads the lights' volumes; which shader draws its first pass; and whether the
      * pass shades at half the resolution ({@link HalfResolution}).
      */
     record Pass(Texture volumes, Texture tiles, Texture gameLight, Texture gameLightWithout, Texture surfaces,
@@ -187,9 +187,9 @@ public interface DepthGpu {
     /**
      * Draws the lights' quad again by the shader's translucent variant, screened into the pixels whose depth has come
      * nearer than the copy, from the blocks last written; into the translucent geometry's own target where it has
-     * one.
+     * one; at half the resolution where the pass asks and the shaders for it have loaded, saying whether it did.
      */
-    void drawTranslucents(Frame frame, Pass pass);
+    boolean drawTranslucents(Frame frame, Pass pass);
 
     /**
      * Has the game's particles drawn from now on this frame by Luminel's particle shader, lit by the blocks last

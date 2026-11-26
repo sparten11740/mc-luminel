@@ -42,8 +42,9 @@ class LightPipelinesTest {
         List<RenderPipeline> variants = LightPipelines.all().stream()
             .filter(pipeline -> pipeline.getLocation().getPath().startsWith(VARIANTS)).toList();
         for (DepthGpu.VolumeRead reads : DepthGpu.VolumeRead.values()) {
-            assertTrue(variants.contains(LightPipelines.translucents(reads)),
-                "the second pass is found, reading volumes " + reads);
+            assertTrue(variants.contains(LightPipelines.translucents(reads))
+                && variants.containsAll(LightPipelines.translucentHalf(reads)),
+                "the second pass and every pass of it at half the resolution are found, reading volumes " + reads);
             for (DepthGpu.Shading shading : DepthGpu.Shading.values()) {
                 assertTrue(variants.containsAll(List.of(LightPipelines.firstPass(shading, reads),
                     LightPipelines.half(shading, reads, DepthGpu.HalfStep.KEEP),
@@ -96,7 +97,8 @@ class LightPipelinesTest {
      * into the half target's format, and is the one pipeline drawing there; the pass putting them together, one for
      * every shader, and those filling in the pixels it leaves write the finished colour unblended into the main
      * target, its alpha left alone, the first writing the marks every pixel passing and the others tested against
-     * them, writing none; no other pipeline of the light shader tests depth.
+     * them, writing none; the second pass's keeps its pixels alike and puts them together screened into the target,
+     * against no marks; no other pipeline of the light shader tests depth.
      */
     @Test
     void theHalfPassesWriteWhatTheirTargetsHold() {
@@ -126,13 +128,38 @@ class LightPipelinesTest {
             && depthTest(composite).equals("every pixel, written"), name);
         //? if >=26.2
         /*assertEquals(LightPipelines.TARGET_FORMAT, colourTarget(composite).format(), name);*/
+        assertTranslucentHalfWritesWhatItsTargetsHold();
         long keeping = LightPipelines.all().stream().filter(LightPipelines::keepsHalf).count();
-        assertEquals(DepthGpu.Shading.values().length * DepthGpu.VolumeRead.values().length, keeping,
-            "those alone draw into the half target");
+        assertEquals((DepthGpu.Shading.values().length + 1) * DepthGpu.VolumeRead.values().length, keeping,
+            "those and the second pass's alone draw into the half target");
         for (RenderPipeline pipeline : LightPipelines.all()) {
             if (pipeline.getLocation().getPath().startsWith(VARIANTS) && !LightPipelines.drawsAgainstMarks(pipeline)) {
                 assertEquals("none", depthTest(pipeline), pipeline.getLocation().toString());
             }
+        }
+    }
+
+    /**
+     * The second pass at half the resolution: its pixels kept as the first pass's are, then put together and screened
+     * into the target, as the whole pass is, against no marks, by a pipeline reading what the whole pass reads and the
+     * kept pixels.
+     */
+    private static void assertTranslucentHalfWritesWhatItsTargetsHold() {
+        for (DepthGpu.VolumeRead reads : DepthGpu.VolumeRead.values()) {
+            List<RenderPipeline> half = LightPipelines.translucentHalf(reads);
+            RenderPipeline kept = half.get(0);
+            RenderPipeline composite = half.get(1);
+            assertTrue(half.size() == 2 && LightPipelines.keepsHalf(kept) && !blended(kept) && writesAlpha(kept)
+                && !LightPipelines.drawsAgainstMarks(kept), kept.getLocation().toString());
+            String name = composite.getLocation().toString();
+            assertTrue(!LightPipelines.keepsHalf(composite) && !LightPipelines.drawsAgainstMarks(composite)
+                && blended(composite) && !writesAlpha(composite) && depthTest(composite).equals("none")
+                && LightPipelines.samplers(composite).equals(Set.copyOf(ShaderContract.translucentCompositeSamplers()))
+                && blended(LightPipelines.translucents(reads)), name);
+            //? if >=26.2 {
+            /*assertEquals(LightPipelines.HALF_FORMAT, colourTarget(kept).format(), kept.getLocation().toString());
+            assertEquals(LightPipelines.TARGET_FORMAT, colourTarget(composite).format(), name);
+            *///?}
         }
     }
 

@@ -1215,14 +1215,15 @@ the build: change the example and its copy together, and the guide's prose with 
   path's and the stand-ins' `HALF_LIGHT` variants, all four channels written unblended into `render/HalfLightTarget`,
   one `HALF_COMPOSITE` pipeline for every shader, written unblended into the main colour, marking in
   `render/HalfFillMarks` the pixels it leaves, and their `HALF_FILL` variants, which shade those whole where the quad
-  lies past a mark, and two for mods' quads, by the game's lightning shader, which fades a colour by the fog, or its
-  position-colour shader, unfogged), `render/HalfFillMarks` the depth of the main target's size those marks are drawn
-  in, with a view of the main colour of its own closed with it, as 1.21.11's views keep a framebuffer for each depth's
-  GL name, `render/HalfLightTarget`
+  lies past a mark, the second pass at half the resolution by its own `HALF_LIGHT` variants and `HALF_COMPOSITE`
+  variants, screened in and shading whole the pixels they cannot give, against no marks, and two for mods' quads, by
+  the game's lightning shader, which fades a colour by the fog, or its position-colour shader, unfogged),
+  `render/HalfFillMarks` the depth of the main target's size those marks are drawn in, with a view of the main colour of
+  its own closed with it, as 1.21.11's views keep a framebuffer for each depth's GL name, `render/HalfLightTarget`
   the RGBA16F target a quarter the size those keep every other pixel of every other row in (`GpuFormat.RGBA16_FLOAT`
   from 26.2; before, the API naming no such format, a texture OpenGL makes, handed to it as one of its own, never copied
-  or read back, as the API takes it for RGBA8; a device refusing it, as one wrapping the game's may, leaves the first
-  pass at full for the session, said once in the log and by the status), and
+  or read back, as the API takes it for RGBA8; a device refusing it, as one wrapping the game's may, leaves both passes
+  at full for the session, said once in the log and by the status), and
   `render/TimestampPassTimer` the pass's clock from 26.2 (before, the shared `GlPassTimer`). The pass goes on
   after the opaque terrain and entities, and the second pass follows the translucent terrain (NeoForge
   `AfterTranslucentBlocks`; Fabric `END_MAIN` on 1.21.11, `AFTER_TRANSLUCENT_TERRAIN` from 26.1), its depth copied at
@@ -1236,7 +1237,8 @@ the build: change the example and its copy together, and the guide's prose with 
   after-level moment, where the lights go under a shader pack, from `platform/fabric/mixin/GameRendererMixin`.
   `src/1.21.1` predates that API: its `render/DepthLightRenderer` is `DepthGpu` in plain OpenGL, with the first pass's
   core shaders, plain, the sky path's and standing in, each with its `_partial` and `_wrapping` variants and their
-  `_half` and `_fill` ones, the one `depth_lights_composite` and the second pass's three, from `render/LightShaders`
+  `_half` and `_fill` ones, the one `depth_lights_composite`, and the second pass's three with their `_half` and
+  `_composite` ones, from `render/LightShaders`
   (registered as the game loads
   its shaders,
   their blocks checked against what is written), the uniform blocks in GL buffers bound by hand each time it draws,
@@ -1247,7 +1249,8 @@ the build: change the example and its copy together, and the guide's prose with 
   pass drawn by the lights' and the stand-in shader's `_half` variants into an RGBA16F target of its own a quarter the
   size, every other pixel of every other row, and put together at full by the composite, which marks the pixels it
   leaves in a depth of its own that a framebuffer holds beside the main colour, those shaded whole by the `_fill`
-  variants tested against it, the game's lightmap taken from the
+  variants tested against it, and the second pass alike by its `_half` shaders and its `_composite` ones, screened in,
+  which shade whole the pixels they cannot give, the game's lightmap taken from the
   shaders' third texture, and the quad blended ONE, ONE_MINUS_SRC_COLOR; it alone draws the shadows of Sable's ships
   (`LuminelShipShadows`, a fifth block). Its wiring hands over the opaque world after block entities (NeoForge's
   `AFTER_BLOCK_ENTITIES`, Fabric's `BEFORE_DEBUG_RENDER`) and the whole level after the level (NeoForge's
@@ -1291,7 +1294,7 @@ the build: change the example and its copy together, and the guide's prose with 
   set from `RenderSystem`), its in and out (`src/1.21.11/resources`; on 1.21.1 `include/depth_lights_header.glsl`,
   imported by `core/depth_lights.fsh`, `core/depth_lights_sky.fsh`, `core/depth_lights_stand_in.fsh` and
   `core/depth_lights_translucent.fsh` and their `_partial` and `_wrapping` variants, the first three's `_half` and
-  `_fill`, and `core/depth_lights_composite.fsh`,
+  `_fill`, the fourth's `_half` and `_composite`, and `core/depth_lights_composite.fsh`,
   with `depth_lights_room.glsl` for the
   blocks' room and `LUMINEL_SHIP_SHADOWS`). The body lights each pixel from its depth: it tries the lights round the
   camera and those its tile lists that its depth's bin holds too, a word at a time, its tile's word read only where its
@@ -1354,7 +1357,12 @@ the build: change the example and its copy together, and the guide's prose with 
   of pixels, so it reads no neighbour's depth for it, and is left as it showed, marked in the depth the pass writes,
   where none lies on its plane or one lies on a light's own block, whose faces keep their own glow; with `HALF_FILL`
   those marked are shaded whole, drawn apart so that the pass putting the pixels together holds none of the registers a
-  pixel's shading takes.
+  pixel's shading takes. With `TRANSLUCENT` the first two draw the second pass so, screened in: its light owes nothing
+  to the picture, so none is divided out and the composite reads no scene; the composite lets go a pixel nothing was
+  drawn at since the depth's copy (`drawnSince`), counts a kept pixel no light reached only where something was drawn
+  there since too, as a wall a pane is set in lies in the pane's plane, lets go a pixel none of the kept ones round it
+  was lit at as soon as one counts, and shades whole itself a pixel none of them lies on the surface of, the second
+  pass's shading holding too few registers to need a pass of its own.
   The body is written for
   Veil, which reads every core shader of 1.21.1's, writes it out again and links it (see Rules). 1.21.1 has Veil too:
   `render/VeilBackend` is the
@@ -1481,12 +1489,15 @@ the build: change the example and its copy together, and the guide's prose with 
   light's reach (always under Sodium or Embeddium, whose sections it cannot read; in any other the GL commands are
   flushed there instead, so the GPU starts on the frame), a pixel leaving after two texels of depth unless something
   translucent was drawn there since; such a pixel is shaded as in the first pass, without the surface's colour, the
-  game's light or stand-ins. While the game light's texture holds sky light round the camera and no light drawn stands
-  in, the first pass is the sky path's, the sky's light yielding to the lights, a lit pixel reading the lightmap at
-  sky level 0 at its four corners where its face holds sky light: on 1.21.11 at 64 and 256 points 0.63 to 0.64 of the
+  game's light or stand-ins, and at half the resolution where the first pass is, every other pixel of every other row,
+  any other taking the light of those round it on its plane, a pixel leaving after its two texels and its quad's
+  derivatives, at most four kept texels and their depths read for one that stays, and only those texels and a depth or
+  two where none of them was lit. While the game light's texture holds sky light round the camera and no light drawn
+  stands in, the first pass is the sky path's, the sky's light yielding to the lights, a lit pixel reading the lightmap
+  at sky level 0 at its four corners where its face holds sky light: on 1.21.11 at 64 and 256 points 0.63 to 0.64 of the
   stand-in shader's time at the dev window, from over the lights and from the eye, and 0.68 to 0.74 at 3400 by 1964,
-  where the plain shader takes 0.51 to 0.52 and 0.62 to 0.66, on 1.21.1 0.63 to 0.65 and 0.68 to 0.72; and from the
-  eye among 256 points, the lights past the screen left out and those out of reach let go at once, 0.54 of that again
+  where the plain shader takes 0.51 to 0.52 and 0.62 to 0.66, on 1.21.1 0.63 to 0.65 and 0.68 to 0.72; and from the eye
+  among 256 points, the lights past the screen left out and those out of reach let go at once, 0.54 of that again
   at the dev window and 0.65 at 3400 by 1964 (docs/checks.md). With a light standing in it is the
   stand-in shader's. Where the texture holds no sky light, as deep underground, the plain shader draws. With Fabulous
   graphics on 1.21.11 the items' target is copied and the quad drawn into it once more (read in place, a mod's overlay

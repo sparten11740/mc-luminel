@@ -160,6 +160,10 @@ public final class DepthLights implements Backend {
     private HalfResolution halfResolution = HalfResolution.AUTO;
     /** Whether the frame last drawn lit its first pass at half the resolution; false for one it lit none of. */
     private boolean drewHalf;
+    /** Whether the second pass shades at half the resolution where the first does; the play tests hold it at full. */
+    private boolean translucentHalfOn = true;
+    /** Whether the frame last drawn lit its second pass at half the resolution; false for one it lit none of. */
+    private boolean drewTranslucentHalf;
     /** Whether the game's particles take the lights; the play tests hold it off. */
     private boolean particlesOn = true;
     /** Whether the first-person hand takes the lights; the play tests hold it off. */
@@ -236,6 +240,7 @@ public final class DepthLights implements Backend {
         Vec3 camera = frame.cameraPos();
         translucentFrame = null;
         drewHalf = false;
+        drewTranslucentHalf = false;
         boolean markedParticles = gpu.markedParticlesDrawn();
         gpu.lightParticles(null);
         gpu.lightHand(null);
@@ -330,8 +335,8 @@ public final class DepthLights implements Backend {
     }
 
     /**
-     * Readies the frame's second pass over its lights, if it has one, copying the depth now unless the version copies
-     * it later.
+     * Readies the frame's second pass over its lights, if it has one, at half the resolution where the first was drawn
+     * so, copying the depth now unless the version copies it later.
      */
     private void awaitTranslucents(Frame frame, List<? extends DrawnLight> lights) {
         if (!translucentsDrawn(frame)) {
@@ -341,7 +346,7 @@ public final class DepthLights implements Backend {
         translucentFrame = frame;
         translucentLights = lights;
         translucentPass = new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, null, surfaceTexture,
-            paletteTexture, volumes.read(), DepthGpu.Shading.PLAIN, false);
+            paletteTexture, volumes.read(), DepthGpu.Shading.PLAIN, drewHalf && translucentHalfOn);
         depthCopied = !gpu.copiesDepthBeforeTranslucents();
         if (depthCopied) {
             gpu.copyDepth(frame);
@@ -413,7 +418,7 @@ public final class DepthLights implements Backend {
         if (frame != null && depthCopied && gpu.ready(frame)) {
             long drawFrom = System.nanoTime();
             gpu.translucentClock().begin();
-            gpu.drawTranslucents(frame, translucentPass);
+            drewTranslucentHalf = gpu.drawTranslucents(frame, translucentPass);
             gpu.translucentClock().end();
             drawCost.addToLast(System.nanoTime() - drawFrom);
         }
@@ -653,6 +658,7 @@ public final class DepthLights implements Backend {
     @Override
     public void release() {
         drewHalf = false;
+        drewTranslucentHalf = false;
         close(volumeTexture);
         tileTextures.clear(DepthLights::close);
         close(gameLightTexture);
@@ -861,10 +867,11 @@ public final class DepthLights implements Backend {
         return spans + ", " + lastWritten + " of " + lastHanded + " lights written";
     }
 
-    /** Shades the first pass at half the resolution from the next frame as {@code when} says. */
+    /** Shades the passes at half the resolution from the next frame as {@code when} says. */
     public void halfResolution(HalfResolution when) {
         halfResolution = when;
         drewHalf = false;
+        drewTranslucentHalf = false;
     }
 
     /** When the first pass shades at half the resolution. */
@@ -889,6 +896,16 @@ public final class DepthLights implements Backend {
     /** Whether the frame last drawn lit its first pass at half the resolution. */
     public boolean drewHalf() {
         return drewHalf;
+    }
+
+    /** Shades the second pass at half the resolution where the first is from the next frame, or always at full. */
+    public void translucentHalf(boolean on) {
+        translucentHalfOn = on;
+    }
+
+    /** Whether the frame last drawn lit its second pass at half the resolution. */
+    public boolean drewTranslucentHalf() {
+        return drewTranslucentHalf;
     }
 
     /** Whether the device refused the target of half the resolution, so the first pass shades at full from then on. */

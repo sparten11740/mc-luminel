@@ -92,7 +92,8 @@ class SceneReadTest {
         assertEquals(count(renderer, "readSurfaces("), 1 + count(firstPass, "readSurfaces(")
             + count(half, "readSurfaces("), "1.21.1 binds the scene for its first pass alone");
         assertEquals(count(renderer, "textureBarrier.run()"), count(firstPass, "textureBarrier.run()")
-            + count(half, "textureBarrier.run()"), "1.21.1 runs the barrier before its first pass alone");
+            + count(half, "textureBarrier.run()"), "1.21.1 runs the barrier before its first pass alone, not before"
+            + " the second, whole or at half the resolution, which reads no scene");
         int refilled = half.indexOf("textureBarrier.run()");
         assertTrue(count(half, "textureBarrier.run()") == 1 && refilled > together && refilled < filled,
             "and at half the resolution again between the draw putting the kept pixels together and the fill");
@@ -103,7 +104,9 @@ class SceneReadTest {
             "1.21.1's first pass at full resolution draws the quad once");
         assertTrue(count(half, "lightTarget") == 0 && count(half, "Written.MARKING") == 1
             && count(half, "Written.FILLING") == 1, "at half the resolution two draws write the scene, in turn");
-        assertTrue(half.indexOf("halfFramebuffer, Written.KEPT") < together,
+        int keptAt = half.indexOf("drawKept(target, pass, kept);");
+        assertTrue(keptAt >= 0 && keptAt < together
+            && body(renderer, "private void drawKept(").contains("halfFramebuffer, Written.KEPT"),
             "at half the resolution the kept pixels, which write no scene, come before the draws writing it");
         String newer = Files.readString(sources().resolve("1.21.11/java/dev/luminel/render/DepthLightRenderer.java"));
         String newerFirstPass = body(newer, "public boolean draw(Frame frame, Pass pass) {");

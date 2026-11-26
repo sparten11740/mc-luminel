@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
 import org.lwjgl.opengl.GL11;
@@ -63,6 +64,15 @@ public final class LightShaders {
         "depth_lights_translucent_partial");
     public static final ResourceLocation WRAPPING_TRANSLUCENT = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
         "depth_lights_translucent_wrapping");
+    /**
+     * The second pass's shaders at half the resolution, by how they read the volumes, in {@link DepthGpu.VolumeRead}'s
+     * order: keeping every other pixel of every other row, and putting them together, screened into the translucent
+     * geometry, shading whole the pixels that cannot give; and all of them, as the game loads them.
+     */
+    private static final List<ResourceLocation> TRANSLUCENT_KEPT = translucentShaders(FORMS.get(KEEP_FORM));
+    private static final List<ResourceLocation> TRANSLUCENT_COMPOSITES = translucentShaders("_composite");
+    public static final List<ResourceLocation> TRANSLUCENT_HALF = Stream.concat(TRANSLUCENT_KEPT.stream(),
+        TRANSLUCENT_COMPOSITES.stream()).toList();
     /** The game's particle shader with the lights added to each particle's light. */
     public static final ResourceLocation PARTICLES = ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID, "particle");
     /** The shader drawing the lightmap the first-person hand is drawn by ({@link HandLight}). */
@@ -76,6 +86,8 @@ public final class LightShaders {
 
     /** The first pass's shaders as last loaded and checked, by {@link #firstPassIndex}; null where not. */
     private static final ShaderInstance[] FIRST_PASS_LOADED = new ShaderInstance[FIRST_PASS.size()];
+    /** The second pass's shaders at half the resolution as last loaded and checked, as listed; null where not. */
+    private static final ShaderInstance[] TRANSLUCENT_HALF_LOADED = new ShaderInstance[TRANSLUCENT_HALF.size()];
     /** Each other shader as last loaded, or null until it has loaded and passed the check. */
     private static ShaderInstance composite;
     private static ShaderInstance translucent;
@@ -114,6 +126,12 @@ public final class LightShaders {
     /** Takes the composite's shader as the game has loaded it, checked for the blocks it reads. */
     public static void compositeLoaded(ShaderInstance shader) {
         composite = checked(shader, COMPOSITE_BLOCKS) ? shader : null;
+    }
+
+    /** Takes a shader of the second pass at half the resolution as the game has loaded it under that name if fit. */
+    public static void translucentHalfLoaded(ResourceLocation name, ShaderInstance shader) {
+        TRANSLUCENT_HALF_LOADED[TRANSLUCENT_HALF.indexOf(name)] = checked(shader, EnumSet.allOf(Block.class)) ? shader
+            : null;
     }
 
     /** Takes the translucent pass's shader as the game has loaded it, checked as the first pass's are. */
@@ -209,6 +227,22 @@ public final class LightShaders {
      */
     public static ShaderInstance translucent(DepthGpu.VolumeRead reads) {
         return picked(reads, translucent, partialTranslucent, wrappingTranslucent);
+    }
+
+    /** The second pass's shader keeping pixels at half the resolution, reading the volumes as asked, or null. */
+    public static ShaderInstance translucentKept(DepthGpu.VolumeRead reads) {
+        return TRANSLUCENT_HALF_LOADED[TRANSLUCENT_HALF.indexOf(TRANSLUCENT_KEPT.get(reads.ordinal()))];
+    }
+
+    /** The second pass's shader putting those together, reading the volumes as asked, or null while not loaded. */
+    public static ShaderInstance translucentComposite(DepthGpu.VolumeRead reads) {
+        return TRANSLUCENT_HALF_LOADED[TRANSLUCENT_HALF.indexOf(TRANSLUCENT_COMPOSITES.get(reads.ordinal()))];
+    }
+
+    /** The second pass's shaders of a form, by how they read the volumes. */
+    private static List<ResourceLocation> translucentShaders(String form) {
+        return READS.stream().map(reads -> ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
+            "depth_lights_translucent" + reads + form)).toList();
     }
 
     /** Of one shader's three, the one reading the volumes as asked if it has loaded, else the next plainer. */

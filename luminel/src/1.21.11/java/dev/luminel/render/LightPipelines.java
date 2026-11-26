@@ -102,9 +102,18 @@ public final class LightPipelines {
         samplers(ShaderContract.samplers(true)));
     /** The pipelines of the second pass, screened into the translucent geometry drawn since the first. */
     private static final Variants TRANSLUCENTS = variants("_translucent",
-        List.of(ShaderContract.TRANSLUCENT_DEFINE), samplers(ShaderContract.translucentSamplers(),
-            ShaderContract.SCENE_SAMPLER, ShaderContract.LIGHTMAP_SAMPLER, ShaderContract.GAME_LIGHT_SAMPLER,
-            ShaderContract.SURFACE_SAMPLER, ShaderContract.SURFACE_PALETTE_SAMPLER));
+        List.of(ShaderContract.TRANSLUCENT_DEFINE), translucentSamplers(ShaderContract.translucentSamplers()));
+    /**
+     * The pipelines of the second pass at half the resolution: keeping every other pixel as the first pass's do; and
+     * putting them together, screened into the translucent geometry, shading whole the pixels it cannot give, against
+     * no marks.
+     */
+    private static final Variants TRANSLUCENT_HALF = variants("_translucent_half",
+        List.of(ShaderContract.TRANSLUCENT_DEFINE, ShaderContract.HALF_LIGHT_DEFINE),
+        translucentSamplers(ShaderContract.translucentSamplers()));
+    private static final Variants TRANSLUCENT_COMPOSITE = variants("_translucent_composite",
+        List.of(ShaderContract.TRANSLUCENT_DEFINE, ShaderContract.HALF_COMPOSITE_DEFINE),
+        translucentSamplers(ShaderContract.translucentCompositeSamplers()));
     /**
      * The pipelines of the first pass at half the resolution, plain, by the sky path and standing in: keeping every
      * other pixel of every other row in the half target, all four channels written as they are; putting them together
@@ -179,7 +188,7 @@ public final class LightPipelines {
         List<RenderPipeline> all = new ArrayList<>(List.of(FOGGED_QUADS, PLAIN_QUADS, OPAQUE_PARTICLES,
             TRANSLUCENT_PARTICLES, PARTICLES_BEFORE_LIGHTS, HAND_LIGHT, HALF_COMPOSITE));
         List<Variants> variants = new ArrayList<>(List.of(LIGHTS, SKY, STAND_IN, TRANSLUCENTS, HALF, SKY_HALF,
-            STAND_IN_HALF, FILL, SKY_FILL, STAND_IN_FILL));
+            STAND_IN_HALF, FILL, SKY_FILL, STAND_IN_FILL, TRANSLUCENT_HALF, TRANSLUCENT_COMPOSITE));
         //? if <26.1
         variants.addAll(List.of(ITEMS, SKY_ITEMS, STAND_IN_ITEMS));
         variants.forEach(each -> all.addAll(List.of(each.plain(), each.partial(), each.wrapping())));
@@ -354,7 +363,8 @@ public final class LightPipelines {
 
     /** Whether a pipeline keeps every other pixel of every other row, drawing into the half target. */
     public static boolean keepsHalf(RenderPipeline pipeline) {
-        return HALF.has(pipeline) || SKY_HALF.has(pipeline) || STAND_IN_HALF.has(pipeline);
+        return HALF.has(pipeline) || SKY_HALF.has(pipeline) || STAND_IN_HALF.has(pipeline)
+            || TRANSLUCENT_HALF.has(pipeline);
     }
 
     /** Whether a pipeline draws against the marks: the one putting the kept pixels together, or one filling them in. */
@@ -370,6 +380,20 @@ public final class LightPipelines {
     /** The pipeline of the second pass, over translucent geometry, reading the volumes as the frame asks. */
     public static RenderPipeline translucents(DepthGpu.VolumeRead reads) {
         return TRANSLUCENTS.pick(reads);
+    }
+
+    /**
+     * The pipelines of the second pass at half the resolution, reading the volumes as the frame asks: the one keeping
+     * every other pixel, then the one putting them together, which fills in its own.
+     */
+    public static List<RenderPipeline> translucentHalf(DepthGpu.VolumeRead reads) {
+        return List.of(TRANSLUCENT_HALF.pick(reads), TRANSLUCENT_COMPOSITE.pick(reads));
+    }
+
+    /** The samplers of a pipeline of the second pass: those given read, the first pass's surface ones unread. */
+    private static Samplers translucentSamplers(List<String> read) {
+        return samplers(read, ShaderContract.SCENE_SAMPLER, ShaderContract.LIGHTMAP_SAMPLER,
+            ShaderContract.GAME_LIGHT_SAMPLER, ShaderContract.SURFACE_SAMPLER, ShaderContract.SURFACE_PALETTE_SAMPLER);
     }
     //? if <26.1 {
 
@@ -432,13 +456,15 @@ public final class LightPipelines {
 
     /**
      * A pipeline of the light shader's variant the defines name, or of its plain one: screened, but unblended where its
-     * shader writes the finished colour, as the stand-ins', the sky path's, the composite's and the fill's do; a pass
-     * keeping pixels at half the resolution writes alpha too, into the half target's format; the composite writes the
-     * marks' depth, every pixel passing, and the fill passes where the quad lies past a mark.
+     * shader writes the finished colour, as the stand-ins', the sky path's, the first pass's composite's and the fill's
+     * do; a pass keeping pixels at half the resolution writes alpha too, into the half target's format; the first
+     * pass's composite writes the marks' depth, every pixel passing, and the fill passes where the quad lies past a
+     * mark; the second pass's composite, screened, draws against no marks.
      */
     private static RenderPipeline pipeline(String suffix, List<String> defines, Samplers samplers) {
         boolean kept = defines.contains(ShaderContract.HALF_LIGHT_DEFINE);
-        boolean marks = defines.contains(ShaderContract.HALF_COMPOSITE_DEFINE);
+        boolean marks = defines.contains(ShaderContract.HALF_COMPOSITE_DEFINE)
+            && !defines.contains(ShaderContract.TRANSLUCENT_DEFINE);
         boolean fills = defines.contains(ShaderContract.HALF_FILL_DEFINE);
         boolean screened = !kept && !marks && !fills && !defines.contains(ShaderContract.STAND_IN_DEFINE)
             && !defines.contains(ShaderContract.SKY_YIELD_DEFINE);

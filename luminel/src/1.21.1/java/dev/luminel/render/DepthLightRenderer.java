@@ -385,7 +385,7 @@ public final class DepthLightRenderer implements DepthGpu {
      * The first pass at half the resolution: every other pixel of every other row shaded into the half target, which
      * is cleared first; every pixel given its finished colour from it, unblended, by the shader putting it together,
      * which marks those it leaves in the marks, cleared first; and those shaded whole, behind a barrier of their own
-     * where the scene is read in place, as that shader has written it. The viewport is set back.
+     * where the scene is read in place, as that shader has written it.
      */
     private void drawHalf(RenderTarget target, Pass pass, HalfShaders half, boolean standIn) {
         ShaderInstance kept = half.kept();
@@ -395,13 +395,7 @@ public final class DepthLightRenderer implements DepthGpu {
         readSurfaces(together, pass, standIn);
         readSurfaces(fill, pass, standIn);
         together.setSampler(ShaderContract.HALF_LIGHT_SAMPLER, halfTexture);
-        int x = GlStateManager.Viewport.x();
-        int y = GlStateManager.Viewport.y();
-        int width = GlStateManager.Viewport.width();
-        int height = GlStateManager.Viewport.height();
-        RenderSystem.viewport(0, 0, halfWidth, halfHeight);
-        draw(target, pass, kept, halfFramebuffer, Written.KEPT);
-        RenderSystem.viewport(x, y, width, height);
+        drawKept(target, pass, kept);
         draw(target, pass, together, markFramebuffer, Written.MARKING);
         if (sceneInPlace) {
             textureBarrier.run();
@@ -410,6 +404,17 @@ public final class DepthLightRenderer implements DepthGpu {
         kept.setSampler(ShaderContract.SCENE_SAMPLER, 0);
         together.setSampler(ShaderContract.SCENE_SAMPLER, 0);
         fill.setSampler(ShaderContract.SCENE_SAMPLER, 0);
+    }
+
+    /** Shades every other pixel of every other row into the half target by that shader, the viewport set back. */
+    private void drawKept(RenderTarget target, Pass pass, ShaderInstance kept) {
+        int x = GlStateManager.Viewport.x();
+        int y = GlStateManager.Viewport.y();
+        int width = GlStateManager.Viewport.width();
+        int height = GlStateManager.Viewport.height();
+        RenderSystem.viewport(0, 0, halfWidth, halfHeight);
+        draw(target, pass, kept, halfFramebuffer, Written.KEPT);
+        RenderSystem.viewport(x, y, width, height);
     }
 
     /**
@@ -502,23 +507,44 @@ public final class DepthLightRenderer implements DepthGpu {
      * light framebuffer holds that target's colour meanwhile.
      */
     @Override
-    public void drawTranslucents(Frame frame, Pass pass) {
+    public boolean drawTranslucents(Frame frame, Pass pass) {
         ShaderInstance shader = LightShaders.translucent(pass.reads());
         if (shader == null) {
-            return;
+            return false;
         }
         if (!shaderTransparency()) {
-            shader.setSampler(ShaderContract.DEPTH_BEFORE_SAMPLER, depthCopy);
-            draw(frame.target(), pass, shader, Written.SCREENED);
-            return;
+            return drawTranslucents(frame.target(), depthCopy, pass, shader);
         }
         RenderTarget own = Minecraft.getInstance().levelRenderer.getTranslucentTarget();
-        if (own != null && own.useDepth) {
-            shader.setSampler(ShaderContract.DEPTH_BEFORE_SAMPLER, frame.target().getDepthTextureId());
-            attachColour(own.getColorTextureId());
-            draw(own, pass, shader, Written.SCREENED);
-            attachColour(frame.target().getColorTextureId());
+        if (own == null || !own.useDepth) {
+            return false;
         }
+        attachColour(own.getColorTextureId());
+        boolean half = drawTranslucents(own, frame.target().getDepthTextureId(), pass, shader);
+        attachColour(frame.target().getColorTextureId());
+        return half;
+    }
+
+    /**
+     * The second pass into the colour the light framebuffer holds, of {@code into}, whose depth it reads against the
+     * one before the translucents: at half the resolution where the pass asks and its shaders have loaded, every other
+     * pixel of every other row kept, then put together and screened in by a shader filling in its own; else whole.
+     * Answers whether it was drawn at half.
+     */
+    private boolean drawTranslucents(RenderTarget into, int depthBefore, Pass pass, ShaderInstance whole) {
+        ShaderInstance kept = pass.half() ? LightShaders.translucentKept(pass.reads()) : null;
+        ShaderInstance together = pass.half() ? LightShaders.translucentComposite(pass.reads()) : null;
+        if (kept != null && together != null && halfTargetComplete(into)) {
+            kept.setSampler(ShaderContract.DEPTH_BEFORE_SAMPLER, depthBefore);
+            together.setSampler(ShaderContract.DEPTH_BEFORE_SAMPLER, depthBefore);
+            together.setSampler(ShaderContract.HALF_LIGHT_SAMPLER, halfTexture);
+            drawKept(into, pass, kept);
+            draw(into, pass, together, Written.SCREENED);
+            return true;
+        }
+        whole.setSampler(ShaderContract.DEPTH_BEFORE_SAMPLER, depthBefore);
+        draw(into, pass, whole, Written.SCREENED);
+        return false;
     }
 
     /**

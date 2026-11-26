@@ -51,8 +51,9 @@ public final class ShaderContract {
     /** The define of the pass shading every other pixel of every other row into a target half the size. */
     public static final String HALF_LIGHT_DEFINE = "HALF_LIGHT";
     /**
-     * The define of the pass giving every pixel the light of those kept at half the resolution round it, one for every
-     * frame's shader, marking in the depth it writes a pixel none of them lies on the surface of.
+     * The define of the pass giving every pixel the light of those kept at half the resolution round it: one for every
+     * frame's shader, marking in the depth it writes a pixel none of them lies on the surface of, and the pass over
+     * translucents', which shades such a pixel whole itself.
      */
     public static final String HALF_COMPOSITE_DEFINE = "HALF_COMPOSITE";
     /** What that pass reads the kept pixels from. */
@@ -94,6 +95,16 @@ public final class ShaderContract {
     /** The samplers the pass over translucents reads: no scene nor game light, the depth twice. */
     public static List<String> translucentSamplers() {
         return List.of(DEPTH_SAMPLER, DEPTH_BEFORE_SAMPLER, VOLUME_SAMPLER, TILE_SAMPLER);
+    }
+
+    /**
+     * The samplers the pass putting together the pixels the pass over translucents kept at half resolution reads: its
+     * own, as it shades whole the pixels it cannot give, and them; no scene, as the blend screens their light in.
+     */
+    public static List<String> translucentCompositeSamplers() {
+        List<String> samplers = new ArrayList<>(translucentSamplers());
+        samplers.add(HALF_LIGHT_SAMPLER);
+        return samplers;
     }
 
     /** The samplers Luminel's particle shader reads besides the game's own ({@code ParticleLights}). */
