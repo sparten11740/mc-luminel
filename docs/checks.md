@@ -3615,3 +3615,163 @@ composite's change on a driver whose depth test does not run before the shader, 
 pixel; 26.x's timing (26.3 played its smoke checks, texels and z-bins at half the resolution, the marks drawn through
 the GPU API's depth state); the pixel proof of the second grid with light blocks under it on 1.21.1, whose shots never
 shared a tick.
+
+## A floor of loose strips standing in, 25 Nov 2026
+
+The worst everyday scene a consumer showed: 256 single strips, each a light of its own a block long lying a 32nd over a
+light block of level 12, two blocks apart in a 16 by 16 grid on white concrete, standing in, in 16 colours, at midnight
+on a superflat world, seen straight down from 16 up (docs/plan.md 5, "A light's clear box holds the places off the
+faces round it"). Built with Luminel's own commands (`luminel:light add <name> <a> <b> reach=6 facing=0,1,0
+standin=on`). At the dev window (1708 by 960) a floor pixel had 24.8 lights in reach and tried 46.8 on average at
+reach 6 (a scratch shader writing both counts), and the second shading loop ran at none of them.
+
+Profile. Scratch include files, each with one part of the light shader left out, copied over the dev client's
+resources and loaded again in turn (`luminel:packs reload`), so no switch read as the shader runs could hide what they
+compare: each reading 32 s untimed, the status, 22 s of timed frames, the status again; a base reading between every
+two, on 1.21.11 NeoForge at the dev window, the pass's ms by its timer against the base readings either side of it:
+
+| Left out, origin/main (32c41f24) | pass | base | saved |
+|---|---|---|---|
+| every light's shadows, its entry unread | 9.39 | 14.46, 14.76 | 36% |
+| the reach of the lights standing in | 9.50 | 14.76, 13.72 | 33% |
+| every light shaded as not standing in | 7.83 | 13.73, 13.65 | 43% |
+| the surface's own colour | 11.78 | 13.66, 13.67 | 14% |
+| the colour of a light standing in | 11.80 | 13.65, 13.68 | 14% |
+| the game's light read from both grids | 11.93 | 13.60, 13.73 | 13% |
+| the shading, the falloff alone kept | 12.20 | 13.70, 13.65 | 11% |
+| the stretch's closed form, a point's cosine kept | 12.81 | 13.67, 13.60 | 6% |
+| the provenance's exp2 | 13.32 | 13.68, 13.70 | 3% |
+| the second loop, which never ran | 13.59 | 13.72, 13.66 | 1% |
+| every light but the first in reach | 2.44 | | fixed cost |
+| every light walked, its nearest point alone | 3.04 | | the walk |
+
+So the fixed cost of a pixel is a sixth of the pass and the walk through its lights a twentieth; the rest is each
+light's own work. Shadows were the most of it, though the floor casts none: a surface's place for the volumes lies
+half a block less a 64th off its face, between the middle of its own block and the middle of the air before it,
+outside every light's clear box, so each light read its entry and its volume at every pixel; the mask spares only the
+32 lights reaching round the camera, and none does from 16 up. A scratch shader painting the pixels outside the first
+light's box showed nearly the whole floor so on origin/main, and only slivers at the edges of a few reaches with the
+boxes reaching into the floor.
+
+The branch as first built: the clear box reaching into the solid layers beside it, the stand-in sums reading a light's
+volume from one call, and a light's entry looked up for its hue or ship entry only where the frame holds one. Profiled
+alike, its own include files left out in turn:
+
+| Left out, the branch | floor, reach 6 | saved | floor, reach 12 | saved |
+|---|---|---|---|---|
+| none | 11.24 to 11.33 | | 25.61 to 25.73 | |
+| none, the boxes held to their clear cells (`luminel:clearbox off`) | 12.89 | -14% | 30.32 | -18% |
+| every light's shadows | 9.62 | 15% | 21.55 | 16% |
+| the reach of the lights standing in | 9.92 | 12% | 22.20 | 14% |
+| every light shaded as not standing in | 6.62 | 42% | 14.46 | 44% |
+| the surface's own colour | 10.25 | 9% | 23.74 | 8% |
+| every light but the first in reach | 2.37 | | 2.40 | |
+
+Within one client before the last two changes, the boxes reaching into the floor read 11.69 to 11.77 against 13.66 and
+13.67 held to their clear cells; the volume's read left out with the entry still read, 11.89, as much as the boxes
+reaching in, so what was left of the shadows then was the entry's rows and the box test; leaving the hue's look-up out
+0.96 of the pass and the volume read from one call 0.95 (11.22 and 11.07); working a light's stand-in colour out only
+where it gives the pixel something 0.98 to 0.99 at reach 6 and 12 and 1.00 in the hall (not landed). The volume read
+from one call was taken back: on 1.21.1, in one client of the branch rebased onto origin/main's 37ca7b8e, the floor at
+reach 6 read 12.59 to 12.79 ms with it and 12.07 with the two calls back, the rest of the branch kept, and 11.95 and
+12.06 with origin/main's include files (the boxes reaching in); the strip room 5.86 to 5.92 with it, 5.85 without and
+5.82 and 5.88 with origin/main's. So the body the trees share gains on one and loses on the other, and is left as it
+was; there the hue's and ship entry's look-ups held back read 0.99 of the floor's pass (12.83 ms looking them up).
+
+Timings of the branch as first built, the volume read from one call among it. origin/main (32c41f24, a worktree of its
+own) against the branch, each round a client of its own, in the order
+origin/main, branch, branch, origin/main, on 1.21.11 NeoForge, this Mac's OpenGL, vsync off and `maxFps` 260, each
+client alone behind the shared lock: the floor at reach 6 and 12; the same floor laid as 16 runs of 15 strips, 16
+segments over their light blocks, at reach 6; the strip room (the strip-room check's 16 strips of reach 12 over light
+blocks along a closed room's walls, standing in, from a corner inside); 256 points of `luminel:grid 256 4 8` on a white
+pad from 20 up (the sky path, none standing in); and the hall of the z-bins scan (37 strips standing in over light
+blocks of level 12, reach 6, a pool and a glass wall in reach, from 4 up), at the dev window (1708 by 960) and at 3400
+by 1964, where half the resolution is drawn; each placed afresh, 10 s and 32 s untimed, then 22 s of timed frames. The
+pass, ms, and the branch against origin/main beside it in the same pair of rounds:
+
+| 1.21.11 NeoForge | origin/main | branch | branch against origin/main | frames a second |
+|---|---|---|---|---|
+| 1708 by 960, floor, reach 6 | 13.75, 13.75 | 11.44, 11.32 | 0.83 (0.83, 0.82) | 73 to 89 |
+| 1708 by 960, floor, reach 12 | 31.77, 31.94 | 25.69, 25.62 | 0.81 (0.81, 0.80) | 32 to 39 |
+| 1708 by 960, rows, reach 6 | 3.08, 3.11 | 2.59, 2.56 | 0.83 (0.84, 0.82) | 313 to 375 |
+| 1708 by 960, strip room | 6.04, 5.94 | 5.57, 5.49 | 0.92 (0.92, 0.93) | 162 to 174 |
+| 1708 by 960, 256 points from 20 up | 5.26, 4.51 | 3.89, 3.85 | 0.79 (0.74, 0.85) | 202 to 251 |
+| 1708 by 960, hall | 7.29, 7.21 | 6.42, 6.45 | 0.89 (0.88, 0.90) | 127 to 143 |
+| 3400 by 1964, floor, reach 6 | 16.35, 16.35 | 15.18, 15.15 | 0.93 (0.93, 0.93) | 58 to 62 |
+| 3400 by 1964, floor, reach 12 | 34.89, 34.87 | 31.13, 31.15 | 0.89 (0.89, 0.89) | 28 to 31 |
+| 3400 by 1964, rows, reach 6 | 4.97, 5.00 | 4.70, 4.66 | 0.94 (0.95, 0.93) | 174 to 184 |
+| 3400 by 1964, strip room | 8.77, 8.79 | 8.93, 8.88 | 1.01 (1.02, 1.01) | 103 to 101 |
+| 3400 by 1964, 256 points from 20 up | 7.06, 6.95 | 6.28, 6.34 | 0.90 (0.89, 0.91) | 127 to 140 |
+| 3400 by 1964, hall | 9.88, 9.89 | 9.82, 9.80 | 0.99 (0.99, 0.99) | 86 to 87 |
+
+1.21.1 NeoForge, the same way (its rounds at 04:51 to 05:51, the machine otherwise idle):
+
+| 1.21.1 NeoForge | origin/main | branch | branch against origin/main | frames a second |
+|---|---|---|---|---|
+| 1708 by 960, floor, reach 6 | 13.55, 13.52 | 12.74, 12.75 | 0.94 (0.94, 0.94) | 72 to 77 |
+| 1708 by 960, floor, reach 12 | 32.41, 32.60 | 29.05, 29.10 | 0.89 (0.90, 0.89) | 30 to 34 |
+| 1708 by 960, rows, reach 6 | 2.94, 2.93 | 2.77, 2.77 | 0.94 (0.94, 0.94) | 322 to 342 |
+| 1708 by 960, strip room | 5.76, 5.74 | 5.85, 5.86 | 1.02 (1.02, 1.02) | 164 to 162 |
+| 1708 by 960, 256 points from 20 up | 5.16, 4.50 | 3.80, 3.84 | 0.79 (0.74, 0.85) | 199 to 248 |
+| 1708 by 960, hall | 7.13, 7.01 | 6.99, 6.97 | 0.99 (0.98, 0.99) | 125 to 127 |
+| 3400 by 1964, floor, reach 6 | 16.68, 16.50 | 15.28, 15.21 | 0.92 (0.92, 0.92) | 57 to 61 |
+| 3400 by 1964, floor, reach 12 | 36.04, 36.09 | 32.07, 32.24 | 0.89 (0.89, 0.89) | 27 to 30 |
+| 3400 by 1964, rows, reach 6 | 4.67, 4.66 | 4.37, 4.39 | 0.94 (0.94, 0.94) | 180 to 190 |
+| 3400 by 1964, strip room | 8.48, 8.45 | 8.46, 8.49 | 1.00 (1.00, 1.00) | 103 to 104 |
+| 3400 by 1964, 256 points from 20 up | 6.71, 6.66 | 6.01, 6.05 | 0.90 (0.90, 0.91) | 131 to 144 |
+| 3400 by 1964, hall | 9.65, 9.63 | 9.53, 9.54 | 0.99 (0.99, 0.99) | 83 to 84 |
+
+On 1.21.11 the floor and the rows take a sixth to a fifth off at the dev window and a twelfth to a tenth at the large
+one, where a quarter of the pixels is shaded and the rest put together from them; the points a fifth and a tenth,
+their places off the pad within every box; the hall a tenth at the dev window. On 1.21.1, whose shader reads ships'
+shadows too, the floor takes a sixteenth off at reach 6 and a ninth at reach 12 at the dev window, a twelfth and a ninth
+at the large one, the points as much as on 1.21.11 and the hall a hundredth. The strip room's lights all reach round
+the camera and the mask holds them, so its boxes change nothing; it read 1.01 to 1.02 of origin/main at the large
+window on 1.21.11 and at the dev window on 1.21.1, the one scene dearer.
+
+Picture. Within one client of the branch, origin/main's include files loaded (and the boxes held to their clear cells,
+`luminel:clearbox off`) against the branch's (the boxes reaching in), each loaded again in turn by `luminel:packs
+reload`, three frames each twice over, in scenes holding no light block, whose light holds still from tick to tick: the
+floor at reach 6 and 12 with its strips standing in over no block, the strip room likewise and the 256 points, on
+1.21.11 NeoForge at the dev window, at full and half the resolution, the frame read at 1280 by 719: none of the pixels
+holding still in all twelve frames apart (all of them on the floor, 99.7% in the room, 99.98% among the points). The
+`clear-box` check holds the boxes held and reaching to the frame's own pixels (1196 by 864, no pixel apart, the lights
+moving 83% of them, 8 of 8 boxes reaching into the pad and the wall) and `z-bins` the bins as before. Scenes lit by
+light blocks were shot in bursts too, the boxes held and reaching in turn, but at this frame rate few pairs of shots
+shared a tick, so they show nothing either way.
+
+Played on the branch, 1.21.11 NeoForge: the smoke checks, `z-bins`, `room`, `walls`, `mounted`, `clear-box`, every
+`glass-` check, `partial-blocks`, `colours`, `owners-room`, every `stand-in` check, `dim-room`, `own-glow`, `hall`,
+`gradient-stands-in`, `wall-gradient`, `sky-path`, `strip-room` and `quiet`: every one held (114 readings). `clear-box`
+fails on a build whose status counts no box reaching into solid blocks, as origin/main's; the unit test holding a
+floor's and a ceiling's faces within a light's box fails on origin/main (its box read 0.496 to 5.504 for faces read at
+0.484 and 5.516).
+
+The branch as it lands, rebased onto origin/main's 0b7767ff (the volumes on workers, and the composite's fill and the
+game light's rows of fewer reads), its shader differing from origin/main's only in the hue's and ship entry's
+look-ups held back: the floor against origin/main, the rounds in the order origin/main, branch, branch, origin/main,
+the pass, ms:
+
+| The floor | 1.21.11 origin/main | branch | against | 1.21.1 origin/main | branch | against |
+|---|---|---|---|---|---|---|
+| 1708 by 960, reach 6 | 12.91, 13.05 | 11.48, 11.40 | 0.88 | 13.42, 13.39 | 11.76, 11.71 | 0.88 |
+| 1708 by 960, reach 12 | 31.02, 31.11 | 26.55, 26.59 | 0.86 | 32.53, 32.48 | 27.61, 27.58 | 0.85 |
+| 3400 by 1964, reach 6 | 14.74, 14.73 | 12.73, 12.68 | 0.86 | 14.70, 14.74 | 13.08, 13.08 | 0.89 |
+| 3400 by 1964, reach 12 | 33.41, 33.32 | 28.07, 28.05 | 0.84 | 34.25, 34.32 | 29.21, 29.41 | 0.85 |
+
+Its picture against origin/main's, in one client of the branch on 1.21.11, origin/main's include files loaded with the
+boxes held to their clear cells and the branch's with them reaching in, each frame read in halves narrower than the
+screenshot so none is scaled: the floor at reach 6 and 12 standing in over no block, the strip room likewise and the
+256 points, at full and half the resolution, none of 1708 by 960 pixels apart (all of them holding still on the floor,
+99.7% in the room, 99.99% among the points); the same before that rebase on 1.21.11 and 1.21.1. `clear-box` and
+`walls` held on it; before it, 1.21.1's suite as 1.21.11's (113 readings, the mirrored stairs skipped as that version
+places them) and its run under Sable: the smoke checks, `ship-light`, `ship-cabin`, `ship-roof`, `walls`,
+`clear-box`, `partial-blocks`, `glass-tint`, `stand-in`, `hall` and `quiet` (43, Veil reading the shaders without a
+word).
+
+Not measured: the GPU's time anywhere but this Mac's; 26.x and Fabric, timed or played; the scenes but the floor
+after the last rebase; the frames of scenes lit by light blocks to the bit, whose flicker no two clients share; which
+change costs the strip room 1 to 2% (1.01 to 1.02 at the large window on 1.21.11 and the dev window on 1.21.1 in the
+first rounds; in one client of 1.21.1 origin/main's include files read 5.82 and 5.88 ms against the branch's 5.86 to
+5.92, the clear boxes not in play there); the floor's picture at reach 12 with the dim far lights left out, which was
+not built.
