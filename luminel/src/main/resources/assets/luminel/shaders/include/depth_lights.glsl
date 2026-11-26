@@ -883,6 +883,8 @@ vec4 composite(ivec2 pixel, out bool fill) {
         }
     }
     if (whole || weight <= 0.0) {
+        // Left as shown for the fill, which reads the scene again: the composite writes colour alone, so a particle's
+        // alpha mark survives and the fill does not light it twice.
         fill = true;
         return vec4(shown, 1.0);
     }
