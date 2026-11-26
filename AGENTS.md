@@ -1487,7 +1487,8 @@ the build: change the example and its copy together, and the guide's prose with 
   a pixel rebuilds its position and normal once and tries only the lights round the camera and those of its tile, the
   tiles laid over the screen, that its depth's bin holds too, reading a texel for each word of 32 lights its bin holds
   any of (at most eight) and the bin's word from the frame's block each time it walks them (two or three walks a pixel),
-  a light whose reach it lies past costing its nearest point alone (past four million
+  a light whose reach it lies past costing its nearest point alone, in the stand-in variant and the sky path too (past
+  four million
   pixels a quarter of the
   pixels shade, into a target of half the size, and a second quad gives a kept pixel its colour from its own texel and
   any other from the up to four kept round it, taking its normal from its position's derivatives across its quad of

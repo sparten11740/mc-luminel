@@ -822,6 +822,16 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   shader out at a time, is each light's own work as standing in: shaded as not standing in the pass takes 0.56 of
   itself, its shadows left out 0.85 and its reach 0.87. Leaving out the lights too far off to show alone would move the
   picture where many add up, and is not done (docs/checks.md, 25 November).
+- **A light past its reach costs a stand-in pixel its distance alone** (26 November 2026, every tree): on the floor of
+  loose strips a pixel tries about twice the lights that reach it, and the stand-in variant and the sky path worked out
+  each light's colour, and for one standing in its undimmed delivery, stand-in colour and the start of its reach,
+  before finding that it gave nothing. Such a light now costs its nearest point, and whether one standing in lies in
+  the pixel's block, as in the plain shader; a light in reach reuses the distance its reach test found. What it left
+  out added nothing, and the picture holds to the bit (docs/checks.md, 26 November). Against origin/main the floor's
+  pass took 0.82 to 0.84 at reach 6 and 12 at the dev window and 0.86 to 0.87 at 3400 by 1964 on 1.21.11 and 1.21.1
+  alike, the half-hour scene's hall 0.90 to 0.92, the strip room, the rows and a few strips in a corner of the view
+  0.92 to 0.97. What is left of the stand-in work on that floor, knocking one part out at a time, is a light's reach
+  sums (0.78 to 0.80 of the pass left out) and its colour with its direct sum (0.88).
 - **A light standing in recolours all of its blocks' game light** (20 November 2026, every tree): what is left of the
   blocks' share was turned to the lights' hue only as far as 8 times each light's falloff, held to 1, which since the
   falloff of 19 November ends about half way to the reach, so past it the leftover came back warm. In a closed hall of

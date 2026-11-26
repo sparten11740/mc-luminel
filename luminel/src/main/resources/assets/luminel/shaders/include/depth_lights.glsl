@@ -231,21 +231,20 @@ vec3 delivery(int light, Lit lit, vec3 colour, out float distanceSquared) {
 }
 
 #ifdef LUMINEL_STAND_IN
-// delivery that also gives what of white the light's volume lets reach the pixel (seenPastBlocks), read only where
-// the light gives something; -1 where it was not read. Read for white, not the light's colour: the volume's read takes
-// a light fainter than a byte for seen, and such a light may still recolour its blocks' share (reachStandIn).
-vec3 deliverySeen(int light, Lit lit, out float distanceSquared, out vec3 seen) {
+// delivery for a light within reach of a pixel (pastReach gave distanceSquared, which this gives again), that also
+// gives what of white the light's volume lets reach the pixel (seenPastBlocks), read only where the light gives
+// something; -1 where it was not read. Read for white, not the light's colour: the volume's read takes a light fainter
+// than a byte for seen, and such a light may still recolour its blocks' share (reachStandIn).
+vec3 deliverySeen(int light, Lit lit, inout float distanceSquared, out vec3 seen) {
     seen = vec3(-1.0);
-    if (pastReach(light, lit, distanceSquared)) {
-        return vec3(0.0);
-    }
     float share = luminelShadeInConeMeasured(lit.position, lit.normal, Lights[light * 4], Lights[light * 4 + 1],
         vec4(1.0), Lights[light * 4 + 3], distanceSquared).r;
-    if (share <= 0.0) {
-        return vec3(0.0);
+    vec3 delivered = vec3(0.0);
+    if (share > 0.0) {
+        seen = seenPastBlocks(light, lit.volumePlace, lit.mayBeShadowed, vec3(1.0));
+        delivered = share * seen;
     }
-    seen = seenPastBlocks(light, lit.volumePlace, lit.mayBeShadowed, vec3(1.0));
-    return share * seen;
+    return delivered;
 }
 #endif
 
@@ -479,23 +478,24 @@ bool inLightsBlock(int light, Lit lit, mat4 viewToWorld) {
         LUMINEL_SURFACE_BLOCK_STEP), toNearest(light, lit), lit.normal, mat3(viewToWorld));
 }
 
-// Shades a light once for a stand-in pixel's sums: one standing in in its colour there (luminelStandInColour), adding
-// its undimmed delivery to the direct sum and how far it reaches to the reach sums, and noting whether it lies in the
-// block of the pixel's surface.
+// Shades a light once for a stand-in pixel's sums, one past its reach giving nothing: one standing in in its colour
+// there (luminelStandInColour), adding its undimmed delivery to the direct sum and how far it reaches to the reach
+// sums; and notes whether one standing in lies in the block of the pixel's surface.
 void sumStandIn(int light, inout Lit lit, inout StandIn sum, mat4 viewToWorld) {
-    vec4 colour = colourAt(light, lit.position);
     float distanceSquared;
-    vec3 seen;
-    vec3 delivers = deliverySeen(light, lit, distanceSquared, seen);
-    bool standsIn = luminelStandsIn(colour);
-    vec3 one = colour.rgb * delivers;
-    if (standsIn) {
-        sum.direct += luminelStandInUndimmed(colour) * delivers * luminelStandInShare(colour);
-        one = luminelStandInColour(colour, sum.gameHue) * delivers;
-        reachStandIn(light, lit, colour, distanceSquared, seen, sum.reach);
+    if (!pastReach(light, lit, distanceSquared)) {
+        vec4 colour = colourAt(light, lit.position);
+        vec3 seen;
+        vec3 delivers = deliverySeen(light, lit, distanceSquared, seen);
+        vec3 one = colour.rgb * delivers;
+        if (luminelStandsIn(colour)) {
+            sum.direct += luminelStandInUndimmed(colour) * delivers * luminelStandInShare(colour);
+            one = luminelStandInColour(colour, sum.gameHue) * delivers;
+            reachStandIn(light, lit, colour, distanceSquared, seen, sum.reach);
+        }
+        sumShown(colour, one, distanceSquared, lit, sum.shown);
     }
-    sumShown(colour, one, distanceSquared, lit, sum.shown);
-    if (standsIn && distanceSquared < IN_BLOCK_SQUARED && !sum.onLightsBlock) {
+    if (distanceSquared < IN_BLOCK_SQUARED && !sum.onLightsBlock && luminelStandsIn(Lights[light * 4 + 2])) {
         sum.onLightsBlock = inLightsBlock(light, lit, viewToWorld);
     }
 }
@@ -564,11 +564,13 @@ void addStandIns(inout Lit lit, inout StandIn sum, bool standIns, LuminelLightWo
 #ifdef SKY_YIELD
 // Shades a light once for a pixel of the sky path's sums, as the stand-in variant sums one not standing in.
 void sumSkyLight(int light, inout Lit lit, inout Shown shown) {
-    vec4 colour = colourAt(light, lit.position);
     float distanceSquared;
-    vec3 seen;
-    vec3 delivers = deliverySeen(light, lit, distanceSquared, seen);
-    sumShown(colour, colour.rgb * delivers, distanceSquared, lit, shown);
+    if (!pastReach(light, lit, distanceSquared)) {
+        vec4 colour = colourAt(light, lit.position);
+        vec3 seen;
+        vec3 delivers = deliverySeen(light, lit, distanceSquared, seen);
+        sumShown(colour, colour.rgb * delivers, distanceSquared, lit, shown);
+    }
 }
 
 // Lights a pixel of the sky path from the first of its lights in reach on (lights, first), no light of its frame
