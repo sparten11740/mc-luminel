@@ -1234,8 +1234,11 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
 
   A pixel of a stand-in frame with a light standing in among its lights reads the nine blocks of both grids once
   (`luminelStandInLight`; since 25 November each texel once, the three blocks of a row along x, four to a texel, read
-  as one texel or two, as every pixel reads the first grid, `luminelGameLightRow`), and a pixel of such a frame shades
-  each of its lights once where
+  as one texel or two, as every pixel reads the first grid, `luminelGameLightRow`: timed on 26 November, the texels
+  shared read alike with every block's, 0.98 to 1.01, so the fetches save nothing here, as the look below found, but
+  the read by rows took 3 to 5% off the stand-in shader's pass at both windows and added 1 to 2% to the sky path's at
+  half the resolution, against the composite's change of that day alone; docs/checks.md), and a pixel of such a frame
+  shades each of its lights once where
   it can (`addStandIns`, since 17 November): what each shows on the surface is summed before it grows by the base it is
   screened into, which is known only once all are shaded, with the sum of the fourth powers and, channel by channel, the
   most any one light shows and the next most. The base is then set from what those standing in delivered undimmed
@@ -1426,7 +1429,11 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   longer depends on the frame's shader, so one serves every frame. On 1.21.1 the marks are a texture of OpenGL's beside
   the main colour in a framebuffer of their own; from 1.21.11 a texture of the device's in the target's depth format,
   drawn against through a view of the main colour closed with it, as the overlay's is. Where the scene is read in place
-  the fill has a texture barrier of its own, as it reads what the composite wrote.
+  the fill has a texture barrier of its own, as it reads what the composite wrote. Timed against main at 3400 by 1964
+  on 1.21.1 and 1.21.11 NeoForge, two rounds the other way round (docs/checks.md, 26 November): with the game light's
+  rows (above), the pass at half costs 0.80 to 0.88 of main's among 256 points, the hall's 37 strips standing in and the
+  strip room, 0.9 to 1.7 ms; this change alone 0.84 to 0.92 on 1.21.1, and nothing at full, where no composite is
+  drawn. The frames of the points and of the dark box read as main's to the bit at full and at half.
 
   The figures first given here (+0.35 to +0.58, +0.46 to +0.76, +0.88 to +1.23) were read 10 s after each change
   from the timer's average over its last 120 timed frames, a quarter of a second apart, so each still held 20 s of

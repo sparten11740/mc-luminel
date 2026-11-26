@@ -3556,3 +3556,62 @@ surface grid's palette, which names nearly equal faces by the one it read first)
 
 Not measured: 1.21.1, Fabric and 26.x timings (their play suites ran instead), a machine of four cores and its one
 worker, and Sable's ships' volumes under load.
+
+## Fewer reads in the light pass, 25 and 26 Nov 2026
+
+Two changes that leave the picture as it was (docs/plan.md 5): at half the resolution the pixels the composite cannot
+give are shaded whole by a quad of their own, marked in a depth the composite writes (`HALF_FILL`), and the game light's
+grids are read a row of three blocks at a time, a texel once for the blocks along x it holds (`luminelGameLightRow`).
+Played against origin/main (32c41f24) in a worktree of its own, each round a client of its own, two rounds A B, B A on
+1.21.1 and 1.21.11 NeoForge, this Mac's OpenGL, vsync off and `maxFps` 260, each client alone behind the shared lock:
+256 points (`luminel:grid 256 4 8` on a white pad at midnight under open sky) from 20 up (the sky path), the half-hour
+scene's hall (37 strips standing in over light blocks of level 12, reach 6) and the strip room (16 strips of reach 12
+standing in, with shadows, seen from a corner), at the dev window (1708 by 960, shaded at full) and at 3400 by 1964 (at
+half); 10 s untimed, then 25 s of timed frames. The branch read each scene with a texel read once for its blocks
+(`luminel:texels once`, as landed) and once for each block (`each`). The pass, ms, both rounds:
+
+| Scene | 1.21.1 main | branch | branch, each block's texel | 1.21.11 main | branch | branch, each block's texel |
+|---|---|---|---|---|---|---|
+| 1708 by 960, 256 points | 4.76, 4.51 | 4.53, 4.45 | 4.49, 4.45 | 4.54, 4.50 | 4.54, 4.50 | 4.50, 4.56 |
+| 1708 by 960, hall | 6.76, 6.75 | 6.56, 6.54 | 6.56, 6.56 | 6.91, 6.89 | 6.57, 6.60 | 6.57, 6.60 |
+| 1708 by 960, strip room | 5.70, 5.72 | 5.42, 5.42 | 5.43, 5.43 | 5.92, 5.87 | 5.54, 5.58 | 5.52, 5.55 |
+| 3400 by 1964, 256 points | 6.67, 6.66 | 5.73, 5.70 | 5.75, 5.72 | 7.00, 6.96 | 5.90, 5.99 | 5.85, 6.10 |
+| 3400 by 1964, hall | 9.53, 9.53 | 8.42, 8.41 | 8.43, 8.38 | 9.76, 9.77 | 8.60, 8.63 | 8.62, 8.62 |
+| 3400 by 1964, strip room | 8.36, 8.35 | 6.73, 6.75 | 6.74, 6.75 | 8.69, 8.72 | 6.96, 7.00 | 6.99, 6.99 |
+
+At half the resolution the pass costs 0.80 to 0.88 of main's on both nodes, 0.9 to 1.7 ms a frame; at full, where no
+composite is drawn, 0.93 to 1.00 by round. A texel read once or once for each block reads alike in every scene (0.98 to
+1.01), so the shared fetch itself saves nothing here, as the look of 17 November found. Which change gives what was
+played on 1.21.1 against a build of the composite's change alone (506a85cc), rounds C B, B C:
+
+| Scene | composite alone | branch | branch against it |
+|---|---|---|---|
+| 1708 by 960, 256 points | 4.58, 4.50 | 4.51, 4.45 | 0.98, 0.99 |
+| 1708 by 960, hall | 6.79, 6.75 | 6.55, 6.54 | 0.96, 0.97 |
+| 1708 by 960, strip room | 5.71, 5.71 | 5.42, 5.43 | 0.95, 0.95 |
+| 3400 by 1964, 256 points | 5.62, 5.64 | 5.72, 5.69 | 1.02, 1.01 |
+| 3400 by 1964, hall | 8.74, 8.75 | 8.43, 8.38 | 0.96, 0.96 |
+| 3400 by 1964, strip room | 7.03, 7.05 | 6.75, 6.72 | 0.96, 0.95 |
+
+The composite's change alone reads as main at full (4.58, 6.79, 5.71 against 4.76 to 4.51, 6.76, 5.70) and takes 0.84 to
+0.92 of main's pass at half; the game light read by rows takes 3 to 5% off where lights stand in, at both windows, as
+the stand-in shader reads both grids, and from the sky path's points 1% at full but adds 1 to 2% at half (5.70 against
+5.63). The processor's `draw` and the choice read within their noise.
+
+Picture. The frames of 64 points from 20 up, of 256 seen from 4 up looking along the pad and of 64 points with slabs, a
+lectern, red panes and a run whose colour runs in the dark box, read whole at the frame's own pixels from each build's
+client, three frames at full and three at half the resolution, at the dev window and at 3400 by 1964, the game held
+still by `tick freeze`: none of 1,639,680 pixels apart at the dev window nor of 6,776,472 at the large one, main against
+the branch, on 1.21.1 and 1.21.11, every pixel still. The wall's run standing in over four light blocks and the hall
+flicker with their blocks' game light and the hall's water moves, so across clients only the few pixels still in all six
+frames compare, which read up to 2 apart by the flicker. Within the branch, shots taken in turn with every block's texel
+read and with the shared texels, in one script: on 1.21.11 three pairs of the 44 shared a tick, the wall at full and at
+half and the hall at half, and none of their 655,872 pixels is apart; on 1.21.1 no pair shared a tick. `texels` holds
+the shared texels to every block's at both resolutions, under the moon and in the dark box, standing in and not, without
+light blocks: none of 655,872 pixels apart, every pixel still, on 1.21.11 and on 1.21.1 with Sable.
+
+Not measured: the GPU's time anywhere but this Mac's, where a texel's fetch costs nothing a shared one saves; the
+composite's change on a driver whose depth test does not run before the shader, where the fill's quad would run on every
+pixel; 26.x's timing (26.3 played its smoke checks, texels and z-bins at half the resolution, the marks drawn through
+the GPU API's depth state); the pixel proof of the second grid with light blocks under it on 1.21.1, whose shots never
+shared a tick.

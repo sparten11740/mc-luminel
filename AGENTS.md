@@ -623,7 +623,8 @@ the build: change the example and its copy together, and the guide's prose with 
   at full and half the resolution: a red and a blue point and a run whose colour runs over the pad 3 to 8 blocks before
   a camera 4 over its south edge, a white pillar, slabs, stairs, a lectern and red panes, then a strip told to stand in
   over no light block, whose game light would flicker from frame to frame, under the moon (`sky`, `stand-in`) and in
-  the dark box (`plain`, `stand-in`).
+  the dark box (`plain`, `stand-in`): none of 655,872 pixels apart in any, every pixel still, on 1.21.11 and on 1.21.1
+  with Sable.
 - `ship-light`: without the placement of lights aboard, the light lies 20 million blocks out and nothing is drawn (+0).
   `ship-cabin`: the floor +77 under the light posed by the ship and given in its plot (+196 before the falloff of 19
   November, when a posed light not known to be aboard read +77). `ship-roof`: the pad under the table 0, past its edge
