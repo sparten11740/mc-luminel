@@ -20,7 +20,8 @@ import org.junit.jupiter.api.Test;
  * work for a light that moved or went dropped, uncounted, whether given up before it ran or done before the light moved
  * on; no more jobs in hand than the workers take; a light placed just as another takes a copy of its volume, but works
  * its own out once a block in its box changed; the mask marked in a copy that takes its place, emptied where the window
- * moved meanwhile; and the copy of the grid a job reads kept as it was copied.
+ * moved meanwhile, a mask job left unfinished as the volumes are cleared dropped before another marks the same copy;
+ * and the copy of the grid a job reads kept as it was copied.
  */
 class VolumeWorkersTest {
     /** The camera, in the middle of a block, so the camera's block is (100, 64, -200). */
@@ -196,6 +197,39 @@ class VolumeWorkersTest {
         volumes.frame(grid, moved, away);
         volumes.order(moved, round, 1);
         assertEquals(-1 << 1, volumes.maskAt(120, 64, -200), "marked again in the window as it is");
+    }
+
+    @Test
+    void aMaskJobLeftUnfinishedByClearingIsDroppedBeforeAnotherIsHandedOver() {
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now, jobs.workers(Integer.MAX_VALUE));
+        OcclusionGrid grid = grid();
+        grid.set(95, 61, -206, true);
+        grid.set(105, 61, -196, true);
+        List<DrawnLight> before = List.of(Lamp.point(95.5, 63.5, -205.5, 8));
+        List<DrawnLight> after = List.of(Lamp.point(105.5, 63.5, -195.5, 8));
+        int[] round = {0};
+        volumes.frame(grid, before, CAMERA);
+        volumes.order(before, round, 1);
+        now += VisibilityVolumes.RESTED_NANOS;
+        jobs.holding = true;
+        volumes.frame(grid, before, CAMERA);
+        volumes.order(before, round, 1);
+        volumes.clear();
+        jobs.holding = false;
+        volumes.frame(grid, after, CAMERA);
+        volumes.order(after, round, 1);
+        now += VisibilityVolumes.RESTED_NANOS;
+        jobs.holding = true;
+        for (int turn = 0; turn < 2; turn++) {
+            volumes.frame(grid, after, CAMERA);
+            volumes.order(after, round, 1);
+            jobs.runLast();
+        }
+        volumes.frame(grid, after, CAMERA);
+        volumes.order(after, round, 1);
+        jobs.letGo();
+        assertEquals(1, volumes.maskAt(105, 60, -196) & 1, "under the block the light now marked may be shadowed");
+        assertEquals(0, volumes.maskAt(100, 64, -200) & 1, "and not in the open, its plane marked whole");
     }
 
     @Test

@@ -30,6 +30,11 @@ final class HeldJobs implements Executor {
         kept.forEach(Runnable::run);
     }
 
+    /** Runs the job kept last alone, the others kept still. */
+    void runLast() {
+        waiting.remove(waiting.size() - 1).run();
+    }
+
     /** How many jobs are kept. */
     int waiting() {
         return waiting.size();

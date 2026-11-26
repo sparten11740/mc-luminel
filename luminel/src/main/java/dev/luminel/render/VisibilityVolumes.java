@@ -1011,12 +1011,11 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
 
     /**
      * Forgets every volume and the grids they were read from, as the player leaves the level or another backend takes
-     * over; the jobs in hand are given up and left to finish unread.
+     * over; the jobs in hand are given up and dropped as they are taken back, so none is handed over beside the mask's
+     * job still marking its copy and scratch.
      */
     public void clear() {
         forgetAll();
-        inHand.clear();
-        maskJob = null;
         grid = null;
         ships = null;
         shipEntries.clear();
