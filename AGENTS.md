@@ -121,10 +121,11 @@ the build: change the example and its copy together, and the guide's prose with 
   whole as the texture is made again or the volumes packed again while the next is written, glass placed or broken among
   them, kept a while once not drawn), worked out on workers (the same texel for texel as at once, work for a light that
   moved or went dropped and not counted, no more jobs in hand than the workers take, a light placed just as another
-  taking a copy of its volume but working its own out once a block in its box changed, the mask marked in a copy that
-  takes its place, emptied where the window moved meanwhile, a mask job left unfinished as the volumes are cleared
-  dropped before another marks the same copy, the copy of the grid a job reads kept as copied), where they lie
-  in their texture (shelves, reuse, growth) and the mask of where each light round the camera may be shadowed (clear
+  taking a copy of its volume but working its own out once a block in its box changed, none working into the volume a
+  copy reads meanwhile, the mask marked in a copy that takes its place, emptied where the window moved meanwhile, a mask
+  job left unfinished as the volumes are cleared dropped before another marks the same copy, the copy of the grid a job
+  reads kept as copied), where they lie in their texture (shelves, reuse, growth) and the mask of where each light round
+  the camera may be shadowed (clear
   only where every place reads all of the light, planes kept as lights come and go), where a backend whose shadows
   count a light's own block draws a strip from
   (`ClearOfBlocks`: half a block behind in the open or run into a corner, just short of a wall behind it, just before a

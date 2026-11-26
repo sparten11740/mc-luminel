@@ -19,9 +19,10 @@ import org.junit.jupiter.api.Test;
  * The visibility volumes and the mask's planes worked out on workers: the same, texel for texel, as worked out at once;
  * work for a light that moved or went dropped, uncounted, whether given up before it ran or done before the light moved
  * on; no more jobs in hand than the workers take; a light placed just as another takes a copy of its volume, but works
- * its own out once a block in its box changed; the mask marked in a copy that takes its place, emptied where the window
- * moved meanwhile, a mask job left unfinished as the volumes are cleared dropped before another marks the same copy;
- * and the copy of the grid a job reads kept as it was copied.
+ * its own out once a block in its box changed, and the volume it copies is worked into by none meanwhile; the mask
+ * marked in a copy that takes its place, emptied where the window moved meanwhile, a mask job left unfinished as the
+ * volumes are cleared dropped before another marks the same copy; and the copy of the grid a job reads kept as it was
+ * copied.
  */
 class VolumeWorkersTest {
     /** The camera, in the middle of a block, so the camera's block is (100, 64, -200). */
@@ -156,6 +157,34 @@ class VolumeWorkersTest {
         fresh.upload(keeping(freshUploads));
         assertArrayEquals(freshUploads.get(entry(fresh, again).getInt(PLACE)),
             uploads.get(entry(volumes, again).getInt(PLACE)), "as worked out afresh with the block");
+    }
+
+    @Test
+    void aVolumeACopyStillReadsIsNotWorkedIntoUntilTheCopyIsTakenBack() {
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now, jobs.workers(Integer.MAX_VALUE));
+        OcclusionGrid grid = grid();
+        Lamp first = Lamp.point(100.5, 70.5, -199.5, 8);
+        Map<Integer, byte[]> uploads = new HashMap<>();
+        volumes.frame(grid, List.of(first), CAMERA);
+        volumes.upload(keeping(uploads));
+        byte[] asWorkedOut = uploads.get(entry(volumes, first).getInt(PLACE));
+        Lamp again = Lamp.point(100.5, 70.5, -199.5, 8);
+        List<DrawnLight> both = List.of(first, again);
+        jobs.holding = true;
+        volumes.frame(grid, both, CAMERA);
+        jobs.holding = false;
+        grid.set(102, 68, -199, true);
+        volumes.frame(grid, both, CAMERA);
+        grid.set(98, 72, -199, true);
+        volumes.frame(grid, both, CAMERA);
+        jobs.letGo();
+        jobs.holding = true;
+        volumes.frame(grid, both, CAMERA);
+        volumes.upload(keeping(uploads));
+        assertEquals(1, volumes.reused(), "the light placed again took a copy");
+        assertArrayEquals(asWorkedOut, uploads.get(entry(volumes, again).getInt(PLACE)),
+            "of the first's volume as it was handed over, which the first, worked out twice since, did not work into");
+        jobs.letGo();
     }
 
     @Test
