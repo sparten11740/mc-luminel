@@ -34,8 +34,8 @@ const float LUMINEL_PARTICLE_MARK = 254.0 / 255.0;
 layout(std140) uniform LuminelFrame {
     // Rows, floats unless marked: 0 the screen's size in pixels, the light count (int), 1 for zero-to-one depth (int);
     // 1 the depth where nothing was drawn (1, or 0 reversed), 1 when a light has shadows, what the scene holds
-    // (LUMINEL_SCENE_ and play-test bits), the mask's place in the volumes' texture, x | y << 16 (ints); 2-5 the
-    // columns of the matrix from view space to world relative to the camera; 6 the camera within its block, the
+    // (LUMINEL_SCENE_, the entries' and play-test bits), the mask's place in the volumes' texture, x | y << 16 (ints);
+    // 2-5 the columns of the matrix from view space to world relative to the camera; 6 the camera within its block, the
     // dimension's down-facing shade; 7 the camera's block modulo the game light grid's edge, the up-facing shade; 8 the
     // tiles' rectangle of view slopes; 9 the rectangle holding every listed light;
     // 10 the tiles' columns and rows, the lights reaching round the camera and the words a tile's set takes (ints);
