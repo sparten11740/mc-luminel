@@ -800,6 +800,28 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   up, where the pad lies at one depth and the bins leave nothing out, within 5% either way. A first form, the words
   gathered into a set and each next light found by looking through it again, cost a fifth more than the tiles' lists
   from 20 up and was walked a word at a time instead (docs/checks.md, 24 November).
+- **A light's clear box holds the places off the faces round it** (25 November 2026, every tree, the play tests'
+  `luminel:clearbox off` its control): the shader reads a light's visibility volume only for a place outside its
+  clear box, and the box held only places between its clear cells' middles. A surface's place lies half a block less
+  a 64th off its face, between the middle of its own solid block and the middle of the air before it, so no place off
+  a floor, wall or ceiling lay within any light's box: every light with shadows read its volume at every such pixel,
+  bar the first 32 reaching round the camera, which the mask holds. On 256 strips a block apart standing in on a floor
+  seen from 16 up, a consumer's floor, that read and the entry's were a third of the pass. A side of the box whose next
+  layer holds only blocks stopping light wholly, or cells past the reach, and whose own outer layer holds no block
+  filled in part, now reaches into that layer, short of its middle by a quarter and two of the filter's 8-bit steps: a
+  place there weighs the clear cells at least a quarter along each axis, so at least the 1/64 of an open cell the shader
+  counts across three, and reads them alone, whole, as inside the box. The shader is unchanged and the picture with
+  it, to the bit (`clear-box`). With it a light's entry is looked up for its hue or its ship entry only in a frame
+  holding a coloured volume or a ship entry. Reading a light's volume from one call in the stand-in sums, where its
+  shading and its reach each had one inlined, took 0.95 of the floor's pass on 1.21.11 and 1.05 on 1.21.1, the body
+  being the trees', and was taken back. On origin/main's 0b7767ff the floor's pass took 0.88 of origin/main's at
+  reach 6 and 0.85 to 0.86 at reach 12 at the dev window, on 1.21.11 and 1.21.1 alike (12.98 to 11.44 ms and 31.07 to
+  26.57 on 1.21.11), and 0.84 to 0.89 at 3400 by 1964; on the base before, the one-call read among it, 256 points
+  from 20 up took 0.79 and the half-hour scene's hall 0.89 on 1.21.11, and the strip room, whose lights the mask holds,
+  1.01 to 1.02 in one window each tree, the one scene dearer. What is left on that floor, knocking one part of the
+  shader out at a time, is each light's own work as standing in: shaded as not standing in the pass takes 0.56 of
+  itself, its shadows left out 0.85 and its reach 0.87. Leaving out the lights too far off to show alone would move the
+  picture where many add up, and is not done (docs/checks.md, 25 November).
 - **A light standing in recolours all of its blocks' game light** (20 November 2026, every tree): what is left of the
   blocks' share was turned to the lights' hue only as far as 8 times each light's falloff, held to 1, which since the
   falloff of 19 November ends about half way to the reach, so past it the leftover came back warm. In a closed hall of
