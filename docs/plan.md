@@ -832,6 +832,26 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   alike, the half-hour scene's hall 0.90 to 0.92, the strip room, the rows and a few strips in a corner of the view
   0.92 to 0.97. What is left of the stand-in work on that floor, knocking one part out at a time, is a light's reach
   sums (0.78 to 0.80 of the pass left out) and its colour with its direct sum (0.88).
+- **What the stand-in sums keep** (26 November 2026): their reach sums, worked out in a second walk over the lights
+  standing in only where a pixel's leftover is recoloured, gave the floor at reach 12 0.86 of the pass and the strip
+  room 0.94 on 1.21.11, but the floor at reach 6 1.17 and the hall 1.09, where most pixels recolour, and on 1.21.1 less
+  and more (0.95, 1.00, 1.21, 1.21): the second walk costs more than the sums it spares. A light's own share, strength
+  and hue cost the pass nothing a uniform block holding them could take back (0.99 left out), and the face's block
+  found once a pixel for the look for a light's own block cost it more than it saved beside the rest (0.99 to 1.08), so
+  each light still works them out (docs/checks.md, 26 November).
+- **Tiles holding no light standing in, drawn by the sky path: built, not kept** (26 November 2026): once any light
+  stands in, the whole screen runs the stand-in shader (four strips standing in at one corner of 256 points seen from 20
+  up: 5.97 ms against 3.99 with them not standing in, on 1.21.11). Drawn twice over the quad, the stand-in shader for
+  the pixels whose tile holds a light standing in and the sky path for the rest, that scene's pass took 0.84 to 0.86 of
+  drawn whole on both trees at both windows (local branch `standin-tiles-wip`): the stand-in shader's size alone costs a
+  pixel no light standing in reaches about a quarter more than the sky path, for the same work. It is not kept: on
+  1.21.11 the stand-in shader letting the sky path's pixels go (`discard`) hung this Mac's GPU at the first frame drawn
+  so, so it wrote them back as they were instead; and the two shaders, compiled apart, do not work a pixel out to the
+  same last bit, which the 16-bit target of half the resolution carries into the picture: 3 to 6 pixels a frame 1 apart
+  on 1.21.11, none on 1.21.1 nor at full resolution. The everyday scene it was meant for gains nothing either: with a
+  handful of strips in one corner of the view the quad covers only their tiles, every tile holding them, and one
+  reaching round the camera lies in every tile (docs/checks.md, 26 November). An exact form would need the two to share
+  every float a pixel works out, as one shader does.
 - **A light standing in recolours all of its blocks' game light** (20 November 2026, every tree): what is left of the
   blocks' share was turned to the lights' hue only as far as 8 times each light's falloff, held to 1, which since the
   falloff of 19 November ends about half way to the reach, so past it the leftover came back warm. In a closed hall of
