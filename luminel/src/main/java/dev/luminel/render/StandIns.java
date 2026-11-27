@@ -89,6 +89,11 @@ public final class StandIns {
         boolean lit;
         /** The chunk columns its light reaches whose light no working out of it has had yet, which the light lacks. */
         LongOpenHashSet unknown = new LongOpenHashSet();
+        /**
+         * Whether it was last worked out before the engine held its own blocks' light, as a lamp lit again is a block
+         * before its light spreads: worked out again without resting as the light round it changes.
+         */
+        boolean ownLightAwaited;
 
         Cluster(long[] blocks) {
             this.blocks = blocks;
@@ -646,6 +651,7 @@ public final class StandIns {
             working.stale = false;
             working.lit = false;
             working.noteUnlit(level);
+            working.ownLightAwaited = ownLightAwaited(working.blocks, level);
             light.start(level, working.blocks);
             workedNanos = 0;
             workedFrames = 0;
@@ -668,16 +674,30 @@ public final class StandIns {
     }
 
     /**
-     * The next cluster due: a new one, or one whose light lacked a chunk come since, at once; one changed otherwise
-     * once it has rested {@link #REST_NANOS}; or null.
+     * The next cluster due: a new one, or one whose light lacked a chunk come since, or its own blocks' light, at once;
+     * one changed otherwise once it has rested {@link #REST_NANOS}; or null.
      */
     private Cluster next(long now) {
         for (Cluster cluster : clusters) {
-            if (cluster.stale && (cluster.lowered == null || cluster.lit || now - cluster.finishedAt >= REST_NANOS)) {
+            boolean unrested = cluster.lowered == null || cluster.lit || cluster.ownLightAwaited;
+            if (cluster.stale && (unrested || now - cluster.finishedAt >= REST_NANOS)) {
                 return cluster;
             }
         }
         return null;
+    }
+
+    /** Whether the engine holds less light at any of those blocks than it gives off, its light yet to spread. */
+    private static boolean ownLightAwaited(long[] blocks, Level level) {
+        for (long block : blocks) {
+            int x = BlockCells.x(block);
+            int y = BlockCells.y(block);
+            int z = BlockCells.z(block);
+            if (level.stored(x, y, z) < LightWithout.emission(level.traits(x, y, z))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

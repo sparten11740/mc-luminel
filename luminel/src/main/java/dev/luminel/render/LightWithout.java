@@ -135,7 +135,12 @@ public final class LightWithout {
 
     /** Whether a block with those traits gives off light. */
     public static boolean gives(int traits) {
-        return (traits >> EMISSION_SHIFT & LEVEL_MASK) > 0;
+        return emission(traits) > 0;
+    }
+
+    /** What a block with those traits gives off, 0 to 15. */
+    public static int emission(int traits) {
+        return traits >> EMISSION_SHIFT & LEVEL_MASK;
     }
 
     /** The block light without the blocks given, worked out at once: see {@link #lowered()}. */

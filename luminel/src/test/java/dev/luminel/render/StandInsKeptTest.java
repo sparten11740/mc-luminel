@@ -9,8 +9,10 @@ import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.LongSupplier;
 import org.junit.jupiter.api.Test;
 
@@ -21,7 +23,8 @@ import org.junit.jupiter.api.Test;
  * is written; a light takes its blocks over gradually from the frame that texture holds their sections without them;
  * blocks beyond the grid or the most are out of range, their clusters kept a while with their light and take-over; a
  * cluster worked out again while a chunk lacks its light keeps the light it showed there; a block a light lies in
- * changing has the blocks looked at again at once.
+ * changing has the blocks looked at again at once, and a cluster worked out before its own light spread is worked out
+ * again as it spreads.
  */
 class StandInsKeptTest {
     private static final long LAMP = BlockCells.of(8, 8, 8);
@@ -38,6 +41,8 @@ class StandInsKeptTest {
 
     /** The blocks of the tests' level that give off light, each with its level; all else is air. */
     private final Map<Long, Integer> lamps = new HashMap<>(Map.of(LAMP, 12, FAR_LAMP, 12));
+    /** The lamps lit whose light the engine has not spread yet, which it holds as dark. */
+    private final Set<Long> unspread = new HashSet<>();
     private long now;
     private int version;
     private final List<Long> candidates = new ArrayList<>();
@@ -71,6 +76,9 @@ class StandInsKeptTest {
             int most = 0;
             for (Map.Entry<Long, Integer> lamp : lamps.entrySet()) {
                 long at = lamp.getKey();
+                if (unspread.contains(at)) {
+                    continue;
+                }
                 most = Math.max(most, lamp.getValue() - Math.abs(BlockCells.x(at) - x) - Math.abs(BlockCells.y(at) - y)
                     - Math.abs(BlockCells.z(at) - z));
             }
@@ -381,6 +389,29 @@ class StandInsKeptTest {
         standIns.blockChanged(BlockCells.x(LAMP), BlockCells.y(LAMP), BlockCells.z(LAMP));
         frames(1);
         assertEquals(0, standIns.standsInFor(lamp), "put out: looked at again at once");
+    }
+
+    @Test
+    void aClusterWorkedOutBeforeItsOwnLightSpreadIsWorkedOutAgainAsItSpreads() {
+        unspread.add(LAMP);
+        frames(WHOLE);
+        candidates(LAMP);
+        frames(5);
+        assertEquals(1, standIns.workedOut(), "the lamp lit, its light not spread yet");
+        unspread.clear();
+        first.sectionChanged(0, 0, 0);
+        standIns.lightChanged(0, 0, 0);
+        frames(1);
+        assertEquals(2, standIns.workedOut(), "worked out again as its light spread, not once a rest is over");
+        standIns.lightChanged(0, 0, 0);
+        frames(1);
+        assertEquals(2, standIns.workedOut(), "its light spread, a change round it rests first");
+        frames(WHOLE);
+        int lamp = SectionSlots.inSection(8, 8, 8);
+        List<Integer> lampsSection = List.of(GameLightGrid.textureX(0), GameLightGrid.textureY(0, 0));
+        assertEquals(12, GameLightGrid.blockLight(firstTexture.get(lampsSection)[lamp]));
+        assertEquals(0, GameLightGrid.blockLight(secondTexture.get(lampsSection)[lamp]), "the lamp's light gone"
+            + " without it");
     }
 
     @Test
