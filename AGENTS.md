@@ -503,8 +503,10 @@ the build: change the example and its copy together, and the guide's prose with 
   every four ticks, reads within 5 of its 101 on every tick, where a light marked as standing in only by how far it had
   taken over lit it on its first ticks and through its fade (132, 185, 129); the pad beside the cake never past what it
   reads without the light and settled. `stand-in-jump`: a red strip of reach 12 standing in over five light blocks of
-  level 12 on the pad at midnight, the camera taken 87 up and 50 south, the blocks out of the grids' window, and 300
-  east with `away`, the pad's chunks gone from the client, each for three seconds, then back over the pad: from the
+  level 12 on the pad at midnight, the camera taken 87 up and 50 south, the blocks out of the grids' window, 300
+  east with `away`, the pad's chunks gone from the client, and 300 straight up, past the view distance, the chunks kept,
+  so the pad is drawn from the first frame back while the strip fades in, each for three seconds, then back over the
+  pad: from the
   first tick the pad is drawn again, 40 ticks keep the moon's blue at the spot 1.5 past the run's end and beside it
   (124 and 129 at worst against 104 on 1.21.11; since the moon yields, as much of it as the strip settled leaves, if
   less) and read no redder than the most its blocks' light alone or the strip
@@ -522,7 +524,10 @@ the build: change the example and its copy together, and the guide's prose with 
   the light of the chunks arriving round them had them read again), while the pad was drawn already (its chunks never
   gone, or on 1.21.1, which draws a section near the player once its own chunk's light has come, without its
   neighbours'), so one to seven frames drew it at a share of none; taken over as far as it was from the frame it is
-  back, 10 of 10 plays held. It reports, from
+  back, 10 of 10 plays held. Still the away jump failed about half the plays on 1.21.1 NeoForge where the pad's
+  chunks came back within a tick, the strip half faded in: a light standing in took out its fade squared of its
+  blocks' light while it gave back its fade of its own (177 red beside against 170; the jump up 300 read so every
+  play, failing 7 of 8); counting the fade once, as its share alone carries it, 8 of 8 held. It reports the strip's fade back and, from
   `luminel:watch`'s `grids`, the frame the first texture held every
   section back and the second was handed over. Last it walks the camera half a block a tick from 100 blocks past the
   east end of a run of ten such pieces, five blocks each, past the grid's 48 so it sees the moon drain from each spot
