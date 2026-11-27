@@ -1022,10 +1022,10 @@ class VisibilityVolumeTest {
     @Test
     void theStandInReachThisTestReadsByIsTheShadersLineForLine() {
         String reached = "float luminelStandInReachedAt(vec3 position, float distanceSquared, vec4 first, vec4 second, "
-            + "vec4 colour,";
+            + "float share,";
         assertEquals(String.join("\n", reached,
             "    vec4 facing) {",
-            "    return clamp(first.w - sqrt(distanceSquared), 0.0, 1.0) * luminelStandInShare(colour)",
+            "    return clamp(first.w - sqrt(distanceSquared), 0.0, 1.0) * share",
             "        * luminelConeShare(position, first, second, facing);",
             "}"), function(STAND_IN, reached), "the shader's reach as standInReached here has it: change both");
         String summed = "void luminelReachStandIn(inout LuminelStandInReach sum, vec4 colour, vec3 hue, float reached, "
@@ -1106,7 +1106,7 @@ class VisibilityVolumeTest {
     }
 
     @Test
-    void aLightStandingInTakesOutWhatItGivesBackAsItFadesSoReadsBetweenItsBlocksLightAndItselfSettled() {
+    void aLightStandingInShowsAsFarBetweenItsBlocksLightAndItselfAsItHasFadedIn() {
         double[] surface = {0.85, 0.85, 0.85};
         double[] rest = {0.22, 0.23, 0.41};
         double[] warm = {1, 0.9, 0.7};
@@ -1117,41 +1117,56 @@ class VisibilityVolumeTest {
             whole[c] = rest[c] + warm[c] * block;
             alone[c] = surface[c] * whole[c];
         }
-        double[] red = {1, 0x30 / 255.0, 0x30 / 255.0};
-        double[] settled = standingInAt(1, alone, whole, rest, surface, red, block);
-        for (int tenths = 1; tenths < 10; tenths++) {
-            double[] shown = standingInAt(tenths / 10.0, alone, whole, rest, surface, red, block);
-            for (int c = 0; c < 3; c++) {
-                String at = "a red light standing in, taken over, at a fade of " + tenths / 10.0 + ", channel " + c
-                    + ": " + shown[c] * 255 + " against " + alone[c] * 255 + " by its blocks' light and "
-                    + settled[c] * 255 + " settled";
-                assertTrue(shown[c] <= Math.max(alone[c], settled[c]) + LEAST_LIGHT, at + ", no brighter than both");
-                assertTrue(shown[c] >= Math.min(alone[c], settled[c]) - LEAST_LIGHT, at + ", no darker than both");
+        for (double stronger : new double[] {1, 1.5}) {
+            double[] red = {1, 0x30 / 255.0, 0x30 / 255.0};
+            double[] settled = wholeStandingIn(1, alone, whole, rest, surface, red, block * stronger);
+            for (int tenths = 1; tenths < 10; tenths++) {
+                double fade = tenths / 10.0;
+                double[] faded = wholeStandingIn(fade, alone, whole, rest, surface, red, block * stronger);
+                for (int c = 0; c < 3; c++) {
+                    double shown = alone[c] + (faded[c] - alone[c]) * fade;
+                    double line = alone[c] + (settled[c] - alone[c]) * fade;
+                    assertEquals(line, shown, LEAST_LIGHT, "a red light standing in, " + stronger + " times as bright"
+                        + " as its blocks' share there, taken over, at a fade of " + fade + ", channel " + c
+                        + ": on the line from its blocks' light alone to itself settled");
+                }
             }
+        }
+        for (String held : new String[] {"    return mix(without, written, fade);",
+            "    return sum.weighed > 0.0 && !sum.onLightsBlock ? sum.faded / sum.weighed : 1.0;",
+            "    reached *= luminelStandInTakenOver(colour);",
+            "    sum.faded += luminelStandInFade(colour) * reached * provenance;",
+            "    return luminelStandInColourAt(luminelStandInWhole(colour), luminelStandInTakenOver(colour), "
+                + "gameHue);", "    shaded.written = standInWritten(lit, sum, shaded.written, shown, clear, lights, "
+                + "first);"}) {
+            assertTrue(DEPTH_LIGHTS.contains(held), "the light shader crosses a light standing in faded in whole with"
+                + " the pixel without it by its fade, as here: " + held);
         }
     }
 
     /**
-     * A pixel of a surface beside a light standing in, wholly taken over, at a fade: the light written as LightBlocks
-     * writes it, as bright at full as its blocks' share there, what it replaces as the shader reckons it from its
-     * undimmed colour (undimmed) and its share, and what it gives back screened over what is left, as on a surface.
+     * A pixel of a surface beside a light standing in, wholly taken over, faded in whole from its colour as written
+     * at a fade: the light as LightBlocks writes it, delivering {@code share} of its blocks' light at full, its colour
+     * taken to that whole (luminelStandInWhole), what it replaces from its undimmed colour (undimmed) and what it gives
+     * back screened over what is left, as on a surface; the same at every fade, as the shader crosses it with the
+     * pixel without it by that fade.
      */
-    private static double[] standingInAt(double fade, double[] scene, double[] whole, double[] rest, double[] surface,
-        double[] hue, double block) {
+    private static double[] wholeStandingIn(double fade, double[] scene, double[] whole, double[] rest,
+        double[] surface, double[] hue, double share) {
         int fadeSteps = (int) Math.round(fade * LightBlocks.STAND_IN_FADE_STEPS);
-        double share = Math.round(fade * LightBlocks.STAND_IN_STEPS) / (double) LightBlocks.STAND_IN_STEPS;
         double[] colour = new double[3];
         Arrays.setAll(colour, c -> hue[c] * fade * LightBlocks.BRIGHTNESS);
-        double delivers = block / LightBlocks.BRIGHTNESS;
+        double delivers = share / LightBlocks.BRIGHTNESS;
         double[] full = undimmed(colour, fadeSteps);
         double[] direct = new double[3];
-        Arrays.setAll(direct, c -> full[c] * delivers * share);
+        Arrays.setAll(direct, c -> full[c] * delivers);
         double strength = standInStrength(colour, fadeSteps);
-        double[] tint = {hue[0] * strength, hue[1] * strength, hue[2] * strength, share};
+        double[] tint = {hue[0] * strength, hue[1] * strength, hue[2] * strength, 1};
         double[] left = standInBase(scene, whole, rest, 1, screenedReplaced(scene, whole, rest, 1, direct), tint);
+        double fadeRead = Math.max(fadeSteps, 1) / (double) LightBlocks.STAND_IN_FADE_STEPS;
         double[] shown = new double[3];
         for (int c = 0; c < 3; c++) {
-            double given = colour[c] * delivers * surface[c];
+            double given = colour[c] / fadeRead * delivers * surface[c];
             shown[c] = left[c] + given * (1 + HEADROOM_BOOST * left[c]) * (1 - left[c]);
         }
         return shown;
@@ -1178,11 +1193,15 @@ class VisibilityVolumeTest {
             "the least strength undimmed divides by, as LEAST_LIGHT here");
         assertTrue(LIGHTING.contains("const float LUMINEL_BRIGHTNESS = " + LightBlocks.BRIGHTNESS + ";"));
         String particles = shaderSource("/assets/luminel/shaders/include/particle_light.glsl");
+        assertEquals(String.join("\n", "vec3 luminelStandInWhole(vec4 colour) {",
+            "    return colour.rgb / luminelStandInFade(colour);",
+            "}"), function(STAND_IN, "vec3 luminelStandInWhole(vec4 colour) {"), "the colour faded in whole as here");
         for (String held : new String[] {"sum.direct += luminelStandInUndimmed(colour) * delivers * "
-            + "luminelStandInShare(colour);", "point.direct += luminelStandInUndimmed(colour) * delivered * "
-            + "luminelStandInShare(colour);"}) {
-            assertTrue(DEPTH_LIGHTS.contains(held) || particles.contains(held), "what a light standing in replaces,"
-                + " its undimmed colour times its share, which carries its fade: " + held);
+            + "luminelStandInTakenOver(colour);", "point.direct += luminelStandInUndimmed(colour) * delivered * "
+            + "luminelStandInShare(colour);",
+            "    return luminelStandInTakenOver(colour) * luminelStandInFade(colour);"}) {
+            assertTrue(DEPTH_LIGHTS.contains(held) || particles.contains(held) || LIGHTING.contains(held), "what a"
+                + " light standing in replaces, its undimmed colour times how far it stands in: " + held);
         }
     }
 

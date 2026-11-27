@@ -343,7 +343,7 @@ public final class DepthLightRenderer implements DepthGpu {
     public boolean draw(Frame frame, Pass pass) {
         DepthGpu.Shading shading = LightShaders.firstPass(pass.shading(), DepthGpu.VolumeRead.PLAIN) != null
             ? pass.shading() : DepthGpu.Shading.PLAIN;
-        boolean standIn = shading == DepthGpu.Shading.STAND_IN;
+        boolean standIn = shading.standsIn();
         if (sceneInPlace) {
             textureBarrier.run();
         }

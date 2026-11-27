@@ -110,8 +110,8 @@ the build: change the example and its copy together, and the guide's prose with 
   a strip standing in there taking its block's light out as far as its shadowed light replaces it (the stand-in base
   held to the shader's text line for line), what is left of that light recoloured wholly out to the light's last
   level and given back at the strength of whose light it is (the reach and its sums held likewise), a light taken
-  over and fading taking out what it gives back, so reading between its blocks' light and itself settled (what it
-  replaces held likewise), the board over
+  over and fading shaded faded in whole, the same at every fade, and crossed by its fade with the pixel without it, so
+  on the line between its blocks' light and itself settled (the cross held likewise), the board over
   its post read where pixels read it, its places from the
   game's own lectern model, by its sides' share, the shader's side share the one the test reads by, a volume too tall
   for a third layer reading its wrapping cells by one share, the texels written within the budget as in one go, the
@@ -1232,7 +1232,8 @@ the build: change the example and its copy together, and the guide's prose with 
   in place behind the OpenGL driver's texture barrier where it has one, and a copy where not or on Vulkan's device (from
   26.2), each sampler a pipeline declares unread (from 26.2) bound one fixed texel, so that no pass binds the target it
   draws into but the first pass reading the main colour, `render/LightPipelines` its pipelines (the lights screened into
-  the main colour, `SKY_YIELD` and `STAND_IN`, written unblended, `TRANSLUCENT`, screened in again by the second pass,
+  the main colour, `SKY_YIELD` and `STAND_IN`, written unblended, the latter with `STAND_IN_FADING` for a frame in which
+  a light standing in fades, `TRANSLUCENT`, screened in again by the second pass,
   each with a `PARTIAL_VOLUMES` variant for a frame drawing a partial volume and a `WRAPPING_VOLUMES` one for a frame
   drawing a volume whose cells keep shares by side, the first pass at half the resolution by the lights', the sky
   path's and the stand-ins' `HALF_LIGHT` variants, all four channels written unblended into `render/HalfLightTarget`,
@@ -1260,7 +1261,8 @@ the build: change the example and its copy together, and the guide's prose with 
   the game's own projection buffer, view bobbing included; depth is reversed from 26.2 and zero-to-one where the device says. Fabric's wiring takes the
   after-level moment, where the lights go under a shader pack, from `platform/fabric/mixin/GameRendererMixin`.
   `src/1.21.1` predates that API: its `render/DepthLightRenderer` is `DepthGpu` in plain OpenGL, with the first pass's
-  core shaders, plain, the sky path's and standing in, each with its `_partial` and `_wrapping` variants and their
+  core shaders, plain, the sky path's, standing in and standing in while a light fades (`_stand_in_fading`), each with
+  its `_partial` and `_wrapping` variants and their
   `_half` and `_fill` ones, the one `depth_lights_composite`, and the second pass's three with their `_half` and
   `_composite` ones, from `render/LightShaders`
   (registered as the game loads
@@ -1316,9 +1318,10 @@ the build: change the example and its copy together, and the guide's prose with 
   game reads the lightmap and fogs the level (`luminelFog`: the game's `Fog` block and its own `fog.glsl` from
   1.21.11, bound from `RenderSystem.getShaderFog()`; 1.21.1's `FogStart`, `FogEnd`, `FogColor` and `FogShape`,
   set from `RenderSystem`), its in and out (`src/1.21.11/resources`; on 1.21.1 `include/depth_lights_header.glsl`,
-  imported by `core/depth_lights.fsh`, `core/depth_lights_sky.fsh`, `core/depth_lights_stand_in.fsh` and
-  `core/depth_lights_translucent.fsh` and their `_partial` and `_wrapping` variants, the first three's `_half` and
-  `_fill`, the fourth's `_half` and `_composite`, and `core/depth_lights_composite.fsh`,
+  imported by `core/depth_lights.fsh`, `core/depth_lights_sky.fsh`, `core/depth_lights_stand_in.fsh`,
+  `core/depth_lights_stand_in_fading.fsh` and `core/depth_lights_translucent.fsh` and their `_partial` and `_wrapping`
+  variants, the first four's `_half` and `_fill`, the fifth's `_half` and `_composite`, and
+  `core/depth_lights_composite.fsh`,
   with `depth_lights_room.glsl` for the
   blocks' room and `LUMINEL_SHIP_SHADOWS`). The body lights each pixel from its depth: it tries the lights round the
   camera and those its tile lists that its depth's bin holds too, a word at a time, its tile's word read only where its
@@ -1344,9 +1347,14 @@ the build: change the example and its copy together, and the guide's prose with 
   their hue at their strength out to the light's reach, its blocks' level (`luminelStandInBase`, `luminelStandInTint`,
   `luminelStandInColour`; no knob to tune, as stopping short leaves a warm band before the dark, `hall`) and writes
   the finished colour unblended; each light stands in as far as its colour's w
-  says (`luminelStandInShare`), which holds its strength without its fade too (`luminelStandInStrength`), what it
-  replaces reckoned from its colour at full strength and faded in whole times that share, so its fade counts once
-  (`luminelStandInUndimmed`), and a
+  says: how far it has taken its blocks over and its fade (`luminelStandInTakenOver`, `luminelStandInFade`, their
+  product `luminelStandInShare` for particles and the hand) and its strength without its fade
+  (`luminelStandInStrength`); in a frame in which one placed standing in fades (`STAND_IN_FADING`, the status's
+  `shader` saying `stand-in fading`), a pixel shades the lights standing in faded in whole (`luminelStandInWhole`, what
+  they replace from their colour at full strength, `luminelStandInUndimmed`) and crosses that, by their fades weighed
+  by how far each reaches there, with the pixel lit by the others alone (`standInWritten`), so a light standing in
+  shows as far between its blocks' light and itself as it has faded in and a mod's glow fading out by `1 - shown`
+  sums level, every other frame drawn without that code; and a
   face of a block a light placed standing in lies in (`luminelStandsIn`, `DrawnLight.placedStandingIn`: from its
   first frame to the end of its fade, whatever it has taken over), the pixel stepped back into its surface (a
   sixteenth, or a 32nd for a thin model whose light lies behind its face, `luminelInOwnBlock`),

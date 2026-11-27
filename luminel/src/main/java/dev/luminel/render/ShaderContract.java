@@ -31,6 +31,12 @@ public final class ShaderContract {
     /** The define of the shader for a frame with a light standing in for its block's game light. */
     public static final String STAND_IN_DEFINE = "STAND_IN";
     /**
+     * The define, beside {@link #STAND_IN_DEFINE}, of the stand-in shader for a frame in which a light standing in
+     * still fades: it crosses the lights standing in faded in whole with the pixel without them, which costs a pixel
+     * such a light reaches; any other frame with one standing in is drawn without that code.
+     */
+    public static final String STAND_IN_FADING_DEFINE = "STAND_IN_FADING";
+    /**
      * The define of the sky path: the shader for a frame whose game light round the camera holds sky light, which
      * yields to the lights, and with no light standing in, drawing it as the stand-in shader draws a pixel none stands
      * in at, from the first grid alone.

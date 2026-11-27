@@ -35,7 +35,7 @@ public final class DepthLights implements Backend {
     /** How the overworld shades a block's face facing down and facing up, taken while no level is loaded. */
     private static final float OVERWORLD_DOWN_SHADE = 0.5F;
     private static final float OVERWORLD_UP_SHADE = 1F;
-    /** What {@link #standInShare} gives for a light not placed standing in. */
+    /** What {@link #standInTakenOver} gives for a light not placed standing in. */
     private static final float NOT_STANDING_IN = -1F;
     /** How long the renderer goes unlit before it frees its copies of the main target, in nanoseconds. */
     private static final long COPIES_KEPT_NANOS = 5_000_000_000L;
@@ -267,7 +267,7 @@ public final class DepthLights implements Backend {
         moonYields = standInsDrawn && lightGrid != null && lightGrid.showsSky();
         screen.take(gpu.levelProjection());
         int count = blocks.writeLights(lightsBlock.clear(), shadowsBlock.clear(), volumes, frame.modelView(), camera,
-            taken, GameLight::texelOf, this::standInShare, tiled, screen);
+            taken, GameLight::texelOf, this::standInTakenOver, tiled, screen);
         lastHanded = taken.size();
         lastWritten = count;
         if (count == 0) {
@@ -281,7 +281,7 @@ public final class DepthLights implements Backend {
         uploadTiles();
         uploadSurfaces(surfaceGrid);
         DepthGpu.Texture without = withoutFor(taken);
-        lastShading = without != null ? DepthGpu.Shading.STAND_IN
+        lastShading = without != null ? standInShading(taken)
             : moonYields ? DepthGpu.Shading.SKY_YIELD : DepthGpu.Shading.PLAIN;
         boolean half = halfResolution.at(frame.target().width, frame.target().height);
         DepthGpu.Pass pass = new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, without, surfaceTexture,
@@ -480,11 +480,10 @@ public final class DepthLights implements Backend {
     }
 
     /**
-     * How far a light stands in for its blocks' game light, from 0 to 1: how far it has taken them over
-     * ({@link StandIns#takenOver}) times its fade, so their light comes back as it fades out; negative for a light
-     * not placed standing in.
+     * How far a light has taken its blocks' game light over ({@link StandIns#takenOver}), from 0 to 1, which the shader
+     * times its fade; negative for a light not placed standing in.
      */
-    private float standInShare(DrawnLight light) {
+    private float standInTakenOver(DrawnLight light) {
         if (!light.placedStandingIn()) {
             return NOT_STANDING_IN;
         }
@@ -492,7 +491,7 @@ public final class DepthLights implements Backend {
         if (blocks.length == 0 || standIns == null || !standIns.handed(uploadedGameLight)) {
             return 0F;
         }
-        return standIns.takenOver(blocks) * light.fade();
+        return standIns.takenOver(blocks);
     }
 
     /**
@@ -842,8 +841,9 @@ public final class DepthLights implements Backend {
     }
 
     /**
-     * The shader the frame last lit was drawn by: {@code plain}, screened into the scene; {@code sky}, the sky path; or
-     * {@code stand-in}, the stand-in shader; {@code none} before any.
+     * The shader the frame last lit was drawn by: {@code plain}, screened into the scene; {@code sky}, the sky path;
+     * {@code stand-in}, the stand-in shader, or {@code stand-in fading}, its variant while a light standing in fades;
+     * {@code none} before any.
      */
     public String shadingSummary() {
         if (lastShading == null) {
@@ -853,7 +853,18 @@ public final class DepthLights implements Backend {
             case PLAIN -> "plain";
             case SKY_YIELD -> "sky";
             case STAND_IN -> "stand-in";
+            case STAND_IN_FADING -> "stand-in fading";
         };
+    }
+
+    /** The stand-in shader for a frame's lights: its variant crossing them by their fade while one placed so fades. */
+    private static DepthGpu.Shading standInShading(List<? extends DrawnLight> lights) {
+        for (DrawnLight light : lights) {
+            if (light.placedStandingIn() && light.fade() < 1F) {
+                return DepthGpu.Shading.STAND_IN_FADING;
+            }
+        }
+        return DepthGpu.Shading.STAND_IN;
     }
 
     /**

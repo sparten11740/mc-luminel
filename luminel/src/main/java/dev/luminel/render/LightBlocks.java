@@ -61,12 +61,12 @@ public final class LightBlocks {
      */
     static final int ABOARD_SHIP = GameLight.LEVELS * GameLight.LEVELS;
     /**
-     * Added to the colour's w too for a light placed standing in: once, once more for each step of how far it stands
-     * in for its blocks' game light, and {@code STAND_IN_STEPS + 1} times for each step of its fade; the shader's
+     * Added to the colour's w too for a light placed standing in: once, once more for each step of how far it has
+     * taken its blocks' game light over, and {@code STAND_IN_STEPS + 1} times for each step of its fade; the shader's
      * {@code LUMINEL_STANDS_IN}.
      */
     static final int STANDS_IN = 2 * ABOARD_SHIP;
-    /** The steps a light's share of standing in for its block's game light is written in, as the shader's. */
+    /** The steps how far a light has taken its block's game light over is written in, as the shader's. */
     static final int STAND_IN_STEPS = 63;
     /**
      * The steps a standing-in light's fade is written in, as the shader's, which takes its strength at a place, its
@@ -202,15 +202,15 @@ public final class LightBlocks {
      * known, at most {@link #MAX_LIGHTS}, laid out in {@code tiled} over the screen and in its bins of depth: those
      * reaching round the camera first; how many it wrote. A light is four vec4s in view space:
      * (one end, reach), (other end, inner cone's cosine), (colour times intensity and fade, the lightmap texel from
-     * {@code gameLight}, plus {@link #ABOARD_SHIP} aboard a ship and, unless {@code standInShare} is negative, as for
-     * a light not placed standing in, {@link #STANDS_IN} times its marks for standing in), (facing, zero for
+     * {@code gameLight}, plus {@link #ABOARD_SHIP} aboard a ship and, unless {@code standInTakenOver} is negative, as
+     * for a light not placed standing in, {@link #STANDS_IN} times its marks for standing in), (facing, zero for
      * every way, outer cone's cosine); both cosines are {@link #OPEN_CONE_COSINE} without a cone. A segment whose
      * colour runs has its brighter end's colour written, and the other end in its second w ({@link #runningColours}).
      * Ends are taken relative to {@code camera} in doubles first, so a light far out keeps its place.
      */
     public int writeLights(ByteBuffer lightsInto, ByteBuffer shadowsInto, ShadowEntries entries, Matrix4fc modelView,
         Vec3 camera, List<? extends DrawnLight> lights, ToIntFunction<? super DrawnLight> gameLight,
-        ToDoubleFunction<? super DrawnLight> standInShare, TiledLights tiled, ScreenBounds screen) {
+        ToDoubleFunction<? super DrawnLight> standInTakenOver, TiledLights tiled, ScreenBounds screen) {
         tiled.clear();
         int round = 0;
         for (int at = 0; at < lights.size(); at++) {
@@ -231,12 +231,12 @@ public final class LightBlocks {
         int written = 0;
         for (int at = 0; at < round; at++) {
             write(lightsInto, shadowsInto, entries, modelView, lights.get(roundCamera[at]), roundCamera[at], written++,
-                tiled, gameLight, standInShare);
+                tiled, gameLight, standInTakenOver);
         }
         for (int at = 0; at < lights.size(); at++) {
             if (listed[at]) {
                 write(lightsInto, shadowsInto, entries, modelView, lights.get(at), at, written++, tiled, gameLight,
-                    standInShare);
+                    standInTakenOver);
             }
         }
         tiled.lay(screen);
@@ -250,12 +250,12 @@ public final class LightBlocks {
      */
     private void write(ByteBuffer lightsInto, ByteBuffer shadowsInto, ShadowEntries entries, Matrix4fc modelView,
         DrawnLight light, int at, int index, TiledLights tiled, ToIntFunction<? super DrawnLight> gameLight,
-        ToDoubleFunction<? super DrawnLight> standInShare) {
-        double share = standInShare.applyAsDouble(light);
+        ToDoubleFunction<? super DrawnLight> standInTakenOver) {
+        double takenOver = standInTakenOver.applyAsDouble(light);
         writeLight(lightsInto, light, modelView, viewFirst[at], viewSecond[at], facing,
-            marked(light, gameLight, share));
+            marked(light, gameLight, takenOver));
         entries.write(shadowsInto, light);
-        boolean standsIn = share >= 0;
+        boolean standsIn = takenOver >= 0;
         float near = nearDepth[at];
         float far = farDepth[at];
         if (standsIn) {
@@ -267,15 +267,16 @@ public final class LightBlocks {
     }
 
     /**
-     * The game's light where a light hangs, as its lightmap texel, marked with how far the light stands in, {@code
-     * share}, and its fade (see {@link #STANDS_IN}); unmarked for a share below 0, a light not placed standing in.
+     * The game's light where a light hangs, as its lightmap texel, marked with how far the light has taken its blocks'
+     * game light over, {@code takenOver}, and its fade (see {@link #STANDS_IN}); unmarked for {@code takenOver} below
+     * 0, a light not placed standing in.
      */
-    private static int marked(DrawnLight light, ToIntFunction<? super DrawnLight> gameLight, double share) {
-        if (share < 0) {
+    private static int marked(DrawnLight light, ToIntFunction<? super DrawnLight> gameLight, double takenOver) {
+        if (takenOver < 0) {
             return gameLight.applyAsInt(light);
         }
         float fade = Math.min(Math.max(light.fade(), 0F), 1F);
-        int marks = 1 + (int) Math.round(share * STAND_IN_STEPS)
+        int marks = 1 + (int) Math.round(takenOver * STAND_IN_STEPS)
             + (STAND_IN_STEPS + 1) * Math.round(fade * STAND_IN_FADE_STEPS);
         return gameLight.applyAsInt(light) + STANDS_IN * marks;
     }

@@ -35,11 +35,17 @@ public interface DepthGpu {
     /**
      * Which shader draws a frame's first pass: the plain one, screened into the scene; the sky path, for a frame whose
      * game light round the camera holds sky light, which yields to the lights, and with no light standing in
-     * ({@link ShaderContract#SKY_YIELD_DEFINE}); or the stand-in shader, for a frame with a light standing in. Both but
-     * the plain one write each pixel's finished colour, unblended.
+     * ({@link ShaderContract#SKY_YIELD_DEFINE}); or the stand-in shader, for a frame with a light standing in, and its
+     * variant for a frame in which one still fades ({@link ShaderContract#STAND_IN_FADING_DEFINE}). All but the plain
+     * one write each pixel's finished colour, unblended.
      */
     enum Shading {
-        PLAIN, SKY_YIELD, STAND_IN
+        PLAIN, SKY_YIELD, STAND_IN, STAND_IN_FADING;
+
+        /** Whether it is the stand-in shader, which reads the game's light without the blocks lights stand in for. */
+        boolean standsIn() {
+            return this == STAND_IN || this == STAND_IN_FADING;
+        }
     }
 
     /**
@@ -63,7 +69,7 @@ public interface DepthGpu {
         Texture palette, VolumeRead reads, Shading shading, boolean half) {
         /** Whether the frame has a light standing in, drawn unblended by the stand-in shader. */
         public boolean standIn() {
-            return shading == Shading.STAND_IN;
+            return shading.standsIn();
         }
 
         /**

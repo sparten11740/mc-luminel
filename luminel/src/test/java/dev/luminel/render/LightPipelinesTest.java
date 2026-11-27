@@ -174,7 +174,7 @@ class LightPipelinesTest {
             for (DepthGpu.Shading shading : DepthGpu.Shading.values()) {
                 RenderPipeline whole = LightPipelines.firstPass(shading, reads);
                 assertEquals(shading == DepthGpu.Shading.PLAIN, blended(whole), whole.getLocation().toString());
-                assertEquals(shading == DepthGpu.Shading.STAND_IN,
+                assertEquals(shading.standsIn(),
                     LightPipelines.samplers(whole).contains(ShaderContract.GAME_LIGHT_WITHOUT_SAMPLER),
                     whole.getLocation() + " reads the second grid only standing in");
             }

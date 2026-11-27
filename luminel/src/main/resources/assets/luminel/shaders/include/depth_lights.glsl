@@ -444,7 +444,8 @@ vec3 unblended(Lit lit, vec3 skyPart, vec3 mixed, vec3 shown, float clear) {
 const float IN_BLOCK_SQUARED = 4.0;
 
 // A pixel of a stand-in frame as its lights are shaded: what its blocks' game light and the lights standing in give it,
-// and what the lights show on its surface before they grow by the base (grownWhole).
+// those faded in whole where some fades (STAND_IN_FADING), and what the lights show on its surface before they grow by
+// the base (grownWhole).
 struct StandIn {
     vec4 gameHue;
     vec3 direct;
@@ -453,21 +454,35 @@ struct StandIn {
     LuminelStandInReach reach;
     // The sky's part of the scene where the sky yields to the lights (skyYields), else none.
     vec3 skyPart;
+    // The fades of the lights standing in, summed by how far each reaches there, and those weights.
+    float faded;
+    float weighed;
 };
 
 // Adds how far a light standing in reaches to the sums, by distance and cone alone, as the game's light is there
-// whatever stands between or faces: distanceSquared its distance squared, seen its volume's read if delivery read it.
-void reachStandIn(int light, Lit lit, vec4 colour, float distanceSquared, vec3 seen, inout LuminelStandInReach reach) {
+// whatever stands between or faces, as far as it stands in, or where one fades as far as it has taken its blocks over,
+// its fade summed by that reach: distanceSquared its distance squared, seen its volume's read if delivery read it.
+void reachStandIn(int light, Lit lit, vec4 colour, float distanceSquared, vec3 seen, inout StandIn sum) {
+#ifdef STAND_IN_FADING
+    float share = 1.0;
+#else
+    float share = luminelStandInShare(colour);
+#endif
     float reached = luminelStandInReachedAt(lit.position, distanceSquared, Lights[light * 4], Lights[light * 4 + 1],
-        colour, Lights[light * 4 + 3]);
+        share, Lights[light * 4 + 3]);
     if (reached <= 0.0) {
         return;
     }
     if (seen.r < 0.0) {
         seen = seenPastBlocks(light, lit.volumePlace, lit.mayBeShadowed, vec3(1.0));
     }
-    luminelReachStandIn(reach, colour, hueAt(light, luminelHue(colour.rgb), seen), reached,
-        luminelStandInProvenanceAt(distanceSquared, Lights[light * 4].w, luminelBrightest(seen)));
+    float provenance = luminelStandInProvenanceAt(distanceSquared, Lights[light * 4].w, luminelBrightest(seen));
+#ifdef STAND_IN_FADING
+    sum.faded += luminelStandInFade(colour) * reached * provenance;
+    sum.weighed += reached * provenance;
+    reached *= luminelStandInTakenOver(colour);
+#endif
+    luminelReachStandIn(sum.reach, colour, hueAt(light, luminelHue(colour.rgb), seen), reached, provenance);
 }
 
 // Whether a light lies in the block of a pixel's surface, found by a face's step and by a thin model's.
@@ -478,9 +493,19 @@ bool inLightsBlock(int light, Lit lit, mat4 viewToWorld) {
         LUMINEL_SURFACE_BLOCK_STEP), toNearest(light, lit), lit.normal, mat3(viewToWorld));
 }
 
+// A light standing in at a pixel: its colour there at its strength as it stands in now (luminelStandInColour), or
+// where one fades faded in whole, in the hue luminelStandInColourAt gives as far as it has taken its blocks over.
+vec3 colourStandingIn(vec4 colour, vec4 gameHue) {
+#ifdef STAND_IN_FADING
+    return luminelStandInColourAt(luminelStandInWhole(colour), luminelStandInTakenOver(colour), gameHue);
+#else
+    return luminelStandInColour(colour, gameHue);
+#endif
+}
+
 // Shades a light once for a stand-in pixel's sums, one past its reach giving nothing: one standing in in its colour
-// there (luminelStandInColour), adding its undimmed delivery to the direct sum and how far it reaches to the reach
-// sums; and notes whether one standing in lies in the block of the pixel's surface.
+// there (colourStandingIn), adding its undimmed delivery to the direct sum and how far it reaches to the reach sums;
+// and notes whether one standing in lies in the block of the pixel's surface.
 void sumStandIn(int light, inout Lit lit, inout StandIn sum, mat4 viewToWorld) {
     float distanceSquared;
     if (!pastReach(light, lit, distanceSquared)) {
@@ -489,9 +514,13 @@ void sumStandIn(int light, inout Lit lit, inout StandIn sum, mat4 viewToWorld) {
         vec3 delivers = deliverySeen(light, lit, distanceSquared, seen);
         vec3 one = colour.rgb * delivers;
         if (luminelStandsIn(colour)) {
+#ifdef STAND_IN_FADING
+            sum.direct += luminelStandInUndimmed(colour) * delivers * luminelStandInTakenOver(colour);
+#else
             sum.direct += luminelStandInUndimmed(colour) * delivers * luminelStandInShare(colour);
-            one = luminelStandInColour(colour, sum.gameHue) * delivers;
-            reachStandIn(light, lit, colour, distanceSquared, seen, sum.reach);
+#endif
+            one = colourStandingIn(colour, sum.gameHue) * delivers;
+            reachStandIn(light, lit, colour, distanceSquared, seen, sum);
         }
         sumShown(colour, one, distanceSquared, lit, sum.shown);
     }
@@ -500,16 +529,17 @@ void sumStandIn(int light, inout Lit lit, inout StandIn sum, mat4 viewToWorld) {
     }
 }
 
-// Adds a light to a stand-in pixel grown by its base, as the plain path does; one standing in gives nothing on a face
-// of a block a light standing in lies in.
-void growStandIn(int light, inout Lit lit, StandIn sum) {
+// Adds a light to a stand-in pixel grown by its base, as the plain path does: one standing in in its colour there
+// (colourStandingIn), or nothing on a face of a block a light standing in lies in, or anywhere where only those not
+// standing in are added (plainOnly).
+void growStandIn(int light, inout Lit lit, StandIn sum, bool plainOnly) {
     vec4 colour = colourAt(light, lit.position);
     float distanceSquared = 0.0;
     vec3 one = vec3(0.0);
     if (!luminelStandsIn(colour)) {
         one = colour.rgb * delivery(light, lit, colour.rgb, distanceSquared);
-    } else if (!sum.onLightsBlock) {
-        one = luminelStandInColour(colour, sum.gameHue) * delivery(light, lit, colour.rgb, distanceSquared);
+    } else if (!sum.onLightsBlock && !plainOnly) {
+        one = colourStandingIn(colour, sum.gameHue) * delivery(light, lit, colour.rgb, distanceSquared);
     }
     addLight(light, one, distanceSquared, lit);
 }
@@ -555,10 +585,40 @@ void addStandIns(inout Lit lit, inout StandIn sum, bool standIns, LuminelLightWo
     }
     for (int word = first / LUMINEL_WORD_BITS; !grown && word < luminelWords(); word++) {
         for (int bits = luminelWordFrom(lights, word, first); bits != 0; bits &= bits - 1) {
-            growStandIn(word * LUMINEL_WORD_BITS + luminelLowestBit(bits), lit, sum);
+            growStandIn(word * LUMINEL_WORD_BITS + luminelLowestBit(bits), lit, sum, false);
         }
     }
 }
+
+#ifdef STAND_IN_FADING
+// How far the lights standing in at a pixel have faded in, their fades weighed by how far each reaches there; 1 where
+// none reaches, as a pixel on a light's own block, which takes no light standing in.
+float standInFade(StandIn sum) {
+    return sum.weighed > 0.0 && !sum.onLightsBlock ? sum.faded / sum.weighed : 1.0;
+}
+
+// What a pixel of a stand-in frame finishes with: the lights standing in faded in whole (written, with their base),
+// crossed by their fade with the pixel lit by the others alone over its scene, shaded again one by one there only, so
+// a light standing in shows as far between its blocks' light and itself as it has faded in, and a mod's own glow
+// fading out as it is shown sums level.
+vec3 standInWritten(Lit lit, StandIn sum, vec3 written, vec3 shown, float clear, LuminelLightWords lights, int first) {
+    float fade = standInFade(sum);
+    if (fade >= 1.0) {
+        return written;
+    }
+    Lit plain = lit;
+    plain.base = lit.scene;
+    plain.light = vec3(0.0);
+    plain.fourths = vec3(0.0);
+    for (int word = first / LUMINEL_WORD_BITS; word < luminelWords(); word++) {
+        for (int bits = luminelWordFrom(lights, word, first); bits != 0; bits &= bits - 1) {
+            growStandIn(word * LUMINEL_WORD_BITS + luminelLowestBit(bits), plain, sum, true);
+        }
+    }
+    vec3 without = unblended(plain, sum.skyPart, luminelTogether(plain.light, plain.fourths), shown, clear);
+    return mix(without, written, fade);
+}
+#endif
 #endif
 
 #ifdef SKY_YIELD
@@ -685,6 +745,8 @@ Shaded shade(ivec2 pixel) {
     sum.shown = Shown(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0));
     sum.reach = luminelNoStandInReach();
     sum.skyPart = vec3(0.0);
+    sum.faded = 0.0;
+    sum.weighed = 0.0;
     bool standIns = luminelAnyLight(luminelTileWords(position, LUMINEL_STANDING_IN_ROW), first);
     addStandIns(lit, sum, standIns, lights, first, viewToWorld);
 #else
@@ -713,6 +775,9 @@ Shaded shade(ivec2 pixel) {
 #ifdef STAND_IN
     shaded.onLightsBlock = sum.onLightsBlock;
     shaded.written = unblended(lit, sum.skyPart, mixed, shown, clear);
+#ifdef STAND_IN_FADING
+    shaded.written = standInWritten(lit, sum, shaded.written, shown, clear, lights, first);
+#endif
 #else
 #ifdef SKY_YIELD
     shaded.written = unblended(lit, skyPart, mixed, shown, clear);

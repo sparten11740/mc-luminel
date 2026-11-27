@@ -377,8 +377,8 @@ bool luminelAboardShip(vec4 colour) {
 }
 
 // What a light placed standing in for its block's own game light (Light.standingIn) adds to its colour's w, past a
-// ship's mark: once, once more for each step of how far it stands in (how far it has taken over its blocks' game light
-// times its fade), and LUMINEL_STAND_IN_STEPS + 1 times for each step of its fade (render.LightBlocks).
+// ship's mark: once, once more for each step of how far it has taken over its blocks' game light, and
+// LUMINEL_STAND_IN_STEPS + 1 times for each step of its fade (render.LightBlocks).
 const int LUMINEL_STANDS_IN = 2 * LUMINEL_ABOARD_SHIP;
 const int LUMINEL_STAND_IN_STEPS = 63;
 const int LUMINEL_STAND_IN_FADE_STEPS = 255;
@@ -395,7 +395,8 @@ int luminelStandInMarks(vec4 colour) {
     return max(int(colour.w + 0.5) / LUMINEL_STANDS_IN - 1, 0);
 }
 
-float luminelStandInShare(vec4 colour) {
+// How far a standing-in light has taken its blocks' game light over, 0 to 1, from its marks.
+float luminelStandInTakenOver(vec4 colour) {
     int marks = luminelStandInMarks(colour);
     int steps = LUMINEL_STAND_IN_STEPS + 1;
     return float(marks - marks / steps * steps) / float(LUMINEL_STAND_IN_STEPS);
@@ -405,6 +406,11 @@ float luminelStandInShare(vec4 colour) {
 float luminelStandInFade(vec4 colour) {
     return max(float(luminelStandInMarks(colour) / (LUMINEL_STAND_IN_STEPS + 1)), 1.0)
         / float(LUMINEL_STAND_IN_FADE_STEPS);
+}
+
+// How far a standing-in light stands in for its blocks' game light now: how far it has taken them over, times its fade.
+float luminelStandInShare(vec4 colour) {
+    return luminelStandInTakenOver(colour) * luminelStandInFade(colour);
 }
 
 // A standing-in light's strength at a place, 0 to 1, colour its colour vec4 there (luminelColourAlong): its colour

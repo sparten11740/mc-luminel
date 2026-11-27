@@ -26,19 +26,21 @@ float luminelGameLightWithoutByte(ivec3 block) {
 
 // How far a light standing in recolours its blocks' game light at a position distanceSquared from its stretch,
 // whatever stands between or faces: wholly where those blocks may give light, its reach being their level
-// (Light.reachOfLevel), fading over the last level; within its cone, as far as it stands in, however dim
+// (Light.reachOfLevel), fading over the last level; within its cone, as far as it stands in (share), however dim
 // (luminelStandInTint gives that light back at its strength). No tuning knob: what is left is the light's own out to
 // its reach, and stopping short of it leaves a warm band before the dark (docs/plan.md 5, the hall play test).
-float luminelStandInReachedAt(vec3 position, float distanceSquared, vec4 first, vec4 second, vec4 colour,
+float luminelStandInReachedAt(vec3 position, float distanceSquared, vec4 first, vec4 second, float share,
     vec4 facing) {
-    return clamp(first.w - sqrt(distanceSquared), 0.0, 1.0) * luminelStandInShare(colour)
+    return clamp(first.w - sqrt(distanceSquared), 0.0, 1.0) * share
         * luminelConeShare(position, first, second, facing);
 }
 
-// luminelStandInReachedAt, the distance found from the position.
+// luminelStandInReachedAt as far as the light stands in now (luminelStandInShare), the distance found from the
+// position.
 float luminelStandInReached(vec3 position, vec4 first, vec4 second, vec4 colour, vec4 facing) {
     vec3 toLight = luminelNearestOnStretch(position, first.xyz, second.xyz) - position;
-    return luminelStandInReachedAt(position, dot(toLight, toLight), first, second, colour, facing);
+    return luminelStandInReachedAt(position, dot(toLight, toLight), first, second, luminelStandInShare(colour),
+        facing);
 }
 
 // How much more a light's hue counts, among the lights standing in at a place, for each light level more of the game's
@@ -155,11 +157,21 @@ vec4 luminelStandInTint(LuminelStandInReach sum, vec4 gameHue) {
         1.0 - sum.unrecoloured);
 }
 
-// A stand-in light's colour at a pixel: its strength in the hue luminelStandInHue gives, as far as it stands in.
+// A stand-in light's colour (rgb) at a pixel as far as it stands in (share): its strength in the hue
+// luminelStandInHue gives.
+vec3 luminelStandInColourAt(vec3 rgb, float share, vec4 gameHue) {
+    vec3 hue = luminelHue(rgb);
+    return luminelBrightest(rgb) * luminelStandInHue(hue, luminelLikeGameLight(hue) * share, gameHue);
+}
+
+// A stand-in light's colour at a pixel as it stands in now (luminelStandInShare).
 vec3 luminelStandInColour(vec4 colour, vec4 gameHue) {
-    vec3 hue = luminelHue(colour.rgb);
-    return luminelBrightest(colour.rgb)
-        * luminelStandInHue(hue, luminelLikeGameLight(hue) * luminelStandInShare(colour), gameHue);
+    return luminelStandInColourAt(colour.rgb, luminelStandInShare(colour), gameHue);
+}
+
+// A standing-in light's colour at a place faded in whole, at its strength: its colour carries its fade.
+vec3 luminelStandInWhole(vec4 colour) {
+    return colour.rgb / luminelStandInFade(colour);
 }
 
 // How far the stand-in lights replace their blocks' share of the game's light at a pixel, 0 to 1, where what they give
