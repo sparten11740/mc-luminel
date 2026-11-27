@@ -19,14 +19,17 @@ import org.junit.jupiter.api.Test;
 /*import com.mojang.blaze3d.pipeline.ColorTargetState;
 import com.mojang.blaze3d.pipeline.DepthStencilState;
 *///?}
-//? if >=26.2
-/*import com.mojang.blaze3d.pipeline.BindGroupLayout;*/
+//? if >=26.2 {
+/*import com.mojang.blaze3d.pipeline.BindGroupLayout;
+import org.joml.Vector4fc;
+*///?}
 
 /**
  * The pipelines of the light shader, the first pass, the second and each variant, and of the hand's lightmap, against
  * what their shaders' stages declare under each pipeline's defines: the uniform blocks, and the samplers this version
  * asks a pipeline to name ({@link ShaderDeclarations#samplersNamed}); each of Luminel's passes binding just the
- * samplers its pipeline names; and the first pass at half the resolution writing what its targets hold.
+ * samplers its pipeline names; and the first pass at half the resolution writing what its targets hold, the half
+ * target cleared to none kept.
  */
 class LightPipelinesTest {
     /** The light shader's pipelines, each a variant of it, as {@link LightPipelines} names them. */
@@ -137,6 +140,18 @@ class LightPipelinesTest {
                 assertEquals("none", depthTest(pipeline), pipeline.getLocation().toString());
             }
         }
+    }
+
+    /** The half target is cleared to no light and a code of 0, so a pixel no pass keeps reads as no light reached. */
+    @Test
+    void theHalfTargetIsClearedToNoPixelKept() {
+        //? if <26.2 {
+        assertEquals(0, DepthLightRenderer.NOTHING_KEPT, "no light, and a code of 0 in alpha");
+        //?} else {
+        /*Vector4fc cleared = DepthLightRenderer.NOTHING_KEPT;
+        assertTrue(cleared.x() == 0F && cleared.y() == 0F && cleared.z() == 0F && cleared.w() == 0F,
+            "no light, and a code of 0 in alpha: " + cleared);
+        *///?}
     }
 
     /**

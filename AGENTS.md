@@ -147,7 +147,8 @@ the build: change the example and its copy together, and the guide's prose with 
   under each pipeline's defines: the blocks
   it binds and the samplers it names, from 26.2 every one declared, before only those read, as OpenGL keeps no
   other (on 1.21.1 the core shader programs, the light shader's among them, listing exactly those), each of those
-  passes and the particles' binding just the samplers its pipeline names, every core shader under every set of the
+  passes and the particles' binding just the samplers its pipeline names, the half target cleared to none kept (all
+  four channels zero), every core shader under every set of the
   defines its pipelines and headers choose among calling only functions of Luminel's it defines above, by name and
   number of arguments, every read of the scene a texelFetch of the pixel's own texel and the scene readied once a lit
   frame just before the one draw reading it, as a texture barrier asks (`SceneReadTest`), and whose particle shaders

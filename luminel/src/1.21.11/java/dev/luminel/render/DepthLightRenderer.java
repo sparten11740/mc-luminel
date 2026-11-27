@@ -94,10 +94,13 @@ public final class DepthLightRenderer implements DepthGpu {
     private static final String OPEN_GL = "OpenGL";
     //? if <26.2 {
     /** What the half target is cleared to before each frame, as ARGB: no light, and a code of 0 for no pixel kept. */
-    private static final int NOTHING_KEPT = 0;
+    static final int NOTHING_KEPT = 0;
     //?} else {
-    /*/^* What the half target is cleared to before each frame: no light, and a code of 0 for no pixel kept. ^/
-    private static final Vector4fc NOTHING_KEPT = new Vector4f();
+    /*/^*
+     * What the half target is cleared to before each frame: no light, and in alpha a code of 0 for no pixel kept, all
+     * four given, as JOML's empty vector holds a w of 1.
+     ^/
+    static final Vector4fc NOTHING_KEPT = new Vector4f(0F, 0F, 0F, 0F);
     *///?}
     /** What the marks are cleared to before each frame at half: none, the shader's {@code LUMINEL_HALF_NO_MARK}. */
     private static final double NOTHING_MARKED = 1.0;
