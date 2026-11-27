@@ -187,6 +187,20 @@ public final class TestLuminel {
     }
 
     /**
+     * Shows the group's light for that key, as its {@code set} by key keeps it, at that fade until it is taken away; a
+     * light passed to another group by key keeps it. From 0.1.0-alpha.23.
+     */
+    public TestLuminel shownFor(LightGroup group, Object key, float fade) {
+        KeptGroup kept = groups.get(Objects.requireNonNull(group, "group"));
+        Placed placed = kept == null ? null : kept.byKey.get(Objects.requireNonNull(key, "key"));
+        if (placed == null) {
+            throw new IllegalArgumentException("The group has no light for the key " + key);
+        }
+        placed.fade = checked(fade);
+        return this;
+    }
+
+    /**
      * A client tick: each lease runs down a tick, taking away the lights of a group not renewed or set within it, each
      * flash runs down a tick, going once its time is up, and so does each light waiting under its key.
      */
@@ -297,11 +311,25 @@ public final class TestLuminel {
 
     /**
      * The group's lights now, by index, as its {@code set} and {@code shown(index)} count them, or for a group given
-     * its lights by key in no fixed order; no flashes.
+     * its lights by key in no fixed order ({@link #keyedLights} has them by key); no flashes.
      */
     public List<Light> lights(LightGroup group) {
         KeptGroup kept = groups.get(group);
         return kept == null ? List.of() : kept.lights.stream().map(placed -> placed.light).toList();
+    }
+
+    /**
+     * The group's lights given by key now, by their keys, as its {@code set} by key and {@code shownFor} name them, in
+     * no fixed order, so compare it as a map; none for a group given its lights another way. From 0.1.0-alpha.23.
+     */
+    public Map<Object, Light> keyedLights(LightGroup group) {
+        KeptGroup kept = groups.get(group);
+        Map<Object, Light> keyed = new LinkedHashMap<>();
+        if (kept != null) {
+            kept.lights.stream().filter(placed -> placed.key != null).forEach(placed -> keyed.put(placed.key,
+                placed.light));
+        }
+        return Collections.unmodifiableMap(keyed);
     }
 
     /** The group's flashes whose time is not up. */
@@ -314,7 +342,7 @@ public final class TestLuminel {
     public Settings settings(LightGroup group) {
         KeptGroup kept = Objects.requireNonNullElseGet(groups.get(Objects.requireNonNull(group, "group")),
             () -> new KeptGroup(group.owner()));
-        return new Settings(kept.priority, kept.pose, kept.leaseTicks, kept.shadows, kept.smooth);
+        return new Settings(kept.priority, kept.pose, kept.leaseTicks, kept.shadows, kept.smooth, kept.shareKeys);
     }
 
     /**
@@ -332,9 +360,14 @@ public final class TestLuminel {
 
     /**
      * A group's settings as Luminel holds them: its priority, the pose it follows or null for world coordinates, its
-     * lease in ticks or 0 for none, and whether it casts shadows and is smooth.
+     * lease in ticks or 0 for none, and whether it casts shadows, is smooth and shares keys.
      */
-    public record Settings(LightPriority priority, PoseSource pose, int leaseTicks, boolean shadows, boolean smooth) {
+    public record Settings(LightPriority priority, PoseSource pose, int leaseTicks, boolean shadows, boolean smooth,
+        boolean shareKeys) {
+        /** The settings of a group sharing no keys, as every group's were before 0.1.0-alpha.23. */
+        public Settings(LightPriority priority, PoseSource pose, int leaseTicks, boolean shadows, boolean smooth) {
+            this(priority, pose, leaseTicks, shadows, smooth, false);
+        }
     }
 
     /**

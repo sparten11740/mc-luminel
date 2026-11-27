@@ -23,6 +23,7 @@ import dev.luminel.api.SegmentLight;
 import dev.luminel.testkit.KitEngines;
 import dev.luminel.testkit.TestLuminel;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -47,11 +48,16 @@ class KitContractTest {
     private static final int LEASE_TICKS = 3;
     private static final int LATER_LEASE_TICKS = 5;
     private static final int FLASH_TICKS = 2;
+    /** The ticks a light takes to fade in whole, and more than a light taken away by key waits under it. */
+    private static final int FADE_TICKS = 3;
+    private static final int PAST_WAIT_TICKS = 5;
 
     private final LightOwner owner = LuminelApi.owner("contract-mod");
     /** The script's groups and the handles it was given, compared after each step. */
     private final List<LightGroup> groups = new ArrayList<>();
     private final List<LightHandle> handles = new ArrayList<>();
+    /** The keys the script gives, whose lights and continuation are compared in each keyed group after each step. */
+    private final List<Object> keys = List.of("a", "b", "c", "d");
     private LightRegistry registry;
     private TestLuminel kit;
     /** The level the client is in, as the registry reads it; the kit is told of each change. */
@@ -167,6 +173,52 @@ class KitContractTest {
         frameAndCompare("the new group lit in its level");
     }
 
+    @Test
+    void lightsKeptByKeyPassBetweenGroupsSharingKeysAlikeInBoth() {
+        LightGroup left = compared(owner.group().shareKeys(true));
+        LightGroup right = compared(owner.group().shareKeys(true));
+        LightGroup apart = compared(owner.group());
+        LightGroup shadowless = compared(owner.group().shareKeys(true).shadows(false));
+        left.set(Map.of("a", light(1), "b", light(2), "c", light(3)));
+        right.set(Map.of("d", light(4)));
+        apart.set(Map.of("a", light(5)));
+        tickAndCompare(FADE_TICKS, "lit by key");
+        left.set(Map.of("a", light(1), "c", light(3)));
+        right.set(Map.of("d", light(4), "b", light(6)));
+        frameAndCompare("b passed from left to right in a tick, moved");
+        left.set(Map.of("c", light(3), "a", light(7)));
+        apart.set(Map.of());
+        frameAndCompare("left's keys given again, a moved; apart's a left out, waiting apart");
+        right.set(Map.of("d", light(4), "b", light(6), "a", light(8)));
+        frameAndCompare("a set where left holds it and apart's waits apart, lit anew");
+        tickAndCompare(FADE_TICKS, "faded in");
+        left.clear();
+        right.set(Map.of("d", light(4)));
+        shadowless.set(Map.of("c", light(3)));
+        frameAndCompare("left cleared and right's a and b left out, c set where shadows differ, lit anew");
+        tickAndCompare(1, "waiting a tick");
+        left.set(Map.of("a", light(1), "b", light(2)));
+        frameAndCompare("a and b continued by left a tick later");
+        tickAndCompare(PAST_WAIT_TICKS, "the rest's wait run out");
+        right.set(Map.of("d", light(4), "c", light(9)));
+        left.set(List.of(light(10)));
+        frameAndCompare("c lit anew past the wait; left given a list, its lights by key taken away first");
+        right.set(Map.of("d", light(4), "c", light(9), "a", light(1)));
+        left.set(Map.of("b", light(2)));
+        frameAndCompare("a and b continued once more, left's list taken away");
+        LightGroup leased = compared(owner.group().shareKeys(true).lease(LATER_LEASE_TICKS));
+        leased.set(Map.of("a", light(11)));
+        right.set(Map.of("d", light(4), "c", light(9)));
+        tickAndCompare(LATER_LEASE_TICKS, "the lease run out, a waiting");
+        right.set(Map.of("d", light(4), "c", light(9), "a", light(12)));
+        frameAndCompare("the leased group's a continued by right");
+        right.set(Map.of("d", light(4), "c", light(9)));
+        registry.leaveLevel();
+        kit.reset();
+        right.set(Map.of("a", light(12)));
+        frameAndCompare("the level left, nothing waits");
+    }
+
     /** Has the client enter that level, for both. */
     private void enter(Object level) {
         clientLevel = level;
@@ -229,6 +281,10 @@ class KitContractTest {
             assertEquals(kit.lights(group), record == null ? List.of() : lightsOf(record.lights), which);
             assertEquals(kit.flashes(group), record == null ? List.of() : lightsOf(record.flashes), which);
             assertEquals(kit.settings(group), settingsOf(record == null ? new Group(owner, 0) : record), which);
+            assertEquals(kit.keyedLights(group), record == null ? Map.of() : keyedLightsOf(record), which);
+            for (Object key : keys) {
+                BOTH.continued(group, key);
+            }
         }
         for (LightHandle handle : handles) {
             assertEquals(BOTH.kit.removed(handle), registry.removed(handle), when);
@@ -249,9 +305,15 @@ class KitContractTest {
         return placed.stream().map(PlacedLight::light).toList();
     }
 
+    private static Map<Object, Light> keyedLightsOf(Group record) {
+        Map<Object, Light> keyed = new HashMap<>();
+        record.byKey.forEach((key, placed) -> keyed.put(key, placed.light()));
+        return keyed;
+    }
+
     private static TestLuminel.Settings settingsOf(Group record) {
         return new TestLuminel.Settings(record.priority, record.givenPose(), record.leaseTicks(), record.shadows,
-            record.smooth);
+            record.smooth, record.sharesKeys);
     }
 
     private static Light light(int x) {
