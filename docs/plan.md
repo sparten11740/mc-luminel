@@ -1516,9 +1516,10 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   at full for the rest of the session, and the status says half the resolution was refused. Provoked so on 1.21.11
   NeoForge, the lights drew at full (+52, +42), the log held the one line, and `debug` and `quiet` failed on it.
   The half target is cleared to nothing before every half pass (a float clear of zeros, so its RGBA8 label plays no
-  part), as the pass lets go of pixels no light reaches and the composite reads a code of 0 as no light: a red light
-  between two others jumping out of reach, uneased, leaves its spot as it read before (57,59,104, lit 72,61,106, three
-  rounds), where with the clear left out the spot keeps the light it had, 72,61,106, and keeps it into the next round.
+  part; from 26.2 a vector of four zeros, its w given, 27 November, below), as the pass lets go of pixels no light
+  reaches and the composite reads a code of 0 as no light: a red light between two others jumping out of reach,
+  uneased, leaves its spot as it read before (57,59,104, lit 72,61,106, three rounds), where with the clear left out the
+  spot keeps the light it had, 72,61,106, and keeps it into the next round.
   The pixels the composite cannot give are shaded whole by a third quad of their own (25 November, `HALF_FILL`): the
   composite writes their picture back as it was and marks them in a depth of the target's size, cleared to 1 before it
   each frame, 0 where it leaves a pixel, and the third quad, drawn at a depth between, passes the depth test only there,
@@ -1534,7 +1535,7 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   strip room, 0.9 to 1.7 ms; this change alone 0.84 to 0.92 on 1.21.1, and nothing at full, where no composite is
   drawn. The frames of the points and of the dark box read as main's to the bit at full and at half.
 
-  The second pass shades at half the resolution too, wherever the first does, up to 26.1 (26 November): the same
+  The second pass shades at half the resolution too, wherever the first does (26 November, from 26.2 on 27): the same
   `render/HalfResolution` and setting, by its `TRANSLUCENT` variants of `HALF_LIGHT` and `HALF_COMPOSITE`, into the same
   half target. Its light owes nothing to the picture, as `LUMINEL_TRANSLUCENT_STRENGTH` stands in for the surface's
   colour, so a kept pixel keeps it as shaded and the composite writes the light alone, screened in by the blend, reading
@@ -1561,13 +1562,27 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   block's edge behind a pane; at the dev window at most 0.076% (0.313% of the far pool's few lit pixels, by 7 at most);
   none could be told apart by eye. Edges crawl as much in motion, the camera stepping round the glass and the pool:
   3.470% of pixel-frames off the line through their neighbours by more than 32 against 3.469% with the second pass at
-  full, 0.434% against 0.434%. From 26.2 the second pass stays at full: there a row of pixels by the near edge of water,
-  beside the rim before it, took no light at half where full resolution lights it, and dots along glass's edges besides
-  (0.48% of the pixels the pass lights apart by more than 4 in `translucent-half`, against the bar of 0.2%, on 26.2 and
-  26.3 alike, with and without Fabulous graphics; 26.1 and 1.21.x read 0.04 to 0.06%). Painted by the composite's paths
-  on 26.3, those pixels summed kept pixels of no light, a kept pixel of the rim counting as if lit where the composite's
-  own test for that pixel lets it go; the cause was not found, and reading the volumes at an explicit level changed
-  nothing.
+  full, 0.434% against 0.434%. From 26.2 it was held to full from 26 November to 27: there a row of pixels by the near
+  edge of water, beside the rim before it, took no light at half, and dots lay along glass's edges (0.48% of the
+  pixels the pass lights apart by more than 4 in `translucent-half`, against the bar of 0.2%, on 26.2 and 26.3 alike,
+  with and without Fabulous graphics; 26.1 and 1.21.x read 0.04 to 0.06%). The half target was cleared to
+  (0, 0, 0, 1): from 26.2 the GPU API takes the clear as a vector, and JOML's empty `Vector4f` holds a w of 1, so
+  every kept pixel a pass let go read a code of 1, lit by no light and facing no axis, where the composite reads 0 as
+  no light reached. So the second pass never let a pixel go for want of a lit kept pixel, and wherever a pixel's own
+  normal faced no axis it counted such a kept pixel, which unlike one of code 0 it never asked whether anything was
+  drawn there since: a quad of pixels straddling the rim and the water beyond it, whose normal lies off both, summed
+  the rim's kept pixel to no light, and pixels along glass's edges took in the wall's. Read back on 26.3
+  (docs/checks.md, 27 November), each of the 166,240 kept pixels the second pass let go held exactly (0, 0, 0, 1), as
+  did 65,934 of the first's, and none held 0; cleared to four zeros, every one holds 0 and none (0, 0, 0, 1), and the
+  check reads 0.056% on 26.2 and 26.3, 0.071% on 26.2 with Fabulous graphics. The first pass, which counts such a kept
+  pixel only where its pixel's normal faces no axis either and shades whole a pixel whose kept pixels all fail, read
+  the same at half with either clear below the sky. 26.2 and 26.3 time no pass on this Mac's OpenGL, which keeps no
+  timestamps (Vulkan does not start here), so the second pass was timed on 26.3 NeoForge by the frame alone, its rate
+  read each second for 20 s in one client, the processor quiet: at 3400 by 1964 at half against full, a wall of glass
+  under 16 points 8.38 against 9.02 ms a frame, a pool under 16 points 8.20 against 8.64, the pool under one point
+  6.44 against 6.50 and no translucents 6.92 against 6.82; at the dev window, at full either way, within 0.03 to 0.11
+  ms (0.30 for the glass, the load past 5). What either clear costs the first pass was not measured: by the frame
+  alone the same build read up to 2.6 ms apart from one round to the next.
 
   The figures first given here (+0.35 to +0.58, +0.46 to +0.76, +0.88 to +1.23) were read 10 s after each change
   from the timer's average over its last 120 timed frames, a quarter of a second apart, so each still held 20 s of

@@ -4238,3 +4238,73 @@ At 102.8 that is 2 to 4 in red, so one tick 2.4 under the one before lies within
 shows mostly the blocks' light, flicker and all, which the light standing in replaces as it fades in. The cross does
 not bend there, at half resolution or full, and nothing was changed; read against the blocks' light as the mean of
 several frames, as `readSteady` does, the first tick holds.
+
+## The second pass at half the resolution from 26.2, 27 Nov 2026
+
+On 26.2 and 26.3 the second pass at half read 0.48% in `translucent-half`, held to full there (26 November, above).
+Played in the gate's absence on 26.3 NeoForge, this Mac's OpenGL, the window scene of that day at the dev window (1708
+by 960), the first pass held at half, the game's ticks frozen and water of one plain frame, its built shader patched
+and loaded again for each reading and put back after (scratch). The row left unlit is the one just past the near rim,
+where the edge between the rim's top and the water beyond it falls on an odd row: there a quad of pixels straddles the
+two, so the pixel's normal faces no axis, and its kept pixels are the rim's below and the water's above. Painted, each
+such pixel summing to no light: the rim's kept texel held a code other than 0, counted, though nothing was drawn there
+since the depth's copy (the rim's depth equal to its copy's, read inline); the water's kept texel was lit and counted
+nothing, off the straddling plane; the pixel's own axis none. With each kept pixel's own place and whether it was drawn
+since written into the half target in place of its light, and checked by the composite for every kept pixel round
+every pixel: none of them named another pixel, and none disagreed with the composite on what was drawn since, so the
+half target's rows line up with the target's and the depth reads the same in both passes. The rim's texel was no
+pixel's light at all: it was the clear. The renderer cleared the half target from 26.2 with `new Vector4f()`, and
+JOML's empty `Vector4f` holds a w of 1 (its constructor's bytecode puts 1 into w), a code of 1: lit, no light, no axis.
+
+Read back, every kept pixel of the crop (854 by 960, 204,960 kept) painted where its texel is exactly (0, 0, 0, 1) and
+where exactly (0, 0, 0, 0), the second pass and the first apart, two camera heights 0.004 apart:
+
+| Clear | second pass's kept texels | first pass's kept texels |
+|---|---|---|
+| `new Vector4f()` | 166,240 and 166,118 at (0, 0, 0, 1), none at 0 | 65,934 and 65,995 at (0, 0, 0, 1), none at 0 |
+| four zeros | 166,277 and 166,156 at 0, none at (0, 0, 0, 1) | 65,965 and 66,027 at 0, 6 at (0, 0, 0, 1) |
+
+The six left in the first pass are lit pixels whose light is nothing and faces no axis. With the second pass at half
+against full, pixels apart by more than 4: 398 and 111 with the old clear, the row among them, and 78 and 79 cleared to
+four zeros, dots along glass's edges, by 29 at most. The first pass at half read the same with either clear below the
+sky (0 and 4 pixels apart by more than 4; the sky's stars moved 121 to 124 between the two clients).
+
+`translucent-half` at half the resolution (`--half-res on`), the gate lifted:
+
+| Node | old clear | cleared to four zeros |
+|---|---|---|
+| 26.3 NeoForge | 889 apart, 0.479%, by 31 | 103, 0.056%, by 29 |
+| 26.2 NeoForge | 889 apart, 0.479%, by 31 | 103, 0.056%, by 29 |
+| 26.2 NeoForge, Fabulous graphics | | 132, 0.071%, by 36 |
+| 26.3 NeoForge, improved transparency | | 103, 0.056%, by 29 |
+| 26.1.2 Fabric | | 101, 0.054%, by 29 |
+| 1.21.11 NeoForge | | 76, 0.040%, by 25 |
+| 1.21.1 NeoForge with Sable | | 84, 0.045%, by 26 |
+
+With it on 26.3 and 26.2 NeoForge, and 26.2 with Fabulous graphics, `glass`, `water`, `pushed-glass`, `overlay`,
+`overlay-flush` and `quiet` held too, at half the resolution; `quiet` beside every row above. The unit test holding
+the clear to four zeros (`LightPipelinesTest`) failed on 26.3 with `new Vector4f()`, `( 0 0 0 1)`, and held with the
+fix on 26.3, 26.2, 26.1.2 and 1.21.11.
+
+Timed on 26.3 NeoForge after the fix: 26.2 and 26.3 time no pass here (`pass untimed: no GPU timer is to be had on
+this device`, as 26.2's clock asks for timestamps, which macOS's OpenGL lacks, and Vulkan does not start on this Mac),
+so by the frame alone, vsync off and `maxFps` 260, in one client, the scenes of 26 November (above), 10 s untimed, then
+the frame rate read once a second for 20 s and each frame's time averaged; started once the load had fallen under 3.
+A first round, read while another worktree built (11:07 to 11:11), was stopped and dropped; a second, its frame rate
+read once at the end of 25 s, read the pool's halves the wrong way round (93 against 115 frames a second) and is
+dropped too. The second pass at half (on) against held at full (off), ms a frame, with the one-minute load:
+
+| Scene | dev window, off | on | 3400 by 1964, off | on |
+|---|---|---|---|---|
+| glass | 6.70 (3.4) | 7.00 (5.2) | 9.02 (3.9) | 8.38 (3.4) |
+| pool | 6.58 (2.8) | 6.54 (2.8) | 8.64 (2.4) | 8.20 (2.4) |
+| one light | 4.25 (2.7) | 4.15 (2.6) | 6.50 (3.0) | 6.44 (2.8) |
+| none | 5.89 (2.7) | 5.86 (3.1) | 6.82 (3.9) | 6.92 (3.2) |
+
+At the dev window both are at full; the glass's 0.30 apart there came with the load past 5. At 3400 by 1964 the glass
+gains 0.64 ms a frame and the pool 0.43, the pool under one point 0.06, and a frame without translucents loses 0.10, as
+on 1.21.11, where its pass timer read 1.80 against 3.21 ms over the glass and 0.42 against 0.22 with none in view.
+One round each, the frame rate 102 to 138 a second within a reading at the large window, so rough. The first pass at
+half with either clear, 3400 by 1964, rounds old, fixed, fixed, old, a client each, the second pass at half: not
+measured; by the frame alone the old clear read 6.98 to 8.65 ms in its first round and 9.10 to 9.61 in its last, real
+input interrupting one round and the load rising to 11.9 in another, well past any difference between them.
