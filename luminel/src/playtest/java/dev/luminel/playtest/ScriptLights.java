@@ -6,43 +6,102 @@ import dev.luminel.api.LightHandle;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PoseSource;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
-/** The lights a play test places, each by a name its script chose, as a test owner through the public API. */
+/**
+ * The lights a play test places, each by a name its script chose, as a test owner through the public API: one by one
+ * with handles, or in one of two groups given their lights at once, by key or by index as a mod gives them.
+ */
 final class ScriptLights {
     /** The mod id the play tests place their lights as, apart from the command's test lights and every mod's. */
     static final String OWNER = "luminel-test";
+    /** The names of the two groups given their lights at once. */
+    static final List<String> SET_GROUPS = List.of("a", "b");
 
     /** The lights' handles by name, in the order first placed; a removed handle's name is forgotten when next asked. */
     private final Map<String, LightHandle> placed = new LinkedHashMap<>();
-    /** The test owner's group, made on the client's main thread the first time a light is placed. */
+    /** The test owner's group of lights placed one by one, made on the client's main thread with its first light. */
     private LightGroup group;
+    /** The two groups given their lights at once, by name, both sharing keys, with the lights each holds by name. */
+    private final Map<String, LightGroup> setGroups = new LinkedHashMap<>();
+    private final Map<String, TreeMap<String, Light>> setLights = new LinkedHashMap<>();
+    /** Whether the two give their lights by key, the light's name, or as lists in the order of the names. */
+    private boolean byKey = true;
 
-    /** Places a light by that name, or sets the light already placed by it to this one. */
+    ScriptLights() {
+        for (String name : SET_GROUPS) {
+            setGroups.put(name, LuminelApi.owner(OWNER).group().shareKeys(true));
+            setLights.put(name, new TreeMap<>());
+        }
+    }
+
+    /** Places a light by that name one by one, or sets the light already placed by it so to this one. */
     void put(String name, Light light) {
         LightHandle before = live(name);
         if (before == null) {
+            leaveSetGroups(name);
             placed.put(name, group().add(light));
         } else {
             before.set(light);
         }
     }
 
+    /**
+     * Places a light by that name in that one of the two groups given their lights at once, taking it from wherever
+     * else it is first, the other group setting its lights before this one, as a mod passing a light on does.
+     */
+    void putIn(String setGroup, String name, Light light) {
+        LightHandle handle = live(name);
+        if (handle != null) {
+            handle.remove();
+            placed.remove(name);
+        }
+        for (String other : SET_GROUPS) {
+            if (!other.equals(setGroup) && setLights.get(other).remove(name) != null) {
+                give(other);
+            }
+        }
+        setLights.get(setGroup).put(name, light);
+        give(setGroup);
+    }
+
+    /**
+     * Has the two groups given their lights at once give them by key, or as lists in the order of their names, each
+     * cleared first, so that no group is given its lights both ways.
+     */
+    void byKey(boolean on) {
+        byKey = on;
+        setLights.values().forEach(Map::clear);
+        setGroups.values().forEach(LightGroup::clear);
+    }
+
     /** The light placed by that name, or null when there is none: leaving a level takes every light away. */
     Light get(String name) {
         LightHandle handle = live(name);
-        return handle == null ? null : handle.light();
+        if (handle != null) {
+            return handle.light();
+        }
+        String setGroup = setGroupOf(name);
+        return setGroup == null ? null : setLights.get(setGroup).get(name);
+    }
+
+    /** That one of the two groups given their lights at once holding the light of that name, or null for neither. */
+    String setGroupOf(String name) {
+        return SET_GROUPS.stream().filter(setGroup -> setLights.get(setGroup).containsKey(name)).findFirst()
+            .orElse(null);
     }
 
     /** Takes the light placed by that name away, fading out where it was drawn; whether there was one. */
     boolean remove(String name) {
         LightHandle handle = live(name);
-        if (handle == null) {
-            return false;
+        if (handle != null) {
+            handle.remove();
+            placed.remove(name);
+            return true;
         }
-        handle.remove();
-        placed.remove(name);
-        return true;
+        return leaveSetGroups(name);
     }
 
     /** Takes every light placed away; how many were still there. */
@@ -52,30 +111,56 @@ final class ScriptLights {
             group.clear();
         }
         placed.clear();
+        setLights.values().forEach(Map::clear);
+        setGroups.values().forEach(LightGroup::clear);
         return count;
     }
 
     /** Eases the colour and intensity of the lights between ticks, as groups do unless told not to, or not. */
     void smooth(boolean on) {
         group().smooth(on);
+        setGroups.values().forEach(setGroup -> setGroup.smooth(on));
     }
 
     /** Has the lights move with the pose given, read as its own coordinates, or stay in the world's for null. */
     void follow(PoseSource pose) {
         group().follow(pose);
+        setGroups.values().forEach(setGroup -> setGroup.follow(pose));
     }
 
-    /** The lights still placed, by name, in the order first placed. */
+    /** The lights still placed, by name, those placed one by one first, in the order first placed, then the groups'. */
     Map<String, Light> lights() {
         placed.values().removeIf(LightHandle::removed);
         Map<String, Light> lights = new LinkedHashMap<>();
         placed.forEach((name, handle) -> lights.put(name, handle.light()));
+        setLights.values().forEach(lights::putAll);
         return lights;
     }
 
-    /** The handle of the light placed by that name, or null when there is none. */
+    /** The handle of the light placed by that name one by one, or null when there is none. */
     LightHandle handle(String name) {
         return live(name);
+    }
+
+    /** Takes the light of that name out of the group given its lights at once that holds it; whether one did. */
+    private boolean leaveSetGroups(String name) {
+        String setGroup = setGroupOf(name);
+        if (setGroup == null) {
+            return false;
+        }
+        setLights.get(setGroup).remove(name);
+        give(setGroup);
+        return true;
+    }
+
+    /** Gives that group its lights, by key or in the order of their names. */
+    private void give(String setGroup) {
+        TreeMap<String, Light> lights = setLights.get(setGroup);
+        if (byKey) {
+            setGroups.get(setGroup).set(Map.copyOf(lights));
+        } else {
+            setGroups.get(setGroup).set(List.copyOf(lights.values()));
+        }
     }
 
     /** The handle of the light placed by that name while it stands, forgetting it once removed. */

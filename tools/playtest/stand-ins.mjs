@@ -1,9 +1,9 @@
 // The checks of lights standing in for their blocks' game light: in their own colour, warm white, fading, facing
 // away from a wall, dim along a wall they graze, in a dim room, over a glowing block's own faces, beside text the
 // game draws full-bright, the hue of the nearest light's blocks where their game light is left, a hall's floor out to
-// where that light ends, a strip whose colour runs from one end to the other, on the pad and on a wall, and a strip
-// read every tick once the camera is back from a jump; and the sky path drawing a moonlit frame with no light
-// standing in as the stand-in shader did.
+// where that light ends, a strip whose colour runs from one end to the other, on the pad and on a wall, a strip read
+// every tick once the camera is back from a jump, and one passed between groups by key; and the sky path drawing a
+// moonlit frame with no light standing in as the stand-in shader did.
 import { must, mustAll, REPLY_SECONDS, send } from "../blockpilot.mjs";
 import {
   buildRoom, CAMERA_HEIGHT, change, channels, EASED_WITHIN, FACE_CAMERA_HIGH, faceTheWall, FADE_BETWEEN, FADE_GONE_BY,
@@ -291,6 +291,14 @@ const REPLACED_OTHER_COLOUR = "3030ff";
 const RECOLOURED_ROUNDS = 6;
 const RECOLOURED_SPREAD = 3;
 const RECOLOURED_WATCH = "5t";
+// A light passed on by key: the jump check's strip standing in for its blocks, passed in a tick between the script's
+// two groups given their lights at once (luminel:groups), both sharing keys, the second holding a strip of its own over
+// light blocks so far north of it whose name sorts after, so passed by index it takes that one's place in its list;
+// the spots read every frame for so long after each pass, so many passes by key, alternately each way, then by index.
+const KEYED_REST_NORTH = 3;
+const KEYED_ROUNDS = 4;
+const KEYED_ORDER_ROUNDS = 2;
+const KEYED_READ = "20t";
 // The walk in: a run of light blocks along x through the pad's centre, so many pieces of strip so long standing in for
 // them, the floor beside it white for so far each side of the centre and so far north and south; the camera walking
 // toward the run's east end from so far past it, outside the grids' window, to so far past it, so high, so far a tick,
@@ -1488,6 +1496,57 @@ function checkStandInReplaced(node, start) {
 }
 
 /**
+ * A light standing in passed from one group to another in a tick by key, as a mod passes a piece of a run between the
+ * runs that hold it: the spots past the piece's end, beside it and beside the other group's own strip, read every
+ * frame, stay within STILL in luma of the two settled, each pass either way. Passed by index, the other group listing
+ * its own strip after it, the lights move and cross, and some frame strays further: the scene's control.
+ */
+function checkStandInKeyed(node, start) {
+  const centre = layPad(node, start);
+  const piece = standInStrip(centre);
+  const rest = standInStrip(onPad(centre, 0, -KEYED_REST_NORTH));
+  const spots = { end: onPad(centre, STAND_IN_HALF + 0.5 + JUMP_PAST_END, 0), beside: onPad(centre, 0, 1),
+    rest: onPad(centre, 0, -KEYED_REST_NORTH - 1) };
+  const parts = Object.entries(spots).map(([name, at]) => `${name}=@${pos(over(at, SURFACE))}`).join(" ");
+  const strip = (name, ends, group) => `luminel:light add ${name} ${ends} colour=${JUMP_COLOUR} `
+    + `reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 standin=on group=${group}`;
+  const frames = (steps, read) => mustAll(node, `${steps}; flicker ${read} ${parts} r=${SPOT}`).at(-1).rows;
+  const mean = (rows, spot) => rows.reduce((sum, row) => sum + row[spot], 0) / rows.length;
+  const play = (way, rounds) => {
+    const settledRows = frames(`luminel:groups ${way}; ${strip("piece", piece.ends, "a")}; `
+      + `${strip("rest", rest.ends, "b")}; wait ${STAND_IN_SETTLE}`, `${JUMP_BAND_TICKS}t`);
+    const settled = Object.fromEntries(Object.keys(spots).map((spot) => [spot, mean(settledRows, spot)]));
+    const passes = [];
+    for (let round = 0; round < rounds; round++) {
+      const rows = frames(`wait ${round + 1}t; ${strip("piece", piece.ends, round % 2 === 0 ? "b" : "a")}`,
+        KEYED_READ);
+      const apart = (row) => Object.keys(spots).map((spot) => row[spot] - settled[spot]);
+      const changes = rows.flatMap(apart);
+      const off = rows.filter((row) => apart(row).some((change) => Math.abs(change) > STILL));
+      passes.push({ over: Math.max(...changes), under: -Math.min(...changes), off: off.length, frames: rows.length });
+      must(node, `wait ${STAND_IN_SETTLE}`);
+    }
+    return { settled, passes };
+  };
+  const shown = (value) => value.toFixed(1);
+  const told = ({ settled, passes }) => `luma settled ${Object.entries(settled).map(([spot, value]) => `${spot} `
+    + shown(value)).join(", ")}; ` + passes.map((pass) => `${pass.off} of ${pass.frames} frames off by more than `
+    + `${STILL}, at most ${shown(pass.over)} over and ${shown(pass.under)} under`).join("; ");
+  try {
+    fillBlocks(node, piece.cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
+    fillBlocks(node, rest.cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
+    const keyed = play("key", KEYED_ROUNDS);
+    const ordered = play("order", KEYED_ORDER_ROUNDS);
+    expect(keyed.passes.every((pass) => pass.off === 0) && ordered.passes.some((pass) => pass.off > 0),
+      "a light standing in passed between groups in a tick by key reads as one settled, frame by frame, where passed"
+        + " by index the lights cross", `by key: ${told(keyed)}; by index: ${told(ordered)}`);
+  } finally {
+    send(node, "?luminel:light clear; ?luminel:groups key");
+    send(node, `?server fill ${piece.cells} minecraft:air; ?server fill ${rest.cells} minecraft:air`);
+  }
+}
+
+/**
  * How far each frame luminel:watch recorded was handed its light from one colour to another, by its red, and whether
  * it eased as easing has it: each part-way frame as far on as its partial tick, none further back than the one before,
  * the last at the colour set.
@@ -1685,6 +1744,9 @@ export const CHECKS = [
   { name: "stand-in-replaced", needs: ["drawing", "stand-ins"], run: checkStandInReplaced,
     about: "a light standing in replaced by an equal one in the same tick reads as one settled, frame by frame, and"
       + " replaced by one of another colour eases from the first's colour to its own over the tick" },
+  { name: "stand-in-keyed", needs: ["drawing", "stand-ins"], run: checkStandInKeyed,
+    about: "a light standing in passed between groups in a tick by key reads as one settled, frame by frame, where"
+      + " passed by index into a group listing another light after it the lights cross" },
   { name: "moon-gate", needs: ["drawing", "stand-ins"], run: checkMoonGate,
     about: "walked out of a box shutting the sky from the game light's window, the sky's yield starts with no lit spot"
       + " changing at once, and every frame outside yields alike" },

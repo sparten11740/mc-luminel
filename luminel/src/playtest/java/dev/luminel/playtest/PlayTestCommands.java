@@ -82,6 +82,9 @@ public final class PlayTestCommands {
     private static final String NONE = "none";
     /** The word that has the script's lights sway to and fro along x, a step a tick. */
     private static final String SWAY = "sway";
+    /** The words that have the script's two groups set at once give their lights by key, or by index. */
+    private static final String KEY = "key";
+    private static final String ORDER = "order";
     /** The words that light the lamps on Create's contraptions, or ask where a place of one is in the world. */
     private static final String LAMPS = "lamps";
     private static final String WORLD = "world";
@@ -209,9 +212,13 @@ public final class PlayTestCommands {
             .option("cone", "a spot light's inner and outer cones, degrees from its aim, inner,outer; makes the light"
                 + " at <at> a spot, " + SpotLight.DEFAULT_INNER_ANGLE + CONE_SEPARATOR + SpotLight.DEFAULT_OUTER_ANGLE
                 + " unless given")
+            .option("group", "a or b: places it in that one of the script's two groups given their lights at once, as"
+                + " luminel:groups says, passing it from the other in the same tick, which sets its lights first; one"
+                + " by one with a handle unless given, but moved in the group it is in")
             .help("places a light by a name of the script's (a point at <at>, a segment from <at> to <to>, or a spot at"
                 + " <at> given an aim or a cone), sets the one placed by it already, moves it keeping what is not"
                 + " given, or takes it away; clear takes every light of the script's away")
+            .field("group", "the group given its lights at once that holds it, a or b, where one does")
             .field("name", "the light's name")
             .field("kind", "point, segment or spot")
             .field("at", "the point, the segment's first end or the spot")
@@ -223,6 +230,14 @@ public final class PlayTestCommands {
                 + " the grid of the game's light round it, in a loaded chunk, among the nearest blocks stood in for")
             .field("count", "the script's lights placed now")
             .example("luminel:light add lamp 10.5,-58.5,3.5 colour=red reach=3"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("groups", commands::groups)
+            .group(HELP_GROUP)
+            .keyword("way", KEY, ORDER)
+            .help("has the script's two groups given their lights at once, a and b, both sharing keys, give them by"
+                + " key, each light's name, or as lists in the order of the names, emptying both, so that a light"
+                + " passed from one to the other can be seen kept by its key or matched by index")
+            .field("way", "key or order, as asked")
+            .example("luminel:groups order"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("lights", (context, args) -> commands.lights())
             .group(HELP_GROUP)
             .help("the script's lights placed, a row each by name: kind, ends, colour, reach, intensity, facing, and"
@@ -596,9 +611,14 @@ public final class PlayTestCommands {
     /** What luminel:light answers, by its first word. */
     private Result light(CommandContext context, Args args) throws CommandException {
         String name = args.has("name") ? args.word("name") : null;
+        String in = args.option("group");
+        if (in != null && !ScriptLights.SET_GROUPS.contains(in)) {
+            throw new CommandException("bad_group", in);
+        }
         return switch (args.word("op")) {
-            case "add" -> place(name, lightOf(context, args, null));
-            case "move" -> place(name, lightOf(context, args, placed(name)));
+            case "add" -> place(name, lightOf(context, args, null), in);
+            case "move" -> place(name, lightOf(context, args, placed(name)),
+                in == null ? lights.setGroupOf(name) : in);
             case "remove" -> remove(name);
             default -> Result.ok(new Fields().put("cleared", lights.clear()).put("count", 0));
         };
@@ -706,10 +726,24 @@ public final class PlayTestCommands {
         return light;
     }
 
-    /** Places a light by that name, or sets the one placed by it, and answers with it. */
-    private Result place(String name, Light light) {
-        lights.put(name, light);
+    /**
+     * Places a light by that name, one by one or in that group given its lights at once, or sets the one placed by it,
+     * and answers with it.
+     */
+    private Result place(String name, Light light, String in) {
+        if (in == null) {
+            lights.put(name, light);
+        } else {
+            lights.putIn(in, name, light);
+        }
         return Result.ok(standIn(name, describe(name, light)).put("count", lights.lights().size()));
+    }
+
+    /** What luminel:groups answers: the script's two groups set at once give their lights by key, or by index. */
+    private Result groups(CommandContext context, Args args) {
+        boolean byKey = args.word("way").equals(KEY);
+        lights.byKey(byKey);
+        return Result.ok(new Fields().put("way", byKey ? KEY : ORDER));
     }
 
     private Result remove(String name) throws CommandException {
@@ -740,10 +774,16 @@ public final class PlayTestCommands {
             .put("bell", ShapeCensus.whyItPasses(Blocks.BELL))).withRows(rows);
     }
 
-    /** A light's fields with how many blocks' game light it stands in for now, for a light told to stand in. */
+    /**
+     * A light's fields with the group given its lights at once that holds it, or with how many blocks' game light it
+     * stands in for now, for a light placed one by one told to stand in.
+     */
     private Fields standIn(String name, Fields fields) {
         Light light = lights.get(name);
-        if (light != null && light.standsIn()) {
+        String setGroup = lights.setGroupOf(name);
+        if (setGroup != null) {
+            fields.put("group", setGroup);
+        } else if (light != null && light.standsIn()) {
             long[] blocks = client.registry().standInBlocks(lights.handle(name));
             fields.put("stands_in_for", client.depthLights().standsInFor(blocks))
                 .put("in_range", client.depthLights().standsInRange(blocks));
