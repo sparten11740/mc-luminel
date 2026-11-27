@@ -281,6 +281,10 @@ const RELIT_COLOUR = "ffffff";
 const RELIT_LEADS = [1, 2, 3];
 const RELIT_DARK = "80t";
 const RELIT_READ = "30t";
+// A light replaced: the jump check's strip taken away and an equal one placed for the same blocks in the same tick, so
+// many times, the spots read every frame for so long after.
+const REPLACED_ROUNDS = 4;
+const REPLACED_READ = "20t";
 // The walk in: a run of light blocks along x through the pad's centre, so many pieces of strip so long standing in for
 // them, the floor beside it white for so far each side of the centre and so far north and south; the camera walking
 // toward the run's east end from so far past it, outside the grids' window, to so far past it, so high, so far a tick,
@@ -1420,6 +1424,47 @@ function checkStandInRelit(node, start) {
 }
 
 /**
+ * A light standing in replaced by an equal one in the same tick, as a mod placing its lights afresh does: one fades
+ * out as the other fades in over the same blocks; the spots past the run's end and beside it read every frame, against
+ * the strip settled, within STILL in luma either way.
+ */
+function checkStandInReplaced(node, start) {
+  const centre = layPad(node, start);
+  const { cells, ends } = standInStrip(centre);
+  const spots = { end: onPad(centre, STAND_IN_HALF + 0.5 + JUMP_PAST_END, 0), beside: onPad(centre, 0, 1) };
+  const parts = Object.entries(spots).map(([name, at]) => `${name}=@${pos(over(at, SURFACE))}`).join(" ");
+  const strip = (name) => `luminel:light add ${name} ${ends} colour=${JUMP_COLOUR} reach=${STRIP_BLOCK_LIGHT} `
+    + "facing=0,1,0 standin=on";
+  const frames = (steps, read) => mustAll(node, `${steps}; flicker ${read} ${parts} r=${SPOT}`).at(-1).rows;
+  const mean = (rows, spot) => rows.reduce((sum, row) => sum + row[spot], 0) / rows.length;
+  try {
+    fillBlocks(node, cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
+    const settledRows = frames(`${strip("replaced0")}; wait ${STAND_IN_SETTLE}`, `${JUMP_BAND_TICKS}t`);
+    const settled = Object.fromEntries(Object.keys(spots).map((spot) => [spot, mean(settledRows, spot)]));
+    const rounds = [];
+    for (let round = 0; round < REPLACED_ROUNDS; round++) {
+      const rows = frames(`wait ${round + 1}t; luminel:light remove replaced${round}; ${strip(`replaced${round + 1}`)}`,
+        REPLACED_READ);
+      const apart = (row) => Object.keys(spots).map((spot) => row[spot] - settled[spot]);
+      const changes = rows.flatMap(apart);
+      const off = rows.filter((row) => apart(row).some((change) => Math.abs(change) > STILL));
+      rounds.push({ over: Math.max(...changes), under: -Math.min(...changes), off: off.length, frames: rows.length });
+      must(node, `wait ${STAND_IN_SETTLE}`);
+    }
+    const shown = (value) => value.toFixed(1);
+    expect(rounds.every((round) => round.off === 0), "a light standing in replaced by an equal one in the same tick"
+      + " reads as one settled, frame by frame",
+    `luma settled ${Object.entries(settled).map(([spot, value]) => `${spot} ${shown(value)}`).join(", ")}; `
+      + rounds.map((round) => `${round.off} of ${round.frames} frames off by more than ${STILL}, at most `
+      + `${shown(round.over)} over and ${shown(round.under)} under`).join("; "));
+  } finally {
+    send(node, "?luminel:light clear");
+    send(node, `?server fill ${cells} minecraft:air`);
+  }
+}
+
+
+/**
  * How the frames luminel:watch recorded were drawn, each by the shader the next one names: those the strip faded in at
  * by the stand-in shader's fading variant, and those it was whole at by the stand-in shader, with how many were not.
  */
@@ -1598,6 +1643,8 @@ export const CHECKS = [
   { name: "stand-in-relit", needs: ["drawing", "stand-ins"], run: checkStandInRelit,
     about: "a lamp standing in switched back on, its strip placed before its blocks reach the client, reads no brighter"
       + " than its blocks' own light and the strip settled, frame by frame" },
+  { name: "stand-in-replaced", needs: ["drawing", "stand-ins"], run: checkStandInReplaced,
+    about: "a light standing in replaced by an equal one in the same tick reads as one settled, frame by frame" },
   { name: "moon-gate", needs: ["drawing", "stand-ins"], run: checkMoonGate,
     about: "walked out of a box shutting the sky from the game light's window, the sky's yield starts with no lit spot"
       + " changing at once, and every frame outside yields alike" },
