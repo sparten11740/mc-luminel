@@ -25,20 +25,23 @@ final class WatchedFrames implements LuminelClient.FrameWatcher {
     private final double z;
     /** Whether the backend showed a light in the frame it last drew, rather than holding it back. */
     private final Predicate<DrawnLight> showed;
-    /** The sections the game light's textures held as read when the frame before was drawn. */
+    /** The sections the game light's textures held as read when the frame before was drawn, and its shader. */
     private final Supplier<String> grids;
+    private final Supplier<String> shader;
     private final List<Fields> frames = new ArrayList<>();
 
     /**
-     * Watches the light whose first end lies at that place, in world blocks, whether the backend showed it and what
-     * the game light's textures held as the frame before was drawn.
+     * Watches the light whose first end lies at that place, in world blocks, whether the backend showed it, what the
+     * game light's textures held as the frame before was drawn and the shader it was drawn by.
      */
-    WatchedFrames(double x, double y, double z, Predicate<DrawnLight> showed, Supplier<String> grids) {
+    WatchedFrames(double x, double y, double z, Predicate<DrawnLight> showed, Supplier<String> grids,
+        Supplier<String> shader) {
         this.x = x;
         this.y = y;
         this.z = z;
         this.showed = showed;
         this.grids = grids;
+        this.shader = shader;
     }
 
     /** Records the frame's partial tick and the light watched as handed, unless it is not among the frame's lights. */
@@ -49,7 +52,8 @@ final class WatchedFrames implements LuminelClient.FrameWatcher {
         }
         for (DrawnLight light : lights) {
             if (Math.abs(light.x1() - x) < NEAR && Math.abs(light.y1() - y) < NEAR && Math.abs(light.z1() - z) < NEAR) {
-                frames.add(describe(partialTick, light).put("showed", showed.test(light)).put("grids", grids.get()));
+                frames.add(describe(partialTick, light).put("showed", showed.test(light)).put("grids", grids.get())
+                    .put("shader", shader.get()));
                 return;
             }
         }

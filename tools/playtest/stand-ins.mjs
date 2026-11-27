@@ -255,6 +255,25 @@ const SECTIONS_IN_WINDOW = 512;
 // The ticks the references are read over, a frame a tick as the checks read their own, to take in the game's block
 // light flickering a few of 255 in red from one tick to the next.
 const JUMP_BAND_TICKS = 20;
+// The hand-over: a white strip standing in for a row of light blocks dimmer than its reach, hung so high over the pad
+// along their middles, so brighter past its east end than their light alone, in a box shut from the sky so far round
+// the pad's centre and so high, the camera in it; a mod's
+// white glow added there as strong as the strip is not shown (luminel:glow's light=), lying a 50th over the pad and
+// matched by luma to the strip settled from its own strength; the strip placed again so many times, the spot read
+// every frame drawn for so long each (flicker), its last frames the strip settled; how far under the lower of the two
+// ends a frame may read, in luma, a few as the game's block light flickers.
+const HANDOVER_COLOUR = "ffffff";
+const HANDOVER_BLOCK_LIGHT = 6;
+const HANDOVER_HEIGHT = 1;
+const HANDOVER_BOX_HALF = PAD_HALF + 1;
+const HANDOVER_BOX_HIGH = CAMERA_HEIGHT + 2;
+const HANDOVER_GLOW_HEIGHT = 0.02;
+const HANDOVER_ROUNDS = 3;
+const HANDOVER_READ = "12t";
+const HANDOVER_SETTLED_FRAMES = 15;
+const HANDOVER_UNDER = 2.5;
+// The glow's strength unless told, as luminel:glow has it.
+const DEFAULT_GLOW_STRENGTH = 0.35;
 // The walk in: a run of light blocks along x through the pad's centre, so many pieces of strip so long standing in for
 // them, the floor beside it white for so far each side of the centre and so far north and south; the camera walking
 // toward the run's east end from so far past it, outside the grids' window, to so far past it, so high, so far a tick,
@@ -1291,6 +1310,80 @@ function checkStandInJump(node, start) {
 }
 
 /**
+ * A mod handing a spot over from its own glow to a strip standing in, shut from the sky, the glow drawn as strong as
+ * the strip is not shown, matched to the strip settled by luma: the spot read every frame as the strip is placed again,
+ * taken over already, and fades in, over several rounds; no frame dips under the lower of the glow alone and the strip
+ * settled by more than HANDOVER_UNDER, nor passes the higher by more than STILL; and the strip is drawn by the stand-in
+ * shader's fading variant in each frame it fades in, by the stand-in shader once it has (luminel:watch's shader).
+ */
+function checkStandInHandover(node, start) {
+  const centre = layPad(node, start);
+  const [x, y, z] = centre.map(Math.floor);
+  const high = y + HANDOVER_HEIGHT;
+  const cells = `${x - STAND_IN_HALF} ${high} ${z} ${x + STAND_IN_HALF} ${high} ${z}`;
+  const ends = `${pos([x - STAND_IN_HALF, high + 0.5, z + 0.5])} ${pos([x + STAND_IN_HALF + 1, high + 0.5, z + 0.5])}`;
+  const [west, north, east, south] = [x - HANDOVER_BOX_HALF, z - HANDOVER_BOX_HALF, x + HANDOVER_BOX_HALF,
+    z + HANDOVER_BOX_HALF];
+  const box = `${west} ${y - 1} ${north} ${east} ${y + HANDOVER_BOX_HIGH} ${south}`;
+  const ground = must(node, `block ${east},${y - 1},${z}`).id;
+  const spot = onPad(centre, STAND_IN_HALF + 0.5 + JUMP_PAST_END, 0);
+  const at = pos(over(spot, HANDOVER_GLOW_HEIGHT));
+  const glow = `luminel:glow over ${at} blend=add colour=${HANDOVER_COLOUR}`;
+  const strip = `luminel:light add handover ${ends} colour=${HANDOVER_COLOUR} reach=${STRIP_BLOCK_LIGHT} standin=on`;
+  const flicker = `flicker ${HANDOVER_READ} end=@${pos(over(spot, SURFACE))} r=${SPOT}`;
+  const frames = (steps) => mustAll(node, `${steps ? `${steps}; ` : ""}${flicker}`).at(-1).rows.map((row) => row.end);
+  const mean = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
+  try {
+    must(node, `server fill ${box} minecraft:white_concrete hollow`);
+    fillBlocks(node, cells, `light[level=${HANDOVER_BLOCK_LIGHT}]`);
+    const bare = mean(frames(`wait ${STAND_IN_SETTLE}`));
+    const trial = mean(frames(`${glow}; wait ${SETTLE}`));
+    const settled = mean(frames(`luminel:glow off; ${strip}; wait ${STAND_IN_SETTLE}`));
+    const strength = DEFAULT_GLOW_STRENGTH * (settled - bare) / Math.max(trial - bare, 1);
+    must(node, `${glow} light=handover strength=${Math.min(strength, 1).toFixed(3)}`);
+    const rounds = [];
+    for (let round = 0; round < HANDOVER_ROUNDS; round++) {
+      const glowAlone = mean(frames(`luminel:light remove handover; wait ${STAND_IN_SETTLE}`));
+      const replies = mustAll(node, `wait ${round + 1}t; luminel:watch start ${pos([x - STAND_IN_HALF, high + 0.5,
+        z + 0.5])}; ${strip}; ${flicker}; luminel:watch stop`);
+      const read = replies.at(-2).rows.map((row) => row.end);
+      const lightAlone = mean(read.slice(-HANDOVER_SETTLED_FRAMES));
+      const lower = Math.min(glowAlone, lightAlone);
+      rounds.push({ glowAlone, lightAlone, under: lower - Math.min(...read),
+        over: Math.max(...read) - Math.max(glowAlone, lightAlone), frames: read.length,
+        ...shadersBy(replies.at(-1).rows ?? []) });
+    }
+    const shown = (value) => value.toFixed(1);
+    expect(strength <= 1 && rounds.every((round) => round.under <= HANDOVER_UNDER && round.over <= STILL
+      && round.fading > 0 && round.fadingAmiss === 0 && round.settledAmiss === 0),
+      "a mod's glow given way to a strip standing in as the strip is shown keeps the spot level as the strip fades in,"
+        + " frame by frame, never dipping under both", `luma: blocks alone ${shown(bare)}, strip settled `
+        + `${shown(settled)}, glow at its default ${shown(trial)}, matched at strength ${strength.toFixed(3)}; `
+        + rounds.map((round) => `glow alone ${shown(round.glowAlone)}, strip ${shown(round.lightAlone)}, at most `
+        + `${shown(round.under)} under the lower and ${shown(round.over)} over the higher in ${round.frames} frames, `
+        + `${round.fading} fading by the fading shader (${round.fadingAmiss} not), ${round.settled} settled by the `
+        + `stand-in shader (${round.settledAmiss} not)`).join("; "));
+  } finally {
+    send(node, "?luminel:light remove handover; ?luminel:glow off");
+    send(node, `?server fill ${west} ${y} ${north} ${east} ${y + HANDOVER_BOX_HIGH} ${south} minecraft:air; `
+      + `?server fill ${west} ${y - 1} ${north} ${east} ${y - 1} ${south} minecraft:${ground}`);
+    layPatch(node, centre, PAD_HALF, "white_concrete");
+  }
+}
+
+/**
+ * How the frames luminel:watch recorded were drawn, each by the shader the next one names: those the strip faded in at
+ * by the stand-in shader's fading variant, and those it was whole at by the stand-in shader, with how many were not.
+ */
+function shadersBy(watched) {
+  const drawn = watched.slice(0, -1).map((frame, at) => ({ fading: frame.fade < 1, by: watched[at + 1].shader }));
+  const fading = drawn.filter((frame) => frame.fading);
+  const settled = drawn.filter((frame) => !frame.fading);
+  return { fading: fading.length, fadingAmiss: fading.filter((frame) => frame.by !== "stand-in fading").length,
+    settled: settled.length, settledAmiss: settled.filter((frame) => frame.by !== "stand-in").length };
+}
+
+/**
  * Draws a moonlit frame with no light standing in by the sky path and by the stand-in shader, on the pad and on the
  * wall, at full and at half the resolution: the sky path's frames move no pixel further from the stand-in shader's
  * than either's move from frame to frame, and each shader is the one the status names.
@@ -1451,6 +1544,9 @@ export const CHECKS = [
   { name: "stand-in-jump", needs: ["drawing", "stand-ins"], run: checkStandInJump,
     about: "back from a jump, as a teleport, the pad by a strip standing in reads as settled once it has faded in,"
       + " never paler nor robbed of the moon's blue, nor redder while it fades in" },
+  { name: "stand-in-handover", needs: ["drawing", "stand-ins", "after-lights"], run: checkStandInHandover,
+    about: "a mod's glow given way to a strip standing in as it is shown keeps the spot between the two as the strip"
+      + " fades, never dipping under both" },
   { name: "moon-gate", needs: ["drawing", "stand-ins"], run: checkMoonGate,
     about: "walked out of a box shutting the sky from the game light's window, the sky's yield starts with no lit spot"
       + " changing at once, and every frame outside yields alike" },

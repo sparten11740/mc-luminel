@@ -156,8 +156,8 @@ public final class PlayTestCommands {
                 + " and how many of the frame's lights were written, those wholly past its sides or behind the camera"
                 + " left out")
             .field("shader", "the light shader Luminel's own renderer drew the frame last lit by: plain, screened into"
-                + " the scene; sky, the sky path, the sky's light yielding to the lights with none standing in; or"
-                + " stand-in, a light standing in; none before any")
+                + " the scene; sky, the sky path, the sky's light yielding to the lights with none standing in;"
+                + " stand-in, a light standing in; or stand-in fading, one standing in still fading; none before any")
             .field("bins", "whether a pixel of Luminel's own renderer tries only the lights its depth's bin holds of"
                 + " those its tile lists (on) or every one (off, as luminel:zbins off holds it), and how many of the"
                 + " bins held any light in the frame last lit")
@@ -489,8 +489,8 @@ public final class PlayTestCommands {
                 + " whether the backend showed it in the frame before rather than holding it back, the client tick"
                 + " and partial tick the frame falls at, and how many sections of the window round the camera the game"
                 + " light's textures held as read as the frame before was drawn, the first's and the second's, and"
-                + " whether the second was handed to it; stop ends it and answers a row a frame, as its light was"
-                + " eased between ticks")
+                + " whether the second was handed to it, and the shader that frame before was drawn by; stop ends it"
+                + " and answers a row a frame, as its light was eased between ticks")
             .field("frames", "the frames recorded, at most ten seconds of them")
             .example("luminel:watch start 10.5,-58.5,3.5"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("work", commands::work)
@@ -1042,7 +1042,7 @@ public final class PlayTestCommands {
         if (args.word("op").equals("start")) {
             Position at = context.resolve(args.position("at"));
             watched = new WatchedFrames(at.x(), at.y(), at.z(), light -> client.activeBackend().showed(light),
-                client.depthLights()::gridsShown);
+                client.depthLights()::gridsShown, client.depthLights()::shadingSummary);
             client.watchFrames(watched);
             return Result.ok(new Fields().put("frames", 0));
         }

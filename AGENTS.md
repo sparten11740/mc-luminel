@@ -539,7 +539,16 @@ the build: change the example and its copy together, and the guide's prose with 
   as its cluster grew too, and 2 over on 1.21.1). With a grown cluster showing no old light meanwhile, its blocks' take-over restarting,
   planted, it failed by 23 and 25 (209 119 145); with a run of 30 it passed so planted in one world, its last section coming
   in with every spot past 40. The floor seen from up to 40 off reads up to 8 darker than from the walk's end, which it
-  tells but does not hold.
+  tells but does not hold. `stand-in-handover`: in a box of white concrete shut from the sky, a white strip of reach 12
+  hung a block over the pad through five light blocks of level 6, standing in, and a mod's white glow added over the
+  spot past its east end as strong as the strip is not shown (`luminel:glow ... light=`), matched by luma to the strip
+  settled; the strip placed again three times, taken over already, the spot read every frame for 12 ticks with
+  Blockpilot's `flicker`: no frame more than 2.5 luma under the lower of the glow alone and the strip settled, nor 5
+  over the higher (0.6 and 1.2 at most on 1.21.11 and 1.21.1), each frame the strip fades in drawn by the stand-in
+  shader's fading variant and each once it has by the stand-in shader, as `luminel:watch`'s `shader` says. Shaded at
+  its fade, the light filling its blocks' share
+  before it added, the hand-over dipped 3.6 to 4.5 under on 1.21.11 and 6.0 to 6.7 on 1.21.1, every round; origin/main,
+  its fade counted twice, read up to 7.4 over on 1.21.11 and 3.1 to 3.9 under on 1.21.1.
   `stand-in-item`: a diamond sword in a frame over a run standing in, the item's
   blueness under white +22 to +28 against the wall's +24 to +32 and its green kept 0.47 to 0.50 under red against the
   wall's 0.46 to 0.49; drawn after the lights' first pass, as the game draws items on 1.21.1 and NeoForge's 1.21.11, it
