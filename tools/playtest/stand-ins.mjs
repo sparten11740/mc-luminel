@@ -6,9 +6,9 @@
 // standing in as the stand-in shader did.
 import { must, mustAll, REPLY_SECONDS, send } from "../blockpilot.mjs";
 import {
-  buildRoom, CAMERA_HEIGHT, change, channels, FACE_CAMERA_HIGH, faceTheWall, FADE_BETWEEN, FADE_GONE_BY,
+  buildRoom, CAMERA_HEIGHT, change, channels, EASED_WITHIN, FACE_CAMERA_HIGH, faceTheWall, FADE_BETWEEN, FADE_GONE_BY,
   FADE_SAMPLES, fillBlocks, gateScene, layPad, layPatch, letTheSkyIn, LIGHT_HEIGHT, LIT, litShare, meanOf, onFace,
-  onPad, over, PAD_HALF, photograph, pos, read, readPicture, readPoints, readPointsSteady, readSteady,
+  onPad, over, PAD_HALF, PART_WAY, photograph, pos, read, readPicture, readPoints, readPointsSteady, readSteady,
   ROOM_CAMERA_HEIGHT, ROOM_HALF, SETTLE, shutTheSky, SPOT, STILL, stillApart, STRIP_BLOCK_LIGHT, SURFACE, tint,
   untilDark, wallBlocks, WALL_EAST,
 } from "./pad.mjs";
@@ -285,6 +285,12 @@ const RELIT_READ = "30t";
 // many times, the spots read every frame for so long after.
 const REPLACED_ROUNDS = 4;
 const REPLACED_READ = "20t";
+// Then replaced by one of another colour and back, at most so many times until a frame is seen part-way, over so many
+// ticks as a round's start spreads, each watched for so long: the keyframe, the tick eased over and a frame after.
+const REPLACED_OTHER_COLOUR = "3030ff";
+const RECOLOURED_ROUNDS = 6;
+const RECOLOURED_SPREAD = 3;
+const RECOLOURED_WATCH = "5t";
 // The walk in: a run of light blocks along x through the pad's centre, so many pieces of strip so long standing in for
 // them, the floor beside it white for so far each side of the centre and so far north and south; the camera walking
 // toward the run's east end from so far past it, outside the grids' window, to so far past it, so high, so far a tick,
@@ -1426,15 +1432,16 @@ function checkStandInRelit(node, start) {
 /**
  * A light standing in replaced by an equal one in the same tick, as a mod placing its lights afresh does: one fades
  * out as the other fades in over the same blocks; the spots past the run's end and beside it read every frame, against
- * the strip settled, within STILL in luma either way.
+ * the strip settled, within STILL in luma either way. Then replaced by one of another colour and back, the frames
+ * handed for it, as luminel:watch records them, ease from the first's colour to its own over the tick, as a set does.
  */
 function checkStandInReplaced(node, start) {
   const centre = layPad(node, start);
-  const { cells, ends } = standInStrip(centre);
+  const { cells, ends, first } = standInStrip(centre);
   const spots = { end: onPad(centre, STAND_IN_HALF + 0.5 + JUMP_PAST_END, 0), beside: onPad(centre, 0, 1) };
   const parts = Object.entries(spots).map(([name, at]) => `${name}=@${pos(over(at, SURFACE))}`).join(" ");
-  const strip = (name) => `luminel:light add ${name} ${ends} colour=${JUMP_COLOUR} reach=${STRIP_BLOCK_LIGHT} `
-    + "facing=0,1,0 standin=on";
+  const strip = (name, colour = JUMP_COLOUR) => `luminel:light add ${name} ${ends} colour=${colour} `
+    + `reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 standin=on`;
   const frames = (steps, read) => mustAll(node, `${steps}; flicker ${read} ${parts} r=${SPOT}`).at(-1).rows;
   const mean = (rows, spot) => rows.reduce((sum, row) => sum + row[spot], 0) / rows.length;
   try {
@@ -1457,12 +1464,44 @@ function checkStandInReplaced(node, start) {
     `luma settled ${Object.entries(settled).map(([spot, value]) => `${spot} ${shown(value)}`).join(", ")}; `
       + rounds.map((round) => `${round.off} of ${round.frames} frames off by more than ${STILL}, at most `
       + `${shown(round.over)} over and ${shown(round.under)} under`).join("; "));
+    const recoloured = [];
+    for (let round = 0; round < RECOLOURED_ROUNDS && !recoloured.some((watched) => watched.partWay > 0); round++) {
+      const [from, to] = round % 2 === 0 ? [JUMP_COLOUR, REPLACED_OTHER_COLOUR] : [REPLACED_OTHER_COLOUR, JUMP_COLOUR];
+      const at = REPLACED_ROUNDS + round;
+      const rows = must(node, `luminel:watch start ${pos(first)}; wait ${round % RECOLOURED_SPREAD + 1}t; `
+        + `luminel:light remove replaced${at}; ${strip(`replaced${at + 1}`, to)}; wait ${RECOLOURED_WATCH}; `
+        + "luminel:watch stop").rows ?? [];
+      recoloured.push({ to, ...easedBetween(rows, from, to) });
+      must(node, `wait ${STAND_IN_SETTLE}`);
+    }
+    const watched = recoloured.find((round) => round.partWay > 0 || !round.held) ?? recoloured.at(-1);
+    expect(recoloured.some((round) => round.partWay > 0) && recoloured.every((round) => round.held), "a light"
+      + " standing in replaced by one of another colour in the same tick eases from the first's colour to its own over"
+      + " the tick, each frame by its partial tick",
+    `${recoloured.length} replaced, ${recoloured.reduce((count, round) => count + round.frames, 0)} frames, `
+      + `${recoloured.reduce((count, round) => count + round.partWay, 0)} part-way; to ${watched.to}: `
+      + watched.shares.map((frame) => `${frame.share.toFixed(2)}@${frame.partial.toFixed(2)}`).join(" "));
   } finally {
     send(node, "?luminel:light clear");
     send(node, `?server fill ${cells} minecraft:air`);
   }
 }
 
+/**
+ * How far each frame luminel:watch recorded was handed its light from one colour to another, by its red, and whether
+ * it eased as easing has it: each part-way frame as far on as its partial tick, none further back than the one before,
+ * the last at the colour set.
+ */
+function easedBetween(rows, from, to) {
+  const [fromRed, toRed] = [channels(from).r, channels(to).r];
+  const shares = rows.map((row) => ({ share: (fromRed - channels(row.colour).r) / (fromRed - toRed),
+    partial: Number(row.partial) }));
+  const partWay = shares.filter(({ share }) => share > PART_WAY[0] && share < PART_WAY[1]);
+  const held = shares.length > 0 && shares.at(-1).share === 1
+    && partWay.every(({ share, partial }) => Math.abs(share - partial) <= EASED_WITHIN)
+    && shares.every((frame, index) => index === 0 || frame.share >= shares[index - 1].share);
+  return { frames: shares.length, partWay: partWay.length, held, shares };
+}
 
 /**
  * How the frames luminel:watch recorded were drawn, each by the shader the next one names: those the strip faded in at
@@ -1644,7 +1683,8 @@ export const CHECKS = [
     about: "a lamp standing in switched back on, its strip placed before its blocks reach the client, reads no brighter"
       + " than its blocks' own light and the strip settled, frame by frame" },
   { name: "stand-in-replaced", needs: ["drawing", "stand-ins"], run: checkStandInReplaced,
-    about: "a light standing in replaced by an equal one in the same tick reads as one settled, frame by frame" },
+    about: "a light standing in replaced by an equal one in the same tick reads as one settled, frame by frame, and"
+      + " replaced by one of another colour eases from the first's colour to its own over the tick" },
   { name: "moon-gate", needs: ["drawing", "stand-ins"], run: checkMoonGate,
     about: "walked out of a box shutting the sky from the game light's window, the sky's yield starts with no lit spot"
       + " changing at once, and every frame outside yields alike" },

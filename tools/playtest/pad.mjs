@@ -32,6 +32,10 @@ export const SETTLE = "20t";
 export const FADE_SAMPLES = 8;
 export const FADE_GONE_BY = 6;
 export const FADE_BETWEEN = [0.15, 0.85];
+// A light eased between two colours over a tick: the share of the way between them a part-way frame lies within, and
+// how far it may stray from its partial tick.
+export const PART_WAY = [0.05, 0.95];
+export const EASED_WITHIN = 0.02;
 // A steady reading (readPointsSteady): how many frames and how far apart, as the game's block light flickers by tick.
 const STEADY_FRAMES = 16;
 const STEADY_EVERY = "5t";

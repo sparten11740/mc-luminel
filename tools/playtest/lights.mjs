@@ -2,8 +2,8 @@
 // shapes of segment and spot lights.
 import { must, send } from "../blockpilot.mjs";
 import {
-  addLight, change, FADE_BETWEEN, FADE_GONE_BY, FADE_SAMPLES, layPad, LIGHT_HEIGHT, LIT, onPad, over, photograph, pos,
-  read, sampledTints, SETTLE, SPOT, STILL, SURFACE, tint,
+  addLight, change, EASED_WITHIN, FADE_BETWEEN, FADE_GONE_BY, FADE_SAMPLES, layPad, LIGHT_HEIGHT, LIT, onPad, over,
+  PART_WAY, photograph, pos, read, sampledTints, SETTLE, SPOT, STILL, SURFACE, tint,
 } from "./pad.mjs";
 import { expect, INSIDE_PACK, packBlooms } from "./run.mjs";
 
@@ -20,9 +20,6 @@ const GLOW_OVER = 6;
 const GLOW_NEARER_ON_TOP = 40;
 // How long frames are watched once a light is recoloured: the keyframe, the tick eased over and a frame after it.
 const WATCH = "5t";
-// The share of the way between colours a part-way frame lies within, and how far it may stray from its partial tick.
-const PART_WAY = [0.05, 0.95];
-const EASED_WITHIN = 0.02;
 // The most rounds from red to blue and back until a part-way frame is seen, over how many ticks their changes spread:
 // below 20 frames a second ticks run in a batch before each frame, and only a batch's last tick shows part-way.
 const SMOOTH_ROUNDS = 6;
