@@ -135,7 +135,14 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   squared), lights drawn last frame favoured; lights fade in and out over at least three ticks, so nothing pops or
   flickers at the cap. The luminance (Rec. 709 weights on the colour as given) came in on 15 November 2026, after a
   consumer's test: ranked by intensity alone, a dim colour at full intensity ranked as high as white, so mods split
-  their colours into a full hue and an intensity by hand.
+  their colours into a full hue and an intensity by hand. A light placed just as one taken away is drawn (its kind,
+  ends, facing, cone and reach, standing in and casting shadows alike) takes over its place and fade, and the one taken
+  away goes at once (since 27 November): a mod placing its lights afresh, or one taken away and placed again in a
+  tick, crossed two lights for three ticks, which a light standing in reads as both whole, half each (+24 luma flat for
+  the whole fade, a red strip replaced by an equal one over its light blocks). Backends are told which light the new
+  one took over (`DrawnLight.tookOver`), and our renderer hands it that one's volumes and plane of the mask, so it
+  waits for none. Colour and intensity may differ, as a set changes them; a light gaining or losing shadows still
+  crosses, its volume not yet worked out.
 - **Moving things**: `group.follow(PoseSource)`, `boolean pose(float partialTick, Matrix4d localToWorld)`, asked just
   before the pass, the group's lights given in the contraption's or plot's own coordinates; false hides the group, and
   so does a pose that throws, logged once for the group, so one mod's bug never stops the frame for the others. A
@@ -1011,7 +1018,13 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   the chunk, as a cluster worked out before it would lose none of its light and wait half a second to be again; and a
   cluster worked out while a chunk its light reaches lacked its light is worked out again, unrested, as that comes,
   and meanwhile keeps, in each such chunk it had the light of before, the light it showed there, so that chunk's light
-  is lowered from the frame the first grid holds it (since 24 November). Until that work, the sections whose light
+  is lowered from the frame the first grid holds it (since 24 November). A block a light lies in changing has the
+  blocks looked at again in the next frame, and a cluster worked out while the engine held less light at its own
+  blocks than they give off is worked out again, unrested, as the light round it changes (since 27 November): a lamp
+  a mod switches on, its light placed standing in just before its block's state reaches the client, gave off no light
+  as its blocks were looked at, so the light was drawn over the lamp's own light until half a second had passed since
+  that look (a white strip over five light blocks of level 12, placed a tick to three before them: up to 18 luma over
+  both its blocks' light alone and itself settled for 19 to 32 frames). Until that work, the sections whose light
   came round through the missing chunk are lowered too little, and a chunk changed while it was gone keeps its old
   light: a frame or three. A cluster whose blocks go out of range, the camera taken away, is kept with its light and
   how long its blocks had been

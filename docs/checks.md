@@ -4162,3 +4162,50 @@ The suites with the variant: on 1.21.11 NeoForge the stand-ins topic, `stand-in-
 on`; on 1.21.1 NeoForge with Sable the same, every check held (76), the log holding nothing against the shaders of
 Veil's or Luminel's own. In `stand-in-handover` each round's fading frames were all drawn by the fading variant (14 to
 15 on 1.21.11, 8 on 1.21.1) and every frame after by the stand-in shader.
+
+## A lamp switched back on, and a light standing in replaced in a tick, 27 Nov 2026
+
+A consumer's lamp, a light standing in over light blocks, the blocks put out and the light taken away, then both lit
+again in one tick, read 132 to 142 for seven ticks and then 111, where its blocks' light alone rose to 103; and a light
+standing in taken away with an equal one placed for the same blocks in the same tick read 22 to 32 over for a tick or
+two, with the cross-fade as without it.
+
+Traced frame by frame (a build not kept, the light's fade, its blocks' take-over and how often its cluster was worked
+out, beside `flicker`'s luma), on 1.21.11 NeoForge. Placed in the tick its blocks reach the client, or after it, the
+cluster came back at once, taken over as far as it was, and was worked out again the next frame with its light spread;
+the spot then crosses from the blocks' light the game draws to the light settled as it fades in, which for the jump
+check's red strip runs from 168 down to 108, its blocks' warm light the brighter. Placed before its blocks reach the
+client, as a lamp's block entity turns on before the block's state arrives, its blocks gave off no light as they were
+looked at, and nothing had them looked at again until half a second after that look: the light drawn plainly over the
+lamp's own light meanwhile. Replaced, the two lights crossed, and a light standing in shaded faded in whole, crossed by
+its fades weighed by reach, read both whole half each: 133 flat against 109 for the 13 frames of the fade.
+
+`stand-in-relit` places a white strip over five light blocks of level 12 one, two and three ticks before the blocks, and
+`stand-in-replaced` takes the jump check's red strip away and places an equal one in the same tick, four times; both
+read the spot past the run's end and beside it every frame: the frames of a round more than 5 luma over both the
+blocks' light alone and the strip settled, and off the strip settled, with the most over and under. Two plays each,
+in turn, a client each, on 1.21.11 NeoForge:
+
+| Code | `stand-in-relit` | `stand-in-replaced` |
+|---|---|---|
+| origin/main (0819d131) | 19 to 32 of about 150, 18.3 over, failed | 9 to 15 of about 100, 26.2 over, failed |
+| the blocks looked at again, the place and fade taken over | none, 3.0 over | none, 1.9 over, 2.2 under |
+
+On 1.21.1 NeoForge with Sable, the same in turn: origin/main 22 to 32 frames up to 26.7 over and 14 up to 25.5 over,
+failed; with the fixes none, 1.6 over at most, and none, 2.1 over and 3.2 under at most.
+
+The blocks the lights lie in are now looked at again in the next frame as one of them changes, and a cluster worked out
+while the engine held less light at its own blocks than they give off is worked out again, unrested, as the light
+round it changes (docs/plan.md 5, 27 November); a light placed just as one taken away takes over its place and fade,
+and our renderer its volumes and plane of the mask, so the two are drawn as one (docs/plan.md 3, 27 November). A light
+gaining or losing shadows still crosses, as the moving lights' test asks, its volume not yet worked out.
+
+The suites with both: on 1.21.11 NeoForge the stand-ins topic, the two new checks among it, `hand`, `particles` and
+`quiet`, every check held (78 readings), and the smoke checks held or were skipped, no pack in use; on 1.21.1 NeoForge
+with Sable the same, 77 held, the log holding nothing against the shaders, and `particles` failed once, white dust lit
+from behind +19 against its bar of 20. Played again twice with the fixes and twice at origin/main, in turn, it held
+each time, the dust +21 to +31 before the light and +24 to +26 behind it either way: its scatter, as before.
+`stand-in-handover` on 1.21.1 NeoForge read at most 0.6 under the lower of its ends at half the resolution and 0.5 at
+full, six rounds each; a consumer read 2.2 to 2.4 under on the first fade tick at half the resolution in two of four
+runs, which this scene does not show. Once, with the machine's load at 514, a settled frame of one round was drawn by
+another shader than the stand-in shader; six rounds played again at a load of 2 drew none so.

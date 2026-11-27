@@ -48,13 +48,15 @@ the build: change the example and its copy together, and the guide's prose with 
   range kept with its light and take-over, half a minute at most and the nearest up to 256 blocks, and taken over as
   far as it was from the frame it is back while the first grid reads its sections again, one worked out before a chunk
   its light reaches had its light worked out again as that comes, and one worked out again while a chunk lacks its
-  light keeping the light it showed there), whether each
+  light keeping the light it showed there, a block a light lies in lit again looked at in the next frame, and a cluster
+  worked out before its own blocks' light spread worked out again, unrested, as it spreads), whether each
   light is drawn and at what fade (the frame's own, worked out by the game's timer before the frame's lights are
-  chosen, as a mod's renderer asks), the moment after the lights as mods are told of it (in the order handed over,
-  one that throws dropped and its handle saying so, and none of its quads drawn, one removed no longer called, a quad
-  it left short taking no corner of the next mod's), mods' quads as drawn (back to front, a quad's corners together,
-  quads as far off in the order added, the cap still keeping the first added, the overlay quads among themselves), the
-  frame's pick of a backend
+  chosen, as a mod's renderer asks, a light placed just as one taken away taking over its place and fade, one placed
+  elsewhere, of another kind or reach, or facing otherwise fading in as the other fades out), the moment after the
+  lights as mods are told of it (in the order handed over, one that throws dropped and its handle saying so, and none of
+  its quads drawn, one removed no longer called, a quad it left short taking no corner of the next mod's), mods' quads
+  as drawn (back to front, a quad's corners together, quads as far off in the order added, the cap still keeping the
+  first added, the overlay quads among themselves), the frame's pick of a backend
   (made before the level, kept as the frame is drawn), leases, ranking (the best found without ranking them all, as a
   full sort ranks them), the screen from the projection the level is drawn through (its slopes, a light wholly past
   a side left out and none reaching in, a view rolled as a hurt camera tilts it and one bobbed) and the tiles laid
@@ -125,10 +127,10 @@ the build: change the example and its copy together, and the guide's prose with 
   them, kept a while once not drawn), worked out on workers (the same texel for texel as at once, work for a light that
   moved or went dropped and not counted, no more jobs in hand than the workers take, a light placed just as another
   taking a copy of its volume but working its own out once a block in its box changed, none working into the volume a
-  copy reads meanwhile, the mask marked in a copy that takes its place, emptied where the window moved meanwhile, a mask
-  job left unfinished as the volumes are cleared dropped before another marks the same copy, the copy of the grid a job
-  reads kept as copied), where they lie in their texture (shelves, reuse, growth) and the mask of where each light round
-  the camera may be shadowed (clear
+  copy reads meanwhile, a light taking over another's place taking its volume and plane over at once, the mask marked in
+  a copy that takes its place, emptied where the window moved meanwhile, a mask job left unfinished as the volumes are
+  cleared dropped before another marks the same copy, the copy of the grid a job reads kept as copied), where they lie
+  in their texture (shelves, reuse, growth) and the mask of where each light round the camera may be shadowed (clear
   only where every place reads all of the light, planes kept as lights come and go), where a backend whose shadows
   count a light's own block draws a strip from
   (`ClearOfBlocks`: half a block behind in the open or run into a corner, just short of a wall behind it, just before a
@@ -548,7 +550,16 @@ the build: change the example and its copy together, and the guide's prose with 
   shader's fading variant and each once it has by the stand-in shader, as `luminel:watch`'s `shader` says. Shaded at
   its fade, the light filling its blocks' share
   before it added, the hand-over dipped 3.6 to 4.5 under on 1.21.11 and 6.0 to 6.7 on 1.21.1, every round; origin/main,
-  its fade counted twice, read up to 7.4 over on 1.21.11 and 3.1 to 3.9 under on 1.21.1.
+  its fade counted twice, read up to 7.4 over on 1.21.11 and 3.1 to 3.9 under on 1.21.1. `stand-in-relit`: a white
+  strip of reach 12 standing in over five light blocks of level 12, the blocks and the strip taken away, then the
+  strip placed again one, two and three ticks before its blocks reach the client: every frame for 30 ticks the spot
+  past the run's end and beside it read no more than 5 luma over both the blocks' light alone and the strip settled
+  (3.0 at most on 1.21.11, 1.6 on 1.21.1); with the blocks looked at again only half a second after the strip came,
+  19 to 32 frames a round read up to 18 over (27 on 1.21.1), the strip drawn over its lamp's own light.
+  `stand-in-replaced`: the jump check's red strip taken away and an equal one placed in the same tick, four times,
+  every frame within 5 luma of the strip settled (1.9 over and 2.2 under at most on 1.21.11, 2.1 and 3.2 on 1.21.1);
+  crossed, as before a light placed just as one taken away took over its fade, 9 to 15 frames read up to 26 over, both
+  shaded whole half each.
   `stand-in-item`: a diamond sword in a frame over a run standing in, the item's
   blueness under white +22 to +28 against the wall's +24 to +32 and its green kept 0.47 to 0.50 under red against the
   wall's 0.46 to 0.49; drawn after the lights' first pass, as the game draws items on 1.21.1 and NeoForge's 1.21.11, it
@@ -946,11 +957,14 @@ the build: change the example and its copy together, and the guide's prose with 
   distance, ranked those in `Sight`
   first, by the frustum the game culled the level by, asked of the lights in reach alone, then by priority then
   contribution, the backend's maximum taken from a heap by `Ranking`, faded in and out over three ticks, only of the
-  kinds the backend draws, a drawn light of another kind dropped at once); a tick keyframes only the lights easing and
-  runs down only the groups leased; `RecentCost` what a frame's work cost of late, round a ring of frames, for the
-  status (the choice's, and the grids', the volumes' and the pass's as the renderer reports them); `MovedLight` a light
-  read at another place, as a light aboard a ship at its place in the plot; `LightKind` turns each kind of light into
-  the stretch backends draw, with a spot light's cone;
+  kinds the backend draws, a drawn light of another kind dropped at once, and a light placed just as one taken away,
+  of its kind, at its place with its facing, cone and reach, standing in and casting shadows alike, taking over its
+  place and fade, the one taken away dropped and named to backends as the one it took over, `DrawnLight.tookOver`, so
+  a light a mod takes away and places again as it was is drawn as one throughout); a tick keyframes only the lights
+  easing and runs down only the groups leased; `RecentCost` what a frame's work cost of late, round a ring of frames,
+  for the status (the choice's, and the grids', the volumes' and the pass's as the renderer reports them); `MovedLight`
+  a light read at another place, as a light aboard a ship at its place in the plot; `LightKind` turns each kind of light
+  into the stretch backends draw, with a spot light's cone;
   `Inspection` what the registry and the last frame's choice say of each light (`LightState`: drawn, or the one
   reason not, in `Selection`'s order) and each owner, read between frames from what they keep (the last frame's
   viewpoint, cap and kinds, each owner's lights set aside past its cap, refused past the most it may keep and cleared
@@ -1061,7 +1075,10 @@ the build: change the example and its copy together, and the guide's prose with 
   meanwhile, again when its blocks change, and when the game's light changes within 15 blocks of them or a chunk
   arrives there but then at most twice a second, its blocks looked at again in the next frame as a chunk holding one
   arrives with its light (`render/LightRules`, watched each frame, as the client takes a chunk's light after it), a
-  cluster worked out while a chunk its light reaches lacked its light worked out again, unrested, as that comes,
+  cluster worked out while a chunk its light reaches lacked its light worked out again, unrested, as that comes, and one
+  worked out while the engine held less light at its own blocks than they give off, a lamp lit again whose light has
+  yet to spread, worked out again, unrested, as the light round it changes, its blocks looked at again in the next
+  frame as one a light lies in changes, so a lamp lit just after its light is placed is stood in for at once,
   keeping meanwhile the light it showed in each such chunk it had the light of before, a cluster whose blocks go out
   of range kept with its light and how long they had been taken over, half a minute at most and the nearest the camera
   up to 256 blocks in all, so that back in range it stands in at once,
@@ -1142,12 +1159,13 @@ the build: change the example and its copy together, and the guide's prose with 
   nearest face of its box that leads out; and
   `render/VisibilityVolumes` the volumes a renderer keeps (by the `DrawnLight` object, which stays the same while a
   light is placed, a light placed just as another is or was lately, at the same place with the same reach and facing,
-  taking a copy of that one's volume while no section of its box has changed), worked out again only as a light moves an
-  eighth of a block or a block in its box changes, by `render/Workers`, the client's worker threads, a job a volume into
-  a spare of its own while the last stays shown, from a copy of the sections of the grid its box touches
-  (`render/OccupancyCopy`, read as the grid itself is through `render/OccupancyView`), at most 16 jobs a worker in hand,
-  handed over in the order the volumes are due and dropped once their light moved on, went or its grid was replaced,
-  packed into one RGBA8 texture by `render/VisibilityAtlas`, with each light's entry for the
+  taking a copy of that one's volume while no section of its box has changed, and one taking over another's place,
+  `DrawnLight.tookOver`, taking over its volumes and its plane of the mask as they stand), worked out again only as a
+  light moves an eighth of a block or a block in its box changes, by `render/Workers`, the client's worker threads, a
+  job a volume into a spare of its own while the last stays shown, from a copy of the sections of the grid its box
+  touches (`render/OccupancyCopy`, read as the grid itself is through `render/OccupancyView`), at most 16 jobs a worker
+  in hand, handed over in the order the volumes are due and dropped once their light moved on, went or its grid was
+  replaced, packed into one RGBA8 texture by `render/VisibilityAtlas`, with each light's entry for the
   shader, and `render/ShadowMask`, in the same texture, a bit for each of the first 32 lights reaching round the
   camera at each block of a window of 64 by 32 by 64 round it, set where that light may be shadowed, so that a pixel
   reads one texel and then only those lights' entries and volumes (a light's plane marked from its volume once that
