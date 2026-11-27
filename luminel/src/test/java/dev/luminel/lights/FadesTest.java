@@ -70,7 +70,7 @@ class FadesTest {
         assertTrue(before.fade() < 1F, "the first fading in still");
         assertEquals(before.fade() + 1F / 6, drawn.get(0).fade(), CLOSE, "fading in on from where the first was");
         assertSame(before, drawn.get(0).tookOver());
-        assertEquals(0xFF0000, drawn.get(0).colour(), "in its own colour");
+        assertEquals(0xFFFFFF, drawn.get(0).colour(), "in the first's colour until the tick eases it to its own");
         assertEquals(drawn.get(0).fade(), again.shown(), CLOSE, "shown as far as the first was");
         assertNull(TestEngine.tickAndFrame(registry, 8).get(0).tookOver(), "for that frame alone");
         assertEquals(blocks, registry.standInVersion(), "the same block stood in for throughout");

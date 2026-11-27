@@ -99,7 +99,7 @@ public final class LightRegistry implements LightEngine {
      * the client is in.
      */
     public LightRegistry(Ships ships, DoubleSupplier partialTick, Supplier<?> level) {
-        selection = new Selection(ships);
+        selection = new Selection(ships, this::easeOn);
         this.ships = ships;
         this.partialTick = partialTick;
         this.level = level;
@@ -181,11 +181,18 @@ public final class LightRegistry implements LightEngine {
 
     /** Gives a placed light a new value, noting it as easing if its colour or intensity is on its way. */
     private void set(PlacedLight placed, Light light) {
-        if (placed.set(light) && !placed.easing) {
+        if (placed.set(light)) {
+            easeOn(placed);
+        }
+        standIn(placed);
+    }
+
+    /** Notes a light as easing, for the ticks to keyframe until its colour and intensity are as set. */
+    private void easeOn(PlacedLight placed) {
+        if (!placed.easing) {
             placed.easing = true;
             easing.add(placed);
         }
-        standIn(placed);
     }
 
     /** Places a flash in the group, among its flashes, timed from the first frame that draws it. */

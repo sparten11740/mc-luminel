@@ -14,8 +14,9 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Lights changing smoothly between ticks: the colour and intensity last set in a tick are its keyframe, each frame
- * easing from the one before by its partial tick; place and reach are never eased, the cap ranks lights as set, and a
- * group not smooth, or turned so, draws each light as set.
+ * easing from the one before by its partial tick; place and reach are never eased, the cap ranks lights as set, a
+ * group not smooth, or turned so, draws each light as set, and a light placed just as one taken away eases from that
+ * one's colour as a set on it would.
  */
 class SmoothTest {
     /** How close two intensities must be to count as the same. */
@@ -128,6 +129,27 @@ class SmoothTest {
         assertDrawn(RED, 1F, frame(0.5F), "the change waits for the tick's keyframe");
         registry.tick();
         assertDrawn(HALF_RED_HALF_BLUE, 1F, frame(0.5F), "eased");
+    }
+
+    @Test
+    void aLightPlacedJustAsOneTakenAwayEasesFromItsColourAsASetWould() {
+        lamp.remove();
+        lamps.add(PointLight.at(1, 0, 0).colour(BLUE).intensity(0.5F));
+        assertDrawn(RED, 1F, frame(0.5F), "the one taken away's colour, before the tick's keyframe");
+        registry.tick();
+        assertDrawn(RED, 1F, frame(0F), "the keyframe before, as the tick begins");
+        assertDrawn(HALF_RED_HALF_BLUE, 0.75F, frame(0.5F), "half way through the tick");
+        assertDrawn(BLUE, 0.5F, frame(1F), "its own, as the tick ends");
+        registry.tick();
+        assertDrawn(BLUE, 0.5F, frame(0.5F), "nothing more to ease");
+    }
+
+    @Test
+    void aLightPlacedJustAsOneTakenAwayInAGroupNotSmoothIsDrawnAsSet() {
+        lamps.smooth(false);
+        lamp.remove();
+        lamps.add(PointLight.at(1, 0, 0).colour(BLUE).intensity(0.5F));
+        assertDrawn(BLUE, 0.5F, frame(0F), "the next frame, no tick passed");
     }
 
     /** The segment drawn at that partial tick, seen from the origin. */

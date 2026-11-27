@@ -169,6 +169,25 @@ final class PlacedLight implements DrawnLight {
             && toIntensity == light.intensity();
     }
 
+    /**
+     * In a smooth group, takes on the keyframes of the light whose place it took over, so that its colour and intensity
+     * ease from that one's to its own as a set on that one would have them, drawn this frame {@code partialTick} of the
+     * way; whether they are on their way. Out of a smooth group it is drawn as set, as a set would have it.
+     */
+    boolean easeOnFrom(PlacedLight gone, float partialTick) {
+        if (!group.smooth) {
+            return false;
+        }
+        fromColour = gone.fromColour;
+        fromEndColour = gone.fromEndColour;
+        fromIntensity = gone.fromIntensity;
+        toColour = gone.toColour;
+        toEndColour = gone.toEndColour;
+        toIntensity = gone.toIntensity;
+        ease(partialTick);
+        return !steady();
+    }
+
     /** Draws the colours and intensity as last set from now on, with nothing to ease from, as out of a smooth group. */
     void snap() {
         fromColour = toColour = colour = light.colour();
