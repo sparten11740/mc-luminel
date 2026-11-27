@@ -21,9 +21,11 @@
 // a setup of tools/renderers.mjs (sodium, iris:<pack>, ...) and --mods with other mods it pins (sable, create, veil),
 // put into the run folder for the run and taken out once the client has closed; --graphics sets fabulous (Fabulous
 // graphics, 26.3's improved transparency) or vulkan in the run's options.txt likewise, where every run holds off the
-// game's frame cap for a window no one plays. --shots keeps a screenshot of each lit scene in a folder. The checks
-// play in a fresh flat world, deleted once every check held. The exit code is 0 when every check held or was skipped,
-// 1 when one failed, and 2 when a game could not be started or reached.
+// game's frame cap for a window no one plays, and on NeoForge the early loading window, which hangs on a dialog while
+// the display sleeps. --shots keeps a screenshot of each lit scene in a folder. The checks play in a fresh flat world,
+// deleted once every check held. The exit code is 0 when every check held or was skipped, 1 when one failed, and 2
+// when a game could not be started or reached; a client the run started is quit, or else its Gradle run interrupted
+// and ended, once it cannot be reached or the run is stopped.
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
 import { basename, resolve } from "node:path";
@@ -136,10 +138,14 @@ const WORLD = "luminel-test";
 // How long a client may take to start, and to close once told to quit, in seconds.
 const START_SECONDS = 600;
 const QUIT_SECONDS = 60;
+// How long the process tree of a client's Gradle run may take to end at each signal before the next, in seconds.
+const KILL_SECONDS = 15;
 // How long a backend the run holds may take to draw once the world is joined, in seconds: Veil's draws ten seconds in.
 const HELD_SECONDS = 20;
 // Midnight in ticks, and what 26.3 answers when the clock shows it already.
 const MIDNIGHT = 18000;
+// The signals that stop a run, as a timeout or Ctrl-C sends them, which stop the client it started too.
+const STOPPING_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"];
 const ALREADY_SET = "is already set to";
 
 /** The nodes Blockpilot has a jar for: those marked `blockpilot=true` in their gradle.properties. */
@@ -153,11 +159,11 @@ function alive(pid) {
   return stdout === null || (stdout.trim() !== "" && !stdout.trim().startsWith("Z"));
 }
 
-/** Starts a node's dev client with Blockpilot, as its Gradle properties ask, unless one answers; whether it did. */
-function reachGame(node, clientProperties) {
-  if (answers(node)) {
-    return false;
-  }
+/**
+ * Starts a node's dev client with Blockpilot, as its Gradle properties ask: what was started, by the Gradle process it
+ * spawned, whose process tree alone the run ever stops.
+ */
+function startClient(node, clientProperties) {
   console.log(`  starting ${node}'s dev client`);
   if (process.platform === "darwin") {
     // A window cannot open with the display asleep.
@@ -166,6 +172,12 @@ function reachGame(node, clientProperties) {
   const gradle = spawn("./gradlew", [`:luminel:${node}:runClient`, ...clientProperties, "--console=plain"],
     { cwd: ROOT, detached: true, stdio: "ignore" });
   gradle.unref();
+  return { node, gradle, spawned: new Set(), reached: false };
+}
+
+/** Waits until a client started answers Blockpilot, at most START_SECONDS, noting that it was reached. */
+function awaitClient(client) {
+  const { node, gradle } = client;
   const deadline = Date.now() + START_SECONDS * 1000;
   while (Date.now() < deadline) {
     spawnSync("sleep", ["5"]);
@@ -176,10 +188,71 @@ function reachGame(node, clientProperties) {
     const ready = existsSync(launcher(node))
       && spawnSync(launcher(node), ["--json", "--wait-ready", "5", "status"], { encoding: "utf8" }).status === 0;
     if (ready) {
-      return true;
+      client.reached = true;
+      return;
     }
   }
   throw new GameGone(`${node}'s dev client did not come up within ${START_SECONDS} s`);
+}
+
+/** The process a pid names and its descendants, by their parents as ps lists them now; none once it has gone. */
+function processTree(root) {
+  const { stdout } = spawnSync("ps", ["-ax", "-o", "pid=,ppid="], { encoding: "utf8" });
+  const rows = (stdout ?? "").trim().split("\n").map((line) => line.trim().split(/\s+/).map(Number));
+  const tree = rows.some(([pid]) => pid === root) ? [root] : [];
+  for (let at = 0; at < tree.length; at++) {
+    rows.filter(([, parent]) => parent === tree[at]).forEach(([pid]) => tree.push(pid));
+  }
+  return tree;
+}
+
+/**
+ * The processes of a client started that still run: the Gradle process the run spawned and every descendant of it
+ * seen so far, kept once seen, as one orphaned by its parent's end is no longer found by the tree.
+ */
+function stillRunning(client) {
+  processTree(client.gradle.pid).forEach((pid) => client.spawned.add(pid));
+  return [...client.spawned].filter(alive);
+}
+
+/** Waits at most so many seconds for a client started to close; whether it has. */
+function closedWithin(client, seconds) {
+  const deadline = Date.now() + seconds * 1000;
+  while (stillRunning(client).length && Date.now() < deadline) {
+    spawnSync("sleep", ["1"]);
+  }
+  return stillRunning(client).length === 0;
+}
+
+/** Sends a signal to a process, which may have gone already. */
+function signal(pid, name) {
+  try {
+    process.kill(pid, name);
+  } catch {
+    // Gone already.
+  }
+}
+
+/**
+ * Stops a client this run started that it could not reach, or as the run is stopped: asks it to quit where it answered
+ * this run, else interrupts the Gradle run spawned, which cancels the build and so ends the game Gradle forked, then
+ * ends and kills what is left of that process tree, KILL_SECONDS apart. Nothing outside the tree is touched, so another
+ * client, of the same node and checkout or not, keeps running.
+ */
+function stopClient(client) {
+  if (client.reached && answers(client.node)) {
+    closeGame(client.node);
+    if (closedWithin(client, QUIT_SECONDS)) {
+      return;
+    }
+  }
+  console.error(`  stopping ${client.node}'s dev client, which this run started`);
+  for (const name of ["SIGINT", "SIGTERM", "SIGKILL"]) {
+    stillRunning(client).forEach((pid) => signal(pid, name));
+    if (closedWithin(client, KILL_SECONDS)) {
+      return;
+    }
+  }
 }
 
 /**
@@ -347,17 +420,33 @@ function finishRun(node, kept) {
   clearRenderer(node);
 }
 
-/** Plays the checks chosen on one node, starting its client if need be and closing it again unless kept. */
+/**
+ * Plays the checks chosen on one node, starting its client if need be and closing it again unless kept; a client it
+ * started but cannot reach, or that the run is stopped beside, it stops.
+ */
 async function playNode(node, chosen, clientProperties, keep, backend) {
   console.log(`\n${node}${plainRun() ? "" : ` under ${runSetup()}`}`);
   let prepared = false;
-  let started = false;
+  let started = null;
   let reached = true;
   const failedBefore = failures.length;
   const skippedBefore = skipped.length;
+  const stopOnSignal = () => {
+    if (started) {
+      stopClient(started);
+    }
+    if (prepared) {
+      clearRenderer(node);
+    }
+    process.exit(2);
+  };
+  STOPPING_SIGNALS.forEach((signal) => process.on(signal, stopOnSignal));
   try {
     prepared = await prepareRun(node);
-    started = reachGame(node, clientProperties);
+    if (!answers(node)) {
+      started = startClient(node, clientProperties);
+      awaitClient(started);
+    }
     const startedAt = freshWorld(node);
     graphicsOn(node);
     awaitHeld(node, backend);
@@ -371,17 +460,20 @@ async function playNode(node, chosen, clientProperties, keep, backend) {
       expect(false, "the test world is made ready for the checks", error.message);
     }
   }
+  STOPPING_SIGNALS.forEach((signal) => process.off(signal, stopOnSignal));
   for (let failed = failedBefore; failed < failures.length; failed++) {
     failures[failed] = `${node}: ${failures[failed]}`;
   }
   for (let passed = skippedBefore; passed < skipped.length; passed++) {
     skipped[passed] = `${node}: ${skipped[passed]}`;
   }
-  if (started && !keep) {
+  if (started && !reached) {
+    stopClient(started);
+  } else if (started && !keep) {
     closeGame(node);
   }
   if (prepared) {
-    finishRun(node, started && keep);
+    finishRun(node, Boolean(started) && reached && keep);
   }
   return reached;
 }

@@ -27,6 +27,8 @@ const USER_AGENT = "luminel-tools/renderers.mjs (github.com/sparten11740/mc-lumi
 const MANIFEST = "renderers.json";
 // NeoForge's development validation layer, which crashes Sodium.
 const VALIDATION_LAYER = "enableB3DValidationLayer";
+// NeoForge's early loading window, which finds no monitor while the display sleeps and hangs on a dialog.
+const EARLY_WINDOW = "earlyWindowControl";
 // The options every play run sets in options.txt: the game's cap on frames while no one plays the window (30 a second
 // after a minute without real input, 10 after ten) held off, so a long run's frames come as its first did.
 const PLAY_OPTIONS = { inactivityFpsLimit: '"minimized"' };
@@ -347,13 +349,12 @@ function withOptions(file, graphics) {
   return `${[...kept, ...Object.entries(set).map(([key, value]) => `${key}:${value}`)].join("\n")}\n`;
 }
 
-/** NeoForge's client settings with the validation layer off; the one line when there are none yet. */
-function withoutValidationLayer(file) {
+/** A NeoForge settings file with a switch of its off; the one line when there are none yet. */
+function switchedOff(file, key) {
   if (!existsSync(file)) {
-    return `${VALIDATION_LAYER} = false\n`;
+    return `${key} = false\n`;
   }
-  return readFileSync(file, "utf8").replace(new RegExp(`^${VALIDATION_LAYER} = true$`, "m"),
-    `${VALIDATION_LAYER} = false`);
+  return readFileSync(file, "utf8").replace(new RegExp(`^${key} = true$`, "m"), `${key} = false`);
 }
 
 /** A mod's file for a run: a pinned build checked against Modrinth, or a jar built here. */
@@ -444,7 +445,11 @@ export async function prepareRenderer(node, setup, others = [], graphics = []) {
   }
   if (setup && loaderOf(node) === "neoforge") {
     const settings = join(run, "config", "neoforge-client.toml");
-    changeSetting(node, manifest, settings, withoutValidationLayer(settings));
+    changeSetting(node, manifest, settings, switchedOff(settings, VALIDATION_LAYER));
+  }
+  if (loaderOf(node) === "neoforge") {
+    const loading = join(run, "config", "fml.toml");
+    changeSetting(node, manifest, loading, switchedOff(loading, EARLY_WINDOW));
   }
   const options = join(run, "options.txt");
   changeSetting(node, manifest, options, withOptions(options, graphics));

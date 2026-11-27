@@ -753,7 +753,12 @@ the build: change the example and its copy together, and the guide's prose with 
   a comma between them. The run sets them in its `options.txt`, put back with the rest once the client has closed,
   and refuses to play where the status's `shader_transparency` does not say Fabulous is on. Every run sets
   `inactivityFpsLimit:"minimized"` there too, put back likewise, so the game's cap on frames for a window no one plays
-  (30 a second after a minute without real input, 10 after ten) never slows a long run.
+  (30 a second after a minute without real input, 10 after ten) never slows a long run, and on NeoForge
+  `earlyWindowControl = false` in `config/fml.toml`, as the early loading window finds no monitor while the display
+  sleeps and hangs on a dialog. A client the run started is quit where it answered, else the Gradle run it spawned is
+  interrupted, which cancels the build and the game Gradle forked, then ended and killed, that process tree alone,
+  once the game cannot be reached (exit 2) or the run is stopped by a signal, as a timeout sends; never anything
+  matched by name or folder, so another client of the same node, in the same checkout or not, keeps running.
 - `--renderer <setup>` plays under a renderer or shader pack as players run them: `sodium`, `embeddium` (1.21.1
   NeoForge), `iris`, Iris with its shaders off, or `iris:<pack>` with `complementary`, `bsl`, `photon`, `sildurs` or
   `makeup`, or `luminel-test`, the test pack kept in `testpacks/luminel-test` (CC0): vanilla-like lighting with
