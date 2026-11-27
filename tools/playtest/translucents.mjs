@@ -4,7 +4,6 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { must, mustAll, send } from "../blockpilot.mjs";
-import { minecraftAtLeast } from "../nodes.mjs";
 import { loadingResources, testPackFolder, writePackMeta } from "./light-files.mjs";
 import {
   addLight, CAMERA_HEIGHT, change, faceTheWall, FACE_CAMERA_HIGH, fillBlocks, layPad, LIT, litShare, onFace, onPad,
@@ -12,7 +11,7 @@ import {
   wallBlocks,
 } from "./pad.mjs";
 import { plainPng } from "./shading.mjs";
-import { expect, skip } from "./run.mjs";
+import { expect } from "./run.mjs";
 
 // A block of white stained glass a sticky piston pushes east, held as its push begins by freezing the game's ticks in
 // the tick the piston is powered: the piston's place west of the pad's centre, the light's height and how far south
@@ -103,8 +102,6 @@ const STILL_WATER_PACK = "luminel-still-water";
 const STILL_WATER_DESCRIPTION = "Luminel's play tests: water of one plain frame";
 const STILL_WATER_SIDE = 16;
 const STILL_WATER_TEXEL = [176, 176, 176, 180];
-// The version from which the second pass stays at full resolution, a line by water's near edge lost at half.
-const TRANSLUCENTS_AT_FULL_FROM = "26.2";
 
 function checkGlass(node, start) {
   const centre = layPad(node, start);
@@ -397,10 +394,6 @@ function halfPicture(node, steps) {
  * its plane and the world behind it too.
  */
 function checkTranslucentHalf(node, start) {
-  if (minecraftAtLeast(node, TRANSLUCENTS_AT_FULL_FROM)) {
-    skip("translucent-half", `from ${TRANSLUCENTS_AT_FULL_FROM} the second pass is shaded at full resolution`);
-    return;
-  }
   const centre = layPad(node, start);
   const blocks = halfBlocks(centre);
   const pack = testPackFolder(node, STILL_WATER_PACK, STILL_WATER_DESCRIPTION);
