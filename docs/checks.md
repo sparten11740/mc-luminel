@@ -4059,3 +4059,59 @@ not played here: the corner and eye scenes cost the pass at most 2.5 ms at 3400 
 the reach sums in a walk of their own with each frame choosing between the two ways (by whether its lights standing in
 reach as far as their blocks' light, as at reach 12 over blocks of level 12, where it took 0.86 of the pass), which was
 not built; an exact form of the tiles drawn by the sky path, which was not built.
+
+## A strip standing in, back from a jump while it fades in, 27 Nov 2026
+
+`stand-in-jump` failed on 1.21.1 NeoForge about half the plays on origin/main (3 of 6 in a series on 26 November),
+always on the first tick back from the jump away: beside the run 176 to 178 red against 169 to 173 alone and settled.
+In the plays logged that night, origin/main's and a branch's alike, 9 of 12 returns away drew the pad one tick in, and
+each read the end 154 to 156, 100 to 101, 124 (alone 153 141 141, settled 153 79 113): green two thirds of the way
+from its blocks' light to the strip's, red over both. Here, on origin/main (f91694e1) in fresh clients, with and
+without Sable, 34 returns away drew the pad 2 to 5 ticks in, the strip faded in by then, and every one held, as did
+the 8 of the series below.
+
+A build not kept traced each frame for 400 frames after a jump: the strip's fade and share, how far its blocks were
+taken over, whether the frame drew with the second texture, the clusters, and both textures' bytes at the two spots
+against the level's light, with the chunks, light and reads round the pad; beside it the check's readings tick by
+tick and `luminel:watch`'s frames. Every return, up, away and 300 straight up, drew the pad only with its cluster back,
+its blocks taken over (1.00), the frame handed the second texture, which held 0 at both spots where the first held 10
+and 11 as the level did. Taken 300 up, past the view distance, the strip faded out while the pad's chunks stayed, and
+back it was drawn from the first frame as the strip faded in, 0.06 to 1 over three ticks, its share following its fade:
+the spot beside read 177 to 178 red at a fade of about two thirds and 175 to 177 at nine tenths, the end then 155 to
+156, 97 to 100, 122 to 124, the away failure's reading, then 167 settled. Removing the settled strip read alike
+through its fade out, eight times in two clients: beside 175 to 179 red at a third and two thirds against 167 to 170
+settled and 168 to 171 alone, the end 154 to 157 against 152 to 154 and 151 to 153.
+
+What a light standing in replaces of its blocks' game light was reckoned from its colour as written, which carries its
+fade, times its share, which carries it again: it took out its fade squared and gave back its fade of its own.
+Counted once (docs/plan.md 5, 27 November), the shader's pins put a red light at every tenth of its fade within 0.74 of
+a byte of its blocks' light and itself settled, against 18 over before.
+
+The jump up 300 is now part of the check, which reads the strip mid-fade every play where the away jump did only when
+the pad's chunks came back within a tick. Eight plays each, in turn, a client each, 1.21.1 NeoForge, the branch's check
+and harness, origin/main's stand-in includes (0e12f174) against the branch's:
+
+| Jump | origin/main | branch |
+|---|---|---|
+| up 87, south 50 | 8 held | 8 held |
+| away 300 east, the pad drawn 3 to 4 ticks in | 8 held | 8 held |
+| up 300, the pad drawn as the strip fades in from 0.35 to 0.43 | 1 held, 7 failed: beside 176 to 179 against 168 to 171 settled, 171 alone | 8 held: beside 169 to 173 against 169 to 171 settled, 169 to 173 alone |
+
+The one play of origin/main that held read 176 beside, its references' most 171 alone. On the branch the first tick
+back still reads up to 3 redder beside the run than both (173 against 170), which the pins' model does not show and
+which was not traced further. The walk in held in all 16 plays (red 4 under to 2 over the most of alone and settled).
+
+The branch's suites, each a client of its own: on 1.21.11 NeoForge the stand-ins topic, `hand`, `particles` and
+`quiet`, every check held (75 readings), the jump up 300 reading the strip back at a fade of 0.38 and beside the run
+176 then 175 red against 177 alone and settled; its most, 181, came 23 to 35 ticks on, both spots rising 5 together as
+the game's block light flickered, long after the fade. On 1.21.1 NeoForge with Sable the same, every one held but the
+dust of `particles` (+19 against its 20, from behind +29), which reads no light standing in and sits on its bar there,
+as on 24 November: 74 readings, `quiet` among them, its log holding nothing against the shaders of Veil's or Luminel's
+own. Played again alone there, two plays each in turn, `particles` held at origin/main and on the branch alike (dust
++24 to +26, from behind +20 to +27; the smoke beside the strip standing in red share 0.443 to 0.447 against 0.403 lit
+plainly).
+
+A consumer mod's own jump check (a light-blue run, the player teleported 300 east and back, 24 November) read the floor
+beside the run 34 to 40 blue over the mean of red and green on its first tick drawn back (once 48) against 51 settled,
+as a light half faded in would, then dipping to 38 or 39 again about ten ticks on and settled from about the
+fourteenth: the first is this; the dip was not reproduced here and is not explained.

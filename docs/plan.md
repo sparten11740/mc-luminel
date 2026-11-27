@@ -1104,6 +1104,17 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
 
   of what it lifts it at full (`stand-in-dim`).
 
+  A light standing in counts its fade once in what it takes out (27 November 2026, every tree). What it replaces of
+  its blocks' game light was reckoned from its colour as written, which carries its fade, times its share, which
+  carries it again (`luminelStandInUndimmed`), so while it faded it took out its fade squared of that light and gave
+  back its fade of its own: a red strip over light blocks of level 12 read up to 9 redder beside it than both its
+  blocks' light alone and itself settled, half way through its three ticks. That was the flash back from a jump
+  whose return drew the pad before the strip had faded in again (`stand-in-jump`), and it showed through every fade of
+  a light taken over, its removal among them. Its colour is now taken to full strength and faded in whole there, so
+  the share alone carries the fade, as the 17 November change meant; particles and the hand, which share it, alike.
+  A light whose blocks are still being taken over (150 ms from the frame the second texture holds them) still gives
+  back more than it takes out until it is done, as it fades in over their warm light by design.
+
   A segment whose colour runs (20 November 2026) is packed in the light's four vec4s as they were, as a fifth would
   make the lights' block 20 KB at 256 lights, past the 16 KB every GPU allows. Its colour holds the brighter end's
   colour (by its brightest channel), and its second w, a cone's cosine no segment uses, the other end's bytes against
