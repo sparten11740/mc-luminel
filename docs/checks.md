@@ -3860,3 +3860,202 @@ row's place, 108 to 120 pixels or 398 to 407 with the row. Painted by the compos
 summed kept pixels of no light, the rim's kept pixel counting as if lit, where the composite's own test lets that pixel
 go; reading the volumes at an explicit level, in case a pixel beside one let go took a level from nothing, read 889
 pixels apart as before. The cause was not found, so from 26.2 the second pass stays at full and the check skips there.
+
+## The stand-in sums trimmed, 26 Nov 2026
+
+What the stand-in work costs on the floor of loose strips (25 November) and what of it can go to the bit (docs/plan.md
+5, "A light past its reach costs a stand-in pixel its distance alone", "What the stand-in sums keep" and "Tiles holding
+no light standing in, drawn by the sky path: built, not kept"). Profiled as the floor's own scan was: scratch include
+files, each with one part of the light shader changed, copied over the dev client's resources and loaded again in turn
+(`luminel:packs reload`), each reading 32 s untimed, the status, 22 s of timed frames, the status again, a reading of
+origin/main's own files (496d5e4e) between every two or three, at the dev window (1708 by 960), shaded at full, this
+Mac's OpenGL, vsync off and `maxFps` 260, each client alone behind the shared lock. The pass, ms, and against
+origin/main's readings either side:
+
+| Left out | 1.21.11, floor at reach 6 | at reach 12 | 1.21.1, reach 6 | reach 12 |
+|---|---|---|---|---|
+| none, origin/main | 11.39 to 11.51 | 26.33 to 26.61 | 11.72 to 11.74 | 27.55 to 27.96 |
+| the reach of the lights standing in | 7.81 (0.68) | 18.08 (0.68) | 8.72 (0.74) | 20.03 (0.72) |
+| the colour of a light standing in and its direct sum | 9.72 (0.85) | 22.57 (0.85) | 10.16 (0.87) | 23.82 (0.86) |
+| the look for a light's own block | 10.72 (0.93) | 25.15 (0.95) | | |
+| a light's own share, strength, hue and likeness to the game light, as if free | 11.38 (0.99) | 26.30 (0.99) | | |
+| none, a light past its reach let go (as landed) | 9.50, 9.54 (0.83) | 22.27, 22.54 (0.84, 0.85) | 9.73 (0.83) | 23.11 (0.84) |
+| that, its reach left out | 7.58 (0.80 of it) | 17.30 (0.78) | 7.80 (0.80) | 18.14 (0.78) |
+| that, its colour and direct sum left out | 8.34 (0.88 of it) | 19.60 (0.88) | 8.56 (0.88) | 20.44 (0.88) |
+
+So on origin/main a floor pixel's reach sums took a quarter to a third of the pass, the stand-in colour with the direct
+sum a seventh, its look for a light's own block a fifteenth to a twentieth, and a light's own constants, its share,
+strength, hue and how far that is the game light's, nothing a uniform block holding them could save (0.99 left out, an
+upper bound). Diagnostic shaders painting each lit pixel showed where the reach sums are read at all, a pixel's leftover
+recoloured: 80% of the floor's at reach 6, 20% at reach 12, 77% of the hall's and 41% of the strip room's; a floor pixel
+asks 3.3 times whether a light lies in its block.
+
+The candidates, each against origin/main's readings either side in the same client:
+
+| Against origin/main | 1.21.11 floor, reach 6 | reach 12 | hall | strip room | 1.21.1 floor, reach 6 | reach 12 | hall | strip room |
+|---|---|---|---|---|---|---|---|---|
+| a light past its reach let go (kept) | 0.83, 0.84 | 0.84, 0.85 | 0.90 | 0.93 | 0.83 | 0.84 | 0.89 | 0.93 |
+| the reach in a walk of its own | 1.06 | 0.80 | | | | | | |
+| both | 0.97 to 0.99 | 0.72 | 0.98 | 0.87 | 1.01 | 0.79 | 1.08 | 0.93 |
+| the face's block found once a pixel | 0.99 | 1.00 | | | | | | |
+| that and the first | 0.90 | 0.84 | 0.89 | 0.93 | | | | |
+| the first, a light's reach summed before its colour | 0.84 | 0.87 | | | | | | |
+| the first, the view's matrix read again for the look | 0.83 | 0.84 | | | | | | |
+
+Kept: a light past its reach costs its distance alone, a sixth off the floor on both trees. Not kept: the reach sums in
+a walk of their own over the lights standing in, only where a pixel's leftover is recoloured, which pays where few are
+(the floor at reach 12, the strip room) and costs where most are (the floor at reach 6, the hall), on 1.21.1 more, the
+second walk dearer than the sums it spares; the face's block found once a pixel for the look for a light's own block,
+0.99 alone and 0.99 to 1.08 of the first beside it; a light's reach summed before its colour, or the view's matrix read
+again for the look, within 3% of the first either way.
+
+Tiles holding no light standing in, drawn by the sky path (local branch `standin-tiles-wip`), timed in one client of
+that branch with `luminel:standintiles` on and off in turn (on, off, off, on), each reading as above: the wide mixed
+pad, 256 points of `luminel:grid 256 4 8` on a white pad at midnight seen from 20 up with four strips standing in over
+light blocks of level 12 at one corner of the view (99 of the 576 tiles holding them; 16% of the lit pixels shaded by
+the stand-in shader, as a scratch shader painting them showed), at the dev window and at 3400 by 1964, where half the
+resolution is drawn; and the hall, whose tiles all hold a light standing in, drawn whole either way. The pass, ms, each
+reading:
+
+| | 1.21.11 whole | apart | apart against whole | 1.21.1 whole | apart | apart against whole |
+|---|---|---|---|---|---|---|
+| 1708 by 960, mixed pad | 5.70, 5.74 | 4.67, 4.99 | 0.84 | 5.60, 5.60 | 4.83, 4.81 | 0.86 |
+| 3400 by 1964, mixed pad | 7.14, 7.16 | 6.06, 6.07 | 0.85 | 6.96, 6.95 | 5.77, 5.78 | 0.83 |
+| 1708 by 960, hall (whole either way) | 5.98, 5.97 | 5.98, 5.97 | 1.00 | 5.79, 5.80 | 5.81, 5.80 | 1.00 |
+
+Before it the mixed pad's pass took 5.94 and 5.97 ms on 1.21.11 with the strips standing in and 3.99 with them told not
+to, the sky path drawing the frame: the stand-in shader cost every pixel half as much again. Its first form had the
+stand-in shader let the sky path's pixels go by its tile's set (`discard`), which hung this Mac's GPU on 1.21.11 at the
+first frame drawn so (`kIOGPUCommandBufferCallbackErrorHang`, the client aborting), with a texture barrier between the
+two draws and without, the scene read in place and from a copy; 1.21.1 never did (timed so above). In a client of its
+own each on 1.21.11, the mixed pad drawn whole held (5.51 ms), as did the stand-in shader drawing every pixel and the
+sky path none (5.56) and the stand-in shader every pixel and the sky path its own (4.57), but the stand-in shader
+letting the sky path's go hung it, the sky path drawing none. Written back as they were instead, drawn first, with the
+sky path after it letting the stand-in shader's go and both reading a copy of the scene, it held (1.21.11, timed so
+above), and its play check held at full resolution on both trees, its frames none apart; but at half the resolution on
+1.21.11 it read 3 pixels 1 apart, under the moon and in the dark, and the mixed pad, its flicker frozen, 6 of 1,639,680
+(none at full resolution, none on 1.21.1): not at tiles' edges (0.03 to 12.5 pixels from one) but deep in the sky
+path's, where the two shaders, compiled apart, work a pixel out to a different last bit, which the 16-bit target of half
+the resolution keeps. So it moves the picture and is not kept.
+
+Eight strips standing in over light blocks of level 12 in one corner of the view, at reach 6, nothing else lit: seen
+from 20 up over the pad (the corner scene), and from eye height three blocks off the nearest, looking across the pad so
+the strips lie low in one corner and most of the screen is pad and sky far off (the eye scene). On that branch, in the
+same client, 1.21.11:
+
+| | 1708 by 960, held whole | as players have it | 3400 by 1964, held whole | as players have it | tiles taking the sky path |
+|---|---|---|---|---|---|
+| corner scene | 0.74, 0.77 | 0.85, 0.87 | 1.04, 1.03 | 1.04, 1.06 | none of 576 |
+| eye scene | 1.60, 1.62 | 1.63, 1.69 | 2.44, 2.45 | 2.46, 2.44 | none of 576 |
+
+and at 3400 by 1964, the strips standing in against told not to (the sky path): the corner scene 1.04 against 0.78 ms
+(519 against 607 frames a second), the eye scene 2.46 against 1.77 (278 against 346). In neither does a tile take the
+sky path: seen from above, no light reaching round the camera, the quad and its 576 tiles cover only the strips'
+rectangle, every tile holding them; from the eye, the nearest strip reaches round the camera and lies in every tile. The
+pass is small in both, a third dearer standing in than not.
+
+What a pixel pays there, on 1.21.1 with the branch, scratch include files loaded in one client in turn as above, each
+pixel let go at one point of the light shader, and the second grid's read and the recolouring of a pixel's blocks' light
+left out (the lights standing in still summed). The pass, ms:
+
+| 1.21.1 | drawn | let go once its position is rebuilt | once its first light in reach is found | no recolouring |
+|---|---|---|---|---|
+| eye scene, 3400 by 1964 | 2.34, 2.45, 2.34 | 0.97 | 1.10 | 2.32 |
+| eye scene, 1708 by 960 | 1.45, 1.45 | 0.18 | 0.35 | |
+| corner scene, 3400 by 1964 | 0.84, 0.84, 0.81 | 0.23 | 0.28 | 0.80 |
+
+So in the eye scene at 3400 by 1964 a millisecond is the quads of half the resolution and every pixel's depth, position
+and bins, 0.13 ms the walk of every pixel past its lights' reach, 1.3 the pixels a strip reaches and under 0.1 the
+recolouring: a pixel far from the strips pays standing in what it pays in any variant. What standing in adds is the
+shading of the pixels a strip reaches, 2.46 ms against 1.77 by the sky path on 1.21.11 at that window. How much of such
+a premium is the stand-in shader's size alone the mixed pad showed: its 84% of lit pixels with no light standing in
+among their tile's took 0.87 ms less drawn by the sky path (1.21.11, 1708 by 960), the same work for them, of the 1.98
+ms the four strips standing in cost that frame: about a quarter dearer for the same work, which fits a larger program
+keeping fewer pixels at work at once, though this Mac's OpenGL tells no register counts. What would cut it: fewer values
+kept through the walk of lights in the stand-in shader, or a smaller program for the pixels whose lights in reach stand
+in for none, which the tiles above were and which, compiled apart, worked a pixel out to another last bit. The reach
+sums in a walk of their own took part of the first way, and paid only where few pixels recolour; the second grid's
+values read again after the walk, rather than kept through it, was not tried.
+
+The branch as it lands, a light past its reach let go, against origin/main (496d5e4e, a worktree of its own), each round
+a client of its own, in the order origin/main, branch, branch, origin/main, this Mac's OpenGL, vsync off and `maxFps`
+260, each client alone behind the shared lock: the floor at reach 6 and 12, the rows, the mixed pad, the corner and eye
+scenes, the strip room and the half-hour scene's hall, at the dev window (1708 by 960, shaded at full) and at 3400 by
+1964, where half the resolution is drawn; each placed afresh, 10 s and 32 s untimed, then 22 s of timed frames. The
+pass, ms, and the branch against origin/main beside it in the same pair of rounds:
+
+| 1.21.11 NeoForge | main | branch | branch against main | frames a second, main and branch |
+|---|---|---|---|---|
+| 1708 by 960, floor, reach 6 | 11.44, 11.53 | 9.66, 9.54 | 0.84 (0.84, 0.83) | 86, 104 |
+| 1708 by 960, floor, reach 12 | 27.61, 26.69 | 22.47, 22.27 | 0.82 (0.81, 0.83) | 37, 44 |
+| 1708 by 960, rows, reach 6 | 2.65, 2.62 | 2.49, 2.48 | 0.94 (0.94, 0.95) | 360, 382 |
+| 1708 by 960, mixed pad | 6.00, 6.12 | 5.55, 5.54 | 0.92 (0.92, 0.91) | 162, 178 |
+| 1708 by 960, corner scene | 0.81, 0.85 | 0.75, 0.86 | 0.97 (0.92, 1.01) | 912, 996 |
+| 1708 by 960, eye scene | 1.73, 1.68 | 1.59, 1.62 | 0.94 (0.92, 0.96) | 516, 551 |
+| 1708 by 960, strip room | 5.60, 5.73 | 5.28, 5.32 | 0.93 (0.94, 0.93) | 168, 178 |
+| 1708 by 960, hall | 6.59, 6.70 | 6.01, 5.98 | 0.90 (0.91, 0.89) | 138, 153 |
+| 3400 by 1964, floor, reach 6 | 12.80, 13.05 | 11.21, 11.18 | 0.87 (0.88, 0.86) | 72, 83 |
+| 3400 by 1964, floor, reach 12 | 28.16, 28.43 | 24.46, 24.17 | 0.86 (0.87, 0.85) | 34, 40 |
+| 3400 by 1964, rows, reach 6 | 3.52, 3.63 | 3.46, 3.46 | 0.97 (0.98, 0.95) | 220, 228 |
+| 3400 by 1964, mixed pad | 7.41, 7.59 | 7.01, 7.05 | 0.94 (0.95, 0.93) | 118, 126 |
+| 3400 by 1964, corner scene | 1.10, 1.07 | 1.02, 1.03 | 0.94 (0.92, 0.97) | 502, 521 |
+| 3400 by 1964, eye scene | 2.52, 2.48 | 2.42, 2.44 | 0.97 (0.96, 0.98) | 274, 282 |
+| 3400 by 1964, strip room | 6.94, 7.05 | 6.70, 6.73 | 0.96 (0.96, 0.96) | 123, 128 |
+| 3400 by 1964, hall | 7.98, 8.14 | 7.40, 7.44 | 0.92 (0.93, 0.91) | 100, 108 |
+
+| 1.21.1 NeoForge | main | branch | branch against main | frames a second, main and branch |
+|---|---|---|---|---|
+| 1708 by 960, floor, reach 6 | 11.73, 11.76 | 9.75, 9.66 | 0.83 (0.83, 0.82) | 83, 100 |
+| 1708 by 960, floor, reach 12 | 27.61, 27.66 | 23.36, 23.05 | 0.84 (0.85, 0.83) | 35, 42 |
+| 1708 by 960, rows, reach 6 | 2.58, 2.58 | 2.42, 2.42 | 0.94 (0.94, 0.94) | 364, 388 |
+| 1708 by 960, mixed pad | 6.09, 6.10 | 5.53, 5.53 | 0.91 (0.91, 0.91) | 158, 173 |
+| 1708 by 960, corner scene | 0.67, 0.67 | 0.62, 0.62 | 0.92 (0.92, 0.93) | 1032, 1036 |
+| 1708 by 960, eye scene | 1.55, 1.53 | 1.45, 1.44 | 0.94 (0.93, 0.94) | 570, 586 |
+| 1708 by 960, strip room | 5.49, 5.47 | 5.08, 5.11 | 0.93 (0.93, 0.93) | 170, 184 |
+| 1708 by 960, hall | 6.51, 6.53 | 5.84, 5.87 | 0.90 (0.90, 0.90) | 136, 148 |
+| 3400 by 1964, floor, reach 6 | 13.08, 13.13 | 11.32, 11.28 | 0.86 (0.87, 0.86) | 71, 81 |
+| 3400 by 1964, floor, reach 12 | 29.26, 29.27 | 25.52, 25.16 | 0.87 (0.87, 0.86) | 33, 38 |
+| 3400 by 1964, rows, reach 6 | 3.45, 3.44 | 3.31, 3.29 | 0.96 (0.96, 0.96) | 230, 240 |
+| 3400 by 1964, mixed pad | 7.39, 7.36 | 6.89, 6.94 | 0.94 (0.93, 0.94) | 120, 127 |
+| 3400 by 1964, corner scene | 0.84, 0.84 | 0.81, 0.80 | 0.96 (0.96, 0.96) | 573, 586 |
+| 3400 by 1964, eye scene | 2.34, 2.34 | 2.24, 2.24 | 0.96 (0.96, 0.96) | 304, 313 |
+| 3400 by 1964, strip room | 6.90, 6.84 | 6.50, 6.47 | 0.94 (0.94, 0.95) | 124, 132 |
+| 3400 by 1964, hall | 7.92, 7.94 | 7.28, 7.28 | 0.92 (0.92, 0.92) | 98, 105 |
+
+So a light past its reach let go takes a sixth off the floor at reach 6 and reach 12 at the dev window on both trees, an
+eighth at 3400 by 1964, where a quarter of the pixels is shaded; the hall and the mixed pad a tenth and less, the strip
+room, the rows and the corner and eye scenes 3 to 8%, every scene dearer by none in either pair of rounds. The first
+round on 1.21.11 began with another process encoding video on the machine for some three minutes, origin/main's floor at
+reach 12 reading 27.61 against 26.69 in its second round.
+
+Picture. Scenes lit by light blocks were proved to the bit as no two clients can share their flicker: within one client
+of the branch whose build (not kept) zeroed the game lightmap's block-light flicker each tick, origin/main's include
+files against the branch's, each loaded again in turn (`luminel:packs reload`), the game held by `tick freeze`, three
+frames each twice over, each read in halves narrower than the screenshot so none is scaled, at full and half the
+resolution: the floor at reach 6 and 12, the rows, the strip room, the hall, the mixed pad and the eye scene, all over
+their light blocks. On 1.21.11 at the dev window none of 1,639,680 pixels apart in any, 99.7 to 100% of them still. On
+1.21.1 likewise, at full and half the resolution, the half drawn in both: none apart in any. The same frames with the
+stand-in provenance's 2 made 2.01 in the branch's files, a change no eye would see, read 33,638 and 38,087 pixels apart
+by 1 on the floor and in the hall on 1.21.11, 24,958 and 33,197 on 1.21.1, so the frames would show a last-bit change.
+
+Played on the branch, 1.21.11 NeoForge: `loads`, `in-world`, `lights`, `packs`, `contract`, `screen`, `z-bins`,
+`texels`, `room`, `walls`, `mounted`, `clear-box`, `glass-tint`, `glass-strip`, `glass-stand-in`, `glass-doorway`,
+`partial-blocks`, `colours`, `steady`, `owners-room`, every `stand-in` check, `dim-room`, `own-glow`, `hall`,
+`gradient-stands-in`, `wall-gradient`, `moon-gate`, `sky-path`, `strip-room`, `particles`, `hand` and `quiet`: every one
+held (136 readings; `packs` and `contract` skipped, no shader pack in use). 26.3 NeoForge: `loads`, `in-world`,
+`lights`, `screen`, `stand-in`, `sky-path`, `z-bins` and `quiet`, every one held (23). 1.21.1 NeoForge: the same checks,
+all held but one reading of `stand-in-jump` of 134 (`packs`, `contract` and the mirrored stairs of `partial-blocks`
+skipped): back from the jump away, the spot beside the run read 176 red on its first tick back against 169 alone and 170
+settled, which origin/main does as often: played again in turn, each in a client of its own, the jump away failed in 3
+of 6 plays at origin/main and 5 of 7 on the branch (the suite's among them), each on its first tick back, the spot
+beside the run reading 176 to 178 red against 169 to 173 alone and settled, its blocks' warm light still under the strip
+as on 24 November; a jump up failed once at origin/main, a channel 5 outside settled from the sixth tick. Under `--mods
+sable`: `loads`, `in-world`, `lights`, `screen`, `walls`, `clear-box`, `stand-in`, `hall`, `sky-path`, the ship checks
+and `quiet`, every one held (26), the log holding nothing against the shaders of Veil's or Luminel's own.
+
+Not measured: the GPU's time anywhere but this Mac's; 26.x and Fabric timed, and Fabric played; the owner's own world,
+whose 110 frames a second fell to 70 with five to ten strips standing in (1.21.1, vsync on, a large window), which was
+not played here: the corner and eye scenes cost the pass at most 2.5 ms at 3400 by 1964, a third of it for standing in;
+the reach sums in a walk of their own with each frame choosing between the two ways (by whether its lights standing in
+reach as far as their blocks' light, as at reach 12 over blocks of level 12, where it took 0.86 of the pass), which was
+not built; an exact form of the tiles drawn by the sky path, which was not built.
