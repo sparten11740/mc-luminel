@@ -274,6 +274,13 @@ const HANDOVER_SETTLED_FRAMES = 15;
 const HANDOVER_UNDER = 2.5;
 // The glow's strength unless told, as luminel:glow has it.
 const DEFAULT_GLOW_STRENGTH = 0.35;
+// A lamp switched back on: the jump check's strip in white and its blocks, both taken away, then the strip placed again
+// so many ticks before its blocks reach the client, each round held dark so long first, the spots read every frame for
+// so long after.
+const RELIT_COLOUR = "ffffff";
+const RELIT_LEADS = [1, 2, 3];
+const RELIT_DARK = "80t";
+const RELIT_READ = "30t";
 // The walk in: a run of light blocks along x through the pad's centre, so many pieces of strip so long standing in for
 // them, the floor beside it white for so far each side of the centre and so far north and south; the camera walking
 // toward the run's east end from so far past it, outside the grids' window, to so far past it, so high, so far a tick,
@@ -1372,6 +1379,47 @@ function checkStandInHandover(node, start) {
 }
 
 /**
+ * A lamp switched back on, as a mod does one: its strip standing in placed a tick or more before its light blocks
+ * reach the client, as its block entity turns on before the block's state arrives. The spots past the run's end and
+ * beside it, read every frame for a while after, never read brighter than both the blocks' own light and the strip
+ * settled by more than STILL in luma: the strip drawn plainly over its blocks' light, not yet standing in, does.
+ */
+function checkStandInRelit(node, start) {
+  const centre = layPad(node, start);
+  const { cells, ends } = standInStrip(centre);
+  const spots = { end: onPad(centre, STAND_IN_HALF + 0.5 + JUMP_PAST_END, 0), beside: onPad(centre, 0, 1) };
+  const parts = Object.entries(spots).map(([name, at]) => `${name}=@${pos(over(at, SURFACE))}`).join(" ");
+  const blocks = `server fill ${cells} minecraft:light[level=${STRIP_BLOCK_LIGHT}]`;
+  const strip = `luminel:light add relit ${ends} colour=${RELIT_COLOUR} reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 `
+    + "standin=on";
+  const dark = `server fill ${cells} minecraft:air; luminel:light remove relit; wait ${RELIT_DARK}`;
+  const frames = (steps, read) => mustAll(node, `${steps}; flicker ${read} ${parts} r=${SPOT}`).at(-1).rows;
+  const means = (rows) => Object.fromEntries(Object.keys(spots).map((spot) => [spot,
+    rows.reduce((sum, row) => sum + row[spot], 0) / rows.length]));
+  try {
+    const own = means(frames(`${blocks}; wait ${STAND_IN_SETTLE}`, `${JUMP_BAND_TICKS}t`));
+    const settled = means(frames(`${strip}; wait ${STAND_IN_SETTLE}`, `${JUMP_BAND_TICKS}t`));
+    const most = Object.fromEntries(Object.keys(spots).map((spot) => [spot, Math.max(own[spot], settled[spot])]));
+    const rounds = RELIT_LEADS.map((lead) => {
+      must(node, dark);
+      const rows = frames(`${strip}; wait ${lead}t; ${blocks}`, RELIT_READ);
+      const over = Math.max(...rows.flatMap((row) => Object.keys(spots).map((spot) => row[spot] - most[spot])));
+      const brighter = rows.filter((row) => Object.keys(spots).some((spot) => row[spot] > most[spot] + STILL));
+      return { lead, over, brighter: brighter.length, frames: rows.length };
+    });
+    const shown = (values) => Object.entries(values).map(([spot, value]) => `${spot} ${value.toFixed(1)}`).join(", ");
+    expect(rounds.every((round) => round.brighter === 0), "a lamp standing in switched back on, its strip placed before"
+      + " its blocks reach the client, never reads brighter than the blocks' own light and the strip settled, frame by"
+      + " frame", `luma: blocks alone ${shown(own)}, strip settled ${shown(settled)}; `
+      + rounds.map((round) => `strip ${round.lead}t first: ${round.brighter} of ${round.frames} frames brighter than`
+      + ` both by more than ${STILL}, at most ${round.over.toFixed(1)} over`).join("; "));
+  } finally {
+    send(node, "?luminel:light remove relit");
+    send(node, `?server fill ${cells} minecraft:air`);
+  }
+}
+
+/**
  * How the frames luminel:watch recorded were drawn, each by the shader the next one names: those the strip faded in at
  * by the stand-in shader's fading variant, and those it was whole at by the stand-in shader, with how many were not.
  */
@@ -1547,6 +1595,9 @@ export const CHECKS = [
   { name: "stand-in-handover", needs: ["drawing", "stand-ins", "after-lights"], run: checkStandInHandover,
     about: "a mod's glow given way to a strip standing in as it is shown keeps the spot between the two as the strip"
       + " fades, never dipping under both" },
+  { name: "stand-in-relit", needs: ["drawing", "stand-ins"], run: checkStandInRelit,
+    about: "a lamp standing in switched back on, its strip placed before its blocks reach the client, reads no brighter"
+      + " than its blocks' own light and the strip settled, frame by frame" },
   { name: "moon-gate", needs: ["drawing", "stand-ins"], run: checkMoonGate,
     about: "walked out of a box shutting the sky from the game light's window, the sky's yield starts with no lit spot"
       + " changing at once, and every frame outside yields alike" },
