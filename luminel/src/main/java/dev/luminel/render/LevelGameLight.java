@@ -102,6 +102,13 @@ public final class LevelGameLight implements GameLightGrid.Sections {
         }
     }
 
+    /** Tells the stand-ins of a block the client level changed, by its block coordinates. */
+    public void blockChanged(int x, int y, int z) {
+        if (standIns.get() != null) {
+            standIns.get().blockChanged(x, y, z);
+        }
+    }
+
     /** Has a chunk's sections read again, as it arrives in the client level. */
     public void chunkArrived(ChunkAccess chunk) {
         if (grid.get() != null) {

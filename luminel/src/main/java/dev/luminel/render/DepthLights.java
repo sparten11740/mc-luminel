@@ -709,10 +709,11 @@ public final class DepthLights implements Backend {
         }
     }
 
-    /** Notes a block's new state, as the client level changes it, for the occlusion and surface grids. */
+    /** Notes a block's new state, as the client level changes it, for the occlusion and surface grids and stand-ins. */
     public void blockChanged(BlockPos pos, BlockState state) {
         occlusion.blockChanged(pos, state);
         surfaces.blockChanged(pos);
+        gameLight.blockChanged(pos.getX(), pos.getY(), pos.getZ());
     }
 
     /** Notes a chunk arriving in the client level. */

@@ -221,7 +221,11 @@ public final class StandIns {
      */
     private final LongOpenHashSet candidateSections = new LongOpenHashSet();
     private final LongOpenHashSet awaitedColumns = new LongOpenHashSet();
+    /** The blocks the lights lie in, as last looked at, a change to one of which has them looked at again at once. */
+    private final LongOpenHashSet candidateBlocks = new LongOpenHashSet();
     private boolean lookAgain;
+    /** Whether one of the blocks the lights lie in changed since, so they are looked at again in the next frame. */
+    private boolean lookNow;
     private long lookedAt;
     /** The blocks stood in for, in ascending order, and as a set. */
     private long[] blocks = BlockCells.NONE;
@@ -265,8 +269,9 @@ public final class StandIns {
 
     /**
      * A frame: looks again at the blocks the placed lights lie in ({@code candidates}, as {@link BlockCells} packs
-     * them) if they, the camera's section or the game's light where one lies changed, or the chunk of one awaited has
-     * arrived with its light, and works on the light without them. {@code now} and {@code clock} are in nanoseconds.
+     * them) if they, one of those blocks, the camera's section or the game's light where one lies changed, or the chunk
+     * of one awaited has arrived with its light, and works on the light without them. {@code now} and {@code clock} are
+     * in nanoseconds.
      */
     public void frame(Collection<Long> candidates, int candidatesVersion, Level level, double cameraX, double cameraY,
         double cameraZ, long now, LongSupplier clock) {
@@ -274,10 +279,12 @@ public final class StandIns {
         int[] section = {SectionWindow.sectionOf(cameraX), SectionWindow.sectionOf(cameraY),
             SectionWindow.sectionOf(cameraZ)};
         boolean due = lookAgain && now - lookedAt >= REST_NANOS;
-        if (candidatesVersion != version || due || arrived(level) || !Arrays.equals(section, cameraSection)) {
+        if (candidatesVersion != version || due || lookNow || arrived(level)
+            || !Arrays.equals(section, cameraSection)) {
             version = candidatesVersion;
             System.arraycopy(section, 0, cameraSection, 0, section.length);
             lookAgain = false;
+            lookNow = false;
             lookedAt = now;
             look(candidates, level, cameraX, cameraY, cameraZ, now);
         }
@@ -387,6 +394,14 @@ public final class StandIns {
         markStale(cluster -> cluster.reaches(sectionX, sectionY, sectionZ));
     }
 
+    /**
+     * Notes a block changing in the level: one a light lies in has the blocks looked at again in the next frame, as a
+     * lamp lit again gives off light at once, before its light has spread.
+     */
+    public void blockChanged(int x, int y, int z) {
+        lookNow |= candidateBlocks.contains(BlockCells.of(x, y, z));
+    }
+
     /** Notes a chunk arriving: the clusters whose light reaches its column are worked out again. */
     public void chunkArrived(int chunkX, int chunkZ) {
         markStale(cluster -> cluster.reachesColumn(chunkX, chunkZ));
@@ -465,6 +480,7 @@ public final class StandIns {
     private void look(Collection<Long> candidates, Level level, double cameraX, double cameraY, double cameraZ,
         long now) {
         candidateSections.clear();
+        candidateBlocks.clear();
         awaitedColumns.clear();
         inRange.clear();
         LongArrayList giving = new LongArrayList();
@@ -476,6 +492,7 @@ public final class StandIns {
             int sectionY = y >> SectionSlots.SECTION_SHIFT;
             int sectionZ = z >> SectionSlots.SECTION_SHIFT;
             candidateSections.add(sectionKey(sectionX, sectionY, sectionZ));
+            candidateBlocks.add(block);
             if (!first.holds(sectionX, sectionY, sectionZ)) {
                 continue;
             }

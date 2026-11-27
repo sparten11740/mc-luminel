@@ -20,7 +20,8 @@ import org.junit.jupiter.api.Test;
  * second texture taking each section the first grid uploads in the same frame, lowered, and handed over once every slot
  * is written; a light takes its blocks over gradually from the frame that texture holds their sections without them;
  * blocks beyond the grid or the most are out of range, their clusters kept a while with their light and take-over; a
- * cluster worked out again while a chunk lacks its light keeps the light it showed there.
+ * cluster worked out again while a chunk lacks its light keeps the light it showed there; a block a light lies in
+ * changing has the blocks looked at again at once.
  */
 class StandInsKeptTest {
     private static final long LAMP = BlockCells.of(8, 8, 8);
@@ -358,6 +359,28 @@ class StandInsKeptTest {
         assertEquals(2, standIns.workedOut(), "worked out again as that light came, not once a rest is over");
         frames(100);
         assertEquals(2, standIns.workedOut(), "and no more");
+    }
+
+    @Test
+    void aBlockALightLiesInChangingHasTheBlocksLookedAtAgainInTheNextFrame() {
+        long[] lamp = {LAMP};
+        lamps.remove(LAMP);
+        candidates(LAMP);
+        frames(WHOLE);
+        assertEquals(0, standIns.standsInFor(lamp), "a block giving off no light");
+        lamps.put(LAMP, 12);
+        standIns.blockChanged(BlockCells.x(LAMP), BlockCells.y(LAMP), BlockCells.z(LAMP));
+        standIns.lightChanged(0, 0, 0);
+        frames(1);
+        assertEquals(1, standIns.standsInFor(lamp), "lit again: looked at again at once, not once a rest is over");
+        frames(WHOLE);
+        lamps.remove(LAMP);
+        standIns.blockChanged(BlockCells.x(STONE), BlockCells.y(STONE), BlockCells.z(STONE));
+        frames(1);
+        assertEquals(1, standIns.standsInFor(lamp), "a block no light lies in changing: not looked at again");
+        standIns.blockChanged(BlockCells.x(LAMP), BlockCells.y(LAMP), BlockCells.z(LAMP));
+        frames(1);
+        assertEquals(0, standIns.standsInFor(lamp), "put out: looked at again at once");
     }
 
     @Test
