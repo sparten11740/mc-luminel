@@ -4115,3 +4115,50 @@ A consumer mod's own jump check (a light-blue run, the player teleported 300 eas
 beside the run 34 to 40 blue over the mean of red and green on its first tick drawn back (once 48) against 51 settled,
 as a light half faded in would, then dipping to 38 or 39 again about ten ticks on and settled from about the
 fourteenth: the first is this; the dip was not reproduced here and is not explained.
+
+## A mod's glow handing over to a light standing in, 27 Nov 2026
+
+With the fade counted once (above), a consumer's cross-fade check, its halo fading out by `1 - shown` as a strip's
+light fades in standing in, read the first one or two fade ticks 3.8 to 6.0 under its halo alone in red on 1.21.11 and
+1.21.1 Fabric, every run, where origin/main read at most 0.9 under. On the shader's pins the light shaded at its fade
+sat under the straight line between its blocks' light and itself settled: a red light as bright as its blocks' share
+there 14 under in green half way, one half again as bright 22 under in red, 29 at worst, as it first takes out of the
+share what it gives back, filling it, and only then adds.
+
+Traced frame by frame (a build not kept logging, for one strip, the fade the pass wrote and `shown` as the play tests'
+glow reads it): through every fade in on 1.21.11 and 1.21.1 the two were the same in every frame, but the light's first,
+where `shown` is 0 and the pass shows nothing of it either. Taken away, a light's handle reports 0 at once while the
+pass still fades it out over three ticks, so a mod's fallback faded by `1 - shown` comes back whole over it.
+
+`stand-in-handover` reads the hand-over every frame with Blockpilot's `flicker`, in a box shut from the sky, a white
+strip of reach 12 hung a block over five light blocks of level 6 and a white glow matched to it by luma; light blocks
+of level 3, 9, 12 and 15, or the strip lying on the pad, left the dip under 2.5. Two plays each, three rounds a play,
+in turn, a client each, the branch's check:
+
+| Code | 1.21.11 NeoForge, under / over, luma | 1.21.1 NeoForge |
+|---|---|---|
+| origin/main (0e12f174) | 1.7 to 2.4 / 6.2 to 7.4, failed | 3.1 to 3.9 / 3.7 to 4.6, failed |
+| the fade counted once, shaded at it (386cd0f9) | 3.6 to 4.5 / 0.1 to 1.2, failed | 6.0 to 6.7 / 0.0 to 0.7, failed |
+| crossed by its fade | 0.1 to 0.5 / 0.6 to 1.2, held | 0.3 to 0.6 / 0.0 to 1.0, held |
+
+A light standing in is now shaded faded in whole and crossed by its fade with the pixel without it (docs/plan.md 5, 27
+November), on the line between its two ends to within the pins' float; settled, every pixel reads as before. With
+the cross compiled into every stand-in frame, `sky-path` on 1.21.11 NeoForge read 3 pixels on the pad and 1 on the
+wall apart by 1 at half the resolution, in each of three plays, where it read none before and none on 1.21.1 with
+Sable, though no light stands in in its frames and the cross is skipped there: the shader built otherwise, not its
+sums. The cross is now compiled only into the stand-in shader's fading variant (`STAND_IN_FADING`), drawn in a frame in
+which a light placed standing in fades; then `sky-path` read none apart at half the resolution on 1.21.11, played with
+`--half-res on` and as players have it. In `stand-in-handover`, as `luminel:watch` now says which shader drew each
+frame, the 12 to 15 frames each round the strip faded in were drawn by the fading variant and the 38 to 42 after by
+the stand-in shader, none otherwise; `stand-in-jump` held, its jump up 300 beside the run 177 red against 181 alone.
+
+Timed once, as a check of sense, on 1.21.11 NeoForge at the dev window: fifteen strips standing in for 75 light blocks
+of level 12 on the pad, seen from 16 up, the pass 5.30 ms on average settled and 5.87 settled again, and 6.76 while
+the strips were taken away and placed again every three ticks, so every frame faded (a scratch check, not kept): the
+fading frames about a millisecond dearer, the settled ones running the shader as before.
+
+The suites with the variant: on 1.21.11 NeoForge the stand-ins topic, `stand-in-handover`, `hand`, `particles` and
+`quiet`, every check held (76 readings), `sky-path` among them as players have it and played again with `--half-res
+on`; on 1.21.1 NeoForge with Sable the same, every check held (76), the log holding nothing against the shaders of
+Veil's or Luminel's own. In `stand-in-handover` each round's fading frames were all drawn by the fading variant (14 to
+15 on 1.21.11, 8 on 1.21.1) and every frame after by the stand-in shader.

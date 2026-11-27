@@ -1115,6 +1115,26 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   A light whose blocks are still being taken over (150 ms from the frame the second texture holds them) still gives
   back more than it takes out until it is done, as it fades in over their warm light by design.
 
+  A light standing in on a surface fades as a cross between the pixel without it and itself faded in whole (27
+  November 2026, every tree). Shaded at its fade, it first took out of its blocks' share what it gave back, filling
+  that share, and only then added: below the straight line between its blocks' light and itself settled, so a mod's
+  glow fading out by `1 - shown` as it came dipped the hand-over under both ends (a consumer's red 3.8 to 6.0 under its
+  halo alone on the first ticks; on the shader's pins, a red light half again as bright as its blocks' share 22 under
+  the line half way). The colour's w now holds how far it has taken its blocks over apart from its fade
+  (`luminelStandInTakenOver`); a pixel shades the lights standing in faded in whole (`luminelStandInWhole`, the
+  replacement from their whole colour, the reach at their take-over), the others as they are, and crosses that with
+  the same pixel lit by the others alone over its scene, by the standing-in lights' fades weighed by how far each
+  reaches there (`standInWritten`). Settled, nothing changes; while one fades it is on the line between its two ends,
+  and the cross shades the others again, one by one over the scene, only in a pixel some light standing in still
+  fades at. The cross is compiled only into a variant of the stand-in shader (`STAND_IN_FADING`, beside the partial
+  and wrapping variants and their half-resolution forms) drawn in a frame in which a light placed standing in fades,
+  as the status's `shader` says (`stand-in fading`); every other frame runs the stand-in shader as it was, as the cross
+  compiled into every stand-in frame moved 1 to 3 pixels of `sky-path` by 1 at half the resolution on 1.21.11 though
+  none faded there, the shader built otherwise.
+  `LightGroup#shown` matched the fade the pass drew with in every frame of a fade in, traced (0 on a light's first
+  frame, which the pass shows nothing of either). Particles and the hand keep shading a light standing in at its
+  fade, summed as they are, which is not crossed.
+
   A segment whose colour runs (20 November 2026) is packed in the light's four vec4s as they were, as a fifth would
   make the lights' block 20 KB at 256 lights, past the 16 KB every GPU allows. Its colour holds the brighter end's
   colour (by its brightest channel), and its second w, a cone's cosine no segment uses, the other end's bytes against
