@@ -7,17 +7,25 @@ import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightPriority;
 import dev.luminel.api.PoseSource;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
- * What the kit holds of a group: lights by index, flashes, settings (Luminel's defaults where not given) and lease.
- * Its set and lease copy Luminel's registry, which a test in Luminel's build holds it to.
+ * What the kit holds of a group: lights by index or by key, flashes, settings (Luminel's defaults where not given) and
+ * lease. Its sets and lease copy Luminel's registry, which a test in Luminel's build holds it to.
  */
 final class KeptGroup {
     final LightOwner owner;
     /** The group's lights in the order placed, which is their index for its set and shown. */
     final List<Placed> lights = new ArrayList<>();
     final List<Placed> flashes = new ArrayList<>();
+    /** Its lights given by key, by their keys: every light of a group given its lights so, none otherwise. */
+    final Map<Object, Placed> byKey = new HashMap<>();
+    /** Its lights taken away by key waiting under their keys while it shares none. */
+    final Map<Object, Placed> waiting = new HashMap<>();
+    /** How many sets by key it has had, the last of which each light it gave is stamped with. */
+    int keyedSets;
     LightPriority priority;
     PoseSource pose;
     /** The lease's length in ticks, or 0 for none. */
@@ -25,6 +33,7 @@ final class KeptGroup {
     private int ticksLeft;
     boolean shadows;
     boolean smooth;
+    boolean shareKeys;
 
     /** A group as Luminel starts it, with the settings every group starts with. */
     KeptGroup(LightOwner owner) {
@@ -35,11 +44,19 @@ final class KeptGroup {
     /** A light of a group, or a flash, with the fade a test shows it at. */
     static final class Placed {
         final LightHandle handle;
-        final KeptGroup group;
+        /** Its group: the one it was placed in, or the one that took it from those waiting under its key. */
+        KeptGroup group;
         Light light;
         /** The fade the test shows it at, or null for the kit's fade for every light. */
         Float fade;
         private int flashTicksLeft;
+        /** The key it was given by, or null; the group's set by key that last gave it, and the one that took it. */
+        Object key;
+        int keyedSet;
+        int continuedAt;
+        /** The lights it waits among under its key once taken away, or null, and the ticks it waits yet. */
+        Map<Object, Placed> waitingIn;
+        int waitTicksLeft;
 
         private Placed(LightHandle handle, KeptGroup group, Light light, int flashTicks) {
             this.handle = handle;
@@ -51,6 +68,15 @@ final class KeptGroup {
         /** Runs a flash down a tick; whether its time is up. */
         boolean flashRunsOut() {
             return --flashTicksLeft <= 0;
+        }
+
+        /** Runs a light waiting under its key down a tick; whether it no longer waits, taken or its time up. */
+        boolean waitRunsOut() {
+            if (waitingIn != null && --waitTicksLeft <= 0) {
+                waitingIn.remove(key, this);
+                waitingIn = null;
+            }
+            return waitingIn == null;
         }
     }
 
@@ -82,9 +108,14 @@ final class KeptGroup {
         return beyond;
     }
 
-    /** The light at that index, or null where the group has none. */
+    /** The light at that index, or null where the group has none or holds its lights by key. */
     Placed at(int index) {
-        return index >= 0 && index < lights.size() ? lights.get(index) : null;
+        return byKey.isEmpty() && index >= 0 && index < lights.size() ? lights.get(index) : null;
+    }
+
+    /** Whether a light of the other group may pass to this one by key: alike in shadows and in following a pose. */
+    boolean alike(KeptGroup other) {
+        return shadows == other.shadows && (pose == null) == (other.pose == null);
     }
 
     /** Takes the settings given, keeping those they do not give. */
@@ -104,6 +135,9 @@ final class KeptGroup {
         }
         if (given.smooth() != null) {
             smooth = given.smooth();
+        }
+        if (given.shareKeys() != null) {
+            shareKeys = given.shareKeys();
         }
     }
 

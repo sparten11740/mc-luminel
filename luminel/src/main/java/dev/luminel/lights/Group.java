@@ -8,15 +8,17 @@ import dev.luminel.api.LightPriority;
 import dev.luminel.api.PoseSource;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 import org.joml.Matrix4d;
 import org.joml.Matrix4dc;
 
 /**
- * What the registry keeps of a group of the API: its owner, lights and flashes, priority, pose, lease, shadows and
- * smoothing.
+ * What the registry keeps of a group of the API: its owner, lights and flashes, its lights by key, priority, pose,
+ * lease, shadows, smoothing and whether it shares keys.
  *
  * <p>The registry keys records weakly by the API's group, so a record must not hold that group while it has no light.
  * A pose may (one following a block entity holds the block entity, which holds its group), so the pose is held
@@ -28,6 +30,12 @@ final class Group {
     final int number;
     /** The group's lights still placed, in the order they were placed, which is their index for its set. */
     final List<PlacedLight> lights = new ArrayList<>();
+    /** Its lights given by key, by their keys: every light of a group given its lights so, none otherwise. */
+    final Map<Object, PlacedLight> byKey = new HashMap<>();
+    /** Its lights taken away by key waiting under their keys while it shares none; the owner's hold them otherwise. */
+    final Map<Object, PlacedLight> waiting = new HashMap<>();
+    /** How many sets by key it has had, the last of which each light it gave is stamped with. */
+    int keyedSets;
     /** The group's flashes still lit, apart from its lights, as they hold no index among them. */
     final List<PlacedLight> flashes = new ArrayList<>();
     /** Its lights and flashes in play, not set aside ({@link InPlay}), in no order. */
@@ -50,6 +58,8 @@ final class Group {
     boolean shadows;
     /** Whether the group's lights' colour and intensity are eased between ticks ({@link LightGroup#smooth}). */
     boolean smooth;
+    /** Whether lights taken away by key pass between it and the owner's groups sharing keys too. */
+    boolean sharesKeys;
 
     /** A group's record with the settings every group starts with, {@link GroupSettings#defaults()}. */
     Group(LightOwner owner, int number) {
@@ -123,6 +133,14 @@ final class Group {
         if (settings.smooth() != null) {
             smooth(settings.smooth());
         }
+        if (settings.shareKeys() != null) {
+            sharesKeys = settings.shareKeys();
+        }
+    }
+
+    /** Whether a light of the other group may pass to this one by key: alike in shadows and in following a pose. */
+    boolean alike(Group other) {
+        return shadows == other.shadows && followsPose() == other.followsPose();
     }
 
     /** Has the group's lights follow the pose given, or stay in world coordinates for null. */

@@ -1,4 +1,4 @@
-version 0.1.0-alpha.22
+version 0.1.0-alpha.23
 public abstract sealed class dev.luminel.api.Light permits dev.luminel.api.PointLight, dev.luminel.api.SegmentLight, dev.luminel.api.SpotLight {
   public abstract dev.luminel.api.Light colour(int);
   public abstract dev.luminel.api.Light facing(double, double, double);
@@ -27,6 +27,7 @@ public final class dev.luminel.api.LightEngine$GroupSettings {
   public dev.luminel.api.PoseSource pose();
   public int leaseTicks();
   public java.lang.Boolean shadows();
+  public java.lang.Boolean shareKeys();
   public java.lang.Boolean smooth();
   public java.lang.String toString();
   public static dev.luminel.api.LightEngine$GroupSettings defaults();
@@ -34,20 +35,25 @@ public final class dev.luminel.api.LightEngine$GroupSettings {
 
 public final class dev.luminel.api.LightGroup {
   @Deprecated public void set(java.util.Collection<? extends dev.luminel.api.Light>);
+  public boolean continued(java.lang.Object);
   public boolean drawn(int);
+  public boolean drawnFor(java.lang.Object);
   public dev.luminel.api.LightGroup follow(dev.luminel.api.PoseSource);
   public dev.luminel.api.LightGroup lease(int);
   public dev.luminel.api.LightGroup priority(dev.luminel.api.LightPriority);
   public dev.luminel.api.LightGroup shadows(boolean);
+  public dev.luminel.api.LightGroup shareKeys(boolean);
   public dev.luminel.api.LightGroup smooth(boolean);
   public dev.luminel.api.LightHandle add(dev.luminel.api.Light);
   public dev.luminel.api.LightOwner owner();
   public float shown(int);
+  public float shownFor(java.lang.Object);
   public java.lang.String toString();
   public void clear();
   public void flash(dev.luminel.api.Light, int);
   public void renew();
   public void set(java.util.List<? extends dev.luminel.api.Light>);
+  public void set(java.util.Map<?, ? extends dev.luminel.api.Light>);
 }
 
 public final class dev.luminel.api.LightHandle {
@@ -223,12 +229,14 @@ public final class dev.luminel.api.SpotLight extends dev.luminel.api.Light {
 
 public interface dev.luminel.api.LightEngine {
   public abstract boolean callsAfterLights(java.util.function.Consumer<dev.luminel.api.LitFrame>);
+  public abstract boolean continued(dev.luminel.api.LightGroup, java.lang.Object);
   public abstract boolean hasLights(dev.luminel.api.LightGroup);
   public abstract boolean removed(dev.luminel.api.LightHandle);
   public abstract dev.luminel.api.Light light(dev.luminel.api.LightHandle);
   public abstract dev.luminel.api.LightStatus status();
   public abstract float shown(dev.luminel.api.LightGroup, int);
   public abstract float shown(dev.luminel.api.LightHandle);
+  public abstract float shownFor(dev.luminel.api.LightGroup, java.lang.Object);
   public abstract java.lang.Object level();
   public abstract void add(dev.luminel.api.LightGroup, dev.luminel.api.LightHandle, dev.luminel.api.Light);
   public abstract void afterLights(java.util.function.Consumer<dev.luminel.api.LitFrame>);
@@ -238,6 +246,7 @@ public interface dev.luminel.api.LightEngine {
   public abstract void remove(dev.luminel.api.LightHandle);
   public abstract void renew(dev.luminel.api.LightGroup);
   public abstract void set(dev.luminel.api.LightGroup, java.util.List<? extends dev.luminel.api.Light>);
+  public abstract void set(dev.luminel.api.LightGroup, java.util.Map<?, ? extends dev.luminel.api.Light>);
   public abstract void set(dev.luminel.api.LightHandle, dev.luminel.api.Light);
   public abstract void settings(dev.luminel.api.LightGroup, dev.luminel.api.LightEngine$GroupSettings);
   public abstract void stopAfterLights(java.util.function.Consumer<dev.luminel.api.LitFrame>);

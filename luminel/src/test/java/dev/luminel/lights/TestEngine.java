@@ -13,6 +13,7 @@ import dev.luminel.api.PointLight;
 import dev.luminel.api.PoseSource;
 import dev.luminel.api.SegmentLight;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import org.joml.Matrix4d;
@@ -119,6 +120,11 @@ final class TestEngine implements LightEngine {
     }
 
     @Override
+    public void set(LightGroup group, Map<?, ? extends Light> lights) {
+        registry.set(group, lights);
+    }
+
+    @Override
     public void flash(LightGroup group, Light light, int ticks) {
         registry.flash(group, light, ticks);
     }
@@ -136,6 +142,16 @@ final class TestEngine implements LightEngine {
     @Override
     public float shown(LightGroup group, int index) {
         return registry.shown(group, index);
+    }
+
+    @Override
+    public float shownFor(LightGroup group, Object key) {
+        return registry.shownFor(group, key);
+    }
+
+    @Override
+    public boolean continued(LightGroup group, Object key) {
+        return registry.continued(group, key);
     }
 
     @Override

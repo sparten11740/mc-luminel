@@ -9,9 +9,9 @@ import java.util.function.Consumer;
 
 /**
  * The API's calls made before Luminel starts, handed to its engine as it does. It keeps what the calls leave, not the
- * calls: the lights still placed and each group's latest settings. Calls may come on any thread and hold this object's
- * lock; one on its way as Luminel starts goes to the engine. What it keeps is bounded ({@link #MOST_KEPT}), as on a
- * server Luminel never starts while mods may still call every tick.
+ * calls: the lights still placed, those each group was last given by key, and each group's latest settings. Calls may
+ * come on any thread and hold this object's lock; one on its way as Luminel starts goes to the engine. What it keeps
+ * is bounded ({@link #MOST_KEPT}), as on a server Luminel never starts while mods may still call every tick.
  */
 final class PendingLights implements LightEngine {
     /**
@@ -22,6 +22,9 @@ final class PendingLights implements LightEngine {
 
     /** The lights placed and not taken away, by handle, in the order they were added. */
     private final Map<LightHandle, Placed> lights = new LinkedHashMap<>();
+    /** The lights each group was last given by key, in the order the groups were first given any, and their count. */
+    private final Map<LightGroup, Map<?, ? extends Light>> keyed = new LinkedHashMap<>();
+    private int keyedCount;
     /** The settings of each group given any, the last given of each, in the order the groups were first given any. */
     private final Map<LightGroup, GroupSettings> groups = new LinkedHashMap<>();
     /** What mods would have called after the lights, in the order handed over. */
@@ -35,12 +38,18 @@ final class PendingLights implements LightEngine {
     private record Placed(LightGroup group, Light light) {
     }
 
-    /** Hands everything kept to the engine Luminel started, groups' settings first, then the lights in order. */
+    /**
+     * Hands everything kept to the engine Luminel started, groups' settings first, then the lights in order, then those
+     * given by key.
+     */
     synchronized void handOver(LightEngine engine) {
         groups.forEach(engine::settings);
         lights.forEach((handle, placed) -> engine.add(placed.group(), handle, placed.light()));
+        keyed.forEach(engine::set);
         afterLights.forEach(engine::afterLights);
         lights.clear();
+        keyed.clear();
+        keyedCount = 0;
         groups.clear();
         afterLights.clear();
         handedTo = engine;
@@ -48,7 +57,11 @@ final class PendingLights implements LightEngine {
 
     @Override
     public synchronized void add(LightGroup group, LightHandle handle, Light light) {
-        if (!forwarded(engine -> engine.add(group, handle, light)) && room(lights.size())) {
+        if (forwarded(engine -> engine.add(group, handle, light))) {
+            return;
+        }
+        dropKeyed(group);
+        if (room(lightsKept())) {
             lights.put(handle, new Placed(group, light));
         }
     }
@@ -66,6 +79,7 @@ final class PendingLights implements LightEngine {
         if (forwarded(engine -> engine.set(group, given))) {
             return;
         }
+        dropKeyed(group);
         List<LightHandle> had = lights.entrySet().stream().filter(kept -> kept.getValue().group() == group)
             .map(Map.Entry::getKey).toList();
         int keep = Math.min(given.size(), had.size());
@@ -73,9 +87,55 @@ final class PendingLights implements LightEngine {
             lights.put(had.get(at), new Placed(group, given.get(at)));
         }
         had.subList(keep, had.size()).forEach(lights::remove);
-        for (int at = keep; at < given.size() && room(lights.size()); at++) {
+        for (int at = keep; at < given.size() && room(lightsKept()); at++) {
             lights.put(new LightHandle(), new Placed(group, given.get(at)));
         }
+    }
+
+    /**
+     * Keeps the lights given by key in place of those kept for the group, any way they were given; past the bound only
+     * as many as there is room for.
+     */
+    @Override
+    public synchronized void set(LightGroup group, Map<?, ? extends Light> given) {
+        if (forwarded(engine -> engine.set(group, given))) {
+            return;
+        }
+        lights.values().removeIf(placed -> placed.group() == group);
+        dropKeyed(group);
+        Map<?, ? extends Light> kept = given;
+        int room = MOST_KEPT - lightsKept();
+        if (given.size() > room) {
+            logLetGoOnce();
+            kept = first(given, room);
+        }
+        if (!kept.isEmpty()) {
+            keyed.put(group, kept);
+            keyedCount += kept.size();
+        }
+    }
+
+    /** The first {@code count} lights of a map given by key, in its order. */
+    private static Map<?, ? extends Light> first(Map<?, ? extends Light> given, int count) {
+        Map<Object, Light> first = new LinkedHashMap<>();
+        for (Map.Entry<?, ? extends Light> entry : given.entrySet()) {
+            if (first.size() == count) {
+                break;
+            }
+            first.put(entry.getKey(), entry.getValue());
+        }
+        return Map.copyOf(first);
+    }
+
+    /** Lets go of the lights kept for the group by key. */
+    private void dropKeyed(LightGroup group) {
+        Map<?, ? extends Light> dropped = keyed.remove(group);
+        keyedCount -= dropped == null ? 0 : dropped.size();
+    }
+
+    /** The lights kept, by handle or by key. */
+    private int lightsKept() {
+        return lights.size() + keyedCount;
     }
 
     /** A flash before Luminel starts is let go: nothing could draw it, and its moment passes before anything can. */
@@ -114,6 +174,26 @@ final class PendingLights implements LightEngine {
         return 0F;
     }
 
+    /** Nothing is drawn before Luminel starts. */
+    @Override
+    public synchronized float shownFor(LightGroup group, Object key) {
+        if (handedTo != null) {
+            LuminelApi.checkThread();
+            return handedTo.shownFor(group, key);
+        }
+        return 0F;
+    }
+
+    /** Nothing is continued before Luminel starts, as no light has been taken away to continue. */
+    @Override
+    public synchronized boolean continued(LightGroup group, Object key) {
+        if (handedTo != null) {
+            LuminelApi.checkThread();
+            return handedTo.continued(group, key);
+        }
+        return false;
+    }
+
     @Override
     public synchronized void remove(LightHandle handle) {
         if (!forwarded(engine -> engine.remove(handle))) {
@@ -134,6 +214,7 @@ final class PendingLights implements LightEngine {
     public synchronized void clear(LightGroup group) {
         if (!forwarded(engine -> engine.clear(group))) {
             lights.values().removeIf(placed -> placed.group() == group);
+            dropKeyed(group);
         }
     }
 
@@ -141,6 +222,7 @@ final class PendingLights implements LightEngine {
     public synchronized void clear(LightOwner owner) {
         if (!forwarded(engine -> engine.clear(owner))) {
             lights.values().removeIf(placed -> placed.group().owner() == owner);
+            List.copyOf(keyed.keySet()).stream().filter(group -> group.owner() == owner).forEach(this::dropKeyed);
         }
     }
 
@@ -150,7 +232,7 @@ final class PendingLights implements LightEngine {
             LuminelApi.checkThread();
             return handedTo.hasLights(group);
         }
-        return lights.values().stream().anyMatch(placed -> placed.group() == group);
+        return keyed.containsKey(group) || lights.values().stream().anyMatch(placed -> placed.group() == group);
     }
 
     /** Keeps the settings given over those kept for the group; a group past the bound keeps none. */
@@ -216,6 +298,12 @@ final class PendingLights implements LightEngine {
         if (kept < MOST_KEPT) {
             return true;
         }
+        logLetGoOnce();
+        return false;
+    }
+
+    /** Tells the log, the first time only, why calls past the bound are let go. */
+    private void logLetGoOnce() {
         if (!letGoLogged) {
             letGoLogged = true;
             LuminelApi.LOG.log(System.Logger.Level.WARNING, "Luminel keeps at most " + MOST_KEPT + " lights, as many"
@@ -223,7 +311,6 @@ final class PendingLights implements LightEngine {
                 + " lets go of any more. It starts on a client's first tick and never on a server, so a mod calling the"
                 + " API on a server places lights nothing draws.");
         }
-        return false;
     }
 
     /**

@@ -29,7 +29,7 @@ import java.util.function.Consumer;
 
 /**
  * Luminel for a mod's unit tests, without the game: {@link #start()} starts the API with this kit in Luminel's place.
- * It keeps the mod's lights as Luminel would, by owner, group and index, with handles, settings, leases and
+ * It keeps the mod's lights as Luminel would, by owner, group and index or key, with handles, settings, leases and
  * flashes, runs leases and flashes down as the test ticks, and answers the status, {@code shown()} and the level the
  * client is in as the test sets them.
  *
@@ -37,15 +37,18 @@ import java.util.function.Consumer;
  * the one kit every test class shares. The thread that first calls it is the client's main thread from then on, so
  * tests placing lights run on it, not in parallel.
  *
- * <p>It draws no frames, so a flash's ticks run from its placing rather than its first frame; it keeps every light,
- * where Luminel keeps 65,536 of a mod's and looks at its nearest 4,096; and lights are shown as the test says. A test
- * in Luminel's build holds its lights, handles, leases and settings to Luminel's own.
+ * <p>It draws no frames, so a flash's ticks run from its placing rather than its first frame, and a light taken away by
+ * key shows at 0 at once and waits under its key three ticks, where Luminel waits until its fade out ends; it keeps
+ * every light, where Luminel keeps 65,536 of a mod's and looks at its nearest 4,096; and lights are shown as the test
+ * says. A test in Luminel's build holds its lights, handles, leases and settings to Luminel's own.
  */
 public final class TestLuminel {
     /** What the status says until a test says otherwise: Luminel's own renderer drawing. */
     private static final LightStatus OWN_RENDERER = LightStatus.none().backend("depth").drawing(true).maxLights(256)
         .kinds(Set.of(PointLight.class, SegmentLight.class, SpotLight.class)).shadows(true).standIns(true)
         .afterLights(true);
+    /** The ticks a light taken away by key waits under its key: Luminel's fade out, with a frame each tick. */
+    private static final int WAIT_TICKS = 3;
     /** The bytes of a corner in {@link LitQuads#corners()}, and where its colour starts, after x, y and z. */
     private static final int CORNER_BYTES = 16;
     private static final int COLOUR_AT = 3 * Float.BYTES;
@@ -59,6 +62,10 @@ public final class TestLuminel {
     private final Map<LightGroup, KeptGroup> groups = new LinkedHashMap<>();
     /** Every light placed with a handle and not yet removed, by its handle. */
     private final Map<LightHandle, Placed> byHandle = new HashMap<>();
+    /** The lights each owner's groups sharing keys took away by key, waiting under their keys. */
+    private final Map<LightOwner, Map<Object, Placed>> sharedWaiting = new HashMap<>();
+    /** The lights taken away by key, waiting under their keys, some no longer, run down a tick at a time. */
+    private final List<Placed> waiting = new ArrayList<>();
     /** What mods handed {@link LuminelApi#drawAfterLights} and is still called, on any thread. */
     private final List<Consumer<LitFrame>> afterLights = new CopyOnWriteArrayList<>();
     /** The calls noted, written on any thread, as afterLights may be called on any. */
@@ -106,6 +113,7 @@ public final class TestLuminel {
      */
     public void reset() {
         groups.values().forEach(this::clear);
+        stopWaiting();
         calls.clear();
         status = OWN_RENDERER;
         shownByDefault = 1F;
@@ -132,6 +140,7 @@ public final class TestLuminel {
      */
     public TestLuminel leaveLevel() {
         groups.values().forEach(this::clear);
+        stopWaiting();
         level = null;
         return this;
     }
@@ -178,8 +187,8 @@ public final class TestLuminel {
     }
 
     /**
-     * A client tick: each lease runs down a tick, taking away the lights of a group not renewed or set within it, and
-     * each flash runs down a tick, going once its time is up.
+     * A client tick: each lease runs down a tick, taking away the lights of a group not renewed or set within it, each
+     * flash runs down a tick, going once its time is up, and so does each light waiting under its key.
      */
     public TestLuminel tick() {
         for (KeptGroup kept : groups.values()) {
@@ -188,6 +197,7 @@ public final class TestLuminel {
             }
             kept.flashes.removeIf(Placed::flashRunsOut);
         }
+        waiting.removeIf(Placed::waitRunsOut);
         return this;
     }
 
@@ -285,7 +295,10 @@ public final class TestLuminel {
         return groups(owner).stream().flatMap(group -> lights(group).stream()).toList();
     }
 
-    /** The group's lights now, by index, as its {@code set} and {@code shown(index)} count them; no flashes. */
+    /**
+     * The group's lights now, by index, as its {@code set} and {@code shown(index)} count them, or for a group given
+     * its lights by key in no fixed order; no flashes.
+     */
     public List<Light> lights(LightGroup group) {
         KeptGroup kept = groups.get(group);
         return kept == null ? List.of() : kept.lights.stream().map(placed -> placed.light).toList();
@@ -306,7 +319,8 @@ public final class TestLuminel {
 
     /**
      * Each call the API handed the kit since it started or was reset, in order: {@code add <light>}, {@code set
-     * <light>} for a handle's, {@code set 2 lights} for a group's, {@code flash 5 <light>}, {@code remove},
+     * <light>} for a handle's, {@code set 2 lights} for a group's, {@code set 2 lights by key} for a group's by key,
+     * {@code flash 5 <light>}, {@code remove},
      * {@code clear group}, {@code clear owner}, {@code renew}, the settings given as {@code lease 20, shadows false},
      * {@code after lights} and {@code stop after lights}.
      */
@@ -351,11 +365,93 @@ public final class TestLuminel {
         return groups.computeIfAbsent(group, made -> new KeptGroup(made.owner()));
     }
 
-    /** Takes every light and flash of the group away, their handles removed. */
+    /** Takes every light and flash of the group away, their handles removed, those given by key waiting. */
     private void clear(KeptGroup kept) {
-        kept.lights.forEach(placed -> byHandle.remove(placed.handle));
-        kept.lights.clear();
+        letGoOfLights(kept);
         kept.flashes.clear();
+    }
+
+    /** Takes the group's lights away, its flashes aside, as {@link #clear(KeptGroup)} does. */
+    private void letGoOfLights(KeptGroup kept) {
+        kept.lights.forEach(placed -> byHandle.remove(placed.handle));
+        kept.lights.stream().filter(placed -> placed.key != null).forEach(this::waitUnderKey);
+        kept.lights.clear();
+        kept.byKey.clear();
+    }
+
+    /**
+     * Gives the group's lights by key the lights given, as Luminel's set by key does: those it holds no longer given
+     * taken away first, each waiting under its key, then each key kept, taken from those waiting or placed anew.
+     */
+    private void setByKey(KeptGroup kept, Map<?, ? extends Light> given) {
+        kept.renew();
+        if (kept.byKey.isEmpty() && !kept.lights.isEmpty()) {
+            letGoOfLights(kept);
+        }
+        int set = ++kept.keyedSets;
+        List<Placed> unset = kept.lights.stream().filter(placed -> !given.containsKey(placed.key)).toList();
+        kept.lights.removeAll(unset);
+        for (Placed placed : unset) {
+            kept.byKey.remove(placed.key);
+            waitUnderKey(placed);
+        }
+        for (Map.Entry<?, ? extends Light> entry : given.entrySet()) {
+            Placed placed = kept.byKey.get(entry.getKey());
+            if (placed == null) {
+                placed = placedByKey(kept, entry.getKey(), entry.getValue(), set);
+            }
+            placed.light = entry.getValue();
+            placed.keyedSet = set;
+        }
+    }
+
+    /** A light for a key the group holds none for: the one waiting under it where it may take that, or a new one. */
+    private Placed placedByKey(KeptGroup kept, Object key, Light light, int set) {
+        Map<Object, Placed> scope = scope(kept);
+        Placed placed = scope.get(key);
+        if (placed != null && kept.alike(placed.group)) {
+            scope.remove(key);
+            placed.waitingIn = null;
+            if (kept.empty()) {
+                kept.renew();
+            }
+            placed.group = kept;
+            placed.continuedAt = set;
+            kept.lights.add(placed);
+        } else {
+            placed = kept.place(null, light, 0);
+        }
+        placed.key = key;
+        kept.byKey.put(key, placed);
+        return placed;
+    }
+
+    /** Has a light taken away by key wait under it, in its group's scope, one waiting under it already let go. */
+    private void waitUnderKey(Placed placed) {
+        Map<Object, Placed> scope = scope(placed.group);
+        Placed before = scope.put(placed.key, placed);
+        if (before != null && before != placed) {
+            before.waitingIn = null;
+        }
+        placed.waitingIn = scope;
+        placed.waitTicksLeft = WAIT_TICKS;
+        waiting.add(placed);
+    }
+
+    /** Where the group's lights taken away by key wait: among its owner's while it shares keys, else its own. */
+    private Map<Object, Placed> scope(KeptGroup kept) {
+        return kept.shareKeys ? sharedWaiting.computeIfAbsent(kept.owner, owner -> new HashMap<>()) : kept.waiting;
+    }
+
+    /** Has no light wait under its key any longer, as a level is left. */
+    private void stopWaiting() {
+        for (Placed placed : waiting) {
+            if (placed.waitingIn != null) {
+                placed.waitingIn.remove(placed.key, placed);
+                placed.waitingIn = null;
+            }
+        }
+        waiting.clear();
     }
 
     /**
@@ -382,7 +478,11 @@ public final class TestLuminel {
         @Override
         public void add(LightGroup group, LightHandle handle, Light light) {
             calls.add("add " + light);
-            byHandle.put(handle, kept(group).place(handle, light, 0));
+            KeptGroup kept = kept(group);
+            if (!kept.byKey.isEmpty()) {
+                letGoOfLights(kept);
+            }
+            byHandle.put(handle, kept.place(handle, light, 0));
         }
 
         @Override
@@ -397,7 +497,17 @@ public final class TestLuminel {
         @Override
         public void set(LightGroup group, List<? extends Light> lights) {
             calls.add("set " + lights.size() + " lights");
-            kept(group).set(lights).forEach(placed -> byHandle.remove(placed.handle));
+            KeptGroup kept = kept(group);
+            if (!kept.byKey.isEmpty()) {
+                letGoOfLights(kept);
+            }
+            kept.set(lights).forEach(placed -> byHandle.remove(placed.handle));
+        }
+
+        @Override
+        public void set(LightGroup group, Map<?, ? extends Light> lights) {
+            calls.add("set " + lights.size() + " lights by key");
+            setByKey(kept(group), lights);
         }
 
         @Override
@@ -430,6 +540,19 @@ public final class TestLuminel {
         public float shown(LightGroup group, int index) {
             KeptGroup kept = groups.get(group);
             return kept == null ? 0F : fade(kept.at(index));
+        }
+
+        @Override
+        public float shownFor(LightGroup group, Object key) {
+            KeptGroup kept = groups.get(group);
+            return kept == null ? 0F : fade(kept.byKey.get(key));
+        }
+
+        @Override
+        public boolean continued(LightGroup group, Object key) {
+            KeptGroup kept = groups.get(group);
+            Placed placed = kept == null ? null : kept.byKey.get(key);
+            return placed != null && placed.continuedAt == kept.keyedSets;
         }
 
         @Override

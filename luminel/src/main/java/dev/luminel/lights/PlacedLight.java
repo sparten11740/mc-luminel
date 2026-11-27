@@ -3,6 +3,7 @@ package dev.luminel.lights;
 import dev.luminel.api.Light;
 import dev.luminel.api.LightHandle;
 import java.util.Arrays;
+import java.util.Map;
 import org.joml.Matrix4dc;
 import org.joml.Vector3d;
 
@@ -31,7 +32,17 @@ final class PlacedLight implements DrawnLight {
 
     /** The handle it is known by, or null when its group's {@code set} placed it. */
     final LightHandle handle;
-    final Group group;
+    /** Its group: the one it was placed in, or the one that took it from those waiting under its key. */
+    Group group;
+    /** The key its group's set by key gave it by, or null for a light placed by handle, by index or as a flash. */
+    Object key;
+    /** Its group's set by key that last gave it, and the one that took it from those waiting, by the group's count. */
+    int keyedSet;
+    int continuedAt;
+    /** The lights it waits among under its key once taken away, or null while placed and once it no longer waits. */
+    Map<Object, PlacedLight> waitingIn;
+    /** Whether it is listed among the registry's lights waiting under their keys, which a frame walks. */
+    boolean waitListed;
     private Light light;
     /**
      * The keyframe before and the latest, eased between each frame; out of a smooth group, both as last set. The
@@ -282,6 +293,11 @@ final class PlacedLight implements DrawnLight {
      */
     float shownThisFrame(float step) {
         return drawn && shown ? Selection.faded(fade, chosen, step) : 0F;
+    }
+
+    /** Its fade this frame, as {@link #shownThisFrame} gives it, for a light taken away the choice will not choose. */
+    float fadingThisFrame(float step) {
+        return drawn && shown ? Selection.faded(fade, false, step) : 0F;
     }
 
     /**

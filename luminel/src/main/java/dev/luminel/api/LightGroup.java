@@ -5,17 +5,19 @@ import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
  * Lights a mod keeps together, ranked, moved and taken away as one. Its lights are placed one by one with handles
- * ({@link #add}) or all at once ({@link #set(List)}), so a mod need keep nothing but the group; {@link #flash} lights
- * one for a moment. Its settings are {@link #priority}, a pose to {@link #follow}, a {@link #lease}, {@link #shadows}
- * and {@link #smooth}; clearing a group leaves it in use with its settings.
+ * ({@link #add}), all at once by index ({@link #set(List)}) or all at once by key ({@link #set(Map)}), so a mod need
+ * keep nothing but the group; {@link #flash} lights one for a moment. Its settings are {@link #priority}, a pose to
+ * {@link #follow}, a {@link #lease}, {@link #shadows}, {@link #smooth} and {@link #shareKeys}; clearing a group leaves
+ * it in use with its settings.
  *
- * <p>A group may be made, and given settings, on any thread until its first light, so a field made off the client's
- * main thread may hold {@code owner.group().lease(20)}; clearing or renewing it before then does nothing. Its lights,
- * and its settings and clearing after, belong to the client's main thread.
+ * <p>A group may be made, and given settings, on any thread until its first light (or its first {@link #shownFor}), so
+ * a field made off the client's main thread may hold {@code owner.group().lease(20)}; clearing or renewing it before
+ * then does nothing. Its lights, and its settings and clearing after, belong to the client's main thread.
  *
  * <p>A group made for a level ({@link LightOwner#group(Object)}) places lights only while the client is in it, every
  * call placing or clearing its lights doing nothing otherwise; once the client is in another level, for good.
@@ -35,11 +37,15 @@ public final class LightGroup {
      * group, as Luminel holds it only weakly while the group is unlit.
      */
     private GroupSettings given = GroupSettings.NONE;
-    /** Whether the settings went to Luminel with the group's first light; every setting goes straight there after. */
-    private boolean handedOver;
-    /** Whether the group has been given lights by add, and by a set of some, since it last had none. */
+    /**
+     * Whether the settings went to Luminel with the group's first light, or as it was first asked by key; every setting
+     * goes straight there after. Written under the lock, read without it where a stale false only takes the lock.
+     */
+    private volatile boolean handedOver;
+    /** Whether the group has been given lights by add, by a set of some and by a set by key, since it last had none. */
     private boolean added;
     private boolean setSome;
+    private boolean keyedSome;
 
     /** A group of the owner's, its lights belonging to that level, or to whichever the client is in for null. */
     LightGroup(LightOwner owner, Object level) {
@@ -47,9 +53,9 @@ public final class LightGroup {
         this.level = level == null ? null : new WeakReference<>(level);
     }
 
-    /** A way a call places the group's lights: one by one, all at once, clearing them all, or a flash. */
+    /** A way a call places the group's lights: one by one, all at once by index or by key, clearing them, a flash. */
     private enum Way {
-        ADD, SET, CLEAR, FLASH
+        ADD, SET, KEYED, CLEAR, FLASH
     }
 
     /** The owner whose group this is. */
@@ -96,6 +102,40 @@ public final class LightGroup {
     }
 
     /**
+     * Makes the group's lights exactly these, each kept by its key whatever the map's order: a key given again keeps
+     * its light, with its place, fade, stand-in blocks and shadow, taking the new value as {@link LightHandle#set}
+     * would, eased while the group is {@link #smooth}; a new key fades in, a key left out is taken away, fading out,
+     * and an empty map clears the group. It starts the lease over, as {@link #renew()} does. Keys compare by
+     * {@code equals}, so give values that never change, such as a block's packed position or a record. From
+     * 0.1.0-alpha.23.
+     *
+     * <p>A light taken away, left out here, cleared, or by its owner or lease, stays its key's while it fades out, and
+     * at least until the next frame however many ticks pass: setting the key again then, here or, where both
+     * {@link #shareKeys share keys}, in another of the owner's groups alike in shadows and pose, continues that light
+     * ({@link #continued}). A light another group holds is never taken from it, and leaving the level keeps none.
+     *
+     * <p>Ask such a group by key ({@link #shownFor}): by index it answers 0. Give a group its lights one way: this
+     * takes away lights given by {@link #add} or a list first, as they take away lights given by key, and the log says
+     * so once for the mod. It costs one look-up a key beside what {@link #set(List)} costs. A null map, key or light is
+     * refused, changing nothing, and so is a map holding keys equal to one another, as an {@code IdentityHashMap} may.
+     */
+    public void set(Map<?, ? extends Light> lights) {
+        Objects.requireNonNull(lights, "lights");
+        lights.forEach(LightGroup::checkKeyed);
+        Map<?, ? extends Light> byKey = Map.copyOf(lights);
+        LightEngine engine = placing(byKey.isEmpty() ? Way.CLEAR : Way.KEYED);
+        if (engine != null) {
+            engine.set(this, byKey);
+        }
+    }
+
+    /** Refuses a null key or light given by key. */
+    private static void checkKeyed(Object key, Light light) {
+        Objects.requireNonNull(key, "a key of those given");
+        Objects.requireNonNull(light, "the light of a key given");
+    }
+
+    /**
      * Makes the group's lights exactly these, in the collection's order, as {@link #set(List)} does.
      *
      * @deprecated Lights are matched by index, which an unordered collection such as a {@code HashSet} need not
@@ -122,7 +162,7 @@ public final class LightGroup {
      * Lights a light for a moment, with no handle: a muzzle flash, a spark, a spell's impact. It is drawn whole at once
      * (with shadows, once its shadow is worked out), stays that many client ticks from the first frame that draws it,
      * then fades out over three ticks. It takes the group's pose, priority and shadows and goes sooner if the group is
-     * cleared, its lease runs out or the level is left; it holds no index, so {@link #set(List)} leaves it be, but
+     * cleared, its lease runs out or the level is left; it holds no index or key, so a set leaves it be, but
      * counts against the mod's lights. Before Luminel starts it is let go. Fewer than one tick is refused.
      */
     public void flash(Light light, int ticks) {
@@ -151,6 +191,40 @@ public final class LightGroup {
      */
     public float shown(int index) {
         return LuminelApi.engine().shown(this, index);
+    }
+
+    /**
+     * Whether the group's light for that key, as {@link #set(Map)} keeps it, is drawn in this frame,
+     * {@code shownFor(key) > 0}. From 0.1.0-alpha.23.
+     */
+    public boolean drawnFor(Object key) {
+        return shownFor(key) > 0;
+    }
+
+    /**
+     * The fade of the group's light for that key in this frame, from 0 to 1, as {@link LightHandle#shown()} says; where
+     * the group holds none, that of the light waiting under the key that its next {@link #set(Map)} would continue, so
+     * a fallback drawn at {@code 1 - shownFor(key)} meets a light another group let go; 0 where neither is drawn. Asked
+     * before the group's first light, it hands Luminel the settings given, as that light would. From 0.1.0-alpha.23.
+     */
+    public float shownFor(Object key) {
+        Objects.requireNonNull(key, "key");
+        LightEngine engine = LuminelApi.engine();
+        if (!handedOver) {
+            synchronized (lock) {
+                handOver(engine);
+            }
+        }
+        return engine.shownFor(this, key);
+    }
+
+    /**
+     * Whether the group's last {@link #set(Map)} took its light for that key from those waiting under it, continuing a
+     * light taken away, here or in a group sharing keys, rather than lighting a new one; false where the group holds
+     * no light for the key, and once another set follows. From 0.1.0-alpha.23.
+     */
+    public boolean continued(Object key) {
+        return LuminelApi.engine().continued(this, Objects.requireNonNull(key, "key"));
     }
 
     /**
@@ -184,12 +258,12 @@ public final class LightGroup {
     }
 
     /**
-     * Leases the group for that many client ticks (twenty a second), at least one: unless {@link #renew()} or
-     * {@link #set(List)} is called within them, its lights are taken away, and the lease starts over with whatever is
-     * added next. Set and renew from the client tick of what holds the lights, never its renderer: the tick runs while
-     * the thing is off screen, where the game skips its renderer though its light may be in view, and stops when its
-     * chunk unloads. Given again, it starts over at the ticks given, never added to the last, and changes no other
-     * setting.
+     * Leases the group for that many client ticks (twenty a second), at least one: unless {@link #renew()} or a set
+     * ({@link #set(List)}, {@link #set(Map)}) is called within them, its lights are taken away, and the lease starts
+     * over with whatever is added next. Set and renew from the client tick of what holds the lights, never its
+     * renderer: the tick runs while the thing is off screen, where the game skips its renderer though its light may
+     * be in view, and stops when its chunk unloads. Given again, it starts over at the ticks given, never added to the
+     * last, and changes no other setting.
      */
     public LightGroup lease(int ticks) {
         if (ticks < 1) {
@@ -209,13 +283,23 @@ public final class LightGroup {
 
     /**
      * Sets whether the group's lights' colour and intensity are eased between client ticks, from the last light set at
-     * each index in one tick to the last set in the next, so at most a tick behind. On by default, throughout a
+     * each index or key in one tick to the last set in the next, so at most a tick behind. On by default, throughout a
      * major version. Place, facing, cone and reach are never eased, added and removed lights still fade, and lights are
      * ranked at the cap as set. Off, each light is drawn exactly as set from the next frame, for a chase or a strobe.
      * A light moving between ticks follows a pose ({@link #follow}).
      */
     public LightGroup smooth(boolean on) {
         return give(GroupSettings.NONE.smooth(on));
+    }
+
+    /**
+     * Sets whether lights the group takes away by key may be continued by the owner's other groups sharing keys, and
+     * the group may continue theirs, as {@link #set(Map)} says, so a light passed from one to another in a tick keeps
+     * its fade, stand-in blocks and shadow; a light passes only between groups alike in shadows and in following a pose
+     * or not. Off by default, so groups giving the same keys apart never trade lights. From 0.1.0-alpha.23.
+     */
+    public LightGroup shareKeys(boolean on) {
+        return give(GroupSettings.NONE.shareKeys(on));
     }
 
     /**
@@ -256,8 +340,9 @@ public final class LightGroup {
 
     /**
      * The engine for a call placing lights, its thread checked, or null for a group whose level the client is not in:
-     * the first such call hands it the settings given before, and a group given lights by both add and set since it
-     * last had none is logged once for its owner.
+     * the first such call hands it the settings given before, a group given lights by both add and set since it last
+     * had none is logged once for its owner, and so is one given lights by key and another way, which the engine takes
+     * away first.
      */
     private LightEngine placing(Way way) {
         LightEngine engine = LuminelApi.engine();
@@ -265,26 +350,50 @@ public final class LightGroup {
             return null;
         }
         boolean mixed;
+        boolean byKeyAndOtherwise;
         synchronized (lock) {
-            if (!handedOver) {
-                handedOver = true;
-                if (given != GroupSettings.NONE) {
-                    engine.settings(this, given);
-                }
-            }
-            boolean otherWay = way == Way.ADD ? setSome : way == Way.SET && added;
-            if (way == Way.CLEAR || otherWay && !engine.hasLights(this)) {
+            handOver(engine);
+            if (way == Way.CLEAR || givenOtherwise(way) && !engine.hasLights(this)) {
                 added = false;
                 setSome = false;
+                keyedSome = false;
             }
-            added |= way == Way.ADD;
-            setSome |= way == Way.SET;
+            byKeyAndOtherwise = way == Way.KEYED ? added || setSome : keyedSome && (way == Way.ADD || way == Way.SET);
+            added = way == Way.ADD || added && !byKeyAndOtherwise;
+            setSome = way == Way.SET || setSome && !byKeyAndOtherwise;
+            keyedSome = way == Way.KEYED || keyedSome && !byKeyAndOtherwise;
             mixed = added && setSome;
         }
         if (mixed) {
             owner.logMixingOnce();
         }
+        if (byKeyAndOtherwise) {
+            owner.logKeyedMixingOnce();
+        }
         return engine;
+    }
+
+    /**
+     * Hands the engine the settings given so far, the first time only, after which every setting goes straight to it;
+     * called holding the lock.
+     */
+    private void handOver(LightEngine engine) {
+        if (!handedOver) {
+            handedOver = true;
+            if (given != GroupSettings.NONE) {
+                engine.settings(this, given);
+            }
+        }
+    }
+
+    /** Whether the group was given lights since it last had none another way than this one places them. */
+    private boolean givenOtherwise(Way way) {
+        return switch (way) {
+            case ADD -> setSome || keyedSome;
+            case SET -> added || keyedSome;
+            case KEYED -> added || setSome;
+            default -> false;
+        };
     }
 
     /**

@@ -24,6 +24,7 @@ import dev.luminel.testkit.KitEngines;
 import dev.luminel.testkit.TestLuminel;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.stream.IntStream;
 import org.joml.Matrix4f;
@@ -289,6 +290,12 @@ class KitContractTest {
         }
 
         @Override
+        public void set(LightGroup group, Map<?, ? extends Light> lights) {
+            registry.set(group, lights);
+            kit.set(group, lights);
+        }
+
+        @Override
         public void flash(LightGroup group, Light light, int ticks) {
             registry.flash(group, light, ticks);
             kit.flash(group, light, ticks);
@@ -313,6 +320,19 @@ class KitContractTest {
         @Override
         public float shown(LightGroup group, int index) {
             return registry.shown(group, index);
+        }
+
+        @Override
+        public float shownFor(LightGroup group, Object key) {
+            return registry.shownFor(group, key);
+        }
+
+        /** Whether the registry's group continued the key's light, which the kit's must say alike. */
+        @Override
+        public boolean continued(LightGroup group, Object key) {
+            boolean continued = registry.continued(group, key);
+            assertEquals(continued, kit.continued(group, key), "whether the group continued the key's light");
+            return continued;
         }
 
         @Override

@@ -24,9 +24,10 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
- * The engine behind the API: every owner's groups and their lights, each light placed by its handle. Each tick it runs
- * the leases down; each frame it expires flashes, places lights by their groups' poses or aboard ships ({@link Ships})
- * and chooses those drawn ({@link Selection}). Leaving a level takes every light away.
+ * The engine behind the API: every owner's groups and their lights, each light placed by its handle, its index or its
+ * key. Each tick it runs the leases down; each frame it expires flashes, places lights by their groups' poses or aboard
+ * ships ({@link Ships}), chooses those drawn ({@link Selection}) and lets go of the lights taken away by key that no
+ * longer wait under their keys. Leaving a level takes every light away.
  *
  * <p>Poses are other mods' code and may change the lights while the frame's lights are chosen; such changes wait and
  * are made in order once the choice is done, so the choice never loops over lights changing under it.
@@ -76,6 +77,8 @@ public final class LightRegistry implements LightEngine {
      * light returns as the colour fades rather than at once.
      */
     private final Set<PlacedLight> fadingOut = new LinkedHashSet<>();
+    /** Lights taken away by key, waiting under their keys until taken, faded out or the level left; some no longer. */
+    private final List<PlacedLight> waiting = new ArrayList<>();
     /** What Luminel can do at the moment, read on any thread. */
     private volatile LightStatus status = LightStatus.none();
     /** What choosing each frame's lights costs of late. */
@@ -112,6 +115,8 @@ public final class LightRegistry implements LightEngine {
      */
     static final class Tally {
         final List<PlacedLight> placed = new ArrayList<>();
+        /** The lights its groups sharing keys took away by key, waiting under their keys. */
+        final Map<Object, PlacedLight> waiting = new HashMap<>();
         boolean capLogged;
         int refused;
         int leasedOut;
@@ -131,7 +136,11 @@ public final class LightRegistry implements LightEngine {
             afterChoice.add(() -> add(group, handle, light));
             return;
         }
-        PlacedLight placed = place(group(group), handle, light, 0);
+        Group kept = group(group);
+        if (!kept.byKey.isEmpty()) {
+            letGoOfLights(kept);
+        }
+        PlacedLight placed = place(kept, handle, light, 0);
         if (placed != null) {
             byHandle.put(handle, placed);
         }
@@ -161,6 +170,9 @@ public final class LightRegistry implements LightEngine {
         }
         Group kept = group(group);
         kept.renew();
+        if (!kept.byKey.isEmpty()) {
+            letGoOfLights(kept);
+        }
         int keep = Math.min(kept.lights.size(), given.size());
         for (int at = 0; at < keep; at++) {
             set(kept.lights.get(at), given.get(at));
@@ -177,6 +189,153 @@ public final class LightRegistry implements LightEngine {
         if (kept.empty()) {
             darken(kept);
         }
+    }
+
+    /**
+     * Gives the group's lights by key the lights given, each keeping its place and fade, a key new to the group taking
+     * the light waiting under it where it may and otherwise placing one, once the lights it holds another way and those
+     * by keys no longer given are taken away. Steady, one look-up and a stamp a key; the group's lights are walked only
+     * where fewer keys are found than it holds. The group's lease starts over.
+     */
+    @Override
+    public void set(LightGroup group, Map<?, ? extends Light> given) {
+        if (choosing) {
+            afterChoice.add(() -> set(group, given));
+            return;
+        }
+        Group kept = group(group);
+        kept.renew();
+        if (kept.byKey.isEmpty() && !kept.lights.isEmpty()) {
+            letGoOfLights(kept);
+        }
+        int set = ++kept.keyedSets;
+        int held = kept.byKey.size();
+        int found = 0;
+        for (Map.Entry<?, ? extends Light> entry : given.entrySet()) {
+            PlacedLight placed = kept.byKey.get(entry.getKey());
+            if (placed != null) {
+                set(placed, entry.getValue());
+                placed.keyedSet = set;
+                found++;
+            }
+        }
+        if (found < held) {
+            letGoOfUnset(kept, set);
+        }
+        if (given.size() > found) {
+            given.forEach((key, light) -> placeIfNew(kept, key, light, set));
+        }
+        if (kept.empty()) {
+            darken(kept);
+        }
+    }
+
+    /** Takes away the group's lights that its set by key {@code set} did not give, each waiting under its key. */
+    private void letGoOfUnset(Group group, int set) {
+        int kept = 0;
+        for (int at = 0; at < group.lights.size(); at++) {
+            PlacedLight placed = group.lights.get(at);
+            if (placed.keyedSet == set) {
+                group.lights.set(kept++, placed);
+            } else {
+                group.byKey.remove(placed.key);
+                forget(placed);
+                waitUnderKey(placed);
+            }
+        }
+        group.lights.subList(kept, group.lights.size()).clear();
+    }
+
+    /**
+     * Gives the group a light by a key it holds none for, from those waiting under the key where it may take one, else
+     * placed anew, unless the owner keeps its most already; both stamped as given by the set {@code set}.
+     */
+    private void placeIfNew(Group group, Object key, Light light, int set) {
+        if (group.byKey.containsKey(key)) {
+            return;
+        }
+        PlacedLight placed = taken(group, key, light, set);
+        if (placed == null) {
+            placed = place(group, null, light, 0);
+        }
+        if (placed != null) {
+            placed.key = key;
+            placed.keyedSet = set;
+            group.byKey.put(key, placed);
+        }
+    }
+
+    /**
+     * The light waiting under the key in the group's scope (its own, or its owner's while it shares keys), given back
+     * to the group with its fade, stand-in blocks and shadow and set to the light given; null where none waits, the
+     * one waiting lies in a group unlike this one, or the owner keeps its most already.
+     */
+    private PlacedLight taken(Group group, Object key, Light light, int set) {
+        Tally tally = tally(group.owner);
+        Map<Object, PlacedLight> scope = group.sharesKeys ? tally.waiting : group.waiting;
+        PlacedLight placed = scope.get(key);
+        if (placed == null || !group.alike(placed.group) || tally.placed.size() >= MOST_KEPT_PER_OWNER) {
+            return null;
+        }
+        scope.remove(key);
+        placed.waitingIn = null;
+        fadingOut.remove(placed);
+        if (group.empty()) {
+            lightGroup(group);
+        }
+        placed.group = group;
+        placed.continuedAt = set;
+        group.lights.add(placed);
+        inPlay.placed(tally, placed, lastView);
+        set(placed, light);
+        return placed;
+    }
+
+    /**
+     * Has a light taken away by key wait under its key, in its group's scope, fading out and standing in for its blocks
+     * until it is taken or no longer drawn; one waiting under the key already is let go to fade alone.
+     */
+    private void waitUnderKey(PlacedLight placed) {
+        Map<Object, PlacedLight> scope = placed.group.sharesKeys ? tally(placed.group.owner).waiting
+            : placed.group.waiting;
+        PlacedLight before = scope.put(placed.key, placed);
+        if (before != null && before != placed) {
+            before.waitingIn = null;
+            letGoUnlessDrawn(before);
+        }
+        placed.waitingIn = scope;
+        if (!placed.waitListed) {
+            placed.waitListed = true;
+            waiting.add(placed);
+        }
+        restless.remove(placed);
+        fadingOut.add(placed);
+    }
+
+    /** Has a light no longer waiting under its key stand in for nothing at once if it is not drawn. */
+    private void letGoUnlessDrawn(PlacedLight placed) {
+        if (!placed.drawn) {
+            fadingOut.remove(placed);
+            placed.standIn(false, ticks, standIns);
+        }
+    }
+
+    /** Lets go of the lights waiting under their keys that are no longer drawn, or of every one, as a level is left. */
+    private void stopWaiting(boolean every) {
+        int kept = 0;
+        for (int at = 0; at < waiting.size(); at++) {
+            PlacedLight placed = waiting.get(at);
+            if (placed.waitingIn != null && placed.drawn && !every) {
+                waiting.set(kept++, placed);
+                continue;
+            }
+            placed.waitListed = false;
+            if (placed.waitingIn != null) {
+                placed.waitingIn.remove(placed.key, placed);
+                placed.waitingIn = null;
+            }
+        }
+        waiting.subList(kept, waiting.size()).clear();
     }
 
     /** Gives a placed light a new value, noting it as easing if its colour or intensity is on its way. */
@@ -238,8 +397,26 @@ public final class LightRegistry implements LightEngine {
     @Override
     public float shown(LightGroup group, int index) {
         Group kept = groups.get(group);
-        boolean held = kept != null && index >= 0 && index < kept.lights.size();
+        boolean held = kept != null && kept.byKey.isEmpty() && index >= 0 && index < kept.lights.size();
         return held ? kept.lights.get(index).shownThisFrame(fadeStepToNow()) : 0F;
+    }
+
+    @Override
+    public float shownFor(LightGroup group, Object key) {
+        Group kept = groups.get(group);
+        PlacedLight placed = kept == null ? null : kept.byKey.get(key);
+        if (placed == null && kept != null) {
+            placed = (kept.sharesKeys ? tally(kept.owner).waiting : kept.waiting).get(key);
+            return placed != null && kept.alike(placed.group) ? placed.fadingThisFrame(fadeStepToNow()) : 0F;
+        }
+        return placed == null ? 0F : placed.shownThisFrame(fadeStepToNow());
+    }
+
+    @Override
+    public boolean continued(LightGroup group, Object key) {
+        Group kept = groups.get(group);
+        PlacedLight placed = kept == null ? null : kept.byKey.get(key);
+        return placed != null && placed.continuedAt == kept.keyedSets;
     }
 
     /**
@@ -418,6 +595,7 @@ public final class LightRegistry implements LightEngine {
         while (lights.hasNext()) {
             PlacedLight placed = lights.next();
             if (!placed.drawn) {
+                restless.remove(placed);
                 placed.standIn(false, ticks, standIns);
                 lights.remove();
             }
@@ -484,10 +662,14 @@ public final class LightRegistry implements LightEngine {
         return lastKinds;
     }
 
-    /** Takes every light away at once, as the player leaves the level they lit; their handles are removed. */
+    /**
+     * Takes every light away at once, as the player leaves the level they lit; their handles are removed, and none
+     * waits under its key.
+     */
     public void leaveLevel() {
         List.copyOf(lit).forEach(this::clear);
         selection.forget();
+        stopWaiting(true);
         letFadedGo();
     }
 
@@ -516,6 +698,7 @@ public final class LightRegistry implements LightEngine {
         } finally {
             choosing = false;
         }
+        stopWaiting(false);
         letFadedGo();
         makeChangesAfterChoice();
         choiceCost.add(System.nanoTime() - started);
@@ -566,12 +749,7 @@ public final class LightRegistry implements LightEngine {
             return null;
         }
         if (group.empty()) {
-            group.renew();
-            group.holdPose();
-            lit.add(group);
-            if (group.leased()) {
-                leased.add(group);
-            }
+            lightGroup(group);
         }
         PlacedLight placed = new PlacedLight(handle, group, light, flashTicks);
         inPlay.placed(tally, placed, lastView);
@@ -585,15 +763,43 @@ public final class LightRegistry implements LightEngine {
         return placed;
     }
 
-    /** Takes every light of a group away, their handles removed; they fade out where they were drawn. */
+    /** Lights a group that had no lights: it starts its lease over and holds its pose. */
+    private void lightGroup(Group group) {
+        group.renew();
+        group.holdPose();
+        lit.add(group);
+        if (group.leased()) {
+            leased.add(group);
+        }
+    }
+
+    /**
+     * Takes every light of a group away, their handles removed, those given by key waiting under their keys; they fade
+     * out where they were drawn.
+     */
     private void clear(Group group) {
-        group.lights.forEach(forgetting);
+        letGoOfLights(group);
         group.flashes.forEach(forgetting);
-        group.lights.forEach(placed -> byHandle.remove(placed.handle));
-        group.lights.forEach(this::standForNothing);
-        group.lights.clear();
         group.flashes.clear();
         darken(group);
+    }
+
+    /** Takes a group's lights away, its flashes aside, as {@link #clear(Group)} does, leaving it lit. */
+    private void letGoOfLights(Group group) {
+        group.lights.forEach(forgetting);
+        group.lights.forEach(placed -> byHandle.remove(placed.handle));
+        group.lights.forEach(this::letGo);
+        group.lights.clear();
+        group.byKey.clear();
+    }
+
+    /** Has a light taken away wait under its key if it has one, else stand in for nothing. */
+    private void letGo(PlacedLight placed) {
+        if (placed.key != null) {
+            waitUnderKey(placed);
+        } else {
+            standForNothing(placed);
+        }
     }
 
     /** Leaves a group without lights unlit, letting go of what of it could keep the API's group alive. */

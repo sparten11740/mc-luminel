@@ -112,7 +112,7 @@ class GroupSetTest {
     void aListHoldingNullIsRefusedChangingNothing() {
         strip.set(List.of(PointLight.at(1, 0, 0)));
         assertThrows(NullPointerException.class, () -> strip.set(Arrays.asList(PointLight.at(2, 0, 0), null)));
-        assertThrows(NullPointerException.class, () -> strip.set(null));
+        assertThrows(NullPointerException.class, () -> strip.set((List<Light>) null));
         assertEquals(Map.of(1.0, 0F), fadesByX(TestEngine.frame(registry, 8, 0F)));
     }
 
