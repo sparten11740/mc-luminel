@@ -17,6 +17,7 @@ import dev.luminel.testkit.TestLuminel.Corner;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.List;
+import java.util.Map;
 import org.joml.Matrix4d;
 import org.joml.Matrix4f;
 import org.joml.Vector3d;
@@ -149,6 +150,31 @@ class GuideExamplesTest {
         luminel.enterLevel(Minecraft.getInstance().level);
         strip.tick(runs, 0, -1, 0);
         assertEquals(List.of(), luminel.lights(mymod), "a last tick from the old level lights nothing in the next");
+    }
+
+    @Test
+    void aRunKeepsEachPiecesLightByItsBlockAndPassesItOnAsRunsSplit() {
+        LuminelRun east = new LuminelRun();
+        LuminelRun west = new LuminelRun();
+        BlockPos first = new BlockPos(0, 64, 0);
+        BlockPos second = new BlockPos(1, 64, 0);
+        LuminelRun.Piece red = new LuminelRun.Piece(first, 0xFF2010);
+        LuminelRun.Piece blue = new LuminelRun.Piece(second, 0x1020FF);
+        east.tick(List.of(red, blue));
+        east.tick(List.of(blue, red));
+        SegmentLight blueStrip = SegmentLight.between(1, 64.05, 0.5, 2, 64.05, 0.5).colour(0x1020FF).facing(0, 1, 0)
+            .standingInFor(10);
+        assertEquals(Map.of(first.asLong(), SegmentLight.between(0, 64.05, 0.5, 1, 64.05, 0.5).colour(0xFF2010)
+            .facing(0, 1, 0).standingInFor(10), second.asLong(), blueStrip),
+            luminel.keyedLights(luminel.groups(mymod).get(0)), "a strip each, kept by its block in either order");
+        luminel.shownFor(luminel.groups(mymod).get(0), second.asLong(), 0.4F);
+        east.tick(List.of(red));
+        west.tick(List.of(blue));
+        assertEquals(List.of("lease 20, shareKeys true", "set 2 lights by key", "set 2 lights by key",
+            "set 1 lights by key", "lease 20, shareKeys true", "set 1 lights by key"), luminel.calls());
+        assertEquals(0.4F, west.shown(second), "the blue piece's light passed on, at its fade");
+        assertEquals(0F, east.shown(second));
+        assertEquals(1F, east.shown(first));
     }
 
     @Test

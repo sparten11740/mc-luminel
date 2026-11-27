@@ -23,4 +23,9 @@ class BlockPos {
     public int getZ() {
         return z;
     }
+
+    /** The position packed into one number, as the game packs it: x and z in 26 bits each, y in 12. */
+    public long asLong() {
+        return ((long) x & 0x3FFFFFF) << 38 | ((long) z & 0x3FFFFFF) << 12 | (long) y & 0xFFF;
+    }
 }

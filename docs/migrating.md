@@ -27,6 +27,7 @@ only while its light buffers are on, and not at all once Iris is installed.
 | `addLight(data)` | `group.add(light)`, or `group.set(lights)` for all of a group's at once |
 | changing the data, then `handle.markDirty()` | `handle.set(light)`, or `group.set(...)` again |
 | `handle.free()` | `handle.remove()` or `group.clear()`, or let the group's lease run out |
+| a map of your own from a block to its handle, freed and added again as pieces come, go or change owner | `group.set(map)` by key, `pos.asLong()` say, each light kept by its key, passed between groups that `shareKeys(true)` (guide, section 3) |
 | `setOcclusionEnabled(true)` | on by default; `group.shadows(false)` turns it off |
 | `enableBuffers(...)` for Veil's light buffers | nothing |
 

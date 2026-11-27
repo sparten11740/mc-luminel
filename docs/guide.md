@@ -197,7 +197,8 @@ final class LuminelStrip {
   ends, and no step shows between them. Veil draws a run facing one way in its middle's colour.
 - `group(level)` ties the strip to its level, `getLevel()` of its block entity: leaving the level clears it, and a
   last tick from the old level lights nothing in the next.
-- Lights are matched by index: keep the order stable and one that moves or changes colour won't fade.
+- Lights are matched by index: keep the order stable and one that moves or changes colour won't fade. Where lights
+  come and go mid-list or pass between groups, keep them by key instead (below).
 - Put the line at or just over the surface; `facing` keeps light off what lies behind it. In a corner, face it along
   the sum of the two normals, a quarter block out that way.
 - Dim with `intensity`, not colour: the brightest are kept when there are too many.
@@ -206,6 +207,56 @@ final class LuminelStrip {
   one group.
 - Groups need no disposing of: once you drop a cleared group, Luminel lets it go. One dropped with lights still
   placed keeps them until its lease runs out.
+
+### Lights kept by key
+
+From 0.1.0-alpha.23, `set(Map)` keeps each light by a key of yours instead of its index. A key given again keeps its
+light whatever order the map comes in, so pieces coming and going around it never move it or fade it; a key left out
+fades out. Groups that `shareKeys(true)` pass lights between them: a key one group drops and another sets in the same
+tick keeps its light, with its fade, the game light it stands in for and its shadow, where a new light would fade in
+over the old one fading out:
+
+```java
+/** A run of light pieces fed by one controller, whose pieces pass to another controller as runs split and join. */
+final class LuminelRun {
+    private final LightGroup run = LuminelApi.owner("mymod").group().lease(20).shareKeys(true);
+
+    /** One piece of the run: the block it lies on and its colour. */
+    record Piece(BlockPos pos, int rgb) {
+    }
+
+    /** Each client tick: a strip along each piece, kept by its block whatever order the pieces come in. */
+    void tick(List<Piece> pieces) {
+        Map<Long, Light> lights = new HashMap<>();
+        for (Piece piece : pieces) {
+            BlockPos pos = piece.pos();
+            lights.put(pos.asLong(), SegmentLight.between(pos.getX(), pos.getY() + 0.05, pos.getZ() + 0.5,
+                pos.getX() + 1, pos.getY() + 0.05, pos.getZ() + 0.5).colour(piece.rgb()).facing(0, 1, 0)
+                .standingInFor(10));
+        }
+        run.set(lights);
+    }
+
+    /** How strongly the piece on that block was drawn this frame, for a glow of the mod's own at 1 - shown. */
+    float shown(BlockPos pos) {
+        return run.shownFor(pos.asLong());
+    }
+}
+```
+
+- Keys compare by `equals`, so give values that never change: `asLong()` of a block position, or a record of your
+  own. A `BlockPos` you hold may be a mutable one.
+- A light dropped waits under its key while it fades out, and at least until the next frame however many ticks the
+  game catches up, so the group gaining it may set it later in the same tick or a tick after. Have the losing group
+  drop it first: a key set while another group still holds it gets a light of its own, and the two cross as the old
+  one fades, unless they lie exactly alike.
+- Ask by key: `shownFor(key)` and `drawnFor(key)`; by index a keyed group answers 0. In a group sharing keys,
+  `shownFor` also sees a light another group dropped until this one takes it, so your glow at `1 - shownFor` meets it.
+- `continued(key)` says whether the last `set` took the key's light from one dropped, for a log line or a check.
+- Lights pass only between groups alike in `shadows` and in following a pose or not. Groups that don't share keys
+  never trade lights, so the same keys in unrelated groups are safe.
+- Give a group its lights one way: a keyed `set` takes away lights given by `add` or a list, and those take keyed
+  ones away.
 
 ## 4. Spot lights
 
