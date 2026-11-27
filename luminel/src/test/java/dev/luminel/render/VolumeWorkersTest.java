@@ -19,10 +19,10 @@ import org.junit.jupiter.api.Test;
  * The visibility volumes and the mask's planes worked out on workers: the same, texel for texel, as worked out at once;
  * work for a light that moved or went dropped, uncounted, whether given up before it ran or done before the light moved
  * on; no more jobs in hand than the workers take; a light placed just as another takes a copy of its volume, but works
- * its own out once a block in its box changed, and the volume it copies is worked into by none meanwhile; the mask
- * marked in a copy that takes its place, emptied where the window moved meanwhile, a mask job left unfinished as the
- * volumes are cleared dropped before another marks the same copy; and the copy of the grid a job reads kept as it was
- * copied.
+ * its own out once a block in its box changed, and the volume it copies is worked into by none meanwhile; a light
+ * taking over another's place takes its volume and plane over at once; the mask marked in a copy that takes its place,
+ * emptied where the window moved meanwhile, a mask job left unfinished as the volumes are cleared dropped before
+ * another marks the same copy; and the copy of the grid a job reads kept as it was copied.
  */
 class VolumeWorkersTest {
     /** The camera, in the middle of a block, so the camera's block is (100, 64, -200). */
@@ -188,6 +188,34 @@ class VolumeWorkersTest {
     }
 
     @Test
+    void aLightTakingOverAnothersPlaceTakesItsVolumeAndPlaneOverAtOnce() {
+        VisibilityVolumes volumes = new VisibilityVolumes(() -> now, jobs.workers(Integer.MAX_VALUE));
+        OcclusionGrid grid = grid();
+        grid.set(103, 61, -198, true);
+        Lamp first = Lamp.point(103.5, 63.5, -197.5, 8);
+        int[] round = {0};
+        volumes.frame(grid, List.of(first), CAMERA);
+        volumes.order(List.of(first), round, 1);
+        now += VisibilityVolumes.RESTED_NANOS;
+        volumes.frame(grid, List.of(first), CAMERA);
+        volumes.order(List.of(first), round, 1);
+        int place = entry(volumes, first).getInt(PLACE);
+        jobs.holding = true;
+        Lamp again = Lamp.point(103.5, 63.5, -197.5, 8);
+        again.tookOver = first;
+        volumes.frame(grid, List.of(again), CAMERA);
+        volumes.order(List.of(again), round, 1);
+        assertFalse(volumes.waiting(again), "shown in the frame it came");
+        assertEquals(0, jobs.waiting(), "with nothing to work out, copy or mark");
+        assertEquals(place, entry(volumes, again).getInt(PLACE), "the first's volume, where it was");
+        ByteBuffer mask = ByteBuffer.allocate(4 * Integer.BYTES).order(ByteOrder.nativeOrder());
+        volumes.writeMask(mask);
+        assertEquals(1, mask.getInt(3 * Integer.BYTES), "its plane holding good as marked for the first");
+        assertEquals(1, volumes.made());
+        assertEquals(0, volumes.reused());
+    }
+
+    @Test
     void theMaskIsMarkedInACopyThatTakesItsPlaceAndEmptiedWhereTheWindowMovedMeanwhile() {
         VisibilityVolumes volumes = new VisibilityVolumes(() -> now, jobs.workers(Integer.MAX_VALUE));
         OcclusionGrid grid = grid();
@@ -348,6 +376,8 @@ class VolumeWorkersTest {
         private final double[] facing;
         /** How far along x it has been moved, in blocks. */
         double shift;
+        /** The light whose place it took over, or null. */
+        DrawnLight tookOver;
 
         private Lamp(double[] ends, float reach, double[] facing) {
             this.ends = ends;
@@ -437,6 +467,11 @@ class VolumeWorkersTest {
         @Override
         public boolean shadows() {
             return true;
+        }
+
+        @Override
+        public DrawnLight tookOver() {
+            return tookOver;
         }
     }
 }

@@ -3,7 +3,8 @@ package dev.luminel.lights;
 /**
  * One light as a backend draws it this frame: the stretch it shines from in world coordinates, any pose applied, with
  * its colour, intensity, reach, facing, cone, fade and shadows; a backend multiplies the intensity by the fade. It is
- * the same object every frame while placed, so a backend may key what it works out for it, such as shadows, by it.
+ * the same object every frame while placed, so a backend may key what it works out for it, such as shadows, by it, and
+ * carry that over to a light that takes its place ({@link #tookOver}).
  */
 public interface DrawnLight {
     /** The half-angle of the cone a light without one shines in, in radians: open all the way round. */
@@ -78,6 +79,14 @@ public interface DrawnLight {
 
     /** Whether solid blocks stop it, as its group asks; a backend drawing no shadows passes it through them. */
     boolean shadows();
+
+    /**
+     * The light drawn last frame whose place and fade it took over in this one, as it was placed just as that one was
+     * taken away; null for none.
+     */
+    default DrawnLight tookOver() {
+        return null;
+    }
 
     /**
      * The blocks whose game light it stands in for now ({@link dev.luminel.api.Light#standingIn}), packed by

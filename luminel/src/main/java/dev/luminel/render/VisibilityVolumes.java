@@ -588,7 +588,11 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
 
     /** Notes a light with shadows drawn this frame, and whether its volumes are due. */
     private void note(DrawnLight light, Vec3 camera) {
-        Held h = held.computeIfAbsent(light, unused -> new Held());
+        Held h = held.get(light);
+        if (h == null) {
+            h = carriedOver(light);
+            held.put(light, h);
+        }
         h.light = light;
         h.lastSeen = frame;
         h.lastSeenNanos = frameStart;
@@ -600,6 +604,12 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
             noteDue(h.world);
         }
         noteShip(h);
+    }
+
+    /** The volumes of the light whose place a light took over this frame ({@link DrawnLight#tookOver}), or new ones. */
+    private Held carriedOver(DrawnLight light) {
+        Held before = light.tookOver() == null ? null : held.remove(light.tookOver());
+        return before != null ? before : new Held();
     }
 
     /**
@@ -1266,8 +1276,20 @@ public final class VisibilityVolumes implements LightBlocks.ShadowEntries {
         maskCost.add(clock.getAsLong() - start);
     }
 
-    /** The plane a light holds, or -1. */
+    /** The plane a light holds, or that of the light whose place it took over this frame, now its own; or -1. */
     private int planeOf(DrawnLight light) {
+        int plane = heldPlane(light);
+        if (plane < 0 && light.tookOver() != null) {
+            plane = heldPlane(light.tookOver());
+            if (plane >= 0) {
+                planes[plane] = light;
+            }
+        }
+        return plane;
+    }
+
+    /** The plane a light holds, or -1. */
+    private int heldPlane(DrawnLight light) {
         for (int plane = 0; plane < planeCount; plane++) {
             if (planes[plane] == light) {
                 return plane;
