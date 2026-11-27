@@ -52,7 +52,8 @@ the build: change the example and its copy together, and the guide's prose with 
   worked out before its own blocks' light spread worked out again, unrested, as it spreads), whether each
   light is drawn and at what fade (the frame's own, worked out by the game's timer before the frame's lights are
   chosen, as a mod's renderer asks, a light placed just as one taken away taking over its place and fade, one placed
-  elsewhere, of another kind or reach, or facing otherwise fading in as the other fades out), the moment after the
+  elsewhere, of another kind or reach, or facing otherwise fading in as the other fades out), lights easing between
+  ticks (a light placed just as one taken away easing from that one's colour as a set on it would), the moment after the
   lights as mods are told of it (in the order handed over, one that throws dropped and its handle saying so, and none of
   its quads drawn, one removed no longer called, a quad it left short taking no corner of the next mod's), mods' quads
   as drawn (back to front, a quad's corners together, quads as far off in the order added, the cap still keeping the
@@ -559,7 +560,9 @@ the build: change the example and its copy together, and the guide's prose with 
   `stand-in-replaced`: the jump check's red strip taken away and an equal one placed in the same tick, four times,
   every frame within 5 luma of the strip settled (1.9 over and 2.2 under at most on 1.21.11, 2.1 and 3.2 on 1.21.1);
   crossed, as before a light placed just as one taken away took over its fade, 9 to 15 frames read up to 26 over, both
-  shaded whole half each.
+  shaded whole half each. Then a blue strip replaces the red and back, watched with `luminel:watch`: the colour handed
+  eases from the first's to its own over the tick, each part-way frame within 0.02 of its partial tick, as the
+  `smooth` check reads a set; drawn in its own colour from the frame it took over, as before, no frame was part-way.
   `stand-in-item`: a diamond sword in a frame over a run standing in, the item's
   blueness under white +22 to +28 against the wall's +24 to +32 and its green kept 0.47 to 0.50 under red against the
   wall's 0.46 to 0.49; drawn after the lights' first pass, as the game draws items on 1.21.1 and NeoForge's 1.21.11, it
@@ -959,8 +962,9 @@ the build: change the example and its copy together, and the guide's prose with 
   contribution, the backend's maximum taken from a heap by `Ranking`, faded in and out over three ticks, only of the
   kinds the backend draws, a drawn light of another kind dropped at once, and a light placed just as one taken away,
   of its kind, at its place with its facing, cone and reach, standing in and casting shadows alike, taking over its
-  place and fade, the one taken away dropped and named to backends as the one it took over, `DrawnLight.tookOver`, so
-  a light a mod takes away and places again as it was is drawn as one throughout); a tick keyframes only the lights
+  place and fade, and in a smooth group its keyframes, so its colour eases from that one's as a set on it would, the
+  one taken away dropped and named to backends as the one it took over, `DrawnLight.tookOver`, so a light a mod takes
+  away and places again as it was is drawn as one throughout); a tick keyframes only the lights
   easing and runs down only the groups leased; `RecentCost` what a frame's work cost of late, round a ring of frames,
   for the status (the choice's, and the grids', the volumes' and the pass's as the renderer reports them); `MovedLight`
   a light read at another place, as a light aboard a ship at its place in the plot; `LightKind` turns each kind of light

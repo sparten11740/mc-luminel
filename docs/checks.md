@@ -4209,3 +4209,32 @@ each time, the dust +21 to +31 before the light and +24 to +26 behind it either 
 full, six rounds each; a consumer read 2.2 to 2.4 under on the first fade tick at half the resolution in two of four
 runs, which this scene does not show. Once, with the machine's load at 514, a settled frame of one round was drawn by
 another shader than the stand-in shader; six rounds played again at a load of 2 drew none so.
+
+## A take-over eased from the light taken away, and a first fade tick traced, 27 Nov 2026
+
+A light taking over another's place was drawn in its own colour from its first frame, so a consumer's red run taken
+over by a blue panel switched in a frame, where a set on the red one would have eased over the next tick. In a smooth
+group the light taking over now takes the other's keyframes and eases from its colour as a set would (docs/plan.md 3,
+27 November). `stand-in-replaced` now also replaces its red strip by a blue one and back, watched with
+`luminel:watch`; two plays each, in turn, on 1.21.11 NeoForge: drawn in its own colour (1615cf49) no frame of six
+replacements was part-way, the colour handed going from the red's to the blue's between two frames, and it fails;
+eased, the first replacement showed five part-way frames each at its partial tick to the hundredth (0.04 at 0.04 to
+0.94 at 0.94), and it holds. With it `smooth`, `fades`, `stand-in-handover`, `stand-in-relit`, `stand-in-replaced` and
+`quiet` held on 1.21.11 NeoForge and on 1.21.1 NeoForge with Sable, nine readings each.
+
+A consumer read a light standing in, back from past the cap at half the resolution on 1.21.1 Fabric, 2.4 under its
+start in red on the first fade tick in two of four runs (102.8, 100.4, 102.2, 108.4). Their scene played as described
+(a build not kept): four red strips one block each along z over light blocks of level 12 on grey concrete at
+midnight, the cap held at 8 by the run's `maxLights`, eight white lights of reach 16 hung in a hollow under the floor
+pushing the strips past it and then taken away, the pixel at the column and 10/16, the row and 2.5, the camera 3 up
+looking down, red read every tick and luma every frame. Twelve rounds, three a play, half the resolution and full in
+turn: red 46, 102, 150, 202 by tick at half and 46, 104, 151, 202 at full (or a tick later, 46, 55, 102, 158, 202),
+on the straight line from its start to the strips settled as they fade in, no tick under the start, the luma rising
+from 47 to 64.5 by a step of about 1 a frame. Laid first along x with the pixel two blocks off, where the strips
+add less than a level, red rose from 41.8 to 42.6 with the fade, and ticks before the fade, nothing changing, read
+40.8 to 42.3. The game's own light at that pixel, no light of Luminel's, read every tick for 100 ticks: 45.8 to 46.8 on
+1.21.1 Fabric and 47.8 to 49.8 on 1.21.11 NeoForge, a tick's drop up to 1.0: the game's block light flickers in red.
+At 102.8 that is 2 to 4 in red, so one tick 2.4 under the one before lies within it, and the first fade tick still
+shows mostly the blocks' light, flicker and all, which the light standing in replaces as it fades in. The cross does
+not bend there, at half resolution or full, and nothing was changed; read against the blocks' light as the mean of
+several frames, as `readSteady` does, the first tick holds.

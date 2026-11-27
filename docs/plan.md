@@ -141,8 +141,11 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   tick, crossed two lights for three ticks, which a light standing in reads as both whole, half each (+24 luma flat for
   the whole fade, a red strip replaced by an equal one over its light blocks). Backends are told which light the new
   one took over (`DrawnLight.tookOver`), and our renderer hands it that one's volumes and plane of the mask, so it
-  waits for none. Colour and intensity may differ, as a set changes them; a light gaining or losing shadows still
-  crosses, its volume not yet worked out.
+  waits for none. Colour and intensity may differ: in a smooth group the new light takes the old one's keyframes, so
+  it eases from the old one's colour and intensity to its own over the next tick, as a set on the old one would, and
+  out of one it is drawn as set (since 27 November; before, it was drawn in its own colour from its first frame, a red
+  run taken over by a blue one switching in a frame). A light gaining or losing shadows still crosses, its volume not
+  yet worked out.
 - **Moving things**: `group.follow(PoseSource)`, `boolean pose(float partialTick, Matrix4d localToWorld)`, asked just
   before the pass, the group's lights given in the contraption's or plot's own coordinates; false hides the group, and
   so does a pose that throws, logged once for the group, so one mod's bug never stops the frame for the others. A
