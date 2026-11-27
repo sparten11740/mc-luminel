@@ -4,8 +4,10 @@ import dev.luminel.api.Light;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 
@@ -18,7 +20,8 @@ import java.util.function.Predicate;
  * fallback for it.
  *
  * <p>Lights fade in and out over {@link #FADE_TICKS}, and a newly chosen one takes a place only once one is free, so
- * the backend never draws more than it takes and no light pops in or out; only a flash starts at full strength.
+ * the backend never draws more than it takes and no light pops in or out; only a flash starts at full strength. A light
+ * placed lying just as one taken away and still drawn takes over its place and fade, so the two are drawn as one.
  */
 final class Selection {
     /** Ticks a light takes to fade fully in or out. */
@@ -43,6 +46,8 @@ final class Selection {
     private final Ranking ranking = new Ranking();
     /** The lights holding the backend's places, still placed or fading out. */
     private final List<PlacedLight> drawn = new ArrayList<>();
+    /** The places among those of the lights drawn taken away, by where each lies, for the frame's take-overs. */
+    private final Map<PlacedLight.Lying, Integer> takenAway = new HashMap<>();
     /** The ships whose plots lights may be given in, which place them aboard. */
     private final Ships ships;
 
@@ -59,6 +64,7 @@ final class Selection {
         Set<Class<? extends Light>> kinds, float elapsedTicks) {
         for (int at = 0; at < drawn.size(); at++) {
             drawn.get(at).chosen = false;
+            drawn.get(at).tookOver = null;
         }
         candidates.clear();
         if (maxLights > 0) {
@@ -68,6 +74,7 @@ final class Selection {
         for (int at = 0; at < best.size(); at++) {
             best.get(at).chosen = true;
         }
+        takeOver(best);
         float step = elapsedTicks / FADE_TICKS;
         fade(step, kinds);
         admit(best, maxLights, step);
@@ -148,6 +155,32 @@ final class Selection {
             if (!light.chosen && light.fade <= 0F || !kinds.contains(light.light().getClass())) {
                 light.drawn = false;
                 lights.remove();
+            }
+        }
+    }
+
+    /**
+     * Has each chosen light not drawn yet that lies just as a drawn light taken away ({@link PlacedLight#lying}) take
+     * over that one's place, fade and showing, the one taken away dropped at once.
+     */
+    private void takeOver(List<PlacedLight> best) {
+        takenAway.clear();
+        for (int at = 0; at < drawn.size(); at++) {
+            PlacedLight light = drawn.get(at);
+            if (light.ownerAt < 0) {
+                takenAway.putIfAbsent(light.lying(), at);
+            }
+        }
+        for (int at = 0; at < best.size() && !takenAway.isEmpty(); at++) {
+            PlacedLight light = best.get(at);
+            Integer place = light.drawn || light.flashTicks > 0 ? null : takenAway.remove(light.lying());
+            if (place != null) {
+                PlacedLight gone = drawn.set(place, light);
+                gone.drawn = false;
+                light.drawn = true;
+                light.fade = gone.fade;
+                light.shown = gone.shown;
+                light.tookOver = gone;
             }
         }
     }

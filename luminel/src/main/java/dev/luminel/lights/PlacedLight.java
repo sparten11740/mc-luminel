@@ -88,6 +88,8 @@ final class PlacedLight implements DrawnLight {
     /** Whether it is among the lights the frame chose to draw. */
     boolean chosen;
     float fade;
+    /** The light taken away whose place and fade it took over this frame ({@link #tookOver}), or null. */
+    PlacedLight tookOver;
     /** Its square distance from the camera this frame, in square blocks, and how much it adds to the picture. */
     double distanceSquared;
     double contribution;
@@ -415,6 +417,23 @@ final class PlacedLight implements DrawnLight {
     @Override
     public boolean shadows() {
         return group.shadows;
+    }
+
+    @Override
+    public DrawnLight tookOver() {
+        return tookOver;
+    }
+
+    /** Where and how it lies as drawn, which a light placed just as it was taken away finds it by. */
+    Lying lying() {
+        return new Lying(light.getClass(), world[0], world[1], world[2], world[3], world[4], world[5], facing.x,
+            facing.y, facing.z, coneInner, coneOuter, light.reach(), placedStandingIn, group.shadows);
+    }
+
+    /** A light's kind, ends, facing, cone and reach as drawn, and whether it stands in and casts shadows. */
+    record Lying(Class<? extends Light> kind, double x1, double y1, double z1, double x2, double y2, double z2,
+        double facingX, double facingY, double facingZ, float coneInner, float coneOuter, float reach,
+        boolean standsIn, boolean shadows) {
     }
 
     @Override
