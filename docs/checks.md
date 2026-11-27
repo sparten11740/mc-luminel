@@ -4308,3 +4308,30 @@ One round each, the frame rate 102 to 138 a second within a reading at the large
 half with either clear, 3400 by 1964, rounds old, fixed, fixed, old, a client each, the second pass at half: not
 measured; by the frame alone the old clear read 6.98 to 8.65 ms in its first round and 9.10 to 9.61 in its last, real
 input interrupting one round and the load rising to 11.9 in another, well past any difference between them.
+
+## Lights kept by key, 27 Nov 2026
+
+A consumer's runs of strip pieces split and join between controllers, each a group: a piece passing from one run to
+another by index crossed a new light over the old one fading out, and where the receiving run listed its own pieces
+after it, moved that run's lights onto other blocks, so the game light without them was worked out again. Kept by key,
+in groups sharing keys, the piece keeps its light: the same light, fade, stand-in blocks and volume (docs/plan.md 3,
+lights kept by key, 0.1.0-alpha.23).
+
+`stand-in-keyed` passes the jump check's red strip, standing in over five light blocks of level 12, between the
+script's two groups given their lights at once, the second holding a red strip of its own three blocks north whose
+name sorts after; four passes by key, alternately each way, then two by index, each read every frame for 20 ticks at
+the spots past the strip's end, beside it and beside the other strip, against the two settled:
+
+| Node | by key | by index |
+|---|---|---|
+| 1.21.11 NeoForge | none of 93 to 96 frames off by more than 5, 1.6 over and 1.3 under at most | 13 and 16 of 101 and 103, 46.8 and 50.1 over |
+| 1.21.1 NeoForge with Sable | none of 104 to 107, 1.4 over and 0.7 under at most | 14 and 16 of 105 and 107, 49.9 and 50.9 over |
+
+By index the receiving group's first light moves onto the passed strip's blocks, at full, while the strip it held fades
+out there, and a new light fades in at its own; both crossings read as two lights whole. Passed by index into an empty
+group, read ad hoc on 1.21.1 (a scene not kept), the take-over at the frame (27 November) joins the two already: none of
+106 or 107 frames off, 3.3 over at most, so the check's control lists another light after the one passed.
+
+With it `stand-in-replaced`, `stand-in-handover`, `smooth`, `fades` and `quiet` held on both nodes, six readings each.
+`SetCostTest`: 4,096 lamps setting their light by key every tick 82 to 98 ns a lamp, by index 73 to 101 in the same
+runs, one group of 4,096 by key from a map built each tick 137 to 143 ns a light.

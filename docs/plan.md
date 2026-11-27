@@ -94,6 +94,50 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   last and the others kept, as `lease()` always did in the registry and the kit, so groupFor takes no lease of its own.
   `KeyedGroupTest` holds each, a collected key by the collector itself within 50 rounds of `System.gc()`, swept by each
   of the three calls; `KitContractTest` plays it against both engines.
+- **Lights kept by key** (27 November 2026, asked for by a consumer whose runs of strip pieces split and join between
+  controllers, each a group, and approved by the owner; 0.1.0-alpha.23): `group.set(Map<?, ? extends Light>)` keeps
+  each light by a key of the mod's, the same `PlacedLight` object for as long as the key is given, so its fade,
+  keyframes, stand-in blocks and visibility volume carry over whatever the map's order; a new key fades in, one left
+  out fades out, an empty map clears. Keys compare by `equals`, unlike `groupFor`'s, as they are values the mod builds
+  each tick (the consumer's: a record of a piece's ends, least first, rounded to a 64th), so the javadoc asks for values
+  that never change. A light taken away by key, left out, cleared, by its owner or its lease, waits under its key while
+  it fades out, and always until the next frame's choice, however many catch-up ticks pass: setting the key again then
+  continues it (`continued(key)`, true for the one set that took it). `shareKeys(true)`, off by default so groups
+  keyed alike by chance (every lamp's `"glow"`) never trade lights, has the waiting light wait in the owner's map, so
+  any group of the owner's sharing keys, alike in shadows and in following a pose or not, takes it. A light another
+  group holds is never taken, so two groups setting one key each keep their own and nothing ping-pongs; claimed before
+  it is released, a key gets a light of its own and the two cross, unless they lie exactly alike, when the take-over at
+  the frame (above) joins them, as the consumer's one such case, a run splitting, does. A second release of a key
+  before a claim waits in place of the first, which fades alone; a take counts against the owner's most kept and a
+  waiting light does not; leaving the level keeps none waiting. `shownFor(key)` and `drawnFor(key)` answer by key and
+  a keyed group answers 0 by index. Where the group holds no light for the key, `shownFor` answers the fade of the light
+  waiting under it that the group's next set would continue (the consumer's amendment, adopted for groups sharing keys
+  and kept for a group's own keys too, the same rule), so a fallback drawn at `1 - shownFor` meets a light another
+  group let go until the first set takes it; asked before its first light, a group hands its settings over first, so a
+  group made as a run splits, sharing keys, sees it too. One way per group: a set by key takes away lights given by
+  `add` or a list first, and they take keyed lights away, logged once for the mod (`add` and a list together are still
+  matched by index, as before). The registry keeps `byKey` and a count of keyed sets on each `Group` (each light stamped
+  with the set that last gave it), the waiting lights in the group's map or the owner's `Tally`, and the key, the
+  waiting map and a mutable group on `PlacedLight`; a light taken is put back in the tally and in play as a placed one
+  is, so `Selection`, `InPlay`, `StandInPlaces`, `VisibilityVolumes` and the backends are unchanged. Each frame, after
+  the choice and before the changes made after it, lights no longer drawn stop waiting; a waiting light keeps standing
+  in for its blocks until then, so a pass costs the stand-ins nothing. A steady set is one `HashMap.get` and a stamp a
+  key; the group's lights are walked only where fewer keys are found than it holds, and a key new to the group looked
+  up a second time: 4,096 lamps each setting its light by key every tick took 82 to 98 ns a lamp against 73 to 101 by
+  index in the same runs, and one group setting all 4,096 by key from a map built each tick 137 to 143 ns a light, the
+  map's building and copy among it (`SetCostTest`, the median of 200 ticks in the thread's CPU time, beside other
+  sessions' builds and a game client, 27 November 2026). `PendingLights` keeps each group's last map before Luminel
+  starts, within its bound.
+  The test kit keeps lights by key (`keyedLights`, `shownFor(group, key, fade)`, `Settings.shareKeys`) and passes them
+  between groups sharing keys, a light taken away waiting three ticks there, Luminel's fade with a frame a tick, and
+  shown at 0 at once; `KitContractTest` plays a keyed script against both engines. `KeyedLightsTest` holds the
+  registry's rules, `KeyedSetTest` the API's, and the `stand-in-keyed` play check a strip standing in passed between
+  groups in a tick by key, frame by frame: on 1.21.11 NeoForge and on 1.21.1 NeoForge with Sable every frame of four
+  passes read within 1.6 luma of the two strips settled, where passed by index into a group listing its own strip after
+  the one passed, the check's control, 13 to 16 frames of about 100 read up to 51 over, that group's own light moved
+  onto the passed strip's blocks while the passed one faded out there and a new light faded in at its own. Passed by
+  index into an empty group, the take-over at the frame joins the two already (3.3 over at most, read ad hoc on
+  1.21.1).
 - **Threading**: the client's main thread only, for whatever places, changes, reads back or takes away lights or gives a
   group its settings; making an owner or a group and reading the status place nothing and may be done on any thread at
   any time (one rule, decided 15 November 2026: owners and groups were bound to the main thread too, so a mod making its
@@ -113,7 +157,7 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   scan of the group or the owner: 4,096 lamps, each a group setting its one light every tick, built afresh as the
   guide's lamp builds it, took 0.23 to 0.32 ms a tick in the calls alone (the median of 200 ticks, `SetCostTest`, on an
   M1 Max with a load average over 100 from other builds, 16 November 2026), 60 to 80 ns a lamp, the same light or a
-  recoloured one alike.
+  recoloured one alike. A set by key is one look-up more a light (section 3, lights kept by key).
 - **Status**: `LuminelApi.status()` gives the backend's id, whether light is drawn, the cap, the kinds drawn,
   whether a shader pack is on (under one nothing is drawn unless the player asks, section 5) and whether solid blocks
   stop light (`shadows()`: false where the backend cannot, or the player turned shadows off); `LuminelApi.drawing()`
@@ -471,6 +515,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   `enterLevel` and `leaveLevel`): three additions the first consumer asked for and reviewed as one release, so one
   version (20 November 2026). 0.1.0-alpha.16 adds corners given from the camera (`LitQuads.cornerFromCamera`,
   section 3). 0.1.0-alpha.17 adds groups kept for a key (`LightOwner.groupFor`, `keptGroup`, `forget`, section 3).
+  0.1.0-alpha.23 adds lights kept by key (`LightGroup.set(Map)`, `shownFor`, `drawnFor`, `continued` and `shareKeys`,
+  with `LightEngine`'s keyed calls and `GroupSettings.shareKeys`, and the kit's `keyedLights`, `shownFor` and
+  `Settings.shareKeys`, section 3).
 - A compatibility gate (decided 15 November 2026): `luminel-api/api/luminel-api.api` holds the API's public and
   protected signatures, read from the compiled classes by the toolchain's javap with constants' values, a sealed
   class with what it permits and deprecations marked (javap's verbose text alone says them), each class's members
