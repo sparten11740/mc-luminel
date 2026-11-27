@@ -109,7 +109,9 @@ the build: change the example and its copy together, and the guide's prose with 
   (lecterns side by side, a lectern beside a piston head, read as the oracle says),
   a strip standing in there taking its block's light out as far as its shadowed light replaces it (the stand-in base
   held to the shader's text line for line), what is left of that light recoloured wholly out to the light's last
-  level and given back at the strength of whose light it is (the reach and its sums held likewise), the board over
+  level and given back at the strength of whose light it is (the reach and its sums held likewise), a light taken
+  over and fading taking out what it gives back, so reading between its blocks' light and itself settled (what it
+  replaces held likewise), the board over
   its post read where pixels read it, its places from the
   game's own lectern model, by its sides' share, the shader's side share the one the test reads by, a volume too tall
   for a third layer reading its wrapping cells by one share, the texels written within the budget as in one go, the
@@ -1337,7 +1339,9 @@ the build: change the example and its copy together, and the guide's prose with 
   their hue at their strength out to the light's reach, its blocks' level (`luminelStandInBase`, `luminelStandInTint`,
   `luminelStandInColour`; no knob to tune, as stopping short leaves a warm band before the dark, `hall`) and writes
   the finished colour unblended; each light stands in as far as its colour's w
-  says (`luminelStandInShare`), which holds its strength without its fade too (`luminelStandInStrength`), and a
+  says (`luminelStandInShare`), which holds its strength without its fade too (`luminelStandInStrength`), what it
+  replaces reckoned from its colour at full strength and faded in whole times that share, so its fade counts once
+  (`luminelStandInUndimmed`), and a
   face of a block a light placed standing in lies in (`luminelStandsIn`, `DrawnLight.placedStandingIn`: from its
   first frame to the end of its fade, whatever it has taken over), the pixel stepped back into its surface (a
   sixteenth, or a 32nd for a thin model whose light lies behind its face, `luminelInOwnBlock`),

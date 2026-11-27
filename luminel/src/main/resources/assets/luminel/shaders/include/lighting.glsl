@@ -401,15 +401,18 @@ float luminelStandInShare(vec4 colour) {
     return float(marks - marks / steps * steps) / float(LUMINEL_STAND_IN_STEPS);
 }
 
+// A standing-in light's fade, 0 to 1 and at least a step, from its marks: its colour carries it, and its share too.
+float luminelStandInFade(vec4 colour) {
+    return max(float(luminelStandInMarks(colour) / (LUMINEL_STAND_IN_STEPS + 1)), 1.0)
+        / float(LUMINEL_STAND_IN_FADE_STEPS);
+}
+
 // A standing-in light's strength at a place, 0 to 1, colour its colour vec4 there (luminelColourAlong): its colour
 // times intensity in its brightest channel, without its fade, which its share carries, held to 1. Its colour carries
 // its fade and LUMINEL_BRIGHTNESS too, so these are taken out again. The fade is kept in 255 steps where the colour
 // carries it exactly, so a light just fading in is off by a step's share of its fade (a fifth at 0.01), unseen there.
 float luminelStandInStrength(vec4 colour) {
-    float fade = float(luminelStandInMarks(colour) / (LUMINEL_STAND_IN_STEPS + 1))
-        / float(LUMINEL_STAND_IN_FADE_STEPS);
-    float shown = max(fade, 1.0 / float(LUMINEL_STAND_IN_FADE_STEPS)) * LUMINEL_BRIGHTNESS;
-    return min(max(max(colour.r, colour.g), colour.b) / shown, 1.0);
+    return min(max(max(colour.r, colour.g), colour.b) / (luminelStandInFade(colour) * LUMINEL_BRIGHTNESS), 1.0);
 }
 
 // The own colour of the block a pixel's surface belongs to (luminelBlockColour): its colour on the face the pixel

@@ -1106,6 +1106,105 @@ class VisibilityVolumeTest {
     }
 
     @Test
+    void aLightStandingInTakesOutWhatItGivesBackAsItFadesSoReadsBetweenItsBlocksLightAndItselfSettled() {
+        double[] surface = {0.85, 0.85, 0.85};
+        double[] rest = {0.22, 0.23, 0.41};
+        double[] warm = {1, 0.9, 0.7};
+        double block = 0.45;
+        double[] whole = new double[3];
+        double[] alone = new double[3];
+        for (int c = 0; c < 3; c++) {
+            whole[c] = rest[c] + warm[c] * block;
+            alone[c] = surface[c] * whole[c];
+        }
+        double[] red = {1, 0x30 / 255.0, 0x30 / 255.0};
+        double[] settled = standingInAt(1, alone, whole, rest, surface, red, block);
+        for (int tenths = 1; tenths < 10; tenths++) {
+            double[] shown = standingInAt(tenths / 10.0, alone, whole, rest, surface, red, block);
+            for (int c = 0; c < 3; c++) {
+                String at = "a red light standing in, taken over, at a fade of " + tenths / 10.0 + ", channel " + c
+                    + ": " + shown[c] * 255 + " against " + alone[c] * 255 + " by its blocks' light and "
+                    + settled[c] * 255 + " settled";
+                assertTrue(shown[c] <= Math.max(alone[c], settled[c]) + LEAST_LIGHT, at + ", no brighter than both");
+                assertTrue(shown[c] >= Math.min(alone[c], settled[c]) - LEAST_LIGHT, at + ", no darker than both");
+            }
+        }
+    }
+
+    /**
+     * A pixel of a surface beside a light standing in, wholly taken over, at a fade: the light written as LightBlocks
+     * writes it, as bright at full as its blocks' share there, what it replaces as the shader reckons it from its
+     * undimmed colour (undimmed) and its share, and what it gives back screened over what is left, as on a surface.
+     */
+    private static double[] standingInAt(double fade, double[] scene, double[] whole, double[] rest, double[] surface,
+        double[] hue, double block) {
+        int fadeSteps = (int) Math.round(fade * LightBlocks.STAND_IN_FADE_STEPS);
+        double share = Math.round(fade * LightBlocks.STAND_IN_STEPS) / (double) LightBlocks.STAND_IN_STEPS;
+        double[] colour = new double[3];
+        Arrays.setAll(colour, c -> hue[c] * fade * LightBlocks.BRIGHTNESS);
+        double delivers = block / LightBlocks.BRIGHTNESS;
+        double[] full = undimmed(colour, fadeSteps);
+        double[] direct = new double[3];
+        Arrays.setAll(direct, c -> full[c] * delivers * share);
+        double strength = standInStrength(colour, fadeSteps);
+        double[] tint = {hue[0] * strength, hue[1] * strength, hue[2] * strength, share};
+        double[] left = standInBase(scene, whole, rest, 1, screenedReplaced(scene, whole, rest, 1, direct), tint);
+        double[] shown = new double[3];
+        for (int c = 0; c < 3; c++) {
+            double given = colour[c] * delivers * surface[c];
+            shown[c] = left[c] + given * (1 + HEADROOM_BOOST * left[c]) * (1 - left[c]);
+        }
+        return shown;
+    }
+
+    @Test
+    void theUndimmedColourThisTestReadsByIsTheShadersLineForLine() {
+        String undimmed = "vec3 luminelStandInUndimmed(vec4 colour) {";
+        assertEquals(String.join("\n", undimmed,
+            "    return colour.rgb / (max(luminelStandInStrength(colour), LUMINEL_STAND_IN_LEAST_STRENGTH)",
+            "        * luminelStandInFade(colour));",
+            "}"), function(STAND_IN, undimmed), "the shader's undimmed colour as undimmed here has it: change both");
+        String fade = "float luminelStandInFade(vec4 colour) {";
+        assertEquals(String.join("\n", fade,
+            "    return max(float(luminelStandInMarks(colour) / (LUMINEL_STAND_IN_STEPS + 1)), 1.0)",
+            "        / float(LUMINEL_STAND_IN_FADE_STEPS);",
+            "}"), function(LIGHTING, fade), "the shader's fade as undimmed here reads it");
+        String strength = "float luminelStandInStrength(vec4 colour) {";
+        assertEquals(String.join("\n", strength,
+            "    return min(max(max(colour.r, colour.g), colour.b) / (luminelStandInFade(colour) * "
+                + "LUMINEL_BRIGHTNESS), 1.0);",
+            "}"), function(LIGHTING, strength), "the shader's strength as standInStrength here has it");
+        assertTrue(STAND_IN.contains("const float LUMINEL_STAND_IN_LEAST_STRENGTH = 1.0 / 255.0;"),
+            "the least strength undimmed divides by, as LEAST_LIGHT here");
+        assertTrue(LIGHTING.contains("const float LUMINEL_BRIGHTNESS = " + LightBlocks.BRIGHTNESS + ";"));
+        String particles = shaderSource("/assets/luminel/shaders/include/particle_light.glsl");
+        for (String held : new String[] {"sum.direct += luminelStandInUndimmed(colour) * delivers * "
+            + "luminelStandInShare(colour);", "point.direct += luminelStandInUndimmed(colour) * delivered * "
+            + "luminelStandInShare(colour);"}) {
+            assertTrue(DEPTH_LIGHTS.contains(held) || particles.contains(held), "what a light standing in replaces,"
+                + " its undimmed colour times its share, which carries its fade: " + held);
+        }
+    }
+
+    /**
+     * A pin of stand_in.glsl's luminelStandInUndimmed, held to the shader's text: a light's colour as written, carrying
+     * its fade, taken to full strength and faded in whole, its fade read from its marks in {@code fadeSteps}.
+     */
+    private static double[] undimmed(double[] colour, int fadeSteps) {
+        double fade = Math.max(fadeSteps, 1) / (double) LightBlocks.STAND_IN_FADE_STEPS;
+        double strength = Math.max(standInStrength(colour, fadeSteps), LEAST_LIGHT);
+        double[] full = new double[3];
+        Arrays.setAll(full, c -> colour[c] / (strength * fade));
+        return full;
+    }
+
+    /** A pin of lighting.glsl's luminelStandInStrength: a light's colour as written over its fade, held to 1. */
+    private static double standInStrength(double[] colour, int fadeSteps) {
+        double fade = Math.max(fadeSteps, 1) / (double) LightBlocks.STAND_IN_FADE_STEPS;
+        return Math.min(Arrays.stream(colour).max().orElseThrow() / (fade * LightBlocks.BRIGHTNESS), 1);
+    }
+
+    @Test
     void theBoardOverALecternsPostReadsItsSideSharesWherePixelsReadIt() {
         fill(-8, Y - 1, -8, 8, Y - 1, 8);
         shape(0, Y, 0, 0, Y, 0, lectern);
