@@ -23,8 +23,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The git hooks in {@code .githooks}, run by git in a repository of their own beside the checks' sources: a commit
- * breaking a rule in what it commits is refused, staged or not, a commit message out of form is refused, and a push is
- * refused where the build could not read what it pushes.
+ * breaking a rule in what it commits is refused, staged or not, a commit message out of form is refused, and a push
+ * builds each commit once, through the gate, and is refused where the build could not read what it pushes.
  */
 class HooksTest {
     private static final Path ROOT = Path.of(System.getProperty("luminel.root"));
@@ -103,6 +103,7 @@ class HooksTest {
         git("clean", "-q", "-f", "-d", "-x");
         clear(REPO.resolve(".claude"));
         git("worktree", "prune");
+        Files.deleteIfExists(REPO.resolve(".git/luminel-gate-passed"));
         clear(REMOTE);
         git("init", "-q", "--bare", REMOTE.toString());
         Files.deleteIfExists(LOG);
@@ -225,6 +226,24 @@ class HooksTest {
         Answer pushed = run(List.of("git", "-C", AGENTS_WORKTREE, "push", "-q", "origin", "agent"));
         assertEquals(0, pushed.status(), pushed.output());
         assertEquals(List.of("build", "audit"), Files.readAllLines(LOG));
+    }
+
+    @Test
+    void theGateBuildsACommitOnceWhetherRunByHandOrByAPush() throws Exception {
+        Answer gated = run(List.of("sh", ".githooks/gate"));
+        assertEquals(0, gated.status(), gated.output());
+        assertEquals(List.of("build", "audit"), Files.readAllLines(LOG));
+        Answer passed = prePush("refs/heads/main " + first + " refs/heads/main " + "0".repeat(40));
+        assertEquals(0, passed.status(), passed.output());
+        assertEquals(List.of("build", "audit"), Files.readAllLines(LOG), "a commit the gate passed built again");
+        assertEquals(0, run(List.of("git", "commit", "-q", "--allow-empty", "-m", MESSAGE)).status());
+        String head = git("rev-parse", "HEAD").output().strip();
+        Answer gatedByPush = prePush("refs/heads/main " + head + " refs/heads/main " + first);
+        assertEquals(0, gatedByPush.status(), gatedByPush.output());
+        assertEquals(List.of("build", "audit", "build", "audit"), Files.readAllLines(LOG));
+        assertEquals(0, prePush("refs/heads/main " + head + " refs/heads/main " + first).status());
+        assertTrue(run(List.of("sh", ".githooks/gate")).output().contains(head + " passed already"));
+        assertEquals(4, Files.readAllLines(LOG).size(), "a commit the push put through the gate built again");
     }
 
     @Test

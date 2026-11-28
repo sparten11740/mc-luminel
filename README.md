@@ -104,6 +104,7 @@ Rules that catch people out:
 `./gradlew build` builds every version and loader and runs the tests and the repository's own checks, and
 `node tools/audit.mjs` audits the jars. `.githooks/checker RepoChecks --rules` lists what the checks hold. Gradle turns
 on the git hooks in `.githooks`, so git checks each commit and builds before each push.
+`.githooks/gate` builds and audits the commit checked out and records it, so that pushing it after runs nothing more.
 
 ## Licence
 

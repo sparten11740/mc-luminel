@@ -33,7 +33,8 @@ tasks.test {
     systemProperty("luminel.hooksWork", layout.buildDirectory.dir("hooks-test").get().asFile.absolutePath)
 }
 
-// Runs every time, as the repository it reads is every file git holds.
+// Runs every time, as it reads every file git lists, untracked ones among them, which no declared input would follow;
+// the gate (.githooks/gate) keeps a push of a commit built already from building again.
 val checkRepo = tasks.register<JavaExec>("checkRepo") {
     group = "verification"
     description = "Holds the repository to its rules (RepoChecks --rules lists them)."

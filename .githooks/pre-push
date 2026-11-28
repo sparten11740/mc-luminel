@@ -1,34 +1,33 @@
 #!/bin/sh
-# Pushes only what builds, as nothing else builds a push: every node with its tests and checks (./gradlew build), and
-# the jars audited (node tools/audit.mjs). The build reads the working tree, so the commit pushed is to be the one
-# checked out, with nothing changed beside it. `git push --no-verify` skips it.
+# Pushes only what built: each commit pushed is to have passed the gate (.githooks/gate) in this worktree, every node
+# built with its tests and checks and the jars audited. The commit checked out is put through the gate where it has
+# not passed; any other is refused, as the build reads only the working tree. `git push --no-verify` skips it.
 set -eu
 
+hooks=$(cd "$(dirname "$0")" && pwd)
 cd "$(git rev-parse --show-toplevel)"
 # Git's own variables for the hook, as GIT_DIR in a linked worktree, would have the tools' git calls take the folder
 # they run in for the top of the tree; without them git finds this worktree afresh.
 unset $(git rev-parse --local-env-vars)
 head=$(git rev-parse HEAD)
-pushed=0
+passed=$(cat "$(git rev-parse --git-path luminel-gate-passed)" 2>/dev/null || true)
+gate=0
 while read -r local_ref local_sha remote_ref remote_sha; do
     case $local_sha in
         *[!0]*) ;;
         *) continue ;;
     esac
-    if [ "$(git rev-parse "$local_sha^{commit}")" != "$head" ]; then
-        echo "pre-push: $local_ref is not the commit checked out, which is all the build can read: check it out" \
-            "and push again" >&2
+    commit=$(git rev-parse "$local_sha^{commit}")
+    if [ "$commit" = "$passed" ]; then
+        continue
+    fi
+    if [ "$commit" != "$head" ]; then
+        echo "pre-push: $local_ref is not the commit checked out, which is all the build can read, nor one the gate" \
+            "passed: check it out and push again" >&2
         exit 1
     fi
-    pushed=1
+    gate=1
 done
-if [ "$pushed" = 0 ]; then
-    exit 0
+if [ "$gate" = 1 ]; then
+    "$hooks/gate"
 fi
-if [ -n "$(git status --porcelain)" ]; then
-    echo "pre-push: the working tree holds changes the build would read but the push would not: commit them or move" \
-        "them away, and push again" >&2
-    exit 1
-fi
-./gradlew build --console=plain
-node tools/audit.mjs
