@@ -29,5 +29,6 @@ logs/
 .DS_Store
 Thumbs.db
 
-# Claude Code local settings
+# Claude Code local settings, and the worktrees of agents
 .claude/settings.local.json
+.claude/worktrees/

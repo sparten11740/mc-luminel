@@ -46,11 +46,33 @@ class HooksTest {
         Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
         Claude-Session: https://claude.ai/code/session_01JgEJTnSr1atxxgP1oegpRa
         """;
+    /**
+     * Stands in for Gradle: reads a file at HEAD from a subproject's folder, as the API dump's check does, and notes
+     * the run.
+     */
+    private static final String GRADLEW = """
+        #!/bin/sh
+        set -eu
+        cd api
+        git show HEAD:./signatures.api > /dev/null
+        echo build >> "$LUMINEL_HOOKS_LOG"
+        """;
+    /** Stands in for the audit of the jars, noting the run. */
+    private static final String AUDIT = """
+        import { appendFileSync } from "node:fs";
+        appendFileSync(process.env.LUMINEL_HOOKS_LOG, "audit\\n");
+        """;
     /** What a git command answered: its exit status and everything it printed. */
     private record Answer(int status, String output) {
     }
 
     private static final Path REPO = WORK.resolve("repo");
+    /** The repository pushed to. */
+    private static final Path REMOTE = WORK.resolve("remote.git");
+    /** Where the stand-ins for Gradle and the audit note their runs. */
+    private static final Path LOG = WORK.resolve("hooks.log");
+    /** Where the repository keeps the worktrees of agents, as the root's .gitignore leaves them out. */
+    private static final String AGENTS_WORKTREE = ".claude/worktrees/agent";
     /** The first commit, every rule kept, which each test starts from. */
     private static String first;
 
@@ -59,6 +81,11 @@ class HooksTest {
         clear(REPO);
         copy(ROOT.resolve(".githooks"), REPO.resolve(".githooks"));
         copy(ROOT.resolve("luminel-checks/src/main/java"), REPO.resolve("luminel-checks/src/main/java"));
+        Files.copy(ROOT.resolve(".gitignore"), REPO.resolve(".gitignore"));
+        write("gradlew", GRADLEW);
+        REPO.resolve("gradlew").toFile().setExecutable(true);
+        write("tools/audit.mjs", AUDIT);
+        write("api/signatures.api", "the API's signatures\n");
         git("init", "-q");
         git("config", "core.hooksPath", ".githooks");
         git("config", "user.name", "Hooks Test");
@@ -67,12 +94,18 @@ class HooksTest {
         git("add", "-A");
         assertEquals(0, commit(MESSAGE).status(), "a commit keeping every rule");
         first = git("rev-parse", "HEAD").output().strip();
+        git("remote", "add", "origin", REMOTE.toString());
     }
 
     @BeforeEach
     void fromTheFirstCommit() throws IOException, InterruptedException {
         git("reset", "-q", "--hard", first);
         git("clean", "-q", "-f", "-d", "-x");
+        clear(REPO.resolve(".claude"));
+        git("worktree", "prune");
+        clear(REMOTE);
+        git("init", "-q", "--bare", REMOTE.toString());
+        Files.deleteIfExists(LOG);
     }
 
     @Test
@@ -179,6 +212,14 @@ class HooksTest {
     }
 
     @Test
+    void aPushFromACheckoutHoldingTheWorktreesOfAgentsBuildsIt() throws Exception {
+        git("worktree", "add", "-q", "-B", "agent", AGENTS_WORKTREE);
+        Answer pushed = run(List.of("git", "push", "-q", "origin", "HEAD:refs/heads/main"));
+        assertEquals(0, pushed.status(), pushed.output());
+        assertEquals(List.of("build", "audit"), Files.readAllLines(LOG));
+    }
+
+    @Test
     void aPushIsRefusedWhereTheBuildCouldNotReadWhatItPushes() throws Exception {
         assertEquals(0, run(List.of("git", "commit", "-q", "--allow-empty", "-m", MESSAGE)).status());
         Answer older = prePush("refs/heads/main " + first + " refs/heads/main " + "0".repeat(40));
@@ -261,6 +302,7 @@ class HooksTest {
         environment.put("GIT_CONFIG_GLOBAL", WORK.resolve("no-global-config").toString());
         environment.put("JAVA_HOME", System.getProperty("java.home"));
         environment.put("GIT_EDITOR", "true");
+        environment.put("LUMINEL_HOOKS_LOG", LOG.toString());
         environment.putAll(set);
         Process process = builder.start();
         process.getOutputStream().write(input.getBytes(StandardCharsets.UTF_8));

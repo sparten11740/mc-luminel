@@ -23,10 +23,12 @@ tasks.withType<JavaCompile>().configureEach {
     options.release = 21
 }
 
-// HooksTest runs the hooks in a repository of its own, made in the build folder from the hooks and the checks' sources.
+// HooksTest runs the hooks in a repository of its own, made in the build folder from the hooks, the checks' sources
+// and the root's .gitignore.
 tasks.test {
     useJUnitPlatform()
     inputs.dir(rootProject.file(".githooks")).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file(rootProject.file(".gitignore")).withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty("luminel.root", rootDir.absolutePath)
     systemProperty("luminel.hooksWork", layout.buildDirectory.dir("hooks-test").get().asFile.absolutePath)
 }
