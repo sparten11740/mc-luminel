@@ -121,12 +121,29 @@ class CommitMessageTest {
     void anotherCommentCharacterIsLeftOutInstead() {
         String edited = "; a comment\nfeat(render): shade it" + BODY + TRAILERS + "; ------------------------ >8 "
             + "------------------------\n" + WIDE + "\n";
-        assertEquals(List.of(), CommitMessage.check(edited, ';').stream().map(Broken::where).toList());
-        assertEquals(List.of("1: subject", "2: blank-line"), CommitMessage.check("# a comment\n" + edited, ';')
+        assertEquals(List.of(), CommitMessage.check(edited, ";").stream().map(Broken::where).toList());
+        assertEquals(List.of("1: subject", "2: blank-line"), CommitMessage.check("# a comment\n" + edited, ";")
             .stream().map(Broken::where).toList());
+        assertEquals(List.of(), CommitMessage.check(edited.replace(";", "//"), "//").stream().map(Broken::where)
+            .toList());
+    }
+
+    @Test
+    void theCommentCharacterGitChoseItselfIsFoundInItsHelp() {
+        String help = "\n; Please enter the commit message for your changes. Lines starting\n"
+            + "; with ';' will be ignored, and an empty message aborts the commit.\n;\n; On branch main\n";
+        String edited = "feat(render): shade it\n\n#3 of the lights fade now." + BODY + TRAILERS + help;
+        assertEquals(";", CommitMessage.comment("auto", edited));
+        assertEquals(List.of(), CommitMessage.check(edited, CommitMessage.comment("auto", edited)).stream()
+            .map(Broken::where).toList());
+        assertEquals("@", CommitMessage.comment("auto", "feat: x\n@ ------------------------ >8 "
+            + "------------------------\n"));
+        assertEquals("#", CommitMessage.comment("auto", "feat(render): shade it" + BODY + TRAILERS));
+        assertEquals("#", CommitMessage.comment("", edited));
+        assertEquals("//", CommitMessage.comment("//", edited));
     }
 
     private static List<String> found(String message) {
-        return CommitMessage.check(message, '#').stream().map(Broken::where).toList();
+        return CommitMessage.check(message, "#").stream().map(Broken::where).toList();
     }
 }

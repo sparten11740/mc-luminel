@@ -12,6 +12,8 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -104,6 +106,23 @@ class HooksTest {
     }
 
     @Test
+    void aMessageEditedWithCommentsOfAnotherCharacterOrStringPasses() throws Exception {
+        Path message = WORK.resolve("message.txt");
+        Files.writeString(message, MESSAGE.replace("Committed to see", "#3 committed to see"));
+        List<List<String>> settings = new ArrayList<>(List.of(List.of("-c", "core.commentChar=auto")));
+        if (gitAtLeast(2, 45)) {
+            settings.add(List.of("-c", "core.commentString=//"));
+        }
+        for (List<String> setting : settings) {
+            List<String> command = new ArrayList<>(List.of("git"));
+            command.addAll(setting);
+            command.addAll(List.of("commit", "-q", "--allow-empty", "-e", "-F", message.toString()));
+            Answer answer = run(command);
+            assertEquals(0, answer.status(), setting + "\n" + answer.output());
+        }
+    }
+
+    @Test
     void gitsOwnMergesAndRevertsPassAsGitWritesThem() throws Exception {
         write(NOTES, "a note to revert\n");
         git("add", NOTES);
@@ -141,6 +160,13 @@ class HooksTest {
         assertTrue(changed.output().contains("changes the build would read"), changed.output());
         assertEquals(0, prePush("(delete) " + "0".repeat(40) + " refs/heads/gone " + first).status(),
             "a branch deleted, nothing built");
+    }
+
+    /** Whether git is of this version or later. */
+    private static boolean gitAtLeast(int major, int minor) throws IOException, InterruptedException {
+        Matcher version = Pattern.compile("git version (\\d+)\\.(\\d+)").matcher(git("version").output());
+        return version.find() && Integer.parseInt(version.group(1)) * 1000 + Integer.parseInt(version.group(2))
+            >= major * 1000 + minor;
     }
 
     /** Commits the class as given on a branch through the hooks, and comes back to the branch checked out. */

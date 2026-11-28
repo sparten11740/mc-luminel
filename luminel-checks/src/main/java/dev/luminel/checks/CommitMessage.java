@@ -77,15 +77,16 @@ public final class CommitMessage {
     private static final Pattern TRAILER = Pattern.compile("^([A-Za-z0-9][A-Za-z0-9-]*: .*|[ \\t]+\\S.*)$");
     /** The line a body starts on, after the subject and the blank line. */
     private static final int BODY_LINE = 3;
+    /** The characters git tries for its comments under {@code core.commentChar=auto}, in its order. */
+    private static final String AUTO_COMMENTS = "#;@!$%^&|:";
 
     private CommitMessage() {
     }
 
-    /** Checks the message in the file given, git's comment character second where it is not {@code #}. */
+    /** Checks the message in the file given, git's core.commentChar or core.commentString second where one is set. */
     public static void main(String[] args) throws IOException {
         String text = Files.readString(Path.of(args[0]), StandardCharsets.UTF_8);
-        char comment = args.length > 1 && args[1].length() == 1 ? args[1].charAt(0) : '#';
-        List<Broken> broken = check(text, comment);
+        List<Broken> broken = check(text, comment(args.length > 1 ? args[1] : "", text));
         for (Broken finding : broken) {
             System.out.println("commit message line " + finding.line() + ": " + finding.rule().id() + ": "
                 + finding.rule().asks());
@@ -96,7 +97,7 @@ public final class CommitMessage {
     }
 
     /** Every rule the message breaks, by line; none for an empty message, which git refuses itself. */
-    static List<Broken> check(String text, char comment) {
+    static List<Broken> check(String text, String comment) {
         List<String> lines = committed(text, comment);
         List<Broken> broken = new ArrayList<>();
         if (lines.isEmpty()) {
@@ -161,17 +162,40 @@ public final class CommitMessage {
     }
 
     /**
+     * The comment string git edits the message with: as configured, {@code #} where nothing is, and for {@code auto}
+     * the character git chose, which its help or its scissors line in the message names.
+     */
+    static String comment(String configured, String text) {
+        if (!configured.equals("auto")) {
+            return configured.isEmpty() ? "#" : configured;
+        }
+        for (char candidate : AUTO_COMMENTS.toCharArray()) {
+            String chosen = String.valueOf(candidate);
+            if (text.lines().anyMatch(line -> line.startsWith(chosen + " ") && (line.contains("'" + chosen + "'")
+                || scissors(chosen).matcher(line).matches()))) {
+                return chosen;
+            }
+        }
+        return "#";
+    }
+
+    /** Git's scissors line, below which it commits nothing. */
+    private static Pattern scissors(String comment) {
+        return Pattern.compile("^" + Pattern.quote(comment) + " -+ >8 -+$");
+    }
+
+    /**
      * The message as git commits it: cut at the scissors line, without comment lines, trailing spaces, or blank lines
      * before or after it.
      */
-    static List<String> committed(String text, char comment) {
-        Pattern scissors = Pattern.compile("^" + Pattern.quote(String.valueOf(comment)) + " -+ >8 -+$");
+    static List<String> committed(String text, String comment) {
+        Pattern scissors = scissors(comment);
         List<String> lines = new ArrayList<>();
         for (String line : text.replace("\r\n", "\n").split("\n", -1)) {
             if (scissors.matcher(line).matches()) {
                 break;
             }
-            if (line.isEmpty() || line.charAt(0) != comment) {
+            if (!line.startsWith(comment)) {
                 lines.add(line.stripTrailing());
             }
         }

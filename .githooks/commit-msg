@@ -4,5 +4,6 @@ set -eu
 
 hooks=$(cd "$(dirname "$0")" && pwd)
 message=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
-comment=$(git config --get core.commentChar || echo '#')
+# Git's comment character or string: core.commentChar or core.commentString, whichever git reads last.
+comment=$(git config --get-regexp '^core\.comment(char|string)$' | sed -n '$s/^[^ ]* //p')
 "$hooks/checker" CommitMessage "$message" "$comment"
