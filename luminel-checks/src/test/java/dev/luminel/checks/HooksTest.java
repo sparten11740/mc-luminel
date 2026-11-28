@@ -220,6 +220,14 @@ class HooksTest {
     }
 
     @Test
+    void aPushFromAnAgentsWorktreeBuildsThatWorktreeWithGitFindingItAfresh() throws Exception {
+        git("worktree", "add", "-q", "-B", "agent", AGENTS_WORKTREE);
+        Answer pushed = run(List.of("git", "-C", AGENTS_WORKTREE, "push", "-q", "origin", "agent"));
+        assertEquals(0, pushed.status(), pushed.output());
+        assertEquals(List.of("build", "audit"), Files.readAllLines(LOG));
+    }
+
+    @Test
     void aPushIsRefusedWhereTheBuildCouldNotReadWhatItPushes() throws Exception {
         assertEquals(0, run(List.of("git", "commit", "-q", "--allow-empty", "-m", MESSAGE)).status());
         Answer older = prePush("refs/heads/main " + first + " refs/heads/main " + "0".repeat(40));
