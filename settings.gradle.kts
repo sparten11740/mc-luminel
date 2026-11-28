@@ -37,3 +37,5 @@ include("luminel-api")
 include("luminel-api-testkit")
 // The optional jar that writes patched copies of shader packs, one per loader.
 include("luminel-packs")
+// The repository's own rules, held by machine.
+include("luminel-checks")

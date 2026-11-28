@@ -1,0 +1,4 @@
+{
+  "required": true, // planted: mixin-config
+  "package": "dev.luminel.platform.neoforge.mixin"
+}
