@@ -19,8 +19,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The git hooks in {@code .githooks}, run by git in a repository of their own beside the checks' sources: a commit
- * breaking a rule in what is staged is refused though the fix waits unstaged, a commit message out of form is refused,
- * and a push is refused where the build could not read what it pushes.
+ * breaking a rule in what it commits is refused, staged or not, a commit message out of form is refused, and a push is
+ * refused where the build could not read what it pushes.
  */
 class HooksTest {
     private static final Path ROOT = Path.of(System.getProperty("luminel.root"));
@@ -80,6 +80,17 @@ class HooksTest {
         assertTrue(refused.output().contains(CLASS + ":3: line-width"), refused.output());
         git("add", CLASS);
         assertEquals(0, commit(MESSAGE).status(), "the fix staged");
+    }
+
+    @Test
+    void aCommitOfEveryChangeOrOfAPathIsHeldToWhatItCommitsThoughNothingIsStaged() throws Exception {
+        write(CLASS, KEPT.formatted("its line drawn on " + "and on ".repeat(14) + "past the width"));
+        for (List<String> command : List.of(List.of("git", "commit", "-q", "-a", "-m", MESSAGE),
+            List.of("git", "commit", "-q", "-m", MESSAGE, "--", CLASS))) {
+            Answer refused = run(command);
+            assertNotEquals(0, refused.status(), command + "\n" + refused.output());
+            assertTrue(refused.output().contains(CLASS + ":3: line-width"), command + "\n" + refused.output());
+        }
     }
 
     @Test
