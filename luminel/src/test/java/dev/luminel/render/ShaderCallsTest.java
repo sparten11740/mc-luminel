@@ -13,11 +13,11 @@ import org.junit.jupiter.api.Test;
 /**
  * Every shader of Luminel's under every set of the defines its pipelines and headers choose among calls only functions
  * of Luminel's it has defined above, so each variant compiles: a pass reading partial volumes alone, wrapping ones too,
- * neither, standing in, standing in while a light fades, the sky path, translucent, the items' target, the particles drawn before the lights, and the
- * first and second passes at half the resolution, their pixels kept, put together and filled in. It reads
- * {@code #ifdef}, {@code #ifndef} and {@code #else} alone, failing on any other condition, and counts a function
- * defined only by its body, as the shaders declare none ahead of it (Veil's rule on 1.21.1): neither {@code #if} nor a
- * forward declaration is used today.
+ * neither, standing in, standing in while a light fades, the sky path, translucent, the items' target, the particles
+ * drawn before the lights, and the first and second passes at half the resolution, their pixels kept, put together
+ * and filled in. It reads {@code #ifdef}, {@code #ifndef} and {@code #else} alone, failing on any other condition, and
+ * counts a function defined only by its body, as the shaders declare none ahead of it (Veil's rule on 1.21.1): neither
+ * {@code #if} nor a forward declaration is used today.
  */
 class ShaderCallsTest {
     /** The shaders under core/ in some tree; each this tree holds is read. */

@@ -32,6 +32,7 @@ class FramePickTest {
         assertSame(Backend.NONE, pick.drawing(), "the last frame's pick is not kept for the next");
     }
 
+    /** A backend always available, known by its id alone. */
     private record Candidate(String id) implements Backend {
         @Override
         public boolean available() {
