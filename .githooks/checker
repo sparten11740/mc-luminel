@@ -9,11 +9,25 @@ main=$1
 shift
 sources=luminel-checks/src/main/java
 
-# The bin folder of a JDK of release 21 or later: JAVA_HOME's, the PATH's, or one Gradle's toolchains fetched.
+# The bin folder of a JDK of release 21 or later: JAVA_HOME's, one Gradle's toolchains fetched, or the PATH's. An empty
+# entry of the PATH, the current folder, is passed over, and on macOS /usr/bin, whose javac offers to install Java where
+# there is none, gives way to the JDK java_home reports.
 jdk() {
     gradle_home=${GRADLE_USER_HOME:-$HOME/.gradle}
-    for bin in ${JAVA_HOME:+"$JAVA_HOME/bin"} "$(dirname "$(command -v javac 2>/dev/null || echo ./javac)")" \
-        "$gradle_home"/jdks/*/*/Contents/Home/bin "$gradle_home"/jdks/*/*/bin; do
+    set -- ${JAVA_HOME:+"$JAVA_HOME/bin"} "$gradle_home"/jdks/*/*/Contents/Home/bin "$gradle_home"/jdks/*/*/bin
+    path_ifs=$IFS
+    IFS=:
+    for dir in $PATH; do
+        if [ "$dir" = /usr/bin ] && [ "$(uname)" = Darwin ]; then
+            dir=$(/usr/libexec/java_home -v 21+ 2>/dev/null) && dir=$dir/bin || dir=
+        fi
+        if [ -n "$dir" ]; then
+            set -- "$@" "$dir"
+        fi
+    done
+    IFS=$path_ifs
+    for bin in "$@"; do
+        [ -x "$bin/javac" ] || continue
         release=$("$bin/javac" -version 2>&1 | sed -n 's/^javac \([0-9][0-9]*\).*/\1/p')
         if [ -n "$release" ] && [ "$release" -ge 21 ]; then
             echo "$bin"

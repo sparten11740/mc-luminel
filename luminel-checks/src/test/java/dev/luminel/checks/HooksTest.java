@@ -1,6 +1,7 @@
 package dev.luminel.checks;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -12,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -148,6 +150,35 @@ class HooksTest {
     }
 
     @Test
+    void theCheckerTakesItsJdkFromJavaHomeThenGradleThenThePathButNeverTheFolderItRunsIn() throws Exception {
+        Path ran = WORK.resolve("javac-ran");
+        Files.deleteIfExists(ran);
+        String javac = "#!/bin/sh\necho ran >> '" + ran + "'\necho 'javac 99'\n";
+        write("javac", javac);
+        REPO.resolve("javac").toFile().setExecutable(true);
+        Path onPath = WORK.resolve("javac-on-path/javac");
+        clear(onPath.getParent());
+        Files.createDirectories(onPath.getParent());
+        Files.writeString(onPath, javac);
+        onPath.toFile().setExecutable(true);
+        Path gradleHome = WORK.resolve("gradle-home");
+        clear(gradleHome);
+        Files.createDirectories(gradleHome.resolve("jdks/fetched"));
+        Path tools = toolsWithoutJava();
+        List<String> rules = List.of("sh", ".githooks/checker", "RepoChecks", "--rules");
+        Answer none = run(rules, "", Map.of("JAVA_HOME", "", "GRADLE_USER_HOME", gradleHome.toString(),
+            "PATH", tools + ":"));
+        assertNotEquals(0, none.status(), none.output());
+        assertTrue(none.output().contains("no JDK of release 21 or later found"), none.output());
+        assertFalse(Files.exists(ran), "a javac in the folder the checker runs in, which an empty entry names");
+        Files.createSymbolicLink(gradleHome.resolve("jdks/fetched/jdk"), Path.of(System.getProperty("java.home")));
+        Answer gradles = run(rules, "", Map.of("JAVA_HOME", "", "GRADLE_USER_HOME", gradleHome.toString(),
+            "PATH", onPath.getParent() + ":" + tools));
+        assertEquals(0, gradles.status(), gradles.output());
+        assertFalse(Files.exists(ran), "the PATH's javac, though Gradle's toolchains hold a JDK");
+    }
+
+    @Test
     void aPushIsRefusedWhereTheBuildCouldNotReadWhatItPushes() throws Exception {
         assertEquals(0, run(List.of("git", "commit", "-q", "--allow-empty", "-m", MESSAGE)).status());
         Answer older = prePush("refs/heads/main " + first + " refs/heads/main " + "0".repeat(40));
@@ -160,6 +191,21 @@ class HooksTest {
         assertTrue(changed.output().contains("changes the build would read"), changed.output());
         assertEquals(0, prePush("(delete) " + "0".repeat(40) + " refs/heads/gone " + first).status(),
             "a branch deleted, nothing built");
+    }
+
+    /** A folder of links to the tools the checker calls but java and javac, for a PATH of nothing else. */
+    private static Path toolsWithoutJava() throws IOException {
+        Path tools = WORK.resolve("tools");
+        clear(tools);
+        Files.createDirectories(tools);
+        for (String tool : List.of("git", "sed", "dirname", "find", "mktemp", "mkdir", "mv", "rm", "uname")) {
+            Optional<Path> found = Stream.of(System.getenv("PATH").split(":")).filter(folder -> !folder.isEmpty())
+                .map(folder -> Path.of(folder, tool)).filter(Files::isExecutable).findFirst();
+            if (found.isPresent()) {
+                Files.createSymbolicLink(tools.resolve(tool), found.get());
+            }
+        }
+        return tools;
     }
 
     /** Whether git is of this version or later. */
@@ -198,8 +244,16 @@ class HooksTest {
         return run(command, "");
     }
 
-    /** Runs a command in the repository, git told of nothing but it: no outer repository, user or system config. */
     private static Answer run(List<String> command, String input) throws IOException, InterruptedException {
+        return run(command, input, Map.of());
+    }
+
+    /**
+     * Runs a command in the repository, git told of nothing but it: no outer repository, user or system config; the
+     * variables given set last.
+     */
+    private static Answer run(List<String> command, String input, Map<String, String> set)
+        throws IOException, InterruptedException {
         ProcessBuilder builder = new ProcessBuilder(command).directory(REPO.toFile()).redirectErrorStream(true);
         Map<String, String> environment = builder.environment();
         environment.keySet().removeIf(name -> name.startsWith("GIT_"));
@@ -207,6 +261,7 @@ class HooksTest {
         environment.put("GIT_CONFIG_GLOBAL", WORK.resolve("no-global-config").toString());
         environment.put("JAVA_HOME", System.getProperty("java.home"));
         environment.put("GIT_EDITOR", "true");
+        environment.putAll(set);
         Process process = builder.start();
         process.getOutputStream().write(input.getBytes(StandardCharsets.UTF_8));
         process.getOutputStream().close();
