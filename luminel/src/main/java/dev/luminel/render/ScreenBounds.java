@@ -45,11 +45,7 @@ final class ScreenBounds {
         mostX = Float.NEGATIVE_INFINITY;
         mostY = Float.NEGATIVE_INFINITY;
         for (float depth : new float[] {NEAREST_SLOPES, Float.POSITIVE_INFINITY}) {
-            for (int across = 0; across < 2 && known; across++) {
-                for (int up = 2; up < 4 && known; up++) {
-                    corner(planes[across], planes[up], depth);
-                }
-            }
+            corners(depth);
         }
         float marginX = (mostX - leastX) * TILE_MARGIN;
         float marginY = (mostY - leastY) * TILE_MARGIN;
@@ -57,6 +53,15 @@ final class ScreenBounds {
         mostX += marginX;
         leastY -= marginY;
         mostY += marginY;
+    }
+
+    /** Grows the slopes' rectangle to hold the screen's four corners at that depth in front of the eye. */
+    private void corners(float depth) {
+        for (int across = 0; across < 2 && known; across++) {
+            for (int up = 2; up < 4 && known; up++) {
+                corner(planes[across], planes[up], depth);
+            }
+        }
     }
 
     /**

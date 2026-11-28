@@ -169,15 +169,20 @@ class LightWithoutTest {
         }
         Map<Long, Integer> light = new HashMap<>(from);
         for (int level = 15; level > 1; level--) {
-            for (Map.Entry<Long, Integer> entry : Map.copyOf(light).entrySet()) {
-                if (entry.getValue() == level) {
-                    spread(light, entry.getKey(), level - 1);
-                }
-            }
+            spreadLevel(light, level);
         }
         cached = light;
         cachedFor = from.hashCode() + walls.size();
         return light;
+    }
+
+    /** Spreads the light of every block lit at that level to the blocks beside it, a level less. */
+    private void spreadLevel(Map<Long, Integer> light, int level) {
+        for (Map.Entry<Long, Integer> entry : Map.copyOf(light).entrySet()) {
+            if (entry.getValue() == level) {
+                spread(light, entry.getKey(), level - 1);
+            }
+        }
     }
 
     private void spread(Map<Long, Integer> light, long block, int level) {

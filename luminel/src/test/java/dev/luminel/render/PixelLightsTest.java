@@ -65,19 +65,30 @@ class PixelLightsTest {
             int[] set = frame.lightsAt(place);
             int[] tile = frame.tileLightsAt(place);
             for (Seen light : lights) {
-                int at = frame.written(light);
-                if (light.reaches(place)) {
-                    reached++;
-                    assertTrue(at >= 0 && contains(set, at), light.name + " reaches " + place + " but is not tried");
-                } else if (at >= 0 && light.nearItsBlock(place) && contains(tile, at)) {
-                    assertTrue(contains(set, at), light.name + " lies near enough " + place + " but is not tried");
-                } else if (at >= 0 && contains(tile, at) && !contains(set, at)) {
-                    leftOut++;
-                }
+                Tried tried = tried(frame, light, place, set, tile);
+                reached += tried == Tried.REACHING ? 1 : 0;
+                leftOut += tried == Tried.LEFT_OUT ? 1 : 0;
             }
         }
         assertTrue(reached > 0, "the places sample the lights' reach");
         assertTrue(leftOut > 0, "the bins leave out lights the tiles alone would have tried");
+    }
+
+    /** How a light fares at a place: tried as it reaches it, left out though its tile holds it, or neither. */
+    private enum Tried { REACHING, LEFT_OUT, NEITHER }
+
+    /** How a light fares at a place, failing where it reaches it, or lies near enough its block, but is not tried. */
+    private static Tried tried(Frame frame, Seen light, Vector3f place, int[] set, int[] tile) {
+        int at = frame.written(light);
+        if (light.reaches(place)) {
+            assertTrue(at >= 0 && contains(set, at), light.name + " reaches " + place + " but is not tried");
+            return Tried.REACHING;
+        }
+        if (at >= 0 && light.nearItsBlock(place) && contains(tile, at)) {
+            assertTrue(contains(set, at), light.name + " lies near enough " + place + " but is not tried");
+            return Tried.NEITHER;
+        }
+        return at >= 0 && contains(tile, at) && !contains(set, at) ? Tried.LEFT_OUT : Tried.NEITHER;
     }
 
     @Test
@@ -148,13 +159,18 @@ class PixelLightsTest {
                 float ndcY = (y + 0.5F) / UP * 2 - 1;
                 Vector3f nearer = unprojected(inverse, ndcX, ndcY, -1F);
                 Vector3f farther = unprojected(inverse, ndcX, ndcY, 1F);
-                for (float depth : DEPTHS) {
-                    float along = (depth + nearer.z) / (nearer.z - farther.z);
-                    places.add(new Vector3f(farther).sub(nearer).mul(along).add(nearer));
-                }
+                addAtDepths(places, nearer, farther);
             }
         }
         return places;
+    }
+
+    /** The places at each of the depths along a pixel's ray, from its nearer end to its farther. */
+    private static void addAtDepths(List<Vector3f> places, Vector3f nearer, Vector3f farther) {
+        for (float depth : DEPTHS) {
+            float along = (depth + nearer.z) / (nearer.z - farther.z);
+            places.add(new Vector3f(farther).sub(nearer).mul(along).add(nearer));
+        }
     }
 
     private static Vector3f unprojected(Matrix4f inverse, float x, float y, float z) {

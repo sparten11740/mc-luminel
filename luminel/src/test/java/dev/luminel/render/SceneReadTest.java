@@ -49,16 +49,21 @@ class SceneReadTest {
     void everyReadOfTheSceneIsThePixelsOwnTexel() throws IOException, URISyntaxException {
         List<String> faults = new ArrayList<>();
         for (Path file : shaderFiles()) {
-            String text = COMMENT.matcher(Files.readString(file)).replaceAll(" ");
-            Matcher use = SCENE.matcher(text);
-            while (use.find()) {
-                String fault = fault(text, use.start());
-                if (fault != null) {
-                    faults.add(file.getFileName() + ":" + line(text, use.start()) + " " + fault);
-                }
-            }
+            addFaults(file, faults);
         }
         assertEquals(List.of(), faults, "reads of the scene other than a pixel's own texel");
+    }
+
+    /** Each read of the scene in a shader file other than its pixel's own texel, as file, line and fault. */
+    private static void addFaults(Path file, List<String> faults) throws IOException {
+        String text = COMMENT.matcher(Files.readString(file)).replaceAll(" ");
+        Matcher use = SCENE.matcher(text);
+        while (use.find()) {
+            String fault = fault(text, use.start());
+            if (fault != null) {
+                faults.add(file.getFileName() + ":" + line(text, use.start()) + " " + fault);
+            }
+        }
     }
 
     @Test

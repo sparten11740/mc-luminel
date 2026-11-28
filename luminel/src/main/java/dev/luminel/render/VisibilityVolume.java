@@ -364,14 +364,13 @@ final class VisibilityVolume {
     /** Whether a section the box touches has changed in the grid since the work began. */
     boolean sectionsChanged(Occupancy grid) {
         int shift = SectionSlots.SECTION_SHIFT;
-        for (int sectionY = leastY >> shift; sectionY <= leastY + sizeY - 1 >> shift; sectionY++) {
-            for (int sectionZ = leastZ >> shift; sectionZ <= leastZ + sizeZ - 1 >> shift; sectionZ++) {
-                if (staleRow(grid, sectionY, sectionZ, shift)) {
-                    return true;
-                }
+        boolean stale = false;
+        for (int sectionY = leastY >> shift; sectionY <= leastY + sizeY - 1 >> shift && !stale; sectionY++) {
+            for (int sectionZ = leastZ >> shift; sectionZ <= leastZ + sizeZ - 1 >> shift && !stale; sectionZ++) {
+                stale = staleRow(grid, sectionY, sectionZ, shift);
             }
         }
-        return false;
+        return stale;
     }
 
     /**
@@ -1377,14 +1376,13 @@ final class VisibilityVolume {
             Math.max(Math.min(z, z + step[2]), 0)};
         int[] to = {Math.min(Math.max(x, x + step[0]), sizeX - 1), Math.min(Math.max(y, y + step[1]), sizeY - 1),
             Math.min(Math.max(z, z + step[2]), sizeZ - 1)};
-        for (int cz = from[2]; cz <= to[2]; cz++) {
-            for (int cy = from[1]; cy <= to[1]; cy++) {
-                if (rowShaped(index(from[0], cy, cz), to[0] - from[0])) {
-                    return true;
-                }
+        boolean shaped = false;
+        for (int cz = from[2]; cz <= to[2] && !shaped; cz++) {
+            for (int cy = from[1]; cy <= to[1] && !shaped; cy++) {
+                shaped = rowShaped(index(from[0], cy, cz), to[0] - from[0]);
             }
         }
-        return false;
+        return shaped;
     }
 
     /** Whether a cell or any of the next {@code more} along x is filled in part. */

@@ -195,14 +195,19 @@ class TiledLightsTest {
         int words = frame.getInt(TILES + 12);
         for (int word = 0; word < words; word++) {
             int bits = texels.getInt(((row * columns + column) * words + word) * TiledLights.TEXEL_BYTES);
-            for (int bit = 0; bit < Integer.SIZE; bit++) {
-                int light = word * Integer.SIZE + bit;
-                if ((bits >>> bit & 1) != 0 && light >= frame.getInt(TILES + 8)) {
-                    found.add(light);
-                }
-            }
+            addLights(found, word, bits, frame.getInt(TILES + 8));
         }
         return found;
+    }
+
+    /** The lights one word of a tile's set holds, those before {@code firstListed} reaching round the camera aside. */
+    private static void addLights(List<Integer> found, int word, int bits, int firstListed) {
+        for (int bit = 0; bit < Integer.SIZE; bit++) {
+            int light = word * Integer.SIZE + bit;
+            if ((bits >>> bit & 1) != 0 && light >= firstListed) {
+                found.add(light);
+            }
+        }
     }
 
     /** The column or row a slope falls in, as luminelTile works it out. */

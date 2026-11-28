@@ -103,16 +103,24 @@ public record ClientConfig(String backend, boolean drawUnderShaderPacks, boolean
         if (value == null) {
             return DEFAULTS.halfResolution();
         }
-        if (value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()) {
-            String given = value.getAsString().trim().toUpperCase(Locale.ROOT);
-            for (HalfResolution when : HalfResolution.values()) {
-                if (when.name().equals(given)) {
-                    return when;
-                }
-            }
+        HalfResolution given = value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()
+            ? halfResolutionNamed(value.getAsString()) : null;
+        if (given != null) {
+            return given;
         }
         Luminel.LOGGER.warn("Luminel could not read {} in {}, so takes its default, {}", HALF_RESOLUTION, FILE, AUTO);
         return DEFAULTS.halfResolution();
+    }
+
+    /** The setting of half the resolution a name gives in any case, or null for none. */
+    private static HalfResolution halfResolutionNamed(String name) {
+        String given = name.trim().toUpperCase(Locale.ROOT);
+        for (HalfResolution when : HalfResolution.values()) {
+            if (when.name().equals(given)) {
+                return when;
+            }
+        }
+        return null;
     }
 
     /** The backend setting as the file gives it, or its default when missing or not a string. */

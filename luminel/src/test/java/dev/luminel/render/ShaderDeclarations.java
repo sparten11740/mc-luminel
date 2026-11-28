@@ -170,14 +170,19 @@ final class ShaderDeclarations {
         Set<String> words = new HashSet<>(Set.of(MAIN));
         Deque<String> next = new ArrayDeque<>(words);
         while (!next.isEmpty()) {
-            Matcher word = WORD.matcher(bodies.getOrDefault(next.pop(), ""));
-            while (word.find()) {
-                if (words.add(word.group()) && bodies.containsKey(word.group())) {
-                    next.push(word.group());
-                }
-            }
+            reach(bodies.getOrDefault(next.pop(), ""), bodies, words, next);
         }
         return words;
+    }
+
+    /** Notes every word in a body, and queues each function among them not met before. */
+    private static void reach(String body, Map<String, String> bodies, Set<String> words, Deque<String> next) {
+        Matcher word = WORD.matcher(body);
+        while (word.find()) {
+            if (words.add(word.group()) && bodies.containsKey(word.group())) {
+                next.push(word.group());
+            }
+        }
     }
 
     /** The functions defined, by name, the bodies of a name's overloads together. */

@@ -137,14 +137,19 @@ class DepthBinsTest {
         for (int round = 0; round < 200; round++) {
             int[] set = new int[DepthBins.WORDS];
             List<Integer> lights = new ArrayList<>();
-            for (int light = 0; light < LightBlocks.MAX_LIGHTS; light++) {
-                if (random.nextInt(round % 7 + 2) == 0) {
-                    set[light / Integer.SIZE] |= 1 << light % Integer.SIZE;
-                    lights.add(light);
-                }
-            }
+            fillAtRandom(random, round % 7 + 2, set, lights);
             int from = random.nextInt(LightBlocks.MAX_LIGHTS);
             assertEquals(lights.stream().filter(light -> light >= from).toList(), walk(set, from));
+        }
+    }
+
+    /** Puts each light in the set one time in {@code odds}, at random, and lists those put in. */
+    private static void fillAtRandom(Random random, int odds, int[] set, List<Integer> lights) {
+        for (int light = 0; light < LightBlocks.MAX_LIGHTS; light++) {
+            if (random.nextInt(odds) == 0) {
+                set[light / Integer.SIZE] |= 1 << light % Integer.SIZE;
+                lights.add(light);
+            }
         }
     }
 

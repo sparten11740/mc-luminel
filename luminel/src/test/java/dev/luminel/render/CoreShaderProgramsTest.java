@@ -38,12 +38,17 @@ class CoreShaderProgramsTest {
                 programs.add("depth_lights_translucent" + reads + form);
             }
             for (String shading : List.of("", "_sky", "_stand_in", "_stand_in_fading")) {
-                for (String form : List.of("", "_half", "_fill")) {
-                    programs.add("depth_lights" + shading + reads + form);
-                }
+                addFirstPass(programs, "depth_lights" + shading + reads);
             }
         }
         return List.copyOf(programs);
+    }
+
+    /** A first pass's programs by a shader's name: drawn whole, at half the resolution, and filling in. */
+    private static void addFirstPass(List<String> programs, String shader) {
+        for (String form : List.of("", "_half", "_fill")) {
+            programs.add(shader + form);
+        }
     }
 
     @Test

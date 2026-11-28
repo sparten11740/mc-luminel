@@ -52,28 +52,33 @@ class FrameCostTest {
     @Test
     void oneOwnersLampsPastItsCapAreChosenAgainCheaply() {
         for (int lamps : new int[] {16384, LightRegistry.MOST_KEPT_PER_OWNER}) {
-            LightRegistry registry = TestEngine.freshRegistry();
-            place(lamps, 1);
-            long[] nanos = new long[CHOICES];
-            for (int choice = 0; choice < WARM_UP_CHOICES + CHOICES; choice++) {
-                for (int tick = 0; tick < InPlay.CHOSEN_AGAIN_TICKS; tick++) {
-                    registry.tick();
-                }
-                double cameraX = InPlay.CHOSEN_AGAIN_BLOCKS * (choice % 50) - 100;
-                Viewpoint view = new Viewpoint(cameraX, 1.5, 0, 0F, VIEW_DISTANCE, EAST);
-                long start = THREADS.getCurrentThreadCpuTime();
-                registry.frame(view, BACKEND_CAP, LightKind.all());
-                registry.noteShown(light -> true);
-                if (choice >= WARM_UP_CHOICES) {
-                    nanos[choice - WARM_UP_CHOICES] = THREADS.getCurrentThreadCpuTime() - start;
-                }
-            }
-            Arrays.sort(nanos);
-            double median = nanos[CHOICES / 2] / NANOS_A_MILLI;
-            System.out.printf(Locale.ROOT, "%d lamps of one owner, chosen again every frame: median %.3f ms,"
-                + " slowest %.3f ms%n", lamps, median, nanos[CHOICES - 1] / NANOS_A_MILLI);
-            assertTrue(median < MOST_MILLIS, lamps + " lamps took " + median + " ms a choice");
+            assertChosenAgainCheaply(lamps);
         }
+    }
+
+    /** Fails if the median frame choosing again from that many lamps of one owner takes more than the bound. */
+    private static void assertChosenAgainCheaply(int lamps) {
+        LightRegistry registry = TestEngine.freshRegistry();
+        place(lamps, 1);
+        long[] nanos = new long[CHOICES];
+        for (int choice = 0; choice < WARM_UP_CHOICES + CHOICES; choice++) {
+            for (int tick = 0; tick < InPlay.CHOSEN_AGAIN_TICKS; tick++) {
+                registry.tick();
+            }
+            double cameraX = InPlay.CHOSEN_AGAIN_BLOCKS * (choice % 50) - 100;
+            Viewpoint view = new Viewpoint(cameraX, 1.5, 0, 0F, VIEW_DISTANCE, EAST);
+            long start = THREADS.getCurrentThreadCpuTime();
+            registry.frame(view, BACKEND_CAP, LightKind.all());
+            registry.noteShown(light -> true);
+            if (choice >= WARM_UP_CHOICES) {
+                nanos[choice - WARM_UP_CHOICES] = THREADS.getCurrentThreadCpuTime() - start;
+            }
+        }
+        Arrays.sort(nanos);
+        double median = nanos[CHOICES / 2] / NANOS_A_MILLI;
+        System.out.printf(Locale.ROOT, "%d lamps of one owner, chosen again every frame: median %.3f ms,"
+            + " slowest %.3f ms%n", lamps, median, nanos[CHOICES - 1] / NANOS_A_MILLI);
+        assertTrue(median < MOST_MILLIS, lamps + " lamps took " + median + " ms a choice");
     }
 
     /** Fails if the median frame choosing from that many lamps of that many owners takes more than the bound. */
@@ -84,12 +89,9 @@ class FrameCostTest {
         long[] tickNanos = new long[TIMED_FRAMES / FRAMES_A_TICK];
         for (int frame = 0; frame < WARM_UP_FRAMES + TIMED_FRAMES; frame++) {
             int timed = frame - WARM_UP_FRAMES;
-            if (frame % FRAMES_A_TICK == 0) {
-                long start = THREADS.getCurrentThreadCpuTime();
-                registry.tick();
-                if (timed >= 0) {
-                    tickNanos[timed / FRAMES_A_TICK] = THREADS.getCurrentThreadCpuTime() - start;
-                }
+            long ticked = frame % FRAMES_A_TICK == 0 ? timedTick(registry) : -1;
+            if (ticked >= 0 && timed >= 0) {
+                tickNanos[timed / FRAMES_A_TICK] = ticked;
             }
             float partialTick = (frame % FRAMES_A_TICK) / (float) FRAMES_A_TICK;
             double cameraX = GLIDE * (frame % 2000) - 100;
@@ -109,6 +111,13 @@ class FrameCostTest {
             nanos[TIMED_FRAMES * 99 / 100] / NANOS_A_MILLI, nanos[TIMED_FRAMES - 1] / NANOS_A_MILLI,
             tickNanos[tickNanos.length / 2] / NANOS_A_MILLI);
         assertTrue(median < MOST_MILLIS, lamps + " lamps took " + median + " ms a frame");
+    }
+
+    /** Ticks the registry, and how long that took the thread, in nanoseconds. */
+    private static long timedTick(LightRegistry registry) {
+        long start = THREADS.getCurrentThreadCpuTime();
+        registry.tick();
+        return THREADS.getCurrentThreadCpuTime() - start;
     }
 
     /** That many lamps on a square round the origin, two blocks apart, shared in turn among that many owners. */

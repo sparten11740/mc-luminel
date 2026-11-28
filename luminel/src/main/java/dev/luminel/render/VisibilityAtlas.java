@@ -82,9 +82,7 @@ final class VisibilityAtlas {
         for (Shelf shelf : shelves) {
             if (shelf.y == y) {
                 shelf.live--;
-                if (shelf.live == 0) {
-                    shelf.used = 0;
-                }
+                shelf.used = shelf.live == 0 ? 0 : shelf.used;
                 return;
             }
         }

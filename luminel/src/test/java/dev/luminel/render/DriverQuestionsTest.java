@@ -78,11 +78,9 @@ class DriverQuestionsTest {
                 continue;
             }
             Matcher question = QUESTION.matcher(lines.get(at));
-            if (question.find()) {
-                String method = enclosingMethod(lines, at);
-                if (!MAY_ASK.getOrDefault(file, Set.of()).contains(method)) {
-                    outside.add(file + ":" + (at + 1) + " " + method + " " + question.group(1));
-                }
+            String method = question.find() ? enclosingMethod(lines, at) : null;
+            if (method != null && !MAY_ASK.getOrDefault(file, Set.of()).contains(method)) {
+                outside.add(file + ":" + (at + 1) + " " + method + " " + question.group(1));
             }
         }
         return outside;

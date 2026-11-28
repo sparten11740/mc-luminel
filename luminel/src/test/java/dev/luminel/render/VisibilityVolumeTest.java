@@ -889,12 +889,17 @@ class VisibilityVolumeTest {
         }
         for (double x = -5.9; x < 6.9; x += 0.3) {
             for (double z = -1.4; z < 2.4; z += 0.3) {
-                for (double up : new double[] {0.2, 0.6, 0.95}) {
-                    double[] p = {x, Y + up, z};
-                    assertArrayEquals(expectedRead(volume, p), shaderRead(volume, p, true), 1e-4,
-                        "at " + Arrays.toString(p) + ", by the one wrapping cell named, or each of many");
-                }
+                assertReadByWrappingCells(volume, x, z);
             }
+        }
+    }
+
+    /** The shader reads a place over x, z at each height by the one wrapping cell named, or each of many. */
+    private void assertReadByWrappingCells(VisibilityVolume volume, double x, double z) {
+        for (double up : new double[] {0.2, 0.6, 0.95}) {
+            double[] p = {x, Y + up, z};
+            assertArrayEquals(expectedRead(volume, p), shaderRead(volume, p, true), 1e-4,
+                "at " + Arrays.toString(p) + ", by the one wrapping cell named, or each of many");
         }
     }
 
@@ -1072,12 +1077,18 @@ class VisibilityVolumeTest {
         double[][] surfaces = {{0.4, 0.4, 0.4}, {1, 1, 1}, {0.9, 0.5, 0.3}, {0.3, 0.6, 0.9}, {0.2, 0.2, 1}};
         for (double[] surface : surfaces) {
             for (double block : new double[] {0.2, 0.4, 0.6}) {
-                for (double delivered : new double[] {0.25, 0.5, 0.75, 1}) {
-                    String at = "a surface of " + Arrays.toString(surface) + ", its blocks' share " + block
-                        + ", a light of the share's hue giving " + delivered + " of it";
-                    givesBackWhatItTakes(surface, rest, block, warm, delivered, at);
-                }
+                givesBackWhatItTakesAtEachShare(surface, rest, block, warm);
             }
+        }
+    }
+
+    /** {@link #givesBackWhatItTakes} for a light of the blocks' hue giving each share of their light back. */
+    private static void givesBackWhatItTakesAtEachShare(double[] surface, double[] rest, double block,
+        double[] warm) {
+        for (double delivered : new double[] {0.25, 0.5, 0.75, 1}) {
+            String at = "a surface of " + Arrays.toString(surface) + ", its blocks' share " + block
+                + ", a light of the share's hue giving " + delivered + " of it";
+            givesBackWhatItTakes(surface, rest, block, warm, delivered, at);
         }
     }
 
@@ -1123,13 +1134,8 @@ class VisibilityVolumeTest {
             for (int tenths = 1; tenths < 10; tenths++) {
                 double fade = tenths / 10.0;
                 double[] faded = wholeStandingIn(fade, alone, whole, rest, surface, red, block * stronger);
-                for (int c = 0; c < 3; c++) {
-                    double shown = alone[c] + (faded[c] - alone[c]) * fade;
-                    double line = alone[c] + (settled[c] - alone[c]) * fade;
-                    assertEquals(line, shown, LEAST_LIGHT, "a red light standing in, " + stronger + " times as bright"
-                        + " as its blocks' share there, taken over, at a fade of " + fade + ", channel " + c
-                        + ": on the line from its blocks' light alone to itself settled");
-                }
+                assertOnTheLine(alone, faded, settled, fade, "a red light standing in, " + stronger + " times as"
+                    + " bright as its blocks' share there, taken over, at a fade of " + fade);
             }
         }
         for (String held : new String[] {"    return mix(without, written, fade);",
@@ -1141,6 +1147,16 @@ class VisibilityVolumeTest {
                 + "first);"}) {
             assertTrue(DEPTH_LIGHTS.contains(held), "the light shader crosses a light standing in faded in whole with"
                 + " the pixel without it by its fade, as here: " + held);
+        }
+    }
+
+    /** Each channel shown at a fade lies on the line from its blocks' light alone to the light settled. */
+    private static void assertOnTheLine(double[] alone, double[] faded, double[] settled, double fade, String what) {
+        for (int c = 0; c < 3; c++) {
+            double shown = alone[c] + (faded[c] - alone[c]) * fade;
+            double line = alone[c] + (settled[c] - alone[c]) * fade;
+            assertEquals(line, shown, LEAST_LIGHT, what + ", channel " + c
+                + ": on the line from its blocks' light alone to itself settled");
         }
     }
 
@@ -1468,13 +1484,18 @@ class VisibilityVolumeTest {
             shape(-8, Y - 8, -8, -8, Y - 8, -8, bottomSlab);
             VisibilityVolume volume = worked(point(0.5, Y + 0.5, 0.5, 8));
             assertTrue(volume.partial());
-            for (int place = 0; place < 3000; place++) {
-                double[] p = {-5 + random.nextDouble() * 11, Y - 5 + random.nextDouble() * 11,
-                    -5 + random.nextDouble() * 11};
-                if (reachesAll(volume, p)) {
-                    assertArrayEquals(oldBlend(volume, p), shaderRead(volume, p, false), 1e-4,
-                        "scene " + scene + " at " + Arrays.toString(p));
-                }
+            assertEightReadApartAreTheOldBlend(volume, random, "scene " + scene);
+        }
+    }
+
+    /** At places at random whose own cell reaches all eight, the eight read apart are the old blend. */
+    private void assertEightReadApartAreTheOldBlend(VisibilityVolume volume, Random random, String scene) {
+        for (int place = 0; place < 3000; place++) {
+            double[] p = {-5 + random.nextDouble() * 11, Y - 5 + random.nextDouble() * 11,
+                -5 + random.nextDouble() * 11};
+            if (reachesAll(volume, p)) {
+                assertArrayEquals(oldBlend(volume, p), shaderRead(volume, p, false), 1e-4,
+                    scene + " at " + Arrays.toString(p));
             }
         }
     }
@@ -1966,14 +1987,13 @@ class VisibilityVolumeTest {
 
     /** Whether a block filled in part lies in the box two blocks span. */
     private boolean shapeAmong(int[] from, int[] to) {
-        for (int x = Math.min(from[0], to[0]); x <= Math.max(from[0], to[0]); x++) {
-            for (int z = Math.min(from[2], to[2]); z <= Math.max(from[2], to[2]); z++) {
-                if (shaped.containsKey(key(x, from[1], z)) || shaped.containsKey(key(x, to[1], z))) {
-                    return true;
-                }
+        boolean found = false;
+        for (int x = Math.min(from[0], to[0]); x <= Math.max(from[0], to[0]) && !found; x++) {
+            for (int z = Math.min(from[2], to[2]); z <= Math.max(from[2], to[2]) && !found; z++) {
+                found = shaped.containsKey(key(x, from[1], z)) || shaped.containsKey(key(x, to[1], z));
             }
         }
-        return false;
+        return found;
     }
 
     /**
@@ -2256,45 +2276,33 @@ class VisibilityVolumeTest {
     }
 
     private void fill(int x1, int y1, int z1, int x2, int y2, int z2) {
-        for (int x = x1; x <= x2; x++) {
-            for (int y = y1; y <= y2; y++) {
-                for (int z = z1; z <= z2; z++) {
-                    solid.add(key(x, y, z));
-                }
-            }
-        }
+        solid.addAll(box(x1, y1, z1, x2, y2, z2));
     }
 
     /** Fills the blocks between two corners with glass of a tint. */
     private void glaze(int x1, int y1, int z1, int x2, int y2, int z2, int tint) {
-        for (int x = x1; x <= x2; x++) {
-            for (int y = y1; y <= y2; y++) {
-                for (int z = z1; z <= z2; z++) {
-                    glass.put(key(x, y, z), tint);
-                }
-            }
-        }
+        box(x1, y1, z1, x2, y2, z2).forEach(block -> glass.put(block, tint));
     }
 
     /** Gives the blocks between two corners that shape, by its name ({@link BlockShapes}). */
     private void shape(int x1, int y1, int z1, int x2, int y2, int z2, int name) {
-        for (int x = x1; x <= x2; x++) {
-            for (int y = y1; y <= y2; y++) {
-                for (int z = z1; z <= z2; z++) {
-                    shaped.put(key(x, y, z), name);
-                }
-            }
-        }
+        box(x1, y1, z1, x2, y2, z2).forEach(block -> shaped.put(block, name));
     }
 
     private void clear(int x1, int y1, int z1, int x2, int y2, int z2) {
-        for (int x = x1; x <= x2; x++) {
-            for (int y = y1; y <= y2; y++) {
-                for (int z = z1; z <= z2; z++) {
-                    solid.remove(key(x, y, z));
-                }
-            }
+        box(x1, y1, z1, x2, y2, z2).forEach(solid::remove);
+    }
+
+    /** The keys of the blocks between two corners, the first the least. */
+    private static List<Long> box(int x1, int y1, int z1, int x2, int y2, int z2) {
+        int sizeY = y2 - y1 + 1;
+        int sizeZ = z2 - z1 + 1;
+        int blocks = Math.max(x2 - x1 + 1, 0) * Math.max(sizeY, 0) * Math.max(sizeZ, 0);
+        List<Long> keys = new ArrayList<>(blocks);
+        for (int at = 0; at < blocks; at++) {
+            keys.add(key(x1 + at / (sizeY * sizeZ), y1 + at / sizeZ % sizeY, z1 + at % sizeZ));
         }
+        return keys;
     }
 
     private boolean read(int sectionX, int sectionY, int sectionZ, long[] bits, int[] tints, byte[] names) {
