@@ -1,6 +1,6 @@
 ---
 name: review-changes
-description: Review Luminel's uncommitted changes (staged, unstaged and untracked) against this repo's own rules (AGENTS.md, docs/plan.md) for correctness, open/closed design, the layers of shared code, version trees and loader halves, simplicity, consistency, duplication and hygiene, and report ranked findings. Use before every commit, when asked to check or review the working tree. Pass "fix" to apply the findings afterwards.
+description: Review Luminel's uncommitted changes (staged, unstaged and untracked) against this repo's own rules (the checks of luminel-checks, docs/plan.md) for correctness, open/closed design, the layers of shared code, version trees and loader halves, simplicity, consistency, duplication and hygiene, and report ranked findings. Use before every commit, when asked to check or review the working tree. Pass "fix" to apply the findings afterwards.
 ---
 
 # Review changes
@@ -10,10 +10,13 @@ rewrite: do not edit files unless the arguments contain `fix` (see the end).
 
 ## 0. Project rules
 
-Read `AGENTS.md` at the repo root first: it holds the rules this review enforces (client only, the layout of shared
-code, version trees and loader halves, other mods, cost, code style and workflow). Then read the sections of
-`docs/plan.md` the change touches: what it decides is what the change must do, and a change that does otherwise must
-say so in the plan. The checks below apply on top of the general ones; where they are more specific, they win.
+The rules a machine can hold are held by `luminel-checks`: `.githooks/checker RepoChecks --rules` lists them (the
+packages' layers, the mods each package may name, mixins, the API's types, line width, javadoc on classes, nesting,
+lambdas in calls, Stonecutter, CI's trigger, and 1.21.1's shaders for Veil), the build runs them as `checkRepo`, and
+the git hooks in `.githooks` run them on what is staged and hold each commit message to its form. This review covers
+what they cannot judge. Read the sections of `docs/plan.md` the change touches: what it decides is what the change
+must do, and a change that does otherwise must say so in the plan. The checks below apply on top of the general ones;
+where they are more specific, they win.
 
 If the directory is not a git repository, or has no commits yet, say so and stop: there is nothing to diff against.
 
@@ -36,33 +39,16 @@ script wrote them.
 
 Run these and treat any failure as a finding:
 
-- **Build:** `./gradlew build --console=plain` compiles all ten nodes. Report compiler errors and new warnings in
-  changed files. A quicker `./gradlew :luminel:<node>:build` helps while fixing, but the verdict needs the full build:
+- **Build:** `./gradlew build --console=plain` compiles all ten nodes and runs the tests and the repository's checks.
+  Report compiler errors, failed checks and new warnings in changed files. A quicker `./gradlew :luminel:<node>:build` helps while fixing, but the verdict needs the full build:
   a change in shared code reaches every node, and a change in `src/1.21.11` reaches 1.21.11 and every 26.x node.
 - **Jar audit:** after the build, `node tools/audit.mjs` prints `Every jar holds up`.
 - **Server boots:** when the change touches a loader's build, a metadata template, an entry point or anything a server
   might load, `node tools/boot.mjs` (every node, or those touched) boots each jar on a real dedicated server, which
   must start and stop cleanly without starting Luminel's client half.
-- **Boundaries:** these print nothing:
-  - loaders are reached only from their own halves:
-    `git grep -nlE '^import (net\.neoforged|net\.fabricmc)' -- luminel/src | grep -v '/platform/'`;
-  - other mods are never compiled against, Blockpilot's API only by the play tests' source set and Veil only by the
-    one class of the 1.21.1 tree that calls it:
-    `git grep -nlE '^import (foundry\.veil|net\.irisshaders|dev\.blockpilot)' -- luminel/src ':!luminel/src/playtest'
-    ':!luminel/src/1.21.1/java/dev/luminel/render/VeilLights.java'`;
-  - dependencies point one way (AGENTS.md, Rules): no package outside the tests imports one above it, nor the client
-    at the root of `dev.luminel` (`Luminel` aside), with `P='luminel/src/*/java/dev/luminel'`,
-    `T=':!luminel/src/test'` and `R='(client|platform)\.|[A-Z]'`:
-    `git grep -nE "^import dev\.luminel\.((backend|compat|lightfiles|render)\.|$R)" -- "$P/lights/*" "$T"`,
-    `git grep -nE "^import dev\.luminel\.(render\.|$R)" -- "$P/backend/*" "$P/compat/*" "$P/lightfiles/*" "$T"` and
-    `git grep -nE "^import dev\.luminel\.($R)" -- "$P/render/*" "$T"`, each `| grep -v '\.Luminel;'`.
-- **Width:** no comment line passes 120 columns, and code lines stay within it too:
-  `git diff HEAD --name-only --diff-filter=d | grep -E '\.(java|kts|mjs)$' |
-  xargs awk 'length > 120 {print FILENAME": "FNR}'` (add untracked files to the list).
-- **Stonecutter:** the checked-in node is still `1.21.11-neoforge` (`stonecutter active` in
-  `luminel/stonecutter.gradle.kts`), every `//? if` block is closed, and a version tree holds no condition for versions
-  outside its range.
-- **Docs:** `README.md` (short), `AGENTS.md` (agents) and `docs/plan.md` still say what the code does.
+- **Repository checks:** `./gradlew :luminel-checks:checkRepo`, or `.githooks/checker RepoChecks` without Gradle,
+  takes seconds and prints each rule broken as `path:line: rule: message`; the build runs it too.
+- **Docs:** `README.md` (short) and `docs/plan.md` still say what the code does.
 
 ## 3. Review
 
@@ -110,13 +96,12 @@ surrounding code does not share.
   is one constant.
 
 ### Quality and hygiene
-- Every class has javadoc, and so does every member whose purpose is not obvious: plain English with British spelling,
-  saying what the thing is and why. No comments narrating the next line.
+- Every member whose purpose is not obvious has javadoc, in plain English saying what the thing is and why. No
+  comments narrating the next line.
 - Comments are concise: one line where it suffices, rarely more than two sentences. A comment that restates the code,
   tells its history or carries rationale that belongs in docs/plan.md or the commit message is a finding; suggest the
   trimmed text.
-- Methods nest loops and ifs at most two deep; no multi-statement lambdas inside calls; a tunable number is a named
-  constant with its meaning and unit.
+- A tunable number is a named constant with its meaning and unit.
 - No unused imports, fields, methods or files; no debug output, commented-out code (beyond Stonecutter's), TODOs
   without an owner, or stray files (logs, jars, worlds).
 
@@ -129,7 +114,7 @@ Lead with a one-line verdict: ready to commit, or not and why. Then list finding
 3. **Nits**: hygiene and small polish.
 
 Each finding gives `path:line`, what is wrong, why it matters and the suggested fix, in a sentence or two. Finish with
-what was checked mechanically (build, audit, boots, boundaries, width, Stonecutter, docs) and the result of each. If
+what was checked mechanically (build, audit, boots, repository checks, docs) and the result of each. If
 nothing is wrong in an area, say so in one line.
 
 Then say what the change still needs checked in game that the build cannot show (how light falls, its colour, what it

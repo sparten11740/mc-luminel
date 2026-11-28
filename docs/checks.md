@@ -7,8 +7,8 @@ renderer, its wiring, or a build pinned in `tools/renderers.mjs`), and before a 
 
 ## Renderers and shader packs, 15 Nov 2026
 
-How: `node tools/playtest.mjs --node <node> --renderer <setup> --shots <folder> [checks]` (AGENTS.md, Testing in the
-dev client), on an Apple M1 Max (OpenGL 4.1 through Metal), Luminel at b2eda33 with the play tests' fixes after it.
+How: `node tools/playtest.mjs --node <node> --renderer <setup> --shots <folder> [checks]` (`--list` names the checks),
+on an Apple M1 Max (OpenGL 4.1 through Metal), Luminel at b2eda33 with the play tests' fixes after it.
 Every row played `loads`, `in-world` and `lights`; those marked so played `room` too. The tints are the redness the red
 light gave the spot under it and the blueness the blue gave its own (each needs +40; a spot past the reach, and the
 spot once the light is gone, must move by less than 5, and did by 0 or 1 everywhere a row says pass). Status is what
@@ -151,7 +151,7 @@ Sildur's and MakeUp rows keep the old timer's readings.
 
 How: `node tools/playtest.mjs --node <node> --renderer iris:luminel-test --shots <folder> loads in-world lights packs
 contract fog bloom`, then the same with `--backend depth contract fog bloom` as the negative control, the lights drawn
-over the pack's finished picture as before the contract (docs/shader-packs.md; AGENTS.md, Testing). The test pack
+over the pack's finished picture as before the contract (docs/shader-packs.md). The test pack
 (`testpacks/luminel-test`) lights the pad as the game does and adds Luminel's light on its block-light line, before a
 distance fog from 16 blocks and a bloom of what shines past a threshold; the tints are redness and blueness, 0-255.
 
@@ -187,7 +187,7 @@ under the light and +17 three blocks off.
 
 How: `./gradlew :luminel-packs:assemble`, then `node tools/playtest.mjs --node <node> --renderer iris:<pack>+luminel
 --shots <folder> loads in-world lights packs contract fog bloom room`, then the same with `--backend depth contract fog
-bloom` as the control (AGENTS.md, Testing). The setup puts the pinned zip in `shaderpacks/`, the jar in `mods/`, and
+bloom` as the control. The setup puts the pinned zip in `shaderpacks/`, the jar in `mods/`, and
 selects the copy the jar writes as the client starts; Photon's copy runs with `SHADOW`, `CLOUD_SHADOWS`,
 `SHADOW_COLOR` and `SH_SKYLIGHT` off, without which Iris cannot run Photon on this Mac (its sky-light pass is a compute
 shader, which macOS's OpenGL lacks). Tints as above; far: from 99% of the render distance.
@@ -231,8 +231,8 @@ in magenta. The two nodes look the same.
 
 ## After shadows landed, 15 Nov 2026
 
-How: `node tools/playtest.mjs --node <node> [--renderer iris:complementary --shots <folder>] [checks]` (AGENTS.md,
-Testing in the dev client), on the Apple M1 Max (OpenGL 4.1 through Metal), Luminel at 0561a26: no light under a
+How: `node tools/playtest.mjs --node <node> [--renderer iris:complementary --shots <folder>] [checks]` (`--list`
+names the checks), on the Apple M1 Max (OpenGL 4.1 through Metal), Luminel at 0561a26: no light under a
 shader pack by default, the surface's colour, shadows from visibility volumes on every tree and Veil's own occlusion on
 1.21.1. The `--shots` of the pack rows kept the walls and mounted scenes too, as the play tests do since e46062a.
 
@@ -1304,7 +1304,7 @@ Not played: Fabric, 26.1.2 and 26.2, Sodium or a shader pack. Not timed; other c
 
 ## Overlay quads, 17 Nov 2026
 
-`overlay` (AGENTS.md): a red square at full strength as a mod's overlay quads, behind and before a wall of white
+`overlay`: a red square at full strength as a mod's overlay quads, behind and before a wall of white
 stained glass and over a pool, against the same square as the frame's other quads. Redness added, 0 to 255:
 
 | | behind glass | as quads | before glass | over water | as quads |
@@ -2099,7 +2099,7 @@ floor up, one under top slabs by 22, a closed oak door let through what an open 
 dark room's ceiling over it +59. The face rule tried first (c6b693b) put a wall in snow one layer deep, or beside closed
 bottom trapdoors, dark from the layer's top to half a block up; it was reverted.
 
-`partial-blocks` (AGENTS.md, Testing), redness over the same spot unlit:
+`partial-blocks`, redness over the same spot unlit:
 
 | | over slabs, stairs; shadows off | a light on a slab: over; under, 0.6 and 0.1 below the ceiling | a 32nd under the trapdoor: over, under; over, shadows off | door closed, open; closed, shadows off | standing in past the closed door: redder, warmer (the light block's alone) | rails: over air, moved; past leaves | wall over each floor, against the bare pad |
 |---|---|---|---|---|---|---|---|
@@ -2757,7 +2757,7 @@ alike (0.00% and 5.08%, 0.02% and 4.52%), but a compiler may fuse it. The contro
 
 How: `./gradlew :luminel-packs:assemble`, then `node tools/playtest.mjs --node <node> --renderer iris:bsl+luminel
 --shots <folder> loads in-world lights packs contract fog bloom room spot`, the same with `--backend depth contract fog`
-as the control, and under plain `iris:bsl` (AGENTS.md, Testing), on the Apple M1 Max with the Sodium and Iris pinned
+as the control, and under plain `iris:bsl`, on the Apple M1 Max with the Sodium and Iris pinned
 for each node (Iris 1.10.8, 1.8.14-beta.1, 1.11.7), BSL v10.1.8's options as they come but its far vanilla fog at 3,
 which the setup sets.
 

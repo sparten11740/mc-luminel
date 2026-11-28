@@ -99,6 +99,12 @@ Rules that catch people out:
 - Keep your own glow for when `drawing()` is false. `group.shown(index)` says how strongly a light is drawn, 0 to 1,
   so your glow can fade as Luminel's fades in.
 
+## Building
+
+`./gradlew build` builds every version and loader and runs the tests and the repository's own checks, and
+`node tools/audit.mjs` audits the jars. `.githooks/checker RepoChecks --rules` lists what the checks hold. Gradle turns
+on the git hooks in `.githooks`, so git checks each commit and builds before each push.
+
 ## Licence
 
 Luminel is under the Apache License 2.0 or the MIT Licence, at your choice: see `LICENSE-APACHE` and `LICENSE-MIT`.

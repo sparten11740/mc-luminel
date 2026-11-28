@@ -25,8 +25,8 @@
 // colour, grows by the headroom the surface had filled and is screened into the lights before it, as the blend (ONE,
 // ONE_MINUS_SRC_COLOR) screens them into the scene; a light with shadows is first dimmed by its visibility volume.
 //
-// Veil rewrites 1.21.1's core shaders (AGENTS.md): no function declared without its body, no while loop, no increment
-// as a statement of its own, no early return from a void function, and every uniform block rows of ints or floats,
+// Veil rewrites 1.21.1's core shaders, so they and what they import keep to what its writer takes, as luminel-checks'
+// ShaderChecks holds them (the veil- rules of `RepoChecks --rules`): every uniform block is rows of ints or floats,
 // floats read from the ints' bits.
 
 #ifdef TRANSLUCENT
