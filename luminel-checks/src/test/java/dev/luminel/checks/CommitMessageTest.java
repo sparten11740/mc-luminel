@@ -1,0 +1,102 @@
+package dev.luminel.checks;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import dev.luminel.checks.CommitMessage.Broken;
+import dev.luminel.checks.CommitMessage.MessageRule;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+
+/** Each rule of a commit message's fires on the line of the mistake planted for it; a message of the form passes. */
+class CommitMessageTest {
+    private static final String TRAILERS = """
+        Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+        Claude-Session: https://claude.ai/code/session_01JgEJTnSr1atxxgP1oegpRa
+        """;
+    private static final String BODY = "\n\nThe body says what changed and why, wrapped within 120 columns.\n\n";
+    /** A line of 121 columns. */
+    private static final String WIDE = "a" + ".".repeat(119) + "z";
+
+    /** Each planted message and where its mistakes are found, {@code line: rule}, in order. */
+    private static final Map<String, List<String>> PLANTED = planted();
+
+    private static Map<String, List<String>> planted() {
+        Map<String, List<String>> planted = new LinkedHashMap<>();
+        planted.put("Shade the second pass at half the resolution" + BODY + TRAILERS, List.of("1: subject"));
+        planted.put("feat(render) shade the second pass" + BODY + TRAILERS, List.of("1: subject"));
+        planted.put("feat(Render): shade the second pass" + BODY + TRAILERS, List.of("1: subject"));
+        planted.put("wip: shade the second pass" + BODY + TRAILERS, List.of("1: subject"));
+        planted.put("feat(render):shade the second pass" + BODY + TRAILERS, List.of("1: subject"));
+        planted.put("feat(render): shade it\nThe body at once.\n\n" + TRAILERS, List.of("2: blank-line"));
+        planted.put("feat(render): shade it\n\n" + TRAILERS, List.of("3: body"));
+        planted.put("feat(render): shade it\n\n" + WIDE + "\n\n" + TRAILERS, List.of("3: message-width"));
+        planted.put("feat(render): " + WIDE + BODY + TRAILERS, List.of("1: message-width"));
+        planted.put("feat(render): shade it" + BODY, List.of("3: trailers"));
+        planted.put("feat(render): shade it" + BODY + TRAILERS + "\nA line after them.\n", List.of("8: trailers"));
+        planted.put("feat(render): shade it\n\nThe body.\n" + TRAILERS, List.of("5: trailers"));
+        planted.put("feat(render): shade it" + BODY + "Co-Authored-By: A Person <a@example.com>\n"
+            + "Claude-Session: https://claude.ai/code/session_01JgEJTnSr1atxxgP1oegpRa\n", List.of("6: trailers"));
+        planted.put("feat(render): shade it" + BODY + TRAILERS.replace("claude.ai/code/", "example.com/"),
+            List.of("6: trailers"));
+        planted.put("feat(render): shade it\n", List.of("1: body", "1: trailers"));
+        return planted;
+    }
+
+    @Test
+    void aMessageOfTheRepositorysFormPasses() {
+        assertEquals(List.of(), found("feat(render): shade the second pass at half the resolution from 26.2 too"
+            + BODY + TRAILERS));
+        assertEquals(List.of(), found("revert: feat(render): slabs stop light at their full faces" + BODY
+            + TRAILERS.replace("Opus 5.5", "Sonnet 5").replace("01JgEJTnSr1atxxgP1oegpRa", "01Other")));
+        assertEquals(List.of(), found("refactor!: one light shader body for every tree" + BODY + TRAILERS));
+    }
+
+    @Test
+    void eachPlantedMistakeIsFoundOnItsLine() {
+        for (Map.Entry<String, List<String>> message : PLANTED.entrySet()) {
+            assertEquals(message.getValue(), found(message.getKey()), message.getKey());
+        }
+    }
+
+    @Test
+    void everyRuleHasAPlantedMistake() {
+        Set<String> planted = PLANTED.values().stream().flatMap(List::stream)
+            .map(where -> where.substring(where.indexOf(' ') + 1)).collect(Collectors.toCollection(TreeSet::new));
+        Set<String> rules = Stream.of(MessageRule.values()).map(MessageRule::id)
+            .collect(Collectors.toCollection(TreeSet::new));
+        assertEquals(rules, planted);
+    }
+
+    @Test
+    void gitsCommentsAndAllBelowItsScissorsAreLeftOut() {
+        String edited = """
+            # Please enter the commit message for your changes.
+            feat(render): shade the second pass
+            # Lines starting with '#' are left out.
+            """ + BODY + TRAILERS + """
+            # ------------------------ >8 ------------------------
+            # Do not modify or remove the line above.
+            diff --git a/Wide.java b/Wide.java
+            """ + WIDE + "\n";
+        assertEquals(List.of(), found(edited));
+    }
+
+    @Test
+    void anotherCommentCharacterIsLeftOutInstead() {
+        String edited = "; a comment\nfeat(render): shade it" + BODY + TRAILERS + "; ------------------------ >8 "
+            + "------------------------\n" + WIDE + "\n";
+        assertEquals(List.of(), CommitMessage.check(edited, ';').stream().map(Broken::where).toList());
+        assertEquals(List.of("1: subject", "2: blank-line"), CommitMessage.check("# a comment\n" + edited, ';')
+            .stream().map(Broken::where).toList());
+    }
+
+    private static List<String> found(String message) {
+        return CommitMessage.check(message, '#').stream().map(Broken::where).toList();
+    }
+}

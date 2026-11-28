@@ -10,3 +10,19 @@ plugins {
 tasks.named<Wrapper>("wrapper") {
     distributionType = Wrapper.DistributionType.BIN
 }
+
+// The repository's git hooks (.githooks): its checks on what is staged and on each message, its build and audit before
+// a push. Turned on for the clone as Gradle first runs in it, where git is there to; a hooks path of its own is kept.
+if (file(".git").exists() && file(".githooks").isDirectory) {
+    runCatching {
+        val hooksPath = providers.exec {
+            commandLine("git", "config", "--get", "core.hooksPath")
+            isIgnoreExitValue = true
+        }.standardOutput.asText.get().trim()
+        if (hooksPath.isEmpty()) {
+            providers.exec { commandLine("git", "config", "core.hooksPath", ".githooks") }.result.get()
+        } else if (hooksPath != ".githooks") {
+            logger.warn("Git's core.hooksPath is $hooksPath, so the repository's hooks in .githooks do not run.")
+        }
+    }
+}

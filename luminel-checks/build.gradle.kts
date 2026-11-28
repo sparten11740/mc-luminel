@@ -1,7 +1,7 @@
 // The repository's own rules, held by machine: the code's layers and the mods it may name, its style, Stonecutter's
-// blocks, the 1.21.1 shaders Veil rewrites and CI's trigger. The build runs RepoChecks on the repository (checkRepo),
-// and its tests prove every rule on planted mistakes. Plain Java on the JDK's own parser, so a hook can compile it
-// with javac alone.
+// blocks, the 1.21.1 shaders Veil rewrites, CI's trigger, and commit messages. The build runs RepoChecks on the
+// repository (checkRepo); the hooks in .githooks run it on what is staged and CommitMessage on each message. Its tests
+// prove every rule on planted mistakes. Plain Java on the JDK's own parser, so a hook compiles it with javac alone.
 plugins {
     java
 }
@@ -23,8 +23,12 @@ tasks.withType<JavaCompile>().configureEach {
     options.release = 21
 }
 
+// HooksTest runs the hooks in a repository of its own, made in the build folder from the hooks and the checks' sources.
 tasks.test {
     useJUnitPlatform()
+    inputs.dir(rootProject.file(".githooks")).withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty("luminel.root", rootDir.absolutePath)
+    systemProperty("luminel.hooksWork", layout.buildDirectory.dir("hooks-test").get().asFile.absolutePath)
 }
 
 // Runs every time, as the repository it reads is every file git holds.

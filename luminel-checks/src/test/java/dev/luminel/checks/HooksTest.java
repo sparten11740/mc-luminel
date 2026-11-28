@@ -1,0 +1,177 @@
+package dev.luminel.checks;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The git hooks in {@code .githooks}, run by git in a repository of their own beside the checks' sources: a commit
+ * breaking a rule in what is staged is refused though the fix waits unstaged, a commit message out of form is refused,
+ * and a push is refused where the build could not read what it pushes.
+ */
+class HooksTest {
+    private static final Path ROOT = Path.of(System.getProperty("luminel.root"));
+    private static final Path WORK = Path.of(System.getProperty("luminel.hooksWork"));
+    private static final String CLASS = "luminel/src/main/java/dev/luminel/render/Kept.java";
+    private static final String KEPT = """
+        package dev.luminel.render;
+
+        /** A class of the shared tree's, %s. */
+        final class Kept {
+        }
+        """;
+    private static final String MESSAGE = """
+        feat(render): a class kept
+
+        Committed to see the hooks hold what is staged.
+
+        Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+        Claude-Session: https://claude.ai/code/session_01JgEJTnSr1atxxgP1oegpRa
+        """;
+    /** What a git command answered: its exit status and everything it printed. */
+    private record Answer(int status, String output) {
+    }
+
+    private static final Path REPO = WORK.resolve("repo");
+    /** The first commit, every rule kept, which each test starts from. */
+    private static String first;
+
+    @BeforeAll
+    static void repository() throws IOException, InterruptedException {
+        clear(REPO);
+        copy(ROOT.resolve(".githooks"), REPO.resolve(".githooks"));
+        copy(ROOT.resolve("luminel-checks/src/main/java"), REPO.resolve("luminel-checks/src/main/java"));
+        git("init", "-q");
+        git("config", "core.hooksPath", ".githooks");
+        git("config", "user.name", "Hooks Test");
+        git("config", "user.email", "hooks@example.com");
+        write(CLASS, KEPT.formatted("within its width"));
+        git("add", "-A");
+        assertEquals(0, commit(MESSAGE).status(), "a commit keeping every rule");
+        first = git("rev-parse", "HEAD").output().strip();
+    }
+
+    @BeforeEach
+    void fromTheFirstCommit() throws IOException, InterruptedException {
+        git("reset", "-q", "--hard", first);
+        git("clean", "-q", "-f", "-d", "-x");
+    }
+
+    @Test
+    void aCommitBreakingARuleInWhatIsStagedIsRefusedThoughTheFixWaitsUnstaged() throws Exception {
+        write(CLASS, KEPT.formatted("its line drawn on " + "and on ".repeat(14) + "past the width"));
+        git("add", CLASS);
+        write(CLASS, KEPT.formatted("its line fixed but not staged"));
+        Answer refused = commit(MESSAGE);
+        assertNotEquals(0, refused.status(), refused.output());
+        assertTrue(refused.output().contains(CLASS + ":3: line-width"), refused.output());
+        git("add", CLASS);
+        assertEquals(0, commit(MESSAGE).status(), "the fix staged");
+    }
+
+    @Test
+    void aCommitMessageOutOfFormIsRefused() throws Exception {
+        Answer refused = run(List.of("git", "commit", "-q", "--allow-empty", "-m", "Keep a class"));
+        assertNotEquals(0, refused.status(), refused.output());
+        assertTrue(refused.output().contains("line 1: subject"), refused.output());
+        assertTrue(refused.output().contains("trailers"), refused.output());
+        assertEquals(0, run(List.of("git", "commit", "-q", "--allow-empty", "-m", MESSAGE)).status());
+    }
+
+    @Test
+    void aPushIsRefusedWhereTheBuildCouldNotReadWhatItPushes() throws Exception {
+        assertEquals(0, run(List.of("git", "commit", "-q", "--allow-empty", "-m", MESSAGE)).status());
+        Answer older = prePush("refs/heads/main " + first + " refs/heads/main " + "0".repeat(40));
+        assertNotEquals(0, older.status(), older.output());
+        assertTrue(older.output().contains("not the commit checked out"), older.output());
+        String head = git("rev-parse", "HEAD").output().strip();
+        write(CLASS, KEPT.formatted("changed beside the commit"));
+        Answer changed = prePush("refs/heads/main " + head + " refs/heads/main " + first);
+        assertNotEquals(0, changed.status(), changed.output());
+        assertTrue(changed.output().contains("changes the build would read"), changed.output());
+        assertEquals(0, prePush("(delete) " + "0".repeat(40) + " refs/heads/gone " + first).status(),
+            "a branch deleted, nothing built");
+    }
+
+    private static Answer commit(String message) throws IOException, InterruptedException {
+        return run(List.of("git", "commit", "-q", "-m", message));
+    }
+
+    /** Runs the pre-push hook as git does, handing it a line of what is pushed. */
+    private static Answer prePush(String refs) throws IOException, InterruptedException {
+        return run(List.of("sh", ".githooks/pre-push", "origin", "https://example.com/repo.git"), refs + "\n");
+    }
+
+    private static Answer git(String... arguments) throws IOException, InterruptedException {
+        List<String> command = new ArrayList<>(List.of("git"));
+        command.addAll(List.of(arguments));
+        Answer answer = run(command);
+        assertEquals(0, answer.status(), answer.output());
+        return answer;
+    }
+
+    private static Answer run(List<String> command) throws IOException, InterruptedException {
+        return run(command, "");
+    }
+
+    /** Runs a command in the repository, git told of nothing but it: no outer repository, user or system config. */
+    private static Answer run(List<String> command, String input) throws IOException, InterruptedException {
+        ProcessBuilder builder = new ProcessBuilder(command).directory(REPO.toFile()).redirectErrorStream(true);
+        Map<String, String> environment = builder.environment();
+        environment.keySet().removeIf(name -> name.startsWith("GIT_"));
+        environment.put("GIT_CONFIG_NOSYSTEM", "1");
+        environment.put("GIT_CONFIG_GLOBAL", WORK.resolve("no-global-config").toString());
+        environment.put("JAVA_HOME", System.getProperty("java.home"));
+        Process process = builder.start();
+        process.getOutputStream().write(input.getBytes(StandardCharsets.UTF_8));
+        process.getOutputStream().close();
+        String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        return new Answer(process.waitFor(), output);
+    }
+
+    private static void write(String path, String text) throws IOException {
+        Files.createDirectories(REPO.resolve(path).getParent());
+        Files.writeString(REPO.resolve(path), text);
+    }
+
+    private static void copy(Path from, Path to) throws IOException {
+        try (Stream<Path> paths = Files.walk(from)) {
+            for (Path path : paths.toList()) {
+                Path target = to.resolve(from.relativize(path).toString());
+                Files.createDirectories(Files.isDirectory(path) ? target : target.getParent());
+                copyFile(path, target);
+            }
+        }
+    }
+
+    private static void copyFile(Path path, Path target) throws IOException {
+        if (Files.isRegularFile(path)) {
+            Files.copy(path, target);
+            target.toFile().setExecutable(path.toFile().canExecute());
+        }
+    }
+
+    private static void clear(Path folder) throws IOException {
+        if (!Files.exists(folder)) {
+            return;
+        }
+        try (Stream<Path> paths = Files.walk(folder)) {
+            for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
+                Files.delete(path);
+            }
+        }
+    }
+}

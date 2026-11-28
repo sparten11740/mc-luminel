@@ -1,0 +1,12 @@
+#!/bin/sh
+# Holds what is staged to the repository's rules (luminel-checks' RepoChecks) in a copy of the index, so that a fix left
+# unstaged cannot let a broken commit through. `git commit --no-verify` skips it.
+set -eu
+
+hooks=$(cd "$(dirname "$0")" && pwd)
+git_dir=$(cd "$(git rev-parse --git-dir)" && pwd)
+staged=$(mktemp -d "$git_dir/luminel-staged.XXXXXX")
+trap 'rm -rf "$staged"' EXIT
+trap 'exit 1' INT TERM
+git checkout-index --all --prefix="$staged/"
+"$hooks/checker" RepoChecks "$staged"

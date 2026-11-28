@@ -1,0 +1,8 @@
+#!/bin/sh
+# Holds the commit message to the repository's form (luminel-checks' CommitMessage). `git commit --no-verify` skips it.
+set -eu
+
+hooks=$(cd "$(dirname "$0")" && pwd)
+message=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
+comment=$(git config --get core.commentChar || echo '#')
+"$hooks/checker" CommitMessage "$message" "$comment"
