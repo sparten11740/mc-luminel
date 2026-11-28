@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
  * Holds a commit message to the repository's form, as the commit-msg hook hands it over: a Conventional Commits
@@ -22,10 +23,10 @@ public final class CommitMessage {
     /** A rule of the message's, by the name its findings carry and what it asks. */
     enum MessageRule {
         SUBJECT("subject", "The subject is a Conventional Commits one, type(scope)!: description, the scope and ! "
-            + "optional, the type one of " + String.join(", ", TYPES) + "."),
+            + "optional, the type one of " + String.join(", ", TYPES) + ", or git's own for a merge or a revert."),
         BLANK_LINE("blank-line", "A blank line parts the subject from the body."),
-        BODY("body", "A body says what changed and why."),
-        WIDTH("message-width", "Every line is at most " + TextChecks.MOST_COLUMNS + " columns."),
+        BODY("body", "A body says what changed and why, but under git's own subject."),
+        WIDTH("message-width", "Every line but git's own subject is at most " + TextChecks.MOST_COLUMNS + " columns."),
         TRAILERS("trailers", "A message naming Claude holds both `Co-Authored-By: Claude <model> "
             + "<noreply@anthropic.com>` and `Claude-Session: https://claude.ai/code/session_<id>` in its closing "
             + "trailer block, beside any others.");
@@ -59,6 +60,11 @@ public final class CommitMessage {
 
     private static final Pattern SUBJECT = Pattern.compile("^(" + String.join("|", TYPES)
         + ")(\\([a-z0-9][a-z0-9./,-]*\\))?!?: \\S.*$");
+    /** The subjects git writes itself: a merge's, as git merge and git pull write them, and a revert's. */
+    private static final List<Pattern> GITS_OWN = Stream.of(
+        "Merge (HEAD, )?(branch|branches|remote-tracking branch|remote-tracking branches|tag|tags|commit|commits) '.+",
+        "Merge ([a-z][a-z0-9+.-]*://\\S+|[^\\s:/']+:\\S+)( into \\S+)?", "Merge \\.{0,2}/.+",
+        "(Revert|Reapply) \".+\"").map(Pattern::compile).toList();
     private static final Pattern CO_AUTHOR =
         Pattern.compile("^Co-Authored-By: Claude [^<>]+ <noreply@anthropic\\.com>$");
     private static final Pattern SESSION = Pattern.compile("^Claude-Session: https://claude\\.ai/code/session_\\w+$");
@@ -96,17 +102,19 @@ public final class CommitMessage {
         if (lines.isEmpty()) {
             return broken;
         }
-        if (!SUBJECT.matcher(lines.get(0)).matches()) {
+        String subject = lines.get(0);
+        boolean gitsOwn = GITS_OWN.stream().anyMatch(form -> form.matcher(subject).matches());
+        if (!gitsOwn && !SUBJECT.matcher(subject).matches()) {
             broken.add(new Broken(1, MessageRule.SUBJECT));
         }
         if (lines.size() > 1 && !lines.get(1).isEmpty()) {
             broken.add(new Broken(2, MessageRule.BLANK_LINE));
         }
         int trailers = trailerBlock(lines);
-        if (lines.subList(Math.min(1, trailers), trailers).stream().allMatch(String::isBlank)) {
+        if (!gitsOwn && lines.subList(Math.min(1, trailers), trailers).stream().allMatch(String::isBlank)) {
             broken.add(new Broken(Math.min(BODY_LINE, lines.size()), MessageRule.BODY));
         }
-        for (int line = 1; line <= lines.size(); line++) {
+        for (int line = gitsOwn ? 2 : 1; line <= lines.size(); line++) {
             String written = lines.get(line - 1);
             if (written.codePointCount(0, written.length()) > TextChecks.MOST_COLUMNS) {
                 broken.add(new Broken(line, MessageRule.WIDTH));

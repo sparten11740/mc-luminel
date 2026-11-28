@@ -26,6 +26,7 @@ class HooksTest {
     private static final Path ROOT = Path.of(System.getProperty("luminel.root"));
     private static final Path WORK = Path.of(System.getProperty("luminel.hooksWork"));
     private static final String CLASS = "luminel/src/main/java/dev/luminel/render/Kept.java";
+    private static final String NOTES = "notes.txt";
     private static final String KEPT = """
         package dev.luminel.render;
 
@@ -103,6 +104,31 @@ class HooksTest {
     }
 
     @Test
+    void gitsOwnMergesAndRevertsPassAsGitWritesThem() throws Exception {
+        write(NOTES, "a note to revert\n");
+        git("add", NOTES);
+        git("commit", "-q", "-m", MESSAGE);
+        git("revert", "--no-commit", "HEAD");
+        git("commit", "-q");
+        Path upstream = WORK.resolve("upstream");
+        clear(upstream);
+        git("clone", "-q", ".", upstream.toString());
+        git("-C", upstream.toString(), "-c", "user.name=Upstream", "-c", "user.email=upstream@example.com", "commit",
+            "-q", "--allow-empty", "-m", "a change upstream, in a clone without the hooks");
+        git("branch", "side");
+        git("branch", "clash");
+        commitOn("side", KEPT.formatted("changed on a side branch"));
+        commitOn("clash", KEPT.formatted("changed where it clashes"));
+        git("merge", "--no-ff", "--no-edit", "side");
+        assertNotEquals(0, run(List.of("git", "merge", "clash")).status(), "a merge left to conclude by hand");
+        write(CLASS, KEPT.formatted("its clash settled"));
+        git("add", CLASS);
+        git("commit", "-q");
+        git("pull", "-q", "--no-rebase", "--no-edit", upstream.toString());
+        assertTrue(git("log", "-1", "--format=%s").output().startsWith("Merge " + upstream));
+    }
+
+    @Test
     void aPushIsRefusedWhereTheBuildCouldNotReadWhatItPushes() throws Exception {
         assertEquals(0, run(List.of("git", "commit", "-q", "--allow-empty", "-m", MESSAGE)).status());
         Answer older = prePush("refs/heads/main " + first + " refs/heads/main " + "0".repeat(40));
@@ -115,6 +141,14 @@ class HooksTest {
         assertTrue(changed.output().contains("changes the build would read"), changed.output());
         assertEquals(0, prePush("(delete) " + "0".repeat(40) + " refs/heads/gone " + first).status(),
             "a branch deleted, nothing built");
+    }
+
+    /** Commits the class as given on a branch through the hooks, and comes back to the branch checked out. */
+    private static void commitOn(String branch, String kept) throws IOException, InterruptedException {
+        git("checkout", "-q", branch);
+        write(CLASS, kept);
+        git("commit", "-q", "-a", "-m", MESSAGE);
+        git("checkout", "-q", "-");
     }
 
     private static Answer commit(String message) throws IOException, InterruptedException {
@@ -146,6 +180,7 @@ class HooksTest {
         environment.put("GIT_CONFIG_NOSYSTEM", "1");
         environment.put("GIT_CONFIG_GLOBAL", WORK.resolve("no-global-config").toString());
         environment.put("JAVA_HOME", System.getProperty("java.home"));
+        environment.put("GIT_EDITOR", "true");
         Process process = builder.start();
         process.getOutputStream().write(input.getBytes(StandardCharsets.UTF_8));
         process.getOutputStream().close();

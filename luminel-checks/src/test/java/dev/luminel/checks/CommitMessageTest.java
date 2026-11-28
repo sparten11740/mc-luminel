@@ -33,6 +33,7 @@ class CommitMessageTest {
         planted.put("feat(Render): shade the second pass" + BODY + TRAILERS, List.of("1: subject"));
         planted.put("wip: shade the second pass" + BODY + TRAILERS, List.of("1: subject"));
         planted.put("feat(render):shade the second pass" + BODY + TRAILERS, List.of("1: subject"));
+        planted.put("Merge the half resolution work" + BODY + TRAILERS, List.of("1: subject"));
         planted.put("feat(render): shade it\nThe body at once.\n\n" + TRAILERS, List.of("2: blank-line"));
         planted.put("feat(render): shade it\n\n" + TRAILERS, List.of("3: body"));
         planted.put("feat(render): shade it\n\n" + WIDE + "\n\n" + TRAILERS, List.of("3: message-width"));
@@ -68,6 +69,22 @@ class CommitMessageTest {
             + "Signed-off-by: Jan W <jan@example.com>\n"));
         assertEquals(List.of(), found("feat(render): shade it" + BODY + TRAILERS
             + "Signed-off-by: Jan W <jan@example.com>\n"));
+    }
+
+    @Test
+    void gitsOwnSubjectsForAMergeOrARevertPassAsGitWritesThem() {
+        for (String merge : List.of("Merge branch 'side'", "Merge branch 'main' of github.com:owner/repo into side",
+            "Merge remote-tracking branch 'origin/main'", "Merge branches 'a' and 'b'", "Merge tag 'v1.0'",
+            "Merge commit '629d50aafd66abae656a6722f06712070370e5e5'", "Merge HEAD, branch 'main' of ../other",
+            "Merge ../other", "Merge /a path/with spaces/other into side", "Merge https://example.com/owner/repo")) {
+            assertEquals(List.of(), found(merge + "\n"), merge);
+        }
+        assertEquals(List.of(), found("Merge branch 'clash'\n\n# Conflicts:\n#\tKept.java\n#\n"
+            + "# It looks like you may be committing a merge.\n"));
+        String revert = "Revert \"feat(render): " + WIDE + "\"\n\nThis reverts commit "
+            + "629d50aafd66abae656a6722f06712070370e5e5.\n";
+        assertEquals(List.of(), found(revert));
+        assertEquals(List.of(), found("Reapply \"" + revert.substring("Revert \"".length())));
     }
 
     @Test
