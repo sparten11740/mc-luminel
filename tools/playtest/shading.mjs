@@ -590,8 +590,26 @@ function checkGlowFog(node, start) {
  * full and half the resolution: sharing a texel's read moves no pixel holding still both ways.
  */
 function checkTexels(node, start) {
+  underTheMoonAndInTheDark(node, start, texelsJudged);
+}
+
+/**
+ * Draws the texels check's scene with a light standing in, under the moon and in the dark, at full and half the
+ * resolution, with a stand-in pixel's surface worked out once and for each light in turn: working it out once, as the
+ * lights there show on every surface alike, moves no pixel holding still both ways.
+ */
+function checkSurfaces(node, start) {
+  underTheMoonAndInTheDark(node, start, surfacesJudged);
+}
+
+/**
+ * Has a judge build its scene and read it round the centre of a white patch under the moon, then in a box shut from
+ * the sky with a white light over it: the judge is handed the centre, where it is and the shaders that draw the frame
+ * there without and with a light standing in.
+ */
+function underTheMoonAndInTheDark(node, start, judged) {
   const moonlit = layPad(node, start);
-  texelsJudged(node, moonlit, "under the moon", ["sky", "stand-in"]);
+  judged(node, moonlit, "under the moon", ["sky", "stand-in"]);
   const scene = gateScene(start);
   const [x, , z] = scene.camera;
   const dark = [Math.floor(x) + 0.5, scene.floor, Math.floor(z) - PAD_HALF + 0.5];
@@ -602,7 +620,7 @@ function checkTexels(node, start) {
       + addLight("dark", over(dark, LIGHT_HEIGHT), "ffffff"));
     const sky = untilDark(node);
     expect(sky.startsWith("no sky"), "the dark box shuts the sky out of the game light's window", sky);
-    texelsJudged(node, dark, "in the dark", ["plain", "stand-in"]);
+    judged(node, dark, "in the dark", ["plain", "stand-in"]);
   } finally {
     letTheSkyIn(node, scene);
     const [px, py, pz] = dark.map(Math.floor);
@@ -618,6 +636,31 @@ function checkTexels(node, start) {
  * lights taken away after.
  */
 function texelsJudged(node, centre, where, shaders) {
+  texelsScene(node, centre, (unlit) => {
+    texelsRead(node, `${where}, ${shaders[0]}`, shaders[0], unlit);
+    standInTexelsScene(node, centre);
+    texelsRead(node, `${where}, a light standing in`, shaders[1], unlit);
+  });
+}
+
+/**
+ * Builds the texels scene with a light standing in round the centre of a white patch and reads it with a stand-in
+ * pixel's surface worked out once and for each light; the blocks and lights taken away after.
+ */
+function surfacesJudged(node, centre, where, shaders) {
+  texelsScene(node, centre, (unlit) => {
+    standInTexelsScene(node, centre);
+    readBothWays(node, `${where}, a light standing in`, unlit, { command: "surfaces",
+      ways: [["each", `${shaders[1]} per light`], ["once", shaders[1]]],
+      claim: "a stand-in pixel's surface worked out once draws the frame as worked out for each light" });
+  });
+}
+
+/**
+ * Builds the texels scene's blocks round the centre of a white patch, reads the frame unlit, places its lights and has
+ * read do its readings, handed that unlit frame; the blocks and lights taken away after.
+ */
+function texelsScene(node, centre, read) {
   const [x, y, z] = centre.map(Math.floor);
   const blocks = [[`${x + 1} ${y} ${z - 1} ${x + 1} ${y + 1} ${z - 1}`, "white_concrete"],
     [`${x - 3} ${y} ${z + 4} ${x + 3} ${y} ${z + 4}`, "smooth_quartz_slab[type=bottom]"],
@@ -628,21 +671,26 @@ function texelsJudged(node, centre, where, shaders) {
     blocks.forEach(([corners, block]) => fillBlocks(node, corners, block));
     send(node, "?luminel:light clear");
     must(node, `${texelsCamera(centre)}; wait ${SETTLE}`);
-    const unlit = texelsPicture(node, "once").picture;
+    const unlit = settledPicture(node, "texels", "once").picture;
     must(node, [addLight("red", over(onPad(centre, -2, -1), LIGHT_HEIGHT), "ff3030"),
       addLight("blue", over(onPad(centre, 2, 1), LIGHT_HEIGHT), "3050ff"),
       `luminel:light add run ${pos(over(onPad(centre, -2, -3.5), 3 * SURFACE))} `
         + `${pos(over(onPad(centre, 2, -3.5), 3 * SURFACE))} colour=ff3030 endcolour=3050ff reach=6 facing=0,1,0`]
       .join("; "));
-    texelsRead(node, `${where}, ${shaders[0]}`, shaders[0], unlit);
-    must(node, `luminel:light add standing ${pos([x - 2, y + 1 / 32, z + 2.5])} `
-      + `${pos([x - 2 + TEXELS_STRIP, y + 1 / 32, z + 2.5])} colour=60c8ff reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 `
-      + "standin=on");
-    texelsRead(node, `${where}, a light standing in`, shaders[1], unlit);
+    read(unlit);
   } finally {
-    send(node, "?luminel:light clear; ?luminel:texels once; ?luminel:halfres auto; ?camera reset");
+    send(node, "?luminel:light clear; ?luminel:texels once; ?luminel:surfaces once; ?luminel:halfres auto; "
+      + "?camera reset");
     blocks.forEach(([corners]) => send(node, `?server fill ${corners} minecraft:air`));
   }
+}
+
+/** Adds the texels scene's strip standing in, over no light block, whose game light would flicker. */
+function standInTexelsScene(node, centre) {
+  const [x, y, z] = centre.map(Math.floor);
+  must(node, `luminel:light add standing ${pos([x - 2, y + 1 / 32, z + 2.5])} `
+    + `${pos([x - 2 + TEXELS_STRIP, y + 1 / 32, z + 2.5])} colour=60c8ff reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 `
+    + "standin=on");
 }
 
 /** The step putting the camera over the patch's south edge, looking down at the patch north of it. */
@@ -658,29 +706,41 @@ function texelsCamera(centre) {
  * lights.
  */
 function texelsRead(node, scene, shader, unlit) {
+  readBothWays(node, scene, unlit, { command: "texels", ways: [["each", shader], ["once", shader]],
+    claim: "a texel of the game light's grids read once for the blocks sharing it draws the frame as read once a"
+      + " block" });
+}
+
+/**
+ * Reads the frame each of two ways in turn, set by a play-test command, at full and half the resolution, and holds
+ * the two alike, pixel by pixel, each drawn by the shader named: way.command the command, way.ways its two settings
+ * each with its shader, way.claim what is held; unlit, the frame without the lights.
+ */
+function readBothWays(node, scene, unlit, way) {
+  const [first, second] = way.ways;
   for (const half of ["off", "on"]) {
     send(node, `luminel:halfres ${half}`);
-    const frames = { each: [], once: [] };
+    const frames = [[], []];
     for (let at = 0; at < TEXELS_READS; at++) {
-      frames.each.push(texelsPicture(node, "each"));
-      frames.once.push(texelsPicture(node, "once"));
+      way.ways.forEach(([setting], index) => frames[index].push(settledPicture(node, way.command, setting)));
     }
-    const pictures = (setting) => frames[setting].map((frame) => frame.picture);
-    const compared = stillApart(pictures("each"), pictures("once"));
-    const lit = litShare(unlit, pictures("once")[0]);
-    const drawn = [...new Set([...frames.each, ...frames.once].map((frame) => frame.shader))].join("/");
-    expect(drawn === shader && compared.apart === 0 && compared.still >= TEXELS_STILL && lit >= TEXELS_LIT_SHARE,
-      `${scene}, at ${half === "on" ? "half" : "full"} resolution, a texel of the game light's grids read once for the`
-        + " blocks sharing it draws the frame as read once a block, pixel by pixel",
-      `drawn by ${drawn}; of the ${(compared.still * 100).toFixed(1)}% of pixels holding still each way, `
+    const pictures = (index) => frames[index].map((frame) => frame.picture);
+    const compared = stillApart(pictures(0), pictures(1));
+    const lit = litShare(unlit, pictures(1)[0]);
+    const drawn = frames.map((each) => [...new Set(each.map((frame) => frame.shader))].join("/"));
+    const held = drawn[0] === first[1] && drawn[1] === second[1] && compared.apart === 0
+      && compared.still >= TEXELS_STILL && lit >= TEXELS_LIT_SHARE;
+    expect(held, `${scene}, at ${half === "on" ? "half" : "full"} resolution, ${way.claim}, pixel by pixel`,
+      `drawn by ${drawn.join(" and ")}; of the ${(compared.still * 100).toFixed(1)}% of pixels holding still each way, `
         + `${compared.apart} differ, by ${compared.most} at most; the lights move ${(lit * 100).toFixed(0)}% of `
         + `${compared.width} by ${compared.height}`);
   }
 }
 
-/** The middle of the frame once the texels are read so and the picture has settled, and the status's shader. */
-function texelsPicture(node, setting) {
-  const { file } = must(node, `luminel:texels ${setting}; wait ${SETTLE}; screenshot 1280 hud=off crop=${TEXELS_CROP}`);
+/** The middle of the frame once a play-test command has set a way and the picture has settled, and its shader. */
+function settledPicture(node, command, setting) {
+  const { file } = must(node, `luminel:${command} ${setting}; wait ${SETTLE}; screenshot 1280 hud=off `
+    + `crop=${TEXELS_CROP}`);
   return { picture: readPicture(file), shader: must(node, "luminel:status").shader };
 }
 
@@ -714,4 +774,7 @@ export const CHECKS = [
   { name: "texels", needs: ["drawing", "own-pass"], run: checkTexels,
     about: "a texel of the game light's grids read once for the blocks sharing it draws the frame as read once a"
       + " block, pixel by pixel, under the moon and in the dark, with and without a light standing in" },
+  { name: "surfaces", needs: ["drawing", "own-pass", "stand-ins"], run: checkSurfaces,
+    about: "a stand-in pixel's surface worked out once, where the frame's lights show on every surface alike, draws"
+      + " the frame as worked out for each light, pixel by pixel, under the moon and in the dark" },
 ];

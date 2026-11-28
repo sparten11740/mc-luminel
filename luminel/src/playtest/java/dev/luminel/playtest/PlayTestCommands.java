@@ -436,6 +436,14 @@ public final class PlayTestCommands {
                 + " be seen to draw alike")
             .field("setting", "once or each, as asked")
             .example("luminel:texels each"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("surfaces", commands::surfaces)
+            .group(HELP_GROUP)
+            .keyword("setting", ONCE, EACH)
+            .help("from the next frame has Luminel's own renderer work a pixel's surface out once in a frame with a"
+                + " light standing in whose lights show on every surface alike, as players have it, or for each"
+                + " light, as before, so that the two can be seen to draw alike")
+            .field("setting", "once or each, as asked")
+            .example("luminel:surfaces each"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("clearbox", commands::clearBox)
             .group(HELP_GROUP)
             .keyword("setting", ON, OFF)
@@ -996,6 +1004,13 @@ public final class PlayTestCommands {
     private Result texels(CommandContext context, Args args) {
         boolean once = args.word("setting").equals(ONCE);
         client.depthLights().texelsShared(once);
+        return Result.ok(new Fields().put("setting", once ? ONCE : EACH));
+    }
+
+    /** What luminel:surfaces answers: a stand-in pixel's surface is worked out once, or for each light. */
+    private Result surfaces(CommandContext context, Args args) {
+        boolean once = args.word("setting").equals(ONCE);
+        client.depthLights().surfacesOnce(once);
         return Result.ok(new Fields().put("setting", once ? ONCE : EACH));
     }
 
