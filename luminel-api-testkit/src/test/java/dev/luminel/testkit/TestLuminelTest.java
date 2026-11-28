@@ -152,15 +152,18 @@ class TestLuminelTest {
     @Test
     void oneDrawingAfterTheLightsThatThrowsIsNotCalledAgainAndItsFailureComesOnceTheOthersAreCalled() {
         List<String> called = new ArrayList<>();
-        LuminelApi.drawAfterLights(frame -> {
-            called.add("throws");
-            throw new IllegalStateException("a mod's mistake");
-        });
+        LuminelApi.drawAfterLights(frame -> failAfterNoting(called));
         LuminelApi.drawAfterLights(frame -> called.add("draws"));
         LitFrame frame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
         assertThrows(IllegalStateException.class, () -> luminel.callAfterLights(frame));
         luminel.callAfterLights(frame);
         assertEquals(List.of("throws", "draws", "draws"), called);
+    }
+
+    /** A drawing that notes its call, then fails as a mod's mistake would. */
+    private static void failAfterNoting(List<String> called) {
+        called.add("throws");
+        throw new IllegalStateException("a mod's mistake");
     }
 
     @Test
@@ -221,13 +224,7 @@ class TestLuminelTest {
 
     @Test
     void theQuadsADrawingAddsAreReadBackFromTheFrame() {
-        LuminelApi.drawAfterLights(frame -> {
-            frame.quads().corner(4, 70, -2, 0xFFFF0000);
-            frame.quads().corner(4, 70, -1, 0xFFFF0000);
-            frame.quads().corner(5, 70, -1, 0xFFFF0000);
-            frame.quads().corner(5, 70, -2, 0xFFFF0000);
-            frame.quads().corner(9, 70, -2, 0xFFFF0000);
-        });
+        LuminelApi.drawAfterLights(TestLuminelTest::quadAndACornerLeftShort);
         LitFrame frame = new LitFrame(new Matrix4f(), 4, 70, -2, 0.5F);
         luminel.callAfterLights(frame);
         assertEquals(1, frame.quads().size(), "the quad left short is dropped, as in Luminel");
@@ -235,21 +232,33 @@ class TestLuminelTest {
         assertEquals(4, TestLuminel.corners(frame).size());
     }
 
+    /** A red quad from 4 to 5 east and -2 to -1 south, then the first corner of another, left short. */
+    private static void quadAndACornerLeftShort(LitFrame frame) {
+        frame.quads().corner(4, 70, -2, 0xFFFF0000);
+        frame.quads().corner(4, 70, -1, 0xFFFF0000);
+        frame.quads().corner(5, 70, -1, 0xFFFF0000);
+        frame.quads().corner(5, 70, -2, 0xFFFF0000);
+        frame.quads().corner(9, 70, -2, 0xFFFF0000);
+    }
+
     @Test
     void aCornerGivenFromTheCameraReadsBackAtItsPlaceInTheWorld() {
         luminel.dropAfterLights();
-        LitDrawing drawing = LuminelApi.drawAfterLights(frame -> {
-            frame.quads().cornerFromCamera(0.5F, 1, -0.25F, 0xFFFF0000);
-            frame.quads().corner(4.5, 71, -1.25, 0xFFFF0000);
-            frame.quads().cornerFromCamera(1.5F, 1, 0.75F, 0xFFFF0000);
-            frame.quads().cornerFromCamera(1.5F, 1, -0.25F, 0xFFFF0000);
-        });
+        LitDrawing drawing = LuminelApi.drawAfterLights(TestLuminelTest::quadMostlyFromTheCamera);
         LitFrame frame = new LitFrame(new Matrix4f(), 4, 70, -2, 0.5F);
         luminel.callAfterLights(frame);
         drawing.remove();
         assertEquals(List.of(new Corner(4.5, 71, -2.25, 0xFFFF0000), new Corner(4.5, 71, -1.25, 0xFFFF0000),
             new Corner(5.5, 71, -1.25, 0xFFFF0000), new Corner(5.5, 71, -2.25, 0xFFFF0000)),
             TestLuminel.corners(frame), "the camera added back, as for a corner given in the world");
+    }
+
+    /** A red quad, three of its corners given from the frame's camera and one in the world. */
+    private static void quadMostlyFromTheCamera(LitFrame frame) {
+        frame.quads().cornerFromCamera(0.5F, 1, -0.25F, 0xFFFF0000);
+        frame.quads().corner(4.5, 71, -1.25, 0xFFFF0000);
+        frame.quads().cornerFromCamera(1.5F, 1, 0.75F, 0xFFFF0000);
+        frame.quads().cornerFromCamera(1.5F, 1, -0.25F, 0xFFFF0000);
     }
 
     @Test
@@ -278,14 +287,7 @@ class TestLuminelTest {
 
     @Test
     void theOverlayQuadsADrawingAddsAreReadBackApart() {
-        LitDrawing drawing = LuminelApi.drawAfterLights(frame -> {
-            frame.overlayQuads().corner(8, 71, -2, 0x8000FF00);
-            frame.quads().corner(4, 70, -2, 0xFFFF0000);
-            frame.overlayQuads().corner(6, 71, -2, 0x8000FF00);
-            frame.overlayQuads().corner(6, 71, -1, 0x8000FF00);
-            frame.overlayQuads().corner(7, 71, -1, 0x8000FF00);
-            frame.overlayQuads().corner(7, 71, -2, 0x8000FF00);
-        });
+        LitDrawing drawing = LuminelApi.drawAfterLights(TestLuminelTest::overlayQuadAroundACorner);
         LitFrame frame = new LitFrame(new Matrix4f(), 4, 70, -2, 0.5F);
         luminel.callAfterLights(frame);
         drawing.remove();
@@ -294,6 +296,16 @@ class TestLuminelTest {
         assertEquals(8, overlay.get(0).x(), "its first corner");
         assertEquals(6, overlay.get(1).x(), "its second, as a corner of quads() between takes none of its place");
         assertEquals(0x80008000, overlay.get(1).argb(), "green times its alpha");
+    }
+
+    /** A green overlay quad from 6 to 7 east, a corner at 8 before it and one of quads() among its corners. */
+    private static void overlayQuadAroundACorner(LitFrame frame) {
+        frame.overlayQuads().corner(8, 71, -2, 0x8000FF00);
+        frame.quads().corner(4, 70, -2, 0xFFFF0000);
+        frame.overlayQuads().corner(6, 71, -2, 0x8000FF00);
+        frame.overlayQuads().corner(6, 71, -1, 0x8000FF00);
+        frame.overlayQuads().corner(7, 71, -1, 0x8000FF00);
+        frame.overlayQuads().corner(7, 71, -2, 0x8000FF00);
     }
 
     @Test

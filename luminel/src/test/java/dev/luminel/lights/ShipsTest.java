@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.luminel.api.LightGroup;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
+import dev.luminel.api.PoseSource;
 import dev.luminel.api.SegmentLight;
 import java.util.List;
 import java.util.UUID;
@@ -104,10 +105,7 @@ class ShipsTest {
 
     @Test
     void aPoseGivenInAShipsPlotPlacesItsLightsYetLeavesThemAboard() {
-        lamps.follow((partialTick, localToWorld) -> {
-            localToWorld.translation(1 - PLOT_X, 0, -PLOT_Z);
-            return true;
-        });
+        lamps.follow(moved(1 - PLOT_X, 0, -PLOT_Z));
         lamps.add(PointLight.at(PLOT_X, 5, PLOT_Z));
         DrawnLight drawn = TestEngine.frame(registry, 8, 0F).get(0);
         assertEquals(1, drawn.x1(), CLOSE, "where its pose puts it, not where the ship shows that block");
@@ -119,10 +117,7 @@ class ShipsTest {
 
     @Test
     void aPoseInItsOwnCoordinatesLeavesItsLightsNoShips() {
-        lamps.follow((partialTick, localToWorld) -> {
-            localToWorld.translation(1, 0, 0);
-            return true;
-        });
+        lamps.follow(moved(1, 0, 0));
         lamps.add(PointLight.at(2, 5, 0));
         DrawnLight drawn = TestEngine.frame(registry, 8, 0F).get(0);
         assertEquals(3, drawn.x1(), CLOSE);
@@ -134,15 +129,20 @@ class ShipsTest {
     @Test
     void aPosedLightGivenInAPlotNoShipHoldsIsStillPlacedByItsPose() {
         ship = null;
-        lamps.follow((partialTick, localToWorld) -> {
-            localToWorld.translation(1 - PLOT_X, 0, -PLOT_Z);
-            return true;
-        });
+        lamps.follow(moved(1 - PLOT_X, 0, -PLOT_Z));
         lamps.add(PointLight.at(PLOT_X, 5, PLOT_Z));
         DrawnLight drawn = TestEngine.tickAndFrame(registry, 8).get(0);
         assertEquals(1, drawn.x1(), CLOSE);
         assertNull(drawn.ship());
         assertSame(drawn, drawn.inLevel(), "no ship's, so the level round it is where it is drawn");
+    }
+
+    /** A pose moving its group's lights by so many blocks along each axis, shown every frame. */
+    private static PoseSource moved(double x, double y, double z) {
+        return (partialTick, localToWorld) -> {
+            localToWorld.translation(x, y, z);
+            return true;
+        };
     }
 
     @Test

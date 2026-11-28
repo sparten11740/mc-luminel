@@ -140,11 +140,7 @@ class LitQuadsTest {
 
     @Test
     void aQuadACallLeavesShortIsDroppedAndTheNextCallStartsAfresh() {
-        frame.call(called -> {
-            quad(called.quads(), 100, 0xFFFF0000);
-            called.quads().corner(102, 64, -20, 0xFFFF0000);
-            called.quads().corner(102, 64, -19, 0xFFFF0000);
-        });
+        frame.call(LitQuadsTest::quadAndAnotherLeftShort);
         frame.call(called -> quad(called.quads(), 110, 0xFF0000FF));
         assertEquals(2, frame.quads().size());
         ByteBuffer corners = frame.quads().corners();
@@ -153,37 +149,53 @@ class LitQuadsTest {
         assertEquals(0, colour(corners, 7)[0]);
     }
 
+    /** A red quad, then two corners of another, left short. */
+    private static void quadAndAnotherLeftShort(LitFrame called) {
+        quad(called.quads(), 100, 0xFFFF0000);
+        called.quads().corner(102, 64, -20, 0xFFFF0000);
+        called.quads().corner(102, 64, -19, 0xFFFF0000);
+    }
+
     @Test
     void aQuadLeftShortByACallThatThrowsIsDroppedToo() {
-        assertThrows(IllegalStateException.class, () -> frame.call(called -> {
-            called.quads().corner(102, 64, -20, 0xFFFF0000);
-            throw new IllegalStateException("a mod's mistake");
-        }));
+        assertThrows(IllegalStateException.class, () -> frame.call(LitQuadsTest::cornerThenMistake));
         frame.call(called -> quad(called.quads(), 110, 0xFF0000FF));
         assertEquals(1, frame.quads().size());
         assertEquals(10F, frame.quads().corners().getFloat(0));
     }
 
+    /** One corner of a quad, then a mod's mistake. */
+    private static void cornerThenMistake(LitFrame called) {
+        called.quads().corner(102, 64, -20, 0xFFFF0000);
+        throw new IllegalStateException("a mod's mistake");
+    }
+
     @Test
     void everyQuadOfACallThatThrowsIsDroppedAndItsRoomGivenBack() {
         frame.call(called -> quad(called.quads(), 100, 0xFFFF0000));
-        assertThrows(IllegalStateException.class, () -> frame.call(called -> {
-            quad(called.quads(), 102, 0xFFFF0000);
-            quad(called.overlayQuads(), 104, 0xFFFF0000);
-            quad(called.additiveQuads(), 106, 0xFFFF0000);
-            called.quads().corner(108, 64, -20, 0xFFFF0000);
-            throw new IllegalStateException("a mod's mistake");
-        }));
+        assertThrows(IllegalStateException.class, () -> frame.call(LitQuadsTest::quadsOfEveryKindThenMistake));
         frame.call(called -> quad(called.overlayQuads(), 110, 0xFF0000FF));
         assertEquals(2, frame.quads().size(), "the first call's quad and the third's");
         assertEquals(QUAD_BYTES, frame.quads().corners().remaining());
         assertEquals(0F, frame.quads().corners().getFloat(0));
         assertEquals(QUAD_BYTES, frame.overlayQuads().corners().remaining());
         assertEquals(10F, frame.overlayQuads().corners().getFloat(0), "the third call's quad takes the first place");
-        frame.call(called -> {
-            assertTrue(called.quads().room(LitQuads.max() - 2), "the dropped quads' room given back");
-            assertFalse(called.quads().room(LitQuads.max() - 1));
-        });
+        frame.call(LitQuadsTest::assertRoomForAllButTwo);
+    }
+
+    /** A quad of every kind and a corner, then a mod's mistake. */
+    private static void quadsOfEveryKindThenMistake(LitFrame called) {
+        quad(called.quads(), 102, 0xFFFF0000);
+        quad(called.overlayQuads(), 104, 0xFFFF0000);
+        quad(called.additiveQuads(), 106, 0xFFFF0000);
+        called.quads().corner(108, 64, -20, 0xFFFF0000);
+        throw new IllegalStateException("a mod's mistake");
+    }
+
+    /** A call finds room for every quad but the two the frame holds, the dropped quads' room given back. */
+    private static void assertRoomForAllButTwo(LitFrame called) {
+        assertTrue(called.quads().room(LitQuads.max() - 2), "the dropped quads' room given back");
+        assertFalse(called.quads().room(LitQuads.max() - 1));
     }
 
     @Test

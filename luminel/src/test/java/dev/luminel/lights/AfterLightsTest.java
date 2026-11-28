@@ -49,10 +49,7 @@ class AfterLightsTest {
 
     @Test
     void oneThatThrowsIsNotCalledAgainAndStopsNoOther() {
-        LuminelApi.drawAfterLights(frame -> {
-            called.add("throws");
-            throw new IllegalStateException("a mod's mistake");
-        });
+        LuminelApi.drawAfterLights(frame -> failAfterNoting());
         LuminelApi.drawAfterLights(frame -> called.add("draws"));
         LitFrame frame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
         registry.announce(frame);
@@ -62,10 +59,7 @@ class AfterLightsTest {
 
     @Test
     void oneCallingWhatThisLuminelLacksIsNotCalledAgainAndStopsNoOther() {
-        LuminelApi.drawAfterLights(frame -> {
-            called.add("links");
-            throw new NoSuchMethodError("a method of a later API");
-        });
+        LuminelApi.drawAfterLights(frame -> failToLinkAfterNoting());
         LuminelApi.drawAfterLights(frame -> called.add("draws"));
         LitFrame frame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
         registry.announce(frame);
@@ -124,10 +118,7 @@ class AfterLightsTest {
 
     @Test
     void aQuadOneModLeavesShortTakesNoCornerOfTheNextMods() {
-        LuminelApi.drawAfterLights(frame -> {
-            frame.quads().corner(0, 0, 0, 0xFFFF0000);
-            throw new IllegalStateException("a mod's mistake");
-        });
+        LuminelApi.drawAfterLights(AfterLightsTest::cornerThenMistake);
         LuminelApi.drawAfterLights(frame -> frame.quads().corner(1, 0, 0, 0xFFFF0000));
         LuminelApi.drawAfterLights(AfterLightsTest::blueQuad);
         LitFrame frame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
@@ -140,19 +131,40 @@ class AfterLightsTest {
     @Test
     void noQuadOfAModWhoseCallThrowsIsDrawn() {
         LuminelApi.drawAfterLights(AfterLightsTest::blueQuad);
-        LuminelApi.drawAfterLights(frame -> {
-            redQuad(frame);
-            frame.overlayQuads().corner(2, 0, 0, 0xFFFF0000);
-            frame.overlayQuads().corner(2, 0, 1, 0xFFFF0000);
-            frame.overlayQuads().corner(3, 0, 1, 0xFFFF0000);
-            frame.overlayQuads().corner(3, 0, 0, 0xFFFF0000);
-            throw new IllegalStateException("a mod's mistake, its box half drawn");
-        });
+        LuminelApi.drawAfterLights(AfterLightsTest::quadAndOverlayThenMistake);
         LitFrame frame = new LitFrame(new Matrix4f(), 0, 0, 0, 0F);
         registry.announce(frame);
         assertEquals(1, frame.quads().size(), "the first mod's quad alone");
         assertEquals(5F, frame.quads().corners().getFloat(0));
         assertEquals(0, frame.overlayQuads().corners().remaining());
+    }
+
+    /** A drawing that notes its call, then fails as a mod's mistake would. */
+    private void failAfterNoting() {
+        called.add("throws");
+        throw new IllegalStateException("a mod's mistake");
+    }
+
+    /** A drawing that notes its call, then calls what this Luminel lacks. */
+    private void failToLinkAfterNoting() {
+        called.add("links");
+        throw new NoSuchMethodError("a method of a later API");
+    }
+
+    /** One corner of a quad, then a mod's mistake. */
+    private static void cornerThenMistake(LitFrame frame) {
+        frame.quads().corner(0, 0, 0, 0xFFFF0000);
+        throw new IllegalStateException("a mod's mistake");
+    }
+
+    /** A red quad and a red overlay quad, then a mod's mistake, its box half drawn. */
+    private static void quadAndOverlayThenMistake(LitFrame frame) {
+        redQuad(frame);
+        frame.overlayQuads().corner(2, 0, 0, 0xFFFF0000);
+        frame.overlayQuads().corner(2, 0, 1, 0xFFFF0000);
+        frame.overlayQuads().corner(3, 0, 1, 0xFFFF0000);
+        frame.overlayQuads().corner(3, 0, 0, 0xFFFF0000);
+        throw new IllegalStateException("a mod's mistake, its box half drawn");
     }
 
     private static void redQuad(LitFrame frame) {

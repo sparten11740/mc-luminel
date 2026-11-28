@@ -182,10 +182,7 @@ class KitContractTest {
     @Test
     void bothLetGoOfADrawingAfterTheLightsThatThrowsOrIsRemovedAndDropTheQuadsOfOneThatThrows() {
         registry.publish(LightStatus.none().backend("depth").drawing(true).afterLights(true));
-        LitDrawing throwing = LuminelApi.drawAfterLights(frame -> {
-            square(frame, 1);
-            throw new IllegalStateException("a mod's mistake");
-        });
+        LitDrawing throwing = LuminelApi.drawAfterLights(KitContractTest::squareThenMistake);
         LitDrawing removed = LuminelApi.drawAfterLights(frame -> { });
         LitDrawing kept = LuminelApi.drawAfterLights(frame -> square(frame, 5));
         removed.remove();
@@ -201,6 +198,12 @@ class KitContractTest {
     }
 
     /** A white square a block wide, that many blocks east. */
+    /** A square, then a mod's mistake. */
+    private static void squareThenMistake(LitFrame frame) {
+        square(frame, 1);
+        throw new IllegalStateException("a mod's mistake");
+    }
+
     private static void square(LitFrame frame, double east) {
         frame.quads().corner(east, 0, 0, 0xFFFFFFFF);
         frame.quads().corner(east, 0, 1, 0xFFFFFFFF);

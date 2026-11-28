@@ -109,16 +109,19 @@ class BeforeStartTest {
     void afterLuminelStartsLightsArePlacedOnTheClientsMainThreadOnly() throws InterruptedException {
         AtomicReference<Throwable> placing = new AtomicReference<>();
         AtomicReference<Boolean> reading = new AtomicReference<>();
-        Thread other = new Thread(() -> {
-            reading.set(LuminelApi.drawing());
-            placing.set(assertThrows(IllegalStateException.class, () -> kept.set(PointLight.at(0, 0, 0))));
-        });
+        Thread other = new Thread(() -> readAndPlace(reading, placing));
         other.start();
         other.join();
         assertTrue(reading.get());
         assertTrue(placing.get() instanceof IllegalStateException);
         kept.remove();
         assertEquals("remove", lastCall(0));
+    }
+
+    /** Reads whether light is drawn, then tries to place a light, as another thread would. */
+    private static void readAndPlace(AtomicReference<Boolean> reading, AtomicReference<Throwable> placing) {
+        reading.set(LuminelApi.drawing());
+        placing.set(assertThrows(IllegalStateException.class, () -> kept.set(PointLight.at(0, 0, 0))));
     }
 
     @Test
