@@ -111,6 +111,11 @@ public final class LightBlocks {
      */
     static final float IN_BLOCK = 2F;
     /**
+     * How much farther than a light's ends and reach a pixel it lights may seem from the camera, in blocks, as its
+     * place comes back from the depth and the view bobs.
+     */
+    static final float SURFACE_MARGIN = 1F;
+    /**
      * The play tests' bit having the pass read every block's texel of the game light's grids, as before neighbours
      * sharing a texel shared its read; the shader's {@code LUMINEL_EVERY_TEXEL}.
      */
@@ -161,6 +166,12 @@ public final class LightBlocks {
     /** How near and how far in front of the camera each of the frame's lights reaches, in blocks, as measured. */
     private final float[] nearDepth = new float[MAX_LIGHTS];
     private final float[] farDepth = new float[MAX_LIGHTS];
+    /**
+     * Whether the lights written last show on every surface alike ({@link #surfacesAlike}), and the lightmap texel
+     * those that may reach past {@link GameLightGrid#FADES_FROM} hang in, -1 for none.
+     */
+    private boolean surfacesAlike;
+    private int fadingTexel;
 
     private static Vector3f[] vectors() {
         Vector3f[] made = new Vector3f[MAX_LIGHTS];
@@ -218,6 +229,8 @@ public final class LightBlocks {
         Vec3 camera, List<? extends DrawnLight> lights, ToIntFunction<? super DrawnLight> gameLight,
         ToDoubleFunction<? super DrawnLight> standInTakenOver, TiledLights tiled, ScreenBounds screen) {
         tiled.clear();
+        surfacesAlike = true;
+        fadingTexel = -1;
         int round = 0;
         for (int at = 0; at < lights.size(); at++) {
             DrawnLight light = lights.get(at);
@@ -258,8 +271,10 @@ public final class LightBlocks {
         DrawnLight light, int at, int index, TiledLights tiled, ToIntFunction<? super DrawnLight> gameLight,
         ToDoubleFunction<? super DrawnLight> standInTakenOver) {
         double takenOver = standInTakenOver.applyAsDouble(light);
+        int texel = gameLight.applyAsInt(light);
+        noteSurfaces(light, at, texel);
         writeLight(lightsInto, light, modelView, viewFirst[at], viewSecond[at], facing,
-            marked(light, gameLight, takenOver));
+            marked(light, texel, takenOver));
         entries.write(shadowsInto, light);
         boolean standsIn = takenOver >= 0;
         float near = nearDepth[at];
@@ -273,18 +288,42 @@ public final class LightBlocks {
     }
 
     /**
-     * The game's light where a light hangs, as its lightmap texel, marked with how far the light has taken its blocks'
-     * game light over, {@code takenOver}, and its fade (see {@link #STANDS_IN}), whole for {@link #KEPT_WHOLE};
-     * unmarked for {@code takenOver} below 0, a light not placed standing in.
+     * Notes whether a light written, the {@code at}th as measured, hanging in the lightmap texel {@code texel}, lets
+     * every light show on every surface alike ({@link #surfacesAlike}).
      */
-    private static int marked(DrawnLight light, ToIntFunction<? super DrawnLight> gameLight, double takenOver) {
+    private void noteSurfaces(DrawnLight light, int at, int texel) {
+        if (light.ship() != null) {
+            surfacesAlike = false;
+        } else if (Math.max(viewFirst[at].length(), viewSecond[at].length()) + light.reach() + SURFACE_MARGIN
+            > GameLightGrid.FADES_FROM) {
+            surfacesAlike &= fadingTexel < 0 || fadingTexel == texel;
+            fadingTexel = texel;
+        }
+    }
+
+    /**
+     * Whether the lights written last show on every surface alike, so the stand-in shader works a pixel's surface out
+     * once ({@link ShaderContract#SURFACE_PER_LIGHT_DEFINE}): the shader gives every light the grid's light but for one
+     * aboard a ship and past {@link GameLightGrid#FADES_FROM}, so none may lie aboard a ship and every one that may
+     * reach that far must hang in the same light.
+     */
+    public boolean surfacesAlike() {
+        return surfacesAlike;
+    }
+
+    /**
+     * The game's light where a light hangs, its lightmap texel {@code texel}, marked with how far the light has taken
+     * its blocks' game light over, {@code takenOver}, and its fade (see {@link #STANDS_IN}), whole for
+     * {@link #KEPT_WHOLE}; unmarked for {@code takenOver} below 0, a light not placed standing in.
+     */
+    private static int marked(DrawnLight light, int texel, double takenOver) {
         if (takenOver < 0) {
-            return gameLight.applyAsInt(light);
+            return texel;
         }
         float fade = takenOver >= KEPT_WHOLE ? 1F : Math.min(Math.max(light.fade(), 0F), 1F);
         int marks = 1 + (int) Math.round(Math.min(takenOver, 1.0) * STAND_IN_STEPS)
             + (STAND_IN_STEPS + 1) * Math.round(fade * STAND_IN_FADE_STEPS);
-        return gameLight.applyAsInt(light) + STANDS_IN * marks;
+        return texel + STANDS_IN * marks;
     }
 
     /**

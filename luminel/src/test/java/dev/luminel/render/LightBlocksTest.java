@@ -1,6 +1,7 @@
 package dev.luminel.render;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -148,6 +149,40 @@ class LightBlocksTest {
         ByteBuffer block = lightsRoundTheCamera(List.of(point(1, 0, 0), point(0, 1, 0).aboard(ship)), light -> 37);
         assertEquals(37F, block.getFloat(44), "the lightmap texel where a light in the world hangs");
         assertEquals(37F + 256F, block.getFloat(LightBlocks.LIGHT_BYTES + 44), "256 more for one aboard a ship");
+    }
+
+    @Test
+    void lightsShowOnEverySurfaceAlikeButAboardAShipOrHangingApartWhereTheGridsLightFades() {
+        Ship ship = new Ship(UUID.randomUUID(), 0, 0, 0, 1, 1, 1, new Matrix4d());
+        ToIntFunction<DrawnLight> byDistance = light -> light.x1() > CAMERA.x + 20 ? 37 : 200;
+        assertTrue(surfacesAlike(List.of(point(1, 0, 0), point(2, 0, 0)), light -> light.x1() > CAMERA.x + 1.5
+            ? 37 : 200), "near the camera every light takes the grid's light, whatever it hangs in");
+        assertFalse(surfacesAlike(List.of(point(1, 0, 0), point(2, 0, 0).aboard(ship)), light -> 37),
+            "a light aboard a ship takes its own");
+        assertTrue(surfacesAlike(List.of(point(35, 0, 0), point(36, 0, 0)), light -> 37),
+            "past where the grid's light fades, lights hanging in the same light");
+        assertFalse(surfacesAlike(List.of(point(35, 0, 0), point(2, 0, 35), point(36, 0, 0)), byDistance),
+            "there, lights hanging apart");
+        assertTrue(surfacesAlike(List.of(point(35, 0, 0), point(2, 0, 0)), byDistance),
+            "a light hanging apart that reaches no farther than " + GameLightGrid.FADES_FROM);
+    }
+
+    @Test
+    void theGridsLightFadesWhereTheShaderSays() throws IOException {
+        try (InputStream in = getClass().getResourceAsStream("/assets/luminel/shaders/include/game_light_grid.glsl")) {
+            assertNotNull(in, "game_light_grid.glsl is in the jar");
+            assertTrue(new String(in.readAllBytes(), StandardCharsets.UTF_8).contains(
+                "const float LUMINEL_GAME_LIGHT_FADE_FROM = " + GameLightGrid.FADES_FROM + ";"));
+        }
+    }
+
+    /** Whether the lights written from the test's view, hanging in that light, show on every surface alike. */
+    private static boolean surfacesAlike(List<Light> lights, ToIntFunction<DrawnLight> gameLight) {
+        LightBlocks writer = new LightBlocks();
+        writer.writeLights(buffer(LightBlocks.LIGHTS_BYTES), buffer(VisibilityVolumes.BLOCK_BYTES),
+            (into, light) -> into.position(into.position() + VisibilityVolumes.ENTRY_BYTES), VIEW, CAMERA, lights,
+            gameLight, light -> -1, new TiledLights(), new ScreenBounds());
+        return writer.surfacesAlike();
     }
 
     @Test

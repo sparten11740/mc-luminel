@@ -154,6 +154,11 @@ public final class DepthLights implements Backend {
     private boolean depthBinsOn = true;
     /** Whether neighbours in the game light's grids sharing a texel share its read; the play tests read every one. */
     private boolean texelsShared = true;
+    /**
+     * Whether a stand-in frame whose lights show on every surface alike works a pixel's surface out once, as players
+     * have it; the play tests have it worked out for each light.
+     */
+    private boolean surfacesOnce = true;
     /** The shader the frame last lit was drawn by, for the status; null before any. */
     private DepthGpu.Shading lastShading;
     /** When the first pass shades at half the resolution; the play tests hold it on or off. */
@@ -281,7 +286,7 @@ public final class DepthLights implements Backend {
         uploadTiles();
         uploadSurfaces(surfaceGrid);
         DepthGpu.Texture without = withoutFor(taken);
-        lastShading = without != null ? standInShading(taken)
+        lastShading = without != null ? standInShading(taken, surfacesOnce && blocks.surfacesAlike())
             : moonYields ? DepthGpu.Shading.SKY_YIELD : DepthGpu.Shading.PLAIN;
         boolean half = halfResolution.at(frame.target().width, frame.target().height);
         DepthGpu.Pass pass = new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, without, surfaceTexture,
@@ -857,9 +862,17 @@ public final class DepthLights implements Backend {
     }
 
     /**
+     * Has a stand-in frame whose lights show on every surface alike work a pixel's surface out once from the next
+     * frame, or for each light, as before.
+     */
+    public void surfacesOnce(boolean on) {
+        surfacesOnce = on;
+    }
+
+    /**
      * The shader the frame last lit was drawn by: {@code plain}, screened into the scene; {@code sky}, the sky path;
-     * {@code stand-in}, the stand-in shader, or {@code stand-in fading}, its variant while a light standing in fades;
-     * {@code none} before any.
+     * {@code stand-in}, the stand-in shader, {@code stand-in per light}, its variant working a pixel's surface out for
+     * each light, or {@code stand-in fading}, its variant while a light standing in fades; {@code none} before any.
      */
     public String shadingSummary() {
         if (lastShading == null) {
@@ -869,18 +882,23 @@ public final class DepthLights implements Backend {
             case PLAIN -> "plain";
             case SKY_YIELD -> "sky";
             case STAND_IN -> "stand-in";
+            case STAND_IN_PER_LIGHT -> "stand-in per light";
             case STAND_IN_FADING -> "stand-in fading";
         };
     }
 
-    /** The stand-in shader for a frame's lights: its variant crossing them by their fade while one placed so fades. */
-    private static DepthGpu.Shading standInShading(List<? extends DrawnLight> lights) {
+    /**
+     * The stand-in shader for a frame's lights: its variant crossing them by their fade while one placed so fades, and
+     * its variant working a pixel's surface out for each light unless they show on every surface alike
+     * ({@code surfacesAlike}, {@link LightBlocks#surfacesAlike}).
+     */
+    private static DepthGpu.Shading standInShading(List<? extends DrawnLight> lights, boolean surfacesAlike) {
         for (DrawnLight light : lights) {
             if (light.placedStandingIn() && light.fade() < 1F) {
                 return DepthGpu.Shading.STAND_IN_FADING;
             }
         }
-        return DepthGpu.Shading.STAND_IN;
+        return surfacesAlike ? DepthGpu.Shading.STAND_IN : DepthGpu.Shading.STAND_IN_PER_LIGHT;
     }
 
     /**

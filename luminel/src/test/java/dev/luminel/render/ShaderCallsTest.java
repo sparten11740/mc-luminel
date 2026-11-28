@@ -23,7 +23,9 @@ class ShaderCallsTest {
     /** The shaders under core/ in some tree; each this tree holds is read. */
     private static final List<String> SHADERS = List.of("depth_lights.fsh", "depth_lights.vsh",
         "depth_lights_partial.fsh", "depth_lights_wrapping.fsh", "depth_lights_stand_in.fsh",
-        "depth_lights_stand_in_partial.fsh", "depth_lights_stand_in_wrapping.fsh", "depth_lights_stand_in_fading.fsh",
+        "depth_lights_stand_in_partial.fsh", "depth_lights_stand_in_wrapping.fsh",
+        "depth_lights_stand_in_per_light.fsh", "depth_lights_stand_in_per_light_partial.fsh",
+        "depth_lights_stand_in_per_light_wrapping.fsh", "depth_lights_stand_in_fading.fsh",
         "depth_lights_stand_in_fading_partial.fsh", "depth_lights_stand_in_fading_wrapping.fsh", "depth_lights_sky.fsh",
         "depth_lights_sky_partial.fsh", "depth_lights_sky_wrapping.fsh", "depth_lights_translucent.fsh",
         "depth_lights_translucent_partial.fsh", "depth_lights_translucent_wrapping.fsh",
@@ -34,12 +36,13 @@ class ShaderCallsTest {
     /** The defines a pipeline or a header may give the shaders, every subset of them tried. */
     private static final List<String> DEFINES = List.of(ShaderContract.PARTIAL_DEFINE, ShaderContract.WRAPPING_DEFINE,
         ShaderContract.STAND_IN_DEFINE, ShaderContract.SKY_YIELD_DEFINE, ShaderContract.STAND_IN_FADING_DEFINE,
-        ShaderContract.TRANSLUCENT_DEFINE, ShaderContract.ITEMS_DEFINE, ShaderContract.BEFORE_LIGHTS_DEFINE);
+        ShaderContract.SURFACE_PER_LIGHT_DEFINE, ShaderContract.TRANSLUCENT_DEFINE, ShaderContract.ITEMS_DEFINE,
+        ShaderContract.BEFORE_LIGHTS_DEFINE);
     /**
-     * How many of the first defines a first pass may take: its volumes' reads, standing in, the sky path and a fade
-     * standing in.
+     * How many of the first defines a first pass may take: its volumes' reads, standing in, the sky path, a fade
+     * standing in and a surface worked out for each light.
      */
-    private static final int FIRST_PASS_DEFINES = 5;
+    private static final int FIRST_PASS_DEFINES = 6;
     /** How many of the first defines the second pass may take beside its own: its volumes' reads. */
     private static final int SECOND_PASS_DEFINES = 2;
     /** The steps of the second pass at half the resolution, each tried with every subset of its defines. */

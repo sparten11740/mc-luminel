@@ -35,6 +35,11 @@ public final class GameLightGrid extends SectionSlots {
     public static final int TEXTURE_HEIGHT = SectionWindow.SECTIONS * SectionWindow.SECTIONS * SECTION_TEXELS_HIGH;
     /** The window's edge in blocks, which the shader finds a block's place in the texture by. */
     public static final int WINDOW_BLOCKS = SectionWindow.SECTIONS * SECTION_BLOCKS;
+    /**
+     * How far from the camera, in blocks, the shader's surfaces start to take the light a light hangs in in place of
+     * the grid's ({@code LUMINEL_GAME_LIGHT_FADE_FROM} in {@code game_light_grid.glsl}).
+     */
+    public static final float FADES_FROM = 40F;
     /** The game's light levels a block, 0 to 15, which the block light is multiplied by in a block's byte. */
     private static final int LEVELS = 16;
     /** The most sections uploaded a frame, 256 KB, so a new grid goes over eight frames rather than holding one up. */

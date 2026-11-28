@@ -4,6 +4,7 @@
 // fades, a light's volume partial, a cell of it keeping its share by side.
 #define STAND_IN
 #define STAND_IN_FADING
+#define SURFACE_PER_LIGHT
 #define PARTIAL_VOLUMES
 #define WRAPPING_VOLUMES
 

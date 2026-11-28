@@ -37,6 +37,13 @@ public final class ShaderContract {
      */
     public static final String STAND_IN_FADING_DEFINE = "STAND_IN_FADING";
     /**
+     * The define, beside {@link #STAND_IN_DEFINE}, of the stand-in shader working a pixel's surface out again for each
+     * light hanging in other light, as the other shaders do, for a frame whose lights may show on one surface apart
+     * ({@link LightBlocks#surfacesAlike}) and one in which a light standing in fades; any other frame's works it out
+     * once a pixel, before its lights, and keeps none of what it is worked out from through them.
+     */
+    public static final String SURFACE_PER_LIGHT_DEFINE = "SURFACE_PER_LIGHT";
+    /**
      * The define of the sky path: the shader for a frame whose game light round the camera holds sky light, which
      * yields to the lights, and with no light standing in, drawing it as the stand-in shader draws a pixel none stands
      * in at, from the first grid alone.

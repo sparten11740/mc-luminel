@@ -100,6 +100,9 @@ public final class LightPipelines {
      */
     private static final Variants STAND_IN = variants("_stand_in", List.of(ShaderContract.STAND_IN_DEFINE),
         samplers(ShaderContract.samplers(true)));
+    /** Those for a frame whose lights may show on one surface apart, working a pixel's surface out for each light. */
+    private static final Variants STAND_IN_PER_LIGHT = variants("_stand_in_per_light", perLight(List.of()),
+        samplers(ShaderContract.samplers(true)));
     /** Those for a frame in which a light standing in still fades, crossing such lights by their fades. */
     private static final Variants STAND_IN_FADING = variants("_stand_in_fading", fading(List.of()),
         samplers(ShaderContract.samplers(true)));
@@ -132,6 +135,8 @@ public final class LightPipelines {
     private static final Variants STAND_IN_HALF = variants("_stand_in_half",
         List.of(ShaderContract.STAND_IN_DEFINE, ShaderContract.HALF_LIGHT_DEFINE),
         samplers(ShaderContract.samplers(true)));
+    private static final Variants STAND_IN_PER_LIGHT_HALF = variants("_stand_in_per_light_half",
+        perLight(List.of(ShaderContract.HALF_LIGHT_DEFINE)), samplers(ShaderContract.samplers(true)));
     private static final Variants STAND_IN_FADING_HALF = variants("_stand_in_fading_half",
         fading(List.of(ShaderContract.HALF_LIGHT_DEFINE)), samplers(ShaderContract.samplers(true)));
     private static final RenderPipeline HALF_COMPOSITE = pipeline("_composite",
@@ -146,6 +151,8 @@ public final class LightPipelines {
     private static final Variants STAND_IN_FILL = variants("_stand_in_fill",
         List.of(ShaderContract.STAND_IN_DEFINE, ShaderContract.HALF_FILL_DEFINE),
         samplers(ShaderContract.samplers(true)));
+    private static final Variants STAND_IN_PER_LIGHT_FILL = variants("_stand_in_per_light_fill",
+        perLight(List.of(ShaderContract.HALF_FILL_DEFINE)), samplers(ShaderContract.samplers(true)));
     private static final Variants STAND_IN_FADING_FILL = variants("_stand_in_fading_fill",
         fading(List.of(ShaderContract.HALF_FILL_DEFINE)), samplers(ShaderContract.samplers(true)));
     //? if <26.1 {
@@ -157,6 +164,8 @@ public final class LightPipelines {
         samplers(ShaderContract.samplers(false)));
     private static final Variants STAND_IN_ITEMS = variants("_stand_in_items",
         List.of(ShaderContract.STAND_IN_DEFINE, ShaderContract.ITEMS_DEFINE), samplers(ShaderContract.samplers(true)));
+    private static final Variants STAND_IN_PER_LIGHT_ITEMS = variants("_stand_in_per_light_items",
+        perLight(List.of(ShaderContract.ITEMS_DEFINE)), samplers(ShaderContract.samplers(true)));
     private static final Variants STAND_IN_FADING_ITEMS = variants("_stand_in_fading_items",
         fading(List.of(ShaderContract.ITEMS_DEFINE)), samplers(ShaderContract.samplers(true)));
     //?}
@@ -180,24 +189,33 @@ public final class LightPipelines {
 
     /** The pipeline drawing a frame's first pass at full resolution by its shader, reading the volumes as it asks. */
     public static RenderPipeline firstPass(DepthGpu.Shading shading, DepthGpu.VolumeRead reads) {
-        return of(shading, LIGHTS, SKY, STAND_IN, STAND_IN_FADING).pick(reads);
+        return of(shading, LIGHTS, SKY, STAND_IN, STAND_IN_PER_LIGHT, STAND_IN_FADING).pick(reads);
     }
 
-    /** Of the plain, the sky path's, the stand-in and its fading variants, the one for a frame's shader. */
+    /** Of the plain, the sky path's, the stand-in and its per-light and fading variants, the frame's shader's. */
     private static Variants of(DepthGpu.Shading shading, Variants plain, Variants sky, Variants standIn,
-        Variants fading) {
+        Variants perLight, Variants fading) {
         return switch (shading) {
             case PLAIN -> plain;
             case SKY_YIELD -> sky;
             case STAND_IN -> standIn;
+            case STAND_IN_PER_LIGHT -> perLight;
             case STAND_IN_FADING -> fading;
         };
     }
 
-    /** The stand-in shader's defines and its fading variant's, with those given. */
+    /** The stand-in shader's defines and its per-light variant's, with those given. */
+    private static List<String> perLight(List<String> others) {
+        List<String> defines = new ArrayList<>(List.of(ShaderContract.STAND_IN_DEFINE,
+            ShaderContract.SURFACE_PER_LIGHT_DEFINE));
+        defines.addAll(others);
+        return defines;
+    }
+
+    /** The stand-in shader's defines and its fading variant's, which works a pixel's surface out for each light. */
     private static List<String> fading(List<String> others) {
         List<String> defines = new ArrayList<>(List.of(ShaderContract.STAND_IN_DEFINE,
-            ShaderContract.STAND_IN_FADING_DEFINE));
+            ShaderContract.STAND_IN_FADING_DEFINE, ShaderContract.SURFACE_PER_LIGHT_DEFINE));
         defines.addAll(others);
         return defines;
     }
@@ -206,11 +224,11 @@ public final class LightPipelines {
     public static List<RenderPipeline> all() {
         List<RenderPipeline> all = new ArrayList<>(List.of(FOGGED_QUADS, PLAIN_QUADS, OPAQUE_PARTICLES,
             TRANSLUCENT_PARTICLES, PARTICLES_BEFORE_LIGHTS, HAND_LIGHT, HALF_COMPOSITE));
-        List<Variants> variants = new ArrayList<>(List.of(LIGHTS, SKY, STAND_IN, STAND_IN_FADING, TRANSLUCENTS, HALF,
-            SKY_HALF, STAND_IN_HALF, STAND_IN_FADING_HALF, FILL, SKY_FILL, STAND_IN_FILL, STAND_IN_FADING_FILL,
-            TRANSLUCENT_HALF, TRANSLUCENT_COMPOSITE));
+        List<Variants> variants = new ArrayList<>(List.of(LIGHTS, SKY, STAND_IN, STAND_IN_PER_LIGHT, STAND_IN_FADING,
+            TRANSLUCENTS, HALF, SKY_HALF, STAND_IN_HALF, STAND_IN_PER_LIGHT_HALF, STAND_IN_FADING_HALF, FILL, SKY_FILL,
+            STAND_IN_FILL, STAND_IN_PER_LIGHT_FILL, STAND_IN_FADING_FILL, TRANSLUCENT_HALF, TRANSLUCENT_COMPOSITE));
         //? if <26.1
-        variants.addAll(List.of(ITEMS, SKY_ITEMS, STAND_IN_ITEMS, STAND_IN_FADING_ITEMS));
+        variants.addAll(List.of(ITEMS, SKY_ITEMS, STAND_IN_ITEMS, STAND_IN_PER_LIGHT_ITEMS, STAND_IN_FADING_ITEMS));
         variants.forEach(each -> all.addAll(List.of(each.plain(), each.partial(), each.wrapping())));
         return all;
     }
@@ -375,16 +393,19 @@ public final class LightPipelines {
      */
     public static RenderPipeline half(DepthGpu.Shading shading, DepthGpu.VolumeRead reads, DepthGpu.HalfStep step) {
         return switch (step) {
-            case KEEP -> of(shading, HALF, SKY_HALF, STAND_IN_HALF, STAND_IN_FADING_HALF).pick(reads);
+            case KEEP -> of(shading, HALF, SKY_HALF, STAND_IN_HALF, STAND_IN_PER_LIGHT_HALF, STAND_IN_FADING_HALF)
+                .pick(reads);
             case COMPOSITE -> HALF_COMPOSITE;
-            case FILL -> of(shading, FILL, SKY_FILL, STAND_IN_FILL, STAND_IN_FADING_FILL).pick(reads);
+            case FILL -> of(shading, FILL, SKY_FILL, STAND_IN_FILL, STAND_IN_PER_LIGHT_FILL, STAND_IN_FADING_FILL)
+                .pick(reads);
         };
     }
 
     /** Whether a pipeline keeps every other pixel of every other row, drawing into the half target. */
     public static boolean keepsHalf(RenderPipeline pipeline) {
         return HALF.has(pipeline) || SKY_HALF.has(pipeline) || STAND_IN_HALF.has(pipeline)
-            || STAND_IN_FADING_HALF.has(pipeline) || TRANSLUCENT_HALF.has(pipeline);
+            || STAND_IN_PER_LIGHT_HALF.has(pipeline) || STAND_IN_FADING_HALF.has(pipeline)
+            || TRANSLUCENT_HALF.has(pipeline);
     }
 
     /** Whether a pipeline draws against the marks: the one putting the kept pixels together, or one filling them in. */
@@ -395,7 +416,7 @@ public final class LightPipelines {
     /** Whether a pipeline shades whole the pixels the one putting the kept pixels together marked. */
     public static boolean fillsHalf(RenderPipeline pipeline) {
         return FILL.has(pipeline) || SKY_FILL.has(pipeline) || STAND_IN_FILL.has(pipeline)
-            || STAND_IN_FADING_FILL.has(pipeline);
+            || STAND_IN_PER_LIGHT_FILL.has(pipeline) || STAND_IN_FADING_FILL.has(pipeline);
     }
 
     /** The pipeline of the second pass, over translucent geometry, reading the volumes as the frame asks. */
@@ -420,7 +441,8 @@ public final class LightPipelines {
 
     /** The pipeline lighting the items in their own target by the frame's shader, reading the volumes as it asks. */
     public static RenderPipeline items(DepthGpu.Shading shading, DepthGpu.VolumeRead reads) {
-        return of(shading, ITEMS, SKY_ITEMS, STAND_IN_ITEMS, STAND_IN_FADING_ITEMS).pick(reads);
+        return of(shading, ITEMS, SKY_ITEMS, STAND_IN_ITEMS, STAND_IN_PER_LIGHT_ITEMS, STAND_IN_FADING_ITEMS)
+            .pick(reads);
     }
     //?}
 
