@@ -37,14 +37,18 @@ class CommitMessageTest {
         planted.put("feat(render): shade it\n\n" + TRAILERS, List.of("3: body"));
         planted.put("feat(render): shade it\n\n" + WIDE + "\n\n" + TRAILERS, List.of("3: message-width"));
         planted.put("feat(render): " + WIDE + BODY + TRAILERS, List.of("1: message-width"));
-        planted.put("feat(render): shade it" + BODY, List.of("3: trailers"));
-        planted.put("feat(render): shade it" + BODY + TRAILERS + "\nA line after them.\n", List.of("8: trailers"));
-        planted.put("feat(render): shade it\n\nThe body.\n" + TRAILERS, List.of("5: trailers"));
+        planted.put("feat(render): shade it" + BODY + TRAILERS + "\nA line after them.\n",
+            List.of("5: trailers", "6: trailers"));
+        planted.put("feat(render): shade it\n\nThe body.\n" + TRAILERS, List.of("4: trailers", "5: trailers"));
         planted.put("feat(render): shade it" + BODY + "Co-Authored-By: A Person <a@example.com>\n"
             + "Claude-Session: https://claude.ai/code/session_01JgEJTnSr1atxxgP1oegpRa\n", List.of("6: trailers"));
+        planted.put("feat(render): shade it" + BODY + TRAILERS.lines().findFirst().orElseThrow() + "\n",
+            List.of("5: trailers"));
+        planted.put("feat(render): shade it" + BODY + TRAILERS.replace("Co-Authored-By", "Co-authored-by"),
+            List.of("5: trailers"));
         planted.put("feat(render): shade it" + BODY + TRAILERS.replace("claude.ai/code/", "example.com/"),
             List.of("6: trailers"));
-        planted.put("feat(render): shade it\n", List.of("1: body", "1: trailers"));
+        planted.put("feat(render): shade it\n", List.of("1: body"));
         return planted;
     }
 
@@ -55,6 +59,15 @@ class CommitMessageTest {
         assertEquals(List.of(), found("revert: feat(render): slabs stop light at their full faces" + BODY
             + TRAILERS.replace("Opus 5.5", "Sonnet 5").replace("01JgEJTnSr1atxxgP1oegpRa", "01Other")));
         assertEquals(List.of(), found("refactor!: one light shader body for every tree" + BODY + TRAILERS));
+    }
+
+    @Test
+    void aMessageWrittenByHandNeedsNoTrailersAndOthersMayStandBesideThem() {
+        assertEquals(List.of(), found("docs: a hand-made note\n\nWritten by hand, with nobody's session to name.\n"));
+        assertEquals(List.of(), found("docs: a hand-made note" + BODY + "Co-Authored-By: A Person <a@example.com>\n"
+            + "Signed-off-by: Jan W <jan@example.com>\n"));
+        assertEquals(List.of(), found("feat(render): shade it" + BODY + TRAILERS
+            + "Signed-off-by: Jan W <jan@example.com>\n"));
     }
 
     @Test

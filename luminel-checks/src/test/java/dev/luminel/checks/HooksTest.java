@@ -98,7 +98,7 @@ class HooksTest {
         Answer refused = run(List.of("git", "commit", "-q", "--allow-empty", "-m", "Keep a class"));
         assertNotEquals(0, refused.status(), refused.output());
         assertTrue(refused.output().contains("line 1: subject"), refused.output());
-        assertTrue(refused.output().contains("trailers"), refused.output());
+        assertTrue(refused.output().contains("line 1: body"), refused.output());
         assertEquals(0, run(List.of("git", "commit", "-q", "--allow-empty", "-m", MESSAGE)).status());
     }
 

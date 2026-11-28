@@ -10,8 +10,9 @@ import java.util.regex.Pattern;
 
 /**
  * Holds a commit message to the repository's form, as the commit-msg hook hands it over: a Conventional Commits
- * subject, a blank line, a body saying what changed and why, every line at most 120 columns, and the two lines naming
- * the Claude session last. Git's comments and all below its scissors line are left out, as git leaves them out.
+ * subject, a blank line, a body saying what changed and why, every line at most 120 columns, and where Claude wrote it
+ * the two lines naming the Claude session in the closing trailer block. Git's comments and all below its scissors line
+ * are left out, as git leaves them out.
  */
 public final class CommitMessage {
     /** The types a subject may start with: those of Conventional Commits the history uses. */
@@ -25,8 +26,9 @@ public final class CommitMessage {
         BLANK_LINE("blank-line", "A blank line parts the subject from the body."),
         BODY("body", "A body says what changed and why."),
         WIDTH("message-width", "Every line is at most " + TextChecks.MOST_COLUMNS + " columns."),
-        TRAILERS("trailers", "The message ends with a blank line, `Co-Authored-By: Claude <model> "
-            + "<noreply@anthropic.com>` and `Claude-Session: https://claude.ai/code/session_<id>`.");
+        TRAILERS("trailers", "A message naming Claude holds both `Co-Authored-By: Claude <model> "
+            + "<noreply@anthropic.com>` and `Claude-Session: https://claude.ai/code/session_<id>` in its closing "
+            + "trailer block, beside any others.");
 
         private final String id;
         private final String asks;
@@ -60,8 +62,13 @@ public final class CommitMessage {
     private static final Pattern CO_AUTHOR =
         Pattern.compile("^Co-Authored-By: Claude [^<>]+ <noreply@anthropic\\.com>$");
     private static final Pattern SESSION = Pattern.compile("^Claude-Session: https://claude\\.ai/code/session_\\w+$");
-    /** The lines the trailers take at the end: the co-author and the session. */
-    private static final int TRAILER_LINES = 2;
+    /** A line naming Claude as a co-author, in form or not. */
+    private static final Pattern NAMES_CO_AUTHOR =
+        Pattern.compile("(?i)^co-authored-by\\s*:.*(\\bclaude\\b|anthropic\\.com).*$");
+    /** A line naming a Claude session, in form or not. */
+    private static final Pattern NAMES_SESSION = Pattern.compile("(?i)^claude-session\\s*:.*$");
+    /** A line of a trailer block: a token and its value, or a value carried on. */
+    private static final Pattern TRAILER = Pattern.compile("^([A-Za-z0-9][A-Za-z0-9-]*: .*|[ \\t]+\\S.*)$");
     /** The line a body starts on, after the subject and the blank line. */
     private static final int BODY_LINE = 3;
 
@@ -95,9 +102,8 @@ public final class CommitMessage {
         if (lines.size() > 1 && !lines.get(1).isEmpty()) {
             broken.add(new Broken(2, MessageRule.BLANK_LINE));
         }
-        boolean trailed = trailed(lines);
-        int bodyEnd = trailed ? lines.size() - TRAILER_LINES : lines.size();
-        if (lines.subList(Math.min(1, bodyEnd), bodyEnd).stream().allMatch(String::isBlank)) {
+        int trailers = trailerBlock(lines);
+        if (lines.subList(Math.min(1, trailers), trailers).stream().allMatch(String::isBlank)) {
             broken.add(new Broken(Math.min(BODY_LINE, lines.size()), MessageRule.BODY));
         }
         for (int line = 1; line <= lines.size(); line++) {
@@ -106,17 +112,44 @@ public final class CommitMessage {
                 broken.add(new Broken(line, MessageRule.WIDTH));
             }
         }
-        if (!trailed) {
-            broken.add(new Broken(lines.size(), MessageRule.TRAILERS));
-        }
+        checkTrailers(lines, trailers, broken);
         return broken;
     }
 
-    /** Whether the message ends with a blank line and the two trailers, after a subject. */
-    private static boolean trailed(List<String> lines) {
-        int size = lines.size();
-        return size > TRAILER_LINES + 1 && lines.get(size - TRAILER_LINES - 1).isEmpty()
-            && CO_AUTHOR.matcher(lines.get(size - 2)).matches() && SESSION.matcher(lines.get(size - 1)).matches();
+    /**
+     * Where the closing trailer block starts, from 0: the last paragraph after the subject's, where each of its lines
+     * is a trailer; the message's end where there is none.
+     */
+    private static int trailerBlock(List<String> lines) {
+        int start = lines.size();
+        while (start > 0 && !lines.get(start - 1).isEmpty()) {
+            start--;
+        }
+        boolean block = start > 1 && !Character.isWhitespace(lines.get(start).charAt(0))
+            && lines.subList(start, lines.size()).stream().allMatch(line -> TRAILER.matcher(line).matches());
+        return block ? start : lines.size();
+    }
+
+    /**
+     * Finds each line naming Claude as co-author or its session that is out of form, outside the closing trailer
+     * block or without the other; a message naming neither, as one written by hand, is not held to them.
+     */
+    private static void checkTrailers(List<String> lines, int block, List<Broken> broken) {
+        List<String> afterSubject = lines.subList(1, lines.size());
+        boolean coAuthored = afterSubject.stream().anyMatch(line -> NAMES_CO_AUTHOR.matcher(line).matches());
+        boolean inSession = afterSubject.stream().anyMatch(line -> NAMES_SESSION.matcher(line).matches());
+        for (int at = 1; at < lines.size(); at++) {
+            String line = lines.get(at);
+            boolean coAuthor = NAMES_CO_AUTHOR.matcher(line).matches();
+            if (!coAuthor && !NAMES_SESSION.matcher(line).matches()) {
+                continue;
+            }
+            boolean kept = at >= block && coAuthored && inSession
+                && (coAuthor ? CO_AUTHOR : SESSION).matcher(line).matches();
+            if (!kept) {
+                broken.add(new Broken(at + 1, MessageRule.TRAILERS));
+            }
+        }
     }
 
     /**
