@@ -670,14 +670,13 @@ function surfacesJudged(node, centre, where, shaders) {
  * with it fading, for read to do its readings; the game going on and the strip taken away after.
  */
 function pausedFading(node, centre, read) {
-  const [x, y, z] = centre.map(Math.floor);
   try {
-    must(node, `luminel:light add fading ${pos([x - 2, y + 1 / 32, z - 2.5])} `
-      + `${pos([x - 2 + TEXELS_STRIP, y + 1 / 32, z - 2.5])} colour=${FADING_COLOUR} reach=${STRIP_BLOCK_LIGHT} `
-      + "facing=0,1,0 standin=on; wait 1t; luminel:pause on");
+    const { paused } = must(node, `${standingStrip(centre, "fading", -2.5, FADING_COLOUR)}; wait 1t; luminel:pause on`);
+    expect(paused, "the game pauses a tick into the strip's fade, holding it", `paused ${paused}`);
     read();
   } finally {
-    send(node, "?luminel:pause off; ?luminel:light remove fading");
+    must(node, "luminel:pause off");
+    send(node, "?luminel:light remove fading");
     spawnSync("sleep", [String(PAUSED_SETTLE_SECONDS)]);
   }
 }
@@ -713,10 +712,18 @@ function texelsScene(node, centre, read) {
 
 /** Adds the texels scene's strip standing in, over no light block, whose game light would flicker. */
 function standInTexelsScene(node, centre) {
+  must(node, standingStrip(centre, "standing", 2.5, "60c8ff"));
+}
+
+/**
+ * The step adding a strip of the texels scene standing in over no light block, by name, that far south of the centre's
+ * block and in that colour.
+ */
+function standingStrip(centre, name, south, colour) {
   const [x, y, z] = centre.map(Math.floor);
-  must(node, `luminel:light add standing ${pos([x - 2, y + 1 / 32, z + 2.5])} `
-    + `${pos([x - 2 + TEXELS_STRIP, y + 1 / 32, z + 2.5])} colour=60c8ff reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 `
-    + "standin=on");
+  return `luminel:light add ${name} ${pos([x - 2, y + 1 / 32, z + south])} `
+    + `${pos([x - 2 + TEXELS_STRIP, y + 1 / 32, z + south])} colour=${colour} reach=${STRIP_BLOCK_LIGHT} `
+    + "facing=0,1,0 standin=on";
 }
 
 /** The step putting the camera over the patch's south edge, looking down at the patch north of it. */

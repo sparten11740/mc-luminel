@@ -34,6 +34,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Stream;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Block;
@@ -450,10 +451,11 @@ public final class PlayTestCommands {
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("pause", commands::pause)
             .group(HELP_GROUP)
             .keyword("setting", ON, OFF)
-            .help("pauses the game without its menu, as F3 and Escape do, holding the lights' fades and the game"
-                + " light's flicker while frames are still drawn, so that a frame with a light fading can be read"
-                + " twice alike; or lets it go on. Waits counted in server ticks cannot run while it is paused")
+            .help("pauses the game without its menu, as F3+Esc does, holding the lights' fades and the game light's"
+                + " flicker while frames are still drawn, so that a frame with a light fading can be read twice"
+                + " alike; or lets it go on. Waits counted in server ticks cannot run while it is paused")
             .field("setting", "on or off, as asked")
+            .field("paused", "whether the game's pause screen is open now")
             .example("luminel:pause on"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("clearbox", commands::clearBox)
             .group(HELP_GROUP)
@@ -1026,7 +1028,7 @@ public final class PlayTestCommands {
         return Result.ok(new Fields().put("setting", once ? ONCE : EACH));
     }
 
-    /** What luminel:pause answers: the game paused without its menu, or going on. */
+    /** What luminel:pause answers: the game paused without its menu, or going on, and whether it is paused now. */
     private Result pause(CommandContext context, Args args) {
         boolean on = args.word("setting").equals(ON);
         Minecraft minecraft = Minecraft.getInstance();
@@ -1038,7 +1040,11 @@ public final class PlayTestCommands {
             //?} else
             /*minecraft.gui.setScreen(null);*/
         }
-        return Result.ok(new Fields().put("setting", on ? ON : OFF));
+        //? if <26.2 {
+        boolean paused = minecraft.screen instanceof PauseScreen;
+        //?} else
+        /*boolean paused = minecraft.gui.screen() instanceof PauseScreen;*/
+        return Result.ok(new Fields().put("setting", on ? ON : OFF).put("paused", paused));
     }
 
     /** What luminel:clearbox answers: clear boxes reach into the solid blocks beside them, or stop at clear cells. */
