@@ -1137,18 +1137,20 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   frame it swaps it in, before that frame's terrain is drawn up to 26.1 and after it from 26.2, which begins and uploads
   a frame's builds once the frame is drawn. Each tree's `RenderSectionMixin` hands over each build begun
   (`createCompileTask`) and each mesh swapped in (`setCompiled`, `setSectionMesh`), on whichever thread, and each change
-  is stamped with a count each build begun carries. A change of light is taken once its own section has no build in hand
-  begun after it: the game builds only that section for it (`onLightUpdate`), and the light engine names the section of
-  every block round one whose light changed, so a section beside it takes a change of its own. A change the stand-ins
-  take, of a block or of light, waits for every section within one of its own, as far as a block's light reaches, so no
-  block is let go while the picture still shows its light; meanwhile they look at a changed block as before a change
-  waiting where that gave off more light, and at once at one a light lies in that gives off more light, so a lamp lit is
-  stood in for from the frame it is lit and one on a clock throughout: the first grid takes its light section by section
-  as each is built with it, and the second texture, never brighter than the first, takes out only what the first holds.
-  Either way the game must have begun its builds since, or two frames
-  have passed, as for a section out of sight; a build in hand is waited for a second at most. Each change of a section
-  is taken by itself, so a section changed again is read again as each build shows. Until the second change of 29
-  November the first grid waited for the sections round it too, so under Semi Blocking, which builds the player's own
+  is stamped with a count each build begun carries. A change of light is taken once its own section has swapped in a
+  build begun after it, whatever builds begun since are in hand, or has none in hand begun after it: the game builds
+  only that section for it (`onLightUpdate`), and the light engine names the section of every block round one whose
+  light changed, so a section beside it takes a change of its own. A change the stand-ins take, of a block or of light,
+  waits for every section within one of its own to do so, as far as a block's light reaches, so no block is let go while
+  the picture still shows its light; meanwhile they look at a changed block as before a change waiting where that gave
+  off more light, and at once at one a light lies in that gives off more light, so a lamp lit is stood in for from the
+  frame it is lit and one on a clock throughout: the first grid takes its light section by section as each is built with
+  it, and the second texture, never brighter than the first, takes out only what the first holds. Either way the game
+  must have begun its builds since, or two frames have passed, as for a section out of sight; a build in hand is waited
+  for a second at most. Each change of a section is taken by itself, so a section changed again is read again as each
+  build shows; before, held back while any build begun after it was in hand, a section built again before its last build
+  swapped in, as beside a clock faster than a build, held its changes for the second's wait. Until the second change of
+  29 November the first grid waited for the sections round it too, so under Semi Blocking, which builds the player's own
   sections at once and the rest on the workers, their change of light waited for the workers' builds round them: a
   lamp switched off with the strip standing in for it read 21 luma under dark on the first frame on 1.21.11 (42
   against 64), the fading strip taking the lamp's light out of a picture that no longer held it. With that change

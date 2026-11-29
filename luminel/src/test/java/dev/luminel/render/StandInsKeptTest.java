@@ -27,8 +27,8 @@ import org.junit.jupiter.api.Test;
  * out as the terrain shows it, by its state before until then, and the game's light changing has both textures take
  * it, as the terrain shows them (a frame later while no swap is seen), a run across a section border in one frame; a
  * cluster worked out before its own light spread is worked out again as it spreads; and a lamp on a clock, its changes
- * waiting past one another, is stood in for throughout, its light taken out of the second texture whenever its cluster
- * is worked out again.
+ * waiting past one another or its section building again for each, is stood in for throughout, its light taken out of
+ * the second texture whenever its cluster is worked out again.
  */
 class StandInsKeptTest {
     private static final long LAMP = BlockCells.of(8, 8, 8);
@@ -541,6 +541,37 @@ class StandInsKeptTest {
             + " the torch once the dimmed lamp showed: the torch is not stood in for");
         assertEquals(workedOut, whileAwaited, "not worked out while the lamp, dimmed, was stood in for as lit");
         assertEquals(workedOut + 1, standIns.workedOut(), "worked out once, after the lamp showed, as it rested");
+    }
+
+    @Test
+    void aLampOnAClockFasterThanItsSectionBuildsIsStoodInForThroughoutItsLightTakenOutWhereverTheFirstTextureHoldsIt() {
+        long[] lamp = {LAMP};
+        candidates(LAMP);
+        terrain.listen(true);
+        terrain.shown(9, 9, 9);
+        frames(RESTED);
+        terrain.building(0, 0, 0);
+        int workedOut = standIns.workedOut();
+        for (int toggle = 0; toggle < 2 * RESTED + 2; toggle++) {
+            boolean lit = toggle % 2 == 1;
+            relight(LAMP, lit ? 12 : 0);
+            first.lightChanged(0, 0, 0);
+            standIns.lightChanged(0, 0, 0);
+            terrain.shown(0, 0, 0);
+            terrain.building(0, 0, 0);
+            frames(1);
+            String at = "toggle " + toggle + (lit ? ", lit" : ", put out") + ", the build before swapped in";
+            assertEquals(1, standIns.standsInFor(lamp), at + ": stood in for throughout");
+            if (toggle > 0) {
+                assertEquals(lit ? 12 : 0, firstTextureAt(LAMP), at + ": the first texture taking each change as its"
+                    + " build swaps in, read as the level stands then, never waiting the second a change may");
+            }
+            assertEquals(0, textureAt(secondTexture, LAMP), at + ": taken out of the second whatever the first holds,"
+                + " its cluster worked out again as the light round it changes");
+            assertEquals(1F, standIns.takenOver(lamp), CLOSE, at + ": taken over whole throughout");
+        }
+        assertTrue(standIns.workedOut() - workedOut <= 3, "worked out again once a rest as the light round it"
+            + " changed, put out or not, " + (standIns.workedOut() - workedOut) + " times");
     }
 
     @Test

@@ -17,12 +17,12 @@ import java.util.function.LongConsumer;
  * When the game's terrain shows a change of light or of a block, so that the game light textures and the blocks stood
  * in for take it in the frame the picture does. The game builds a changed section again, on its workers or at once,
  * and draws the new mesh from the frame it swaps it in. A change of light shows on its own section's faces once that
- * section's build begun after it has swapped its mesh in ({@link #shows}), as the game builds only that section for it;
- * a change of a block a light stands in for shows wherever that block's light reaches, its own section and those round
- * it, so once every build begun after it among them has ({@link #showsAround}). Where the game began none, as for
- * sections out of sight, a change shows once the game has begun its builds after it, or two frames on; and while no
- * swap has been seen, as under a renderer replacing the game's, every change shows a frame after the frame it is noted
- * in.
+ * section's build begun after it has swapped its mesh in ({@link #shows}), as the game builds only that section for it,
+ * whatever builds begun since are in hand; a change of a block a light stands in for shows wherever that block's light
+ * reaches, its own section and those round it, so once each of them has swapped in a build begun after it or has none
+ * in hand ({@link #showsAround}). Where the game began none, as for sections out of sight, a change shows once the game
+ * has begun its builds after it, or two frames on; and while no swap has been seen, as under a renderer replacing the
+ * game's, every change shows a frame after the frame it is noted in.
  */
 public final class TerrainShown {
     /**
@@ -64,6 +64,12 @@ public final class TerrainShown {
      */
     private final Long2LongOpenHashMap inHand = new Long2LongOpenHashMap();
     private final Long2LongOpenHashMap inHandSince = new Long2LongOpenHashMap();
+    /**
+     * The stamp the build last swapped in of each section began at, and when it was, by the frames' clock, kept as long
+     * as a change may wait: a change noted before it shows there, whatever builds begun since are in hand.
+     */
+    private final Long2LongOpenHashMap lastShown = new Long2LongOpenHashMap();
+    private final Long2LongOpenHashMap lastShownSince = new Long2LongOpenHashMap();
     private long lastBegun = NONE;
     private final Long2LongOpenHashMap aroundThisFrame = new Long2LongOpenHashMap();
     /** The frames counted, and the frames' clock at the last, in nanoseconds. */
@@ -124,8 +130,7 @@ public final class TerrainShown {
         for (Built build = built.poll(); build != null; build = built.poll()) {
             waiting.decrementAndGet();
             if (build.shown()) {
-                inHand.remove(build.section());
-                inHandSince.remove(build.section());
+                swappedIn(build.section(), now);
             } else {
                 lastBegun = Math.max(lastBegun, build.stamp());
                 inHand.put(build.section(), build.stamp());
@@ -134,25 +139,44 @@ public final class TerrainShown {
         }
         if (dropped) {
             dropped = false;
-            inHand.clear();
-            inHandSince.clear();
+            forgetBuilds();
         }
-        inHandSince.long2LongEntrySet().removeIf(this::tooOld);
+        inHandSince.long2LongEntrySet().removeIf(since -> forgotten(since, inHand));
+        lastShownSince.long2LongEntrySet().removeIf(since -> forgotten(since, lastShown));
     }
 
-    private boolean tooOld(Long2LongMap.Entry since) {
+    /** A section's mesh swapped in: its build in hand counts as shown from this frame, at {@code now}. */
+    private void swappedIn(long section, long now) {
+        long begun = inHand.getOrDefault(section, NONE);
+        inHand.remove(section);
+        inHandSince.remove(section);
+        if (begun != NONE) {
+            lastShown.put(section, Math.max(begun, lastShown.getOrDefault(section, NONE)));
+            lastShownSince.put(section, now);
+        }
+    }
+
+    /** Whether a build was taken longer ago than a change waits, forgetting it from {@code builds} if so. */
+    private boolean forgotten(Long2LongMap.Entry since, Long2LongOpenHashMap builds) {
         if (lastFrame - since.getLongValue() < LONGEST_WAIT_NANOS) {
             return false;
         }
-        inHand.remove(since.getLongKey());
+        builds.remove(since.getLongKey());
         return true;
+    }
+
+    /** Forgets the builds in hand and those shown. */
+    private void forgetBuilds() {
+        inHand.clear();
+        inHandSince.clear();
+        lastShown.clear();
+        lastShownSince.clear();
     }
 
     /** Forgets the builds in hand, as the player leaves the level. */
     public void leaveLevel() {
         drop();
-        inHand.clear();
-        inHandSince.clear();
+        forgetBuilds();
         aroundThisFrame.clear();
         lastBegun = NONE;
     }
@@ -164,7 +188,7 @@ public final class TerrainShown {
 
     /** Whether the terrain shows a change in that section, by {@link BlockCells}, on that section's own faces now. */
     public boolean shows(long section, Change change) {
-        return shown(change, inHand.getOrDefault(section, NONE));
+        return shown(change, holds(section, change));
     }
 
     /**
@@ -172,11 +196,11 @@ public final class TerrainShown {
      * sections round it now, as far as a block's light reaches.
      */
     public boolean showsAround(long section, Change change) {
-        return shown(change, begunAround(section));
+        return shown(change, begunAround(section) >= change.stamp() && holdsAround(section, change));
     }
 
-    /** Whether the terrain shows a change, the latest build in hand where it shows having begun at {@code begun}. */
-    private boolean shown(Change change, long begun) {
+    /** Whether the terrain shows a change, {@code held} whether a build in hand where it shows holds it back. */
+    private boolean shown(Change change, boolean held) {
         long age = frames - change.frame();
         if (!swapSeen) {
             return age >= LAG_FRAMES;
@@ -184,10 +208,29 @@ public final class TerrainShown {
         if (lastFrame - change.at() >= LONGEST_WAIT_NANOS) {
             return true;
         }
-        if (change.stamp() <= begun) {
+        if (held) {
             return false;
         }
         return lastBegun >= change.stamp() || age >= LAG_FRAMES;
+    }
+
+    /** Whether a build of that section begun after a change is in hand and none begun after it has swapped in yet. */
+    private boolean holds(long section, Change change) {
+        return inHand.getOrDefault(section, NONE) >= change.stamp()
+            && lastShown.getOrDefault(section, NONE) < change.stamp();
+    }
+
+    /** Whether a section within one of that one holds a change back ({@link #holds}). */
+    private boolean holdsAround(long section, Change change) {
+        int x = BlockCells.x(section);
+        int y = BlockCells.y(section);
+        int z = BlockCells.z(section);
+        for (int around = 0; around < 27; around++) {
+            if (holds(BlockCells.of(x + around % 3 - 1, y + around / 3 % 3 - 1, z + around / 9 - 1), change)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The latest stamp a build in hand within one of that section began at, or {@link #NONE}. */

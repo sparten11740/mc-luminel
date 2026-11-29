@@ -11,11 +11,11 @@ import org.junit.jupiter.api.Test;
 
 /**
  * When the terrain shows a change: a frame after it is noted while no swap has been seen; once one has, in the frame
- * its section's build begun after it is swapped in, whatever builds round it are in hand, or for a change shown round
- * its section every such build there, the game's order of building and drawing either way, at once where none is in
- * hand after the game has begun its builds, and at the latest once a build in hand has been waited for a second; each
- * change of a section by itself, a second waiting for its own build; builds handed from another thread alike, and none
- * taken while not listening.
+ * its section's build begun after it is swapped in, whatever builds round it or begun since are in hand, or for a
+ * change shown round its section every such build there, the game's order of building and drawing either way, at once
+ * where none is in hand after the game has begun its builds, and at the latest once a build in hand has been waited for
+ * a second; each change of a section by itself, a second waiting for its own build; builds handed from another thread
+ * alike, and none taken while not listening.
  */
 class TerrainShownTest {
     private static final long FRAME_NANOS = 16_000_000L;
@@ -173,6 +173,37 @@ class TerrainShownTest {
         terrain.shown(0, 0, 0);
         assertEquals(List.of(SECTION), frame());
         assertFalse(changes.waits(0, 0, 0));
+    }
+
+    @Test
+    void aChangeShowsOnceABuildBegunAfterItIsSwappedInThoughItsSectionIsBuildingAgain() {
+        seen();
+        changes.note(0, 0, 0);
+        terrain.building(0, 0, 0);
+        assertEquals(List.of(), frame(), "its build in hand");
+        changes.note(0, 0, 0);
+        terrain.shown(0, 0, 0);
+        terrain.building(0, 0, 0);
+        assertEquals(List.of(SECTION), frame(), "its build swapped in, the section building again for the next change,"
+            + " as beside a clock faster than a build");
+        assertTrue(changes.waits(0, 0, 0), "the next waits for its own build");
+        terrain.shown(0, 0, 0);
+        assertEquals(List.of(SECTION), frame());
+        assertFalse(changes.waits(0, 0, 0));
+    }
+
+    @Test
+    void aChangeShownRoundItsSectionShowsOnceEachSectionBuildingHasSwappedInABuildBegunAfterIt() {
+        TerrainShown.Changes around = terrain.changesAround();
+        seen();
+        around.note(0, 0, 0);
+        terrain.building(0, 0, 0);
+        terrain.building(1, 0, 0);
+        assertEquals(List.of(), frame(around), "both builds in hand");
+        terrain.shown(0, 0, 0);
+        terrain.shown(1, 0, 0);
+        terrain.building(1, 0, 0);
+        assertEquals(List.of(SECTION), frame(around), "both swapped in, the one beside building again");
     }
 
     @Test
