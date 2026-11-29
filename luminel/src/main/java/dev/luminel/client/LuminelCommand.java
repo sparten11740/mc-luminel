@@ -332,6 +332,8 @@ public final class LuminelCommand<S> {
         }
         feedback.success(context.getSource(), Component.literal("Game light changes taken: "
             + client.depthLights().terrainSummary()));
+        feedback.success(context.getSource(), Component.literal("Frames by light shader since the last status: "
+            + client.depthLights().shadingsSinceAsked()));
         feedback.success(context.getSource(), Component.literal("Block lights: " + client.blockLights().report()));
         feedback.success(context.getSource(), Component.literal("Item and entity lights: "
             + client.entityLights().report()));

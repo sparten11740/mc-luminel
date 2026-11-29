@@ -42,7 +42,15 @@ public interface DepthGpu {
      * unblended.
      */
     enum Shading {
-        PLAIN, SKY_YIELD, STAND_IN, STAND_IN_PER_LIGHT, STAND_IN_FADING;
+        PLAIN("plain"), SKY_YIELD("sky"), STAND_IN("stand-in"), STAND_IN_PER_LIGHT("stand-in per light"),
+        STAND_IN_FADING("stand-in fading");
+
+        /** What the status calls it. */
+        final String said;
+
+        Shading(String said) {
+            this.said = said;
+        }
 
         /** Whether it is the stand-in shader, which reads the game's light without the blocks lights stand in for. */
         boolean standsIn() {

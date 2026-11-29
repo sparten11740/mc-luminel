@@ -172,7 +172,10 @@ public final class PlayTestCommands {
                 + " left out")
             .field("shader", "the light shader Luminel's own renderer drew the frame last lit by: plain, screened into"
                 + " the scene; sky, the sky path, the sky's light yielding to the lights with none standing in;"
-                + " stand-in, a light standing in; or stand-in fading, one standing in still fading; none before any")
+                + " stand-in, a light standing in; stand-in per light, one standing in where the lights may show on a"
+                + " surface apart; or stand-in fading, one standing in still fading; none before any")
+            .field("shadings", "how many frames Luminel's own renderer lit by each of those shaders since the status"
+                + " was last read, and how many of them at half the resolution where any were")
             .field("bins", "whether a pixel of Luminel's own renderer tries only the lights its depth's bin holds of"
                 + " those its tile lists (on) or every one (off, as luminel:zbins off holds it), and how many of the"
                 + " bins held any light in the frame last lit")
@@ -614,6 +617,7 @@ public final class PlayTestCommands {
             .put("translucents_half", client.depthLights().drewTranslucentHalf())
             .put("moon_yield", client.depthLights().moonYieldSummary())
             .put("shader", client.depthLights().shadingSummary())
+            .put("shadings", client.depthLights().shadingsSinceAsked())
             .put("bins", client.depthLights().binsSummary())
             .put("screen", client.depthLights().screenSummary())
             .put("sable", client.sable().on())

@@ -53,6 +53,8 @@ public final class DepthLights implements Backend {
     private final RecentCost drawCost = new RecentCost();
     /** What each frame's draw cost the render thread in all, the grids, volumes and stand-ins among it. */
     private final RecentCost frameCost = new RecentCost();
+    /** The frames lit by each shader since the status last read them. */
+    private final ShadingCounts shadings = new ShadingCounts();
     /** When the copies of the main target, a frame's size each, are freed: a few seconds after the last lit frame. */
     private final FreedWhenIdle copies = new FreedWhenIdle(COPIES_KEPT_NANOS);
     /** The registry whose lights are drawn, for the blocks they stand in for. */
@@ -294,6 +296,7 @@ public final class DepthLights implements Backend {
         gpu.clock().begin();
         gpu.readyScene(frame);
         drewHalf = gpu.draw(frame, pass);
+        shadings.count(lastShading, drewHalf);
         awaitTranslucents(frame, taken);
         gpu.clock().end();
         if (lightsParticles() && !frame.shaderPack()) {
@@ -875,16 +878,15 @@ public final class DepthLights implements Backend {
      * each light, or {@code stand-in fading}, its variant while a light standing in fades; {@code none} before any.
      */
     public String shadingSummary() {
-        if (lastShading == null) {
-            return "none";
-        }
-        return switch (lastShading) {
-            case PLAIN -> "plain";
-            case SKY_YIELD -> "sky";
-            case STAND_IN -> "stand-in";
-            case STAND_IN_PER_LIGHT -> "stand-in per light";
-            case STAND_IN_FADING -> "stand-in fading";
-        };
+        return lastShading == null ? "none" : lastShading.said;
+    }
+
+    /**
+     * How many frames were lit by each shader since this was last asked, named as {@link #shadingSummary} names them,
+     * and how many of those at half the resolution where any were; counted afresh from now.
+     */
+    public String shadingsSinceAsked() {
+        return shadings.take();
     }
 
     /**
