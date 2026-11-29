@@ -5,6 +5,8 @@ import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.List;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.chunk.SectionMesh;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import net.minecraft.client.server.IntegratedServer;
@@ -17,9 +19,11 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.FishingHook;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 //? if <26.1
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 
@@ -28,8 +32,9 @@ import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
  * tree takes at the first pass, and that pass: the translucent terrain (and on 1.21.11 tripwire, which Fabric's pass
  * follows), what entities and block entities draw after the opaque world (translucent layers, glass items and blocks,
  * name tags, text, boats' water masks, blocks a piston moves), the outline of the block looked at and debug gizmos.
- * Read from the sections the game draws this frame, the level's entities, the block looked at and the gizmos gathered;
- * anything else a mod draws with depth between the two moments is not known to it.
+ * Read from the sections the game draws this frame, the block entities it draws whatever is in view, the level's
+ * entities, the block looked at and the gizmos gathered; anything else a mod draws with depth between the two moments
+ * is not known to it.
  */
 public final class TranslucentDraws {
     /**
@@ -53,6 +58,7 @@ public final class TranslucentDraws {
         }
         return gizmosDrawn(draws.luminel$gizmos(), minecraft)
             || sectionsNear(draws.luminel$visibleSections(), reaches)
+            || offScreenDrawn(minecraft)
             || movedNear(draws.luminel$movedBlocks(), reaches)
             || lookedAtNear(minecraft.hitResult, reaches)
             || entitiesNear(minecraft, reaches);
@@ -86,6 +92,22 @@ public final class TranslucentDraws {
         return mesh.hasTranslucentGeometry() || !mesh.isEmpty(ChunkSectionLayer.TRIPWIRE);
         //? if >=26.1
         /*return mesh.hasTranslucentGeometry();*/
+    }
+
+    /**
+     * Whether the game draws a block entity this frame whatever section is in view (a beacon, a structure block, a
+     * mod's renderer reaching far): nothing bounds where it draws, so it may draw within reach.
+     */
+    private static boolean offScreenDrawn(Minecraft minecraft) {
+        Vec3 seen = camera(minecraft).position();
+        BlockEntityRenderDispatcher renderers = minecraft.getBlockEntityRenderDispatcher();
+        for (BlockEntity entity : minecraft.level.getGloballyRenderedBlockEntities()) {
+            BlockEntityRenderer<BlockEntity, ?> renderer = renderers.getRenderer(entity);
+            if (!entity.isRemoved() && renderer != null && renderer.shouldRender(entity, seen)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Whether a block a piston has just moved lies within reach. */
