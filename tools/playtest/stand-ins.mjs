@@ -282,6 +282,9 @@ const RELIT_COLOUR = "ffffff";
 const RELIT_LEADS = [1, 2, 3];
 const RELIT_DARK = "80t";
 const RELIT_READ = "30t";
+// A round with a frame brighter than both reports so many frames, from so many before the first.
+const RELIT_WATCHED = 12;
+const RELIT_WATCHED_BEFORE = 2;
 // A light replaced: the jump check's strip taken away and an equal one placed for the same blocks in the same tick, so
 // many times, the spots read every frame for so long after.
 const REPLACED_ROUNDS = 4;
@@ -1429,11 +1432,12 @@ function checkStandInHandover(node, start) {
  * A lamp switched back on, as a mod does one: its strip standing in placed a tick or more before its light blocks
  * reach the client, as its block entity turns on before the block's state arrives. The spots past the run's end and
  * beside it, read every frame for a while after, never read brighter than both the blocks' own light and the strip
- * settled by more than STILL in luma: the strip drawn plainly over its blocks' light, not yet standing in, does.
+ * settled by more than STILL in luma: the strip drawn plainly over its blocks' light, not yet standing in, does. A
+ * round with a brighter frame reports luminel:watch's frames for the strip from the first such frame.
  */
 function checkStandInRelit(node, start) {
   const centre = layPad(node, start);
-  const { cells, ends } = standInStrip(centre);
+  const { cells, ends, first } = standInStrip(centre);
   const spots = { end: onPad(centre, STAND_IN_HALF + 0.5 + JUMP_PAST_END, 0), beside: onPad(centre, 0, 1) };
   const parts = Object.entries(spots).map(([name, at]) => `${name}=@${pos(over(at, SURFACE))}`).join(" ");
   const blocks = `server fill ${cells} minecraft:light[level=${STRIP_BLOCK_LIGHT}]`;
@@ -1449,21 +1453,37 @@ function checkStandInRelit(node, start) {
     const most = Object.fromEntries(Object.keys(spots).map((spot) => [spot, Math.max(own[spot], settled[spot])]));
     const rounds = RELIT_LEADS.map((lead) => {
       must(node, dark);
-      const rows = frames(`${strip}; wait ${lead}t; ${blocks}`, RELIT_READ);
-      const over = Math.max(...rows.flatMap((row) => Object.keys(spots).map((spot) => row[spot] - most[spot])));
-      const brighter = rows.filter((row) => Object.keys(spots).some((spot) => row[spot] > most[spot] + STILL));
-      return { lead, over, brighter: brighter.length, frames: rows.length };
+      const rows = frames(`luminel:watch start ${pos(first)}; ${strip}; wait ${lead}t; ${blocks}`, RELIT_READ);
+      const watched = must(node, "luminel:watch stop").rows ?? [];
+      const overs = rows.map((row) => Math.max(...Object.keys(spots).map((spot) => row[spot] - most[spot])));
+      const brighter = overs.filter((over) => over > STILL);
+      return { lead, over: Math.max(...overs), brighter: brighter.length, frames: rows.length,
+        told: brighter.length ? toldRelit(overs, watched) : "" };
     });
     const shown = (values) => Object.entries(values).map(([spot, value]) => `${spot} ${value.toFixed(1)}`).join(", ");
     expect(rounds.every((round) => round.brighter === 0), "a lamp standing in switched back on, its strip placed before"
       + " its blocks reach the client, never reads brighter than the blocks' own light and the strip settled, frame by"
       + " frame", `luma: blocks alone ${shown(own)}, strip settled ${shown(settled)}; `
       + rounds.map((round) => `strip ${round.lead}t first: ${round.brighter} of ${round.frames} frames brighter than`
-      + ` both by more than ${STILL}, at most ${round.over.toFixed(1)} over`).join("; "));
+      + ` both by more than ${STILL}, at most ${round.over.toFixed(1)} over${round.told}`).join("; "));
   } finally {
     send(node, "?luminel:light remove relit");
     send(node, `?server fill ${cells} minecraft:air`);
   }
+}
+
+/**
+ * A relit round's frames from RELIT_WATCHED_BEFORE before the first brighter than both by more than STILL,
+ * RELIT_WATCHED of them: how far over, then luminel:watch's frame (toldWatched), its frames matched to those read from
+ * the last, as both end together.
+ */
+function toldRelit(overs, watched) {
+  const from = Math.max(0, overs.findIndex((over) => over > STILL) - RELIT_WATCHED_BEFORE);
+  const tail = watched.slice(-overs.length);
+  const offset = overs.length - tail.length;
+  const watchedAt = (at) => (tail[at - offset] ? toldWatched([tail[at - offset]]) : "-");
+  return `; from frame ${from}: ` + overs.slice(from, from + RELIT_WATCHED)
+    .map((over, at) => `${over.toFixed(1)}@${watchedAt(from + at)}`).join(" ");
 }
 
 /**
