@@ -121,6 +121,16 @@ const SKIP_FAR_HALF = 4;
 const SKIP_FAR_HIGH = 3;
 const SKIP_PISTON = [-7, 0];
 const SKIP_ITEM = [-1, 3, 0.5];
+// A beacon on its base of iron so far east and south of the pad's centre, a red light so high over the pad and so far
+// east of its beam, its reach meeting the beam and not the beacon's section, and the camera a block under the light,
+// so far south of the beam, looking up at it against the sky, in blocks; how long the beacon takes to show its beam,
+// and the least share of that frame the light moves, the beam alone.
+const BEACON = [5, 5];
+const BEACON_LIGHT_HIGH = 32;
+const BEACON_LIGHT_EAST = 2;
+const BEACON_CAMERA_SOUTH = 6;
+const BEACON_SETTLE = "100t";
+const BEACON_LIT_SHARE = 0.0005;
 // The middle of the frame read, as Blockpilot's screenshot crops it; how many frames are read each way, the game's
 // ticks frozen; the least share of it the lights move, and of it holding still both ways.
 const SKIP_CROP = "0.1,0.1,0.9,0.9";
@@ -239,7 +249,7 @@ function skipPicture(node, setting) {
  * turn, and holds the two alike, pixel by pixel: the pass drawn without the skip, and as {@code expected} with it where
  * that is given; unlit, the frame without the lights.
  */
-function skipJudged(node, scene, unlit, expected) {
+function skipJudged(node, scene, unlit, expected, leastLit = SKIP_LIT_SHARE) {
   const frames = { on: [], off: [] };
   for (let at = 0; at < SKIP_READS; at++) {
     frames.on.push(skipPicture(node, "on"));
@@ -249,13 +259,13 @@ function skipJudged(node, scene, unlit, expected) {
   const compared = stillApart(pictures("on"), pictures("off"));
   const lit = litShare(unlit, pictures("off")[0]);
   const said = (setting) => [...new Set(frames[setting].map((frame) => frame.pass))].join("/");
-  expect(compared.apart === 0 && compared.still >= SKIP_STILL && lit >= SKIP_LIT_SHARE && said("off") === "drawn"
+  expect(compared.apart === 0 && compared.still >= SKIP_STILL && lit >= leastLit && said("off") === "drawn"
     && (expected === null || said("on") === expected),
     `${scene}: the second pass left out where nothing it lights lies within a light's reach draws the frame as the`
       + " pass drawn in every frame, pixel by pixel",
     `with the skip ${said("on")}, without ${said("off")}; of the ${(compared.still * 100).toFixed(1)}% of pixels `
       + `holding still each way ${compared.apart} differ, by ${compared.most} at most; the lights move `
-      + `${(lit * 100).toFixed(0)}% of ${compared.width} by ${compared.height}`);
+      + `${(lit * 100).toFixed(lit < 0.01 ? 2 : 0)}% of ${compared.width} by ${compared.height}`);
 }
 
 /**
@@ -310,6 +320,8 @@ function checkTranslucentSkip(node, start) {
     must(node, `server summon minecraft:item ${skipAt(centre, SKIP_ITEM).join(" ")} {Item:{id:`
       + "\"minecraft:white_stained_glass\",count:1},NoGravity:1b,PickupDelay:32767,Tags:[\"luminel_skip\"]}");
     skipJudged(node, "glass dropped as an item beside the lights", unlit, null);
+    must(node, "?server kill @e[type=minecraft:item,tag=luminel_skip]; luminel:light clear");
+    beaconJudged(node, centre);
   } finally {
     send(node, "?server tick unfreeze; ?luminel:translucentskip on; ?luminel:light clear; "
       + "?server kill @e[type=minecraft:item,tag=luminel_skip]; ?camera reset");
@@ -318,6 +330,29 @@ function checkTranslucentSkip(node, start) {
     [...blocks.near].reverse().forEach(([corners]) => send(node, `?server fill ${corners} minecraft:air`));
   }
   checkSkipFrames(node, centre);
+}
+
+/**
+ * A beacon's beam passing within a red light's reach, the beacon and its base out of it, seen against the sky: from
+ * 1.21.11 the beacon, which the game draws whatever section is in view, keeps the pass, and the frame reads alike.
+ */
+function beaconJudged(node, centre) {
+  const [x, y, z] = centre.map(Math.floor);
+  const [bx, bz] = [x + BEACON[0], z + BEACON[1]];
+  const beam = [bx + 0.5, y + BEACON_LIGHT_HIGH, bz + 0.5];
+  try {
+    fillBlocks(node, `${bx - 1} ${y} ${bz - 1} ${bx + 1} ${y} ${bz + 1}`, "iron_block");
+    fillBlocks(node, `${bx} ${y + 1} ${bz} ${bx} ${y + 1} ${bz}`, "beacon");
+    must(node, `server tick unfreeze; camera at ${pos([beam[0], beam[1] - 1, beam[2] + BEACON_CAMERA_SOUTH])} `
+      + `look ${pos(over(beam, 1))}; wait ${BEACON_SETTLE}; server tick freeze; wait ${SETTLE}`);
+    const unlit = skipPicture(node, "off").picture;
+    must(node, addLight("beacon", [beam[0] + BEACON_LIGHT_EAST, beam[1], beam[2]], "ff3030"));
+    skipJudged(node, "a beacon's beam passing within a light's reach, the beacon beyond it, against the sky", unlit,
+      node.startsWith("1.21.1-") ? null : "drawn", BEACON_LIT_SHARE);
+  } finally {
+    send(node, `?luminel:light remove beacon; ?server fill ${bx - 1} ${y} ${bz - 1} ${bx + 1} ${y + 1} ${bz + 1} `
+      + "minecraft:air");
+  }
 }
 
 /** The spot's redness: its red over the mean of its green and blue. */
