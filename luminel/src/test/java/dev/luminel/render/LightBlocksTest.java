@@ -12,8 +12,13 @@ import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.ToIntFunction;
@@ -40,6 +45,14 @@ class LightBlocksTest {
     private static final int ENTRY_REST = VisibilityVolumes.ENTRY_BYTES - Integer.BYTES;
     /** The game's light the lights hang in unless a test says otherwise: open sky, no block light. */
     private static final int OPEN_SKY = GameLight.LEVELS - 1;
+    /** A square of far lights: how far ahead, how far apart and how many a side, in blocks. */
+    private static final double FAR_GRID_AHEAD = 60;
+    private static final double FAR_GRID_STEP = 4;
+    private static final int FAR_GRID_SIDE = 16;
+    /** Writes timed after as many untimed, and the most the median may take, in ms: a loose bound. */
+    private static final int TIMED_WRITES = 200;
+    private static final int WARM_UP_WRITES = 200;
+    private static final double MOST_WRITE_MILLIS = 2;
 
     /** Shadows' entries that write nothing and keep no mask. */
     private static final LightBlocks.ShadowEntries NO_MASK = (into, light) -> { };
@@ -157,16 +170,67 @@ class LightBlocksTest {
     void lightsShowOnEverySurfaceAlikeButAboardAShipOrHangingApartWhereTheGridsLightFades() {
         Ship ship = new Ship(UUID.randomUUID(), 0, 0, 0, 1, 1, 1, new Matrix4d());
         ToIntFunction<DrawnLight> byDistance = light -> light.x1() > CAMERA.x + 20 ? 37 : 200;
+        ToIntFunction<DrawnLight> bySide = light -> light.z1() > CAMERA.z ? 37 : 200;
         assertTrue(surfacesAlike(List.of(point(1, 0, 0), point(2, 0, 0)), light -> light.x1() > CAMERA.x + 1.5
             ? 37 : 200), "near the camera every light takes the grid's light, whatever it hangs in");
         assertFalse(surfacesAlike(List.of(point(1, 0, 0), point(2, 0, 0).aboard(ship)), light -> 37),
             "a light aboard a ship takes its own");
         assertTrue(surfacesAlike(List.of(point(35, 0, 0), point(36, 0, 0)), light -> 37),
             "past where the grid's light fades, lights hanging in the same light");
-        assertFalse(surfacesAlike(List.of(point(35, 0, 0), point(2, 0, 35), point(36, 0, 0)), byDistance),
-            "there, lights hanging apart");
+        assertFalse(surfacesAlike(List.of(point(35, 0, -6), point(35, 0, 6), point(36, 0, 0)), bySide),
+            "there, lights hanging apart whose reach meets");
+        assertTrue(surfacesAlike(List.of(point(35, 0, -12), point(35, 0, 12)), bySide),
+            "there, lights hanging apart whose reach, a block more each, stops short of the other's");
+        assertFalse(surfacesAlike(List.of(point(35, 0, -8.5), point(35, 0, 8.5)), bySide),
+            "or meets within those blocks");
+        Light along = new Light(CAMERA.x + 30, CAMERA.y, CAMERA.z - 12, CAMERA.x + 40, CAMERA.y, CAMERA.z - 12,
+            0xFFFFFF, 1F, 8F, new Vector3f(), 1F);
+        assertTrue(surfacesAlike(List.of(along, point(35, 0, 12)), bySide), "a segment's reach short of a point's");
+        assertFalse(surfacesAlike(List.of(along, point(35, 0, 4)), bySide), "and meeting it");
+        assertTrue(surfacesAlike(List.of(point(35, 0, -6), point(25, 0, 1)), bySide),
+            "a light hanging apart whose reach meets a far one's but stops short of " + GameLightGrid.FADES_FROM);
         assertTrue(surfacesAlike(List.of(point(35, 0, 0), point(2, 0, 0)), byDistance),
             "a light hanging apart that reaches no farther than " + GameLightGrid.FADES_FROM);
+    }
+
+    @Test
+    void farLightsEachInLightOfItsOwnAreJudgedApartCheaply() {
+        List<Light> lights = new ArrayList<>();
+        for (int at = 0; at < LightBlocks.MAX_LIGHTS; at++) {
+            Light point = point(FAR_GRID_AHEAD, FAR_GRID_STEP * (at / FAR_GRID_SIDE - FAR_GRID_SIDE / 2),
+                FAR_GRID_STEP * (at % FAR_GRID_SIDE - FAR_GRID_SIDE / 2));
+            lights.add(new Light(point.x1(), point.y1(), point.z1(), point.x1(), point.y1(), point.z1(), 0xFFFFFF, 1F,
+                0.5F, new Vector3f(), 1F));
+        }
+        Map<DrawnLight, Integer> texels = new IdentityHashMap<>();
+        lights.forEach(light -> texels.put(light, texels.size()));
+        ToIntFunction<DrawnLight> own = texels::get;
+        assertTrue(surfacesAlike(lights, own), "every one apart, each in its own light");
+        double apart = medianWriteMillis(lights, own);
+        double alike = medianWriteMillis(lights, light -> 37);
+        System.out.printf(Locale.ROOT, "%d far lights written, each in its own light and apart: median %.3f ms; all in"
+            + " one light: %.3f ms%n", lights.size(), apart, alike);
+        assertTrue(apart < MOST_WRITE_MILLIS, "written in " + apart + " ms");
+    }
+
+    /** The median time writing those lights took, hanging in that light, over a number of writes after a warm-up. */
+    private static double medianWriteMillis(List<Light> lights, ToIntFunction<DrawnLight> gameLight) {
+        LightBlocks writer = new LightBlocks();
+        ByteBuffer block = buffer(LightBlocks.LIGHTS_BYTES);
+        ByteBuffer shadows = buffer(VisibilityVolumes.BLOCK_BYTES);
+        TiledLights tiled = new TiledLights();
+        long[] nanos = new long[TIMED_WRITES];
+        for (int write = -WARM_UP_WRITES; write < TIMED_WRITES; write++) {
+            long start = System.nanoTime();
+            writer.writeLights(block.clear(), shadows.clear(),
+                (into, light) -> into.position(into.position() + VisibilityVolumes.ENTRY_BYTES), VIEW, CAMERA, lights,
+                gameLight, light -> -1, tiled, new ScreenBounds());
+            if (write >= 0) {
+                nanos[write] = System.nanoTime() - start;
+            }
+        }
+        Arrays.sort(nanos);
+        return nanos[TIMED_WRITES / 2] / 1e6;
     }
 
     @Test
@@ -193,11 +257,12 @@ class LightBlocksTest {
 
     /**
      * Writes a light, {@code takenOver} as far as it stands in, beside one hanging apart past where the grid's light
-     * fades, and holds {@link LightBlocks#surfacesAlike} to the lights' block as the shader reads it: alike unless
-     * lights hanging apart may light a place that far by the reach written in their first w.
+     * fades whose reach meets it, and holds {@link LightBlocks#surfacesAlike} to the lights' block as the shader reads
+     * it: alike unless both may light a place that far by the reach written in their first w.
      */
     private static void assertSurfacesByTheReachWritten(Light light, double takenOver) {
-        Light apart = point(45, 0, 0);
+        Light apart = new Light(CAMERA.x + 38, CAMERA.y, CAMERA.z, CAMERA.x + 48, CAMERA.y, CAMERA.z, 0xFFFFFF, 1F, 8F,
+            new Vector3f(), 1F);
         LightBlocks writer = new LightBlocks();
         ByteBuffer lights = buffer(LightBlocks.LIGHTS_BYTES);
         int count = writer.writeLights(lights, buffer(VisibilityVolumes.BLOCK_BYTES),
@@ -209,7 +274,8 @@ class LightBlocksTest {
         for (int at = 0; at < count; at++) {
             int start = at * LightBlocks.LIGHT_BYTES;
             float ends = Math.max(vectorAt(lights, start).length(), vectorAt(lights, start + 16).length());
-            if (ends + lights.getFloat(start + 12) + LightBlocks.SURFACE_MARGIN > GameLightGrid.FADES_FROM) {
+            if (ends + lights.getFloat(start + LightBlocks.REACH_AT) + LightBlocks.SURFACE_MARGIN
+                > GameLightGrid.FADES_FROM) {
                 farTexels.add((int) lights.getFloat(start + 44) % LightBlocks.ABOARD_SHIP);
             }
         }

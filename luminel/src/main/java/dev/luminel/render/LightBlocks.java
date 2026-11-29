@@ -113,8 +113,8 @@ public final class LightBlocks {
      */
     static final float IN_BLOCK = 2F;
     /**
-     * How much farther than a light's ends and reach a pixel it lights may seem from the camera, in blocks, as its
-     * place comes back from the depth and the view bobs.
+     * How much farther than its stretch and reach a light is taken to light, in blocks, where the lights' surfaces are
+     * judged alike ({@link #surfacesAlike}): from the camera, and round its stretch, against the floats' rounding.
      */
     static final float SURFACE_MARGIN = 1F;
     /**
@@ -129,6 +129,10 @@ public final class LightBlocks {
     static final int VOLUMES_COLOURED = 128;
     /** A bit saying a light this frame has a ship entry, looked up only then; the shader's LUMINEL_SHIP_ENTRIES. */
     static final int SHIP_ENTRIES = 256;
+
+    /** A far light's box ({@link #farBoxes}): its least corner, then its most, each along the world's three axes. */
+    private static final int AXES = 3;
+    private static final int BOX_FLOATS = 2 * AXES;
 
     /** Writes each light's entry in the shadows' block, as {@link VisibilityVolumes} does. */
     public interface ShadowEntries {
@@ -168,12 +172,23 @@ public final class LightBlocks {
     /** How near and how far in front of the camera each of the frame's lights reaches, in blocks, as measured. */
     private final float[] nearDepth = new float[MAX_LIGHTS];
     private final float[] farDepth = new float[MAX_LIGHTS];
-    /**
-     * Whether the lights written last show on every surface alike ({@link #surfacesAlike}), and the lightmap texel
-     * those that may reach past {@link GameLightGrid#FADES_FROM} hang in, -1 for none.
-     */
+    /** Whether the lights written last show on every surface alike ({@link #surfacesAlike}). */
     private boolean surfacesAlike;
-    private int fadingTexel;
+    /**
+     * Whether one of them lies aboard a ship, and whether those that may reach far hang in more than one light, without
+     * which their boxes need not be compared.
+     */
+    private boolean aboardShip;
+    private boolean farTexelsDiffer;
+    /**
+     * How many of them may reach past {@link GameLightGrid#FADES_FROM}, the lightmap texel each hangs in, and the box
+     * each may light, its stretch grown by its reach and {@link #SURFACE_MARGIN}, in blocks from the camera along the
+     * world's axes: least x, y and z, then most. The view turns and moves those places alike, so a place two boxes
+     * share in view space they share here.
+     */
+    private int farLights;
+    private final int[] farTexels = new int[MAX_LIGHTS];
+    private final float[] farBoxes = new float[MAX_LIGHTS * BOX_FLOATS];
 
     private static Vector3f[] vectors() {
         Vector3f[] made = new Vector3f[MAX_LIGHTS];
@@ -231,8 +246,9 @@ public final class LightBlocks {
         Vec3 camera, List<? extends DrawnLight> lights, ToIntFunction<? super DrawnLight> gameLight,
         ToDoubleFunction<? super DrawnLight> standInTakenOver, TiledLights tiled, ScreenBounds screen) {
         tiled.clear();
-        surfacesAlike = true;
-        fadingTexel = -1;
+        aboardShip = false;
+        farTexelsDiffer = false;
+        farLights = 0;
         int round = 0;
         for (int at = 0; at < lights.size(); at++) {
             DrawnLight light = lights.get(at);
@@ -251,16 +267,17 @@ public final class LightBlocks {
         entries.order(lights, roundCamera, round);
         int written = 0;
         for (int at = 0; at < round; at++) {
-            write(lightsInto, shadowsInto, entries, modelView, lights.get(roundCamera[at]), roundCamera[at], written++,
-                tiled, gameLight, standInTakenOver);
+            write(lightsInto, shadowsInto, entries, modelView, camera, lights.get(roundCamera[at]), roundCamera[at],
+                written++, tiled, gameLight, standInTakenOver);
         }
         for (int at = 0; at < lights.size(); at++) {
             if (listed[at]) {
-                write(lightsInto, shadowsInto, entries, modelView, lights.get(at), at, written++, tiled, gameLight,
-                    standInTakenOver);
+                write(lightsInto, shadowsInto, entries, modelView, camera, lights.get(at), at, written++, tiled,
+                    gameLight, standInTakenOver);
             }
         }
         tiled.lay(screen);
+        surfacesAlike = !aboardShip && (!farTexelsDiffer || farLightsKeepApart());
         return tiled.lights();
     }
 
@@ -270,14 +287,14 @@ public final class LightBlocks {
      * its stretch, if its reach is shorter.
      */
     private void write(ByteBuffer lightsInto, ByteBuffer shadowsInto, ShadowEntries entries, Matrix4fc modelView,
-        DrawnLight light, int at, int index, TiledLights tiled, ToIntFunction<? super DrawnLight> gameLight,
-        ToDoubleFunction<? super DrawnLight> standInTakenOver) {
+        Vec3 camera, DrawnLight light, int at, int index, TiledLights tiled,
+        ToIntFunction<? super DrawnLight> gameLight, ToDoubleFunction<? super DrawnLight> standInTakenOver) {
         double takenOver = standInTakenOver.applyAsDouble(light);
         int texel = gameLight.applyAsInt(light);
         int start = lightsInto.position();
         writeLight(lightsInto, light, modelView, viewFirst[at], viewSecond[at], facing,
             marked(light, texel, takenOver));
-        noteSurfaces(light, at, texel, lightsInto.getFloat(start + REACH_AT));
+        noteSurfaces(light, at, camera, texel, lightsInto.getFloat(start + REACH_AT));
         entries.write(shadowsInto, light);
         boolean standsIn = takenOver >= 0;
         float near = nearDepth[at];
@@ -291,25 +308,69 @@ public final class LightBlocks {
     }
 
     /**
-     * Notes whether a light written, the {@code at}th as measured, hanging in the lightmap texel {@code texel} and
-     * reaching as far as written for the shader, {@code reach}, lets every light show on every surface alike
-     * ({@link #surfacesAlike}).
+     * Notes what of a light written, the {@code at}th as measured, decides whether every light shows on every surface
+     * alike ({@link #surfacesAlike}): whether it lies aboard a ship, and, where it may reach past
+     * {@link GameLightGrid#FADES_FROM} as far as written for the shader, {@code reach}, the lightmap texel it hangs in,
+     * {@code texel}, and the box it may light, from {@code camera}.
      */
-    private void noteSurfaces(DrawnLight light, int at, int texel, float reach) {
-        if (light.ship() != null) {
-            surfacesAlike = false;
-        } else if (Math.max(viewFirst[at].length(), viewSecond[at].length()) + reach + SURFACE_MARGIN
-            > GameLightGrid.FADES_FROM) {
-            surfacesAlike &= fadingTexel < 0 || fadingTexel == texel;
-            fadingTexel = texel;
+    private void noteSurfaces(DrawnLight light, int at, Vec3 camera, int texel, float reach) {
+        aboardShip |= light.ship() != null;
+        if (Math.max(viewFirst[at].length(), viewSecond[at].length()) + reach + SURFACE_MARGIN
+            <= GameLightGrid.FADES_FROM) {
+            return;
         }
+        farTexelsDiffer |= farLights > 0 && farTexels[0] != texel;
+        farTexels[farLights] = texel;
+        float grown = reach + SURFACE_MARGIN;
+        int box = farLights++ * BOX_FLOATS;
+        farBoxes[box] = (float) (Math.min(light.x1(), light.x2()) - camera.x) - grown;
+        farBoxes[box + 1] = (float) (Math.min(light.y1(), light.y2()) - camera.y) - grown;
+        farBoxes[box + 2] = (float) (Math.min(light.z1(), light.z2()) - camera.z) - grown;
+        farBoxes[box + 3] = (float) (Math.max(light.x1(), light.x2()) - camera.x) + grown;
+        farBoxes[box + 4] = (float) (Math.max(light.y1(), light.y2()) - camera.y) + grown;
+        farBoxes[box + 5] = (float) (Math.max(light.z1(), light.z2()) - camera.z) + grown;
+    }
+
+    /**
+     * Whether no two of the lights that may reach past {@link GameLightGrid#FADES_FROM} and hang in different light may
+     * light one place, their boxes apart, so that no pixel there takes both.
+     */
+    private boolean farLightsKeepApart() {
+        for (int at = 1; at < farLights; at++) {
+            if (meetsOneApart(at)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Whether the box of the {@code at}th far light meets that of one before it hanging in other light. */
+    private boolean meetsOneApart(int at) {
+        for (int before = 0; before < at; before++) {
+            if (farTexels[before] != farTexels[at] && boxesMeet(at * BOX_FLOATS, before * BOX_FLOATS)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether two far lights' boxes, from those places in {@link #farBoxes}, meet. */
+    private boolean boxesMeet(int one, int other) {
+        for (int axis = 0; axis < AXES; axis++) {
+            boolean apart = farBoxes[one + axis] > farBoxes[other + AXES + axis]
+                || farBoxes[other + axis] > farBoxes[one + AXES + axis];
+            if (apart) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
      * Whether the lights written last show on every surface alike, so the stand-in shader works a pixel's surface out
      * once ({@link ShaderContract#SURFACE_PER_LIGHT_DEFINE}): the shader gives every light the grid's light but for one
-     * aboard a ship and past {@link GameLightGrid#FADES_FROM}, so none may lie aboard a ship and every one that may
-     * reach that far must hang in the same light.
+     * aboard a ship and past {@link GameLightGrid#FADES_FROM}, so none may lie aboard a ship and no two that may reach
+     * that far and hang in different light may light one place.
      */
     public boolean surfacesAlike() {
         return surfacesAlike;
