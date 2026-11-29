@@ -14,7 +14,6 @@ import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import dev.luminel.Luminel;
 import dev.luminel.backend.Frame;
-import dev.luminel.lights.DrawnLight;
 import dev.luminel.render.ShaderContract.Block;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -427,10 +426,18 @@ public final class DepthLightRenderer implements DepthGpu {
         return false;
     }
 
-    /** The depth is copied at the first pass, before what the second may light is drawn, so it cannot tell. */
+    /**
+     * From what the game draws between the first pass and the second ({@link TranslucentDraws}); always under 26.3's
+     * improved transparency, whose passes draw rain, clouds and the world border with the translucents.
+     */
     @Override
-    public boolean translucentTerrainNear(List<? extends DrawnLight> lights, double[] box) {
-        return true;
+    public boolean translucentsNear(Reaches reaches) {
+        //? if >=26.3 {
+        /*if (shaderTransparency()) {
+            return true;
+        }
+        *///?}
+        return TranslucentDraws.near(reaches);
     }
 
     /**

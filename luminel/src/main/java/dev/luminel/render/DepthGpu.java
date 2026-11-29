@@ -1,7 +1,6 @@
 package dev.luminel.render;
 
 import dev.luminel.backend.Frame;
-import dev.luminel.lights.DrawnLight;
 import java.nio.ByteBuffer;
 import java.util.List;
 import org.joml.Matrix4fc;
@@ -195,11 +194,11 @@ public interface DepthGpu {
     boolean copiesDepthBeforeTranslucents();
 
     /**
-     * Whether translucent terrain may be drawn this frame, between the depth's copy and the second pass, within the
-     * reach of any of those lights, whose reach all lies in the box given (least x, y and z, then most): as the game's
-     * sections say where the version reads them, else true.
+     * Whether anything the second pass would light may be drawn this frame, between the depth's copy and that pass,
+     * within the reach of the frame's lights: as the game's sections and what else it draws there say where the
+     * version reads them, else true.
      */
-    boolean translucentTerrainNear(List<? extends DrawnLight> lights, double[] box);
+    boolean translucentsNear(Reaches reaches);
 
     /**
      * Has the GPU start on what the frame has handed it so far, where the depth's copy, which did, is left out; else

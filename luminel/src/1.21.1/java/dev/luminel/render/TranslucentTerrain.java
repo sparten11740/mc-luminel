@@ -1,6 +1,5 @@
 package dev.luminel.render;
 
-import dev.luminel.lights.DrawnLight;
 import java.util.List;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
@@ -27,46 +26,24 @@ public final class TranslucentTerrain {
     }
 
     /**
-     * Whether a section about to be drawn holds translucent terrain within the box a light reaches through, each lying
-     * in reach (least x, y and z, then most); true while the sections cannot tell, none being known or none of them
-     * compiled, as a renderer drawing the terrain in the game's place may leave the list empty or its sections never
-     * built.
+     * Whether a section about to be drawn holds translucent terrain within the lights' reach; true while the sections
+     * cannot tell, none being known or none of them compiled, as a renderer drawing the terrain in the game's place may
+     * leave the list empty or its sections never built.
      */
-    static boolean near(List<? extends DrawnLight> lights, double[] reach) {
-        if (visible == null || lights.isEmpty()) {
+    static boolean near(Reaches reaches) {
+        if (visible == null) {
             return true;
-        }
-        AABB all = new AABB(reach[0], reach[1], reach[2], reach[3], reach[4], reach[5]);
-        AABB[] reaches = new AABB[lights.size()];
-        for (int at = 0; at < reaches.length; at++) {
-            reaches[at] = reached(lights.get(at));
         }
         boolean compiled = false;
         for (SectionRenderDispatcher.RenderSection section : visible) {
             SectionRenderDispatcher.CompiledSection layers = section.getCompiled();
-            if (!compiled) {
-                compiled = !layers.hasNoRenderableLayers();
-            }
+            compiled |= !layers.hasNoRenderableLayers();
             AABB box = section.getBoundingBox();
-            if (box.intersects(all) && !layers.isEmpty(RenderType.translucent()) && meetsAny(box, reaches)) {
+            if (!layers.isEmpty(RenderType.translucent())
+                && reaches.meet(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ)) {
                 return true;
             }
         }
         return !compiled;
-    }
-
-    /** Whether a box meets any of the others. */
-    private static boolean meetsAny(AABB box, AABB[] others) {
-        for (AABB other : others) {
-            if (box.intersects(other)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /** The box a light reaches through: its stretch grown by its reach. */
-    private static AABB reached(DrawnLight light) {
-        return new AABB(light.x1(), light.y1(), light.z1(), light.x2(), light.y2(), light.z2()).inflate(light.reach());
     }
 }

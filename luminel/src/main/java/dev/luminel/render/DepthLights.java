@@ -122,9 +122,11 @@ public final class DepthLights implements Backend {
     private boolean standInsDrawn;
     /** Whether the game's own renderer draws the terrain, so the version may read which sections hold what. */
     private final boolean gameDrawsTerrain;
-    /** Whether the second pass is left out of a frame with no translucent terrain in reach; the play tests hold it. */
+    /** Whether the second pass is left out of a frame with nothing it lights in reach; the play tests hold it off. */
     private boolean translucentSkip = true;
-    /** The lights of the frame whose second pass is to come, for whether translucent terrain lies within reach. */
+    /** What became of the second pass of the frame last lit, for the status. */
+    private SecondPass secondPass = SecondPass.NONE;
+    /** The lights of the frame whose second pass is to come, for whether anything it lights lies within reach. */
     private List<? extends DrawnLight> translucentLights;
     /** Whether ships' blocks stop light where the version's shader reads them; the play tests hold it off. */
     private boolean shipShadowsOn = true;
@@ -344,21 +346,34 @@ public final class DepthLights implements Backend {
 
     /**
      * Readies the frame's second pass over its lights, if it has one, at half the resolution where the first was drawn
-     * so, copying the depth now unless the version copies it later.
+     * so, copying the depth now unless the version copies it later; where it copies it now, lets the pass go here if
+     * nothing it would light may be drawn within reach before it.
      */
     private void awaitTranslucents(Frame frame, List<? extends DrawnLight> lights) {
+        secondPass = SecondPass.NONE;
         if (!translucentsDrawn(frame)) {
             gpu.translucentClock().forget();
             return;
         }
-        translucentFrame = frame;
         translucentLights = lights;
+        depthCopied = !gpu.copiesDepthBeforeTranslucents();
+        if (depthCopied && !translucentsWithinReach()) {
+            leaveOutTranslucents();
+            return;
+        }
+        translucentFrame = frame;
         translucentPass = new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, null, surfaceTexture,
             paletteTexture, volumes.read(), DepthGpu.Shading.PLAIN, drewHalf && translucentHalfOn);
-        depthCopied = !gpu.copiesDepthBeforeTranslucents();
         if (depthCopied) {
             gpu.copyDepth(frame);
         }
+    }
+
+    /** Leaves the frame's second pass and the depth's copy out, as nothing it would light lies within reach. */
+    private void leaveOutTranslucents() {
+        translucentFrame = null;
+        secondPass = SecondPass.LEFT_OUT;
+        gpu.translucentClock().forget();
     }
 
     /** Whether a second pass lights the frame's translucent geometry: never under a shader pack. */
@@ -366,13 +381,12 @@ public final class DepthLights implements Backend {
         return translucentsOn && !frame.shaderPack() && gpu.translucentsFollow();
     }
 
-    /** Copies the depth for the second pass, or lets the pass go where no translucent terrain lies within reach. */
+    /** Copies the depth for the second pass, or lets the pass go where nothing it would light lies within reach. */
     @Override
     public void beforeTranslucents() {
         if (translucentFrame != null && !depthCopied && gpu.ready(translucentFrame)) {
             if (!translucentsWithinReach()) {
-                translucentFrame = null;
-                gpu.translucentClock().forget();
+                leaveOutTranslucents();
                 gpu.flush();
                 return;
             }
@@ -384,33 +398,17 @@ public final class DepthLights implements Backend {
     }
 
     /**
-     * Whether translucent geometry may be drawn within the lights' reach before the second pass: as the version reads
-     * it from the game's sections, but always under another mod's terrain renderer or where a ship may lie, whose
-     * blocks Sable draws with the terrain.
+     * Whether anything the second pass would light may be drawn within the lights' reach before it: as the version
+     * reads it from what the game draws there, but always under another mod's terrain renderer or where a ship may
+     * lie, whose blocks Sable draws with the terrain.
      */
     private boolean translucentsWithinReach() {
         if (!gameDrawsTerrain || !translucentSkip) {
             return true;
         }
-        double[] box = reachedBox(translucentLights);
-        return sable.mayMeet(box[0], box[1], box[2], box[3], box[4], box[5])
-            || gpu.translucentTerrainNear(translucentLights, box);
-    }
-
-    /** The box holding the stretch of every light grown by its reach: least x, y and z, then most. */
-    private static double[] reachedBox(List<? extends DrawnLight> lights) {
-        double[] box = {Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE,
-            -Double.MAX_VALUE};
-        for (DrawnLight light : lights) {
-            double reach = light.reach();
-            box[0] = Math.min(box[0], Math.min(light.x1(), light.x2()) - reach);
-            box[1] = Math.min(box[1], Math.min(light.y1(), light.y2()) - reach);
-            box[2] = Math.min(box[2], Math.min(light.z1(), light.z2()) - reach);
-            box[3] = Math.max(box[3], Math.max(light.x1(), light.x2()) + reach);
-            box[4] = Math.max(box[4], Math.max(light.y1(), light.y2()) + reach);
-            box[5] = Math.max(box[5], Math.max(light.z1(), light.z2()) + reach);
-        }
-        return box;
+        Reaches reaches = Reaches.of(translucentLights);
+        double[] box = reaches.all();
+        return sable.mayMeet(box[0], box[1], box[2], box[3], box[4], box[5]) || gpu.translucentsNear(reaches);
     }
 
     @Override
@@ -428,6 +426,7 @@ public final class DepthLights implements Backend {
             gpu.translucentClock().begin();
             drewTranslucentHalf = gpu.drawTranslucents(frame, translucentPass);
             gpu.translucentClock().end();
+            secondPass = SecondPass.DRAWN;
             drawCost.addToLast(System.nanoTime() - drawFrom);
         }
     }
@@ -798,9 +797,21 @@ public final class DepthLights implements Backend {
         quadPullOn = on;
     }
 
-    /** Leaves the second pass out of frames with no translucent terrain in reach from the next, or draws it in all. */
+    /** Leaves the second pass out of frames with nothing it lights in reach from the next, or draws it in all. */
     public void translucentSkip(boolean on) {
         translucentSkip = on;
+    }
+
+    /**
+     * What became of the second pass of the frame last lit: {@code drawn}; {@code left out}, as nothing it would light
+     * lay within reach; or {@code none}, the frame having no such pass.
+     */
+    public String secondPassSummary() {
+        return switch (secondPass) {
+            case NONE -> "none";
+            case DRAWN -> "drawn";
+            case LEFT_OUT -> "left out";
+        };
     }
 
     /** Takes surfaces' colours from the surface grid too from the next frame, or off the picture alone. */
@@ -1077,5 +1088,12 @@ public final class DepthLights implements Backend {
     /** The stand-ins kept while the frame last drawn could have lights stand in, or null. */
     private StandIns standInsNow() {
         return standInsDrawn ? gameLight.standIns() : null;
+    }
+
+    /** What became of a frame's second pass, over translucent geometry. */
+    private enum SecondPass {
+        NONE,
+        DRAWN,
+        LEFT_OUT
     }
 }
