@@ -13,7 +13,8 @@ import org.junit.jupiter.api.Test;
  * When the terrain shows a change: a frame after it is noted while no swap has been seen; once one has, in the frame
  * every build begun after it in its section and those round it is swapped in, the game's order of building and drawing
  * either way, at once where none is in hand after the game has begun its builds, and at the latest once a build in hand
- * has been waited for a second; builds handed from another thread alike, and none taken while not listening.
+ * has been waited for a second; each change of a section by itself, a second waiting for its own build; builds handed
+ * from another thread alike, and none taken while not listening.
  */
 class TerrainShownTest {
     private static final long FRAME_NANOS = 16_000_000L;
@@ -125,16 +126,34 @@ class TerrainShownTest {
     }
 
     @Test
-    void theLatestChangeOfASectionIsWaitedFor() {
+    void eachChangeOfASectionShowsByItself() {
         seen();
         changes.note(0, 0, 0);
         terrain.building(0, 0, 0);
         terrain.shown(0, 0, 0);
         changes.note(0, 0, 0);
-        assertEquals(List.of(), frame(), "changed again since its build began");
+        assertEquals(List.of(SECTION), frame(), "the first, its build swapped in, the second begun after it");
+        assertTrue(changes.waits(0, 0, 0), "the second still waits");
         terrain.building(0, 0, 0);
+        assertEquals(List.of(), frame(), "the second's build in hand");
+        terrain.shown(0, 0, 0);
+        assertEquals(List.of(SECTION), frame(), "the second's build swapped in");
+        assertFalse(changes.waits(0, 0, 0));
+    }
+
+    @Test
+    void aSecondChangeAfterTheFirstsBuildBeganWaitsForItsOwnBuildDrawnFirst() {
+        seen();
+        changes.note(0, 0, 0);
+        assertEquals(List.of(), frame(), "drawn before the game begins its builds, as from 26.2");
+        terrain.building(0, 0, 0);
+        changes.note(0, 0, 0);
+        assertEquals(List.of(), frame(), "the first's build in hand, the second noted after it began");
+        terrain.building(0, 0, 0);
+        assertEquals(List.of(), frame(), "a frame on, the second's build in hand");
         terrain.shown(0, 0, 0);
         assertEquals(List.of(SECTION), frame());
+        assertFalse(changes.waits(0, 0, 0));
     }
 
     @Test

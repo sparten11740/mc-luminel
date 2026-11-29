@@ -433,6 +433,29 @@ class StandInsKeptTest {
     }
 
     @Test
+    void aLampLitTwiceOverIsLookedAtByEachStateTheTerrainShows() {
+        long[] lamp = {LAMP};
+        lamps.remove(LAMP);
+        candidates(LAMP);
+        terrain.listen(true);
+        terrain.shown(9, 9, 9);
+        frames(WHOLE);
+        relight(LAMP, 12);
+        terrain.building(0, 0, 0);
+        candidates(LAMP);
+        frames(1);
+        assertEquals(0, standIns.standsInFor(lamp), "lit, its build in hand, looked at again as the light changed");
+        relight(LAMP, 0);
+        terrain.shown(0, 0, 0);
+        frames(1);
+        assertEquals(1, standIns.standsInFor(lamp), "the build lit swapped in, put out since");
+        terrain.building(0, 0, 0);
+        terrain.shown(0, 0, 0);
+        frames(1);
+        assertEquals(0, standIns.standsInFor(lamp), "put out as shown");
+    }
+
+    @Test
     void aRunAcrossASectionBorderPutOutIsLetGoInOneFrameOnceBothSectionsShowIt() {
         long west = BlockCells.of(15, 8, 8);
         long east = BlockCells.of(16, 8, 8);

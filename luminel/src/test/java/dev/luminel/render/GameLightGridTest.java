@@ -109,20 +109,22 @@ class GameLightGridTest {
     }
 
     @Test
-    void aSectionWhoseLightChangesIsReadAgainAFrameLaterAsThePictureShowsIt() {
+    void aSectionWhoseLightChangesIsReadAgainAFrameLaterWhileNoSwapIsSeen() {
         GameLightGrid grid = new GameLightGrid();
         grid.follow(0.5, 0.5, 0.5);
-        grid.update(this::readLevel, UNSPENT, () -> now);
-        for (int frame = 1; frame < SectionWindow.SLOTS; frame++) {
+        for (int frame = 0; frame < SectionWindow.SLOTS; frame++) {
+            grid.terrain().frame(now);
             grid.update(this::readLevel, UNSPENT, () -> now);
         }
         skyLight = 7;
         grid.lightChanged(0, 0, 0);
         grid.lightChanged(9, 0, 0);
+        grid.terrain().frame(now);
         grid.update(this::readLevel, UNSPENT, () -> now);
         assertEquals(GameLightGrid.packed(BLOCK_LIGHT, SKY_LIGHT) & 0xFF, grid.packedAt(0, 0, 0), "the frame the game"
             + " builds its picture again, its old light held, the safety net's turn at it passed by");
         assertEquals(SectionWindow.SLOTS, grid.sectionsRead());
+        grid.terrain().frame(now);
         grid.update(this::readLevel, UNSPENT, () -> now);
         assertEquals(GameLightGrid.packed(BLOCK_LIGHT, 7) & 0xFF, grid.packedAt(0, 0, 0), "read again in the next");
         assertEquals(GameLightGrid.packed(BLOCK_LIGHT, SKY_LIGHT) & 0xFF, grid.packedAt(16, 0, 0), "not read again");
@@ -156,7 +158,6 @@ class GameLightGridTest {
         terrain.frame(now);
         grid.update(this::readLevel, UNSPENT, () -> now);
         assertEquals(GameLightGrid.packed(BLOCK_LIGHT, 7) & 0xFF, grid.packedAt(0, 0, 0), "both shown");
-        assertEquals(GameLightGrid.packed(BLOCK_LIGHT, SKY_LIGHT) & 0xFF, grid.packedAt(16, 0, 0), "not read again");
     }
 
     @Test

@@ -3,7 +3,11 @@ package dev.luminel.render;
 import dev.luminel.lights.BlockCells;
 import it.unimi.dsi.fastutil.longs.Long2LongMap;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -13,9 +17,10 @@ import java.util.function.LongConsumer;
  * When the game's terrain shows a change of light or of a block, so that the game light textures and the blocks stood
  * in for take it in the frame the picture does. The game builds a changed section again, on its workers or at once,
  * and draws the new mesh from the frame it swaps it in; a change shows on the faces of its own section and of those
- * round it, so it is shown once every section within one of it whose build began after the change has swapped its mesh
- * in ({@link #building}, {@link #shown}). Where the game began none, as for sections out of sight, it is shown a frame
- * after it was noted, as is every change while no swap has been seen, as under a renderer replacing the game's.
+ * round it, so it shows once every section within one of it whose build began after the change has swapped its mesh
+ * in ({@link #building}, {@link #shown}). Where the game began none, as for sections out of sight, it shows once the
+ * game has begun its builds after it, or two frames on; and while no swap has been seen, as under a renderer replacing
+ * the game's, every change shows a frame after the frame it is noted in.
  */
 public final class TerrainShown {
     /**
@@ -27,12 +32,18 @@ public final class TerrainShown {
     static final long LONGEST_WAIT_NANOS = 1_000_000_000L;
     /** The most builds begun and shown waiting to be taken, past which they are dropped and those in hand forgotten. */
     static final int MOST_WAITING = 1 << 16;
+    /** No build in hand. */
+    private static final long NONE = -1;
 
     /**
      * A build begun, with the count of changes noted before it, or shown, of a section by {@link BlockCells}, from
      * whichever thread the game ran it on.
      */
     private record Built(long section, long stamp, boolean shown) {
+    }
+
+    /** A change noted: the count of changes up to it, and the frame and the frames' clock it was noted at. */
+    public record Change(long stamp, long frame, long at) {
     }
 
     /** The count of changes noted, which stamps each change and each build begun with how many came before it. */
@@ -46,11 +57,15 @@ public final class TerrainShown {
     private volatile boolean swapSeen;
     /**
      * The build in hand of each section, by the stamp it began at, and when it was taken by the frames' clock; the
-     * stamp the last build began at, and the frames' clock at the last frame.
+     * stamp the last build began at; and the latest stamp a build in hand within one of each section asked of this
+     * frame began at, or {@link #NONE}.
      */
     private final Long2LongOpenHashMap inHand = new Long2LongOpenHashMap();
     private final Long2LongOpenHashMap inHandSince = new Long2LongOpenHashMap();
-    private long lastBegun = -1;
+    private long lastBegun = NONE;
+    private final Long2LongOpenHashMap aroundThisFrame = new Long2LongOpenHashMap();
+    /** The frames counted, and the frames' clock at the last, in nanoseconds. */
+    private long frames;
     private long lastFrame;
 
     /** Has builds taken from the game while a grid follows the terrain, or dropped while none does. */
@@ -58,15 +73,16 @@ public final class TerrainShown {
         if (listening != listen) {
             listening = listen;
             if (!listen) {
-                built.clear();
-                waiting.set(0);
+                drop();
             }
         }
     }
 
     /** Notes the game beginning to build a section again, by its section coordinates, on any thread. */
     public void building(int sectionX, int sectionY, int sectionZ) {
-        take(new Built(BlockCells.of(sectionX, sectionY, sectionZ), stamps.get(), false));
+        if (listening) {
+            take(new Built(BlockCells.of(sectionX, sectionY, sectionZ), stamps.get(), false));
+        }
     }
 
     /** Notes the game swapping a section's built mesh in, drawn from then on, by section coordinates, on any thread. */
@@ -74,13 +90,12 @@ public final class TerrainShown {
         if (!swapSeen) {
             swapSeen = true;
         }
-        take(new Built(BlockCells.of(sectionX, sectionY, sectionZ), 0, true));
+        if (listening) {
+            take(new Built(BlockCells.of(sectionX, sectionY, sectionZ), 0, true));
+        }
     }
 
     private void take(Built build) {
-        if (!listening) {
-            return;
-        }
         if (waiting.incrementAndGet() > MOST_WAITING) {
             waiting.decrementAndGet();
             dropped = true;
@@ -89,12 +104,21 @@ public final class TerrainShown {
         built.add(build);
     }
 
+    /** Takes and forgets the builds waiting. */
+    private void drop() {
+        while (built.poll() != null) {
+            waiting.decrementAndGet();
+        }
+    }
+
     /**
      * A frame, before the grids take their changes: takes the builds begun and shown since the last, at {@code now} by
      * the frames' clock in nanoseconds, and forgets builds in hand too old to hold any change back.
      */
     public void frame(long now) {
+        frames++;
         lastFrame = now;
+        aroundThisFrame.clear();
         for (Built build = built.poll(); build != null; build = built.poll()) {
             waiting.decrementAndGet();
             if (build.shown()) {
@@ -124,11 +148,52 @@ public final class TerrainShown {
 
     /** Forgets the builds in hand, as the player leaves the level. */
     public void leaveLevel() {
-        built.clear();
-        waiting.set(0);
+        drop();
         inHand.clear();
         inHandSince.clear();
-        lastBegun = -1;
+        aroundThisFrame.clear();
+        lastBegun = NONE;
+    }
+
+    /** A change noted now, to ask {@link #shows} of. */
+    public Change change() {
+        return new Change(stamps.incrementAndGet(), frames, lastFrame);
+    }
+
+    /** Whether the terrain shows a change in that section, by {@link BlockCells}, now. */
+    public boolean shows(long section, Change change) {
+        long age = frames - change.frame();
+        if (!swapSeen) {
+            return age >= LAG_FRAMES;
+        }
+        if (lastFrame - change.at() >= LONGEST_WAIT_NANOS) {
+            return true;
+        }
+        if (change.stamp() <= begunAround(section)) {
+            return false;
+        }
+        return lastBegun >= change.stamp() || age >= LAG_FRAMES;
+    }
+
+    /** The latest stamp a build in hand within one of that section began at, or {@link #NONE}. */
+    private long begunAround(long section) {
+        if (inHand.isEmpty()) {
+            return NONE;
+        }
+        long known = aroundThisFrame.getOrDefault(section, Long.MIN_VALUE);
+        if (known != Long.MIN_VALUE) {
+            return known;
+        }
+        int x = BlockCells.x(section);
+        int y = BlockCells.y(section);
+        int z = BlockCells.z(section);
+        long latest = NONE;
+        for (int around = 0; around < 27; around++) {
+            latest = Math.max(latest, inHand.getOrDefault(BlockCells.of(x + around % 3 - 1, y + around / 3 % 3 - 1,
+                z + around / 9 - 1), NONE));
+        }
+        aroundThisFrame.put(section, latest);
+        return latest;
     }
 
     /**
@@ -147,88 +212,48 @@ public final class TerrainShown {
         return new Changes();
     }
 
-    /** Whether a change in that section, stamped so, noted so many frames ago and then, shows in the terrain now. */
-    private boolean showing(long section, long stamp, long frames, long notedAt) {
-        if (!swapSeen) {
-            return frames >= LAG_FRAMES;
-        }
-        if (lastFrame - notedAt >= LONGEST_WAIT_NANOS) {
-            return true;
-        }
-        if (buildingAround(section, stamp)) {
-            return false;
-        }
-        return lastBegun >= stamp || frames >= LAG_FRAMES;
-    }
-
-    /** Whether a section within one of that one has a build in hand begun no earlier than the stamp. */
-    private boolean buildingAround(long section, long stamp) {
-        if (inHand.isEmpty()) {
-            return false;
-        }
-        int x = BlockCells.x(section);
-        int y = BlockCells.y(section);
-        int z = BlockCells.z(section);
-        for (int around = 0; around < 27; around++) {
-            long begun = inHand.getOrDefault(BlockCells.of(x + around % 3 - 1, y + around / 3 % 3 - 1,
-                z + around / 9 - 1), -1L);
-            if (begun >= stamp) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     /**
-     * The sections changed in one way that wait for the terrain to show them, each by its latest change's stamp and its
-     * first change's frame and time; the frames counted by {@link #takeShown}, which a grid calls once a frame.
+     * The sections changed in one way whose changes wait for the terrain to show them; a section is handed on each
+     * frame one of its changes shows, so its latest change is taken no later than the terrain shows it.
      */
     public final class Changes {
-        private final Long2LongOpenHashMap stamped = new Long2LongOpenHashMap();
-        private final Long2LongOpenHashMap notedFrame = new Long2LongOpenHashMap();
-        private final Long2LongOpenHashMap notedAt = new Long2LongOpenHashMap();
-        private long frames;
+        private final Long2ObjectOpenHashMap<List<Change>> waiting = new Long2ObjectOpenHashMap<>();
 
         private Changes() {
         }
 
         /** Notes a change in that section, by its section coordinates. */
         public void note(int sectionX, int sectionY, int sectionZ) {
-            long section = BlockCells.of(sectionX, sectionY, sectionZ);
-            stamped.put(section, stamps.incrementAndGet());
-            if (!notedFrame.containsKey(section)) {
-                notedFrame.put(section, frames);
-                notedAt.put(section, lastFrame);
-            }
+            waiting.computeIfAbsent(BlockCells.of(sectionX, sectionY, sectionZ), section -> new ArrayList<>())
+                .add(change());
         }
 
         /** Whether a change in that section waits, by its section coordinates. */
         public boolean waits(int sectionX, int sectionY, int sectionZ) {
-            return stamped.containsKey(BlockCells.of(sectionX, sectionY, sectionZ));
+            return waiting.containsKey(BlockCells.of(sectionX, sectionY, sectionZ));
         }
 
         /** Whether any change waits. */
         public boolean any() {
-            return !stamped.isEmpty();
+            return !waiting.isEmpty();
         }
 
-        /** A frame: hands {@code shown} each section, by {@link BlockCells}, whose changes the terrain now shows. */
+        /** Hands {@code shown} each section, by {@link BlockCells}, one of whose changes the terrain now shows. */
         public void takeShown(LongConsumer shown) {
-            frames++;
-            if (stamped.isEmpty()) {
+            if (waiting.isEmpty()) {
                 return;
             }
-            LongArrayList showingNow = new LongArrayList();
-            for (Long2LongMap.Entry change : stamped.long2LongEntrySet()) {
-                long section = change.getLongKey();
-                if (showing(section, change.getLongValue(), frames - notedFrame.get(section), notedAt.get(section))) {
-                    showingNow.add(section);
+            LongArrayList showing = new LongArrayList();
+            for (Long2ObjectMap.Entry<List<Change>> section : waiting.long2ObjectEntrySet()) {
+                long key = section.getLongKey();
+                if (section.getValue().removeIf(change -> shows(key, change))) {
+                    showing.add(key);
                 }
             }
-            for (long section : showingNow) {
-                stamped.remove(section);
-                notedFrame.remove(section);
-                notedAt.remove(section);
+            for (long section : showing) {
+                if (waiting.get(section).isEmpty()) {
+                    waiting.remove(section);
+                }
                 shown.accept(section);
             }
         }
