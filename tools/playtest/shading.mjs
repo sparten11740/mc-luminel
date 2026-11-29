@@ -1,5 +1,6 @@
 // The checks of how Luminel's renderer shades light on a surface: overlapping lights' headroom, a light's strength on
 // a lit surface, the surface's own colour, the game's fog over it, and the normal it is shaded by.
+import { spawnSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { crc32, deflateSync } from "node:zlib";
@@ -152,6 +153,10 @@ const TEXELS_READS = 2;
 const TEXELS_STILL = 0.5;
 const TEXELS_LIT_SHARE = 0.05;
 const TEXELS_STRIP = 5;
+// The surfaces check's second strip, fading in: its colour, and the seconds a frame is given to settle with the game
+// paused, as waits in ticks cannot run then, and the game to go on once let go.
+const FADING_COLOUR = "ff8040";
+const PAUSED_SETTLE_SECONDS = 1;
 
 /**
  * A blue lamp in a closed room of red wool, east of the start: how much bluer the floor under it turns, and its
@@ -653,7 +658,28 @@ function surfacesJudged(node, centre, where, shaders) {
     readBothWays(node, `${where}, a light standing in`, unlit, { command: "surfaces",
       ways: [["each", `${shaders[1]} per light`], ["once", shaders[1]]],
       claim: "a stand-in pixel's surface worked out once draws the frame as worked out for each light" });
+    pausedFading(node, centre, () => readBothWays(node, `${where}, a light standing in fading in`, unlit,
+      { command: "surfaces", paused: true, ways: [["each", "stand-in fading per light"], ["once", "stand-in fading"]],
+        claim: "a stand-in pixel's surface worked out once while a light standing in fades draws the frame as worked"
+          + " out for each light" }));
   });
+}
+
+/**
+ * Adds a second strip standing in over no light block and pauses the game a tick into its fade, so frames hold still
+ * with it fading, for read to do its readings; the game going on and the strip taken away after.
+ */
+function pausedFading(node, centre, read) {
+  const [x, y, z] = centre.map(Math.floor);
+  try {
+    must(node, `luminel:light add fading ${pos([x - 2, y + 1 / 32, z - 2.5])} `
+      + `${pos([x - 2 + TEXELS_STRIP, y + 1 / 32, z - 2.5])} colour=${FADING_COLOUR} reach=${STRIP_BLOCK_LIGHT} `
+      + "facing=0,1,0 standin=on; wait 1t; luminel:pause on");
+    read();
+  } finally {
+    send(node, "?luminel:pause off; ?luminel:light remove fading");
+    spawnSync("sleep", [String(PAUSED_SETTLE_SECONDS)]);
+  }
 }
 
 /**
@@ -714,7 +740,8 @@ function texelsRead(node, scene, shader, unlit) {
 /**
  * Reads the frame each of two ways in turn, set by a play-test command, at full and half the resolution, and holds
  * the two alike, pixel by pixel, each drawn by the shader named: way.command the command, way.ways its two settings
- * each with its shader, way.claim what is held; unlit, the frame without the lights.
+ * each with its shader, way.claim what is held, way.paused whether the game is paused; unlit, the frame without the
+ * lights.
  */
 function readBothWays(node, scene, unlit, way) {
   const [first, second] = way.ways;
@@ -722,7 +749,8 @@ function readBothWays(node, scene, unlit, way) {
     send(node, `luminel:halfres ${half}`);
     const frames = [[], []];
     for (let at = 0; at < TEXELS_READS; at++) {
-      way.ways.forEach(([setting], index) => frames[index].push(settledPicture(node, way.command, setting)));
+      way.ways.forEach(([setting], index) => frames[index].push(settledPicture(node, way.command, setting,
+        way.paused)));
     }
     const pictures = (index) => frames[index].map((frame) => frame.picture);
     const compared = stillApart(pictures(0), pictures(1));
@@ -737,10 +765,16 @@ function readBothWays(node, scene, unlit, way) {
   }
 }
 
-/** The middle of the frame once a play-test command has set a way and the picture has settled, and its shader. */
-function settledPicture(node, command, setting) {
-  const { file } = must(node, `luminel:${command} ${setting}; wait ${SETTLE}; screenshot 1280 hud=off `
-    + `crop=${TEXELS_CROP}`);
+/**
+ * The middle of the frame once a play-test command has set a way and the picture has settled, and its shader; with the
+ * game paused, settled for a while in seconds.
+ */
+function settledPicture(node, command, setting, paused = false) {
+  must(node, paused ? `luminel:${command} ${setting}` : `luminel:${command} ${setting}; wait ${SETTLE}`);
+  if (paused) {
+    spawnSync("sleep", [String(PAUSED_SETTLE_SECONDS)]);
+  }
+  const { file } = must(node, `screenshot 1280 hud=off crop=${TEXELS_CROP}`);
   return { picture: readPicture(file), shader: must(node, "luminel:status").shader };
 }
 
@@ -776,5 +810,6 @@ export const CHECKS = [
       + " block, pixel by pixel, under the moon and in the dark, with and without a light standing in" },
   { name: "surfaces", needs: ["drawing", "own-pass", "stand-ins"], run: checkSurfaces,
     about: "a stand-in pixel's surface worked out once, where the frame's lights show on every surface alike, draws"
-      + " the frame as worked out for each light, pixel by pixel, under the moon and in the dark" },
+      + " the frame as worked out for each light, pixel by pixel, under the moon and in the dark, and with a light"
+      + " standing in held part-way through its fade" },
 ];

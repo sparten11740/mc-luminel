@@ -447,6 +447,14 @@ public final class PlayTestCommands {
                 + " light, as before, so that the two can be seen to draw alike")
             .field("setting", "once or each, as asked")
             .example("luminel:surfaces each"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("pause", commands::pause)
+            .group(HELP_GROUP)
+            .keyword("setting", ON, OFF)
+            .help("pauses the game without its menu, as F3 and Escape do, holding the lights' fades and the game"
+                + " light's flicker while frames are still drawn, so that a frame with a light fading can be read"
+                + " twice alike; or lets it go on. Waits counted in server ticks cannot run while it is paused")
+            .field("setting", "on or off, as asked")
+            .example("luminel:pause on"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("clearbox", commands::clearBox)
             .group(HELP_GROUP)
             .keyword("setting", ON, OFF)
@@ -1016,6 +1024,21 @@ public final class PlayTestCommands {
         boolean once = args.word("setting").equals(ONCE);
         client.depthLights().surfacesOnce(once);
         return Result.ok(new Fields().put("setting", once ? ONCE : EACH));
+    }
+
+    /** What luminel:pause answers: the game paused without its menu, or going on. */
+    private Result pause(CommandContext context, Args args) {
+        boolean on = args.word("setting").equals(ON);
+        Minecraft minecraft = Minecraft.getInstance();
+        if (on) {
+            minecraft.pauseGame(true);
+        } else {
+            //? if <26.2 {
+            minecraft.setScreen(null);
+            //?} else
+            /*minecraft.gui.setScreen(null);*/
+        }
+        return Result.ok(new Fields().put("setting", on ? ON : OFF));
     }
 
     /** What luminel:clearbox answers: clear boxes reach into the solid blocks beside them, or stop at clear cells. */
