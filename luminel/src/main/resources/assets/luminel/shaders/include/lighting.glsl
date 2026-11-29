@@ -85,13 +85,9 @@ const float LUMINEL_FACE_TILT_NONE = 5.0;
 const float LUMINEL_FACE_NORMAL_WHOLLY_MOST = 0.0340742;
 const float LUMINEL_FACE_NORMAL_NONE_MOST = 0.0936922;
 
-// A rebuilt view-space normal turned to the world axis nearest it, the more the nearer it lies: wholly within the
-// depth's noise there and not past a free surface's turn, so a block's face loses the hatching the depth's steps put in
-// it at a grazing light, and a surface turned 3 to 10 degrees is shaded as flat. reach is the distance in blocks
-// times the screen's height in pixels over the tangent of half the view's height; viewToWorld, a rotation, turns view
-// space to the world's axes.
-vec3 luminelFaceNormal(vec3 normal, float reach, mat3 viewToWorld) {
-    vec3 worldNormal = viewToWorld * normal;
+// How far a rebuilt normal, turned to the world's axes, is taken for the world axis nearest it: 1 within the depth's
+// noise there, 0 past a free surface's turn; reach as luminelFaceNormal's.
+float luminelFaceShare(vec3 worldNormal, float reach) {
     vec3 extent = abs(worldNormal);
     float nearest = max(max(extent.x, extent.y), extent.z);
     float tilt = LUMINEL_DEPTH_TILT * reach;
@@ -99,8 +95,18 @@ vec3 luminelFaceNormal(vec3 normal, float reach, mat3 viewToWorld) {
         LUMINEL_FACE_NORMAL_WHOLLY, LUMINEL_FACE_NORMAL_WHOLLY_MOST);
     float none = clamp(0.5 * tilt * tilt * LUMINEL_FACE_TILT_NONE * LUMINEL_FACE_TILT_NONE, LUMINEL_FACE_NORMAL_NONE,
         LUMINEL_FACE_NORMAL_NONE_MOST);
-    vec3 axis = step(vec3(nearest), extent) * sign(worldNormal);
-    return normalize(mix(normal, axis * viewToWorld, 1.0 - smoothstep(wholly, none, 1.0 - nearest)));
+    return 1.0 - smoothstep(wholly, none, 1.0 - nearest);
+}
+
+// A rebuilt view-space normal turned to the world axis nearest it, the more the nearer it lies (luminelFaceShare), so
+// a block's face loses the hatching the depth's steps put in it at a grazing light, and a surface turned 3 to 10
+// degrees is shaded as flat. reach is the distance in blocks times the screen's height in pixels over the tangent of
+// half the view's height; viewToWorld, a rotation, turns view space to the world's axes.
+vec3 luminelFaceNormal(vec3 normal, float reach, mat3 viewToWorld) {
+    vec3 worldNormal = viewToWorld * normal;
+    vec3 extent = abs(worldNormal);
+    vec3 axis = step(vec3(max(max(extent.x, extent.y), extent.z)), extent) * sign(worldNormal);
+    return normalize(mix(normal, axis * viewToWorld, luminelFaceShare(worldNormal, reach)));
 }
 
 // <shared with luminel.glsl>

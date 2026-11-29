@@ -15,13 +15,13 @@
 // HALF_LIGHT shades every other pixel of every other row into a target half the size, keeping the light each adds over
 // its surface's colour; HALF_COMPOSITE then gives a kept pixel its own light and every other pixel its picture with the
 // light of the kept pixels round it that lie on its own surface, marking in the depth it writes a pixel where none
-// does, which HALF_FILL shades whole, apart, so the composite holds none of shade()'s registers. HALF_LIGHT rebuilds
-// normals at full-resolution pixels through normalAt, so its mirror at the frame's edge holds; HALF_COMPOSITE takes
-// them from the position's derivatives across each quad of pixels. With TRANSLUCENT HALF_LIGHT and HALF_COMPOSITE draw
-// the second pass so, screened as it is: its light owes nothing to the picture, which the blend shares it out by, so
-// none is divided out; the composite counts a kept pixel no light reached only where it too lies on translucent
-// geometry, lets go a pixel none of the kept ones round it was lit at as soon as one counts, and shades whole the pixels
-// it cannot give itself.
+// does, which HALF_FILL shades whole, apart, so the composite holds none of shade()'s registers. Both take a pixel's
+// normal as the full pass does (shadingNormal) and share light by a world axis only where the normal is taken wholly
+// for it, so a pixel by a seam, whose normal may lie off both faces there, takes no kept pixel's light. With
+// TRANSLUCENT HALF_LIGHT and HALF_COMPOSITE draw the second pass so, screened as it is: its light owes nothing to the
+// picture, which the blend shares it out by, so none is divided out; the composite counts a kept pixel no light reached
+// only where it too lies on translucent geometry, lets go a pixel none of the kept ones round it was lit at as soon as
+// one counts, and shades whole the pixels it cannot give itself.
 //
 // A pixel's view-space position comes back from its depth; it tries the lights its tile and its depth's bin both hold
 // (luminelLightsAt), in the order of the lights' block, is let go if none reaches it, and otherwise rebuilds its normal
@@ -176,6 +176,19 @@ vec3 normalAt(ivec2 pixel, vec3 position) {
         above = 2.0 * position - below;
     }
     return luminelNormal(position, left, right, below, above);
+}
+
+// The normal a pixel is shaded by: rebuilt from its neighbours (normalAt), turned to the world axis nearest it where
+// blockFace says it may lie on a block's face (luminelFaceNormal), unless the play tests keep every normal rebuilt;
+// facesAxis says whether the rebuilt one lies near enough that axis to be taken wholly for it.
+vec3 shadingNormal(ivec2 pixel, vec3 position, mat4 viewToWorld, bool blockFace, out bool facesAxis) {
+    vec3 normal = normalAt(pixel, position);
+    float reach = length(position) * screenSize().y / inverseProjection[1][1];
+    facesAxis = luminelFaceShare(mat3(viewToWorld) * normal, reach) >= 1.0;
+    if (blockFace && (Frame[1].z & LUMINEL_NORMALS_REBUILT) == 0) {
+        normal = luminelFaceNormal(normal, reach, mat3(viewToWorld));
+    }
+    return normal;
 }
 
 // Whether a light of the lights' block can add anything, or standing in recolour anything, at a view-space position.
@@ -704,11 +717,13 @@ void addSkyLights(inout Lit lit, out vec3 skyPart, LuminelLightWords lights, int
 #endif
 
 // A pixel as its lights leave it: what the pass writes there, the picture before them and, for HALF_LIGHT, its normal,
-// how far its surface's colour follows the picture and whether it lies on the face of a light's own block.
+// whether that is taken wholly for a world axis, how far its surface's colour follows the picture and whether it lies
+// on the face of a light's own block.
 struct Shaded {
     vec3 written;
     vec3 shown;
     vec3 normal;
+    bool facesAxis;
     float pictureShare;
     bool onLightsBlock;
 };
@@ -765,14 +780,12 @@ Shaded shade(ivec2 pixel) {
 #endif
     Lit lit;
     lit.position = position;
-    lit.normal = normalAt(pixel, position);
-#ifndef TRANSLUCENT
-    // A face near a world axis takes that axis for its normal, free of the depth's steps.
-    if ((Frame[1].z & LUMINEL_NORMALS_REBUILT) == 0 && luminelMayBeBlockFace(position, viewToWorld,
-        intBitsToFloat(Frame[6].xyz), intBitsToFloat(Frame[7].xyz))) {
-        lit.normal = luminelFaceNormal(lit.normal, length(position) * screenSize().y / inverseProjection[1][1],
-            mat3(viewToWorld));
-    }
+    bool facesAxis;
+#ifdef TRANSLUCENT
+    lit.normal = shadingNormal(pixel, position, viewToWorld, false, facesAxis);
+#else
+    lit.normal = shadingNormal(pixel, position, viewToWorld, luminelMayBeBlockFace(position, viewToWorld,
+        intBitsToFloat(Frame[6].xyz), intBitsToFloat(Frame[7].xyz)), facesAxis);
 #endif
     lit.scene = fog.a > 0.0 ? unfogged(shown, fog) : shown;
     lit.volumePlace = luminelVolumePlace(position, lit.normal, viewToWorld, intBitsToFloat(Frame[6].xyz));
@@ -819,6 +832,7 @@ Shaded shade(ivec2 pixel) {
     Shaded shaded;
     shaded.shown = shown;
     shaded.normal = lit.normal;
+    shaded.facesAxis = facesAxis;
     shaded.pictureShare = lit.pictureShare;
     shaded.onLightsBlock = false;
 #ifdef STAND_IN
@@ -857,8 +871,6 @@ Shaded shade(ivec2 pixel) {
 #ifdef LUMINEL_HALF
 // The least a channel of a surface's picture counts for where the light a kept pixel adds is shared out by it.
 const float LUMINEL_HALF_LEAST_SHOWN = 1.0 / 255.0;
-// How near to a world axis a normal must lie to face along it.
-const float LUMINEL_HALF_AXIS = 0.95;
 // The steps in which a kept pixel's picture share is coded, the most its code's bits for them hold.
 const int LUMINEL_HALF_SHARE_MOST = 31;
 const float LUMINEL_HALF_SHARE_STEPS = float(LUMINEL_HALF_SHARE_MOST);
@@ -884,20 +896,20 @@ vec3 luminelHalfShare(vec3 shown, float pictureShare) {
     return mix(vec3(1.0), max(shown, vec3(LUMINEL_HALF_LEAST_SHOWN)), pictureShare);
 }
 
-// A world axis's number, 1 to 6 for +x, -x, +y, -y, +z and -z, for a normal within LUMINEL_HALF_AXIS of one; else 0.
-int luminelAxisOf(vec3 worldNormal) {
-    vec3 extent = abs(worldNormal);
-    int axis = 0;
-    if (extent.x >= LUMINEL_HALF_AXIS) {
-        axis = 1;
+// A world axis's number, 1 to 6 for +x, -x, +y, -y, +z and -z, for a normal turned to the world's axes and taken
+// wholly for the one nearest it (facesAxis); else 0.
+int luminelAxisOf(vec3 worldNormal, bool facesAxis) {
+    if (!facesAxis) {
+        return 0;
     }
-    if (extent.y >= LUMINEL_HALF_AXIS) {
+    vec3 extent = abs(worldNormal);
+    int axis = 5;
+    if (extent.x >= extent.y && extent.x >= extent.z) {
+        axis = 1;
+    } else if (extent.y >= extent.z) {
         axis = 3;
     }
-    if (extent.z >= LUMINEL_HALF_AXIS) {
-        axis = 5;
-    }
-    if (axis > 0 && worldNormal[(axis - 1) / 2] < 0.0) {
+    if (worldNormal[(axis - 1) / 2] < 0.0) {
         axis += 1;
     }
     return axis;
@@ -915,18 +927,27 @@ uniform sampler2D HalfLightSampler;
 // each block away: clear of a stair's riser, a layer of snow and an item frame on a wall.
 const float LUMINEL_HALF_PLANE_LEAST = 0.01;
 const float LUMINEL_HALF_PLANE_SHARE = 0.001;
-// What halfWeight gives for a kept pixel on a light's own block, whose neighbours are shaded whole.
-const float LUMINEL_HALF_OWN_BLOCK = -1.0;
+// What halfWeight gives for a kept pixel the pixel is shaded whole beside: one on a light's own block, whose faces keep
+// their own glow, or one on the pixel's plane facing another axis, a seam running between them.
+const float LUMINEL_HALF_WHOLE = -1.0;
+// Whether the composite takes a face near a world axis for a block's, as shade() does where the surface grid says so:
+// every one in the first pass, the grid left unread, as an entity's face that near an axis hardly moves the plane
+// test; none in the second pass, as shade() takes none there.
+#ifdef TRANSLUCENT
+const bool LUMINEL_HALF_BLOCK_FACES = false;
+#else
+const bool LUMINEL_HALF_BLOCK_FACES = true;
+#endif
 // The depth the composite writes where it leaves a pixel to be shaded whole, and everywhere else it writes, the marks'
 // clear: HALF_FILL is drawn only where its quad lies past the first.
 const float LUMINEL_HALF_FILL_MARK = 0.0;
 const float LUMINEL_HALF_NO_MARK = 1.0;
 
 // How much a kept pixel counts for a pixel at a view-space position with that normal, facing along an axis (0 for
-// none): 1 where the kept pixel lies within tolerance of the pixel's plane, facing the same axis or none alike, or no
-// light reached it; 0 off that plane; LUMINEL_HALF_OWN_BLOCK on a light's own block. kept is its texel, at its pixel
-// keptPixel. In the second pass one no light reached counts only on translucent geometry, as a wall a pane is set in
-// lies in its plane.
+// none, luminelAxisOf): 1 where the kept pixel lies within tolerance of the pixel's plane, facing the same axis or none
+// alike, or no light reached it; 0 off that plane; LUMINEL_HALF_WHOLE on a light's own block, or on that plane facing
+// another axis. kept is its texel, at its pixel keptPixel. In the second pass one no light reached counts only on
+// translucent geometry, as a wall a pane is set in lies in its plane.
 float halfWeight(vec4 kept, ivec2 keptPixel, vec3 position, vec3 normal, int axis, float tolerance) {
     int code = int(kept.a + 0.5);
     float keptDepth = texelFetch(DepthSampler, keptPixel, 0).r;
@@ -945,10 +966,12 @@ float halfWeight(vec4 kept, ivec2 keptPixel, vec3 position, vec3 normal, int axi
     }
     code -= 1;
     if (code >= LUMINEL_HALF_OWN_BLOCK_CODE) {
-        return LUMINEL_HALF_OWN_BLOCK;
+        return LUMINEL_HALF_WHOLE;
     }
-    int keptAxis = code & (LUMINEL_HALF_SHARE_CODE - 1);
-    return keptAxis == axis ? onPlane : 0.0;
+    if ((code & (LUMINEL_HALF_SHARE_CODE - 1)) != axis) {
+        return onPlane > 0.0 ? LUMINEL_HALF_WHOLE : 0.0;
+    }
+    return onPlane;
 }
 
 // A kept pixel's picture share, from its code.
@@ -1005,35 +1028,13 @@ bool keptCounts(ivec2 base, ivec2 odd, ivec2 keptSize, vec3 position, vec3 norma
 }
 #endif
 
-// A pixel's normal for putting it together at half the resolution, from its position's derivatives across its quad of
-// pixels, across and down, a face near a world axis taking that axis: no neighbour's depth is read. Unlike shade() it
-// asks the surface grid nothing, as an entity's face that near an axis changes no axis at LUMINEL_HALF_AXIS and the
-// plane test hardly. A quad straddling an edge gives a normal off both surfaces, whose kept pixels then lie off its
-// plane, so it is shaded whole; a quad with no normal at all fails the plane test and is shaded whole too.
-vec3 quadNormal(vec3 position, vec3 across, vec3 down, mat4 viewToWorld) {
-    vec3 normal = normalize(cross(across, down));
-    if (dot(normal, position) > 0.0) {
-        normal = -normal;
-    }
-    if ((Frame[1].z & LUMINEL_NORMALS_REBUILT) == 0) {
-        normal = luminelFaceNormal(normal, length(position) * screenSize().y / inverseProjection[1][1],
-            mat3(viewToWorld));
-    }
-    return normal;
-}
-
 // A pixel's finished colour, or in the second pass the light screened into it: a kept pixel's from its own texel, any
 // other's from the kept pixels round it on its own surface, each one's light shared out by its picture; its picture as
-// it is, left to the fill (fill), where none lies on its surface or one lies on a light's own block; let go where none
-// adds, or in the second pass where nothing was drawn since the depth's copy.
+// it is, left to the fill (fill), where none lies on its surface or one makes it shade whole (halfWeight); let go where
+// none adds, or in the second pass where nothing was drawn since the depth's copy.
 vec4 composite(ivec2 pixel, out bool fill) {
     fill = false;
-    // Every lane of the quad takes the derivatives before any leaves, as no helper lane takes them for one gone; a
-    // lane past the screen's edge reads the edge's depth.
-    float depth = texelFetch(DepthSampler, min(pixel, ivec2(screenSize()) - 1), 0).r;
-    vec3 position = viewPosition(pixel, depth);
-    vec3 across = dFdx(position);
-    vec3 down = dFdy(position);
+    float depth = texelFetch(DepthSampler, pixel, 0).r;
     if (depth == intBitsToFloat(Frame[1].x)) {
         discard;
     }
@@ -1042,14 +1043,16 @@ vec4 composite(ivec2 pixel, out bool fill) {
         discard;
     }
 #endif
-    mat4 viewToWorld = luminelViewToWorld();
-    vec3 normal = quadNormal(position, across, down, viewToWorld);
     ivec2 base = pixel / 2;
     ivec2 odd = pixel - base * 2;
     if (all(equal(odd, ivec2(0)))) {
         return keptColour(pixel, texelFetch(HalfLightSampler, base, 0));
     }
-    int axis = luminelAxisOf(mat3(viewToWorld) * normal);
+    vec3 position = viewPosition(pixel, depth);
+    mat4 viewToWorld = luminelViewToWorld();
+    bool facesAxis;
+    vec3 normal = shadingNormal(pixel, position, viewToWorld, LUMINEL_HALF_BLOCK_FACES, facesAxis);
+    int axis = luminelAxisOf(mat3(viewToWorld) * normal, facesAxis);
     float tolerance = LUMINEL_HALF_PLANE_LEAST + LUMINEL_HALF_PLANE_SHARE * length(position);
     ivec2 keptSize = textureSize(HalfLightSampler, 0);
 #ifdef TRANSLUCENT
@@ -1110,7 +1113,7 @@ void main() {
     int shareSteps = int(round(shaded.pictureShare * LUMINEL_HALF_SHARE_STEPS));
     float roundedShare = float(shareSteps) / LUMINEL_HALF_SHARE_STEPS;
     vec3 light = (finishedColour(shaded) - shaded.shown) / luminelHalfShare(shaded.shown, roundedShare);
-    int axis = luminelAxisOf(mat3(luminelViewToWorld()) * shaded.normal);
+    int axis = luminelAxisOf(mat3(luminelViewToWorld()) * shaded.normal, shaded.facesAxis);
     int ownBlock = 0;
     if (shaded.onLightsBlock) {
         ownBlock = LUMINEL_HALF_OWN_BLOCK_CODE;

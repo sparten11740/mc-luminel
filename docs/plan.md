@@ -1721,6 +1721,24 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   12.1, the strip room 2.2 to 2.5 against 6.3 to 6.8, the hall 2.6 against 7.1 to 7.3. So `AUTO` shades at half past two
   million pixels: 1920 by 1080 and 2560 by 1440 now at half, 1680 by 1050 and the dev window still at full.
 
+  The seam (29 November): the composite took a pixel's normal from its own quad of pixels, the full pass from the
+  shorter step to a neighbour either side (`normalAt`). The depth runs on unbroken across a seam where floor meets wall,
+  so there the shorter step often crosses it: the full pass shades the pixel beside the seam by a normal off both faces,
+  darker, or tilted a few degrees and still within 0.95 of the floor's axis. A quad lying wholly on the floor gave such
+  a pixel the floor's normal, and it took its kept floor pixels' light; a quad straddling the seam was shaded whole.
+  Quads alternating along the seam drew the sawtooth. Read back from a scratch build that painted each pixel's branch,
+  every pixel apart in the strip room lay on a seam and had taken kept pixels' light, half of them where the quad's
+  normal faced another axis than the full pass's, a quarter where it faced the floor's or a wall's and the full pass's
+  none (docs/checks.md, 29 November). Now the composite takes the normal the full pass shades by (`shadingNormal`, which
+  `shade()` calls too), a pixel shares light by a world axis only where that normal is taken wholly for it
+  (`luminelFaceShare` at 1, in place of `LUMINEL_HALF_AXIS`, 0.95), and a pixel with a kept pixel on its plane facing
+  another axis is shaded whole, as a seam runs between them and the kept pixels on its side would light it from one side
+  only. At 1920 by 1080 on 1.21.11 the strip room reads 0.026% apart against 0.211%, every other scene the same or less,
+  and 0.40% of its pixels are shaded whole against 0.05%. Weighed: without the seam rule, a normal facing none with a
+  neighbour off its plane left unshared instead (0.089%, the pixels beside the seam lit from one side); both (0.011%,
+  but 0.59% of the thin scene filled against 0.28%); the quad's normal with both, no neighbour read (0.013%, up to 1.3%
+  filled).
+
   The figures first given here (+0.35 to +0.58, +0.46 to +0.76, +0.88 to +1.23) were read 10 s after each change
   from the timer's average over its last 120 timed frames, a quarter of a second apart, so each still held 20 s of
   the frames before it. The picture is the earlier one's within 1 of 255 on every pixel of the four scenes, shot at

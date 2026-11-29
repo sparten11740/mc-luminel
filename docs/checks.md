@@ -4760,3 +4760,55 @@ So `AUTO` now shades at half past two million pixels (docs/plan.md 5): 1920 by 1
 window (1708 by 960) and 1680 by 1050 still at full. Not measured: Fabric and 26.x at 1920 by 1080; a GPU other than
 this Mac's, where coarse derivatives may add dots along edges (22 November); the picture on a monitor of 1920 by 1080
 pixels, as these were looked at on this Mac's display; the frame's time beyond the pass.
+
+## The seam at half the resolution, 29 Nov 2026
+
+At 1920 by 1080 the strip room read 0.211% of its pixels apart by more than 4 of 255 at half against full (28
+November), past the bar of 0.2%: a line one pixel wide along the seams of floor, walls and ceiling. Why, and the fix
+(docs/plan.md 5). 1.21.11 NeoForge, this Mac's OpenGL, vsync off and `maxFps` 260, each client alone behind the shared
+lock, the scenes of 28 November in a fresh flat world, shot as then: three frames at full and three at half, the ticks
+frozen, crops no wider than a screenshot.
+
+The screenshots are not the frame's own pixels: Blockpilot saves every one through the game's `resizeSubRectTo`, stb's
+Mitchell filter, even at its own width, so a pixel reads 16/18 of itself and 1/18 of each neighbour along each axis
+(0.79 of itself, 0.05 of each side neighbour, 0.003 of each corner), as a paint of fixed codes read back showed. Solving
+that filter's system row by row and column by column gives the codes back within 1. The readings below are on the
+screenshots as saved, as every reading before; on the pixels as drawn they run a little higher (the room's 0.211% is
+0.220%).
+
+Cause. A scratch build had the composite paint, for each pixel, the axis of the normal the full pass shades it by
+(within 0.95, as then), the axis of its quad's normal, whether a neighbour lies off its plane, and its branch. Every
+pixel apart in the room lay on a seam, and 4,284 of the 4,379 had taken their kept pixels' light. In 2,204 of those the
+quad's normal faced another axis than the full pass's: in 1,076 the floor's or a wall's where the full pass's faced
+none, its shorter step crossing the seam, as the depth runs on unbroken across it; in 700 another axis; in 428 none.
+Where the quad straddled the seam it faced none, its kept pixels lay off its plane, and it was shaded whole as at full,
+so the line alternated. A model of the room's depth ray-cast at the window, with the shader's normals, gave the same
+fill share, 0.053%, and put 74% of the pixels apart within a pixel of one whose full-pass normal faced off its own face.
+
+Candidates, each held by a switch of a scratch build in one client, half against full (the frame's share apart by
+more than 4, the worst crop's in brackets, and the share of the frame left to the fill). A: the full pass's normal,
+sharing by an axis only where it is taken wholly for one, and a normal facing none with a neighbour off its plane
+left unshared. B, the fix: the full pass's normal, the same axes, and the seam rule. C: B with A's unshared normals.
+D: the quad's normal with C's rules.
+
+| Scene | before | A | B, the fix | C | D |
+|---|---|---|---|---|---|
+| room | 0.211% (0.247%), 0.05% | 0.089% (0.091%), 0.10% | 0.026% (0.026%), 0.40% | 0.011% (0.011%), 0.43% | 0.013% (0.014%), 0.48% |
+| room, 3400 by 1964 | 0.113% (0.126%), 0.03% | 0.046% (0.050%), 0.04% | 0.013% (0.014%), 0.24% | 0.009% (0.011%), 0.24% | 0.009% (0.011%), 0.27% |
+| thin | 0.067% (0.081%), 0.70% | 0.008% (0.010%), 0.25% | 0.009% (0.013%), 0.28% | 0.005% (0.007%), 0.59% | 0.009% (0.013%), 1.31% |
+| hall | 0.031% (0.032%), 0.04% | 0.003% (0.006%) | 0.000% (0.000%), 0.20% | 0.000% (0.000%), 0.22% | 0.000% (0.000%), 0.27% |
+| window | 0.049% (0.051%), 0.13% | 0.017% (0.021%) | 0.003% (0.003%), 0.12% | 0.002% (0.002%), 0.12% | 0.001% (0.002%), 0.30% |
+| graze | 0.043% (0.082%), 0.01% | 0.044% (0.084%), 0.01% | 0.035% (0.066%), 0.07% | 0.035% (0.065%), 0.07% | 0.034% (0.064%), 0.08% |
+| mixed | 0.032% (0.037%), 0.20% | 0.009% (0.009%) | 0.001% (0.001%), 0.42% | 0.001% (0.001%), 0.44% | 0.001% (0.001%), 0.64% |
+| stairs | 0.084% (0.102%), 0.07% | 0.021% (0.024%), 0.18% | 0.018% (0.024%), 0.36% | 0.018% (0.024%), 0.40% | 0.017% (0.023%), 0.53% |
+| pad | 0 (0), 0.02% | 0 (0), 0.01% | 0 (0), 0.02% | 0 (0), 0.05% | 0 (0), 0.05% |
+
+At 1920 by 1080 unless named; A's fill is left out where translucents in view spoilt its paint. A left the pixels
+beside a seam taking only the kept pixels on their side, which a strip lying on the floor half a block off the wall
+lights steeply (a floor pixel read 194 against 186 at full), and a pixel whose normal faced none taking a kept pixel
+at the seam facing none with another normal. In both a kept pixel on the pixel's plane faced another axis: shading
+such a pixel whole is the seam rule. What B leaves in the room is dots along the seams; its fill share there, 0.40%,
+is the most of any scene.
+
+Not yet measured here: 1.21.1, the fix's own build against the scratch build's switch, the pass's cost and the play
+checks.
