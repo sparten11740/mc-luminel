@@ -4377,3 +4377,56 @@ on 1.21.1 NeoForge with Sable `stand-in-keyed`, `stand-in-replaced`, `stand-in-h
 the second on the commit. `stand-in-relit`, its lamp switched on a tick to three after its strip, read at most 3.2 over
 on 1.21.11 and 3.3 on 1.21.1. The consumer's plain path, smooth,
 was not reproduced: by index and by handle the script's strip flashed as by key.
+
+## Textures in step with the terrain, 29 Nov 2026
+
+f31f4ccd took every change of light and of a block a frame later. The game light textures and the stand-ins now take
+a change as the terrain shows it (docs/plan.md 5, `render/TerrainShown`). `stand-in-keyed` now lays its switch-dark
+across the section border along x nearest the pad, reads the floor half a block either side of it, and fails a frame
+more than STILL under dark as well as over lit. A take-over step follows: a light block placed just past the piece's
+east end and the piece passed by key into the second group, lengthened over it, in one call. Its rounds alternate
+plain and with the piece's blocks rebuilt and told of as changed, their states kept, each frame bounded by the run
+settled before and after. The table gives each step's worst frame in luma; before is 95dcb56d (f31f4ccd's code, this
+check), after is 312137c6. Each cell gives the switch-dark's worst frame over lit (negative: none over) / under dark,
+then the take-over's worst over / under.
+
+| Node and setting | before | after |
+|---|---|---|
+| 1.21.11 NeoForge | 2.4 to 3.5 / 0.0; take-over 1.8 / 1.4 | -1.9 to -2.8 / 0.0; 1.5 / 1.5 |
+| 1.21.11 NeoForge, Fully Blocking | -36.0 to -36.9 / 19.2 to 19.9; 3.8 / 1.2 | -35.4 to -36.4 / 0.0; 0.7 / 1.2 |
+| 1.21.11 NeoForge, Semi Blocking, the player's flag | -35.8 to -36.7 / 19.3 to 19.6; 2.8 / 1.2 | not played |
+| 1.21.11 NeoForge, 11 busy threads on 10 cores | 2.9 to 6.0 / 0.0; 1.5 / 1.4 | -3.7 to -6.9 / 0.0; 1.8 / 1.5 |
+| 1.21.11 NeoForge, Sodium 0.8.14 | 2.4 to 4.3 / 0.0; 0.7 / 1.7 | -2.3 to -3.3 / 0.0; 1.8 / 2.1 |
+| 1.21.11 NeoForge, Sodium, busy threads | not played | -1.9 to -3.3 / 0.0; 1.4 / 1.4 |
+| 26.3 NeoForge | 67.6 to 70.3 / 0.0; 1.4 / 3.5 | -1.6 to -2.7 / 0.0; 1.3 / 2.2 |
+| 26.3 NeoForge, Fully Blocking | not played | -2.3 to -2.9 / 0.0; 1.5 / 1.4 |
+| 1.21.1 NeoForge with Sable | not played (interrupted) | -2.1 to -3.2 / 0.0; 0.9 / 1.5 |
+
+On 26.3 before, the strip flashed on the second frame after the switch, the beside spot at 178 to 180 against 110 lit:
+26.x begins and uploads a frame's builds once the frame is drawn, so the textures still led the terrain by a frame.
+Under Semi and Fully Blocking before, the first frame dipped to 44 against 64 dark: the game built the sections at once
+and drew them dark, while the textures kept the lamps' light a frame and the fading strip took it out of a picture
+that no longer held it.
+
+Two steps found on the way. With b842e163 alone, its textures in step, 26.3 still read 7.8 to 11.3 over lit on the
+second frame, the strip faded to 0.83 while the picture still showed the lamps. 1.21.11 read 3.0 to 4.9 on the first
+frame and 1.21.1 with Sable up to 6.5, at a fade of 0.93: the fading light gave back its share of the lamps' warmer,
+brighter light. 312137c6 has a light taken over whole whose blocks are all going out take their light out whole until
+the terrain shows them out. In the table after, no frame of any setting passes lit, and the frames while the picture
+still shows the lamps read 104 to 108 against 110.
+
+The take-over did not reproduce the consumer's dip on 1.21.11 or 1.21.1 before. Placed or rewritten, every round on
+95dcb56d stayed within 1.8 over and 1.4 under, the placed block stood in for from its first frame. On 26.3 before it
+dipped 3.0 to 3.5 under, the textures leading; after, 2.2 at most. The run settled before and after differ by at most
+1.6 at the spots beside the border, as the block lies 3.5 blocks from them. Neither switch-dark nor take-over opened a
+gap at the border: west and east of it read within 0.3 of each other on every frame shown, before and after.
+
+`stand-in-relit` held in every after-run: 4.0 over at most on 1.21.11, 1.8 on 26.3 (3.7 under Fully Blocking), 2.0
+on 1.21.1 with Sable, 3.8 under Sodium, 2.4 under Fully Blocking and 3.3 under busy threads. luminel:status's `terrain` read "as shown" on the
+NeoForge nodes, the hook applied, and "a frame later, no swap seen" under Sodium. Sodium under busy threads was no
+worse than the game's own renderer under them: its builds still landed within the frame the fallback waits, so no
+hook on Sodium's own swap was built.
+
+Not played in the turn, interrupted by input at the machine or not reached: Semi Blocking after on every node; 26.3
+under busy threads; 1.21.1 with Sable before, and after under Semi and Fully Blocking and busy threads; and
+`stand-in-replaced`, `stand-in-handover`, `stand-in-jump`, `level-change` and `quiet` after.

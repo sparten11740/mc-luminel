@@ -1071,24 +1071,38 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   the chunk, as a cluster worked out before it would lose none of its light and wait half a second to be again; and a
   cluster worked out while a chunk its light reaches lacked its light is worked out again, unrested, as that comes,
   and meanwhile keeps, in each such chunk it had the light of before, the light it showed there, so that chunk's light
-  is lowered from the frame the first grid holds it (since 24 November). A block a light lies in changing has the
-  blocks looked at again in the next frame, and a cluster worked out while the engine held less light at its own
-  blocks than they give off is worked out again, unrested, as the light round it changes (since 27 November): a lamp
-  a mod switches on, its light placed standing in just before its block's state reaches the client, gave off no light
-  as its blocks were looked at, so the light was drawn over the lamp's own light until half a second had passed since
-  that look (a white strip over five light blocks of level 12, placed a tick to three before them: up to 18 luma over
-  both its blocks' light alone and itself settled for 19 to 32 frames). Both textures take a section's change of light,
-  and the stand-ins a change of a block a light lies in, a frame later, from the frame the game's terrain shows it
-  (since 29 November): the light engine changes a section's light as a frame starts and the game builds the section
-  again from it on its workers, showing it from the next frame, so a lamp switched off in the tick its light standing
-  in was taken away had both textures and the stand-ins without it a frame before the picture was, and the light,
-  fading, was drawn over the lamp's light still on screen, none of it taken out (a red strip over five light blocks of
-  level 12: +68 to +73 luma over itself settled for that frame, by key and by index alike). Where the game builds a
-  section the player changed at once (`prioritizeChunkUpdates`), the textures take its light a frame after the
-  picture, and a section a busy worker builds late shows after them. Until that work, the sections whose light
-  came round through the missing chunk are lowered too little, and a chunk changed while it was gone keeps its old
-  light: a frame or three. A cluster whose blocks go out of range, the camera taken away, is kept with its light and
-  how long its blocks had been
+  is lowered from the frame the first grid holds it (since 24 November). Until that work, the sections whose light came
+  round through the missing chunk are lowered too little, and a chunk changed while it was gone keeps its old light: a
+  frame or three. A block a light lies in changing has the blocks looked at again as soon as the terrain shows it, and a
+  cluster worked out while the engine held less light at its own blocks than they give off is worked out again,
+  unrested, as the light round it changes (since 27 November): a lamp a mod switches on, its light placed standing in
+  just before its block's state reaches the client, gave off no light as its blocks were looked at, so the light was
+  drawn over the lamp's own light until half a second had passed since that look (a white strip over five light blocks
+  of level 12, placed a tick to three before them: up to 18 luma over both its blocks' light alone and itself settled
+  for 19 to 32 frames). Both textures take a section's change of light, and the stand-ins a change of a block, as the
+  game's terrain shows it (`render/TerrainShown`, since 29 November): the game builds a changed section again, on its
+  workers or at once (`prioritizeChunkUpdates`), and draws the new mesh from the frame it swaps it in, before that
+  frame's terrain is drawn up to 26.1 and after it from 26.2, which begins and uploads a frame's builds once the frame
+  is drawn; and a change shows on the faces of its own section and of those round it. Each tree's `RenderSectionMixin`
+  hands over each build begun (`createCompileTask`) and each mesh swapped in (`setCompiled`, `setSectionMesh`), on
+  whichever thread; each change is stamped with a count each build begun carries and is taken once no section within one
+  of its own has a build in hand begun after it, and the game has begun its builds since or two frames have passed, as
+  for a section out of sight; a build in hand is waited for a second at most. Each change of a section is taken by
+  itself, so a section changed again is read again as each build shows. The stand-ins look at a changed block by its
+  state before until the terrain shows it, and a light taken over whole whose blocks are all going out takes their light
+  out whole, its fade marked whole, until then (`LightBlocks.KEPT_WHOLE`). While no swap is seen, under a renderer
+  replacing the game's (Sodium, whose deferred builds land a frame later) or should the mixin no longer apply, a change
+  is taken a frame later, as from f31f4ccd. Taken at once, before f31f4ccd, a lamp switched off in the tick its light
+  standing in was taken away had both textures and the stand-ins without it a frame before the picture was, and the
+  light, fading, was drawn over the lamp's light still on screen, none of it taken out (a red strip over five light
+  blocks of level 12: +68 to +73 luma over itself settled for that frame, by key and by index alike); taken a frame
+  later, 26.3 still did so a frame later (+68 to +70), and 26.3 and 1.21.11 read the fading light's leftover share of
+  the lamp's light over it while the picture still showed it (+8 to +11 on 26.3's second frame, +3 to +5 on 1.21.11's
+  first). Known limits: the grids read the light as it is, so a change noted after a build began shows as soon as an
+  earlier change of its section does, at most a build early; a build cancelled by a newer one whose mesh 26.x swaps in
+  anyway lets the newer one's change be taken a frame early; a section out of sight whose change was taken is drawn with
+  its old mesh as it comes into sight until it is built again, as with the frame's lag before. A cluster whose blocks go
+  out of range, the camera taken away, is kept with its light and how long its blocks had been
   taken over, for half a minute and, the nearest the camera first, up to 256 blocks in all; back in range its blocks
   are taken over as far as they were from the frame it is back, rather than worked out anew and taken over afresh:
   where the second texture holds its sections they are taken over, and where it does not yet, both textures hold the
