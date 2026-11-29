@@ -4430,3 +4430,124 @@ hook on Sodium's own swap was built.
 Not played in the turn, interrupted by input at the machine or not reached: Semi Blocking after on every node; 26.3
 under busy threads; 1.21.1 with Sable before, and after under Semi and Fully Blocking and busy threads; and
 `stand-in-replaced`, `stand-in-handover`, `stand-in-jump`, `level-change` and `quiet` after.
+
+## A stand-in pixel's surface worked out once, 28 Nov 2026
+
+What a crowd of small lights standing in costs the stand-in shader, and what of it goes to the bit (docs/plan.md 5, "A
+stand-in pixel works its surface out once where every light shows on it alike"). The floor of loose strips (25
+November) and the scenes of 26 November, profiled as those were: scratch include files, each with one part of the
+light shader changed, copied over the dev client's resources and loaded again in turn (`luminel:packs reload`), each
+reading 32 s untimed, the status, 22 s of timed frames, the status again, a reading of origin/main's own files
+(45dfd846) between every two or three, 1.21.11 NeoForge at the dev window (1708 by 960, shaded at full), this Mac's
+OpenGL, vsync off and `maxFps` 260, each client alone behind the shared lock. The pass, ms, and against origin/main's
+readings either side:
+
+| Left out | floor, reach 6 | at reach 12 |
+|---|---|---|
+| none, origin/main | 9.32 to 9.64 | 22.22 to 22.52 |
+| every light shaded as not standing in | 5.95 (0.62) | 13.28 (0.60) |
+| the reach sums | 7.72 (0.80) | 17.54 (0.79) |
+| the reach sums' arithmetic kept, their seven totals folded into one | 8.73 (0.91) | 20.32 (0.91) |
+| the colour of a light standing in and its direct sum | 8.89 (0.93) | 19.68 (0.88) |
+| the colour of a light standing in | 8.61 (0.90) | 20.13 (0.90) |
+| the direct sum | 9.96 (1.04) | 21.90 (0.98) |
+| the look for a light's own block | 8.83 (0.93) | 21.01 (0.94) |
+| every light's shading, its falloff and closed form | 8.70 (0.92) | 19.95 (0.90) |
+| the provenance's exp2 and how far the light is seen | 9.45 (0.99) | 21.85 (0.98) |
+| the reach sums' likeness to the game light | 9.56 (1.00) | 22.12 (0.99) |
+| what the surface is worked out from, the surface worked out once before the walk | 8.47, 8.51 (0.88, 0.89) | 19.68 (0.885) |
+
+The walk's arithmetic is not what costs: every light's whole shading takes a twelfth, while the reach sums' seven
+running totals, folded into one with their arithmetic kept, give back half of what the sums cost, and the direct
+sum's three left out read dearer: this Mac's GPU keeps fewer pixels at work at once the more a pixel holds through its
+walk of the lights. The most the shader held there for little was what a light's surface is worked out from
+(`luminelSurface`: the pixel's scene, the grid's light for no light and its block's own colour), kept so that a light
+hanging in other light could work its surface out again. Left out, the surface worked out once before the walk: the
+floor 0.88 to 0.89 at both reaches, the half-hour scene's hall 5.92 to 5.26 ms (0.89), the strip room 5.29 to 4.73
+(0.895) and the rows at reach 6 2.51 to 2.21 (0.88).
+
+Ways of keeping one shader for every frame, each exact, each against origin/main's readings either side (floor, reach
+6 unless named):
+
+| Tried | pass | against |
+|---|---|---|
+| the surface worked out once, its inputs kept live past the walk | 9.32 | 0.97 |
+| the surface worked out again in the walk, from the textures, where a light's own light can change it | 9.79; reach 12 22.56 | 1.02; 1.01 |
+| that, and the game light's grids read again after the walk instead of kept | 10.92; 23.78 | 1.14; 1.07 |
+| that, and the scene and fog read again after the walk | 9.82; 22.76 | 1.02; 1.02 |
+| the game light's grids read again after the walk alone | 10.70; 23.65 | 1.11; 1.06 |
+| the inputs kept in an array indexed by a value the compiler cannot know, which it might leave in memory | 9.79; hall 6.11, room 5.51, rows 2.66 | 1.02; 1.03, 1.04, 1.06 |
+| the block's own colour read before the walk, the surface worked out in it as before | 9.73 | 1.01 |
+| that, and the first light's surface worked out before the walk | 9.70 | 1.01 |
+| a light's hue and likeness to the game light worked out once for its colour and its reach sums | 9.37 to 9.41; 21.74 | 0.98; 0.98 |
+
+So the surface's inputs cost as much as kept live past the walk as through it (0.97), and any code working the
+surface out inside the walk costs as much as it spares: a frame whose lights cannot show on a surface apart needs a
+shader without that code. A light's own light changes its surface only past 40 blocks, where the grid's light gives way
+to the light it hangs in, and aboard a ship, whose light is its own; nearer, `luminelGameLightUnder` adds the light it
+hangs in times 1 less the grid's weight, 0, to the grid's light. Such a frame is drawn by the stand-in shader working the
+surface out once; any other, and one in which a light standing in fades, by its per-light variant. The hue worked out
+once (the last row) keeps the arithmetic as it was, a fortieth off, but was not proven to the bit nor landed.
+
+Picture. Within one client of the branch whose build (not kept) zeroed the game lightmap's block-light flicker each
+tick, origin/main's include files against the branch's, each loaded again in turn, the game held by `tick freeze`,
+three frames each twice over, each read in halves narrower than the screenshot so none is scaled, at full and half the
+resolution, 1.21.11 NeoForge at the dev window, the frames 1708 by 960: the floor at reach 6 and 12, the rows, the
+strip room and the hall over their light blocks, drawn by the stand-in shader working the surface out once, and the
+wide mixed pad (256 points of `luminel:grid 256 4 8` from 20 up with four strips standing in), whose grid reaches past
+40 blocks in light other than the strips', drawn by the per-light variant: none of 1,639,680 pixels apart in any,
+99.7 to 100% of them still. With every frame held to the per-light variant (`luminel:surfaces each`) the floor at
+reach 6, the hall and the mixed pad likewise, none apart.
+
+Timings: in one client of the branch each node, origin/main's include files (45dfd846) and the branch's loaded in turn
+for each scene, in the order origin/main, branch, branch, origin/main at the dev window (1708 by 960, shaded at full)
+and branch, origin/main, origin/main, branch at 3400 by 1964, where half the resolution is drawn, each placed afresh,
+32 s untimed, then 22 s of timed frames, the client alone behind the shared lock, this Mac's OpenGL, vsync off and
+`maxFps` 260. In the branch's client a frame of these scenes takes the stand-in shader's pipeline, which with
+origin/main's include files is origin/main's shader. The pass, ms, and the branch against origin/main:
+
+| 1.21.11 NeoForge | origin/main | branch | against | frames a second |
+|---|---|---|---|---|
+| 1708 by 960, floor, reach 6 | 9.62, 9.60 | 8.48, 8.45 | 0.88 | 104, 117 |
+| 1708 by 960, floor, reach 12 | 22.34, 22.30 | 19.81, 19.70 | 0.89 | 45, 51 |
+| 1708 by 960, rows, reach 6 | 2.49, 2.50 | 2.17, 2.20 | 0.87 | 382, 432 |
+| 1708 by 960, strip room | 5.33, 5.32 | 4.78, 4.75 | 0.90 | 180, 199 |
+| 1708 by 960, hall | 5.96, 5.97 | 5.29, 5.29 | 0.89 | 154, 172 |
+| 3400 by 1964, floor, reach 6 | 11.17, 11.13 | 10.10, 10.15 | 0.91 | 82, 90 |
+| 3400 by 1964, floor, reach 12 | 24.05, 24.11 | 21.72, 21.68 | 0.90 | 39, 44 |
+| 3400 by 1964, rows, reach 6 | 3.50, 3.51 | 3.18, 3.15 | 0.90 | 220, 236 |
+| 3400 by 1964, strip room | 6.73, 6.72 | 6.18, 6.18 | 0.92 | 126, 135 |
+| 3400 by 1964, hall | 7.48, 7.49 | 6.89, 6.93 | 0.92 | 109, 116 |
+
+| 1.21.1 NeoForge | origin/main | branch | against | frames a second |
+|---|---|---|---|---|
+| 1708 by 960, floor, reach 6 | 9.66, 9.68 | 8.59, 8.60 | 0.89 | 100, 112 |
+| 1708 by 960, floor, reach 12 | 23.17, 23.11 | 20.44, 20.50 | 0.89 | 42, 48 |
+| 1708 by 960, rows, reach 6 | 2.41, 2.42 | 2.12, 2.12 | 0.88 | 390, 439 |
+| 1708 by 960, strip room | 5.10, 5.09 | 4.53, 4.50 | 0.89 | 182, 204 |
+| 1708 by 960, hall | 5.77, 5.79 | 5.22, 5.22 | 0.90 | 150, 166 |
+| 3400 by 1964, floor, reach 6 | 11.31, 11.31 | 10.13, 10.32 | 0.90 | 81, 90 |
+| 3400 by 1964, floor, reach 12 | 25.26, 25.25 | 22.69, 22.50 | 0.89 | 38, 42 |
+| 3400 by 1964, rows, reach 6 | 3.32, 3.32 | 2.97, 2.98 | 0.90 | 238, 259 |
+| 3400 by 1964, strip room | 6.52, 6.53 | 5.91, 5.92 | 0.91 | 130, 142 |
+| 3400 by 1964, hall | 7.33, 7.33 | 6.72, 6.77 | 0.92 | 105, 112 |
+
+So a ninth off the pass at the dev window on both trees and a tenth to a twelfth at 3400 by 1964, where a quarter of
+the pixels is shaded, every scene, every pair of readings.
+
+Played on the branch, 1.21.11 NeoForge: `surfaces`, every `stand-in` check, `dim-room`, `own-glow`, `hall`,
+`gradient-stands-in`, `wall-gradient`, `moon-gate`, `sky-path`, `z-bins`, `texels`, `glass-stand-in`, `colours`,
+`owners-room`, `strip-room` and `quiet`: every one held (101 readings, `surfaces` and `texels` in a second run after a
+name the shared reading left behind was put right). `surfaces`: none of 655,872 pixels apart in any of its four
+readings, every pixel still, the per-light variant and the stand-in shader each named by the status. 1.21.1 NeoForge
+with Sable, its Veil reading every shader: the same checks, all held but one reading of `stand-in-handover` of 100: in
+its third round one frame of 43 settled was drawn by a shader other than the stand-in shader, which the check did not
+then name; played again, now naming any such shader, it held, none amiss in any round. Its one light standing in hangs
+near the camera aboard no ship, so no frame of it can take the per-light variant. `surfaces` held there too, none of
+655,872 pixels apart, the log holding nothing against the shaders of Veil's or Luminel's own.
+
+Not measured: the GPU's time anywhere but this Mac's, where what a pixel keeps through its walk may cost more or less;
+26.x and Fabric, timed or played; a frame drawn by the per-light variant timed (it is the stand-in shader as it was);
+the proof to the bit on 1.21.1 against origin/main's include files, which `surfaces` stands in for within one build;
+a pixel past 40 blocks lit by lights hanging in different light, which a frame draws by the per-light variant, proved
+only by the mixed pad's frames as a whole.
