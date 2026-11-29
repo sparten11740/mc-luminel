@@ -116,6 +116,14 @@ final class ScriptLights {
         return count;
     }
 
+    /** Clears that one of the two groups given their lights at once, as a mod switching them off does; how many. */
+    int clear(String setGroup) {
+        int count = setLights.get(setGroup).size();
+        setLights.get(setGroup).clear();
+        setGroups.get(setGroup).clear();
+        return count;
+    }
+
     /** Eases the colour and intensity of the lights between ticks, as groups do unless told not to, or not. */
     void smooth(boolean on) {
         group().smooth(on);

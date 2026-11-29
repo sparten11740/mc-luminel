@@ -2,8 +2,8 @@
 // away from a wall, dim along a wall they graze, in a dim room, over a glowing block's own faces, beside text the
 // game draws full-bright, the hue of the nearest light's blocks where their game light is left, a hall's floor out to
 // where that light ends, a strip whose colour runs from one end to the other, on the pad and on a wall, a strip read
-// every tick once the camera is back from a jump, and one passed between groups by key; and the sky path drawing a
-// moonlit frame with no light standing in as the stand-in shader did.
+// every tick once the camera is back from a jump, and one passed between groups by key and switched dark with its
+// blocks; and the sky path drawing a moonlit frame with no light standing in as the stand-in shader did.
 import { must, mustAll, REPLY_SECONDS, send } from "../blockpilot.mjs";
 import {
   buildRoom, CAMERA_HEIGHT, change, channels, EASED_WITHIN, FACE_CAMERA_HIGH, faceTheWall, FADE_BETWEEN, FADE_GONE_BY,
@@ -299,6 +299,15 @@ const KEYED_REST_NORTH = 3;
 const KEYED_ROUNDS = 4;
 const KEYED_ORDER_ROUNDS = 2;
 const KEYED_READ = "20t";
+// Then switched dark as a mod switches a run off: the piece alone in the first group, its blocks set to air on the
+// client and the group cleared in one call, so many times each way, the spots read every frame for so many ticks; no
+// frame may pass the strip settled by more than STILL in luma, and by key the spots reach the dark, within STILL, no
+// later than so many ticks after they do by index.
+const DARK_ROUNDS = 3;
+const DARK_READ_TICKS = 20;
+const DARK_SLACK_TICKS = 1;
+// The first frames of each round the report shows.
+const DARK_WATCHED = 8;
 // The walk in: a run of light blocks along x through the pad's centre, so many pieces of strip so long standing in for
 // them, the floor beside it white for so far each side of the centre and so far north and south; the camera walking
 // toward the run's east end from so far past it, outside the grids' window, to so far past it, so high, so far a tick,
@@ -1499,7 +1508,8 @@ function checkStandInReplaced(node, start) {
  * A light standing in passed from one group to another in a tick by key, as a mod passes a piece of a run between the
  * runs that hold it: the spots past the piece's end, beside it and beside the other group's own strip, read every
  * frame, stay within STILL in luma of the two settled, each pass either way. Passed by index, the other group listing
- * its own strip after it, the lights move and cross, and some frame strays further: the scene's control.
+ * its own strip after it, the lights move and cross, and some frame strays further: the scene's control. Then switched
+ * dark with its blocks in a tick, its group cleared (switchDark), by key and by index alike.
  */
 function checkStandInKeyed(node, start) {
   const centre = layPad(node, start);
@@ -1540,10 +1550,63 @@ function checkStandInKeyed(node, start) {
     expect(keyed.passes.every((pass) => pass.off === 0) && ordered.passes.some((pass) => pass.off > 0),
       "a light standing in passed between groups in a tick by key reads as one settled, frame by frame, where passed"
         + " by index the lights cross", `by key: ${told(keyed)}; by index: ${told(ordered)}`);
+    send(node, "?luminel:light clear");
+    fillBlocks(node, rest.cells, "air");
+    const darkByKey = switchDark(node, piece, spots, "key");
+    const darkByIndex = switchDark(node, piece, spots, "order");
+    const slowest = (rounds) => Math.max(...rounds.map((round) => round.darkBy));
+    expect([...darkByKey, ...darkByIndex].every((round) => round.over <= STILL)
+      && slowest(darkByKey) <= slowest(darkByIndex) + DARK_SLACK_TICKS, "a light standing in switched dark with its"
+      + " blocks in a tick, its group cleared, never reads brighter than settled, frame by frame, and is dark as soon"
+      + " by key as by index", `by key: ${toldDark(darkByKey)}; by index: ${toldDark(darkByIndex)}`);
   } finally {
     send(node, "?luminel:light clear; ?luminel:groups key");
     send(node, `?server fill ${piece.cells} minecraft:air; ?server fill ${rest.cells} minecraft:air`);
   }
+}
+
+/**
+ * A strip standing in switched dark as a mod switches a run off, DARK_ROUNDS times, given in the first of the script's
+ * two groups by key or by index ({@code way}): its blocks set to air on the client and its group cleared in one call,
+ * the spots read every frame for DARK_READ_TICKS. Each round: how far a frame passed the strip settled, in luma; the
+ * tick from which every frame lies within STILL of the dark; and luminel:watch's frames for the strip (its fade, its
+ * blocks, whether the second texture was handed over before it and the shader before it).
+ */
+function switchDark(node, piece, spots, way) {
+  const parts = Object.entries(spots).map(([name, at]) => `${name}=@${pos(over(at, SURFACE))}`).join(" ");
+  const corners = piece.cells.split(" ");
+  const span = `${corners.slice(0, 3).join(",")} ${corners.slice(3).join(",")}`;
+  const read = (steps) => mustAll(node, `${steps}; flicker ${DARK_READ_TICKS}t ${parts} r=${SPOT}`);
+  const mean = (rows, spot) => rows.reduce((sum, row) => sum + row[spot], 0) / rows.length;
+  const means = (rows) => Object.fromEntries(Object.keys(spots).map((spot) => [spot, mean(rows, spot)]));
+  const rounds = [];
+  must(node, `luminel:groups ${way}`);
+  for (let round = 0; round < DARK_ROUNDS; round++) {
+    fillBlocks(node, piece.cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
+    const lit = means(read(`luminel:light add piece ${piece.ends} colour=${JUMP_COLOUR} reach=${STRIP_BLOCK_LIGHT} `
+      + `facing=0,1,0 standin=on group=a; wait ${STAND_IN_SETTLE}`).at(-1).rows);
+    const replies = read(`wait ${round + 1}t; luminel:watch start ${pos(piece.first)}; luminel:light clear ${span} `
+      + "group=a");
+    const watched = must(node, "luminel:watch stop").rows ?? [];
+    const rows = replies.at(-1).rows;
+    const dark = means(read(`server fill ${piece.cells} minecraft:air; wait ${STAND_IN_SETTLE}`).at(-1).rows);
+    const over = Math.max(...rows.flatMap((row) => Object.keys(spots).map((spot) => row[spot] - lit[spot])));
+    const lastOff = rows.findLastIndex((row) => Object.keys(spots).some((spot) => row[spot] > dark[spot] + STILL));
+    rounds.push({ lit, dark, over, darkBy: (lastOff + 1) * DARK_READ_TICKS / rows.length, frames: rows.length,
+      beside: rows.map((row) => row.beside), watched });
+  }
+  return rounds;
+}
+
+/** What switchDark's rounds read, for the check's report. */
+function toldDark(rounds) {
+  const shown = (value) => value.toFixed(1);
+  return rounds.map((round) => `lit ${shown(round.lit.beside)} beside, dark ${shown(round.dark.beside)}, at most `
+    + `${shown(round.over)} over lit and dark from tick ${shown(round.darkBy)} of ${round.frames} frames; beside `
+    + round.beside.slice(0, DARK_WATCHED).map(shown).join(" ") + "; watched "
+    + round.watched.slice(0, DARK_WATCHED).map((frame) => `${frame.tick}:${Number(frame.fade).toFixed(2)}/`
+      + `${frame.stands_in}/${frame.grids.endsWith(" handed") ? "handed" : "unhanded"}/${frame.shader}`).join(" "))
+    .join("; ");
 }
 
 /**
@@ -1746,7 +1809,8 @@ export const CHECKS = [
       + " replaced by one of another colour eases from the first's colour to its own over the tick" },
   { name: "stand-in-keyed", needs: ["drawing", "stand-ins"], run: checkStandInKeyed,
     about: "a light standing in passed between groups in a tick by key reads as one settled, frame by frame, where"
-      + " passed by index into a group listing another light after it the lights cross" },
+      + " passed by index into a group listing another light after it the lights cross; switched dark with its blocks"
+      + " in a tick, by key or by index, it never reads brighter than settled" },
   { name: "moon-gate", needs: ["drawing", "stand-ins"], run: checkMoonGate,
     about: "walked out of a box shutting the sky from the game light's window, the sky's yield starts with no lit spot"
       + " changing at once, and every frame outside yields alike" },

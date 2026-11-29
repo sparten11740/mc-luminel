@@ -34,6 +34,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Stream;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 //? if <26.3 {
@@ -88,6 +91,8 @@ public final class PlayTestCommands {
     /** The words that light the lamps on Create's contraptions, or ask where a place of one is in the world. */
     private static final String LAMPS = "lamps";
     private static final String WORLD = "world";
+    /** How the client level takes a block's change from the server: updating all and keeping the shape it knows. */
+    private static final int SERVER_BLOCK_CHANGE = Block.UPDATE_ALL | Block.UPDATE_KNOWN_SHAPE;
 
     private final LuminelClient client;
     private final ScriptLights lights = new ScriptLights();
@@ -197,7 +202,8 @@ public final class PlayTestCommands {
             .form(form -> form.keyword("op", "add", "move").arg("name", ArgType.WORD).arg("at", ArgType.POSITION)
                 .optionalArg("to", ArgType.POSITION))
             .form(form -> form.keyword("op", "remove").arg("name", ArgType.WORD))
-            .form(form -> form.keyword("op", "clear"))
+            .form(form -> form.keyword("op", "clear")
+                .optional(blocks -> blocks.arg("at", ArgType.POSITION).arg("to", ArgType.POSITION)))
             .option("colour", "a name (" + String.join(", ", Colours.names()) + ") or rrggbb; white unless given")
             .option("endcolour", "a segment's colour at <to>, a name or rrggbb, its colour running from <at>'s; the"
                 + " same as colour unless given")
@@ -214,10 +220,13 @@ public final class PlayTestCommands {
                 + " unless given")
             .option("group", "a or b: places it in that one of the script's two groups given their lights at once, as"
                 + " luminel:groups says, passing it from the other in the same tick, which sets its lights first; one"
-                + " by one with a handle unless given, but moved in the group it is in")
+                + " by one with a handle unless given, but moved in the group it is in; with clear, clears that group"
+                + " alone")
             .help("places a light by a name of the script's (a point at <at>, a segment from <at> to <to>, or a spot at"
                 + " <at> given an aim or a cone), sets the one placed by it already, moves it keeping what is not"
-                + " given, or takes it away; clear takes every light of the script's away")
+                + " given, or takes it away; clear takes every light of the script's away, given <at> and <to> first"
+                + " setting the client's blocks between them to air in the same call, as a lamp switched off reaches"
+                + " the client with its mod's lights taken away")
             .field("group", "the group given its lights at once that holds it, a or b, where one does")
             .field("name", "the light's name")
             .field("kind", "point, segment or spot")
@@ -620,8 +629,29 @@ public final class PlayTestCommands {
             case "move" -> place(name, lightOf(context, args, placed(name)),
                 in == null ? lights.setGroupOf(name) : in);
             case "remove" -> remove(name);
-            default -> Result.ok(new Fields().put("cleared", lights.clear()).put("count", 0));
+            default -> clear(context, args, in);
         };
+    }
+
+    /**
+     * What luminel:light clear answers: every script light taken away, or that group's; given two corners, the client
+     * level's blocks between them set to air first, as a lamp switched off reaches it from the server.
+     */
+    private Result clear(CommandContext context, Args args, String in) throws CommandException {
+        if (args.has("at")) {
+            unlight(context.resolve(args.position("at")), context.resolve(args.position("to")));
+        }
+        int cleared = in == null ? lights.clear() : lights.clear(in);
+        return Result.ok(new Fields().put("cleared", cleared).put("count", lights.lights().size()));
+    }
+
+    /** Sets the client level's blocks from one corner to the other to air, as the server's change of them would. */
+    private static void unlight(Position from, Position to) {
+        ClientLevel level = Minecraft.getInstance().level;
+        for (BlockPos block : BlockPos.betweenClosed(from.blockX(), from.blockY(), from.blockZ(), to.blockX(),
+            to.blockY(), to.blockZ())) {
+            level.setServerVerifiedBlockState(block, Blocks.AIR.defaultBlockState(), SERVER_BLOCK_CHANGE);
+        }
     }
 
     /** The light a call places, as it asks and the rest as {@code before} had it, or the API's defaults if new. */
