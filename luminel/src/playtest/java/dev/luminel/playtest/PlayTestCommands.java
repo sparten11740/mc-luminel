@@ -168,6 +168,8 @@ public final class PlayTestCommands {
                 + " and whether the frame last lit was drawn so, or the device refused it")
             .field("translucents_half", "whether the frame Luminel's own renderer last lit drew its second pass, over"
                 + " translucent geometry, at half the resolution")
+            .field("second_pass", "what became of that frame's second pass: drawn; left out, nothing it would light"
+                + " lying within a light's reach, and the depth's copy with it; or none, the frame having no such pass")
             .field("moon_yield", "what the sky's light did in the frame Luminel's own renderer last lit: on, yielding"
                 + " to the lights; kept whole, as luminel:moonyield off holds it; or no sky, the game light round the"
                 + " camera holding none")
@@ -376,9 +378,9 @@ public final class PlayTestCommands {
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("translucentskip", commands::translucentSkip)
             .group(HELP_GROUP)
             .keyword("setting", ON, OFF)
-            .help("from the next frame has Luminel's own renderer leave its second pass out of a frame in which no"
-                + " translucent terrain lies within a light's reach, as players have it, or draw it in every frame, so"
-                + " that what the pass lights can be seen not to change")
+            .help("from the next frame has Luminel's own renderer leave its second pass out of a frame in which"
+                + " nothing it would light lies within a light's reach, as players have it, or draw it in every frame,"
+                + " so that what the pass lights can be seen not to change")
             .field("setting", "on or off, as asked")
             .example("luminel:translucentskip off"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("translucenthalf", commands::translucentHalf)
@@ -637,6 +639,7 @@ public final class PlayTestCommands {
             .put("half_res", client.depthLights().halfResolution().name().toLowerCase(Locale.ROOT)
                 + halfDrawn())
             .put("translucents_half", client.depthLights().drewTranslucentHalf())
+            .put("second_pass", client.depthLights().secondPassSummary())
             .put("moon_yield", client.depthLights().moonYieldSummary())
             .put("shader", client.depthLights().shadingSummary())
             .put("shadings", shadings.peek())

@@ -7,11 +7,11 @@ import { must, mustAll, send } from "../blockpilot.mjs";
 import { loadingResources, testPackFolder, writePackMeta } from "./light-files.mjs";
 import {
   addLight, CAMERA_HEIGHT, change, faceTheWall, FACE_CAMERA_HIGH, fillBlocks, layPad, LIT, litShare, onFace, onPad,
-  over, photograph, pos, read, readPicture, readPoints, SETTLE, SPOT, STILL, stillApart, SURFACE, WALL_EAST,
-  wallBlocks,
+  LIGHT_REACH, over, photograph, pos, read, readPicture, readPoints, SETTLE, SPOT, STILL, stillApart, SURFACE, tint,
+  WALL_EAST, wallBlocks,
 } from "./pad.mjs";
 import { plainPng } from "./shading.mjs";
-import { expect } from "./run.mjs";
+import { expect, PLAIN, RUN } from "./run.mjs";
 
 // A block of white stained glass a sticky piston pushes east, held as its push begins by freezing the game's ticks in
 // the tick the piston is powered: the piston's place west of the pad's centre, the light's height and how far south
@@ -103,6 +103,51 @@ const STILL_WATER_DESCRIPTION = "Luminel's play tests: water of one plain frame"
 const STILL_WATER_SIDE = 16;
 const STILL_WATER_TEXEL = [176, 176, 176, 180];
 
+// The skip check's scene round the pad's centre, in blocks east, south and up: its lights, two points and a strip
+// lying on the pad, each a colour at the pad's reach; the camera, looking at a point on the pad so far north; glass and
+// a red pane within the lights' reach, a pool there (its half width inside its rim), a wall of glass so far north that
+// its section lies beyond their reach too, so wide each way and so high, a sticky piston pushing glass east beside the
+// red light, and a glass block dropped as an item.
+const SKIP_POINTS = [[[-2.5, 1, 1.5], "ff3030"], [[2.5, -1, 1.5], "3050ff"]];
+const SKIP_STRIP = [[-3, -4, 1 / 32], [3, -4, 1 / 32], "30ff60"];
+const SKIP_CAMERA = [0, 8, 7];
+const SKIP_LOOK = [0, -12, 0];
+const SKIP_GLASS = [1, -1];
+const SKIP_PANE = [-1, -2];
+const SKIP_POOL = [-5, 4];
+const SKIP_POOL_HALF = 1;
+const SKIP_FAR_NORTH = 32;
+const SKIP_FAR_HALF = 4;
+const SKIP_FAR_HIGH = 3;
+const SKIP_PISTON = [-7, 0];
+const SKIP_ITEM = [-1, 3, 0.5];
+// The middle of the frame read, as Blockpilot's screenshot crops it; how many frames are read each way, the game's
+// ticks frozen; the least share of it the lights move, and of it holding still both ways.
+const SKIP_CROP = "0.1,0.1,0.9,0.9";
+const SKIP_READS = 2;
+const SKIP_LIT_SHARE = 0.05;
+const SKIP_STILL = 0.9;
+// The frame-by-frame scene, east of the pad's centre: a wall of black concrete so far north, so wide each way and so
+// high; the block glass is placed in (or pushed into, from the block west of it) just south of it, the red light so far
+// south of the glass and so high over the pad, its reach, and the camera so far south of the glass at its height.
+const FRAMES_EAST = 4;
+const FRAMES_WALL_NORTH = 6;
+const FRAMES_WALL_HALF = 1;
+const FRAMES_WALL_HIGH = 3;
+const FRAMES_LIGHT_SOUTH = 1.5;
+const FRAMES_LIGHT_HIGH = 2;
+const FRAMES_REACH = 6;
+const FRAMES_CAMERA_SOUTH = 3.5;
+// The frame cap the frames are read under, so every frame drawn is the last before at least one tick; how many ticks
+// are read from the placing or the push on; and the radius of the spot read at the glass's face, in blocks.
+const FRAMES_CAP = 10;
+const FRAMES_TICKS = 40;
+const FRAMES_SPOT = 0.1;
+// How far from black to the unlit glass a spot's green must be to show the glass, and how far from the unlit glass's
+// redness to the lit glass's it must be to show it lit.
+const SHOWN_SHARE = 0.75;
+const LIT_SHARE = 0.5;
+
 function checkGlass(node, start) {
   const centre = layPad(node, start);
   const face = onFace(centre, FACE_CAMERA_HIGH);
@@ -128,8 +173,9 @@ function checkGlass(node, start) {
 
 /**
  * Stained glass a piston pushes beside a light, no translucent terrain within its reach, reads alike with the second
- * pass left out of such a frame and drawn in it: what is drawn between the depth's copy and that pass is the terrain's
- * translucent layer alone, and a moving block, which Veil flushes after the pass and the game later still, is not.
+ * pass left out of such a frame and drawn in it. On 1.21.1 what is drawn between the depth's copy and that pass is the
+ * terrain's translucent layer alone, and a moving block, which Veil flushes after the pass and the game later still,
+ * is not; from 1.21.11, which copies the depth at the first pass, the piston's block entity in reach keeps the pass.
  */
 function checkPushedGlass(node, start) {
   const centre = layPad(node, start);
@@ -158,6 +204,185 @@ function checkPushedGlass(node, start) {
   } finally {
     send(node, "?server tick unfreeze; ?luminel:translucentskip on; ?luminel:light remove pushed; "
       + `?server fill ${piston[0]} ${y} ${z - 1} ${glass[0] + 1} ${y} ${z} minecraft:air`);
+  }
+}
+
+/** A point so far east, south and up of the pad's centre, in blocks. */
+const skipAt = (centre, [east, south, up]) => over(onPad(centre, east, south), up);
+
+/** The skip check's blocks round the pad's centre, as fills take them: corners and block, those within reach first. */
+function skipBlocks(centre) {
+  const [x, y, z] = centre.map(Math.floor);
+  const [glass, pane, pool] = [SKIP_GLASS, SKIP_PANE, SKIP_POOL].map(([east, south]) => [x + east, z + south]);
+  const rim = SKIP_POOL_HALF + 1;
+  const far = z - SKIP_FAR_NORTH;
+  return {
+    near: [[`${glass[0]} ${y} ${glass[1]} ${glass[0]} ${y + 1} ${glass[1]}`, "white_stained_glass"],
+      [`${pane[0]} ${y} ${pane[1]} ${pane[0]} ${y + 1} ${pane[1]}`, "red_stained_glass_pane"],
+      [`${pool[0] - rim} ${y} ${pool[1] - rim} ${pool[0] + rim} ${y} ${pool[1] + rim}`, "white_concrete"],
+      [`${pool[0] - SKIP_POOL_HALF} ${y} ${pool[1] - SKIP_POOL_HALF} ${pool[0] + SKIP_POOL_HALF} ${y} `
+        + `${pool[1] + SKIP_POOL_HALF}`, "water"]],
+    far: [`${x - SKIP_FAR_HALF} ${y} ${far} ${x + SKIP_FAR_HALF} ${y + SKIP_FAR_HIGH - 1} ${far}`,
+      "white_stained_glass"],
+  };
+}
+
+/** The middle of the frame once the second pass is left out so or not and the picture has settled, and its fate. */
+function skipPicture(node, setting) {
+  const { file } = must(node, `luminel:translucentskip ${setting}; wait ${SETTLE}; screenshot 1280 hud=off `
+    + `crop=${SKIP_CROP}`);
+  return { picture: readPicture(file), pass: must(node, "luminel:status").second_pass };
+}
+
+/**
+ * Reads the frame with the second pass left out where nothing it lights lies within reach and drawn in every frame in
+ * turn, and holds the two alike, pixel by pixel: the pass drawn without the skip, and as {@code expected} with it where
+ * that is given; unlit, the frame without the lights.
+ */
+function skipJudged(node, scene, unlit, expected) {
+  const frames = { on: [], off: [] };
+  for (let at = 0; at < SKIP_READS; at++) {
+    frames.on.push(skipPicture(node, "on"));
+    frames.off.push(skipPicture(node, "off"));
+  }
+  const pictures = (setting) => frames[setting].map((frame) => frame.picture);
+  const compared = stillApart(pictures("on"), pictures("off"));
+  const lit = litShare(unlit, pictures("off")[0]);
+  const said = (setting) => [...new Set(frames[setting].map((frame) => frame.pass))].join("/");
+  expect(compared.apart === 0 && compared.still >= SKIP_STILL && lit >= SKIP_LIT_SHARE && said("off") === "drawn"
+    && (expected === null || said("on") === expected),
+    `${scene}: the second pass left out where nothing it lights lies within a light's reach draws the frame as the`
+      + " pass drawn in every frame, pixel by pixel",
+    `with the skip ${said("on")}, without ${said("off")}; of the ${(compared.still * 100).toFixed(1)}% of pixels `
+      + `holding still each way ${compared.apart} differ, by ${compared.most} at most; the lights move `
+      + `${(lit * 100).toFixed(0)}% of ${compared.width} by ${compared.height}`);
+}
+
+/**
+ * Whether the run leaves the second pass out of a frame at all: not where another mod draws the terrain, nor under
+ * 26.3's improved transparency, whose passes draw rain, clouds and the world border with the translucents.
+ */
+function skipDecided(node) {
+  return RUN.setup === PLAIN && !(node.startsWith("26.3") && must(node, "luminel:status").shader_transparency);
+}
+
+/** Pushes glass east by a sticky piston at a block, powered from the west, and holds the push as it begins. */
+function pushGlass(node, [x, y, z]) {
+  must(node, `server tick unfreeze; server setblock ${x} ${y} ${z} minecraft:sticky_piston[facing=east]; `
+    + `server setblock ${x + 1} ${y} ${z} minecraft:white_stained_glass; wait ${SETTLE}`);
+  must(node, `server setblock ${x - 1} ${y} ${z} minecraft:redstone_block; server tick freeze`);
+  return must(node, `block ${x + 1},${y},${z}`).id;
+}
+
+/**
+ * Lights over the pad read with the second pass left out where nothing it lights lies within reach and drawn in every
+ * frame, the game held still, pixel by pixel: over the bare pad and with a wall of glass in view beyond their reach,
+ * both left out; with glass, a red pane and a pool within it; with glass a piston pushes beside a light, held mid-push,
+ * and with glass dropped as an item there. Then frame by frame, glass placed within a light's reach, and pushed into it
+ * where moving blocks take the pass's light, shows lit in every frame that shows it at all.
+ */
+function checkTranslucentSkip(node, start) {
+  const centre = layPad(node, start);
+  const blocks = skipBlocks(centre);
+  const [x, y, z] = centre.map(Math.floor);
+  const piston = [x + SKIP_PISTON[0], y, z + SKIP_PISTON[1]];
+  const strip = `luminel:light add skipstrip ${pos(skipAt(centre, SKIP_STRIP[0]))} `
+    + `${pos(skipAt(centre, SKIP_STRIP[1]))} colour=${SKIP_STRIP[2]} reach=${LIGHT_REACH} facing=0,1,0`;
+  const lights = [...SKIP_POINTS.map(([at, colour], index) => addLight(`skip${index}`, skipAt(centre, at), colour)),
+    strip].join("; ");
+  try {
+    must(node, `server tp @p ${start.join(" ")}; luminel:light clear; camera at ${pos(skipAt(centre, SKIP_CAMERA))} `
+      + `look ${pos(skipAt(centre, SKIP_LOOK))}; server tick freeze; wait ${SETTLE}`);
+    const unlit = skipPicture(node, "off").picture;
+    const leftOut = skipDecided(node) ? "left out" : "drawn";
+    must(node, lights);
+    skipJudged(node, "lights over the bare pad", unlit, leftOut);
+    fillBlocks(node, ...blocks.far);
+    skipJudged(node, "a wall of glass in view beyond the lights' reach", unlit, leftOut);
+    blocks.near.forEach(([corners, block]) => fillBlocks(node, corners, block));
+    skipJudged(node, "glass, a red pane and a pool within the lights' reach", unlit, "drawn");
+    [...blocks.near].reverse().forEach(([corners]) => send(node, `?server fill ${corners} minecraft:air`));
+    const moving = pushGlass(node, piston);
+    expect(moving === "moving_piston", "the glass is held as the piston pushes it", `its place holds ${moving}`);
+    skipJudged(node, "glass a piston pushes beside the red light, held mid-push", unlit, null);
+    must(node, `server tick unfreeze; server fill ${piston[0] - 1} ${y} ${z + SKIP_PISTON[1]} ${piston[0] + 2} ${y} `
+      + `${z + SKIP_PISTON[1]} minecraft:air; wait ${SETTLE}; server tick freeze`);
+    must(node, `server summon minecraft:item ${skipAt(centre, SKIP_ITEM).join(" ")} {Item:{id:`
+      + "\"minecraft:white_stained_glass\",count:1},NoGravity:1b,PickupDelay:32767,Tags:[\"luminel_skip\"]}");
+    skipJudged(node, "glass dropped as an item beside the lights", unlit, null);
+  } finally {
+    send(node, "?server tick unfreeze; ?luminel:translucentskip on; ?luminel:light clear; "
+      + "?server kill @e[type=minecraft:item,tag=luminel_skip]; ?camera reset");
+    send(node, `?server fill ${piston[0] - 1} ${y} ${piston[2]} ${piston[0] + 2} ${y} ${piston[2]} minecraft:air; `
+      + `?server fill ${blocks.far[0]} minecraft:air`);
+    [...blocks.near].reverse().forEach(([corners]) => send(node, `?server fill ${corners} minecraft:air`));
+  }
+  checkSkipFrames(node, centre);
+}
+
+/** The spot's redness: its red over the mean of its green and blue. */
+const redness = (spot) => tint(spot, "r");
+
+/**
+ * Samples the glass's face every tick under the frame cap with the second pass left out where nothing it lights lies
+ * within reach, after the steps: the frames that show the glass (green past the share of the way from black to the
+ * unlit glass) but unlit (redness short of the share of the way from the unlit glass's to the lit glass's).
+ */
+function unlitFrames(node, steps, spot, shades) {
+  const { rows } = must(node, `option maxFps ${FRAMES_CAP}; luminel:translucentskip on; wait ${SETTLE}; ${steps}; `
+    + `sample pixels face=@${pos(spot)} r=${FRAMES_SPOT} every 1t x${FRAMES_TICKS}`);
+  const shown = (row) => row.face.g >= shades.none.g + SHOWN_SHARE * (shades.unlit.g - shades.none.g);
+  const lit = (row) => redness(row.face) >= redness(shades.unlit)
+    + LIT_SHARE * (redness(shades.lit) - redness(shades.unlit));
+  const frames = rows.filter(shown);
+  return { shown: frames.length, unlit: frames.filter((row) => !lit(row)).length, of: rows.length,
+    last: rows.length > 0 && shown(rows.at(-1)) && lit(rows.at(-1)) };
+}
+
+/**
+ * Glass placed in front of a black wall within a red light's reach, and where moving blocks take the second pass's
+ * light (from 1.21.11; 1.21.1 draws them after it) pushed there by a piston, read frame by frame with the pass left out
+ * where nothing it lights lies within reach: no frame shows the glass unlit, the frame its section first draws it in
+ * among them.
+ */
+function checkSkipFrames(node, centre) {
+  const [x, y, z] = centre.map(Math.floor);
+  const [gx, gy, gz] = [x + FRAMES_EAST, y + 1, z - FRAMES_WALL_NORTH + 1];
+  const wall = `${gx - FRAMES_WALL_HALF - 2} ${y} ${gz - 1} ${gx + FRAMES_WALL_HALF} ${y + FRAMES_WALL_HIGH - 1} `
+    + `${gz - 1}`;
+  const spot = [gx + 0.5, gy + 0.5, gz + 1 + SURFACE];
+  const glass = `${gx} ${gy} ${gz}`;
+  const read = (steps) => readPoints(node, steps, { face: spot }, FRAMES_SPOT).face;
+  const pushing = !node.startsWith("1.21.1-");
+  try {
+    fillBlocks(node, wall, "black_concrete");
+    must(node, `${addLight("frames", [gx + 0.5, y + FRAMES_LIGHT_HIGH, gz + 1 + FRAMES_LIGHT_SOUTH], "ff3030",
+      FRAMES_REACH)}; camera at ${pos([gx + 0.5, gy + 0.5, gz + 1 + FRAMES_CAMERA_SOUTH])} look ${pos(spot)}`);
+    const none = read("luminel:translucentskip off");
+    const lit = read(`server setblock ${glass} minecraft:white_stained_glass`);
+    const unlitGlass = read("luminel:translucents off");
+    must(node, `luminel:translucents on; server setblock ${glass} minecraft:air; wait ${SETTLE}`);
+    const shades = { none, lit, unlit: unlitGlass };
+    const placed = unlitFrames(node, `server setblock ${glass} minecraft:white_stained_glass`, spot, shades);
+    must(node, `option reset; server setblock ${glass} minecraft:air; wait ${SETTLE}`);
+    let pushed = null;
+    if (pushing) {
+      must(node, `server setblock ${gx - 2} ${gy} ${gz} minecraft:sticky_piston[facing=east]; `
+        + `server setblock ${gx - 1} ${gy} ${gz} minecraft:white_stained_glass; wait ${SETTLE}`);
+      pushed = unlitFrames(node, `server setblock ${gx - 3} ${gy} ${gz} minecraft:redstone_block`, spot, shades);
+    }
+    const held = (frames) => frames === null || frames.unlit === 0 && frames.shown > 0 && frames.last;
+    const told = (frames) => frames === null ? "not played: 1.21.1 draws moving blocks after the pass"
+      : `${frames.shown} of ${frames.of} frames show it, ${frames.unlit} unlit, the last lit ${frames.last}`;
+    expect(held(placed) && held(pushed) && redness(lit) - redness(unlitGlass) >= LIT,
+      "glass placed within a light's reach, and pushed there by a piston, shows lit in every frame that shows it,"
+        + " with the second pass left out where nothing it lights lies within reach",
+      `placed: ${told(placed)}; pushed: ${told(pushed)}; lit glass redness ${Math.round(redness(lit))}, unlit `
+        + `${Math.round(redness(unlitGlass))}, black wall ${Math.round(redness(none))}`);
+  } finally {
+    send(node, `?option reset; ?luminel:translucents on; ?luminel:translucentskip on; ?luminel:light clear; `
+      + `?server fill ${gx - 3} ${gy} ${gz} ${gx} ${gy} ${gz} minecraft:air; ?server fill ${wall} minecraft:air; `
+      + "?camera reset");
   }
 }
 
@@ -438,6 +663,9 @@ export const CHECKS = [
     about: "a red light tints stained glass, unless the pass over translucents is held off, and the pad once" },
   { name: "pushed-glass", needs: ["drawing", "own-shading", "translucents"], run: checkPushedGlass,
     about: "glass a piston pushes beside a light reads alike with the second pass left out and drawn" },
+  { name: "translucent-skip", needs: ["drawing", "own-shading", "translucents"], run: checkTranslucentSkip,
+    about: "the second pass left out where nothing it lights lies within reach draws every frame as drawn in all,"
+      + " pixel by pixel, and glass placed or pushed within reach shows lit from its first frame" },
   { name: "water", needs: ["drawing", "own-shading", "translucents"], run: checkWater,
     about: "a red light tints a pool's surface, over the floor it lights through the water" },
   { name: "translucent-half", needs: ["drawing", "own-shading", "translucents"], run: checkTranslucentHalf,
