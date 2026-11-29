@@ -4679,3 +4679,84 @@ writing the shaders out again, and why is not known. `surfaces` and `quiet` held
 
 Not measured: the GPU's time anywhere but this Mac's; 26.x and Fabric, timed or played; the widened rule's frames on
 1.21.1; a fading frame not alike, which draws by the fading per-light variant, the old shader, and was not timed apart.
+
+## Half the resolution from two million pixels, 28 Nov 2026
+
+Shaded at half only past four million pixels, a window of 1920 by 1080 (2.07 million) drew our renderer's first pass at
+full. Whether half keeps the picture there too, and what it saves (docs/plan.md 5). This Mac's OpenGL, vsync off and
+`maxFps` 260, each client alone behind the shared lock, a fresh flat world at midnight, 1.21.11 NeoForge and 1.21.1
+NeoForge with Sable at 45dfd846 (1.21.1's client with the threshold changed already), every reading holding half the
+resolution on or off (`luminel:halfres`), so none depends on the threshold. The window made 1920 by 1080 with
+`luminel:window 960 540`, this display drawing two pixels a screen point (the frames read back 1920 by 1080), and 3400
+by 1964 with `luminel:window 1700 982`.
+
+Picture. Ten scenes: the pad under a red and a blue point beside a pillar (pad); flowers on grass, a fence, iron bars,
+rails, an item frame and an armour stand before a lit white wall (thin); the strip room's 16 strips of reach 12 standing
+in over no light block (room) and over light blocks of level 12 (room, lit); the hall's 37 strips standing in over no
+light block (hall) and over its three runs (hall, lit), water and a glass wall at its sides; glass set in a wall, a
+column of glass and one of red panes before it and a pool (window); a wall of white concrete and stone bricks seen 86
+degrees off its face under four points and a strip lying on it (graze); a run standing in at a wall's foot, two points,
+a spot, slabs, a lectern and a red pane (mixed); a staircase of stone bricks from 15 blocks under two points (stairs).
+Each read three times at full and three at half, both passes, the game's ticks frozen and water of one plain frame, in
+crops no wider than a screenshot so none is scaled, and once without its lights. Pixels apart by more than 4 of 255, of
+those holding still in all six frames, as a share of the frame (the most of any crop in brackets; the bar of 22 November
+is 0.2% of a crop):
+
+| Scene | 1.21.11, 1920 by 1080 | 3400 by 1964 | 1.21.1, 1920 by 1080 | 3400 by 1964 |
+|---|---|---|---|---|
+| pad | 0 (0) | 0 (0) | 0 (0) | 0 (0) |
+| thin | 0.067% (0.081%) | 0.033% (0.056%) | 0.071% (0.091%) | 0.038% (0.063%) |
+| room | 0.211% (0.247%) | 0.113% (0.126%) | 0.213% (0.250%) | 0.114% (0.126%) |
+| hall | 0.031% (0.032%) | 0.001% (0.002%) | 0.031% (0.033%) | 0.001% (0.002%) |
+| window | 0.049% (0.051%) | 0.026% (0.068%) | 0.049% (0.050%) | 0.025% (0.067%) |
+| graze | 0.043% (0.082%) | 0.034% (0.100%) | 0.058% (0.112%) | 0.046% (0.135%) |
+| mixed | 0.032% (0.037%) | 0.020% (0.042%) | 0.033% (0.037%) | 0.021% (0.043%) |
+| stairs | 0.084% (0.102%) | 0.036% (0.108%) | 0.090% (0.103%) | 0.057% (0.170%) |
+
+The two over light blocks hold only 4 to 20% of their pixels still, the lightmap's block light flickering from tick to
+tick, and were judged by eye. Of the pixels the lights change, `translucent-half`'s share, every scene keeps at most
+0.10% at 1920 by 1080 but the room, 0.21%, and the stairs, 1.0 to 1.2% of the 7 to 8% their two points change (0.44 to
+0.75% at 3400 by 1964): one-pixel lines where a tread meets the next riser. A pixel apart differs by 107 at most.
+
+The room alone passes the bar, at 1920 by 1080 only: a line one pixel wide along the seams of floor, walls and ceiling,
+where its strips lie. Full resolution shades a pixel straddling floor and wall darker, its normal off both faces (at its
+foot 117 98 45 beside the wall's 125 95 37 and the floor's 179 135 86); half the resolution gives some such pixels the
+floor's light (179 135 85), so the floor's raster steps show where the dark seam hid them. 3400 by 1964 has the same
+line, a smaller share of a frame of more pixels: 0.113% times 3400 over 1920 is 0.200%. Blown up side by side the half
+seam is a sawtooth and the full one smooth; at 1:1 it can just be made out on the brightest seam, and seen alone it
+reads as the game's own aliased edge. The hall's 0.031% is one such row along the far wall's foot, where the lit wall
+meets the dark floor a pixel higher at half. Looked at whole at 1:1, no scene showed a halo round the flowers, the
+fence, the rails or the bars, a step in a light's falloff or along a shadow's edge, or a seam at a block's edge.
+
+In motion, on 1.21.11 at both windows, 40 frames each at full and at half: a point light moved a 32nd of a block a frame
+past stone bricks and past the pillar, the game held still, changes up to 3.7% of the frame by more than 2 a frame and
+no pixel's second difference in time by more than 4, at full or at half (1.21.1 alike). The camera stepped 1.5 degrees
+at a time round the strip room's middle, the seams sweeping across the frame: 0.257% of pixel-frames off the line
+through their neighbours in time by more than 32 at half against 0.275% at full at 1920 by 1080, 0.380% against 0.404%
+at 3400 by 1964, and by more than 4, 8 and 16 the same within 0.2 of a point.
+
+The checks at 1920 by 1080, with `--half-res on` and then `off` in the same client: `sky-path`, `z-bins` and `texels`
+(each at full and at half, none of 829,440 pixels apart in any), `translucent-half` (73 apart, 0.034% of the pixels the
+second pass lights, on 1.21.11; 72, 0.033%, on 1.21.1; its crop scaled from 1344 to 1280 wide), `hatching`,
+`wall-gradient`, `stand-in-handover`, `lights`, `walls`, `glass`, `water`, `hall`, `colours`, `stand-in` and `quiet`.
+Every one held on 1.21.1 with Sable, and on 1.21.11 but for two: `translucent-half` found the still-water pack already
+on, left so by a scratch script that had failed, and held played again; `stand-in-handover` had one settled frame in two
+of its rounds drawn by another shader than the stand-in shader, as once on 27 November, and held played again at half.
+Their readings at half are those at full within 1 of 255 on 1.21.11 and 2 on 1.21.1, frame counts aside; `hatching`'s
+control, every normal rebuilt, hatched 2.91% and 2.65% of the middle at half against 4.87% and 3.54% at full on 1.21.11
+(2.53% and 2.28% against 4.29% and 3.38% on 1.21.1), still past its bar of 2%.
+
+The pass at 1920 by 1080, as the floor scenes were timed on 26 November: the floor of 256 strips standing in at reach 6,
+the strip room and the hall, each placed afresh, 10 s and 32 s untimed, then 22 s timed, in one client each in the order
+full, half for every scene and then back, ms, and the frames a second:
+
+| Scene | 1.21.11 full | half | half against full | 1.21.1 with Sable full | half | half against full |
+|---|---|---|---|---|---|---|
+| floor | 11.84, 11.89 (81, 80) | 3.89, 3.81 (239, 239) | 0.32 | 11.99, 12.07 (79, 79) | 4.01, 3.84 (232, 237) | 0.33 |
+| strip room | 6.79, 6.55 (136, 146) | 2.48, 2.23 (328, 361) | 0.35 | 6.31, 6.31 (143, 145) | 2.34, 2.21 (352, 378) | 0.36 |
+| hall | 7.26, 7.27 (121, 125) | 2.63, 2.62 (294, 296) | 0.36 | 7.12, 7.12 (120, 121) | 2.64, 2.63 (282, 281) | 0.37 |
+
+So `AUTO` now shades at half past two million pixels (docs/plan.md 5): 1920 by 1080 and 2560 by 1440 at half, the dev
+window (1708 by 960) and 1680 by 1050 still at full. Not measured: Fabric and 26.x at 1920 by 1080; a GPU other than
+this Mac's, where coarse derivatives may add dots along edges (22 November); the picture on a monitor of 1920 by 1080
+pixels, as these were looked at on this Mac's display; the frame's time beyond the pass.

@@ -1587,8 +1587,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   GPU in one piece at the frame's end. 1.21.11 copies the depth at the first pass, before translucent items and entities
   as well as the terrain, so the sections alone cannot tell it, and it draws both as before.
 
-  At half the resolution (22 November, 1.21.1 NeoForge): past four million pixels (`render/HalfResolution`; 3400 by 1968
-  is 6.7 million, 2560 by 1440 3.7) the first pass shades every other pixel of every other row into an RGBA16F target
+  At half the resolution (22 November, 1.21.1 NeoForge): past two million pixels since 28 November, four million before
+  (`render/HalfResolution`; 3400 by 1968 is 6.7 million, 2560 by 1440 3.7, 1920 by 1080 2.07, the dev window's 1708 by
+  960 1.64) the first pass shades every other pixel of every other row into an RGBA16F target
   half the size, keeping the light each adds divided by its picture as far as its surface's colour follows the picture,
   with its normal's world axis and whether it lies on a light's own block; a second quad then gives a kept pixel its own
   light and each other pixel the light of the up to four kept pixels round it that lie within 0.01 blocks of its plane,
@@ -1702,6 +1703,23 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   6.44 against 6.50 and no translucents 6.92 against 6.82; at the dev window, at full either way, within 0.03 to 0.11
   ms (0.30 for the glass, the load past 5). What either clear costs the first pass was not measured: by the frame
   alone the same build read up to 2.6 ms apart from one round to the next.
+
+  From two million pixels (28 November): shaded at half only past four million, a window of 1920 by 1080 drew at full.
+  Shot 1:1 at 1920 by 1080 and at 3400 by 1964, half against full, on 1.21.11 and 1.21.1 NeoForge (docs/checks.md, 28
+  November), seven of the eight scenes counted keep at most 0.09% of the frame's pixels apart by more than 4 of 255 (a
+  crop 0.11%), as at 3400 by 1964 (0.06%, a crop 0.17%). The eighth, a closed room whose 16 strips lie along the seams
+  of its floor, walls and ceiling, reads 0.21% (a crop 0.25%) against 0.11%, past the 0.2% held above: a line one pixel
+  wide along those seams, where full resolution shades a pixel straddling floor and wall darker, its normal off both
+  faces, and half the resolution gives some such pixels the floor's light, so the floor's raster steps show where the
+  dark seam hid them. It is the line 3400 by 1964 has, its share of a frame of fewer pixels grown as a pixel's width
+  (0.113% times 3400 over 1920 is 0.20%); side by side at 1:1 it can just be made out on the brightest seam, and seen
+  alone it reads as the game's own aliased edge. No halo round flowers, fences, rails or bars, and no step in a light's
+  falloff or along a shadow's edge; a light moved a 32nd of a block a frame changes no pixel unevenly at either, and the
+  camera stepped round that room crawls no more at half (0.257% of pixel-frames against 0.275%). Played at 1920 by 1080
+  with half the resolution held on and off, the checks read within 2 of 255, and `translucent-half` 0.033 to 0.034%. The
+  pass there takes about a third of its time at full: the floor of 256 strips standing in 3.8 to 4.0 ms against 11.8 to
+  12.1, the strip room 2.2 to 2.5 against 6.3 to 6.8, the hall 2.6 against 7.1 to 7.3. So `AUTO` shades at half past two
+  million pixels: 1920 by 1080 and 2560 by 1440 now at half, 1680 by 1050 and the dev window still at full.
 
   The figures first given here (+0.35 to +0.58, +0.46 to +0.76, +0.88 to +1.23) were read 10 s after each change
   from the timer's average over its last 120 timed frames, a quarter of a second apart, so each still held 20 s of

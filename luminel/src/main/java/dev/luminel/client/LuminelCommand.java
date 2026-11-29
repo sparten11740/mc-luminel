@@ -292,7 +292,7 @@ public final class LuminelCommand<S> {
     }
 
     /**
-     * Shades our renderer's lights at half the resolution past about four million pixels, always or never, until the
+     * Shades our renderer's lights at half the resolution past about two million pixels, always or never, until the
      * game restarts.
      */
     private int halfResolution(CommandContext<S> context, HalfResolution when) {
