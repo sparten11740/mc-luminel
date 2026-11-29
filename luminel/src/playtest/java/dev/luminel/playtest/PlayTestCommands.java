@@ -26,6 +26,7 @@ import dev.luminel.compat.Sable;
 import dev.luminel.render.HalfResolution;
 import dev.luminel.render.MovingLights;
 import dev.luminel.render.PassTiming;
+import dev.luminel.render.ShadingCounts;
 import dev.luminel.render.ShapeCensus;
 import dev.luminel.render.StandIns;
 import java.util.ArrayList;
@@ -107,6 +108,8 @@ public final class PlayTestCommands {
     private final LitDrawing glowDrawing = LuminelApi.drawAfterLights(glow::afterLights);
     /** The debug screen luminel:debugscreen shows and hides. */
     private final DebugScreen debugScreen = new DebugScreen();
+    /** The frames by light shader since luminel:shadings last answered, which no status read cuts. */
+    private final ShadingCounts.Window shadings;
     /** The lamps on Create's contraptions, once a script has first asked for them. */
     private ContraptionLamps contraptionLamps;
     /** The frames recorded since luminel:watch started, or null while nothing is watched. */
@@ -116,6 +119,7 @@ public final class PlayTestCommands {
 
     private PlayTestCommands(LuminelClient client) {
         this.client = client;
+        shadings = client.depthLights().shadingWindow();
     }
 
     /** Gives Blockpilot the commands, while the mod loads (see {@code dev.luminel.PlayTests}). */
@@ -175,8 +179,9 @@ public final class PlayTestCommands {
                 + " the scene; sky, the sky path, the sky's light yielding to the lights with none standing in;"
                 + " stand-in, a light standing in; or stand-in fading, one standing in still fading; each followed by"
                 + " per light where the lights may show on a surface apart; none before any")
-            .field("shadings", "how many frames Luminel's own renderer lit by each of those shaders since the status"
-                + " was last read, and how many of them at half the resolution where any were")
+            .field("shadings", "how many frames Luminel's own renderer lit by each of those shaders since"
+                + " luminel:shadings last answered, and how many of them at half the resolution where any were; this"
+                + " read leaves them counting")
             .field("bins", "whether a pixel of Luminel's own renderer tries only the lights its depth's bin holds of"
                 + " those its tile lists (on) or every one (off, as luminel:zbins off holds it), and how many of the"
                 + " bins held any light in the frame last lit")
@@ -208,6 +213,13 @@ public final class PlayTestCommands {
                 + " frame spends on it")
             .field("block_lights_read", "how often the packs' light files have been read, once each time the game"
                 + " loads its resources"));
+        BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("shadings", (context, args) -> commands.shadings())
+            .group(HELP_GROUP)
+            .help("how many frames Luminel's own renderer lit by each light shader since luminel:shadings last"
+                + " answered, then counts afresh: the share of a scene's frames each shader draws, which no status"
+                + " read cuts")
+            .field("shadings", "each shader's frames, named as the status's shader names them, and how many of them"
+                + " at half the resolution where any were"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("light", commands::light)
             .group(HELP_GROUP)
             .form(form -> form.keyword("op", "add", "move").arg("name", ArgType.WORD).arg("at", ArgType.POSITION)
@@ -627,7 +639,7 @@ public final class PlayTestCommands {
             .put("translucents_half", client.depthLights().drewTranslucentHalf())
             .put("moon_yield", client.depthLights().moonYieldSummary())
             .put("shader", client.depthLights().shadingSummary())
-            .put("shadings", client.depthLights().shadingsSinceAsked())
+            .put("shadings", shadings.peek())
             .put("bins", client.depthLights().binsSummary())
             .put("screen", client.depthLights().screenSummary())
             .put("sable", client.sable().on())
@@ -860,6 +872,11 @@ public final class PlayTestCommands {
             throw new CommandException("no_light", name);
         }
         return Result.ok(new Fields().put("name", name).put("count", lights.lights().size()));
+    }
+
+    /** What luminel:shadings answers: the frames by light shader since it last answered, counted afresh from now. */
+    private Result shadings() {
+        return Result.ok(new Fields().put("shadings", shadings.take()));
     }
 
     /** What luminel:lights answers: a row for each of the script's lights. */

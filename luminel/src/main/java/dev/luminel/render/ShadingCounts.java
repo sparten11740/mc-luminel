@@ -1,13 +1,12 @@
 package dev.luminel.render;
 
-import java.util.Arrays;
 import java.util.StringJoiner;
 
 /**
- * How many frames our renderer lit by each light shader, and how many of those at half the resolution, since the
- * status last read them: the share of a scene's frames each shader draws.
+ * How many frames our renderer lit by each light shader, and how many of those at half the resolution: the share of a
+ * scene's frames each shader draws, read through windows each reader keeps, so one reader's read cuts no other's.
  */
-final class ShadingCounts {
+public final class ShadingCounts {
     private final long[] frames = new long[DepthGpu.Shading.values().length];
     private final long[] atHalf = new long[DepthGpu.Shading.values().length];
 
@@ -17,15 +16,37 @@ final class ShadingCounts {
         atHalf[shading.ordinal()] += half ? 1 : 0;
     }
 
-    /** Each shader's frames by its name, those at half the resolution where any were, then counts afresh. */
-    String take() {
-        StringJoiner said = new StringJoiner(", ");
-        for (DepthGpu.Shading shading : DepthGpu.Shading.values()) {
-            long half = atHalf[shading.ordinal()];
-            said.add(shading.said + " " + frames[shading.ordinal()] + (half > 0 ? " (" + half + " at half)" : ""));
+    /** A window onto the counts for one reader, opening now. */
+    Window window() {
+        return new Window();
+    }
+
+    /** The frames counted since it opened or its reader last took them, which no other reader's read changes. */
+    public final class Window {
+        private final long[] framesBefore = frames.clone();
+        private final long[] halfBefore = atHalf.clone();
+
+        private Window() {
         }
-        Arrays.fill(frames, 0);
-        Arrays.fill(atHalf, 0);
-        return said.toString();
+
+        /** Each shader's frames in the window by its name, those at half the resolution where any were. */
+        public String peek() {
+            StringJoiner said = new StringJoiner(", ");
+            for (DepthGpu.Shading shading : DepthGpu.Shading.values()) {
+                int at = shading.ordinal();
+                long counted = frames[at] - framesBefore[at];
+                long half = atHalf[at] - halfBefore[at];
+                said.add(shading.said + " " + counted + (half > 0 ? " (" + half + " at half)" : ""));
+            }
+            return said.toString();
+        }
+
+        /** As {@link #peek}, then opens the next window from now. */
+        public String take() {
+            String said = peek();
+            System.arraycopy(frames, 0, framesBefore, 0, frames.length);
+            System.arraycopy(atHalf, 0, halfBefore, 0, atHalf.length);
+            return said;
+        }
     }
 }

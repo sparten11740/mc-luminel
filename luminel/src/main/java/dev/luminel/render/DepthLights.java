@@ -53,7 +53,7 @@ public final class DepthLights implements Backend {
     private final RecentCost drawCost = new RecentCost();
     /** What each frame's draw cost the render thread in all, the grids, volumes and stand-ins among it. */
     private final RecentCost frameCost = new RecentCost();
-    /** The frames lit by each shader since the status last read them. */
+    /** The frames lit by each shader, which each reader reads through a window of its own. */
     private final ShadingCounts shadings = new ShadingCounts();
     /** When the copies of the main target, a frame's size each, are freed: a few seconds after the last lit frame. */
     private final FreedWhenIdle copies = new FreedWhenIdle(COPIES_KEPT_NANOS);
@@ -883,11 +883,11 @@ public final class DepthLights implements Backend {
     }
 
     /**
-     * How many frames were lit by each shader since this was last asked, named as {@link #shadingSummary} names them,
-     * and how many of those at half the resolution where any were; counted afresh from now.
+     * A reader's own window onto how many frames were lit by each shader, opening now, which says them as
+     * {@link #shadingSummary} names them, and how many of those at half the resolution where any were.
      */
-    public String shadingsSinceAsked() {
-        return shadings.take();
+    public ShadingCounts.Window shadingWindow() {
+        return shadings.window();
     }
 
     /**

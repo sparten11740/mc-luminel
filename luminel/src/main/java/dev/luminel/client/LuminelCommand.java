@@ -21,6 +21,7 @@ import dev.luminel.lights.Inspection;
 import dev.luminel.lights.LightState;
 import dev.luminel.render.HalfResolution;
 import dev.luminel.render.PassTiming;
+import dev.luminel.render.ShadingCounts;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
@@ -65,11 +66,14 @@ public final class LuminelCommand<S> {
     private final LuminelClient client;
     private final Feedback<S> feedback;
     private final TestLights testLights;
+    /** The frames by light shader since the last status, counted apart so that it cuts no other reader's count. */
+    private final ShadingCounts.Window shadings;
 
     private LuminelCommand(LuminelClient client, Feedback<S> feedback) {
         this.client = client;
         this.feedback = feedback;
         testLights = client.testLights();
+        shadings = client.depthLights().shadingWindow();
     }
 
     /** How a loader's command source is answered: a line of success, or of failure. */
@@ -333,8 +337,8 @@ public final class LuminelCommand<S> {
         feedback.success(context.getSource(), Component.literal("Game light changes taken: "
             + client.depthLights().terrainSummary()));
         if (client.activeBackend() == client.depthLights()) {
-            feedback.success(context.getSource(), Component.literal("Frames by light shader since the last status: "
-                + client.depthLights().shadingsSinceAsked()));
+            feedback.success(context.getSource(), Component.literal("Frames by light shader since the last"
+                + " /luminel status: " + shadings.take()));
         }
         feedback.success(context.getSource(), Component.literal("Block lights: " + client.blockLights().report()));
         feedback.success(context.getSource(), Component.literal("Item and entity lights: "

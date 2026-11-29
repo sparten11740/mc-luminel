@@ -938,7 +938,7 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   Against origin/main the floor at reach 6 and 12, the rows, the strip room and the hall took 0.87 to 0.90 of the pass
   at the dev window and 0.89 to 0.92 at 3400 by 1964, on 1.21.11 and 1.21.1 alike (docs/checks.md, 28 November).
 - **A fading stand-in frame works its surface out once too** (29 November 2026, every tree, `luminel:surfaces each` its
-  control): the status counts the frames each shader lit since it was last read (`shadings`), which showed a
+  control): the play tests count the frames each shader lit since last asked (`luminel:shadings`), which showed a
   consumer's scenes taking the fading variant often: an indicator strip switched every 4 ticks on the floor of loose
   strips drew 68% of its frames fading, every 20 ticks 12%, a walk past more pieces than are drawn 11%. Held fading by
   the game paused, the fading variant working the surface out for each light took the floor at reach 12 38 ms at the
