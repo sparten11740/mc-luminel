@@ -29,6 +29,8 @@ public final class LightBlocks {
     public static final int FRAME_BYTES = 192 + TiledLights.BINS_BYTES;
     /** One light in the lights' block in bytes: four vec4s (each end, the colour, the facing). */
     public static final int LIGHT_BYTES = 64;
+    /** Where a light's reach lies in its four vec4s, in bytes: its first end's w, which the shader reaches by. */
+    static final int REACH_AT = 3 * Float.BYTES;
     /** The lights' block in bytes, room for {@link #MAX_LIGHTS}. */
     public static final int LIGHTS_BYTES = LIGHT_BYTES * MAX_LIGHTS;
     /** The quad's block in bytes: two vec4s (its rectangle, where it is set up). */
@@ -272,9 +274,10 @@ public final class LightBlocks {
         ToDoubleFunction<? super DrawnLight> standInTakenOver) {
         double takenOver = standInTakenOver.applyAsDouble(light);
         int texel = gameLight.applyAsInt(light);
-        noteSurfaces(light, at, texel);
+        int start = lightsInto.position();
         writeLight(lightsInto, light, modelView, viewFirst[at], viewSecond[at], facing,
             marked(light, texel, takenOver));
+        noteSurfaces(light, at, texel, lightsInto.getFloat(start + REACH_AT));
         entries.write(shadowsInto, light);
         boolean standsIn = takenOver >= 0;
         float near = nearDepth[at];
@@ -288,13 +291,14 @@ public final class LightBlocks {
     }
 
     /**
-     * Notes whether a light written, the {@code at}th as measured, hanging in the lightmap texel {@code texel}, lets
-     * every light show on every surface alike ({@link #surfacesAlike}).
+     * Notes whether a light written, the {@code at}th as measured, hanging in the lightmap texel {@code texel} and
+     * reaching as far as written for the shader, {@code reach}, lets every light show on every surface alike
+     * ({@link #surfacesAlike}).
      */
-    private void noteSurfaces(DrawnLight light, int at, int texel) {
+    private void noteSurfaces(DrawnLight light, int at, int texel, float reach) {
         if (light.ship() != null) {
             surfacesAlike = false;
-        } else if (Math.max(viewFirst[at].length(), viewSecond[at].length()) + light.reach() + SURFACE_MARGIN
+        } else if (Math.max(viewFirst[at].length(), viewSecond[at].length()) + reach + SURFACE_MARGIN
             > GameLightGrid.FADES_FROM) {
             surfacesAlike &= fadingTexel < 0 || fadingTexel == texel;
             fadingTexel = texel;

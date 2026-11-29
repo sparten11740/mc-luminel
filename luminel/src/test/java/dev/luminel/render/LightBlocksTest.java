@@ -12,7 +12,9 @@ import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.ToIntFunction;
 import net.minecraft.world.phys.Vec3;
@@ -168,6 +170,53 @@ class LightBlocksTest {
     }
 
     @Test
+    void lightsOfEveryKindReachWhereTheGridsLightFadesByTheReachWrittenForTheShader() {
+        Vector3f up = new Vector3f(0, 1, 0);
+        Vector3f back = new Vector3f(-1, 0, 0);
+        float inner = (float) Math.toRadians(20);
+        float outer = (float) Math.toRadians(40);
+        float reach = 4.3F;
+        for (double far = 30; far <= 40; far += 0.25) {
+            double x = CAMERA.x + far;
+            Light segment = new Light(x - 3, CAMERA.y, CAMERA.z - 1, x, CAMERA.y + 0.5, CAMERA.z + 1, 0xFFFFFF, 1F,
+                reach, new Vector3f(), 1F);
+            List<Light> kinds = List.of(new Light(x, CAMERA.y, CAMERA.z, x, CAMERA.y, CAMERA.z, 0xFFFFFF, 1F, reach,
+                new Vector3f(), 1F), segment, segment.runningTo(0x3050FF), new Light(x - 3, CAMERA.y, CAMERA.z - 1, x,
+                CAMERA.y + 0.5, CAMERA.z + 1, 0xFFFFFF, 1F, reach, up, 1F), new Light(x, CAMERA.y, CAMERA.z, x,
+                CAMERA.y, CAMERA.z, 0xFFFFFF, 1F, reach, back, 1F, false, inner, outer));
+            for (Light light : kinds) {
+                assertSurfacesByTheReachWritten(light, -1);
+                assertSurfacesByTheReachWritten(light, 0.5);
+            }
+        }
+    }
+
+    /**
+     * Writes a light, {@code takenOver} as far as it stands in, beside one hanging apart past where the grid's light
+     * fades, and holds {@link LightBlocks#surfacesAlike} to the lights' block as the shader reads it: alike unless
+     * lights hanging apart may light a place that far by the reach written in their first w.
+     */
+    private static void assertSurfacesByTheReachWritten(Light light, double takenOver) {
+        Light apart = point(45, 0, 0);
+        LightBlocks writer = new LightBlocks();
+        ByteBuffer lights = buffer(LightBlocks.LIGHTS_BYTES);
+        int count = writer.writeLights(lights, buffer(VisibilityVolumes.BLOCK_BYTES),
+            (into, each) -> into.position(into.position() + VisibilityVolumes.ENTRY_BYTES), VIEW, CAMERA,
+            List.of(apart, light), each -> each == apart ? 200 : 37, each -> each == apart ? -1 : takenOver,
+            new TiledLights(), new ScreenBounds());
+        assertEquals(2, count, "both written");
+        Set<Integer> farTexels = new HashSet<>();
+        for (int at = 0; at < count; at++) {
+            int start = at * LightBlocks.LIGHT_BYTES;
+            float ends = Math.max(vectorAt(lights, start).length(), vectorAt(lights, start + 16).length());
+            if (ends + lights.getFloat(start + 12) + LightBlocks.SURFACE_MARGIN > GameLightGrid.FADES_FROM) {
+                farTexels.add((int) lights.getFloat(start + 44) % LightBlocks.ABOARD_SHIP);
+            }
+        }
+        assertEquals(farTexels.size() <= 1, writer.surfacesAlike(), light + " standing in " + takenOver);
+    }
+
+    @Test
     void theGridsLightFadesWhereTheShaderSays() throws IOException {
         try (InputStream in = getClass().getResourceAsStream("/assets/luminel/shaders/include/game_light_grid.glsl")) {
             assertNotNull(in, "game_light_grid.glsl is in the jar");
@@ -273,7 +322,7 @@ class LightBlocksTest {
             for (float along : new float[] {0F, 0.25F, 0.5F, 1F}) {
                 Vector3f expected = new Vector3f(mixed(run, 16, along), mixed(run, 8, along), mixed(run, 0, along))
                     .mul(strength);
-                Vector3f read = colourAlong(block.getFloat(28), colourAt(block, 32), along);
+                Vector3f read = colourAlong(block.getFloat(28), vectorAt(block, 32), along);
                 assertEquals(expected.x, read.x, strength / 255F, which + " red at " + along);
                 assertEquals(expected.y, read.y, strength / 255F, which + " green at " + along);
                 assertEquals(expected.z, read.z, strength / 255F, which + " blue at " + along);
@@ -306,7 +355,7 @@ class LightBlocksTest {
         float fade = (int) block.getFloat(44) / 512 - 1 - LightBlocks.STAND_IN_STEPS;
         fade = fade / (LightBlocks.STAND_IN_STEPS + 1) / LightBlocks.STAND_IN_FADE_STEPS;
         for (float along : new float[] {0F, 0.5F, 1F}) {
-            Vector3f there = colourAlong(block.getFloat(28), colourAt(block, 32), along);
+            Vector3f there = colourAlong(block.getFloat(28), vectorAt(block, 32), along);
             float strength = Math.max(there.x, Math.max(there.y, there.z)) / (fade * LightBlocks.BRIGHTNESS);
             float brightest = (255F + (0x20 - 255F) * along) / 255F;
             assertEquals(brightest * 0.8F, strength, 1F / 255F, "the strength at " + along + " of the way along");
@@ -493,8 +542,8 @@ class LightBlocksTest {
         return start + (end - start) * along;
     }
 
-    /** A light's colour vec4's rgb, from that byte of the lights' block. */
-    private static Vector3f colourAt(ByteBuffer block, int offset) {
+    /** A vec4's xyz from that byte of the lights' block: a light's end in view space, or its colour. */
+    private static Vector3f vectorAt(ByteBuffer block, int offset) {
         return new Vector3f(block.getFloat(offset), block.getFloat(offset + 4), block.getFloat(offset + 8));
     }
 
