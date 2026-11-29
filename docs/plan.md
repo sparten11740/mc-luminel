@@ -1136,15 +1136,21 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   that section for it (`onLightUpdate`), and the light engine names the section of every block round one whose light
   changed, so a section beside it takes a change of its own. A change the stand-ins take, of a block or of light, waits
   for every section within one of its own, as far as a block's light reaches, so no block is let go while the picture
-  still shows its light. Either way the game must have begun its builds since, or two frames have passed, as for a
-  section out of sight; a build in hand is waited for a second at most. Each change of a section is taken by itself, so
-  a section changed again is read again as each build shows. Until the second change of 29 November the first grid
-  waited for the sections round it too, so under Semi Blocking, which builds the player's own sections at once and the
-  rest on the workers, their change of light waited for the workers' builds round them: a lamp switched off with the
-  strip standing in for it read 21 luma under dark on the first frame on 1.21.11 (42 against 64), the fading strip
-  taking the lamp's light out of a picture that no longer held it. The stand-ins look at a changed block by its
-  state before until the terrain shows it, and a light taken over whole whose blocks are all going out takes their light
-  out whole, its fade marked whole, until then (`LightBlocks.KEPT_WHOLE`). While no swap is seen, under a renderer
+  still shows its light; meanwhile they look at a changed block by the brightest state the terrain may still show, and
+  at once at one a light lies in that gives off more light, so a lamp lit is stood in for from the frame it is lit: the
+  first grid takes its light section by section as each is built with it, and the second texture, never brighter than
+  the first, takes out only what the first holds. Either way the game must have begun its builds since, or two frames
+  have passed, as for a section out of sight; a build in hand is waited for a second at most. Each change of a section
+  is taken by itself, so a section changed again is read again as each build shows. Until the second change of 29
+  November the first grid waited for the sections round it too, so under Semi Blocking, which builds the player's own
+  sections at once and the rest on the workers, their change of light waited for the workers' builds round them: a
+  lamp switched off with the strip standing in for it read 21 luma under dark on the first frame on 1.21.11 (42
+  against 64), the fading strip taking the lamp's light out of a picture that no longer held it. With that change
+  alone the stand-ins still looked at a lamp lit by its state before until every section round it showed it, so its
+  strip, placed first, was drawn plainly over the lamp's light the first grid already held (`stand-in-relit` on 1.21.1
+  NeoForge with Sable, its strip placed three ticks first: 17 of 164 frames more than 5 luma over both in one of seven
+  plays, 5.4 at most). A light taken over whole whose blocks are all going out takes their light out whole, its fade
+  marked whole, until the terrain shows them out (`LightBlocks.KEPT_WHOLE`). While no swap is seen, under a renderer
   replacing the game's (Sodium, whose deferred builds land a frame later) or should the mixin no longer apply, a change
   is taken a frame later, as from f31f4ccd. Taken at once, before f31f4ccd, a lamp switched off in the tick its light
   standing in was taken away had both textures and the stand-ins without it a frame before the picture was, and the

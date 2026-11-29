@@ -32,7 +32,9 @@ import java.util.function.Predicate;
  * come back. Each section the first grid uploads goes into the second texture in the same frame, lowered where a
  * cluster shown dims it, so the two textures never hold different sections; and a change of light or of a block is
  * taken, section by section, once the terrain shows it as far as a block's light reaches
- * ({@link TerrainShown#showsAround}), so no block is let go while the picture still shows its light.
+ * ({@link TerrainShown#showsAround}), so no block is let go while the picture still shows its light, but a block lit
+ * is stood in for from the frame it is lit, as the first grid takes its light from the first section built with it
+ * and the second texture is never brighter than the first.
  */
 public final class StandIns {
     /** The most blocks stood in for at once, the nearest the camera first. */
@@ -241,7 +243,7 @@ public final class StandIns {
     /**
      * When the terrain shows each change; the sections the blocks' or the clusters' light changed in, waiting for it
      * to; and each block changed in the window whose change waits, by {@link BlockCells}, with its changes oldest
-     * first, the blocks looked at by its traits before the first meanwhile.
+     * first, the blocks looked at meanwhile by the brightest state the terrain may still show ({@link #traitsShown}).
      */
     private final TerrainShown terrain;
     private final TerrainShown.Changes lightChanges;
@@ -443,9 +445,9 @@ public final class StandIns {
     }
 
     /**
-     * Notes a block in the window changing in the level, its traits before and after ({@link LightWithout#traits}): the
-     * blocks are looked at by those before until the terrain shows the change, and one a light lies in has them looked
-     * at again then, as the game shows a lamp switched on or off, before its light has spread.
+     * Notes a block in the window changing in the level, its traits before and after ({@link LightWithout#traits}):
+     * until the terrain shows the change round it the blocks are looked at by the brighter ({@link #traitsShown}), and
+     * one a light lies in has them looked at again at once if it gives off more light, else as the terrain shows it.
      */
     public void blockChanged(int x, int y, int z, int traitsBefore, int traitsAfter) {
         int sectionX = x >> SectionSlots.SECTION_SHIFT;
@@ -454,8 +456,11 @@ public final class StandIns {
         if (!first.holds(sectionX, sectionY, sectionZ)) {
             return;
         }
-        changedBlocks.computeIfAbsent(BlockCells.of(x, y, z), block -> new ArrayList<>())
+        long block = BlockCells.of(x, y, z);
+        changedBlocks.computeIfAbsent(block, changed -> new ArrayList<>())
             .add(new KeptChange(terrain.change(), traitsBefore, traitsAfter));
+        lookNow |= candidateBlocks.contains(block)
+            && LightWithout.emission(traitsAfter) > LightWithout.emission(traitsBefore);
     }
 
     /** Whether one of the clusters' light reaches that section. */
@@ -489,10 +494,22 @@ public final class StandIns {
         return changed.getValue().isEmpty();
     }
 
-    /** A block's traits as the terrain shows it: before its first change waiting, else as the level has it. */
+    /**
+     * A block's traits as the terrain may still show it: as the level has it, unless a state before a change waiting
+     * gave off more light, so a lamp lit is stood in for at once and one put out until no section round it shows it.
+     */
     private int traitsShown(Level level, int x, int y, int z) {
+        int shown = level.traits(x, y, z);
         List<KeptChange> changes = changedBlocks.get(BlockCells.of(x, y, z));
-        return changes == null ? level.traits(x, y, z) : changes.get(0).traitsBefore();
+        if (changes == null) {
+            return shown;
+        }
+        for (KeptChange kept : changes) {
+            if (LightWithout.emission(kept.traitsBefore()) > LightWithout.emission(shown)) {
+                shown = kept.traitsBefore();
+            }
+        }
+        return shown;
     }
 
     /** Notes a chunk arriving: the clusters whose light reaches its column are worked out again. */
