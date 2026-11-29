@@ -1065,9 +1065,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   in the buffer past `AFTER_BLOCK_ENTITIES` only while no other batch follows it, so one glowing block entity alone
   in view escapes and the first of two does not (read from the game's source, not played). Translucent terrain
   follows the pass and is lit by the second pass (below), as is whatever a mod draws with depth between the two, in a
-  frame that draws that pass (The second pass left out from 1.21.11, below); what a mod draws after it goes unlit. Until 17 November 26.3's one pass followed the whole main pass and lit
-  whatever wrote depth in it (stained glass under a light: +0 on 1.21.1 and 1.21.11 before the second pass, +85 on
-  26.3, docs/checks.md).
+  frame that draws that pass (The second pass left out from 1.21.11, below); what a mod draws after it goes unlit.
+  Until 17 November 26.3's one pass followed the whole main pass and lit whatever wrote depth in it (stained glass
+  under a light: +0 on 1.21.1 and 1.21.11 before the second pass, +85 on 26.3, docs/checks.md).
 - **Standing in for a block's game light** (16 November 2026, every tree; section 3): the game draws a surface as its
   own colour times the lightmap's colour for its block and sky light, and the block light is the most any source
   gives, a level less a block, so a lamp's share cannot be subtracted. The CPU works out the block light without the
@@ -1882,7 +1882,12 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   translucent terrain, as 1.21.1 does, which would take the pass's light off translucent features, glass items and
   water masks, a change to the picture; reading the features' submits, whose extents nothing keeps and whose storage
   changed in each of 26.1, 26.2 and 26.3, and whose render states 26.2 clears before the main pass; and copying the
-  depth only before the first draw that writes it, inside 26.3's one open pass.
+  depth only before the first draw that writes it, inside 26.3's one open pass. Timed on 1.21.11 NeoForge
+  (docs/checks.md, 29 November), lights with nothing translucent near: the GPU's frame 0.28 ms lighter at 1708 by 960
+  and 0.64 to 0.71 at 3400 by 1964, the depth's copy 0.19 to 0.22 of it, the frame 0.04 and 0.55 to 0.58 ms quicker and
+  the processor's `draw` 0.08 to 0.20 lighter; with glass in reach the two read alike. On 26.3 the frame, the
+  processor's here, cannot tell it, and `draw` is 0.09 and 0.15 lighter. `translucent-skip` holds the frames to the
+  pass drawn in every frame.
 - **What Fabulous graphics cost, and the far cap** (17 November 2026; NeoForge, the dev client's window, a scratch
   build timing a frame every 40 ms and switching state by command, each state read 5.5 s after the switch, five to ten
   rounds alternating, medians; other agents' clients ran throughout, the load 2 to 100). Nothing landed.

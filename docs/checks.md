@@ -4952,7 +4952,23 @@ With glass in reach the pass is drawn either way and the two read alike within t
 whether it may be left out costs nothing that shows. With the second pass off altogether (`luminel:translucents off`,
 left so by a run's last check), blocks of 5 s on and off in turn read the frame alike within 0.03 ms on 1.21.11.
 
-26.3 times no pass on this Mac (`pass untimed`), so by the frame alone. In the same scenes its frame rate scatters: the
-blocks of 5 s on and off in turn with the second pass off altogether, so the same work either way, read up to 0.58 ms
-apart a frame (6.53 against 5.96 at the dev window over the glass). A first scan, 20 s a reading, read the bare pad's
-pass drawn with the skip in two of four readings, where the play tests left it out every time.
+26.3 times no pass on this Mac (`pass untimed`), so by the frame alone, in blocks of 5 s with the skip on and off in
+turn within each scene (a second let go after each switch, the frame rate read once a second), six blocks each way a
+scene and round, three rounds, every entity but the player killed first (none was within 40 blocks); ms a frame, each
+round's mean, and the processor's `draw`:
+
+| Scene | skip on | off | `draw` on | off | second pass with the skip |
+|---|---|---|---|---|---|
+| dev window, none | 5.63, 6.25, 6.31 | 5.53, 5.52, 5.95 | 0.34 | 0.43 | left out, 18 of 18 |
+| dev window, glass | 5.57, 5.97, 5.96 | 5.88, 6.23, 6.01 | 0.43 | 0.35 | drawn, 18 of 18 |
+| 3400 by 1964, none | 6.21, 6.42, 6.59 | 6.65, 6.49, 6.83 | 0.60 | 0.76 | left out, 18 of 18 |
+| 3400 by 1964, glass | 8.42, 8.53, 8.95 | 8.34, 8.26, 8.39 | 0.79 | 0.77 | drawn, 18 of 18 |
+
+The frame cannot tell it here: over the glass, the same work either way, the two read 0.20 and 0.30 ms apart in the
+mean of 18 pairs of blocks, more than over the bare pad (0.40 slower with the skip at the dev window, 0.25 quicker at
+3400 by 1964), and with the second pass off altogether blocks on and off read up to 0.58 apart. 26.3's frame takes
+5.5 to 6.6 ms in the scenes 1.21.11 draws in 1.7 to 3.9, the processor's part of it, so what the GPU is spared hardly
+shows in it; the processor's `draw` is 0.09 and 0.15 ms lighter with the pass left out, as on 1.21.11. A first scan in
+another world, 20 s a reading and nothing killed, read the bare pad's pass drawn with the skip in two of four readings
+(left out every time in the play tests and in all 36 blocks here); what kept it was not found, a passive mob of the
+flat world wandering into reach the likeliest.
