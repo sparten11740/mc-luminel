@@ -1064,8 +1064,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   pass and before the second (from 17 November); on 1.21.1 it waits
   in the buffer past `AFTER_BLOCK_ENTITIES` only while no other batch follows it, so one glowing block entity alone
   in view escapes and the first of two does not (read from the game's source, not played). Translucent terrain
-  follows the pass and is lit by the second pass (below), as is whatever a mod draws with depth between the two;
-  what a mod draws after it goes unlit. Until 17 November 26.3's one pass followed the whole main pass and lit
+  follows the pass and is lit by the second pass (below), as is whatever a mod draws with depth between the two, in a
+  frame that draws that pass (The second pass left out from 1.21.11, below); what a mod draws after it goes unlit. Until 17 November 26.3's one pass followed the whole main pass and lit
   whatever wrote depth in it (stained glass under a light: +0 on 1.21.1 and 1.21.11 before the second pass, +85 on
   26.3, docs/checks.md).
 - **Standing in for a block's game light** (16 November 2026, every tree; section 3): the game draws a surface as its
@@ -1585,7 +1585,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   commands are flushed there instead, so the GPU starts on the frame's work as the copy had it do on this Mac: without,
   the lag scenes' frame lit 0.11 to 0.20 ms slower at 1708 by 960, though quicker at 3400 by 1968, its work going to the
   GPU in one piece at the frame's end. 1.21.11 copies the depth at the first pass, before translucent items and entities
-  as well as the terrain, so the sections alone cannot tell it, and it draws both as before.
+  as well as the terrain, so the sections alone cannot tell it; from 29 November it reads those too (The second pass
+  left out from 1.21.11, below).
 
   At half the resolution (22 November, 1.21.1 NeoForge): past two million pixels since 28 November, four million before
   (`render/HalfResolution`; 3400 by 1968 is 6.7 million, 2560 by 1440 3.7, 1920 by 1080 2.07, the dev window's 1708 by
@@ -1834,7 +1835,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   camera and a lamp hazes over, at 0.35 a lit pool reads weak), and screened in. Patching the game's
   translucent shaders was weighed and dropped: Sodium, Iris, Veil and any resource pack replace them. What it costs
   (docs/checks.md): the depth's copy every frame lights are drawn, translucents in view or not (about 0.1 to 0.2 ms
-  on 1.21.11, read on a busy machine), then two texels of depth a pixel of the quad, and
+  on 1.21.11, read on a busy machine; from 29 November only where anything it lights may lie within reach, below),
+  then two texels of depth a pixel of the quad, and
   the first pass's shading less its surface reads on what is translucent. What it does not do: only the nearest
   translucent layer is lit; stained glass takes the light's colour, not its own; clouds and weather stay unlit; on
   1.21.11 NeoForge banners, shields and translucent items, drawn between the two moments, take the second
@@ -1853,6 +1855,34 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   graphics (+88 against +77, docs/checks.md). Weather and clouds have targets of their own too and stay unlit, as
   with Fancy graphics; 1.21.11's items in theirs are lit again (Items under the first pass, above), and particles in
   theirs take the lights in their own shader (Particles, below).
+- **The second pass left out from 1.21.11** (29 November 2026): 1.21.11 to 26.3 copy the depth at the first pass, so
+  their second pass lights whatever is drawn with depth between the two passes, not the translucent terrain alone: on
+  1.21.11 NeoForge the outline of the block looked at, gizmos, glass block items and boats' water masks, which wait in
+  batches of their own; on Fabric's 1.21.11, whose first pass comes just before the translucent terrain, tripwire and a
+  translucent block's outline after it; from 26.1 the translucent features of entities and block entities (translucent
+  layers and items, name tags, text, blocks a piston moves), the outline and gizmos; on 26.3 the blocks a piston has
+  just moved too, drawn until their section is built again. So the sections alone cannot tell it. A frame leaves the
+  depth's copy and the pass out where none of what can be drawn there meets a light's stretch grown by its reach
+  (`render/Reaches`), as `render/TranslucentDraws` reads it at the first pass: a section the game draws whose mesh
+  holds translucent terrain (on 1.21.11 tripwire too), one holding block entities, grown by a block, a block a piston
+  has just moved, grown by a block, every entity of the level by its hitbox and where it was a tick before, grown by 4
+  blocks (past an illusioner's images, the farthest vanilla's culling lets an entity draw), a fishing hook's to its
+  owner, and any dragon, bolt of lightning or display entity drawn without culling wherever it is; the block looked
+  at, grown by a block; and any gizmo, as the level renderer last drained them (this frame's from 26.2, the frame
+  before's until then, as it drains them after the first pass) or holds them now with the game's and its server's of
+  the tick. Mixins on the level renderer and the gizmo collector, not required, hand over the sections, the moved blocks
+  and the gizmos; without them, under Sodium or Embeddium and under 26.3's improved transparency, whose passes draw
+  rain, clouds and the world border with the translucents, the pass is drawn in every frame as before. It holds back
+  more than it must: an entity or block entity in reach keeps the pass though it draw nothing translucent (on 1.21.11
+  only its glass items and boats' water masks come after the first pass), and so does the block looked at (the pass
+  lights its outline's lines off the block's silhouette). What a mod draws with depth at the stages between (after
+  Luminel's listener at `AfterEntities`, at `AfterTranslucentFeatures`, as custom geometry, at Fabric's events there),
+  a block entity of a mod's drawing more than a block past its own, or a name tag of more than some 50 letters, is not
+  known to it: there such a frame leaves out light the pass gave before. Rejected: copying the depth just before the
+  translucent terrain, as 1.21.1 does, which would take the pass's light off translucent features, glass items and
+  water masks, a change to the picture; reading the features' submits, whose extents nothing keeps and whose storage
+  changed in each of 26.1, 26.2 and 26.3, and whose render states 26.2 clears before the main pass; and copying the
+  depth only before the first draw that writes it, inside 26.3's one open pass.
 - **What Fabulous graphics cost, and the far cap** (17 November 2026; NeoForge, the dev client's window, a scratch
   build timing a frame every 40 ms and switching state by command, each state read 5.5 s after the switch, five to ten
   rounds alternating, medians; other agents' clients ran throughout, the load 2 to 100). Nothing landed.
