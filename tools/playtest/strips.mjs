@@ -1,5 +1,6 @@
 // The checks of how Luminel's renderer shades strips: the wall a strip ends at, a cove, a strip's housing, corners,
-// a strip on a grey wall, and a strip whose colour runs from one end to the other.
+// the seam across a room from a strip, a strip on a grey wall, and a strip whose colour runs from one end to the
+// other.
 import { must, send } from "../blockpilot.mjs";
 import {
   change, faceTheWall, fillBlocks, layPad, LIT, onFace, onPad, over, photograph, pos, readPoints, SETTLE, SPOT, STILL,
@@ -43,6 +44,20 @@ const CORNER_BRIGHTER = 5;
 // How far the ceiling and end wall reach west of the wall's face, and the camera's distance from the edge, in blocks.
 const CORNER_WIDE = 3;
 const CORNER_CAMERA_OFF = 2.5;
+// The seam across a closed room from a strip, so dark that its light is most of what the seam shows: the room's width,
+// half length and height inside; the strip's reach, standing in along the edge of the ceiling over the far wall,
+// facing down out of that corner; the camera's distance from that wall and its height; the spots on the seam, along
+// it from the middle, and either side of it on the floor and the wall, with their radius, in blocks.
+const SEAM_ROOM_WIDE = 3;
+const SEAM_ROOM_HALF = 3;
+const SEAM_ROOM_HIGH = 3;
+const SEAM_REACH = 24;
+const SEAM_CAMERA_OFF = 0.5;
+const SEAM_CAMERA_HIGH = 1.62;
+const SEAM_ALONG = [-1, 0, 1];
+const SEAM_ON_FLOOR = 0.3;
+const SEAM_ON_WALL = 0.15;
+const SEAM_SPOT = 0.03;
 // A strip on the wall's face, its cells giving off a strip block's light: height, half length, reach and the spot
 // over it, in blocks, and the least it must redden a grey wall: 90 before 19 November, when multiplied by the wall's
 // colour alone it gave +43, both times the 0.59 of its strength a light keeps there since.
@@ -187,6 +202,42 @@ function checkCorner(node, start) {
   }
 }
 
+/**
+ * The seam where a closed room's floor meets a wall, lit by a strip across the room about along the seam's bisector:
+ * no pixel on it reads brighter than the floor's and the wall's beside it, as each lies on one or the other.
+ */
+function checkSeam(node, start) {
+  const centre = layPad(node, start);
+  const face = Math.floor(centre[0]) + WALL_EAST;
+  const [x, y, z] = [face - SEAM_ROOM_WIDE, centre[1], Math.floor(centre[2])];
+  const [north, south, top] = [z - SEAM_ROOM_HALF, z + SEAM_ROOM_HALF, y + SEAM_ROOM_HIGH];
+  const inside = `${x} ${y} ${north} ${face - 1} ${top - 1} ${south - 1}`;
+  const points = Object.fromEntries(SEAM_ALONG.flatMap((along, at) => [
+    [`seam${at}`, [face - SURFACE, y + SURFACE, z + along]],
+    [`floor${at}`, [face - SEAM_ON_FLOOR, y + SURFACE, z + along]],
+    [`wall${at}`, [face - SURFACE, y + SEAM_ON_WALL, z + along]]]));
+  const [edge, high] = [x + CORNER_OFF, top - CORNER_OFF];
+  const strip = `luminel:light add seam ${pos([edge, high, north])} ${pos([edge, high, south])} colour=white `
+    + `reach=${SEAM_REACH} facing=${pos([Math.SQRT1_2, -Math.SQRT1_2, 0])} standin=on`;
+  try {
+    fillBlocks(node, `${x - 1} ${y} ${north - 1} ${face} ${top} ${south}`, "white_concrete");
+    send(node, `?server fill ${inside} minecraft:air`);
+    must(node, `camera at ${pos([x + SEAM_CAMERA_OFF, y + SEAM_CAMERA_HIGH, z])} look ${pos([face, y, z])}; `
+      + `wait ${SETTLE}`);
+    const lit = readPoints(node, strip, points, SEAM_SPOT);
+    photograph(node, "seam");
+    const brighter = SEAM_ALONG.map((along, at) => Math.round(lit[`seam${at}`].max
+      - Math.max(lit[`floor${at}`].max, lit[`wall${at}`].max)));
+    expect(brighter.every((by) => by <= STILL),
+      "the seam where a floor meets a wall across a room from a strip reads no brighter than either beside it",
+      SEAM_ALONG.map((along, at) => `seam ${Math.round(lit[`seam${at}`].max)} against the floor's `
+        + `${Math.round(lit[`floor${at}`].max)} and the wall's ${Math.round(lit[`wall${at}`].max)}`).join("; "));
+  } finally {
+    send(node, "?luminel:light remove seam");
+    send(node, `?server fill ${x - 1} ${y} ${north - 1} ${face} ${top} ${south} minecraft:air`);
+  }
+}
+
 function checkGreyWall(node, start) {
   const centre = layPad(node, start);
   const face = Math.floor(centre[0]) + WALL_EAST;
@@ -253,6 +304,8 @@ export const CHECKS = [
     about: "a strip under a carpet lights the pad beside it, not the carpet's top" },
   { name: "corner", needs: ["drawing", "own-shading"], run: checkCorner,
     about: "a strip flush in a corner lights both surfaces beside it brightest at the strip" },
+  { name: "seam", needs: ["drawing", "own-normals", "stand-ins"], run: checkSeam,
+    about: "the seam where a floor meets a wall, across a room from a strip, reads no brighter than either beside it" },
   { name: "grey-wall", needs: ["drawing", "own-shading"], run: checkGreyWall,
     about: "a strip on a grey wall, its blocks giving off the game's light, lights the wall by it in its colour" },
   { name: "gradient", needs: ["drawing"], moonWhole: true, run: checkGradient,
