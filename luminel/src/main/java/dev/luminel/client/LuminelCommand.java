@@ -330,6 +330,8 @@ public final class LuminelCommand<S> {
         if (report != null) {
             feedback.success(context.getSource(), Component.literal(report));
         }
+        feedback.success(context.getSource(), Component.literal("Game light changes taken: "
+            + client.depthLights().terrainSummary()));
         feedback.success(context.getSource(), Component.literal("Block lights: " + client.blockLights().report()));
         feedback.success(context.getSource(), Component.literal("Item and entity lights: "
             + client.entityLights().report()));
