@@ -38,6 +38,8 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LightBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 //? if <26.3 {
 import org.lwjgl.glfw.GLFW;
@@ -93,6 +95,8 @@ public final class PlayTestCommands {
     private static final String WORLD = "world";
     /** How the client level takes a block's change from the server: updating all and keeping the shape it knows. */
     private static final int SERVER_BLOCK_CHANGE = Block.UPDATE_ALL | Block.UPDATE_KNOWN_SHAPE;
+    /** The light level of a block luminel:light places beside a light it passes, unless given. */
+    private static final int PLACED_LEVEL = 12;
 
     private final LuminelClient client;
     private final ScriptLights lights = new ScriptLights();
@@ -222,6 +226,17 @@ public final class PlayTestCommands {
                 + " luminel:groups says, passing it from the other in the same tick, which sets its lights first; one"
                 + " by one with a handle unless given, but moved in the group it is in; with clear, clears that group"
                 + " alone")
+            .option("place", "with add or move, first sets the client level's block there to a light block of"
+                + " placelevel, as a block placed beside a run reaches the client in the tick its lights are passed",
+                ArgType.POSITION)
+            .option("placelevel", "the light level of the block place sets, 0 to 15; " + PLACED_LEVEL + " unless given",
+                ArgType.NUMBER)
+            .option("touch", "on, with add or move, first has the client level rebuild the blocks from <at> to <to> and"
+                + " tell of each as changed, its state kept, as a mod rewriting its run's states without changing the"
+                + " light they give; off unless given")
+            .option("immediate", "on to set the client's blocks, with clear's corners or place, as the player's own"
+                + " change (Block.UPDATE_IMMEDIATE), which the game builds at once where prioritizeChunkUpdates says;"
+                + " off unless given")
             .help("places a light by a name of the script's (a point at <at>, a segment from <at> to <to>, or a spot at"
                 + " <at> given an aim or a cone), sets the one placed by it already, moves it keeping what is not"
                 + " given, or takes it away; clear takes every light of the script's away, given <at> and <to> first"
@@ -625,8 +640,8 @@ public final class PlayTestCommands {
             throw new CommandException("bad_group", in);
         }
         return switch (args.word("op")) {
-            case "add" -> place(name, lightOf(context, args, null), in);
-            case "move" -> place(name, lightOf(context, args, placed(name)),
+            case "add" -> place(name, changingBlocks(context, args, lightOf(context, args, null)), in);
+            case "move" -> place(name, changingBlocks(context, args, lightOf(context, args, placed(name))),
                 in == null ? lights.setGroupOf(name) : in);
             case "remove" -> remove(name);
             default -> clear(context, args, in);
@@ -639,19 +654,57 @@ public final class PlayTestCommands {
      */
     private Result clear(CommandContext context, Args args, String in) throws CommandException {
         if (args.has("at")) {
-            unlight(context.resolve(args.position("at")), context.resolve(args.position("to")));
+            unlight(context.resolve(args.position("at")), context.resolve(args.position("to")), blockChange(args));
         }
         int cleared = in == null ? lights.clear() : lights.clear(in);
         return Result.ok(new Fields().put("cleared", cleared).put("count", lights.lights().size()));
     }
 
-    /** Sets the client level's blocks from one corner to the other to air, as the server's change of them would. */
-    private static void unlight(Position from, Position to) {
+    /**
+     * Sets the client level's blocks from one corner to the other to air, as the server's change of them would, or the
+     * player's own with {@code flags} holding {@link Block#UPDATE_IMMEDIATE}.
+     */
+    private static void unlight(Position from, Position to, int flags) {
         ClientLevel level = Minecraft.getInstance().level;
         for (BlockPos block : BlockPos.betweenClosed(from.blockX(), from.blockY(), from.blockZ(), to.blockX(),
             to.blockY(), to.blockZ())) {
-            level.setServerVerifiedBlockState(block, Blocks.AIR.defaultBlockState(), SERVER_BLOCK_CHANGE);
+            level.setServerVerifiedBlockState(block, Blocks.AIR.defaultBlockState(), flags);
         }
+    }
+
+    /** How the client level takes the block changes a call makes: from the server, or as the player's own. */
+    private static int blockChange(Args args) {
+        return ON.equals(args.option("immediate")) ? SERVER_BLOCK_CHANGE | Block.UPDATE_IMMEDIATE : SERVER_BLOCK_CHANGE;
+    }
+
+    /**
+     * Makes the block changes an add or move asks for before its light is placed, in the same call: a light block set
+     * where {@code place} says, and the blocks from {@code <at>} to {@code <to>} rebuilt and told of as changed, their
+     * states kept; answers the light.
+     */
+    private static Light changingBlocks(CommandContext context, Args args, Light light) throws CommandException {
+        ClientLevel level = Minecraft.getInstance().level;
+        String place = args.option("place");
+        if (place != null) {
+            Position at = context.resolve(Position.parse(place));
+            int lit = (int) args.numberOption("placelevel", PLACED_LEVEL);
+            if (lit < 0 || lit > LightBlock.MAX_LEVEL) {
+                throw new CommandException("bad_level", Integer.toString(lit));
+            }
+            level.setServerVerifiedBlockState(new BlockPos(at.blockX(), at.blockY(), at.blockZ()),
+                Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, lit), blockChange(args));
+        }
+        if (ON.equals(args.option("touch"))) {
+            Position from = context.resolve(args.position("at"));
+            Position to = args.has("to") ? context.resolve(args.position("to")) : from;
+            for (BlockPos block : BlockPos.betweenClosed(from.blockX(), from.blockY(), from.blockZ(), to.blockX(),
+                to.blockY(), to.blockZ())) {
+                BlockState state = level.getBlockState(block);
+                level.setBlocksDirty(block, state, state);
+                level.sendBlockUpdated(block, state, state, SERVER_BLOCK_CHANGE);
+            }
+        }
+        return light;
     }
 
     /** The light a call places, as it asks and the rest as {@code before} had it, or the API's defaults if new. */

@@ -20,7 +20,8 @@
 // under the lights (wall-gradient's control). --renderer plays under
 // a setup of tools/renderers.mjs (sodium, iris:<pack>, ...) and --mods with other mods it pins (sable, create, veil),
 // put into the run folder for the run and taken out once the client has closed; --graphics sets fabulous (Fabulous
-// graphics, 26.3's improved transparency) or vulkan in the run's options.txt likewise, where every run holds off the
+// graphics, 26.3's improved transparency), vulkan, semiblocking or blocking (the chunk updates the game builds at once)
+// in the run's options.txt likewise, where every run holds off the
 // game's frame cap for a window no one plays, and on NeoForge the early loading window, which hangs on a dialog while
 // the display sleeps. --shots keeps a screenshot of each lit scene in a folder. The checks play in a fresh flat world,
 // deleted once every check held. The exit code is 0 when every check held or was skipped, 1 when one failed, and 2
@@ -535,7 +536,7 @@ async function main() {
   }
   RUN.graphics = options.graphics?.split(",") ?? [];
   if (!RUN.graphics.every((setting) => setting in GRAPHICS)) {
-    console.error(`--graphics takes ${Object.keys(GRAPHICS).join(" or ")}, or both with a comma between`);
+    console.error(`--graphics takes ${Object.keys(GRAPHICS).join(", ")}, or several with commas between`);
     return 2;
   }
   RUN.shipShadows = options["ship-shadows"];

@@ -34,10 +34,13 @@ const EARLY_WINDOW = "earlyWindowControl";
 const PLAY_OPTIONS = { inactivityFpsLimit: '"minimized"' };
 // The graphics settings a run can ask for, each as the lines of options.txt that turn it on: Fabulous graphics is
 // the graphics mode on 1.21.1 and improved transparency from 1.21.11, which a preset would otherwise set; Vulkan is
-// there from 26.2.
+// there from 26.2; Semi Blocking and Fully Blocking chunk updates have the game build a section the player changed,
+// and every section near the camera, at once (prioritizeChunkUpdates; Sodium passes over it).
 export const GRAPHICS = {
   fabulous: { graphicsMode: "2", graphicsPreset: '"custom"', improvedTransparency: "true" },
   vulkan: { preferredGraphicsBackend: '"vulkan"' },
+  semiblocking: { prioritizeChunkUpdates: "1" },
+  blocking: { prioritizeChunkUpdates: "2" },
 };
 
 // The mods by Modrinth project, a build per node as [version id, version, SHA-1]. Sodium's are the builds Iris
