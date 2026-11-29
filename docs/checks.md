@@ -4649,8 +4649,26 @@ past 40 blocks in other light are alike where their reach stops more than a bloc
 it comes within a block or meets it; a light short of 40 blocks meeting a far one's leaves them alike; and 256 far
 lights each in its own light, all apart, are written in 0.115 to 0.128 ms against 0.076 to 0.079 in one light.
 
-Not measured: the GPU's time anywhere but this Mac's; 26.x and Fabric, timed or played; the fading variant on 1.21.1
-without Sable, where Veil does not write the shaders out again, so whether Veil or the tree keeps the fading variant's
-cost there is not known; the frames the widened rule lets through drawn once against for each light in game, which the
-two runs and the run under a roof would show; a fading frame not alike, which draws by the fading per-light variant,
-the old shader, and was not timed apart.
+Played with the boxes (76230a01), 1.21.11 NeoForge, the game paused, the frames 1708 by 960 at full and half the
+resolution, the surface worked out once and for each light in turn: the two runs and the run outdoors with one under a
+roof, from the side and from above, drawn by the stand-in shader working the surface out once, none of 1,639,680 pixels
+apart from the per-light variant's in any of the eight readings, every pixel still; two runs in other light 6 blocks
+apart, whose reach meets, drawn by the per-light variant either way. Their shares, read as above: both pairs all by the
+stand-in shader from the side, from above and from the first run's end; the walk 69% by it, 22% per light, 4% fading and
+5% fading per light (60, 30, 4 and 6 before), its end still all by it. `surfaces` and `quiet` held.
+
+1.21.1 NeoForge without Sable, in one client at the dev window, the order and readings as above:
+
+| 1.21.1 NeoForge | per light | once | against |
+|---|---|---|---|
+| 1708 by 960, floor, reach 6, one fading | 15.80, 16.26 | 15.39, 15.48 | 0.96 |
+| 1708 by 960, floor, reach 12, one fading | 40.06, 39.46 | 39.08, 38.44 | 0.97 |
+| 1708 by 960, hall, one fading | 9.37, 9.35 | 9.17, 9.13 | 0.98 |
+| 1708 by 960, floor, reach 6, still | 9.78, 9.80 | 8.63, 8.65 | 0.88 |
+| 1708 by 960, hall, still | 5.82, 5.82 | 5.20, 5.20 | 0.89 |
+
+So the 1.21.1 tree keeps the fading variant's cost for each light without Veil too: it is the tree's, not Veil's
+writing the shaders out again, and why is not known. `surfaces` and `quiet` held there.
+
+Not measured: the GPU's time anywhere but this Mac's; 26.x and Fabric, timed or played; the widened rule's frames on
+1.21.1; a fading frame not alike, which draws by the fading per-light variant, the old shader, and was not timed apart.

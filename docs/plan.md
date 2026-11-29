@@ -945,18 +945,20 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   dev window, against 22 to 25 for the settled per-light one: what a fading pixel keeps through its walk weighs most.
   So a fading frame whose lights show on every surface alike takes a fading variant working the surface out once, and
   any other the fading per-light variant (`STAND_IN_FADING_PER_LIGHT`): 0.62 to 0.68 of the pass at the dev window on
-  1.21.11, 0.97 to 0.98 on 1.21.1 with Sable, whose Veil writes the shaders out again, and 0.97 to 0.99 at 3400 by
-  1964 on both, where half the resolution is drawn; never dearer. `surfaces` holds the two alike pixel by pixel with a
-  light held part-way through its fade, on 1.21.11 and on 1.21.1 under Veil (docs/checks.md, 29 November).
+  1.21.11, 0.96 to 0.98 on 1.21.1, with Sable's Veil or without, and 0.97 to 0.99 at 3400 by 1964 on both, where half
+  the resolution is drawn; never dearer. `surfaces` holds the two alike pixel by pixel with a light held part-way
+  through its fade, on 1.21.11 and on 1.21.1 under Veil (docs/checks.md, 29 November).
 - **Far lights in other light show on every surface alike where no place takes both** (29 November 2026, every tree):
   two runs in different light both reaching past 40 blocks, 32 blocks apart, drew every frame by the per-light variant,
   seen from the side or from above, though no pixel took both. A frame is now judged alike unless two such lights have
   boxes that meet, each its stretch grown by its reach as written and a block, from the camera along the world's axes:
-  the view turns and moves every place alike, so a place both reach lies in both boxes. Exact, as it asks only where
-  the per-light variant could differ; cheap, the boxes compared only when far lights hang in more than one light, 256
-  far lights each in its own light and all apart written in 0.12 to 0.13 ms against 0.08. It gains nothing where lights
-  in other light lie side by side, as a run under a window and a roof, or runs at different glows within each other's
-  reach: there a pixel takes both, and only the per-light variant draws it (docs/checks.md, 29 November).
+  the view turns and moves every place alike, so a place both reach lies in both boxes. Exact, as it asks only where the
+  per-light variant could differ (those runs, and a run outdoors beside one under a roof, now draw by the stand-in
+  shader, none of their pixels apart from the per-light variant's); cheap, the boxes compared only when far lights hang
+  in more than one light, 256 far lights each in its own light and all apart written in 0.12 to 0.13 ms against 0.08. It
+  gains nothing where lights in other light lie side by side, as a run under a window and a roof, or runs at different
+  glows within each other's reach: there a pixel takes both, and only the per-light variant draws it
+  (docs/checks.md, 29 November).
 - **A light standing in recolours all of its blocks' game light** (20 November 2026, every tree): what is left of the
   blocks' share was turned to the lights' hue only as far as 8 times each light's falloff, held to 1, which since the
   falloff of 19 November ends about half way to the reach, so past it the leftover came back warm. In a closed hall of
