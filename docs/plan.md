@@ -1121,25 +1121,31 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   is lowered from the frame the first grid holds it (since 24 November). Until that work, the sections whose light came
   round through the missing chunk are lowered too little, and a chunk changed while it was gone keeps its old light: a
   frame or three. A block a light lies in changing has the blocks looked at again as soon as the terrain shows it, and a
-  cluster worked out while the engine held less light at its own blocks than they give off is worked out again,
-  unrested, as the light round it changes (since 27 November): a lamp a mod switches on, its light placed standing in
-  just before its block's state reaches the client, gave off no light as its blocks were looked at, so the light was
-  drawn over the lamp's own light until half a second had passed since that look (a white strip over five light blocks
-  of level 12, placed a tick to three before them: up to 18 luma over both its blocks' light alone and itself settled
-  for 19 to 32 frames). Both textures take a section's change of light, and the stand-ins a change of a block, as the
-  game's terrain shows it (`render/TerrainShown`, since 29 November): the game builds a changed section again, on its
-  workers or at once (`prioritizeChunkUpdates`), and draws the new mesh from the frame it swaps it in, before that
-  frame's terrain is drawn up to 26.1 and after it from 26.2, which begins and uploads a frame's builds once the frame
-  is drawn. Each tree's `RenderSectionMixin` hands over each build begun (`createCompileTask`) and each mesh swapped in
-  (`setCompiled`, `setSectionMesh`), on whichever thread, and each change is stamped with a count each build begun
-  carries. A change of light is taken once its own section has no build in hand begun after it: the game builds only
-  that section for it (`onLightUpdate`), and the light engine names the section of every block round one whose light
-  changed, so a section beside it takes a change of its own. A change the stand-ins take, of a block or of light, waits
-  for every section within one of its own, as far as a block's light reaches, so no block is let go while the picture
-  still shows its light; meanwhile they look at a changed block by the brightest state the terrain may still show, and
-  at once at one a light lies in that gives off more light, so a lamp lit is stood in for from the frame it is lit: the
-  first grid takes its light section by section as each is built with it, and the second texture, never brighter than
-  the first, takes out only what the first holds. Either way the game must have begun its builds since, or two frames
+  cluster worked out while the engine held less light at its own blocks than they are stood in for giving off is worked
+  out again, unrested, as the light round it changes (since 27 November): a lamp a mod switches on, its light placed
+  standing in just before its block's state reaches the client, gave off no light as its blocks were looked at, so the
+  light was drawn over the lamp's own light until half a second had passed since that look (a white strip over five
+  light blocks of level 12, placed a tick to three before them: up to 18 luma over both its blocks' light alone and
+  itself settled for 19 to 32 frames). A cluster that shows a light already keeps it, still due, and is not worked out
+  while the engine holds less light at its blocks than they are stood in for giving off (since 29 November): worked out
+  while a lamp on a clock was put out, it lowered nothing for the lamp, and the strip was drawn over the lamp's light
+  where the first texture still held it lit. A cluster new while a lamp in it is put out, as a strip placed beside a
+  lamp on a clock, first worked out then still lowers nothing for that lamp until it is worked out with the lamp lit, at
+  most half the clock's period. Both textures take a section's change of light, and the
+  stand-ins a change of a block, as the game's terrain shows it (`render/TerrainShown`, since 29 November): the game
+  builds a changed section again, on its workers or at once (`prioritizeChunkUpdates`), and draws the new mesh from the
+  frame it swaps it in, before that frame's terrain is drawn up to 26.1 and after it from 26.2, which begins and uploads
+  a frame's builds once the frame is drawn. Each tree's `RenderSectionMixin` hands over each build begun
+  (`createCompileTask`) and each mesh swapped in (`setCompiled`, `setSectionMesh`), on whichever thread, and each change
+  is stamped with a count each build begun carries. A change of light is taken once its own section has no build in hand
+  begun after it: the game builds only that section for it (`onLightUpdate`), and the light engine names the section of
+  every block round one whose light changed, so a section beside it takes a change of its own. A change the stand-ins
+  take, of a block or of light, waits for every section within one of its own, as far as a block's light reaches, so no
+  block is let go while the picture still shows its light; meanwhile they look at a changed block as before a change
+  waiting where that gave off more light, and at once at one a light lies in that gives off more light, so a lamp lit is
+  stood in for from the frame it is lit and one on a clock throughout: the first grid takes its light section by section
+  as each is built with it, and the second texture, never brighter than the first, takes out only what the first holds.
+  Either way the game must have begun its builds since, or two frames
   have passed, as for a section out of sight; a build in hand is waited for a second at most. Each change of a section
   is taken by itself, so a section changed again is read again as each build shows. Until the second change of 29
   November the first grid waited for the sections round it too, so under Semi Blocking, which builds the player's own

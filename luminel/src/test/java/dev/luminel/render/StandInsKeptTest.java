@@ -25,8 +25,10 @@ import org.junit.jupiter.api.Test;
  * cluster worked out again while a chunk lacks its light keeps the light it showed there; a block a light lies in
  * lit has the blocks looked at again at once, its light taken out only where the first texture holds it, and one put
  * out as the terrain shows it, by its state before until then, and the game's light changing has both textures take
- * it, as the terrain shows them (a frame later while no swap is seen), a run across a section border in one frame; and
- * a cluster worked out before its own light spread is worked out again as it spreads.
+ * it, as the terrain shows them (a frame later while no swap is seen), a run across a section border in one frame; a
+ * cluster worked out before its own light spread is worked out again as it spreads; and a lamp on a clock, its changes
+ * waiting past one another, is stood in for throughout, its light taken out of the second texture whenever its cluster
+ * is worked out again.
  */
 class StandInsKeptTest {
     private static final long LAMP = BlockCells.of(8, 8, 8);
@@ -40,6 +42,10 @@ class StandInsKeptTest {
     private static final int WHOLE = SectionWindow.SLOTS / GameLightGrid.UPLOADS_A_FRAME;
     /** How close two shares of a light's take-over must be to count as the same. */
     private static final float CLOSE = 1e-6F;
+    /** Frames enough for a cluster worked out to rest, and so be worked out again as soon as a change asks. */
+    private static final int RESTED = (int) (StandIns.REST_NANOS / FRAME_NANOS) + 2;
+    /** How often a lamp on a clock is put out and lit again, every change waiting, all within the longest wait. */
+    private static final int CLOCK_TOGGLES = 9;
 
     /** The blocks of the tests' level that give off light, each with its level; all else is air. */
     private final Map<Long, Integer> lamps = new HashMap<>(Map.of(LAMP, 12, FAR_LAMP, 12));
@@ -476,6 +482,65 @@ class StandInsKeptTest {
         terrain.shown(0, 0, 0);
         frames(1);
         assertEquals(0, standIns.standsInFor(lamp), "put out as shown");
+    }
+
+    @Test
+    void aLampOnAClockWhoseChangesWaitPastOneAnotherIsStoodInForAndItsLightTakenOutWhereverTheFirstTextureHoldsIt() {
+        long[] lamp = {LAMP};
+        candidates(LAMP);
+        terrain.listen(true);
+        terrain.shown(9, 9, 9);
+        frames(RESTED);
+        assertEquals(1F, standIns.takenOver(lamp), CLOSE, "lit, stood in for and taken over");
+        for (int toggle = 0; toggle < CLOCK_TOGGLES; toggle++) {
+            boolean lit = toggle % 2 == 1;
+            relight(LAMP, lit ? 12 : 0);
+            first.lightChanged(0, 0, 0);
+            standIns.lightChanged(0, 0, 0);
+            terrain.building(0, 0, 0);
+            if (toggle == CLOCK_TOGGLES / 2) {
+                standIns.chunkArrived(1, 0);
+            }
+            frames(1);
+            String at = "toggle " + toggle + (lit ? ", lit" : ", put out") + ", every change waiting";
+            assertEquals(1, standIns.standsInFor(lamp), at + ": stood in for, as the picture may show it lit");
+            assertEquals(12, firstTextureAt(LAMP), at + ": its light in the first texture as the last build shows it");
+            assertEquals(0, textureAt(secondTexture, LAMP), at + ": taken out of the second, its cluster worked out"
+                + " again or not");
+            assertEquals(1F, standIns.takenOver(lamp), CLOSE, at + ": taken over whole throughout");
+            assertEquals(!lit, standIns.goingOut(lamp), at + ": going out as its latest change puts it out");
+        }
+        terrain.shown(0, 0, 0);
+        frames(1);
+        assertEquals(0, standIns.standsInFor(lamp), "the clock stopped put out and shown: let go");
+        assertEquals(0, firstTextureAt(LAMP), "its light gone from the first texture in the same frame");
+        assertEquals(0, textureAt(secondTexture, LAMP));
+    }
+
+    @Test
+    void aChangeRoundAClusterWhileItsLampAwaitsItsLightIsWorkedOutOnceTheLampHasIt() {
+        long torch = BlockCells.of(18, 8, 8);
+        long besideTorch = BlockCells.of(17, 8, 8);
+        candidates(LAMP);
+        terrain.listen(true);
+        terrain.shown(9, 9, 9);
+        frames(RESTED);
+        int workedOut = standIns.workedOut();
+        relight(LAMP, 6);
+        first.lightChanged(0, 0, 0);
+        terrain.building(0, 0, 0);
+        lamps.put(torch, 10);
+        first.lightChanged(1, 0, 0);
+        standIns.chunkArrived(1, 0);
+        frames(1);
+        int whileAwaited = standIns.workedOut();
+        terrain.shown(0, 0, 0);
+        frames(RESTED);
+        assertEquals(9, firstTextureAt(besideTorch), "the torch's light in the first texture");
+        assertEquals(9, textureAt(secondTexture, besideTorch), "and in the second, the cluster worked out again with"
+            + " the torch once the dimmed lamp showed: the torch is not stood in for");
+        assertEquals(workedOut, whileAwaited, "not worked out while the lamp, dimmed, was stood in for as lit");
+        assertEquals(workedOut + 1, standIns.workedOut(), "worked out once, after the lamp showed, as it rested");
     }
 
     @Test

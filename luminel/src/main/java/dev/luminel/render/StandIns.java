@@ -95,8 +95,9 @@ public final class StandIns {
         /** The chunk columns its light reaches whose light no working out of it has had yet, which the light lacks. */
         LongOpenHashSet unknown = new LongOpenHashSet();
         /**
-         * Whether it was last worked out before the engine held its own blocks' light, as a lamp lit again is a block
-         * before its light spreads: worked out again without resting as the light round it changes.
+         * Whether the light it shows was worked out while the engine held less light at its own blocks than they are
+         * stood in for giving off, as a lamp lit again is a block before its light spreads: worked out again without
+         * resting as the light round it changes.
          */
         boolean ownLightAwaited;
 
@@ -243,7 +244,8 @@ public final class StandIns {
     /**
      * When the terrain shows each change; the sections the blocks' or the clusters' light changed in, waiting for it
      * to; and each block changed in the window whose change waits, by {@link BlockCells}, with its changes oldest
-     * first, the blocks looked at meanwhile by the brightest state the terrain may still show ({@link #traitsShown}).
+     * first, the blocks looked at meanwhile as the level has them or, where it gave off more light, by a state before a
+     * change waiting ({@link #traitsShown}).
      */
     private final TerrainShown terrain;
     private final TerrainShown.Changes lightChanges;
@@ -263,9 +265,13 @@ public final class StandIns {
     /** The clusters whose light is shown now, and the sections holding any block they dim. */
     private List<Cluster> shown = List.of();
     private LongOpenHashSet loweredSections = new LongOpenHashSet();
-    /** The cluster being worked out, or null, with the light worked out for it so far. */
+    /**
+     * The cluster being worked out, or null, with the light worked out for it so far, and whether it awaited its own
+     * blocks' light as it began ({@link #ownLightAwaited}).
+     */
     private Cluster working;
     private final LightWithout light = new LightWithout();
+    private boolean workingAwaited;
     private long workedNanos;
     private int workedFrames;
     /** What the last cluster worked out cost, for the report, and how many have been. */
@@ -446,8 +452,9 @@ public final class StandIns {
 
     /**
      * Notes a block in the window changing in the level, its traits before and after ({@link LightWithout#traits}):
-     * until the terrain shows the change round it the blocks are looked at by the brighter ({@link #traitsShown}), and
-     * one a light lies in has them looked at again at once if it gives off more light, else as the terrain shows it.
+     * until the terrain shows the change round it the blocks are looked at by the one giving off more light
+     * ({@link #traitsShown}), and one a light lies in has them looked at again at once if it gives off more light, else
+     * as the terrain shows it.
      */
     public void blockChanged(int x, int y, int z, int traitsBefore, int traitsAfter) {
         int sectionX = x >> SectionSlots.SECTION_SHIFT;
@@ -757,14 +764,14 @@ public final class StandIns {
     private void work(Level level, long now, LongSupplier clock) {
         long started = clock.getAsLong();
         if (working == null) {
-            working = next(now);
+            working = next(now, level);
             if (working == null) {
                 return;
             }
             working.stale = false;
             working.lit = false;
             working.noteUnlit(level);
-            working.ownLightAwaited = ownLightAwaited(working.blocks, level);
+            workingAwaited = ownLightAwaited(working, level);
             light.start(level, working.blocks);
             workedNanos = 0;
             workedFrames = 0;
@@ -776,6 +783,7 @@ public final class StandIns {
         }
         Long2ByteMap without = light.lowered();
         working.take(bySection(without), light.loweredSections(), without.size());
+        working.ownLightAwaited = workingAwaited;
         working.before = List.of();
         working.finishedAt = now;
         working = null;
@@ -788,25 +796,34 @@ public final class StandIns {
 
     /**
      * The next cluster due: a new one, or one whose light lacked a chunk come since, or its own blocks' light, at once;
-     * one changed otherwise once it has rested {@link #REST_NANOS}; or null.
+     * one changed otherwise once it has rested {@link #REST_NANOS}; or null. One due that awaits its own blocks' light
+     * and shows a light already keeps that light and is looked at again once rested, still to be worked out, as working
+     * it out without that light would lower nothing for those blocks.
      */
-    private Cluster next(long now) {
+    private Cluster next(long now, Level level) {
         for (Cluster cluster : clusters) {
             boolean unrested = cluster.lowered == null || cluster.lit || cluster.ownLightAwaited;
-            if (cluster.stale && (unrested || now - cluster.finishedAt >= REST_NANOS)) {
+            if (!cluster.stale || !unrested && now - cluster.finishedAt < REST_NANOS) {
+                continue;
+            }
+            if (cluster.lowered == null || !ownLightAwaited(cluster, level)) {
                 return cluster;
             }
+            cluster.finishedAt = now;
         }
         return null;
     }
 
-    /** Whether the engine holds less light at any of those blocks than it gives off, its light yet to spread. */
-    private static boolean ownLightAwaited(long[] blocks, Level level) {
-        for (long block : blocks) {
+    /**
+     * Whether the engine holds less light at any of a cluster's blocks than it is stood in for giving off
+     * ({@link #traitsShown}): its light yet to spread, or put out in a change the terrain does not show yet.
+     */
+    private boolean ownLightAwaited(Cluster cluster, Level level) {
+        for (long block : cluster.blocks) {
             int x = BlockCells.x(block);
             int y = BlockCells.y(block);
             int z = BlockCells.z(block);
-            if (level.stored(x, y, z) < LightWithout.emission(level.traits(x, y, z))) {
+            if (level.stored(x, y, z) < LightWithout.emission(traitsShown(level, x, y, z))) {
                 return true;
             }
         }
