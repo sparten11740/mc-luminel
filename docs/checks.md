@@ -4918,6 +4918,14 @@ the glass item are drawn outside the two moments (the moving block after the pas
 lights it as a surface), so its sections leave the pass out and the frame reads the same. With 26.3's improved
 transparency the pass is drawn in every frame, and every scene read alike (0 apart).
 
+Block entities the game draws whatever section is in view (a renderer drawing off screen: beacons, structure blocks,
+a mod's renderer reaching far) no section's mesh holds, so the skip did not see them until a review found it; now one
+the game draws keeps the pass. A beacon whose beam passes within a red light's reach, 32 blocks over the beacon and 2
+east of the beam, the beacon's section beyond the reach, seen against the sky: before the fix (60ad2c28) the pass was
+left out and the frame read alike (0 apart, the light moving 1% of it, the beam's core), so the scene failed on the
+pass left out alone; after it (c3cacdb6) drawn and 0 apart, on 1.21.11 NeoForge and 26.3 Fabric. Vanilla's beam cannot
+move a pixel there: its core is drawn among the solid features before the first pass, and its glow writes no depth.
+
 Frame by frame, at a cap of 10 frames a second, the glass's face sampled every tick for 40 ticks, glass placed in front
 of a black wall within a red light's reach (reach 12, 1.5 blocks before it), and from 1.21.11 pushed there by a sticky
 piston from the block west: of the frames that showed the glass, none unlit, its section's first among them (36 to 38
