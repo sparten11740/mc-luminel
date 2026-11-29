@@ -204,7 +204,7 @@ class HooksTest {
         Path tools = toolsWithoutJava();
         List<String> rules = List.of("sh", ".githooks/checker", "RepoChecks", "--rules");
         Answer none = run(rules, "", Map.of("JAVA_HOME", "", "GRADLE_USER_HOME", gradleHome.toString(),
-            "PATH", tools + ":"));
+            "PATH", ":" + tools));
         assertNotEquals(0, none.status(), none.output());
         assertTrue(none.output().contains("no JDK of release 21 or later found"), none.output());
         assertFalse(Files.exists(ran), "a javac in the folder the checker runs in, which an empty entry names");
@@ -213,6 +213,13 @@ class HooksTest {
             "PATH", onPath.getParent() + ":" + tools));
         assertEquals(0, gradles.status(), gradles.output());
         assertFalse(Files.exists(ran), "the PATH's javac, though Gradle's toolchains hold a JDK");
+        Path gradlesFake = gradleHome.resolve("jdks/fake/jdk/bin/javac");
+        Files.createDirectories(gradlesFake.getParent());
+        Files.writeString(gradlesFake, javac);
+        gradlesFake.toFile().setExecutable(true);
+        Answer javaHomes = run(rules, "", Map.of("GRADLE_USER_HOME", gradleHome.toString(), "PATH", tools.toString()));
+        assertEquals(0, javaHomes.status(), javaHomes.output());
+        assertFalse(Files.exists(ran), "a JDK of Gradle's, though JAVA_HOME names one");
     }
 
     @Test
