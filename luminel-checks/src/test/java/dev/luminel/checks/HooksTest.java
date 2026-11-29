@@ -249,6 +249,14 @@ class HooksTest {
     }
 
     @Test
+    void theGateRunByGitInAnAgentsWorktreeBuildsThatWorktree() throws Exception {
+        git("worktree", "add", "-q", "-B", "agent", AGENTS_WORKTREE);
+        Answer gated = run(List.of("git", "-C", AGENTS_WORKTREE, "-c", "alias.gate=!sh .githooks/gate", "gate"));
+        assertEquals(0, gated.status(), gated.output());
+        assertEquals(List.of("build", "audit"), Files.readAllLines(LOG));
+    }
+
+    @Test
     void aPushIsRefusedWhereTheBuildCouldNotReadWhatItPushes() throws Exception {
         assertEquals(0, run(List.of("git", "commit", "-q", "--allow-empty", "-m", MESSAGE)).status());
         Answer older = prePush("refs/heads/main " + first + " refs/heads/main " + "0".repeat(40));

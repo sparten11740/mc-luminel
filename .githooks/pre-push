@@ -6,9 +6,6 @@ set -eu
 
 hooks=$(cd "$(dirname "$0")" && pwd)
 cd "$(git rev-parse --show-toplevel)"
-# Git's own variables for the hook, as GIT_DIR in a linked worktree, would have the tools' git calls take the folder
-# they run in for the top of the tree; without them git finds this worktree afresh.
-unset $(git rev-parse --local-env-vars)
 head=$(git rev-parse HEAD)
 passed=$(cat "$(git rev-parse --git-path luminel-gate-passed)" 2>/dev/null || true)
 gate=0
