@@ -4895,3 +4895,64 @@ growing with the pixels, as nothing fills.
 
 Not measured: Fabric and 26.x; a GPU other than this Mac's (the composite no longer reads the quad's derivatives,
 which some drivers give coarse).
+
+## The second pass left out from 1.21.11, 29 Nov 2026
+
+1.21.11 to 26.3 leave the depth's copy and the second pass out of a frame in which nothing that pass lights may be drawn
+within a light's reach (docs/plan.md 5, The second pass left out from 1.21.11). This Mac's OpenGL, one client at a time
+behind the shared lock, a fresh flat world at midnight.
+
+`translucent-skip`, the game's ticks frozen, the middle of the frame (1280 by 719) read twice with the skip and twice
+without, in turn; pixels apart among those holding still each way, and what became of the second pass:
+
+| Scene | 1.21.11 NeoForge | 26.3 NeoForge | 1.21.1 NeoForge | 1.21.11 Fabric | 26.2 NeoForge |
+|---|---|---|---|---|---|
+| two points and a strip over the bare pad | 0, left out | 0, left out | 0, left out | 0, left out | 0, left out |
+| a wall of glass in view, beyond reach | 0, left out | 0, left out | 0, left out | 0, left out | 0, left out |
+| glass, a red pane and a pool within reach | 0, drawn | 0, drawn | 0, drawn | 0, drawn | 0, drawn |
+| glass a piston pushes, held mid-push | 0, drawn | 0, drawn | 0, left out | 0, drawn | 0, drawn |
+| glass dropped as an item | 0, drawn | 0, drawn | 0, left out | 0, drawn | 0, drawn |
+
+Every pixel held still each way, and the lights moved 26 to 30% of the frame. On 1.21.1 the piston's moving block and
+the glass item are drawn outside the two moments (the moving block after the pass, the item before the first, which
+lights it as a surface), so its sections leave the pass out and the frame reads the same. With 26.3's improved
+transparency the pass is drawn in every frame, and every scene read alike (0 apart).
+
+Frame by frame, at a cap of 10 frames a second, the glass's face sampled every tick for 40 ticks, glass placed in front
+of a black wall within a red light's reach (reach 12, 1.5 blocks before it), and from 1.21.11 pushed there by a sticky
+piston from the block west: of the frames that showed the glass, none unlit, its section's first among them (36 to 38
+of 40 showed it; the glass reads 30 to 32 redder lit than with `luminel:translucents off`). At reach 6 1.21.11 NeoForge
+read it 18 redder, under the check's bar of 23, though no frame showed it unlit.
+
+The checks over translucents (`glass`, `water`, `pushed-glass`, `translucent-half`, `overlay`, `overlay-flush`) held on
+1.21.11 and 26.3 NeoForge, and `glass`, `water` and `pushed-glass` on 1.21.1 NeoForge, 1.21.11 Fabric, 26.2 NeoForge
+and 26.3 NeoForge with improved transparency.
+
+Timed within one client, vsync off and `maxFps` 260: two points' scenes of 26 November (none: 16 points of reach 8 over
+the bare pad, seen from 5 up; glass: a wall of white stained glass filling the view, 16 points before it), the skip on
+and off in turn, 10 s untimed, then the frame rate read once a second for 20 s and status read at the end; two rounds,
+the second in the reverse order. 1.21.11 NeoForge, ms, first pass (with the depth's copy, timed with it) and second
+pass by the GPU timer, the frame's time, and the processor's handing a lit frame to the GPU (`draw`):
+
+| Scene | skip | first pass | second pass | frame | draw |
+|---|---|---|---|---|---|
+| dev window, none | on | 1.314, 1.319 | left out | 1.677, 1.679 | 0.189, 0.179 |
+| | off | 1.501, 1.516 | 0.093, 0.089 | 1.721, 1.719 | 0.270, 0.273 |
+| dev window, glass | on | 1.587, 1.533 | 0.914, 0.891 | 2.950, 2.867 | 0.275, 0.251 |
+| | off | 1.640, 1.530 | 0.946, 0.890 | 3.105, 2.867 | 0.300, 0.274 |
+| 3400 by 1964, none | on | 2.839, 2.297 | left out | 3.917, 3.315 | 0.404, 0.375 |
+| | off | 3.061, 2.512 | 0.490, 0.420 | 4.500, 3.867 | 0.600, 0.522 |
+| 3400 by 1964, glass | on | 2.997, 2.572 | 2.137, 1.824 | 6.261, 5.463 | 0.766, 0.645 |
+| | off | 2.863, 2.555 | 2.053, 1.824 | 6.050, 5.463 | 0.631, 0.639 |
+
+Left out, the frame drops the depth's copy, timed within the first pass (0.19 ms at the dev window, 0.21 to 0.22 at
+3400 by 1964), and the second pass (0.09, and 0.42 to 0.49): the GPU's frame lighter by 0.28 to 0.29 and 0.64 to 0.71
+ms, the frame 0.04 and 0.55 to 0.58 ms quicker, and the processor's `draw` 0.08 to 0.09 and 0.15 to 0.20 ms lighter.
+With glass in reach the pass is drawn either way and the two read alike within the rounds' scatter, so working out
+whether it may be left out costs nothing that shows. With the second pass off altogether (`luminel:translucents off`,
+left so by a run's last check), blocks of 5 s on and off in turn read the frame alike within 0.03 ms on 1.21.11.
+
+26.3 times no pass on this Mac (`pass untimed`), so by the frame alone. In the same scenes its frame rate scatters: the
+blocks of 5 s on and off in turn with the second pass off altogether, so the same work either way, read up to 0.58 ms
+apart a frame (6.53 against 5.96 at the dev window over the glass). A first scan, 20 s a reading, read the bare pad's
+pass drawn with the skip in two of four readings, where the play tests left it out every time.
