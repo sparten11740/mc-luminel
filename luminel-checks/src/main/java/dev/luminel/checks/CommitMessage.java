@@ -172,17 +172,25 @@ public final class CommitMessage {
     }
 
     /**
-     * The comment string git edits the message with: as configured, {@code #} where nothing is, and for {@code auto}
-     * the character git chose, which its help or its scissors line in the message names.
+     * The comment string git edits the message with: as configured, {@code #} where nothing is, and for {@code auto},
+     * in any case, the character git chose: the one its help or its scissors line in the message names, or where it
+     * wrote neither, the first no line of the message starts with, as git chooses it.
      */
     static String comment(String configured, String text) {
-        if (!configured.equals("auto")) {
+        if (!configured.equalsIgnoreCase("auto")) {
             return configured.isEmpty() ? "#" : configured;
+        }
+        List<String> lines = text.lines().toList();
+        for (char candidate : AUTO_COMMENTS.toCharArray()) {
+            String chosen = String.valueOf(candidate);
+            if (lines.stream().anyMatch(line -> line.startsWith(chosen + " ") && (line.contains("'" + chosen + "'")
+                || scissors(chosen).matcher(line).matches()))) {
+                return chosen;
+            }
         }
         for (char candidate : AUTO_COMMENTS.toCharArray()) {
             String chosen = String.valueOf(candidate);
-            if (text.lines().anyMatch(line -> line.startsWith(chosen + " ") && (line.contains("'" + chosen + "'")
-                || scissors(chosen).matcher(line).matches()))) {
+            if (lines.stream().noneMatch(line -> line.startsWith(chosen))) {
                 return chosen;
             }
         }

@@ -147,6 +147,8 @@ class CommitMessageTest {
         assertEquals("@", CommitMessage.comment("auto", "feat: x\n@ ------------------------ >8 "
             + "------------------------\n"));
         assertEquals("#", CommitMessage.comment("auto", "feat(render): shade it" + BODY + TRAILERS));
+        assertEquals(";", CommitMessage.comment("AUTO", edited));
+        assertEquals(";", CommitMessage.comment("auto", "feat(render): shade it\n\n#3 of the lights fade now.\n"));
         assertEquals("#", CommitMessage.comment("", edited));
         assertEquals("//", CommitMessage.comment("//", edited));
     }

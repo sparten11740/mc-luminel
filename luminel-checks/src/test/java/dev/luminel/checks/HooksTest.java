@@ -145,7 +145,9 @@ class HooksTest {
     void aMessageEditedWithCommentsOfAnotherCharacterOrStringPasses() throws Exception {
         Path message = WORK.resolve("message.txt");
         Files.writeString(message, MESSAGE.replace("Committed to see", "#3 committed to see"));
-        List<List<String>> settings = new ArrayList<>(List.of(List.of("-c", "core.commentChar=auto")));
+        List<List<String>> settings = new ArrayList<>(List.of(List.of("-c", "core.commentChar=auto"),
+            List.of("-c", "core.commentChar=AUTO"),
+            List.of("-c", "core.commentChar=auto", "-c", "commit.status=false")));
         if (gitAtLeast(2, 45)) {
             settings.add(List.of("-c", "core.commentString=//"));
         }
