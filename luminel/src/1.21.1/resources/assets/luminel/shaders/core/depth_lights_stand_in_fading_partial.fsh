@@ -4,7 +4,6 @@
 // fades, a light's volume partial.
 #define STAND_IN
 #define STAND_IN_FADING
-#define SURFACE_PER_LIGHT
 #define PARTIAL_VOLUMES
 
 #moj_import <luminel:depth_lights_header.glsl>

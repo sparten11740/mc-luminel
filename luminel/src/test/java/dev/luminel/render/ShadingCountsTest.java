@@ -13,10 +13,10 @@ class ShadingCountsTest {
         counts.count(DepthGpu.Shading.STAND_IN, true);
         counts.count(DepthGpu.Shading.STAND_IN_FADING, false);
         counts.count(DepthGpu.Shading.SKY_YIELD, true);
-        assertEquals("plain 0, sky 1 (1 at half), stand-in 2 (1 at half), stand-in per light 0, stand-in fading 1",
-            counts.take());
+        assertEquals("plain 0, sky 1 (1 at half), stand-in 2 (1 at half), stand-in per light 0, stand-in fading 1,"
+            + " stand-in fading per light 0", counts.take());
         counts.count(DepthGpu.Shading.PLAIN, false);
-        assertEquals("plain 1, sky 0, stand-in 0, stand-in per light 0, stand-in fading 0", counts.take(),
-            "counted afresh once read");
+        assertEquals("plain 1, sky 0, stand-in 0, stand-in per light 0, stand-in fading 0, stand-in fading per light 0",
+            counts.take(), "counted afresh once read");
     }
 }

@@ -37,8 +37,8 @@ class CoreShaderProgramsTest {
             for (String form : List.of("", "_half", "_composite")) {
                 programs.add("depth_lights_translucent" + reads + form);
             }
-            for (String shading : List.of("", "_sky", "_stand_in", "_stand_in_per_light", "_stand_in_fading")) {
-                addFirstPass(programs, "depth_lights" + shading + reads);
+            for (DepthGpu.Shading shading : DepthGpu.Shading.values()) {
+                addFirstPass(programs, "depth_lights" + shading.program + reads);
             }
         }
         return List.copyOf(programs);

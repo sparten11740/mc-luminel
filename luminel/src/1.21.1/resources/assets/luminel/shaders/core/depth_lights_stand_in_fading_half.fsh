@@ -5,6 +5,5 @@
 #define HALF_LIGHT
 #define STAND_IN
 #define STAND_IN_FADING
-#define SURFACE_PER_LIGHT
 
 #moj_import <luminel:depth_lights_header.glsl>

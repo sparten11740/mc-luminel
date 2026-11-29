@@ -35,26 +35,40 @@ public interface DepthGpu {
     /**
      * Which shader draws a frame's first pass: the plain one, screened into the scene; the sky path, for a frame whose
      * game light round the camera holds sky light, which yields to the lights, and with no light standing in
-     * ({@link ShaderContract#SKY_YIELD_DEFINE}); or the stand-in shader, for a frame with a light standing in, its
-     * variant working a pixel's surface out for each light, for a frame whose lights may show on one surface apart
-     * ({@link ShaderContract#SURFACE_PER_LIGHT_DEFINE}), and its variant for a frame in which one still fades
-     * ({@link ShaderContract#STAND_IN_FADING_DEFINE}). All but the plain one write each pixel's finished colour,
+     * ({@link ShaderContract#SKY_YIELD_DEFINE}); or the stand-in shader, for a frame with a light standing in, and its
+     * variant for a frame in which one still fades ({@link ShaderContract#STAND_IN_FADING_DEFINE}), each with a variant
+     * working a pixel's surface out for each light, for a frame whose lights may show on one surface apart
+     * ({@link ShaderContract#SURFACE_PER_LIGHT_DEFINE}). All but the plain one write each pixel's finished colour,
      * unblended.
      */
     enum Shading {
-        PLAIN("plain"), SKY_YIELD("sky"), STAND_IN("stand-in"), STAND_IN_PER_LIGHT("stand-in per light"),
-        STAND_IN_FADING("stand-in fading");
+        PLAIN("plain", "", List.of()),
+        SKY_YIELD("sky", "_sky", List.of(ShaderContract.SKY_YIELD_DEFINE)),
+        STAND_IN("stand-in", "_stand_in", List.of(ShaderContract.STAND_IN_DEFINE)),
+        STAND_IN_PER_LIGHT("stand-in per light", "_stand_in_per_light",
+            List.of(ShaderContract.STAND_IN_DEFINE, ShaderContract.SURFACE_PER_LIGHT_DEFINE)),
+        STAND_IN_FADING("stand-in fading", "_stand_in_fading",
+            List.of(ShaderContract.STAND_IN_DEFINE, ShaderContract.STAND_IN_FADING_DEFINE)),
+        STAND_IN_FADING_PER_LIGHT("stand-in fading per light", "_stand_in_fading_per_light",
+            List.of(ShaderContract.STAND_IN_DEFINE, ShaderContract.STAND_IN_FADING_DEFINE,
+                ShaderContract.SURFACE_PER_LIGHT_DEFINE));
 
         /** What the status calls it. */
         final String said;
+        /** What its programs' names add to the light shader's, before how they read the volumes and their form. */
+        final String program;
+        /** The light shader's defines it draws by. */
+        final List<String> defines;
 
-        Shading(String said) {
+        Shading(String said, String program, List<String> defines) {
             this.said = said;
+            this.program = program;
+            this.defines = defines;
         }
 
         /** Whether it is the stand-in shader, which reads the game's light without the blocks lights stand in for. */
         boolean standsIn() {
-            return this == STAND_IN || this == STAND_IN_PER_LIGHT || this == STAND_IN_FADING;
+            return defines.contains(ShaderContract.STAND_IN_DEFINE);
         }
     }
 

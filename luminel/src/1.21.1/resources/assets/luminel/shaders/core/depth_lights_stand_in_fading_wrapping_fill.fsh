@@ -6,7 +6,6 @@
 #define HALF_FILL
 #define STAND_IN
 #define STAND_IN_FADING
-#define SURFACE_PER_LIGHT
 #define PARTIAL_VOLUMES
 #define WRAPPING_VOLUMES
 

@@ -30,26 +30,23 @@ public final class LightShaders {
     /** No vertex format: the vertex shader places the quad's corners from their vertex numbers alone. */
     public static final VertexFormat FORMAT = VertexFormat.builder().build();
     /**
-     * The suffixes of the first pass's shaders' names: by shader, in {@link DepthGpu.Shading}'s order; by how they read
-     * the volumes, in {@link DepthGpu.VolumeRead}'s; and by form, whole, keeping pixels at half the resolution and
-     * filling in those the composite marks.
+     * The suffixes of the first pass's shaders' names after their shader's ({@link DepthGpu.Shading}): by how they
+     * read the volumes, in {@link DepthGpu.VolumeRead}'s order; and by form, whole, keeping pixels at half the
+     * resolution and filling in those the composite marks.
      */
-    private static final List<String> SHADINGS = List.of("", "_sky", "_stand_in", "_stand_in_per_light",
-        "_stand_in_fading");
     private static final List<String> READS = List.of("", "_partial", "_wrapping");
     private static final List<String> FORMS = List.of("", "_half", "_fill");
     /** Where the forms keeping pixels and filling them in stand among the forms. */
     private static final int KEEP_FORM = 1;
     private static final int FILL_FORM = 2;
     /**
-     * The first pass's shaders: the lights' screened into the main colour, the sky path's and the stand-in shader with
-     * its variants working a pixel's surface out for each light and for a frame in which a light standing in fades,
-     * drawn unblended ({@code _sky}, {@code _stand_in}, {@code _stand_in_per_light}, {@code _stand_in_fading}); each
-     * reading the volumes plainly, partially, for a frame
-     * drawing a partial volume ({@link ShaderContract}), and wrapping, for one drawing a volume whose cells keep side
-     * shares ({@code _partial}, {@code _wrapping}); each drawn whole, keeping every other pixel at half the resolution
-     * ({@code _half}) and filling in the pixels the composite marks ({@code _fill}); indexed as {@link #firstPassIndex}
-     * says.
+     * The first pass's shaders, by shader: the lights' screened into the main colour, the sky path's and the stand-in
+     * shader's with their variants, drawn unblended ({@code _sky}, {@code _stand_in}, {@code _stand_in_per_light},
+     * {@code _stand_in_fading}, {@code _stand_in_fading_per_light}); each reading the volumes plainly, partially, for a
+     * frame drawing a partial volume ({@link ShaderContract}), and wrapping, for one drawing a volume whose cells keep
+     * side shares ({@code _partial}, {@code _wrapping}); each drawn whole, keeping every other pixel at half the
+     * resolution ({@code _half}) and filling in the pixels the composite marks ({@code _fill}); indexed as
+     * {@link #firstPassIndex} says.
      */
     public static final List<ResourceLocation> FIRST_PASS = firstPassShaders();
     /**
@@ -168,10 +165,10 @@ public final class LightShaders {
     /** The names of the first pass's shaders, by {@link #firstPassIndex}. */
     private static List<ResourceLocation> firstPassShaders() {
         List<ResourceLocation> names = new ArrayList<>();
-        for (String shading : SHADINGS) {
+        for (DepthGpu.Shading shading : DepthGpu.Shading.values()) {
             for (String reads : READS) {
                 FORMS.forEach(form -> names.add(ResourceLocation.fromNamespaceAndPath(Luminel.MOD_ID,
-                    "depth_lights" + shading + reads + form)));
+                    "depth_lights" + shading.program + reads + form)));
             }
         }
         return List.copyOf(names);
