@@ -335,7 +335,7 @@ public final class LightBlocks {
      * Whether no two of the lights that may reach past {@link GameLightGrid#FADES_FROM} and hang in different light may
      * light one place, their boxes apart, so that no pixel there takes both.
      */
-    private boolean farLightsKeepApart() {
+    boolean farLightsKeepApart() {
         for (int at = 1; at < farLights; at++) {
             if (meetsOneApart(at)) {
                 return false;

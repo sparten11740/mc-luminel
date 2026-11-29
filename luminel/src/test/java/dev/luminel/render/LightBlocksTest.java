@@ -45,11 +45,13 @@ class LightBlocksTest {
     private static final int ENTRY_REST = VisibilityVolumes.ENTRY_BYTES - Integer.BYTES;
     /** The game's light the lights hang in unless a test says otherwise: open sky, no block light. */
     private static final int OPEN_SKY = GameLight.LEVELS - 1;
-    /** A square of far lights: how far ahead, how far apart and how many a side, in blocks. */
-    private static final double FAR_GRID_AHEAD = 60;
-    private static final double FAR_GRID_STEP = 4;
-    private static final int FAR_GRID_SIDE = 16;
-    /** Writes timed after as many untimed, and the most the median may take, in ms: a loose bound. */
+    /**
+     * A row of far lights along the world's z, the axis two boxes are judged apart by last: how far ahead and how far
+     * apart, in blocks.
+     */
+    private static final double FAR_ROW_AHEAD = 60;
+    private static final double FAR_ROW_STEP = 4;
+    /** Writes or judgements timed after as many untimed, and the most the median write may take, in ms: loose. */
     private static final int TIMED_WRITES = 200;
     private static final int WARM_UP_WRITES = 200;
     private static final double MOST_WRITE_MILLIS = 2;
@@ -197,8 +199,7 @@ class LightBlocksTest {
     void farLightsEachInLightOfItsOwnAreJudgedApartCheaply() {
         List<Light> lights = new ArrayList<>();
         for (int at = 0; at < LightBlocks.MAX_LIGHTS; at++) {
-            Light point = point(FAR_GRID_AHEAD, FAR_GRID_STEP * (at / FAR_GRID_SIDE - FAR_GRID_SIDE / 2),
-                FAR_GRID_STEP * (at % FAR_GRID_SIDE - FAR_GRID_SIDE / 2));
+            Light point = point(FAR_ROW_AHEAD, 0, FAR_ROW_STEP * (at - LightBlocks.MAX_LIGHTS / 2));
             lights.add(new Light(point.x1(), point.y1(), point.z1(), point.x1(), point.y1(), point.z1(), 0xFFFFFF, 1F,
                 0.5F, new Vector3f(), 1F));
         }
@@ -206,11 +207,30 @@ class LightBlocksTest {
         lights.forEach(light -> texels.put(light, texels.size()));
         ToIntFunction<DrawnLight> own = texels::get;
         assertTrue(surfacesAlike(lights, own), "every one apart, each in its own light");
+        double judged = medianJudgingMicros(lights, own);
         double apart = medianWriteMillis(lights, own);
         double alike = medianWriteMillis(lights, light -> 37);
-        System.out.printf(Locale.ROOT, "%d far lights written, each in its own light and apart: median %.3f ms; all in"
-            + " one light: %.3f ms%n", lights.size(), apart, alike);
+        System.out.printf(Locale.ROOT, "%d far lights, each in its own light and apart: judged apart in a median"
+            + " %.1f us, written in %.3f ms; all in one light: written in %.3f ms%n", lights.size(), judged, apart,
+            alike);
         assertTrue(apart < MOST_WRITE_MILLIS, "written in " + apart + " ms");
+    }
+
+    /** The median time judging whether those lights, written hanging in that light, keep apart took, in µs. */
+    private static double medianJudgingMicros(List<Light> lights, ToIntFunction<DrawnLight> gameLight) {
+        LightBlocks writer = written(lights, gameLight);
+        long[] nanos = new long[TIMED_WRITES];
+        boolean apart = true;
+        for (int judged = -WARM_UP_WRITES; judged < TIMED_WRITES; judged++) {
+            long start = System.nanoTime();
+            apart &= writer.farLightsKeepApart();
+            if (judged >= 0) {
+                nanos[judged] = System.nanoTime() - start;
+            }
+        }
+        assertTrue(apart, "judged apart every time");
+        Arrays.sort(nanos);
+        return nanos[TIMED_WRITES / 2] / 1e3;
     }
 
     /** The median time writing those lights took, hanging in that light, over a number of writes after a warm-up. */
@@ -293,11 +313,16 @@ class LightBlocksTest {
 
     /** Whether the lights written from the test's view, hanging in that light, show on every surface alike. */
     private static boolean surfacesAlike(List<Light> lights, ToIntFunction<DrawnLight> gameLight) {
+        return written(lights, gameLight).surfacesAlike();
+    }
+
+    /** A fresh writer that has written those lights, hanging in that light, none standing in. */
+    private static LightBlocks written(List<Light> lights, ToIntFunction<DrawnLight> gameLight) {
         LightBlocks writer = new LightBlocks();
         writer.writeLights(buffer(LightBlocks.LIGHTS_BYTES), buffer(VisibilityVolumes.BLOCK_BYTES),
             (into, light) -> into.position(into.position() + VisibilityVolumes.ENTRY_BYTES), VIEW, CAMERA, lights,
             gameLight, light -> -1, new TiledLights(), new ScreenBounds());
-        return writer.surfacesAlike();
+        return writer;
     }
 
     @Test

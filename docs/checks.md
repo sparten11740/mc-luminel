@@ -4649,6 +4649,13 @@ past 40 blocks in other light are alike where their reach stops more than a bloc
 it comes within a block or meets it; a light short of 40 blocks meeting a far one's leaves them alike; and 256 far
 lights each in its own light, all apart, are written in 0.115 to 0.128 ms against 0.076 to 0.079 in one light.
 
+Judging them apart compares every two far lights hanging in other light (`LightBlocks.farLightsKeepApart`), on the
+render thread, in a frame whose far lights hang in more than one light. Timed alone in LightBlocksTest at its worst, 256
+far lights each in its own light, none meeting, in a row along the world's z, the axis judged last, so that all 32,640
+pairs are compared along every axis: 54.5 to 57.2 µs in six runs on this Mac, short of the 0.1 ms that would have asked
+for a sweep along one axis. The status's `choose_ms` does not hold it: it times the registry's choice of a frame's
+lights, before they are written.
+
 Played with the boxes (76230a01), 1.21.11 NeoForge, the game paused, the frames 1708 by 960 at full and half the
 resolution, the surface worked out once and for each light in turn: the two runs and the run outdoors with one under a
 roof, from the side and from above, drawn by the stand-in shader working the surface out once, none of 1,639,680 pixels

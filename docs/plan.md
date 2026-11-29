@@ -955,10 +955,10 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   the view turns and moves every place alike, so a place both reach lies in both boxes. Exact, as it asks only where the
   per-light variant could differ (those runs, and a run outdoors beside one under a roof, now draw by the stand-in
   shader, none of their pixels apart from the per-light variant's); cheap, the boxes compared only when far lights hang
-  in more than one light, 256 far lights each in its own light and all apart written in 0.12 to 0.13 ms against 0.08. It
-  gains nothing where lights in other light lie side by side, as a run under a window and a roof, or runs at different
-  glows within each other's reach: there a pixel takes both, and only the per-light variant draws it
-  (docs/checks.md, 29 November).
+  in more than one light, at worst 256 far lights each in its own light, none meeting and every pair compared along
+  every axis, in 55 to 57 µs a frame. It gains nothing where lights in other light lie side by side, as a run under a
+  window and a roof, or runs at different glows within each other's reach: there a pixel takes both, and only the
+  per-light variant draws it (docs/checks.md, 29 November).
 - **A light standing in recolours all of its blocks' game light** (20 November 2026, every tree): what is left of the
   blocks' share was turned to the lights' hue only as far as 8 times each light's falloff, held to 1, which since the
   falloff of 19 November ends about half way to the reach, so past it the leftover came back warm. In a closed hall of
