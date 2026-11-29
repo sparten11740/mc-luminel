@@ -207,6 +207,11 @@ public final class TerrainShown {
         return listening ? "as shown, " + inHand.size() + " builds in hand" : "as shown, none followed";
     }
 
+    /** How many sections have a build in hand, for the play tests' watch. */
+    public int buildsInHand() {
+        return inHand.size();
+    }
+
     /** Changes of one kind a grid takes as the terrain shows them, by section, sharing this terrain's builds. */
     public Changes changes() {
         return new Changes();
@@ -236,6 +241,11 @@ public final class TerrainShown {
         /** Whether any change waits. */
         public boolean any() {
             return !waiting.isEmpty();
+        }
+
+        /** How many sections have a change waiting. */
+        public int sections() {
+            return waiting.size();
         }
 
         /** Hands {@code shown} each section, by {@link BlockCells}, one of whose changes the terrain now shows. */

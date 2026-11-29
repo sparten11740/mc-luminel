@@ -184,6 +184,11 @@ public final class GameLightGrid extends SectionSlots {
         cost.add(System.nanoTime() - started);
     }
 
+    /** How many sections have a change of light waiting for the terrain to show it, for the play tests' watch. */
+    public int changesWaiting() {
+        return lightChanges.sections();
+    }
+
     @Override
     boolean readSoon(int slot) {
         if (!lightChanges.any()) {

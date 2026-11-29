@@ -165,6 +165,8 @@ public final class DepthLights implements Backend {
     private boolean surfacesOnce = true;
     /** The shader the frame last lit was drawn by, for the status; null before any. */
     private DepthGpu.Shading lastShading;
+    /** How many frames the pass was drawn in, for the play tests' watch. */
+    private long litFrames;
     /** When the first pass shades at half the resolution; the play tests hold it on or off. */
     private HalfResolution halfResolution = HalfResolution.AUTO;
     /** Whether the frame last drawn lit its first pass at half the resolution; false for one it lit none of. */
@@ -292,6 +294,7 @@ public final class DepthLights implements Backend {
         DepthGpu.Texture without = withoutFor(taken);
         lastShading = without != null ? standInShading(taken, surfacesOnce && blocks.surfacesAlike())
             : moonYields ? DepthGpu.Shading.SKY_YIELD : DepthGpu.Shading.PLAIN;
+        litFrames++;
         boolean half = halfResolution.at(frame.target().width, frame.target().height);
         DepthGpu.Pass pass = new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, without, surfaceTexture,
             paletteTexture, volumes.read(), lastShading, half);
@@ -926,6 +929,11 @@ public final class DepthLights implements Backend {
         return spans + ", " + lastWritten + " of " + lastHanded + " lights written";
     }
 
+    /** How many frames the pass has been drawn in, for the play tests' watch. */
+    public long litFrames() {
+        return litFrames;
+    }
+
     /** Shades the passes at half the resolution from the next frame as {@code when} says. */
     public void halfResolution(HalfResolution when) {
         halfResolution = when;
@@ -1043,6 +1051,25 @@ public final class DepthLights implements Backend {
         String handed = kept != null && kept.handed(uploadedGameLight) ? " handed" : " unhanded";
         return (uploadedGameLight == null ? "none" : uploadedGameLight.sectionsShown()) + " "
             + (kept == null ? "none" : kept.sectionsShown() + handed);
+    }
+
+    /**
+     * What waits for the terrain to show it as the frame before was drawn, for the play tests' watch: the builds in
+     * hand, the first grid's sections whose change of light waits and the stand-ins' ({@link StandIns#changesWaiting}).
+     */
+    public String changesWaiting() {
+        StandIns kept = gameLight.standIns();
+        return gameLight.buildsInHand() + " "
+            + (uploadedGameLight == null ? "none" : uploadedGameLight.changesWaiting()) + " "
+            + (kept == null ? "none" : kept.changesWaiting());
+    }
+
+    /**
+     * How far a light has taken its blocks over as the stand-ins stood after the frame before, as a frame would hand
+     * it ({@link #standInTakenOver}), for the play tests' watch.
+     */
+    public float takenOverNow(DrawnLight light) {
+        return standInTakenOver(light);
     }
 
     /** Whether it holds its copies of the main target, which it frees a few seconds after the last lit frame. */

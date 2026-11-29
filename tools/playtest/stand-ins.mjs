@@ -316,11 +316,17 @@ const SECTION = 16;
 // Taken over: a light block placed just past the piece's east end and the piece passed by key from the first group to
 // the second in the same call, lengthened over that block, as a mod's panel placed beside a run takes the run's light
 // over; in turn with the piece's blocks rebuilt and told of as changed too, their states kept, as the mod rewrites
-// them. So many rounds of each, the spots read every frame for so many ticks: no frame may pass the higher of the run
-// settled before and after by more than STILL in luma, nor fall under the lower by more.
+// them; and the piece passed as it lies, its blocks rewritten with another light level, brighter or dimmer, and its
+// reach following them or kept, as a panel taking a run over sets its strips' light. So many rounds of each, the spots
+// read every frame for so many ticks: no frame may pass the higher of the run settled before and after by more than
+// STILL in luma, nor fall under the lower by more.
 const TAKE_ROUNDS = 3;
 const TAKE_READ_TICKS = 20;
-const TAKE_WAYS = ["placed", "rewritten"];
+const TAKE_WAYS = [
+  { name: "placed", place: true }, { name: "rewritten", place: true, touch: true },
+  { name: "brighter", level: 15, reach: 15 }, { name: "dimmer", level: 9, reach: 9 },
+  { name: "brighter, reach kept", level: 15 }, { name: "dimmer, reach kept", level: 9 },
+];
 // The walk in: a run of light blocks along x through the pad's centre, so many pieces of strip so long standing in for
 // them, the floor beside it white for so far each side of the centre and so far north and south; the camera walking
 // toward the run's east end from so far past it, outside the grids' window, to so far past it, so high, so far a tick,
@@ -1409,7 +1415,8 @@ function checkStandInHandover(node, start) {
         + rounds.map((round) => `glow alone ${shown(round.glowAlone)}, strip ${shown(round.lightAlone)}, at most `
         + `${shown(round.under)} under the lower and ${shown(round.over)} over the higher in ${round.frames} frames, `
         + `${round.fading} fading by the fading shader (${round.fadingAmiss} not), ${round.settled} settled by the `
-        + `stand-in shader (${round.settledAmiss} not${round.amissBy ? `, by ${round.amissBy}` : ""})`).join("; "));
+        + `stand-in shader (${round.settledAmiss} not${round.amissBy ? `, by ${round.amissBy}` : ""})`
+        + `${round.amiss ? `: ${round.amiss}` : ""}`).join("; "));
   } finally {
     send(node, "?luminel:light remove handover; ?luminel:glow off");
     send(node, `?server fill ${west} ${y} ${north} ${east} ${y + HANDOVER_BOX_HIGH} ${south} minecraft:air; `
@@ -1664,15 +1671,18 @@ function toldDark(rounds) {
 /** The first frames luminel:watch recorded for a light: tick, fade, blocks stood in for, second texture, shader. */
 function toldWatched(watched) {
   return watched.slice(0, DARK_WATCHED).map((frame) => `${frame.tick}:${Number(frame.fade).toFixed(2)}/`
-    + `${frame.stands_in}/${frame.grids.endsWith(" handed") ? "handed" : "unhanded"}/${frame.shader}`).join(" ");
+    + `${frame.stands_in}/${frame.grids}/${frame.shader}/${frame.waiting}/${Number(frame.taken).toFixed(2)}`)
+    .join(" ");
 }
 
 /**
  * The take-over step, TAKE_ROUNDS times each of TAKE_WAYS: the piece standing in over its blocks in the first group,
- * then in one call a light block placed past its east end and the piece passed by key to the second group, lengthened
- * over it, with the piece's blocks rebuilt as changed, their states kept, where the way says; the spots read every
- * frame for TAKE_READ_TICKS. Each round: how far a frame passed the higher of the run settled before and after, and
- * fell under the lower, in luma, and luminel:watch's frames for the piece.
+ * then in one call passed by key to the second group, either lengthened over a light block placed past its east end,
+ * with the piece's blocks rebuilt as changed, their states kept, where the way says, or as it lies with its blocks
+ * rewritten at another light level and its reach following them where the way says; the spots read every frame for
+ * TAKE_READ_TICKS; blocks relevelled on the client alone are cleared through the server after their round, so the
+ * next round's reach the client. Each round: how far a frame passed the higher of the run settled before and after,
+ * and fell under the lower, in luma, and luminel:watch's frames for the piece.
  */
 function takeOver(node, scene) {
   const { spots } = scene;
@@ -1680,8 +1690,8 @@ function takeOver(node, scene) {
   const read = (steps, ticks) => mustAll(node, `${steps}; flicker ${ticks}t ${parts} r=${SPOT}`);
   const means = (rows) => Object.fromEntries(Object.keys(spots).map((spot) => [spot,
     rows.reduce((sum, row) => sum + row[spot], 0) / rows.length]));
-  const piece = (ends, group) => `luminel:light add piece ${ends} colour=${JUMP_COLOUR} reach=${STRIP_BLOCK_LIGHT} `
-    + `facing=0,1,0 standin=on group=${group}`;
+  const piece = (ends, group, reach = STRIP_BLOCK_LIGHT) => `luminel:light add piece ${ends} colour=${JUMP_COLOUR} `
+    + `reach=${reach} facing=0,1,0 standin=on group=${group}`;
   const rounds = [];
   must(node, "luminel:light clear; luminel:groups key");
   for (const way of TAKE_WAYS) {
@@ -1689,18 +1699,24 @@ function takeOver(node, scene) {
       fillBlocks(node, scene.past, "air");
       fillBlocks(node, scene.cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
       const before = means(read(`${piece(scene.ends, "a")}; wait ${STAND_IN_SETTLE}`, JUMP_BAND_TICKS).at(-1).rows);
-      const touch = way === "rewritten" ? " touch=on" : "";
-      const replies = read(`wait ${round + 1}t; luminel:watch start ${pos(scene.first)}; `
-        + `${piece(scene.longer, "b")} place=${pos(scene.pastAt)} placelevel=${STRIP_BLOCK_LIGHT}`
-        + `${touch}${immediately()}`, TAKE_READ_TICKS);
+      const changes = way.place ? `${piece(scene.longer, "b")} place=${pos(scene.pastAt)} `
+        + `placelevel=${STRIP_BLOCK_LIGHT}${way.touch ? " touch=on" : ""}`
+        : `${piece(scene.ends, "b", way.reach)} relevel=${way.level}`;
+      const replies = read(`wait ${round + 1}t; luminel:watch start ${pos(scene.first)}; ${changes}`
+        + immediately(), TAKE_READ_TICKS);
       const watched = must(node, "luminel:watch stop").rows ?? [];
       const rows = replies.at(-1).rows;
-      fillBlocks(node, scene.past, `light[level=${STRIP_BLOCK_LIGHT}]`);
+      if (way.place) {
+        fillBlocks(node, scene.past, `light[level=${STRIP_BLOCK_LIGHT}]`);
+      }
       const after = means(read(`wait ${STAND_IN_SETTLE}`, JUMP_BAND_TICKS).at(-1).rows);
+      if (!way.place) {
+        fillBlocks(node, scene.cells, "air");
+      }
       const off = (row, spot) => [row[spot] - Math.max(before[spot], after[spot]),
         Math.min(before[spot], after[spot]) - row[spot]];
       const overs = rows.flatMap((row) => Object.keys(spots).map((spot) => off(row, spot)));
-      rounds.push({ way, before, after, over: Math.max(...overs.map(([over]) => over)),
+      rounds.push({ way: way.name, before, after, over: Math.max(...overs.map(([over]) => over)),
         under: Math.max(...overs.map(([, under]) => under)), frames: rows.length,
         west: rows.map((row) => row.west), east: rows.map((row) => row.east), watched });
       must(node, `luminel:light clear; wait ${SETTLE}`);
@@ -1741,14 +1757,18 @@ function easedBetween(rows, from, to) {
  * by the stand-in shader's fading variant, and those it was whole at by the stand-in shader, with how many were not.
  */
 function shadersBy(watched) {
-  const drawn = watched.slice(0, -1).map((frame, at) => ({ fading: frame.fade < 1, by: watched[at + 1].shader }));
+  const drawn = watched.slice(0, -1).map((frame, at) => ({ at, fading: frame.fade < 1, by: watched[at + 1].shader,
+    passes: watched[at + 1].lit - frame.lit, fade: frame.fade, lights: frame.lights, tick: frame.tick }));
   const fading = drawn.filter((frame) => frame.fading);
   const settled = drawn.filter((frame) => !frame.fading);
   const amiss = [...fading.filter((frame) => frame.by !== "stand-in fading"),
     ...settled.filter((frame) => frame.by !== "stand-in")];
   return { fading: fading.length, fadingAmiss: fading.filter((frame) => frame.by !== "stand-in fading").length,
     settled: settled.length, settledAmiss: settled.filter((frame) => frame.by !== "stand-in").length,
-    amissBy: [...new Set(amiss.map((frame) => frame.by))].join("/") };
+    amissBy: [...new Set(amiss.map((frame) => frame.by))].join("/"),
+    amiss: amiss.map((frame) => `frame ${frame.at} of ${drawn.length} at tick ${frame.tick}, fade `
+      + `${Number(frame.fade).toFixed(3)}, ${frame.lights} lights, by ${frame.by}, ${frame.passes} passes`)
+      .join(", ") };
 }
 
 /**

@@ -563,6 +563,14 @@ public final class StandIns {
         return working == null && clusters.stream().noneMatch(cluster -> cluster.stale) && awaiting.isEmpty();
     }
 
+    /**
+     * The sections whose change of light and the blocks whose change wait for the terrain to show them, the blocks
+     * stood in for and whether all is settled, for the play tests' watch.
+     */
+    public String changesWaiting() {
+        return lightChanges.sections() + "/" + changedBlocks.size() + " " + blocks.length + (settled() ? "" : "*");
+    }
+
     /** How often the light without a cluster has been worked out, for the checks that it is not without cause. */
     public int workedOut() {
         return workedOut;

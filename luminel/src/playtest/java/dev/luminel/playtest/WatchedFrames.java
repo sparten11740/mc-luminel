@@ -6,8 +6,10 @@ import dev.luminel.LuminelClient;
 import dev.luminel.lights.DrawnLight;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.function.ToDoubleFunction;
 import net.minecraft.client.Minecraft;
 
 /**
@@ -28,20 +30,31 @@ final class WatchedFrames implements LuminelClient.FrameWatcher {
     /** The sections the game light's textures held as read when the frame before was drawn, and its shader. */
     private final Supplier<String> grids;
     private final Supplier<String> shader;
+    /**
+     * What waited for the terrain to show it as the frame before was drawn, how far a light has taken over, and how
+     * many frames the pass has been drawn in.
+     */
+    private final Supplier<String> waiting;
+    private final ToDoubleFunction<DrawnLight> takenOver;
+    private final LongSupplier lit;
     private final List<Fields> frames = new ArrayList<>();
 
     /**
      * Watches the light whose first end lies at that place, in world blocks, whether the backend showed it, what the
-     * game light's textures held as the frame before was drawn and the shader it was drawn by.
+     * game light's textures held as the frame before was drawn, the shader it was drawn by, what waited for the
+     * terrain then, how far the light has taken its blocks over and how many frames the pass has been drawn in.
      */
     WatchedFrames(double x, double y, double z, Predicate<DrawnLight> showed, Supplier<String> grids,
-        Supplier<String> shader) {
+        Supplier<String> shader, Supplier<String> waiting, ToDoubleFunction<DrawnLight> takenOver, LongSupplier lit) {
         this.x = x;
         this.y = y;
         this.z = z;
         this.showed = showed;
         this.grids = grids;
         this.shader = shader;
+        this.waiting = waiting;
+        this.takenOver = takenOver;
+        this.lit = lit;
     }
 
     /** Records the frame's partial tick and the light watched as handed, unless it is not among the frame's lights. */
@@ -53,7 +66,9 @@ final class WatchedFrames implements LuminelClient.FrameWatcher {
         for (DrawnLight light : lights) {
             if (Math.abs(light.x1() - x) < NEAR && Math.abs(light.y1() - y) < NEAR && Math.abs(light.z1() - z) < NEAR) {
                 frames.add(describe(partialTick, light).put("showed", showed.test(light)).put("grids", grids.get())
-                    .put("shader", shader.get()));
+                    .put("shader", shader.get()).put("waiting", waiting.get())
+                    .put("taken", takenOver.applyAsDouble(light)).put("lit", lit.getAsLong())
+                    .put("lights", lights.size()));
                 return;
             }
         }

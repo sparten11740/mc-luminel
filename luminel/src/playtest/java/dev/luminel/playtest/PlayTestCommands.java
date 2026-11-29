@@ -255,6 +255,9 @@ public final class PlayTestCommands {
             .option("touch", "on, with add or move, first has the client level rebuild the blocks from <at> to <to> and"
                 + " tell of each as changed, its state kept, as a mod rewriting its run's states without changing the"
                 + " light they give; off unless given")
+            .option("relevel", "with add or move, first sets the client level's light blocks from <at> to <to> to light"
+                + " blocks of that level, 0 to 15, after place, as a mod rewriting its run's states with another light",
+                ArgType.NUMBER)
             .option("immediate", "on to set the client's blocks, with clear's corners or place, as the player's own"
                 + " change (Block.UPDATE_IMMEDIATE), which the game builds at once where prioritizeChunkUpdates says;"
                 + " off unless given")
@@ -566,8 +569,12 @@ public final class PlayTestCommands {
                 + " whether the backend showed it in the frame before rather than holding it back, the client tick"
                 + " and partial tick the frame falls at, and how many sections of the window round the camera the game"
                 + " light's textures held as read as the frame before was drawn, the first's and the second's, and"
-                + " whether the second was handed to it, and the shader that frame before was drawn by; stop ends it"
-                + " and answers a row a frame, as its light was eased between ticks")
+                + " whether the second was handed to it, the shader that frame before was drawn by, what waited for the"
+                + " terrain to show it then (builds in hand, the first grid's sections whose change of light waits, the"
+                + " stand-ins' sections and blocks, the blocks stood in for, * while unsettled) and how far the light"
+                + " has taken its blocks over (2 kept whole), how many frames our renderer's pass has been drawn in and"
+                + " how many lights the frame has; stop ends it and answers a row a frame, as its light was eased"
+                + " between ticks")
             .field("frames", "the frames recorded, at most ten seconds of them")
             .example("luminel:watch start 10.5,-58.5,3.5"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("work", commands::work)
@@ -720,32 +727,53 @@ public final class PlayTestCommands {
 
     /**
      * Makes the block changes an add or move asks for before its light is placed, in the same call: a light block set
-     * where {@code place} says, and the blocks from {@code <at>} to {@code <to>} rebuilt and told of as changed, their
-     * states kept; answers the light.
+     * where {@code place} says, the light blocks from {@code <at>} to {@code <to>} set to the level {@code relevel}
+     * says, and those blocks rebuilt and told of as changed, their states kept; answers the light.
      */
     private static Light changingBlocks(CommandContext context, Args args, Light light) throws CommandException {
         ClientLevel level = Minecraft.getInstance().level;
         String place = args.option("place");
         if (place != null) {
             Position at = context.resolve(Position.parse(place));
-            int lit = (int) args.numberOption("placelevel", PLACED_LEVEL);
-            if (lit < 0 || lit > LightBlock.MAX_LEVEL) {
-                throw new CommandException("bad_level", Integer.toString(lit));
-            }
             level.setServerVerifiedBlockState(new BlockPos(at.blockX(), at.blockY(), at.blockZ()),
-                Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, lit), blockChange(args));
+                lightBlock((int) args.numberOption("placelevel", PLACED_LEVEL)), blockChange(args));
+        }
+        if (args.option("relevel") != null) {
+            BlockState relit = lightBlock((int) args.numberOption("relevel", PLACED_LEVEL));
+            int flags = blockChange(args);
+            blocksAlong(context, args).forEach(block -> relight(level, block, relit, flags));
         }
         if (ON.equals(args.option("touch"))) {
-            Position from = context.resolve(args.position("at"));
-            Position to = args.has("to") ? context.resolve(args.position("to")) : from;
-            for (BlockPos block : BlockPos.betweenClosed(from.blockX(), from.blockY(), from.blockZ(), to.blockX(),
-                to.blockY(), to.blockZ())) {
+            for (BlockPos block : blocksAlong(context, args)) {
                 BlockState state = level.getBlockState(block);
                 level.setBlocksDirty(block, state, state);
                 level.sendBlockUpdated(block, state, state, SERVER_BLOCK_CHANGE);
             }
         }
         return light;
+    }
+
+    /** Sets a block of the client level to {@code relit} if it is a light block, as the server's change would. */
+    private static void relight(ClientLevel level, BlockPos block, BlockState relit, int flags) {
+        if (level.getBlockState(block).is(Blocks.LIGHT)) {
+            level.setServerVerifiedBlockState(block, relit, flags);
+        }
+    }
+
+    /** A light block of that level, refusing a level past 0 to 15. */
+    private static BlockState lightBlock(int lit) throws CommandException {
+        if (lit < 0 || lit > LightBlock.MAX_LEVEL) {
+            throw new CommandException("bad_level", Integer.toString(lit));
+        }
+        return Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, lit);
+    }
+
+    /** The blocks from a call's {@code <at>} to its {@code <to>}, or {@code <at>}'s alone. */
+    private static Iterable<BlockPos> blocksAlong(CommandContext context, Args args) throws CommandException {
+        Position from = context.resolve(args.position("at"));
+        Position to = args.has("to") ? context.resolve(args.position("to")) : from;
+        return BlockPos.betweenClosed(from.blockX(), from.blockY(), from.blockZ(), to.blockX(), to.blockY(),
+            to.blockZ());
     }
 
     /** The light a call places, as it asks and the rest as {@code before} had it, or the API's defaults if new. */
@@ -1237,7 +1265,9 @@ public final class PlayTestCommands {
         if (args.word("op").equals("start")) {
             Position at = context.resolve(args.position("at"));
             watched = new WatchedFrames(at.x(), at.y(), at.z(), light -> client.activeBackend().showed(light),
-                client.depthLights()::gridsShown, client.depthLights()::shadingSummary);
+                client.depthLights()::gridsShown, client.depthLights()::shadingSummary,
+                client.depthLights()::changesWaiting, client.depthLights()::takenOverNow,
+                client.depthLights()::litFrames);
             client.watchFrames(watched);
             return Result.ok(new Fields().put("frames", 0));
         }
