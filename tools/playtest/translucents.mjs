@@ -136,7 +136,7 @@ const FRAMES_WALL_HALF = 1;
 const FRAMES_WALL_HIGH = 3;
 const FRAMES_LIGHT_SOUTH = 1.5;
 const FRAMES_LIGHT_HIGH = 2;
-const FRAMES_REACH = 6;
+const FRAMES_REACH = 12;
 const FRAMES_CAMERA_SOUTH = 3.5;
 // The frame cap the frames are read under, so every frame drawn is the last before at least one tick; how many ticks
 // are read from the placing or the push on; and the radius of the spot read at the glass's face, in blocks.
