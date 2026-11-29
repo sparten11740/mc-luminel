@@ -1130,12 +1130,19 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   game's terrain shows it (`render/TerrainShown`, since 29 November): the game builds a changed section again, on its
   workers or at once (`prioritizeChunkUpdates`), and draws the new mesh from the frame it swaps it in, before that
   frame's terrain is drawn up to 26.1 and after it from 26.2, which begins and uploads a frame's builds once the frame
-  is drawn; and a change shows on the faces of its own section and of those round it. Each tree's `RenderSectionMixin`
-  hands over each build begun (`createCompileTask`) and each mesh swapped in (`setCompiled`, `setSectionMesh`), on
-  whichever thread; each change is stamped with a count each build begun carries and is taken once no section within one
-  of its own has a build in hand begun after it, and the game has begun its builds since or two frames have passed, as
-  for a section out of sight; a build in hand is waited for a second at most. Each change of a section is taken by
-  itself, so a section changed again is read again as each build shows. The stand-ins look at a changed block by its
+  is drawn. Each tree's `RenderSectionMixin` hands over each build begun (`createCompileTask`) and each mesh swapped in
+  (`setCompiled`, `setSectionMesh`), on whichever thread, and each change is stamped with a count each build begun
+  carries. A change of light is taken once its own section has no build in hand begun after it: the game builds only
+  that section for it (`onLightUpdate`), and the light engine names the section of every block round one whose light
+  changed, so a section beside it takes a change of its own. A change the stand-ins take, of a block or of light, waits
+  for every section within one of its own, as far as a block's light reaches, so no block is let go while the picture
+  still shows its light. Either way the game must have begun its builds since, or two frames have passed, as for a
+  section out of sight; a build in hand is waited for a second at most. Each change of a section is taken by itself, so
+  a section changed again is read again as each build shows. Until the second change of 29 November the first grid
+  waited for the sections round it too, so under Semi Blocking, which builds the player's own sections at once and the
+  rest on the workers, their change of light waited for the workers' builds round them: a lamp switched off with the
+  strip standing in for it read 21 luma under dark on the first frame on 1.21.11 (42 against 64), the fading strip
+  taking the lamp's light out of a picture that no longer held it. The stand-ins look at a changed block by its
   state before until the terrain shows it, and a light taken over whole whose blocks are all going out takes their light
   out whole, its fade marked whole, until then (`LightBlocks.KEPT_WHOLE`). While no swap is seen, under a renderer
   replacing the game's (Sodium, whose deferred builds land a frame later) or should the mixin no longer apply, a change
@@ -1146,7 +1153,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   later, 26.3 still did so a frame later (+68 to +70), and 26.3 and 1.21.11 read the fading light's leftover share of
   the lamp's light over it while the picture still showed it (+8 to +11 on 26.3's second frame, +3 to +5 on 1.21.11's
   first). Known limits: the grids read the light as it is, so a change noted after a build began shows as soon as an
-  earlier change of its section does, at most a build early; a build cancelled by a newer one whose mesh 26.x swaps in
+  earlier change of its section does, at most a build early; a face on a section's border lit from a block beside it
+  whose light changed shows the change as its own section's build lands, which the texture may lead or trail by a frame
+  or two under Semi Blocking; a build cancelled by a newer one whose mesh 26.x swaps in
   anyway lets the newer one's change be taken a frame early; a section out of sight whose change was taken is drawn with
   its old mesh as it comes into sight until it is built again, as with the frame's lag before. A cluster whose blocks go
   out of range, the camera taken away, is kept with its light and how long its blocks had been

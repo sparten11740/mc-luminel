@@ -31,7 +31,8 @@ import java.util.function.Predicate;
  * meanwhile; a cluster whose blocks go out of range is kept with its light and its blocks' take-over for when they
  * come back. Each section the first grid uploads goes into the second texture in the same frame, lowered where a
  * cluster shown dims it, so the two textures never hold different sections; and a change of light or of a block is
- * taken, section by section, as the terrain shows it ({@link TerrainShown}), as the first grid takes its light.
+ * taken, section by section, once the terrain shows it as far as a block's light reaches
+ * ({@link TerrainShown#showsAround}), so no block is let go while the picture still shows its light.
  */
 public final class StandIns {
     /** The most blocks stood in for at once, the nearest the camera first. */
@@ -284,7 +285,7 @@ public final class StandIns {
     public StandIns(GameLightGrid first) {
         this.first = first;
         terrain = first.terrain();
-        lightChanges = terrain.changes();
+        lightChanges = terrain.changesAround();
         Arrays.fill(mirroredSection, NO_SECTION);
     }
 
@@ -482,7 +483,7 @@ public final class StandIns {
         long block = changed.getLongKey();
         long section = sectionKey(BlockCells.x(block) >> SectionSlots.SECTION_SHIFT,
             BlockCells.y(block) >> SectionSlots.SECTION_SHIFT, BlockCells.z(block) >> SectionSlots.SECTION_SHIFT);
-        if (changed.getValue().removeIf(kept -> terrain.shows(section, kept.change()))) {
+        if (changed.getValue().removeIf(kept -> terrain.showsAround(section, kept.change()))) {
             lookNow |= candidateBlocks.contains(block);
         }
         return changed.getValue().isEmpty();

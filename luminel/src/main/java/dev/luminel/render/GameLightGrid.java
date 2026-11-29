@@ -153,7 +153,7 @@ public final class GameLightGrid extends SectionSlots {
 
     /**
      * Has a section read again once the terrain shows its change, as the game's light in it has changed: the game
-     * builds the sections round it again from that light and draws them from the frame each build is swapped in.
+     * builds that section again from that light and draws it from the frame its build is swapped in.
      */
     public void lightChanged(int sectionX, int sectionY, int sectionZ) {
         if (slotOf(sectionX, sectionY, sectionZ) >= 0) {

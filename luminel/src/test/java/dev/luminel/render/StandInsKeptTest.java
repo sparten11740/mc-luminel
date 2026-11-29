@@ -483,7 +483,8 @@ class StandInsKeptTest {
         terrain.shown(0, 0, 0);
         frames(1);
         assertEquals(2, standIns.standsInFor(run), "the west's swapped in, the east's beside it still in hand");
-        assertEquals(12, firstTextureAt(west), "its light as the east's faces still show it");
+        assertEquals(0, firstTextureAt(west), "the west's light as its own faces show it");
+        assertEquals(12, firstTextureAt(east), "the east's as its faces still show it");
         terrain.shown(1, 0, 0);
         frames(1);
         assertEquals(0, standIns.standsInFor(run), "both shown, let go in the one frame");

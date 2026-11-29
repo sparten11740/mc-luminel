@@ -149,15 +149,13 @@ class GameLightGridTest {
             terrain.frame(now);
             grid.update(this::readLevel, UNSPENT, () -> now);
         }
+        assertEquals(GameLightGrid.packed(BLOCK_LIGHT, SKY_LIGHT) & 0xFF, grid.packedAt(0, 0, 0), "its build in hand,"
+            + " the safety net passing it by");
         terrain.shown(0, 0, 0);
         terrain.frame(now);
         grid.update(this::readLevel, UNSPENT, () -> now);
-        assertEquals(GameLightGrid.packed(BLOCK_LIGHT, SKY_LIGHT) & 0xFF, grid.packedAt(0, 0, 0), "its own build shown,"
-            + " the section beside it whose faces show its light still building, the safety net passing it by");
-        terrain.shown(1, 0, 0);
-        terrain.frame(now);
-        grid.update(this::readLevel, UNSPENT, () -> now);
-        assertEquals(GameLightGrid.packed(BLOCK_LIGHT, 7) & 0xFF, grid.packedAt(0, 0, 0), "both shown");
+        assertEquals(GameLightGrid.packed(BLOCK_LIGHT, 7) & 0xFF, grid.packedAt(0, 0, 0), "its own build shown, the"
+            + " section beside it still building");
     }
 
     @Test

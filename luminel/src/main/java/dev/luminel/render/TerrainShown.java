@@ -16,11 +16,13 @@ import java.util.function.LongConsumer;
 /**
  * When the game's terrain shows a change of light or of a block, so that the game light textures and the blocks stood
  * in for take it in the frame the picture does. The game builds a changed section again, on its workers or at once,
- * and draws the new mesh from the frame it swaps it in; a change shows on the faces of its own section and of those
- * round it, so it shows once every section within one of it whose build began after the change has swapped its mesh
- * in ({@link #building}, {@link #shown}). Where the game began none, as for sections out of sight, it shows once the
- * game has begun its builds after it, or two frames on; and while no swap has been seen, as under a renderer replacing
- * the game's, every change shows a frame after the frame it is noted in.
+ * and draws the new mesh from the frame it swaps it in. A change of light shows on its own section's faces once that
+ * section's build begun after it has swapped its mesh in ({@link #shows}), as the game builds only that section for it;
+ * a change of a block a light stands in for shows wherever that block's light reaches, its own section and those round
+ * it, so once every build begun after it among them has ({@link #showsAround}). Where the game began none, as for
+ * sections out of sight, a change shows once the game has begun its builds after it, or two frames on; and while no
+ * swap has been seen, as under a renderer replacing the game's, every change shows a frame after the frame it is noted
+ * in.
  */
 public final class TerrainShown {
     /**
@@ -160,8 +162,21 @@ public final class TerrainShown {
         return new Change(stamps.incrementAndGet(), frames, lastFrame);
     }
 
-    /** Whether the terrain shows a change in that section, by {@link BlockCells}, now. */
+    /** Whether the terrain shows a change in that section, by {@link BlockCells}, on that section's own faces now. */
     public boolean shows(long section, Change change) {
+        return shown(change, inHand.getOrDefault(section, NONE));
+    }
+
+    /**
+     * Whether the terrain shows a change in that section, by {@link BlockCells}, on the faces of that section and the
+     * sections round it now, as far as a block's light reaches.
+     */
+    public boolean showsAround(long section, Change change) {
+        return shown(change, begunAround(section));
+    }
+
+    /** Whether the terrain shows a change, the latest build in hand where it shows having begun at {@code begun}. */
+    private boolean shown(Change change, long begun) {
         long age = frames - change.frame();
         if (!swapSeen) {
             return age >= LAG_FRAMES;
@@ -169,7 +184,7 @@ public final class TerrainShown {
         if (lastFrame - change.at() >= LONGEST_WAIT_NANOS) {
             return true;
         }
-        if (change.stamp() <= begunAround(section)) {
+        if (change.stamp() <= begun) {
             return false;
         }
         return lastBegun >= change.stamp() || age >= LAG_FRAMES;
@@ -212,9 +227,20 @@ public final class TerrainShown {
         return inHand.size();
     }
 
-    /** Changes of one kind a grid takes as the terrain shows them, by section, sharing this terrain's builds. */
+    /**
+     * Changes of light a grid takes as the terrain shows them on their own sections ({@link #shows}), sharing this
+     * terrain's builds.
+     */
     public Changes changes() {
-        return new Changes();
+        return new Changes(false);
+    }
+
+    /**
+     * Changes a grid takes as the terrain shows them on their sections and those round them ({@link #showsAround}),
+     * sharing this terrain's builds.
+     */
+    public Changes changesAround() {
+        return new Changes(true);
     }
 
     /**
@@ -223,8 +249,11 @@ public final class TerrainShown {
      */
     public final class Changes {
         private final Long2ObjectOpenHashMap<List<Change>> waiting = new Long2ObjectOpenHashMap<>();
+        /** Whether a change shows once the sections round its own show it too. */
+        private final boolean around;
 
-        private Changes() {
+        private Changes(boolean around) {
+            this.around = around;
         }
 
         /** Notes a change in that section, by its section coordinates. */
@@ -256,7 +285,7 @@ public final class TerrainShown {
             LongArrayList showing = new LongArrayList();
             for (Long2ObjectMap.Entry<List<Change>> section : waiting.long2ObjectEntrySet()) {
                 long key = section.getLongKey();
-                if (section.getValue().removeIf(change -> shows(key, change))) {
+                if (section.getValue().removeIf(change -> around ? showsAround(key, change) : shows(key, change))) {
                     showing.add(key);
                 }
             }

@@ -11,10 +11,11 @@ import org.junit.jupiter.api.Test;
 
 /**
  * When the terrain shows a change: a frame after it is noted while no swap has been seen; once one has, in the frame
- * every build begun after it in its section and those round it is swapped in, the game's order of building and drawing
- * either way, at once where none is in hand after the game has begun its builds, and at the latest once a build in hand
- * has been waited for a second; each change of a section by itself, a second waiting for its own build; builds handed
- * from another thread alike, and none taken while not listening.
+ * its section's build begun after it is swapped in, whatever builds round it are in hand, or for a change shown round
+ * its section every such build there, the game's order of building and drawing either way, at once where none is in
+ * hand after the game has begun its builds, and at the latest once a build in hand has been waited for a second; each
+ * change of a section by itself, a second waiting for its own build; builds handed from another thread alike, and none
+ * taken while not listening.
  */
 class TerrainShownTest {
     private static final long FRAME_NANOS = 16_000_000L;
@@ -26,10 +27,15 @@ class TerrainShownTest {
 
     /** A frame: the terrain takes its builds, then the changes it shows are taken, which it answers. */
     private List<Long> frame() {
+        return frame(changes);
+    }
+
+    /** A frame as {@link #frame()}, answering the changes {@code taking} takes. */
+    private List<Long> frame(TerrainShown.Changes taking) {
         now += FRAME_NANOS;
         terrain.frame(now);
         LongArrayList shown = new LongArrayList();
-        changes.takeShown(shown::add);
+        taking.takeShown(shown::add);
         return shown;
     }
 
@@ -73,16 +79,29 @@ class TerrainShownTest {
     }
 
     @Test
-    void aBuildInHandRoundTheSectionHoldsTheChangeBackAndOneFurtherOffDoesNot() {
+    void aBuildInHandBesideTheSectionHoldsNoChangeOfItsLightBack() {
         seen();
         changes.note(0, 0, 0);
+        terrain.building(0, 0, 0);
+        terrain.shown(0, 0, 0);
+        terrain.building(1, 0, 0);
+        terrain.building(0, 1, 0);
+        assertEquals(List.of(SECTION), frame(), "the player's section built at once under Semi Blocking, those"
+            + " beside it whose light changed too on the workers");
+    }
+
+    @Test
+    void aBuildInHandRoundTheSectionHoldsAChangeShownRoundItBackAndOneFurtherOffDoesNot() {
+        TerrainShown.Changes around = terrain.changesAround();
+        seen();
+        around.note(0, 0, 0);
         terrain.building(0, 0, 0);
         terrain.building(1, -1, 1);
         terrain.building(2, 0, 0);
         terrain.shown(0, 0, 0);
-        assertEquals(List.of(), frame(), "a section diagonally beside it, which draws its light on its faces too");
+        assertEquals(List.of(), frame(around), "a section diagonally beside it, which its block's light reaches");
         terrain.shown(1, -1, 1);
-        assertEquals(List.of(SECTION), frame(), "two sections off draws none of it");
+        assertEquals(List.of(SECTION), frame(around), "two sections off, which it does not");
     }
 
     @Test
