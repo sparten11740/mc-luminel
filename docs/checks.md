@@ -4925,6 +4925,8 @@ east of the beam, the beacon's section beyond the reach, seen against the sky: b
 left out and the frame read alike (0 apart, the light moving 1% of it, the beam's core), so the scene failed on the
 pass left out alone; after it (c3cacdb6) drawn and 0 apart, on 1.21.11 NeoForge and 26.3 Fabric. Vanilla's beam cannot
 move a pixel there: its core is drawn among the solid features before the first pass, and its glow writes no depth.
+The cost: such a renderer keeps the pass in every frame it draws, whatever it draws with. A consumer's panel drawing
+runs out to the render distance, all of it cut-out geometry lit by the first pass, so its scenes save little.
 
 Frame by frame, at a cap of 10 frames a second, the glass's face sampled every tick for 40 ticks, glass placed in front
 of a black wall within a red light's reach (reach 12, 1.5 blocks before it), and from 1.21.11 pushed there by a sticky
