@@ -4850,4 +4850,16 @@ normal rebuilt, hatched 3.69% and 2.68% of the middle on 1.21.11 and 3.22% and 2
 `stand-in-handover`, `walls`, `hall`, `colours` and `quiet`, which finds nothing against the shaders of Veil's or
 Luminel's. Every one held.
 
-Not measured: Fabric and 26.x; a GPU other than this Mac's; 1.21.11's pass timed against before in one client.
+1.21.11 timed again in the measurement build's one client, its patch now applying, as above, ms (the first round
+started a minute after another build had loaded the processor, the load's average still 42):
+
+| Scene | full | the fix | before |
+|---|---|---|---|
+| floor | 11.48, 11.66 | 3.94, 3.98 | 3.87, 3.80 |
+| strip room | 6.39, 6.37 | 2.36, 2.37 | 2.21, 2.20 |
+| hall | 7.16, 7.17 | 2.69, 2.69 | 2.56, 2.55 |
+
+So there too the fix costs 0.07 to 0.18 ms, 2 to 8%.
+
+Not measured: Fabric and 26.x; a GPU other than this Mac's (the composite no longer reads the quad's derivatives,
+which some drivers give coarse).
