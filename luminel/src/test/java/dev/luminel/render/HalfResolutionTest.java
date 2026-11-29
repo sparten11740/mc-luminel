@@ -21,6 +21,12 @@ class HalfResolutionTest {
     }
 
     @Test
+    void byDefaultTwoMillionPixelsExactlyShadeAtFullAndOneRowMoreAtHalf() {
+        assertFalse(HalfResolution.AUTO.at(2000, 1000));
+        assertTrue(HalfResolution.AUTO.at(2000, 1001));
+    }
+
+    @Test
     void theSettingsHoldItWhateverTheWindow() {
         assertTrue(HalfResolution.ON.at(854, 480));
         assertFalse(HalfResolution.OFF.at(3840, 2160));

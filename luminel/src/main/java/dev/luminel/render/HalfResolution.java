@@ -2,8 +2,9 @@ package dev.luminel.render;
 
 /**
  * Whether our renderer shades a frame's lights at half the resolution, every other pixel of every other row, giving
- * each other pixel the light of those round it on its own surface: past about two million pixels, where it keeps the
- * picture full resolution draws, or always or never as the play tests hold it.
+ * each other pixel the light of those round it on its own surface, or shading it whole where none is: past about two
+ * million pixels, where that changes a few pixels along edges from what full resolution draws, or always or never as
+ * the play tests hold it.
  */
 public enum HalfResolution {
     AUTO, ON, OFF;
