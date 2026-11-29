@@ -154,6 +154,9 @@ public final class PlayTestCommands {
             .field("standing_in", "the lights told to stand in, the blocks they stand in for, how many of them are"
                 + " out of range and how many stand in for none")
             .field("worked_out", "how often the game's light without a cluster of such blocks has been worked out")
+            .field("terrain", "how Luminel's own renderer's game light grids and stand-ins take a change of light or of"
+                + " a block: as the game's terrain shows it, with the sections it is building, or a frame later while"
+                + " no swap of a built section is seen, as under a renderer replacing the game's")
             .field("copies", "whether Luminel's own renderer holds its copies of the main target, which it frees five"
                 + " seconds after the last lit frame")
             .field("half_res", "when Luminel's own renderer shades its lights at half the resolution (on, off or auto),"
@@ -596,6 +599,7 @@ public final class PlayTestCommands {
             .put("after_lights", status.afterLights())
             .put("standing_in", client.depthLights().standInsSummary())
             .put("worked_out", kept == null ? 0 : kept.workedOut())
+            .put("terrain", client.depthLights().terrainSummary())
             .put("copies", client.depthLights().holdsCopies())
             .put("half_res", client.depthLights().halfResolution().name().toLowerCase(Locale.ROOT)
                 + halfDrawn())

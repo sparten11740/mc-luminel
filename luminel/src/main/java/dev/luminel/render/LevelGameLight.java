@@ -17,7 +17,8 @@ import net.minecraft.world.phys.Vec3;
  * that mirror its uploads: made as our renderer first draws lights, read from the light engine within a budget a frame
  * ({@link #READ_BUDGET_NANOS}, shared with the surface grid), and dropped half a minute after the last frame with
  * lights or as the level changes, so lights that come and go find it read already. Its window is the
- * {@link SectionWindow}.
+ * {@link SectionWindow}. Both take a change of light or of a block as the game's terrain shows it
+ * ({@link TerrainShown}).
  */
 public final class LevelGameLight implements GameLightGrid.Sections {
     /**
@@ -28,6 +29,8 @@ public final class LevelGameLight implements GameLightGrid.Sections {
     /** A layer of a section, in blocks: 16 by 16. */
     private static final int LAYER = SectionSlots.SECTION_BLOCKS * SectionSlots.SECTION_BLOCKS;
 
+    /** When the game's terrain shows each change, told of its builds from any thread. */
+    private final TerrainShown terrain = new TerrainShown();
     /** The grid, kept while frames draw lights and for a while after. */
     private final KeptWhileNeeded<GameLightGrid> grid = new KeptWhileNeeded<>();
     /** The level the grid is read from, as last drawn, and as the stand-ins read it. */
@@ -48,10 +51,12 @@ public final class LevelGameLight implements GameLightGrid.Sections {
             this.level = level;
             blocks = level == null ? null : new LevelBlocks(level);
         }
+        terrain.frame(now);
         if (needed && level != null) {
-            grid.need(now, GameLightGrid::new);
+            grid.need(now, () -> new GameLightGrid(terrain));
         }
         GameLightGrid kept = grid.at(now);
+        terrain.listen(kept != null);
         if (kept == null) {
             standIns.drop();
         } else {
@@ -83,8 +88,15 @@ public final class LevelGameLight implements GameLightGrid.Sections {
     public void leaveLevel() {
         grid.drop();
         standIns.drop();
+        terrain.listen(false);
+        terrain.leaveLevel();
         blocks = null;
         level = null;
+    }
+
+    /** How the grids take a change, as the terrain shows it or a frame later, for the status. */
+    public String terrainSummary() {
+        return terrain.summary();
     }
 
     /** The stand-ins as last kept, for the status and the play tests, or null while there are none. */
@@ -92,7 +104,7 @@ public final class LevelGameLight implements GameLightGrid.Sections {
         return standIns.get();
     }
 
-    /** Has a section read again a frame later, as the game's light in it has changed, when its terrain shows it. */
+    /** Has a section read again once its terrain shows it, as the game's light in it has changed. */
     public void lightChanged(int sectionX, int sectionY, int sectionZ) {
         if (grid.get() != null) {
             grid.get().lightChanged(sectionX, sectionY, sectionZ);
@@ -102,11 +114,21 @@ public final class LevelGameLight implements GameLightGrid.Sections {
         }
     }
 
-    /** Tells the stand-ins of a block the client level changed, by its block coordinates. */
-    public void blockChanged(int x, int y, int z) {
+    /** Tells the stand-ins of a block the client level changed, by its block coordinates, and its state before. */
+    public void blockChanged(int x, int y, int z, BlockState before) {
         if (standIns.get() != null) {
-            standIns.get().blockChanged(x, y, z);
+            standIns.get().blockChanged(x, y, z, LevelBlocks.traitsOf(before));
         }
+    }
+
+    /** Notes the game beginning to build a section of the terrain again, by its section coordinates, on any thread. */
+    public void terrainBuilding(int sectionX, int sectionY, int sectionZ) {
+        terrain.building(sectionX, sectionY, sectionZ);
+    }
+
+    /** Notes the game swapping a section's built mesh in, by its section coordinates, on any thread. */
+    public void terrainShown(int sectionX, int sectionY, int sectionZ) {
+        terrain.shown(sectionX, sectionY, sectionZ);
     }
 
     /** Has a chunk's sections read again, as it arrives in the client level. */
@@ -183,7 +205,11 @@ public final class LevelGameLight implements GameLightGrid.Sections {
 
         @Override
         public int traits(int x, int y, int z) {
-            BlockState state = level.getBlockState(at.set(x, y, z));
+            return traitsOf(level.getBlockState(at.set(x, y, z)));
+        }
+
+        /** A block state's traits for the light without blocks, by the version's {@link LightRules}. */
+        static int traitsOf(BlockState state) {
             return LightWithout.traits(LightRules.dims(state), LightRules.emission(state), LightRules.shaped(state));
         }
 

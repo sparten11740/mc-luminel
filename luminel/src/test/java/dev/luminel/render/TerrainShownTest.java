@@ -1,0 +1,171 @@
+package dev.luminel.render;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.luminel.lights.BlockCells;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+/**
+ * When the terrain shows a change: a frame after it is noted while no swap has been seen; once one has, in the frame
+ * every build begun after it in its section and those round it is swapped in, the game's order of building and drawing
+ * either way, at once where none is in hand after the game has begun its builds, and at the latest once a build in hand
+ * has been waited for a second; builds handed from another thread alike, and none taken while not listening.
+ */
+class TerrainShownTest {
+    private static final long FRAME_NANOS = 16_000_000L;
+    private static final long SECTION = BlockCells.of(0, 0, 0);
+
+    private final TerrainShown terrain = new TerrainShown();
+    private final TerrainShown.Changes changes = terrain.changes();
+    private long now;
+
+    /** A frame: the terrain takes its builds, then the changes it shows are taken, which it answers. */
+    private List<Long> frame() {
+        now += FRAME_NANOS;
+        terrain.frame(now);
+        LongArrayList shown = new LongArrayList();
+        changes.takeShown(shown::add);
+        return shown;
+    }
+
+    /** Has the terrain see a swap, as it does once the game builds any section, and listen to the builds. */
+    private void seen() {
+        terrain.listen(true);
+        terrain.shown(100, 0, 100);
+        frame();
+    }
+
+    @Test
+    void aChangeShowsAFrameAfterItIsNotedWhileNoSwapIsSeen() {
+        terrain.listen(true);
+        changes.note(0, 0, 0);
+        terrain.building(0, 0, 0);
+        assertTrue(changes.waits(0, 0, 0));
+        assertEquals(List.of(), frame(), "the frame it is noted in");
+        assertEquals(List.of(SECTION), frame(), "the next, a build in hand or not");
+        assertFalse(changes.waits(0, 0, 0));
+        assertEquals(List.of(), frame(), "taken once");
+    }
+
+    @Test
+    void aChangeShowsInTheFrameItsSectionsBuildIsSwappedIn() {
+        seen();
+        changes.note(0, 0, 0);
+        terrain.building(0, 0, 0);
+        assertEquals(List.of(), frame(), "its build in hand");
+        assertEquals(List.of(), frame(), "still in hand, a frame later");
+        terrain.shown(0, 0, 0);
+        assertEquals(List.of(SECTION), frame(), "swapped in");
+    }
+
+    @Test
+    void aChangeBuiltAndSwappedInTheFrameItIsNotedShowsInThatFrame() {
+        seen();
+        changes.note(0, 0, 0);
+        terrain.building(0, 0, 0);
+        terrain.shown(0, 0, 0);
+        assertEquals(List.of(SECTION), frame(), "built at once, as near the player under Fully Blocking");
+    }
+
+    @Test
+    void aBuildInHandRoundTheSectionHoldsTheChangeBackAndOneFurtherOffDoesNot() {
+        seen();
+        changes.note(0, 0, 0);
+        terrain.building(0, 0, 0);
+        terrain.building(1, -1, 1);
+        terrain.building(2, 0, 0);
+        terrain.shown(0, 0, 0);
+        assertEquals(List.of(), frame(), "a section diagonally beside it, which draws its light on its faces too");
+        terrain.shown(1, -1, 1);
+        assertEquals(List.of(SECTION), frame(), "two sections off draws none of it");
+    }
+
+    @Test
+    void aBuildBegunBeforeTheChangeHoldsNothingBack() {
+        seen();
+        terrain.building(0, 0, 0);
+        changes.note(0, 0, 0);
+        assertEquals(List.of(), frame(), "no build since it, the game yet to begin those for it");
+        assertEquals(List.of(SECTION), frame(), "none begun since by the next frame");
+    }
+
+    @Test
+    void aChangeNoBuildIsBegunForShowsOnceTheGameHasBegunItsBuilds() {
+        seen();
+        changes.note(0, 0, 0);
+        terrain.building(5, 0, 5);
+        assertEquals(List.of(SECTION), frame(), "others built after it, none of its own: out of sight");
+    }
+
+    @Test
+    void aChangeBuiltAfterTheFrameIsDrawnShowsWhenThatBuildIsSwappedIn() {
+        seen();
+        changes.note(0, 0, 0);
+        assertEquals(List.of(), frame(), "the frame drawn before the game begins its builds, as from 26.2");
+        terrain.building(0, 0, 0);
+        assertEquals(List.of(), frame(), "its build in hand");
+        terrain.shown(0, 0, 0);
+        assertEquals(List.of(SECTION), frame(), "swapped in after that frame was drawn, shown in this one");
+    }
+
+    @Test
+    void aBuildInHandIsWaitedForASecondAtMost() {
+        seen();
+        changes.note(0, 0, 0);
+        terrain.building(0, 0, 0);
+        int frames = 1;
+        while (frame().isEmpty()) {
+            frames++;
+        }
+        assertEquals(TerrainShown.LONGEST_WAIT_NANOS / FRAME_NANOS + 1, frames, "a build never swapped in");
+    }
+
+    @Test
+    void theLatestChangeOfASectionIsWaitedFor() {
+        seen();
+        changes.note(0, 0, 0);
+        terrain.building(0, 0, 0);
+        terrain.shown(0, 0, 0);
+        changes.note(0, 0, 0);
+        assertEquals(List.of(), frame(), "changed again since its build began");
+        terrain.building(0, 0, 0);
+        terrain.shown(0, 0, 0);
+        assertEquals(List.of(SECTION), frame());
+    }
+
+    @Test
+    void buildsHandedFromAnotherThreadAreTakenAsTheFrameStarts() throws InterruptedException {
+        seen();
+        changes.note(0, 0, 0);
+        terrain.building(0, 0, 0);
+        Thread worker = new Thread(() -> terrain.shown(0, 0, 0));
+        worker.start();
+        worker.join();
+        assertEquals(List.of(SECTION), frame(), "swapped in on a worker, as an empty section is");
+    }
+
+    @Test
+    void noBuildIsTakenWhileNotListening() {
+        seen();
+        terrain.listen(false);
+        changes.note(0, 0, 0);
+        terrain.building(0, 0, 0);
+        assertEquals(List.of(), frame(), "no build begun seen since the change");
+        assertEquals(List.of(SECTION), frame(), "none in hand either");
+    }
+
+    @Test
+    void buildsPastTheMostWaitingAreDroppedWithThoseInHand() {
+        seen();
+        changes.note(0, 0, 0);
+        terrain.building(0, 0, 0);
+        for (int build = 0; build < TerrainShown.MOST_WAITING; build++) {
+            terrain.building(50, 0, 50);
+        }
+        assertEquals(List.of(SECTION), frame(), "its build forgotten, others begun since");
+    }
+}

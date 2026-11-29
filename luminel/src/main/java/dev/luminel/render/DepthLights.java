@@ -709,11 +709,14 @@ public final class DepthLights implements Backend {
         }
     }
 
-    /** Notes a block's new state, as the client level changes it, for the occlusion and surface grids and stand-ins. */
-    public void blockChanged(BlockPos pos, BlockState state) {
+    /**
+     * Notes a block's new state, as the client level changes it, for the occlusion and surface grids, and its state
+     * before for the stand-ins.
+     */
+    public void blockChanged(BlockPos pos, BlockState before, BlockState state) {
         occlusion.blockChanged(pos, state);
         surfaces.blockChanged(pos);
-        gameLight.blockChanged(pos.getX(), pos.getY(), pos.getZ());
+        gameLight.blockChanged(pos.getX(), pos.getY(), pos.getZ(), before);
     }
 
     /** Notes a chunk arriving in the client level. */
@@ -733,6 +736,16 @@ public final class DepthLights implements Backend {
     /** Notes the game's light changing in a section of the client level, by its section coordinates. */
     public void lightChanged(int sectionX, int sectionY, int sectionZ) {
         gameLight.lightChanged(sectionX, sectionY, sectionZ);
+    }
+
+    /** Notes the game beginning to build a section of the terrain again, by its section coordinates, on any thread. */
+    public void terrainBuilding(int sectionX, int sectionY, int sectionZ) {
+        gameLight.terrainBuilding(sectionX, sectionY, sectionZ);
+    }
+
+    /** Notes the game swapping a section's built mesh in, drawn from then on, by section coordinates, on any thread. */
+    public void terrainShown(int sectionX, int sectionY, int sectionZ) {
+        gameLight.terrainShown(sectionX, sectionY, sectionZ);
     }
 
     /** Whether the blocks of Sable's ships stop light, where the version draws ships' shadows. */
@@ -1001,6 +1014,11 @@ public final class DepthLights implements Backend {
     /** Whether it holds its copies of the main target, which it frees a few seconds after the last lit frame. */
     public boolean holdsCopies() {
         return copies.held();
+    }
+
+    /** How the game light grids take a change of light or of a block, for the status ({@link TerrainShown#summary}). */
+    public String terrainSummary() {
+        return gameLight.terrainSummary();
     }
 
     /** What the lights told to stand in do now, for the status ({@link StandIns#summary}). */

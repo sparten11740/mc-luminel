@@ -6,10 +6,10 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * The client once a loader's entry point has started it, for the loaders' mixins, which the game calls with no client
- * to hand: each call does nothing before then.
+ * to hand: each call does nothing before then. The terrain's builds may be handed from the game's workers.
  */
 public final class StartedClient {
-    private static LuminelClient client;
+    private static volatile LuminelClient client;
 
     private StartedClient() {
     }
@@ -18,10 +18,27 @@ public final class StartedClient {
         client = started;
     }
 
-    /** Hands the client a block's new state as the client level changes it. */
-    public static void blockChanged(BlockPos pos, BlockState state) {
-        if (client != null) {
-            client.blockChanged(pos, state);
+    /** Hands the client a block's new state as the client level changes it, with its state before. */
+    public static void blockChanged(BlockPos pos, BlockState before, BlockState state) {
+        LuminelClient started = client;
+        if (started != null) {
+            started.blockChanged(pos, before, state);
+        }
+    }
+
+    /** Hands the client a section of the terrain the game begins to build again, by its section coordinates. */
+    public static void terrainBuilding(int sectionX, int sectionY, int sectionZ) {
+        LuminelClient started = client;
+        if (started != null) {
+            started.terrainBuilding(sectionX, sectionY, sectionZ);
+        }
+    }
+
+    /** Hands the client a section whose built mesh the game swaps in, drawn from then on, by section coordinates. */
+    public static void terrainShown(int sectionX, int sectionY, int sectionZ) {
+        LuminelClient started = client;
+        if (started != null) {
+            started.terrainShown(sectionX, sectionY, sectionZ);
         }
     }
 

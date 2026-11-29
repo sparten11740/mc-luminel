@@ -14,9 +14,9 @@ import org.junit.jupiter.api.Test;
 /**
  * The grid of the game's light round the camera: a block's byte, each section's place and byte order in the texture,
  * sections read nearest first within the budget and uploaded only as their bytes change (all again for a new texture),
- * read again as their light changes (a frame later, as the picture shows it) or chunk arrives, cleared as they leave,
- * and each told as it is sent, for a texture laid out alike; and whether the texture holds sky light anywhere, as
- * uploaded.
+ * read again as their light changes (as the terrain shows it, a frame later while no swap is seen) or chunk arrives,
+ * cleared as they leave, and each told as it is sent, for a texture laid out alike; and whether the texture holds sky
+ * light anywhere, as uploaded.
  */
 class GameLightGridTest {
     /** A budget no frame spends, for reading the whole window at once. */
@@ -125,6 +125,37 @@ class GameLightGridTest {
         assertEquals(SectionWindow.SLOTS, grid.sectionsRead());
         grid.update(this::readLevel, UNSPENT, () -> now);
         assertEquals(GameLightGrid.packed(BLOCK_LIGHT, 7) & 0xFF, grid.packedAt(0, 0, 0), "read again in the next");
+        assertEquals(GameLightGrid.packed(BLOCK_LIGHT, SKY_LIGHT) & 0xFF, grid.packedAt(16, 0, 0), "not read again");
+    }
+
+    @Test
+    void aSectionWhoseLightChangesIsReadAgainAsTheTerrainShowsIt() {
+        TerrainShown terrain = new TerrainShown();
+        GameLightGrid grid = new GameLightGrid(terrain);
+        terrain.listen(true);
+        terrain.shown(20, 0, 20);
+        grid.follow(0.5, 0.5, 0.5);
+        for (int frame = 0; frame < SectionWindow.SLOTS; frame++) {
+            terrain.frame(now);
+            grid.update(this::readLevel, UNSPENT, () -> now);
+        }
+        skyLight = 7;
+        grid.lightChanged(0, 0, 0);
+        terrain.building(0, 0, 0);
+        terrain.building(1, 0, 0);
+        for (int frame = 0; frame < 3; frame++) {
+            terrain.frame(now);
+            grid.update(this::readLevel, UNSPENT, () -> now);
+        }
+        terrain.shown(0, 0, 0);
+        terrain.frame(now);
+        grid.update(this::readLevel, UNSPENT, () -> now);
+        assertEquals(GameLightGrid.packed(BLOCK_LIGHT, SKY_LIGHT) & 0xFF, grid.packedAt(0, 0, 0), "its own build shown,"
+            + " the section beside it whose faces show its light still building, the safety net passing it by");
+        terrain.shown(1, 0, 0);
+        terrain.frame(now);
+        grid.update(this::readLevel, UNSPENT, () -> now);
+        assertEquals(GameLightGrid.packed(BLOCK_LIGHT, 7) & 0xFF, grid.packedAt(0, 0, 0), "both shown");
         assertEquals(GameLightGrid.packed(BLOCK_LIGHT, SKY_LIGHT) & 0xFF, grid.packedAt(16, 0, 0), "not read again");
     }
 

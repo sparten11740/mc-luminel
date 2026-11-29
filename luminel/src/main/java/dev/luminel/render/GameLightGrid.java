@@ -1,5 +1,6 @@
 package dev.luminel.render;
 
+import dev.luminel.lights.BlockCells;
 import dev.luminel.lights.RecentCost;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
@@ -19,7 +20,7 @@ import java.util.function.LongSupplier;
  * textures; a slot is uploaded once read whenever its bytes have changed. So a section coming into the window as the
  * camera moves is held at zero here until read, while the texture keeps the section its slot held before (and a
  * texture made anew whatever it was made with) until the section is read and uploaded. A section whose light the game
- * changes is read again a frame later ({@link #lightChanged}), as the game's terrain shows it.
+ * changes is read again once the game's terrain shows the change ({@link #lightChanged}, {@link TerrainShown}).
  */
 public final class GameLightGrid extends SectionSlots {
     /** A section's bytes, one a block. */
@@ -52,9 +53,10 @@ public final class GameLightGrid extends SectionSlots {
     private final RecentCost cost = new RecentCost();
     /** The window of sections round the camera the slots hold. */
     private final SectionWindow window;
-    /** The slots whose section's light changed since the last update, and before it, which this update reads again. */
-    private boolean[] lightNoted = new boolean[SectionWindow.SLOTS];
-    private boolean[] lightDue = new boolean[SectionWindow.SLOTS];
+    /** When the terrain shows each change, and the sections whose light changed waiting for it to. */
+    private final TerrainShown terrain;
+    private final TerrainShown.Changes lightChanges;
+    private final int[] slotSection = new int[3];
 
     /**
      * Reads a section's light for the grid, each block's byte ({@link #packed}) in the game's order of a section's
@@ -69,15 +71,30 @@ public final class GameLightGrid extends SectionSlots {
         void rectangle(int x, int y, int width, int height, ByteBuffer texels);
     }
 
-    /** A grid following no camera yet, every slot waiting to be read once it does. */
+    /**
+     * A grid following no camera yet, every slot waiting to be read once it does, taking a change of light a frame
+     * after it, as no terrain it follows is seen built.
+     */
     public GameLightGrid() {
-        this(new SectionWindow());
+        this(new TerrainShown());
     }
 
-    private GameLightGrid(SectionWindow window) {
+    /** A grid following no camera yet, taking a change of light as {@code terrain} shows it. */
+    public GameLightGrid(TerrainShown terrain) {
+        this(new SectionWindow(), terrain);
+    }
+
+    private GameLightGrid(SectionWindow window, TerrainShown terrain) {
         super(window, SectionWindow.SLOTS, SECTION_BYTES, true);
         this.window = window;
+        this.terrain = terrain;
+        lightChanges = terrain.changes();
         skyUnknown();
+    }
+
+    /** When the terrain shows each change, which the stand-ins following this grid take theirs by too. */
+    TerrainShown terrain() {
+        return terrain;
     }
 
     /** A block's byte, packing its block light and sky light, each 0 to 15, as the game does to read its lightmap. */
@@ -130,13 +147,12 @@ public final class GameLightGrid extends SectionSlots {
     }
 
     /**
-     * Has a section read again a frame later, as the game's light in it has changed: the game builds the section again
-     * from the light its engine changes as a frame starts, and shows it from the next frame.
+     * Has a section read again once the terrain shows its change, as the game's light in it has changed: the game
+     * builds the sections round it again from that light and draws them from the frame each build is swapped in.
      */
     public void lightChanged(int sectionX, int sectionY, int sectionZ) {
-        int slot = slotOf(sectionX, sectionY, sectionZ);
-        if (slot >= 0) {
-            lightNoted[slot] = true;
+        if (slotOf(sectionX, sectionY, sectionZ) >= 0) {
+            lightChanges.note(sectionX, sectionY, sectionZ);
         }
     }
 
@@ -152,32 +168,24 @@ public final class GameLightGrid extends SectionSlots {
 
     /**
      * Reads sections from the level, nearest the camera first, within {@code budgetNanos} by {@code clock}, those whose
-     * light changed before the last update among them.
+     * change of light the terrain now shows among them.
      */
     public void update(Sections sections, long budgetNanos, LongSupplier clock) {
         long started = System.nanoTime();
-        takeChangedLight();
+        lightChanges.takeShown(section -> sectionChanged(BlockCells.x(section), BlockCells.y(section),
+            BlockCells.z(section)));
         readSections((sectionX, sectionY, sectionZ) -> readSection(sections, sectionX, sectionY, sectionZ),
             budgetNanos, clock);
         cost.add(System.nanoTime() - started);
     }
 
-    /** Has the slots whose light changed before the last update read again; those changed since wait for the next. */
-    private void takeChangedLight() {
-        boolean[] due = lightDue;
-        for (int slot = 0; slot < due.length; slot++) {
-            if (due[slot]) {
-                readAgain(slot);
-                due[slot] = false;
-            }
-        }
-        lightDue = lightNoted;
-        lightNoted = due;
-    }
-
     @Override
     boolean readSoon(int slot) {
-        return lightNoted[slot] || lightDue[slot];
+        if (!lightChanges.any()) {
+            return false;
+        }
+        window.sectionInSlot(slot, slotSection);
+        return lightChanges.waits(slotSection[0], slotSection[1], slotSection[2]);
     }
 
     /**

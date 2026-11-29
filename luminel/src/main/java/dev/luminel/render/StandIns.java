@@ -3,6 +3,7 @@ package dev.luminel.render;
 import dev.luminel.lights.BlockCells;
 import dev.luminel.lights.RecentCost;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ByteMap;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -29,7 +30,8 @@ import java.util.function.Predicate;
  * the game's light round it change (the latter at most once every {@link #REST_NANOS}), the last finished light shown
  * meanwhile; a cluster whose blocks go out of range is kept with its light and its blocks' take-over for when they
  * come back. Each section the first grid uploads goes into the second texture in the same frame, lowered where a
- * cluster shown dims it, so the two textures never hold different sections.
+ * cluster shown dims it, so the two textures never hold different sections; and a change of light or of a block is
+ * taken, section by section, as the terrain shows it ({@link TerrainShown}), as the first grid takes its light.
  */
 public final class StandIns {
     /** The most blocks stood in for at once, the nearest the camera first. */
@@ -229,17 +231,16 @@ public final class StandIns {
     /** The blocks the lights lie in, as last looked at, a change to one of which has them looked at again. */
     private final LongOpenHashSet candidateBlocks = new LongOpenHashSet();
     private boolean lookAgain;
-    /** Whether one of the blocks the lights lie in changed, so they are looked at again in this frame. */
+    /** Whether one of the blocks the lights lie in changed as the terrain shows it, so they are looked at again now. */
     private boolean lookNow;
     /**
-     * Whether one of those blocks changed, and the sections their or the clusters' light changed in, since the last
-     * frame and before it: taken a frame later, as the first grid takes a change of light ({@link
-     * GameLightGrid#lightChanged}).
+     * The sections the blocks' or the clusters' light changed in, and those a block changed in, waiting for the terrain
+     * to show it; and each block changed meanwhile by section, with its traits as the terrain still shows it, which
+     * the blocks are looked at by until then.
      */
-    private boolean blockNoted;
-    private boolean blockDue;
-    private LongOpenHashSet lightNoted = new LongOpenHashSet();
-    private LongOpenHashSet lightDue = new LongOpenHashSet();
+    private final TerrainShown.Changes lightChanges;
+    private final TerrainShown.Changes blockChanges;
+    private final Long2ObjectOpenHashMap<Long2IntOpenHashMap> shownTraits = new Long2ObjectOpenHashMap<>();
     private long lookedAt;
     /** The blocks stood in for, in ascending order, and as a set. */
     private long[] blocks = BlockCells.NONE;
@@ -278,6 +279,8 @@ public final class StandIns {
     /** Stand-ins following that grid of the game's light round the camera, holding no section yet. */
     public StandIns(GameLightGrid first) {
         this.first = first;
+        lightChanges = first.terrain().changes();
+        blockChanges = first.terrain().changes();
         Arrays.fill(mirroredSection, NO_SECTION);
     }
 
@@ -404,23 +407,32 @@ public final class StandIns {
     }
 
     /**
-     * Notes the game's light changing in a section: from the frame after the next, the clusters whose light reaches it
-     * are worked out again, as the first grid reads it again then.
+     * Notes the game's light changing in a section: once the terrain shows it, the clusters whose light reaches it are
+     * worked out again, as the first grid reads it again then.
      */
     public void lightChanged(int sectionX, int sectionY, int sectionZ) {
         long key = sectionKey(sectionX, sectionY, sectionZ);
         if (candidateSections.contains(key) || reached(clusters, sectionX, sectionY, sectionZ)
             || reached(away, sectionX, sectionY, sectionZ)) {
-            lightNoted.add(key);
+            lightChanges.note(sectionX, sectionY, sectionZ);
         }
     }
 
     /**
-     * Notes a block changing in the level: one a light lies in has the blocks looked at again in the frame after the
-     * next, as the game shows a lamp switched on or off then, before its light has spread.
+     * Notes a block in the window changing in the level, its traits before ({@link LightWithout#traits}): the blocks
+     * are looked at by those until the terrain shows the change, and one a light lies in has them looked at again then,
+     * as the game shows a lamp switched on or off, before its light has spread.
      */
-    public void blockChanged(int x, int y, int z) {
-        blockNoted |= candidateBlocks.contains(BlockCells.of(x, y, z));
+    public void blockChanged(int x, int y, int z, int traitsBefore) {
+        int sectionX = x >> SectionSlots.SECTION_SHIFT;
+        int sectionY = y >> SectionSlots.SECTION_SHIFT;
+        int sectionZ = z >> SectionSlots.SECTION_SHIFT;
+        if (!first.holds(sectionX, sectionY, sectionZ)) {
+            return;
+        }
+        shownTraits.computeIfAbsent(sectionKey(sectionX, sectionY, sectionZ), section -> new Long2IntOpenHashMap())
+            .putIfAbsent(BlockCells.of(x, y, z), traitsBefore);
+        blockChanges.note(sectionX, sectionY, sectionZ);
     }
 
     /** Whether one of the clusters' light reaches that section. */
@@ -428,19 +440,32 @@ public final class StandIns {
         return clusters.stream().anyMatch(cluster -> cluster.reaches(sectionX, sectionY, sectionZ));
     }
 
-    /** Takes the changes noted before the last frame and keeps those noted since for the next. */
+    /** Takes the changes of light and of blocks the terrain now shows, section by section. */
     private void takeChanges() {
-        lookNow |= blockDue;
-        blockDue = blockNoted;
-        blockNoted = false;
-        for (long key : lightDue) {
-            lookAgain |= candidateSections.contains(key);
-            markStale(cluster -> cluster.reaches(BlockCells.x(key), BlockCells.y(key), BlockCells.z(key)));
+        lightChanges.takeShown(this::lightShown);
+        blockChanges.takeShown(this::blocksShown);
+    }
+
+    /** A section whose change of light the terrain shows: the clusters whose light reaches it are worked out again. */
+    private void lightShown(long section) {
+        lookAgain |= candidateSections.contains(section);
+        markStale(cluster -> cluster.reaches(BlockCells.x(section), BlockCells.y(section), BlockCells.z(section)));
+    }
+
+    /** A section whose changed blocks the terrain shows: one a light lies in has the blocks looked at again now. */
+    private void blocksShown(long section) {
+        Long2IntOpenHashMap changed = shownTraits.remove(section);
+        if (changed != null) {
+            lookNow |= changed.keySet().longStream().anyMatch(candidateBlocks::contains);
         }
-        LongOpenHashSet taken = lightDue;
-        taken.clear();
-        lightDue = lightNoted;
-        lightNoted = taken;
+    }
+
+    /** A block's traits as the terrain shows it: as before its change while that waits, else as the level has it. */
+    private int traitsShown(Level level, int x, int y, int z) {
+        Long2IntOpenHashMap changed = shownTraits.get(sectionKey(x >> SectionSlots.SECTION_SHIFT,
+            y >> SectionSlots.SECTION_SHIFT, z >> SectionSlots.SECTION_SHIFT));
+        long block = BlockCells.of(x, y, z);
+        return changed != null && changed.containsKey(block) ? changed.get(block) : level.traits(x, y, z);
     }
 
     /** Notes a chunk arriving: the clusters whose light reaches its column are worked out again. */
@@ -541,7 +566,7 @@ public final class StandIns {
                 awaitedColumns.add(BlockCells.of(sectionX, 0, sectionZ));
                 continue;
             }
-            if (LightWithout.gives(level.traits(x, y, z))) {
+            if (LightWithout.gives(traitsShown(level, x, y, z))) {
                 giving.add(block);
             } else {
                 inRange.add(block);

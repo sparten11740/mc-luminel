@@ -18,6 +18,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class ClientLevelMixin {
     @Inject(method = "setBlocksDirty", require = 0, at = @At("HEAD"))
     private void luminel$blockChanged(BlockPos pos, BlockState before, BlockState after, CallbackInfo callback) {
-        StartedClient.blockChanged(pos, after);
+        StartedClient.blockChanged(pos, before, after);
     }
 }

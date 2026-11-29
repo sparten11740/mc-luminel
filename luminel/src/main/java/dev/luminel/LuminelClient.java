@@ -345,9 +345,9 @@ public final class LuminelClient {
         return false;
     }
 
-    /** Notes a block's new state as the client level changes it. */
-    public void blockChanged(BlockPos pos, BlockState state) {
-        depthLights.blockChanged(pos, state);
+    /** Notes a block's new state as the client level changes it, with its state before. */
+    public void blockChanged(BlockPos pos, BlockState before, BlockState state) {
+        depthLights.blockChanged(pos, before, state);
         packLights.blockChanged(pos, state);
     }
 
@@ -360,6 +360,16 @@ public final class LuminelClient {
     /** Notes the game's light changing in a section of the client level, by its section coordinates. */
     public void lightChanged(int sectionX, int sectionY, int sectionZ) {
         depthLights.lightChanged(sectionX, sectionY, sectionZ);
+    }
+
+    /** Notes the game beginning to build a section of the terrain again, by its section coordinates, on any thread. */
+    public void terrainBuilding(int sectionX, int sectionY, int sectionZ) {
+        depthLights.terrainBuilding(sectionX, sectionY, sectionZ);
+    }
+
+    /** Notes the game swapping a section's built mesh in, drawn from then on, by section coordinates, on any thread. */
+    public void terrainShown(int sectionX, int sectionY, int sectionZ) {
+        depthLights.terrainShown(sectionX, sectionY, sectionZ);
     }
 
     /** Notes a chunk leaving the client level. */

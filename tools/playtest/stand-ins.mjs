@@ -1579,7 +1579,8 @@ function checkStandInKeyed(node, start) {
       const taken = takeOver(node, border);
       expect(taken.every((round) => round.over <= STILL && round.under <= STILL), "a light standing in taken over by"
         + " another group by key as a block is placed beside it, in a tick across a section border, reads between the"
-        + " run settled before and after, frame by frame either side of the border", toldTaken(taken));
+        + " run settled before and after, frame by frame either side of the border",
+      `changes taken ${must(node, "luminel:status").terrain}; ${toldTaken(taken)}`);
     } finally {
       send(node, "?luminel:light clear; ?luminel:groups key");
       send(node, `?server fill ${border.span} minecraft:air`);

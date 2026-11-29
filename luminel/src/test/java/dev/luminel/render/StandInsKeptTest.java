@@ -23,8 +23,9 @@ import org.junit.jupiter.api.Test;
  * is written; a light takes its blocks over gradually from the frame that texture holds their sections without them;
  * blocks beyond the grid or the most are out of range, their clusters kept a while with their light and take-over; a
  * cluster worked out again while a chunk lacks its light keeps the light it showed there; a block a light lies in
- * changing has the blocks looked at again, and the game's light changing has both textures take it, a frame later, as
- * the picture shows them; and a cluster worked out before its own light spread is worked out again as it spreads.
+ * changing has the blocks looked at again, by its state before until then, and the game's light changing has both
+ * textures take it, as the terrain shows them (a frame later while no swap is seen), a run across a section border in
+ * one frame; and a cluster worked out before its own light spread is worked out again as it spreads.
  */
 class StandInsKeptTest {
     private static final long LAMP = BlockCells.of(8, 8, 8);
@@ -50,7 +51,8 @@ class StandInsKeptTest {
     private boolean loaded = true;
     private int unlitFrom = Integer.MAX_VALUE;
     /** The first grid, read whole each frame, and both textures as uploaded: each rectangle's place with its texels. */
-    private final GameLightGrid first = new GameLightGrid();
+    private final TerrainShown terrain = new TerrainShown();
+    private final GameLightGrid first = new GameLightGrid(terrain);
     private final StandIns standIns = new StandIns(first);
     private final Map<List<Integer>, byte[]> firstTexture = new HashMap<>();
     private final Map<List<Integer>, byte[]> secondTexture = new HashMap<>();
@@ -110,6 +112,7 @@ class StandInsKeptTest {
     private void framesFrom(int count, double cameraX) {
         for (int frame = 0; frame < count; frame++) {
             now += FRAME_NANOS;
+            terrain.frame(now);
             first.follow(cameraX, 8.5, 8.5);
             first.update(this::readLevel, readBudget, () -> now);
             standIns.frame(candidates, version, level, cameraX, 8.5, 8.5, now, workClock);
@@ -376,8 +379,7 @@ class StandInsKeptTest {
         candidates(LAMP);
         frames(WHOLE);
         assertEquals(0, standIns.standsInFor(lamp), "a block giving off no light");
-        lamps.put(LAMP, 12);
-        standIns.blockChanged(BlockCells.x(LAMP), BlockCells.y(LAMP), BlockCells.z(LAMP));
+        relight(LAMP, 12);
         standIns.lightChanged(0, 0, 0);
         frames(1);
         assertEquals(0, standIns.standsInFor(lamp), "lit again: not in the frame its section is built again");
@@ -385,10 +387,10 @@ class StandInsKeptTest {
         assertEquals(1, standIns.standsInFor(lamp), "lit again: looked at again in the next, not once a rest is over");
         frames(WHOLE);
         lamps.remove(LAMP);
-        standIns.blockChanged(BlockCells.x(STONE), BlockCells.y(STONE), BlockCells.z(STONE));
+        standIns.blockChanged(BlockCells.x(STONE), BlockCells.y(STONE), BlockCells.z(STONE), lamp(0));
         frames(2);
         assertEquals(1, standIns.standsInFor(lamp), "a block no light lies in changing: not looked at again");
-        standIns.blockChanged(BlockCells.x(LAMP), BlockCells.y(LAMP), BlockCells.z(LAMP));
+        standIns.blockChanged(BlockCells.x(LAMP), BlockCells.y(LAMP), BlockCells.z(LAMP), lamp(12));
         frames(1);
         assertEquals(1, standIns.standsInFor(lamp), "put out: not in the frame its section is built again");
         frames(1);
@@ -402,8 +404,7 @@ class StandInsKeptTest {
         List<Integer> lampsSection = List.of(GameLightGrid.textureX(0), GameLightGrid.textureY(0, 0));
         candidates(LAMP);
         frames(WHOLE + 1);
-        lamps.remove(LAMP);
-        standIns.blockChanged(BlockCells.x(LAMP), BlockCells.y(LAMP), BlockCells.z(LAMP));
+        relight(LAMP, 0);
         first.lightChanged(0, 0, 0);
         standIns.lightChanged(0, 0, 0);
         frames(1);
@@ -416,6 +417,78 @@ class StandInsKeptTest {
         frames(1);
         assertEquals(0, standIns.standsInFor(lamp), "the next frame, as the picture shows it out");
         assertEquals(0, GameLightGrid.blockLight(firstTexture.get(lampsSection)[inLamp]));
+    }
+
+    @Test
+    void aLampLitInTheTickItsLightIsPlacedIsNotStoodInForUntilTheTerrainShowsIt() {
+        long[] lamp = {LAMP};
+        lamps.remove(LAMP);
+        frames(WHOLE);
+        relight(LAMP, 12);
+        candidates(LAMP);
+        frames(1);
+        assertEquals(0, standIns.standsInFor(lamp), "looked at as the light came, by the lamp's state before");
+        frames(1);
+        assertEquals(1, standIns.standsInFor(lamp), "as the terrain shows it lit, a frame later with no swap seen");
+    }
+
+    @Test
+    void aRunAcrossASectionBorderPutOutIsLetGoInOneFrameOnceBothSectionsShowIt() {
+        long west = BlockCells.of(15, 8, 8);
+        long east = BlockCells.of(16, 8, 8);
+        long[] run = {west, east};
+        lamps.clear();
+        lamps.put(west, 12);
+        lamps.put(east, 12);
+        candidates(west, east);
+        terrain.listen(true);
+        terrain.shown(9, 9, 9);
+        frames(WHOLE + 1);
+        assertEquals(2, standIns.standsInFor(run));
+        relight(west, 0);
+        relight(east, 0);
+        for (int sectionX = 0; sectionX < 2; sectionX++) {
+            first.lightChanged(sectionX, 0, 0);
+            standIns.lightChanged(sectionX, 0, 0);
+            terrain.building(sectionX, 0, 0);
+        }
+        frames(1);
+        assertEquals(2, standIns.standsInFor(run), "both sections' builds in hand");
+        terrain.shown(0, 0, 0);
+        frames(1);
+        assertEquals(2, standIns.standsInFor(run), "the west's swapped in, the east's beside it still in hand");
+        assertEquals(12, firstTextureAt(west), "its light as the east's faces still show it");
+        terrain.shown(1, 0, 0);
+        frames(1);
+        assertEquals(0, standIns.standsInFor(run), "both shown, let go in the one frame");
+        assertEquals(0, firstTextureAt(west));
+        assertEquals(0, firstTextureAt(east));
+    }
+
+    /** A block light's traits as the tests' level gives them, at that level. */
+    private static int lamp(int lightLevel) {
+        return LightWithout.traits(1, lightLevel, false);
+    }
+
+    /** Sets a lamp's level, 0 to put it out, telling the stand-ins of its block's change with its traits before. */
+    private void relight(long block, int lightLevel) {
+        int before = lamp(lamps.getOrDefault(block, 0));
+        if (lightLevel == 0) {
+            lamps.remove(block);
+        } else {
+            lamps.put(block, lightLevel);
+        }
+        standIns.blockChanged(BlockCells.x(block), BlockCells.y(block), BlockCells.z(block), before);
+    }
+
+    /** A block's block light as the first texture holds it. */
+    private int firstTextureAt(long block) {
+        int x = BlockCells.x(block);
+        int y = BlockCells.y(block);
+        int z = BlockCells.z(block);
+        byte[] section = firstTexture.get(List.of(GameLightGrid.textureX(x >> SectionSlots.SECTION_SHIFT),
+            GameLightGrid.textureY(y >> SectionSlots.SECTION_SHIFT, z >> SectionSlots.SECTION_SHIFT)));
+        return GameLightGrid.blockLight(section[SectionSlots.inSection(x, y, z)]);
     }
 
     @Test
