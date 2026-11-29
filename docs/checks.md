@@ -4861,5 +4861,37 @@ started a minute after another build had loaded the processor, the load's averag
 
 So there too the fix costs 0.07 to 0.18 ms, 2 to 8%.
 
+At a graze. The seam rule shades a pixel whole beside a kept pixel on its plane facing another axis than its own, or
+none, so a floor whose rebuilt normals strayed across the bound of being taken wholly for up would fill. A pad of white
+concrete 129 blocks wide running 205 blocks out, under four points and four strips standing in over no light block,
+lit out to some 100 blocks, seen from eye height looking level to the horizon (level, the floor 49% of the frame), from
+eye height 10 degrees down (down, 62%) and from 0.6 blocks up 2 degrees down (low, 52%); shot and painted as above, the
+fix against the composite before it in the measurement build's one client, on both nodes. No pixel went to the fill in
+any view at either window, by the fix or before: every floor pixel's normal is taken wholly for up. At a graze the
+depth's error lies along the view ray, nearly in the floor's plane, and the step to the next row runs far along the
+floor, so the floor's normal tilts less than face on. The fix and before drew every view alike to the bit; half
+against full, the share of the frame apart by more than 4, the strips' lines and the far pools a few pixels tall by the
+horizon, which half the resolution reads every other row:
+
+| View | 1.21.11, 1920 by 1080 | 3400 by 1964 | 1.21.1, 1920 by 1080 | 3400 by 1964 |
+|---|---|---|---|---|
+| level | 0.070% | 0.023% | 0.070% | 0.023% |
+| down | 0.056% | 0.023% | 0.056% | 0.023% |
+| low | 0.071% | 0.044% | 0.072% | 0.041% |
+
+The pass, timed as above, the rounds the other way round after, ms:
+
+| View | 1.21.11 full | the fix | before | 1.21.1 full | the fix | before |
+|---|---|---|---|---|---|---|
+| level | 1.65, 1.66 | 0.96, 0.92 | 0.89, 0.89 | 1.57, 1.58 | 0.86, 0.86 | 0.82, 0.82 |
+| down | 2.04, 2.02 | 1.04, 1.03 | 0.96, 1.05 | 1.97, 1.97 | 0.95, 0.94 | 0.89, 0.88 |
+| level, 3400 by 1964 | 4.81, 4.80 | 2.47, 2.48 | 2.34, 2.35 | 4.75, 4.76 | 2.33, 2.56 | 2.21, 2.36 |
+| down, 3400 by 1964 | 6.00, 6.01 | 2.93, 2.92 | 2.75, 2.76 | 5.98, 5.97 | 2.81, 2.99 | 2.62, 2.66 |
+
+1.21.11's second `down` before ran as another process loaded the machine (under half the frames a second of the first).
+Half takes 0.47 to 0.58 of the full pass's time here. The fix costs 0.03 to 0.08 ms at 1920 by 1080 and 0.12 to 0.33 at
+3400 by 1964 (1.21.1's second rounds there unsteady), 3 to 12%: the neighbours' depths read for each pixel not kept,
+growing with the pixels, as nothing fills.
+
 Not measured: Fabric and 26.x; a GPU other than this Mac's (the composite no longer reads the quad's derivatives,
 which some drivers give coarse).
