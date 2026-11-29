@@ -17,13 +17,16 @@ import org.junit.jupiter.api.Test;
 
 /**
  * 1.21.1's core shader programs against the shaders they name: each lists exactly the samplers those read, as the game
- * binds only the samplers a program lists and warns of one listed that the compiled program has dropped.
+ * binds only the samplers a program lists and warns of one listed that the compiled program has dropped; and each first
+ * pass defines what its shader asks.
  */
 class CoreShaderProgramsTest {
     private static final List<String> PROGRAMS = programs();
     /** The samplers of the game's own shaders a program names: the particles' sprites. */
     private static final Map<String, Set<String>> GAME_SAMPLERS = Map.of("particle.fsh", Set.of("Sampler0"));
     private static final String LUMINEL = "luminel:";
+    /** How a shader's own define begins. */
+    private static final String DEFINE = "#define ";
 
     /**
      * The particles', the hand's and the light shader's programs: the one putting the first pass's pixels kept at half
@@ -63,6 +66,39 @@ class CoreShaderProgramsTest {
             Set<String> read = samplersOf(json.get("vertex").getAsString() + ".vsh");
             read.addAll(samplersOf(json.get("fragment").getAsString() + ".fsh"));
             assertEquals(read, listed, program);
+        }
+    }
+
+    /**
+     * Each first pass's fragment shader defines what its shader names ({@link DepthGpu.Shading#defines}) and what its
+     * reading of the volumes and its form add, and nothing else, as the 1.21.11 tree's pipelines do.
+     */
+    @Test
+    void eachFirstPassDefinesItsShadersDefines() throws IOException {
+        assumeTrue(ShaderDeclarations.programsInJson(), "core shader programs are 1.21.1's");
+        Map<String, List<String>> reads = Map.of("", List.of(), "_partial", List.of(ShaderContract.PARTIAL_DEFINE),
+            "_wrapping", List.of(ShaderContract.PARTIAL_DEFINE, ShaderContract.WRAPPING_DEFINE));
+        Map<String, List<String>> forms = Map.of("", List.of(), "_half", List.of(ShaderContract.HALF_LIGHT_DEFINE),
+            "_fill", List.of(ShaderContract.HALF_FILL_DEFINE));
+        for (DepthGpu.Shading shading : DepthGpu.Shading.values()) {
+            for (Map.Entry<String, List<String>> read : reads.entrySet()) {
+                assertDefines(shading, read, forms);
+            }
+        }
+    }
+
+    /** Holds a shader's first passes reading the volumes so, in every form, to the defines they ask. */
+    private static void assertDefines(DepthGpu.Shading shading, Map.Entry<String, List<String>> read,
+        Map<String, List<String>> forms) throws IOException {
+        for (Map.Entry<String, List<String>> form : forms.entrySet()) {
+            String shader = "depth_lights" + shading.program + read.getKey() + form.getKey() + ".fsh";
+            Set<String> defines = new HashSet<>(shading.defines);
+            defines.addAll(read.getValue());
+            defines.addAll(form.getValue());
+            Set<String> written = new HashSet<>();
+            ShaderDeclarations.coreFile(shader).lines().filter(line -> line.startsWith(DEFINE))
+                .forEach(line -> written.add(line.substring(DEFINE.length()).trim()));
+            assertEquals(defines, written, shader);
         }
     }
 
