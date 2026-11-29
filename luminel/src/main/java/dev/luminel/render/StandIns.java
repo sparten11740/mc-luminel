@@ -226,11 +226,20 @@ public final class StandIns {
      */
     private final LongOpenHashSet candidateSections = new LongOpenHashSet();
     private final LongOpenHashSet awaitedColumns = new LongOpenHashSet();
-    /** The blocks the lights lie in, as last looked at, a change to one of which has them looked at again at once. */
+    /** The blocks the lights lie in, as last looked at, a change to one of which has them looked at again. */
     private final LongOpenHashSet candidateBlocks = new LongOpenHashSet();
     private boolean lookAgain;
-    /** Whether one of the blocks the lights lie in changed since, so they are looked at again in the next frame. */
+    /** Whether one of the blocks the lights lie in changed, so they are looked at again in this frame. */
     private boolean lookNow;
+    /**
+     * Whether one of those blocks changed, and the sections their or the clusters' light changed in, since the last
+     * frame and before it: taken a frame later, as the first grid takes a change of light ({@link
+     * GameLightGrid#lightChanged}).
+     */
+    private boolean blockNoted;
+    private boolean blockDue;
+    private LongOpenHashSet lightNoted = new LongOpenHashSet();
+    private LongOpenHashSet lightDue = new LongOpenHashSet();
     private long lookedAt;
     /** The blocks stood in for, in ascending order, and as a set. */
     private long[] blocks = BlockCells.NONE;
@@ -281,6 +290,7 @@ public final class StandIns {
     public void frame(Collection<Long> candidates, int candidatesVersion, Level level, double cameraX, double cameraY,
         double cameraZ, long now, LongSupplier clock) {
         long started = clock.getAsLong();
+        takeChanges();
         int[] section = {SectionWindow.sectionOf(cameraX), SectionWindow.sectionOf(cameraY),
             SectionWindow.sectionOf(cameraZ)};
         boolean due = lookAgain && now - lookedAt >= REST_NANOS;
@@ -393,18 +403,44 @@ public final class StandIns {
         return false;
     }
 
-    /** Notes the game's light changing in a section: the clusters whose light reaches it are worked out again. */
+    /**
+     * Notes the game's light changing in a section: from the frame after the next, the clusters whose light reaches it
+     * are worked out again, as the first grid reads it again then.
+     */
     public void lightChanged(int sectionX, int sectionY, int sectionZ) {
-        lookAgain |= candidateSections.contains(sectionKey(sectionX, sectionY, sectionZ));
-        markStale(cluster -> cluster.reaches(sectionX, sectionY, sectionZ));
+        long key = sectionKey(sectionX, sectionY, sectionZ);
+        if (candidateSections.contains(key) || reached(clusters, sectionX, sectionY, sectionZ)
+            || reached(away, sectionX, sectionY, sectionZ)) {
+            lightNoted.add(key);
+        }
     }
 
     /**
-     * Notes a block changing in the level: one a light lies in has the blocks looked at again in the next frame, as a
-     * lamp lit again gives off light at once, before its light has spread.
+     * Notes a block changing in the level: one a light lies in has the blocks looked at again in the frame after the
+     * next, as the game shows a lamp switched on or off then, before its light has spread.
      */
     public void blockChanged(int x, int y, int z) {
-        lookNow |= candidateBlocks.contains(BlockCells.of(x, y, z));
+        blockNoted |= candidateBlocks.contains(BlockCells.of(x, y, z));
+    }
+
+    /** Whether one of the clusters' light reaches that section. */
+    private static boolean reached(List<Cluster> clusters, int sectionX, int sectionY, int sectionZ) {
+        return clusters.stream().anyMatch(cluster -> cluster.reaches(sectionX, sectionY, sectionZ));
+    }
+
+    /** Takes the changes noted before the last frame and keeps those noted since for the next. */
+    private void takeChanges() {
+        lookNow |= blockDue;
+        blockDue = blockNoted;
+        blockNoted = false;
+        for (long key : lightDue) {
+            lookAgain |= candidateSections.contains(key);
+            markStale(cluster -> cluster.reaches(BlockCells.x(key), BlockCells.y(key), BlockCells.z(key)));
+        }
+        LongOpenHashSet taken = lightDue;
+        taken.clear();
+        lightDue = lightNoted;
+        lightNoted = taken;
     }
 
     /** Notes a chunk arriving: the clusters whose light reaches its column are worked out again. */

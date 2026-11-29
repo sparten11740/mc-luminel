@@ -14,8 +14,9 @@ import org.junit.jupiter.api.Test;
 /**
  * The grid of the game's light round the camera: a block's byte, each section's place and byte order in the texture,
  * sections read nearest first within the budget and uploaded only as their bytes change (all again for a new texture),
- * read again as their light changes or chunk arrives, cleared as they leave, and each told as it is sent, for a
- * texture laid out alike; and whether the texture holds sky light anywhere, as uploaded.
+ * read again as their light changes (a frame later, as the picture shows it) or chunk arrives, cleared as they leave,
+ * and each told as it is sent, for a texture laid out alike; and whether the texture holds sky light anywhere, as
+ * uploaded.
  */
 class GameLightGridTest {
     /** A budget no frame spends, for reading the whole window at once. */
@@ -105,6 +106,26 @@ class GameLightGridTest {
         assertEquals(SectionWindow.SLOTS, grid.sectionsRead(), "and leaves nothing to read");
         grid.chunkArrived(-1, 2);
         assertEquals(SectionWindow.SLOTS - 8, grid.sectionsRead(), "each of its eight sections in the window");
+    }
+
+    @Test
+    void aSectionWhoseLightChangesIsReadAgainAFrameLaterAsThePictureShowsIt() {
+        GameLightGrid grid = new GameLightGrid();
+        grid.follow(0.5, 0.5, 0.5);
+        grid.update(this::readLevel, UNSPENT, () -> now);
+        for (int frame = 1; frame < SectionWindow.SLOTS; frame++) {
+            grid.update(this::readLevel, UNSPENT, () -> now);
+        }
+        skyLight = 7;
+        grid.lightChanged(0, 0, 0);
+        grid.lightChanged(9, 0, 0);
+        grid.update(this::readLevel, UNSPENT, () -> now);
+        assertEquals(GameLightGrid.packed(BLOCK_LIGHT, SKY_LIGHT) & 0xFF, grid.packedAt(0, 0, 0), "the frame the game"
+            + " builds its picture again, its old light held, the safety net's turn at it passed by");
+        assertEquals(SectionWindow.SLOTS, grid.sectionsRead());
+        grid.update(this::readLevel, UNSPENT, () -> now);
+        assertEquals(GameLightGrid.packed(BLOCK_LIGHT, 7) & 0xFF, grid.packedAt(0, 0, 0), "read again in the next");
+        assertEquals(GameLightGrid.packed(BLOCK_LIGHT, SKY_LIGHT) & 0xFF, grid.packedAt(16, 0, 0), "not read again");
     }
 
     @Test

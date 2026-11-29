@@ -92,10 +92,10 @@ public final class LevelGameLight implements GameLightGrid.Sections {
         return standIns.get();
     }
 
-    /** Has a section read again, as the game's light in it has changed. */
+    /** Has a section read again a frame later, as the game's light in it has changed, when its terrain shows it. */
     public void lightChanged(int sectionX, int sectionY, int sectionZ) {
         if (grid.get() != null) {
-            grid.get().sectionChanged(sectionX, sectionY, sectionZ);
+            grid.get().lightChanged(sectionX, sectionY, sectionZ);
         }
         if (standIns.get() != null) {
             standIns.get().lightChanged(sectionX, sectionY, sectionZ);

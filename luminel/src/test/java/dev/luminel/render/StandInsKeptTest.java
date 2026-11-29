@@ -23,8 +23,8 @@ import org.junit.jupiter.api.Test;
  * is written; a light takes its blocks over gradually from the frame that texture holds their sections without them;
  * blocks beyond the grid or the most are out of range, their clusters kept a while with their light and take-over; a
  * cluster worked out again while a chunk lacks its light keeps the light it showed there; a block a light lies in
- * changing has the blocks looked at again at once, and a cluster worked out before its own light spread is worked out
- * again as it spreads.
+ * changing has the blocks looked at again, and the game's light changing has both textures take it, a frame later, as
+ * the picture shows them; and a cluster worked out before its own light spread is worked out again as it spreads.
  */
 class StandInsKeptTest {
     private static final long LAMP = BlockCells.of(8, 8, 8);
@@ -370,7 +370,7 @@ class StandInsKeptTest {
     }
 
     @Test
-    void aBlockALightLiesInChangingHasTheBlocksLookedAtAgainInTheNextFrame() {
+    void aBlockALightLiesInChangingHasTheBlocksLookedAtAgainAsThePictureShowsIt() {
         long[] lamp = {LAMP};
         lamps.remove(LAMP);
         candidates(LAMP);
@@ -380,15 +380,42 @@ class StandInsKeptTest {
         standIns.blockChanged(BlockCells.x(LAMP), BlockCells.y(LAMP), BlockCells.z(LAMP));
         standIns.lightChanged(0, 0, 0);
         frames(1);
-        assertEquals(1, standIns.standsInFor(lamp), "lit again: looked at again at once, not once a rest is over");
+        assertEquals(0, standIns.standsInFor(lamp), "lit again: not in the frame its section is built again");
+        frames(1);
+        assertEquals(1, standIns.standsInFor(lamp), "lit again: looked at again in the next, not once a rest is over");
         frames(WHOLE);
         lamps.remove(LAMP);
         standIns.blockChanged(BlockCells.x(STONE), BlockCells.y(STONE), BlockCells.z(STONE));
-        frames(1);
+        frames(2);
         assertEquals(1, standIns.standsInFor(lamp), "a block no light lies in changing: not looked at again");
         standIns.blockChanged(BlockCells.x(LAMP), BlockCells.y(LAMP), BlockCells.z(LAMP));
         frames(1);
-        assertEquals(0, standIns.standsInFor(lamp), "put out: looked at again at once");
+        assertEquals(1, standIns.standsInFor(lamp), "put out: not in the frame its section is built again");
+        frames(1);
+        assertEquals(0, standIns.standsInFor(lamp), "put out: looked at again in the next");
+    }
+
+    @Test
+    void aLampPutOutKeepsItsLightInTheFirstTextureAndOutOfTheSecondUntilThePictureShowsItOut() {
+        long[] lamp = {LAMP};
+        int inLamp = SectionSlots.inSection(8, 8, 8);
+        List<Integer> lampsSection = List.of(GameLightGrid.textureX(0), GameLightGrid.textureY(0, 0));
+        candidates(LAMP);
+        frames(WHOLE + 1);
+        lamps.remove(LAMP);
+        standIns.blockChanged(BlockCells.x(LAMP), BlockCells.y(LAMP), BlockCells.z(LAMP));
+        first.lightChanged(0, 0, 0);
+        standIns.lightChanged(0, 0, 0);
+        frames(1);
+        assertEquals(1, standIns.standsInFor(lamp), "the frame the light engine puts it out, its section's picture not"
+            + " built again yet");
+        assertTrue(standIns.handed(first));
+        assertEquals(12, GameLightGrid.blockLight(firstTexture.get(lampsSection)[inLamp]), "its light as the picture"
+            + " still shows it");
+        assertEquals(0, GameLightGrid.blockLight(secondTexture.get(lampsSection)[inLamp]), "taken out without it");
+        frames(1);
+        assertEquals(0, standIns.standsInFor(lamp), "the next frame, as the picture shows it out");
+        assertEquals(0, GameLightGrid.blockLight(firstTexture.get(lampsSection)[inLamp]));
     }
 
     @Test
@@ -399,12 +426,14 @@ class StandInsKeptTest {
         frames(5);
         assertEquals(1, standIns.workedOut(), "the lamp lit, its light not spread yet");
         unspread.clear();
-        first.sectionChanged(0, 0, 0);
+        first.lightChanged(0, 0, 0);
         standIns.lightChanged(0, 0, 0);
+        frames(1);
+        assertEquals(1, standIns.workedOut(), "its light spread, not shown yet");
         frames(1);
         assertEquals(2, standIns.workedOut(), "worked out again as its light spread, not once a rest is over");
         standIns.lightChanged(0, 0, 0);
-        frames(1);
+        frames(2);
         assertEquals(2, standIns.workedOut(), "its light spread, a change round it rests first");
         frames(WHOLE);
         int lamp = SectionSlots.inSection(8, 8, 8);

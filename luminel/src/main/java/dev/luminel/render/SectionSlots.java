@@ -113,7 +113,9 @@ abstract class SectionSlots {
         }
         if (waiting == 0) {
             checked = (checked + 1) % count;
-            readInOrder(reader, checked);
+            if (!readSoon(slotInOrder(checked))) {
+                readInOrder(reader, checked);
+            }
             return;
         }
         long deadline = clock.getAsLong() + budgetNanos;
@@ -144,6 +146,11 @@ abstract class SectionSlots {
         markChanged(slot);
         markRead(slot, countRead);
         cleared(slot);
+    }
+
+    /** Whether a slot is to be read again soon, which the safety net leaves it to; never, unless a grid says so. */
+    boolean readSoon(int slot) {
+        return false;
     }
 
     /** Drops what a grid keeps of a slot beside its bytes, as the slot is cleared. */

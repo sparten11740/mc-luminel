@@ -18,7 +18,8 @@ import java.util.function.LongSupplier;
  * by 16 RGBA8 texels ({@link #textureX}, {@link #textureY}), a row a layer along y, as the trees' GPU APIs make no 3D
  * textures; a slot is uploaded once read whenever its bytes have changed. So a section coming into the window as the
  * camera moves is held at zero here until read, while the texture keeps the section its slot held before (and a
- * texture made anew whatever it was made with) until the section is read and uploaded.
+ * texture made anew whatever it was made with) until the section is read and uploaded. A section whose light the game
+ * changes is read again a frame later ({@link #lightChanged}), as the game's terrain shows it.
  */
 public final class GameLightGrid extends SectionSlots {
     /** A section's bytes, one a block. */
@@ -51,6 +52,9 @@ public final class GameLightGrid extends SectionSlots {
     private final RecentCost cost = new RecentCost();
     /** The window of sections round the camera the slots hold. */
     private final SectionWindow window;
+    /** The slots whose section's light changed since the last update, and before it, which this update reads again. */
+    private boolean[] lightNoted = new boolean[SectionWindow.SLOTS];
+    private boolean[] lightDue = new boolean[SectionWindow.SLOTS];
 
     /**
      * Reads a section's light for the grid, each block's byte ({@link #packed}) in the game's order of a section's
@@ -125,6 +129,17 @@ public final class GameLightGrid extends SectionSlots {
         }
     }
 
+    /**
+     * Has a section read again a frame later, as the game's light in it has changed: the game builds the section again
+     * from the light its engine changes as a frame starts, and shows it from the next frame.
+     */
+    public void lightChanged(int sectionX, int sectionY, int sectionZ) {
+        int slot = slotOf(sectionX, sectionY, sectionZ);
+        if (slot >= 0) {
+            lightNoted[slot] = true;
+        }
+    }
+
     /** Has a chunk's sections in the window read again, as the chunk arrives with light the grid has not read. */
     public void chunkArrived(int chunkX, int chunkZ) {
         window.forColumn(chunkX, chunkZ, this::readAgain);
@@ -135,12 +150,34 @@ public final class GameLightGrid extends SectionSlots {
         window.forColumn(chunkX, chunkZ, slot -> clear(slot, true));
     }
 
-    /** Reads sections from the level, nearest the camera first, within {@code budgetNanos} by {@code clock}. */
+    /**
+     * Reads sections from the level, nearest the camera first, within {@code budgetNanos} by {@code clock}, those whose
+     * light changed before the last update among them.
+     */
     public void update(Sections sections, long budgetNanos, LongSupplier clock) {
         long started = System.nanoTime();
+        takeChangedLight();
         readSections((sectionX, sectionY, sectionZ) -> readSection(sections, sectionX, sectionY, sectionZ),
             budgetNanos, clock);
         cost.add(System.nanoTime() - started);
+    }
+
+    /** Has the slots whose light changed before the last update read again; those changed since wait for the next. */
+    private void takeChangedLight() {
+        boolean[] due = lightDue;
+        for (int slot = 0; slot < due.length; slot++) {
+            if (due[slot]) {
+                readAgain(slot);
+                due[slot] = false;
+            }
+        }
+        lightDue = lightNoted;
+        lightNoted = due;
+    }
+
+    @Override
+    boolean readSoon(int slot) {
+        return lightNoted[slot] || lightDue[slot];
     }
 
     /**
