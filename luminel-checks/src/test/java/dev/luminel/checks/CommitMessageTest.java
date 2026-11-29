@@ -50,6 +50,7 @@ class CommitMessageTest {
         planted.put("feat(render): shade it" + BODY + TRAILERS.replace("claude.ai/code/", "example.com/"),
             List.of("6: trailers"));
         planted.put("feat(render): shade it\n", List.of("1: body"));
+        planted.put("docs: a hand-made note\n\nSigned-off-by: Jan W <jan@example.com>\n", List.of("3: body"));
         return planted;
     }
 
@@ -69,6 +70,13 @@ class CommitMessageTest {
             + "Signed-off-by: Jan W <jan@example.com>\n"));
         assertEquals(List.of(), found("feat(render): shade it" + BODY + TRAILERS
             + "Signed-off-by: Jan W <jan@example.com>\n"));
+        assertEquals(List.of(), found("fix(render): keep the fade\n\nNote: the lights fade over three ticks now.\n"));
+    }
+
+    @Test
+    void theLineGitCherryPickAddsStandsAmongTheTrailers() {
+        assertEquals(List.of(), found("feat(render): shade it" + BODY + TRAILERS
+            + "(cherry picked from commit 629d50aafd66abae656a6722f06712070370e5e5)\n"));
     }
 
     @Test

@@ -73,8 +73,12 @@ public final class CommitMessage {
         Pattern.compile("(?i)^co-authored-by\\s*:.*(\\bclaude\\b|anthropic\\.com).*$");
     /** A line naming a Claude session, in form or not. */
     private static final Pattern NAMES_SESSION = Pattern.compile("(?i)^claude-session\\s*:.*$");
-    /** A line of a trailer block: a token and its value, or a value carried on. */
-    private static final Pattern TRAILER = Pattern.compile("^([A-Za-z0-9][A-Za-z0-9-]*: .*|[ \\t]+\\S.*)$");
+    /** A line of a trailer block: a token and its value, a value carried on, or the line git cherry-pick -x adds. */
+    private static final Pattern TRAILER =
+        Pattern.compile("^([A-Za-z0-9][A-Za-z0-9-]*: .*|[ \\t]+\\S.*|\\(cherry picked from commit [0-9a-f]+\\))$");
+    /** A trailer prose seldom starts a line with: a token of several words, as Signed-off-by, or git's own line. */
+    private static final Pattern MARKS_TRAILERS =
+        Pattern.compile("^([A-Za-z0-9]+(-[A-Za-z0-9]+)+: .*|\\(cherry picked from commit [0-9a-f]+\\))$");
     /** The line a body starts on, after the subject and the blank line. */
     private static final int BODY_LINE = 3;
     /** The characters git tries for its comments under {@code core.commentChar=auto}, in its order. */
@@ -127,16 +131,22 @@ public final class CommitMessage {
 
     /**
      * Where the closing trailer block starts, from 0: the last paragraph after the subject's, where each of its lines
-     * is a trailer; the message's end where there is none.
+     * is a trailer and, if it is the body's only paragraph, one marks it as trailers, so that a lone "Note: ..." stays
+     * the body; the message's end where there is none.
      */
     private static int trailerBlock(List<String> lines) {
         int start = lines.size();
         while (start > 0 && !lines.get(start - 1).isEmpty()) {
             start--;
         }
-        boolean block = start > 1 && !Character.isWhitespace(lines.get(start).charAt(0))
-            && lines.subList(start, lines.size()).stream().allMatch(line -> TRAILER.matcher(line).matches());
-        return block ? start : lines.size();
+        List<String> paragraph = lines.subList(start, lines.size());
+        if (start < 2 || Character.isWhitespace(paragraph.get(0).charAt(0))
+            || !paragraph.stream().allMatch(line -> TRAILER.matcher(line).matches())) {
+            return lines.size();
+        }
+        boolean marked = lines.subList(1, start).stream().anyMatch(line -> !line.isBlank())
+            || paragraph.stream().anyMatch(line -> MARKS_TRAILERS.matcher(line).matches());
+        return marked ? start : lines.size();
     }
 
     /**
