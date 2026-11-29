@@ -1409,7 +1409,7 @@ function checkStandInHandover(node, start) {
         + rounds.map((round) => `glow alone ${shown(round.glowAlone)}, strip ${shown(round.lightAlone)}, at most `
         + `${shown(round.under)} under the lower and ${shown(round.over)} over the higher in ${round.frames} frames, `
         + `${round.fading} fading by the fading shader (${round.fadingAmiss} not), ${round.settled} settled by the `
-        + `stand-in shader (${round.settledAmiss} not)`).join("; "));
+        + `stand-in shader (${round.settledAmiss} not${round.amissBy ? `, by ${round.amissBy}` : ""})`).join("; "));
   } finally {
     send(node, "?luminel:light remove handover; ?luminel:glow off");
     send(node, `?server fill ${west} ${y} ${north} ${east} ${y + HANDOVER_BOX_HIGH} ${south} minecraft:air; `
@@ -1744,8 +1744,11 @@ function shadersBy(watched) {
   const drawn = watched.slice(0, -1).map((frame, at) => ({ fading: frame.fade < 1, by: watched[at + 1].shader }));
   const fading = drawn.filter((frame) => frame.fading);
   const settled = drawn.filter((frame) => !frame.fading);
+  const amiss = [...fading.filter((frame) => frame.by !== "stand-in fading"),
+    ...settled.filter((frame) => frame.by !== "stand-in")];
   return { fading: fading.length, fadingAmiss: fading.filter((frame) => frame.by !== "stand-in fading").length,
-    settled: settled.length, settledAmiss: settled.filter((frame) => frame.by !== "stand-in").length };
+    settled: settled.length, settledAmiss: settled.filter((frame) => frame.by !== "stand-in").length,
+    amissBy: [...new Set(amiss.map((frame) => frame.by))].join("/") };
 }
 
 /**
