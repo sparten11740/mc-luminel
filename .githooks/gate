@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds the commit checked out over a clean tree, every node with its tests and checks (./gradlew build), audits the
-# jars (node tools/audit.mjs) and records the commit as passed in this worktree's git folder, so that pushing it runs
-# nothing more. A commit recorded already passes at once.
+# jars (node tools/audit.mjs) and adds the commit to those passed in this worktree's git folder, so that pushing it
+# runs nothing more. A commit recorded already passes at once.
 # Usage: .githooks/gate
 set -eu
 
@@ -11,7 +11,7 @@ cd "$(git rev-parse --show-toplevel)"
 unset $(git rev-parse --local-env-vars)
 head=$(git rev-parse HEAD)
 record=$(git rev-parse --git-path luminel-gate-passed)
-if [ "$(cat "$record" 2>/dev/null || true)" = "$head" ]; then
+if grep -qx "$head" "$record" 2>/dev/null; then
     echo "gate: $head passed already"
     exit 0
 fi
@@ -32,5 +32,5 @@ if ! unchanged; then
     echo "gate: the working tree changed while it was built, so $head is not recorded" >&2
     exit 1
 fi
-echo "$head" > "$record"
+echo "$head" >> "$record"
 echo "gate: $head passed"

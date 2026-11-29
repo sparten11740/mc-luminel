@@ -47,8 +47,8 @@ class HooksTest {
         Claude-Session: https://claude.ai/code/session_01JgEJTnSr1atxxgP1oegpRa
         """;
     /**
-     * Stands in for Gradle: reads a file at HEAD from a subproject's folder, as the API dump's check does, and notes
-     * the run.
+     * Stands in for Gradle: reads a file at HEAD from a subproject's folder, as the API dump's check does, notes the
+     * run, and writes the file LUMINEL_HOOKS_CHANGE names, as an edit made while the build runs.
      */
     private static final String GRADLEW = """
         #!/bin/sh
@@ -56,6 +56,7 @@ class HooksTest {
         cd api
         git show HEAD:./signatures.api > /dev/null
         echo build >> "$LUMINEL_HOOKS_LOG"
+        [ -z "${LUMINEL_HOOKS_CHANGE:-}" ] || echo changed > "../$LUMINEL_HOOKS_CHANGE"
         """;
     /** Stands in for the audit of the jars, noting the run. */
     private static final String AUDIT = """
@@ -254,6 +255,26 @@ class HooksTest {
         Answer gated = run(List.of("git", "-C", AGENTS_WORKTREE, "-c", "alias.gate=!sh .githooks/gate", "gate"));
         assertEquals(0, gated.status(), gated.output());
         assertEquals(List.of("build", "audit"), Files.readAllLines(LOG));
+    }
+
+    @Test
+    void theGateRemembersEveryCommitItPassedAndNoneTheTreeChangedUnder() throws Exception {
+        Answer changed = run(List.of("sh", ".githooks/gate"), "", Map.of("LUMINEL_HOOKS_CHANGE", "changed.txt"));
+        assertNotEquals(0, changed.status(), changed.output());
+        assertTrue(changed.output().contains("changed while it was built"), changed.output());
+        Files.delete(REPO.resolve("changed.txt"));
+        assertEquals(0, run(List.of("sh", ".githooks/gate")).status());
+        assertEquals(4, Files.readAllLines(LOG).size(), "a commit the tree changed under recorded as passed");
+        assertEquals(0, run(List.of("git", "commit", "-q", "--allow-empty", "-m", MESSAGE)).status());
+        String head = git("rev-parse", "HEAD").output().strip();
+        assertEquals(0, run(List.of("sh", ".githooks/gate")).status());
+        Answer older = prePush("refs/heads/main " + first + " refs/heads/main " + "0".repeat(40));
+        assertEquals(0, older.status(), older.output());
+        assertEquals(6, Files.readAllLines(LOG).size(), "a commit the gate passed before the last built again");
+        String unbuilt = git("commit-tree", head + "^{tree}", "-p", head, "-m", "never built").output().strip();
+        Answer refused = prePush("refs/heads/main " + unbuilt + " refs/heads/main " + head);
+        assertNotEquals(0, refused.status(), refused.output());
+        assertTrue(refused.output().contains("not the commit checked out"), refused.output());
     }
 
     @Test

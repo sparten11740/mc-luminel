@@ -7,7 +7,7 @@ set -eu
 hooks=$(cd "$(dirname "$0")" && pwd)
 cd "$(git rev-parse --show-toplevel)"
 head=$(git rev-parse HEAD)
-passed=$(cat "$(git rev-parse --git-path luminel-gate-passed)" 2>/dev/null || true)
+record=$(git rev-parse --git-path luminel-gate-passed)
 gate=0
 while read -r local_ref local_sha remote_ref remote_sha; do
     case $local_sha in
@@ -15,7 +15,7 @@ while read -r local_ref local_sha remote_ref remote_sha; do
         *) continue ;;
     esac
     commit=$(git rev-parse "$local_sha^{commit}")
-    if [ "$commit" = "$passed" ]; then
+    if grep -qx "$commit" "$record" 2>/dev/null; then
         continue
     fi
     if [ "$commit" != "$head" ]; then
@@ -27,4 +27,8 @@ while read -r local_ref local_sha remote_ref remote_sha; do
 done
 if [ "$gate" = 1 ]; then
     "$hooks/gate"
+    if ! grep -qx "$head" "$record"; then
+        echo "pre-push: the commit checked out moved before the gate built it, so $head is not built: push again" >&2
+        exit 1
+    fi
 fi
