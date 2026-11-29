@@ -62,10 +62,29 @@ vec3 luminelShorterStep(vec3 centre, vec3 before, vec3 after) {
     return dot(forward, forward) < dot(backward, backward) ? forward : backward;
 }
 
-// A surface's unit view-space normal, turned to the camera, from the positions of a pixel and its four neighbours.
-vec3 luminelNormal(vec3 centre, vec3 left, vec3 right, vec3 below, vec3 above) {
-    vec3 across = luminelShorterStep(centre, left, right);
-    vec3 up = luminelShorterStep(centre, below, above);
+// The most a plane's depths at three pixels in a row miss a straight line by where it does not slope, in a 24-bit
+// depth's steps: 2 for the reads, rounded on a grid of 2 steps as this Mac's depth is, and 4 for the depth at the
+// corners of the quads they lie in, worked out in single precision, each up to a step out, four times over across
+// three quads.
+const float LUMINEL_PLANE_ROUNDING = 6.0;
+// And how much more for each step the depth slopes a pixel, across and up summed: corners snapped to a 256th of a
+// pixel put a quad's plane up to a 512th of a pixel's slope off, again four times over.
+const float LUMINEL_PLANE_SNAP = 4.0 / 512.0;
+
+// The step to a pixel's neighbour on the side whose next two depths run straight on to the pixel's own within bound,
+// as a plane's depth runs across the screen, so a pixel by a crease takes its own face's; where both sides or neither
+// do, the shorter step. depths: the two before the pixel, the farther first, then the two after it, the nearer first.
+vec3 luminelPlaneStep(vec3 centre, vec3 before, vec3 after, float depth, vec4 depths, float bound) {
+    bool beforeRuns = abs(depths.y - depths.x - (depth - depths.y)) <= bound;
+    bool afterRuns = abs(depths.w - depths.z - (depths.z - depth)) <= bound;
+    if (beforeRuns == afterRuns) {
+        return luminelShorterStep(centre, before, after);
+    }
+    return beforeRuns ? centre - before : after - centre;
+}
+
+// A surface's unit view-space normal, turned to the camera, from a pixel's position and its steps across and up.
+vec3 luminelNormal(vec3 centre, vec3 across, vec3 up) {
     vec3 normal = normalize(cross(across, up));
     return dot(normal, centre) > 0.0 ? -normal : normal;
 }

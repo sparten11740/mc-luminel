@@ -132,15 +132,13 @@ mat4 luminelViewToWorld() {
         intBitsToFloat(Frame[5]));
 }
 
-vec3 viewPosition(ivec2 pixel, float depth) {
-    return luminelViewPosition((vec2(pixel) + 0.5) / screenSize(), readDepth(depth), inverseProjection,
-        Frame[0].w != 0);
+// A pixel's view-space position from its depth as the pass reads it (readDepth).
+vec3 readPosition(ivec2 pixel, float depth) {
+    return luminelViewPosition((vec2(pixel) + 0.5) / screenSize(), depth, inverseProjection, Frame[0].w != 0);
 }
 
-// A pixel's view-space position from its depth; a pixel off the screen takes its nearest edge's.
-vec3 viewPosition(ivec2 pixel) {
-    ivec2 clamped = clamp(pixel, ivec2(0), ivec2(screenSize()) - 1);
-    return viewPosition(clamped, texelFetch(DepthSampler, clamped, 0).r);
+vec3 viewPosition(ivec2 pixel, float depth) {
+    return readPosition(pixel, readDepth(depth));
 }
 
 #ifdef TRANSLUCENT
@@ -155,14 +153,40 @@ bool drawnSince(ivec2 pixel, float depth) {
 }
 #endif
 
-// The normal of the surface at a pixel, from its neighbours' positions; one off the screen is taken as the mirror of
-// the one across from it, so the step to it is never nothing.
-vec3 normalAt(ivec2 pixel, vec3 position) {
+// A pixel, or for one off the screen its nearest edge's.
+ivec2 onScreen(ivec2 pixel) {
+    return clamp(pixel, ivec2(0), ivec2(screenSize()) - 1);
+}
+
+// A pixel's depth as the pass reads it (readDepth); a pixel off the screen takes its nearest edge's.
+float depthAt(ivec2 pixel) {
+    return readDepth(texelFetch(DepthSampler, onScreen(pixel), 0).r);
+}
+
+// How far a plane's depths, as the pass reads them, miss a straight line at most where it does not slope
+// (LUMINEL_PLANE_ROUNDING): in steps of a 24-bit depth, or of the play tests' coarse depth where those are coarser.
+float planeRounding() {
+    float steps = LUMINEL_DEPTH_STEPS;
+    if ((Frame[1].z & LUMINEL_DEPTH_COARSE) != 0) {
+        steps = min(steps, LUMINEL_DEPTH_STEPS * screenSize().y / LUMINEL_COARSE_DEPTH_HEIGHT);
+    }
+    return LUMINEL_PLANE_ROUNDING / steps;
+}
+
+// The normal of the surface at a pixel, its depth as the buffer holds it, from its neighbours' positions, each step on
+// the side continuing its plane (luminelPlaneStep) within the bound a plane's depths keep there, which grows with its
+// slope, the smaller step either side across and up; a neighbour off the screen is taken as the mirror of the one
+// across from it, so the step to it is never nothing.
+vec3 normalAt(ivec2 pixel, float depth, vec3 position) {
     ivec2 last = ivec2(screenSize()) - 1;
-    vec3 left = viewPosition(pixel + ivec2(-1, 0));
-    vec3 right = viewPosition(pixel + ivec2(1, 0));
-    vec3 below = viewPosition(pixel + ivec2(0, -1));
-    vec3 above = viewPosition(pixel + ivec2(0, 1));
+    ivec2 x = ivec2(1, 0);
+    ivec2 y = ivec2(0, 1);
+    vec4 across = vec4(depthAt(pixel - 2 * x), depthAt(pixel - x), depthAt(pixel + x), depthAt(pixel + 2 * x));
+    vec4 up = vec4(depthAt(pixel - 2 * y), depthAt(pixel - y), depthAt(pixel + y), depthAt(pixel + 2 * y));
+    vec3 left = readPosition(onScreen(pixel - x), across.y);
+    vec3 right = readPosition(onScreen(pixel + x), across.z);
+    vec3 below = readPosition(onScreen(pixel - y), up.y);
+    vec3 above = readPosition(onScreen(pixel + y), up.z);
     if (pixel.x == 0) {
         left = 2.0 * position - right;
     }
@@ -175,14 +199,18 @@ vec3 normalAt(ivec2 pixel, vec3 position) {
     if (pixel.y == last.y) {
         above = 2.0 * position - below;
     }
-    return luminelNormal(position, left, right, below, above);
+    float read = readDepth(depth);
+    float slope = min(abs(read - across.y), abs(across.z - read)) + min(abs(read - up.y), abs(up.z - read));
+    float bound = planeRounding() + slope * LUMINEL_PLANE_SNAP;
+    return luminelNormal(position, luminelPlaneStep(position, left, right, read, across, bound),
+        luminelPlaneStep(position, below, above, read, up, bound));
 }
 
 // The normal a pixel is shaded by: rebuilt from its neighbours (normalAt), turned to the world axis nearest it where
 // blockFace says it may lie on a block's face (luminelFaceNormal), unless the play tests keep every normal rebuilt;
 // facesAxis says whether the rebuilt one lies near enough that axis to be taken wholly for it.
-vec3 shadingNormal(ivec2 pixel, vec3 position, mat4 viewToWorld, bool blockFace, out bool facesAxis) {
-    vec3 normal = normalAt(pixel, position);
+vec3 shadingNormal(ivec2 pixel, float depth, vec3 position, mat4 viewToWorld, bool blockFace, out bool facesAxis) {
+    vec3 normal = normalAt(pixel, depth, position);
     float reach = length(position) * screenSize().y / inverseProjection[1][1];
     facesAxis = luminelFaceShare(mat3(viewToWorld) * normal, reach) >= 1.0;
     if (blockFace && (Frame[1].z & LUMINEL_NORMALS_REBUILT) == 0) {
@@ -782,9 +810,9 @@ Shaded shade(ivec2 pixel) {
     lit.position = position;
     bool facesAxis;
 #ifdef TRANSLUCENT
-    lit.normal = shadingNormal(pixel, position, viewToWorld, false, facesAxis);
+    lit.normal = shadingNormal(pixel, depth, position, viewToWorld, false, facesAxis);
 #else
-    lit.normal = shadingNormal(pixel, position, viewToWorld, luminelMayBeBlockFace(position, viewToWorld,
+    lit.normal = shadingNormal(pixel, depth, position, viewToWorld, luminelMayBeBlockFace(position, viewToWorld,
         intBitsToFloat(Frame[6].xyz), intBitsToFloat(Frame[7].xyz)), facesAxis);
 #endif
     lit.scene = fog.a > 0.0 ? unfogged(shown, fog) : shown;
@@ -1051,7 +1079,7 @@ vec4 composite(ivec2 pixel, out bool fill) {
     vec3 position = viewPosition(pixel, depth);
     mat4 viewToWorld = luminelViewToWorld();
     bool facesAxis;
-    vec3 normal = shadingNormal(pixel, position, viewToWorld, LUMINEL_HALF_BLOCK_FACES, facesAxis);
+    vec3 normal = shadingNormal(pixel, depth, position, viewToWorld, LUMINEL_HALF_BLOCK_FACES, facesAxis);
     int axis = luminelAxisOf(mat3(viewToWorld) * normal, facesAxis);
     float tolerance = LUMINEL_HALF_PLANE_LEAST + LUMINEL_HALF_PLANE_SHARE * length(position);
     ivec2 keptSize = textureSize(HalfLightSampler, 0);
