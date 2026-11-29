@@ -114,10 +114,10 @@ public final class LevelGameLight implements GameLightGrid.Sections {
         }
     }
 
-    /** Tells the stand-ins of a block the client level changed, by its block coordinates, and its state before. */
-    public void blockChanged(int x, int y, int z, BlockState before) {
+    /** Tells the stand-ins of a block the client level changed, by its block coordinates, its state before and now. */
+    public void blockChanged(int x, int y, int z, BlockState before, BlockState after) {
         if (standIns.get() != null) {
-            standIns.get().blockChanged(x, y, z, LevelBlocks.traitsOf(before));
+            standIns.get().blockChanged(x, y, z, LevelBlocks.traitsOf(before), LevelBlocks.traitsOf(after));
         }
     }
 

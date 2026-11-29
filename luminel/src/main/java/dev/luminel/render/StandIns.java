@@ -202,8 +202,8 @@ public final class StandIns {
         }
     }
 
-    /** A change of a block waiting for the terrain to show it, with the block's traits before it. */
-    private record KeptChange(TerrainShown.Change change, int traitsBefore) {
+    /** A change of a block waiting for the terrain to show it, with the block's traits before and after it. */
+    private record KeptChange(TerrainShown.Change change, int traitsBefore, int traitsAfter) {
     }
 
     /** A section no level holds, its x past the world's border: a slot of the second texture holding none yet. */
@@ -397,6 +397,25 @@ public final class StandIns {
     }
 
     /**
+     * Whether those blocks stood in for, any at all, are each going out: the terrain still shows its light, which its
+     * latest change, waiting to be shown, puts out.
+     */
+    public boolean goingOut(long[] among) {
+        boolean any = false;
+        for (long block : among) {
+            if (!blockSet.contains(block)) {
+                continue;
+            }
+            List<KeptChange> changes = changedBlocks.get(block);
+            if (changes == null || LightWithout.gives(changes.get(changes.size() - 1).traitsAfter())) {
+                return false;
+            }
+            any = true;
+        }
+        return any;
+    }
+
+    /**
      * Whether any of those blocks could be stood in for from where the camera is: in the window, in a chunk loaded with
      * its light, and among the nearest {@link #MOST_BLOCKS} if it gives off light; whether it does matters only for
      * that cap.
@@ -423,11 +442,11 @@ public final class StandIns {
     }
 
     /**
-     * Notes a block in the window changing in the level, its traits before ({@link LightWithout#traits}): the blocks
-     * are looked at by those until the terrain shows the change, and one a light lies in has them looked at again then,
-     * as the game shows a lamp switched on or off, before its light has spread.
+     * Notes a block in the window changing in the level, its traits before and after ({@link LightWithout#traits}): the
+     * blocks are looked at by those before until the terrain shows the change, and one a light lies in has them looked
+     * at again then, as the game shows a lamp switched on or off, before its light has spread.
      */
-    public void blockChanged(int x, int y, int z, int traitsBefore) {
+    public void blockChanged(int x, int y, int z, int traitsBefore, int traitsAfter) {
         int sectionX = x >> SectionSlots.SECTION_SHIFT;
         int sectionY = y >> SectionSlots.SECTION_SHIFT;
         int sectionZ = z >> SectionSlots.SECTION_SHIFT;
@@ -435,7 +454,7 @@ public final class StandIns {
             return;
         }
         changedBlocks.computeIfAbsent(BlockCells.of(x, y, z), block -> new ArrayList<>())
-            .add(new KeptChange(terrain.change(), traitsBefore));
+            .add(new KeptChange(terrain.change(), traitsBefore, traitsAfter));
     }
 
     /** Whether one of the clusters' light reaches that section. */

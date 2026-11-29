@@ -247,6 +247,20 @@ class LightBlocksTest {
     }
 
     @Test
+    void aLightKeptWholeIsMarkedTakenOverAndFadedInWholeWhateverItsFade() {
+        Light fading = new Light(CAMERA.x + 1, CAMERA.y, CAMERA.z, CAMERA.x + 1, CAMERA.y, CAMERA.z, 0xFFFFFF, 1F, 8F,
+            new Vector3f(), 0.5F);
+        ByteBuffer block = buffer(LightBlocks.LIGHTS_BYTES);
+        blocks.writeLights(block, buffer(VisibilityVolumes.BLOCK_BYTES),
+            (into, light) -> into.position(into.position() + VisibilityVolumes.ENTRY_BYTES), VIEW, CAMERA,
+            List.of(fading, fading), light -> 37, light -> LightBlocks.KEPT_WHOLE, new TiledLights(),
+            new ScreenBounds());
+        int whole = (LightBlocks.STAND_IN_STEPS + 1) * LightBlocks.STAND_IN_FADE_STEPS;
+        assertEquals(37F + 512F * (1 + LightBlocks.STAND_IN_STEPS + whole), block.getFloat(44), "its blocks going out"
+            + " while the terrain still shows their light, at a fade of 0.5");
+    }
+
+    @Test
     void aStandingInLightsStrengthAtAPlaceIsItsColourThereTimesItsIntensity() {
         Light chase = new Light(CAMERA.x + 1, CAMERA.y, CAMERA.z, CAMERA.x + 1, CAMERA.y, CAMERA.z - 4, 0xFFFFFF,
             0.8F, 8F, new Vector3f(), 0.5F).runningTo(0x202020);

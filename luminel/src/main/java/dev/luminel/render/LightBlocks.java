@@ -74,6 +74,12 @@ public final class LightBlocks {
      * {@link #BRIGHTNESS}. Its blocks' game light is given back at that strength.
      */
     static final int STAND_IN_FADE_STEPS = 255;
+    /**
+     * What a renderer hands as how far a light has taken its blocks' game light over where it takes it out whole
+     * whatever its fade: taken over whole, its fade marked whole, while the terrain still shows that light, which a
+     * change of its blocks waiting to be shown puts out, so a light switched off with its blocks gives none of it back.
+     */
+    public static final float KEPT_WHOLE = 2F;
     /** A bit of what the scene holds, in the frame's block: its fog; the shader's {@code LUMINEL_SCENE_FOGGED}. */
     static final int SCENE_FOGGED = 1;
     /**
@@ -268,15 +274,15 @@ public final class LightBlocks {
 
     /**
      * The game's light where a light hangs, as its lightmap texel, marked with how far the light has taken its blocks'
-     * game light over, {@code takenOver}, and its fade (see {@link #STANDS_IN}); unmarked for {@code takenOver} below
-     * 0, a light not placed standing in.
+     * game light over, {@code takenOver}, and its fade (see {@link #STANDS_IN}), whole for {@link #KEPT_WHOLE};
+     * unmarked for {@code takenOver} below 0, a light not placed standing in.
      */
     private static int marked(DrawnLight light, ToIntFunction<? super DrawnLight> gameLight, double takenOver) {
         if (takenOver < 0) {
             return gameLight.applyAsInt(light);
         }
-        float fade = Math.min(Math.max(light.fade(), 0F), 1F);
-        int marks = 1 + (int) Math.round(takenOver * STAND_IN_STEPS)
+        float fade = takenOver >= KEPT_WHOLE ? 1F : Math.min(Math.max(light.fade(), 0F), 1F);
+        int marks = 1 + (int) Math.round(Math.min(takenOver, 1.0) * STAND_IN_STEPS)
             + (STAND_IN_STEPS + 1) * Math.round(fade * STAND_IN_FADE_STEPS);
         return gameLight.applyAsInt(light) + STANDS_IN * marks;
     }

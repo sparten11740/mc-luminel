@@ -481,7 +481,8 @@ public final class DepthLights implements Backend {
 
     /**
      * How far a light has taken its blocks' game light over ({@link StandIns#takenOver}), from 0 to 1, which the shader
-     * times its fade; negative for a light not placed standing in.
+     * times its fade; {@link LightBlocks#KEPT_WHOLE} for one taken over whole whose blocks are going out
+     * ({@link StandIns#goingOut}); negative for a light not placed standing in.
      */
     private float standInTakenOver(DrawnLight light) {
         if (!light.placedStandingIn()) {
@@ -491,7 +492,8 @@ public final class DepthLights implements Backend {
         if (blocks.length == 0 || standIns == null || !standIns.handed(uploadedGameLight)) {
             return 0F;
         }
-        return standIns.takenOver(blocks);
+        float takenOver = standIns.takenOver(blocks);
+        return takenOver >= 1F && standIns.goingOut(blocks) ? LightBlocks.KEPT_WHOLE : takenOver;
     }
 
     /**
@@ -716,7 +718,7 @@ public final class DepthLights implements Backend {
     public void blockChanged(BlockPos pos, BlockState before, BlockState state) {
         occlusion.blockChanged(pos, state);
         surfaces.blockChanged(pos);
-        gameLight.blockChanged(pos.getX(), pos.getY(), pos.getZ(), before);
+        gameLight.blockChanged(pos.getX(), pos.getY(), pos.getZ(), before, state);
     }
 
     /** Notes a chunk arriving in the client level. */

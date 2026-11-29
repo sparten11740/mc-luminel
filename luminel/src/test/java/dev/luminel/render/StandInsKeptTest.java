@@ -387,10 +387,10 @@ class StandInsKeptTest {
         assertEquals(1, standIns.standsInFor(lamp), "lit again: looked at again in the next, not once a rest is over");
         frames(WHOLE);
         lamps.remove(LAMP);
-        standIns.blockChanged(BlockCells.x(STONE), BlockCells.y(STONE), BlockCells.z(STONE), lamp(0));
+        standIns.blockChanged(BlockCells.x(STONE), BlockCells.y(STONE), BlockCells.z(STONE), lamp(0), lamp(0));
         frames(2);
         assertEquals(1, standIns.standsInFor(lamp), "a block no light lies in changing: not looked at again");
-        standIns.blockChanged(BlockCells.x(LAMP), BlockCells.y(LAMP), BlockCells.z(LAMP), lamp(12));
+        standIns.blockChanged(BlockCells.x(LAMP), BlockCells.y(LAMP), BlockCells.z(LAMP), lamp(12), lamp(0));
         frames(1);
         assertEquals(1, standIns.standsInFor(lamp), "put out: not in the frame its section is built again");
         frames(1);
@@ -410,12 +410,14 @@ class StandInsKeptTest {
         frames(1);
         assertEquals(1, standIns.standsInFor(lamp), "the frame the light engine puts it out, its section's picture not"
             + " built again yet");
+        assertTrue(standIns.goingOut(lamp), "going out, the picture still showing its light");
         assertTrue(standIns.handed(first));
         assertEquals(12, GameLightGrid.blockLight(firstTexture.get(lampsSection)[inLamp]), "its light as the picture"
             + " still shows it");
         assertEquals(0, GameLightGrid.blockLight(secondTexture.get(lampsSection)[inLamp]), "taken out without it");
         frames(1);
         assertEquals(0, standIns.standsInFor(lamp), "the next frame, as the picture shows it out");
+        assertFalse(standIns.goingOut(lamp), "gone, stood in for no more");
         assertEquals(0, GameLightGrid.blockLight(firstTexture.get(lampsSection)[inLamp]));
     }
 
@@ -477,6 +479,7 @@ class StandInsKeptTest {
         }
         frames(1);
         assertEquals(2, standIns.standsInFor(run), "both sections' builds in hand");
+        assertTrue(standIns.goingOut(run), "both going out as the picture still shows them lit");
         terrain.shown(0, 0, 0);
         frames(1);
         assertEquals(2, standIns.standsInFor(run), "the west's swapped in, the east's beside it still in hand");
@@ -501,7 +504,7 @@ class StandInsKeptTest {
         } else {
             lamps.put(block, lightLevel);
         }
-        standIns.blockChanged(BlockCells.x(block), BlockCells.y(block), BlockCells.z(block), before);
+        standIns.blockChanged(BlockCells.x(block), BlockCells.y(block), BlockCells.z(block), before, lamp(lightLevel));
     }
 
     /** A block's block light as the first texture holds it. */
