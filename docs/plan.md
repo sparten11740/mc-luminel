@@ -1733,11 +1733,13 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   `shade()` calls too), a pixel shares light by a world axis only where that normal is taken wholly for it
   (`luminelFaceShare` at 1, in place of `LUMINEL_HALF_AXIS`, 0.95), and a pixel with a kept pixel on its plane facing
   another axis is shaded whole, as a seam runs between them and the kept pixels on its side would light it from one side
-  only. At 1920 by 1080 on 1.21.11 the strip room reads 0.026% apart against 0.211%, every other scene the same or less,
-  and 0.40% of its pixels are shaded whole against 0.05%. Weighed: without the seam rule, a normal facing none with a
-  neighbour off its plane left unshared instead (0.089%, the pixels beside the seam lit from one side); both (0.011%,
-  but 0.59% of the thin scene filled against 0.28%); the quad's normal with both, no neighbour read (0.013%, up to 1.3%
-  filled).
+  only. At 1920 by 1080 the strip room reads 0.026% apart against 0.211% on 1.21.11 and 0.213% on 1.21.1 with Sable,
+  every other scene the same or less, and 0.40% of its pixels are shaded whole against 0.05%, at most 0.42% of any
+  scene's. The pass costs 0.07 to 0.20 ms more there on 1.21.1 (2 to 7%), the composite reading the four neighbours'
+  depths of each pixel it does not keep; at half it takes 0.32 to 0.42 of the full pass's time, and the half-resolution
+  checks hold. Weighed: without the seam rule, a normal facing none with a neighbour off its plane left unshared instead
+  (0.089%, the pixels beside the seam lit from one side); both (0.011%, but 0.59% of the thin scene filled against
+  0.28%); the quad's normal with both, no neighbour read (0.013%, up to 1.3% filled).
 
   The figures first given here (+0.35 to +0.58, +0.46 to +0.76, +0.88 to +1.23) were read 10 s after each change
   from the timer's average over its last 120 timed frames, a quarter of a second apart, so each still held 20 s of

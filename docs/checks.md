@@ -4810,5 +4810,44 @@ at the seam facing none with another normal. In both a kept pixel on the pixel's
 such a pixel whole is the seam rule. What B leaves in the room is dots along the seams; its fill share there, 0.40%,
 is the most of any scene.
 
-Not yet measured here: 1.21.1, the fix's own build against the scratch build's switch, the pass's cost and the play
-checks.
+The fix's own build, shot as above, half against full, on 1.21.11 NeoForge and on 1.21.1 NeoForge with Sable, and on
+1.21.1 the composite before it, held by a switch of a measurement build in the same client (the shares left to the
+fill, painted by that build, in brackets after the share apart; on 1.21.11 the switch's patch named a folder and
+applied nothing, so there it is the fix alone, and its fill share is the scratch build's above):
+
+| Scene | 1.21.11, 1920 by 1080 | 3400 by 1964 | 1.21.1, 1920 by 1080 | 3400 by 1964 | 1.21.1 before, 1920 by 1080 |
+|---|---|---|---|---|---|
+| room | 0.026% (0.026%) | 0.012% (0.014%) | 0.026% (0.027%), 0.40% | 0.012% (0.014%), 0.24% | 0.213% (0.250%), 0.05% |
+| thin | 0.009% (0.013%) | 0.008% (0.017%) | 0.012% (0.015%), 0.28% | 0.009% (0.019%), 0.17% | 0.071% (0.091%), 0.71% |
+| hall | 0 (0) | 0 (0) | 0 (0), 0.20% | 0 (0), 0.14% | 0.031% (0.033%), 0.04% |
+| window | 0.003% (0.003%) | 0.001% (0.001%) | 0.003% (0.003%), 0.12% | 0.001% (0.001%), 0.07% | 0.049% (0.050%), 0.13% |
+| graze | 0.035% (0.066%) | 0.031% (0.092%) | 0.051% (0.097%), 0.07% | 0.042% (0.126%), 0.04% | 0.058% (0.112%), 0.01% |
+| mixed | 0.001% (0.001%) | 0.001% (0.002%) | 0.001% (0.001%), 0.42% | 0.001% (0.003%), 0.23% | 0.033% (0.037%), 0.20% |
+| stairs | 0.018% (0.024%) | 0.006% (0.019%) | 0.024% (0.036%), 0.36% | 0.018% (0.055%), 0.25% | 0.090% (0.103%), 0.07% |
+| pad | 0 (0) | 0 (0) | 0 (0), 0.02% | 0 (0), 0.01% | 0 (0), 0.02% |
+
+The fix's build reads as the scratch build's switch did, the room 0.026% on both. Before reads as on 28 November.
+
+The pass at 1920 by 1080, timed as on 28 November (each scene placed afresh, 32 s untimed, 22 s timed, the rounds the
+other way round after), ms. 1.21.1 in the measurement build's one client, full, the fix and before; then the fix's own
+build in a client of its own, full and half; 1.21.11 the fix's own build, against 28 November's half:
+
+| Scene | 1.21.1 full | the fix | before | the fix's own build, full, half | 1.21.11 full | the fix | 28 Nov |
+|---|---|---|---|---|---|---|---|
+| floor | 11.86, 11.92 | 3.88, 3.90 | 3.81, 3.70 | 12.05, 12.11; 4.00, 3.91 | 11.69, 12.03 | 4.26, 4.20 | 3.89, 3.81 |
+| strip room | 6.14, 6.15 | 2.28, 2.27 | 2.13, 2.14 | 6.29, 6.30; 2.38, 2.39 | 6.35, 6.54 | 2.59, 2.65 | 2.48, 2.23 |
+| hall | 7.06, 7.08 | 2.65, 2.66 | 2.52, 2.51 | 7.14, 7.14; 2.74, 2.73 | 7.26, 7.29 | 3.04, 3.00 | 2.63, 2.62 |
+
+So the fix costs the pass 0.07 to 0.20 ms at 1920 by 1080, 2 to 7%, on 1.21.1, where it was timed against before in one
+client: the composite reads the four neighbours' depths of every pixel it does not keep, which the 22 November probe
+found dearer than the quad's derivatives, and shades whole up to 0.42% of the frame where 0.20% was. The half pass takes
+0.32 to 0.38 of the full pass's time on 1.21.1 and 0.35 to 0.42 on 1.21.11, against 0.32 to 0.37 on 28 November.
+
+The checks at 1920 by 1080 with half the resolution held on, the fix's own build, on both nodes: `sky-path`, `z-bins`
+and `texels` (none of the pixels apart in any), `translucent-half` (6 apart, 0.003% of the pixels the second pass
+lights, on 1.21.11, by 8 at most; 7, 0.003%, on 1.21.1; 73 and 72 on 28 November), `hatching` (its control, every
+normal rebuilt, hatched 3.69% and 2.68% of the middle on 1.21.11 and 3.22% and 2.28% on 1.21.1, past its bar of 2%),
+`stand-in-handover`, `walls`, `hall`, `colours` and `quiet`, which finds nothing against the shaders of Veil's or
+Luminel's. Every one held.
+
+Not measured: Fabric and 26.x; a GPU other than this Mac's; 1.21.11's pass timed against before in one client.
