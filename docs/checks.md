@@ -4335,3 +4335,45 @@ group, read ad hoc on 1.21.1 (a scene not kept), the take-over at the frame (27 
 With it `stand-in-replaced`, `stand-in-handover`, `smooth`, `fades` and `quiet` held on both nodes, six readings each.
 `SetCostTest`: 4,096 lamps setting their light by key every tick 82 to 98 ns a lamp, by index 73 to 101 in the same
 runs, one group of 4,096 by key from a map built each tick 137 to 143 ns a light.
+
+## A strip standing in switched dark with its blocks, 29 Nov 2026
+
+A consumer's run of strips standing in, kept by key in a group sharing keys, read the floor beside a strip a tick about
+43 over lit (153 against 111 on 1.21.11, 154 against 109 on 1.21.1) as a panel switched it dark: its light blocks put
+out and its group cleared in the same tick. Their plain group cleared by index read no tick over lit.
+
+`stand-in-keyed` now switches the strip dark after its passes: the strip alone in the script's first group, over five
+light blocks of level 12, its blocks set to air on the client and the group cleared in one call (`luminel:light clear
+<at> <to> group=a`, the client level taking the blocks as from the server), three times by key and three by index,
+the spots past its end and beside it read every frame for 20 ticks. On this branch before the fix every round of both
+read its first frame up to 68 to 73 luma over the strip settled (beside 176 to 181 against 106 to 110), then the moonlit
+pad's dark within 1.3 to 1.7 ticks; the same by key and by index, on 1.21.11 NeoForge and on 1.21.1 NeoForge with
+Sable.
+
+Variants read ad hoc on 1.21.11 (a script not kept), first frame against lit: by key 179 against 109, by index 177, by
+handle 177, the strip left placed 179, cleared a tick before its blocks went out 174, a strip not standing in 178
+against its own 173, and the blocks alone with no light 167 against their own 166, then the dark pad's 64. So the
+picture still showed the blocks' light in the first frame after they went out; `luminel:watch` had that frame drawn
+with the first grid holding the sections the light engine had changed already (505 then 512 of 512) and the stand-ins
+no longer handed over, the blocks dropped as they gave off no light. The light standing in, at a fade of 0.94, took
+none of their light out of a picture that still held it. A build not kept that handed the game light grid and the
+stand-ins each change of light and of block a frame later read 112 against 109 at most: the textures took a change a
+frame before the terrain, which the game builds again on its workers from the light its engine changed as the frame
+started and shows from the next.
+
+Both textures now take a section's change of light, and the stand-ins a change of a block a light lies in, a frame
+later (docs/plan.md 5, 29 November), and the safety net's read leaves a section whose change waits. The switch-dark
+step, frames over the strip settled at most and the tick from which every frame read dark:
+
+| Node | before, by key | before, by index | after, by key | after, by index |
+|---|---|---|---|---|
+| 1.21.11 NeoForge | 68.0 to 70.5, from 1.3 to 1.5 | 68.2 to 69.6, from 1.3 to 1.5 | 2.5 to 4.4, from 1.3 to 1.5 | 3.2 to 3.9, from 1.3 to 1.5 |
+| 1.21.1 NeoForge with Sable | 70.7 to 73.1, from 1.3 to 1.7 | 70.5 to 72.8, from 1.5 | 3.3 to 4.0, from 1.5 | 2.8 to 4.4, from 1.4 to 1.6 |
+
+With the fix, on 1.21.11 NeoForge `stand-in-keyed`, `stand-in-replaced`, `stand-in-handover`, `stand-in-relit`,
+`smooth`, `fades`, `stand-in-fade`, `stand-in-first`, `moon-gate`, `stand-in-jump`, `level-change` and `quiet` held;
+on 1.21.1 NeoForge with Sable `stand-in-keyed`, `stand-in-replaced`, `stand-in-handover`, `stand-in-relit`, `smooth`,
+`fades`, `stand-in-fade`, `stand-in-first`, `stand-in-jump` and `quiet` held; 1.21.11's figures after are two plays,
+the second on the commit. `stand-in-relit`, its lamp switched on a tick to three after its strip, read at most 3.2 over
+on 1.21.11 and 3.3 on 1.21.1. The consumer's plain path, smooth,
+was not reproduced: by index and by handle the script's strip flashed as by key.

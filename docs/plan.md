@@ -137,7 +137,10 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   the one passed, the check's control, 13 to 16 frames of about 100 read up to 51 over, that group's own light moved
   onto the passed strip's blocks while the passed one faded out there and a new light faded in at its own. Passed by
   index into an empty group, the take-over at the frame joins the two already (3.3 over at most, read ad hoc on
-  1.21.1).
+  1.21.1). A consumer's run switched dark, its keyed group cleared in the tick its light blocks went out, read a tick
+  about 43 over lit; the check's switch-dark step showed a frame as bright by index and by handle, the light standing
+  in drawn over its blocks' light the terrain still showed, which the textures now wait a frame for (section 5, 29
+  November), so the keys were not its cause.
 - **Threading**: the client's main thread only, for whatever places, changes, reads back or takes away lights or gives a
   group its settings; making an owner or a group and reading the status place nothing and may be done on any thread at
   any time (one rule, decided 15 November 2026: owners and groups were bound to the main thread too, so a mod making its
@@ -1074,7 +1077,15 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   a mod switches on, its light placed standing in just before its block's state reaches the client, gave off no light
   as its blocks were looked at, so the light was drawn over the lamp's own light until half a second had passed since
   that look (a white strip over five light blocks of level 12, placed a tick to three before them: up to 18 luma over
-  both its blocks' light alone and itself settled for 19 to 32 frames). Until that work, the sections whose light
+  both its blocks' light alone and itself settled for 19 to 32 frames). Both textures take a section's change of light,
+  and the stand-ins a change of a block a light lies in, a frame later, from the frame the game's terrain shows it
+  (since 29 November): the light engine changes a section's light as a frame starts and the game builds the section
+  again from it on its workers, showing it from the next frame, so a lamp switched off in the tick its light standing
+  in was taken away had both textures and the stand-ins without it a frame before the picture was, and the light,
+  fading, was drawn over the lamp's light still on screen, none of it taken out (a red strip over five light blocks of
+  level 12: +68 to +73 luma over itself settled for that frame, by key and by index alike). Where the game builds a
+  section the player changed at once (`prioritizeChunkUpdates`), the textures take its light a frame after the
+  picture, and a section a busy worker builds late shows after them. Until that work, the sections whose light
   came round through the missing chunk are lowered too little, and a chunk changed while it was gone keeps its old
   light: a frame or three. A cluster whose blocks go out of range, the camera taken away, is kept with its light and
   how long its blocks had been
