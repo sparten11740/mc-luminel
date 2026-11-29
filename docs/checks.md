@@ -4551,3 +4551,106 @@ Not measured: the GPU's time anywhere but this Mac's, where what a pixel keeps t
 the proof to the bit on 1.21.1 against origin/main's include files, which `surfaces` stands in for within one build;
 a pixel past 40 blocks lit by lights hanging in different light, which a frame draws by the per-light variant, proved
 only by the mixed pad's frames as a whole.
+
+## Shaders' shares of a consumer's scenes, and a fading frame's surface worked out once, 29 Nov 2026
+
+Whether a scene gains from the stand-in shader working a pixel's surface out once (28 November) depends on how many of
+its frames take that shader rather than its per-light or fading variant. The status now counts the frames each shader
+lit since it was last read (`shadings`). Read over 10 s after a status, in a fresh flat world at midnight, 1.21.11
+NeoForge (the floor's three at 3400 by 1964, the rest at the dev window), the share of frames by shader:
+
+| Scene | frames | stand-in | per light | fading | fading per light |
+|---|---|---|---|---|---|
+| the floor of loose strips (255 at reach 6 over light blocks of level 12), from 16 up, still | 865 | 100% | | | |
+| that, a strip standing in over a light block in its middle switched every 4 ticks | 758 | 32% | | 68% | |
+| that, switched every 20 ticks | 844 | 88% | | 12% | |
+| two runs of twelve pieces at reach 12 over light blocks of level 15 and 7, 32 blocks apart, from the side 36 off | 6319 | | 100% | | |
+| those from 30 up over the middle | 4868 | | 100% | | |
+| those from the first run's end, looking at the other | 3668 | 100% | | | |
+| a run outdoors and one under a roof, both over level 12, 32 apart, from the side | 6493 | | 100% | | |
+| those from 30 up | 4979 | | 100% | | |
+| those from the first run's end | 3716 | 100% | | | |
+| a walk past 40 runs of four pieces in two rows, levels 12 and 8 by turns, 320 lights, half a block a tick | 6588 | 60% | 30% | 4% | 6% |
+| the walk's end, still | 11536 | 100% | | | |
+
+A strip switched among a full floor of 256 drew no fading frame: it never took a place. Two runs in different light
+both reaching past 40 blocks draw every frame by the per-light variant, as the rule of 28 November asks, though no
+pixel takes both (the boxes below judge such a pair alike); seen from one of them only the other reaches that far. The
+walk's runs lie two blocks apart at reach 12 and hang in light of two levels by turns, so a third of its frames are
+per light, and their boxes meet. Fading frames come from the switched strip and from the walk's lights crossing the most drawn, a ninth of the
+walk's frames, two fifths of them alike.
+
+What the fading variant costs with the surface worked out once against for each light, in one client, the frames held
+fading by `luminel:pause` (the game paused without its menu, so the fades and the game light's flicker hold while
+frames are drawn), `luminel:surfaces each` and `once` in turn, each reading 32 s untimed, the status, 22 s of timed
+frames, the status again, every frame of a reading by the shader named (`shadings`), this Mac's OpenGL, vsync off and
+`maxFps` 260, the client alone behind the shared lock: "one", a strip standing in over no light block added a tick
+before the pause (a full floor first giving up a strip, so the new one has a place); "all", every light taken away a
+tick before it, all fading out together. The pass, ms, per light against once, in the order each, once, once, each at
+the dev window (1708 by 960, shaded at full) and once, each, each, once at 3400 by 1964, where half the resolution is
+drawn:
+
+| 1.21.11 NeoForge | per light | once | against |
+|---|---|---|---|
+| 1708 by 960, floor, reach 6, one fading | 15.42, 15.39 | 9.90, 9.91 | 0.64 |
+| 1708 by 960, floor, reach 12, one fading | 38.06, 37.89 | 23.66, 23.70 | 0.62 |
+| 1708 by 960, floor, reach 6, all fading | 16.14, 16.14 | 10.98, 10.91 | 0.68 |
+| 1708 by 960, hall, one fading | 9.43, 9.45 | 6.29, 6.27 | 0.67 |
+| 3400 by 1964, floor, reach 6, one fading | 13.11, 13.03 | 12.62, 12.66 | 0.97 |
+| 3400 by 1964, floor, reach 12, one fading | 29.41, 29.31 | 28.50, 28.40 | 0.97 |
+| 3400 by 1964, floor, reach 6, all fading | 13.94, 13.97 | 13.62, 13.64 | 0.98 |
+| 3400 by 1964, hall, one fading | 8.81, 8.83 | 8.59, 8.60 | 0.97 |
+
+At the dev window the fading variant working the surface out for each light cost the floor at reach 12 38 ms against
+the settled per-light variant's 22 to 25 (read by the same script while a strip found no place), and once 23.7 against
+the settled once's 20.3 to 21.3: what a fading pixel keeps through its walk weighs most, and the surface worked out once
+takes back most of what fading added. At half the resolution a fading pixel's surface costs little either way.
+
+| 1.21.1 NeoForge with Sable | per light | once | against |
+|---|---|---|---|
+| 1708 by 960, floor, reach 6, one fading | 15.82, 15.80 | 15.38, 15.41 | 0.97 |
+| 1708 by 960, floor, reach 12, one fading | 39.65, 39.61 | 38.56, 38.65 | 0.97 |
+| 1708 by 960, floor, reach 6, all fading | 16.81, 16.75 | 16.37, 16.44 | 0.98 |
+| 1708 by 960, hall, one fading | 9.32, 9.33 | 9.11, 9.10 | 0.98 |
+| 1708 by 960, floor, reach 6, still | 9.97, 10.18 | 8.93, 9.06 | 0.89 |
+| 1708 by 960, hall, still | 6.01, 6.06 | 5.41, 5.34 | 0.89 |
+| 3400 by 1964, floor, reach 6, one fading | 13.10, 13.10 | 12.82, 12.85 | 0.98 |
+| 3400 by 1964, floor, reach 12, one fading | 30.43, 30.43 | 29.73, 29.71 | 0.98 |
+| 3400 by 1964, floor, reach 6, all fading | 13.95, 13.94 | 13.76, 13.77 | 0.99 |
+| 3400 by 1964, hall, one fading | 9.34, 10.00 | 9.42, 9.38 | within the noise |
+
+On 1.21.1 under Veil, which writes every core shader out again before it is compiled, the fading variant costs as much
+for each light as on 1.21.11 but keeps nearly all of it once: a fiftieth off, where the settled stand-in shader held
+still in the same client keeps its ninth off. The shares are the same on 1.21.1, the floor's strip switched every 4
+ticks drawing 68% of its frames fading and every 20 ticks 12%, the two runs from the side and above all per light.
+
+Picture: `surfaces` now adds a second strip standing in, pauses the game a tick into its fade and reads the frame
+drawn by the fading variant once and for each light in turn, at full and half the resolution, under the moon and in
+the dark: none of 655,872 pixels apart in any of the four readings, every pixel still, on 1.21.11 NeoForge and on
+1.21.1 NeoForge under Sable's Veil.
+
+Played on the branch, 1.21.11 NeoForge: `surfaces`, every `stand-in` check, `dim-room`, `own-glow`, `hall`,
+`gradient-stands-in`, `wall-gradient`, `moon-gate`, `sky-path`, `z-bins`, `texels`, `glass-stand-in`, `colours`,
+`owners-room`, `strip-room` and `quiet`: 103 readings held and one failed, `stand-in-relit`'s strip placed three
+ticks before its blocks reading 34 of 330 frames more than 5 over both, 7.6 at most. Played again in the same client
+seven times, three with the surface worked out once at 3400 by 1964, then for each light, once, for each light and
+once at the dev window, it held every time, 4.1 over at most: the one failure is the check's race between the strip
+and its blocks, either way the surface is worked out. 1.21.1
+NeoForge with Sable, the same checks: all 104 readings held.
+
+LightBlocks reads a light's reach for the surfaces' bound back from the w written for the shader, and LightBlocksTest
+holds the bound to the lights' block as the shader reads it for a point, a segment, one whose colour runs, one facing
+and a spot light, standing in and not, from 30 to 40 blocks off; with the bound on `reach()` and the w two blocks
+larger it fails.
+
+Far lights in other light are now alike where their boxes, each its stretch grown by its reach as written and a block,
+from the camera along the world's axes, do not meet (docs/plan.md 5). LightBlocksTest holds it: points and a segment
+past 40 blocks in other light are alike where their reach stops more than a block short of the other's, and not where
+it comes within a block or meets it; a light short of 40 blocks meeting a far one's leaves them alike; and 256 far
+lights each in its own light, all apart, are written in 0.115 to 0.128 ms against 0.076 to 0.079 in one light.
+
+Not measured: the GPU's time anywhere but this Mac's; 26.x and Fabric, timed or played; the fading variant on 1.21.1
+without Sable, where Veil does not write the shaders out again, so whether Veil or the tree keeps the fading variant's
+cost there is not known; the frames the widened rule lets through drawn once against for each light in game, which the
+two runs and the run under a roof would show; a fading frame not alike, which draws by the fading per-light variant,
+the old shader, and was not timed apart.

@@ -924,18 +924,39 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   half-hour scene's hall, the strip room and the rows 0.88 to 0.90. A light's own light changes its surface only past
   40 blocks, where the grid's light gives way to the light a light hangs in, and aboard a ship, whose light is its own:
   nearer, `luminelGameLightUnder` gives every light the grid's light to the bit. So a frame with no light aboard a ship,
-  and whose lights that may reach past 40 blocks (their farther end, reach and a block's margin) all hang in the same
-  light, works a stand-in pixel's surface out once, before its lights (`LightBlocks.surfacesAlike`), and any other is
-  drawn by the stand-in shader's per-light variant (`SURFACE_PER_LIGHT`), as before, as is a frame in which a light
-  standing in fades. Ways that kept one shader were tried and lost: the surface worked out again inside the walk from
-  the textures for such a light (1.02, its code at the walk's busiest), the inputs kept in an array the compiler might
-  leave in memory (1.02 to 1.07), the block's colour or the first surface worked out before the walk with the inputs
-  kept (1.01), the game light's grids read again after the walk instead of kept (1.11). The picture holds to the bit:
-  origin/main's include files against these in one client whose game light held still, every pixel of the floor at
-  reach 6 and 12, the rows, the strip room, the hall and a pad drawn by the per-light variant, at full and half the
-  resolution, none apart; and `surfaces` holds the two variants alike on 1.21.11 and on 1.21.1 under Veil. Against
-  origin/main the floor at reach 6 and 12, the rows, the strip room and the hall took 0.87 to 0.90 of the pass at the
-  dev window and 0.89 to 0.92 at 3400 by 1964, on 1.21.11 and 1.21.1 alike (docs/checks.md, 28 November).
+  and whose lights that may reach past 40 blocks (their farther end, the reach written for the shader, which every
+  test of reach there reads, and a block's margin) all hang in the same light, or since 29 November lie apart (below),
+  works a stand-in pixel's surface out once, before its lights (`LightBlocks.surfacesAlike`), and any other is drawn by
+  the stand-in shader's per-light variant (`SURFACE_PER_LIGHT`), as before; a frame in which a light standing in fades
+  likewise since 29 November (below). Ways that kept one shader were tried and lost: the surface worked out again inside
+  the walk from the textures for such a light (1.02, its code at the walk's busiest), the inputs kept in an array the
+  compiler might leave in memory (1.02 to 1.07), the block's colour or the first surface worked out before the walk
+  with the inputs kept (1.01), the game light's grids read again after the walk instead of kept (1.11). The picture
+  holds to the bit: origin/main's include files against these in one client whose game light held still, every pixel
+  of the floor at reach 6 and 12, the rows, the strip room, the hall and a pad drawn by the per-light variant, at full
+  and half the resolution, none apart; and `surfaces` holds the two variants alike on 1.21.11 and on 1.21.1 under Veil.
+  Against origin/main the floor at reach 6 and 12, the rows, the strip room and the hall took 0.87 to 0.90 of the pass
+  at the dev window and 0.89 to 0.92 at 3400 by 1964, on 1.21.11 and 1.21.1 alike (docs/checks.md, 28 November).
+- **A fading stand-in frame works its surface out once too** (29 November 2026, every tree, `luminel:surfaces each` its
+  control): the status counts the frames each shader lit since it was last read (`shadings`), which showed a
+  consumer's scenes taking the fading variant often: an indicator strip switched every 4 ticks on the floor of loose
+  strips drew 68% of its frames fading, every 20 ticks 12%, a walk past more pieces than are drawn 11%. Held fading by
+  the game paused, the fading variant working the surface out for each light took the floor at reach 12 38 ms at the
+  dev window, against 22 to 25 for the settled per-light one: what a fading pixel keeps through its walk weighs most.
+  So a fading frame whose lights show on every surface alike takes a fading variant working the surface out once, and
+  any other the fading per-light variant (`STAND_IN_FADING_PER_LIGHT`): 0.62 to 0.68 of the pass at the dev window on
+  1.21.11, 0.97 to 0.98 on 1.21.1 with Sable, whose Veil writes the shaders out again, and 0.97 to 0.99 at 3400 by
+  1964 on both, where half the resolution is drawn; never dearer. `surfaces` holds the two alike pixel by pixel with a
+  light held part-way through its fade, on 1.21.11 and on 1.21.1 under Veil (docs/checks.md, 29 November).
+- **Far lights in other light show on every surface alike where no place takes both** (29 November 2026, every tree):
+  two runs in different light both reaching past 40 blocks, 32 blocks apart, drew every frame by the per-light variant,
+  seen from the side or from above, though no pixel took both. A frame is now judged alike unless two such lights have
+  boxes that meet, each its stretch grown by its reach as written and a block, from the camera along the world's axes:
+  the view turns and moves every place alike, so a place both reach lies in both boxes. Exact, as it asks only where
+  the per-light variant could differ; cheap, the boxes compared only when far lights hang in more than one light, 256
+  far lights each in its own light and all apart written in 0.12 to 0.13 ms against 0.08. It gains nothing where lights
+  in other light lie side by side, as a run under a window and a roof, or runs at different glows within each other's
+  reach: there a pixel takes both, and only the per-light variant draws it (docs/checks.md, 29 November).
 - **A light standing in recolours all of its blocks' game light** (20 November 2026, every tree): what is left of the
   blocks' share was turned to the lights' hue only as far as 8 times each light's falloff, held to 1, which since the
   falloff of 19 November ends about half way to the reach, so past it the leftover came back warm. In a closed hall of
