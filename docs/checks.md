@@ -3826,7 +3826,7 @@ scenes shot 1:1 with the first pass held at half and the second at full and at h
 given one plain frame by a resource pack, three frames each (`stills.mjs`, scratch): glass set in a white wall with
 glass and red panes before it and a pool (window), the wall of glass (glass), the pool (pool), a wall of glass at a
 graze before a concrete wall (graze), a pond 30 blocks off (far), ice, slime and honey behind glass panes (ice). Of the
-pixels the second pass lights, apart by more than 4 of 255 and by more than 16, at most a channel, 1.21.11 NeoForge:
+pixels the second pass lights, apart by more than 4 of 255 and by more than 16, at most a channel, 1.21.11 NeoForge and 1.21.1 NeoForge with Sable 2.0.6:
 
 | Scene | dev window | 3400 by 1964 |
 |---|---|---|
@@ -5054,3 +5054,118 @@ and `quiet` held on 1.21.1 NeoForge with Sable three times and on 1.21.11 NeoFor
 `stand-in-handover` on 1.21.1 Fabric. `stand-in-jump`'s step back from a jump up failed twice on the code before the
 stand-ins' changes, a channel 7 off settled from the sixth tick back on 1.21.1 NeoForge with Sable and 5 on 26.3
 NeoForge, and held at the tip in every play.
+
+## A crease pixel's normal, 29 and 30 Nov 2026
+
+The pixel on a crease, where a floor meets a wall or two walls meet, took its normal from the shorter step to a
+neighbour either side; the depth runs on unbroken there, so that step often crossed the crease and the pixel was shaded
+by a blend of both faces, taken for no axis. Now a step goes to the side whose next two depths run straight on to the
+pixel's own, within the bound a plane's depths keep there (docs/plan.md, Normals). This Mac's OpenGL, vsync off and
+`maxFps` 260, each client alone behind the shared lock, a fresh flat world at midnight, the ticks frozen for stills;
+before and after in one client of a measurement build whose play-test bits switch the normal and paint it.
+
+Scenes, each lit by strips standing in over no light block so the lights are most of what shows: the strip room; the far
+floor-wall seam of a closed room 5 wide, a red strip along the ceiling edge across from it (cove); a red strip on the
+ceiling edge and a blue one on the floor edge of one wall (colours); a ceiling edge past the end of a white run, from
+below, looking along it (run's end); white concrete steps and quartz slabs under a point before and above (steps); a
+cyan strip inside white carpets at a wall's foot, its own thin blocks (own blocks); the graze pad of 29 November seen
+level, down and low. Paint: the share of the frame on a block's face whose normal is not taken wholly for an axis,
+before and after, at 1708 by 960 and 3400 by 1964, full resolution, 1.21.11 NeoForge and 1.21.1 NeoForge with Sable
+2.0.6:
+
+| Scene | 1.21.11, 1708 by 960 | 3400 by 1964 | 1.21.1 with Sable, 1708 by 960 |
+|---|---|---|---|
+| strip room | 0.285% to 0.004% | 0.143% to 0.002% | 0.284% to 0.003% |
+| cove | 0.209% to 0.002% | 0.101% to 0.001% | 0.209% to 0.002% |
+| colours | 0.292% to 0.001% | 0.144% to 0.001% | 0.292% to 0.001% |
+| run's end | 0.212% to 0.001% | 0.105% to 0.001% | |
+| steps | 0.382% to 0.005% | 0.192% to 0.002% | 0.382% to 0.005% |
+| own blocks | 0.107% to 0.000% | 0.068% to 0.000% | 0.107% to 0.000% |
+| graze pad | 0 to 0 | 0 to 0 | 0 to 0 |
+
+The strip room ray-cast at 1708 by 960 with the shader's maths gave 0.284% and 0.002%. The pixels a light's own block
+covers were the same before and after (107,407 at 1708 by 960 on 1.21.11), and the graze pad drew the same bytes both
+ways. What the line looked like (red channel, or grey): the cove's far seam 84 between the floor's 71 and the wall's 54,
+now 68; the ceiling past the run's end 107 against 40 to 50 either side, now 40; the strip room's seam 50,88,98 between
+72,125,163 and 96,180,191, now 95,177,189; the steps' front edge 73,67,101 between the top's 93,71,86 and the front's
+53,47,69, now the top's 89,69,84. Painted in these rooms, a plane's depths miss a straight line by 0 or 2 steps, none by
+3; a crease's and an edge's by 8 or more (0.4 to 1% of a frame), and 4 or 6 at 0.02 to 0.5% of the strip room and the
+far graze pad.
+
+`seam`, new, closes a room 3 by 3 round the pad and stands a white strip in along the edge of its ceiling: before the
+fix the far seam read 104 against the floor's 88 and the wall's 79 on 1.21.11 and 79 against 68 and 54 on 1.21.1 with
+Sable, both failing; with it 80 against 88 and 79 on both.
+
+Half against full, the scenes of 29 November shot as then with the fix's own build, the share of the frame apart by more
+than 4 (the worst crop in brackets), on 1.21.11 and on 1.21.1 with Sable: at 1920 by 1080 the strip room 0.025% and
+0.026% (0.026% on both on 29 November), thin 0.011% and 0.014%, graze 0.034% and 0.050% (0.095%), stairs 0.018% and
+0.024%, mixed 0.002%, window, hall and pad 0; at 3400 by 1964 the room 0.018% on both (0.021%), the rest at most 0.041%
+(0.123%). Every scene within the bar of 0.2%. The crease scenes above read 0 apart at half against full but the strip
+room, 0.030%, as before the fix (0.031%).
+
+The checks with the fix's own build at the dev window: `seam`, `surfaces`, `walls`, `texels`, `translucent-half`,
+`hatching` (with every normal rebuilt 9.80%, 2.59% and 0.03% of the middle, past its bar of 2% at 23 and 45 blocks),
+`sky-path`, `corner`, `cove`, `end`, `housing`, `stand-in-own-face`, `stand-in-first`, `turned-entity`, `tilted-entity`,
+`dim-wall`, `owners-room` and `quiet` held on 1.21.11 NeoForge and on 1.21.1 NeoForge with Sable (there with every
+normal rebuilt `hatching` read 8.86%, 2.23% and 0.02%; `seam` 80 against 88 and 79).
+
+The pass in the measurement build's one client, read before, after, by a variant, by it again, after and before (the
+variant reads the outer depths only where the pixel's own two neighbours do not run straight through it, and was no
+cheaper), each scene placed afresh, 32 s untimed, 22 s timed, ms:
+
+| Scene | 1.21.11 before | after | 1.21.1 with Sable before | after |
+|---|---|---|---|---|
+| strip room, 1708 by 960 | 4.17, 4.17 | 4.24, 4.26 | 4.07, 4.07 | 4.14, 4.13 |
+| hall, 1708 by 960 | 4.97, 4.95 | 5.03, 5.05 | 4.78, 4.78 | 4.84, 4.87 |
+| strip room, 3400 by 1964, half | 5.84, 5.79 | 6.00, 5.95 | 5.93, 5.94 | 6.10, 6.12 |
+| hall, 3400 by 1964, half | 6.61, 6.63 | 6.82, 6.77 | 6.89, 6.89 | 7.07, 7.09 |
+
+So the fix costs 0.06 to 0.08 ms at the dev window (2%) and 0.16 to 0.19 ms at 3400 by 1964 (3%) on both nodes: four
+more depths read for each normal rebuilt, in the full pass and the composite.
+
+The bound, 30 November. Exactly rounded reads miss a plane's line by 1 step at most, so 2 already meant more than
+rounding. A paint of the measurement build gave, on each pixel, the larger side's miss on its worst axis and the plane's
+slope (the smaller step either side, across and up summed), on the graze pad seen level, 10 degrees down and from 0.6
+up, and on a wall 136 blocks long seen 75 degrees off its face from 1.5 blocks, at 1708 by 960 and 3400 by 1964, on
+1.21.11 NeoForge and on 26.3 Fabric, whose depth is reversed and read as the float it is. Pixels within 3 of the
+screen's edge, of an old blend or of a miss past 64 steps left out:
+
+| Plane | slope, steps a pixel | 1.21.11, 99.9th percentile, most | 26.3 |
+|---|---|---|---|
+| floor, level, 1708 by 960 | 512 to 1,023 | 6.3, 8.5 | 5.2, 6.0 |
+| floor, level, 3400 by 1964 | 256 to 511 | 4.0, 6.0 | 2.7, 3.8 |
+| floor, 10 degrees down, 3400 by 1964 | 256 to 511 | 4.0, 8.1 | 2.7, 3.8 |
+| floor, from 0.6 up, 1708 by 960 | 1,024 to 2,047 | 8.1, 10.3 | 7.7, 8.9 |
+| wall, 1708 by 960 | 512 to 1,023 | 4.0, 8.5 | 3.8, 6.3 |
+| wall, 3400 by 1964 | 256 to 511 | 4.0, 6.3 | 2.2, 4.2 |
+
+The misses lie in rows along the blocks' edges, where one quad's plane meets the next, and grow with the slope, more
+slowly than in proportion; a floor seen from one height slopes near the same at any distance. Past a flat 2: 1 to 4% of
+a plane's pixels on 1.21.11, 0.1 to 3.5% on 26.3, and 9% of the strip room's at 3400 by 1964. Past 6 steps and a 128th
+of the slope, the bound now: none on either node in any view, the closest 0.7 steps under it (8.1 at a slope of 361 on
+the floor 10 degrees down). Of the crease pixels the old rule blended, the bound leaves to the shorter step those the
+other face's plane passes within it: 0.7 to 2.4% in the strip room, the cove and the steps on 1.21.11 and 3 to 5% in the
+rooms on 26.3, against 1.3 to 2.1% and 0.8 to 2.3% for a flat 2, which also left those whose own side missed past 2.
+
+A plane's own pixels are taken wholly for its axis by both rules (the graze pad's floor: none either way; the wall: 5 of
+1.6 million at 1708 by 960 by the new rule alone, at its foot), so where a plane's misses pass the bound and a pixel
+takes the other step, or the shorter, it is shaded as before: a reading in the middle of a flat wall does not move by
+the normal.
+
+The fix with this bound, its measurement build in one client, 1.21.11 at 1708 by 960, the share of the frame taken for
+no axis: the strip room 0.285% to 0.004%, the cove 0.209% to 0.003%, colours 0.292% to 0.002%, the run's end 0.212% to
+0.002%, the steps 0.382% to 0.006%, own blocks 0.107% to 0.000%, the oblique wall to 0.001%, the graze pad 0 to 0, its
+frame the same both ways; half against full 0 in every crease scene but the strip room, 0.030% as before. The pass, A B
+B A in that client, the strip room: 4.32, 4.36 ms before against 4.34, 4.31 after at 1708 by 960, 5.96, 5.93 against
+5.94, 5.96 at 3400 by 1964 at half, within the readings' spread. `seam`, `hatching` (every normal rebuilt 3.68% and
+3.71% of the middle from 45 blocks), `corner` and `quiet` held on 1.21.11 NeoForge and 1.21.1 NeoForge with Sable, with
+`cove`, `surfaces`, `texels`, `sky-path`, `translucent-half` and `walls` on 1.21.11; on 26.3 Fabric `seam` (79 against
+88 and 79), `corner`, `cove`, `hatching`, `walls` and `quiet` held. Before the fix `seam` held on 26.3, 75 against 71
+and 55. Two of `surfaces`' readings on 26.3 failed, a light fading in under the moon at full and at half: none of their
+pixels apart, but the frame drawn by the settled stand-in shader, not the fading one, the fade not caught; that part of
+`surfaces` was never played on 26.x before, and the normal does not pick the shader.
+
+Not measured: Fabric but 26.3, and 26.x but its checks; a GPU other than this Mac's, whose corners may snap more
+coarsely than a 256th of a pixel or whose depth may be worked out less exactly, and so leave more crease pixels to the
+shorter step; the scenes of 29 November half against full with the final bound (the strip room's crease scene reads as
+before); the share of the frame half the resolution leaves to the fill.

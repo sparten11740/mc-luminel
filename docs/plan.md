@@ -2117,8 +2117,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   costs.
 - **Normals**: rebuilt from depth, checked on 15 November against Veil 4.5.2's own normal buffer in the same frame
   (1.21.1 NeoForge, nine views): they agree on block faces (99% within 2.1 degrees) and entity bodies, and differ only
-  on the one-pixel line of a crease, where either face is right, on entities' outlines (2 to 4% of their pixels by
-  more than 45 degrees) and on plants a few pixels wide in the distance (22 to 33%), whose normal depth cannot know.
+  on the one-pixel line of a crease (since 30 November given the face the pixel lies on), on entities' outlines (2 to
+  4% of their pixels by more than 45 degrees) and on plants a few pixels wide in the distance (22 to 33%), whose normal
+  depth cannot know.
   Veil's entities look more natural not for its normals (shading ours with them changes nothing measurable) but for
   light times the surface's own colour and a wrap that still lights faces turned away at 29%: with both, our light on
   entities follows Veil's at a correlation of 0.94, against 0.77 as it is. The surface's own colour is taken since 16
@@ -2142,6 +2143,26 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   normal, cost the strip room 0.4 to 0.5 ms; reading the block's byte a 32nd behind the rebuilt normal cost 0.2 to
   0.3; the angle's bound keeps a lectern's 22.5-degree board off without either. A surface truly tilted 3 to 10
   degrees in a block, or anything so tilted past 48 blocks, is shaded as flat.
+  Since 30 November each step to a neighbour goes to the side whose next two depths run straight on to the pixel's own
+  within the bound a plane's depths keep (`luminelPlaneStep`), as a plane's depth runs straight across the screen; where
+  both sides or neither do, the shorter step as before, so a step changes only where its neighbour is shown on the
+  pixel's plane. The bound is 6 steps of a 24-bit depth and a 128th of the depth's slope a pixel, the smaller step
+  either side across and up summed: 2 for the reads, rounded on a grid of 2 steps as this Mac's depth is (exactly
+  rounded reads miss by 1 at most); 4 for the depth at the corners of the quads the three pixels lie in, each worked out
+  in single precision up to a step out, four times over across three quads; and for corners snapped to a 256th of a
+  pixel, which put a quad's plane up to a 512th of a pixel's slope off, again four times over. Painted on a floor at eye
+  height out to the horizon and a wall seen 75 degrees off its face, at 1708 by 960 and 3400 by 1964, on 1.21.11 and on
+  26.3's reversed depth, a plane's misses came in rows along the blocks' edges and grew with the slope (256 to 1,100
+  steps a pixel there, near the same at any distance for a floor seen from one height) to 10 steps at most; none passed
+  the bound, the closest 0.7 steps under it, where 0.1 to 9% of a plane's pixels passed a flat 2. The depth runs on
+  unbroken across a crease, so the shorter step often crossed it and the pixel took a blend of both faces, taken for no
+  axis: a line a pixel wide along every crease, brighter where a strip lights the seam along its bisector, darker in the
+  strip room. Painted at 1708 by 960, 0.21 to 0.38% of the frame in five lit scenes were such pixels, 0.006% at most
+  since: the bound leaves a crease pixel to the shorter step where the other face's plane passes within it, 0.7 to 2.4%
+  of crease pixels in the lit rooms and steps on 1.21.11 (a flat 2 left 1.3 to 2.1%, more of them where their own side
+  missed past it) and 3 to 5% in the rooms on 26.3 (0.8 to 2.3%). A floor at a graze draws the same bytes, a light's own
+  block's faces are as before, half against full stays within its bar, and the pass costs 0 to 0.08 ms more at the dev
+  window and 0 to 0.19 at 3400 by 1964 (docs/checks.md, 29 and 30 November; `seam` holds the far seam across a room).
 - **Cost**: screen-space light volumes, on every tree. The CPU works out the part of the screen each light reaches as
   a rectangle of view-space slopes (`render.LightVolume`: the tangent planes through the eye of the sphere round each
   end of its stretch, a quarter block wider for the view bobbing), set up at the farthest depth the light reaches; the
