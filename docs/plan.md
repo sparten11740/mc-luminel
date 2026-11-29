@@ -1864,7 +1864,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   just moved too, drawn until their section is built again. So the sections alone cannot tell it. A frame leaves the
   depth's copy and the pass out where none of what can be drawn there meets a light's stretch grown by its reach
   (`render/Reaches`), as `render/TranslucentDraws` reads it at the first pass: a section the game draws whose mesh
-  holds translucent terrain (on 1.21.11 tripwire too), one holding block entities, grown by a block, a block a piston
+  holds translucent terrain (on 1.21.11 tripwire too), one holding block entities, grown by a block, any block entity
+  the game draws whatever section is in view (a beacon, a structure block, a mod's renderer reaching far: those whose
+  renderer draws off screen, which no section holds) wherever it is, while the game draws it, a block a piston
   has just moved, grown by a block, every entity of the level by its hitbox and where it was a tick before, grown by 4
   blocks (past an illusioner's images, the farthest vanilla's culling lets an entity draw), a fishing hook's to its
   owner, and any dragon, bolt of lightning or display entity drawn without culling wherever it is; the block looked
@@ -1877,8 +1879,11 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   only its glass items and boats' water masks come after the first pass), and so does the block looked at (the pass
   lights its outline's lines off the block's silhouette). What a mod draws with depth at the stages between (after
   Luminel's listener at `AfterEntities`, at `AfterTranslucentFeatures`, as custom geometry, at Fabric's events there),
-  a block entity of a mod's drawing more than a block past its own, or a name tag of more than some 50 letters, is not
-  known to it: there such a frame leaves out light the pass gave before. Rejected: copying the depth just before the
+  a block entity drawn with its section that draws more than a block past its own, or a name tag of more than some 50
+  letters, is not known to it: there such a frame leaves out light the pass gave before. So geometry that glows of
+  itself belongs over the light (`LuminelApi.drawAfterLights`, as its javadoc says), and geometry a mod draws in that
+  window takes the second pass's light only where Luminel sees it; no call keeps the pass, as a mod asking for it in
+  every frame would undo the skip. Rejected: copying the depth just before the
   translucent terrain, as 1.21.1 does, which would take the pass's light off translucent features, glass items and
   water masks, a change to the picture; reading the features' submits, whose extents nothing keeps and whose storage
   changed in each of 26.1, 26.2 and 26.3, and whose render states 26.2 clears before the main pass; and copying the
