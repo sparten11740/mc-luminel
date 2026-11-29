@@ -1594,8 +1594,8 @@ function checkStandInKeyed(node, start) {
 /**
  * The piece of the switch-dark and take-over steps laid across the section border along x nearest the pad's centre,
  * on a patch of the pad's white laid there, the camera over it: the piece as standInStrip has it, the cell just past
- * its east end a block is placed in, every cell either step fills, the piece lengthened over that cell, and the spots
- * past its end and beside it either side of the border.
+ * its east end a block is placed in, as a place and as a fill takes it, every cell either step fills, the piece
+ * lengthened over that cell, and the spots past its end and beside it either side of the border.
  */
 function borderScene(node, centre) {
   const border = Math.round(centre[0] / SECTION) * SECTION;
@@ -1604,8 +1604,9 @@ function borderScene(node, centre) {
   must(node, `camera at ${pos(over(at, CAMERA_HEIGHT))} look ${pos(at)}; wait ${SETTLE}`);
   const piece = standInStrip(at);
   const [x, y, z] = at.map(Math.floor);
-  const past = `${x + STAND_IN_HALF + 1} ${y} ${z}`;
-  return { ...piece, past, span: `${x - STAND_IN_HALF} ${y} ${z} ${past}`,
+  const pastAt = [x + STAND_IN_HALF + 1, y, z];
+  return { ...piece, pastAt, past: `${pastAt.join(" ")} ${pastAt.join(" ")}`,
+    span: `${x - STAND_IN_HALF} ${y} ${z} ${pastAt.join(" ")}`,
     longer: `${pos(piece.first)} ${pos([x + STAND_IN_HALF + 2, y + STAND_IN_OVER, z + 0.5])}`,
     spots: { end: onPad(at, STAND_IN_HALF + 1 + JUMP_PAST_END, 0), west: onPad(at, -1, 1), east: onPad(at, 0, 1) } };
 }
@@ -1690,7 +1691,7 @@ function takeOver(node, scene) {
       const before = means(read(`${piece(scene.ends, "a")}; wait ${STAND_IN_SETTLE}`, JUMP_BAND_TICKS).at(-1).rows);
       const touch = way === "rewritten" ? " touch=on" : "";
       const replies = read(`wait ${round + 1}t; luminel:watch start ${pos(scene.first)}; `
-        + `${piece(scene.longer, "b")} place=${scene.past.replaceAll(" ", ",")} placelevel=${STRIP_BLOCK_LIGHT}`
+        + `${piece(scene.longer, "b")} place=${pos(scene.pastAt)} placelevel=${STRIP_BLOCK_LIGHT}`
         + `${touch}${immediately()}`, TAKE_READ_TICKS);
       const watched = must(node, "luminel:watch stop").rows ?? [];
       const rows = replies.at(-1).rows;
