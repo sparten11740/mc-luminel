@@ -255,6 +255,8 @@ public final class PlayTestCommands {
                 ArgType.POSITION)
             .option("placelevel", "the light level of the block place sets, 0 to 15; " + PLACED_LEVEL + " unless given",
                 ArgType.NUMBER)
+            .option("placeto", "with place, the far corner of the light blocks it sets, from place to there; place's"
+                + " block alone unless given", ArgType.POSITION)
             .option("touch", "on, with add or move, first has the client level rebuild the blocks from <at> to <to> and"
                 + " tell of each as changed, its state kept, as a mod rewriting its run's states without changing the"
                 + " light they give; off unless given")
@@ -734,17 +736,21 @@ public final class PlayTestCommands {
     }
 
     /**
-     * Makes the block changes an add or move asks for before its light is placed, in the same call: a light block set
-     * where {@code place} says, the light blocks from {@code <at>} to {@code <to>} set to the level {@code relevel}
-     * says, and those blocks rebuilt and told of as changed, their states kept; answers the light.
+     * Makes the block changes an add or move asks for before its light is placed, in the same call: light blocks set
+     * from {@code place} to {@code placeto}, the light blocks from {@code <at>} to {@code <to>} set to the level
+     * {@code relevel} says, and those blocks rebuilt and told of as changed, their states kept; answers the light.
      */
     private static Light changingBlocks(CommandContext context, Args args, Light light) throws CommandException {
         ClientLevel level = Minecraft.getInstance().level;
         String place = args.option("place");
         if (place != null) {
             Position at = context.resolve(Position.parse(place));
-            level.setServerVerifiedBlockState(new BlockPos(at.blockX(), at.blockY(), at.blockZ()),
-                lightBlock((int) args.numberOption("placelevel", PLACED_LEVEL)), blockChange(args));
+            String placeTo = args.option("placeto");
+            Position to = placeTo == null ? at : context.resolve(Position.parse(placeTo));
+            BlockState placed = lightBlock((int) args.numberOption("placelevel", PLACED_LEVEL));
+            int flags = blockChange(args);
+            BlockPos.betweenClosed(at.blockX(), at.blockY(), at.blockZ(), to.blockX(), to.blockY(), to.blockZ())
+                .forEach(block -> level.setServerVerifiedBlockState(block, placed, flags));
         }
         if (args.option("relevel") != null) {
             BlockState relit = lightBlock((int) args.numberOption("relevel", PLACED_LEVEL));
