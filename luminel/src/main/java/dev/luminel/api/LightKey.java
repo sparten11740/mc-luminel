@@ -6,7 +6,7 @@ import java.util.Objects;
  * Where a light lies, as a key for {@link LightGroup#set(java.util.Map)}, {@link LightGroup#shownFor} and
  * {@link LightGroup#continued}: equal for lights of one kind lying alike to a 64th of a block, so groups working a
  * light's place out apart, from different corners or with its ends the other way round, key it alike. From
- * 0.1.0-alpha.24.
+ * 0.1.0-alpha.25.
  *
  * <p>A point keys by its place and facing, a segment by its two ends either way round and its facing, a spot by its
  * place alone, as a spot turns; colour, intensity, reach, cone and standing in are the light's value, not its key. A

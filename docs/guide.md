@@ -263,7 +263,7 @@ final class LuminelRun {
 
 ### Lights kept by place
 
-From 0.1.0-alpha.24 Luminel keys a light by where it lies, so groups passing lights between them need no key of
+From 0.1.0-alpha.25 Luminel keys a light by where it lies, so groups passing lights between them need no key of
 yours. In the run above, `run.setByPlace(lights)` takes a list in place of the map and keeps each light by
 `LightKey.at(light)`, and `run.shownFor(LightKey.at(light))` asks after it.
 

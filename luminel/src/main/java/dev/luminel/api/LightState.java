@@ -4,7 +4,7 @@ package dev.luminel.api;
  * How a light fared in the last frame drawn, for logs and checks ({@link LightGroup#whyFor}): drawn, or the first
  * reason it was not. A frame's lights are chosen after the mods' renderers run, so asked from one it is a frame behind
  * {@link LightGroup#shownFor}, which a fallback is drawn by. More may come in any minor version, so a switch over it
- * keeps a default. From 0.1.0-alpha.24.
+ * keeps a default. From 0.1.0-alpha.25.
  */
 public enum LightState {
     /** Chosen and shown, at the fade {@code shownFor} gives: fading in or whole. */

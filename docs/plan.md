@@ -143,7 +143,7 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   November), so the keys were not its cause.
 - **Lights kept by place** (30 November 2026, asked for by the consumer of lights kept by key, whose 55-line key
   class rounded a piece's ends to a 64th, put them least first and turned the light to match, and which reviewed the
-  design; 0.1.0-alpha.24): `LightKey.at(light)` is a light's kind, its point or two ends and its facing, rounded to
+  design; 0.1.0-alpha.25): `LightKey.at(light)` is a light's kind, its point or two ends and its facing, rounded to
   64ths of a block, for `set(Map)`, `shownFor`, `drawnFor` and `continued` like any key, and `setByPlace(list)` keys
   each light so. A segment's ends key least first by x, then y, then z of the rounded ends, a tie as given; a facing
   keys by its unit normal, which a light keeps already (`Shine.facing` divides by the length), so `facing(0, 2, 0)`
@@ -496,7 +496,7 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   off until asked and never saved; and the debug screen has a line. All of it reads what the registry and the last
   frame's choice keep already (`lights.Inspection`), between frames, so the frame pays three assignments for it.
 - **Why a light fared as it did, by key** (30 November 2026, the same consumer, which read hand-overs' reasons from
-  pixel traces; 0.1.0-alpha.24): `group.whyFor(key)` gives a `LightState`, how the light fared in the last frame
+  pixel traces; 0.1.0-alpha.25): `group.whyFor(key)` gives a `LightState`, how the light fared in the last frame
   drawn: drawn, new, waiting for its shadow, past the cap, not drawable, waiting under its key, the group's level left,
   or none. Each of the debugging commands' reasons (`LightReason`, renamed from `LightState`) is one of them, read from
   what the frame keeps already; a light placed since the last frame is told by a frame count stamped on it as placed
@@ -568,8 +568,8 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   with `LightEngine`'s keyed calls and `GroupSettings.shareKeys`, and the kit's `keyedLights`, `shownFor` and
   `Settings.shareKeys`, section 3). 0.1.0-alpha.24 names the batches of quads by when they are drawn
   (`LitFrame.beforeTranslucents` and the others, and the kit's corner readers alike), the old names deprecated
-  (section 3), and the kit's `start()` drops the drawings after the lights (below); it adds lights kept by place
-  (`LightKey`, `LightGroup.setByPlace`) and why a light fared as it did (`LightGroup.whyFor`, `LightState`, with
+  (section 3), and the kit's `start()` drops the drawings after the lights (below). 0.1.0-alpha.25 adds lights kept by
+  place (`LightKey`, `LightGroup.setByPlace`) and why a light fared as it did (`LightGroup.whyFor`, `LightState`, with
   `LightEngine.whyFor` and the kit's `whyFor`), section 3.
 - A compatibility gate (decided 15 November 2026): `luminel-api/api/luminel-api.api` holds the API's public and
   protected signatures, read from the compiled classes by the toolchain's javap with constants' values, a sealed

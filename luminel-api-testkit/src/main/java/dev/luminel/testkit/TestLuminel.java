@@ -207,7 +207,7 @@ public final class TestLuminel {
     /**
      * Has the group's light for that key, as its {@code set} by key keeps it, fare in that state as {@code whyFor}
      * reads it, until it is taken away; otherwise the kit answers {@code DRAWN} where it is shown, {@code NEW} where it
-     * shows at 0, {@code NOT_DRAWABLE} where the status draws it not. From 0.1.0-alpha.24.
+     * shows at 0, {@code NOT_DRAWABLE} where the status draws it not. From 0.1.0-alpha.25.
      */
     public TestLuminel whyFor(LightGroup group, Object key, LightState state) {
         KeptGroup kept = groups.get(Objects.requireNonNull(group, "group"));

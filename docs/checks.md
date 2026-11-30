@@ -5356,7 +5356,7 @@ cost more or less; Fabric and 26.x, timed or played; the consumer's own scenes.
 
 A consumer's runs keyed each piece by its ends, rounded to a 64th, put least first, the light turned to match. Luminel
 now keys a light by where it lies (`LightKey`, `setByPlace`), and keeps a segment set the other way round the way it
-lay, its colours with its ends (docs/plan.md 3, lights kept by place, 0.1.0-alpha.24).
+lay, its colours with its ends (docs/plan.md 3, lights kept by place, 0.1.0-alpha.25).
 
 `stand-in-keyed` passes its strip by place too: four passes, the second group giving the strip's ends from its far
 corner, the other way round and some coordinates apart in their last bits (`-10.000000000000002`,

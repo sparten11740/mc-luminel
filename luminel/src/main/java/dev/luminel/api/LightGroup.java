@@ -140,7 +140,7 @@ public final class LightGroup {
      * each group worked its place out. Lights lying alike are told apart by their order among themselves, the first
      * keyed by {@code LightKey.at}, and logged once for the group, as two lights at one place light it twice. It costs
      * what {@code set(Map)} costs, and a key the first time a light is given. A null list or light is refused, changing
-     * nothing. From 0.1.0-alpha.24.
+     * nothing. From 0.1.0-alpha.25.
      */
     public void setByPlace(List<? extends Light> lights) {
         Objects.requireNonNull(lights, "lights");
@@ -263,7 +263,7 @@ public final class LightGroup {
     /**
      * How the group's light for that key fared in the last frame drawn ({@link LightState}), for logs and checks: a
      * fallback is drawn by {@link #shownFor}, never by this. Asked before the group's first light, it hands Luminel the
-     * settings given, as {@code shownFor} does. From 0.1.0-alpha.24.
+     * settings given, as {@code shownFor} does. From 0.1.0-alpha.25.
      */
     public LightState whyFor(Object key) {
         Objects.requireNonNull(key, "key");
@@ -359,7 +359,7 @@ public final class LightGroup {
      * the group may continue theirs, as {@link #set(Map)} says, so a light passed from one to another in a tick keeps
      * its fade, stand-in blocks and shadow; a light passes only between groups alike in shadows and in following a pose
      * or not, and by place ({@link LightKey}) only under the same pose object, as a place on one moving thing is not
-     * one on another (from 0.1.0-alpha.24): a key of the mod's own naming the thing, such as
+     * one on another (from 0.1.0-alpha.25): a key of the mod's own naming the thing, such as
      * {@code record Aboard(UUID thing, LightKey at)}, passes lights between poses. Off by default, so groups giving the
      * same keys apart never trade lights. From 0.1.0-alpha.23.
      */
