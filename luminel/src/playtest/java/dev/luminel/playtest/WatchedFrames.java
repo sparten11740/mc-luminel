@@ -17,7 +17,7 @@ import net.minecraft.client.Minecraft;
  * Blockpilot's {@code pixels} reads only the last frame before a tick.
  */
 final class WatchedFrames implements LuminelClient.FrameWatcher {
-    /** How near the place watched a light's first end must lie to be the light watched, in blocks. */
+    /** How near the place watched a light's end must lie to be the light watched, in blocks. */
     private static final double NEAR = 0.5;
     /** The most frames recorded, ten seconds at 60 frames a second. */
     private static final int MOST_FRAMES = 600;
@@ -40,7 +40,8 @@ final class WatchedFrames implements LuminelClient.FrameWatcher {
     private final List<Fields> frames = new ArrayList<>();
 
     /**
-     * Watches the light whose first end lies at that place, in world blocks, whether the backend showed it, what the
+     * Watches the light whose first end lies at that place, in world blocks, or else one whose second end does, the
+     * colour it is handed there, whether the backend showed it, what the
      * game light's textures held as the frame before was drawn, the shader it was drawn by, what waited for the
      * terrain then, how far the light has taken its blocks over and how many frames the pass has been drawn in.
      */
@@ -63,15 +64,25 @@ final class WatchedFrames implements LuminelClient.FrameWatcher {
         if (frames.size() >= MOST_FRAMES) {
             return;
         }
-        for (DrawnLight light : lights) {
-            if (Math.abs(light.x1() - x) < NEAR && Math.abs(light.y1() - y) < NEAR && Math.abs(light.z1() - z) < NEAR) {
-                frames.add(describe(partialTick, light).put("showed", showed.test(light)).put("grids", grids.get())
-                    .put("shader", shader.get()).put("waiting", waiting.get())
-                    .put("taken", takenOver.applyAsDouble(light)).put("lit", lit.getAsLong())
-                    .put("lights", lights.size()));
-                return;
-            }
+        DrawnLight watched = lights.stream().filter(light -> near(light.x1(), light.y1(), light.z1())).findFirst()
+            .orElse(null);
+        boolean first = watched != null;
+        if (!first) {
+            watched = lights.stream().filter(light -> near(light.x2(), light.y2(), light.z2())).findFirst()
+                .orElse(null);
         }
+        if (watched != null) {
+            frames.add(describe(partialTick, watched).put("at_colour", String.format("%06x", first ? watched.colour()
+                : watched.endColour())).put("showed", showed.test(watched)).put("grids", grids.get())
+                .put("shader", shader.get()).put("waiting", waiting.get())
+                .put("taken", takenOver.applyAsDouble(watched)).put("lit", lit.getAsLong())
+                .put("lights", lights.size()));
+        }
+    }
+
+    /** Whether a place lies within {@link #NEAR} of the place watched along each axis. */
+    private boolean near(double atX, double atY, double atZ) {
+        return Math.abs(atX - x) < NEAR && Math.abs(atY - y) < NEAR && Math.abs(atZ - z) < NEAR;
     }
 
     /** A row for each frame recorded, oldest first. */

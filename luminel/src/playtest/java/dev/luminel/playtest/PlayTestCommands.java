@@ -571,7 +571,8 @@ public final class PlayTestCommands {
             .form(form -> form.keyword("op", "start").arg("at", ArgType.POSITION))
             .form(form -> form.keyword("op", "stop"))
             .help("from the next frame records, frame by frame, the colours, intensity and fade the light whose first"
-                + " end lies at <at> is handed to the backend with, how many blocks it is handed standing in for,"
+                + " end lies at <at>, or else whose second end does, is handed to the backend with, the colour at <at>"
+                + " (at_colour), how many blocks it is handed standing in for,"
                 + " whether the backend showed it in the frame before rather than holding it back, the client tick"
                 + " and partial tick the frame falls at, and how many sections of the window round the camera the game"
                 + " light's textures held as read as the frame before was drawn, the first's and the second's, and"

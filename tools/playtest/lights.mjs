@@ -1,5 +1,5 @@
-// The checks of a light's life on the picture: moved, faded, crossed with a mod's glow, eased between ticks, and the
-// shapes of segment and spot lights.
+// The checks of a light's life on the picture: moved, faded, crossed with a mod's glow, eased between ticks, a segment
+// set the other way round, and the shapes of segment and spot lights.
 import { must, send } from "../blockpilot.mjs";
 import {
   addLight, change, EASED_WITHIN, FADE_BETWEEN, FADE_GONE_BY, FADE_SAMPLES, layPad, LIGHT_HEIGHT, LIT, onPad, over,
@@ -27,6 +27,14 @@ const SMOOTH_SPREAD = 3;
 // Its light's two colours, pure red and pure blue, so that a frame's blue share is how far it was eased.
 const SMOOTH_RED = "ff0000";
 const SMOOTH_BLUE = "0000ff";
+// The segment set the other way round: its half length along x, height over the pad and reach, the rounds, how long
+// each set is watched, and the fewest frames a round must record.
+const TURNED_HALF = 2;
+const TURNED_HEIGHT = 0.5;
+const TURNED_REACH = 3;
+const TURNED_ROUNDS = 4;
+const TURNED_WATCH = "10t";
+const TURNED_LEAST_FRAMES = 10;
 // A segment light's half length, height over the pad and reach, too short for a point at its middle to reach the pad
 // under its ends; and how far past its end and beside its middle its control spots lie, in blocks.
 const SEGMENT_HALF = 3;
@@ -175,6 +183,39 @@ function checkSmooth(node, start) {
 }
 
 /**
+ * A segment whose colour runs from red to blue, set again the other way round in its smooth group, its colours with
+ * its ends, as two owners giving a strip from different corners do, four times: every frame luminel:watch records from
+ * each set hands the backend red at the strip's west end. Eased from the colour of the end each had been, the colours
+ * swap along it at once and ease back over the next tick, the west end handed blue first. Read by what is handed, as
+ * the pad by its red and its blue end reads nearly alike in luma, and a sample a tick comes late in the easing tick.
+ */
+function checkSegmentTurned(node, start) {
+  const centre = layPad(node, start);
+  const west = over(onPad(centre, -TURNED_HALF, 0), TURNED_HEIGHT);
+  const east = over(onPad(centre, TURNED_HALF, 0), TURNED_HEIGHT);
+  const strip = (from, to, colour, end) => `luminel:light add turned ${pos(from)} ${pos(to)} colour=${colour} `
+    + `endcolour=${end} reach=${TURNED_REACH}`;
+  try {
+    must(node, `luminel:smooth on; ${strip(west, east, SMOOTH_RED, SMOOTH_BLUE)}; wait ${SETTLE}`);
+    const rounds = [];
+    for (let round = 0; round < TURNED_ROUNDS; round++) {
+      const turn = round % 2 === 0 ? strip(east, west, SMOOTH_BLUE, SMOOTH_RED)
+        : strip(west, east, SMOOTH_RED, SMOOTH_BLUE);
+      const rows = must(node, `luminel:watch start ${pos(west)}; wait ${round + 1}t; ${turn}; wait ${TURNED_WATCH}; `
+        + "luminel:watch stop").rows ?? [];
+      rounds.push({ frames: rows.length, wrong: rows.filter((row) => row.at_colour !== SMOOTH_RED)
+        .map((row) => `${row.at_colour}@${Number(row.partial).toFixed(2)}`) });
+    }
+    expect(rounds.every((round) => round.frames >= TURNED_LEAST_FRAMES && round.wrong.length === 0), "a segment"
+      + " whose colour runs, set again the other way round in a smooth group, keeps each end's colour, frame by frame",
+    rounds.map((round) => `${round.wrong.length} of ${round.frames} frames handed the west end another colour than`
+      + ` ${SMOOTH_RED}${round.wrong.length ? `: ${round.wrong.slice(0, 8).join(" ")}` : ""}`).join("; "));
+  } finally {
+    send(node, "?luminel:light remove turned");
+  }
+}
+
+/**
  * Sets the smooth check's light to a colour so many ticks after watching starts and watches the frames handed to the
  * backend: those part-way, and whether it held as easing has it (each part-way frame as far on as its partial tick,
  * none further back than the one before, the last at the colour set).
@@ -236,6 +277,9 @@ export const CHECKS = [
       + "nearer of two covers the farther" },
   { name: "smooth", needs: ["drawing"], run: checkSmooth,
     about: "a light recoloured is eased over the tick, frame by frame, unless its group is not smooth" },
+  { name: "segment-turned", needs: ["drawing"], run: checkSegmentTurned,
+    about: "a segment whose colour runs, set again the other way round in a smooth group, keeps each end's colour,"
+      + " frame by frame, with no sweep along it" },
   { name: "segment", needs: ["drawing", "own-shading"], run: checkSegment,
     about: "a segment light lights a band along its whole length" },
   { name: "spot", needs: ["drawing", "spot-lights"], run: checkSpot,
