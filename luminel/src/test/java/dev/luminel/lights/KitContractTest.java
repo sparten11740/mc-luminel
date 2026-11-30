@@ -11,6 +11,7 @@ import dev.luminel.api.LightEngine;
 import dev.luminel.api.LightEngine.GroupSettings;
 import dev.luminel.api.LightGroup;
 import dev.luminel.api.LightHandle;
+import dev.luminel.api.LightKey;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightPriority;
 import dev.luminel.api.LightStatus;
@@ -217,6 +218,25 @@ class KitContractTest {
         kit.reset();
         right.set(Map.of("a", light(12)));
         frameAndCompare("the level left, nothing waits");
+    }
+
+    @Test
+    void lightsKeptByPlacePassBetweenGroupsFollowingPosesOnlyUnderTheSamePoseInBoth() {
+        PoseSource pose = (partialTick, localToWorld) -> true;
+        LightGroup first = compared(owner.group().shareKeys(true).follow(pose));
+        LightGroup same = compared(owner.group().shareKeys(true).follow(pose));
+        LightGroup other = compared(owner.group().shareKeys(true).follow((partialTick, localToWorld) -> true));
+        LightGroup unposed = compared(owner.group().shareKeys(true));
+        first.setByPlace(List.of(light(1), light(2)));
+        tickAndCompare(FADE_TICKS, "lit by place under a pose");
+        first.setByPlace(List.of());
+        other.setByPlace(List.of(light(1)));
+        unposed.set(Map.of("a", light(3)));
+        frameAndCompare("1 set by place under another pose, lit anew");
+        assertFalse(BOTH.continued(other, LightKey.at(light(1))));
+        same.setByPlace(List.of(light(1), light(2)));
+        frameAndCompare("1 and 2 continued under the same pose");
+        assertTrue(BOTH.continued(same, LightKey.at(light(2))));
     }
 
     /** Has the client enter that level, for both. */

@@ -468,7 +468,7 @@ public final class TestLuminel {
     private Placed placedByKey(KeptGroup kept, Object key, Light light, int set) {
         Map<Object, Placed> scope = scope(kept);
         Placed placed = scope.get(key);
-        if (placed != null && kept.alike(placed.group)) {
+        if (placed != null && kept.alike(placed.group, key)) {
             scope.remove(key);
             placed.waitingIn = null;
             if (kept.empty()) {

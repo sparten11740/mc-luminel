@@ -3,6 +3,7 @@ package dev.luminel.lights;
 import dev.luminel.Luminel;
 import dev.luminel.api.LightEngine.GroupSettings;
 import dev.luminel.api.LightGroup;
+import dev.luminel.api.LightKey;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightPriority;
 import dev.luminel.api.PoseSource;
@@ -138,9 +139,13 @@ final class Group {
         }
     }
 
-    /** Whether a light of the other group may pass to this one by key: alike in shadows and in following a pose. */
-    boolean alike(Group other) {
-        return shadows == other.shadows && followsPose() == other.followsPose();
+    /**
+     * Whether a light of the other group may pass to this one by that key: alike in shadows and in following a pose or
+     * not, and by a place ({@link LightKey}) only under the same pose, as one moving thing's place is not another's.
+     */
+    boolean alike(Group other, Object key) {
+        return shadows == other.shadows && followsPose() == other.followsPose()
+            && (!(key instanceof LightKey) || givenPose() == other.givenPose());
     }
 
     /** Has the group's lights follow the pose given, or stay in world coordinates for null. */

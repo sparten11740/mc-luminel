@@ -3,6 +3,7 @@ package dev.luminel.testkit;
 import dev.luminel.api.Light;
 import dev.luminel.api.LightEngine.GroupSettings;
 import dev.luminel.api.LightHandle;
+import dev.luminel.api.LightKey;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightPriority;
 import dev.luminel.api.PoseSource;
@@ -113,9 +114,13 @@ final class KeptGroup {
         return byKey.isEmpty() && index >= 0 && index < lights.size() ? lights.get(index) : null;
     }
 
-    /** Whether a light of the other group may pass to this one by key: alike in shadows and in following a pose. */
-    boolean alike(KeptGroup other) {
-        return shadows == other.shadows && (pose == null) == (other.pose == null);
+    /**
+     * Whether a light of the other group may pass to this one by that key: alike in shadows and in following a pose or
+     * not, and by a place ({@link LightKey}) only under the same pose.
+     */
+    boolean alike(KeptGroup other, Object key) {
+        return shadows == other.shadows && (pose == null) == (other.pose == null)
+            && (!(key instanceof LightKey) || pose == other.pose);
     }
 
     /** Takes the settings given, keeping those they do not give. */

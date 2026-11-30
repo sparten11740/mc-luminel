@@ -275,7 +275,8 @@ public final class LightGroup {
      * Has the group's lights move with the pose, asked each frame, their positions and facings in its coordinates;
      * null puts them back in world coordinates. Lights aboard one of Sable's ships need no pose ({@link Light}); a
      * group following one is placed by the pose alone, though lights it gives in a ship's plot coordinates still lie
-     * aboard that ship, shadowed by its blocks.
+     * aboard that ship, shadowed by its blocks. Groups sharing keys pass lights kept by place ({@link LightKey}) only
+     * under the same pose object, so give the groups of one moving thing one pose.
      */
     public LightGroup follow(PoseSource pose) {
         return give(GroupSettings.NONE.follow(pose));
@@ -320,7 +321,10 @@ public final class LightGroup {
      * Sets whether lights the group takes away by key may be continued by the owner's other groups sharing keys, and
      * the group may continue theirs, as {@link #set(Map)} says, so a light passed from one to another in a tick keeps
      * its fade, stand-in blocks and shadow; a light passes only between groups alike in shadows and in following a pose
-     * or not. Off by default, so groups giving the same keys apart never trade lights. From 0.1.0-alpha.23.
+     * or not, and by place ({@link LightKey}) only under the same pose object, as a place on one moving thing is not
+     * one on another (from 0.1.0-alpha.24): a key of the mod's own naming the thing, such as
+     * {@code record Aboard(UUID thing, LightKey at)}, passes lights between poses. Off by default, so groups giving the
+     * same keys apart never trade lights. From 0.1.0-alpha.23.
      */
     public LightGroup shareKeys(boolean on) {
         return give(GroupSettings.NONE.shareKeys(on));

@@ -274,7 +274,7 @@ public final class LightRegistry implements LightEngine {
         Tally tally = tally(group.owner);
         Map<Object, PlacedLight> scope = group.sharesKeys ? tally.waiting : group.waiting;
         PlacedLight placed = scope.get(key);
-        if (placed == null || !group.alike(placed.group) || tally.placed.size() >= MOST_KEPT_PER_OWNER) {
+        if (placed == null || !group.alike(placed.group, key) || tally.placed.size() >= MOST_KEPT_PER_OWNER) {
             return null;
         }
         scope.remove(key);
@@ -407,7 +407,7 @@ public final class LightRegistry implements LightEngine {
         PlacedLight placed = kept == null ? null : kept.byKey.get(key);
         if (placed == null && kept != null) {
             placed = (kept.sharesKeys ? tally(kept.owner).waiting : kept.waiting).get(key);
-            return placed != null && kept.alike(placed.group) ? placed.fadingThisFrame(fadeStepToNow()) : 0F;
+            return placed != null && kept.alike(placed.group, key) ? placed.fadingThisFrame(fadeStepToNow()) : 0F;
         }
         return placed == null ? 0F : placed.shownThisFrame(fadeStepToNow());
     }

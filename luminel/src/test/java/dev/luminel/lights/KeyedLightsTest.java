@@ -16,6 +16,7 @@ import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightPriority;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
+import dev.luminel.api.PoseSource;
 import dev.luminel.api.SegmentLight;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -27,10 +28,11 @@ import org.junit.jupiter.api.Test;
 /**
  * Lights kept by key: a key given again keeps its light whatever the map's order; a light taken away waits under its
  * key, through any number of ticks until the next frame, for a set of the key in its group or, where both share keys,
- * in another of the owner's groups alike in shadows and pose, to continue it with its fade and stand-in blocks; a light
- * another group holds is never taken; a group sharing keys sees the fade of a light waiting under a key it holds none
- * for, at the fade the frame will draw; a light the take-over at the frame drops waits no longer; a light let go while
- * resting stands in for none; one passed on takes its new group's priority, easing and pose; a take counts against the
+ * in another of the owner's groups alike in shadows and pose, to continue it with its fade and stand-in blocks, by
+ * place as well from other corners and the other way round; a light another group holds is never taken; a group
+ * sharing keys sees the fade of a light waiting under a key it holds none for, at the fade the frame will draw; a light
+ * the take-over at the frame drops waits no longer; a light let go while resting stands in for none; one passed on
+ * takes its new group's priority, easing and pose, by place only under the same pose; a take counts against the
  * owner's most kept and a light waiting does not; groups sharing no keys never pass lights; and leaving the level
  * leaves none waiting.
  */
@@ -317,9 +319,29 @@ class KeyedLightsTest {
         assertEquals(3, passed.x1());
         first.set(Map.of());
         second.set(Map.of(KEY, lamp));
-        assertTrue(second.continued(KEY));
+        assertTrue(second.continued(KEY), "a key of the mod's own may name the thing it lies on");
         TestEngine.tickAndFrame(registry, ROOMY);
         assertEquals(5, passed.x1(), "placed by the pose of the group holding it");
+    }
+
+    @Test
+    void aLightKeptByPlacePassesBetweenGroupsFollowingPosesOnlyUnderTheSamePose() {
+        PoseSource twoEast = KeyedLightsTest::twoEast;
+        LightGroup first = owner.group().shareKeys(true).follow(twoEast);
+        LightGroup same = owner.group().shareKeys(true).follow(twoEast);
+        LightGroup other = owner.group().shareKeys(true).follow(KeyedLightsTest::fourEast);
+        Light lamp = PointLight.at(1, 0, 0);
+        first.setByPlace(List.of(lamp));
+        settle();
+        PlacedLight passed = registry.recordOf(first).lights.get(0);
+        first.setByPlace(List.of());
+        assertEquals(0F, other.shownFor(LightKey.at(lamp)), "not another pose's to continue");
+        other.setByPlace(List.of(lamp));
+        assertFalse(other.continued(LightKey.at(lamp)), "another thing's place: its own light, never one jumping");
+        assertNotSame(passed, registry.recordOf(other).lights.get(0));
+        same.setByPlace(List.of(lamp));
+        assertTrue(same.continued(LightKey.at(lamp)), "the same pose object");
+        assertSame(passed, registry.recordOf(same).lights.get(0));
     }
 
     @Test
