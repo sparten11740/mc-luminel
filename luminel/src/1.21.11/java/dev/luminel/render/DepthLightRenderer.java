@@ -499,7 +499,7 @@ public final class DepthLightRenderer implements DepthGpu {
      * reads the scene and writes none of it, then put together into the target's colour, the one draw writing it.
      */
     @Override
-    public boolean draw(Frame frame, Pass pass) {
+    public Drawn draw(Frame frame, Pass pass) {
         barrierIfInPlace();
         halfView = null;
         if (pass.half() && !halfRefused) {
@@ -510,7 +510,7 @@ public final class DepthLightRenderer implements DepthGpu {
         }
         //? if <26.1
         drawItems(frame, pass);
-        return halfView != null;
+        return new Drawn(halfView != null, pass.split());
     }
 
     /**

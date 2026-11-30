@@ -359,7 +359,7 @@ public final class DepthLightRenderer implements DepthGpu {
      * the once variant, unless that has not loaded, and the rest by its own shader past their marks.
      */
     @Override
-    public boolean draw(Frame frame, Pass pass) {
+    public Drawn draw(Frame frame, Pass pass) {
         DepthGpu.Shading shading = LightShaders.firstPass(pass.shading(), DepthGpu.VolumeRead.PLAIN) != null
             ? pass.shading() : DepthGpu.Shading.PLAIN;
         boolean split = pass.split() && shading.once() != shading
@@ -375,7 +375,7 @@ public final class DepthLightRenderer implements DepthGpu {
             LightShaders.half(shading, pass.reads(), DepthGpu.HalfStep.FILL)) : null;
         if (half != null && half.loaded() && halfTargetComplete(frame.target()) && marksComplete(frame.target())) {
             drawHalf(frame.target(), pass, half, standIn);
-            return true;
+            return new Drawn(true, half.keptNear() != null);
         }
         ShaderInstance shader = LightShaders.firstPass(shading, pass.reads());
         ShaderInstance near = split ? LightShaders.firstPass(shading.once(), pass.reads()) : null;
@@ -390,7 +390,7 @@ public final class DepthLightRenderer implements DepthGpu {
         readSurfaces(shader, pass, standIn);
         draw(frame.target(), pass, shader, marked ? markFramebuffer : lightTarget, written);
         shader.setSampler(ShaderContract.SCENE_SAMPLER, 0);
-        return false;
+        return new Drawn(false, marked);
     }
 
     /** Gives a first-pass shader what it reads a surface's colour by, and the stand-in shader the second grid. */

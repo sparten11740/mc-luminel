@@ -76,7 +76,7 @@ class SceneReadTest {
         assertEquals(lights.indexOf("gpu.draw("), lights.indexOf("gpu.", readied + 1),
             "nothing reaches the GPU between readying the scene and drawing the pass");
         String renderer = Files.readString(sources().resolve("1.21.1/java/dev/luminel/render/DepthLightRenderer.java"));
-        String firstPass = body(renderer, "public boolean draw(Frame frame, Pass pass) {");
+        String firstPass = body(renderer, "public Drawn draw(Frame frame, Pass pass) {");
         String ready = body(renderer, "public boolean ready(Frame frame) {");
         String surfaces = body(renderer, "private void readSurfaces(");
         String half = body(renderer, "private void drawHalf(");
@@ -121,7 +121,7 @@ class SceneReadTest {
             "at half the resolution the kept pixels, which write no scene, come before the draws writing it, those near"
                 + " the camera first in a frame split by distance");
         String newer = Files.readString(sources().resolve("1.21.11/java/dev/luminel/render/DepthLightRenderer.java"));
-        String newerFirstPass = body(newer, "public boolean draw(Frame frame, Pass pass) {");
+        String newerFirstPass = body(newer, "public Drawn draw(Frame frame, Pass pass) {");
         String drawFirstPass = body(newer, "private void drawFirstPass(Frame frame, Pass pass) {");
         assertEquals(1 + count(drawFirstPass, "barrierIfInPlace();"), count(newer, "barrierIfInPlace();"),
             "1.21.11 runs the barrier before its first pass alone");

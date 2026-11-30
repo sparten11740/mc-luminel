@@ -160,7 +160,7 @@ public final class DepthLights implements Backend {
     private boolean texelsShared = true;
     /** How a stand-in frame works a pixel's surface out: as players have it, or as a play test holds it. */
     private SurfaceWork surfaceWork = SurfaceWork.ONCE;
-    /** The shader the frame last lit was drawn by, and whether split by distance, for the status; null before any. */
+    /** The shader the frame last lit was drawn by, null before any, and whether it drew split, for the status. */
     private DepthGpu.Shading lastShading;
     private boolean lastSplit;
     /** How many frames the pass was drawn in, for the play tests' watch. */
@@ -294,14 +294,15 @@ public final class DepthLights implements Backend {
         DepthGpu.Texture without = withoutFor(taken);
         lastShading = without != null ? standInShading(taken, alike)
             : moonYields ? DepthGpu.Shading.SKY_YIELD : DepthGpu.Shading.PLAIN;
-        lastSplit = without != null && split;
         litFrames++;
         boolean half = halfResolution.at(frame.target().width, frame.target().height);
         DepthGpu.Pass pass = new DepthGpu.Pass(volumeTexture, tileTexture, gameLightTexture, without, surfaceTexture,
-            paletteTexture, volumes.read(), lastShading, lastSplit, half);
+            paletteTexture, volumes.read(), lastShading, without != null && split, half);
         gpu.clock().begin();
         gpu.readyScene(frame);
-        drewHalf = gpu.draw(frame, pass);
+        DepthGpu.Drawn drawn = gpu.draw(frame, pass);
+        drewHalf = drawn.half();
+        lastSplit = drawn.split();
         shadings.count(lastShading, drewHalf, lastSplit);
         awaitTranslucents(frame, taken);
         gpu.clock().end();

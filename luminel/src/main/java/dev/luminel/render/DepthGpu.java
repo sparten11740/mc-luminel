@@ -167,9 +167,14 @@ public interface DepthGpu {
 
     /**
      * Draws the lights' quad into the target's colour, from the blocks written and the textures given; at half the
-     * resolution where the pass asks and the shaders for it have loaded, saying whether it did.
+     * resolution, and split by distance, where the pass asks and the shaders and targets for it are there, saying how
+     * it drew.
      */
-    boolean draw(Frame frame, Pass pass);
+    Drawn draw(Frame frame, Pass pass);
+
+    /** How a first pass was drawn: at half the resolution or not, split by distance or not. */
+    record Drawn(boolean half, boolean split) {
+    }
 
     /**
      * Draws mods' quads over the lit picture, {@code quads} of them, each four corners of 16 bytes as
