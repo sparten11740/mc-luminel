@@ -5259,3 +5259,84 @@ reproduced, so left as it is; a round amiss now names each such frame's lights a
 
 Not measured: the per-light variant's cost on 1.21.1 or 26.x; the paint on 1.21.1 or 26.x; a pixel past 40 blocks lit
 by lights in different light, which the paint did not cover.
+
+## A frame split by distance, its near pixels drawn once, 30 Nov 2026
+
+A consumer counted its scenes' frames by shader: a lit house seen from 30 blocks or more drew all of them by the
+per-light variant, its haze scene 54%. Far lights in other light whose boxes meet send the whole frame there, its near
+pixels too, though a light's own light changes a surface only past 40 blocks and aboard a ship (docs/plan.md 5, "A frame
+whose far lights keep it per light draws its near pixels once").
+
+What it could save, first: three scenes lit near with a far site in view, two points of reach 8 some 50 blocks ahead,
+one over a light block of level 15 and one 3,3 blocks off it in 9, so players' frames all take the per-light variant:
+the strip room from inside (roomfar), the hall from its south end (hallfar) and the floor at reach 6 less two strips
+seen across from its south edge 2.5 up (floorfar). Every frame held to the per-light variant (`luminel:surfaces each`)
+against the once variant over the whole frame (a measurement build's `whole`, wrong past 40 blocks but as dear), in one
+client each node, each placed afresh, 32 s untimed, the status, 22 s timed, the status again, at the dev window (1708 by
+960) each, once, once, each and at 3400 by 1964, where half the resolution is drawn, once, each, each, once; this Mac's
+OpenGL, vsync off, `maxFps` 260, the client alone behind the shared lock, the load average 3 to 7. The pass, ms:
+
+| 1.21.11 NeoForge | per light | once | against | 3400 by 1964, per light | once | against |
+|---|---|---|---|---|---|---|
+| roomfar | 5.29, 5.31 | 4.68, 4.71 | 0.89 | 7.25, 7.26 | 6.63, 6.57 | 0.91 |
+| hallfar | 5.91, 5.90 | 5.26, 5.26 | 0.89 | 7.96, 7.97 | 7.33, 7.35 | 0.92 |
+| floorfar | 4.90, 4.82 | 4.30, 4.18 | 0.87 | 5.98, 5.98 | 5.50, 5.41 | 0.91 |
+
+| 1.21.1 NeoForge with Sable | per light | once | against | 3400 by 1964, per light | once | against |
+|---|---|---|---|---|---|---|
+| roomfar | 5.09, 5.08 | 4.58, 4.58 | 0.90 | 7.02, 7.00 | 6.83, 6.87 | 0.98 |
+| hallfar | 5.82, 5.79 | 5.25, 5.24 | 0.90 | 7.75, 7.74 | 7.65, 7.65 | 0.99 |
+| floorfar | 4.86, 4.76 | 4.27, 4.28 | 0.89 | 5.93, 5.94 | 5.85, 5.79 | 0.98 |
+
+So 0.5 to 0.65 ms at the dev window on both nodes, and at 3400 by 1964 0.52 to 0.65 on 1.21.11 and 0.10 to 0.16 on
+1.21.1, before what marking the near pixels and a second draw would cost.
+
+The split, timed the same way in one client of the branch (on a6b49960, before its rebase), players' frames (split)
+against every frame per light, which is how origin/main draws these scenes; and a scene alike, drawn once throughout
+either way, by the branch's depth_lights.glsl against origin/main's, loaded in turn (`luminel:packs reload`), branch,
+main, main, branch at the dev window and the reverse at 3400 by 1964, the load average 2 to 6:
+
+| 1.21.11 NeoForge | per light | split | against | 3400 by 1964, per light | split | against |
+|---|---|---|---|---|---|---|
+| roomfar | 5.27, 5.30 | 4.51, 4.51 | 0.85 | 7.14, 7.16 | 6.46, 6.48 | 0.90 |
+| hallfar | 5.93, 5.94 | 5.30, 5.27 | 0.89 | 7.93, 7.92 | 7.26, 7.28 | 0.92 |
+| floorfar | 4.92, 4.80 | 4.13, 4.16 | 0.85 | 5.91, 5.89 | 5.41, 5.35 | 0.91 |
+| room, alike: main against branch | 4.72, 4.64 | 4.61, 4.57 | 0.98 | 6.65, 6.61 | 6.46, 6.44 | 0.97 |
+
+| 1.21.1 NeoForge with Sable | per light | split | against | 3400 by 1964, per light | split | against |
+|---|---|---|---|---|---|---|
+| roomfar | 5.13, 5.14 | 4.35, 4.34 | 0.85 | 7.01, 6.99 | 6.71, 6.72 | 0.96 |
+| hallfar | 5.86, 5.86 | 5.03, 5.03 | 0.86 | 7.79, 7.75 | 7.62, 7.63 | 0.98 |
+| floorfar | 4.90, 4.81 | 4.10, 4.09 | 0.84 | 5.95, 6.10 | 5.76, 5.74 | 0.95 |
+| room, alike: main against branch | 4.58, 4.59 | 4.43, 4.43 | 0.97 | 7.09, 6.83 | 6.67, 6.68 | 0.96 |
+
+1.21.1's floorfar and room at 3400 by 1964 were timed again in a client of their own: in the first a load of 19 came on
+at its second floorfar reading, putting every reading after it 0.3 to 0.9 ms up.
+
+The split keeps all of what the first readings found and costs nothing measured for its marks: 0.65 to 0.78 ms off at
+the dev window on 1.21.11 and 0.77 to 0.83 on 1.21.1; 0.52 to 0.68 at 3400 by 1964 on 1.21.11 and 0.15 to 0.29 on
+1.21.1. A frame alike, drawn once throughout as before, took 0.96 to 0.98 of origin/main's pass by the branch's shader,
+on both nodes at both windows, though its once variant now writes the depth of its marks and asks each pixel's distance;
+why it is quicker is not known, and it is part of what the split saves over the first readings.
+
+Picture: `surfaces` gains a far patch under the moon, 42 to 50 blocks off, lit by two points hanging in light of level
+15 and 11 whose reach meets, beside the pad lit near, the game paused so the patch's game light holds still. 1.21.11
+NeoForge: drawn split against every frame per light, none of the still pixels apart at full or half the resolution;
+drawn by the once variant throughout, 357 to 376 apart by up to 6. With the shader's radius moved from 39 to 44 blocks,
+loaded again in the same client, the split reads 34 pixels apart at full and 14 at half, by 1; at 60, 376 and 377 by up
+to 6. 1.21.1 NeoForge with Sable, its Veil writing every shader again: none apart split, 370 apart by up to 4 once
+throughout; at 44 blocks 32 and 10 apart by 1, at 60 353 and 368 by up to 3.
+
+Played on the branch, 1.21.11 NeoForge: `surfaces`, `stand-in`, `stand-in-fade`, `stand-in-handover`, `stand-in-relit`,
+`dim-room`, `own-glow`, `hall`, `gradient-stands-in`, `wall-gradient`, `moon-gate`, `sky-path`, `z-bins`, `texels`,
+`glass-stand-in`, `translucent-half`, `colours`, `strip-room` and `quiet`: every one held. In the two runs with the
+radius moved, the reading of the strip fading in under the moon took its frame after the fade had ended (0 pixels apart,
+the shader named without `fading`), once the resources had been loaded again. 1.21.1 NeoForge with Sable, the same and
+`ship-light` and `ship-cabin`, whose lights aboard a ship keep their frames per light throughout: all held but
+`stand-in-handover`, one settled frame of 85 in its second round drawn by the fading variant, as on 27 and 28 November,
+its spot level throughout (0.4 under the lower at most, 0.0 over the higher); a frame of it holds no far light, so none
+is split.
+
+Not measured: the GPU's time anywhere but this Mac's, where the per-light draw's early depth test against the marks may
+cost more or less; Fabric and 26.x, timed or played (26.2's Vulkan, where the once variant writes a depth with no depth
+attachment in a frame not split, not at all); the consumer's own scenes.
