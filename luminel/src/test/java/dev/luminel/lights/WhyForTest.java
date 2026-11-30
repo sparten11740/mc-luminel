@@ -81,6 +81,31 @@ class WhyForTest {
         assertEquals(LightState.NONE, to.whyFor(LightKey.at(NEAR)), "faded out, waiting no longer");
     }
 
+    @Test
+    void aLightTakenAfterAFrameItWaitedThroughSaysItWaitedThenIsDrawn() {
+        LightGroup from = owner.group().shareKeys(true);
+        LightGroup to = owner.group().shareKeys(true);
+        from.setByPlace(List.of(NEAR));
+        settle(ROOMY);
+        from.setByPlace(List.of());
+        TestEngine.tickAndFrame(registry, ROOMY);
+        to.setByPlace(List.of(NEAR));
+        assertEquals(LightState.WAITING_UNDER_KEY, to.whyFor(LightKey.at(NEAR)), "as it was in the last frame");
+        TestEngine.tickAndFrame(registry, ROOMY);
+        assertEquals(LightState.DRAWN, to.whyFor(LightKey.at(NEAR)), "continued, fading back in");
+    }
+
+    @Test
+    void aLightTakenBeforeAnyFrameItWaitedThroughIsDrawn() {
+        LightGroup from = owner.group().shareKeys(true);
+        LightGroup to = owner.group().shareKeys(true);
+        from.setByPlace(List.of(NEAR));
+        settle(ROOMY);
+        from.setByPlace(List.of());
+        to.setByPlace(List.of(NEAR));
+        assertEquals(LightState.DRAWN, to.whyFor(LightKey.at(NEAR)), "drawn whole in the last frame");
+    }
+
     /** A few client ticks, each followed by a frame for a backend taking that many lights. */
     private void settle(int maxLights) {
         for (int tick = 0; tick < 4; tick++) {

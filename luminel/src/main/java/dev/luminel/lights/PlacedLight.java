@@ -41,6 +41,9 @@ final class PlacedLight implements DrawnLight {
     int continuedAt;
     /** The frames the registry had chosen as it was placed, which it has not been through while they are its count. */
     long placedAt;
+    /** The frames chosen as it last began to wait under its key, and as a group last took it from there. */
+    long waitedFrom;
+    long takenAt = -1;
     /** The lights it waits among under its key once taken away, or null while placed and once it no longer waits. */
     Map<Object, PlacedLight> waitingIn;
     /** Whether it is listed among the registry's lights waiting under their keys, which a frame walks. */

@@ -309,6 +309,7 @@ public final class LightRegistry implements LightEngine {
         }
         placed.group = group;
         placed.continuedAt = set;
+        placed.takenAt = frames;
         group.lights.add(placed);
         inPlay.placed(tally, placed, lastView);
         set(placed, light);
@@ -328,6 +329,7 @@ public final class LightRegistry implements LightEngine {
             letGoUnlessDrawn(before);
         }
         placed.waitingIn = scope;
+        placed.waitedFrom = frames;
         if (!placed.waitListed) {
             placed.waitListed = true;
             waiting.add(placed);
@@ -443,7 +445,15 @@ public final class LightRegistry implements LightEngine {
         if (placed == null) {
             return waitingFor(kept, key) == null ? LightState.NONE : LightState.WAITING_UNDER_KEY;
         }
-        return placed.placedAt == frames ? LightState.NEW : Inspection.stateOf(this, placed).state();
+        if (placed.placedAt == frames) {
+            return LightState.NEW;
+        }
+        return waitedThroughLastFrame(placed) ? LightState.WAITING_UNDER_KEY : Inspection.stateOf(this, placed).state();
+    }
+
+    /** Whether a light taken since the last frame waited under its key through it, let go before it was chosen. */
+    private boolean waitedThroughLastFrame(PlacedLight placed) {
+        return placed.takenAt == frames && placed.waitedFrom < frames;
     }
 
     /** The light waiting under the key that the group's next set by key would continue, or null. */
