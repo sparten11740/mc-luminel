@@ -28,12 +28,15 @@ import org.junit.jupiter.api.Test;
  * changing has both textures take it, as the terrain shows them (a frame later while no swap is seen), a run across a
  * section border in one frame; a cluster worked out before its own light spread is worked out again as it spreads; and
  * a lamp on a clock, its changes waiting past one another or its section building again for each, is stood in for
- * throughout, its light taken out of the second texture whenever its cluster is worked out again.
+ * throughout, its light taken out of the second texture whenever its cluster is worked out again; and a light moved
+ * onto a lamp lit is drawn where it was while the lamp's section has a build in hand, up to the longest wait, or for
+ * two frames with none begun.
  */
 class StandInsKeptTest {
     private static final long LAMP = BlockCells.of(8, 8, 8);
     private static final long FAR_LAMP = BlockCells.of(40, 8, 8);
     private static final long STONE = BlockCells.of(10, 8, 8);
+    private static final long BESIDE_LAMP = BlockCells.of(7, 8, 8);
     private static final long FRAME_NANOS = 16_000_000L;
     /** The sky light every block of the tests' level has, and how far from the lamps' sections their light is read. */
     private static final int SKY = 15;
@@ -61,6 +64,9 @@ class StandInsKeptTest {
     private final TerrainShown terrain = new TerrainShown();
     private final GameLightGrid first = new GameLightGrid(terrain);
     private final StandIns standIns = new StandIns(first);
+    /** A strip lying in the block west of the lamp, standing in. */
+    private final HeldEndsTest.Strip strip = new HeldEndsTest.Strip(new double[] {7, 8.04, 8.5, 8, 8.04, 8.5},
+        new long[] {BESIDE_LAMP}, true);
     private final Map<List<Integer>, byte[]> firstTexture = new HashMap<>();
     private final Map<List<Integer>, byte[]> secondTexture = new HashMap<>();
     /** The places the first texture took this frame, and whether every one went to the second in that frame too. */
@@ -470,6 +476,51 @@ class StandInsKeptTest {
         terrain.building(0, 0, 0);
         frames(1);
         assertTrue(standIns.showsLightOf(LAMP), "changed again, its light kept");
+    }
+
+    @Test
+    void aLightMovedOntoALampLitWhoseBuildNeverSwapsInIsHeldUntilTheLongestWait() {
+        HeldEnds held = movedOntoALampLit(true);
+        int bound = (int) Math.ceil(TerrainShown.LONGEST_WAIT_NANOS / (double) FRAME_NANOS);
+        for (int frame = 1; frame < bound; frame++) {
+            frames(1);
+            held.frame(List.of(strip), standIns::showsLightOf);
+            assertTrue(held.holds(strip), "frame " + frame + ", its section's build still in hand");
+        }
+        frames(1);
+        held.frame(List.of(strip), standIns::showsLightOf);
+        assertFalse(held.holds(strip), "at the longest wait");
+    }
+
+    @Test
+    void aLightMovedOntoALampLitWhoseSectionIsNeverBuiltIsHeldTwoFrames() {
+        HeldEnds held = movedOntoALampLit(false);
+        frames(1);
+        held.frame(List.of(strip), standIns::showsLightOf);
+        assertTrue(held.holds(strip), "the frame the lamp is lit, no build of its section begun");
+        frames(1);
+        held.frame(List.of(strip), standIns::showsLightOf);
+        assertFalse(held.holds(strip), "two frames on, as for a section out of sight");
+    }
+
+    /**
+     * Draws a strip west of the lamp for a frame, then lengthens it over the lamp lit in the same tick, the lamp's
+     * section's build begun if {@code building} and never swapped in; answers what keeps the strip's ends.
+     */
+    private HeldEnds movedOntoALampLit(boolean building) {
+        lamps.remove(LAMP);
+        candidates(BESIDE_LAMP, LAMP);
+        terrain.listen(true);
+        terrain.shown(9, 9, 9);
+        frames(WHOLE + 1);
+        HeldEnds held = new HeldEnds();
+        held.frame(List.of(strip), standIns::showsLightOf);
+        relight(LAMP, 12);
+        if (building) {
+            terrain.building(0, 0, 0);
+        }
+        strip.set(new double[] {7, 8.04, 8.5, 9, 8.04, 8.5}, new long[] {BESIDE_LAMP, LAMP});
+        return held;
     }
 
     @Test

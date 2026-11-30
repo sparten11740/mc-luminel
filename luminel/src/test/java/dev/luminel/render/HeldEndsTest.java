@@ -112,8 +112,8 @@ class HeldEndsTest {
         assertArrayEquals(LONG_ENDS, drawn(strip), "back as new");
     }
 
-    /** A light standing in, or placed not to, whose ends and blocks a test sets. */
-    private static final class Strip implements DrawnLight {
+    /** A light standing in, or placed not to, whose ends and blocks a test sets; StandInsKeptTest's too. */
+    static final class Strip implements DrawnLight {
         private double[] ends;
         private long[] blocks;
         private final boolean standsIn;
