@@ -5382,3 +5382,76 @@ after. `SetCostTest`, one group setting 4,096 lights each tick: by record keys f
 220 bytes a light, by place from lights built each tick 73 ns and 204 bytes, by place from lights kept 63 ns and 56.
 
 Not played: Fabric and 26.x, Veil and shader packs, and the consumer's own scenes.
+
+## A run lengthened over a block placed in its tick, 30 Nov 2026
+
+A consumer extends a run by placing a strip beside it and lengthening the run's light over the new block in the same
+tick. A probe found the floor just past the new end 7 to 8 luma low for one frame on every node and way it tried. The
+light's new end was drawn a frame before the game swapped in the new block's section; a light standing in now moves
+as the terrain shows the blocks it comes to lie in or leaves (`render/HeldEnds`, docs/plan.md 5).
+
+What that frame drew, from a probe on 1.21.1 Fabric and 1.21.11 NeoForge (the jump check's red strip, 0.3 spot, two
+rounds each), read every frame:
+
+- The same strip lengthened over the placed block but not standing in read +4 to +6 at the first frame and +16 to +18
+  from the second: the picture showed the new block's light only from the second frame.
+- Standing in, luminel:watch as the first frame was drawn: the strip handed standing in for 6 blocks, taken over 1.00,
+  the second texture handed, the stand-in shader; the first grid's change of light waiting in 6 to 8 sections, no
+  build of them in hand yet; the stand-ins standing in for the 5 blocks before, one block change waiting. A frame on,
+  4 to 7 builds in hand, 6 blocks stood in for; two frames on, nothing waiting.
+- The strip lengthened over a light block of level 0, which gives no light, settled 7 lower (the first probe), as that
+  frame read.
+
+So the frame was the lengthened strip over a picture and textures without the new block's light: nothing was taken
+out that the first texture lacked, and it was not drawn plainly. Nearer the floor past its new end, it took more of the
+run's own warm light out there and left none of the new block's to recolour. Shortened off a block put out in the
+tick, it read 6 to 7.5 over the strip before for a frame, the picture still showing the block.
+
+`stand-in-lengthened` stands the stand-in check's light-blue strip in over five light blocks, places a sixth past its
+east end and lengthens the strip over it in one call, by key into the other group, in its own group and by its handle,
+three rounds each, and by key shortens it off that block put out; the spot half a block past the longer end is read
+every frame for 20 ticks against the strip settled before and after. The frame after the change, under the lower of
+the two (over the higher, shortened), and with the fix the most any frame strayed past either:
+
+| Node | way | before the fix | with it |
+|---|---|---|---|
+| 1.21.1 Fabric | by key | 8.4, 8.9, 10.1 under | 3.3 under at most |
+| | in its own group | 9.4, 11.3, 9.0 under | 2.8 over |
+| | by its handle | 10.9, 9.4, 9.2 under | 1.9 under, 1.8 over |
+| | shortened by key | 8.4, 8.8, 8.6 over | 1.4 under |
+| 1.21.11 NeoForge | by key | 9.2, 7.8, 8.4 under | 2.9 under, 1.7 over |
+| | in its own group | 8.9, 8.2, 9.8 under | 1.2 over, 1.0 under |
+| | by its handle | 8.5, 10.2, 8.1 under | 1.8 over |
+| | shortened by key | 8.8, 6.1, 8.8 over | 2.1 over, 1.4 under |
+
+With the fix the watch marks exactly one frame held in each of the 24 rounds, the one after the change; the rest read
+settled from it, as before.
+
+With the fix, on 1.21.11 NeoForge, 1.21.1 NeoForge with Sable and 26.3 Fabric, `stand-in-keyed`, `stand-in-relit`,
+`stand-in-handover`, `stand-in-replaced`, `segment-turned`, `smooth` and `quiet` held, and `stand-in-keyed` and
+`stand-in-lengthened` under Semi Blocking on both NeoForge nodes. `stand-in-lengthened` held everywhere too: its strip
+held one frame each round on 1.21.11 and 1.21.1, none under Semi Blocking, whose player's own change is built at once,
+and two on 26.3, which begins a frame's builds once it is drawn. The worst frame of each:
+
+| Node | keyed by key / place | switch-dark over lit / under dark | take-over over / under | relit over | lengthened |
+|---|---|---|---|---|---|
+| 1.21.11 NeoForge | 2.5 / 1.8 | -2.1 to -3.4 / 0.0 | 1.5 / 1.7 | 2.2 | 2.4 |
+| 1.21.11 NeoForge, Semi Blocking | 2.3 / 1.7 | -35.4 to -36.2 / 4.3 to 4.7 | 3.9 / 2.5 | not played | 2.8 |
+| 1.21.1 NeoForge with Sable | 1.9 / 1.1 | -1.8 to -2.8 / 0.0 | 2.2 / 2.4 | 3.4 | 1.8 |
+| 1.21.1 NeoForge with Sable, Semi Blocking | 1.8 / 1.3 | -30.1 to -31.3 / 0.0 | 1.5 / 1.3 | not played | 4.2 |
+| 26.3 Fabric | 1.7 / 2.6 | -1.4 to -3.3 / 0.0 | 2.3 / 2.3 | 3.7 | 1.9 |
+
+The first Semi Blocking play on 1.21.11 read the switch-dark's first frame 4.3 to 4.7 under dark and the brighter
+take-over 3.3 to 3.9 over, within STILL but more than main had read there on 29 November (0.0 and 1.5). No light moves
+in either step and the watch marked none held, so HeldEnds draws them as before. Main, played first in the next turn,
+read 0.0 and 1.3; then, as the first plays of another, the branch, main and the branch again read 0.0 under dark and
+1.7, 2.4 and 1.8 at most on any take-over. Each world's spawn moves the scene (the first play's strip lay at z -17.5,
+the others at -29.5, -28.5, -23.5 and -16.5): not seen again, and not found.
+
+`HeldEndsTest` holds the rule (a run lengthened or shortened over a block not shown yet drawn where it was until it is,
+and a light moved within its blocks, new, not standing in or gone drawn where set), and `StandInsKeptTest` a lamp lit
+showing its light once its own section shows it, whatever the sections round it.
+
+Not played: `stand-in-lengthened` on 26.3 without the fix, so whether its two frames dipped there is not known; 26.1
+and 26.2; Sodium (no swap seen, so a change shows a frame later and the light is held that frame), Iris and Veil; a run
+lengthened by more than one block or across sections; and the consumer's own scenes.
