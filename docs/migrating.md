@@ -75,6 +75,11 @@ Raise your range's lower bound to the alpha whose names you compile against.
 
 The old names still work, deprecated.
 
+From 0.1.0-alpha.24 a key you built from a piece's place yourself, its ends rounded, put least first and its colours
+turned to match, can go: `group.setByPlace(lights)` keys each light by `LightKey.at(light)`, and a segment set the other
+way round now keeps its colours where they were whichever way you key it (guide, section 3). Each line of
+`/luminel lights` gains the light's place key before its outcome, `place LightKey[...]:`, if you read it in a harness.
+
 From 0.1.0-alpha.24 the test kit's `TestLuminel.start()` also drops what earlier tests handed to `drawAfterLights`, so
 a test no longer needs to begin with `dropAfterLights()`. If your code hands its drawing over once a JVM, keep the kit
 and call `reset()` on it between tests instead, which keeps the drawings.

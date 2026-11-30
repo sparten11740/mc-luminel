@@ -256,10 +256,30 @@ final class LuminelRun {
 - Ask by key: `shownFor(key)` and `drawnFor(key)`; by index a keyed group answers 0. In a group sharing keys,
   `shownFor` also sees a light another group dropped until this one takes it, so your glow at `1 - shownFor` meets it.
 - `continued(key)` says whether the last `set` took the key's light from one dropped, for a log line or a check.
-- Lights pass only between groups alike in `shadows` and in following a pose or not. Groups that don't share keys
-  never trade lights, so the same keys in unrelated groups are safe.
+- Lights pass only between groups alike in `shadows` and in following a pose or not, and by place only under the
+  same pose. Groups that don't share keys never trade lights, so the same keys in unrelated groups are safe.
 - Give a group its lights one way: a keyed `set` takes away lights given by `add` or a list, and those take keyed
   ones away.
+
+### Lights kept by place
+
+From 0.1.0-alpha.24 Luminel keys a light by where it lies, so groups passing lights between them need no key of
+yours. In the run above, `run.setByPlace(lights)` takes a list in place of the map and keeps each light by
+`LightKey.at(light)`, and `run.shownFor(LightKey.at(light))` asks after it.
+
+- A key is the light's kind, its point or both ends, and its facing, each to a 64th of a block. Two owners working a
+  strip's ends out from different corners, or giving them the other way round, get the same key, and the light carries
+  on with each colour where it was. A spot keys by its place alone, so it may turn.
+- Colour, intensity, reach, a spot's cone and standing in belong to the light, not its key: change them freely.
+- A light that moves gets a new key each time, and fades out as a new one fades in. Key a moving light yourself or give
+  it a handle; a group whose every light has moved each set for a second is logged once.
+- Two lights lying alike in one list both stay, told apart by their order, and the log says so once for the group, as
+  two lights at one place light it as brightly as both.
+- In a group following a pose, places are the pose's own, so a contraption's lamp keeps its key as it moves. Lights
+  kept by place pass only between groups following the same pose object, so give one moving thing's groups one pose.
+  To pass lights between poses on purpose, key them yourself with the thing as well, as
+  `record Aboard(UUID thing, LightKey at)`.
+- `LightKey.at` works with `set(Map)` too, beside keys of your own; lights pass only under equal keys.
 
 ## 4. Spot lights
 
@@ -495,9 +515,13 @@ lights nearest the camera; past 65,536 it refuses new ones.
 
 ## 12. When a light does not show
 
-Three commands and a line on the F3 screen say what Luminel made of your lights last frame:
+Three commands, a call and a line on the F3 screen say what Luminel made of your lights last frame:
 
-- `/luminel lights [modid]` lists the ten lights nearest the camera and why any wasn't drawn.
+- `/luminel lights [modid]` lists the ten lights nearest the camera, each with its place key, and why any wasn't
+  drawn.
+- `group.whyFor(key)` says how a light kept by key or place fared in the last frame: drawn, new, waiting for its
+  shadow, past the cap, not drawable, waiting under its key, another level, or none. It is for logs and checks: draw
+  your fallback by `shownFor`, as from a renderer `whyFor` is a frame behind, and more answers may come.
 - `/luminel owners` counts each mod's lights placed, drawn, standing in, set aside and refused.
 - `/luminel debug on` draws the lights near the camera as lines, with their reach, facing and cone: green drawn,
   yellow lost to the cap, aqua waiting for its shadow, red not drawn.

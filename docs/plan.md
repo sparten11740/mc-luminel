@@ -141,6 +141,35 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   about 43 over lit; the check's switch-dark step showed a frame as bright by index and by handle, the light standing
   in drawn over its blocks' light the terrain still showed, which the textures now wait a frame for (section 5, 29
   November), so the keys were not its cause.
+- **Lights kept by place** (30 November 2026, asked for by the consumer of lights kept by key, whose 55-line key
+  class rounded a piece's ends to a 64th, put them least first and turned the light to match, and which reviewed the
+  design; 0.1.0-alpha.24): `LightKey.at(light)` is a light's kind, its point or two ends and its facing, rounded to
+  64ths of a block, for `set(Map)`, `shownFor`, `drawnFor` and `continued` like any key, and `setByPlace(list)` keys
+  each light so. A segment's ends key least first by x, then y, then z of the rounded ends, a tie as given; a facing
+  keys by its unit normal, which a light keeps already (`Shine.facing` divides by the length), so `facing(0, 2, 0)`
+  keys as `facing(0, 1, 0)`, the review's ask; a spot keys by its place alone, as spots turn. Colour, intensity, reach,
+  cone and standing in are the light's value. A 64th: scaling a double by a power of two is exact, so a place on the
+  grid rounds alike whenever its error is under 1/128, while a double's ulp 20 million blocks out is 2^-28 and a float
+  worked out near a block is within 2e-6; model places lie on halves and quarters of pixels, 1/32 and 1/64, which a
+  32nd would put on a rounding edge; and a light within a 64th of a block touches it for standing in
+  (`StandInPlaces.TOUCH`), a volume refitted only past an 8th. A place off the grid splits only within its error of a
+  rounding edge, about 2 x 64 x the error a coordinate; places worked out in floats in world coordinates far out are
+  not exact to a 64th, which no step mends. Places are ints held to their range, past which they saturate (beyond 33
+  million blocks), facings bytes; the key is worked out once a light and kept on it (`Light.placeKey`, a race working
+  an equal key twice). `setByPlace` builds its map itself and hands an unmodifiable view, no copy; lights lying alike
+  are told apart by their order (`LightKey.next`) and logged once for the group, and a group set by place that keeps
+  none of its keys for twenty sets running, a light kept by place that moves, is logged once for the group by the
+  registry (`noteMoving`). Kept by a `LightKey`, a light passes between groups following poses only under the same
+  pose object (`Group.alike(other, key)`, the kit's alike), so two contraptions with a lamp at one place in their own
+  coordinates never trade it, and a key of the mod's own still passes as before, the opt-in for passing lights
+  between poses (`record Aboard(UUID thing, LightKey at)`); given separate lambdas, one thing's groups cross-fade. In
+  every set, a segment whose ends lie nearer its last ends swapped is kept the way it lay, colours with ends
+  (`PlacedLight.turned`), a tie as given and `light()` as set: set the other way round it had eased each end towards
+  the other's colour over the tick and had its volume refitted, as `VisibilityVolume.fits` compares ends in order.
+  `SetCostTest`, one group setting 4,096 lights a tick: by record keys from a map built each tick 148 ns and 220 bytes
+  a light, by place from lights built each tick 73 ns and 204 bytes, by place from lights kept 63 ns and 56 bytes.
+  `LightKeyTest`, `PlaceKeyedSetTest`, `KeyedLightsTest`, `SmoothTest` and `KitContractTest` hold it; the play checks
+  `stand-in-keyed`, by place from the far corner the other way round, and `segment-turned` read it (docs/checks.md).
 - **Threading**: the client's main thread only, for whatever places, changes, reads back or takes away lights or gives a
   group its settings; making an owner or a group and reading the status place nothing and may be done on any thread at
   any time (one rule, decided 15 November 2026: owners and groups were bound to the main thread too, so a mod making its
@@ -466,6 +495,17 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   light to list; `/luminel debug on` draws the nearest 64 within 48 blocks as lines with the game's own debug drawing,
   off until asked and never saved; and the debug screen has a line. All of it reads what the registry and the last
   frame's choice keep already (`lights.Inspection`), between frames, so the frame pays three assignments for it.
+- **Why a light fared as it did, by key** (30 November 2026, the same consumer, which read hand-overs' reasons from
+  pixel traces; 0.1.0-alpha.24): `group.whyFor(key)` gives a `LightState`, how the light fared in the last frame
+  drawn: drawn, new, waiting for its shadow, past the cap, not drawable, waiting under its key, the group's level left,
+  or none. Each of the debugging commands' reasons (`LightReason`, renamed from `LightState`) is one of them, read from
+  what the frame keeps already; a light placed since the last frame is told by a frame count stamped on it as placed
+  (`PlacedLight.placedAt`), as its unplaced fields read as a ship missing. Coarse, so it promises no renderer's
+  internals, open-ended, so a switch keeps a default, and for logs and checks only: from a renderer it is a frame
+  behind `shownFor`, which a fallback is drawn by. Per-owner counts were rejected for naming no key. Before Luminel
+  starts it is none, the group answers another level itself, and the kit answers what a test stages
+  (`TestLuminel.whyFor`), else by its fade and the status. `/luminel lights` gives each light's place key before its
+  outcome, as the consumer's harness follows lights by it.
 - **Leases**: `group.lease(ticks)` with `renew()` or `set(...)`: a group not renewed in time is cleared, so lights
   die when what keeps them alive stops. Renewed from the client tick of what holds the lights, not from its renderer
   (decided 15 November 2026): the game culls a block entity's renderer by the block's own box, so a lamp just out of
@@ -528,7 +568,9 @@ Older versions (1.20.1) and Forge after 1.20.1 come when asked.
   with `LightEngine`'s keyed calls and `GroupSettings.shareKeys`, and the kit's `keyedLights`, `shownFor` and
   `Settings.shareKeys`, section 3). 0.1.0-alpha.24 names the batches of quads by when they are drawn
   (`LitFrame.beforeTranslucents` and the others, and the kit's corner readers alike), the old names deprecated
-  (section 3), and the kit's `start()` drops the drawings after the lights (below).
+  (section 3), and the kit's `start()` drops the drawings after the lights (below); it adds lights kept by place
+  (`LightKey`, `LightGroup.setByPlace`) and why a light fared as it did (`LightGroup.whyFor`, `LightState`, with
+  `LightEngine.whyFor` and the kit's `whyFor`), section 3.
 - A compatibility gate (decided 15 November 2026): `luminel-api/api/luminel-api.api` holds the API's public and
   protected signatures, read from the compiled classes by the toolchain's javap with constants' values, a sealed
   class with what it permits and deprecations marked (javap's verbose text alone says them), each class's members
