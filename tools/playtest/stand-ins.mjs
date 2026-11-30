@@ -2,9 +2,9 @@
 // away from a wall, dim along a wall they graze, in a dim room, over a glowing block's own faces, beside text the
 // game draws full-bright, the hue of the nearest light's blocks where their game light is left, a hall's floor out to
 // where that light ends, a strip whose colour runs from one end to the other, on the pad and on a wall, a strip read
-// every tick once the camera is back from a jump, and one passed between groups by key and switched dark with its
-// blocks, or taken over by another group as a block is placed beside it; and the sky path drawing a moonlit frame with
-// no light standing in as the stand-in shader did.
+// every tick once the camera is back from a jump, and one passed between groups by key or place and switched dark
+// with its blocks, or taken over by another group as a block is placed beside it; and the sky path drawing a moonlit
+// frame with no light standing in as the stand-in shader did.
 import { must, mustAll, REPLY_SECONDS, send } from "../blockpilot.mjs";
 import {
   buildRoom, CAMERA_HEIGHT, change, channels, EASED_WITHIN, FACE_CAMERA_HIGH, faceTheWall, FADE_BETWEEN, FADE_GONE_BY,
@@ -1547,9 +1547,11 @@ function checkStandInReplaced(node, start) {
 /**
  * A light standing in passed from one group to another in a tick by key, as a mod passes a piece of a run between the
  * runs that hold it: the spots past the piece's end, beside it and beside the other group's own strip, read every
- * frame, stay within STILL in luma of the two settled, each pass either way. Passed by index, the other group listing
- * its own strip after it, the lights move and cross, and some frame strays further: the scene's control. Then switched
- * dark with its blocks in a tick, its group cleared (switchDark), by key and by index alike.
+ * frame, stay within STILL in luma of the two settled, each pass either way. So too by place, the second group giving
+ * the piece's ends from its far corner, the other way round and apart in their last bits, as another owner works them
+ * out. Passed by index, the other group listing its own strip after it, the lights move and cross, and some frame
+ * strays further: the scene's control. Then switched dark with its blocks in a tick, its group cleared (switchDark), by
+ * key and by index alike.
  */
 function checkStandInKeyed(node, start) {
   const centre = layPad(node, start);
@@ -1562,14 +1564,15 @@ function checkStandInKeyed(node, start) {
     + `reach=${STRIP_BLOCK_LIGHT} facing=0,1,0 standin=on group=${group}`;
   const frames = (steps, read) => mustAll(node, `${steps}; flicker ${read} ${parts} r=${SPOT}`).at(-1).rows;
   const mean = (rows, spot) => rows.reduce((sum, row) => sum + row[spot], 0) / rows.length;
-  const play = (way, rounds) => {
-    const settledRows = frames(`luminel:groups ${way}; ${strip("piece", piece.ends, "a")}; `
+  const turned = fromFarCorner(piece);
+  const play = (way, rounds, endsIn = () => piece.ends) => {
+    const settledRows = frames(`luminel:groups ${way}; ${strip("piece", endsIn("a"), "a")}; `
       + `${strip("rest", rest.ends, "b")}; wait ${STAND_IN_SETTLE}`, `${JUMP_BAND_TICKS}t`);
     const settled = Object.fromEntries(Object.keys(spots).map((spot) => [spot, mean(settledRows, spot)]));
     const passes = [];
     for (let round = 0; round < rounds; round++) {
-      const rows = frames(`wait ${round + 1}t; ${strip("piece", piece.ends, round % 2 === 0 ? "b" : "a")}`,
-        KEYED_READ);
+      const group = round % 2 === 0 ? "b" : "a";
+      const rows = frames(`wait ${round + 1}t; ${strip("piece", endsIn(group), group)}`, KEYED_READ);
       const apart = (row) => Object.keys(spots).map((spot) => row[spot] - settled[spot]);
       const changes = rows.flatMap(apart);
       const off = rows.filter((row) => apart(row).some((change) => Math.abs(change) > STILL));
@@ -1586,10 +1589,14 @@ function checkStandInKeyed(node, start) {
     fillBlocks(node, piece.cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
     fillBlocks(node, rest.cells, `light[level=${STRIP_BLOCK_LIGHT}]`);
     const keyed = play("key", KEYED_ROUNDS);
+    const placed = play("place", KEYED_ROUNDS, (group) => (group === "b" ? turned : piece.ends));
     const ordered = play("order", KEYED_ORDER_ROUNDS);
     expect(keyed.passes.every((pass) => pass.off === 0) && ordered.passes.some((pass) => pass.off > 0),
       "a light standing in passed between groups in a tick by key reads as one settled, frame by frame, where passed"
         + " by index the lights cross", `by key: ${told(keyed)}; by index: ${told(ordered)}`);
+    expect(placed.passes.every((pass) => pass.off === 0), "a light standing in passed between groups in a tick by"
+      + " place, the second giving its ends from the far corner the other way round, reads as one settled, frame by"
+      + " frame", `ends ${piece.ends} and ${turned}: ${told(placed)}`);
     send(node, "?luminel:light clear");
     fillBlocks(node, rest.cells, "air");
     fillBlocks(node, piece.cells, "air");
@@ -1616,6 +1623,18 @@ function checkStandInKeyed(node, start) {
     send(node, "?luminel:light clear; ?luminel:groups key");
     send(node, `?server fill ${piece.cells} minecraft:air; ?server fill ${rest.cells} minecraft:air`);
   }
+}
+
+/**
+ * A strip's ends as another owner works them out from its far corner: the other way round, and each coordinate through
+ * a sum that leaves some apart from the first owner's in their last bits, printed whole and without an exponent, which
+ * a position refuses (a coordinate of 0 comes out 5.55e-17).
+ */
+function fromFarCorner(piece) {
+  const far = [piece.first[0] + 2 * STAND_IN_HALF + 1, piece.first[1], piece.first[2]];
+  const whole = (value) => (Math.abs(value) < 1e-6 ? value.toFixed(20) : String(value));
+  const worked = (end) => end.map((value) => whole(value + 0.1 + 0.2 - 0.3)).join(",");
+  return `${worked(far)} ${worked(piece.first)}`;
 }
 
 /**
@@ -1963,8 +1982,9 @@ export const CHECKS = [
     about: "a light standing in replaced by an equal one in the same tick reads as one settled, frame by frame, and"
       + " replaced by one of another colour eases from the first's colour to its own over the tick" },
   { name: "stand-in-keyed", needs: ["drawing", "stand-ins"], run: checkStandInKeyed,
-    about: "a light standing in passed between groups in a tick by key reads as one settled, frame by frame, where"
-      + " passed by index into a group listing another light after it the lights cross; across a section border,"
+    about: "a light standing in passed between groups in a tick by key, or by place from the far corner the other way"
+      + " round, reads as one settled, frame by frame, where passed by index into a group listing another light after"
+      + " it the lights cross; across a section border,"
       + " switched dark with its blocks in a tick, by key or by index, it reads between lit and dark, and taken over by"
       + " key as a block is placed beside it, between the run before and after, frame by frame either side" },
   { name: "moon-gate", needs: ["drawing", "stand-ins"], run: checkMoonGate,

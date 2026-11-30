@@ -12,7 +12,7 @@ import java.util.TreeMap;
 
 /**
  * The lights a play test places, each by a name its script chose, as a test owner through the public API: one by one
- * with handles, or in one of two groups given their lights at once, by key or by index as a mod gives them.
+ * with handles, or in one of two groups given their lights at once, by key, by index or by place as a mod gives them.
  */
 final class ScriptLights {
     /** The mod id the play tests place their lights as, apart from the command's test lights and every mod's. */
@@ -27,8 +27,13 @@ final class ScriptLights {
     /** The two groups given their lights at once, by name, both sharing keys, with the lights each holds by name. */
     private final Map<String, LightGroup> setGroups = new LinkedHashMap<>();
     private final Map<String, TreeMap<String, Light>> setLights = new LinkedHashMap<>();
-    /** Whether the two give their lights by key, the light's name, or as lists in the order of the names. */
-    private boolean byKey = true;
+    /** How the two give their lights: by key, the light's name, as lists in the order of the names, or by place. */
+    private Way way = Way.KEY;
+
+    /** A way the two groups give their lights at once. */
+    enum Way {
+        KEY, ORDER, PLACE
+    }
 
     ScriptLights() {
         for (String name : SET_GROUPS) {
@@ -68,11 +73,11 @@ final class ScriptLights {
     }
 
     /**
-     * Has the two groups given their lights at once give them by key, or as lists in the order of their names, each
-     * cleared first, so that no group is given its lights both ways.
+     * Has the two groups given their lights at once give them that way, each cleared first, so that no group is given
+     * its lights two ways.
      */
-    void byKey(boolean on) {
-        byKey = on;
+    void way(Way given) {
+        way = given;
         setLights.values().forEach(Map::clear);
         setGroups.values().forEach(LightGroup::clear);
     }
@@ -161,13 +166,13 @@ final class ScriptLights {
         return true;
     }
 
-    /** Gives that group its lights, by key or in the order of their names. */
+    /** Gives that group its lights, by key, in the order of their names or by place. */
     private void give(String setGroup) {
         TreeMap<String, Light> lights = setLights.get(setGroup);
-        if (byKey) {
-            setGroups.get(setGroup).set(Map.copyOf(lights));
-        } else {
-            setGroups.get(setGroup).set(List.copyOf(lights.values()));
+        switch (way) {
+            case KEY -> setGroups.get(setGroup).set(Map.copyOf(lights));
+            case ORDER -> setGroups.get(setGroup).set(List.copyOf(lights.values()));
+            case PLACE -> setGroups.get(setGroup).setByPlace(List.copyOf(lights.values()));
         }
     }
 

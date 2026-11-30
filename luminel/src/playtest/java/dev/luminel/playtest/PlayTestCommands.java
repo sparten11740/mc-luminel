@@ -91,9 +91,10 @@ public final class PlayTestCommands {
     private static final String NONE = "none";
     /** The word that has the script's lights sway to and fro along x, a step a tick. */
     private static final String SWAY = "sway";
-    /** The words that have the script's two groups set at once give their lights by key, or by index. */
+    /** The words that have the script's two groups set at once give their lights by key, by index or by place. */
     private static final String KEY = "key";
     private static final String ORDER = "order";
+    private static final String PLACE = "place";
     /** The words that light the lamps on Create's contraptions, or ask where a place of one is in the world. */
     private static final String LAMPS = "lamps";
     private static final String WORLD = "world";
@@ -282,11 +283,12 @@ public final class PlayTestCommands {
             .example("luminel:light add lamp 10.5,-58.5,3.5 colour=red reach=3"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("groups", commands::groups)
             .group(HELP_GROUP)
-            .keyword("way", KEY, ORDER)
+            .keyword("way", KEY, ORDER, PLACE)
             .help("has the script's two groups given their lights at once, a and b, both sharing keys, give them by"
-                + " key, each light's name, or as lists in the order of the names, emptying both, so that a light"
-                + " passed from one to the other can be seen kept by its key or matched by index")
-            .field("way", "key or order, as asked")
+                + " key, each light's name, as lists in the order of the names, or by where each lies, emptying both,"
+                + " so that a light passed from one to the other can be seen kept by its key or place or matched by"
+                + " index")
+            .field("way", "key, order or place, as asked")
             .example("luminel:groups order"));
         BlockpilotApi.register(Luminel.MOD_ID, CommandSpec.query("lights", (context, args) -> commands.lights())
             .group(HELP_GROUP)
@@ -895,11 +897,12 @@ public final class PlayTestCommands {
         return Result.ok(standIn(name, describe(name, light)).put("count", lights.lights().size()));
     }
 
-    /** What luminel:groups answers: the script's two groups set at once give their lights by key, or by index. */
+    /** What luminel:groups answers: the script's two groups set at once give their lights by key, index or place. */
     private Result groups(CommandContext context, Args args) {
-        boolean byKey = args.word("way").equals(KEY);
-        lights.byKey(byKey);
-        return Result.ok(new Fields().put("way", byKey ? KEY : ORDER));
+        String way = args.word("way");
+        lights.way(way.equals(KEY) ? ScriptLights.Way.KEY : way.equals(ORDER) ? ScriptLights.Way.ORDER
+            : ScriptLights.Way.PLACE);
+        return Result.ok(new Fields().put("way", way));
     }
 
     private Result remove(String name) throws CommandException {
