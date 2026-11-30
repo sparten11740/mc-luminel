@@ -1,5 +1,6 @@
 package dev.luminel.lights;
 
+import dev.luminel.api.LightKey;
 import dev.luminel.api.LightOwner;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -26,8 +27,10 @@ public final class Inspection {
      * @param kind     point, segment or spot, and whether it is a flash
      * @param state    drawn, or why not
      * @param distance from the last frame's camera to the nearest point of its stretch, in blocks
+     * @param place    where it lies as given, as a mod keys it by place
      */
-    public record LightRow(DrawnLight light, String owner, int group, String kind, LightReason state, double distance) {
+    public record LightRow(DrawnLight light, String owner, int group, String kind, LightReason state, double distance,
+        LightKey place) {
     }
 
     /**
@@ -116,7 +119,7 @@ public final class Inspection {
             + (light.flashTicks > 0 ? " flash" : "");
         LightReason state = seen.placed() ? stateOf(registry, light) : LightReason.TAKEN_AWAY;
         return new LightRow(light, light.group.owner.modId(), light.group.number, kind, state,
-            Math.sqrt(seen.distanceSquared()));
+            Math.sqrt(seen.distanceSquared()), LightKey.at(light.light()));
     }
 
     /**

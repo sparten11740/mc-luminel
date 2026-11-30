@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.luminel.api.Light;
 import dev.luminel.api.LightGroup;
 import dev.luminel.api.LightHandle;
+import dev.luminel.api.LightKey;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.PointLight;
@@ -88,6 +89,7 @@ class InspectionTest {
         Inspection.LightRow row = only();
         assertEquals(LightReason.TAKEN_AWAY, row.state());
         assertTrue(row.light().fade() > 0F && row.light().fade() < 1F);
+        assertEquals(LightKey.at(PointLight.at(1, 0, 0)), row.place(), "where it lies, as keyed by place");
     }
 
     @Test
